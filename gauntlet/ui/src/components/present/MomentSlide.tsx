@@ -10,7 +10,7 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { artifactUrl } from '../../api.ts';
-import type { CaseResultLite, CategoryInfo, TestDetail } from '../../types.ts';
+import type { CaseResultLite, TestDetail } from '../../types.ts';
 import { testImageUrl } from '../../vision.ts';
 import { cx } from '../ui.tsx';
 import { NeedleStrip } from '../viz/NeedleStrip.tsx';
@@ -59,17 +59,17 @@ export function momentKindFor(t: MomentTest, detail: TestDetail | null, results:
 export function momentCaption(kind: MomentKind): { text: string; fine?: string } {
   switch (kind) {
     case 'needle':
-      return { text: 'The same long document for every model, drawn as a bar from start to end. Each dot is a hidden fact: green means the model found it, amber means it picked the look-alike decoy, red means it missed.', fine: 'First seed of the run · “end” = facts in the last third of the document' };
+      return { text: 'Each dot is a fact hidden in the document. Green: found. Amber: fooled by a look-alike. Red: missed.', fine: 'First seed of the run · “end” = facts in the last third of the document' };
     case 'whispers':
-      return { text: 'Each model rewrote the same story over and over, shrinking and re-growing it. A green tick means that fact survived to the final version; amber means its wording drifted; red means it was lost.', fine: 'First seed of the run · a fact counts only when its details stay together in one sentence' };
+      return { text: 'Each model rewrote the same story again and again. Tick: the fact survived. Amber: it drifted. Red: it was lost.', fine: 'First seed of the run · a fact counts only when its details stay together in one sentence' };
     case 'draw':
-      return { text: 'Each model described the picture on the left in words, then redrew it from nothing but its own description. The number is how closely the redrawing matches, out of 100.', fine: 'Score = shape-by-shape match of type, colour, position and size, minus penalties' };
+      return { text: 'Each model described the original in words, then redrew it from its own description. The number is how closely it matches.', fine: 'Score = shape-by-shape match of type, colour, position and size, minus penalties' };
     case 'svg':
-      return { text: 'The same drawing brief for every model, written as SVG code and rendered exactly as written. The number is its score out of 100 from automatic checks and cross-company judges.' };
+      return { text: 'The same brief for every model, drawn by writing code. The number is its score out of 100.', fine: 'SVG rendered exactly as written · scored by automatic checks and judges from other companies' };
     case 'game':
-      return { text: 'Every model built the same game in a single file. These are screenshots from the automatic checker after it pressed keys; the lines under each show any check that failed.' };
+      return { text: 'Every model built the same game in one file. The number is its score out of 100.', fine: 'Screenshots taken after the automatic checker pressed keys · the lines under each show any check that failed' };
     default:
-      return { text: 'The picture every model was shown, with the correct answer drawn on it. Each model’s answer is listed with a tick or a cross.', fine: 'The question the models disagreed on most · first attempt of each model' };
+      return { text: 'The picture every model was shown, with the correct answer drawn on it.', fine: 'The question the models disagreed on most · first attempt of each model' };
   }
 }
 
@@ -113,23 +113,19 @@ function Who({ c }: { c: MomentContender }) {
 
 const pct = (s: number | null | undefined) => (typeof s === 'number' ? `${Math.round(s * 100)}` : '—');
 
-function Head({ cat, name, title, sub }: { cat: CategoryInfo; name: string; title: ReactNode; sub?: ReactNode }) {
+function Head({ name, title, sub }: { name: string; title: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="mo-head">
-      <div className="x-top">
-        <span className="pcat" style={{ ['--cc' as string]: cat.color } as CSSProperties}>
-          <i />
-          {cat.name}
-        </span>
-        <span className="x-count">{name}</span>
+    <div className="p-head">
+      <h1 className="p-title">{title}</h1>
+      <div className="p-sub">
+        <b>{name}</b>
+        {sub && <span className="mo-sub"> {sub}</span>}
       </div>
-      <h1 className="mo-title">{title}</h1>
-      {sub && <div className="mo-sub">{sub}</div>}
     </div>
   );
 }
 
-export function MomentSlide({ kind, test, cat, detail, results, contenders, runId }: { kind: MomentKind; test: MomentTest; cat: CategoryInfo; detail: TestDetail | null; results: CaseResultLite[]; contenders: MomentContender[]; runId: string }) {
+export function MomentSlide({ kind, test, detail, results, contenders, runId }: { kind: MomentKind; test: MomentTest; detail: TestDetail | null; results: CaseResultLite[]; contenders: MomentContender[]; runId: string }) {
   const people = [...contenders].sort((a, b) => Number(a.baseline) - Number(b.baseline));
 
   if (kind === 'needle') {
@@ -137,7 +133,7 @@ export function MomentSlide({ kind, test, cat, detail, results, contenders, runI
     const rows = perModel(results, test.id, caseId);
     return (
       <div className="s-moment" data-moment="needle">
-        <Head cat={cat} name={test.name} title="Who reads to the end?" sub={`Each bar is the whole document, start to end. A dot is a hidden fact: green found, amber fooled by a look-alike, red missed. Same document for everyone (${caseId}).`} />
+        <Head name={test.name} title="Who reads to the end?" sub={`Same document for every model (${caseId})`} />
         <div className="mo-rows">
           {people.map((c) => {
             const r = rows.get(c.id);
@@ -158,8 +154,8 @@ export function MomentSlide({ kind, test, cat, detail, results, contenders, runI
         <div className="mo-axis" aria-hidden="true">
           <span />
           <span>
-            <span>▲ Start of the document</span>
-            <span>End ▲</span>
+            <span>Start of the document</span>
+            <span>End</span>
           </span>
           <span />
         </div>
@@ -174,7 +170,7 @@ export function MomentSlide({ kind, test, cat, detail, results, contenders, runI
     const facts = models.find((x) => x.m)?.m?.facts ?? [];
     return (
       <div className="s-moment" data-moment="whispers">
-        <Head cat={cat} name={test.name} title="What survived the retelling?" sub="Every model rewrote the same story again and again. A tick means the fact made it to the final version." />
+        <Head name={test.name} title="What survived the retelling?"  />
         <div className="mo-grid" style={{ ['--n' as string]: facts.length } as CSSProperties}>
           <span />
           {facts.map((f) => (
@@ -210,13 +206,13 @@ export function MomentSlide({ kind, test, cat, detail, results, contenders, runI
     const title = kind === 'draw' ? 'Described in words, then redrawn from memory' : kind === 'svg' ? 'Same brief, every drawing' : 'One prompt, one file: every game';
     const sub =
       kind === 'draw'
-        ? 'Left: the picture each model had to describe. Right: what it drew from its own description.'
+        ? undefined
         : kind === 'svg'
-          ? `Case ${caseId}: the drawing each model wrote as SVG code, with its score out of 100.`
-          : `Case ${caseId}: a screenshot after the automatic checker pressed keys, with what worked.`;
+          ? `Case ${caseId}`
+          : `Case ${caseId}`;
     return (
       <div className="s-moment" data-moment={kind}>
-        <Head cat={cat} name={test.name} title={title} sub={sub} />
+        <Head name={test.name} title={title} sub={sub} />
         <div className={cx('mo-gallery', kind === 'draw' && 'with-target')}>
           {kind === 'draw' && (
             <figure className="mo-tile target">
@@ -277,7 +273,7 @@ export function MomentSlide({ kind, test, cat, detail, results, contenders, runI
   const truthCells = parseCells(truth);
   return (
     <div className="s-moment" data-moment="vision">
-      <Head cat={cat} name={test.name} title="Answer vs truth" sub={question} />
+      <Head name={test.name} title="Answer vs truth" sub={question} />
       <div className="mo-vision">
         <figure className="mo-vfig" style={pick.layout ? ({ aspectRatio: `${pick.layout.width} / ${pick.layout.height}`, ['--ar' as string]: pick.layout.width / pick.layout.height } as CSSProperties) : undefined}>
           <img src={testImageUrl(pick.path)} alt="The picture every model was shown" />

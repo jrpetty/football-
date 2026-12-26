@@ -1,200 +1,166 @@
-/* The Gallery on the Presenter's fixed 1920×1080 stage: sizes in px so the camera sees the same thing everywhere. */
+/* The Gallery on the Presenter's fixed 1920×1080 stage: every painting framed on the plain ground, its maker and score beneath. */
 .s-gallery {
-  height: 100%;
   display: flex;
   flex-direction: column;
-  border-radius: 18px;
-  font-size: 16px;
-}
-.s-gallery .sg-head {
-  text-align: center;
-  padding: 22px 40px 0;
-}
-.sg-eyebrow {
-  font-size: 15px;
-  color: var(--gal-ink-3);
+  gap: 26px;
 }
 .sg-title {
-  margin: 2px 0 0;
-  font-family: var(--gal-serif);
+  font-family: var(--gal-serif, Georgia, 'Times New Roman', serif);
   font-style: italic;
   font-weight: 500;
-  font-size: 50px;
-  line-height: 1.12;
-  color: var(--gal-ink);
+  letter-spacing: -0.01em;
 }
-.sg-medium {
-  font-family: var(--gal-serif);
-  font-size: 20px;
-  color: var(--gal-ink-2);
+.sg-brief {
+  font-size: 26px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.sg-elements {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 8px;
-  margin: 12px auto 0;
-  padding: 0;
-  max-width: 1760px;
-  list-style: none;
-  counter-reset: el;
-}
-.sg-elements li {
-  counter-increment: el;
-  padding: 3px 12px 3px 6px;
-  border-radius: 999px;
-  border: 1px solid var(--gal-card-line);
-  background: var(--gal-card);
-  font-size: 15px;
-  color: var(--gal-ink-2);
-}
-.sg-elements li::before {
-  content: counter(el);
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: color-mix(in srgb, #e7c979 30%, transparent);
-  color: var(--gal-ink);
-  font-size: 12px;
-  font-weight: 700;
-}
+/* The best painting hangs large; the others hang beside it. */
 .sg-wall {
   flex: 1;
   min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 740px repeat(2, 324px);
+  grid-template-rows: auto auto 1fr;
+  justify-content: space-between;
+  gap: 14px 40px;
+  align-items: start;
 }
-.s-gallery .gal-wall.is-slide {
-  width: 100%;
-  padding: 36px 70px 16px;
-  gap: 40px 56px;
-  --gap: 56px;
+.sg-wall.many {
+  grid-template-columns: 640px repeat(3, 320px);
 }
-.s-gallery .gal-wall.is-slide > .gal-slot {
-  max-width: 470px;
-  gap: 16px;
+.sg-item {
+  margin: 0;
+  min-width: 0;
 }
-.s-gallery .gal-wall.is-dense {
-  padding: 30px 40px 10px;
-  gap: 30px 34px;
-  --gap: 34px;
+.sg-item.hero {
+  grid-row: 1 / 4;
 }
-.s-gallery .gal-wall.is-dense > .gal-slot {
-  max-width: 330px;
-  gap: 12px;
+.sg-item figcaption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 20px;
+  margin-top: 10px;
+  line-height: 1.2;
 }
-.s-gallery .gal-placard-sm {
-  font-size: 15px;
-  width: 100%;
+.sg-who {
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
 }
-.s-gallery .gal-wall.is-dense .gal-placard-sm {
-  font-size: 13px;
-  padding: 8px 12px 7px;
+.sg-who::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+  border-radius: 4px;
+  background: var(--c);
 }
-.s-gallery .gal-placard .gp-title {
-  font-size: 1.1em;
+.sg-facts {
+  grid-column: 1;
+  font-size: 24px;
+  color: var(--text-3);
 }
-.s-gallery .gal-placard .gp-artist {
-  font-size: 1em;
+.sg-score {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-family: var(--font-display);
+  font-stretch: var(--d-num-w);
+  font-size: 56px;
+  font-weight: 750;
+  line-height: 1;
 }
-.s-gallery .gal-placard .gp-medium {
-  font-size: 0.9em;
+.hero figcaption {
+  margin-top: 22px;
 }
-.s-gallery .gal-placard .gp-k {
-  font-size: 0.72em;
+.hero .sg-who {
+  font-size: 44px;
 }
-.s-gallery .gal-placard .gp-fact b {
-  font-size: 1.3em;
+.hero .sg-who::before {
+  width: 28px;
+  height: 28px;
+  margin-right: 14px;
 }
-.s-gallery .gal-placard .gp-foot {
-  font-size: 0.86em;
+.hero .sg-score {
+  font-size: 104px;
+  line-height: 0.85;
 }
-.s-gallery .gal-empty strong {
-  font-size: 20px;
+.sg-item:not(.hero) .bc-ribbon {
+  transform: scale(0.82);
+  transform-origin: left bottom;
 }
-.s-gallery .gal-empty span {
-  font-size: 14px;
+.sg-item.is-base :is(.sg-who, .sg-score) {
+  font-weight: 600;
+  color: var(--text-2);
 }
-.sg-none,
-.sg-empty {
-  color: var(--gal-ink-2);
-  font-size: 22px;
+.sg-item .gal-empty strong {
+  font-size: 26px;
+}
+.sg-item .gal-empty span {
+  display: none;
+}
+.sg-none {
   display: grid;
   place-items: center;
+  font-size: 32px;
+  color: var(--text-2);
 }
 
 .sg-winner {
   display: grid;
-  grid-template-columns: 900px 1fr;
-  gap: 60px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 88px;
   align-items: center;
-  padding: 30px 64px 24px;
 }
-.sgw-art {
-  position: relative;
+.sg-sw {
+  display: block;
+  width: 160px;
+  height: 14px;
+  margin-bottom: 24px;
+  border-radius: 3px;
 }
-.sgw-art::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -80px;
-  width: 140%;
-  height: 130%;
-  transform: translateX(-50%);
-  background: radial-gradient(ellipse 50% 58% at 50% 12%, var(--gal-spot) 0%, transparent 70%);
-  z-index: -1;
-}
-.sgw-text {
-  display: grid;
-  gap: 8px;
-  color: var(--gal-ink);
-}
-.sgw-text .sg-title {
-  font-size: 48px;
-}
-.sgw-by {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 28px;
-}
-.sgw-by .gp-dot {
-  width: 16px;
-  height: 16px;
+.sg-winner .p-sub .sg-title {
+  font-size: 44px;
+  color: var(--text-1);
 }
 .sgw-nums {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  justify-content: start;
-  gap: 8px 34px;
-  margin: 14px 0 10px;
+  margin: 34px 0;
+  display: flex;
+  gap: 48px;
 }
-.sgw-nums span {
-  display: grid;
+.sgw-nums dt {
+  font-size: 24px;
+  color: var(--text-3);
 }
-.sgw-nums small {
-  font-size: 13px;
-  color: var(--gal-ink-3);
-}
-.sgw-nums b {
-  font-size: 40px;
+.sgw-nums dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-stretch: var(--d-num-w);
+  font-size: 56px;
+  font-weight: 750;
   line-height: 1.1;
 }
-.sgw-nums i {
-  font-style: normal;
-  font-size: 22px;
-  color: var(--gal-ink-3);
+.sgw-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 25px;
+  line-height: 1.3;
 }
-.sgw-text .brief-checklist {
-  font-size: 15px;
+.sgw-list li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 16px;
 }
-.sgw-text .bc-text {
-  font-size: 16px;
-}
-.sgw-text .bc-legend {
-  font-size: 13px;
+.sgw-list .bc-mark {
+  margin-top: 1px;
 }

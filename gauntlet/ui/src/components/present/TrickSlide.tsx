@@ -8,7 +8,6 @@
  */
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import type { CategoryInfo } from '../../types.ts';
 import type { TrickHighlight, TrickModelLine } from '../../../../src/presenter/trick-highlights.ts';
 import { cx } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
@@ -20,14 +19,14 @@ export const TRICK_REVEAL_STEPS = 2;
 
 function questionSize(q: string, vertical: boolean): number {
   const n = q.length + (q.split('\n').length - 1) * 30;
-  if (vertical) return n <= 110 ? 68 : n <= 220 ? 50 : n <= 360 ? 42 : n <= 520 ? 35 : 31;
-  return n <= 110 ? 68 : n <= 220 ? 54 : n <= 360 ? 42 : n <= 520 ? 34 : 30;
+  if (vertical) return n <= 60 ? 92 : n <= 110 ? 80 : n <= 220 ? 66 : n <= 360 ? 56 : 48;
+  return n <= 70 ? 92 : n <= 130 ? 80 : n <= 220 ? 68 : n <= 360 ? 58 : 50;
 }
 
 /** Answer-card type size: long answers ("5 minutes (the classic answer)") step down so they fit on two lines. */
 function cardSize(text: string): string {
   const n = text.length;
-  return `${n <= 16 ? 40 : n <= 28 ? 32 : n <= 44 ? 27 : 23}px`;
+  return `${n <= 11 ? 60 : n <= 18 ? 44 : n <= 32 ? 36 : n <= 48 ? 30 : 25}px`;
 }
 
 function Verdict({ m, show }: { m: TrickModelLine; show: boolean }) {
@@ -90,7 +89,7 @@ function ModelRow({ m, reveal, i }: { m: TrickModelLine; reveal: number; i: numb
   );
 }
 
-export function TrickSlide({ h, cat, reveal, index, total, vertical }: { h: TrickHighlight; cat: CategoryInfo; reveal: number; index: number; total: number; vertical: boolean }) {
+export function TrickSlide({ h, reveal, index, total, vertical }: { h: TrickHighlight; reveal: number; index: number; total: number; vertical: boolean }) {
   const models = [...h.models].sort((a, b) => Number(a.baseline) - Number(b.baseline));
   const real = models.filter((m) => !m.baseline && m.attempts > 0);
   const size = questionSize(h.question, vertical);
@@ -113,12 +112,8 @@ export function TrickSlide({ h, cat, reveal, index, total, vertical }: { h: Tric
   return (
     <div className={cx('s-trick', vertical && 'vert', models.length > 7 && 'dense')}>
       <div className="tk-top">
-        <span className="pcat" style={{ ['--cc' as string]: cat.color } as CSSProperties}>
-          <i />
-          {cat.name}
-        </span>
         <span className="tk-test">
-          {h.testName} · trap {index} of {total}
+          {h.testName}, trap {index} of {total}
         </span>
         {h.answerWithinSec !== null && (
           <span className="tk-clock">
@@ -130,7 +125,6 @@ export function TrickSlide({ h, cat, reveal, index, total, vertical }: { h: Tric
       <div className="tk-grid">
         <div className="tk-q-col">
           <div className="tk-q-card" ref={cardRef}>
-            <div className="tk-q-k">The question</div>
             <p className="tk-q" ref={qRef} style={{ fontSize: size }}>
               {h.question}
             </p>
@@ -157,7 +151,6 @@ export function TrickSlide({ h, cat, reveal, index, total, vertical }: { h: Tric
               </>
             ) : (
               <div className="tk-think">
-                <Icon.Target />
                 {reveal === 0 ? 'What would you answer?' : 'Who fell for it?'}
               </div>
             )}
@@ -166,7 +159,7 @@ export function TrickSlide({ h, cat, reveal, index, total, vertical }: { h: Tric
 
         <div className="tk-m-col">
           <div className="tk-m-head">
-            <span>{reveal >= 1 ? 'What each model answered' : 'The models'}</span>
+            <span>{reveal >= 1 ? 'What each model answered' : 'Who gets it right?'}</span>
             {showCards && real.length > 0 && (
               <span className={cx('tk-tally', fooledShare >= 0.5 ? 'bad' : 'good')}>
                 {h.fooled === 0 ? 'Nobody fooled' : `${h.fooled} of ${real.length} fooled`}

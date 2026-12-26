@@ -12,9 +12,8 @@ import { useToast, useViewerCaption } from '../context.tsx';
 import { ErrorState, LoadingPage, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { GalleryFrame, GalleryRosette } from '../components/viz/GalleryFrame.tsx';
-import { MuseumPlacard } from '../components/viz/MuseumPlacard.tsx';
 import { frameFor, type WallEntry } from '../components/viz/galleryModel.ts';
-import { wallColumns } from '../components/viz/GalleryWall.tsx';
+import { PaintingCaption, wallColumns } from '../components/viz/GalleryWall.tsx';
 import { modeOf, useGalleryRun } from './useGalleryRun.ts';
 import '../components/viz/gallery.css';
 import './gallery-pages.css';
@@ -114,13 +113,20 @@ export default function GalleryVotePage({ runId }: { runId: string }) {
   const leaders = paintings.filter((e) => max > 0 && (votes[e.key] ?? 0) === max);
   return (
     <div className="page gallery-page vote-page">
-      <section className="gal-room gal-hall vote-hall">
+      <section className="gal-hall vote-hall">
         <header className="gal-room-head">
-          <div className="grh-eyebrow">
-            Blind vote · Commission No. {brief.n} · {mode === 'code' ? 'painted in SVG code' : 'painted by image generators'}
+          <div>
+            <h1 className="grh-title">{brief.title}</h1>
+            <p className="grh-medium">{revealed ? 'The artists, revealed' : 'Which is the masterpiece? Click a painting to vote, or press 1 for A, 2 for B…'}</p>
           </div>
-          <h2 className="grh-title">{brief.title}</h2>
-          <div className="grh-medium">{revealed ? 'The artists, revealed' : 'Which painting is the masterpiece? Click a painting to vote (or press 1 for A, 2 for B…).'}</div>
+          <div className="gal-hall-tools no-broadcast">
+            <button type="button" className="btn icon" onClick={() => go(-1)} aria-label="Previous commission" title="Previous commission (←)">
+              <Icon.ChevronRight style={{ transform: 'rotate(180deg)' }} />
+            </button>
+            <button type="button" className="btn icon" onClick={() => go(1)} aria-label="Next commission" title="Next commission (→)">
+              <Icon.ChevronRight />
+            </button>
+          </div>
         </header>
         <div className={cx('gal-wall is-page vote-wall', `cols-${cols}`)} style={{ ['--cols' as string]: String(cols) }}>
           {paintings.map((e, i) => {
@@ -155,9 +161,12 @@ export default function GalleryVotePage({ runId }: { runId: string }) {
                   </button>
                 </div>
                 {revealed ? (
-                  <MuseumPlacard title={brief.title} artist={e.label} color={e.color} medium={brief.medium} style={brief.style} detail={e.detail} state={e.state} score={e.score} costUsd={e.costUsd} manual={e.manual} baseline={e.baseline} mode={mode} size="sm" />
+                  <PaintingCaption e={e} mode={mode} />
                 ) : (
-                  <MuseumPlacard title={`Painting ${LETTERS[i]}`} artist="" medium={brief.medium} style={brief.style} detail={null} state={e.state} score={null} costUsd={null} mode={mode} size="sm" anonymous />
+                  <div className="gal-cap">
+                    <b className="gal-cap-who">Painting {LETTERS[i]}</b>
+                    <span className="gal-cap-facts">Artist hidden until the vote ends</span>
+                  </div>
                 )}
               </div>
             );
@@ -169,28 +178,22 @@ export default function GalleryVotePage({ runId }: { runId: string }) {
           </span>
           <span className="spacer" />
           <div className="row wrap no-broadcast" style={{ gap: 8 }}>
-            <button type="button" className="gal-toggle" onClick={() => go(-1)}>
-              ← Previous commission
-            </button>
-            <button type="button" className="gal-toggle" onClick={() => go(1)}>
-              Next commission →
-            </button>
             {!revealed ? (
               <button type="button" className="btn primary" onClick={() => setRevealed(true)}>
                 <Icon.Eye /> Reveal the artists <kbd>R</kbd>
               </button>
             ) : (
               <button type="button" className="btn primary" onClick={save} disabled={!total || saved || busy}>
-                <Icon.Check /> {saved ? 'Votes saved' : busy ? 'Saving…' : 'Save votes as human scores'}
+                <Icon.Check /> {saved ? 'Votes saved' : busy ? 'Saving…' : 'Save the votes'}
               </button>
             )}
             <a className="btn" href={href(pathOf('gallery', runId), { test: testId, brief: caseId })}>
-              Back to the Gallery
+              Back
             </a>
           </div>
         </div>
         <p className="gal-hall-legend">
-          Each painting’s share of the votes is saved as a human score (rater “Blind vote”): it shows as the People’s choice and never changes the judged score. To change the score itself, rate the artistry in Blind Review.
+          Saved votes show as the People’s choice and never change the judged score. To change the score itself, rate the artistry in Blind Review.
         </p>
       </section>
     </div>

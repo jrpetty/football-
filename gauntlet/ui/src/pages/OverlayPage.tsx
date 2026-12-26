@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { api, subscribeRun } from '../api.ts';
+import { MOCK, api, subscribeRun } from '../api.ts';
 import { useRoute } from '../router.tsx';
 import { BrandMark } from '../components/Brand.tsx';
 import { cx } from '../components/ui.tsx';
@@ -77,7 +77,7 @@ function demoState(step: number): OverlayData {
   const cur = DEMO_TESTS[Math.floor(step / perTest) % DEMO_TESTS.length]!;
   return {
     runId: 'demo',
-    runName: 'Demo run — set up your scene',
+    runName: 'Demo run: set up your scene',
     status: 'running',
     scoreKind: 'average',
     standings,
@@ -175,15 +175,16 @@ function useOverlayData(runId: string, demo: boolean): { data: OverlayData | nul
 // ───────────────────────────── Views ─────────────────────────────
 
 function fmtScore(v: number | null): string {
-  return v === null ? '—' : v >= 99.95 ? '100' : v.toFixed(1);
+  return v === null ? '–' : v >= 99.95 ? '100' : v.toFixed(1);
 }
 
-function Brand({ live }: { live: boolean }) {
+function Brand({ live, demo }: { live: boolean; demo: boolean }) {
   return (
     <div className="ov-brand">
       <BrandMark className="ov-mark" />
       <span className="ov-word">Gauntlet</span>
       {live && <span className="ov-live">Live</span>}
+      {(MOCK || demo) && <span className="ov-demo">Demo data</span>}
     </div>
   );
 }
@@ -194,7 +195,7 @@ function Scoreboard({ d, flash }: { d: OverlayData; flash: string | null }) {
   return (
     <div className="ov-panel ov-scoreboard">
       <div className="ov-head">
-        <Brand live={d.status === 'running'} />
+        <Brand live={d.status === 'running'} demo={d.runId === 'demo'} />
         <span className="ov-sub">{d.scoreKind === 'index' ? d.scoreName ?? 'Gauntlet Index' : 'Average score so far'}</span>
       </div>
       <ol className="ov-rows">
@@ -213,7 +214,7 @@ function Scoreboard({ d, flash }: { d: OverlayData; flash: string | null }) {
       <div className="ov-foot">
         <span className="ov-run">{d.runName}</span>
         <span className="tnum">
-          {d.progress.completed}/{d.progress.total} cases
+          {d.progress.completed} of {d.progress.total} answers
         </span>
       </div>
     </div>
@@ -226,7 +227,7 @@ function Ticker({ d, flash }: { d: OverlayData; flash: string | null }) {
   return (
     <div className="ov-panel ov-ticker">
       <div className="ov-ticker-label">
-        <Brand live={d.status === 'running'} />
+        <Brand live={d.status === 'running'} demo={d.runId === 'demo'} />
         <span>Latest results</span>
       </div>
       <div className="ov-ticker-track">
@@ -255,7 +256,10 @@ function LowerThird({ d }: { d: OverlayData }) {
     const top = d.standings[0];
     return (
       <div className="ov-panel ov-lower">
-        <div className="ov-eyebrow">{d.status === 'running' ? 'Up next' : 'Final result'}</div>
+        <div className="ov-eyebrow">
+          {d.status === 'running' ? 'Up next' : 'Final result'}
+          {(MOCK || d.runId === 'demo') && <span className="ov-demo">Demo data</span>}
+        </div>
         <div className="ov-title">{d.runName}</div>
         {top && top.score !== null && (
           <div className="ov-vs">
@@ -272,7 +276,10 @@ function LowerThird({ d }: { d: OverlayData }) {
   const cs = now.contestants.slice(0, 4);
   return (
     <div className="ov-panel ov-lower" key={now.testId}>
-      <div className="ov-eyebrow">Now testing</div>
+      <div className="ov-eyebrow">
+        Now testing
+        {(MOCK || d.runId === 'demo') && <span className="ov-demo">Demo data</span>}
+      </div>
       <div className="ov-title">{now.testName}</div>
       {now.hook && <div className="ov-hook">{now.hook}</div>}
       <div className="ov-vs">
@@ -295,7 +302,7 @@ function TestBoard({ d }: { d: OverlayData }) {
   return (
     <div className="ov-panel ov-board">
       <div className="ov-head">
-        <Brand live={d.status === 'running'} />
+        <Brand live={d.status === 'running'} demo={d.runId === 'demo'} />
         <span className="ov-sub">Test by test</span>
       </div>
       <ol className="ov-rows">

@@ -6,14 +6,16 @@
  * Keys: → / Space next · ← back · Home / End · F full screen · A auto · ? help · Esc exit.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MOCK } from '../api.ts';
 import { useAsync, useHotkeys, useInterval, usePrefersReducedMotion } from '../hooks.ts';
 import { navigate, setQuery, useRoute } from '../router.tsx';
 import { cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { BrandMark } from '../components/Brand.tsx';
-import { nameOf, resultHeadline, roundVerdict } from '../../../src/versus/words.ts';
+import { inkOn } from '../components/clarity/plain.ts';
+import { nameOf, resultHeadline, resultSub, roundVerdict } from '../../../src/versus/words.ts';
 import { versusApi, type VersusData } from './client.ts';
-import { DecisiveMoment, FaceOff, FacingBars, RoundHead, RoundStrip, Scoreboard, TaleOfTape, WinnerBadge, useCorners, type Corners } from './parts.tsx';
+import { CompareTable, DecisiveMoment, FaceOff, FacingBars, RoundStrip, statRows, tapeRows, useCorners, type Corners } from './parts.tsx';
 import './versus.css';
 
 const W = 1920;
@@ -42,15 +44,10 @@ function scoreAfter(d: VersusData, i: number): { a: number; b: number } {
 // ───────────────────────────── Slides ─────────────────────────────
 
 function IntroSlide({ d, colors }: { d: VersusData; colors: Corners }) {
-  const n = d.rounds.length;
   return (
     <div className="vxd-intro">
-      <div className="p-eyebrow">Head to head{d.scope.kind === 'run' ? ` · ${d.scope.runName}` : ''}</div>
-      <FaceOff d={d} colors={colors} />
-      <TaleOfTape d={d} colors={colors} />
-      <div className="vxd-rule">
-        <b>{n}</b> {n === 1 ? 'round' : 'rounds'}: one per test both models took. Most rounds wins.
-      </div>
+      <FaceOff d={d} colors={colors} score={false} />
+      <CompareTable rows={tapeRows(d)} label="The two models side by side" />
     </div>
   );
 }
@@ -70,25 +67,12 @@ function RunningScore({ d, colors, i }: { d: VersusData; colors: Corners; i: num
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i, reduced]);
-  const w = d.rounds[i]!.winner;
-  const bumped = shown.a === after.a && shown.b === after.b && w !== 'tie';
   return (
-    <div className="vxd-running" aria-label={`Score so far: ${nameOf(d.a)} ${after.a}, ${nameOf(d.b)} ${after.b}`}>
-      <span className="vxd-running-k">Score so far</span>
-      <div className="vxd-running-row">
-        <span className="vxd-rn" style={{ color: colors.a }}>
-          {nameOf(d.a)}
-        </span>
-        <b className={cx('vxd-rv', bumped && w === 'a' && 'bump')} style={{ color: colors.a }}>
-          {shown.a}
-        </b>
-        <i>–</i>
-        <b className={cx('vxd-rv', bumped && w === 'b' && 'bump')} style={{ color: colors.b }}>
-          {shown.b}
-        </b>
-        <span className="vxd-rn" style={{ color: colors.b }}>
-          {nameOf(d.b)}
-        </span>
+    <div className="vxd-running" aria-label={`Rounds won so far: ${nameOf(d.a)} ${after.a}, ${nameOf(d.b)} ${after.b}`}>
+      <span className="vxd-running-k">Rounds won</span>
+      <div className="vxd-running-row tnum">
+        <b style={{ background: colors.a, color: inkOn(colors.a) }}>{shown.a}</b>
+        <b style={{ background: colors.b, color: inkOn(colors.b) }}>{shown.b}</b>
       </div>
       <RoundStrip d={d} colors={colors} upto={i} />
     </div>
@@ -100,19 +84,20 @@ function RoundSlide({ d, colors, i }: { d: VersusData; colors: Corners; i: numbe
   return (
     <div className="vxd-round">
       <div className="vxd-round-top">
-        <RoundHead round={r} index={i} total={d.rounds.length} />
+        <div className="p-head">
+          <h1 className="p-title">{r.testName}</h1>
+          <div className="p-sub">
+            <b>{roundVerdict(r, d)}</b>
+          </div>
+        </div>
         <RunningScore d={d} colors={colors} i={i} />
       </div>
       <div className="vxd-bars">
         <div className="vxd-bars-names">
-          <span style={{ color: colors.a }}>{nameOf(d.a)}</span>
-          <span className="vxd-out">score out of 100</span>
-          <span style={{ color: colors.b }}>{nameOf(d.b)}</span>
+          <span>{nameOf(d.a)}</span>
+          <span>{nameOf(d.b)}</span>
         </div>
         <FacingBars round={r} colors={colors} big />
-        <div className="vxd-verdict">
-          <WinnerBadge round={r} d={d} colors={colors} />
-        </div>
       </div>
       <DecisiveMoment round={r} d={d} colors={colors} compact />
     </div>
@@ -120,30 +105,41 @@ function RoundSlide({ d, colors, i }: { d: VersusData; colors: Corners; i: numbe
 }
 
 function FinalSlide({ d, colors }: { d: VersusData; colors: Corners }) {
+  const c = d.winner === 'tie' ? null : colors[d.winner];
   return (
     <div className="vxd-final">
-      <Scoreboard d={d} colors={colors} size="lg" />
-      <RoundStrip d={d} colors={colors} />
+      <div className={cx('vxd-win', !c && 'tie')} style={c ? { background: c, color: inkOn(c) } : undefined}>
+        <h1 className={cx(resultHeadline(d).length > 28 && 'long')}>{resultHeadline(d)}</h1>
+        <p>{resultSub(d)}</p>
+      </div>
+      <div className="vxd-final-t">
+        <div className="vxd-bars-names">
+          <span style={{ ['--c' as string]: colors.a }}>{nameOf(d.a)}</span>
+          <span style={{ ['--c' as string]: colors.b }}>{nameOf(d.b)}</span>
+        </div>
+        <CompareTable rows={statRows(d).slice(1)} label="The two models side by side" />
+      </div>
     </div>
   );
 }
 
 function captionFor(s: Slide, d: VersusData): { text: string; fine?: string } {
   if (s.kind === 'intro') {
+    const n = d.rounds.length;
     return {
-      text: 'Two AI models, the same tests, one round per test. The table shows what each one costs and how much text it can read at once.',
-      fine: 'Prices in US dollars per million tokens (a token is about ¾ of a word)',
+      text: `${n} ${n === 1 ? 'round' : 'rounds'}, one per test both models took. Most rounds wins.`,
+      fine: 'Prices in US dollars per million tokens (a token is about ¾ of a word) · bold = the better of the two',
     };
   }
   if (s.kind === 'round') {
     const r = d.rounds[s.i]!;
     return {
-      text: `${r.testName}: ${roundVerdict(r, d)}.${r.moment ? ' Below: one question where one model was right and the other wrong, with both answers.' : ''}`,
-      fine: `Scores out of 100 over the ${r.cases} ${r.cases === 1 ? 'question' : 'questions'} both answered · draw = less than ${d.tieMargin} points apart`,
+      text: r.moment ? 'Scores out of 100. Below: a question one got right and the other got wrong.' : 'Scores out of 100.',
+      fine: `Over the ${r.cases} ${r.cases === 1 ? 'question' : 'questions'} both answered · less than ${d.tieMargin} points apart is a draw · replies quoted from the recording, shortened`,
     };
   }
   return {
-    text: d.rounds.length ? `${resultHeadline(d).length > 32 ? 'The final result.' : `${resultHeadline(d)}.`} Most rounds won decides it; the table adds average score, cost, speed and value for money.` : 'These two models have no test in common yet.',
+    text: d.rounds.length ? 'Most rounds won decides it. Bold marks the better of the two.' : 'These two models have no test in common yet.',
     fine: 'Value = average score points per US dollar · costs are for running these tests once',
   };
 }
@@ -306,32 +302,28 @@ function DeckView(p: {
   const { d, slide, idx, total } = p;
   const colors = useCorners(d);
   const cap = captionFor(slide, d);
-  const section = slide.kind === 'intro' ? 'Face-off' : slide.kind === 'round' ? `Round ${slide.i + 1}` : 'Final result';
+  const section = slide.kind === 'intro' ? 'Head to head' : slide.kind === 'round' ? `Round ${slide.i + 1} of ${d.rounds.length}` : 'Final result';
   return (
     <div className={cx('deck vxd', !p.ctrl && 'hide-cursor')}>
       <div className="deck-stage" style={{ transform: `translate(-50%, -50%) scale(${p.scale})`, ['--vx-a' as string]: colors.a, ['--vx-b' as string]: colors.b }} data-slide={`versus-${slide.kind}`}>
-        <div className="deck-bg vxd-bg" aria-hidden="true">
-          <div className="glow a" />
-          <div className="glow b" />
-        </div>
+        {/* A versus B on every slide: the top edge is split between the two models' colours. */}
+        <i className="vxd-edge" aria-hidden="true" />
         <header className="d-top">
           <span className="d-brand">
             <BrandMark className="d-mark" />
-            <span className="d-word">GAUNTLET</span>
+            <span className="d-word">Gauntlet</span>
           </span>
           <span className="d-run">
             {nameOf(d.a)} vs {nameOf(d.b)}
           </span>
           <span className="d-spacer" />
+          {MOCK && <span className="d-demo">Demo data — not real results</span>}
           <span className="d-section">{section}</span>
           <span className="d-prog" aria-label={`Slide ${idx + 1} of ${total}`}>
             <span className="tnum">
               {idx + 1} / {total}
             </span>
-            <i>
-              <b style={{ width: `${((idx + 1) / total) * 100}%` }} />
-            </i>
-            {p.auto && <em>AUTO</em>}
+            {p.auto && <em>Auto</em>}
           </span>
         </header>
         <main className="d-body vxd-body" key={idx} data-dir={p.dir > 0 ? 'fwd' : 'back'} aria-live="polite">
@@ -339,11 +331,13 @@ function DeckView(p: {
           {slide.kind === 'round' && <RoundSlide d={d} colors={colors} i={slide.i} />}
           {slide.kind === 'final' && <FinalSlide d={d} colors={colors} />}
         </main>
-        <footer className="d-cap" key={`cap-${idx}`}>
-          <span className="d-cap-k">What you’re seeing</span>
+        <footer className="d-cap" aria-label="What you’re seeing" key={`cap-${idx}`}>
           <span className="d-cap-t">{cap.text}</span>
           {cap.fine && <span className="d-cap-f">{cap.fine}</span>}
         </footer>
+        <i className="d-line" aria-hidden="true">
+          <b style={{ width: `${((idx + 1) / total) * 100}%` }} />
+        </i>
       </div>
 
       <div className={cx('deck-ctrl', p.ctrl && 'visible')}>

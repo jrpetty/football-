@@ -4,7 +4,6 @@
  * overlay URLs. Everything is derived from stored results (GET /api/studio/:id).
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { CSSProperties } from 'react';
 import { api } from '../api.ts';
 import { useAsync } from '../hooks.ts';
 import { Link, navigate, pathOf, setQuery, useRoute } from '../router.tsx';
@@ -22,65 +21,44 @@ import '../styles/studio.css';
 
 type Tab = 'highlights' | 'script' | 'cards' | 'overlay';
 
-const HIGHLIGHT_COLORS: Record<HighlightType, string> = {
-  catastrophe: '#ef4444',
-  upset: '#f59e0b',
-  'close-race': '#22d3ee',
-  'clean-sweep': '#f2c14e',
-  'confident-wrong': '#ec4899',
-  'fastest-correct': '#22c55e',
-  'expensive-wrong': '#f97316',
-  'best-value': '#14b8a6',
-  inconsistent: '#a78bfa',
-  'big-win': '#94a3b8',
-};
-
-function HighlightCard({ h, rank, onCard }: { h: Highlight; rank: number; onCard: () => void }) {
+function HighlightRow({ h, rank, onCard }: { h: Highlight; rank: number; onCard: () => void }) {
   const replay = h.replayStep !== undefined;
+  const slide = h.link.includes('/present/');
   return (
-    <article className="hl-card" style={{ '--hl': HIGHLIGHT_COLORS[h.type] } as CSSProperties}>
-      <div className="hl-rank tnum" aria-label={`Rank ${rank}`}>
+    <li className="hl">
+      <span className="hl-rank tnum" title={`Drama ${h.drama} out of 100, which sets the order`}>
         {rank}
-      </div>
+      </span>
       <div className="hl-main">
-        <div className="hl-top">
-          <span className="hl-type">{HIGHLIGHT_LABELS[h.type]}</span>
-          <span className="hl-meta" title="How dramatic the moment is, 0–100 (used for ranking)">
-            <Icon.Zap /> drama {h.drama}/100
-          </span>
-          <span className="hl-meta" title="Suggested clip length">
-            <Icon.Clock /> ~{h.clipSec} s clip
-          </span>
-        </div>
         <h3 className="hl-title">{h.title}</h3>
         <p className="hl-why">{h.why}</p>
         <div className="hl-evidence" aria-label="The numbers behind this pick">
           {h.evidence.map((e) => (
-            <span key={e.label} className="hl-ev">
-              <b className="tnum">{e.display}</b>
-              <span>{e.label}</span>
+            <span key={e.label}>
+              <b className="tnum">{e.display}</b> {e.label}
             </span>
           ))}
         </div>
         <details className="hl-rule no-broadcast">
-          <summary>Why this was picked</summary>
-          <p>{h.rule}</p>
+          <summary>
+            {HIGHLIGHT_LABELS[h.type]}, about {h.clipSec} s of video
+          </summary>
+          <p>
+            {h.rule} Drama {h.drama} out of 100. In your edit notes: <code>{h.cue}</code>
+          </p>
         </details>
       </div>
       <div className="hl-actions no-broadcast">
-        <a className="btn sm primary" href={h.link}>
-          {replay ? <Icon.Play /> : h.link.includes('/present/') ? <Icon.Present /> : <Icon.Eye />}
-          {replay ? `Replay at step ${h.replayStep}` : h.link.includes('/present/') ? 'Open slide' : 'Open case'}
+        <a className="btn" href={h.link} title={replay ? `Replay from step ${h.replayStep}` : undefined}>
+          {replay ? <Icon.Play /> : slide ? <Icon.Present /> : <Icon.Eye />}
+          {replay ? 'Watch replay' : slide ? 'Open slide' : 'See answer'}
         </a>
-        <button type="button" className="btn sm" onClick={onCard}>
+        <button type="button" className="btn ghost" onClick={onCard}>
           <Icon.Image /> Make a card
         </button>
-        <div className="hl-cue">
-          <code title="Paste into your edit notes">{h.cue}</code>
-          <CopyButton text={h.cue} label="Copy cue" iconOnly />
-        </div>
+        <CopyButton text={h.cue} label="Copy cue" iconOnly />
       </div>
-    </article>
+    </li>
   );
 }
 
@@ -100,24 +78,23 @@ function HighlightsPanel({ s }: { s: StudioPayload }) {
     );
   }
   return (
-    <div className="stack loose">
+    <>
       <div className="hl-filters no-broadcast" role="group" aria-label="Filter highlights by type">
-        <button type="button" className={cx('hl-filter', filter === 'all' && 'on')} onClick={() => setFilter('all')}>
+        <button type="button" className={cx('toggle-chip', filter === 'all' && 'on')} onClick={() => setFilter('all')}>
           All <span className="tnum">{s.highlights.length}</span>
         </button>
         {[...counts.entries()].map(([t, n]) => (
-          <button key={t} type="button" className={cx('hl-filter', filter === t && 'on')} style={{ '--hl': HIGHLIGHT_COLORS[t] } as CSSProperties} onClick={() => setFilter(t)}>
-            <i />
+          <button key={t} type="button" className={cx('toggle-chip', filter === t && 'on')} onClick={() => setFilter(t)}>
             {HIGHLIGHT_LABELS[t]} <span className="tnum">{n}</span>
           </button>
         ))}
       </div>
-      <div className="hl-list">
+      <ol className="card hl-list">
         {list.map((h) => (
-          <HighlightCard key={h.id} h={h} rank={s.highlights.indexOf(h) + 1} onCard={() => setQuery({ tab: 'cards', h: h.id })} />
+          <HighlightRow key={h.id} h={h} rank={s.highlights.indexOf(h) + 1} onCard={() => setQuery({ tab: 'cards', h: h.id })} />
         ))}
-      </div>
-    </div>
+      </ol>
+    </>
   );
 }
 
@@ -146,7 +123,7 @@ function StudioPicker() {
             </Link>
           }
         >
-          The Studio turns a finished run into highlights, a narration script, thumbnails and live overlays. Run a test, then come back here.
+          The Studio turns a finished run into the best moments, a script, thumbnails and live overlays.
         </Empty>
       </div>
     </div>
@@ -186,20 +163,12 @@ function Studio({ runId }: { runId: string }) {
   return (
     <div className="page studio">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Clapper style={{ width: 14, height: 14 }} /> Studio <Icon.ChevronRight data-dev style={{ width: 12, height: 12 }} />
-            <Link to={pathOf('runs', s.runId)} className="mono" data-dev>
-              {s.runId}
-            </Link>
-          </span>
-        }
         title={
           <span className="row wrap" style={{ gap: 14 }}>
-            {s.runName} <RunStatusBadge status={s.status} lg />
+            {s.runName} {s.status !== 'completed' && <RunStatusBadge status={s.status} lg />}
           </span>
         }
-        sub="Everything you need to make the video, generated from this run’s results: the moments worth showing, a script to read, thumbnails, Shorts cards and live overlays."
+        sub="The best moments, a script, thumbnails and live overlays, made from your results."
         actions={
           <>
             {others.length > 1 && (
@@ -212,7 +181,7 @@ function Studio({ runId }: { runId: string }) {
               </select>
             )}
             <Link to={pathOf('present', s.runId)} className="btn">
-              <Icon.Present /> Presenter
+              <Icon.Present /> Present
             </Link>
           </>
         }
@@ -221,10 +190,10 @@ function Studio({ runId }: { runId: string }) {
         value={tab}
         onChange={(t) => setQuery({ tab: t, h: null })}
         tabs={[
-          { id: 'highlights', label: 'Highlights', count: s.highlights.length },
-          { id: 'script', label: 'Video script' },
-          { id: 'cards', label: 'Thumbnails & Shorts' },
-          { id: 'overlay', label: 'OBS overlays' },
+          { id: 'highlights', label: 'Best moments', count: s.highlights.length },
+          { id: 'script', label: 'Script' },
+          { id: 'cards', label: 'Thumbnails and Shorts' },
+          { id: 'overlay', label: 'Live overlays' },
         ]}
       />
       <div className="studio-body">

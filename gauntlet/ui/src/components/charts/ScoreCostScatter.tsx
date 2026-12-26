@@ -281,10 +281,10 @@ export function ScoreCostScatter({
             ))}
           </g>
           <text className="axis-title" x={margin.left - 8 * s} y={margin.top - 16 * s} style={{ fontSize: tickSize }}>
-            {scoreName.toUpperCase()}
+            {scoreName}
           </text>
           <text className="axis-title" x={margin.left + plotW / 2} y={height - 8 * s} textAnchor="middle" style={{ fontSize: tickSize }}>
-            {width < 560 ? 'SPEND (USD, LOG) →' : `${costLabel.toUpperCase()} (USD, LOG SCALE) →`}
+            {width < 560 ? 'Spend (log scale) →' : `${costLabel} (log scale) →`}
           </text>
           <text className="better-hint" x={margin.left + 10 * s} y={margin.top + 16 * s} style={{ fontSize: tickSize }}>
             ↖ cheaper &amp; stronger

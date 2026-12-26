@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { BrandMark } from '../Brand.tsx';
 import { cx } from '../ui.tsx';
+import { MOCK } from '../../api.ts';
 import { fmtCost } from '../../format.ts';
 import type { OverlayData, RunEvent } from '../../types.ts';
 import { CommentaryCrawl } from './CommentaryFeed.tsx';
@@ -18,6 +19,7 @@ import '../../styles/live-watch.css';
 
 interface BandData {
   live: boolean;
+  demo?: boolean;
   runName: string;
   leader: { label: string; color: string; score: number } | null;
   completed: number;
@@ -41,6 +43,7 @@ function Band({ d }: { d: BandData }) {
           <BrandMark className="ov-mark" />
           <span className="ov-word">Gauntlet</span>
           {d.live && <span className="ov-live">Live</span>}
+          {(MOCK || d.demo) && <span className="ov-demo">Demo data</span>}
         </div>
         <div className="ovl-leader" style={{ '--c': d.leader?.color ?? 'transparent' } as CSSProperties}>
           <span className="ovl-k">
@@ -53,7 +56,7 @@ function Band({ d }: { d: BandData }) {
               <span className="ovl-name">{d.leader.label}</span>
               <span className="ovl-score tnum">
                 {Math.round(d.leader.score)}
-                <small>avg</small>
+                <small>average</small>
               </span>
             </>
           ) : (
@@ -137,6 +140,7 @@ export function LiveOverlay({ data, demo }: { data: OverlayData | null; demo: bo
       <Band
         d={{
           live: data.status === 'running',
+          demo: true,
           runName: data.runName,
           leader: top && top.score !== null ? { label: top.label, color: top.color, score: top.score } : null,
           completed: data.progress.completed,

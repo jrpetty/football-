@@ -1,19 +1,18 @@
 /**
  * Head to Head building blocks, shared by the page (/versus) and the Presenter
- * deck (/present/versus): the fighter badge, the face-off with its tale of the
- * tape, facing score bars, round cards, the decisive moment and the scoreboard.
+ * deck (/present/versus): the two-colour face-off, facing score bars, round
+ * rows, the question that split the two models and the side-by-side facts.
  * Everything shown comes from GET /api/versus; missing data says "not recorded".
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
-import { CategoryGlyph } from '../components/viz/CategoryGlyph.tsx';
-import { TrophySvg } from '../components/viz/TrophySvg.tsx';
 import { fmtCost, fmtMs } from '../format.ts';
 import { perM } from '../../../src/media/common.ts';
 import { useCountUp } from '../hooks.ts';
-import { cornerColors, inkOn } from '../../../src/versus/colors.ts';
-import { contextWords, momentLine, nameOf, resultHeadline, resultSub, roundVerdict } from '../../../src/versus/words.ts';
+import { inkOn } from '../components/clarity/plain.ts';
+import { cornerColors } from '../../../src/versus/colors.ts';
+import { contextWords, momentLine, nameOf, roundVerdict } from '../../../src/versus/words.ts';
 import type { VersusAnswer, VersusData, VersusFighter, VersusRound, VersusTotals } from './client.ts';
 
 export type Side = 'a' | 'b';
@@ -26,42 +25,12 @@ export function useCorners(d: VersusData): Corners {
   return cornerColors(d.a.color, d.b.color);
 }
 
-/** Up to two initials for the badge plate: "Nova 3 Pro" → "N3", "GPT-5.6 Sol" → "GS". */
-export function monogram(f: VersusFighter): string {
-  if (f.baseline) return '?';
-  const words = nameOf(f)
-    .replace(/[()[\]]/g, ' ')
-    .split(/[\s-]+/)
-    .filter(Boolean);
-  const pick = words.slice(0, 2).map((w) => w[0]!.toUpperCase());
-  return pick.join('') || '·';
-}
-
 /** Counts up from 0 when it appears (the final value at once under reduced motion). */
 export function CountUp({ value, ms = 900, delay = 0 }: { value: number; ms?: number; delay?: number }) {
   return <>{Math.round(useCountUp(value, ms, delay))}</>;
 }
 
 const sideVars = (color: string): CSSProperties => ({ ['--c' as string]: color, ['--ink' as string]: inkOn(color) });
-
-// ───────────────────────────── Fighter badge ─────────────────────────────
-
-export function FighterBadge({ f, color, side, state, size = 'md' }: { f: VersusFighter; color: string; side: Side; state?: 'won' | 'lost' | 'draw'; size?: 'sm' | 'md' | 'lg' }) {
-  return (
-    <div className={cx('vx-badge', `vx-${side}`, `vx-${size}`, state && `is-${state}`)} style={sideVars(color)}>
-      <div className="vx-plate" aria-hidden="true">
-        <span>{monogram(f)}</span>
-        {state === 'won' && <TrophySvg className="vx-plate-trophy" />}
-      </div>
-      <div className="vx-id">
-        <div className="vx-name" title={nameOf(f)}>
-          {nameOf(f)}
-        </div>
-        <div className="vx-vendor">{f.baseline ? 'Reference player: answers at random' : f.manual ? `${f.vendor || 'Chatbot'} · pasted by hand` : f.vendor || 'Vendor not recorded'}</div>
-      </div>
-    </div>
-  );
-}
 
 // ───────────────────────────── Face-off + tale of the tape ─────────────────────────────
 
@@ -71,37 +40,35 @@ function priceText(f: VersusFighter, which: 'inputPerM' | 'outputPerM'): string 
   return f.pricing ? perM(f.pricing[which]) : 'not recorded';
 }
 
-export function TaleOfTape({ d, colors }: { d: VersusData; colors: Corners }) {
-  const rows: Array<{ label: string; hint: string; a: string; b: string; better?: Side | null }> = [
-    { label: 'Made by', hint: 'the company behind the model', a: d.a.baseline ? 'Gauntlet' : d.a.vendor || 'not recorded', b: d.b.baseline ? 'Gauntlet' : d.b.vendor || 'not recorded' },
-    { label: 'Price to read', hint: 'US dollars per million tokens sent in', a: priceText(d.a, 'inputPerM'), b: priceText(d.b, 'inputPerM'), better: cheaper(d.a.pricing?.inputPerM, d.b.pricing?.inputPerM) },
-    { label: 'Price to write', hint: 'US dollars per million tokens written', a: priceText(d.a, 'outputPerM'), b: priceText(d.b, 'outputPerM'), better: cheaper(d.a.pricing?.outputPerM, d.b.pricing?.outputPerM) },
+/** What each model is: price and memory (the facts known before any test). */
+export function tapeRows(d: VersusData): StatRow[] {
+  return [
+    { label: 'Price to read', hint: 'dollars per million tokens in', a: priceText(d.a, 'inputPerM'), b: priceText(d.b, 'inputPerM'), better: cheaper(d.a.pricing?.inputPerM, d.b.pricing?.inputPerM) },
+    { label: 'Price to write', hint: 'dollars per million tokens out', a: priceText(d.a, 'outputPerM'), b: priceText(d.b, 'outputPerM'), better: cheaper(d.a.pricing?.outputPerM, d.b.pricing?.outputPerM) },
     { label: 'Memory', hint: 'the most text it can read at once', a: contextWords(d.a.contextWindow), b: contextWords(d.b.contextWindow), better: bigger(d.a.contextWindow, d.b.contextWindow) },
   ];
+}
+
+/** Facts side by side: A's value, what it is, B's value. The better of the two is in bold. */
+export function CompareTable({ rows, label }: { rows: StatRow[]; label: string }) {
   return (
-    <div className="vx-tape" aria-label="Tale of the tape">
-      <div className="vx-tape-h">
-        <span style={{ color: colors.a }}>{nameOf(d.a)}</span>
-        <b>Tale of the tape</b>
-        <span style={{ color: colors.b }}>{nameOf(d.b)}</span>
-      </div>
-      {rows.map((r, i) => (
-        <div key={r.label} className="vx-tape-row" style={{ ['--i' as string]: i }}>
-          <span className={cx('vx-tape-v', 'l', r.better === 'a' && 'best', /not recorded/.test(r.a) && 'nr')} title={r.a}>
+    <div className="vx-cmp" aria-label={label}>
+      {rows.map((r) => (
+        <div key={r.label} className="vx-cmp-row">
+          <span className={cx('vx-cmp-v l', r.better === 'a' && 'best', r.a === 'not recorded' && 'nr')}>
             {r.a}
+            {r.better === 'a' && <span className="sr-only"> (better)</span>}
           </span>
-          <span className="vx-tape-k">
+          <span className="vx-cmp-k">
             {r.label}
             <small>{r.hint}</small>
           </span>
-          <span className={cx('vx-tape-v', 'r', r.better === 'b' && 'best', /not recorded/.test(r.b) && 'nr')} title={r.b}>
+          <span className={cx('vx-cmp-v r', r.better === 'b' && 'best', r.b === 'not recorded' && 'nr')}>
             {r.b}
+            {r.better === 'b' && <span className="sr-only"> (better)</span>}
           </span>
         </div>
       ))}
-      <div className="vx-tape-note">
-        <span aria-hidden="true">★</span> = the better of the two (cheaper, or reads more)
-      </div>
     </div>
   );
 }
@@ -115,18 +82,29 @@ function bigger(a: number | null, b: number | null): Side | null {
   return a > b ? 'a' : 'b';
 }
 
-export function FaceOff({ d, colors, size = 'lg' }: { d: VersusData; colors: Corners; size?: 'md' | 'lg' }) {
+/** Two halves of solid colour, one per model, with the rounds each one has won. */
+export function FaceOff({ d, colors, score = true }: { d: VersusData; colors: Corners; score?: boolean }) {
+  const half = (side: Side) => {
+    const f = d[side];
+    return (
+      <div className={cx('vx-half', `vx-${side}`, score && d.winner !== 'tie' && d.winner !== side && 'is-lost')} style={sideVars(colors[side])}>
+        <div className="vx-id">
+          <div className="vx-name">{nameOf(f)}</div>
+          <div className="vx-vendor">{f.baseline ? 'Answers at random' : f.manual ? `${f.vendor || 'Chatbot'}, pasted by hand` : f.vendor || 'Vendor not recorded'}</div>
+        </div>
+        {score && (
+          <div className="vx-won" aria-label={`${d.totals[side].roundsWon} rounds won`}>
+            <CountUp value={d.totals[side].roundsWon} ms={900} />
+          </div>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="vx-face">
-      <div className="vx-face-side vx-a" style={sideVars(colors.a)}>
-        <FighterBadge f={d.a} color={colors.a} side="a" size={size} />
-      </div>
-      <div className="vx-vs" aria-label="versus">
-        <span>VS</span>
-      </div>
-      <div className="vx-face-side vx-b" style={sideVars(colors.b)}>
-        <FighterBadge f={d.b} color={colors.b} side="b" size={size} />
-      </div>
+      {half('a')}
+      <span className="vx-vs">vs</span>
+      {half('b')}
     </div>
   );
 }
@@ -156,24 +134,6 @@ export function FacingBars({ round, colors, big }: { round: VersusRound; colors:
   );
 }
 
-// ───────────────────────────── Winner badge ─────────────────────────────
-
-export function WinnerBadge({ round, d, colors }: { round: VersusRound; d: VersusData; colors: Corners }) {
-  if (round.winner === 'tie') {
-    return (
-      <span className="vx-winner tie">
-        <Icon.Target /> {roundVerdict(round, d)}
-      </span>
-    );
-  }
-  const c = colors[round.winner];
-  return (
-    <span className="vx-winner" style={sideVars(c)}>
-      <TrophySvg className="vx-winner-ico" /> {roundVerdict(round, d)}
-    </span>
-  );
-}
-
 // ───────────────────────────── Decisive moment ─────────────────────────────
 
 /** The end of a quote (where the answer is), on one flowing line, for tight layouts. */
@@ -187,81 +147,45 @@ function tail(text: string, max: number): { text: string; cut: boolean } {
 
 function AnswerBox({ who, ans, right, color, compact }: { who: string; ans: VersusAnswer; right: boolean; color: string; compact?: boolean }) {
   // Keep the end of the reply (where the answer is); a line clamp would cut the answer off instead.
-  const q = tail(ans.quote, compact ? 150 : 200);
+  const q = tail(ans.quote, compact ? 130 : 200);
   return (
     <div className={cx('vx-ans', right ? 'right' : 'wrong')} style={sideVars(color)}>
-      <div className="vx-ans-h">
-        <span className="vx-ans-who">
-          <i aria-hidden="true" />
-          {who}
-        </span>
-        <span className="vx-ans-v">
-          {right ? <Icon.Check /> : <Icon.X />}
-          {right ? 'Right' : 'Wrong'}
-        </span>
+      <span className="vx-mark" role="img" aria-label={right ? 'Right' : 'Wrong'}>
+        {right ? <Icon.Check /> : <Icon.X />}
+      </span>
+      <div>
+        <div className="vx-ans-who">{who}</div>
+        {ans.extracted && <div className="vx-ans-final">{ans.extracted}</div>}
+        {ans.quote ? (
+          <p className="vx-ans-q">
+            “{(ans.truncated || q.cut) && '…'}
+            {q.text}”
+          </p>
+        ) : (
+          <p className="vx-ans-q">Reply not recorded</p>
+        )}
       </div>
-      {ans.extracted && (
-        <div className="vx-ans-final">
-          <span>Final answer</span>
-          <b>{ans.extracted}</b>
-        </div>
-      )}
-      {ans.quote ? (
-        <blockquote className="vx-ans-q">
-          {(ans.truncated || q.cut) && <span className="vx-ell">…</span>}
-          {q.text}
-        </blockquote>
-      ) : (
-        <p className="vx-ans-q nr">Reply not recorded</p>
-      )}
     </div>
   );
 }
 
 export function DecisiveMoment({ round, d, colors, compact }: { round: VersusRound; d: VersusData; colors: Corners; compact?: boolean }) {
   const m = round.moment;
-  if (!m) {
-    return (
-      <div className="vx-moment none">
-        <Icon.Info />
-        <span>No single question split them: on every question they both answered, they were both right, both wrong, or earned partial credit.</span>
-      </div>
-    );
-  }
+  if (!m) return <p className="vx-moment none">No single question split them: they were both right, both wrong, or earned partial credit on every one.</p>;
   return (
     <div className={cx('vx-moment', compact && 'compact')}>
-      <div className="vx-moment-h">
-        <span className="vx-moment-k">
-          <Icon.Zap /> Decisive moment
-        </span>
-        <span className="vx-moment-line">{momentLine(round, d)}</span>
+      <div className="vx-moment-q" title={momentLine(round, d) ?? undefined}>
+        <span className="k">The question that split them</span>
+        {m.question && <p>{m.question}</p>}
+        {m.expected && (
+          <p className="vx-key">
+            Correct answer: <b>{m.expected}</b>
+          </p>
+        )}
       </div>
-      {(m.question || m.expected) && (
-        <div className="vx-moment-q">
-          {m.question && (
-            <p>
-              <span>Asked</span> {m.question}
-            </p>
-          )}
-          {m.expected && (
-            <p className="vx-key">
-              <span>Correct answer</span> <b>{m.expected}</b>
-            </p>
-          )}
-        </div>
-      )}
       <div className="vx-moment-cols">
         <AnswerBox who={nameOf(d.a)} ans={m.a} right={m.right === 'a'} color={colors.a} compact={compact} />
         <AnswerBox who={nameOf(d.b)} ans={m.b} right={m.right === 'b'} color={colors.b} compact={compact} />
-      </div>
-      <div className="vx-legend" aria-label="Colour key">
-        <span className="ok">
-          <i /> green = got it right
-        </span>
-        <span className="bad">
-          <i /> red = got it wrong
-        </span>
-        <span>Answers quoted from the recorded replies{m.a.truncated || m.b.truncated || m.a.quote.length > 150 || m.b.quote.length > 150 ? ', shortened (…)' : ''}</span>
       </div>
     </div>
   );
@@ -269,44 +193,25 @@ export function DecisiveMoment({ round, d, colors, compact }: { round: VersusRou
 
 // ───────────────────────────── Round card ─────────────────────────────
 
-export function RoundHead({ round, index, total }: { round: VersusRound; index: number; total: number }) {
+/** One round as a line that opens: the score bars, and inside them the question that split the two models. */
+export function RoundRow({ round, index, d, colors, open }: { round: VersusRound; index: number; d: VersusData; colors: Corners; open?: boolean }) {
   return (
-    <div className="vx-round-h">
-      <span className="vx-cat" style={{ ['--cc' as string]: round.categoryColor }}>
-        <CategoryGlyph category={round.category} />
-      </span>
-      <div className="vx-round-t">
-        <div className="vx-round-k">
-          Round {index + 1} of {total} · {round.categoryName}
-        </div>
-        <h3 className="vx-round-name">{round.testName}</h3>
-        {round.hook && <div className="vx-round-hook">{round.hook}</div>}
-      </div>
-    </div>
-  );
-}
-
-export function RoundCard({ round, index, d, colors }: { round: VersusRound; index: number; d: VersusData; colors: Corners }) {
-  return (
-    <article className={cx('vx-round', `won-${round.winner}`)} style={{ ['--i' as string]: index } as CSSProperties}>
-      <div className="vx-round-top">
-        <RoundHead round={round} index={index} total={d.rounds.length} />
-        <WinnerBadge round={round} d={d} colors={colors} />
-      </div>
-      <FacingBars round={round} colors={colors} />
-      <div className="vx-round-meta">
-        <span>
-          {round.cases} {round.cases === 1 ? 'question' : 'questions'} both answered
+    <details className="vx-round" open={open}>
+      <summary>
+        <span className="vx-round-name">
+          <span className="tnum">{index + 1}</span> {round.testName}
         </span>
-        <span>
-          Cost {costText(round.a.costUsd, d.a)} vs {costText(round.b.costUsd, d.b)}
-        </span>
-        <span>
-          Time {fmtMs(round.a.timeMs)} vs {fmtMs(round.b.timeMs)}
-        </span>
+        <FacingBars round={round} colors={colors} />
+        <span className="vx-round-verdict">{roundVerdict(round, d)}</span>
+        <Icon.ChevronDown className="vx-chev" />
+      </summary>
+      <div className="vx-round-body">
+        <DecisiveMoment round={round} d={d} colors={colors} compact />
+        <p className="vx-round-meta tnum">
+          {round.categoryName} · {round.cases} {round.cases === 1 ? 'question' : 'questions'} both answered · cost {costText(round.a.costUsd, d.a)} vs {costText(round.b.costUsd, d.b)} · time {fmtMs(round.a.timeMs)} vs {fmtMs(round.b.timeMs)}
+        </p>
       </div>
-      <DecisiveMoment round={round} d={d} colors={colors} compact />
-    </article>
+    </details>
   );
 }
 
@@ -317,7 +222,7 @@ export function costText(usd: number, f: VersusFighter): string {
 
 // ───────────────────────────── Scoreboard ─────────────────────────────
 
-interface StatRow {
+export interface StatRow {
   label: string;
   hint: string;
   a: ReactNode;
@@ -344,47 +249,6 @@ export function statRows(d: VersusData): StatRow[] {
     { label: 'Writing speed', hint: 'tokens written per second', a: ta.tokensPerSec === null ? 'not recorded' : Math.round(ta.tokensPerSec), b: tb.tokensPerSec === null ? 'not recorded' : Math.round(tb.tokensPerSec), better: cmp(ta.tokensPerSec, tb.tokensPerSec, true) },
     { label: 'Value', hint: 'score points per dollar', a: ta.value === null ? 'not recorded' : Math.round(ta.value).toLocaleString('en-US'), b: tb.value === null ? 'not recorded' : Math.round(tb.value).toLocaleString('en-US'), better: cmp(ta.value, tb.value, true) },
   ];
-}
-
-export function Scoreboard({ d, colors, size = 'md' }: { d: VersusData; colors: Corners; size?: 'md' | 'lg' }) {
-  const win = d.winner;
-  return (
-    <div className={cx('vx-board', `vx-${size}`, `won-${win}`)} style={{ ['--vx-a' as string]: colors.a, ['--vx-b' as string]: colors.b }}>
-      <div className="vx-board-top">
-        <FighterBadge f={d.a} color={colors.a} side="a" size={size === 'lg' ? 'md' : 'sm'} state={win === 'tie' ? 'draw' : win === 'a' ? 'won' : 'lost'} />
-        <div className="vx-board-score" aria-label={`Rounds won: ${d.totals.a.roundsWon} to ${d.totals.b.roundsWon}`}>
-          <span style={{ color: colors.a }} className={cx(win === 'b' && 'lose')}>
-            <CountUp value={d.totals.a.roundsWon} ms={1200} delay={300} />
-          </span>
-          <i>–</i>
-          <span style={{ color: colors.b }} className={cx(win === 'a' && 'lose')}>
-            <CountUp value={d.totals.b.roundsWon} ms={1200} delay={300} />
-          </span>
-        </div>
-        <FighterBadge f={d.b} color={colors.b} side="b" size={size === 'lg' ? 'md' : 'sm'} state={win === 'tie' ? 'draw' : win === 'b' ? 'won' : 'lost'} />
-      </div>
-      <div className="vx-board-head">
-        {win !== 'tie' && <TrophySvg className="vx-board-trophy" />}
-        <h2 className={cx(resultHeadline(d).length > 32 && 'long')}>{resultHeadline(d)}</h2>
-        <p>{resultSub(d)}</p>
-      </div>
-      <div className="vx-stats">
-        {statRows(d).map((r, i) => (
-          <div key={r.label} className="vx-stat" style={{ ['--i' as string]: i }}>
-            <span className={cx('vx-stat-v l', r.better === 'a' && 'best', r.a === 'not recorded' && 'nr')}>{r.a}</span>
-            <span className="vx-stat-k">
-              {r.label}
-              <small>{r.hint}</small>
-            </span>
-            <span className={cx('vx-stat-v r', r.better === 'b' && 'best', r.b === 'not recorded' && 'nr')}>{r.b}</span>
-          </div>
-        ))}
-        <div className="vx-tape-note">
-          <span aria-hidden="true">★</span> = the better of the two on that line
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** A strip of small dots, one per round, coloured by who won it. */

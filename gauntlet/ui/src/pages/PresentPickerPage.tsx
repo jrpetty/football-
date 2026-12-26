@@ -3,18 +3,58 @@ import { useMemo } from 'react';
 import { api } from '../api.ts';
 import { useAsync } from '../hooks.ts';
 import { Link, pathOf } from '../router.tsx';
-import { Empty, ErrorState, ModelChip, PageHead, RunStatusBadge, SkeletonRows } from '../components/ui.tsx';
+import { Empty, ErrorState, PageHead, RunStatusBadge, SkeletonRows } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { fmtCost, fmtDate, fmtInt, pluralize } from '../format.ts';
 import type { RunListItem } from '../types.ts';
 
 const SLIDES: Array<[string, string]> = [
-  ['Title card', 'Run name, date, line-up of contenders and the fingerprint'],
-  ['How scoring works', '0–100 scores, the Gauntlet Index, and what the uncertainty brackets mean'],
-  ['Every test, twice', 'An explainer (the challenge, how it’s scored, an example) then an animated result race'],
-  ['Final standings', 'Revealed last to first, one row per key press — or automatically with A'],
-  ['Score vs cost · Medal table · Credits', 'Value for money, test-by-test medals, and the methodology fingerprint'],
+  ['Title', 'the date and the line-up'],
+  ['How scoring works', 'the rules in four short points'],
+  ['Every test, twice', 'what it asks, then the results'],
+  ['Standings', 'the overall race after each test'],
+  ['The countdown', 'last place to first, one per key press'],
+  ['The verdict', 'final table, categories, score against cost, medals, credits'],
 ];
+
+const KEYS: Array<[string[], string]> = [
+  [['→', 'Space'], 'Next slide or reveal'],
+  [['←'], 'Back'],
+  [['Home', 'End'], 'First or last slide'],
+  [['A'], 'Auto-play'],
+  [['S'], 'Sound effects'],
+  [['F'], 'Full screen'],
+  [['?'], 'All shortcuts'],
+  [['Esc'], 'Leave'],
+];
+
+function RunRow({ r, first }: { r: RunListItem; first?: boolean }) {
+  return (
+    <Link to={pathOf('present', r.id)} className="pick-item" aria-label={`Present ${r.name}`}>
+      <div className="pick-main">
+        <div className="pick-name">
+          {r.name || r.id}
+          {r.status !== 'completed' && <RunStatusBadge status={r.status} />}
+        </div>
+        <div className="pick-meta tnum">
+          {fmtDate(r.createdAt)} · {pluralize(r.testCount, 'test')} · {fmtCost(r.costUsd)}
+          {r.completedJobs < r.totalJobs && ` · ${fmtInt(r.completedJobs)} of ${fmtInt(r.totalJobs)} answers in`}
+        </div>
+        <div className="pick-models">
+          {r.contestants.map((c) => (
+            <span key={c.id} style={{ ['--c' as string]: c.color }}>
+              <i aria-hidden="true" />
+              {c.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <span className={first ? 'btn primary' : 'btn'}>
+        <Icon.Present /> Present
+      </span>
+    </Link>
+  );
+}
 
 export default function PresentPickerPage() {
   const runs = useAsync<RunListItem[]>(() => api.runs(), []);
@@ -26,122 +66,83 @@ export default function PresentPickerPage() {
         .sort((a, b) => Number(b.status === 'completed') - Number(a.status === 'completed') || b.createdAt.localeCompare(a.createdAt)),
     [runs.data],
   );
+  const [latest, ...rest] = list;
 
   return (
     <div className="page">
-      <PageHead
-        title="Present a run"
-        sub="Turn any run into a full-screen 16:9 slideshow for recording: every slide explains itself in plain English, and the whole deck is driven from the keyboard."
-      />
-      <div className="present-pick">
-        <section className="card">
-          <div className="card-head">
-            <div className="t">
-              <h2>Choose a run</h2>
-              <div className="desc">Runs with at least one finished result. The deck works for partial runs too — missing tests say so.</div>
-            </div>
-          </div>
-          <div className="card-body">
-            {runs.loading && !runs.data ? (
-              <SkeletonRows rows={5} h={64} />
-            ) : runs.error && !runs.data ? (
-              <ErrorState error={runs.error} onRetry={runs.reload} title="Couldn’t load runs" />
-            ) : list.length === 0 ? (
-              <Empty
-                icon={<Icon.Present />}
-                title="Run a test first"
-                actions={
-                  <Link to="/run/new?suite=quick-check&models=cheap" className="btn primary">
-                    <Icon.Rocket /> Run a test
-                  </Link>
-                }
-              >
-                The Presenter builds its slides from a test’s results. Run one (the Quick Check takes a minute and costs about 2p), then come back here.
-              </Empty>
-            ) : (
+      <PageHead title="Present a run" sub="Full-screen slides made from your results, ready to record." />
+      {runs.loading && !runs.data ? (
+        <SkeletonRows rows={5} h={64} />
+      ) : runs.error && !runs.data ? (
+        <ErrorState error={runs.error} onRetry={runs.reload} title="Couldn’t load runs" />
+      ) : !latest ? (
+        <Empty
+          icon={<Icon.Present />}
+          title="Run a test first"
+          actions={
+            <Link to="/run/new?suite=quick-check&models=cheap" className="btn primary">
+              <Icon.Rocket /> Run a test
+            </Link>
+          }
+        >
+          The slides are built from a test’s results. The Quick Check takes a minute and costs about 2p.
+        </Empty>
+      ) : (
+        <>
+          <section className="card pick-first" aria-label="Latest run">
+            <RunRow r={latest} first />
+          </section>
+          {rest.length > 0 && (
+            <section className="card" aria-label="Earlier runs">
               <ul className="pick-list">
-                {list.map((r) => (
+                {rest.map((r) => (
                   <li key={r.id}>
-                    <Link to={pathOf('present', r.id)} className="pick-item" aria-label={`Present ${r.name}`}>
-                      <div className="pick-main">
-                        <div className="row wrap" style={{ gap: 10 }}>
-                          <strong className="pick-name">{r.name || r.id}</strong>
-                          <RunStatusBadge status={r.status} />
-                        </div>
-                        <div className="muted pick-meta tnum">
-                          {fmtDate(r.createdAt)} · {pluralize(r.contestants.length, 'model')} · {pluralize(r.testCount, 'test')} · {fmtInt(r.completedJobs)}/{fmtInt(r.totalJobs)} jobs · {fmtCost(r.costUsd)}
-                        </div>
-                        <div className="chip-list">
-                          {r.contestants.slice(0, 8).map((c) => (
-                            <ModelChip key={c.id} label={c.label} color={c.color} pill />
-                          ))}
-                        </div>
-                      </div>
-                      <span className="btn pick-go">
-                        <Icon.Present /> Present
-                      </span>
-                    </Link>
+                    <RunRow r={r} />
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-        </section>
-        <aside className="stack">
-          <section className="card">
-            <div className="card-head">
-              <div className="t">
-                <h2>What’s in the deck</h2>
+            </section>
+          )}
+          <details className="pick-help">
+            <summary>
+              <Icon.Keyboard /> What’s in the deck, and the keys
+            </summary>
+            <div className="pick-help-body">
+              <div>
+                <h3>The slides</h3>
+                <ol>
+                  {SLIDES.map(([t, d]) => (
+                    <li key={t}>
+                      <b>{t}</b>: {d}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <div>
+                <h3>Keys</h3>
+                <dl>
+                  {KEYS.map(([k, v]) => (
+                    <div key={v}>
+                      <dt>
+                        {k.map((x) => (
+                          <kbd key={x}>{x}</kbd>
+                        ))}
+                      </dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                  <div>
+                    <dt>
+                      <code>?truth=1</code>
+                    </dt>
+                    <dd>Add to the address for the question the models disagreed on most, per test</dd>
+                  </div>
+                </dl>
               </div>
             </div>
-            <ol className="deck-outline card-body">
-              {SLIDES.map(([t, d]) => (
-                <li key={t}>
-                  <strong>{t}</strong>
-                  <span className="muted">{d}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-          <section className="card">
-            <div className="card-head">
-              <div className="t">
-                <h2>Keys</h2>
-              </div>
-            </div>
-            <dl className="kv keys-kv card-body">
-              <dt>
-                <kbd>→</kbd> <kbd>Space</kbd>
-              </dt>
-              <dd>Next slide / reveal the next row</dd>
-              <dt>
-                <kbd>←</kbd>
-              </dt>
-              <dd>Back</dd>
-              <dt>
-                <kbd>Home</kbd> <kbd>End</kbd>
-              </dt>
-              <dd>First / last slide</dd>
-              <dt>
-                <kbd>A</kbd>
-              </dt>
-              <dd>Auto: reveal every 1.2 s, advance every 9 s</dd>
-              <dt>
-                <kbd>F</kbd>
-              </dt>
-              <dd>Full screen</dd>
-              <dt>
-                <kbd>Esc</kbd>
-              </dt>
-              <dd>Leave the presenter</dd>
-              <dt>
-                <code>?truth=1</code>
-              </dt>
-              <dd>Add an “answer vs truth” slide per test (the question the models disagreed on most)</dd>
-            </dl>
-          </section>
-        </aside>
-      </div>
+          </details>
+        </>
+      )}
     </div>
   );
 }
