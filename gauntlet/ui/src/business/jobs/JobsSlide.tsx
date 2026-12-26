@@ -7,7 +7,7 @@ import configJson from '../../../../config/business-jobs.json';
 import { buildBusinessJobsView, tasksPerJob, type BusinessJob, type BusinessJobsConfig, type BusinessJobsView, type JobTestInfo } from '../../../../src/core/business-jobs.ts';
 import type { CaseResultLite, TestSnapshot } from '../../types.ts';
 import { ModelMonogram } from '../../components/viz/ModelBadge.tsx';
-import { ScoreBar, SuitabilityBadge, costWords } from './parts.tsx';
+import { ScoreBar, SuitabilityBadge, costWords, modelStyle } from './parts.tsx';
 import '../business.css';
 import './jobs.css';
 
@@ -66,12 +66,12 @@ export function JobsSlide({ results, contenders, snaps }: { results: readonly Ca
           const m = view.models.find((x) => x.id === r.modelId)!;
           const cost = costWords(r.costPerTaskUsd);
           return (
-            <div key={r.modelId} className={`bj-slide-row v-${r.verdict}`}>
+            <div key={r.modelId} className="bj-slide-row" style={modelStyle(m)}>
               <ModelMonogram label={m.label} color={m.color} size="lg" />
               <b>{m.label}</b>
               <SuitabilityBadge verdict={r.verdict} size="lg" />
               <div>
-                <ScoreBar score={r.score} ci={r.ci95} verdict={r.verdict} />
+                <ScoreBar score={r.score} ci={r.ci95} />
                 <span className="muted">
                   {[r.mistakes[0] ? `Most common slip: ${r.mistakes[0].text.replace(/^Serious: /, '')}` : r.score === 1 ? 'Every task right' : '', cost ? `${cost.thousand} per 1,000 tasks` : ''].filter(Boolean).join(' · ')}
                 </span>

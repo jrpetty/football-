@@ -109,20 +109,6 @@ small,
 .tabs button[aria-selected='true']::after {
   background: var(--area-accent, var(--accent));
 }
-/* "See in depth" / "Tests →" links on area cards use the area's colour, and sit at the bottom of the card. */
-.page[data-area='business'] .tc-go,
-.page[data-area='life'] .tc-go,
-.page[data-area='business'] .biz-card footer a {
-  color: var(--area-accent);
-}
-.page .biz-tcard:not(.soon):not(.none) {
-  display: flex;
-  flex-direction: column;
-}
-.page .biz-tcard .tc-go {
-  margin-top: auto;
-}
-
 /* ───────── Cards & panels ───────── */
 .card {
   border-radius: var(--r-lg);

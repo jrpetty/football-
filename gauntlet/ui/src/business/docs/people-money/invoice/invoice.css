@@ -48,7 +48,7 @@
 }
 .pm-inv-table th {
   text-align: left;
-  font-size: 0.85em;
+  font-size: 0.92em;
   color: var(--ink-3);
   border-bottom: 1.5px solid var(--ink-2);
   padding: 0.15em 0.4em;
@@ -81,7 +81,7 @@
   border-radius: 999px;
   border: 1px solid var(--ink-warn);
   color: var(--ink-warn);
-  font-size: 0.82em;
+  font-size: 0.92em;
   font-weight: 700;
   white-space: nowrap;
 }

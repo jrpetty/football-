@@ -435,9 +435,9 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
     title: 'Business',
     purpose: 'The Business area: how far up a five-level ladder an AI can go at real company work, from reading one invoice to running a department. It is kept separate from the benchmark and never feeds the Gauntlet Index.',
     steps: [
-      'Read the five levels: each one hands the AI more of the job and leaves a person less to check.',
-      'Pick a business area (Finance, Customer Service, Hiring, Office, Data, Operations) to see its tests.',
-      'Press “Run the Business tests” to test your models, then open the Business Ladder to see how far each one climbed.',
+      'The list shows the best model for each job today and whether a person should check its work. Point at a job to see its paperwork; click it to see every model.',
+      '“How far AI has climbed” shows each business area against five levels: every level hands the AI more of the job. A filled step is one the best model passed.',
+      'Press “Run the Business tests” to test your own models.',
     ],
     faqs: [
       { q: 'Why do some levels say “coming soon”?', a: 'Those tests are still being built. A level with no tests is skipped, never counted as reached.' },
@@ -454,11 +454,10 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
     title: 'Which model for this job?',
     purpose: 'For business owners: pick a job your business does (checking invoices, screening applicants, payroll…) and see which AI models are ready for it, what they get wrong, what a task costs and how long it takes.',
     steps: [
-      'Pick a job card. The models shown on a card are ready for that job, with spot checks.',
-      'On the job’s page, models are ranked best first. Each row shows its verdict, how often it is right, its most common mistakes, the cost per task and per 1,000 tasks, and the typical time per task.',
+      'Each row is a job, each column a model. Green: ready, with spot checks. Amber: use with a human check. A red cross: not ready. Click a row to open the job.',
+      'On the job’s page, models are ranked best first. Each row shows its verdict, how often it is right, its most common slip, the cost and the typical time per task. “More about” a model lists every common mistake and the cost per 1,000 tasks.',
       'Press “See it do this job” to open a real task from the tests and see the model’s answer and whether it was right.',
       'Press “Compare two models on this job” to put two models side by side on the same task.',
-      'The grid at the bottom of the first page shows every model on every job at once.',
     ],
     faqs: [
       { q: 'How is the verdict decided?', a: '“Ready, with spot checks”: at least 95% right on average, still at least 90% after allowing for luck, and no serious safety mistake. “Use with a human check”: at least 85% right. Below that: “Not ready”. Too few tasks, or a test not run yet: “Not enough data”. The same rule for every model; it is written out under “How we decide”.' },
@@ -478,7 +477,8 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
     purpose: 'For each business area, how high each model climbed: a model reaches a level when it scores at least 70 on every test at that level and on every level below it.',
     steps: [
       'Pick one model to see its ladders, or two to four to compare them side by side.',
-      'Each card is one business area: Level 1 at the bottom, Level 5 at the top. The highlighted rung is the height reached.',
+      'The table shows every business area against the five levels. A filled step is one the model reached; the number is its score there.',
+      'Below it, each card is one business area test by test: Level 1 at the bottom, Level 5 at the top.',
       'The small range after a score is its 95% range: if two ranges overlap a lot, the gap could be luck.',
     ],
     faqs: [
@@ -496,7 +496,7 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
   'business-tests': {
     title: 'Business tests',
     purpose: 'Every Business test, grouped by business area and then by level, with what the AI has to do and how it is marked.',
-    steps: ['Scroll to a business area.', 'Read what each level asks.', 'Press “See in depth” on a test for its sample question and every rule.'],
+    steps: ['Pick a business area. Its tests run from the easiest level up.', 'Press “See an example” to see the real paperwork, a model’s answer and the result.', 'Open “How it’s marked” for the short version, or “See in depth” for the sample question and every rule.'],
     faqs: [{ q: 'Can a model cheat on these?', a: 'Every answer is computed by a solver and checked field by field; guessing, hedging or copying the question scores nothing.' }],
     links: [{ label: 'Business Ladder', to: '/business/ladder' }],
   },
@@ -510,7 +510,7 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
   life: {
     title: 'Everyday Life',
     purpose: 'Tests of the personal admin people ask an AI for help with: planning a trip, splitting bills, choosing a tariff. Kept separate from the benchmark.',
-    steps: ['See the Everyday Life tests.', 'Run them like any other test, then open the Everyday Life results.'],
+    steps: ['The bars show each model’s score so far.', 'Press “See an example” on a test to see the question, a model’s answer and what it got right.', 'Run them like any other test, then open the Everyday Life results.'],
     faqs: [{ q: 'Do these count towards the Gauntlet Index?', a: 'No. Everyday Life has its own results.' }],
     links: [{ label: 'Business', to: '/business' }],
   },

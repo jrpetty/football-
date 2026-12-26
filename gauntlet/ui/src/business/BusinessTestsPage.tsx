@@ -1,23 +1,26 @@
 /**
- * Business tests (#/business/tests): every Business test grouped by scenario, then by level. Each card shows
- * the level, what the AI has to do and how it is marked (from the test's hand-written explainer), with a link
- * to the full test page. Planned tests are shown as "coming soon".
+ * Business tests (#/business/tests): every Business test grouped by business area, easiest level first, each drawn
+ * as its real paperwork with a worked example one click away. What the AI does and how it is marked (from the
+ * test's hand-written explainer) sit behind "How it’s marked"; planned tests are named under their area.
  */
-import { useEffect } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 import { useAsync } from '../hooks.ts';
-import { Link, pathOf, useRoute } from '../router.tsx';
+import { Link, useRoute } from '../router.tsx';
 import { useViewerCaption } from '../context.tsx';
-import { ErrorState, LoadingPage, PageHead, cx } from '../components/ui.tsx';
+import { ErrorState, LoadingPage, PageHead } from '../components/ui.tsx';
 import { ExplainIcon } from '../components/viz/ExplainIcon.tsx';
 import { businessApi } from './businessApi.ts';
-import { DemoNote, LevelTag, ScenarioGlyph, scenarioStyle } from './LadderParts.tsx';
+import { DemoNote } from './LadderParts.tsx';
+import { TestCard, type TopScore } from './TestCard.tsx';
 import { runBusinessHref } from './BusinessHomePage.tsx';
 import './business.css';
 import { BusinessLaddersNote, LadderList } from '../components/leaderboard/LadderSuiteSoon.tsx';
 import { LADDERS } from '../ladders.ts';
 import { BUSINESS_LADDERS_SUITE_ID } from '../../../src/core/areas.ts';
 import { api } from '../api.ts';
-import { CaseCloseUpHost, CaseExampleButton } from '../components/viz/CaseCloseUpLauncher.tsx';
+import { CaseCloseUpHost } from '../components/viz/CaseCloseUpLauncher.tsx';
+
+const ladders = LADDERS.tests.filter((t) => t.area === 'business').map((t) => t.id);
 
 export default function BusinessTestsPage() {
   const state = useAsync(() => businessApi.ladder(), []);
@@ -36,11 +39,24 @@ export default function BusinessTestsPage() {
   if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />;
   if (!view) return null;
   const def = view.definition;
+  /** The best mean score any model has on a test so far. */
+  const topOf = (sid: string, testId: string): TopScore | null => {
+    let top: TopScore | null = null;
+    for (const m of view.models) {
+      const x = m.scenarios.find((q) => q.id === sid)?.levels.flatMap((l) => l.tests).find((t) => t.id === testId);
+      if (x && x.score !== null && (!top || x.score > top.score)) top = { label: m.label, color: m.color, score: x.score };
+    }
+    return top;
+  };
+  const jumpTo = (id: string) => (e: MouseEvent) => {
+    e.preventDefault();
+    document.getElementById(`biz-${id}`)?.scrollIntoView({ block: 'start' });
+  };
   return (
     <div className="page biz-page biz-tests" data-area="business">
       <PageHead
         title="Business tests"
-        sub="Every test on the Business Ladder, by business area and level. Each one is a real job, marked by machine against answers worked out by a solver."
+        sub="Real company jobs, easiest first. Open one to see the paperwork and a model’s answer."
         actions={
           <Link to={runBusinessHref(view)} className="btn biz-cta no-broadcast">
             Run the Business tests
@@ -48,111 +64,86 @@ export default function BusinessTestsPage() {
         }
       />
       <DemoNote view={view} />
-      <nav className="biz-jump" aria-label="Business areas">
+      <nav className="biz-jump no-broadcast" aria-label="Business areas">
         {def.scenarios.map((s) => (
-          <a key={s.id} href={`#/business/tests?scenario=${s.id}`} style={scenarioStyle(s)} onClick={(e) => (e.preventDefault(), document.getElementById(`biz-${s.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))}>
-            <ScenarioGlyph scenario={s} size="sm" />
+          <a key={s.id} href={`#/business/tests?scenario=${s.id}`} onClick={jumpTo(s.id)}>
+            <ExplainIcon name={s.icon} />
             {s.name}
           </a>
         ))}
-        <a href="#/business/tests?scenario=ladders" onClick={(e) => (e.preventDefault(), document.getElementById('biz-ladders')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))}>
+        <a href="#/business/tests?scenario=ladders" onClick={jumpTo('ladders')}>
+          <ExplainIcon name="ladder" />
           Difficulty ladders
         </a>
       </nav>
-      {def.scenarios.map((s) => (
-        <section key={s.id} id={`biz-${s.id}`} className="biz-scn" style={scenarioStyle(s)}>
-          <header className="biz-scn-head">
-            <ScenarioGlyph scenario={s} size="lg" />
-            <div>
-              <h2>{s.name}</h2>
+      {def.scenarios.map((s) => {
+        const built = s.tests.filter((t) => view.tests[t.id]?.exists).sort((a, b) => a.level - b.level);
+        const planned = s.tests.filter((t) => !view.tests[t.id]?.exists);
+        const empty = def.levels.filter((l) => !s.tests.some((t) => t.level === l.level));
+        return (
+          <section key={s.id} id={`biz-${s.id}`} className="biz-section biz-scn" aria-labelledby={`h-${s.id}`}>
+            <div className="biz-section-head">
+              <h2 id={`h-${s.id}`}>{s.name}</h2>
               <p>{s.summary}</p>
             </div>
-          </header>
-          <div className="biz-scn-levels">
-            {def.levels.map((lv) => {
-              const refs = s.tests.filter((t) => t.level === lv.level);
-              return (
-                <div key={lv.level} className={cx('biz-scn-level', !refs.some((t) => view.tests[t.id]?.exists) && 'soon')}>
-                  <div className="lvl-side">
-                    <LevelTag level={lv.level} name={lv.name} />
-                    <p>{lv.what}</p>
-                  </div>
-                  <div className="lvl-tests">
-                    {refs.length === 0 && <div className="biz-tcard soon none">No test planned at this level yet.</div>}
-                    {refs.map((t) => {
-                      const info = view.tests[t.id];
-                      if (!info?.exists)
-                        return (
-                          <div key={t.id} className="biz-tcard soon">
-                            <div className="tc-top">
-                              <b>{info?.name ?? t.id}</b>
-                              <span className="biz-chip soon">Coming soon</span>
-                            </div>
-                            <p className="tc-what">Being built: a Level {lv.level} ({lv.name}) test for {s.name}.</p>
-                          </div>
-                        );
-                      return (
-                        <article key={t.id} className="biz-tcard">
-                          <div className="tc-top">
-                            {info.icon && <ExplainIcon name={info.icon} className="tc-icon" />}
-                            <b>{info.name}</b>
-                            <span className="biz-chip">{info.cases} cases</span>
-                          </div>
-                          {info.hook && <p className="tc-hook">{info.hook}</p>}
-                          <div className="tc-cols">
-                            <div>
-                              <h4>What the AI does</h4>
-                              <p>{info.whatItTests}</p>
-                            </div>
-                            <div>
-                              <h4>How it is marked</h4>
-                              <ul>
-                                {(info.howScored ?? []).map((h) => (
-                                  <li key={h}>
-                                    <ExplainIcon name="check" />
-                                    {h}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          </div>
-                          <div className="tc-actions">
-                            {kinds.data?.get(t.id)?.kind === 'prompt' && <CaseExampleButton testId={t.id} cases={kinds.data.get(t.id)!.caseCount} />}
-                            <Link to={pathOf('tests', t.id)} className="tc-go">
-                              See in depth <span aria-hidden="true">→</span>
-                            </Link>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-      <section id="biz-ladders" className="biz-scn biz-dladders">
-        <header className="biz-scn-head">
-          <span className="biz-dl-glyph" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, i) => (
-              <i key={i} />
-            ))}
-          </span>
+            <div className="bt-grid">
+              {built.map((t) => {
+                const info = view.tests[t.id]!;
+                const lv = def.levels.find((l) => l.level === t.level)!;
+                return (
+                  <TestCard
+                    key={t.id}
+                    id={t.id}
+                    name={info.name}
+                    hook={info.hook}
+                    tag={
+                      <span title={`${lv.what} ${lv.check}`}>
+                        Level {lv.level} · {lv.name}
+                      </span>
+                    }
+                    cases={info.cases ?? 0}
+                    kind={kinds.data?.get(t.id)?.kind === 'program' ? (t.level === 5 ? 'week' : 'agent') : 'prompt'}
+                    top={topOf(s.id, t.id)}
+                    how={
+                      <>
+                        <p>{info.whatItTests}</p>
+                        <ul>
+                          {(info.howScored ?? []).map((h) => (
+                            <li key={h}>{h}</li>
+                          ))}
+                        </ul>
+                      </>
+                    }
+                  />
+                );
+              })}
+            </div>
+            {(planned.length > 0 || empty.length > 0) && (
+              <p className="biz-hint">
+                {planned.length > 0 && `Coming soon: ${planned.map((t) => `${view.tests[t.id]?.name ?? t.id} (Level ${t.level})`).join(', ')}. `}
+                {empty.length > 0 && `No test planned yet at ${empty.map((l) => `Level ${l.level}, ${l.name}`).join(' or ')}.`}
+              </p>
+            )}
+          </section>
+        );
+      })}
+      <section id="biz-ladders" className="biz-section biz-scn" aria-labelledby="h-ladders">
+        <div className="biz-section-head row">
           <div>
-            <h2>Difficulty ladders</h2>
-            <p>
-              Eight of these jobs rebuilt as ten-rung difficulty ladders: on each rung more of the answer depends on earlier work (documents drawing on the same order, months
-              resting on each other, records merged in order), from a handful of items to the full policy. A rung is passed at 90% of its marks; the result is how high a model
-              climbs. These are not the Business Ladder’s five adoption levels above.
-            </p>
+            <h2 id="h-ladders">Difficulty ladders</h2>
+            <p>{ladders.length} of these jobs, each in ten sizes from a handful of items to the full pile. A size is passed at 90% of its marks. They are separate from the five levels above.</p>
           </div>
           <Link to={`/business/results?suite=${BUSINESS_LADDERS_SUITE_ID}`} className="btn no-broadcast">
             See the heights
           </Link>
-        </header>
-        <BusinessLaddersNote />
-        <LadderList ids={LADDERS.tests.filter((t) => t.area === 'business').map((t) => t.id)} />
+        </div>
+        <details className="collapse biz-dladders">
+          <summary>The {ladders.length} ladders, and what the blind test found</summary>
+          <div className="inner">
+            <BusinessLaddersNote />
+            <LadderList ids={ladders} />
+          </div>
+        </details>
       </section>
       <CaseCloseUpHost />
     </div>

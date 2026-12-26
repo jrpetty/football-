@@ -1,0 +1,112 @@
+/* Everyday Life in the close-up: the question as a typed page, the answer as a tidy sheet, the checks as a list. */
+.tp-page {
+  padding: 34px 40px;
+  border-radius: 3px;
+  background: #efebe2;
+  color: #1d2128;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+:root[data-theme='light'] .tp-page {
+  background: #fffdf8;
+}
+.tp-page p {
+  margin: 0 0 10px;
+}
+.tp-page p.li {
+  padding-left: 16px;
+  text-indent: -12px;
+}
+.tp-page p.li::before {
+  content: '• ';
+}
+.tp-page h5 {
+  margin: 18px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: inherit;
+}
+.tp-page table {
+  width: 100%;
+  margin: 0 0 14px;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+}
+.tp-page :is(th, td) {
+  padding: 5px 10px 5px 0;
+  border-bottom: 1px solid #cdc6b6;
+  text-align: left;
+  font-weight: 400;
+}
+.tp-page th {
+  font-weight: 650;
+}
+
+.lf-sheet {
+  display: grid;
+  gap: 14px;
+}
+.lf-sheet h5 {
+  margin: 0 0 4px;
+  font-size: 0.93rem;
+  font-weight: 650;
+}
+.lf-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.lf-sheet :is(th, td) {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: top;
+}
+.lf-sheet th {
+  color: var(--ink-2);
+}
+.lf-sheet td.bad {
+  color: var(--ink-bad);
+  font-weight: 650;
+}
+.lf-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.lf-checks li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+}
+.lf-checks .pm-tick {
+  margin-top: 3px;
+}
+.lf-checks small {
+  display: block;
+  color: var(--text-2);
+}
+
+/* The question stands beside the answer and the result, so all three are in view at once. */
+@media (min-width: 1100px) {
+  .lf-closeup .pm-beats:not(.q-only) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .lf-closeup .pm-beats:not(.q-only) .b-question {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .lf-closeup .pm-beats:not(.q-only) :is(.b-answer, .b-result) {
+    grid-column: 2;
+  }
+}
+@media (max-width: 760px) {
+  .lf-closeup .tp-page {
+    padding: 18px 16px;
+    overflow-x: auto;
+  }
+}

@@ -7,9 +7,9 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import configJson from '../../../../config/business-jobs.json';
-import { api } from '../../api.ts';
+import { MOCK, api } from '../../api.ts';
 import type { CaseResult } from '../../types.ts';
-import { Modal, cx } from '../../components/ui.tsx';
+import { DemoBanner, Modal, cx } from '../../components/ui.tsx';
 import { CaseVisualPanel } from '../../components/viz/CaseVisualPanel.tsx';
 import { LevelCloseUp } from '../../components/viz/LevelCloseUp.tsx';
 import { ModelMonogram } from '../../components/viz/ModelBadge.tsx';
@@ -52,7 +52,7 @@ export function ladderLevelOf(testId: string, caseId: string): number | null {
 export function caseLabel(testId: string, caseId: string): string {
   const lv = ladderLevelOf(testId, caseId);
   if (lv) return `Level ${lv}`;
-  const c = caseId.match(/^c(\d+)$/i);
+  const c = caseId.match(/^[a-z]0*(\d+)$/i);
   if (c) return `Case ${Number(c[1])}`;
   if (/^seed-/.test(caseId)) return 'One simulated run';
   return caseId;
@@ -76,7 +76,7 @@ export function AnswerPanel({ model, answer, testName, testId, program, compact 
   const all = useMemo(() => (res ? classifyMistakes(testId, res.scoreDetail, MISTAKE_RULES, !!program) : answer.mistakes), [res, testId, program, answer.mistakes]);
   const mistakes = [...new Set(all)];
   return (
-    <section className={cx('bj-answer', right ? 'ok' : 'no', compact && 'compact')} aria-label={`${model.label}’s answer`}>
+    <section className={cx('bj-answer', compact && 'card')} aria-label={`${model.label}’s answer`}>
       <header className="bj-answer-head">
         <ModelMonogram label={model.label} color={model.color} size="md" />
         <div>
@@ -129,19 +129,15 @@ export function JobCaseDialog({ jobName, model, testId, testName, program, answe
       open
       onClose={onClose}
       width={1180}
-      title={
-        <span className="bj-dlg-title">
-          <span className="biz-eyebrow">{jobName}</span>
-          {model.label} does one task
-        </span>
-      }
+      title={jobName}
       foot={
         <button type="button" className="btn" onClick={onClose} data-autofocus>
           Close
         </button>
       }
     >
-      <p className={cx('bj-note', answer.score >= 1 ? 'ok' : 'no')}>{answer.score >= 1 ? note : 'A task it got wrong, from Gauntlet’s tests. Here is exactly what it did.'}</p>
+      <DemoBanner show={MOCK}>The task and its answer key are real; the model and its answer are invented.</DemoBanner>
+      <p className="bj-note">{answer.score >= 1 ? note : 'A task it got wrong, from Gauntlet’s tests. Here is exactly what it did.'}</p>
       <AnswerPanel model={model} answer={answer} testName={testName} testId={testId} program={program} />
     </Modal>
   );

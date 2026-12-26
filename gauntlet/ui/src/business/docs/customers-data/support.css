@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.88em;
+  font-size: 0.92em;
   padding: 0.35rem 0.6rem;
   border-radius: var(--r-md);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -28,10 +28,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.3rem 0.55rem;
-  font-size: 0.85em;
+  font-size: 0.92em;
 }
 .cd-chan {
-  font-size: 0.85em;
+  font-size: 0.92em;
   font-weight: 700;
   padding: 0.02rem 0.4rem;
   border-radius: 4px;
@@ -39,7 +39,7 @@
   color: var(--text-2);
 }
 .cd-ticket-from {
-  font-size: 0.88em;
+  font-size: 0.92em;
 }
 .cd-ticket-msg {
   white-space: pre-wrap;
@@ -49,7 +49,7 @@
   background: color-mix(in srgb, var(--accent) 5%, var(--surface-2));
 }
 .cd-order {
-  font-size: 0.84em;
+  font-size: 0.92em;
   border: 1px dashed var(--border-strong);
   border-radius: var(--r-md);
   padding: 0.4rem 0.55rem;
@@ -111,7 +111,7 @@
   gap: 0.3rem;
 }
 .cd-decide-cat {
-  font-size: 0.8em;
+  font-size: 0.92em;
   color: var(--text-2);
   display: inline-flex;
   gap: 0.3rem;
@@ -121,7 +121,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 0.85em;
+  font-size: 0.92em;
   display: flex;
   flex-wrap: wrap;
   gap: 0.2rem 0.9rem;
@@ -134,7 +134,7 @@
 }
 .cd-rule {
   margin: 0;
-  font-size: 0.82em;
+  font-size: 0.92em;
   color: var(--text-2);
   border-left: 3px solid var(--accent);
   padding: 0.25rem 0.55rem;
@@ -173,7 +173,7 @@
   background: color-mix(in srgb, var(--bad) 7%, transparent);
 }
 .cd-tagrow dt {
-  font-size: 0.8em;
+  font-size: 0.92em;
   color: var(--text-3);
   font-weight: 700;
 }
@@ -198,7 +198,7 @@
 }
 .cd-other {
   margin: 0.2rem 0 0;
-  font-size: 0.85em;
+  font-size: 0.92em;
   color: var(--cd-warn);
 }
 .cd-reply {
@@ -216,5 +216,5 @@
   display: flex;
   gap: 0.45rem;
   align-items: flex-start;
-  font-size: 0.88em;
+  font-size: 0.92em;
 }
