@@ -1,6 +1,6 @@
 {
   "id": "business",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Business",
   "description": "Every Business Ladder test, from Level 1 (read one document) to Level 5 (run a whole department for a week). Every answer is machine-checked against a solver; no AI judges. Never mixed into the Gauntlet Index. The Level 4–5 simulations are long and expensive: check the Cost Planner first.",
   "repeats": 1,
@@ -25,6 +25,9 @@
     },
     {
       "id": "work.invoice-matching"
+    },
+    {
+      "id": "work.supplier-statement"
     },
     {
       "id": "work.support-refunds"
@@ -52,6 +55,9 @@
     },
     {
       "id": "work.bank-reconciliation"
+    },
+    {
+      "id": "work.vat-return"
     },
     {
       "id": "work.support-replies"

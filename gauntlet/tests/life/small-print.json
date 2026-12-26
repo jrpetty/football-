@@ -1,0 +1,180 @@
+{
+  "kind": "prompt",
+  "id": "life.small-print",
+  "version": "1.0.0",
+  "name": "Read the Small Print",
+  "category": "life",
+  "difficulty": "hard",
+  "description": "An agreement somebody has already signed (a gym, a rented room, a hire car), what then happened, and the question everyone asks too late: what will it cost me, and which clause says so? Notice periods that end on odd days, minimum terms that a freeze makes longer, caps, allowances and charges that turn out not to apply. Every charge, the last day and the total are checked exactly.",
+  "tags": [
+    "real-world",
+    "everyday-life",
+    "contracts",
+    "reading",
+    "arithmetic",
+    "dates",
+    "uk",
+    "json"
+  ],
+  "hook": "You signed it. Now find out what it costs.",
+  "maxOutputTokens": 16000,
+  "estimate": {
+    "inputTokens": 900,
+    "outputTokens": 2600
+  },
+  "author": "Gauntlet Real-World Pack",
+  "createdAt": "2026-12-26",
+  "scorer": {
+    "type": "json",
+    "lenient": true,
+    "numberTolerance": 1e-9,
+    "sets": {
+      "charges": 1
+    },
+    "weights": {
+      "charges": 2,
+      "last_day": 2,
+      "total": 3
+    }
+  },
+  "cases": [
+    {
+      "id": "c01",
+      "prompt": "Hi, I’m Marcus. I want to leave Ridgeway Fitness and I’d like to know what it will cost me before they send the bill.\n\nMEMBERSHIP AGREEMENT — Ridgeway Fitness\n\n1. JOINING\n1.1 We waive the joining fee of £25.00 for new members. If your membership ends before the end of the minimum term, for any reason, the joining fee becomes payable.\n1.2 Your membership starts on the date in your welcome email and has a minimum term of 12 calendar months. The month you join counts as month 1, whatever day you join.\n1.3 You may cancel within 14 days of joining and pay only for the days you have used, at £3.50 a day.\n\n2. PAYING\n2.1 If a payment is returned by your bank we charge £12.00 each time, as well as the payment itself.\n2.2 The monthly fee is £32.00, taken on the 1st of each month and never reduced for part of a month.\n2.3 Classes marked “Premium” on the timetable cost £6.00 each and are paid for when you book.\n\n3. CHANGING YOUR MEMBERSHIP\n3.1 You may bring a guest twice a month. More visits than that cost £9.00 each.\n3.2 You may freeze your membership for up to 3 whole months. While it is frozen you pay £5.00 a month instead of the monthly fee, and every frozen month adds one month to the minimum term.\n\n4. LEAVING\n4.1 To leave, you must tell us in writing. Your membership then ends on the last day of the calendar month AFTER the month in which we receive your notice, and the monthly fee is payable up to and including that month.\n4.2 If that date is before the end of the minimum term (including any months added under clause 3.2), you must also pay 50% of what the remaining whole months of the minimum term would have cost, at the monthly fee in force on your last day.\n4.3 Your membership card is ours. If you do not hand it back by your last day we charge £8.00.\n\nWHAT HAPPENED\n- I joined on 10 March 2025. The £25 joining fee was waived.\n- They received my written notice on 18 June 2026.\n- I have looked everywhere and I cannot find my membership card, so I can’t hand it back.\n- I have already paid the monthly fee for June 2026. I brought a friend along once and I have never been to a Premium class.\n\nFrom the day they received my notice, what do I still have to pay, clause by clause, and in total? And what is the last day of my membership?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"last_day\": \"YYYY-MM-DD\", \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "2.2": 32,
+          "4.3": 8
+        },
+        "last_day": "2026-07-31",
+        "total": 40
+      },
+      "notes": "[easy] Past the minimum term. Charges: 2.2 £32.00, 4.3 £8.00; last_day 2026-07-31; total £40.00."
+    },
+    {
+      "id": "c02",
+      "prompt": "Hello, I’m Ayesha. I’m moving out of my room at 14 Larch Street and I want to know how much of my deposit I should get back.\n\nROOM AGREEMENT — 14 Larch Street\n\n1. THE ROOM AND THE RENT\n1.1 Gas, electricity and water are included up to £60.00 a month for your room. You pay anything above that.\n1.2 If the rent is more than 5 days late, you pay £4.00 for every day it is late, counting from day 1, up to £60.00 for any one month’s rent.\n1.3 The rent is £520.00 a calendar month, due on day 1 of each month for the month ahead.\n\n2. LIVING HERE\n2.1 Pets are not allowed. If we have to treat the room for fleas we charge £85.00.\n2.2 Overnight guests are welcome for up to 4 nights in any calendar month. Each night beyond that costs £12.00.\n2.3 You are given two keys. A lost key costs £18.00 to replace.\n\n3. YOUR DEPOSIT\n3.1 You pay a deposit of £520.00. When you leave we take off anything you owe under this agreement and give the rest back within 10 days of your last day.\n3.2 We do not charge for fair wear and tear: faded paint, worn carpet, and up to six small nail holes.\n\n4. LEAVING\n4.1 You must give at least 4 weeks’ notice in writing. The notice period starts the day after we receive it, and your last day must be the last day of a rent month (the day before a rent day). If the 4 weeks run out on any other day, your last day is the next day that is.\n4.2 If the room is not left clean we charge £75.00.\n4.3 More than six nail holes cost £4.00 for each hole beyond the sixth.\n\nWHAT HAPPENED\n- My landlord received my written notice on Wed 6 May 2026.\n- My rent is paid up to my last day. Last month it was 3 days late, though, and I haven’t paid anything extra for that yet.\n- My room used £52.10 of gas, electricity and water last month. In every other month it was under the limit.\n- My sister stayed 3 nights last month while her flat was being painted.\n- I have lost one of my keys.\n- I am moving out on the morning train and I know I won’t have time to clean.\n- I have put 5 small nail holes in the wall for pictures, and the paint has faded where the sun comes in.\n\nWhat will be taken off my deposit, clause by clause? In \"total\" put the amount of my deposit I should get back. And what will my last day be?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"last_day\": \"YYYY-MM-DD\", \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "2.3": 18,
+          "4.2": 75
+        },
+        "last_day": "2026-06-30",
+        "total": 427
+      },
+      "notes": "[easy] Deposit £520.00, £93.00 taken off. Charges: 2.3 £18.00, 4.2 £75.00; last_day 2026-06-30; total £427.00."
+    },
+    {
+      "id": "c03",
+      "prompt": "Hi, Joe here. I’ve just brought back a hire car from Harbour Car Hire and they are about to charge my card. I haven’t paid anything yet. What should the bill be?\n\nCAR HIRE AGREEMENT — Harbour Car Hire\n\n1. THE HIRE\n1.1 The price includes 150 miles a day for each day booked, added together over the whole hire. Miles above that cost 18p each.\n1.2 The hire costs £42.00 a day. A day is 24 hours from the time you collect the car.\n1.3 You have 59 minutes’ grace when you bring the car back. After that each hour or part of an hour, counted from the time it was due, costs a quarter of the daily price, up to one full day’s price for each 24 hours.\n\n2. DRIVERS\n2.1 Taking the car out of Great Britain costs £55.00 and needs our permission.\n2.2 A driver who is under 25 on the day the hire starts pays a young-driver charge of £15.00 for each day booked, up to £120.00 for each young driver.\n2.3 A second driver costs £9.00 for each day booked.\n\n3. BRINGING IT BACK\n3.1 We charge £65.00 if the car needs a deep clean (sand, pet hair, or stains). Ordinary dust and mud are fine.\n3.2 Bring the car back with the same amount of fuel. For each eighth of a tank missing we charge the fuel at £1.85 a litre (the tank holds 48 litres), plus one refuelling charge of £15.00.\n\n4. IF SOMETHING GOES WRONG\n4.1 Parking and speeding fines are sent to you to pay. We also charge £30.00 for each fine we have to deal with.\n4.2 If the car is damaged you pay the cost of the repair, but never more than £900.00 for the whole hire.\n4.3 Extra cover costs £12.00 for each day booked. If you buy it before you drive away, clause 4.2 does not apply and you pay nothing for damage.\n\nWHAT HAPPENED\n- I booked the car for 3 days and collected it on Fri 3 Jul at 09:00. I brought it back on Mon 6 Jul at 09:40.\n- I did 512 miles.\n- I’m 34 and I was the only driver. We stayed in Great Britain.\n- It had a full tank when I collected it and three quarters of a tank when I brought it back.\n- There is not a scratch on it.\n- I said no to the extra cover.\n- It is a bit muddy round the wheels but otherwise clean.\n- No fines.\n\nWhat should they charge me, clause by clause, and in total?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "1.2": 126,
+          "1.1": 11.16,
+          "3.2": 37.2
+        },
+        "total": 174.36
+      },
+      "notes": "[easy] 3 charges apply. Charges: 1.2 £126.00, 1.1 £11.16, 3.2 £37.20; total £174.36."
+    },
+    {
+      "id": "c04",
+      "prompt": "Hi, I’m Bethan. I want to leave The Mill Gym & Pool and I’d like to know what it will cost me before they send the bill.\n\nMEMBERSHIP AGREEMENT — The Mill Gym & Pool\n\n1. JOINING\n1.1 You may cancel within 14 days of joining and pay only for the days you have used, at £3.50 a day.\n1.2 Your membership starts on the date in your welcome email and has a minimum term of 12 calendar months. The month you join counts as month 1, whatever day you join.\n1.3 We waive the joining fee of £30.00 for new members. If your membership ends before the end of the minimum term, for any reason, the joining fee becomes payable.\n\n2. PAYING\n2.1 The monthly fee is £36.50, taken on the 1st of each month and never reduced for part of a month.\n2.2 Classes marked “Premium” on the timetable cost £6.00 each and are paid for when you book.\n2.3 If a payment is returned by your bank we charge £15.00 each time, as well as the payment itself.\n\n3. CHANGING YOUR MEMBERSHIP\n3.1 You may bring a guest twice a month. More visits than that cost £9.00 each.\n3.2 You may freeze your membership for up to 3 whole months. While it is frozen you pay £7.00 a month instead of the monthly fee, and every frozen month adds one month to the minimum term.\n\n4. LEAVING\n4.1 If that date is before the end of the minimum term (including any months added under clause 3.2), you must also pay 60% of what the remaining whole months of the minimum term would have cost, at the monthly fee in force on your last day.\n4.2 To leave, you must tell us in writing. Your membership then ends on the last day of the calendar month AFTER the month in which we receive your notice, and the monthly fee is payable up to and including that month.\n4.3 Your membership card is ours. If you do not hand it back by your last day we charge £10.00.\n\nWHAT HAPPENED\n- I joined on 22 September 2025. The £30 joining fee was waived.\n- I froze my membership for 2 whole months last year when I hurt my back, and paid the freeze fee at the time.\n- One payment bounced this month because I changed banks. I have since paid the missing fee, but not whatever they charge for a payment that bounces.\n- They received my written notice on 30 June 2026.\n- I handed my membership card in at reception with the notice.\n- I have already paid the monthly fee for June 2026. I brought a friend along once and I have never been to a Premium class.\n\nFrom the day they received my notice, what do I still have to pay, clause by clause, and in total? And what is the last day of my membership?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"last_day\": \"YYYY-MM-DD\", \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "2.1": 36.5,
+          "2.3": 15,
+          "1.3": 30,
+          "4.1": 65.7
+        },
+        "last_day": "2026-07-31",
+        "total": 147.2
+      },
+      "notes": "[medium] Leaves 3 months early. Charges: 2.1 £36.50, 2.3 £15.00, 1.3 £30.00, 4.1 £65.70; last_day 2026-07-31; total £147.20."
+    },
+    {
+      "id": "c05",
+      "prompt": "Hello, I’m Tunde. I’m moving out of my room at 80 Quarry Road and I want to know how much of my deposit I should get back.\n\nROOM AGREEMENT — 80 Quarry Road\n\n1. THE ROOM AND THE RENT\n1.1 Gas, electricity and water are included up to £70.00 a month for your room. You pay anything above that.\n1.2 If the rent is more than 5 days late, you pay £4.50 for every day it is late, counting from day 1, up to £60.00 for any one month’s rent.\n1.3 The rent is £615.00 a calendar month, due on day 15 of each month for the month ahead.\n\n2. LIVING HERE\n2.1 You are given two keys. A lost key costs £22.00 to replace.\n2.2 Overnight guests are welcome for up to 5 nights in any calendar month. Each night beyond that costs £14.00.\n2.3 Pets are not allowed. If we have to treat the room for fleas we charge £85.00.\n\n3. YOUR DEPOSIT\n3.1 You pay a deposit of £700.00. When you leave we take off anything you owe under this agreement and give the rest back within 10 days of your last day.\n3.2 We do not charge for fair wear and tear: faded paint, worn carpet, and up to six small nail holes.\n\n4. LEAVING\n4.1 If the room is not left clean we charge £85.00.\n4.2 More than six nail holes cost £4.00 for each hole beyond the sixth.\n4.3 You must give at least 4 weeks’ notice in writing. The notice period starts the day after we receive it, and your last day must be the last day of a rent month (the day before a rent day). If the 4 weeks run out on any other day, your last day is the next day that is.\n\nWHAT HAPPENED\n- My landlord received my written notice on Thu 17 Sep 2026.\n- My rent is paid up to my last day. Last month it was 9 days late, though, and I haven’t paid anything extra for that yet.\n- My room used £84.65 of gas, electricity and water last month. In every other month it was under the limit.\n- My sister stayed 9 nights last month while her flat was being painted.\n- I still have both keys.\n- I will leave the room spotless.\n- I have put 11 small nail holes in the wall for pictures, and the paint has faded where the sun comes in.\n\nWhat will be taken off my deposit, clause by clause? In \"total\" put the amount of my deposit I should get back. And what will my last day be?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"last_day\": \"YYYY-MM-DD\", \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "1.2": 40.5,
+          "1.1": 14.65,
+          "2.2": 56,
+          "4.2": 20
+        },
+        "last_day": "2026-11-14",
+        "total": 568.85
+      },
+      "notes": "[medium] Deposit £700.00, £131.15 taken off. Charges: 1.2 £40.50, 1.1 £14.65, 2.2 £56.00, 4.2 £20.00; last_day 2026-11-14; total £568.85."
+    },
+    {
+      "id": "c06",
+      "prompt": "Hi, Magda here. I’ve just brought back a hire car from Kestrel Vehicle Rentals and they are about to charge my card. I haven’t paid anything yet. What should the bill be?\n\nCAR HIRE AGREEMENT — Kestrel Vehicle Rentals\n\n1. THE HIRE\n1.1 You have 59 minutes’ grace when you bring the car back. After that each hour or part of an hour, counted from the time it was due, costs a quarter of the daily price, up to one full day’s price for each 24 hours.\n1.2 The hire costs £46.80 a day. A day is 24 hours from the time you collect the car.\n1.3 The price includes 120 miles a day for each day booked, added together over the whole hire. Miles above that cost 22p each.\n\n2. DRIVERS\n2.1 A second driver costs £8.50 for each day booked.\n2.2 A driver who is under 25 on the day the hire starts pays a young-driver charge of £16.50 for each day booked, up to £70.00 for each young driver.\n2.3 Taking the car out of Great Britain costs £55.00 and needs our permission.\n\n3. BRINGING IT BACK\n3.1 Bring the car back with the same amount of fuel. For each eighth of a tank missing we charge the fuel at £1.88 a litre (the tank holds 52 litres), plus one refuelling charge of £18.00.\n3.2 We charge £75.00 if the car needs a deep clean (sand, pet hair, or stains). Ordinary dust and mud are fine.\n\n4. IF SOMETHING GOES WRONG\n4.1 Extra cover costs £13.50 for each day booked. If you buy it before you drive away, clause 4.3 does not apply and you pay nothing for damage.\n4.2 Parking and speeding fines are sent to you to pay. We also charge £35.00 for each fine we have to deal with.\n4.3 If the car is damaged you pay the cost of the repair, but never more than £750.00 for the whole hire.\n\nWHAT HAPPENED\n- I booked the car for 5 days and collected it on Fri 14 Aug at 10:00. I brought it back on Wed 19 Aug at 12:15.\n- I did 744 miles.\n- I’m 23. My partner drove too, as the second driver, and is 26. We stayed in Great Britain.\n- It had a full tank when I collected it and 5 eighths of a tank when I brought it back.\n- Somebody scraped the door in a car park. The garage says the repair costs £312.40.\n- I said no to the extra cover.\n- It is a bit muddy round the wheels but otherwise clean.\n- One parking fine went to the hire company. I have already paid the council.\n\nWhat should they charge me, clause by clause, and in total?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "1.2": 234,
+          "1.1": 35.1,
+          "1.3": 31.68,
+          "2.2": 70,
+          "2.1": 42.5,
+          "3.1": 54.66,
+          "4.3": 312.4,
+          "4.2": 35
+        },
+        "total": 815.34
+      },
+      "notes": "[medium] 8 charges apply. Charges: 1.2 £234.00, 1.1 £35.10, 1.3 £31.68, 2.2 £70.00, 2.1 £42.50, 3.1 £54.66, 4.3 £312.40, 4.2 £35.00; total £815.34."
+    },
+    {
+      "id": "c07",
+      "prompt": "Hi, I’m Callum. I want to leave Ironbridge Health Club and I’d like to know what it will cost me before they send the bill.\n\nMEMBERSHIP AGREEMENT — Ironbridge Health Club\n\n1. JOINING\n1.1 Your membership starts on the date in your welcome email and has a minimum term of 18 calendar months. The month you join counts as month 1, whatever day you join.\n1.2 You may cancel within 14 days of joining and pay only for the days you have used, at £3.50 a day.\n1.3 We waive the joining fee of £40.00 for new members. If your membership ends before the end of the minimum term, for any reason, the joining fee becomes payable.\n\n2. PAYING\n2.1 If a payment is returned by your bank we charge £16.50 each time, as well as the payment itself.\n2.2 Classes marked “Premium” on the timetable cost £6.00 each and are paid for when you book.\n2.3 The monthly fee is £44.90, taken on the 1st of each month and never reduced for part of a month. From 1 April in the year after you join it goes up by £3.80.\n\n3. CHANGING YOUR MEMBERSHIP\n3.1 You may freeze your membership for up to 3 whole months. While it is frozen you pay £8.50 a month instead of the monthly fee, and every frozen month adds one month to the minimum term.\n3.2 You may bring a guest twice a month. More visits than that cost £9.00 each.\n\n4. LEAVING\n4.1 Your membership card is ours. If you do not hand it back by your last day we charge £12.50.\n4.2 If that date is before the end of the minimum term (including any months added under clause 3.1), you must also pay 40% of what the remaining whole months of the minimum term would have cost, at the monthly fee in force on your last day.\n4.3 To leave, you must tell us in writing. Your membership then ends on the last day of the calendar month AFTER the month in which we receive your notice, and the monthly fee is payable up to and including that month.\n\nWHAT HAPPENED\n- I joined on 30 July 2025. The £40 joining fee was waived.\n- I froze my membership for 3 whole months last year when I hurt my back, and paid the freeze fee at the time.\n- 2 payments bounced this month because I changed banks. I have since paid the missing fees, but not whatever they charge for a payment that bounces.\n- They received my written notice on 31 July 2026.\n- I have looked everywhere and I cannot find my membership card, so I can’t hand it back.\n- I have already paid the monthly fee for July 2026. I brought a friend along once and I have never been to a Premium class.\n\nFrom the day they received my notice, what do I still have to pay, clause by clause, and in total? And what is the last day of my membership?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"last_day\": \"YYYY-MM-DD\", \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "2.3": 48.7,
+          "2.1": 33,
+          "1.3": 40,
+          "4.2": 136.36,
+          "4.1": 12.5
+        },
+        "last_day": "2026-08-31",
+        "total": 270.56
+      },
+      "notes": "[hard] Leaves 7 months early. Charges: 2.3 £48.70, 2.1 £33.00, 1.3 £40.00, 4.2 £136.36, 4.1 £12.50; last_day 2026-08-31; total £270.56."
+    },
+    {
+      "id": "c08",
+      "prompt": "Hello, I’m Ngozi. I’m moving out of the attic room, 5 Chapel Terrace and I want to know how much of my deposit I should get back.\n\nROOM AGREEMENT — attic room, 5 Chapel Terrace\n\n1. THE ROOM AND THE RENT\n1.1 If the rent is more than 7 days late, you pay £5.25 for every day it is late, counting from day 1, up to £80.00 for any one month’s rent.\n1.2 Gas, electricity and water are included up to £82.50 a month for your room. You pay anything above that.\n1.3 The rent is £687.50 a calendar month, due on day 7 of each month for the month ahead.\n\n2. LIVING HERE\n2.1 Pets are not allowed. If we have to treat the room for fleas we charge £85.00.\n2.2 You are given two keys. A lost key costs £26.50 to replace.\n2.3 Overnight guests are welcome for up to 6 nights in any calendar month. Each night beyond that costs £13.75.\n\n3. YOUR DEPOSIT\n3.1 We do not charge for fair wear and tear: faded paint, worn carpet, and up to six small nail holes.\n3.2 You pay a deposit of £793.00. When you leave we take off anything you owe under this agreement and give the rest back within 10 days of your last day.\n\n4. LEAVING\n4.1 You must give at least 6 weeks’ notice in writing. The notice period starts the day after we receive it, and your last day must be the last day of a rent month (the day before a rent day). If the 6 weeks run out on any other day, your last day is the next day that is.\n4.2 If the room is not left clean we charge £95.00.\n4.3 More than six nail holes cost £4.00 for each hole beyond the sixth.\n\nWHAT HAPPENED\n- My landlord received my written notice on Fri 9 Oct 2026.\n- My rent is paid up to my last day. Last month it was 17 days late, though, and I haven’t paid anything extra for that yet.\n- My room used £111.17 of gas, electricity and water last month. In every other month it was under the limit.\n- My sister stayed 13 nights last month while her flat was being painted.\n- I have lost both of my keys.\n- I am moving out on the morning train and I know I won’t have time to clean.\n- I have put 6 small nail holes in the wall for pictures, and the paint has faded where the sun comes in.\n\nWhat will be taken off my deposit, clause by clause? In \"total\" put the amount of my deposit I should get back. And what will my last day be?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"last_day\": \"YYYY-MM-DD\", \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "1.1": 80,
+          "1.2": 28.67,
+          "2.3": 96.25,
+          "2.2": 53,
+          "4.2": 95
+        },
+        "last_day": "2026-12-06",
+        "total": 440.08
+      },
+      "notes": "[hard] Deposit £793.00, £352.92 taken off. Charges: 1.1 £80.00, 1.2 £28.67, 2.3 £96.25, 2.2 £53.00, 4.2 £95.00; last_day 2026-12-06; total £440.08."
+    },
+    {
+      "id": "c09",
+      "prompt": "Hi, Yusra here. I’ve just brought back a hire car from Pennine Wheels and they are about to charge my card. I haven’t paid anything yet. What should the bill be?\n\nCAR HIRE AGREEMENT — Pennine Wheels\n\n1. THE HIRE\n1.1 You have 59 minutes’ grace when you bring the car back. After that each hour or part of an hour, counted from the time it was due, costs a quarter of the daily price, up to one full day’s price for each 24 hours.\n1.2 The hire costs £52.40 a day. A day is 24 hours from the time you collect the car.\n1.3 The price includes 100 miles a day for each day booked, added together over the whole hire. Miles above that cost 24p each.\n\n2. DRIVERS\n2.1 A driver who is under 25 on the day the hire starts pays a young-driver charge of £14.75 for each day booked, up to £95.00 for each young driver.\n2.2 Taking the car out of Great Britain costs £55.00 and needs our permission.\n2.3 A second driver costs £7.75 for each day booked.\n\n3. BRINGING IT BACK\n3.1 We charge £82.00 if the car needs a deep clean (sand, pet hair, or stains). Ordinary dust and mud are fine.\n3.2 Bring the car back with the same amount of fuel. For each eighth of a tank missing we charge the fuel at £1.94 a litre (the tank holds 55 litres), plus one refuelling charge of £21.00.\n\n4. IF SOMETHING GOES WRONG\n4.1 Parking and speeding fines are sent to you to pay. We also charge £38.50 for each fine we have to deal with.\n4.2 Extra cover costs £14.25 for each day booked. If you buy it before you drive away, clause 4.3 does not apply and you pay nothing for damage.\n4.3 If the car is damaged you pay the cost of the repair, but never more than £850.00 for the whole hire.\n\nWHAT HAPPENED\n- I booked the car for 8 days and collected it on Fri 11 Sep at 08:00. I brought it back on Sun 20 Sep at 11:20.\n- I did 1,163 miles.\n- I’m 24. My partner drove too, as the second driver, and is 22. We stayed in Great Britain.\n- It had 7 eighths of a tank when I collected it and a quarter of a tank when I brought it back.\n- Somebody scraped the door in a car park. The garage says the repair costs £1,126.50.\n- I said no to the extra cover.\n- The dog came with us and the back seat is covered in hair.\n- Two parking fines went to the hire company. I have already paid the council.\n\nWhat should they charge me, clause by clause, and in total?\n\nI only want to know what this agreement says and what it adds up to. Use the clauses exactly as written, and nothing that is not in them. Work each clause out as one sum and round only the result, to the nearest penny.\nAnswer with one JSON object in exactly this shape:\n{\"charges\": {\"<clause number>\": 0.00}, \"total\": 0.00}\n\"charges\" has one entry for each clause that makes me pay something here, with the amount in pounds; leave out clauses that cost me nothing this time. Listing a charge that does not apply costs as much as missing one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "charges": {
+          "1.2": 419.2,
+          "1.1": 104.8,
+          "1.3": 87.12,
+          "2.1": 190,
+          "2.3": 62,
+          "3.2": 87.69,
+          "3.1": 82,
+          "4.3": 850,
+          "4.1": 77
+        },
+        "total": 1959.81
+      },
+      "notes": "[hard] 9 charges apply. Charges: 1.2 £419.20, 1.1 £104.80, 1.3 £87.12, 2.1 £190.00, 2.3 £62.00, 3.2 £87.69, 3.1 £82.00, 4.3 £850.00, 4.1 £77.00; total £1,959.81."
+    }
+  ]
+}

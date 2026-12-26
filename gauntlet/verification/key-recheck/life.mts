@@ -2,7 +2,7 @@
  * Second opinions on the Everyday Life answer keys (tests/life/): each solver reads the PROMPT TEXT the model gets
  * and works the answer out again with code that shares nothing with the generators in ../realworld-life/.
  * Where prose is too free to parse (loans, phone deals) the figures were read off the prompt by a person and typed
- * in below; `test/real-world-keys.test.ts` also checks that every typed figure appears in the prompt.
+ * in below; `test/real-world-keys.test.ts` also checks that the loan figures typed here are the ones in the prompt.
  */
 
 // ───────────── small exact tools ─────────────

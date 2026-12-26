@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "The Business Ladder",
   "tagline": "How far up the ladder can an AI go before a person has to check its work?",
   "passMark": 70,
@@ -16,12 +16,14 @@
       "name": "Finance & Accounts",
       "color": "#2563EB",
       "icon": "receipt",
-      "summary": "Invoices, expenses, bank reconciliations and the month-end close.",
+      "summary": "Invoices, supplier statements, expenses, the VAT return, bank reconciliations and the month-end close.",
       "tests": [
         { "id": "work.invoice-read", "level": 1 },
         { "id": "work.invoice-matching", "level": 2 },
+        { "id": "work.supplier-statement", "level": 2 },
         { "id": "work.expense-audit", "level": 3 },
         { "id": "work.bank-reconciliation", "level": 3 },
+        { "id": "work.vat-return", "level": 3 },
         { "id": "work.accounts-clerk", "level": 4 },
         { "id": "work.month-end", "level": 5 }
       ]

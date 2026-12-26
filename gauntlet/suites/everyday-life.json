@@ -1,10 +1,19 @@
 {
   "id": "everyday-life",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Everyday Life",
-  "description": "Personal admin people ask an AI for help with: a weekend away on the cheapest tickets, splitting bills, the cheapest tariff, a shopping list for twelve, a mortgage overpayment and packing within airline limits. Every plan is replayed and every number checked exactly. Never mixed into the Gauntlet Index.",
+  "description": "Personal admin people ask an AI for help with: reading a payslip, telling scams from real messages, turning a group chat into a plan, what the small print will cost, a weekend away on the cheapest tickets, splitting bills, the cheapest tariff, a shopping list for twelve, a mortgage overpayment and packing within airline limits. Every plan is replayed and every number checked exactly. Never mixed into the Gauntlet Index.",
   "repeats": 1,
   "tests": [
+    {
+      "id": "life.payslip-reader"
+    },
+    {
+      "id": "life.scam-spotter"
+    },
+    {
+      "id": "life.group-chat"
+    },
     {
       "id": "life.bill-split"
     },
@@ -22,6 +31,9 @@
     },
     {
       "id": "life.trip-planner"
+    },
+    {
+      "id": "life.small-print"
     }
   ]
 }

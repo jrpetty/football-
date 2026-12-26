@@ -129,7 +129,7 @@ Three optional fields, used by the `trick` tests but available to any prompt tes
 | `{ "type": "human", "rubric": "..." }` | – | Scored in Blind Review |
 | `{ "type": "sql", "dialect": "sqlite", "schema": "CREATE TABLE …", "databases": [{ "id": "live", "tables": {…} }, …] }` | `{ "reference": "SELECT …", "ordered": false, "tolerance": 0.01 }` | One read-only SQLite query, run on every database (the first is "live", the rest hidden copies); score = mean share of matching result rows. Generate the data with a script (see `verification/realworld-sql/`) |
 | `{ "type": "ladder", "answer": "integer" \| "plan" \| "grid" \| "fraction" }` | a digit string · `{ rows, cols, start, optimal, plan }` · rows of `#`/`.` · `"p/q"` | Ladders (case ids `L01`…): exact big integers; sliding plans replayed (minimum = 1, longer ≤ 0.25); whole grids; exact fractions (any fraction of the same value, BigInt-exact; decimals and hedges 0). See METHODOLOGY §7d and §7t |
-| `{ "type": "verifier", "verifier": "trip" }` | `{ "world": {…}, "optimum": 1234, "reference": {…} }` | A checker in `src/scoring/verifiers/<name>.ts` replays the JSON answer against the hidden world: plans (`trip`, `shopping`, `packing`) must keep every rule, optimum = 1, worse ≤ 0.5; exact answers (`settle`, `fields`) score per check. Register new checkers in `verifiers/index.ts`; their source is hashed with the test. See METHODOLOGY §7i |
+| `{ "type": "verifier", "verifier": "trip" }` | `{ "world": {…}, "optimum": 1234, "reference": {…} }` | A checker in `src/scoring/verifiers/<name>.ts` replays the JSON answer against the hidden world: plans (`trip`, `shopping`, `packing`) must keep every rule, optimum = 1, worse ≤ 0.5; exact answers (`settle`, `fields`, `reply`, `scams`) score per check. Register new checkers in `verifiers/index.ts`; their source is hashed with the test. See METHODOLOGY §7i |
 
 ### Constraint reference (`constraints` scorer)
 
@@ -545,6 +545,7 @@ polish them at any time without invalidating results.
   ],
   goodScore: '100 means all 12 right; each problem is worth about 8 points.',
   icon: 'route',                                                            // one of EXPLAIN_ICONS
+  // marking: attached from src/core/marking.ts, see "Say how it is marked" below
   // opening: 'Programs and Arena games only: the situation at the start, true for every seed.',
 },
 ```
@@ -567,6 +568,13 @@ explainer, when an explainer points at a test that no longer exists, or when a h
 the slide. Without that guard a new test would reach a video with a blank intro slide. Custom tests from the
 Test Builder are not checked: they get a plain explainer built from their own description and scorer
 (marked “built from the test's own description” on the test page) until you add a proper one.
+
+**Say how it is marked.** Every built-in test and Arena game also needs an entry in `MARKING`
+(`src/core/marking.ts`): `earns` and `loses`, one to four short sentences each, and a `pass` line. It is display
+text too, attached to the explainer as `marking` and drawn by `ui/src/components/MarkingGuide.tsx`. Write it for a
+12-year-old and give the scorer's real weights. Tests with the same scorer share a helper (`oneAnswer`, `bestPlan`,
+`agent`, `code`…). `test/marking.test.ts` compares the words with the definitions: pass marks, question counts,
+weights, the cost of an extra item, time and size limits.
 
 The sample question on the slide and the test page comes from `GET /api/tests/:id/sample`: the first case,
 trimmed for the screen, with its picture for vision tests. Programs show the real first message of seed 1

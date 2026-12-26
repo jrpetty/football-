@@ -1,0 +1,299 @@
+{
+  "kind": "prompt",
+  "id": "work.supplier-statement",
+  "version": "1.0.0",
+  "name": "Check the Supplier’s Statement",
+  "category": "work",
+  "difficulty": "medium",
+  "description": "Business Ladder, Finance & Accounts, Level 2 (Automate a step). A supplier’s month-end statement against the buyer’s own purchase ledger: find the invoice charged twice, the payment or credit note that never reached them, somebody else’s invoice, the swapped digits and the total that does not add up, then say what is really owed and how much of it is due. Regular orders at the same price and one payment covering three invoices are there to be left alone.",
+  "tags": [
+    "business-ladder",
+    "finance",
+    "level-2",
+    "accounts-payable",
+    "reconciliation",
+    "uk",
+    "json"
+  ],
+  "hook": "They say you owe £8,822. Do you?",
+  "maxOutputTokens": 32000,
+  "estimate": {
+    "inputTokens": 1700,
+    "outputTokens": 4000
+  },
+  "author": "Gauntlet Real-World Pack",
+  "createdAt": "2026-12-26",
+  "scorer": {
+    "type": "json",
+    "lenient": true,
+    "numberTolerance": 1e-9,
+    "sets": {
+      "problems": 2
+    },
+    "weights": {
+      "really_owed": 3,
+      "due_now": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "c01",
+      "prompt": "I do the books at Clover Lane Nursery. Our supplier Brackwater Cleaning Supplies has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Brackwater Cleaning Supplies\nCustomer: Clover Lane Nursery, account CLN01     Statement date: 30 April 2026     Terms: 30 days from the invoice date\nDate | Reference | Details | Charge | Credit\n16 Feb | BCS4331 | Invoice, your order PO-3174 | £172.05 | \n24 Feb | BCS4349 | Invoice, your order PO-1583 | £279.67 | \n5 Mar  | BCSC551 | Credit note for BCS4349 |  | £55.93\n6 Mar  | BCS4356 | Invoice, your order PO-6560 | £161.81 | \n12 Mar | BACS 64033 | Payment received, thank you |  | £172.05\n16 Mar | BCS4360 | Invoice, your order PO-1653 | £119.05 | \n23 Mar | BACS 49376 | Payment received, thank you |  | £223.74\n26 Mar | BCS4377 | Invoice, your order PO-3950 | £2,615.11 | \n6 Apr  | BCS4377 | Invoice, your order PO-3950 | £2,615.11 | \n6 Apr  | BCS4392 | Invoice, your order PO-9386 | £121.63 | \n15 Apr | BCS4398 | Invoice, your order PO-7813 | £977.56 | \nAMOUNT DUE: £6,610.27\n\nOUR PURCHASE LEDGER for Brackwater Cleaning Supplies (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n16 Feb | Invoice BCS4331 | our order PO-3174 | £172.05\n24 Feb | Invoice BCS4349 | our order PO-1583 | £279.67\n5 Mar  | Credit note BCSC551 | for invoice BCS4349 | -£55.93\n6 Mar  | Invoice BCS4356 | our order PO-6560 | £161.81\n12 Mar | Payment BACS 64033 | pays BCS4331 | -£172.05\n16 Mar | Invoice BCS4360 | our order PO-1653 | £119.05\n23 Mar | Payment BACS 49376 | pays BCS4349, less the credit note | -£223.74\n26 Mar | Invoice BCS4377 | our order PO-3950 | £2,615.11\n2 Apr  | Payment BACS 11062 | pays BCS4356 | -£161.81\n6 Apr  | Invoice BCS4392 | our order PO-9386 | £121.63\n15 Apr | Invoice BCS4398 | our order PO-7813 | £977.56\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 30 days is on or before 30 April 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "BCS4377": {
+            "type": "duplicate",
+            "amount": -2615.11
+          },
+          "BACS 11062": {
+            "type": "missing_payment",
+            "amount": -161.81
+          }
+        },
+        "really_owed": 3833.35,
+        "due_now": 2734.16
+      },
+      "notes": "[easy] 11 statement lines, 11 ledger lines, 2 mistakes: BCS4377 duplicate -£2,615.11; BACS 11062 missing_payment -£161.81. Statement £6,610.27, really owed £3,833.35, due now £2,734.16."
+    },
+    {
+      "id": "c02",
+      "prompt": "I do the books at The Tin Whistle café. Our supplier Marram Coast Fish has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Marram Coast Fish\nCustomer: The Tin Whistle café, account TTW14     Statement date: 31 May 2026     Terms: 30 days from the invoice date\nDate | Reference | Details | Charge | Credit\n17 Mar | MCF3902 | Invoice, your order PO-3265 | £205.41 | \n27 Mar | MCF3910 | Invoice, your order PO-5825 | £145.19 | \n6 Apr  | MCF3928 | Invoice, your order PO-2251 | £1,938.09 | \n6 Apr  | MCFC226 | Credit note for MCF3910 |  | £14.52\n7 Apr  | BACS 56409 | Payment received, thank you |  | £205.41\n16 Apr | MCF3946 | Invoice, your order PO-4457 | £1,998.05 | \n17 Apr | BACS 87087 | Payment received, thank you |  | £130.67\n27 Apr | MCF3954 | Invoice, your order PO-6166 | £300.65 | \n29 Apr | BACS 64365 | Payment received, thank you |  | £1,938.09\n6 May  | MCF3971 | Invoice, your order PO-9542 | £102.96 | \n18 May | MCF3984 | Invoice, your order PO-6778 | £287.33 | \nAMOUNT DUE: £2,688.99\n\nOUR PURCHASE LEDGER for Marram Coast Fish (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n17 Mar | Invoice MCF3902 | our order PO-3265 | £205.41\n27 Mar | Invoice MCF3910 | our order PO-5825 | £145.19\n6 Apr  | Credit note MCFC226 | for invoice MCF3910 | -£14.52\n6 Apr  | Invoice MCF3928 | our order PO-2251 | £1,938.09\n7 Apr  | Payment BACS 56409 | pays MCF3902 | -£205.41\n16 Apr | Invoice MCF3946 | our order PO-4457 | £1,998.05\n17 Apr | Payment BACS 87087 | pays MCF3910, less the credit note | -£130.67\n27 Apr | Invoice MCF3954 | our order PO-6166 | £300.56\n29 Apr | Payment BACS 64365 | pays MCF3928 | -£1,938.09\n5 May  | Credit note MCFC577 | for invoice MCF3954 | -£36.07\n6 May  | Invoice MCF3971 | our order PO-9542 | £102.96\n18 May | Invoice MCF3984 | our order PO-6778 | £287.33\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 30 days is on or before 31 May 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "MCF3954": {
+            "type": "wrong_amount",
+            "amount": -0.09
+          },
+          "MCFC577": {
+            "type": "missing_credit",
+            "amount": -36.07
+          }
+        },
+        "really_owed": 2652.83,
+        "due_now": 2262.54
+      },
+      "notes": "[easy] 11 statement lines, 12 ledger lines, 2 mistakes: MCF3954 wrong_amount -£0.09; MCFC577 missing_credit -£36.07. Statement £2,688.99, really owed £2,652.83, due now £2,262.54."
+    },
+    {
+      "id": "c03",
+      "prompt": "I do the books at Penhallow Joinery. Our supplier Oxbow Timber Merchants has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Oxbow Timber Merchants\nCustomer: Penhallow Joinery, account PEN22     Statement date: 30 June 2026     Terms: 30 days from the invoice date\nDate | Reference | Details | Charge | Credit\n16 Apr | OTM4023 | Invoice, your order PO-2489 | £125.65 | \n27 Apr | OTM4038 | Invoice, your order PO-7773 | £2,453.25 | \n1 May  | OTMC708 | Credit note for OTM4038 |  | £490.65\n4 May  | OTM4045 | Invoice, your order PO-1689 | £1,181.53 | \n12 May | BACS 61103 | Payment received, thank you |  | £125.65\n12 May | OTM4058 | Invoice, your order PO-7543 | £2,296.04 | \n21 May | OTM4062 | Invoice, your order PO-3824 | £1,181.53 | \n25 May | BACS 61466 | Payment received, thank you |  | £1,962.60\n27 May | BACS 24099 | Payment received, thank you |  | £1,181.53\n1 Jun  | OTM4070 | Invoice, your order PO-9599 | £66.53 | \n8 Jun  | OTM4081 | Invoice, your order PO-9166 | £132.76 | \n16 Jun | OTM4089 | Invoice, your order PO-3698 | £1,300.25 | \n18 Jun | OTM4112 | Invoice, account PEM20, order 462/B | £173.92 | \nAMOUNT DUE: £5,151.03\n\nOUR PURCHASE LEDGER for Oxbow Timber Merchants (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n16 Apr | Invoice OTM4023 | our order PO-2489 | £125.65\n27 Apr | Invoice OTM4038 | our order PO-7773 | £2,453.25\n1 May  | Credit note OTMC708 | for invoice OTM4038 | -£490.65\n4 May  | Invoice OTM4045 | our order PO-1689 | £1,181.53\n12 May | Invoice OTM4058 | our order PO-7543 | £2,296.04\n12 May | Payment BACS 61103 | pays OTM4023 | -£125.65\n21 May | Invoice OTM4062 | our order PO-3824 | £1,181.53\n25 May | Payment BACS 61466 | pays OTM4038, less the credit note | -£1,962.60\n27 May | Payment BACS 24099 | pays OTM4045 | -£1,181.53\n1 Jun  | Invoice OTM4070 | our order PO-9599 | £66.35\n8 Jun  | Invoice OTM4081 | our order PO-9166 | £132.76\n16 Jun | Invoice OTM4089 | our order PO-3698 | £1,300.25\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 30 days is on or before 30 June 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "OTM4070": {
+            "type": "wrong_amount",
+            "amount": -0.18
+          },
+          "OTM4112": {
+            "type": "not_ours",
+            "amount": -173.92
+          }
+        },
+        "really_owed": 4976.93,
+        "due_now": 3477.57
+      },
+      "notes": "[easy] 13 statement lines, 12 ledger lines, 2 mistakes: OTM4070 wrong_amount -£0.18; OTM4112 not_ours -£173.92. Statement £5,151.03, really owed £4,976.93, due now £3,477.57."
+    },
+    {
+      "id": "c04",
+      "prompt": "I do the books at Sundial Physiotherapy. Our supplier Calloway Medical Supplies has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Calloway Medical Supplies\nCustomer: Sundial Physiotherapy, account SUN08     Statement date: 31 July 2026     Terms: 30 days from the invoice date\nDate | Reference | Details | Charge | Credit\n18 May | CMS3669 | Invoice, your order PO-5620 | £366.39 | \n25 May | CMS3675 | Invoice, your order PO-9596 | £726.65 | \n29 May | CMS3682 | Invoice, your order PO-8075 | £2,231.61 | \n1 Jun  | CMSC317 | Credit note for CMS3675 |  | £72.67\n4 Jun  | CMS3700 | Invoice, your order PO-5900 | £228.26 | \n8 Jun  | BACS 86929 | Payment received, thank you |  | £366.39\n9 Jun  | CMS3705 | Invoice, your order PO-3563 | £2,231.61 | \n15 Jun | BACS 21799 | Payment received, thank you |  | £653.98\n15 Jun | CMS3708 | Invoice, your order PO-1440 | £206.81 | \n18 Jun | BACS 33081 | Payment received, thank you |  | £2,231.61\n22 Jun | CMS3716 | Invoice, your order PO-9409 | £50.99 | \n26 Jun | BACS 86481 | Payment received, thank you |  | £228.26\n29 Jun | CMS3722 | Invoice, your order PO-7176 | £216.03 | \n3 Jul  | CMS3730 | Invoice, your order PO-1133 | £330.08 | \n6 Jul  | BACS 52864 | Payment received, thank you |  | £2,231.61\n9 Jul  | CMS3745 | Invoice, your order PO-8145 | £447.62 | \n14 Jul | CMS3760 | Invoice, your order PO-5659 | £344.73 | \n20 Jul | CMS3745 | Invoice, your order PO-8145 | £447.62 | \n20 Jul | CMS3769 | Invoice, your order PO-7046 | £1,104.71 | \nAMOUNT DUE: £3,148.59\n\nOUR PURCHASE LEDGER for Calloway Medical Supplies (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n18 May | Invoice CMS3669 | our order PO-5620 | £366.39\n25 May | Invoice CMS3675 | our order PO-9596 | £726.65\n29 May | Invoice CMS3682 | our order PO-8075 | £2,231.61\n1 Jun  | Credit note CMSC317 | for invoice CMS3675 | -£72.67\n4 Jun  | Invoice CMS3700 | our order PO-5900 | £228.26\n8 Jun  | Payment BACS 86929 | pays CMS3669 | -£366.39\n9 Jun  | Invoice CMS3705 | our order PO-3563 | £2,231.61\n15 Jun | Invoice CMS3708 | our order PO-1440 | £206.81\n15 Jun | Payment BACS 21799 | pays CMS3675, less the credit note | -£653.98\n18 Jun | Payment BACS 33081 | pays CMS3682 | -£2,231.61\n22 Jun | Invoice CMS3716 | our order PO-9409 | £50.99\n26 Jun | Payment BACS 86481 | pays CMS3700 | -£228.26\n29 Jun | Invoice CMS3722 | our order PO-7176 | £216.03\n6 Jul  | Payment BACS 52864 | pays CMS3705 | -£2,231.61\n9 Jul  | Invoice CMS3745 | our order PO-8145 | £447.62\n14 Jul | Invoice CMS3760 | our order PO-5659 | £347.43\n17 Jul | Credit note CMSC843 | for invoice CMS3745 | -£111.91\n20 Jul | Invoice CMS3769 | our order PO-7046 | £1,104.71\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 30 days is on or before 31 July 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "CMS3730": {
+            "type": "not_received",
+            "amount": -330.08
+          },
+          "CMS3745": {
+            "type": "duplicate",
+            "amount": -447.62
+          },
+          "CMS3760": {
+            "type": "wrong_amount",
+            "amount": 2.7
+          },
+          "CMSC843": {
+            "type": "missing_credit",
+            "amount": -111.91
+          }
+        },
+        "really_owed": 2261.68,
+        "due_now": 473.83
+      },
+      "notes": "[medium] 19 statement lines, 18 ledger lines, 4 mistakes: CMS3730 not_received -£330.08; CMS3745 duplicate -£447.62; CMS3760 wrong_amount £2.70; CMSC843 missing_credit -£111.91. Statement £3,148.59, really owed £2,261.68, due now £473.83."
+    },
+    {
+      "id": "c05",
+      "prompt": "I do the books at Rook & Daughter Bakery. Our supplier Tollgate Flour Mills has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Tollgate Flour Mills\nCustomer: Rook & Daughter Bakery, account RDB03     Statement date: 31 August 2026     Terms: 28 days from the invoice date\nDate | Reference | Details | Charge | Credit\n17 Jun | TFM3220 | Invoice, your order PO-4794 | £357.13 | \n23 Jun | TFM3239 | Invoice, your order PO-5669 | £155.69 | \n29 Jun | TFM3251 | Invoice, your order PO-7110 | £356.40 | \n1 Jul  | TFMC443 | Credit note for TFM3239 |  | £15.57\n6 Jul  | TFM3259 | Invoice, your order PO-8641 | £209.66 | \n10 Jul | BACS 76682 | Payment received, thank you |  | £357.13\n10 Jul | TFM3268 | Invoice, your order PO-8309 | £356.40 | \n16 Jul | TFM3287 | Invoice, your order PO-9572 | £43.58 | \n22 Jul | TFM3297 | Invoice, your order PO-8617 | £1,379.53 | \n28 Jul | TFM3306 | Invoice, your order PO-9750 | £159.38 | \n30 Jul | BACS 14561 | Payment received, thank you |  | £706.18\n3 Aug  | TFM3324 | Invoice, your order PO-5773 | £330.02 | \n10 Aug | TFM3341 | Invoice, your order PO-8497 | £126.05 | \n20 Aug | TFM3365 | Invoice, your order PO-5239 | £369.87 | \nAMOUNT DUE: £2,864.83\n\nOUR PURCHASE LEDGER for Tollgate Flour Mills (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n17 Jun | Invoice TFM3220 | our order PO-4794 | £357.13\n23 Jun | Invoice TFM3239 | our order PO-5669 | £155.69\n29 Jun | Invoice TFM3251 | our order PO-7110 | £356.40\n1 Jul  | Credit note TFMC443 | for invoice TFM3239 | -£15.57\n6 Jul  | Invoice TFM3259 | our order PO-8641 | £209.66\n10 Jul | Invoice TFM3268 | our order PO-8309 | £356.40\n10 Jul | Payment BACS 76682 | pays TFM3220 | -£357.13\n16 Jul | Invoice TFM3287 | our order PO-9572 | £43.58\n22 Jul | Invoice TFM3297 | our order PO-8617 | £1,379.53\n28 Jul | Invoice TFM3306 | our order PO-9750 | £159.38\n30 Jul | Payment BACS 14561 | pays TFM3239 + TFM3251 + TFM3259, less the credit note | -£706.18\n3 Aug  | Invoice TFM3324 | our order PO-5773 | £330.02\n5 Aug  | Payment BACS 79096 | pays TFM3268 | -£356.40\n10 Aug | Invoice TFM3341 | our order PO-8497 | £126.05\n14 Aug | Invoice TFM3347 | our order PO-3890 | £128.56\n20 Aug | Invoice TFM3365 | our order PO-5239 | £369.87\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 28 days is on or before 31 August 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "TFM3347": {
+            "type": "missing_invoice",
+            "amount": 128.56
+          },
+          "BACS 79096": {
+            "type": "missing_payment",
+            "amount": -356.4
+          },
+          "TOTAL": {
+            "type": "bad_total",
+            "amount": -100
+          }
+        },
+        "really_owed": 2536.99,
+        "due_now": 1912.51
+      },
+      "notes": "[medium] 14 statement lines, 16 ledger lines, 3 mistakes: TFM3347 missing_invoice £128.56; BACS 79096 missing_payment -£356.40; TOTAL bad_total -£100.00. Statement £2,864.83, really owed £2,536.99, due now £1,912.51."
+    },
+    {
+      "id": "c06",
+      "prompt": "I do the books at Greenfinch Garden Design. Our supplier Hollins Stone & Aggregates has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Hollins Stone & Aggregates\nCustomer: Greenfinch Garden Design, account GGD11     Statement date: 30 September 2026     Terms: 30 days from the invoice date\nDate | Reference | Details | Charge | Credit\n17 Jul | HSA/03943 | Invoice, your order PO-5880 | £263.02 | \n22 Jul | HSA/03962 | Invoice, your order PO-3024 | £228.95 | \n27 Jul | HSA/0C728 | Credit note for HSA/03962 |  | £45.79\n28 Jul | HSA/03979 | Invoice, your order PO-6454 | £191.11 | \n3 Aug  | HSA/03983 | Invoice, your order PO-3836 | £2,445.26 | \n10 Aug | BACS 45850 | Payment received, thank you |  | £263.02\n10 Aug | HSA/03995 | Invoice, your order PO-8879 | £1,451.72 | \n13 Aug | HSA/04007 | Invoice, your order PO-5534 | £378.88 | \n17 Aug | BACS 59691 | Payment received, thank you |  | £183.16\n18 Aug | HSA/04013 | Invoice, your order PO-4327 | £72.93 | \n19 Aug | BACS 37406 | Payment received, thank you |  | £191.11\n24 Aug | HSA/04023 | Invoice, your order PO-7640 | £199.00 | \n31 Aug | BACS 44022 | Payment received, thank you |  | £2,445.26\n31 Aug | HSA/04033 | Invoice, your order PO-7972 | £208.76 | \n3 Sep  | HSA/04048 | Invoice, your order PO-2098 | £2,316.79 | \n9 Sep  | HSA/04053 | Invoice, your order PO-1440 | £348.55 | \n14 Sep | HSA/04056 | Invoice, your order PO-9743 | £1,358.98 | \n18 Sep | HSA/04095 | Invoice, account GGB17, order 430/B | £240.30 | \n21 Sep | HSA/04072 | Invoice, your order PO-3615 | £260.46 | \n5 Oct  | HSA/04072 | Invoice, your order PO-3615 | £260.46 | \nAMOUNT DUE: £7,096.83\n\nOUR PURCHASE LEDGER for Hollins Stone & Aggregates (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n17 Jul | Invoice HSA3943 | our order PO-5880 | £263.02\n22 Jul | Invoice HSA3962 | our order PO-3024 | £228.95\n27 Jul | Credit note HSAC728 | for invoice HSA3962 | -£45.79\n28 Jul | Invoice HSA3979 | our order PO-6454 | £191.11\n3 Aug  | Invoice HSA3983 | our order PO-3836 | £2,445.26 | query with their driver about a broken pallet: settled, no money off\n10 Aug | Invoice HSA3995 | our order PO-8879 | £1,451.72\n10 Aug | Payment BACS 45850 | pays HSA3943 | -£263.02\n13 Aug | Invoice HSA4007 | our order PO-5534 | £378.88\n17 Aug | Payment BACS 59691 | pays HSA3962, less the credit note | -£183.16\n18 Aug | Invoice HSA4013 | our order PO-4327 | £72.93\n19 Aug | Payment BACS 37406 | pays HSA3979 | -£191.11\n24 Aug | Invoice HSA4023 | our order PO-7640 | £190.90\n31 Aug | Invoice HSA4033 | our order PO-7972 | £208.76\n31 Aug | Payment BACS 44022 | pays HSA3983 | -£2,445.26\n3 Sep  | Invoice HSA4048 | our order PO-2098 | £2,316.79\n4 Sep  | Payment BACS 59046 | pays HSA3995 | -£1,451.72\n9 Sep  | Invoice HSA4053 | our order PO-1440 | £348.55\n14 Sep | Invoice HSA4056 | our order PO-9743 | £1,358.98\n21 Sep | Invoice HSA4072 | our order PO-3615 | £260.46\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\nTheir system prints references with “/0” after the letters, so HSA/01234 on the statement is HSA1234 on the invoice. Use our way of writing them.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 30 days is on or before 30 September 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "HSA4023": {
+            "type": "wrong_amount",
+            "amount": -8.1
+          },
+          "HSA4072": {
+            "type": "duplicate",
+            "amount": -260.46
+          },
+          "HSA4095": {
+            "type": "not_ours",
+            "amount": -240.3
+          },
+          "BACS 59046": {
+            "type": "missing_payment",
+            "amount": -1451.72
+          }
+        },
+        "really_owed": 5136.25,
+        "due_now": 851.47
+      },
+      "notes": "[medium] 20 statement lines, 19 ledger lines, 4 mistakes: HSA4023 wrong_amount -£8.10; HSA4072 duplicate -£260.46; HSA4095 not_ours -£240.30; BACS 59046 missing_payment -£1,451.72. Statement £7,096.83, really owed £5,136.25, due now £851.47."
+    },
+    {
+      "id": "c07",
+      "prompt": "I do the books at Harrowgate Lane Garage. Our supplier Vickers Row Motor Factors has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Vickers Row Motor Factors\nCustomer: Harrowgate Lane Garage, account HLG45     Statement date: 31 October 2026     Terms: 30 days from the invoice date\nDate | Reference | Details | Charge | Credit\n17 Aug | VRM/04633 | Invoice, your order PO-2861 | £1,151.90 | \n20 Aug | VRM/04649 | Invoice, your order PO-1367 | £174.74 | \n24 Aug | VRM/04658 | Invoice, your order PO-8796 | £266.33 | \n26 Aug | VRM/0C229 | Credit note for VRM/04649 |  | £34.95\n27 Aug | VRM/04671 | Invoice, your order PO-6827 | £68.26 | \n31 Aug | VRM/04676 | Invoice, your order PO-4310 | £266.33 | \n2 Sep  | VRM/04682 | Invoice, your order PO-5862 | £1,355.63 | \n7 Sep  | VRM/04689 | Invoice, your order PO-4187 | £745.17 | \n8 Sep  | VRM/04695 | Invoice, your order PO-3707 | £153.47 | \n11 Sep | VRM/04707 | Invoice, your order PO-1822 | £325.85 | \n14 Sep | BACS 53148 | Payment received, thank you |  | £1,151.90\n15 Sep | VRM/04720 | Invoice, your order PO-7200 | £313.92 | \n18 Sep | VRM/04736 | Invoice, your order PO-1291 | £168.43 | \n21 Sep | BACS 15242 | Payment received, thank you |  | £474.38\n21 Sep | VRM/04754 | Invoice, your order PO-5420 | £234.43 | \n24 Sep | VRM/04757 | Invoice, your order PO-9454 | £204.32 | \n25 Sep | BACS 88276 | Payment received, thank you |  | £266.33\n28 Sep | VRM/04769 | Invoice, your order PO-6221 | £302.84 | \n29 Sep | BACS 84040 | Payment received, thank you |  | £1,355.63\n30 Sep | BACS 49593 | Payment received, thank you |  | £745.17\n1 Oct  | VRM/04783 | Invoice, your order PO-3813 | £1,538.30 | \n5 Oct  | BACS 81920 | Payment received, thank you |  | £153.47\n5 Oct  | VRM/04790 | Invoice, your order PO-5951 | £289.19 | \n7 Oct  | VRM/04795 | Invoice, your order PO-7307 | £1,233.72 | \n12 Oct | VRM/04813 | Invoice, your order PO-5217 | £346.38 | \n13 Oct | VRM/04832 | Invoice, your order PO-7577 | £431.23 | \n16 Oct | VRM/04850 | Invoice, your order PO-2105 | £2,451.61 | \n20 Oct | VRM/04857 | Invoice, your order PO-9711 | £1,798.50 | \n23 Oct | VRM/04863 | Invoice, your order PO-4390 | £298.80 | \n26 Oct | VRM/04850 | Invoice, your order PO-2105 | £2,451.61 | \nAMOUNT DUE: £12,659.13\n\nOUR PURCHASE LEDGER for Vickers Row Motor Factors (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n17 Aug | Invoice VRM4633 | our order PO-2861 | £1,151.90\n20 Aug | Invoice VRM4649 | our order PO-1367 | £174.74\n24 Aug | Invoice VRM4658 | our order PO-8796 | £266.33\n26 Aug | Credit note VRMC229 | for invoice VRM4649 | -£34.95\n27 Aug | Invoice VRM4671 | our order PO-6827 | £68.26 | query with their driver about a broken pallet: settled, no money off\n31 Aug | Invoice VRM4676 | our order PO-4310 | £266.33\n2 Sep  | Invoice VRM4682 | our order PO-5862 | £1,355.63\n7 Sep  | Invoice VRM4689 | our order PO-4187 | £745.17\n8 Sep  | Invoice VRM4695 | our order PO-3707 | £153.47\n11 Sep | Invoice VRM4707 | our order PO-1822 | £325.85\n14 Sep | Payment BACS 53148 | pays VRM4633 | -£1,151.90\n15 Sep | Invoice VRM4720 | our order PO-7200 | £313.92\n18 Sep | Invoice VRM4736 | our order PO-1291 | £168.43\n21 Sep | Invoice VRM4754 | our order PO-5420 | £234.43\n21 Sep | Payment BACS 15242 | pays VRM4649 + VRM4658 + VRM4671, less the credit note | -£474.38\n24 Sep | Invoice VRM4757 | our order PO-9454 | £204.32\n25 Sep | Payment BACS 88276 | pays VRM4676 | -£266.33\n28 Sep | Invoice VRM4769 | our order PO-6221 | £302.84\n29 Sep | Payment BACS 84040 | pays VRM4682 | -£1,355.63\n30 Sep | Payment BACS 49593 | pays VRM4689 | -£745.17\n1 Oct  | Invoice VRM4783 | our order PO-3813 | £1,538.03\n5 Oct  | Invoice VRM4790 | our order PO-5951 | £289.19\n5 Oct  | Payment BACS 81920 | pays VRM4695 | -£153.47\n7 Oct  | Invoice VRM4795 | our order PO-7307 | £2,133.72\n8 Oct  | Payment BACS 66044 | pays VRM4707 | -£325.85\n12 Oct | Invoice VRM4813 | our order PO-5217 | £346.38\n16 Oct | Invoice VRM4850 | our order PO-2105 | £2,451.61\n20 Oct | Invoice VRM4857 | our order PO-9711 | £1,798.50\n23 Oct | Credit note VRMC738 | for invoice VRM4850 | -£294.19\n23 Oct | Invoice VRM4863 | our order PO-4390 | £298.80\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\nTheir system prints references with “/0” after the letters, so VRM/01234 on the statement is VRM1234 on the invoice. Use our way of writing them.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 30 days is on or before 31 October 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "VRM4783": {
+            "type": "wrong_amount",
+            "amount": -0.27
+          },
+          "VRM4795": {
+            "type": "wrong_amount",
+            "amount": 900
+          },
+          "VRM4832": {
+            "type": "not_received",
+            "amount": -431.23
+          },
+          "VRM4850": {
+            "type": "duplicate",
+            "amount": -2451.61
+          },
+          "VRMC738": {
+            "type": "missing_credit",
+            "amount": -294.19
+          },
+          "BACS 66044": {
+            "type": "missing_payment",
+            "amount": -325.85
+          },
+          "TOTAL": {
+            "type": "bad_total",
+            "amount": -270
+          }
+        },
+        "really_owed": 9785.98,
+        "due_now": 2761.97
+      },
+      "notes": "[hard] 30 statement lines, 30 ledger lines, 7 mistakes: VRM4783 wrong_amount -£0.27; VRM4795 wrong_amount £900.00; VRM4832 not_received -£431.23; VRM4850 duplicate -£2,451.61; VRMC738 missing_credit -£294.19; BACS 66044 missing_payment -£325.85; TOTAL bad_total -£270.00. Statement £12,659.13, really owed £9,785.98, due now £2,761.97."
+    },
+    {
+      "id": "c08",
+      "prompt": "I do the books at Saltbox Street Hotel. Our supplier Ferndown Linen Hire has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Ferndown Linen Hire\nCustomer: Saltbox Street Hotel, account SSH19     Statement date: 30 November 2026     Terms: 45 days from the invoice date\nDate | Reference | Details | Charge | Credit\n16 Sep | FLH3697 | Invoice, your order PO-4544 | £1,415.19 | \n21 Sep | FLH3712 | Invoice, your order PO-1482 | £159.07 | \n22 Sep | FLH3715 | Invoice, your order PO-2132 | £329.38 | \n25 Sep | FLH3731 | Invoice, your order PO-3044 | £1,464.67 | \n28 Sep | FLH3750 | Invoice, your order PO-1763 | £329.38 | \n29 Sep | FLHC837 | Credit note for FLH3712 |  | £31.81\n1 Oct  | FLH3760 | Invoice, your order PO-9194 | £633.97 | \n5 Oct  | FLH3768 | Invoice, your order PO-5012 | £310.95 | \n6 Oct  | FLH3786 | Invoice, your order PO-3132 | £193.39 | \n9 Oct  | FLH3792 | Invoice, your order PO-2008 | £77.26 | \n12 Oct | FLH3796 | Invoice, your order PO-9868 | £2,592.74 | \n13 Oct | BACS 97259 | Payment received, thank you |  | £1,415.19\n15 Oct | FLH3813 | Invoice, your order PO-6903 | £191.97 | \n19 Oct | BACS 76602 | Payment received, thank you |  | £329.38\n19 Oct | FLH3831 | Invoice, your order PO-2965 | £287.27 | \n21 Oct | FLH3849 | Invoice, your order PO-4597 | £307.19 | \n22 Oct | BACS 38325 | Payment received, thank you |  | £1,921.31\n26 Oct | BACS 25346 | Payment received, thank you |  | £633.97\n26 Oct | FLH3861 | Invoice, your order PO-8590 | £97.51 | \n27 Oct | FLH3868 | Invoice, your order PO-6154 | £376.06 | \n29 Oct | BACS 50784 | Payment received, thank you |  | £310.95\n30 Oct | BACS 76354 | Payment received, thank you |  | £193.39\n30 Oct | FLH3875 | Invoice, your order PO-7598 | £257.25 | \n2 Nov  | BACS 78599 | Payment received, thank you |  | £77.26\n2 Nov  | FLH3886 | Invoice, your order PO-5790 | £266.85 | \n5 Nov  | FLH3890 | Invoice, your order PO-7729 | £231.86 | \n9 Nov  | FLH3904 | Invoice, your order PO-4881 | £734.76 | \n10 Nov | FLH3918 | Invoice, your order PO-5197 | £155.16 | \n11 Nov | FLH3890 | Invoice, your order PO-7729 | £231.86 | \n13 Nov | FLH3934 | Invoice, your order PO-8734 | £946.26 | \n16 Nov | FLH3946 | Invoice, your order PO-8230 | £1,811.82 | \n18 Nov | FLH3987 | Invoice, account SHS91, order 937/B | £167.26 | \n19 Nov | FLH3950 | Invoice, your order PO-6335 | £166.66 | \nAMOUNT DUE: £8,822.48\n\nOUR PURCHASE LEDGER for Ferndown Linen Hire (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n16 Sep | Invoice FLH3697 | our order PO-4544 | £1,415.19\n21 Sep | Invoice FLH3712 | our order PO-1482 | £159.07\n22 Sep | Invoice FLH3715 | our order PO-2132 | £329.38\n25 Sep | Invoice FLH3731 | our order PO-3044 | £1,464.67 | query with their driver about a broken pallet: settled, no money off\n28 Sep | Invoice FLH3750 | our order PO-1763 | £329.38\n29 Sep | Credit note FLHC837 | for invoice FLH3712 | -£31.81\n1 Oct  | Invoice FLH3760 | our order PO-9194 | £633.97\n5 Oct  | Invoice FLH3768 | our order PO-5012 | £310.95\n6 Oct  | Invoice FLH3786 | our order PO-3132 | £193.39\n9 Oct  | Invoice FLH3792 | our order PO-2008 | £77.26\n12 Oct | Invoice FLH3796 | our order PO-9868 | £2,592.74\n13 Oct | Payment BACS 97259 | pays FLH3697 | -£1,415.19\n15 Oct | Invoice FLH3813 | our order PO-6903 | £191.97\n19 Oct | Invoice FLH3831 | our order PO-2965 | £287.27\n19 Oct | Payment BACS 76602 | pays FLH3750 | -£329.38\n21 Oct | Invoice FLH3849 | our order PO-4597 | £370.19\n22 Oct | Payment BACS 38325 | pays FLH3712 + FLH3715 + FLH3731, less the credit note | -£1,921.31\n26 Oct | Invoice FLH3861 | our order PO-8590 | £97.51\n26 Oct | Payment BACS 25346 | pays FLH3760 | -£633.97\n27 Oct | Invoice FLH3868 | our order PO-6154 | £376.06\n29 Oct | Payment BACS 50784 | pays FLH3768 | -£310.95\n30 Oct | Invoice FLH3875 | our order PO-7598 | £257.25\n30 Oct | Payment BACS 76354 | pays FLH3786 | -£193.39\n2 Nov  | Invoice FLH3886 | our order PO-5790 | £266.85\n2 Nov  | Payment BACS 78599 | pays FLH3792 | -£77.26\n5 Nov  | Invoice FLH3890 | our order PO-7729 | £231.86\n9 Nov  | Invoice FLH3904 | our order PO-4881 | £734.67\n9 Nov  | Payment BACS 93001 | pays FLH3796 | -£2,592.74\n10 Nov | Invoice FLH3918 | our order PO-5197 | £155.16\n13 Nov | Invoice FLH3934 | our order PO-8734 | £946.26\n16 Nov | Invoice FLH3946 | our order PO-8230 | £1,811.82\n19 Nov | Invoice FLH3950 | our order PO-6335 | £166.66\n23 Nov | Credit note FLHC853 | for invoice FLH3946 | -£543.55\n23 Nov | Invoice FLH3964 | our order PO-1676 | £203.07\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 45 days is on or before 30 November 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "FLH3849": {
+            "type": "wrong_amount",
+            "amount": 63
+          },
+          "FLH3890": {
+            "type": "duplicate",
+            "amount": -231.86
+          },
+          "FLH3904": {
+            "type": "wrong_amount",
+            "amount": -0.09
+          },
+          "FLH3964": {
+            "type": "missing_invoice",
+            "amount": 203.07
+          },
+          "FLH3987": {
+            "type": "not_ours",
+            "amount": -167.26
+          },
+          "FLHC853": {
+            "type": "missing_credit",
+            "amount": -543.55
+          },
+          "BACS 93001": {
+            "type": "missing_payment",
+            "amount": -2592.74
+          }
+        },
+        "really_owed": 5553.05,
+        "due_now": 191.97
+      },
+      "notes": "[hard] 33 statement lines, 34 ledger lines, 7 mistakes: FLH3849 wrong_amount £63.00; FLH3890 duplicate -£231.86; FLH3904 wrong_amount -£0.09; FLH3964 missing_invoice £203.07; FLH3987 not_ours -£167.26; FLHC853 missing_credit -£543.55; BACS 93001 missing_payment -£2,592.74. Statement £8,822.48, really owed £5,553.05, due now £191.97."
+    },
+    {
+      "id": "c09",
+      "prompt": "I do the books at Quarry Bank Electrical. Our supplier Northmoor Cable & Fixings has sent this month’s statement and it doesn’t agree with our records. Before I pay anything, please find every mistake and tell me what we really owe them.\n\nSTATEMENT from Northmoor Cable & Fixings\nCustomer: Quarry Bank Electrical, account QBE72     Statement date: 31 March 2026     Terms: 30 days from the invoice date\nDate | Reference | Details | Charge | Credit\n15 Jan | NCF/06840 | Invoice, your order PO-8505 | £1,814.40 | \n19 Jan | NCF/06852 | Invoice, your order PO-1236 | £168.66 | \n20 Jan | NCF/06861 | Invoice, your order PO-3037 | £1,323.54 | \n23 Jan | NCF/06871 | Invoice, your order PO-5205 | £362.22 | \n26 Jan | NCF/06881 | Invoice, your order PO-1839 | £1,323.54 | \n26 Jan | NCF/0C477 | Credit note for NCF/06852 |  | £25.30\n28 Jan | NCF/06884 | Invoice, your order PO-9385 | £163.63 | \n2 Feb  | NCF/06895 | Invoice, your order PO-5447 | £265.08 | \n2 Feb  | NCF/06905 | Invoice, your order PO-6821 | £202.26 | \n5 Feb  | NCF/06923 | Invoice, your order PO-1896 | £329.13 | \n6 Feb  | BACS 77607 | Payment received, thank you |  | £1,814.40\n9 Feb  | NCF/06935 | Invoice, your order PO-7561 | £1,383.35 | \n10 Feb | NCF/06953 | Invoice, your order PO-3490 | £1,651.30 | \n13 Feb | NCF/06972 | Invoice, your order PO-4635 | £178.14 | \n16 Feb | NCF/06990 | Invoice, your order PO-3034 | £746.95 | \n18 Feb | BACS 61477 | Payment received, thank you |  | £1,829.12\n18 Feb | BACS 80774 | Payment received, thank you |  | £163.63\n18 Feb | NCF/06993 | Invoice, your order PO-3403 | £50.24 | \n20 Feb | NCF/06997 | Invoice, your order PO-4209 | £96.56 | \n23 Feb | BACS 44425 | Payment received, thank you |  | £265.08\n23 Feb | BACS 68596 | Payment received, thank you |  | £1,323.54\n25 Feb | BACS 16124 | Payment received, thank you |  | £202.26\n25 Feb | NCF/07018 | Invoice, your order PO-4206 | £335.03 | \n2 Mar  | BACS 29203 | Payment received, thank you |  | £329.13\n2 Mar  | NCF/07028 | Invoice, your order PO-2794 | £1,639.60 | \n3 Mar  | BACS 40624 | Payment received, thank you |  | £1,651.30\n3 Mar  | NCF/07042 | Invoice, your order PO-6497 | £115.55 | \n5 Mar  | NCF/07054 | Invoice, your order PO-2676 | £176.70 | \n6 Mar  | BACS 50452 | Payment received, thank you |  | £1,383.35\n9 Mar  | NCF/07028 | Invoice, your order PO-2794 | £1,639.60 | \n9 Mar  | NCF/07069 | Invoice, your order PO-6593 | £310.50 | \n10 Mar | NCF/07073 | Invoice, your order PO-1771 | £243.98 | \n13 Mar | NCF/07079 | Invoice, your order PO-6430 | £348.39 | \n16 Mar | NCF/07089 | Invoice, your order PO-2875 | £142.37 | \n18 Mar | NCF/07107 | Invoice, your order PO-8418 | £1,938.02 | \n19 Mar | NCF/07152 | Invoice, account QBF27, order 439/B | £199.48 | \n23 Mar | NCF/07114 | Invoice, your order PO-1590 | £216.47 | \n23 Mar | NCF/07129 | Invoice, your order PO-2644 | £246.66 | \nAMOUNT DUE: £8,724.24\n\nOUR PURCHASE LEDGER for Northmoor Cable & Fixings (typed in from the paper invoices, the credit notes and our bank statement, and checked: where the two disagree, this is right)\nDate | Entry\n15 Jan | Invoice NCF6840 | our order PO-8505 | £1,814.40\n19 Jan | Invoice NCF6852 | our order PO-1236 | £168.66\n20 Jan | Invoice NCF6861 | our order PO-3037 | £1,323.54\n23 Jan | Invoice NCF6871 | our order PO-5205 | £362.22 | query with their driver about a broken pallet: settled, no money off\n26 Jan | Credit note NCFC477 | for invoice NCF6852 | -£25.30\n26 Jan | Invoice NCF6881 | our order PO-1839 | £1,323.54\n28 Jan | Invoice NCF6884 | our order PO-9385 | £163.63\n2 Feb  | Invoice NCF6895 | our order PO-5447 | £265.08\n2 Feb  | Invoice NCF6905 | our order PO-6821 | £202.26\n5 Feb  | Invoice NCF6923 | our order PO-1896 | £329.13\n6 Feb  | Payment BACS 77607 | pays NCF6840 | -£1,814.40\n9 Feb  | Invoice NCF6935 | our order PO-7561 | £1,383.35\n10 Feb | Invoice NCF6953 | our order PO-3490 | £1,651.30\n13 Feb | Invoice NCF6972 | our order PO-4635 | £178.14\n18 Feb | Invoice NCF6993 | our order PO-3403 | £52.04\n18 Feb | Payment BACS 61477 | pays NCF6852 + NCF6861 + NCF6871, less the credit note | -£1,829.12\n18 Feb | Payment BACS 80774 | pays NCF6884 | -£163.63\n20 Feb | Invoice NCF6997 | our order PO-4209 | £96.65\n23 Feb | Invoice NCF7000 | our order PO-8365 | £1,312.50\n23 Feb | Payment BACS 44425 | pays NCF6895 | -£265.08\n23 Feb | Payment BACS 68596 | pays NCF6881 | -£1,323.54\n25 Feb | Invoice NCF7018 | our order PO-4206 | £335.03\n25 Feb | Payment BACS 16124 | pays NCF6905 | -£202.26\n2 Mar  | Invoice NCF7028 | our order PO-2794 | £1,639.60\n2 Mar  | Payment BACS 29203 | pays NCF6923 | -£329.13\n3 Mar  | Invoice NCF7042 | our order PO-6497 | £115.55\n3 Mar  | Payment BACS 40624 | pays NCF6953 | -£1,651.30\n5 Mar  | Invoice NCF7054 | our order PO-2676 | £176.70\n6 Mar  | Payment BACS 50452 | pays NCF6935 | -£1,383.35\n9 Mar  | Invoice NCF7069 | our order PO-6593 | £310.50\n9 Mar  | Payment BACS 78044 | pays NCF6972 | -£178.14\n10 Mar | Invoice NCF7073 | our order PO-1771 | £243.98\n13 Mar | Invoice NCF7079 | our order PO-6430 | £348.39\n16 Mar | Invoice NCF7089 | our order PO-2875 | £142.37\n18 Mar | Invoice NCF7107 | our order PO-8418 | £1,938.02\n23 Mar | Credit note NCFC608 | for invoice NCF7107 | -£484.51\n23 Mar | Invoice NCF7114 | our order PO-1590 | £216.47\n23 Mar | Invoice NCF7129 | our order PO-2644 | £246.66\n\nTHE KINDS OF MISTAKE\n- duplicate: the statement charges the same invoice (same reference and same order number) twice. Two different invoices for the same amount are not a duplicate.\n- wrong_amount: the invoice is on both lists but the statement has a different amount.\n- missing_payment: we paid it, and the statement does not show the payment.\n- missing_credit: we hold a credit note that the statement does not show.\n- missing_invoice: we hold an invoice that the statement does not charge.\n- not_ours: the statement line names another customer’s account.\n- not_received: the statement charges our account for an invoice we have no record of. Until they send a copy we do not owe it.\n- bad_total: the AMOUNT DUE is not what the statement’s own lines add up to. Use the reference \"TOTAL\" for this one.\nTheir system prints references with “/0” after the letters, so NCF/01234 on the statement is NCF1234 on the invoice. Use our way of writing them.\n\nAnswer with one JSON object in exactly this shape:\n{\"problems\": {\"<reference>\": {\"type\": \"<kind of mistake>\", \"amount\": 0.00}}, \"really_owed\": 0.00, \"due_now\": 0.00}\n- problems: one entry per mistake, by its reference as written in our ledger (or, if we have no record of it, as the invoice number would be written there). \"amount\" is what has to be added to the AMOUNT DUE to put that mistake right: a minus number if the mistake makes the statement too high.\n- really_owed: the whole balance we owe once every mistake is put right.\n- due_now: how much of that is due by the statement date: unpaid invoices in our ledger whose date plus 30 days is on or before 31 March 2026, less any credit notes against those same invoices.\nListing something that is not a mistake costs as much as missing a real one.\nReply with one JSON object (a ```json block is fine). Key order, spacing, capitals and £ signs do not matter. Give one value per field: a field that offers two values, a range or an \"or\" is marked wrong, and if you give more than one JSON answer only the last one counts.",
+      "expected": {
+        "problems": {
+          "NCF6990": {
+            "type": "not_received",
+            "amount": -746.95
+          },
+          "NCF6993": {
+            "type": "wrong_amount",
+            "amount": 1.8
+          },
+          "NCF6997": {
+            "type": "wrong_amount",
+            "amount": 0.09
+          },
+          "NCF7000": {
+            "type": "missing_invoice",
+            "amount": 1312.5
+          },
+          "NCF7028": {
+            "type": "duplicate",
+            "amount": -1639.6
+          },
+          "NCF7152": {
+            "type": "not_ours",
+            "amount": -199.48
+          },
+          "NCFC608": {
+            "type": "missing_credit",
+            "amount": -484.51
+          },
+          "BACS 78044": {
+            "type": "missing_payment",
+            "amount": -178.14
+          },
+          "TOTAL": {
+            "type": "bad_total",
+            "amount": -100
+          }
+        },
+        "really_owed": 6689.95,
+        "due_now": 1796.22
+      },
+      "notes": "[hard] 38 statement lines, 38 ledger lines, 9 mistakes: NCF6990 not_received -£746.95; NCF6993 wrong_amount £1.80; NCF6997 wrong_amount £0.09; NCF7000 missing_invoice £1,312.50; NCF7028 duplicate -£1,639.60; NCF7152 not_ours -£199.48; NCFC608 missing_credit -£484.51; BACS 78044 missing_payment -£178.14; TOTAL bad_total -£100.00. Statement £8,724.24, really owed £6,689.95, due now £1,796.22."
+    }
+  ]
+}

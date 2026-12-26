@@ -306,6 +306,8 @@ the ladder height, the highest level passed reliably with every level below it (
 |---|---|---|
 | Monday Inbox | `work.inbox-triage` | A hundred emails, three scams, and a deadline tied to an audit that keeps moving. Can it clear your Monday? |
 | Find a Slot | `work.meeting-scheduler` | Eight people, six time zones, eight meetings booked in order the week the clocks change. When does each one go? |
+| Check the Supplier’s Statement | `work.supplier-statement` | The supplier says you owe this much. Find the double charge, the lost payment and what is really due. |
+| Do the VAT Return | `work.vat-return` | A quarter of sales and purchases, eleven rules, five boxes to the penny. |
 | Expense Policy Check | `work.expense-audit` | A hundred and eighty claim lines, one policy full of exceptions, every penny checked. Who gets paid what? |
 | Reconcile the Account | `work.bank-reconciliation` | Two hundred and seventy lines of statement and cash book. Can it find every swapped digit and double payment? |
 | What Changed in the Contract? | `work.contract-redline` | Two drafts, thirty hidden changes and a lot of noise. Would you sign it? |
@@ -349,6 +351,10 @@ running a department ([METHODOLOGY.md](docs/METHODOLOGY.md#7h-the-business-ladde
 | Cook for Twelve | `life.recipe-shopping` | Scale four recipes, convert cups and ounces, use the cupboard, beat the multibuys: the cheapest basket wins. |
 | Pay It Off Faster | `life.loan-overpayment` | A mortgage with overpayments, a fix that ends and early repayment charges, month by month. |
 | Pack for the Flight | `life.packing-limits` | Bags, litres, kilos, liquids, power banks and fees: the cheapest legal packing wins. |
+| Read My Payslip | `life.payslip-reader` | What was taken off, is the overtime all there, was the pay rise paid in full? |
+| Spot the Scam | `life.scam-spotter` | Texts, emails and chat messages: which are scams, and which words prove it? Real messages can be rude; good scams are polite. |
+| Sort Out the Group Chat | `life.group-chat` | Friends who change their minds, one date, one place, one bill. |
+| Read the Small Print | `life.small-print` | A gym, a rented room, a hire car: what will it cost, and which clause says so? |
 
 **Business pack, Business Ladder levels 2-3** (category `work`; see [METHODOLOGY §7j](docs/METHODOLOGY.md#7j-business-ladder-levels-2-3-the-business-pack))
 

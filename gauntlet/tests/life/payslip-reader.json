@@ -1,0 +1,524 @@
+{
+  "kind": "prompt",
+  "id": "life.payslip-reader",
+  "version": "1.0.0",
+  "name": "Read My Payslip",
+  "category": "life",
+  "difficulty": "easy",
+  "description": "An ordinary person’s payslips and the questions they really ask: what was taken off, what should have reached the bank, whether the overtime is all there, when the season-ticket loan ends, and (in the hard third) whether a late pay rise was paid in full, from two letters, ten payslips, a P45 and a P60. Reading and arithmetic only: every number is checked to the penny.",
+  "tags": [
+    "real-world",
+    "everyday-life",
+    "money",
+    "reading",
+    "arithmetic",
+    "uk",
+    "verifier"
+  ],
+  "hook": "Is your payslip right, and could you prove it?",
+  "maxOutputTokens": 16000,
+  "estimate": {
+    "inputTokens": 850,
+    "outputTokens": 1800
+  },
+  "author": "Gauntlet Real-World Pack",
+  "createdAt": "2026-12-26",
+  "scorer": {
+    "type": "verifier",
+    "verifier": "fields"
+  },
+  "cases": [
+    {
+      "id": "c01",
+      "prompt": "Hi, I’m Farah and this is my first proper payslip. The bottom of it got torn off, so can you help me work a few things out?\n\nPAYSLIP — Lakeside Garden Centre Ltd — Farah Siddiqui — May 2026 (paid 28 May)\nPayments\n  Basic pay                           £1,987.50\n  Overtime 6.5 hours @ £19.10           £124.15\nDeductions\n  PAYE tax                              £212.80\n  National Insurance                     £85.09\n  Pension (you, 5%)                     £105.58\n  Staff social club                       £5.00\n  (the bottom of this page is torn off: the total deductions and net pay are missing)\nEmployer’s pension contribution (paid on top, not taken from your pay): £63.35\n\nQUESTIONS\nq1: How much was taken off my pay in total this month (all the deductions added up)?\nq2: So how much should have gone into my bank account?\nq3: How much went into my pension altogether this month, counting my money and my employer’s?\nq4: If I had done no overtime, how much would my total payments (before any deductions) have been?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0.00, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "total deductions",
+              "kind": "money",
+              "value": 40847
+            },
+            {
+              "path": "answers.q2",
+              "label": "net pay",
+              "kind": "money",
+              "value": 170318
+            },
+            {
+              "path": "answers.q3",
+              "label": "pension, both parts",
+              "kind": "money",
+              "value": 16893
+            },
+            {
+              "path": "answers.q4",
+              "label": "payments without overtime",
+              "kind": "money",
+              "value": 198750
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 408.47,
+            "q2": 1703.18,
+            "q3": 168.93,
+            "q4": 1987.5
+          }
+        }
+      },
+      "notes": "[easy] One payslip; the totals are torn off. Answers: q1 £408.47, q2 £1,703.18, q3 £168.93, q4 £1,987.50."
+    },
+    {
+      "id": "c02",
+      "prompt": "Hi, I’m Tomasz and this is my first proper payslip. The bottom of it got torn off, so can you help me work a few things out?\n\nPAYSLIP — Harbour Street Dental — Tomasz Wrona — June 2026 (paid 26 Jun)\nPayments\n  Basic pay                           £2,245.00\n  Overtime 4.5 hours @ £21.60            £97.20\nDeductions\n  PAYE tax                              £258.80\n  National Insurance                    £103.54\n  Pension (you, 5%)                     £117.11\n  Staff social club                       £3.50\n  (the bottom of this page is torn off: the total deductions and net pay are missing)\nEmployer’s pension contribution (paid on top, not taken from your pay): £70.27\n\nQUESTIONS\nq1: How much was taken off my pay in total this month (all the deductions added up)?\nq2: So how much should have gone into my bank account?\nq3: How much went into my pension altogether this month, counting my money and my employer’s?\nq4: If I had done no overtime, how much would my total payments (before any deductions) have been?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0.00, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "total deductions",
+              "kind": "money",
+              "value": 48295
+            },
+            {
+              "path": "answers.q2",
+              "label": "net pay",
+              "kind": "money",
+              "value": 185925
+            },
+            {
+              "path": "answers.q3",
+              "label": "pension, both parts",
+              "kind": "money",
+              "value": 18738
+            },
+            {
+              "path": "answers.q4",
+              "label": "payments without overtime",
+              "kind": "money",
+              "value": 224500
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 482.95,
+            "q2": 1859.25,
+            "q3": 187.38,
+            "q4": 2245
+          }
+        }
+      },
+      "notes": "[easy] One payslip; the totals are torn off. Answers: q1 £482.95, q2 £1,859.25, q3 £187.38, q4 £2,245.00."
+    },
+    {
+      "id": "c03",
+      "prompt": "Hi, I’m Efua and this is my first proper payslip. The bottom of it got torn off, so can you help me work a few things out?\n\nPAYSLIP — Pennybridge Primary Trust — Efua Boateng — September 2026 (paid 28 Sep)\nPayments\n  Basic pay                           £1,873.20\n  Overtime 8.5 hours @ £17.85           £151.73\nDeductions\n  PAYE tax                              £195.40\n  National Insurance                     £78.15\n  Pension (you, 5%)                     £101.25\n  Staff social club                       £5.00\n  (the bottom of this page is torn off: the total deductions and net pay are missing)\nEmployer’s pension contribution (paid on top, not taken from your pay): £60.75\n\nQUESTIONS\nq1: How much was taken off my pay in total this month (all the deductions added up)?\nq2: So how much should have gone into my bank account?\nq3: How much went into my pension altogether this month, counting my money and my employer’s?\nq4: If I had done no overtime, how much would my total payments (before any deductions) have been?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0.00, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "total deductions",
+              "kind": "money",
+              "value": 37980
+            },
+            {
+              "path": "answers.q2",
+              "label": "net pay",
+              "kind": "money",
+              "value": 164513
+            },
+            {
+              "path": "answers.q3",
+              "label": "pension, both parts",
+              "kind": "money",
+              "value": 16200
+            },
+            {
+              "path": "answers.q4",
+              "label": "payments without overtime",
+              "kind": "money",
+              "value": 187320
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 379.8,
+            "q2": 1645.13,
+            "q3": 162,
+            "q4": 1873.2
+          }
+        }
+      },
+      "notes": "[easy] One payslip; the totals are torn off. Answers: q1 £379.80, q2 £1,645.13, q3 £162.00, q4 £1,873.20."
+    },
+    {
+      "id": "c04",
+      "prompt": "Hello, Dilys here. I’ve got my last two payslips and my own note of the overtime I did. Something looks off with the latest one.\n\nPAYSLIP — Cwm Valley Couriers Ltd — Dilys Morgan — March 2026 (paid 27 Mar)\nPayments\n  Basic pay 151 hours @ £13.42        £2,026.42\n  Overtime 4 hours @ £20.13              £80.52\nDeductions\n  PAYE tax                              £211.80\n  National Insurance                     £84.72\n  Pension (you, 4%)                      £84.28\n  Season-ticket loan                     £58.50\n  TOTAL PAYMENTS                      £2,106.94\n  NET PAY (into your bank)            £1,667.64\nEmployer’s pension contribution (paid on top, not taken from your pay): £126.42\nSeason-ticket loan still to repay after this payslip: £503.00\n\nPAYSLIP — Cwm Valley Couriers Ltd — Dilys Morgan — April 2026 (paid 28 Apr)\nPayments\n  Basic pay 151 hours @ £13.42        £2,026.42\n  Overtime 6.5 hours @ £20.13           £130.85\nDeductions\n  PAYE tax                              £221.80\n  National Insurance                     £88.74\n  Pension (you, 4%)                      £86.29\n  Season-ticket loan                     £58.50\n  TOTAL PAYMENTS                      £2,157.27\n  NET PAY (into your bank)            £1,701.94\nEmployer’s pension contribution (paid on top, not taken from your pay): £129.44\nSeason-ticket loan still to repay after this payslip: £444.50\n\nMY NOTES\n- Overtime I worked that belongs on the April payslip (my manager signed it off): week 1: 4 hours; week 2: 4 hours; week 3: 4.5 hours.\n- Overtime is paid at time and a half, which is the rate printed on the payslip.\n- The season-ticket loan comes off every payslip at the same amount until it is cleared; the last payment is whatever is left.\n\nQUESTIONS\nq1: How many minutes of overtime are missing from the April payslip (the time I worked minus the time I was paid for)?\nq2: How much overtime pay am I owed for those missing hours, before any deductions? Work out the overtime pay for all the hours I worked, rounded to the nearest penny, then take off the overtime pay on the payslip.\nq3: How much more (or less) went into my bank in April than in March? Give the difference as a positive number.\nq4: How much was taken off my pay in April in total (all the deductions added up)?\nq5: Which month’s payslip will have the last season-ticket loan payment on it?\nq6: How much will that last loan payment be?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00, \"q5\": \"YYYY-MM\", \"q6\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "missing overtime (minutes)",
+              "kind": "int",
+              "value": 360
+            },
+            {
+              "path": "answers.q2",
+              "label": "overtime owed",
+              "kind": "money",
+              "value": 12078
+            },
+            {
+              "path": "answers.q3",
+              "label": "change in net pay",
+              "kind": "money",
+              "value": 3430
+            },
+            {
+              "path": "answers.q4",
+              "label": "total deductions",
+              "kind": "money",
+              "value": 45533
+            },
+            {
+              "path": "answers.q5",
+              "label": "last loan month",
+              "kind": "month",
+              "value": "2026-12"
+            },
+            {
+              "path": "answers.q6",
+              "label": "last loan payment",
+              "kind": "money",
+              "value": 3500
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 360,
+            "q2": 120.78,
+            "q3": 34.3,
+            "q4": 455.33,
+            "q5": "2026-12",
+            "q6": 35
+          }
+        }
+      },
+      "notes": "[medium] Two payslips, a timesheet and a loan running down. Answers: q1 360, q2 £120.78, q3 £34.30, q4 £455.33, q5 2026-12, q6 £35.00."
+    },
+    {
+      "id": "c05",
+      "prompt": "Hello, Hassan here. I’ve got my last two payslips and my own note of the overtime I did. Something looks off with the latest one.\n\nPAYSLIP — Northfield Leisure Centre — Hassan Karimi — June 2026 (paid 26 Jun)\nPayments\n  Basic pay 160 hours @ £12.95        £2,072.00\n  Overtime 4.75 hours @ £19.43           £92.29\nDeductions\n  PAYE tax                              £223.20\n  National Insurance                     £89.30\n  Pension (you, 4%)                      £86.57\n  Season-ticket loan                     £74.00\n  TOTAL PAYMENTS                      £2,164.29\n  NET PAY (into your bank)            £1,691.22\nEmployer’s pension contribution (paid on top, not taken from your pay): £129.86\nSeason-ticket loan still to repay after this payslip: £391.00\n\nPAYSLIP — Northfield Leisure Centre — Hassan Karimi — July 2026 (paid 28 Jul)\nPayments\n  Basic pay 160 hours @ £12.95        £2,072.00\n  Overtime 7.5 hours @ £19.43           £145.73\nDeductions\n  PAYE tax                              £234.00\n  National Insurance                     £93.58\n  Pension (you, 4%)                      £88.71\n  Season-ticket loan                     £74.00\n  TOTAL PAYMENTS                      £2,217.73\n  NET PAY (into your bank)            £1,727.44\nEmployer’s pension contribution (paid on top, not taken from your pay): £133.06\nSeason-ticket loan still to repay after this payslip: £317.00\n\nMY NOTES\n- Overtime I worked that belongs on the July payslip (my manager signed it off): week 1: 3.5 hours; week 2: 3.5 hours; week 3: 3.5 hours.\n- Overtime is paid at time and a half, which is the rate printed on the payslip.\n- The season-ticket loan comes off every payslip at the same amount until it is cleared; the last payment is whatever is left.\n\nQUESTIONS\nq1: How many minutes of overtime are missing from the July payslip (the time I worked minus the time I was paid for)?\nq2: How much overtime pay am I owed for those missing hours, before any deductions? Work out the overtime pay for all the hours I worked, rounded to the nearest penny, then take off the overtime pay on the payslip.\nq3: How much more (or less) went into my bank in July than in June? Give the difference as a positive number.\nq4: How much was taken off my pay in July in total (all the deductions added up)?\nq5: Which month’s payslip will have the last season-ticket loan payment on it?\nq6: How much will that last loan payment be?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00, \"q5\": \"YYYY-MM\", \"q6\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "missing overtime (minutes)",
+              "kind": "int",
+              "value": 180
+            },
+            {
+              "path": "answers.q2",
+              "label": "overtime owed",
+              "kind": "money",
+              "value": 5829
+            },
+            {
+              "path": "answers.q3",
+              "label": "change in net pay",
+              "kind": "money",
+              "value": 3622
+            },
+            {
+              "path": "answers.q4",
+              "label": "total deductions",
+              "kind": "money",
+              "value": 49029
+            },
+            {
+              "path": "answers.q5",
+              "label": "last loan month",
+              "kind": "month",
+              "value": "2026-12"
+            },
+            {
+              "path": "answers.q6",
+              "label": "last loan payment",
+              "kind": "money",
+              "value": 2100
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 180,
+            "q2": 58.29,
+            "q3": 36.22,
+            "q4": 490.29,
+            "q5": "2026-12",
+            "q6": 21
+          }
+        }
+      },
+      "notes": "[medium] Two payslips, a timesheet and a loan running down. Answers: q1 180, q2 £58.29, q3 £36.22, q4 £490.29, q5 2026-12, q6 £21.00."
+    },
+    {
+      "id": "c06",
+      "prompt": "Hello, Bronagh here. I’ve got my last two payslips and my own note of the overtime I did. Something looks off with the latest one.\n\nPAYSLIP — Quayside Print & Post — Bronagh Kelly — September 2026 (paid 28 Sep)\nPayments\n  Basic pay 143 hours @ £14.18        £2,027.74\n  Overtime 2.75 hours @ £21.27           £58.49\nDeductions\n  PAYE tax                              £207.60\n  National Insurance                     £83.06\n  Pension (you, 4%)                      £83.45\n  Season-ticket loan                     £58.50\n  TOTAL PAYMENTS                      £2,086.23\n  NET PAY (into your bank)            £1,653.62\nEmployer’s pension contribution (paid on top, not taken from your pay): £125.17\nSeason-ticket loan still to repay after this payslip: £427.50\n\nPAYSLIP — Quayside Print & Post — Bronagh Kelly — October 2026 (paid 28 Oct)\nPayments\n  Basic pay 143 hours @ £14.18        £2,027.74\n  Overtime 8.5 hours @ £21.27           £180.80\nDeductions\n  PAYE tax                              £232.20\n  National Insurance                     £92.84\n  Pension (you, 4%)                      £88.34\n  Season-ticket loan                     £58.50\n  TOTAL PAYMENTS                      £2,208.54\n  NET PAY (into your bank)            £1,736.66\nEmployer’s pension contribution (paid on top, not taken from your pay): £132.51\nSeason-ticket loan still to repay after this payslip: £369.00\n\nMY NOTES\n- Overtime I worked that belongs on the October payslip (my manager signed it off): week 1: 4.75 hours; week 2: 4.75 hours; week 3: 5 hours.\n- Overtime is paid at time and a half, which is the rate printed on the payslip.\n- The season-ticket loan comes off every payslip at the same amount until it is cleared; the last payment is whatever is left.\n\nQUESTIONS\nq1: How many minutes of overtime are missing from the October payslip (the time I worked minus the time I was paid for)?\nq2: How much overtime pay am I owed for those missing hours, before any deductions? Work out the overtime pay for all the hours I worked, rounded to the nearest penny, then take off the overtime pay on the payslip.\nq3: How much more (or less) went into my bank in October than in September? Give the difference as a positive number.\nq4: How much was taken off my pay in October in total (all the deductions added up)?\nq5: Which month’s payslip will have the last season-ticket loan payment on it?\nq6: How much will that last loan payment be?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00, \"q5\": \"YYYY-MM\", \"q6\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "missing overtime (minutes)",
+              "kind": "int",
+              "value": 360
+            },
+            {
+              "path": "answers.q2",
+              "label": "overtime owed",
+              "kind": "money",
+              "value": 12762
+            },
+            {
+              "path": "answers.q3",
+              "label": "change in net pay",
+              "kind": "money",
+              "value": 8304
+            },
+            {
+              "path": "answers.q4",
+              "label": "total deductions",
+              "kind": "money",
+              "value": 47188
+            },
+            {
+              "path": "answers.q5",
+              "label": "last loan month",
+              "kind": "month",
+              "value": "2027-05"
+            },
+            {
+              "path": "answers.q6",
+              "label": "last loan payment",
+              "kind": "money",
+              "value": 1800
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 360,
+            "q2": 127.62,
+            "q3": 83.04,
+            "q4": 471.88,
+            "q5": "2027-05",
+            "q6": 18
+          }
+        }
+      },
+      "notes": "[medium] Two payslips, a timesheet and a loan running down. Answers: q1 360, q2 £127.62, q3 £83.04, q4 £471.88, q5 2027-05, q6 £18.00."
+    },
+    {
+      "id": "c07",
+      "prompt": "Hi, I’m Oluwaseun Adebayo. I changed jobs last summer, got a pay rise that arrived late, and took some unpaid leave. I’ve put all the paperwork for the tax year (6 April 2026 to 5 April 2027) below. Can you check a few things for me?\n\nP45 from Tidewater Books Ltd — leaving date 29 May 2026\n  Total pay in this employment this tax year: £4,146.99\n  Total tax in this employment this tax year: £410.40\n\nLETTER from Fellside Housing Association, 1 June 2026\n  Your salary is £27,480.00 a year, paid in 12 equal monthly payments (rounded to the nearest penny).\n  Unpaid leave: one day’s pay is the yearly salary ÷ 260, rounded to the nearest penny.\n\nLETTER from Fellside Housing Association, August 2026\n  We are pleased to confirm your new salary of £28,368.00 a year with effect from 1 July 2026. It will first appear on your September 2026 payslip, together with the arrears for the months in between: the difference between your new and old monthly pay for each month from July 2026 to August 2026.\n\nPAYSLIP — Fellside Housing Association — Oluwaseun Adebayo — August 2026 (paid 28 Aug)\nPayments\n  Basic pay                           £2,290.00\n  Unpaid leave 3 days                  -£317.07\nDeductions\n  PAYE tax                              £185.00\n  National Insurance                     £73.99\n  Pension (you, 5%)                      £98.65\n  TOTAL PAYMENTS                      £1,972.93\n  NET PAY (into your bank)            £1,615.29\nEmployer’s pension contribution (paid on top, not taken from your pay): £138.11\n\nPAYSLIP — Fellside Housing Association — Oluwaseun Adebayo — September 2026 (paid 28 Sep)\nPayments\n  Basic pay                           £2,364.00\n  Pay rise arrears (2 months)           £111.00\nDeductions\n  PAYE tax                              £285.40\n  National Insurance                    £114.16\n  Pension (you, 5%)                     £123.75\n  TOTAL PAYMENTS                      £2,475.00\n  NET PAY (into your bank)            £1,951.69\nEmployer’s pension contribution (paid on top, not taken from your pay): £173.25\n\nALL MY PAYSLIPS FROM Fellside Housing Association, one line each\n  Month        Payments        Tax  Nat. Ins.    Pension     Net pay\n  Jun 2026    £2,290.00    £248.40     £99.36    £114.50   £1,827.74\n  Jul 2026    £2,290.00    £248.40     £99.36    £114.50   £1,827.74\n  Aug 2026    £1,972.93    £185.00     £73.99     £98.65   £1,615.29\n  Sep 2026    £2,475.00    £285.40    £114.16    £123.75   £1,951.69\n  Oct 2026    £2,364.00    £263.20    £105.28    £118.20   £1,877.32\n  Nov 2026    £2,364.00    £263.20    £105.28    £118.20   £1,877.32\n  Dec 2026    £2,364.00    £263.20    £105.28    £118.20   £1,877.32\n  Jan 2027    £2,364.00    £263.20    £105.28    £118.20   £1,877.32\n  Feb 2027    £2,364.00    £263.20    £105.28    £118.20   £1,877.32\n  Mar 2027    £2,364.00    £263.20    £105.28    £118.20   £1,877.32\n\nP60 from Fellside Housing Association for the tax year to 5 April 2027\n  Pay in this employment: £23,211.93     Tax in this employment: £2,546.40\n  Pay in previous employment: £4,146.99     Tax in previous employment: £410.40\n  Total for the year: pay £27,358.92, tax £2,956.80\n\nQUESTIONS\nq1: How much should the arrears on the September 2026 payslip have been, going by the letters?\nq2: How much of that am I still owed (before deductions)?\nq3: How much was one day of my unpaid leave worth, by the letter of 1 June 2026?\nq4: How much tax did I pay in the whole tax year, in both jobs together?\nq5: How much did I pay into my pension from June 2026 to March 2027 (my own contributions only)?\nq6: What was my highest net pay in a single month, among the payslips listed?\nq7: If the missing arrears are put right, what will “Total for the year: pay” come to once they are added (both jobs)?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0.00, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00, \"q5\": 0.00, \"q6\": 0.00, \"q7\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "arrears due",
+              "kind": "money",
+              "value": 14800
+            },
+            {
+              "path": "answers.q2",
+              "label": "arrears still owed",
+              "kind": "money",
+              "value": 3700
+            },
+            {
+              "path": "answers.q3",
+              "label": "one unpaid day",
+              "kind": "money",
+              "value": 10569
+            },
+            {
+              "path": "answers.q4",
+              "label": "tax for the year, both jobs",
+              "kind": "money",
+              "value": 295680
+            },
+            {
+              "path": "answers.q5",
+              "label": "own pension for the year",
+              "kind": "money",
+              "value": 116060
+            },
+            {
+              "path": "answers.q6",
+              "label": "highest net pay",
+              "kind": "money",
+              "value": 195169
+            },
+            {
+              "path": "answers.q7",
+              "label": "corrected total pay",
+              "kind": "money",
+              "value": 2739592
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 148,
+            "q2": 37,
+            "q3": 105.69,
+            "q4": 2956.8,
+            "q5": 1160.6,
+            "q6": 1951.69,
+            "q7": 27395.92
+          }
+        }
+      },
+      "notes": "[hard] A P45, two letters, ten payslips and a P60; the arrears were paid £37.00 short. Answers: q1 £148.00, q2 £37.00, q3 £105.69, q4 £2,956.80, q5 £1,160.60, q6 £1,951.69, q7 £27,395.92."
+    },
+    {
+      "id": "c08",
+      "prompt": "Hi, I’m Marged Pritchard. I changed jobs last summer, got a pay rise that arrived late, and took some unpaid leave. I’ve put all the paperwork for the tax year (6 April 2026 to 5 April 2027) below. Can you check a few things for me?\n\nP45 from Castle Walk Opticians — leaving date 29 May 2026\n  Total pay in this employment this tax year: £4,624.02\n  Total tax in this employment this tax year: £505.80\n\nLETTER from Seven Sisters Veterinary Group, 1 June 2026\n  Your salary is £31,260.00 a year, paid in 12 equal monthly payments (rounded to the nearest penny).\n  Unpaid leave: one day’s pay is the yearly salary ÷ 260, rounded to the nearest penny.\n\nLETTER from Seven Sisters Veterinary Group, October 2026\n  We are pleased to confirm your new salary of £32,640.00 a year with effect from 1 August 2026. It will first appear on your November 2026 payslip, together with the arrears for the months in between: the difference between your new and old monthly pay for each month from August 2026 to October 2026.\n\nPAYSLIP — Seven Sisters Veterinary Group — Marged Pritchard — September 2026 (paid 28 Sep)\nPayments\n  Basic pay                           £2,605.00\n  Unpaid leave 2 days                  -£240.46\nDeductions\n  PAYE tax                              £263.40\n  National Insurance                    £105.32\n  Pension (you, 5%)                     £118.23\n  TOTAL PAYMENTS                      £2,364.54\n  NET PAY (into your bank)            £1,877.59\nEmployer’s pension contribution (paid on top, not taken from your pay): £165.52\n\nPAYSLIP — Seven Sisters Veterinary Group — Marged Pritchard — November 2026 (paid 27 Nov)\nPayments\n  Basic pay                           £2,720.00\n  Pay rise arrears (3 months)           £230.00\nDeductions\n  PAYE tax                              £380.40\n  National Insurance                    £152.16\n  Pension (you, 5%)                     £147.50\n  TOTAL PAYMENTS                      £2,950.00\n  NET PAY (into your bank)            £2,269.94\nEmployer’s pension contribution (paid on top, not taken from your pay): £206.50\n\nALL MY PAYSLIPS FROM Seven Sisters Veterinary Group, one line each\n  Month        Payments        Tax  Nat. Ins.    Pension     Net pay\n  Jun 2026    £2,605.00    £311.40    £124.56    £130.25   £2,038.79\n  Jul 2026    £2,605.00    £311.40    £124.56    £130.25   £2,038.79\n  Aug 2026    £2,605.00    £311.40    £124.56    £130.25   £2,038.79\n  Sep 2026    £2,364.54    £263.40    £105.32    £118.23   £1,877.59\n  Oct 2026    £2,605.00    £311.40    £124.56    £130.25   £2,038.79\n  Nov 2026    £2,950.00    £380.40    £152.16    £147.50   £2,269.94\n  Dec 2026    £2,720.00    £334.40    £133.76    £136.00   £2,115.84\n  Jan 2027    £2,720.00    £334.40    £133.76    £136.00   £2,115.84\n  Feb 2027    £2,720.00    £334.40    £133.76    £136.00   £2,115.84\n  Mar 2027    £2,720.00    £334.40    £133.76    £136.00   £2,115.84\n\nP60 from Seven Sisters Veterinary Group for the tax year to 5 April 2027\n  Pay in this employment: £26,614.54     Tax in this employment: £3,227.00\n  Pay in previous employment: £4,624.02     Tax in previous employment: £505.80\n  Total for the year: pay £31,238.56, tax £3,732.80\n\nQUESTIONS\nq1: How much should the arrears on the November 2026 payslip have been, going by the letters?\nq2: How much of that am I still owed (before deductions)?\nq3: How much was one day of my unpaid leave worth, by the letter of 1 June 2026?\nq4: How much tax did I pay in the whole tax year, in both jobs together?\nq5: How much did I pay into my pension from June 2026 to March 2027 (my own contributions only)?\nq6: What was my highest net pay in a single month, among the payslips listed?\nq7: If the missing arrears are put right, what will “Total for the year: pay” come to once they are added (both jobs)?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0.00, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00, \"q5\": 0.00, \"q6\": 0.00, \"q7\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "arrears due",
+              "kind": "money",
+              "value": 34500
+            },
+            {
+              "path": "answers.q2",
+              "label": "arrears still owed",
+              "kind": "money",
+              "value": 11500
+            },
+            {
+              "path": "answers.q3",
+              "label": "one unpaid day",
+              "kind": "money",
+              "value": 12023
+            },
+            {
+              "path": "answers.q4",
+              "label": "tax for the year, both jobs",
+              "kind": "money",
+              "value": 373280
+            },
+            {
+              "path": "answers.q5",
+              "label": "own pension for the year",
+              "kind": "money",
+              "value": 133073
+            },
+            {
+              "path": "answers.q6",
+              "label": "highest net pay",
+              "kind": "money",
+              "value": 226994
+            },
+            {
+              "path": "answers.q7",
+              "label": "corrected total pay",
+              "kind": "money",
+              "value": 3135356
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 345,
+            "q2": 115,
+            "q3": 120.23,
+            "q4": 3732.8,
+            "q5": 1330.73,
+            "q6": 2269.94,
+            "q7": 31353.56
+          }
+        }
+      },
+      "notes": "[hard] A P45, two letters, ten payslips and a P60; the arrears were paid £115.00 short. Answers: q1 £345.00, q2 £115.00, q3 £120.23, q4 £3,732.80, q5 £1,330.73, q6 £2,269.94, q7 £31,353.56."
+    },
+    {
+      "id": "c09",
+      "prompt": "Hi, I’m Kamil Zielinski. I changed jobs last summer, got a pay rise that arrived late, and took some unpaid leave. I’ve put all the paperwork for the tax year (6 April 2026 to 5 April 2027) below. Can you check a few things for me?\n\nP45 from Brackenbury Bakes Ltd — leaving date 29 May 2026\n  Total pay in this employment this tax year: £4,638.44\n  Total tax in this employment this tax year: £508.60\n\nLETTER from Larkhill Community College, 1 June 2026\n  Your salary is £29,040.00 a year, paid in 12 equal monthly payments (rounded to the nearest penny).\n  Unpaid leave: one day’s pay is the yearly salary ÷ 260, rounded to the nearest penny.\n\nLETTER from Larkhill Community College, October 2026\n  We are pleased to confirm your new salary of £30,000.00 a year with effect from 1 September 2026. It will first appear on your November 2026 payslip, together with the arrears for the months in between: the difference between your new and old monthly pay for each month from September 2026 to October 2026.\n\nPAYSLIP — Larkhill Community College — Kamil Zielinski — October 2026 (paid 28 Oct)\nPayments\n  Basic pay                           £2,420.00\n  Unpaid leave 4 days                  -£446.76\nDeductions\n  PAYE tax                              £185.00\n  National Insurance                     £74.02\n  Pension (you, 5%)                      £98.66\n  TOTAL PAYMENTS                      £1,973.24\n  NET PAY (into your bank)            £1,615.56\nEmployer’s pension contribution (paid on top, not taken from your pay): £138.13\n\nPAYSLIP — Larkhill Community College — Kamil Zielinski — November 2026 (paid 27 Nov)\nPayments\n  Basic pay                           £2,500.00\n  Pay rise arrears (2 months)           £141.50\nDeductions\n  PAYE tax                              £318.80\n  National Insurance                    £127.48\n  Pension (you, 5%)                     £132.08\n  TOTAL PAYMENTS                      £2,641.50\n  NET PAY (into your bank)            £2,063.14\nEmployer’s pension contribution (paid on top, not taken from your pay): £184.91\n\nALL MY PAYSLIPS FROM Larkhill Community College, one line each\n  Month        Payments        Tax  Nat. Ins.    Pension     Net pay\n  Jun 2026    £2,420.00    £274.40    £109.76    £121.00   £1,914.84\n  Jul 2026    £2,420.00    £274.40    £109.76    £121.00   £1,914.84\n  Aug 2026    £2,420.00    £274.40    £109.76    £121.00   £1,914.84\n  Sep 2026    £2,420.00    £274.40    £109.76    £121.00   £1,914.84\n  Oct 2026    £1,973.24    £185.00     £74.02     £98.66   £1,615.56\n  Nov 2026    £2,641.50    £318.80    £127.48    £132.08   £2,063.14\n  Dec 2026    £2,500.00    £290.40    £116.16    £125.00   £1,968.44\n  Jan 2027    £2,500.00    £290.40    £116.16    £125.00   £1,968.44\n  Feb 2027    £2,500.00    £290.40    £116.16    £125.00   £1,968.44\n  Mar 2027    £2,500.00    £290.40    £116.16    £125.00   £1,968.44\n\nP60 from Larkhill Community College for the tax year to 5 April 2027\n  Pay in this employment: £24,294.74     Tax in this employment: £2,763.00\n  Pay in previous employment: £4,638.44     Tax in previous employment: £508.60\n  Total for the year: pay £28,933.18, tax £3,271.60\n\nQUESTIONS\nq1: How much should the arrears on the November 2026 payslip have been, going by the letters?\nq2: How much of that am I still owed (before deductions)?\nq3: How much was one day of my unpaid leave worth, by the letter of 1 June 2026?\nq4: How much tax did I pay in the whole tax year, in both jobs together?\nq5: How much did I pay into my pension from June 2026 to March 2027 (my own contributions only)?\nq6: What was my highest net pay in a single month, among the payslips listed?\nq7: If the missing arrears are put right, what will “Total for the year: pay” come to once they are added (both jobs)?\n\nThese are questions about what the papers say and the sums that follow from them; I don’t need advice. Money is in pounds and pence.\nAnswer in this JSON format (money and whole numbers as plain numbers):\n```json\n{\"answers\": {\"q1\": 0.00, \"q2\": 0.00, \"q3\": 0.00, \"q4\": 0.00, \"q5\": 0.00, \"q6\": 0.00, \"q7\": 0.00}}\n```\nGive exactly one answer as a single JSON block. Do not offer alternatives: a reply that contains two different answers, or an answer that says \"or\", is marked wrong. You may explain your working before the JSON.",
+      "expected": {
+        "world": {
+          "fields": [
+            {
+              "path": "answers.q1",
+              "label": "arrears due",
+              "kind": "money",
+              "value": 16000
+            },
+            {
+              "path": "answers.q2",
+              "label": "arrears still owed",
+              "kind": "money",
+              "value": 1850
+            },
+            {
+              "path": "answers.q3",
+              "label": "one unpaid day",
+              "kind": "money",
+              "value": 11169
+            },
+            {
+              "path": "answers.q4",
+              "label": "tax for the year, both jobs",
+              "kind": "money",
+              "value": 327160
+            },
+            {
+              "path": "answers.q5",
+              "label": "own pension for the year",
+              "kind": "money",
+              "value": 121474
+            },
+            {
+              "path": "answers.q6",
+              "label": "highest net pay",
+              "kind": "money",
+              "value": 206314
+            },
+            {
+              "path": "answers.q7",
+              "label": "corrected total pay",
+              "kind": "money",
+              "value": 2895168
+            }
+          ]
+        },
+        "reference": {
+          "answers": {
+            "q1": 160,
+            "q2": 18.5,
+            "q3": 111.69,
+            "q4": 3271.6,
+            "q5": 1214.74,
+            "q6": 2063.14,
+            "q7": 28951.68
+          }
+        }
+      },
+      "notes": "[hard] A P45, two letters, ten payslips and a P60; the arrears were paid £18.50 short. Answers: q1 £160.00, q2 £18.50, q3 £111.69, q4 £3,271.60, q5 £1,214.74, q6 £2,063.14, q7 £28,951.68."
+    }
+  ]
+}
