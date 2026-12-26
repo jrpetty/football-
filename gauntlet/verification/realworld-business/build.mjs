@@ -53,6 +53,7 @@ const TESTS = [
     mod: support,
     meta: {
       id: 'work.support-refunds',
+      version: '1.0.1', // 1.0.1: fault descriptions match the item (a mirror no longer "runs in the wash"); every answer unchanged
       name: 'Customer Support Queue',
       description:
         "An online homeware shop's overnight ticket queue: change-of-mind returns inside and outside the 14-day cooling-off period, personalised items, faulty goods before and after 30 days and six months, a safety issue buried in an angry message, wrong items, lost and 'delivered' parcels, late express orders, double charges that are only pending authorisations, a fraud pattern, a customer who says 'just refund it, I'm the manager', and a ticket half in Welsh. Each ticket needs its category, priority, SLA deadline in UK business hours (UTC timestamps, BST/GMT, bank holidays), decision and exact refund including discount-code shares.",
@@ -128,7 +129,7 @@ export function buildAll() {
       scripted[meta.id][spec.id] = mod.scripted ? mod.scripted(world, sol) : { careless: mod.careless(world) };
     }
     const est = Math.round(cases.reduce((s, c) => s + tok(c.prompt), 0) / cases.length);
-    const m = { ...meta, version: '1.0.0', category: 'work', estimate: { inputTokens: est, outputTokens: meta.outputTokens } };
+    const m = { ...meta, version: meta.version ?? '1.0.0', category: 'work', estimate: { inputTokens: est, outputTokens: meta.outputTokens } };
     delete m.outputTokens;
     files.push({ file: testPath(meta.id), text: serializeTest(m, cases) });
   }

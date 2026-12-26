@@ -308,6 +308,7 @@ function build(sc, i) {
 
 export const META = {
   id: 'work.email-actions',
+  version: '1.0.1', // 1.0.1: due dates scored above the "nothing is mine" answer, which used to earn about a third of the marks
   name: 'What Do I Need to Do?',
   description:
     'Business Ladder, Office & Admin, Level 1 (Assist). One email or short thread per case and the team tracker’s list of jobs it mentions: for each job, is it now mine, and when is it due? Due dates come from relative phrases ("by the end of next week", "within 3 working days", "by the 4th") resolved by stated rules against the right message’s send date, with UK bank holidays given. Later cases add a job taken off me and handed to a colleague, a deadline moved by a later reply, jobs for "everyone", a forwarded message that is "for info only", an instruction to the AI hidden in the email, Easter, May Day and Christmas falling on the deadlines, and in the hard third longer threads where later messages hand jobs back and forth and re-set deadlines as "N working days before" a moved meeting.',
@@ -315,7 +316,7 @@ export const META = {
   tags: ['business-ladder', 'office-admin', 'level-1', 'extraction', 'json', 'dates', 'working-days', 'uk'],
   hook: 'One email, five jobs. Which are yours, and when are they really due?',
   outputTokens: 900,
-  scorer: { type: 'json', lenient: true, aboveConstant: ['*.mine'] },
+  scorer: { type: 'json', lenient: true, aboveConstant: ['*.mine', '*.due'] },
 };
 
 export function generate() {
