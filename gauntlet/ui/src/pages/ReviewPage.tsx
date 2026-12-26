@@ -4,7 +4,10 @@ import { api, artifactUrl } from '../api.ts';
 import { useAsync, useHotkeys, useLocalStorage } from '../hooks.ts';
 import { Link, setQuery, useRoute } from '../router.tsx';
 import { useToast, useViewerCaption } from '../context.tsx';
-import { Callout, Empty, ErrorState, ModelChip, PageHead, ScorePill, SkeletonRows, cx } from '../components/ui.tsx';
+import { Empty, ErrorState, PageHead, SkeletonRows, cx } from '../components/ui.tsx';
+import { ModelMonogram } from '../components/viz/ModelBadge.tsx';
+import { fmtScore } from '../format.ts';
+import { Fold } from './Fold.tsx';
 import { Icon } from '../components/icons.tsx';
 import { isGalleryTest, paintingArtifact } from '../components/viz/galleryModel.ts';
 import type { CaseResult, ContestantView, ReviewItem, ReviewReason, TestDetail, TestSummary } from '../types.ts';
@@ -166,34 +169,27 @@ export default function ReviewPage() {
   const gallery = isGalleryTest(sides[0]?.item.testId);
 
   return (
-    <div className="page review-page">
+    <div className="page dk-page">
       <PageHead
-        title="Blind Review"
-        sub="Rate anonymised outputs side by side. Identities stay hidden until you submit — so the score reflects the work, not the brand."
+        title="Blind review"
+        sub="Score the work without knowing who made it. Names appear when you submit."
         actions={
-          <label className="field" style={{ minWidth: 200 }}>
-            <span className="label">Your rater name</span>
-            <input id="rater" className="input" placeholder="e.g. mika" value={rater} onChange={(e) => setRater(e.target.value)} />
+          <label className="field rv-rater">
+            <span className="label">Your name</span>
+            <input id="rater" className="input" placeholder="e.g. mika" value={rater} onChange={(e) => setRater(e.target.value)} title="Stored with every score you give" />
           </label>
         }
       />
 
-      <div className="callout plain no-broadcast" style={{ marginBottom: 12 }}>
-        <Icon.Target />
-        <div>
-          Want the test’s full rubric, every file the model produced, AI judges or both? Use the <Link to="/grading">Grading Station</Link>. Grades from both places are stored the same way.
-        </div>
-      </div>
-      <div className="filter-bar">
-        <div className="seg" role="group" aria-label="Filter by reason">
+      <div className="rv-bar">
+        <select className="select" value={reasonF} onChange={(e) => setQuery({ reason: e.target.value === 'all' ? null : e.target.value })} aria-label="Filter by reason">
           {(['all', 'judge-disagreement', 'outside-help', 'human-scored', 'second-opinion'] as const).map((r) => (
-            <button key={r} type="button" aria-pressed={reasonF === r} onClick={() => setQuery({ reason: r === 'all' ? null : r })}>
-              {r === 'all' ? 'All' : REASONS[r].label}
-              <span className="count-pill">{counts[r] ?? 0}</span>
-            </button>
+            <option key={r} value={r}>
+              {r === 'all' ? 'Everything' : REASONS[r].label} ({counts[r] ?? 0})
+            </option>
           ))}
-        </div>
-        <select className="select" style={{ width: 240 }} value={testF} onChange={(e) => setQuery({ test: e.target.value || null })} aria-label="Filter by test">
+        </select>
+        <select className="select" value={testF} onChange={(e) => setQuery({ test: e.target.value || null })} aria-label="Filter by test">
           <option value="">All tests</option>
           {testsInQueue.map((id) => (
             <option key={id} value={id}>
@@ -202,9 +198,7 @@ export default function ReviewPage() {
           ))}
         </select>
         <span className="spacer" />
-        <span className="muted hide-mobile" style={{ fontSize: '0.8rem' }}>
-          <kbd>Q</kbd>/<kbd>W</kbd> Model A · <kbd>O</kbd>/<kbd>P</kbd> Model B · <kbd>Enter</kbd> submit · <kbd>N</kbd> next
-        </span>
+        {sides.length > 0 && <span className="muted tnum">{pending.length} waiting</span>}
       </div>
 
       {data.loading && !data.data ? (
@@ -235,84 +229,79 @@ export default function ReviewPage() {
         </div>
       ) : (
         <>
-          <section className="card review-context">
-            <div className="card-body stack">
-              <div className="row wrap" style={{ gap: 10 }}>
-                {reason && <span className={cx('badge lg', REASONS[reason].tone)}>{gallery && reason !== 'judge-disagreement' ? 'Your artistry rating replaces the AI judges’' : gallery ? 'Judges disagreed on this painting — your artistry rating replaces theirs' : REASONS[reason].long}</span>}
-                <strong style={{ fontSize: '1.05rem' }}>{testName.get(sides[0].item.testId) ?? 'Test'}</strong>
-                <span className="muted">· case {sides[0].item.caseId}</span>
-                <span className="spacer" />
-                <span className="muted" style={{ fontSize: '0.8rem' }}>
-                  {pending.length} waiting
+          <section className="rv-ask">
+            <div className="rv-ask-head">
+              <h2>{testName.get(sides[0].item.testId) ?? 'Test'}</h2>
+              <span className="muted">{sides[0].item.caseId}</span>
+              {reason && (
+                <span className={cx('rv-reason', REASONS[reason].tone)}>
+                  {gallery && reason !== 'judge-disagreement' ? 'Your artistry rating replaces the AI judges’' : gallery ? 'Judges disagreed on this painting — your artistry rating replaces theirs' : REASONS[reason].long}
                 </span>
-              </div>
-              {gallery && (
-                <div className="callout plain">
-                  <Icon.Target />
-                  <div>
-                    <strong>Rate the artistry, 0–10:</strong> composition, light, colour harmony, craft, faithfulness to the requested style, and whether a museum would hang it. Your rating replaces the AI judges’ artistry for these paintings; whether the brief was followed stays as the judges checked it.
-                  </div>
-                </div>
-              )}
-              {rubric && (
-                <div className="callout plain">
-                  <Icon.Target />
-                  <div>
-                    <strong>Rubric:</strong> {rubric}
-                  </div>
-                </div>
-              )}
-              {rendered && (
-                <details className="collapse">
-                  <summary>The prompt both models received</summary>
-                  <div className="inner">
-                    <pre className="code">{rendered.turns.join('\n\n— next turn —\n\n')}</pre>
-                  </div>
-                </details>
               )}
             </div>
+            {gallery && (
+              <p>
+                <b>Rate the artistry, 0–10:</b> composition, light, colour harmony, craft, faithfulness to the requested style, and whether a museum would hang it. Your rating replaces the AI judges’ artistry for these paintings; whether the brief was followed stays as the judges checked it.
+              </p>
+            )}
+            {rubric && (
+              <p className="rv-rubric">
+                <b>Mark it on:</b> {rubric}
+              </p>
+            )}
+            {rendered && (
+              <Fold title={sides.length > 1 ? 'The prompt both models received' : 'The prompt the model received'}>
+                <pre className="rv-prompt">{rendered.turns.join('\n\n— next turn —\n\n')}</pre>
+              </Fold>
+            )}
           </section>
 
-          <div className={cx('review-grid', sides.length === 1 && 'single')}>
+          <div className={cx('rv-grid', sides.length === 1 && 'single')}>
             {sides.map((s, i) => {
               const letter = i === 0 ? 'A' : 'B';
               const con = conById.get(s.item.contestantId);
               const res = results[s.item.key];
               return (
-                <section key={s.item.key} className={cx('card review-side', revealed && 'revealed')} style={revealed && con ? { ['--c' as string]: con.color } : undefined}>
-                  <header className="review-head">
-                    <span className="model-letter">{letter}</span>
+                <section key={s.item.key} className={cx('card rv-side', revealed && 'revealed')}>
+                  <header className="rv-head">
                     {revealed ? (
-                      <div className="reveal-in stack tight">
-                        <ModelChip label={con?.label ?? s.item.contestantId} color={con?.color} />
-                        <span className="muted" style={{ fontSize: '0.78rem' }}>
-                          {con?.vendor} · automated score <ScorePill score={s.item.score} />
+                      <>
+                        <ModelMonogram label={con?.label ?? s.item.contestantId} color={con?.color} size="lg" />
+                        <span className="rv-who reveal-in">
+                          <b>{con?.label ?? s.item.contestantId}</b>
+                          <span>
+                            {con?.vendor} · automated score {s.item.score === null || s.item.score === undefined ? 'none' : fmtScore(s.item.score, 'pct')}
+                          </span>
                         </span>
-                      </div>
+                      </>
                     ) : (
-                      <strong>Model {letter}</strong>
+                      <>
+                        <span className="rv-letter">{letter}</span>
+                        <b>Model {letter}</b>
+                      </>
                     )}
-                    <span className="spacer" />
-                    <span className="big-score tnum">{s.score.toFixed(1)}</span>
                   </header>
                   <div className="review-output">
                     <BlindOutput result={res ?? null} />
                   </div>
-                  <div className="review-slider">
-                    <input
-                      type="range"
-                      min={0}
-                      max={10}
-                      step={0.5}
-                      value={s.score}
-                      disabled={revealed}
-                      onChange={(e) => setSides((ss) => ss.map((x, j) => (j === i ? { ...x, score: Number(e.target.value) } : x)))}
-                      aria-label={`Score for model ${letter}, 0 to 10`}
-                    />
-                    <div className="slider-scale" aria-hidden="true">
-                      <span>0 broken</span>
-                      <span>5 {gallery ? 'competent' : 'okay'}</span>
-                      <span>10 {gallery ? 'masterpiece' : 'would ship'}</span>
+                  <div className="rv-score">
+                    <span className="rv-num">{s.score.toFixed(1)}</span>
+                    <div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={10}
+                        step={0.5}
+                        value={s.score}
+                        disabled={revealed}
+                        onChange={(e) => setSides((ss) => ss.map((x, j) => (j === i ? { ...x, score: Number(e.target.value) } : x)))}
+                        aria-label={`Score for model ${letter}, 0 to 10`}
+                      />
+                      <div className="rv-scale" aria-hidden="true">
+                        <span>0 broken</span>
+                        <span>5 {gallery ? 'competent' : 'okay'}</span>
+                        <span>10 {gallery ? 'masterpiece' : 'would ship'}</span>
+                      </div>
                     </div>
                   </div>
                 </section>
@@ -320,27 +309,34 @@ export default function ReviewPage() {
             })}
           </div>
 
-          <section className="card">
-            <div className="card-body row wrap" style={{ gap: 12 }}>
-              <input className="input" style={{ flex: 1, minWidth: 220 }} placeholder="Optional note (shared with both scores)" value={note} onChange={(e) => setNote(e.target.value)} disabled={revealed} aria-label="Note" />
-              {revealed ? (
-                <>
-                  <Callout tone="info" icon={<Icon.Check />}>
-                    Scores saved. {reason === 'judge-disagreement' ? 'Your rating is now the final score for these results.' : 'Thanks — identities are revealed above.'}
-                  </Callout>
-                  <button className="btn primary lg" onClick={pickNext}>
-                    Next pair <kbd>N</kbd>
-                  </button>
-                </>
-              ) : (
-                <button className="btn primary lg" onClick={submit} disabled={busy}>
-                  <Icon.Check /> {busy ? 'Saving…' : `Submit ${sides.length === 2 ? 'both scores' : 'score'} & reveal`}
+          <div className="rv-submit">
+            {revealed ? (
+              <>
+                <p role="status">
+                  <Icon.Check /> <span>Scores saved. {reason === 'judge-disagreement' ? 'Your rating is now the final score for these results.' : 'The names are shown above.'}</span>
+                </p>
+                <button className="btn primary lg" onClick={pickNext}>
+                  Next {sides.length === 2 ? 'pair' : 'answer'}
                 </button>
-              )}
-            </div>
-          </section>
+              </>
+            ) : (
+              <>
+                <input className="input" placeholder={`Note (optional${sides.length === 2 ? ', saved with both scores' : ''})`} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note" />
+                <button className="btn primary lg" onClick={submit} disabled={busy}>
+                  {busy ? 'Saving…' : `Submit ${sides.length === 2 ? 'both scores' : 'score'} & reveal`}
+                </button>
+              </>
+            )}
+          </div>
+          <p className="rv-keys hide-touch">
+            Keys: <kbd>Q</kbd> <kbd>W</kbd> score A · {sides.length === 2 && <><kbd>O</kbd> <kbd>P</kbd> score B · </>}<kbd>Enter</kbd> submit · <kbd>N</kbd> next
+          </p>
         </>
       )}
+
+      <p className="dk-foot no-broadcast">
+        Want the test’s full rubric, every file the model produced, AI judges or both? Use the <Link to="/grading">Grading Station</Link>. Grades from both places are stored the same way.
+      </p>
     </div>
   );
 }

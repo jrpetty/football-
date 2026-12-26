@@ -52,7 +52,7 @@ export function Brief({ item }: { item: StationItem }) {
     return (
       <section className="gs-card gs-brief">
         <button type="button" className="gs-card-k gs-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <Icon.ChevronDown className={cx('chev', !open && 'closed')} /> {item.spec.brief ? 'The exact brief the model got' : exact ? 'The brief: the first prompt the program sent' : 'The brief'}
+          <Icon.ChevronDown className={cx('chev', !open && 'closed')} /> {item.spec.brief ? 'The exact brief it got' : exact ? 'The brief: the first prompt the program sent' : 'The brief'}
         </button>
         {item.explainer?.opening && !item.spec.brief && <p className="gs-brief-sim">{item.explainer.opening}</p>}
         {open && exact && (
@@ -71,7 +71,7 @@ export function Brief({ item }: { item: StationItem }) {
   return (
     <section className="gs-card gs-brief">
       <button type="button" className="gs-card-k gs-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <Icon.ChevronDown className={cx('chev', !open && 'closed')} /> The exact brief the model got {r.turns.length > 1 ? `(${r.turns.length} turns)` : ''}
+        <Icon.ChevronDown className={cx('chev', !open && 'closed')} /> The exact brief it got {r.turns.length > 1 ? `(${r.turns.length} turns)` : ''}
       </button>
       {open && (
         <div className={cx('gs-brief-body', long && 'long')}>

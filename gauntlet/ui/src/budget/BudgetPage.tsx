@@ -4,12 +4,13 @@
  */
 import { useState, type MouseEvent } from 'react';
 import { useToast, useViewerCaption } from '../context.tsx';
-import { Card, ErrorState, FloatingTip, PageHead, SkeletonRows, Switch, cx } from '../components/ui.tsx';
+import { ErrorState, FloatingTip, PageHead, SkeletonRows, Switch, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { Link, pathOf } from '../router.tsx';
 import { CurrencyRate, MoneyLimitPicker } from '../components/SpendLimits.tsx';
 import { budgetApi, useBudget, type BudgetItem, type BudgetSettings, type BudgetStatus } from './budgetApi.ts';
-import { BudgetMeter, BudgetToneChip, money } from './BudgetParts.tsx';
+import { BudgetMeter, money } from './BudgetParts.tsx';
+import { Fold } from '../pages/Fold.tsx';
 import './budget.css';
 
 const KIND: Record<BudgetItem['kind'], string> = { run: 'Run', arena: 'Arena', grade: 'Judges', polish: 'Script', other: 'Other' };
@@ -25,67 +26,66 @@ export default function BudgetPage() {
   if (err) return <div className="page"><ErrorState error={err} onRetry={() => (setErr(null), reload())} /></div>;
   if (!budget) return <div className="page"><SkeletonRows rows={8} /></div>;
   return (
-    <div className="page budget-page">
-      <PageHead
-        title="My budget"
-        sub="Your own spending limits. Gauntlet adds up what every run, Arena tournament and paid judge call cost this month, and new runs start with your default limits."
-        actions={<CurrencyRate />}
-      />
+    <div className="page dk-page budget-page">
+      <PageHead title="My budget" sub={`What Gauntlet has cost you in ${budget.month.label}.`} />
+      <MonthCard status={budget} />
       <div className="bud-grid">
-        <div className="stack">
-          <MonthCard status={budget} />
-          <RecentCard status={budget} />
-        </div>
+        <section className="bud-where" aria-labelledby="bud-where">
+          <h2 id="bud-where">Where it went</h2>
+          <DayBars status={budget} />
+          <RecentList status={budget} />
+        </section>
         <SettingsCard status={budget} onSaved={reload} />
       </div>
     </div>
   );
 }
 
+const TONE: Record<BudgetStatus['tone'], string> = { none: '', ok: 'on track', warn: 'nearly used up', over: 'used up' };
+
+/** The page's one figure: spent, against the limit. */
 function MonthCard({ status }: { status: BudgetStatus }) {
   const m = status.settings.monthlyUsd;
   const left = status.remainingUsd;
   return (
-    <Card className="bud-month" title={`This month · ${status.month.label}`} desc={`Resets on ${status.month.nextResetLabel} (your computer’s local time)`} tools={<BudgetToneChip status={status} />}>
+    <section className="card bud-month" aria-label={`Spending in ${status.month.label}`}>
       <div className="bud-hero">
-        <div className="bud-hero-num tnum">
+        <p className="bud-hero-num">
           <b>{money(status.spentUsd)}</b>
-          {m !== undefined ? <span> of {money(m)} spent</span> : <span> spent so far</span>}
-        </div>
+          <span>{m !== undefined ? `of ${money(m)} spent` : 'spent so far'}</span>
+        </p>
         {m !== undefined && left !== null && (
-          <div className={cx('bud-left tnum', status.tone !== 'ok' && `tone-${status.tone}`)}>{left > 0 ? `${money(left)} left` : `${money(-left)} over`}</div>
+          <p className={cx('bud-left', `tone-${status.tone}`)}>
+            <b>{left > 0 ? `${money(left)} left` : `${money(-left)} over`}</b>
+            <span>{TONE[status.tone]}</span>
+          </p>
         )}
       </div>
       {m !== undefined ? (
         <BudgetMeter status={status} lg />
       ) : (
-        <p className="muted">No monthly budget yet. Set one on the right (for example £50 a month) to see a meter here and, if you like, stop runs once it is used up.</p>
+        <p className="bud-none">No monthly budget yet. Set one below (for example £50 a month) to see a meter here and, if you like, stop runs once it is used up.</p>
       )}
-      <div className="bud-facts">
-        <div>
-          <span>Left this month</span>
-          <b className="tnum">{left === null ? '—' : money(Math.max(0, left))}</b>
-        </div>
-        <div>
-          <span>Reserved by running jobs</span>
-          <b className="tnum">{money(status.committedUsd)}</b>
-        </div>
-        <div>
-          <span>Hard stop</span>
-          <b>{status.settings.hardStop ? 'On' : m !== undefined ? 'Off (warnings only)' : 'Off'}</b>
-        </div>
-        <div>
-          <span>Next reset</span>
-          <b>{status.month.nextResetLabel}</b>
-        </div>
-      </div>
+      <ul className="bud-facts">
+        {status.committedUsd > 0 && (
+          <li>
+            <b>{money(status.committedUsd)}</b> reserved by running jobs
+          </li>
+        )}
+        <li>
+          Hard stop <b>{status.settings.hardStop ? 'on' : 'off'}</b>
+          {!status.settings.hardStop && m !== undefined && ' (warnings only)'}
+        </li>
+        <li title="Your computer’s local time">
+          Resets <b>{status.month.nextResetLabel}</b>
+        </li>
+      </ul>
       {status.blocked && (
         <div className="bud-note bad" role="alert">
           <Icon.Alert /> <span>The budget is used up: the hard stop blocks new runs and tournaments until {status.month.nextResetLabel}. Raise the monthly budget or turn the hard stop off to carry on now.</span>
         </div>
       )}
-      <DayBars status={status} />
-    </Card>
+    </section>
   );
 }
 
@@ -104,8 +104,8 @@ function DayBars({ status }: { status: BudgetStatus }) {
   return (
     <div className="bud-days">
       <div className="bud-days-head">
-        <span className="label">Spending per day</span>
-        <span className="muted small tnum">busiest day {money(max)}</span>
+        <span>Spending per day</span>
+        <span className="tnum">busiest day {money(max)}</span>
       </div>
       <div className="bud-days-plot" onMouseLeave={() => setTip(null)} role="img" aria-label={`Spending per day in ${status.month.label}`}>
         {days.map((d) => {
@@ -137,34 +137,34 @@ function DayBars({ status }: { status: BudgetStatus }) {
   );
 }
 
-function RecentCard({ status }: { status: BudgetStatus }) {
+function RecentList({ status }: { status: BudgetStatus }) {
+  if (status.items.length === 0) return <p className="muted">Nothing spent yet this month.</p>;
   return (
-    <Card title="Recent spending" desc="Runs, Arena tournaments and paid judge calls this month. Manual (copy & paste) and Random Baseline contestants cost nothing.">
-      {status.items.length === 0 ? (
-        <p className="muted">Nothing spent yet this month.</p>
-      ) : (
-        <ul className="bud-items">
-          {status.items.map((i, n) => {
-            const to = i.kind === 'run' && i.id ? pathOf('runs', i.id) : i.kind === 'arena' && i.id ? pathOf('arena', i.id) : null;
-            const share = status.spentUsd > 0 ? (i.spentUsd / status.spentUsd) * 100 : 0;
-            return (
-              <li key={`${i.kind}-${i.id ?? n}`}>
-                <span className="bud-item-date">{fmtDay(i.at)}</span>
-                <span className={cx('bud-kind', `k-${i.kind}`)}>{KIND[i.kind]}</span>
-                <span className="bud-item-name">
-                  {to ? <Link to={to}>{i.name}</Link> : i.name}
-                  {i.active && <span className="badge live">running</span>}
-                </span>
-                <span className="bud-item-share" aria-hidden="true">
-                  <span style={{ width: `${share}%` }} />
-                </span>
-                <b className="tnum">{money(i.spentUsd)}</b>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Card>
+    <ul className="bud-items" title="Copy & paste models and the Random Baseline cost nothing">
+      {status.items.map((i, n) => {
+        const to = i.kind === 'run' && i.id ? pathOf('runs', i.id) : i.kind === 'arena' && i.id ? pathOf('arena', i.id) : null;
+        const share = status.spentUsd > 0 ? (i.spentUsd / status.spentUsd) * 100 : 0;
+        return (
+          <li key={`${i.kind}-${i.id ?? n}`}>
+            <span className="bud-item-name">
+              <span className="bud-item-title">{to ? <Link to={to}>{i.name}</Link> : i.name}</span>
+              <span className="bud-item-meta">
+                {KIND[i.kind]} · {fmtDay(i.at)}
+                {i.active && (
+                  <span className="bud-live">
+                    <i /> running now
+                  </span>
+                )}
+              </span>
+            </span>
+            <span className="bud-item-share" aria-hidden="true">
+              <span style={{ width: `${share}%` }} />
+            </span>
+            <b>{money(i.spentUsd)}</b>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -198,52 +198,52 @@ function SettingsCard({ status, onSaved }: { status: BudgetStatus; onSaved: () =
     setNonce((n) => n + 1);
   };
   return (
-    <Card
-      className="bud-settings"
-      title="Your budget settings"
-      desc="Type any amount with Custom. Saved on this computer in your Gauntlet settings (kept when you update)."
-      foot={
-        <div className="row bud-save">
-          {dirty && <span className="muted small">Unsaved changes</span>}
-          <button type="button" className="btn ghost" onClick={undo} disabled={!dirty || saving}>
-            Undo
-          </button>
-          <button type="button" className="btn primary" onClick={save} disabled={!dirty || saving || perTooHigh}>
-            <Icon.Check /> {saving ? 'Saving…' : 'Save budget'}
-          </button>
-        </div>
-      }
-    >
-      <div className="stack bud-fields" key={nonce}>
-        <div className="sl-block">
-          <span className="label">Monthly budget</span>
+    <section className="card bud-settings" aria-labelledby="bud-set">
+      <h2 id="bud-set">Limits</h2>
+      <div className="bud-fields" key={nonce}>
+        <div className="bud-field">
+          <h3>Monthly budget</h3>
           <MoneyLimitPicker idBase="bud-month" label="Monthly budget" valueUsd={draft.monthlyUsd} onChange={(v) => set({ monthlyUsd: v, ...(v === null ? { hardStop: false } : {}) })} presets={[20, 50, 100, 200]} noneLabel="None" />
-          <div className="hint">Everything Gauntlet spends in a calendar month: runs, Arena tournaments, AI judges and script polish.</div>
         </div>
-        <div className={cx('bud-hardstop', draft.monthlyUsd === null && 'disabled')}>
-          <Switch checked={draft.monthlyUsd !== null && draft.hardStop} onChange={(v) => set({ hardStop: v })} label="Hard stop" disabled={draft.monthlyUsd === null} />
-          <div>
+        <label className={cx('bud-hardstop', draft.monthlyUsd === null && 'disabled')}>
+          <span>
             <b>Hard stop</b>
-            <div className="hint">
-              {draft.monthlyUsd === null
-                ? 'Set a monthly budget first.'
-                : draft.hardStop
-                  ? 'On: once the month’s budget is used up, no run or tournament can start. A new run’s limit is lowered to what is left, so it stops cleanly instead of going over.'
-                  : 'Off: you only get warnings when a run could take you over the budget.'}
-            </div>
-          </div>
-        </div>
-        <div className="sl-block">
-          <span className="label">Default spending limit for a whole run</span>
+            <span>
+              {draft.monthlyUsd === null ? 'Set a monthly budget first.' : draft.hardStop ? 'Nothing new can start once the budget is used up.' : 'Off: you only get warnings when a run could take you over.'}
+            </span>
+          </span>
+          <Switch checked={draft.monthlyUsd !== null && draft.hardStop} onChange={(v) => set({ hardStop: v })} label="Hard stop" disabled={draft.monthlyUsd === null} />
+        </label>
+        <div className="bud-field">
+          <h3>For each run</h3>
           <MoneyLimitPicker idBase="bud-run" label="Default whole-run limit" valueUsd={draft.defaultRunUsd} onChange={(v) => set({ defaultRunUsd: v })} presets={[5, 10, 30, 50]} />
-          <div className="hint">Pre-selected in New Run and new Arena tournaments. You can still change it for any run.</div>
         </div>
-        <div className="sl-block">
-          <span className="label">Default per-answer limit</span>
+        <div className="bud-field">
+          <h3>For each answer</h3>
           <MoneyLimitPicker idBase="bud-per" label="Default per-answer limit" valueUsd={draft.defaultPerAnswerUsd} onChange={(v) => set({ defaultPerAnswerUsd: v })} presets={[0.5, 1, 2, 5]} noneLabel="Off" />
-          <div className="hint">{perTooHigh ? <span className="bad-text">The per-answer limit cannot be more than the run limit.</span> : 'Optional. Pre-selected in New Run. Off is fairest: a money limit gives cheaper models more room.'}</div>
+          <p>{perTooHigh ? <span className="bad-text">The per-answer limit cannot be more than the run limit.</span> : 'Off is fairest: a money limit gives cheaper models more room.'}</p>
         </div>
       </div>
-    </Card>
+      <div className="bud-save">
+        {dirty && <span className="muted">Unsaved changes</span>}
+        <button type="button" className="btn ghost" onClick={undo} disabled={!dirty || saving}>
+          Undo
+        </button>
+        <button type="button" className={cx('btn', dirty && 'primary')} onClick={save} disabled={!dirty || saving || perTooHigh}>
+          <Icon.Check /> {saving ? 'Saving…' : 'Save budget'}
+        </button>
+      </div>
+      <Fold title="How the limits work" className="bud-how">
+        <ul className="dk-list">
+          <li>The month counts everything Gauntlet spends: runs, Arena tournaments, AI judges and script polish. Copy &amp; paste models and the Random Baseline cost nothing.</li>
+          <li>With the hard stop on, no run or tournament can start once the month’s budget is used up, and a new run’s limit is lowered to what is left, so it stops cleanly instead of going over.</li>
+          <li>The run and answer limits are pre-selected in New Run and new Arena tournaments. You can still change them for any run.</li>
+          <li>Type any amount with Custom. Your settings are saved on this computer and kept when you update.</li>
+        </ul>
+      </Fold>
+      <div className="bud-rate">
+        <CurrencyRate />
+      </div>
+    </section>
   );
 }

@@ -10,9 +10,11 @@ import { useToast } from '../context.tsx';
 import { useAsync } from '../hooks.ts';
 import { fmtDate } from '../format.ts';
 import type { ContestantView, ManualModelInfo, ManualRequest } from '../types.ts';
-import { availabilityText, interfaceShort, type ModelCatalog } from '../../../src/manual-models/identity.ts';
+import { availabilityText, interfaceShort, statusBadge, type ModelCatalog } from '../../../src/manual-models/identity.ts';
 import { ChoiceEditor, StatusBadge, vendorOf } from './ModelPicker.tsx';
 import { lastChoice, mmApi, rememberChoice, type ModelChoice, type PendingChoiceView } from './mmApi.ts';
+import { ModelMonogram } from '../components/viz/ModelBadge.tsx';
+import { Fold } from '../pages/Fold.tsx';
 import './manual-models.css';
 
 export const choiceKey = (runId: string, key: string) => `${runId}|${key}`;
@@ -22,39 +24,37 @@ export function isUnspecified(req: ManualRequest, c: ContestantView | undefined)
   return !req.runId.startsWith('arena-') && !c?.manualModel && (c?.providerType ?? 'manual') === 'manual';
 }
 
-/** The big "You are testing …" banner. */
-export function TargetBanner({ catalog, info, label, locked, onChange, eyebrow = 'You are testing' }: { catalog: ModelCatalog; info: ManualModelInfo; label: string; locked?: boolean; onChange?: () => void; eyebrow?: string }) {
+/** Who is being tested, big: badge, model name, and where to paste. */
+export function TargetBanner({ catalog, info, label, color, locked, onChange, eyebrow }: { catalog: ModelCatalog; info: ManualModelInfo; label: string; color?: string; locked?: boolean; onChange?: () => void; eyebrow?: string }) {
   const model = catalog.models.find((m) => m.id === info.catalogId);
   const vendor = model ? vendorOf(catalog, model.vendor) : undefined;
   const where = interfaceShort(info.interface, vendor);
   return (
-    <div className={cx('mm-target', info.webSearch && 'web')} style={{ ['--c' as string]: vendor?.color ?? 'var(--accent)' }}>
+    <div className="mm-target">
+      <ModelMonogram label={model?.label ?? label} color={color ?? vendor?.color} size="lg" />
       <div className="mm-target-main">
-        <div className="mm-eyebrow">{eyebrow}</div>
+        {eyebrow && <div className="mm-small muted">{eyebrow}</div>}
         <div className="mm-target-name">{model?.label ?? label}</div>
         <div className="mm-target-how">
-          in <b>{where}</b>
-          {info.thinking === 'default' ? ' · thinking as the app has it' : ` · thinking ${info.thinking}`}
-          {info.webSearch ? (
-            <span className="badge warn">web search ON</span>
-          ) : (
-            <span className="muted"> · web search off</span>
-          )}
-          {info.note && <span className="muted"> · “{info.note}”</span>}
+          in <b>{where}</b> · {info.thinking === 'default' ? 'thinking as the app has it' : `thinking ${info.thinking}`} · {info.webSearch ? <span className="badge warn">web search ON</span> : 'web search off'}
+          {info.note && <> · “{info.note}”</>}
         </div>
-        {model && <div className="mm-avail">{availabilityText(model, vendor)}</div>}
       </div>
       <div className="mm-target-side">
-        {model && <StatusBadge model={model} />}
-        {info.interface === 'company-app' && vendor?.chatAppUrl && (
-          <a className="btn sm" href={vendor.chatAppUrl} target="_blank" rel="noreferrer">
-            <Icon.External /> Open {vendor.chatApp}
-          </a>
+        {model && statusBadge(model).tone !== 'good' && (
+          <span className="mm-target-status" title={availabilityText(model, vendor)}>
+            <StatusBadge model={model} />
+          </span>
         )}
         {onChange && (
-          <button type="button" className="btn sm ghost" onClick={onChange} disabled={locked} title={locked ? 'A reply of this conversation was already submitted with this model' : undefined}>
+          <button type="button" className="btn ghost" onClick={onChange} disabled={locked} title={locked ? 'A reply of this conversation was already submitted with this model' : undefined}>
             {locked ? <Icon.Lock /> : <Icon.Edit />} {locked ? 'Locked for this conversation' : 'Change'}
           </button>
+        )}
+        {info.interface === 'company-app' && vendor?.chatAppUrl && (
+          <a className="btn" href={vendor.chatAppUrl} target="_blank" rel="noreferrer">
+            <Icon.External /> Open {vendor.chatApp}
+          </a>
         )}
       </div>
     </div>
@@ -62,13 +62,22 @@ export function TargetBanner({ catalog, info, label, locked, onChange, eyebrow =
 }
 
 /** Top of every Inbox card: which model this prompt goes into. */
-export function InboxModelBar({ req, contestant, catalog, choice, onChoice, reloadCatalog }: { req: ManualRequest; contestant?: ContestantView; catalog: ModelCatalog | null; choice?: PendingChoiceView; onChoice: () => void; reloadCatalog: () => void }) {
+export function InboxModelBar({ req, contestant, color, catalog, choice, onChoice, reloadCatalog }: { req: ManualRequest; contestant?: ContestantView; color?: string; catalog: ModelCatalog | null; choice?: PendingChoiceView; onChoice: () => void; reloadCatalog: () => void }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!catalog) return null;
-  if (contestant?.manualModel) return <TargetBanner catalog={catalog} info={contestant.manualModel} label={contestant.label} />;
-  if (!isUnspecified(req, contestant)) return null;
+  if (catalog && contestant?.manualModel) return <TargetBanner catalog={catalog} info={contestant.manualModel} label={contestant.label} color={color} />;
+  if (!catalog || !isUnspecified(req, contestant)) {
+    return (
+      <div className="mm-target">
+        <ModelMonogram label={req.contestantLabel} color={color} size="lg" />
+        <div className="mm-target-main">
+          <div className="mm-target-name">{req.contestantLabel}</div>
+          {contestant?.vendor && <div className="mm-target-how">{contestant.vendor}</div>}
+        </div>
+      </div>
+    );
+  }
   if (choice && !editing) return <TargetBanner catalog={catalog} info={choice.info} label={choice.contestantLabel} locked={choice.locked} onChange={() => setEditing(true)} />;
   const pick = async (c: ModelChoice) => {
     setBusy(true);
@@ -86,20 +95,19 @@ export function InboxModelBar({ req, contestant, catalog, choice, onChoice, relo
   return (
     <div className="mm-ask">
       <div className="mm-ask-head">
-        <Icon.Cpu />
         <strong>Which model are you using?</strong>
-        <span className="muted">Pick it before you paste, so the reply is saved under the right model.</span>
+        <span className="muted">Pick it first, so the reply is saved under the right name.</span>
       </div>
       <ChoiceEditor catalog={catalog} initial={choice?.info ?? lastChoice()} onConfirm={(c) => void pick(c)} onCancel={choice ? () => setEditing(false) : undefined} busy={busy} onCatalogChanged={reloadCatalog} />
     </div>
   );
 }
 
-/** Small head chip on a collapsed card: "→ Claude 3 Opus (claude.ai)" or "model not chosen". */
+/** In the waiting list, for a prompt that names no model: the one picked here, or a reminder to pick. */
 export function InboxHeadChip({ req, contestant, choice }: { req: ManualRequest; contestant?: ContestantView; choice?: PendingChoiceView }) {
   if (contestant?.manualModel) return null;
   if (!isUnspecified(req, contestant)) return null;
-  return choice ? <span className="badge accent mm-headchip">→ {choice.contestantLabel}</span> : <span className="badge warn mm-headchip">model not chosen</span>;
+  return choice ? <span className="mm-headchip">{choice.contestantLabel} · </span> : <span className="mm-headchip none">Model not chosen · </span>;
 }
 
 /** "N prompts don't say which model yet — use one model for all of them." */
@@ -128,24 +136,18 @@ export function BatchChooser({ requests, catalog, onDone, reloadCatalog }: { req
     onDone();
   };
   return (
-    <section className="card mm-batch">
-      <div className="card-body">
-        <div className="row wrap" style={{ gap: 12 }}>
-          <Icon.Layers />
-          <span>
-            <b>{requests.length} waiting prompts</b> don’t say which model you are pasting them into.
-          </span>
-          <span className="spacer" />
-          <button type="button" className={cx('btn sm', !open && 'primary')} onClick={() => setOpen((o) => !o)}>
-            {open ? 'Close' : 'Use one model for all of them'}
-          </button>
-        </div>
-        {open && (
-          <div style={{ marginTop: 12 }}>
-            <ChoiceEditor catalog={catalog} initial={lastChoice()} onConfirm={(c) => void apply(c)} onCancel={() => setOpen(false)} confirmLabel={`Use for all ${requests.length}`} busy={busy} onCatalogChanged={reloadCatalog} />
-          </div>
-        )}
+    <section className={cx('mm-batch', open && 'open')}>
+      <div className="mm-batch-line">
+        <span>
+          <b>{requests.length} questions</b> don’t say which model you’re using.
+        </span>
+        <button type="button" className="btn sm" onClick={() => setOpen((o) => !o)}>
+          {open ? 'Close' : 'Use one model for all of them'}
+        </button>
       </div>
+      {open && (
+        <ChoiceEditor catalog={catalog} initial={lastChoice()} onConfirm={(c) => void apply(c)} onCancel={() => setOpen(false)} confirmLabel={`Use for all ${requests.length}`} busy={busy} onCatalogChanged={reloadCatalog} />
+      )}
     </section>
   );
 }
@@ -164,6 +166,7 @@ export function ReassignPanel({ catalog, reloadCatalog }: { catalog: ModelCatalo
   const chosen = list.filter((g) => picked.has(gid(g)));
   const nResults = chosen.reduce((s, g) => s + g.keys.length, 0);
   const model = useMemo(() => (choice && catalog ? catalog.models.find((m) => m.id === choice.catalogId) : undefined), [choice, catalog]);
+  const total = list.reduce((s, g) => s + g.keys.length, 0);
   if (!catalog || !list.length) return null;
 
   const run = async () => {
@@ -192,22 +195,15 @@ export function ReassignPanel({ catalog, reloadCatalog }: { catalog: ModelCatalo
   };
 
   return (
-    <details className="card mm-reassign">
-      <summary className="card-head">
-        <div className="t">
-          <h2>Old copy &amp; paste results without a model name</h2>
-          <div className="desc">
-            {(() => {
-              const n = list.reduce((s, g) => s + g.keys.length, 0);
-              return `${n} result${n === 1 ? ' was' : 's were'} saved as “Manual entry (unspecified model)”. If you know which model made ${n === 1 ? 'it' : 'them'}, you can reassign ${n === 1 ? 'it' : 'them'}.`;
-            })()}
-          </div>
-        </div>
-      </summary>
-      <div className="card-body stack">
+    <Fold title="Old results without a model name" hint={`${total} result${total === 1 ? '' : 's'} you can move to the right model`}>
+      <div className="stack">
+        <p className="muted" style={{ margin: 0 }}>
+          {total} result{total === 1 ? ' was' : 's were'} saved as “Manual entry (unspecified model)”. If you know which model made {total === 1 ? 'it' : 'them'}, you can reassign {total === 1 ? 'it' : 'them'}.
+        </p>
         <Callout tone="warn" icon={<Icon.Alert />}>
           Only do this if you are <b>sure</b> which model and app you used. Moved results are labelled “reassigned” wherever they appear, and every move is written to a log in your Gauntlet folder. It can’t be undone from here.
         </Callout>
+        <div className="table-wrap">
         <table className="table mm-reassign-table">
           <thead>
             <tr>
@@ -246,6 +242,7 @@ export function ReassignPanel({ catalog, reloadCatalog }: { catalog: ModelCatalo
             ))}
           </tbody>
         </table>
+        </div>
         {chosen.length > 0 && (
           <>
             {choice && model ? (
@@ -280,6 +277,6 @@ export function ReassignPanel({ catalog, reloadCatalog }: { catalog: ModelCatalo
           </p>
         }
       />
-    </details>
+    </Fold>
   );
 }

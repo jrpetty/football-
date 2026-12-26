@@ -26,7 +26,8 @@ export const vendorOf = (catalog: ModelCatalog, name: string): CatalogVendor | u
 
 export function StatusBadge({ model, lg }: { model: CatalogModel; lg?: boolean }) {
   const b = statusBadge(model);
-  const cls = b.tone === 'good' ? 'good' : b.tone === 'warn' ? 'warn' : b.tone === 'bad' ? 'bad' : 'outline';
+  // Availability is a fact, not a verdict: only "check first" gets a colour (green and red mean right and wrong).
+  const cls = b.tone === 'warn' ? 'warn' : b.tone === 'bad' ? '' : 'outline';
   return <span className={cx('badge', cls, lg && 'lg')}>{b.text}</span>;
 }
 
@@ -101,13 +102,13 @@ export function ModelSearch({
                   <span className="mm-row-main">
                     <span className="mm-row-top">
                       <strong>{m.label}</strong>
-                      <span className="muted tnum">{fmtCatalogDate(m.released)}</span>
-                      {m.reasoning && <span className="badge outline mm-mini">reasoning</span>}
-                      {m.vision && <span className="badge outline mm-mini">images</span>}
+                      <span className="muted tnum">
+                        {[fmtCatalogDate(m.released), m.reasoning && 'reasoning', m.vision && 'sees images'].filter(Boolean).join(' · ')}
+                      </span>
                     </span>
                     <span className="mm-row-avail">{availabilityText(m, g.vendor)}</span>
                   </span>
-                  <StatusBadge model={m} />
+                  {statusBadge(m).tone !== 'good' && <StatusBadge model={m} />}
                 </button>
               );
             })}
@@ -240,7 +241,7 @@ export function ChoiceEditor({
               <span className="muted">
                 {model.vendor} · released {fmtCatalogDate(model.releaseDate ?? model.released)}
               </span>
-              <StatusBadge model={model} />
+              {statusBadge(model).tone !== 'good' && <StatusBadge model={model} />}
             </div>
             <div className="mm-avail">{availabilityText(model, vendor)}</div>
           </div>

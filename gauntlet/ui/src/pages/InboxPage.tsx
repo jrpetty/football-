@@ -1,17 +1,18 @@
 /**
- * Manual Inbox — copy each pending prompt into any chatbot, paste the reply
- * back. Polls GET /api/manual every 2 s.
+ * Manual Inbox: one question at a time. Copy it into any chatbot, paste the reply back, done; the rest wait in
+ * the list beside it. Polls GET /api/manual every 2 s.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.ts';
 import { copyText, useAsync, useInterval } from '../hooks.ts';
 import { Link, pathOf, setQuery, useRoute } from '../router.tsx';
 import { useToast } from '../context.tsx';
-import { Callout, Empty, ErrorState, ModelChip, PageHead, Seg, SkeletonRows, cx } from '../components/ui.tsx';
+import { Callout, Empty, ErrorState, PageHead, Seg, SkeletonRows, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { fmtInt, fmtRelative } from '../format.ts';
+import { ModelMonogram } from '../components/viz/ModelBadge.tsx';
 import type { ContestantView, ManualReply, ManualRequest, RunListItem } from '../types.ts';
-import { VisionBadge, VisionImage } from '../components/VisionImage.tsx';
+import { VisionImage } from '../components/VisionImage.tsx';
 import { manualImageUrl } from '../vision.ts';
 import { GAMES } from '../../../src/arena/games/index.ts';
 import { MANUAL_FAIR_PLAY_REMINDER } from '../../../src/core/fair-play.ts';
@@ -19,6 +20,7 @@ import { ImageReplyUpload } from '../gallery/ImageReplyUpload.tsx';
 import { ReplyFiles, fileToReplyText } from '../grading/ReplyFiles.tsx';
 import { BatchChooser, InboxHeadChip, InboxModelBar, ReassignPanel, choiceKey, isUnspecified } from '../manual-models/InboxModelBar.tsx';
 import { mmApi, type ModelCatalog, type PendingChoiceView } from '../manual-models/mmApi.ts';
+import { Fold } from './Fold.tsx';
 
 /** Arena games whose seat-swapped pair shares hidden cards (duplicate poker): a remembering chat would leak them. */
 const needsFreshChat = (req: ManualRequest) => req.testId.startsWith('arena.') && Boolean(GAMES[req.testId.slice(6)]?.sequentialPairs);
@@ -56,12 +58,21 @@ const num = (s: string): number | undefined => {
 };
 const badNum = (s: string) => s.trim() !== '' && num(s) === undefined;
 
+/** What kind of reply a waiting question needs, when it isn't simply text ("Question 3", "Day 1", "picture reply"…). */
+function kindNotes(req: ManualRequest): string[] {
+  return [
+    req.label && req.label !== 'response' && req.expects !== 'image' ? req.label : '',
+    req.isContinuation ? 'multi-turn' : '',
+    req.messages.some((m) => m.images?.length) ? 'has an image' : '',
+    req.expects === 'image' ? 'picture reply' : '',
+  ].filter(Boolean);
+}
+
+/** The question being worked on. */
 function RequestCard({
   req,
   color,
   runName,
-  open,
-  onOpen,
   draft,
   onDraft,
   onDone,
@@ -80,8 +91,6 @@ function RequestCard({
   reloadCatalog: () => void;
   color?: string;
   runName?: string;
-  open: boolean;
-  onOpen: () => void;
   draft: Draft;
   onDraft: (d: Draft) => void;
   onDone: (id: string) => void;
@@ -90,10 +99,13 @@ function RequestCard({
   const toast = useToast();
   const [view, setView] = useState<'new' | 'same'>('new');
   const [copied, setCopied] = useState(false);
+  /** Once copied, the next step (submitting) becomes the page's one filled button. */
+  const [sent, setSent] = useState(false);
   const [failing, setFailing] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const copyRef = useRef<HTMLButtonElement>(null);
+  const replyRef = useRef<HTMLTextAreaElement>(null);
   const prompt = view === 'same' && req.isContinuation ? req.latestUserMessage : req.combinedPrompt;
   // The Gallery Masterpiece: the reply is a picture, uploaded instead of pasted.
   const picture = req.expects === 'image';
@@ -101,8 +113,8 @@ function RequestCard({
   const images = req.messages.flatMap((m, mi) => (view === 'same' && req.isContinuation && mi !== req.messages.length - 1 ? [] : (m.images ?? []).map((img, ii) => ({ img, mi, ii }))));
 
   useEffect(() => {
-    if (open && autoFocus) copyRef.current?.focus({ preventScroll: false });
-  }, [open, autoFocus]);
+    if (autoFocus) copyRef.current?.focus({ preventScroll: false });
+  }, [autoFocus]);
 
   const invalid = badNum(draft.inputTokens) || badNum(draft.outputTokens) || badNum(draft.reasoningTokens) || badNum(draft.costUsd);
 
@@ -141,109 +153,107 @@ function RequestCard({
     }
   };
 
+  const hasReply = draft.text.trim() !== '';
+  // Still asking which model this is: that comes first, so its button is the filled one.
+  const asking = Boolean(catalog) && !choice && isUnspecified(req, contestant);
+  const same = view === 'same' && req.isContinuation;
+
+  const copy = async () => {
+    if (!(await copyText(prompt))) {
+      toast.error('Clipboard unavailable — select the text and copy manually.');
+      return;
+    }
+    setCopied(true);
+    setSent(true);
+    window.setTimeout(() => setCopied(false), 1600);
+    // Coming back from the chatbot, Ctrl+V lands in the reply box (not on touch screens, where it opens the keyboard).
+    if (window.matchMedia('(pointer: fine)').matches) replyRef.current?.focus({ preventScroll: true });
+  };
+
   return (
-    <article className={cx('card inbox-card', open && 'open')} style={{ ['--c' as string]: color ?? 'var(--accent)' }} aria-label={`${req.contestantLabel}: ${req.testName} ${req.caseId}`}>
-      <button type="button" className="inbox-head" onClick={onOpen} aria-expanded={open}>
-        <ModelChip label={req.contestantLabel} color={color} pill />
-        <InboxHeadChip req={req} contestant={contestant} choice={choice} />
-        <span className="inbox-test">
-          <strong>{req.testName}</strong>
-          <span className="muted"> · {req.caseId}</span>
-        </span>
-        <span className="badge accent">{req.label}</span>
-        {req.isContinuation && <span className="badge outline">multi-turn</span>}
-        {req.messages.some((m) => m.images?.length) && <VisionBadge />}
-        {picture && <span className="badge gold-badge">picture reply</span>}
+    <article className="card ib-card" aria-label={`${req.contestantLabel}: ${req.testName} ${req.caseId}`}>
+      <InboxModelBar req={req} contestant={contestant} color={color} catalog={catalog} choice={choice} onChoice={onChoice} reloadCatalog={reloadCatalog} />
+
+      <div className="ib-what">
+        <h2>{req.testName}</h2>
+        <span className="muted">{[req.caseId, ...kindNotes(req)].join(' · ')}</span>
         <span className="spacer" />
-        <span className="muted nowrap" style={{ fontSize: '0.8rem' }} title={new Date(req.createdAt).toLocaleString()}>
+        <span className="muted nowrap" title={new Date(req.createdAt).toLocaleString()}>
           waiting {fmtRelative(req.createdAt).replace(' ago', '')}
         </span>
-        <Icon.ChevronDown className={cx('chev', open && 'up')} />
-      </button>
+      </div>
 
-      {open && (
-        <div className="inbox-body">
-          <InboxModelBar req={req} contestant={contestant} catalog={catalog} choice={choice} onChoice={onChoice} reloadCatalog={reloadCatalog} />
-          {needsFreshChat(req) && (
-            <div style={{ marginBottom: 12 }}>
-              <Callout tone="warn" icon={<Icon.Alert />}>
-                <b>{FRESH_CHAT_WARNING}</b> The same deals are played in both games of the pairing with the seats swapped, so a chat that remembers one game knows the opponent’s cards in the other.
-              </Callout>
-            </div>
+      {needsFreshChat(req) && (
+        <Callout tone="warn" icon={<Icon.Alert />}>
+          <b>{FRESH_CHAT_WARNING}</b> The same deals are played in both games of the pairing with the seats swapped, so a chat that remembers one game knows the opponent’s cards in the other.
+        </Callout>
+      )}
+
+      <div className={cx('ib-steps', picture && 'pic')}>
+        <section className="ib-step" aria-label="Step 1: copy the question">
+          <h3>
+            <span className="ib-n">1</span>
+            {picture ? 'Paste into a new chat in any picture-making app' : same ? 'Continue the same chat' : 'Paste into a new chat'}
+          </h3>
+          {!picture && (
+            <p className="ib-rule" role="note">
+              <Icon.Lock /> {MANUAL_FAIR_PLAY_REMINDER}
+            </p>
           )}
-          <div className="inbox-steps">
-            <div className="step">
-              <span className="n">1</span>
-              <div className="stack tight" style={{ minWidth: 0, flex: 1 }}>
-                <div className="row wrap" style={{ gap: 10 }}>
-                  <strong className="step-title">{picture ? 'Paste into a NEW chat in any picture-making app' : view === 'same' && req.isContinuation ? 'Continue the SAME chat' : 'Paste into a NEW chat'}</strong>
-                  {req.isContinuation && (
-                    <Seg
-                      small
-                      label="Which prompt to copy"
-                      value={view}
-                      onChange={setView}
-                      options={[
-                        { value: 'new', label: 'New chat · full conversation', title: 'Includes the system prompt and every earlier turn' },
-                        { value: 'same', label: 'Same chat · latest message', title: 'Only the newest user message — use when the earlier turns are already in that chat' },
-                      ]}
-                    />
-                  )}
-                  <span className="spacer" />
-                  <span className="muted tnum" style={{ fontSize: '0.76rem' }}>
-                    {fmtInt(prompt.length)} chars
-                  </span>
-                </div>
-                {!picture && (
-                  <div className="inbox-fairplay" role="note">
-                    <Icon.Lock /> <strong>{MANUAL_FAIR_PLAY_REMINDER}</strong>
-                  </div>
-                )}
-                <div className="prompt-box">
-                  <pre>{prompt}</pre>
-                  <button
-                    ref={copyRef}
-                    type="button"
-                    className={cx('btn copy-big', copied ? 'copied' : 'primary')}
-                    onClick={async () => {
-                      if (await copyText(prompt)) {
-                        setCopied(true);
-                        window.setTimeout(() => setCopied(false), 1600);
-                      } else toast.error('Clipboard unavailable — select the text and copy manually.');
-                    }}
-                  >
-                    {copied ? <Icon.Check /> : <Icon.Copy />} {copied ? 'Copied' : 'Copy prompt'}
-                  </button>
-                </div>
-                {images.length > 0 && (
-                  <div className="vi-inbox">
-                    <div className="vi-inbox-head">
-                      <Icon.Upload style={{ width: 16, height: 16 }} />
-                      Attach {images.length === 1 ? 'this image' : `these ${images.length} images`} to the same message
-                      <span className="hint">— copy it and paste it into the chat box (or download it and use the app’s upload button), then paste the prompt and send.</span>
-                    </div>
-                    <div className="vi-row">
-                      {images.map(({ img, mi, ii }) => (
-                        <VisionImage key={`${mi}-${ii}`} src={manualImageUrl(req.id, mi, ii, img)} name={img.name} width={img.width} height={img.height} size="md" actions />
-                      ))}
-                    </div>
-                  </div>
-                )}
+          {req.isContinuation && (
+            <Seg
+              small
+              label="Which prompt to copy"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'new', label: 'New chat · full conversation', title: 'Includes the system prompt and every earlier turn' },
+                { value: 'same', label: 'Same chat · latest message', title: 'Only the newest user message — use when the earlier turns are already in that chat' },
+              ]}
+            />
+          )}
+          <div className="ib-box">
+            <pre tabIndex={0} aria-label="The question, exactly as it will be copied">
+              {prompt}
+            </pre>
+            <div className="ib-boxfoot muted tnum">{fmtInt(prompt.length)} characters</div>
+          </div>
+          <button ref={copyRef} type="button" className={cx('btn lg block ib-go', !sent && !hasReply && !asking && 'primary', copied && 'copied')} onClick={() => void copy()}>
+            {copied ? <Icon.Check /> : <Icon.Copy />} {copied ? 'Copied' : sent ? 'Copy again' : 'Copy question'}
+          </button>
+          {images.length > 0 && (
+            <div className="ib-images">
+              <p>
+                <b>Attach {images.length === 1 ? 'this image' : `these ${images.length} images`} to the same message</b>
+                <span className="muted"> before you send it: copy and paste, or download and upload.</span>
+              </p>
+              <div className="vi-row">
+                {images.map(({ img, mi, ii }) => (
+                  <VisionImage key={`${mi}-${ii}`} src={manualImageUrl(req.id, mi, ii, img)} name={img.name} width={img.width} height={img.height} size="md" actions />
+                ))}
               </div>
             </div>
-            <div className="step">
-              <span className="n">2</span>
-              {picture ? (
-                <ImageReplyUpload req={req} onDone={onDone} />
-              ) : (
-              <div className="stack tight" style={{ minWidth: 0, flex: 1 }}>
-                <label className="step-title" htmlFor={`reply-${req.id}`}>
-                  Paste the model’s full reply
-                </label>
+          )}
+        </section>
+
+        <section className="ib-step" aria-label="Step 2: paste the reply">
+          {picture ? (
+            <div className="ib-pic">
+              <span className="ib-n">2</span>
+              <ImageReplyUpload req={req} onDone={onDone} />
+            </div>
+          ) : (
+            <>
+              <h3>
+                <span className="ib-n">2</span>
+                <label htmlFor={`reply-${req.id}`}>Paste its whole reply here</label>
+              </h3>
+              <p className="ib-rule">Exactly as the chatbot wrote it.</p>
+              <div className="ib-box">
                 <textarea
+                  ref={replyRef}
                   id={`reply-${req.id}`}
-                  className="textarea reply-box"
-                  placeholder="Paste the complete reply exactly as the chatbot wrote it…"
+                  placeholder="Paste the reply…"
                   value={draft.text}
                   onChange={(e) => onDraft({ ...draft, text: e.target.value })}
                   onPaste={(e) => {
@@ -266,71 +276,78 @@ function RequestCard({
                   }}
                 />
                 <ReplyFiles text={draft.text} onAdd={(t) => onDraft({ ...draft, text: [draft.text.trim(), t].filter(Boolean).join('\n\n') })} />
-                <details className="collapse">
-                  <summary>Usage &amp; cost (optional) — leave blank if unknown</summary>
-                  <div className="inner">
-                    <div className="usage-grid">
-                      {(
-                        [
-                          ['inputTokens', 'Input tokens'],
-                          ['outputTokens', 'Output tokens'],
-                          ['reasoningTokens', 'Reasoning tokens'],
-                          ['costUsd', 'Cost (USD)'],
-                        ] as const
-                      ).map(([k, label]) => (
-                        <label key={k} className="field">
-                          <span className="label">{label}</span>
-                          <input className={cx('input sm tnum', badNum(draft[k]) && 'invalid')} inputMode="decimal" placeholder="unknown" value={draft[k]} onChange={(e) => onDraft({ ...draft, [k]: e.target.value })} />
-                        </label>
-                      ))}
-                    </div>
-                    <p className="muted" style={{ fontSize: '0.78rem', marginTop: 8 }}>
-                      Blank tokens are estimated from text length; blank cost is recorded as $0. Only fill these in if the chat app shows real numbers.
-                    </p>
-                  </div>
-                </details>
               </div>
-              )}
-            </div>
+              <button type="button" className={cx('btn lg block ib-go', (sent || hasReply) && 'primary')} onClick={submit} disabled={busy || !hasReply} title="Ctrl or ⌘ + Enter">
+                <Icon.Check /> Submit reply
+              </button>
+            </>
+          )}
+        </section>
+      </div>
+
+      <div className="ib-foot">
+        {failing ? (
+          <div className="ib-fail">
+            <input className="input" placeholder="What went wrong? (e.g. the chat crashed)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Failure reason" autoFocus />
+            <button className="btn ghost" onClick={() => setFailing(false)}>
+              Cancel
+            </button>
+            <button className="btn danger" onClick={fail} disabled={busy}>
+              Record as failed
+            </button>
           </div>
-          <div className="inbox-actions">
-            {failing ? (
-              <div className="row wrap" style={{ flex: 1, gap: 8 }}>
-                <input className="input sm" style={{ flex: 1, minWidth: 200 }} placeholder="Reason (e.g. the app refused to load, chat crashed)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Failure reason" autoFocus />
-                <button className="btn sm ghost" onClick={() => setFailing(false)}>
-                  Cancel
-                </button>
-                <button className="btn sm danger" onClick={fail} disabled={busy}>
-                  Record as failed
-                </button>
-              </div>
-            ) : (
-              <>
-                <button className="btn sm ghost" onClick={() => setFailing(true)}>
-                  <Icon.Alert /> Mark failed…
-                </button>
-                <span className="spacer" />
-                {runName && (
-                  <Link to={req.runId.startsWith('arena-') ? pathOf('arena', req.runId) : pathOf('runs', req.runId, 'live')} className="muted" style={{ fontSize: '0.8rem' }}>
-                    {runName}
-                  </Link>
-                )}
-                {!picture && (
-                  <>
-                    <span className="muted hide-mobile" style={{ fontSize: '0.78rem' }}>
-                      <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd>
-                    </span>
-                    <button className="btn primary" onClick={submit} disabled={busy || !draft.text.trim()}>
-                      <Icon.Check /> Submit reply
-                    </button>
-                  </>
-                )}
-              </>
+        ) : (
+          <>
+            {!picture && (
+              <Fold title="Token counts and cost" hint="optional" className="ib-usage">
+                <div className="ib-usage-grid">
+                  {(
+                    [
+                      ['inputTokens', 'Input tokens'],
+                      ['outputTokens', 'Output tokens'],
+                      ['reasoningTokens', 'Reasoning tokens'],
+                      ['costUsd', 'Cost (USD)'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <label key={k} className="field">
+                      <span className="label">{label}</span>
+                      <input className={cx('input tnum', badNum(draft[k]) && 'invalid')} inputMode="decimal" placeholder="unknown" value={draft[k]} onChange={(e) => onDraft({ ...draft, [k]: e.target.value })} />
+                    </label>
+                  ))}
+                </div>
+                <p className="muted">Only fill these in if the chat app shows real numbers. Blank tokens are estimated from text length; blank cost is recorded as $0.</p>
+              </Fold>
             )}
-          </div>
-        </div>
-      )}
+            <span className="spacer" />
+            {runName && (
+              <Link to={req.runId.startsWith('arena-') ? pathOf('arena', req.runId) : pathOf('runs', req.runId, 'live')} className="ib-run" title="Open the run this question belongs to">
+                {runName}
+              </Link>
+            )}
+            <button className="btn sm ghost" onClick={() => setFailing(true)}>
+              Couldn’t get a reply?
+            </button>
+          </>
+        )}
+      </div>
     </article>
+  );
+}
+
+/** One line in the list of waiting questions. */
+function QueueRow({ req, color, contestant, choice, current, hasDraft, onOpen }: { req: ManualRequest; color?: string; contestant?: ContestantView; choice?: PendingChoiceView; current: boolean; hasDraft: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" className="ib-row" aria-current={current || undefined} onClick={onOpen}>
+      <ModelMonogram label={choice?.contestantLabel ?? req.contestantLabel} color={color} size="sm" title={choice?.contestantLabel ?? req.contestantLabel} />
+      <span className="ib-row-main">
+        <b>{req.testName}</b>
+        <span className="ib-row-meta">
+          <InboxHeadChip req={req} contestant={contestant} choice={choice} />
+          {[req.caseId, ...kindNotes(req)].join(' · ')}
+          {hasDraft && ' · reply not sent'}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -340,7 +357,7 @@ export default function InboxPage() {
   const modelFilter = query.get('model') ?? '';
   const [list, setList] = useState<ManualRequest[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null); // 'none' = all collapsed
+  const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>(loadDrafts);
   const [justDone, setJustDone] = useState(0);
   const meta = useAsync<[ContestantView[], RunListItem[]]>(() => Promise.all([api.contestants().catch(() => []), api.runs().catch(() => [])]), []);
@@ -389,8 +406,14 @@ export default function InboxPage() {
     return [...m.entries()];
   }, [list]);
 
-  // Keep one card open: the chosen one, else the oldest.
-  const effectiveOpen = openId === 'none' ? null : filtered.some((r) => r.id === openId) ? openId : filtered[0]?.id ?? null;
+  // The question on the page: the chosen one, else the oldest.
+  const current = filtered.find((r) => r.id === openId) ?? filtered[0] ?? null;
+  const top = useRef<HTMLDivElement>(null);
+  const open = (id: string) => {
+    setOpenId(id);
+    // On a narrow screen the list sits under the question, so bring the question back into view.
+    if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({ block: 'start' });
+  };
 
   const setDraft = (id: string, d: Draft) =>
     setDrafts((all) => {
@@ -410,40 +433,13 @@ export default function InboxPage() {
     setJustDone((n) => n + 1);
   };
 
-  return (
-    <div className="page inbox-page">
-      <PageHead
-        title={
-          <span className="row" style={{ gap: 12 }}>
-            Manual Inbox {list && <span className={cx('badge lg', filtered.length ? 'live' : 'good')}>{filtered.length ? `${filtered.length} waiting` : 'all caught up'}</span>}
-          </span>
-        }
-        sub="Test any model you can chat with — web apps, older models, anything without an API. Copy each prompt into the chat, paste the reply back, and it is graded exactly like an API reply."
-        actions={
-          <div className="row wrap" style={{ gap: 8 }}>
-            <select className="select" style={{ width: 220 }} value={runFilter} onChange={(e) => setQuery({ run: e.target.value || null })} aria-label="Filter by run">
-              <option value="">All runs</option>
-              {runsInList.map((id) => (
-                <option key={id} value={id}>
-                  {runNames.get(id) ?? id}
-                </option>
-              ))}
-            </select>
-            <select className="select" style={{ width: 190 }} value={modelFilter} onChange={(e) => setQuery({ model: e.target.value || null })} aria-label="Filter by model">
-              <option value="">All models</option>
-              {modelsInList.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-        }
-      />
+  const nameless = filtered.filter((r) => isUnspecified(r, byId.get(r.contestantId)) && !choices.has(choiceKey(r.runId, r.key)));
+  const batch = <BatchChooser requests={nameless} catalog={catalog.data ?? null} onDone={loadChoices} reloadCatalog={catalog.reload} />;
+  const currentNameless = current !== null && nameless.includes(current);
 
-      <Callout tone="warn" icon={<Icon.Lock />}>
-        <strong>Fair-play rules:</strong> each prompt must be pasted <strong>exactly as shown</strong>. It already starts with the fair-play rules every model gets, so the chat model is told not to use tools or outside help. Don’t add instructions, don’t regenerate, don’t edit the reply. Use a fresh chat unless the card says to continue the same one, with web search, code tools and memory turned off. A pasted reply that says it searched the web or ran code is flagged for you to check in Blind Review.
-      </Callout>
+  return (
+    <div className="page dk-page">
+      <PageHead title="Copy a question, paste the answer" sub="Test any chatbot by hand. Replies are marked exactly like the automatic ones." />
 
       {error && !list ? (
         <ErrorState error={error} onRetry={poll} title="Couldn’t load the inbox" />
@@ -451,11 +447,11 @@ export default function InboxPage() {
         <div className="card pad">
           <SkeletonRows rows={4} h={52} />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : !current ? (
         <div className="card">
           <Empty
             icon={<Icon.Inbox />}
-            title={list.length ? 'Nothing matches these filters' : justDone ? 'Inbox zero — nice work' : 'Nothing to paste yet'}
+            title={list.length ? 'Nothing matches these filters' : justDone ? 'All done' : 'Nothing to paste yet'}
             actions={
               list.length ? (
                 <button className="btn" onClick={() => setQuery({ run: null, model: null })}>
@@ -468,42 +464,87 @@ export default function InboxPage() {
               )
             }
           >
-            {list.length
-              ? 'Other requests are waiting in other runs or models.'
-              : 'Start a copy & paste test and its questions appear here, one card each. Copy a question into the chatbot, paste its reply back, and it is marked straight away.'}
+            {list.length ? 'Other questions are waiting in other runs or models.' : 'Start a copy & paste test and its questions appear here, one at a time.'}
           </Empty>
         </div>
       ) : (
-        <div className="stack">
-          <BatchChooser
-            requests={filtered.filter((r) => isUnspecified(r, byId.get(r.contestantId)) && !choices.has(choiceKey(r.runId, r.key)))}
-            catalog={catalog.data ?? null}
-            onDone={loadChoices}
-            reloadCatalog={catalog.reload}
-          />
-          {filtered.map((r, i) => (
+        <div className="ib-layout" ref={top}>
+          <div className="ib-main">
+            {currentNameless && batch}
             <RequestCard
-              key={r.id}
-              req={r}
-              color={colors.get(r.contestantId)}
-              runName={runNames.get(r.runId)}
-              open={r.id === effectiveOpen}
-              onOpen={() => setOpenId(r.id === effectiveOpen ? 'none' : r.id)}
-              draft={drafts[r.id] ?? EMPTY}
-              onDraft={(d) => setDraft(r.id, d)}
+              key={current.id}
+              req={current}
+              color={colors.get(current.contestantId)}
+              runName={runNames.get(current.runId)}
+              draft={drafts[current.id] ?? EMPTY}
+              onDraft={(d) => setDraft(current.id, d)}
               onDone={done}
-              autoFocus={justDone > 0 && i === 0}
-              contestant={byId.get(r.contestantId)}
+              autoFocus={justDone > 0}
+              contestant={byId.get(current.contestantId)}
               catalog={catalog.data ?? null}
-              choice={choices.get(choiceKey(r.runId, r.key))}
+              choice={choices.get(choiceKey(current.runId, current.key))}
               onChoice={loadChoices}
               reloadCatalog={catalog.reload}
             />
-          ))}
+          </div>
+          <aside className="ib-queue" aria-label="Waiting questions">
+            <div className="ib-queue-head">
+              <h2>
+                Waiting <span className="tnum">{filtered.length}</span>
+              </h2>
+            </div>
+            {(runsInList.length > 1 || modelsInList.length > 1 || runFilter || modelFilter) && (
+              <div className="ib-filters">
+                <select className="select" value={runFilter} onChange={(e) => setQuery({ run: e.target.value || null })} aria-label="Filter by run">
+                  <option value="">All runs</option>
+                  {runsInList.map((id) => (
+                    <option key={id} value={id}>
+                      {runNames.get(id) ?? id}
+                    </option>
+                  ))}
+                </select>
+                <select className="select" value={modelFilter} onChange={(e) => setQuery({ model: e.target.value || null })} aria-label="Filter by model">
+                  <option value="">All models</option>
+                  {modelsInList.map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="ib-rows">
+              {filtered.map((r) => (
+                <QueueRow
+                  key={r.id}
+                  req={r}
+                  color={colors.get(r.contestantId)}
+                  contestant={byId.get(r.contestantId)}
+                  choice={choices.get(choiceKey(r.runId, r.key))}
+                  current={r.id === current.id}
+                  hasDraft={Boolean(drafts[r.id]?.text.trim())}
+                  onOpen={() => open(r.id)}
+                />
+              ))}
+            </div>
+            {!currentNameless && batch}
+          </aside>
         </div>
       )}
 
-      <ReassignPanel catalog={catalog.data ?? null} reloadCatalog={catalog.reload} />
+      <div className="dk-folds">
+        <Fold title="Fair-play rules" hint="paste exactly as shown, never regenerate, never edit">
+          <ul className="dk-list">
+            <li>
+              Paste each question <strong>exactly as shown</strong>. It already starts with the fair-play rules every model gets, so the chat model is told not to use tools or outside help.
+            </li>
+            <li>Don’t add instructions, don’t regenerate, don’t edit the reply.</li>
+            <li>Use a fresh chat unless the page says to continue the same one, with web search, code tools and memory turned off.</li>
+            <li>A pasted reply that says it searched the web or ran code is flagged for you to check in Blind Review.</li>
+          </ul>
+        </Fold>
+        <ReassignPanel catalog={catalog.data ?? null} reloadCatalog={catalog.reload} />
+      </div>
     </div>
   );
 }

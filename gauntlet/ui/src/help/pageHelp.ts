@@ -194,7 +194,7 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
   models: {
     title: 'Models',
     purpose: 'Which AI models can take part, their prices, and which ones are switched on.',
-    steps: ['Switch a model on or off with its toggle.', 'Press “Ping” to check a model answers.', 'Press “Add model” to add a new one.'],
+    steps: ['Switch a model on or off with its toggle.', 'Click a model for its details, then “Check it answers” to try it.', 'Press “Add model” to add a new one.'],
     faqs: [
       { q: 'A model says it has no key.', a: 'Add a key for its company on the API keys page, or one OpenRouter key for everything.' },
       { q: 'Can I add a chatbot with no API?', a: 'Yes: choose “Manual (copy & paste)” as its provider, then answer its questions in the Inbox.' },
@@ -209,8 +209,8 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
     title: 'API keys',
     purpose: 'Paste an API key so Gauntlet can talk to an AI company. Keys are saved on this computer only.',
     steps: [
-      'Get a key: OpenRouter is easiest (one key for every AI). The “Get a key” buttons show you where.',
-      'Click in the big box and press Ctrl+V.',
+      'Get a key: OpenRouter is easiest (one key for every AI). Click a company in the list to see how.',
+      'Click in the box at the top and press Ctrl+V.',
       'Gauntlet works out which company it’s from, checks it for free and saves it.',
     ],
     faqs: [
@@ -287,7 +287,7 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
     ],
     faqs: [
       { q: 'Can I edit the question?', a: 'No. Paste it exactly as shown, use a fresh chat, and turn off web search. Otherwise it isn’t a fair test.' },
-      { q: 'The chatbot refused or failed.', a: 'Press “Mark failed…”. It counts as a fail, just like an API model that errors.' },
+      { q: 'The chatbot refused or failed.', a: 'Press “Couldn’t get a reply?”. It counts as a fail, just like an API model that errors.' },
     ],
     links: [
       { label: 'Start a copy & paste test', to: '/run/new?copy=1' },
@@ -299,7 +299,7 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
   grade: {
     title: 'Grade one answer',
     purpose: 'Paste any reply to any test question and see the score it would get, without starting a run.',
-    steps: ['Pick a test and question.', 'Paste the reply.', 'Press Grade.'],
+    steps: ['Pick a test and question.', 'Paste the reply.', 'Press “Grade it”.'],
     faqs: [{ q: 'Does this go on the leaderboard?', a: 'No. It’s a quick check only. Use a copy & paste run for results that count.' }],
     links: [{ label: 'Copy & paste Inbox', to: '/inbox' }],
   },

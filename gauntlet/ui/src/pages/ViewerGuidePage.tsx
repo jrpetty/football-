@@ -4,6 +4,7 @@ import { Link, navigate, useRoute } from '../router.tsx';
 import { PageHead } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { useViewerCaption } from '../context.tsx';
+import '../styles/desk.css';
 import { useHotkeys } from '../hooks.ts';
 import { GLOSSARY } from '../components/clarity/glossary.tsx';
 
@@ -14,10 +15,10 @@ export default function ViewerGuidePage({ show }: { show?: boolean }) {
 function GuideGrid() {
   useViewerCaption('A viewer’s guide to the words used in this video, each explained in one or two plain sentences.', `${GLOSSARY.length} terms`);
   return (
-    <div className="page">
+    <div className="page dk-page">
       <PageHead
         title="What the words mean"
-        sub="Every term you’ll hear in a Gauntlet video, explained without jargon. Show it on screen, or open the full-screen version to walk through one term at a time."
+        sub="Every term you’ll hear in a Gauntlet video, in plain words."
         actions={
           <Link to="/guide/show" className="btn primary">
             <Icon.Maximize /> Full screen
@@ -27,7 +28,7 @@ function GuideGrid() {
       <div className="guide-grid">
         {GLOSSARY.map((g, i) => (
           <article key={g.id} className="guide-card" id={`term-${g.id}`}>
-            <Link to={`/guide/show?t=${i + 1}`} className="guide-art" aria-label={`Show “${g.term}” full screen`}>
+            <Link to={`/guide/show?t=${i + 1}`} className="guide-art" aria-label={`Show “${g.term}” full screen`} title="Show full screen">
               {g.art}
             </Link>
             <div>

@@ -1,17 +1,5 @@
 /* "My budget": the Budget page, the spend meter and the compact line on New Run and the Arena. */
 
-.bud-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-@media (max-width: 1100px) {
-  .bud-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* ── Meter ── */
 .bud-meter {
   --bud-c: var(--good);
@@ -27,16 +15,14 @@
   height: 8px;
   border-radius: 999px;
   background: var(--surface-3);
-  box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
 }
 .bud-meter.lg .bud-track {
-  height: 14px;
+  height: 18px;
 }
 .bud-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 999px;
   background: var(--bud-c);
   transition: width 0.4s ease;
 }
@@ -44,96 +30,125 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bud-c) 45%, transparent) 0 4px, transparent 4px 8px);
+  background: color-mix(in srgb, var(--bud-c) 42%, transparent);
 }
 .bud-tick {
   position: absolute;
-  top: -2px;
-  bottom: -2px;
+  top: 0;
+  bottom: 0;
   width: 2px;
   background: var(--surface-1);
-  opacity: 0.9;
 }
 
-/* ── Month card ── */
+/* ── The month: one figure against the limit ── */
+.bud-month {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5) var(--s-6) var(--s-5);
+}
 .bud-hero {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-5);
+}
+.bud-hero p {
+  margin: 0;
+}
+.bud-hero-num {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
 }
 .bud-hero-num b {
-  font-size: 2.6rem;
-  font-stretch: var(--num-stretch);
   font-family: var(--font-display);
+  font-size: clamp(3.4rem, 7vw, 5.4rem);
+  font-stretch: var(--num-stretch);
+  font-variant-numeric: tabular-nums;
   font-weight: 750;
-  letter-spacing: -0.02em;
-  color: var(--text-1);
+  line-height: 1;
+  letter-spacing: -0.025em;
 }
 .bud-hero-num span {
-  font-size: 1.1rem;
+  font-size: 1.4rem;
   color: var(--text-2);
 }
 .bud-left {
-  font-size: 1.15rem;
-  font-weight: 650;
+  display: grid;
+  text-align: right;
+  line-height: 1.3;
+}
+.bud-left b {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.bud-left span {
+  color: var(--text-3);
+  font-size: 0.93rem;
+}
+.bud-left.tone-ok b {
   color: var(--good-text);
 }
-.bud-left.tone-warn {
+.bud-left.tone-warn b {
   color: var(--warn-text);
 }
-.bud-left.tone-over {
+.bud-left.tone-over b {
   color: var(--bad-text);
 }
+.bud-none {
+  margin: 0;
+  max-width: var(--measure);
+  color: var(--text-2);
+}
 .bud-facts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 18px 0 4px;
-}
-.bud-facts > div {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  min-width: 0;
-}
-.bud-facts span {
-  font-size: 0.8rem;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
   color: var(--text-3);
+  font-size: 0.93rem;
 }
 .bud-facts b {
-  font-size: 0.98rem;
   color: var(--text-1);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
-@media (max-width: 700px) {
-  .bud-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+
+/* ── Below: where it went, and the limits ── */
+.bud-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(400px, 1fr);
+  gap: var(--s-6);
+  align-items: start;
+  margin-top: var(--s-2);
+}
+.bud-where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+  padding-top: var(--s-5);
 }
 
 /* ── Per-day bars ── */
-.bud-days {
-  margin-top: 18px;
-}
 .bud-days-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 8px;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+  color: var(--text-3);
+  font-size: var(--fs-small);
 }
 .bud-days-plot {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  height: 96px;
-  padding-bottom: 1px;
+  gap: 3px;
+  height: 120px;
   border-bottom: 1px solid var(--axis);
 }
 .bud-day {
@@ -144,30 +159,30 @@
   border-radius: 4px 4px 0 0;
 }
 .bud-day:hover {
-  background: var(--surface-2);
+  background: var(--accent-soft);
 }
 .bud-day .bar {
-  width: min(100%, 14px);
-  border-radius: 4px 4px 0 0;
-  background: var(--seq-6);
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: var(--text-2);
+}
+.bud-day:hover .bar {
+  background: var(--text-1);
 }
 .bud-day.today::after {
   content: '';
   position: absolute;
-  bottom: -5px;
-  width: 5px;
-  height: 5px;
+  bottom: -4px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--accent);
-}
-.bud-day.future {
-  opacity: 0.4;
+  background: var(--text-1);
 }
 .bud-days-axis {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
+  gap: 3px;
   margin-top: 6px;
   font-size: 0.8rem;
   color: var(--chart-label);
@@ -182,59 +197,51 @@
 }
 .bud-items li {
   display: grid;
-  grid-template-columns: 7.4em 5.6em minmax(0, 1fr) 90px 6em;
+  grid-template-columns: minmax(0, 1fr) 120px 5em;
   align-items: center;
-  gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--hairline);
-  font-size: 0.88rem;
-}
-.bud-items li:last-child {
-  border-bottom: 0;
-}
-.bud-item-date {
-  white-space: nowrap;
-  color: var(--text-3);
-  font-size: 0.8rem;
+  gap: var(--s-4);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--border);
 }
 .bud-item-name {
+  display: grid;
   min-width: 0;
+  line-height: 1.4;
+}
+.bud-item-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 550;
+}
+li .bud-item-title a:not(.btn):not([class]) {
+  text-decoration: none;
+}
+li .bud-item-title a:not(.btn):not([class]):hover {
+  text-decoration: underline;
+}
+.bud-item-meta {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.bud-live {
+  margin-left: var(--s-2);
   color: var(--text-1);
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
-.bud-item-name a {
-  color: inherit;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bud-item-name a:hover {
-  color: var(--accent);
+.bud-live i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--live);
 }
 .bud-items b {
   text-align: right;
-  color: var(--text-1);
-}
-.bud-kind {
-  justify-self: start;
-  font-size: 0.8rem;
-  font-weight: 650;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: var(--surface-3);
-  color: var(--text-2);
-}
-.bud-kind.k-run {
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-}
-.bud-kind.k-arena {
-  background: color-mix(in srgb, var(--accent-2) 16%, transparent);
-  color: var(--accent-2);
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-size: 1.13rem;
+  font-variant-numeric: tabular-nums;
 }
 .bud-item-share {
   height: 6px;
@@ -245,42 +252,137 @@
 .bud-item-share span {
   display: block;
   height: 100%;
-  border-radius: 999px;
-  background: var(--seq-5);
+  background: var(--text-2);
 }
 
-/* ── Settings card ── */
-.bud-fields {
-  gap: 20px;
+/* ── Limits ── */
+.bud-settings {
+  padding: var(--s-5);
 }
-.bud-fields .hint {
-  font-size: 0.8rem;
+.bud-settings h2 {
+  margin-bottom: var(--s-4);
+}
+.bud-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+.bud-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-2);
+}
+.bud-field h3 {
+  font-family: var(--font-sans);
+  font-size: 0.93rem;
+  font-weight: 550;
+}
+.bud-field p {
+  margin: 0;
   color: var(--text-3);
-  line-height: 1.45;
+  font-size: var(--fs-small);
+}
+.bud-fields .sl-picker .seg {
+  width: 100%;
+}
+.bud-fields .seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
+}
+.bud-fields .seg button {
+  justify-content: center;
+  height: 34px;
+  padding: 0 var(--s-2);
 }
 .bud-hardstop {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  cursor: pointer;
+}
+.bud-hardstop > span {
+  display: grid;
 }
 .bud-hardstop b {
-  color: var(--text-1);
+  font-size: 0.93rem;
+  font-weight: 550;
+}
+.bud-hardstop > span span {
+  color: var(--text-3);
+  font-size: var(--fs-small);
 }
 .bud-hardstop.disabled {
   opacity: 0.6;
-}
-.bud-hardstop .switch {
-  flex: none;
-  margin-top: 2px;
+  cursor: default;
 }
 .bud-save {
+  display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  width: 100%;
+  gap: var(--s-2);
+  margin: var(--s-5) 0 var(--s-3);
+}
+.bud-save .muted {
+  margin-right: auto;
+  font-size: var(--fs-small);
+}
+.bud-how {
+  border-top: 1px solid var(--border);
+}
+.bud-how .dk-fold-body {
+  padding-left: 0;
+}
+.bud-how .dk-list {
+  font-size: 0.9rem;
+}
+.bud-rate {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+
+@media (max-width: 1100px) {
+  .bud-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bud-settings {
+    order: -1;
+  }
+}
+@media (max-width: 640px) {
+  .bud-month {
+    padding: var(--s-5) var(--s-4) var(--s-4);
+  }
+  .bud-left {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-2);
+    text-align: left;
+  }
+  .bud-facts {
+    display: grid;
+  }
+  .bud-settings {
+    padding: var(--s-4);
+  }
+  .bud-fields .seg {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-columns: auto;
+  }
+  .bud-items li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bud-item-share {
+    display: none;
+  }
+  .bud-rate .sl-link {
+    padding: 14px 10px;
+    margin: -14px -10px;
+  }
 }
 
 /* ── Notes (shared by the page and the compact line) ── */
@@ -290,7 +392,7 @@
   align-items: flex-start;
   margin-top: 10px;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   font-size: 0.84rem;
   line-height: 1.45;
   color: var(--text-1);
@@ -323,9 +425,8 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--surface-2);
-  border: 1px solid var(--border);
 }
 .bud-line .bud-note {
   margin-top: 2px;

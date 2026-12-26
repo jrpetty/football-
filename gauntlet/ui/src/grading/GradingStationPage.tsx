@@ -1,10 +1,10 @@
 /**
  * Grading Station — grade any result yourself, with AI judges, or both.
  *
- * Left: the queue (what still needs a grade). Centre: the brief, the model's
- * output in the universal viewer, the machine's checks and the answer key.
- * Right: the test's own rubric (Human), the judge panel and its verdicts (AI),
- * and how the two agree (Both). Built for the keyboard: 1–9/0 score, ↑↓ move,
+ * Left: what the model produced in the universal viewer, then the brief, the
+ * machine's checks and the answer key. Right: the test's own rubric (Human), the judge panel and its verdicts (AI),
+ * and how the two agree (Both). The queue is a list that opens beside them.
+ * Built for the keyboard: 1–9/0 score, ↑↓ move,
  * J/K next/previous, P play, F full screen, R reveal names, Enter save.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +15,7 @@ import { useToast, useViewerCaption } from '../context.tsx';
 import { Empty, ErrorState, PageHead, Seg, SkeletonRows, Switch, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { money } from '../money.ts';
-import { ModelBadge } from '../components/viz/ModelBadge.tsx';
+import { ModelMonogram } from '../components/viz/ModelBadge.tsx';
 import { sendViewerCommand } from '../components/viewer/commands.ts';
 import type { ContestantView } from '../types.ts';
 import { gradingApi, type AiEstimate, type GradingNeed, type OfficialPolicy, type QueueItem, type StationItem } from './gradingApi.ts';
@@ -25,6 +25,7 @@ import { Brief, ChecksAndKey, OutputViewer, SpecFacts } from './ItemView.tsx';
 import { applyKey, draftScore, emptyDraft, isStopDone, nudge, stopsFor, type RubricDraft } from './rubricKeys.ts';
 import { PerformanceSummary } from './PerformanceSummary.tsx';
 import { invalidateSummaries, summaryFor, useRunSummaries } from './useSummaries.ts';
+import { Fold } from '../pages/Fold.tsx';
 import { caseName } from '../../../src/grading/summary.ts';
 import './grading.css';
 
@@ -89,6 +90,8 @@ export default function GradingStationPage() {
   const [cost, setCost] = useState<{ open: boolean; est: AiEstimate | null; keys: string[]; title: string }>({ open: false, est: null, keys: [], title: '' });
   const [aiBusy, setAiBusy] = useState(false);
   const [help, setHelp] = useState(false);
+  /** The list of answers: beside the work on a wide screen, behind a button otherwise. */
+  const [listOpen, setListOpen] = useState(() => window.innerWidth >= 1600);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const disputeRef = useRef<HTMLTextAreaElement>(null);
   const summaries = useRunSummaries(runId || null);
@@ -213,7 +216,7 @@ export default function GradingStationPage() {
       return;
     }
     if (!rater.trim()) {
-      toast.error('Type your rater name (top right) first: it is stored with every grade.');
+      toast.error('Type your name (top right) first: it is stored with every grade.');
       document.getElementById('gs-rater')?.focus();
       return;
     }
@@ -236,7 +239,7 @@ export default function GradingStationPage() {
   const saveDispute = async () => {
     if (!current || !disputeText.trim()) return;
     if (!rater.trim()) {
-      toast.error('Type your rater name first.');
+      toast.error('Type your name first.');
       return;
     }
     try {
@@ -379,7 +382,7 @@ export default function GradingStationPage() {
     const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     const bottom = top + el.offsetHeight;
     if (top < box.scrollTop + 8) box.scrollTo({ top: top - 60, behavior: 'smooth' });
-    else if (bottom > box.scrollTop + box.clientHeight - 8) box.scrollTo({ top: bottom - box.clientHeight + 80, behavior: 'smooth' });
+    else if (bottom > box.scrollTop + box.clientHeight - 90) box.scrollTo({ top: bottom - box.clientHeight + 130, behavior: 'smooth' });
   }, [focus]);
 
   const who = (id: string, full = false) => {
@@ -403,44 +406,23 @@ export default function GradingStationPage() {
   const testKeys = current ? (queue ?? []).filter((i) => i.testId === current.testId && i.aiRole !== 'none').map((i) => i.key) : [];
 
   return (
-    <div className="page gs-page">
+    <div className="page dk-page gs-page">
       <PageHead
-        title="Grade every answer: you, the AI, or both"
-        sub="Each answer is shown with its exact brief, everything it produced and what the test is really graded on. Model names stay hidden until you reveal them."
+        title="Grade the answers"
+        sub="Mark each answer yourself, with AI judges, or both."
         actions={
           <div className="gs-head-actions">
-            <label className="field" style={{ minWidth: 170 }}>
-              <span className="label">Your rater name</span>
-              <input id="gs-rater" className="input" placeholder="e.g. mika" value={rater} onChange={(e) => setRater(e.target.value)} />
+            <label className="gs-blind">
+              <Switch checked={blind} onChange={setBlind} label="Hide model names" />
+              <span>Hide model names</span>
             </label>
-            <div className="field">
-              <span className="label">Graded by {perTest ? '(this test)' : '(this run)'}</span>
-              <Seg
-                label="Grading mode"
-                value={mode}
-                onChange={(m) => setMode(m, perTest ? 'test' : 'run')}
-                options={[
-                  { value: 'human', label: 'Human', title: 'You grade with the rubric' },
-                  { value: 'ai', label: 'AI', title: 'AI judges from other vendors grade (cost shown first)' },
-                  { value: 'both', label: 'Both', title: 'You and the AI, side by side' },
-                ]}
-              />
-            </div>
-            <div className="field">
-              <span className="label">Blind</span>
-              <span className="row" style={{ gap: 8, height: 36 }}>
-                <Switch checked={blind} onChange={setBlind} label="Hide model names" />
-                <span className="muted" style={{ fontSize: '0.8rem' }}>
-                  {blind ? 'names hidden' : 'names shown'}
-                </span>
-              </span>
-            </div>
+            <input id="gs-rater" className="input" placeholder="Your name" aria-label="Your name" title="Stored with every grade you give" value={rater} onChange={(e) => setRater(e.target.value)} />
           </div>
         }
       />
 
-      <div className="filter-bar gs-filter">
-        <select className="select" style={{ width: 340 }} value={runId} onChange={(e) => setQuery({ run: e.target.value, key: null, test: null, show: null })} aria-label="Run">
+      <div className="rv-bar gs-bar">
+        <select className="select" value={runId} onChange={(e) => setQuery({ run: e.target.value, key: null, test: null, show: null })} aria-label="Run">
           {runs.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
@@ -448,22 +430,21 @@ export default function GradingStationPage() {
             </option>
           ))}
         </select>
-        <div className="seg" role="group" aria-label="Which answers">
+        <select className="select" value={effShow} onChange={(e) => setQuery({ show: e.target.value, key: null })} aria-label="Which answers">
           {(
             [
               ['todo', 'To grade'],
-              ['gradable', 'Can grade'],
-              ['all', 'Everything'],
+              ['gradable', 'Everything you can grade'],
+              ['all', 'All answers'],
               ['disputed', 'Disputed'],
             ] as const
           ).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={effShow === k} onClick={() => setQuery({ show: k, key: null })}>
-              {l}
-              <span className="count-pill">{counts[k]}</span>
-            </button>
+            <option key={k} value={k}>
+              {l} ({counts[k]})
+            </option>
           ))}
-        </div>
-        <select className="select" style={{ width: 230 }} value={testF} onChange={(e) => setQuery({ test: e.target.value || null, key: null })} aria-label="Test">
+        </select>
+        <select className="select" value={testF} onChange={(e) => setQuery({ test: e.target.value || null, key: null })} aria-label="Test">
           <option value="">All tests</option>
           {tests.map(([id, name]) => (
             <option key={id} value={id}>
@@ -472,13 +453,16 @@ export default function GradingStationPage() {
           ))}
         </select>
         <span className="spacer" />
-        <button type="button" className="btn sm ghost" onClick={() => setHelp(!help)} aria-expanded={help}>
-          <Icon.Keyboard /> Shortcuts <kbd>?</kbd>
+        <button type="button" className="btn ghost hide-touch" onClick={() => setHelp(!help)} aria-expanded={help}>
+          <Icon.Keyboard /> Shortcuts
+        </button>
+        <button type="button" className="btn" onClick={() => setListOpen((v) => !v)} aria-expanded={listOpen}>
+          <Icon.Layers /> {listOpen ? 'Hide list' : `Show list (${visible.length})`}
         </button>
       </div>
 
       {help && (
-        <div className="gs-help card">
+        <div className="gs-help">
           {[
             ['1–9, 0', 'score the highlighted line (0 = 10 on a 0–10 scale, X = zero)'],
             ['1 / 2 / 0', 'requirement met / half met / missed'],
@@ -510,20 +494,9 @@ export default function GradingStationPage() {
       ) : queueErr ? (
         <ErrorState error={queueErr} onRetry={() => void loadQueue()} title="Couldn’t load this run’s answers" />
       ) : (
-        <div className="gs-grid">
-          <aside className="gs-queue card" aria-label="Answers to grade">
-            {(runsData?.arena.length ?? 0) > 0 && (
-              <div className="gs-arena">
-                <div className="gs-card-k">Arena games waiting for a judge</div>
-                {runsData!.arena.map((a) => (
-                  <Link key={a.id} to={pathOf('arena', a.id, 'judge')} className="gs-arena-row">
-                    <span>{a.gameName}</span>
-                    <span className="muted ellipsis">{a.name}</span>
-                    <span className="count-pill">{a.pending}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
+        <div className={cx('gs-grid', listOpen && 'with-list')}>
+          {listOpen && (
+          <aside className="gs-queue" aria-label="Answers to grade">
             {queue === null ? (
               <SkeletonRows rows={8} h={52} />
             ) : visible.length === 0 ? (
@@ -541,7 +514,7 @@ export default function GradingStationPage() {
                     <div key={i.key} style={{ display: 'contents' }}>
                       {header && <div className="gs-q-test">{i.testName}</div>}
                       <button type="button" role="option" aria-selected={current?.key === i.key} className={cx('gs-q', current?.key === i.key && 'on', !i.todo && (i.humans > 0 || i.ais > 0) && 'graded')} onClick={() => setQuery({ key: i.key })}>
-                        <span className="gs-q-dot" style={{ background: w.color }} />
+                        {w.hidden ? <span className="gs-letter">{letters.get(i.contestantId) ?? '?'}</span> : <ModelMonogram label={w.label} color={w.color} size="sm" />}
                         <span className="gs-q-main">
                           <span className="gs-q-who">{w.label}</span>
                           <span className="gs-q-case">
@@ -557,11 +530,14 @@ export default function GradingStationPage() {
               </div>
             )}
           </aside>
+          )}
 
           <main className="gs-main" aria-live="polite">
             {!current ? (
               <div className="card">
-                <Empty icon={<Icon.Check />} title="Pick an answer on the left" />
+                <Empty icon={<Icon.Check />} title={queue === null ? 'Loading…' : effShow === 'todo' ? 'All graded' : 'Nothing here'}>
+                  {queue === null ? undefined : effShow === 'todo' ? 'Every answer that needed a person has a grade.' : 'Try another filter.'}
+                </Empty>
               </div>
             ) : itemErr ? (
               <ErrorState error={itemErr} onRetry={() => setQuery({ key: current.key })} title="Couldn’t load this answer" />
@@ -571,51 +547,58 @@ export default function GradingStationPage() {
               </div>
             ) : (
               <>
-                <section className="gs-item-head card">
-                  <div className="gs-ih-top">
-                    <span className="gs-ih-model">
-                      {model?.hidden ? (
-                        <span className="gs-blind-chip">
-                          <Icon.EyeOff /> {model.label}
-                        </span>
-                      ) : (
-                        <ModelBadge label={model?.label ?? ''} color={model?.color} size="md" />
-                      )}
-                    </span>
-                    <div className="gs-ih-t">
-                      <h2>{item.test?.name ?? current.testName}</h2>
-                      <span className="muted">
-                        {caseName(current.caseId, item.spec.unit)}
-                        {current.repeat > 0 ? ` · try ${current.repeat + 1}` : ''} · answer {curIdx + 1} of {visible.length}
-                      </span>
-                    </div>
-                    <span className="spacer" />
-                    <div className="gs-ih-score">
-                      <span className="k">Official score</span>
-                      <span className="v tnum">{item.result.score === null ? '—' : Math.round(item.result.score * 100)}</span>
-                      <span className="s">{item.official.source ? `from ${item.official.source === 'auto' ? 'the machine' : item.official.source === 'ai' ? 'AI judges' : item.official.source === 'arbitration' ? 'human arbitration' : item.official.source}` : item.result.status === 'pending-human' ? 'waiting for a grade' : 'as recorded'}</span>
-                    </div>
-                  </div>
-                  <div className="gs-graded-on">
-                    <span className={cx('badge lg', need?.tone)}>{need?.label}</span>
+                <section className="gs-item-head">
+                  {model?.hidden ? <span className="gs-letter lg">{letters.get(current.contestantId) ?? '?'}</span> : <ModelMonogram label={model?.label ?? ''} color={model?.color} size="lg" />}
+                  <div className="gs-ih-t">
+                    <h2>{model?.label}</h2>
                     <span>
-                      <b>Graded on:</b> {item.spec.gradedOn}
+                      {item.test?.name ?? current.testName} · {caseName(current.caseId, item.spec.unit)}
+                      {current.repeat > 0 ? ` · try ${current.repeat + 1}` : ''}
                     </span>
                   </div>
-                  {item.spec.howScored.length > 0 && (
-                    <ol className="gs-steps">
-                      {item.spec.howScored.map((s, i) => (
-                        <li key={i}>{s.text}</li>
-                      ))}
-                    </ol>
-                  )}
-                  <SpecFacts spec={item.spec} />
-                  {shown && <PerformanceSummary s={shown} variant="card" label={model?.hidden ? `${model.label} on this test` : `${model?.label} on this test`} />}
+                  <div className="gs-ih-score" title={item.official.source ? `From ${item.official.source === 'auto' ? 'the machine' : item.official.source === 'ai' ? 'AI judges' : item.official.source === 'arbitration' ? 'human arbitration' : item.official.source}` : item.result.status === 'pending-human' ? 'Waiting for a grade' : 'As recorded'}>
+                    <b>{item.result.score === null ? '—' : Math.round(item.result.score * 100)}</b>
+                    <span>official score</span>
+                  </div>
+                  <div className="gs-step">
+                    <button type="button" className="btn icon" onClick={() => go(-1)} disabled={curIdx <= 0} aria-label="Previous answer" title="Previous (K)">
+                      <Icon.StepBack />
+                    </button>
+                    <span className="tnum">
+                      {curIdx + 1} of {visible.length}
+                    </span>
+                    <button type="button" className="btn icon" onClick={() => go(1)} disabled={curIdx >= visible.length - 1} aria-label="Next answer" title="Next (J)">
+                      <Icon.StepFwd />
+                    </button>
+                  </div>
                 </section>
+                {need && (
+                  <p className={cx('gs-why', need.tone)}>
+                    <b>{need.label}.</b> {need.long}
+                  </p>
+                )}
 
                 <OutputViewer key={item.result.key} item={item} height={560} modelLabel={model?.label ?? ''} />
                 <Brief key={`b-${item.result.key}`} item={item} />
                 <ChecksAndKey item={item} />
+                <div className="dk-folds">
+                  <Fold title="How this test is graded" hint={item.spec.gradedOn} className="gs-how">
+                    <p>{item.spec.gradedOn}</p>
+                    {item.spec.howScored.length > 0 && (
+                      <ol>
+                        {item.spec.howScored.map((s, i) => (
+                          <li key={i}>{s.text}</li>
+                        ))}
+                      </ol>
+                    )}
+                    <SpecFacts spec={item.spec} />
+                  </Fold>
+                  {shown && (
+                    <Fold title={`${model?.label} on this test`} hint="30-word summary">
+                      <PerformanceSummary s={shown} />
+                    </Fold>
+                  )}
+                </div>
                 {(item.result.disputes?.length ?? 0) > 0 && (
                   <section className="gs-card gs-disputes">
                     <div className="gs-card-k">Disputes</div>
@@ -633,21 +616,36 @@ export default function GradingStationPage() {
           <aside className="gs-side" aria-label="Grading">
             {item && current && item.result.key === current.key && (
               <>
+                <Seg
+                  label={perTest ? 'Who grades this test' : 'Who grades this run'}
+                  value={mode}
+                  onChange={(m) => setMode(m, perTest ? 'test' : 'run')}
+                  options={[
+                    { value: 'human', label: 'I grade', title: 'You grade with the rubric' },
+                    { value: 'ai', label: 'AI judges', title: 'AI judges from other vendors grade (cost shown first)' },
+                    { value: 'both', label: 'Both', title: 'You and the AI, side by side' },
+                  ]}
+                />
                 {canHuman && mode !== 'ai' && (
-                  <section className="card gs-panel">
+                  <section className="gs-panel">
                     <div className="gs-panel-head">
                       <h3>Your grade</h3>
                       <span className="muted">{item.spec.labels?.length ? 'pick one label' : `${item.spec.criteria.length} rubric line${item.spec.criteria.length === 1 ? '' : 's'} · ${customWeights(item.spec) ? 'weighted as shown' : item.spec.scoreRule === 'mean-over-max' ? 'artistry, each out of 10' : `${item.spec.scaleMax} points`}`}</span>
                     </div>
-                    {item.spec.humanRole === 'second-opinion' && <div className="gs-small muted" style={{ marginBottom: 8 }}>Second opinion: stored and shown next to the machine score, which stays official.</div>}
+                    {item.spec.humanRole === 'second-opinion' && <div className="gs-small muted">Second opinion: stored and shown next to the machine score, which stays official.</div>}
                     <HumanPanel ref={noteRef} spec={item.spec} draft={draft} stops={stops} focus={focus} onFocus={setFocus} onChange={setDraft} note={note} onNote={setNote} />
-                    <button type="button" className="btn primary lg gs-save" onClick={() => void save()} disabled={saving || score === null}>
-                      <Icon.Check /> {saving ? 'Saving…' : 'Save & next'} <kbd>Enter</kbd>
-                    </button>
+                    <div className="gs-save">
+                      <span className={cx('gs-total', score === null && 'pending')} title={score === null ? 'Grade every line to save' : 'Your grade'}>
+                        <b>{score === null ? '–' : (score * 10).toFixed(1)}</b>/10
+                      </span>
+                      <button type="button" className={cx('btn lg', score !== null && 'primary')} onClick={() => void save()} disabled={saving || score === null} title={score === null ? 'Grade every line to save' : 'Enter'}>
+                        {saving ? 'Saving…' : score === null ? 'Grade every line to save' : 'Save & next'}
+                      </button>
+                    </div>
                   </section>
                 )}
                 {!canHuman && (
-                  <section className="card gs-panel">
+                  <section className="gs-panel">
                     <div className="gs-panel-head">
                       <h3>Scored by machine</h3>
                     </div>
@@ -658,28 +656,28 @@ export default function GradingStationPage() {
                       <div className="stack tight">
                         <textarea ref={disputeRef} className="textarea" rows={3} placeholder="What looks wrong? e.g. “The key says 42 but the puzzle allows 41.”" value={disputeText} onChange={(e) => setDisputeText(e.target.value)} />
                         <div className="row" style={{ gap: 8 }}>
-                          <button className="btn ghost sm" onClick={() => setDisputeOpen(false)}>
+                          <button className="btn ghost" onClick={() => setDisputeOpen(false)}>
                             Cancel
                           </button>
-                          <button className="btn primary sm" onClick={() => void saveDispute()} disabled={!disputeText.trim()}>
-                            <Icon.Flag /> Flag dispute <kbd>Ctrl+Enter</kbd>
+                          <button className="btn primary" onClick={() => void saveDispute()} disabled={!disputeText.trim()}>
+                            <Icon.Flag /> Flag dispute
                           </button>
                         </div>
                       </div>
                     ) : (
                       <div className="row" style={{ gap: 8 }}>
-                        <button className="btn sm" onClick={() => setDisputeOpen(true)}>
-                          <Icon.Flag /> Dispute <kbd>D</kbd>
+                        <button className="btn" onClick={() => setDisputeOpen(true)}>
+                          <Icon.Flag /> Dispute
                         </button>
-                        <button className="btn sm primary" onClick={() => go(1)}>
-                          Looks right, next <kbd>Enter</kbd>
+                        <button className="btn primary" onClick={() => go(1)}>
+                          Looks right, next
                         </button>
                       </div>
                     )}
                   </section>
                 )}
                 {mode !== 'human' && item.spec.aiRole !== 'none' && (
-                  <section className="card gs-panel">
+                  <section className="gs-panel">
                     <div className="gs-panel-head">
                       <h3>AI judges</h3>
                       <span className="muted">{item.spec.aiRole === 'second-opinion' ? 'second opinion' : 'same rubric as you'}</span>
@@ -695,11 +693,11 @@ export default function GradingStationPage() {
                     {!item.aiPanel.ok && <div className="callout warn gs-small">{item.aiPanel.reason}</div>}
                     <Verdicts item={item} names={names} />
                     <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
-                      <button className="btn primary sm" disabled={!item.aiPanel.ok} onClick={() => void askAi([item.result.key], 'Grade this answer with AI judges?')}>
-                        <Icon.Sparkles /> Ask the judges <kbd>A</kbd>
+                      <button className={cx('btn', mode === 'ai' && 'primary')} disabled={!item.aiPanel.ok} onClick={() => void askAi([item.result.key], 'Grade this answer with AI judges?')}>
+                        Ask the judges
                       </button>
                       {testKeys.length > 1 && (
-                        <button className="btn sm" disabled={!item.aiPanel.ok} onClick={() => void askAi(testKeys, `Grade all ${testKeys.length} answers on “${item.test?.name}” with AI judges?`)}>
+                        <button className="btn" disabled={!item.aiPanel.ok} onClick={() => void askAi(testKeys, `Grade all ${testKeys.length} answers on “${item.test?.name}” with AI judges?`)}>
                           Whole test ({testKeys.length})
                         </button>
                       )}
@@ -707,18 +705,17 @@ export default function GradingStationPage() {
                   </section>
                 )}
                 {mode !== 'human' && item.spec.aiRole === 'none' && canHuman && (
-                  <section className="card gs-panel">
+                  <section className="gs-panel">
                     <div className="gs-small muted">This test has no rubric for AI judges; the machine checks are its score.</div>
                   </section>
                 )}
                 {mode === 'both' && canHuman && item.spec.aiRole !== 'none' && (
-                  <section className="card gs-panel">
+                  <section className="gs-panel">
                     <Agreement human={score ?? item.humanScore} ai={item.aiScore} level={score !== null && item.aiScore !== null ? (Math.abs(score - item.aiScore) <= 0.1 ? 'agree' : Math.abs(score - item.aiScore) <= 0.3 ? 'close' : 'disagree') : item.agreement.level} />
                   </section>
                 )}
                 {canHuman && (
-                  <section className="card gs-panel gs-policy">
-                    <div className="gs-card-k">Which grade counts</div>
+                  <Fold title="Which grade counts" hint={POLICY_TEXT[policy]} className="gs-policy">
                     <select className="select" value={policy} onChange={(e) => void changePolicy(e.target.value as OfficialPolicy)} aria-label="Official score rule">
                       {(Object.keys(POLICY_TEXT) as OfficialPolicy[]).map((p) => (
                         <option key={p} value={p}>
@@ -728,12 +725,24 @@ export default function GradingStationPage() {
                     </select>
                     <div className="gs-small muted">{POLICY_HELP[policy]}</div>
                     {item.official.why && <div className="gs-small">This answer: {item.official.why}</div>}
-                  </section>
+                  </Fold>
                 )}
               </>
             )}
           </aside>
         </div>
+      )}
+
+      {(runsData?.arena.length ?? 0) > 0 && (
+        <p className="dk-foot">
+          Arena games waiting for a judge:{' '}
+          {runsData!.arena.map((a, i) => (
+            <span key={a.id}>
+              {i > 0 && ', '}
+              <Link to={pathOf('arena', a.id, 'judge')}>{a.name}</Link> ({a.pending} {a.gameName})
+            </span>
+          ))}
+        </p>
       )}
 
       <CostDialog open={cost.open} est={cost.est} busy={aiBusy} title={cost.title} onCancel={() => !aiBusy && setCost({ open: false, est: null, keys: [], title: '' })} onConfirm={() => void confirmAi()} />
