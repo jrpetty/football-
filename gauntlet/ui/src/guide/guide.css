@@ -88,6 +88,11 @@
   margin: 0 1px;
 }
 
+/* Broadcast hides the contents list, so the text takes the whole width. */
+html[data-broadcast='on'] .howto {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* Numbered steps */
 .ht-steps,
 .ht-key {
