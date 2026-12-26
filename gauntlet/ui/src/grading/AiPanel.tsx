@@ -34,8 +34,8 @@ export function Verdicts({ item, names }: { item: StationItem; names: Map<string
         <div key={`r${i}`} className="ap-v">
           <div className="ap-v-head">
             <b>{names.get(j.contestantId) ?? names.get(j.contestantId.replace(/@judge$/, '')) ?? j.contestantId.replace(/@judge$/, '')}</b>
-            <span className="badge outline">in the run</span>
-            {j.label && <span className="badge outline">{j.label.replace(/_/g, ' ').toLowerCase()}</span>}
+            <span className="muted">in the run</span>
+            {j.label && <span className="ap-label">{j.label.replace(/_/g, ' ').toLowerCase()}</span>}
             <span className="spacer" />
             <span className="ap-v-score tnum">{(j.score * 10).toFixed(1)}</span>
           </div>
@@ -47,13 +47,13 @@ export function Verdicts({ item, names }: { item: StationItem; names: Map<string
           <div className="ap-v-head">
             <b>{g.judgeLabel}</b>
             <span className="muted">{g.vendor}</span>
-            <span className="badge outline">{g.batch === lastBatch ? 'station' : 'earlier'}</span>
+            <span className="muted">{g.batch === lastBatch ? '' : 'earlier'}</span>
             {g.images > 0 && (
-              <span className="badge outline" title={`Saw ${g.images} picture${g.images === 1 ? '' : 's'}`}>
+              <span className="ap-saw" title={`Saw ${g.images} picture${g.images === 1 ? '' : 's'}`}>
                 <Icon.Eye /> {g.images}
               </span>
             )}
-            {g.label && <span className="badge outline">{g.label.replace(/_/g, ' ').toLowerCase()}</span>}
+            {g.label && <span className="ap-label">{g.label.replace(/_/g, ' ').toLowerCase()}</span>}
             <span className="spacer" />
             <span className="ap-v-score tnum">{(g.score * 10).toFixed(1)}</span>
           </div>
@@ -108,7 +108,7 @@ export function CostDialog({ open, est, busy, title, onCancel, onConfirm }: { op
       foot={
         <>
           <button className="btn ghost" onClick={onCancel}>
-            Cancel <kbd>Esc</kbd>
+            Cancel
           </button>
           <button className="btn primary" onClick={onConfirm} disabled={busy || !est || ok.length === 0 || !!est.budget?.blocked} data-autofocus>
             {busy ? 'Grading…' : est?.budget?.blocked ? 'Blocked by your budget' : `Spend about ${money(est?.totalUsd ?? 0)} and grade ${ok.length}`}
@@ -133,11 +133,11 @@ export function CostDialog({ open, est, busy, title, onCancel, onConfirm }: { op
                   <b>{j.label}</b>
                   <span className="muted">{j.vendor}</span>
                   {j.vision ? (
-                    <span className="badge outline" title="This judge can see pictures: test images and screenshots are attached">
+                    <span className="ap-saw" title="This judge can see pictures: test images and screenshots are attached">
                       <Icon.Eye /> {j.images ? `sees ${j.images} picture${j.images === 1 ? '' : 's'}` : 'can see pictures · none here'}
                     </span>
                   ) : (
-                    <span className="badge outline">text only</span>
+                    <span className="muted">text only</span>
                   )}
                   <span className="spacer" />
                   <span className="tnum">{money(j.usd)}</span>

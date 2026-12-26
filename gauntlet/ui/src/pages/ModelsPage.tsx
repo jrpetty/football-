@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Jargon } from '../components/clarity/Jargon.tsx';
 import { ModelMonogram } from '../components/viz/ModelBadge.tsx';
 import { api } from '../api.ts';
 import { useAsync } from '../hooks.ts';
@@ -9,7 +8,8 @@ import { Icon } from '../components/icons.tsx';
 import { SERIES_PALETTE } from '../components/charts/scale.ts';
 import { fmtCost, fmtDate, fmtMs, fmtPricePerM, fmtTokens, slugify } from '../format.ts';
 import type { Contestant, ContestantOptions, ContestantView, PingResult, ProviderView } from '../types.ts';
-import { VisionBadge } from '../components/VisionImage.tsx';
+import { Link } from '../router.tsx';
+import { Fold } from './Fold.tsx';
 
 const EFFORTS: Array<NonNullable<ContestantOptions['effort']>> = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -19,16 +19,15 @@ function toContestant(c: ContestantView | Contestant): Contestant {
 }
 
 function KeyStatus({ p }: { p: ProviderView | undefined }) {
-  if (!p) return <span className="badge">unknown provider</span>;
-  if (p.type === 'manual') return <span className="badge info">no key needed</span>;
-  if (!p.apiKeyEnv) return <span className="badge">no key needed</span>;
+  if (!p) return <span className="mdl-key">Unknown provider</span>;
+  if (p.type === 'manual' || !p.apiKeyEnv) return <span className="mdl-key">No key needed</span>;
   return p.hasKey ? (
-    <span className="badge good" title={`${p.apiKeyEnv} is set`}>
-      <Icon.Check /> set
+    <span className="mdl-key ok" title={`${p.apiKeyEnv} is set`}>
+      <Icon.Check /> Key set
     </span>
   ) : (
-    <span className="badge bad" title={`${p.apiKeyEnv} is not set`}>
-      <Icon.X /> missing
+    <span className="mdl-key bad" title={`${p.apiKeyEnv} is not set`}>
+      <Icon.Alert /> Key missing
     </span>
   );
 }
@@ -205,8 +204,7 @@ function ContestantForm({
         </div>
 
         {!manual && (
-          <fieldset className="fieldset">
-            <legend>Pricing (USD per 1M tokens)</legend>
+          <Fold title="Price" hint={`${fmtPricePerM(c.pricing.inputPerM)} in, ${fmtPricePerM(c.pricing.outputPerM)} out (US dollars per 1M tokens)`} open={isNew} className="mdl-group">
             <div className="form-grid">
               <Field label="Input">
                 <input className="input tnum" type="number" step="any" min={0} value={c.pricing.inputPerM} onChange={(e) => setPrice({ inputPerM: Number(e.target.value) })} />
@@ -223,7 +221,7 @@ function ContestantForm({
               <Field label="Source" className="span-2">
                 <input className="input" placeholder="URL of the pricing page" value={c.pricing.source ?? ''} onChange={(e) => setPrice({ source: e.target.value || undefined })} />
               </Field>
-              <Field label="Verified on" hint={c.pricing.verifiedAt ? undefined : 'Unverified prices show an amber badge.'} className="span-2">
+              <Field label="Verified on" hint={c.pricing.verifiedAt ? undefined : 'Unverified prices are marked in amber.'} className="span-2">
                 <div className="row">
                   <input className="input" type="date" value={c.pricing.verifiedAt ?? ''} onChange={(e) => setPrice({ verifiedAt: e.target.value || null })} />
                   <button type="button" className="btn sm" onClick={() => setPrice({ verifiedAt: new Date().toISOString().slice(0, 10) })}>
@@ -235,12 +233,11 @@ function ContestantForm({
                 </div>
               </Field>
             </div>
-          </fieldset>
+          </Fold>
         )}
 
         {!manual && (
-          <fieldset className="fieldset">
-            <legend>Options</legend>
+          <Fold title="What it can do, and settings" hint="thinking effort, images, limits" className="mdl-group">
             <div className="form-grid">
               <Field label="Reasoning effort" hint="Mapped per provider.">
                 <select className="select" value={c.options?.effort ?? ''} onChange={(e) => setOpt({ effort: (e.target.value || undefined) as ContestantOptions['effort'] })}>
@@ -292,7 +289,7 @@ function ContestantForm({
                 />
               </Field>
             </div>
-          </fieldset>
+          </Fold>
         )}
         <Field label="Notes">
           <textarea className="textarea" rows={2} value={c.notes ?? ''} onChange={(e) => set({ notes: e.target.value || undefined })} />
@@ -307,7 +304,7 @@ function DiscoverDrawer({ provider, existing, onClose, onAdd }: { provider: Prov
   const [q, setQ] = useState('');
   const models = (list.data?.models ?? []).filter((m) => m.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Drawer open onClose={onClose} width={560} title={`Discover · ${provider.label}`} sub="Live list from the provider’s models endpoint.">
+    <Drawer open onClose={onClose} width={560} title={`Discover · ${provider.label}`} sub="The live list from this provider.">
       <div className="stack">
         <div className="search">
           <Icon.Search />
@@ -320,14 +317,14 @@ function DiscoverDrawer({ provider, existing, onClose, onAdd }: { provider: Prov
         ) : models.length === 0 ? (
           <div className="muted">No models found.</div>
         ) : (
-          <ul className="discover-list">
+          <ul className="mdl-discover">
             {models.map((m) => (
               <li key={m}>
                 <span className="mono">{m}</span>
                 <span className="spacer" />
-                {existing.has(m) && <span className="badge good">configured</span>}
-                <button className="btn xs" onClick={() => onAdd(m, list.data?.models ?? [])}>
-                  <Icon.Plus /> Add as contestant
+                {existing.has(m) && <span className="muted nowrap">already added</span>}
+                <button className="btn sm" onClick={() => onAdd(m, list.data?.models ?? [])}>
+                  <Icon.Plus /> Add
                 </button>
               </li>
             ))}
@@ -335,6 +332,104 @@ function DiscoverDrawer({ provider, existing, onClose, onAdd }: { provider: Prov
         )}
       </div>
     </Drawer>
+  );
+}
+
+/** One model: the facts viewers ask about on the line, everything technical inside. */
+function ModelRow({ c, provider, ping, onPing, onToggle, onEdit, onDelete }: { c: ContestantView; provider?: ProviderView; ping?: PingResult | 'loading'; onPing: () => void; onToggle: (v: boolean) => void; onEdit: () => void; onDelete: () => void }) {
+  const [open, setOpen] = useState(false);
+  const manual = c.providerType === 'manual';
+  const needsKey = !manual && Boolean(provider?.apiKeyEnv);
+  const traits = [c.vendor, manual && 'copy & paste', c.vision && 'sees images', c.imageOutput && (c.imageOnly ? 'only paints' : 'paints')].filter(Boolean).join(' · ');
+  const panel = `model-${c.id}`;
+  return (
+    <div className={cx('mdl-row', !c.enabled && 'off', open && 'open')}>
+      <div className="mdl-line">
+        <button type="button" className="mdl-main" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((o) => !o)}>
+          <ModelMonogram label={c.label} color={c.color} baseline={c.providerType === 'mock' && /random|baseline/i.test(c.id)} />
+          <span className="mdl-name">
+            <b>{c.label}</b>
+            <span>
+              {traits}
+              {needsKey && !c.hasKey && (
+                <span className="mdl-warn" title={`${provider?.apiKeyEnv} is not set`} data-dev>
+                  {' '}
+                  · no API key
+                </span>
+              )}
+              {!manual && !c.pricing?.verifiedAt && (
+                <span className="mdl-warn" title="Nobody has checked this price, so costs may be wrong" data-dev>
+                  {' '}
+                  · price not verified
+                </span>
+              )}
+            </span>
+          </span>
+          <Icon.ChevronDown className="mdl-chev" data-dev />
+        </button>
+        <span className="mdl-effort">{c.options?.effort ?? <span className="muted">default</span>}</span>
+        <span className="mdl-price">{manual ? <span className="muted">free</span> : fmtPricePerM(c.pricing?.inputPerM)}</span>
+        <span className="mdl-price">{manual ? '' : fmtPricePerM(c.pricing?.outputPerM)}</span>
+        <span className="mdl-switch" data-dev>
+          <Switch checked={c.enabled} onChange={onToggle} label={`${c.enabled ? 'Disable' : 'Enable'} ${c.label}`} />
+        </span>
+      </div>
+      {open && (
+        <div className="mdl-body" id={panel} data-dev>
+          <dl>
+            <dt>Runs on</dt>
+            <dd>
+              {c.providerLabel || c.provider}
+              {needsKey && (c.hasKey ? ' (key set)' : ' (key missing)')}
+            </dd>
+            <dt>Model id</dt>
+            <dd className="mono">{c.model}</dd>
+            <dt>Id in Gauntlet</dt>
+            <dd className="mono">{c.id}</dd>
+            {!manual && (
+              <>
+                <dt>Price checked</dt>
+                <dd title={c.pricing?.source}>{c.pricing?.verifiedAt ? fmtDate(c.pricing.verifiedAt) : 'Not verified: costs may be wrong'}</dd>
+              </>
+            )}
+            {c.imageOutput && (
+              <>
+                <dt>Pictures</dt>
+                <dd>{c.imagePricing ? 'Per-image prices in config/models.json → imagePricing' : 'No per-image price set: billed by tokens'}</dd>
+              </>
+            )}
+          </dl>
+          <div className="mdl-acts">
+            {!manual && (
+              <button className="btn" onClick={onPing} disabled={ping === 'loading'} title="Send a tiny test request">
+                <Icon.Zap /> {ping === 'loading' ? 'Checking…' : 'Check it answers'}
+              </button>
+            )}
+            <button className="btn" onClick={onEdit}>
+              <Icon.Edit /> Edit
+            </button>
+            <button className="btn ghost mdl-del" onClick={onDelete} aria-label={`Delete ${c.label}`}>
+              Delete
+            </button>
+          </div>
+          {ping && ping !== 'loading' && (
+            <p className={cx('mdl-ping', ping.ok ? 'ok' : 'bad')} role="status">
+              {ping.ok ? <Icon.Check /> : <Icon.Alert />}
+              {ping.ok ? (
+                <span>
+                  It answered “{ping.text}” in {fmtMs(ping.totalMs)}.{' '}
+                  <span className="muted tnum">
+                    First word after {fmtMs(ping.ttftMs)} · {fmtTokens(ping.usage?.inputTokens)} tokens in, {fmtTokens(ping.usage?.outputTokens)} out · cost {fmtCost(ping.costUsd)}
+                  </span>
+                </span>
+              ) : (
+                <span>{ping.error}</span>
+              )}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -404,11 +499,13 @@ export default function ModelsPage() {
 
   const missingKeys = providers.filter((p) => p.type !== 'manual' && p.type !== 'mock' && p.apiKeyEnv && !p.hasKey);
 
+  const on = cons.filter((c) => c.enabled).length;
+
   return (
-    <div className="page">
+    <div className="page dk-page">
       <PageHead
         title="Models"
-        sub="Contestants are a model plus a fixed configuration. API keys live in environment variables on the server — they are never shown here."
+        sub="The AI models that can take part. Switch one off to leave it out of new runs."
         actions={
           <button className="btn primary" onClick={() => setEditing({ c: blank(), isNew: true })}>
             <Icon.Plus /> Add model
@@ -416,24 +513,14 @@ export default function ModelsPage() {
         }
       />
 
-      <section className="card">
-        <div className="card-head">
-          <div className="t">
-            <h2>Contestants</h2>
-            <div className="desc">
-              {cons.filter((c) => c.enabled).length} enabled of {cons.length}
-            </div>
-          </div>
+      {list.loading && !list.data ? (
+        <div className="card pad">
+          <SkeletonRows rows={6} h={46} />
         </div>
-        {list.loading && !list.data ? (
-          <div className="card-body">
-            <SkeletonRows rows={6} h={46} />
-          </div>
-        ) : list.error && !list.data ? (
-          <div className="card-body">
-            <ErrorState error={list.error} onRetry={list.reload} />
-          </div>
-        ) : cons.length === 0 ? (
+      ) : list.error && !list.data ? (
+        <ErrorState error={list.error} onRetry={list.reload} />
+      ) : cons.length === 0 ? (
+        <section className="card">
           <Empty
             icon={<Icon.Cpu />}
             title="No models yet"
@@ -443,253 +530,72 @@ export default function ModelsPage() {
               </button>
             }
           >
-            Add a model manually, or use “Discover” on a provider below.
+            Add a model by hand, or use “Discover models” on a provider below.
           </Empty>
-        ) : (
-          <div className="table-wrap">
-            <table className="table models-table">
-              <thead>
-                <tr>
-                  <th>Model</th>
-                  <th>Provider</th>
-                  <th data-dev>Model id</th>
-                  <th>
-                    <Jargon dev="Effort" plain="Thinking effort" />
-                  </th>
-                  <th className="num">
-                    <Jargon dev="In / 1M" plain="Price to read 1M tokens" />
-                  </th>
-                  <th className="num">
-                    <Jargon dev="Out / 1M" plain="Price to write 1M tokens" />
-                  </th>
-                  <th data-dev>Price verified</th>
-                  <th className="center" data-dev>
-                    Key
-                  </th>
-                  <th className="center" data-dev>
-                    Enabled
-                  </th>
-                  <th className="num" data-dev>
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {cons.map((c) => {
-                  const p = providers.find((x) => x.id === c.provider);
-                  const manual = c.providerType === 'manual';
-                  const pr = pings[c.id];
-                  return [
-                    <tr key={c.id} className={cx(!c.enabled && 'disabled-row')}>
-                      <td>
-                        <div className="model-cell">
-                          <ModelMonogram label={c.label} color={c.color} baseline={c.providerType === 'mock' && /random|baseline/i.test(c.id)} />
-                          <div className="names">
-                            <span className="label">{c.label}</span>
-                            <span className="vendor">
-                              {c.vendor}
-                              <span data-dev>
-                                {' '}
-                                · <span className="mono">{c.id}</span>
-                              </span>
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="nowrap">{c.providerLabel || c.provider}</span>
-                        {manual && (
-                          <div>
-                            <span className="badge info">copy &amp; paste</span>
-                          </div>
-                        )}
-                      </td>
-                      <td className="mono" data-dev style={{ fontSize: '0.8rem', maxWidth: 220, overflowWrap: 'anywhere' }}>
-                        {c.model}
-                        {c.vision && (
-                          <div>
-                            <VisionBadge label="sees images" />
-                          </div>
-                        )}
-                        {c.imageOutput && (
-                          <div>
-                            <span className="badge outline" title={c.imagePricing ? 'Per-image prices in config/models.json → imagePricing' : 'No per-image price set: billed by tokens'}>
-                              {c.imageOnly ? 'paints only' : 'paints'}
-                            </span>
-                          </div>
-                        )}
-                      </td>
-                      <td>{c.options?.effort ?? <span className="muted">default</span>}</td>
-                      <td className="num">{manual ? <span className="muted">—</span> : fmtPricePerM(c.pricing?.inputPerM)}</td>
-                      <td className="num">{manual ? <span className="muted">—</span> : fmtPricePerM(c.pricing?.outputPerM)}</td>
-                      <td data-dev>
-                        {manual ? (
-                          <span className="muted">n/a</span>
-                        ) : c.pricing?.verifiedAt ? (
-                          <span className="nowrap" title={c.pricing.source}>
-                            {fmtDate(c.pricing.verifiedAt)}
-                          </span>
-                        ) : (
-                          <span className="badge warn" title="Pricing not verified by a human — costs may be wrong">
-                            <Icon.Alert /> unverified
-                          </span>
-                        )}
-                      </td>
-                      <td className="center" data-dev>
-                        {manual || !p?.apiKeyEnv ? (
-                          <span className="muted" title="No API key needed">
-                            —
-                          </span>
-                        ) : c.hasKey ? (
-                          <span className="key-ok" title={`${p.apiKeyEnv} is set`} aria-label="API key set">
-                            ✓
-                          </span>
-                        ) : (
-                          <span className="key-bad" title={`${p.apiKeyEnv} is not set`} aria-label="API key missing">
-                            ✗
-                          </span>
-                        )}
-                      </td>
-                      <td className="center" data-dev>
-                        <Switch checked={c.enabled} onChange={(v) => toggle(c, v)} label={`${c.enabled ? 'Disable' : 'Enable'} ${c.label}`} />
-                      </td>
-                      <td className="num" data-dev>
-                        <div className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>
-                          {!manual && (
-                            <button className="btn xs" onClick={() => ping(c)} disabled={pr === 'loading'} title="Send a tiny test request">
-                              <Icon.Zap /> {pr === 'loading' ? 'Pinging…' : 'Ping'}
-                            </button>
-                          )}
-                          <button className="btn xs" onClick={() => setEditing({ c: toContestant(c), isNew: false })}>
-                            <Icon.Edit /> Edit
-                          </button>
-                          <button className="btn xs ghost icon" aria-label={`Delete ${c.label}`} title="Delete" onClick={() => setConfirm(c)}>
-                            <Icon.Trash />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>,
-                    pr && pr !== 'loading' ? (
-                      <tr key={`${c.id}-ping`} className="ping-row">
-                        <td colSpan={10}>
-                          {pr.ok ? (
-                            <div className="ping ok">
-                              <span className="badge good">
-                                <Icon.Check /> reachable
-                              </span>
-                              <span>
-                                latency <b className="tnum">{fmtMs(pr.totalMs)}</b>
-                              </span>
-                              <span>
-                                TTFT <b className="tnum">{fmtMs(pr.ttftMs)}</b>
-                              </span>
-                              <span>
-                                tokens <b className="tnum">{fmtTokens(pr.usage?.inputTokens)} / {fmtTokens(pr.usage?.outputTokens)}</b>
-                              </span>
-                              <span>
-                                cost <b className="tnum">{fmtCost(pr.costUsd)}</b>
-                              </span>
-                              <span className="ping-text mono">“{pr.text}”</span>
-                              <button className="btn ghost icon xs" aria-label="Dismiss ping result" onClick={() =>
-                                  setPings((x) => {
-                                    const n = { ...x };
-                                    delete n[c.id];
-                                    return n;
-                                  })
-                                }>
-                                <Icon.X />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="ping bad">
-                              <span className="badge bad">
-                                <Icon.X /> failed
-                              </span>
-                              <span>{pr.error}</span>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ) : null,
-                  ];
-                })}
-              </tbody>
-            </table>
+        </section>
+      ) : (
+        <section aria-label="Models" className="mdl-section">
+          <div className="mdl-cols" aria-hidden="true">
+            <span>
+              <b className="tnum">{on}</b> of {cons.length} switched on
+            </span>
+            <span>Thinking</span>
+            <span title="US dollars per 1M tokens of text">Reading, 1M tokens</span>
+            <span title="US dollars per 1M tokens of text">Writing, 1M tokens</span>
+            <span />
           </div>
-        )}
-      </section>
+          <div className="card mdl-list">
+            {cons.map((c) => (
+              <ModelRow key={c.id} c={c} provider={providers.find((x) => x.id === c.provider)} ping={pings[c.id]} onPing={() => void ping(c)} onToggle={(v) => void toggle(c, v)} onEdit={() => setEditing({ c: toContestant(c), isNew: false })} onDelete={() => setConfirm(c)} />
+            ))}
+          </div>
+        </section>
+      )}
 
-      <section className="card" data-dev>
-        <div className="card-head">
-          <div className="t">
-            <h2>Providers</h2>
-            <div className="desc">Set API keys as environment variables on the machine running the server, then restart it.</div>
-          </div>
-          <div className="tools">
+      {providers.length > 0 && (list.data || list.error) && (
+      <div className="dk-folds" data-dev>
+        <Fold title="Where the models run" hint={missingKeys.length ? `${missingKeys.length} of ${providers.length} providers ${missingKeys.length === 1 ? 'has' : 'have'} no key` : `${providers.length} providers`} open={cons.length === 0}>
+          <div className="mdl-prov-head">
+            <p>
+              API keys are never shown here. Add them on the <Link to="/keys">API keys page</Link>, or set them as environment variables on the machine running the server and restart it.
+              {missingKeys.length > 0 && (
+                <>
+                  {' '}
+                  Missing: {missingKeys.map((p) => p.apiKeyEnv).join(', ')} (e.g. <code>export {missingKeys[0].apiKeyEnv}=…</code> before <code>npm run serve</code>).
+                </>
+              )}
+            </p>
             <button className="btn sm" onClick={reloadMeta}>
               <Icon.Refresh /> Re-check keys
             </button>
           </div>
-        </div>
-        {missingKeys.length > 0 && (
-          <div className="card-body" style={{ paddingBottom: 0 }}>
-            <Callout tone="warn" icon={<Icon.Key />}>
-              Missing: {missingKeys.map((p) => <code key={p.id} style={{ marginRight: 8 }}>{p.apiKeyEnv}</code>)} — e.g. <code>export {missingKeys[0].apiKeyEnv}=…</code> before <code>npm run serve</code>.
-            </Callout>
-          </div>
-        )}
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Provider</th>
-                <th>Type</th>
-                <th>Base URL</th>
-                <th>API key env var</th>
-                <th>Key</th>
-                <th className="num">Max concurrency</th>
-                <th className="num" />
-              </tr>
-            </thead>
-            <tbody>
-              {providers.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.label}</strong>
-                    <div className="mono muted" style={{ fontSize: '0.74rem' }}>
-                      {p.id}
-                    </div>
-                  </td>
-                  <td>
-                    <span className={cx('badge', p.type === 'manual' ? 'info' : 'outline')}>{p.type === 'manual' ? 'manual · copy & paste' : p.type}</span>
-                  </td>
-                  <td className="mono" style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', maxWidth: 280 }}>
-                    {p.baseUrl ?? <span className="muted">default</span>}
-                  </td>
-                  <td className="mono" style={{ fontSize: '0.8rem' }}>
-                    {p.apiKeyEnv ?? <span className="muted">—</span>}
-                  </td>
-                  <td>
-                    <KeyStatus p={p} />
-                  </td>
-                  <td className="num">{p.maxConcurrency ?? '—'}</td>
-                  <td className="num">
-                    {p.type === 'manual' ? (
-                      <button className="btn xs" onClick={() => setEditing({ c: blank(p.id), isNew: true })}>
-                        <Icon.Plus /> Add a chatbot
-                      </button>
-                    ) : p.type !== 'mock' ? (
-                      <button className="btn xs" onClick={() => setDiscover(p)} disabled={!p.hasKey && !!p.apiKeyEnv} title={!p.hasKey && p.apiKeyEnv ? 'Set the API key first' : 'List available models'}>
-                        <Icon.Search /> Discover models
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+          <ul className="mdl-provs">
+            {providers.map((p) => (
+              <li key={p.id}>
+                <span className="mdl-prov-name">
+                  <b>{p.label}</b>
+                  <span className="mono">
+                    {[p.id, p.type === 'manual' ? 'copy & paste' : p.type, p.baseUrl, p.apiKeyEnv, p.maxConcurrency && `up to ${p.maxConcurrency} at once`].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                <KeyStatus p={p} />
+                <span className="mdl-prov-act">
+                  {p.type === 'manual' ? (
+                    <button className="btn sm" onClick={() => setEditing({ c: blank(p.id), isNew: true })}>
+                      <Icon.Plus /> Add a chatbot
+                    </button>
+                  ) : p.type !== 'mock' ? (
+                    <button className="btn sm" onClick={() => setDiscover(p)} disabled={!p.hasKey && !!p.apiKeyEnv} title={!p.hasKey && p.apiKeyEnv ? 'Set the API key first' : 'List available models'}>
+                      <Icon.Search /> Discover models
+                    </button>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      </div>
+      )}
 
       {editing && (
         <ContestantForm

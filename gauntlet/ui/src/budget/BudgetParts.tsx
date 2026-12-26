@@ -37,7 +37,7 @@ export function BudgetMeter({ status, lg }: { status: BudgetStatus; lg?: boolean
       <div className="bud-track">
         <span className="bud-fill" style={{ width: `${pct}%` }} />
         {committedPct > 0.2 && <span className="bud-committed" style={{ left: `${pct}%`, width: `${committedPct}%` }} title={`${money(status.committedUsd)} reserved by running jobs`} />}
-        <span className="bud-tick" style={{ left: '80%' }} aria-hidden="true" />
+        <span className="bud-tick" style={{ left: '80%' }} title="From here on the budget counts as nearly used up (80%)" />
       </div>
     </div>
   );

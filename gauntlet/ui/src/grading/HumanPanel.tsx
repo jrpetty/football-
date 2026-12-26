@@ -1,12 +1,12 @@
 /**
  * The human grading panel: the test's real rubric as anchor buttons, a
  * requirement checklist, or labels — all driven by the keyboard (see
- * rubricKeys.ts) — plus notes and the running total.
+ * rubricKeys.ts) — plus notes. The running total sits by the save button.
  */
 import { forwardRef } from 'react';
 import type { GradingSpec, RubricCriterion } from '../../../src/grading/spec.ts';
 import { cx } from '../components/ui.tsx';
-import { draftScore, effectivePoints, type RubricDraft, type Stop } from './rubricKeys.ts';
+import { effectivePoints, type RubricDraft, type Stop } from './rubricKeys.ts';
 
 function keyFor(c: RubricCriterion, v: number): string {
   if (c.max === 10 && v === 10) return '0';
@@ -80,7 +80,6 @@ export const HumanPanel = forwardRef<HTMLTextAreaElement, {
   onNote: (s: string) => void;
 }>(function HumanPanel({ spec, draft, stops, focus, onFocus, onChange, note, onNote }, noteRef) {
   const pts = effectivePoints(spec, draft);
-  const score = draftScore(spec, draft);
   const cur = stops[focus];
   const idx = (s: Stop) => stops.findIndex((x) => stopIs(x, s));
   const weighted = customWeights(spec);
@@ -155,17 +154,8 @@ export const HumanPanel = forwardRef<HTMLTextAreaElement, {
         </div>
       )}
       <label className="hp-note">
-        <span className="label">
-          Notes <kbd>N</kbd>
-        </span>
-        <textarea ref={noteRef} className="textarea" rows={2} placeholder="What you noticed (stored with your grade)" value={note} onChange={(e) => onNote(e.target.value)} />
+        <textarea ref={noteRef} className="textarea" rows={2} placeholder="Note (optional, stored with your grade)" aria-label="Note" title="N" value={note} onChange={(e) => onNote(e.target.value)} />
       </label>
-      <div className={cx('hp-total', score === null && 'pending')}>
-        <span className="hp-total-k">Your grade</span>
-        <span className="hp-total-v tnum">{score === null ? '—' : (score * 10).toFixed(1)}</span>
-        <span className="hp-total-u">/ 10</span>
-        {score === null && <span className="muted hp-total-hint">Grade every line to save</span>}
-      </div>
     </div>
   );
 });

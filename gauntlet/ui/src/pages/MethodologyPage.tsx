@@ -1,23 +1,44 @@
-import type { ReactNode } from 'react';
+/** How the scoring works: set as one article, with its contents beside it. */
+import { useEffect, useState } from 'react';
 import { useMeta, useViewerCaption } from '../context.tsx';
 import { Link } from '../router.tsx';
-import { Icon } from '../components/icons.tsx';
-import { PageHead, Skeleton } from '../components/ui.tsx';
+import { PageHead, Skeleton, cx } from '../components/ui.tsx';
 import { Jargon } from '../components/clarity/Jargon.tsx';
 import { FAIR_PLAY_NOTICE, FAIR_PLAY_VERSION } from '../../../src/core/fair-play.ts';
+import '../styles/desk.css';
 
-function Principle({ n, icon, title, children }: { n: number; icon: ReactNode; title: string; children: ReactNode }) {
+const SECTIONS = [
+  ['score', 'From answer to score'],
+  ['principles', 'The principles'],
+  ['fair-play', 'Fair play'],
+  ['clock', 'The chess clock'],
+  ['budget', 'Budget and cost'],
+  ['categories', 'Categories'],
+  ['simulations', 'Simulations'],
+] as const;
+
+const anchor = (id: string) => `method-${id}`;
+
+/** Contents: jumps to a section and marks the one being read. */
+function Contents() {
+  const [current, setCurrent] = useState<string>(SECTIONS[0][0]);
+  useEffect(() => {
+    const onScroll = () => {
+      const line = window.innerHeight * 0.35;
+      const passed = SECTIONS.filter(([id]) => (document.getElementById(anchor(id))?.getBoundingClientRect().top ?? Infinity) < line);
+      setCurrent((passed[passed.length - 1] ?? SECTIONS[0])[0]);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   return (
-    <article className="principle">
-      <div className="pr-top">
-        <span className="pr-n">{String(n).padStart(2, '0')}</span>
-        <span className="pr-icon" aria-hidden="true">
-          {icon}
-        </span>
-      </div>
-      <h3>{title}</h3>
-      <div className="pr-body">{children}</div>
-    </article>
+    <nav className="mt-toc" aria-label="On this page">
+      {SECTIONS.map(([id, label]) => (
+        <button key={id} type="button" className={cx(current === id && 'on')} aria-current={current === id || undefined} onClick={() => document.getElementById(anchor(id))?.scrollIntoView({ block: 'start' })}>
+          {label}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -26,114 +47,115 @@ export default function MethodologyPage() {
   const { meta, loading } = useMeta();
   const s = meta?.settings;
   return (
-    <div className="page method">
-      <PageHead
-        title="Methodology"
-        sub="Gauntlet is built so anyone can reproduce a published score: same prompts, same bytes, same seeds, same scoring — recorded with every result."
-        actions={
-          <div className="row wrap" style={{ gap: 8 }}>
-            <span className="badge lg accent">protocol {meta?.protocolVersion ?? '…'}</span>
-            <span className="badge lg">harness v{meta?.harnessVersion ?? '…'}</span>
-          </div>
-        }
-      />
+    <div className="page dk-page mt-page">
+      <div className="mt-layout">
+        <article className="mt-article">
+          <PageHead title="How the scoring works" sub="Anyone can reproduce a published score: same prompts, same bytes, same seeds, same scoring, recorded with every result." />
 
-      <section className="index-formula card">
-        <div className="card-body">
-          <div className="eyebrow" style={{ marginBottom: 14 }}>
-            How the Gauntlet Index is built
-          </div>
-          <div className="pipeline" role="img" aria-label="Case scores average into test scores, test scores into category scores, and the weighted category mean times 100 is the Gauntlet Index">
-            <div className="pl-step">
-              <span className="pl-k">Case</span>
-              <b>
-                <Jargon dev="score 0–1" plain="one question, scored" />
-              </b>
-              <span>
-                <Jargon dev="one reply, scored by its test’s scorer" plain="0 = wrong, 1 = fully right" />
-              </span>
-            </div>
-            <span className="pl-arrow">→</span>
-            <div className="pl-step">
-              <span className="pl-k">Test</span>
-              <b>
-                <Jargon dev="mean of cases × repeats" plain="average of its questions" />
-              </b>
-              <span>
-                <Jargon dev="every repeat of every case counts equally" plain="every try of every question counts the same" />
-              </span>
-            </div>
-            <span className="pl-arrow">→</span>
-            <div className="pl-step">
-              <span className="pl-k">Category</span>
-              <b>mean of its tests</b>
-              <span>tests weighted by the suite</span>
-            </div>
-            <span className="pl-arrow">→</span>
-            <div className="pl-step hero">
-              <span className="pl-k">Gauntlet Index</span>
-              <b>
-                <Jargon dev="100 × Σ wᶜ · catᶜ ⁄ Σ wᶜ" plain="average of the categories" />
-              </b>
-              <span>
-                <Jargon dev="weighted mean of category means" plain="shown out of 100" />
-              </span>
-            </div>
-          </div>
-          <p className="dim" style={{ marginTop: 16, maxWidth: '90ch' }}>
-            Categories are averaged — not tests — so a category with many tests can’t dominate. Missing categories are left out of both numerator and denominator and shown as “—”; the <em>coverage</em> column tells you how much of the suite a model has actually
-            completed.
-          </p>
-        </div>
-      </section>
+          <section id={anchor('score')}>
+            <h2>From answer to score</h2>
+            <ol className="mt-pipe" aria-label="Case scores average into test scores, test scores into category scores, and the weighted category mean times 100 is the Gauntlet Index">
+              <li>
+                <span>Question</span>
+                <b>one answer, scored</b>
+                <small>
+                  <Jargon dev="score 0–1, by its test’s scorer" plain="0 = wrong, 1 = fully right" />
+                </small>
+              </li>
+              <li>
+                <span>Test</span>
+                <b>average of its questions</b>
+                <small>
+                  <Jargon dev="mean of cases × repeats, all equal" plain="every try of every question counts the same" />
+                </small>
+              </li>
+              <li>
+                <span>Category</span>
+                <b>average of its tests</b>
+                <small>tests weighted by the suite</small>
+              </li>
+              <li>
+                <span>Gauntlet Index</span>
+                <b>average of the categories</b>
+                <small>
+                  <Jargon dev="100 × Σ wᶜ · catᶜ ⁄ Σ wᶜ" plain="shown out of 100" />
+                </small>
+              </li>
+            </ol>
+            <p>
+              Categories are averaged, not tests, so a category with many tests can’t dominate. Missing categories are left out of both numerator and denominator and shown as “—”; the <em>coverage</em> column tells you how much of the suite a model has actually completed.
+            </p>
+          </section>
 
-      <div className="principles">
-        <Principle n={1} icon={<Icon.Fingerprint />} title="Fixed prompts, versioned & hashed">
-          Every test is a file with a semantic version. Its prompts, system prompt, expected answers and scorer config are hashed; each result stores that hash. The suite <em>fingerprint</em> hashes all test hashes, the judge prompts and the protocol version —
-          identical fingerprints mean identical conditions.
-        </Principle>
-        <Principle n={2} icon={<Icon.Copy />} title="Identical bytes to every model">
-          No per-model prompt tuning, no “system prompt tricks”. The same rendered text goes to every provider; adapters only translate the wire format. The harness adds exactly one thing: the fixed fair-play notice at the start of every model’s system prompt (below). Judges never get it.
-        </Principle>
-        <Principle n={3} icon={<Icon.Shuffle />} title="Seeds for simulations">
-          Survival Island, the Liar’s Table and the other simulations are driven by seeded random generators. Each seed is one case, and a given seed produces exactly the same world, weather and suspects for every model.
-        </Principle>
-        <Principle n={4} icon={<Icon.Sparkles />} title="Temperature policy">
-          Temperature <b>{s?.temperature ?? 0}</b> wherever the model accepts it; reasoning models that don’t accept a temperature run at their provider default. The policy is recorded per contestant in the run manifest.
-        </Principle>
-        <Principle n={5} icon={<Icon.Chart />} title="Repeats & 95% confidence intervals">
-          Cases run {s?.defaultRepeats ?? 3}× by default. Scores come with 95% percentile-bootstrap confidence intervals: cases (together with all their repeats) are resampled with replacement 2,000 times and the score recomputed; the whisker spans the middle 95%. Overlapping whiskers mean “too close
-          to call”.
-        </Principle>
-        <Principle n={6} icon={<Icon.Eye />} title="Judge panels with fixed prompts">
-          Open-ended tasks are graded by a panel ({s?.judges?.length ?? 0} judge{s?.judges?.length === 1 ? '' : 's'} by default) using fixed, versioned judge prompts that are part of the fingerprint. Judges never see which model wrote the answer.
-        </Principle>
-        <Principle n={7} icon={<Icon.Dollar />} title="Cost from a pricing snapshot">
-          Each run stores the per-token prices in force when it started. Cost = tokens × snapshot price, including reasoning and cached tokens. Judge costs are tracked separately and never billed to the contestant.
-        </Principle>
-        <Principle n={8} icon={<Icon.Layers />} title="Stale-result exclusion">
-          The combined leaderboard takes the latest valid result for every model × test × case × repeat. If a test or a model config changed since a result was produced, its hash no longer matches and the result is excluded (and counted as “stale”).
-        </Principle>
-        <Principle n={9} icon={<Icon.Target />} title="Random baseline">
-          A built-in contestant answers uniformly at random from each answer space. It anchors the bottom of the scale: a score near the baseline means “no better than guessing”.
-        </Principle>
-      </div>
+          <section id={anchor('principles')}>
+            <h2>The principles</h2>
+            <ol className="mt-principles">
+            <li>
+              <h3>Fixed prompts, versioned &amp; hashed</h3>
+              <p>
+                Every test is a file with a semantic version. Its prompts, system prompt, expected answers and scorer config are hashed; each result stores that hash. The suite <em>fingerprint</em> hashes all test hashes, the judge prompts and the protocol version —
+                identical fingerprints mean identical conditions.
+              </p>
+            </li>
+            <li>
+              <h3>Identical bytes to every model</h3>
+              <p>
+                No per-model prompt tuning, no “system prompt tricks”. The same rendered text goes to every provider; adapters only translate the wire format. The harness adds exactly one thing: the fixed fair-play notice at the start of every model’s system prompt (below). Judges never get it.
+              </p>
+            </li>
+            <li>
+              <h3>Seeds for simulations</h3>
+              <p>
+                Survival Island, the Liar’s Table and the other simulations are driven by seeded random generators. Each seed is one case, and a given seed produces exactly the same world, weather and suspects for every model.
+              </p>
+            </li>
+            <li>
+              <h3>Temperature policy</h3>
+              <p>
+                Temperature <b>{s?.temperature ?? 0}</b> wherever the model accepts it; reasoning models that don’t accept a temperature run at their provider default. The policy is recorded per contestant in the run manifest.
+              </p>
+            </li>
+            <li>
+              <h3>Repeats &amp; 95% confidence intervals</h3>
+              <p>
+                Cases run {s?.defaultRepeats ?? 3}× by default. Scores come with 95% percentile-bootstrap confidence intervals: cases (together with all their repeats) are resampled with replacement 2,000 times and the score recomputed; the whisker spans the middle 95%. Overlapping whiskers mean “too close
+                to call”.
+              </p>
+            </li>
+            <li>
+              <h3>Judge panels with fixed prompts</h3>
+              <p>
+                Open-ended tasks are graded by a panel ({s?.judges?.length ?? 0} judge{s?.judges?.length === 1 ? '' : 's'} by default) using fixed, versioned judge prompts that are part of the fingerprint. Judges never see which model wrote the answer.
+              </p>
+            </li>
+            <li>
+              <h3>Cost from a pricing snapshot</h3>
+              <p>
+                Each run stores the per-token prices in force when it started. Cost = tokens × snapshot price, including reasoning and cached tokens. Judge costs are tracked separately and never billed to the contestant.
+              </p>
+            </li>
+            <li>
+              <h3>Stale-result exclusion</h3>
+              <p>
+                The combined leaderboard takes the latest valid result for every model × test × case × repeat. If a test or a model config changed since a result was produced, its hash no longer matches and the result is excluded (and counted as “stale”).
+              </p>
+            </li>
+            <li>
+              <h3>Random baseline</h3>
+              <p>
+                A built-in contestant answers uniformly at random from each answer space. It anchors the bottom of the scale: a score near the baseline means “no better than guessing”.
+              </p>
+            </li>
+            </ol>
+          </section>
 
-      <section className="card fair-play">
-        <div className="card-head">
-          <div className="t">
-            <h2>
-              <Icon.Lock style={{ width: 18, height: 18, display: 'inline', verticalAlign: '-3px', marginRight: 8 }} />
-              Fair play &amp; anti-cheating
-            </h2>
-            <div className="desc">The rules every model plays by — including models tested by hand.</div>
-          </div>
-        </div>
-        <div className="card-body">
-          <ul className="rule-list">
+          <section id={anchor('fair-play')}>
+            <h2>Fair play &amp; anti-cheating</h2>
+            <p className="mt-lead">The rules every model plays by, including models tested by hand.</p>
+          <ul className="mt-rules">
             <li>
               <b>Every model is told the rules.</b> Each prompt’s system text starts with the same fixed notice (version {FAIR_PLAY_VERSION}), for API and copy &amp; paste models alike, in every test, simulation and Arena game:
-              <pre className="code" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>{FAIR_PLAY_NOTICE}</pre>
+              <pre className="mt-notice">{FAIR_PLAY_NOTICE}</pre>
               The notice is part of every test hash, so results recorded without it no longer count. Picture-making models (The Gallery) take no system prompt and don’t get it.
             </li>
             <li>
@@ -171,21 +193,12 @@ export default function MethodologyPage() {
               <b>Manual (copy &amp; paste) models</b> follow the same rules: paste each prompt exactly as shown into a new chat, don’t add instructions, don’t regenerate, don’t edit the reply. Their speed figures are human time and are shown as not comparable.
             </li>
           </ul>
-        </div>
-      </section>
+          </section>
 
-      <section className="card">
-        <div className="card-head">
-          <div className="t">
-            <h2>
-              <Icon.Clock style={{ width: 18, height: 18, display: 'inline', verticalAlign: '-3px', marginRight: 8 }} />
-              Arena speed games (the chess clock)
-            </h2>
-            <div className="desc">Every Arena game is a speed game by default: Speed 4+0, like blitz chess.</div>
-          </div>
-        </div>
-        <div className="card-body">
-          <ul className="rule-list">
+          <section id={anchor('clock')}>
+            <h2>Arena speed games: the chess clock</h2>
+            <p className="mt-lead">Every Arena game is a speed game by default: Speed 4+0, like blitz chess.</p>
+          <ul className="mt-rules">
             <li>
               <b>One clock per player per game.</b> Each model has 4 minutes in total for all of its moves in a game (other presets: 1+0, 2+1, 3+2, 5+0, 10+0, or Classic with no clock). An increment, when there is one, is added after every completed move.
             </li>
@@ -202,21 +215,12 @@ export default function MethodologyPage() {
               <b>API models only.</b> A pasted reply cannot be timed fairly, so copy &amp; paste models can only play Classic tournaments. The Random Baseline answers instantly and its clock never runs.
             </li>
           </ul>
-        </div>
-      </section>
+          </section>
 
-      <section className="card">
-        <div className="card-head">
-          <div className="t">
-            <h2>
-              <Icon.Dollar style={{ width: 18, height: 18, display: 'inline', verticalAlign: '-3px', marginRight: 8 }} />
-              Budget &amp; cost estimates
-            </h2>
-            <div className="desc">Know the bill before you press start.</div>
-          </div>
-        </div>
-        <div className="card-body">
-          <ul className="rule-list">
+          <section id={anchor('budget')}>
+            <h2>Budget &amp; cost estimates</h2>
+            <p className="mt-lead">Know the bill before you press start.</p>
+          <ul className="mt-rules">
             <li>
               <b>Estimates learn from real runs.</b> The estimate uses the average token usage measured in previous runs of the <em>same test version</em> — per model when available, otherwise across models — and falls back to each test’s declared estimate.
               Tests marked “measured ✓” in the <Link to="/costs">Cost Planner</Link> are based on real data.
@@ -238,69 +242,58 @@ export default function MethodologyPage() {
               <b>Retries are bounded.</b> Transient provider errors are retried up to {s?.maxRetries ?? 3} times with back-off; every retry is billed and recorded.
             </li>
           </ul>
-        </div>
-      </section>
+          </section>
 
-      <div className="grid cols-2" style={{ alignItems: 'start' }}>
-        <section className="card">
-          <div className="card-head">
-            <div className="t">
-              <h2>Categories</h2>
-              <div className="desc">Live from the server configuration.</div>
-            </div>
-          </div>
-          <div className="card-body">
+          <section id={anchor('categories')}>
+            <h2>Categories</h2>
             {loading && !meta ? (
               <Skeleton h={200} />
             ) : (
-              <ul className="cat-list">
+              <dl className="mt-defs">
                 {(meta?.categories ?? []).map((c) => (
-                  <li key={c.id} style={{ ['--cat' as string]: c.color }}>
-                    <div className="row" style={{ gap: 10 }}>
-                      <span className="cat-dot" style={{ background: c.color, width: 12, height: 12 }} />
-                      <strong>{c.name}</strong>
-                      <span className="spacer" />
-                      <span className="badge outline tnum">weight {c.weight}</span>
-                    </div>
-                    <p>{c.description}</p>
-                  </li>
+                  <div key={c.id}>
+                    <dt>
+                      {c.name} {c.weight !== 1 && <span className="tnum">weight {c.weight}</span>}
+                    </dt>
+                    <dd>{c.description}</dd>
+                  </div>
                 ))}
-              </ul>
+              </dl>
             )}
-          </div>
-        </section>
-        <section className="card">
-          <div className="card-head">
-            <div className="t">
-              <h2>Simulations</h2>
-              <div className="desc">Multi-step programs and how each is scored.</div>
-            </div>
-          </div>
-          <div className="card-body">
+            {(meta?.categories ?? []).length > 0 && (
+              <p className="mt-note">{(meta?.categories ?? []).every((c) => c.weight === 1) ? 'Every category has the same weight (1) in the Gauntlet Index.' : 'Categories without a weight shown count once (weight 1) in the Gauntlet Index.'}</p>
+            )}
+          </section>
+
+          <section id={anchor('simulations')}>
+            <h2>Simulations</h2>
+            <p className="mt-lead">Tests where the model acts step by step, and how each is scored.</p>
             {loading && !meta ? (
               <Skeleton h={200} />
             ) : (meta?.programs ?? []).length === 0 ? (
               <p className="muted">No programs registered.</p>
             ) : (
-              <ul className="cat-list">
+              <dl className="mt-defs">
                 {(meta?.programs ?? []).map((p) => (
-                  <li key={p.id}>
-                    <div className="row" style={{ gap: 10 }}>
-                      <strong>{p.name}</strong>
-                      <span className="mono muted" style={{ fontSize: '0.76rem' }}>
-                        {p.id}
+                  <div key={p.id}>
+                    <dt title={p.id}>{p.name}</dt>
+                    <dd>
+                      {p.description}
+                      <span className="mt-scoring">
+                        <b>Scoring:</b> {p.scoring}
                       </span>
-                    </div>
-                    <p>{p.description}</p>
-                    <p className="scoring">
-                      <b>Scoring:</b> {p.scoring}
-                    </p>
-                  </li>
+                    </dd>
+                  </div>
                 ))}
-              </ul>
+              </dl>
             )}
-          </div>
-        </section>
+          </section>
+
+          <p className="mt-version">
+            Protocol {meta?.protocolVersion ?? '…'} · harness v{meta?.harnessVersion ?? '…'}
+          </p>
+        </article>
+        <Contents />
       </div>
     </div>
   );

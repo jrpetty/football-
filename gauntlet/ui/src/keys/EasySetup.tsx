@@ -1,12 +1,13 @@
 /**
- * Easy setup for the API Keys page: the first-run welcome, the one "Paste any API key" box, where keys are kept,
- * the "get a key" guides, and the "one key for everything" (OpenRouter) model map.
+ * Easy setup for the API keys page: the first-run welcome, the one paste box, where keys are kept, and the
+ * "one key for everything" (OpenRouter) model map.
  */
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { useToast } from '../context.tsx';
-import { Card, Switch, cx } from '../components/ui.tsx';
+import { Switch, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { Link } from '../router.tsx';
+import { Fold } from '../pages/Fold.tsx';
 import { detectProvider, parsePastedKeys } from '../../../src/core/key-detect.ts';
 import { keysApi, type KeyGuide, type KeyStatus, type PasteResult, type RoutingStatus, type Storage } from './keysApi.ts';
 
@@ -40,25 +41,18 @@ const labelFor = (keys: KeyStatus[], id: string | null | undefined) => keys.find
 export function StorageNote({ storage }: { storage: Storage | undefined }) {
   if (!storage) return null;
   return (
-    <div className="es-storage" role="note">
-      <Icon.Lock />
-      <div>
-        <b>
-          Your keys are saved on this computer in <code className="es-path">{storage.dir}</code>
-        </b>
-        {storage.portable ? (
-          <span> (portable mode: inside the Gauntlet folder, so keep this folder when you update).</span>
-        ) : (
-          <span> — updating Gauntlet never deletes them. Your runs and settings are kept there too.</span>
-        )}
-      </div>
-    </div>
+    <p>
+      <b>Your keys are saved on this computer</b> in <code className="es-path">{storage.dir}</code>
+      {storage.portable
+        ? ' (portable mode: inside the Gauntlet folder, so keep this folder when you update).'
+        : '. Updating Gauntlet never deletes them. Your runs and settings are kept there too.'}
+    </p>
   );
 }
 
 // ───────────────────────────── the paste box ─────────────────────────────
 
-export function PasteBox({ keys, onSaved, big }: { keys: KeyStatus[]; onSaved: (results: PasteResult[]) => void; big?: boolean }) {
+export function PasteBox({ keys, onSaved, bare }: { keys: KeyStatus[]; onSaved: (results: PasteResult[]) => void; bare?: boolean }) {
   const toast = useToast();
   const [text, setText] = useState('');
   const [reveal, setReveal] = useState(false);
@@ -125,13 +119,7 @@ export function PasteBox({ keys, onSaved, big }: { keys: KeyStatus[]; onSaved: (
   };
 
   return (
-    <Card className={cx('es-paste', big && 'is-big')}>
-      <div className="es-paste-head">
-        <h2>
-          <Icon.Key /> Paste any API key
-        </h2>
-        <p>Gauntlet works out which company it’s from, checks it for free and saves it. Several keys (one per line) or lines from a .env file work too.</p>
-      </div>
+    <section className={cx('es-paste', !bare && 'card')} aria-label="Paste an API key">
       <form
         className="es-form"
         onSubmit={(e) => {
@@ -143,7 +131,7 @@ export function PasteBox({ keys, onSaved, big }: { keys: KeyStatus[]; onSaved: (
           ref={box}
           className={cx('input es-input', !reveal && 'is-hidden')}
           value={text}
-          rows={found.length > 1 ? Math.min(6, found.length + 1) : 2}
+          rows={found.length > 1 ? Math.min(6, found.length + 1) : 1}
           onChange={(e) => setText(e.target.value)}
           onPaste={onPaste}
           onKeyDown={(e) => {
@@ -152,26 +140,36 @@ export function PasteBox({ keys, onSaved, big }: { keys: KeyStatus[]; onSaved: (
               void submit();
             }
           }}
-          placeholder="Click here and press Ctrl+V to paste your key"
+          placeholder="Paste any API key here"
           autoComplete="off"
           spellCheck={false}
           aria-label="Paste any API key"
           data-testid="paste-box"
         />
-        <div className="es-actions">
-          <button type="button" className="btn primary lg" onClick={fromClipboard} disabled={busy}>
-            <Icon.Copy /> Paste from clipboard
-          </button>
-          <button type="submit" className="btn lg" disabled={busy || !text.trim()}>
+        {text.trim() ? (
+          <button type="submit" className="btn primary lg" disabled={busy}>
             {busy ? 'Checking…' : 'Check & save'}
           </button>
-          <button type="button" className="btn ghost sm" onClick={() => setReveal((v) => !v)} aria-pressed={reveal}>
-            {reveal ? <Icon.EyeOff /> : <Icon.Eye />} {reveal ? 'Hide' : 'Show'}
+        ) : (
+          <button type="button" className={cx('btn lg', !bare && 'primary')} onClick={fromClipboard} disabled={busy}>
+            <Icon.Copy /> Paste from clipboard
           </button>
-          {hint && !busy && <span className="es-hint">{hint}</span>}
-          {busy && <span className="es-hint">Checking with the company (free)…</span>}
-        </div>
+        )}
       </form>
+      <div className="es-under">
+        {busy ? (
+          <span className="es-hint">Checking with the company (free)…</span>
+        ) : hint ? (
+          <>
+            <span className="es-hint">{hint}</span>
+            <button type="button" className="btn ghost sm" onClick={() => setReveal((v) => !v)} aria-pressed={reveal}>
+              {reveal ? <Icon.EyeOff /> : <Icon.Eye />} {reveal ? 'Hide' : 'Show'}
+            </button>
+          </>
+        ) : (
+          <span>Gauntlet works out which company it’s from, checks it for free and saves it. Several keys (one per line) or lines from a .env file work too.</span>
+        )}
+      </div>
       {clipNote && (
         <div className="es-result warn">
           <Icon.Info /> <span>{clipNote}</span>
@@ -185,7 +183,7 @@ export function PasteBox({ keys, onSaved, big }: { keys: KeyStatus[]; onSaved: (
           </div>
           <div className="es-choose-grid">
             {keys.map((k) => (
-              <button key={k.providerId} type="button" className="btn lg es-choice" disabled={busy} onClick={() => void submit(choose.text, k.providerId)}>
+              <button key={k.providerId} type="button" className="btn es-choice" disabled={busy} onClick={() => void submit(choose.text, k.providerId)}>
                 {k.label}
               </button>
             ))}
@@ -200,7 +198,7 @@ export function PasteBox({ keys, onSaved, big }: { keys: KeyStatus[]; onSaved: (
           ))}
         </div>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -246,103 +244,62 @@ function PasteOutcome({ r }: { r: PasteResult }) {
 
 // ───────────────────────────── first-run welcome ─────────────────────────────
 
-export function Welcome({ keys, guides, storage, onSaved, done }: { keys: KeyStatus[]; guides: KeyGuide[]; storage?: Storage; onSaved: (r: PasteResult[]) => void; done: boolean }) {
+export function Welcome({ keys, guides, onSaved, done }: { keys: KeyStatus[]; guides: KeyGuide[]; onSaved: (r: PasteResult[]) => void; done: boolean }) {
   const or = guides.find((g) => g.providerId === 'openrouter');
   return (
-    <div className="es-welcome">
-      <ol className="es-steps">
-        <li className="es-step">
-          <span className="es-num">1</span>
-          <div className="es-step-body">
-            <h3>Get one key</h3>
-            <p>
-              We recommend <b>OpenRouter</b>: one key for every AI (Claude, GPT, Gemini, Grok, DeepSeek) and one bill. Add about £5 of credit to start.
-            </p>
-            {or && (
-              <a className="btn primary lg" href={or.url} target="_blank" rel="noreferrer noopener">
+    <ol className="card es-steps">
+      <li>
+        <span className="es-num">1</span>
+        <div>
+          <h2>Get one key</h2>
+          <p>
+            We recommend <b>OpenRouter</b>: one key for every AI (Claude, GPT, Gemini, Grok, DeepSeek) and one bill. Add about £5 of credit to start.
+          </p>
+          {or && (
+            <>
+              <a className={cx('btn lg', !done && 'primary')} href={or.url} target="_blank" rel="noreferrer noopener">
                 Get an OpenRouter key <Icon.External />
               </a>
-            )}{' '}
-            <a className="btn ghost" href="#es-guides" onClick={(e) => (e.preventDefault(), document.getElementById('es-guides')?.scrollIntoView({ behavior: 'smooth' }))}>
-              Step-by-step help
-            </a>
-          </div>
-        </li>
-        <li className="es-step is-wide">
-          <span className="es-num">2</span>
-          <div className="es-step-body">
-            <h3>Paste it here</h3>
-            <PasteBox keys={keys} onSaved={onSaved} big />
-            <StorageNote storage={storage} />
-          </div>
-        </li>
-        <li className={cx('es-step', !done && 'is-waiting')}>
-          <span className="es-num">3</span>
-          <div className="es-step-body">
-            <h3>Try it</h3>
-            <p>Watch a demo with sample results (free, no key needed), or run the Quick Check: five short questions on the two cheapest models, about 2p. The exact cost is shown before you start.</p>
-            <div className="row wrap" style={{ gap: 10 }}>
-              <a className="btn lg" href="?mock=1#/" target="_blank" rel="noreferrer">
-                <Icon.Play /> Free demo
-              </a>
-              <Link className={cx('btn lg', done && 'primary')} to="/run/new?suite=quick-check&models=cheap" aria-disabled={!done}>
-                <Icon.Rocket /> 2p test run
-              </Link>
-            </div>
-          </div>
-        </li>
-      </ol>
-    </div>
-  );
-}
-
-// ───────────────────────────── "get a key" guides ─────────────────────────────
-
-export function Guides({ guides, keys }: { guides: KeyGuide[]; keys: KeyStatus[] }) {
-  const set = new Set(keys.filter((k) => k.set).map((k) => k.providerId));
-  return (
-    <section id="es-guides" className="es-guides">
-      <h2>How to get a key</h2>
-      <p className="muted">Pick one company. Each guide opens that company’s own key page in a new tab; come back here and paste.</p>
-      <div className="es-guide-list">
-        {guides.map((g) => (
-          <details key={g.providerId} className={cx('es-guide', g.recommended && 'is-rec')} open={g.recommended && !set.size}>
-            <summary>
-              <span className="es-guide-name">
-                {g.name}
-                {g.recommended && <span className="badge good">Easiest</span>}
-                {set.has(g.providerId) && (
-                  <span className="badge outline">
-                    <Icon.Check /> connected
-                  </span>
-                )}
-              </span>
-              <span className="es-guide-blurb">{g.blurb}</span>
-            </summary>
-            <div className="es-guide-body">
-              <ol>
-                {g.steps.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ol>
-              <p className="es-credit">
-                <Icon.Dollar /> {g.credit}
-              </p>
-              <div className="row wrap" style={{ gap: 8 }}>
-                <a className="btn primary" href={g.url} target="_blank" rel="noreferrer noopener">
-                  Open {g.name.split(' (')[0]}’s key page <Icon.External />
-                </a>
-                {g.creditUrl && (
-                  <a className="btn" href={g.creditUrl} target="_blank" rel="noreferrer noopener">
+              <Fold title="Step-by-step help">
+                <ol className="kr-steps">
+                  {or.steps.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ol>
+                <p className="kr-credit">{or.credit}</p>
+                {or.creditUrl && (
+                  <a className="btn" href={or.creditUrl} target="_blank" rel="noreferrer noopener">
                     Add credit <Icon.External />
                   </a>
                 )}
-              </div>
-            </div>
-          </details>
-        ))}
-      </div>
-    </section>
+              </Fold>
+            </>
+          )}
+        </div>
+      </li>
+      <li>
+        <span className="es-num">2</span>
+        <div>
+          <h2>Paste it here</h2>
+          <PasteBox keys={keys} onSaved={onSaved} bare />
+        </div>
+      </li>
+      <li className={cx(!done && 'is-waiting')}>
+        <span className="es-num">3</span>
+        <div>
+          <h2>Try it</h2>
+          <p>Watch a demo with sample results (free, no key needed), or run the Quick Check: five short questions on the two cheapest models, about 2p. The exact cost is shown before you start.</p>
+          <div className="kr-actions">
+            <Link className={cx('btn lg', done && 'primary')} to="/run/new?suite=quick-check&models=cheap" aria-disabled={!done}>
+              <Icon.Rocket /> 2p test run
+            </Link>
+            <a className="btn lg ghost" href="?mock=1#/" target="_blank" rel="noreferrer">
+              <Icon.Play /> Free demo
+            </a>
+          </div>
+        </div>
+      </li>
+    </ol>
   );
 }
 
@@ -394,11 +351,11 @@ export function OpenRouterPanel({ reloadKey }: { reloadKey: number }) {
   const routed = st.rows.filter((r) => r.routed).length;
   const direct = st.rows.filter((r) => r.directKey).length;
   return (
-    <Card className="es-or">
+    <section className="es-or" aria-labelledby="es-or-title">
       <div className="es-or-head">
         <div>
-          <h2>One key for everything: OpenRouter</h2>
-          <p className="muted">
+          <h2 id="es-or-title">One key for everything: OpenRouter</h2>
+          <p>
             Models whose own company isn’t connected run through OpenRouter. A company’s own key always wins.{' '}
             {st.active ? (
               <b>
@@ -414,59 +371,41 @@ export function OpenRouterPanel({ reloadKey }: { reloadKey: number }) {
           <span>Use OpenRouter</span>
         </label>
       </div>
-      <div className="table-wrap">
-        <table className="table compact es-or-table">
-          <thead>
-            <tr>
-              <th>Model</th>
-              <th>OpenRouter model</th>
-              <th>How it runs</th>
-              <th className="num" title="USD per 1M input / output tokens">OpenRouter price (in / out)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...st.rows].sort((a, b) => Number(!a.slug) - Number(!b.slug)).map((r) => (
-              <tr key={r.id} className={cx(!r.slug && 'is-none')}>
-                <td>
-                  <b>{r.label}</b>
-                  <div className="muted" style={{ fontSize: '0.76rem' }}>
-                    {r.vendor}
-                  </div>
-                </td>
-                <td>
-                  {r.slug ? (
-                    <span className="es-slug">
-                      → <code>{r.slug}</code> <Icon.Check />
-                    </span>
-                  ) : (
-                    <span className="muted">not available via OpenRouter</span>
-                  )}
-                </td>
-                <td>
-                  {r.directKey ? (
-                    <span className="badge good">Direct ({r.providerLabel} key)</span>
-                  ) : r.routed ? (
-                    <span className="badge info">via OpenRouter</span>
-                  ) : (
-                    <span className="badge outline">can’t run yet</span>
-                  )}
-                </td>
-                <td className="num tnum">{priceText(r.openRouterPrice)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="dk-folds">
+        <Fold title="How each model runs" hint={`${st.rows.length} models, with OpenRouter’s prices`}>
+          <div className="table-wrap">
+            <table className="table compact es-or-table">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>How it runs</th>
+                  <th>Name on OpenRouter</th>
+                  <th className="num" title="USD per 1M input / output tokens">OpenRouter price (in / out)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...st.rows].sort((a, b) => Number(!a.slug) - Number(!b.slug)).map((r) => (
+                  <tr key={r.id} className={cx(!r.slug && 'is-none')}>
+                    <td>
+                      <b>{r.label}</b> <span className="muted">{r.vendor}</span>
+                    </td>
+                    <td>{r.directKey ? `Direct (${r.providerLabel} key)` : r.routed ? 'Via OpenRouter' : <span className="muted">Can’t run yet</span>}</td>
+                    <td>{r.slug ? <code>{r.slug}</code> : <span className="muted">not available via OpenRouter</span>}</td>
+                    <td className="num tnum">{priceText(r.openRouterPrice)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" className="btn sm" onClick={refresh} disabled={busy}>
+            <Icon.Refresh /> Refresh list
+          </button>
+        </Fold>
       </div>
-      <div className="es-or-foot">
-        <span className="muted">
-          Costs use OpenRouter’s listed prices (plus its small fee when you buy credit). Results that ran via OpenRouter are labelled on the run page and the
-          Presenter, and kept on their own leaderboard row. For results you publish, a company’s own key is the gold standard.
-          {st.catalogFetchedAt ? ` Model list from ${new Date(st.catalogFetchedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} (${st.catalogSize} models).` : ''}
-        </span>
-        <button type="button" className="btn sm ghost" onClick={refresh} disabled={busy}>
-          <Icon.Refresh /> Refresh list
-        </button>
-      </div>
-    </Card>
+      <p className="es-or-foot">
+        Costs use OpenRouter’s listed prices (plus its small fee when you buy credit). Results that ran via OpenRouter are labelled on the run page and the Presenter, and kept on their own leaderboard row. For results you publish, a company’s own key is the gold standard.
+        {st.catalogFetchedAt ? ` Model list from ${new Date(st.catalogFetchedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} (${st.catalogSize} models).` : ''}
+      </p>
+    </section>
   );
 }

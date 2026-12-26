@@ -1,19 +1,19 @@
-/** API Keys: paste any key (the company is detected), it's checked for free and saved. First run shows a 3-step welcome. No files, no restart. */
+/** API keys: one paste box (the company is detected, the key checked for free and saved) and one calm list of companies. First run shows a 3-step welcome. No files, no restart. */
 import { useEffect, useState } from 'react';
 import { useAsync } from '../hooks.ts';
 import { useToast, useViewerCaption } from '../context.tsx';
-import { Callout, Card, ErrorState, PageHead, SkeletonRows, cx } from '../components/ui.tsx';
+import { ErrorState, PageHead, SkeletonRows, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { Link, useRoute } from '../router.tsx';
-import { Guides, OpenRouterPanel, PasteBox, StorageNote, Welcome } from './EasySetup.tsx';
-import { keysApi, type KeyCheck, type KeyStatus } from './keysApi.ts';
+import { OpenRouterPanel, PasteBox, StorageNote, Welcome } from './EasySetup.tsx';
+import { keysApi, type KeyCheck, type KeyGuide, type KeyStatus, type Storage } from './keysApi.ts';
+import '../styles/desk.css';
 import './keys.css';
 import './easy-setup.css';
 
 export default function KeysPage() {
   const data = useAsync(() => Promise.all([keysApi.list(), keysApi.setup()]), []);
   const { query } = useRoute();
-  const [showAll, setShowAll] = useState(false);
   const [welcome, setWelcome] = useState<boolean | null>(null);
   const [savedNow, setSavedNow] = useState(false);
   const [orReload, setOrReload] = useState(0);
@@ -36,111 +36,100 @@ export default function KeysPage() {
     data.reload();
   };
   const connected = keys.filter((k) => k.set);
-  const used = keys.filter((k) => k.models.length > 0 || k.set);
-  const others = keys.filter((k) => !used.includes(k));
   const ready = setup.ready ?? connected.reduce((n, k) => n + k.models.length, 0);
-
-  if (welcome) {
-    return (
-      <div className="page keys-page">
-        <PageHead
-          title="Welcome to Gauntlet"
-          sub="Three steps and you’re testing AI models: no typing, no files. You need one API key (a password that lets Gauntlet ask AI models questions on your account); it takes about five minutes."
-        />
-        <Welcome keys={keys} guides={setup.guides} storage={storage} onSaved={onSaved} done={savedNow || connected.length > 0} />
-        <OpenRouterPanel reloadKey={orReload} />
-        {connected.length > 0 && (
-          <div className="keys-grid">
-            {connected.map((k) => (
-              <KeyCard key={k.providerId} k={k} onChange={update} />
-            ))}
-          </div>
-        )}
-        <Guides guides={setup.guides} keys={keys} />
-        <SecretNote />
-      </div>
-    );
-  }
+  const onlyOne = connected.length === 1 && connected[0]!.providerId !== 'openrouter';
 
   return (
-    <div className="page keys-page">
-      <PageHead
-        title="API Keys"
-        sub="Paste a key: Gauntlet works out which company it’s from, checks it straight away (free) and keeps it only on this computer. No restart needed."
-      />
-
-      <div className="keys-summary">
-        <div className="ks-big">
-          <b className="tnum">{connected.length}</b>
-          <span>{connected.length === 1 ? 'company connected' : 'companies connected'}</span>
-        </div>
-        <div className="ks-big">
-          <b className="tnum">{ready}</b>
-          <span>{ready === 1 ? 'model ready to test' : 'models ready to test'}</span>
-        </div>
-        <div className="ks-note">
-          {connected.length === 0 && <>Start with one key. OpenRouter is the easiest: one key reaches Claude, GPT, Gemini, Grok and DeepSeek.</>}
-          {connected.length === 1 && connected[0]!.providerId !== 'openrouter' && (
-            <>
-              Add <b>one more company</b> too (or an OpenRouter key): the AI judges never mark their own company’s models, so judge-scored tests (Honesty, games,
-              drawings, debates) need at least two.
-            </>
-          )}
-          {(connected.length >= 2 || connected[0]?.providerId === 'openrouter') && (
-            <>
-              You’re set up. Next: <Link to="/costs">check what a run costs</Link>, then <Link to="/run/new">start one</Link> with a spending cap.
-            </>
-          )}
-        </div>
-      </div>
-
-      <PasteBox keys={keys} onSaved={onSaved} />
-      <StorageNote storage={storage} />
-      <OpenRouterPanel reloadKey={orReload} />
-
-      <h2 className="keys-section-title">Your companies</h2>
-      <div className="keys-grid">
-        {used.map((k) => (
-          <KeyCard key={k.providerId} k={k} onChange={update} />
-        ))}
-      </div>
-
-      {others.length > 0 && (
-        <div className="keys-more">
-          <button type="button" className="btn ghost" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-            {showAll ? 'Hide' : 'Show'} {others.length} more providers ({others.map((k) => k.label).join(', ')})
-          </button>
-          {showAll && (
-            <div className="keys-grid">
-              {others.map((k) => (
-                <KeyCard key={k.providerId} k={k} onChange={update} />
-              ))}
-            </div>
-          )}
-        </div>
+    <div className="page dk-page keys-page">
+      {welcome ? (
+        <>
+          <PageHead title="Welcome to Gauntlet" sub="You need one API key: a password that lets Gauntlet ask AI models questions on your account. It takes about five minutes." />
+          <Welcome keys={keys} guides={setup.guides} onSaved={onSaved} done={savedNow || connected.length > 0} />
+        </>
+      ) : (
+        <>
+          <PageHead title="API keys" sub="Connect an AI company once and its models are ready to test. Keys stay on this computer." />
+          <PasteBox keys={keys} onSaved={onSaved} />
+        </>
       )}
 
-      <Guides guides={setup.guides} keys={keys} />
-      <SecretNote />
+      <section className="kl-section" aria-labelledby="kl-title">
+        <div className="kl-title">
+          <h2 id="kl-title">{welcome ? 'All companies' : 'Companies'}</h2>
+          <p>
+            <b className="tnum">{connected.length}</b> connected · <b className="tnum">{ready}</b> {ready === 1 ? 'model' : 'models'} ready to test
+          </p>
+        </div>
+        <KeyList keys={keys} guides={setup.guides} onChange={update} />
+        {!welcome && (
+          <p className="kl-next">
+            {connected.length === 0 && <>Start with one key. OpenRouter is the easiest: one key reaches Claude, GPT, Gemini, Grok and DeepSeek.</>}
+            {onlyOne && (
+              <>
+                Add <b>one more company</b> too (or an OpenRouter key): the AI judges never mark their own company’s models, so judge-scored tests (Honesty, games, drawings, debates) need at least two.
+              </>
+            )}
+            {connected.length > 0 && !onlyOne && (
+              <>
+                You’re set up. Next: <Link to="/costs">check what a run costs</Link>, then <Link to="/run/new">start one</Link> with a spending cap.
+              </>
+            )}
+          </p>
+        )}
+      </section>
+
+      <OpenRouterPanel reloadKey={orReload} />
+      <SafetyNotes storage={storage} />
     </div>
   );
 }
 
-function SecretNote() {
+/** Where keys live and who can see them. Always visible: it is the promise the page makes. */
+function SafetyNotes({ storage }: { storage: Storage | undefined }) {
   return (
-    <Callout tone="plain" icon={<Icon.Lock />}>
-      <b>Keep keys secret.</b> Anyone with a key can spend your credit. Gauntlet never shows a full key again after you save it, never sends it anywhere
-      except that company’s own API, and only accepts key changes from this computer. The paste box hides what you paste, so it’s safe on camera. If a key
-      leaks, delete it on the company’s site and make a new one.
-    </Callout>
+    <section className="kl-safety" aria-label="How your keys are kept">
+      <Icon.Lock />
+      <div>
+        <StorageNote storage={storage} />
+        <p>
+          <b>Keep keys secret.</b> Anyone with a key can spend your credit. Gauntlet never shows a full key again after you save it, never sends it anywhere except that company’s own API, and only accepts key changes from this computer. The paste box hides what you paste, so it’s safe on camera. If a key leaks, delete it on the company’s site and make a new one.
+        </p>
+      </div>
+    </section>
   );
 }
 
-function KeyCard({ k, onChange }: { k: KeyStatus; onChange: (k: KeyStatus) => void }) {
+/** Connected companies first, then the easiest one to add, then the rest; ones with no models wait behind a button. */
+function KeyList({ keys, guides, onChange }: { keys: KeyStatus[]; guides: KeyGuide[]; onChange: (k: KeyStatus) => void }) {
+  const guide = (id: string) => guides.find((g) => g.providerId === id);
+  // Fixed when the page opens, so a row doesn't jump away while you are working in it.
+  const [order] = useState(() => {
+    const rank = (k: KeyStatus) => (k.set ? 0 : guide(k.providerId)?.recommended ? 1 : k.models.length ? 2 : 3);
+    return [...keys].sort((a, b) => rank(a) - rank(b)).map((k) => ({ id: k.providerId, extra: rank(k) === 3 }));
+  });
+  const [showAll, setShowAll] = useState(false);
+  const extra = order.filter((o) => o.extra);
+  const rows = order.filter((o) => showAll || !o.extra).flatMap((o) => keys.find((k) => k.providerId === o.id) ?? []);
+  return (
+    <div className="card kl">
+      {rows.map((k) => (
+        <KeyRow key={k.providerId} k={k} guide={guide(k.providerId)} onChange={onChange} />
+      ))}
+      {extra.length > 0 && (
+        <button type="button" className="kl-more" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
+          {showAll ? 'Show fewer' : `${extra.length} more: ${extra.map((o) => keys.find((k) => k.providerId === o.id)?.label).join(', ')}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function KeyRow({ k, guide, onChange }: { k: KeyStatus; guide?: KeyGuide; onChange: (k: KeyStatus) => void }) {
   const toast = useToast();
+  const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
   const [reveal, setReveal] = useState(false);
-  const [editing, setEditing] = useState(!k.set);
+  const [replacing, setReplacing] = useState(false);
   const [busy, setBusy] = useState<null | 'save' | 'test' | 'send' | 'remove'>(null);
   const [check, setCheck] = useState<KeyCheck | null>(null);
   const [warning, setWarning] = useState<string | undefined>();
@@ -155,7 +144,7 @@ function KeyCard({ k, onChange }: { k: KeyStatus; onChange: (k: KeyStatus) => vo
       setWarning(r.warning);
       if (r.saved === false) return; // keep the pasted text so it can be fixed
       setValue('');
-      setEditing(false);
+      setReplacing(false);
       if (r.check.ok) toast.success(`${k.label} key saved and working`);
       else toast.success(`${k.label} key saved (it couldn’t be checked right now)`);
     } catch (e) {
@@ -182,7 +171,7 @@ function KeyCard({ k, onChange }: { k: KeyStatus; onChange: (k: KeyStatus) => vo
       onChange(r.status);
       setCheck(null);
       setWarning(undefined);
-      setEditing(true);
+      setReplacing(false);
     } catch (e) {
       toast.error(e);
     } finally {
@@ -191,101 +180,122 @@ function KeyCard({ k, onChange }: { k: KeyStatus; onChange: (k: KeyStatus) => vo
   };
 
   const state = !k.set ? 'missing' : check && !check.ok ? 'failing' : 'ok';
+  const editing = !k.set || replacing;
+  const url = guide?.url ?? k.getKeyUrl;
+  const panel = `key-${k.providerId}`;
   return (
-    <Card className={cx('key-card', `is-${state}`)}>
-      <div className="kc-head">
-        <div>
-          <h2>{k.label}</h2>
-          <div className="kc-models">
-            {k.models.length ? <>Unlocks {k.models.length} {k.models.length === 1 ? 'model' : 'models'}: {k.models.map((m) => m.label).join(', ')}</> : 'No models set up for this provider yet (add them on the Models page).'}
-          </div>
-        </div>
-        {state === 'ok' && <span className="badge good"><Icon.Check /> Connected</span>}
-        {state === 'failing' && <span className="badge bad"><Icon.Alert /> Not working</span>}
-        {state === 'missing' && <span className="badge outline">Not connected</span>}
-      </div>
+    <div className={cx('kr', open && 'open')}>
+      <button type="button" className="kr-head" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((v) => !v)}>
+        <span className="kr-name">
+          <b>{k.label}</b>
+          <span>
+            {k.models.length
+              ? k.models.map((m) => m.label).join(', ')
+              : guide?.recommended
+                ? 'The easiest start: one key for every AI, on one bill'
+                : 'No models set up yet (add them on the Models page)'}
+          </span>
+        </span>
+        {k.masked && <code className="kr-mask">{k.masked}</code>}
+        <span className={cx('kr-state', `is-${state}`)}>
+          {state === 'ok' && <Icon.Check />}
+          {state === 'failing' && <Icon.Alert />}
+          {state === 'ok' ? 'Connected' : state === 'failing' ? 'Not working' : 'Not connected'}
+        </span>
+        <Icon.ChevronDown className="kr-chev" />
+      </button>
 
-      {k.set && !editing && (
-        <div className="kc-current">
-          <code className="kc-mask">{k.masked}</code>
-          <span className="kc-src">{k.source === 'system' ? 'set outside Gauntlet (system environment)' : 'saved on this computer'}</span>
-          <div className="kc-actions">
-            <button type="button" className="btn sm" onClick={() => test(false)} disabled={busy !== null}>
-              {busy === 'test' ? 'Checking…' : 'Check key (free)'}
-            </button>
-            <button type="button" className="btn sm" onClick={() => test(true)} disabled={busy !== null || k.models.length === 0} title="Sends “Reply with one word: pong” to the cheapest model: a fraction of a cent">
-              {busy === 'send' ? 'Sending…' : 'Send a test message (< 1¢)'}
-            </button>
-            <button type="button" className="btn sm ghost" onClick={() => setEditing(true)} disabled={busy !== null}>
-              Replace
-            </button>
-            {k.source === 'file' && (
-              <button type="button" className="btn sm ghost danger" onClick={remove} disabled={busy !== null}>
-                Remove
-              </button>
-            )}
-          </div>
+      {open && (
+        <div className="kr-body" id={panel}>
+          {k.set && !replacing && (
+            <>
+              <p className="kr-src">
+                Your key <code>{k.masked}</code> is {k.source === 'system' ? 'set outside Gauntlet (system environment)' : 'saved on this computer'}.
+              </p>
+              <div className="kr-actions">
+                <button type="button" className="btn" onClick={() => test(false)} disabled={busy !== null}>
+                  {busy === 'test' ? 'Checking…' : 'Check key (free)'}
+                </button>
+                <button type="button" className="btn" onClick={() => test(true)} disabled={busy !== null || k.models.length === 0} title="Sends “Reply with one word: pong” to the cheapest model: a fraction of a cent">
+                  {busy === 'send' ? 'Sending…' : 'Send a test message (< 1¢)'}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => setReplacing(true)} disabled={busy !== null}>
+                  Replace
+                </button>
+                {k.source === 'file' && (
+                  <button type="button" className="btn ghost kr-remove" onClick={remove} disabled={busy !== null}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {editing && (
+            <>
+              <ol className="kr-steps">
+                {guide ? guide.steps.map((s) => <li key={s}>{s}</li>) : k.steps ? <li>{k.steps}</li> : !url && <li>Create a key on {k.label}’s website.</li>}
+              </ol>
+              {guide?.credit && <p className="kr-credit">{guide.credit}</p>}
+              <div className="kr-actions">
+                {url && (
+                  <a className="btn" href={url} target="_blank" rel="noreferrer noopener">
+                    Get {/^([AEIOU]|x[A-Z])/.test(k.label) ? 'an' : 'a'} {k.label} key <Icon.External />
+                  </a>
+                )}
+                {guide?.creditUrl && (
+                  <a className="btn ghost" href={guide.creditUrl} target="_blank" rel="noreferrer noopener">
+                    Add credit <Icon.External />
+                  </a>
+                )}
+              </div>
+              <form
+                className="kr-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (value.trim()) void save();
+                }}
+              >
+                <input
+                  className="input tnum"
+                  type={reveal ? 'text' : 'password'}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  placeholder={`Paste your ${k.label} key`}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label={`${k.label} API key`}
+                />
+                <button type="button" className="btn ghost" onClick={() => setReveal((v) => !v)} aria-pressed={reveal}>
+                  {reveal ? 'Hide' : 'Show'}
+                </button>
+                <button type="submit" className="btn" disabled={!value.trim() || busy !== null}>
+                  {busy === 'save' ? 'Saving & checking…' : 'Save'}
+                </button>
+                {k.set && (
+                  <button type="button" className="btn ghost" onClick={() => { setReplacing(false); setValue(''); }}>
+                    Cancel
+                  </button>
+                )}
+              </form>
+            </>
+          )}
+
+          {warning && <div className="kr-result warn"><Icon.Alert /> {warning}</div>}
+          {check && (
+            <div className={cx('kr-result', check.ok ? 'good' : 'bad')} role="status">
+              {check.ok ? <Icon.Check /> : <Icon.Alert />}
+              <span>
+                {check.ok
+                  ? check.text !== undefined
+                    ? <>Test message answered: “{check.text.trim().slice(0, 40)}”{check.totalMs ? ` in ${(check.totalMs / 1000).toFixed(1)} s` : ''}{check.costUsd !== undefined ? `, cost $${check.costUsd.toFixed(4)}` : ''}.</>
+                    : <>Key works. {check.models ? `${check.models} models visible.` : ''} This check was free.</>
+                  : <>{check.error}</>}
+              </span>
+            </div>
+          )}
         </div>
       )}
-
-      {editing && (
-        <div className="kc-edit">
-          <ol className="kc-steps">
-            <li>
-              {k.getKeyUrl ? (
-                <a className="btn sm primary" href={k.getKeyUrl} target="_blank" rel="noreferrer noopener">
-                  Get {/^([AEIOU]|x[A-Z])/.test(k.label) ? 'an' : 'a'} {k.label} key <Icon.External />
-                </a>
-              ) : (
-                <>Create a key on {k.label}’s website.</>
-              )}
-            </li>
-            {k.steps && <li className="kc-how">{k.steps}</li>}
-            <li>Copy the key and paste it here:</li>
-          </ol>
-          <form
-            className="kc-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (value.trim()) void save();
-            }}
-          >
-            <input
-              className="input tnum"
-              type={reveal ? 'text' : 'password'}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              placeholder={`Paste your ${k.label} key`}
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={`${k.label} API key`}
-            />
-            <button type="button" className="btn sm ghost" onClick={() => setReveal((v) => !v)} aria-pressed={reveal}>
-              {reveal ? 'Hide' : 'Show'}
-            </button>
-            <button type="submit" className="btn primary" disabled={!value.trim() || busy !== null}>
-              {busy === 'save' ? 'Saving & checking…' : 'Save'}
-            </button>
-            {k.set && (
-              <button type="button" className="btn ghost" onClick={() => { setEditing(false); setValue(''); }}>
-                Cancel
-              </button>
-            )}
-          </form>
-        </div>
-      )}
-
-      {warning && <div className="kc-result warn"><Icon.Alert /> {warning}</div>}
-      {check && (
-        <div className={cx('kc-result', check.ok ? 'good' : 'bad')} role="status">
-          {check.ok ? <Icon.Check /> : <Icon.Alert />}
-          {check.ok
-            ? check.text !== undefined
-              ? <>Test message answered: “{check.text.trim().slice(0, 40)}”{check.totalMs ? ` in ${(check.totalMs / 1000).toFixed(1)} s` : ''}{check.costUsd !== undefined ? `, cost $${check.costUsd.toFixed(4)}` : ''}.</>
-              : <>Key works. {check.models ? `${check.models} models visible.` : ''} This check was free.</>
-            : <>{check.error}</>}
-        </div>
-      )}
-    </Card>
+    </div>
   );
 }

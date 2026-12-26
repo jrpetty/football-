@@ -50,7 +50,7 @@ npm start                     # builds the dashboard and serves it on http://loc
 ```
 
 **Add your API keys in the dashboard:** with no key saved, the dashboard opens on a 3-step **Welcome**. Paste any key into
-**Paste any API key** (Ctrl+V, or **Paste from clipboard**): Gauntlet works out which company it's from by its shape, checks
+the box (Ctrl+V, or **Paste from clipboard**): Gauntlet works out which company it's from by its shape, checks
 it for free and saves it only if the company accepts it. Several keys at once and `.env` lines work too. Easiest of all is
 **one OpenRouter key**: models whose own company key is missing then run *via OpenRouter* (labelled everywhere; see
 Methodology §4a). Prefer the terminal? `node src/cli.ts keys setup`.

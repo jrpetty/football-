@@ -62,7 +62,9 @@ export function ReplyFiles({ text, onAdd }: { text: string; onAdd: (t: string) =
       <button type="button" className="btn sm" onClick={() => input.current?.click()}>
         <Icon.Upload /> Attach files
       </button>
-      <span className="muted rf-hint">or drop / paste them here · games, pictures, audio, video, PDF, JSON, CSV, code, ZIP… up to {fmtSize(MAX_UPLOAD_BYTES)} each</span>
+      <span className="muted rf-hint" title="Games, pictures, audio, video, PDF, JSON, CSV, code, ZIP…">
+        <span className="rf-drop">or drop them here · </span>up to {fmtSize(MAX_UPLOAD_BYTES)} each
+      </span>
       <input ref={input} type="file" multiple hidden onChange={(e) => e.target.files && void add(e.target.files).then(() => (e.target.value = ''))} />
       {found.length > 0 && (
         <div className="rf-chips">
