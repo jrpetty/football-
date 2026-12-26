@@ -45,10 +45,10 @@ export function CopyPasteRunPanel({ onAdded, defaultOpen }: { onAdded: (views: C
         <Icon.Copy />
         <div>
           <b>Test models by copy &amp; paste</b>
-          <div className="muted">Old models, chat-only apps, anything without an API key: pick them from a list of {'>'}75 models back to Claude 3 Opus.</div>
+          <div className="muted">Old models and chat-only apps: more than 75, back to Claude 3 Opus.</div>
         </div>
         <span className="spacer" />
-        <button type="button" className="btn primary" onClick={() => setOpen(true)}>
+        <button type="button" className="btn" onClick={() => setOpen(true)}>
           <Icon.Plus /> Choose models
         </button>
       </div>

@@ -3,8 +3,62 @@
 .arena-progress .race {
   margin-top: 4px;
 }
-.arena-head {
+html[data-broadcast='on'] .arena-head {
   grid-template-columns: minmax(0, 1.1fr) minmax(340px, 1.15fr) auto;
+}
+/* On screen: the name and the numbers on one line, the race underneath at full width. */
+html:not([data-broadcast='on']) .arena-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title stats'
+    'race race'
+    'acts acts';
+  gap: var(--s-5);
+  padding: var(--s-5);
+}
+html:not([data-broadcast='on']) .arena-title {
+  grid-area: title;
+}
+html:not([data-broadcast='on']) .arena-title h1 {
+  font-size: var(--fs-h1);
+  white-space: normal;
+}
+html:not([data-broadcast='on']) .arena-stats {
+  grid-area: stats;
+  gap: var(--s-6);
+}
+html:not([data-broadcast='on']) .arena-progress {
+  grid-area: race;
+}
+.arena-acts {
+  grid-area: acts;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.arena-acts .btn.danger {
+  margin-left: auto;
+}
+.arena-progress .race-lane {
+  border-color: transparent;
+}
+@media (max-width: 760px) {
+  html:not([data-broadcast='on']) .arena-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'stats' 'race' 'acts';
+    padding: var(--s-4);
+  }
+  html:not([data-broadcast='on']) .arena-stats {
+    gap: var(--s-5);
+  }
+  .arena-progress .race-lane {
+    grid-template-columns: minmax(0, 7.6em) minmax(0, 1fr) 3.9rem;
+    gap: 14px;
+    padding: 3px 0;
+  }
+  .arena-progress .race-lane > :nth-child(3) {
+    display: none;
+  }
 }
 html[data-broadcast='on'] .arena-head:has(.arena-now) {
   grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1.1fr) auto;
@@ -34,25 +88,21 @@ html[data-broadcast='on'] .arena:has(.arena-progress .race) .lane-stats {
 
 /* Leader: gold frame and a crown badge next to the rank. */
 .lane.leader {
-  border-color: color-mix(in srgb, var(--gold) 75%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent), 0 10px 40px -18px var(--gold);
+  border-color: var(--gold);
 }
 .lane-leader {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px 2px 6px;
-  border-radius: 999px;
-  background: var(--gold);
-  color: #1b1405;
+  color: var(--gold);
   font-size: 0.8rem;
   font-weight: 700;
   flex: none;
   animation: lane-leader-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 .lane-leader svg {
-  width: 13px;
-  height: 13px;
+  width: 20px;
+  height: 20px;
 }
 @keyframes lane-leader-in {
   from {
@@ -94,7 +144,7 @@ html[data-broadcast='on'] .arena:has(.arena-progress .race) .lane-stats {
   padding: 14px 18px;
   border-radius: var(--r-lg);
   border: 1px solid var(--border);
-  background: linear-gradient(100deg, color-mix(in srgb, var(--live) 8%, transparent), transparent 45%), var(--surface-1);
+  background: var(--surface-1);
   margin-bottom: 16px;
   display: grid;
   gap: 8px;
@@ -104,4 +154,35 @@ html[data-broadcast='on'] .arena:has(.arena-progress .race) .lane-stats {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* The race in this header: flat, with the leader marked by its gold score. */
+.arena-progress .race-lane.lead {
+  background: none;
+  border-color: transparent;
+}
+.arena-progress .race-crown {
+  filter: none;
+}
+.arena-progress .race-lane.lead .race-runner {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+@media (max-width: 640px) {
+  .finish {
+    padding: var(--s-4);
+  }
+  .finish .podium.big {
+    gap: 6px;
+  }
+  .finish .podium-step {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .finish .podium.big .podium-index,
+  .finish .podium.big .p1 .podium-index {
+    font-size: 1.7rem;
+  }
+  .finish .podium-medal .mb-mono {
+    display: none;
+  }
 }

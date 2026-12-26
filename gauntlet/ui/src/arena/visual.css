@@ -12,9 +12,7 @@
   gap: 4px;
   padding: 10px 14px 10px 16px;
   border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--tone) 10%, var(--surface-2));
-  border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border));
-  border-left: 5px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, var(--surface-2));
   animation: mcap-in 320ms var(--ease-out) both;
   min-height: 3.2rem;
 }
@@ -25,7 +23,8 @@
   --tone: var(--bad);
 }
 .mcap.neutral {
-  --tone: var(--accent);
+  --tone: var(--text-3);
+  background: var(--surface-2);
 }
 @keyframes mcap-in {
   from {

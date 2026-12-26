@@ -4,6 +4,8 @@
  * the "Game of the Jam" banner names the model with the best average (ties go to creativity). Click a cabinet for
  * the full card: play it, the filmstrip, the judges' scorecard and the requirement ticks.
  */
+import '../styles/setup.css';
+import '../arena/arena.css';
 import { useEffect, useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { api, artifactUrl } from '../api.ts';
@@ -48,7 +50,7 @@ export default function GameJamPage({ runId }: { runId: string }) {
           </span>
         }
         title="The Game Jam"
-        sub="Five genres, one prompt each. Every screen replays what the robot player saw; click a machine to play the game and see how the judges scored it."
+        sub="Five games, one prompt each. Click a machine to play it and see its score."
         actions={
           <Link to={pathOf('present', runId)} className="btn">
             <Icon.Present /> Present
@@ -59,28 +61,19 @@ export default function GameJamPage({ runId }: { runId: string }) {
         <div className="card pad">This run has no Game Jam results yet. Start a run with the <b>games</b> suite (or the test “The Game Jam”).</div>
       ) : (
         <>
-          <section className="jam-hero">
-            <div>
-              <h2>{goty && gotyPerson ? `Game of the Jam: ${gotyPerson.label}` : 'No game scored yet'}</h2>
-              <p>
-                Each game: a quarter automatic checks (it starts, draws, reacts, never freezes), three quarters AI judges from other companies, who study the screenshots, tick every numbered requirement and weigh visual quality and creativity most. A crown marks the best game in each genre.
-              </p>
-            </div>
-            {goty && gotyPerson && gotyTotals && (
-              <div className="jam-goty">
-                <TrophySvg />
-                <span className="k">Best average across the five rounds</span>
-                <span className="who">
-                  {gotyPerson.label} · {pct100(gotyTotals.score)}
-                </span>
-                <span className="why">
-                  {gotyTotals.wins} genre {gotyTotals.wins === 1 ? 'win' : 'wins'} · {gotyTotals.games} of 5 games working
-                  {gotyTotals.visual !== null ? ` · visuals ${(gotyTotals.visual * 10).toFixed(1)}/10` : ''}
-                  {gotyTotals.creativity !== null ? ` · creativity ${(gotyTotals.creativity * 10).toFixed(1)}/10` : ''}
-                </span>
+          {goty && gotyPerson && gotyTotals && (
+            <section className="card ar-winner">
+              <TrophySvg className="ar-cup lg" />
+              <div>
+                <h2>{gotyPerson.label} wins the jam</h2>
+                <p>
+                  {pct100(gotyTotals.score)} out of 100 on average. Best in {gotyTotals.wins} {gotyTotals.wins === 1 ? 'genre' : 'genres'}, {gotyTotals.games} of 5 games working
+                  {gotyTotals.visual !== null ? `, visuals ${(gotyTotals.visual * 10).toFixed(1)}/10` : ''}
+                  {gotyTotals.creativity !== null ? `, creativity ${(gotyTotals.creativity * 10).toFixed(1)}/10` : ''}.
+                </p>
               </div>
-            )}
-          </section>
+            </section>
+          )}
           <section className="jam-shelf" aria-label="Every model's five games">
             <div className="jam-shelf-head corner" />
             {board.genres.map((g) => (
@@ -123,9 +116,21 @@ export default function GameJamPage({ runId }: { runId: string }) {
               ];
             })}
           </section>
-          <p className="muted" style={{ margin: 0 }}>
-            Screens show the recorded full-HD playtest screenshots, from the title screen to 30 seconds in. “FROZE”, “BLANK SCREEN” and “RAN OUT OF SPACE” mark games the automatic checks caught; those score at most 30 (or only the automatic quarter when the file was cut off).
-          </p>
+          <details className="su-opts">
+            <summary>
+              <Icon.ChevronRight />
+              <b>How the games are scored</b>
+            </summary>
+            <div className="su-opts-body">
+              <ul className="bullets">
+                <li>A quarter is automatic checks: it starts, draws, reacts and never freezes.</li>
+                <li>Three quarters is AI judges from other companies, who study the screenshots, tick every numbered requirement and weigh visual quality and creativity most.</li>
+                <li>A crown marks the best game in each genre.</li>
+                <li>Screens show the recorded full-HD playtest, from the title screen to 30 seconds in.</li>
+                <li>“FROZE”, “BLANK SCREEN” and “RAN OUT OF SPACE” mark games the automatic checks caught. Those score at most 30, or only the automatic quarter when the file was cut off.</li>
+              </ul>
+            </div>
+          </details>
         </>
       )}
       {openResult && (

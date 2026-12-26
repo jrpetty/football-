@@ -307,7 +307,7 @@ export default function ArenaGamePage({ id, gameKey }: { id: string; gameKey: st
       <PageHead
         eyebrow={
           <span>
-            <Link to="/arena">The Arena</Link> · <Link to={pathOf('arena', id)}>{d.manifest.name}</Link>
+            <Link to="/arena">Tournaments</Link> · <Link to={pathOf('arena', id)}>{d.manifest.name}</Link>
             {match ? ` · ${match.roundName}` : ''}
           </span>
         }

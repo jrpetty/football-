@@ -141,10 +141,8 @@ export function MoneyLimitPicker({
 
 export type OutputChoice = 'model-max' | 'same';
 
-/** The New Run "Spending & output limits" block. */
-export function SpendLimitsSection({
-  capUsd,
-  onCap,
+/** New Run's optional limits on a single answer: money, and the reply length. The whole-run limit sits by the price. */
+export function AnswerLimits({
   perAnswerUsd,
   onPerAnswer,
   outputChoice,
@@ -153,8 +151,6 @@ export function SpendLimitsSection({
   onSameTokens,
   hasModelMaxTest,
 }: {
-  capUsd: number | null;
-  onCap: (usd: number | null) => void;
   perAnswerUsd: number | null;
   onPerAnswer: (usd: number | null) => void;
   outputChoice: OutputChoice;
@@ -169,32 +165,18 @@ export function SpendLimitsSection({
     <div className="sl-section stack">
       <div className="sl-block">
         <div className="sl-head">
-          <span className="label">
-            <Icon.Dollar style={{ width: 13, height: 13 }} /> Spending limit for the whole run
-          </span>
-          <CurrencyRate compact />
-        </div>
-        <MoneyLimitPicker idBase="nr-cap" label="Spending limit for the whole run" valueUsd={capUsd} onChange={onCap} presets={[5, 10, 30, 50]} />
-        <div className="hint">
-          {capUsd === null
-            ? 'No limit: the run finishes whatever it costs. Check the estimate on the right first.'
-            : `Models and judges together never spend more than ${money(capUsd)}. Before every call Gauntlet reserves that call’s worst case; if the money left cannot pay for a reply, the run stops cleanly (“stopped: spend limit”), keeps every finished result, and can be resumed with a higher limit.`}
-        </div>
-      </div>
-      <div className="sl-block">
-        <div className="sl-head">
-          <span className="label">Per-answer limit (optional)</span>
+          <span className="label">Most one answer may cost</span>
         </div>
         <MoneyLimitPicker idBase="nr-per" label="Per-answer spending limit" valueUsd={perAnswerUsd} onChange={onPerAnswer} presets={[0.5, 1, 2, 5]} noneLabel="Off" />
         <div className="hint">
           {perAnswerUsd === null
-            ? 'Off: one reply may cost whatever the model’s maximum output costs.'
-            : `No single reply may cost more than ${money(perAnswerUsd)}. Each model’s output limit becomes what that buys at its own price, shown per model in the estimate. A reply cut off by it is marked “stopped by your per-answer spend limit”.`}
+            ? 'Off: a reply may cost whatever the model’s maximum length costs.'
+            : `Each model may write as much as ${money(perAnswerUsd)} buys at its own price. A reply cut off by this is marked “stopped by your per-answer spend limit”.`}
         </div>
       </div>
       <div className="sl-block">
         <div className="sl-head">
-          <span className="label">Output limit{hasModelMaxTest ? ' (The Game Jam and other “no limit” tests)' : ''}</span>
+          <span className="label">Longest reply{hasModelMaxTest ? ' in The Game Jam and other “no limit” tests' : ''}</span>
         </div>
         <div className="seg" role="group" aria-label="Output limit">
           <button type="button" aria-pressed={outputChoice === 'model-max'} onClick={() => onOutputChoice('model-max')}>
@@ -214,7 +196,7 @@ export function SpendLimitsSection({
           <div className={cx('sl-fair', perAnswerUsd !== null ? 'warn' : 'good')}>
             <Icon.Info style={{ width: 14, height: 14 }} />
             {perAnswerUsd !== null
-              ? 'Fairness: a money limit gives models different token allowances (a cheap model gets more room than an expensive one). For a like-for-like comparison, turn the per-answer limit off and choose “Same token limit for every model”. The limits are recorded with the run and shown in the Presenter.'
+              ? 'Fairness: a money limit gives a cheap model more room than an expensive one. For a like-for-like comparison, turn it off and choose “Same token limit for every model”. Limits are recorded with the run and shown in the Presenter.'
               : 'Fair: every model gets the same output allowance. The limit is recorded with the run and shown in the Presenter.'}
           </div>
         )}

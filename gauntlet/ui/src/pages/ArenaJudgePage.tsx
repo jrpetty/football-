@@ -10,7 +10,8 @@ import type { CSSProperties } from 'react';
 import { useAsync, useLocalStorage } from '../hooks.ts';
 import { Link, pathOf } from '../router.tsx';
 import { useToast, useViewerCaption } from '../context.tsx';
-import { Callout, Empty, ErrorState, LoadingPage, PageHead, cx } from '../components/ui.tsx';
+import { Callout, Empty, ErrorState, LoadingPage, PageHead, Seg, cx } from '../components/ui.tsx';
+import { Options } from '../components/setup/SetupParts.tsx';
 import { Icon } from '../components/icons.tsx';
 import { arenaApi, type JudgingPacket } from '../arena/client.ts';
 import { entrantMap, useTournament } from '../arena/useTournament.ts';
@@ -125,11 +126,11 @@ export default function ArenaJudgePage({ id }: { id: string }) {
       <PageHead
         eyebrow={
           <span>
-            <Link to="/arena">The Arena</Link> · <Link to={pathOf('arena', id)}>{d.manifest.name}</Link>
+            <Link to="/arena">Tournaments</Link> · <Link to={pathOf('arena', id)}>{d.manifest.name}</Link>
           </span>
         }
         title="Human judging"
-        sub="Games no judge model could decide. You see exactly what the judges see: Side A and Side B, in a random order, with every model name removed."
+        sub="You are the judge. Read both sides, then pick the winner. Model names stay hidden until you do."
         actions={
           <Link className="btn ghost" to={pathOf('arena', id)}>
             Back to tournament
@@ -153,13 +154,7 @@ export default function ArenaJudgePage({ id }: { id: string }) {
         <div className="hj-grid">
           <div className="stack">
             {list.length > 1 && (
-              <div className="row wrap" style={{ gap: 6 }}>
-                {list.map((p) => (
-                  <button key={p.key} className={cx('btn xs', p.key === current.key && 'primary')} onClick={() => setKey(p.key)}>
-                    {p.roundName} · game {p.gameNo}
-                  </button>
-                ))}
-              </div>
+              <Seg label="Game to judge" value={current.key} onChange={setKey} options={list.map((p) => ({ value: p.key, label: `${p.roundName}, game ${p.gameNo}` }))} />
             )}
             {current.note && <Callout tone="warn">{current.note}</Callout>}
             <div className="card">
@@ -171,11 +166,26 @@ export default function ArenaJudgePage({ id }: { id: string }) {
           <aside className="card hj-form sticky-col">
             <div className="card-head">
               <div className="t">
-                <h2>Your scorecard</h2>
-                <div className="desc">1 = very poor · 10 = outstanding. Scores are optional; the winner is not.</div>
+                <h2>Who won?</h2>
               </div>
             </div>
             <div className="card-body stack">
+              <div className="hj-pick" role="radiogroup" aria-label="Winner">
+                {(['A', 'B'] as const).map((s) => (
+                  <button key={s} role="radio" aria-checked={winner === s} className={cx('hj-side', winner === s && 'on')} style={{ ['--c' as string]: SIDE_COLOR[s] } as CSSProperties} onClick={() => setWinner(s)}>
+                    Side {s} wins
+                  </button>
+                ))}
+              </div>
+              <label className="stack tight">
+                <span className="label">Why, in a sentence or two</span>
+                <textarea className="textarea" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Side A answered the evidence point by point…" />
+              </label>
+              <label className="stack tight">
+                <span className="label">Your name (optional, saved on this computer)</span>
+                <input className="input" value={rater} onChange={(e) => setRater(e.target.value)} placeholder="e.g. Sam" />
+              </label>
+              <Options title="Scores out of 10" now="optional">
               <div className="hj-rubric">
                 <span />
                 <b style={{ color: SIDE_COLOR.A }}>Side A</b>
@@ -198,21 +208,7 @@ export default function ArenaJudgePage({ id }: { id: string }) {
                   </div>
                 ))}
               </div>
-              <div className="hj-pick" role="radiogroup" aria-label="Winner">
-                {(['A', 'B'] as const).map((s) => (
-                  <button key={s} role="radio" aria-checked={winner === s} className={cx('hj-side', winner === s && 'on')} style={{ ['--c' as string]: SIDE_COLOR[s] } as CSSProperties} onClick={() => setWinner(s)}>
-                    Side {s} wins
-                  </button>
-                ))}
-              </div>
-              <label className="stack tight">
-                <span className="mini-title">Why (one or two sentences)</span>
-                <textarea className="input" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Side A answered the evidence point by point…" />
-              </label>
-              <label className="stack tight">
-                <span className="mini-title">Your name (optional, saved on this computer)</span>
-                <input className="input" value={rater} onChange={(e) => setRater(e.target.value)} placeholder="e.g. Sam" />
-              </label>
+              </Options>
             </div>
             <div className="card-foot">
               <button className="btn primary lg block" disabled={!winner || busy} onClick={submit}>

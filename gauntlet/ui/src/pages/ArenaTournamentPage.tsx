@@ -18,6 +18,8 @@ import { Versus, engineOf, fmtScore, playsWord, seatPlayers, sidesOf } from '../
 import { gameLine } from '../arena/LivePanel.tsx';
 import { LivePanel } from '../arena/LivePanel.tsx';
 import { GameClocks, TimeControlChip } from '../arena/ArenaClock.tsx';
+import { ModelMonogram } from '../components/viz/ModelBadge.tsx';
+import { TrophySvg } from '../components/viz/TrophySvg.tsx';
 import { timeControlLabel } from '../../../src/arena/clock.ts';
 import type { ArenaGameLite, TournamentDetail } from '../arena/types.ts';
 import { GAMES } from '../../../src/arena/games/index.ts';
@@ -46,7 +48,7 @@ function Between({ d }: { d: TournamentDetail }) {
         <GameBoard gameId={d.manifest.game.id} snap={lastGame.lastSnapshot} colors={[sides[0]!.color, sides[1]!.color]} players={seatPlayers(ents, lastGame.players)} summary />
       </div>
       <div className="stack">
-        <span className="eyebrow">Latest result</span>
+        <span className="muted">Latest result</span>
         <h2>
           {lastGame.winner === null ? 'Draw' : `${ents.get(lastGame.players[lastGame.winner])?.label} wins`}
           <span className="muted"> · {lastGame.reason}</span>
@@ -241,6 +243,9 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
   const status = d.active && m.status !== 'running' ? 'running' : m.status;
   const awaiting = d.state.awaitingJudges ?? 0;
   const engine = engineOf(m.game.id);
+  const champ = d.state.champion ? ents.get(d.state.champion) : undefined;
+  const final = champ && m.settings.format === 'knockout' ? d.state.matches.find((x) => x.round === Math.max(...d.state.matches.map((y) => y.round))) : undefined;
+  const finalScore = final ? (final.players[0] === champ?.id ? [0, 1] : [1, 0]).map((i) => fmtScore(final.score[i]!, final.unit)).join(final.unit ? ' to ' : '–') + (final.unit ? ` ${final.unit}` : '') : '';
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
@@ -262,7 +267,7 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
       <PageHead
         eyebrow={
           <span>
-            <Link to="/arena">The Arena</Link> · {m.game.name} · {formatName(m.settings.format)} · {m.entrants.length} models
+            <Link to="/arena">Tournaments</Link> · <span className="muted">{m.game.name}, {formatName(m.settings.format).toLowerCase()}, {m.entrants.length} models</span>
           </span>
         }
         title={m.name}
@@ -276,16 +281,12 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
               <RunStatusBadge status={status} />
             )}
             <span className="tnum">
-              {d.state.gamesDone}/{d.state.gamesTotal} games
+              {d.state.gamesDone} of {d.state.gamesTotal} games
+            </span>
+            <span className="tnum">
+              {fmtCost(d.state.costUsd)} spent{m.settings.maxCostUsd ? ` of a ${fmtCost(m.settings.maxCostUsd)} limit` : ''}
             </span>
             <TimeControlChip tc={m.settings.timeControl} />
-            <span className="tnum">
-              {fmtCost(d.state.costUsd)} spent{m.settings.maxCostUsd ? ` of ${fmtCost(m.settings.maxCostUsd)} cap` : ''}
-            </span>
-            <span className="muted no-broadcast">{fmtDateTime(m.createdAt)}</span>
-            <span className="no-broadcast">
-              <HashTag value={m.fingerprint} label="Fingerprint" />
-            </span>
           </span>
         }
         actions={
@@ -316,23 +317,12 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
         }
       />
       {m.error && !d.active && (
-        <div style={{ marginBottom: 14 }}>
+        <div>
           <Callout tone={m.status === 'failed' ? 'bad' : 'warn'}>{m.error}</Callout>
         </div>
       )}
-      <AboutTestPanel testId={`arena.${m.game.id}`} label="About this game" />
-      {engine === 'turns' && (
-        <div className="ar-format-note">
-          <span aria-hidden="true">♠</span> <b>Duplicate poker:</b> each deal is played twice with the cards swapped, so luck cancels out. Matches are won on total chips.
-        </div>
-      )}
-      {engine === 'debate' && (
-        <div className="ar-format-note">
-          <span aria-hidden="true">⚖</span> <b>Blind judging:</b> judges from other AI companies read the transcript as “Side A” and “Side B”, never a model name. Majority decides.
-        </div>
-      )}
       {lastLog && d.active && (
-        <div style={{ marginBottom: 14 }} className="no-broadcast">
+        <div className="no-broadcast">
           <Callout tone={lastLog.level === 'error' ? 'bad' : 'warn'}>{lastLog.message}</Callout>
         </div>
       )}
@@ -342,7 +332,7 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
           value={view}
           onChange={(v) => setQuery({ view: v })}
           options={[
-            { value: 'live', label: live.length ? `● Live${live.length > 1 ? ` (${live.length})` : ''}` : 'Live' },
+            { value: 'live', label: live.length ? `Live now${live.length > 1 ? ` (${live.length})` : ''}` : 'Live' },
             { value: 'bracket', label: m.settings.format === 'knockout' ? 'Bracket' : 'Standings' },
             { value: 'games', label: `Games (${d.state.gamesDone})` },
           ]}
@@ -365,9 +355,19 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
       </div>
 
       {view === 'live' && (justJudged ? <VerdictHold d={d} g={justJudged} /> : featured ? <LivePanel d={d} game={featured} match={featuredMatch} /> : <Between d={d} />)}
+      {view === 'bracket' && champ && (
+        <div className="card ar-winner">
+          <TrophySvg className="ar-cup lg" />
+          <ModelMonogram label={champ.label} color={champ.color} size="lg" />
+          <div>
+            <h2>{champ.label} wins</h2>
+            <p>{final ? `Beat ${ents.get(final.players[0] === champ.id ? (final.players[1] ?? '') : (final.players[0] ?? ''))?.label ?? 'its opponent'} ${finalScore} in the final` : champ.vendor}</p>
+          </div>
+        </div>
+      )}
       {view === 'bracket' && (
         <div className="card ar-bracket-card">
-          {m.settings.format === 'knockout' ? <Bracket d={d} liveKeys={liveKeys} /> : <RoundRobin d={d} />}
+          {m.settings.format === 'knockout' ? <Bracket d={d} liveKeys={liveKeys} champion={!champ} /> : <RoundRobin d={d} />}
           <div className="ar-legend muted">
             <span>
               <i className="win" /> win
@@ -381,7 +381,7 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
             <span>
               <i className="live" /> playing now
             </span>
-            <span>
+            <span className="ar-rule">
               {engine === 'turns'
                 ? `Each pairing plays the same deals twice with the cards swapped (${(Number(m.settings.game.hands) || 10) * 2} hands); the most chips wins${m.settings.format === 'knockout' ? '; level on chips: fewer illegal actions, then lower cost' : ''}.`
                 : engine === 'debate'
@@ -392,6 +392,23 @@ export default function ArenaTournamentPage({ id }: { id: string }) {
         </div>
       )}
       {view === 'games' && <GamesTable d={d} liveKeys={liveKeys} />}
+
+      <div className="ar-about">
+      <AboutTestPanel testId={`arena.${m.game.id}`} label="About this game" />
+        {engine === 'turns' && (
+          <div className="ar-format-note">
+            <span aria-hidden="true">♠</span> <b>Duplicate poker:</b> each deal is played twice with the cards swapped, so luck cancels out. Matches are won on total chips.
+          </div>
+        )}
+        {engine === 'debate' && (
+          <div className="ar-format-note">
+            <span aria-hidden="true">⚖</span> <b>Blind judging:</b> judges from other AI companies read the transcript as “Side A” and “Side B”, never a model name. Majority decides.
+          </div>
+        )}
+        <p className="ar-prov no-broadcast">
+          Started {fmtDateTime(m.createdAt)}. Fingerprint <HashTag value={m.fingerprint} label="Fingerprint" />
+        </p>
+      </div>
 
       <ConfirmDialog
         open={confirmCancel}

@@ -1,6 +1,5 @@
 /** Test Builder — author, validate and save a PromptTest. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { ApiError, api } from '../api.ts';
 import { useDebounced } from '../hooks.ts';
 import { Link, navigate, pathOf, useRoute } from '../router.tsx';
@@ -9,6 +8,7 @@ import { Callout, CopyButton, ErrorState, Field, LoadingPage, Modal, PageHead, S
 import { Icon } from '../components/icons.tsx';
 import { slugify } from '../format.ts';
 import type { ArtifactCheck, Constraint, Difficulty, JudgeLabel, PromptTest, PromptTestCase, ScorerSpec, ValidateResult } from '../types.ts';
+import { Options, StartBar, StartPanel, Step } from '../components/setup/SetupParts.tsx';
 import { CaseImageEditor, rebaseImages } from '../components/VisionBuilder.tsx';
 
 const FINAL_ANSWER = 'When you are finished, write your final answer on its own line, exactly in the form:\nFINAL ANSWER: <answer>';
@@ -602,21 +602,15 @@ function clean(t: PromptTest): PromptTest {
   return out as unknown as PromptTest;
 }
 
-function Section({ id, n, title, desc, children, tools }: { id: string; n: number; title: string; desc?: ReactNode; children: ReactNode; tools?: ReactNode }) {
-  return (
-    <section className="card" id={id}>
-      <div className="card-head">
-        <div className="t">
-          <h2>
-            {n} · {title}
-          </h2>
-          {desc && <div className="desc">{desc}</div>}
-        </div>
-        {tools && <div className="tools">{tools}</div>}
-      </div>
-      <div className="card-body">{children}</div>
-    </section>
-  );
+/** The checker's messages in plain words (anything it doesn't know is shown as written). */
+function plainError(e: string): string {
+  const c = /^cases\[(\d+)\]/.exec(e);
+  const q = c ? `Question ${Number(c[1]) + 1}` : '';
+  if (/^name: required/.test(e)) return 'Give it a name';
+  if (/^description: required/.test(e)) return 'Say what it measures';
+  if (c && /needs a prompt/.test(e)) return `Write question ${Number(c[1]) + 1}`;
+  if (c && /expected: required/.test(e)) return `Give ${q.toLowerCase()} its right answer`;
+  return e;
 }
 
 export default function TestBuilderPage({ editId }: { editId?: string }) {
@@ -631,6 +625,8 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
   const [validation, setValidation] = useState<ValidateResult | null>(null);
   const [validating, setValidating] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Check or Save has been pressed: from now on, empty fields are marked too. */
+  const [tried, setTried] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [importErr, setImportErr] = useState<string | null>(null);
@@ -730,15 +726,19 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
     set({ cases: cs });
   };
   const errors = validation?.errors ?? [];
-  const errFor = (prefix: string) => errors.filter((e) => e.startsWith(prefix));
+  // Nothing is red before you have had a chance to fill it in: empty fields only complain after Check or Save.
+  const unfilled = (e: string) => /required|needs a prompt/.test(e) || (e.startsWith('id:') && !draft.id);
+  const errFor = (prefix: string) => errors.filter((e) => e.startsWith(prefix) && !(e.startsWith('id:') && !draft.name) && (tried || !unfilled(e))).map(plainError);
+  const todo = errors.filter((e) => !(e.startsWith('id:') && !draft.name));
 
   const save = async () => {
+    setTried(true);
     setSaving(true);
     try {
       const v = await api.validateTest(definition);
       setValidation(v);
       if (!v.ok) {
-        toast.error(`${v.errors.length} problem${v.errors.length === 1 ? '' : 's'} to fix before saving.`, 'Validation failed');
+        toast.error('The list next to the Save button shows what is missing.', 'Not saved yet');
         return;
       }
       const saved = editId ? await api.updateTest(editId, definition) : await api.createTest(definition);
@@ -775,16 +775,18 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const saveBtn = (
+    <button className="btn primary lg block" onClick={save} disabled={saving}>
+      {saving ? 'Saving…' : editId ? 'Save changes' : 'Save test'}
+    </button>
+  );
+
   return (
-    <div className="page">
+    <div className="page tb">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Link to="/tests">Tests</Link> <Icon.ChevronRight style={{ width: 12, height: 12 }} /> {editId ? 'Edit' : from ? 'Duplicate' : 'New'}
-          </span>
-        }
-        title={editId ? `Edit ${draft.name || editId}` : 'Test Builder'}
-        sub="Author a prompt test: fixed prompts, a scorer, and cases with expected answers. Every model will receive these exact bytes."
+        eyebrow={<Link to="/tests">Test library</Link>}
+        title={editId ? `Edit ${draft.name || editId}` : from ? 'Duplicate a test' : 'New test'}
+        sub="Write your own questions. Every model gets them word for word."
         actions={
           <button className="btn" onClick={() => setImportOpen(true)}>
             <Icon.Upload /> Import JSON
@@ -792,10 +794,14 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
         }
       />
 
-      <div className="grid split-8-4 builder">
-        <div className="stack loose">
-          <Section id="sec-identity" n={1} title="Identity" desc="How the test appears in the library, on the leaderboard and on video.">
-            <div className="form-grid">
+      <div className="su-layout">
+        <div className="su-steps">
+          <div id="sec-identity">
+            <Step n={1} title="Name it">
+              <div className="tb-form">
+              <Field label="Name" htmlFor="tb-name" className="wide" error={errFor('name')[0]}>
+                <input id="tb-name" className="input" value={draft.name} placeholder="River Crossing, Remixed" onChange={(e) => set({ name: e.target.value })} />
+              </Field>
               <Field label="Category" htmlFor="tb-cat">
                 <select id="tb-cat" className="select" value={draft.category} onChange={(e) => set({ category: e.target.value })}>
                   {categories.map((c) => (
@@ -805,9 +811,15 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Name" htmlFor="tb-name" className="span-2" error={errFor('name')[0]}>
-                <input id="tb-name" className="input" value={draft.name} placeholder="River Crossing, Remixed" onChange={(e) => set({ name: e.target.value })} />
+              <Field label="Difficulty">
+                <Seg label="Difficulty" value={draft.difficulty} onChange={(v) => set({ difficulty: v as Difficulty })} options={(['easy', 'medium', 'hard', 'extreme'] as const).map((d) => ({ value: d, label: d }))} />
               </Field>
+              <Field label="What does it measure?" className="wide" error={errFor('description')[0]}  htmlFor="tb-desc">
+                <textarea id="tb-desc" className="textarea" rows={2} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
+              </Field>
+              </div>
+              <Options title="Id, version and labels" now={`${draft.id || 'id from the name'}, version ${draft.version}`} open={errFor('id').length > 0 || errFor('version').length > 0}>
+                <div className="tb-form">
               <Field
                 label={
                   <>
@@ -819,10 +831,10 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
                     )}
                   </>
                 }
-                hint={editId ? 'Ids can’t change after saving.' : '<category>.<slug> — auto-suggested from the name.'}
+                hint={editId ? 'Ids can’t change after saving.' : 'Suggested from the name.'}
                 error={errFor('id')[0]}
                 htmlFor="tb-id"
-                className="span-2"
+                
               >
                 <input
                   id="tb-id"
@@ -836,16 +848,10 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
                   }}
                 />
               </Field>
-              <Field label="Version" hint="Semver. Bump when content changes." error={errFor('version')[0]} htmlFor="tb-ver">
+              <Field label="Version" hint="Raise it when the content changes." error={errFor('version')[0]} htmlFor="tb-ver">
                 <input id="tb-ver" className="input mono" value={draft.version} onChange={(e) => set({ version: e.target.value })} />
               </Field>
-              <Field label="Difficulty" className="span-2">
-                <Seg label="Difficulty" value={draft.difficulty} onChange={(v) => set({ difficulty: v as Difficulty })} options={(['easy', 'medium', 'hard', 'extreme'] as const).map((d) => ({ value: d, label: d }))} />
-              </Field>
-              <Field label="Description" className="span-all" error={errFor('description')[0]} hint="What it measures and why it separates models." htmlFor="tb-desc">
-                <textarea id="tb-desc" className="textarea" rows={2} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
-              </Field>
-              <Field label="Hook" className="span-2" hint="One line for broadcast overlays." htmlFor="tb-hook">
+              <Field label="Hook" className="wide" hint="One line shown on video." htmlFor="tb-hook">
                 <input id="tb-hook" className="input" value={draft.hook ?? ''} placeholder="The goat eats the rope. Now what?" onChange={(e) => set({ hook: e.target.value })} />
               </Field>
               <Field label="Tags" hint="Comma-separated" htmlFor="tb-tags">
@@ -854,123 +860,68 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
               <Field label="Author" htmlFor="tb-author">
                 <input id="tb-author" className="input" value={draft.author ?? ''} onChange={(e) => set({ author: e.target.value })} />
               </Field>
-            </div>
-          </Section>
-
-          <Section id="sec-prompting" n={2} title="Prompting" desc="Shared by every case. The preamble is prepended (with a blank line) to each case prompt or first turn.">
-            <div className="form-grid">
-              <Field label="System prompt" className="span-all" htmlFor="tb-sys">
-                <textarea id="tb-sys" className="textarea mono" rows={3} value={draft.system ?? ''} placeholder="You are a careful puzzle solver." onChange={(e) => set({ system: e.target.value })} />
-              </Field>
-              <Field
-                label={
-                  <>
-                    Preamble
-                    {!draft.preamble?.includes('FINAL ANSWER') && (
-                      <button type="button" className="btn ghost xs" onClick={() => set({ preamble: draft.preamble ? `${draft.preamble}\n\n${FINAL_ANSWER}` : FINAL_ANSWER })}>
-                        + FINAL ANSWER instruction
-                      </button>
-                    )}
-                  </>
-                }
-                className="span-all"
-                hint="Extractive scorers (exact, number, choice, regex) read the FINAL ANSWER line."
-                htmlFor="tb-pre"
-              >
-                <textarea id="tb-pre" className="textarea mono" rows={3} value={draft.preamble ?? ''} onChange={(e) => set({ preamble: e.target.value })} />
-              </Field>
-              <Field label="Max output tokens" htmlFor="tb-max">
-                <input id="tb-max" className="input tnum" type="number" min={1} placeholder={String(meta?.settings.defaultMaxOutputTokens ?? 16000)} value={draft.maxOutputTokens ?? ''} onChange={(e) => set({ maxOutputTokens: e.target.value ? Number(e.target.value) : undefined })} />
-              </Field>
-              <Field label="Time limit per case (s)" htmlFor="tb-time">
-                <input id="tb-time" className="input tnum" type="number" min={1} placeholder={String(meta?.settings.defaultTimeLimitSec ?? 600)} value={draft.timeLimitSec ?? ''} onChange={(e) => set({ timeLimitSec: e.target.value ? Number(e.target.value) : undefined })} />
-              </Field>
-              <Field label="Estimate: input tokens / case" htmlFor="tb-ein">
-                <input
-                  id="tb-ein"
-                  className="input tnum"
-                  type="number"
-                  min={0}
-                  value={draft.estimate?.inputTokens ?? ''}
-                  onChange={(e) => set({ estimate: { inputTokens: Number(e.target.value) || 0, outputTokens: draft.estimate?.outputTokens ?? 0, calls: draft.estimate?.calls } })}
-                />
-              </Field>
-              <Field label="Estimate: output tokens / case" htmlFor="tb-eout">
-                <input
-                  id="tb-eout"
-                  className="input tnum"
-                  type="number"
-                  min={0}
-                  value={draft.estimate?.outputTokens ?? ''}
-                  onChange={(e) => set({ estimate: { inputTokens: draft.estimate?.inputTokens ?? 0, outputTokens: Number(e.target.value) || 0, calls: draft.estimate?.calls } })}
-                />
-              </Field>
-            </div>
-          </Section>
-
-          <Section id="sec-scorer" n={3} title="Scorer" desc="How each reply becomes a 0–1 score.">
-            <div className="scorer-grid" role="radiogroup" aria-label="Scorer type">
-              {SCORERS.map((o) => (
-                <button key={o.type} type="button" role="radio" aria-checked={draft.scorer.type === o.type} className={cx('scorer-opt', draft.scorer.type === o.type && 'on')} onClick={() => draft.scorer.type !== o.type && set({ scorer: defaultScorer(o.type) })}>
-                  <strong>{o.label}</strong>
-                  <span>{o.desc}</span>
-                </button>
-              ))}
-            </div>
-            <div className="scorer-config">
-              <ScorerConfig s={draft.scorer} onChange={(s) => set({ scorer: s })} />
-              {errFor('scorer').map((e) => (
-                <div key={e} className="err" style={{ color: 'var(--bad-text)', fontSize: '0.8rem' }}>
-                  {e}
                 </div>
-              ))}
-            </div>
-          </Section>
+              </Options>
+            </Step>
+          </div>
 
-          <Section
-            id="sec-cases"
-            n={4}
-            title={`Cases · ${draft.cases.length}`}
-            desc="Each case is one prompt (or a multi-turn conversation) with its expected answer."
-            tools={
-              <button type="button" className="btn sm" onClick={() => set({ cases: [...draft.cases, { id: `case-${draft.cases.length + 1}`, prompt: '' }] })}>
-                <Icon.Plus /> Add case
-              </button>
-            }
-          >
-            <div className="stack">
-              {draft.cases.map((c, i) => {
-                const multi = !!c.turns;
-                const caseErrs = errFor(`cases[${i}]`);
-                return (
-                  <div key={i} id={`case-${i}`} className={cx('case-edit', caseErrs.length > 0 && 'has-err')}>
-                    <div className="row wrap" style={{ gap: 8 }}>
-                      <span className="case-n">{i + 1}</span>
-                      <input className="input sm mono" style={{ width: 200 }} value={c.id} aria-label={`Case ${i + 1} id`} onChange={(e) => setCase(i, { id: e.target.value })} />
-                      <Seg
-                        small
-                        label="Case mode"
-                        value={multi ? 'multi' : 'single'}
-                        onChange={(v) => setCase(i, v === 'multi' ? { turns: [c.prompt ?? ''], prompt: undefined } : { prompt: c.turns?.[0] ?? '', turns: undefined })}
-                        options={[
-                          { value: 'single', label: 'Single prompt' },
-                          { value: 'multi', label: 'Multi-turn' },
-                        ]}
-                      />
-                      <span className="spacer" />
-                      <button type="button" className="btn ghost icon xs" aria-label="Move case up" disabled={i === 0} onClick={() => moveCase(i, -1)}>
-                        <Icon.ArrowUp />
-                      </button>
-                      <button type="button" className="btn ghost icon xs" aria-label="Move case down" disabled={i === draft.cases.length - 1} onClick={() => moveCase(i, 1)}>
-                        <Icon.ArrowDown />
-                      </button>
-                      <button type="button" className="btn ghost icon xs" aria-label="Duplicate case" onClick={() => set({ cases: [...draft.cases.slice(0, i + 1), { ...structuredClone(c), id: `${c.id}-copy` }, ...draft.cases.slice(i + 1)] })}>
-                        <Icon.Copy />
-                      </button>
-                      <button type="button" className="btn ghost icon xs" aria-label="Remove case" disabled={draft.cases.length === 1} onClick={() => set({ cases: draft.cases.filter((_, j) => j !== i) })}>
-                        <Icon.Trash />
-                      </button>
-                    </div>
+          <div id="sec-scorer">
+            <Step n={2} title="How is it marked?">
+              <div className="tb-scorers" role="radiogroup" aria-label="Scorer type">
+                {SCORERS.map((o) => (
+                  <button key={o.type} type="button" role="radio" aria-checked={draft.scorer.type === o.type} className={cx('su-pick', draft.scorer.type === o.type && 'on')} onClick={() => draft.scorer.type !== o.type && set({ scorer: defaultScorer(o.type) })}>
+                    <span className="su-pick-t">
+                      <strong>{o.label}</strong>
+                      <span>{o.desc}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="tb-config">
+                <ScorerConfig s={draft.scorer} onChange={(s) => set({ scorer: s })} />
+                {errFor('scorer').map((e) => (
+                  <div key={e} className="tb-err">
+                    {e}
+                  </div>
+                ))}
+              </div>
+            </Step>
+          </div>
+
+          <div id="sec-cases">
+            <Step n={3} title="Write the questions" note={<span className="tnum">{draft.cases.length}</span>}>
+              <div className="tb-cases">
+                {draft.cases.map((c, i) => {
+                  const multi = !!c.turns;
+                  const caseErrs = errFor(`cases[${i}]`);
+                  return (
+                    <div key={i} id={`case-${i}`} className="card tb-case">
+                      <div className="tb-case-h">
+                        <h3>Question {i + 1}</h3>
+                        <Seg
+                          small
+                          label="Question type"
+                          value={multi ? 'multi' : 'single'}
+                          onChange={(v) => setCase(i, v === 'multi' ? { turns: [c.prompt ?? ''], prompt: undefined } : { prompt: c.turns?.[0] ?? '', turns: undefined })}
+                          options={[
+                            { value: 'single', label: 'One message' },
+                            { value: 'multi', label: 'Conversation' },
+                          ]}
+                        />
+                        <span className="spacer" />
+                        <button type="button" className="btn ghost icon" aria-label="Move question up" title="Move up" disabled={i === 0} onClick={() => moveCase(i, -1)}>
+                          <Icon.ArrowUp />
+                        </button>
+                        <button type="button" className="btn ghost icon" aria-label="Move question down" title="Move down" disabled={i === draft.cases.length - 1} onClick={() => moveCase(i, 1)}>
+                          <Icon.ArrowDown />
+                        </button>
+                        <button type="button" className="btn ghost icon" aria-label="Duplicate question" title="Duplicate" onClick={() => set({ cases: [...draft.cases.slice(0, i + 1), { ...structuredClone(c), id: `${c.id}-copy` }, ...draft.cases.slice(i + 1)] })}>
+                          <Icon.Copy />
+                        </button>
+                        <button type="button" className="btn ghost icon" aria-label="Remove question" title="Remove" disabled={draft.cases.length === 1} onClick={() => set({ cases: draft.cases.filter((_, j) => j !== i) })}>
+                          <Icon.Trash />
+                        </button>
+                      </div>
                     {multi ? (
                       <div className="stack tight">
                         {(c.turns ?? []).map((t, k) => (
@@ -988,123 +939,182 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
                           <button type="button" className="btn xs" onClick={() => setCase(i, { turns: [...(c.turns ?? []), ''] })}>
                             <Icon.Plus /> Add turn
                           </button>
-                          <span className="muted" style={{ fontSize: '0.78rem', marginLeft: 10 }}>
+                          <span className="muted" style={{ fontSize: 'var(--fs-small)', marginLeft: 10 }}>
                             The model’s replies are kept between turns; the final reply is scored.
                           </span>
                         </div>
                       </div>
                     ) : (
-                      <textarea className="textarea" rows={4} value={c.prompt ?? ''} placeholder="The user message for this case…" aria-label={`Case ${i + 1} prompt`} onChange={(e) => setCase(i, { prompt: e.target.value })} />
+                      <textarea className="textarea" rows={4} value={c.prompt ?? ''} placeholder="What the model is asked…" aria-label={`Case ${i + 1} prompt`} onChange={(e) => setCase(i, { prompt: e.target.value })} />
                     )}
-                    <CaseImageEditor testId={draft.id} images={c.images} turns={c.turns?.length ?? 1} onChange={(images) => setCase(i, { images })} />
-                    <ExpectedEditor scorer={c.scorer ?? draft.scorer} value={c.expected} onChange={(v) => setCase(i, { expected: v })} />
-                    <div className="form-grid">
-                      <Field label="Weight">
-                        <input className="input sm tnum" type="number" min={0} step={0.5} value={c.weight ?? 1} onChange={(e) => setCase(i, { weight: Number(e.target.value) })} />
-                      </Field>
-                      <Field label="Auditor notes" hint="How the answer was derived. Never sent to the model." className="span-2">
-                        <input className="input sm" value={c.notes ?? ''} onChange={(e) => setCase(i, { notes: e.target.value })} />
-                      </Field>
+                      <ExpectedEditor scorer={c.scorer ?? draft.scorer} value={c.expected} onChange={(v) => setCase(i, { expected: v })} />
+                      <CaseImageEditor testId={draft.id} images={c.images} turns={c.turns?.length ?? 1} onChange={(images) => setCase(i, { images })} />
+                      <Options title="Id, weight and notes" now={`${c.id}, counts ${c.weight ?? 1}×`}>
+                        <div className="tb-form">
+                          <Field label="Id">
+                            <input className="input mono" value={c.id} aria-label={`Question ${i + 1} id`} onChange={(e) => setCase(i, { id: e.target.value })} />
+                          </Field>
+                          <Field label="Weight">
+                            <input className="input tnum" type="number" min={0} step={0.5} value={c.weight ?? 1} onChange={(e) => setCase(i, { weight: Number(e.target.value) })} />
+                          </Field>
+                          <Field label="Auditor notes" hint="How the answer was worked out. Never sent to the model." className="wide">
+                            <input className="input" value={c.notes ?? ''} onChange={(e) => setCase(i, { notes: e.target.value })} />
+                          </Field>
+                        </div>
+                      </Options>
+                      {c.scorer && <div className="su-say">This question has its own marking ({c.scorer.type}). Edit it in the JSON import.</div>}
+                      {caseErrs.map((e) => (
+                        <div key={e} className="tb-err">
+                          {e}
+                        </div>
+                      ))}
                     </div>
-                    {c.scorer && <div className="muted" style={{ fontSize: '0.78rem' }}>This case overrides the scorer ({c.scorer.type}) — edit it in the JSON import.</div>}
-                    {caseErrs.map((e) => (
-                      <div key={e} style={{ color: 'var(--bad-text)', fontSize: '0.8rem' }}>
-                        {e}
-                      </div>
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
-          </Section>
+                  );
+                })}
+                <div>
+                  <button type="button" className="btn" onClick={() => set({ cases: [...draft.cases, { id: `case-${draft.cases.length + 1}`, prompt: '' }] })}>
+                    <Icon.Plus /> Add a question
+                  </button>
+                </div>
+              </div>
+            </Step>
+          </div>
+
+          <div id="sec-prompting">
+            <Options title="Instructions and limits" now="what every question starts with, reply length, time">
+              <div className="tb-form">
+              <Field label="System prompt" className="wide" htmlFor="tb-sys">
+                <textarea id="tb-sys" className="textarea mono" rows={3} value={draft.system ?? ''} placeholder="You are a careful puzzle solver." onChange={(e) => set({ system: e.target.value })} />
+              </Field>
+              <Field
+                label={
+                  <>
+                    Said before every question
+                    {!draft.preamble?.includes('FINAL ANSWER') && (
+                      <button type="button" className="btn ghost xs" onClick={() => set({ preamble: draft.preamble ? `${draft.preamble}\n\n${FINAL_ANSWER}` : FINAL_ANSWER })}>
+                        Add the FINAL ANSWER line
+                      </button>
+                    )}
+                  </>
+                }
+                className="wide"
+                hint="Put before every question. Exact, Number, Choice and Regex marking read the FINAL ANSWER line."
+                htmlFor="tb-pre"
+              >
+                <textarea id="tb-pre" className="textarea mono" rows={3} value={draft.preamble ?? ''} onChange={(e) => set({ preamble: e.target.value })} />
+              </Field>
+              <Field label="Longest reply (tokens)" htmlFor="tb-max">
+                <input id="tb-max" className="input tnum" type="number" min={1} placeholder={String(meta?.settings.defaultMaxOutputTokens ?? 16000)} value={draft.maxOutputTokens ?? ''} onChange={(e) => set({ maxOutputTokens: e.target.value ? Number(e.target.value) : undefined })} />
+              </Field>
+              <Field label="Time limit (seconds)" htmlFor="tb-time">
+                <input id="tb-time" className="input tnum" type="number" min={1} placeholder={String(meta?.settings.defaultTimeLimitSec ?? 600)} value={draft.timeLimitSec ?? ''} onChange={(e) => set({ timeLimitSec: e.target.value ? Number(e.target.value) : undefined })} />
+              </Field>
+              <Field label="Estimate: tokens in" htmlFor="tb-ein">
+                <input
+                  id="tb-ein"
+                  className="input tnum"
+                  type="number"
+                  min={0}
+                  value={draft.estimate?.inputTokens ?? ''}
+                  onChange={(e) => set({ estimate: { inputTokens: Number(e.target.value) || 0, outputTokens: draft.estimate?.outputTokens ?? 0, calls: draft.estimate?.calls } })}
+                />
+              </Field>
+              <Field label="Estimate: tokens out" htmlFor="tb-eout">
+                <input
+                  id="tb-eout"
+                  className="input tnum"
+                  type="number"
+                  min={0}
+                  value={draft.estimate?.outputTokens ?? ''}
+                  onChange={(e) => set({ estimate: { inputTokens: draft.estimate?.inputTokens ?? 0, outputTokens: Number(e.target.value) || 0, calls: draft.estimate?.calls } })}
+                />
+              </Field>
+              </div>
+            </Options>
+          </div>
         </div>
 
-        <div className="sticky-col stack">
-          <Callout tone="info" icon={<Icon.Fingerprint />}>
-            <strong>Changing a test changes its hash.</strong> Results recorded with the old hash stop counting toward the leaderboard. That’s intentional: every published score is reproducible with the exact test it was produced
-            with.
+        <div className="su-side">
+          <StartPanel n={4} title={validation?.ok ? 'Ready to save' : 'Save it'} busy={validating} start={saveBtn}>
+            {validation?.ok ? (
+              <p className="su-say">
+                <Icon.Check style={{ width: 14, height: 14, display: 'inline', verticalAlign: '-2px' }} /> Everything checks out.
+              </p>
+            ) : todo.length > 0 ? (
+              <ul className={cx('tb-todo', tried && 'tried')} aria-label="Still to do">
+                {todo.map((e) => (
+                  <li key={e}>
+                    <button type="button" onClick={() => scrollTo(e)}>
+                      {plainError(e)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="su-say">Checked as you type.</p>
+            )}
             {originalHash.current && validation?.hash && validation.hash !== originalHash.current && (
-              <div style={{ marginTop: 6 }}>
-                Hash will change: <span className="hash">{originalHash.current.slice(0, 8)}</span> → <span className="hash">{validation.hash.slice(0, 8)}</span>
+              <div className="su-warn">
+                <Icon.Alert />
+                <span>
+                  This changes the test, so its old results stop counting. Fingerprint <span className="hash">{originalHash.current.slice(0, 8)}</span> becomes <span className="hash">{validation.hash.slice(0, 8)}</span>.
+                </span>
               </div>
             )}
-          </Callout>
-          <section className="card">
-            <div className="card-head">
-              <div className="t">
-                <h2>Validate &amp; save</h2>
-                <div className="desc">{validating ? 'Checking…' : validation ? (validation.ok ? 'Looks good.' : `${validation.errors.length} problem${validation.errors.length === 1 ? '' : 's'}`) : 'Validates as you type.'}</div>
-              </div>
-              {validating && <span className="spinner" />}
-            </div>
-            <div className="card-body stack">
-              {validation?.ok && (
-                <div className="row" style={{ gap: 8 }}>
-                  <span className="badge good">
-                    <Icon.Check /> valid
+            <div className="su-lines">
+              <details>
+                <summary>
+                  What saving does
+                  <Icon.ChevronDown />
+                </summary>
+                <div className="in">
+                  <span className="su-say">
+                    Saves to <span className="mono">tests/custom/{draft.id || '<id>'}.json</span>
+                    {editId ? '. The version goes up by itself if the content changed' : ''}.
                   </span>
-                  {validation.hash && (
-                    <>
-                      <span className="muted" style={{ fontSize: '0.8rem' }}>
-                        hash
-                      </span>
-                      <span className="hash">{validation.hash.slice(0, 12)}</span>
-                    </>
+                  <span className="su-say">Every test has a fingerprint. Change the test and results recorded with the old one stop counting, so every published score can be reproduced.</span>
+                  {validation?.hash && (
+                    <span className="su-say">
+                      Fingerprint <span className="hash">{validation.hash.slice(0, 12)}</span>
+                    </span>
                   )}
                 </div>
-              )}
-              {errors.length > 0 && (
-                <ul className="error-list">
-                  {errors.map((e) => (
-                    <li key={e}>
-                      <button type="button" onClick={() => scrollTo(e)}>
-                        <Icon.Alert /> {e}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="row">
-                <button
-                  className="btn"
-                  onClick={async () => {
-                    setValidating(true);
-                    try {
-                      setValidation(await api.validateTest(definition));
-                    } catch (e) {
-                      toast.error(e);
-                    } finally {
-                      setValidating(false);
-                    }
-                  }}
-                >
-                  <Icon.Check /> Validate
-                </button>
-                <button className="btn primary grow" onClick={save} disabled={saving}>
-                  {saving ? 'Saving…' : editId ? 'Save changes' : 'Save test'}
-                </button>
-              </div>
-              <span className="muted" style={{ fontSize: '0.78rem' }}>
-                Saves to <span className="mono">tests/custom/{draft.id || '<id>'}.json</span>
-                {editId ? ' · the version auto-bumps if content changed' : ''}
-              </span>
+              </details>
+              <details>
+                <summary>
+                  JSON
+                  <Icon.ChevronDown />
+                </summary>
+                <div className="in">
+                  <div className="code-wrap">
+                    <pre className="code json-preview">{json}</pre>
+                    <div className="copy">
+                      <CopyButton text={json} iconOnly label="Copy JSON" />
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
-          </section>
-          <section className="card">
-            <div className="card-head">
-              <div className="t">
-                <h2>JSON preview</h2>
-              </div>
-              <div className="tools">
-                <CopyButton text={json} iconOnly label="Copy JSON" />
-              </div>
-            </div>
-            <div className="card-body">
-              <pre className="code json-preview">{json}</pre>
-            </div>
-          </section>
+            <button
+              className="btn"
+              onClick={async () => {
+                setTried(true);
+                setValidating(true);
+                try {
+                  setValidation(await api.validateTest(definition));
+                } catch (e) {
+                  toast.error(e);
+                } finally {
+                  setValidating(false);
+                }
+              }}
+            >
+              <Icon.Check /> Check it
+            </button>
+          </StartPanel>
         </div>
       </div>
+      <StartBar price={validation?.ok ? 'Ready to save' : `${todo.length} left to do`} start={<div className="su-bar-btn">{saveBtn}</div>} />
 
       <Modal
         open={importOpen}
