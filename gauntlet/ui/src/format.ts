@@ -112,7 +112,9 @@ export function fmtRate(tokPerSec: number | null | undefined): string {
 export function fmtPricePerM(usd: number | null | undefined): string {
   if (!isNum(usd)) return DASH;
   if (usd === 0) return '$0';
-  return `$${usd < 1 ? usd.toFixed(3).replace(/0+$/, '').replace(/\.$/, '') : usd.toFixed(2).replace(/\.00$/, '')}`;
+  if (usd >= 1) return `$${usd.toFixed(2).replace(/\.00$/, '')}`;
+  // Two decimals like any price, a third only when it matters ($0.075).
+  return `$${usd.toFixed(3).replace(/0$/, '')}`;
 }
 
 export function fmtBytes(n: number | null | undefined): string {

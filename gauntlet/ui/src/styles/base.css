@@ -457,11 +457,11 @@ hr {
     transform: translateX(-102%);
     transition: transform var(--t-med) var(--ease-out);
     background: var(--surface-1);
-    box-shadow: var(--shadow-2);
     z-index: 60;
   }
   .app.nav-open .sidebar {
     transform: none;
+    box-shadow: var(--shadow-2);
   }
   .app.nav-open .scrim {
     display: block;

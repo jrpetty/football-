@@ -41,6 +41,10 @@
   --r-spy: #475569;
   --r-alternator: #db2777;
 }
+.insp-detail .vz {
+  padding: 0;
+  border: 0;
+}
 .vz-slide {
   font-size: 21px;
   height: 100%;
@@ -68,19 +72,15 @@
   padding: 0.55em 0.8em;
   border-radius: var(--r-md);
   background: var(--surface-2);
-  border-left: 0.3em solid var(--text-3);
 }
 .vz-head.t-good {
-  border-left-color: var(--vz-good);
-  background: color-mix(in srgb, var(--good) 9%, var(--surface-2));
+  background: color-mix(in srgb, var(--good) 15%, var(--surface-2));
 }
 .vz-head.t-bad {
-  border-left-color: var(--vz-bad);
-  background: color-mix(in srgb, var(--bad) 9%, var(--surface-2));
+  background: color-mix(in srgb, var(--bad) 15%, var(--surface-2));
 }
 .vz-head.t-half {
-  border-left-color: var(--vz-half);
-  background: color-mix(in srgb, var(--warn) 8%, var(--surface-2));
+  background: color-mix(in srgb, var(--warn) 15%, var(--surface-2));
 }
 .vz-head-t {
   flex: 1;
@@ -98,6 +98,7 @@
   -webkit-box-orient: vertical;
 }
 .vz-headline {
+  font-family: var(--font-display);
   margin: 0.05em 0 0;
   font-size: 1.4em;
   line-height: 1.2;
@@ -113,6 +114,8 @@
   flex: none;
 }
 .vz-big b {
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
   font-size: 2.3em;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1083,7 +1086,6 @@
 .vz-lamp.on {
   background: #fde047;
   border-color: #eab308;
-  box-shadow: 0 0 1.2em rgba(253, 224, 71, 0.55);
 }
 .vz-lamp.pressed {
   outline: 3px solid var(--accent);
@@ -1194,7 +1196,6 @@
   inset: 0.25em;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0.6em var(--accent);
 }
 /* traffic */
 .vz-traffic {

@@ -88,10 +88,10 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: SimpleIcon.Home, match: (p) => p === '/' },
-  { to: '/run/new', label: 'New Run', icon: Icon.Rocket, cta: true, match: (p) => p === '/run/new' },
+  { to: '/run/new', label: 'Run a test', icon: Icon.Rocket, cta: true, match: (p) => p === '/run/new' },
   { to: '/leaderboard', label: 'Leaderboard', icon: Icon.Trophy, match: (p) => p === '/leaderboard' },
-  { to: '/runs', label: 'Runs', icon: Icon.History, match: (p) => p.startsWith('/runs') },
-  { to: '/arena', label: 'Arena', icon: ArenaIcon, match: (p) => p.startsWith('/arena') },
+  { to: '/runs', label: 'Past runs', icon: Icon.History, match: (p) => p.startsWith('/runs') },
+  { to: '/arena', label: 'Tournaments', icon: ArenaIcon, match: (p) => p.startsWith('/arena') },
   { to: '/versus', label: 'Head to Head', icon: VersusIcon, match: (p) => p.startsWith('/versus') },
   { to: '/best', label: 'Best on each test', icon: Icon.Layers, match: (p) => p.startsWith('/best') },
   { to: '/business', label: 'Business home', icon: AreaIcon.Business, match: (p) => p === '/business' },
@@ -105,12 +105,12 @@ const NAV: NavItem[] = [
   { to: '/gallery', label: 'The Gallery', icon: Icon.Image, match: (p) => p.startsWith('/gallery') },
   { to: '/inbox', label: 'Manual Inbox', icon: Icon.Inbox, badge: 'manual', match: (p) => p.startsWith('/inbox') },
   { to: '/grading', label: 'Grading Station', icon: Icon.Target, match: (p) => p.startsWith('/grading') },
-  { to: '/review', label: 'Blind Review', icon: Icon.Eye, match: (p) => p.startsWith('/review') },
-  { to: '/tests', label: 'Tests', icon: Icon.Flask, section: 'Lab', match: (p) => p.startsWith('/tests') },
-  { to: '/grade', label: 'Grader', icon: Icon.Target, match: (p) => p.startsWith('/grade') },
-  { to: '/keys', label: 'API Keys', icon: Icon.Key, match: (p) => p.startsWith('/keys') },
+  { to: '/review', label: 'Blind review', icon: Icon.Eye, match: (p) => p.startsWith('/review') },
+  { to: '/tests', label: 'Test library', icon: Icon.Flask, section: 'Lab', match: (p) => p.startsWith('/tests') },
+  { to: '/grade', label: 'Grade one answer', icon: Icon.Target, match: (p) => p.startsWith('/grade') },
+  { to: '/keys', label: 'API keys', icon: Icon.Key, match: (p) => p.startsWith('/keys') },
   { to: '/models', label: 'Models', icon: Icon.Cpu, match: (p) => p.startsWith('/models') },
-  { to: '/costs', label: 'Cost Planner', icon: Icon.Dollar, match: (p) => p.startsWith('/costs') },
+  { to: '/costs', label: 'Cost planner', icon: Icon.Dollar, match: (p) => p.startsWith('/costs') },
   { to: '/budget', label: 'Budget', icon: BudgetIcon, match: (p) => p.startsWith('/budget') },
   { to: '/newmodel', label: 'New Model Day', icon: Icon.Sparkles, section: 'Channel', match: (p) => p.startsWith('/newmodel') },
   { to: '/history', label: 'History', icon: Icon.Chart, match: (p) => p.startsWith('/history') },
@@ -161,21 +161,21 @@ function resolve(parts: string[], query?: URLSearchParams): Resolved {
   if (!a || a === 'leaderboard') return { el: <LeaderboardPage />, crumb: 'Leaderboard' };
   if (a === 'run' && b === 'new') return { el: <NewRunPage />, crumb: 'Run a test' };
   if (a === 'runs') {
-    if (!b) return { el: <RunsPage />, crumb: 'Runs' };
+    if (!b) return { el: <RunsPage />, crumb: 'Past runs' };
     if (c === 'live') return { el: <LiveArenaPage key={b} runId={b} />, crumb: 'Live Arena' };
     if (c === 'watch') return { el: <WatchPage key={b} runId={b} />, crumb: 'Watch it think' };
     if (c === 'jam') return { el: <GameJamPage key={b} runId={b} />, crumb: 'The Game Jam' };
-    return { el: <RunDetailPage key={b} runId={b} />, crumb: 'Run detail' };
+    return { el: <RunDetailPage key={b} runId={b} />, crumb: 'Results' };
   }
   if (a === 'tests') {
-    if (!b) return { el: <TestsPage />, crumb: 'Test Library' };
+    if (!b) return { el: <TestsPage />, crumb: 'Test library' };
     if (b === 'new') return { el: <TestBuilderPage key="new" />, crumb: 'Test Builder' };
     if (c === 'edit') return { el: <TestBuilderPage key={`edit-${b}`} editId={b} />, crumb: 'Edit test' };
     return { el: <TestDetailPage key={b} testId={b} />, crumb: 'Test detail' };
   }
   if (a === 'models') return { el: <ModelsPage />, crumb: 'Models' };
-  if (a === 'keys') return { el: <KeysPage />, crumb: 'API Keys' };
-  if (a === 'review') return { el: <ReviewPage />, crumb: 'Blind Review' };
+  if (a === 'keys') return { el: <KeysPage />, crumb: 'API keys' };
+  if (a === 'review') return { el: <ReviewPage />, crumb: 'Blind review' };
   if (a === 'grading') return { el: <GradingStationPage />, crumb: 'Grading Station' };
   if (a === 'howto') return { el: <HowToPage />, crumb: 'How to use Gauntlet' };
   if (a === 'methodology') return { el: <MethodologyPage />, crumb: 'How scoring works' };
@@ -185,9 +185,9 @@ function resolve(parts: string[], query?: URLSearchParams): Resolved {
     return { el: <GalleryPage key={b ?? 'all'} runId={b} />, crumb: 'The Gallery' };
   }
   if (a === 'inbox') return { el: <InboxPage />, crumb: 'Manual Inbox' };
-  if (a === 'grade') return { el: <GradePage />, crumb: 'Grader' };
-  if (a === 'costs') return { el: <CostsPage />, crumb: 'Cost Planner' };
-  if (a === 'budget') return { el: <BudgetPage />, crumb: 'My budget' };
+  if (a === 'grade') return { el: <GradePage />, crumb: 'Grade one answer' };
+  if (a === 'costs') return { el: <CostsPage />, crumb: 'Cost planner' };
+  if (a === 'budget') return { el: <BudgetPage />, crumb: 'Budget' };
   if (a === 'publish') return { el: <PublishPage />, crumb: 'Publish' };
   if (a === 'newmodel') return { el: <NewModelPage />, crumb: 'New Model Day' };
   if (a === 'history') return { el: <HistoryPage />, crumb: 'Model history' };
@@ -196,7 +196,7 @@ function resolve(parts: string[], query?: URLSearchParams): Resolved {
   if (a === 'studio') return { el: <StudioPage key={b ?? 'pick'} runId={b} />, crumb: 'Studio' };
   if (a === 'overlay') return { el: <OverlayPage key={b ?? 'latest'} runId={b ?? 'latest'} />, crumb: 'Overlay', bare: true };
   if (a === 'arena') {
-    if (!b) return { el: <ArenaPage />, crumb: 'The Arena' };
+    if (!b) return { el: <ArenaPage />, crumb: 'Tournaments' };
     if (b === 'new') return { el: <ArenaNewPage />, crumb: 'New tournament' };
     if (c === 'game' && parts[3]) return { el: <ArenaGamePage key={`${b}/${parts[3]}`} id={b} gameKey={parts[3]} />, crumb: 'Arena game' };
     if (c === 'card') return { el: <ArenaCardPage key={b} id={b} />, crumb: 'Match cards', bare: true };

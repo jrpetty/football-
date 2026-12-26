@@ -180,7 +180,7 @@ function First() {
           Choose <b>Quick Check</b>. It has five short questions and costs about 2p.
         </li>
         <li>Tick two or three models.</li>
-        <li>Look at the price, then press Start.</li>
+        <li>Look at the price, then press <b>Start run</b>.</li>
         <li>Watch the answers arrive. When it finishes, open the results.</li>
       </ol>
       <p>
@@ -454,10 +454,10 @@ function NoKey() {
           In <Link to="/run/new?copy=1">Run a test</Link>, choose copy &amp; paste, tick the chatbots and start.
         </li>
         <li>
-          Open <Link to="/inbox">Copy &amp; paste</Link>. Press Copy on the first question.
+          Open <Link to="/inbox">Copy &amp; paste</Link>. Press <b>Copy question</b>.
         </li>
         <li>Paste it into a new chat, with web search turned off.</li>
-        <li>Copy the whole reply, paste it back into Gauntlet and send it. It is marked straight away.</li>
+        <li>Copy the whole reply, paste it back into Gauntlet and press <b>Submit reply</b>. It is marked straight away.</li>
       </ol>
       <p>Use a new chat for every question and don’t change the wording. Otherwise it isn’t a fair test.</p>
     </>

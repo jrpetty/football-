@@ -90,6 +90,7 @@ a.nav-mode-btn[aria-current='page'] {
 
 /* ───────── Section tabs (in the top bar) ───────── */
 .section-tabs {
+  position: relative;
   align-self: stretch;
   display: flex;
   gap: 2px;

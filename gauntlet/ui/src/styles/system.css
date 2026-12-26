@@ -393,10 +393,12 @@ table {
     align-items: center;
   }
   .seg button {
-    min-height: 38px;
+    min-height: 44px;
   }
-  .seg {
-    padding: 3px;
+  .page-head .eyebrow a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
   .nav a {
     min-height: 44px;

@@ -137,7 +137,7 @@ export const GLOSSARY: GlossaryTerm[] = [
         <rect x="8" y="40" width="10" height="30" rx="2" fill={S4} />
         <rect x="22" y="30" width="10" height="40" rx="2" fill={S4} />
         <rect x="36" y="46" width="10" height="24" rx="2" fill={S4} />
-        <path d="M52 50h6" stroke={T3} strokeWidth="3" strokeLinecap="round" />
+        <path d="M50 50h7m-3-3 3 3-3 3" fill="none" stroke={T3} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         <rect x="62" y="36" width="12" height="34" rx="2" fill={A} />
         <path d="M13 38l14-10 14 16" fill="none" stroke={T3} strokeWidth="1.5" strokeDasharray="3 3" />
       </Art>

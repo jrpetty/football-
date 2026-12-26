@@ -627,9 +627,7 @@ button.cs-ball:focus-visible {
   padding: 4px 9px 4px 8px;
   border-radius: 8px;
   border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--c, var(--text-3));
   background: color-mix(in srgb, var(--surface-1) 90%, transparent);
-  box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.5);
   font-size: var(--fs-small);
   line-height: 1.2;
   color: var(--text-2);
@@ -666,16 +664,12 @@ button.cs-ball:focus-visible {
   font-size: var(--fs-body);
   border-color: color-mix(in srgb, var(--c) 55%, transparent);
 }
-.cs-group.base .cs-tag {
-  border-left-color: var(--text-3);
-}
 .cs-group.base .cs-tag-h {
   font-weight: 600;
   color: var(--text-2);
 }
 .cs-tag.ghost {
   padding: 1px 7px;
-  border-left-width: 1px;
   border-style: dashed;
   font-size: 10px;
   font-weight: 700;
@@ -1913,10 +1907,8 @@ html[data-broadcast='on'] .dl-chip {
 }
 .lh-calnote {
   margin: var(--s-2) 0 0;
-  padding-left: 10px;
-  border-left: 3px solid var(--area-accent, var(--accent));
   font-size: var(--fs-small);
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text-1);
   max-width: var(--measure);
 }

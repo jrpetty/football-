@@ -37,10 +37,10 @@ export function RaceTrack({ lanes, compact, title = 'The race', fmtCost, finishe
         <span className="race-t">{title}</span>
         <span className="race-key">
           <span>
-            <i className="rk-dot" /> position = share of cases finished
+            <i className="rk-dot" /> how far through the questions it is
           </span>
           <span>
-            <i className="rk-chip" /> mean score so far
+            <i className="rk-chip" /> average score so far
           </span>
           <span>
             <i className="rk-lead" /> leader
