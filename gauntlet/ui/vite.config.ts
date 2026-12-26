@@ -40,6 +40,17 @@ const apiProxy = {
   },
 };
 
+/**
+ * The hosted demo is uploaded file by file to one address: fixed names mean an update replaces files instead of
+ * piling up, and small pieces are merged so there are fewer of them. The app itself keeps hashed names.
+ */
+const demoOutput = {
+  entryFileNames: 'assets/[name].js',
+  chunkFileNames: 'assets/[name].js',
+  assetFileNames: 'assets/[name][extname]',
+  experimentalMinChunkSize: 40_000,
+};
+
 export default defineConfig({
   root: uiRoot,
   base: './',
@@ -60,5 +71,6 @@ export default defineConfig({
     sourcemap: false,
     target: 'es2022',
     chunkSizeWarningLimit: 900,
+    ...(process.env.VITE_DEMO === '1' ? { rollupOptions: { output: demoOutput } } : {}),
   },
 });
