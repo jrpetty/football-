@@ -122,7 +122,7 @@ export function Radar({ categories, series }: { categories: CategoryInfo[]; seri
                   <title>{c.name}</title>
                   {label}
                 </text>
-                <circle cx={cx + cos * R} cy={cy + sin * R} r={3 * s} fill={c.color} />
+                <circle cx={cx + cos * R} cy={cy + sin * R} r={3 * s} fill="var(--axis)" />
               </g>
             );
           })}

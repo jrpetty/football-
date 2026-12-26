@@ -130,38 +130,6 @@ html[data-broadcast='on'] .score-hint {
   color: var(--band-poor-ink);
 }
 
-/* ───────── "Score out of 100" strip ───────── */
-.score-scale {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: 0.86rem;
-}
-.score-scale .ss-k {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--accent);
-}
-.score-scale .ss-t b {
-  color: var(--text-1);
-}
-.score-scale .band-legend {
-  margin-left: auto;
-}
-html[data-broadcast='on'] .score-scale {
-  font-size: 0.95rem;
-  padding: 10px 18px;
-}
-html[data-broadcast='on'] .score-scale .ss-k {
-  font-size: 0.8rem;
-}
-
 /* ───────── Model badge ───────── */
 .model-badge {
   display: inline-flex;
@@ -431,9 +399,6 @@ html[data-broadcast='on'] .guide-card h3 {
 }
 
 /* ───────── Leaderboard ───────── */
-.lb-scale {
-  margin: 0 16px 12px;
-}
 .podium-medal {
   display: flex;
   align-items: center;

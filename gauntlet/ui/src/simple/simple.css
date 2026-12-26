@@ -338,372 +338,315 @@
   flex: none;
 }
 
-/* ───────── Home ───────── */
-.home-page {
-  max-width: 1280px;
-  gap: 34px;
-}
-.home-hero {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 18px;
-  padding-top: 6px;
-}
-.home-hero .hh-text {
-  display: grid;
-  gap: 8px;
-}
-.home-hero h1 {
-  font-size: 2.3rem;
-  letter-spacing: -0.03em;
-}
-.home-hero .sub {
-  color: var(--text-2);
-  font-size: 1.1rem;
-  max-width: 64ch;
-}
-.home-h2 {
-  font-size: 1.15rem;
-  margin-bottom: 14px;
+@media (max-width: 760px) {
+  .setup-prompt.compact {
+    flex-wrap: wrap;
+  }
 }
 
-/* Getting started */
-.home-checklist {
-  padding: 24px 26px;
-  display: grid;
-  gap: 20px;
+/* ───────── Home ───────── */
+.home-page {
+  max-width: 1180px;
+  gap: var(--s-6);
 }
-.homestart-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+.home-head {
+  padding-top: var(--s-3);
 }
-.homestart-head h2 {
-  font-size: 1.3rem;
-  margin-bottom: 4px;
+.home-head h1 {
+  font-size: clamp(2.2rem, 1.4rem + 2.6vw, 3.5rem);
+  font-stretch: 94%;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
 }
-.homestart-progress {
-  display: grid;
-  gap: 6px;
-  min-width: 180px;
-  font-weight: 650;
-  color: var(--text-2);
-  font-size: 0.9rem;
-  text-align: right;
+.home-head .sub {
+  font-size: 1.15rem;
 }
-.homestart-next {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 22px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--accent-line);
-  background: var(--accent-soft);
-}
-.homestart-num {
-  width: 52px;
-  height: 52px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
-  font-size: 1.4rem;
-  font-stretch: var(--num-stretch);
-  font-family: var(--font-display);
-}
-.homestart-next-text {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-.homestart-next-text .eyebrow {
-  color: var(--accent);
-}
-.homestart-next-text h3 {
-  font-size: 1.35rem;
-}
-.homestart-next-text p {
-  color: var(--text-2);
-  font-size: 1rem;
-  max-width: 62ch;
-}
-.homestart-cta {
-  flex: none;
-}
-.homestart-steps {
+
+/* The scoreboard */
+.standings ol {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
 }
-.homestart-steps li {
+.standings li {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  row-gap: 2px;
+  grid-template-columns: 2rem auto minmax(9rem, 14rem) minmax(0, 1fr) 6.2rem;
   align-items: center;
-  padding: 12px 14px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  gap: var(--s-4);
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
 }
-.homestart-mark {
-  grid-row: span 2;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
-  color: var(--text-2);
-  font-weight: 750;
-  font-size: 0.88rem;
+.standings .st-rank,
+.standings .st-score {
+  font-family: var(--font-display);
+  font-stretch: 80%;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
-.homestart-mark svg {
-  width: 16px;
-  height: 16px;
-}
-.homestart-steps li.done .homestart-mark {
-  background: var(--good);
-  border-color: var(--good);
-  color: #fff;
-}
-.homestart-steps li.current {
-  border-color: var(--accent-line);
-}
-.homestart-steps li.current .homestart-mark {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.homestart-title {
-  font-weight: 650;
-  color: var(--text-1);
-  font-size: 0.95rem;
-}
-.homestart-steps li.done .homestart-title {
-  color: var(--text-2);
-}
-.homestart-state,
-.homestart-link {
-  font-size: 0.85rem;
-}
-.homestart-state {
-  color: var(--good-text);
-  font-weight: 600;
-}
-.homestart-state.now {
-  color: var(--accent);
-}
-.homestart-link {
+.standings .st-rank {
+  font-size: 1.5rem;
   color: var(--text-3);
 }
-.homestart-foot {
-  display: flex;
-  justify-content: flex-end;
+.standings .st-score {
+  font-size: 2.3rem;
+  letter-spacing: -0.01em;
+  text-align: right;
 }
-
-/* What do you want to do? */
-.home-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.home-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--border);
-  background: var(--surface-1);
-  box-shadow: var(--shadow-1);
-  color: var(--text-1);
-  transition:
-    border-color var(--t-fast),
-    transform var(--t-fast),
-    background var(--t-fast);
-}
-.home-card:hover {
-  text-decoration: none;
-  border-color: var(--accent-line);
-  background: var(--surface-2);
-  transform: translateY(-1px);
-}
-.home-card .hc-art {
-  --tint: var(--accent);
-  width: 56px;
-  height: 56px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--tint) 14%, transparent);
-  color: var(--tint);
-}
-.home-card .hc-art svg {
-  width: 28px;
-  height: 28px;
-}
-/* A few gentle tints so the cards are easy to tell apart, all from the token palette. */
-.home-card.c2 .hc-art {
-  --tint: var(--accent-2);
-}
-.home-card.c3 .hc-art {
-  --tint: var(--seq-6);
-}
-.home-card.c4 .hc-art {
-  --tint: var(--gold-deep);
-}
-.home-card.c5 .hc-art {
-  --tint: var(--serious);
-}
-.home-card.c6 .hc-art {
-  --tint: var(--good);
-}
-.home-card .hc-text {
-  flex: 1;
+.standings .st-name {
   min-width: 0;
   display: grid;
-  gap: 4px;
+  line-height: 1.25;
 }
-.home-card .hc-text strong {
-  font-size: 1.08rem;
+.standings .st-name b {
+  font-weight: 600;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
 }
-.home-card .hc-text span {
-  color: var(--text-2);
-  font-size: 0.92rem;
-  line-height: 1.45;
-}
-.home-card .hc-go {
-  width: 18px;
-  height: 18px;
-  flex: none;
+.standings .st-name small {
   color: var(--text-3);
+}
+.standings .st-track {
+  position: relative;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--surface-1);
+}
+.standings .st-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--v);
+  border-radius: 4px;
+  background: var(--c);
+  transform-origin: left;
+  animation: grow-x 700ms var(--ease-out) both;
+}
+.standings .st-track em {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  background: var(--text-1);
+}
+.standings li:first-child .st-track {
+  height: 44px;
+}
+.standings li:first-child .st-score {
+  font-size: 3.5rem;
+}
+.standings li:first-child .st-rank {
+  font-size: 2.2rem;
+  color: var(--text-1);
+}
+.standings li:first-child .st-name b {
+  font-size: 1.25rem;
+}
+.standings .st-key {
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: var(--fs-small);
 }
 
-/* At a glance */
-.home-glance {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.glance {
-  padding: 18px 20px;
-  display: grid;
-  gap: 10px;
-  align-content: start;
-}
-.gl-head {
+.home-next {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 10px 10px 10px var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  color: var(--text-2);
+}
+.home-next b {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* At a glance: three plain columns */
+.home-facts {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: var(--s-6);
+}
+.hf {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-1);
+}
+.hf:hover {
+  text-decoration: none;
+}
+.hf:hover .hf-v {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.hf-k {
   color: var(--text-3);
-  font-size: 0.85rem;
-  font-weight: 650;
+  font-size: var(--fs-small);
 }
-.gl-icon svg {
-  width: 18px;
-  height: 18px;
-}
-.gl-value {
-  font-size: 1.6rem;
-  font-stretch: var(--num-stretch);
+.hf-v {
   font-family: var(--font-display);
-  font-weight: 750;
-  letter-spacing: -0.02em;
+  font-stretch: var(--num-stretch);
+  font-weight: 700;
+  font-size: 1.6rem;
   line-height: 1.2;
   min-width: 0;
 }
-.gl-name {
+.hf-name {
   display: block;
-  font-size: 1.15rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.gl-body {
+.hf-s {
   display: grid;
   gap: 8px;
-  color: var(--text-2);
-  font-size: 0.92rem;
+  color: var(--text-3);
+  font-size: var(--fs-small);
 }
-.gl-link {
-  display: inline-flex;
+.hf-run {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 650;
-  font-size: 0.92rem;
-  justify-self: start;
-}
-.gl-link svg {
-  width: 15px;
-  height: 15px;
-}
-.glance.live {
-  border-color: color-mix(in srgb, var(--live) 40%, transparent);
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-/* ───────── Narrow screens ───────── */
-@media (max-width: 1200px) {
-  .home-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .homestart-steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* Things to do */
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--s-6);
+  border-top: 1px solid var(--border);
+}
+.home-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-1);
+}
+.home-actions a:hover {
+  text-decoration: none;
+}
+.home-actions a:hover svg {
+  transform: translateX(3px);
+  color: var(--text-1);
+}
+.home-actions span {
+  display: grid;
+  gap: 2px;
+}
+.home-actions b {
+  font-weight: 600;
+}
+.home-actions small {
+  color: var(--text-3);
+}
+.home-actions svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--t-fast);
+}
+
+/* Set-up steps (before the first results) */
+.home-start ol {
+  list-style: none;
+  margin: 0;
+  padding: var(--s-2) var(--s-5);
+}
+.home-start li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-4) 0;
+}
+.home-start li + li {
+  border-top: 1px solid var(--border);
+}
+.home-start .hs-mark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.home-start .hs-mark svg {
+  width: 18px;
+  height: 18px;
+}
+.home-start .now .hs-mark {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.home-start .done h3 {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.home-start .done .hs-mark {
+  color: var(--good-text);
+}
+.home-start p {
+  margin-top: 4px;
+  color: var(--text-2);
+  max-width: 60ch;
+}
+
+html[data-broadcast='on'] .standings li {
+  padding: 0.7vw 0;
 }
 @media (max-width: 760px) {
-  .home-cards,
-  .home-glance,
-  .homestart-steps {
+  .standings li,
+  .standings li:first-child {
+    grid-template-columns: 1.4rem auto minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+  .standings .st-track {
+    order: 5;
+    grid-column: 1 / -1;
+    height: 12px;
+  }
+  .standings li:first-child .st-track {
+    height: 20px;
+  }
+  .standings li:first-child .st-score {
+    font-size: 2.8rem;
+  }
+  .home-facts {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--border);
   }
-  .home-hero h1 {
-    font-size: 1.8rem;
+  .hf {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
   }
-  .homestart-next {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 18px;
+  .home-actions {
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 0;
+    margin-top: calc(-1 * var(--s-6));
   }
-  .homestart-cta {
-    width: 100%;
-    justify-content: center;
+  .home-start ol {
+    padding: 0 var(--s-4);
   }
-  .home-checklist {
-    padding: 18px;
+  .home-start li {
+    grid-template-columns: 36px minmax(0, 1fr);
   }
-  .homestart-progress {
-    text-align: left;
-    width: 100%;
-  }
-  .page-guide {
-    flex-wrap: wrap;
-  }
-  .page-guide .pg-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-  .setup-prompt.compact {
-    flex-wrap: wrap;
-  }
-  .help-fab span {
-    display: none;
-  }
-  .help-fab {
-    width: 48px;
-    padding: 0;
-    justify-content: center;
+  .home-start li > .btn {
+    grid-column: 2;
+    justify-self: start;
   }
 }

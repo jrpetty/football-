@@ -3,11 +3,12 @@ import { api, exportUrl } from '../api.ts';
 import { useAsync, useInterval } from '../hooks.ts';
 import { Link, navigate, pathOf } from '../router.tsx';
 import { useToast, useViewerCaption } from '../context.tsx';
-import { Jargon } from '../components/clarity/Jargon.tsx';
-import { ConfirmDialog, Empty, ErrorState, HashTag, ModelChip, PageHead, Progress, RunStatusBadge, SkeletonRows, cx } from '../components/ui.tsx';
+import { MoreMenu } from '../components/Menu.tsx';
+import { ModelStack } from '../components/viz/ModelBadge.tsx';
+import { ConfirmDialog, Empty, ErrorState, PageHead, Progress, RunStatusBadge, SkeletonRows, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { ResumeDialog } from '../components/ResumeDialog.tsx';
-import { fmtCost, fmtDateTime, fmtInt, fmtRelative } from '../format.ts';
+import { fmtCost, fmtDateTime, fmtInt, fmtRelative, pluralize } from '../format.ts';
 import type { RunListItem, RunStatus } from '../types.ts';
 
 const RESUMABLE: RunStatus[] = ['interrupted', 'cancelled', 'failed'];
@@ -42,15 +43,9 @@ export default function RunsPage() {
     );
   }, [runs.data, filter, q]);
 
-  const totals = useMemo(() => {
-    const all = runs.data ?? [];
-    return {
-      count: all.length,
-      spend: all.reduce((s, r) => s + (r.costUsd ?? 0), 0),
-      jobs: all.reduce((s, r) => s + (r.completedJobs ?? 0), 0),
-      active: all.filter((r) => r.status === 'running' || r.status === 'queued').length,
-    };
-  }, [runs.data]);
+  const spent = (runs.data ?? []).reduce((sum, r) => sum + (r.costUsd ?? 0), 0);
+  // Only offer the statuses some run actually has.
+  const filters = FILTERS.filter((f) => f.id === 'all' || (runs.data ?? []).some((r) => r.status === f.id));
 
   const remove = async () => {
     if (!confirm) return;
@@ -70,55 +65,34 @@ export default function RunsPage() {
   return (
     <div className="page">
       <PageHead
-        title="Runs"
-        sub="Every run is stored with its manifest: exact test hashes, model configs, pricing snapshot and harness version."
+        title="Past runs"
+        sub={runs.data?.length ? `${pluralize(runs.data.length, 'run')}, ${fmtCost(spent)} spent in total.` : 'Every test you run is saved here.'}
         actions={
-          <>
-            <button className="btn" onClick={runs.reload} aria-label="Refresh runs">
-              <Icon.Refresh /> Refresh
-            </button>
-            <Link to="/run/new" className="btn primary">
-              <Icon.Rocket /> New run
-            </Link>
-          </>
+          <Link to="/run/new" className="btn primary">
+            <Icon.Plus /> New run
+          </Link>
         }
       />
 
-      {runs.data && runs.data.length > 0 && (
-        <div className="stats">
-          <div className="stat">
-            <span className="k">Runs</span>
-            <span className="v">{fmtInt(totals.count)}</span>
-            <span className="s">{totals.active ? `${totals.active} in progress` : 'none in progress'}</span>
-          </div>
-          <div className="stat">
-            <span className="k">Cases scored</span>
-            <span className="v">{fmtInt(totals.jobs)}</span>
-            <span className="s">across all runs</span>
-          </div>
-          <div className="stat">
-            <span className="k">Total spend</span>
-            <span className="v">{fmtCost(totals.spend)}</span>
-            <span className="s">contestant calls</span>
+      {(runs.data ?? []).length > 0 && (
+        <div className="runs-bar no-broadcast">
+          {filters.length > 2 && (
+            <div className="seg" role="group" aria-label="Filter by status">
+              {filters.map((f) => (
+                <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="search">
+            <Icon.Search />
+            <input className="input" placeholder="Search runs or models" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search runs" />
           </div>
         </div>
       )}
 
       <section className="card">
-        <div className="lb-toolbar">
-          <div className="seg" role="group" aria-label="Filter by status">
-            {FILTERS.map((f) => (
-              <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <span className="spacer" />
-          <div className="search" style={{ width: 260 }}>
-            <Icon.Search />
-            <input className="input sm" placeholder="Search runs or models…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search runs" />
-          </div>
-        </div>
         {runs.loading && !runs.data ? (
           <div className="card-body">
             <SkeletonRows rows={6} h={46} />
@@ -133,7 +107,7 @@ export default function RunsPage() {
             title="No runs yet"
             actions={
               <Link to="/run/new?suite=quick-check&models=cheap" className="btn primary">
-                <Icon.Rocket /> Run your first test
+                Run your first test
               </Link>
             }
           >
@@ -141,105 +115,14 @@ export default function RunsPage() {
           </Empty>
         ) : list.length === 0 ? (
           <Empty icon={<Icon.Filter />} title="No runs match">
-            Try a different status filter or search term.
+            Try a different status or search.
           </Empty>
         ) : (
-          <div className="table-wrap">
-            <table className="table runs-table">
-              <thead>
-                <tr>
-                  <th>Status</th>
-                  <th>Run</th>
-                  <th>Models</th>
-                  <th className="num">Tests</th>
-                  <th style={{ minWidth: 170 }}>Progress</th>
-                  <th className="num">Cost</th>
-                  <th>Created</th>
-                  <th className="num">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((r) => {
-                  const live = r.status === 'running' || r.status === 'queued';
-                  const frac = r.totalJobs ? r.completedJobs / r.totalJobs : 0;
-                  return (
-                    <tr key={r.id}>
-                      <td>
-                        <RunStatusBadge status={r.status} />
-                      </td>
-                      <td style={{ minWidth: 240 }}>
-                        <Link to={pathOf('runs', r.id)} className="run-name">
-                          {r.name || r.id}
-                        </Link>
-                        <div className="row" style={{ gap: 6, marginTop: 3 }}>
-                          {r.suiteId && <span className="badge outline" data-dev>suite: {r.suiteId}</span>}
-                          <span data-dev>
-                            <HashTag value={r.fingerprint} label="Fingerprint" n={8} />
-                          </span>
-                        </div>
-                      </td>
-                      <td style={{ maxWidth: 320 }}>
-                        <div className="chip-list">
-                          {r.contestants.slice(0, 4).map((c) => (
-                            <ModelChip key={c.id} label={c.label} color={c.color} pill />
-                          ))}
-                          {r.contestants.length > 4 && (
-                            <span className="chip pill" title={r.contestants.slice(4).map((c) => c.label).join(', ')}>
-                              +{r.contestants.length - 4}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="num">{fmtInt(r.testCount)}</td>
-                      <td>
-                        <div className="stack tight">
-                          <Progress value={frac} striped={live} color={r.status === 'failed' ? 'var(--bad)' : r.status === 'interrupted' ? 'var(--warn)' : undefined} label={`${r.completedJobs} of ${r.totalJobs} jobs`} />
-                          <span className="muted tnum" style={{ fontSize: '0.78rem' }}>
-                            {fmtInt(r.completedJobs)} / {fmtInt(r.totalJobs)} <Jargon dev="jobs" plain="answers" /> · {Math.round(frac * 100)}%
-                          </span>
-                        </div>
-                      </td>
-                      <td className="num">{fmtCost(r.costUsd)}</td>
-                      <td className="nowrap" title={fmtDateTime(r.createdAt)}>
-                        {fmtRelative(r.createdAt)}
-                      </td>
-                      <td className="num">
-                        <div className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>
-                          {live && (
-                            <Link to={pathOf('runs', r.id, 'live')} className="btn xs live">
-                              <Icon.Broadcast /> Live
-                            </Link>
-                          )}
-                          {RESUMABLE.includes(r.status) && (
-                            <button className="btn xs" onClick={() => setResuming(r)} disabled={busy === r.id} title="Re-run only missing or errored jobs (optionally with a new spending cap)">
-                              <Icon.Refresh /> Resume
-                            </button>
-                          )}
-                          {r.completedJobs > 0 && (
-                            <Link to={pathOf('present', r.id)} className="btn xs" title="Episode presenter: full-screen slides for recording" aria-label={`Present ${r.name}`}>
-                              <Icon.Present /> Present
-                            </Link>
-                          )}
-                          <Link to={pathOf('runs', r.id)} className="btn xs">
-                            Open
-                          </Link>
-                          <a className="btn xs ghost" data-dev href={exportUrl(r.id, 'csv')} download={`${r.id}.csv`} aria-label={`Export ${r.name} as CSV`} title="Export CSV">
-                            CSV
-                          </a>
-                          <a className="btn xs ghost" data-dev href={exportUrl(r.id, 'json')} download={`${r.id}.json`} aria-label={`Export ${r.name} as JSON`} title="Export JSON">
-                            JSON
-                          </a>
-                          <button className={cx('btn xs ghost icon')} data-dev aria-label={`Delete ${r.name}`} title="Delete run" onClick={() => setConfirm(r)} disabled={live}>
-                            <Icon.Trash />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="run-list">
+            {list.map((r) => (
+              <RunRow key={r.id} r={r} busy={busy === r.id} onResume={() => setResuming(r)} onDelete={() => setConfirm(r)} />
+            ))}
+          </ul>
         )}
       </section>
 
@@ -275,5 +158,60 @@ export default function RunsPage() {
         }
       />
     </div>
+  );
+}
+
+/** One run: its name, who took part, what it cost, and the one thing you are most likely to do next. */
+function RunRow({ r, busy, onResume, onDelete }: { r: RunListItem; busy: boolean; onResume: () => void; onDelete: () => void }) {
+  const live = r.status === 'running' || r.status === 'queued';
+  const finished = r.status === 'completed';
+  const frac = r.totalJobs ? r.completedJobs / r.totalJobs : 0;
+  return (
+    <li className={cx('run-row', live && 'live')}>
+      <div className="rl-main">
+        <Link to={pathOf('runs', r.id)} className="rl-name">
+          {r.name || r.id}
+        </Link>
+        <span className="rl-sub">
+          {!finished && <RunStatusBadge status={r.status} />}
+          <span title={fmtDateTime(r.createdAt)}>{fmtRelative(r.createdAt)}</span>
+          <span>{pluralize(r.testCount, 'test')}</span>
+          <span className="tnum">{finished ? `${fmtInt(r.completedJobs)} answers` : `${fmtInt(r.completedJobs)} of ${fmtInt(r.totalJobs)} answers`}</span>
+        </span>
+        {!finished && (
+          <Progress value={frac} striped={live} color={r.status === 'failed' ? 'var(--bad)' : r.status === 'interrupted' ? 'var(--warn)' : undefined} label={`${r.completedJobs} of ${r.totalJobs} answers`} />
+        )}
+      </div>
+      <ModelStack models={r.contestants} />
+      <span className="rl-cost tnum">{fmtCost(r.costUsd)}</span>
+      <div className="rl-actions">
+        {live ? (
+          <Link to={pathOf('runs', r.id, 'live')} className="btn sm live">
+            <Icon.Broadcast /> Watch live
+          </Link>
+        ) : RESUMABLE.includes(r.status) ? (
+          <button className="btn sm" onClick={onResume} disabled={busy} title="Finish the questions that are missing or went wrong">
+            <Icon.Refresh /> Resume
+          </button>
+        ) : (
+          <Link to={pathOf('present', r.id)} className="btn sm rl-present" title="Full-screen slides for recording" aria-label={`Present ${r.name}`}>
+            <Icon.Present /> Present
+          </Link>
+        )}
+        <MoreMenu label={`More actions for ${r.name}`}>
+          <Link to={pathOf('runs', r.id)}>Open results</Link>
+          {r.completedJobs > 0 && <Link to={pathOf('present', r.id)}>Present as slides</Link>}
+          <a href={exportUrl(r.id, 'csv')} download={`${r.id}.csv`}>
+            Download spreadsheet (CSV)
+          </a>
+          <a href={exportUrl(r.id, 'json')} download={`${r.id}.json`}>
+            Download data (JSON)
+          </a>
+          <button type="button" className="danger" onClick={onDelete} disabled={live}>
+            Delete run
+          </button>
+        </MoreMenu>
+      </div>
+    </li>
   );
 }

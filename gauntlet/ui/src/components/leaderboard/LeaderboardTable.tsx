@@ -3,11 +3,13 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import type { CSSProperties } from 'react';
 import type { CategoryInfo, Leaderboard, LeaderboardRow } from '../../types.ts';
 import { fmtCost, fmtIndex, fmtMs, fmtPct, fmtRate, fmtScore100 } from '../../format.ts';
+import { Icon } from '../icons.tsx';
 import { MedalsInline, ModelCell, SortHeader, cx } from '../ui.tsx';
 import { errorRate, isBaseline, olympicCompare, shortCat } from './util.ts';
-import { ScoreHint, ScoreScale } from '../clarity/Jargon.tsx';
+import { ScoreHint } from '../clarity/Jargon.tsx';
 import { copiedByHandText } from '../../../../src/manual-models/identity.ts';
 import { useScoreName } from './scoreName.tsx';
+import { inkOn } from '../clarity/plain.ts';
 import { RungMeter } from '../viz/DifficultyLadder.tsx';
 import { ladderSpecOf } from '../../ladders.ts';
 
@@ -52,7 +54,7 @@ function sortValue(row: LeaderboardRow, key: SortKey): number | string | null {
 }
 
 /** Column groups folded away first when the table would not fit its width (until the viewer turns them on). */
-const FOLD_ORDER: Group[] = ['reliability', 'speed'];
+const FOLD_ORDER: Group[] = ['reliability', 'speed', 'economics'];
 
 const DEFAULT_DIR: Record<string, 1 | -1> = { rank: 1, label: 1, cost: 1, cpp: 1, latency: 1, ttft: 1, reliability: 1 };
 
@@ -79,10 +81,15 @@ function IndexCell({ row, maxCi }: { row: LeaderboardRow; maxCi: number }) {
   );
 }
 
-function heatStyle(score: number | null | undefined, cat: CategoryInfo): CSSProperties | undefined {
+/**
+ * Category cells are ink, stronger for a higher score. The category's best score wears its model's own colour,
+ * so reading down a column shows who owns it and reading across a row shows where a model is strong.
+ */
+function heatStyle(score: number | null | undefined, winner: string | null): CSSProperties | undefined {
   if (typeof score !== 'number' || !Number.isFinite(score)) return undefined;
-  const pct = Math.round(5 + Math.max(0, Math.min(1, score)) * 40);
-  return { background: `color-mix(in srgb, ${cat.color} ${pct}%, transparent)` };
+  if (winner) return { background: winner, color: inkOn(winner) };
+  const pct = (Math.max(0, Math.min(1, score)) ** 1.6 * 17 + 1).toFixed(1);
+  return { background: `color-mix(in srgb, var(--text-1) ${pct}%, transparent)` };
 }
 
 /** "4.2" for a mean over several ladders, "5" for one. */
@@ -195,7 +202,7 @@ const Row = memo(function Row({
                 <button
                   type="button"
                   className={cx('heat', 'why-cell', isBest && 'best')}
-                  style={heatStyle(v, c)}
+                  style={heatStyle(v, isBest ? row.color : null)}
                   aria-label={`Why did ${row.label} score ${fmtScore100(v)} in ${c.name}?`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -205,7 +212,7 @@ const Row = memo(function Row({
                   {fmtScore100(v)}
                 </button>
               ) : (
-                <span className={cx('heat', isBest && 'best')} style={heatStyle(v, c)}>
+                <span className={cx('heat', isBest && 'best')} style={heatStyle(v, isBest ? row.color : null)}>
                   {fmtScore100(v)}
                 </span>
               )}
@@ -280,7 +287,7 @@ export function LeaderboardTable({
   const [folded, setFolded] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const autoHidden = new Set<Group>(chosen ? [] : FOLD_ORDER.slice(0, folded));
-  const show: Record<Group, boolean> = chosen ?? { categories: true, economics: true, speed: !autoHidden.has('speed'), reliability: !autoHidden.has('reliability') };
+  const show: Record<Group, boolean> = chosen ?? { categories: true, economics: !autoHidden.has('economics'), speed: !autoHidden.has('speed'), reliability: !autoHidden.has('reliability') };
   const toggle = (g: Group) => setChosen({ ...show, [g]: !show[g] });
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -355,29 +362,10 @@ export function LeaderboardTable({
   );
 
   if (!lb.rows?.length) return null;
+  const baselineIndex = lb.rows.find(isBaseline)?.index;
 
   return (
     <div className={cx('lb-table', compact && 'compact')}>
-      <div className="lb-toolbar no-broadcast">
-        <span className="eyebrow">Columns</span>
-        <div className="chip-list">
-          {GROUPS.map((g) => (
-            <button key={g.id} type="button" className={cx('toggle-chip', show[g.id] && 'on')} aria-pressed={show[g.id]} onClick={() => toggle(g.id)}>
-              {g.label}
-            </button>
-          ))}
-        </div>
-        {autoHidden.size > 0 && (
-          <span className="lb-folded" role="note">
-            {GROUPS.filter((g) => autoHidden.has(g.id)).map((g) => g.label).join(' and ')} folded away to fit · turn {autoHidden.size === 1 ? 'it' : 'them'} on to see more
-          </span>
-        )}
-        <span className="spacer" />
-        <span className="muted" style={{ fontSize: '0.8rem' }}>
-          Category cells: average test score out of 100 · <span className="best-key">outlined</span> = category leader{onExplain ? ' · click any score to see why' : ''}
-        </span>
-      </div>
-      <ScoreScale className="lb-scale" what="full marks on every test in every category" baseline={lb.rows.find(isBaseline)?.index} />
       <div className="table-wrap scroll-shadow" ref={wrapRef}>
         <table className="table lb">
           <thead>
@@ -396,29 +384,27 @@ export function LeaderboardTable({
               {show.categories &&
                 cats.map((c) => (
                   <th key={c.id} className="c-heat num" title={`${c.name} (weight ${lb.categoryWeights?.[c.id] ?? c.weight})`}>
-                    <span className="cat-head" style={{ ['--cat' as string]: c.color }}>
-                      {S(`cat:${c.id}`, shortCat(c.id, c.name), `${c.name} — sort`)}
-                    </span>
+                    {S(`cat:${c.id}`, shortCat(c.id, c.name), `${c.name} — sort`)}
                   </th>
                 ))}
               <th className="c-medals">{S('medals', 'Medals', 'Per-test gold / silver / bronze, sorted Olympic-style')}</th>
               {show.economics && (
                 <>
                   <th className="num">{S('cost', 'Cost', 'Total contestant spend (judge cost excluded)')}</th>
-                  <th className="num g-cpp">{S('cpp', '$/pt', `USD per ${scoreName} point (lower is better)`)}</th>
+                  <th className="num g-cpp">{S('cpp', 'Cost per point', `What each ${scoreName} point cost (lower is better)`)}</th>
                 </>
               )}
               {show.speed && (
                 <>
-                  <th className="num g-speed">{S('latency', 'Latency', 'Median wall time per case')}</th>
-                  <th className="num g-speed">{S('ttft', 'TTFT', 'Median time to first token')}</th>
-                  <th className="num g-speed">{S('tps', 'Tok/s', 'Output tokens per second')}</th>
+                  <th className="num g-speed">{S('latency', 'Time each', 'Typical (median) time to answer one question')}</th>
+                  <th className="num g-speed">{S('ttft', 'First word', 'Typical (median) time before the first word appears')}</th>
+                  <th className="num g-speed">{S('tps', 'Tokens/sec', 'How fast the answer is written, in tokens (roughly words) per second')}</th>
                 </>
               )}
               {show.reliability && (
                 <>
                   <th className="num g-rel">{S('coverage', 'Coverage', 'Share of suite tests with at least one scored result')}</th>
-                  <th className="num g-rel">{S('reliability', 'Err/Ref', 'Error + refusal rate (lower is better)')}</th>
+                  <th className="num g-rel">{S('reliability', 'Errors', 'Errors and refusals (lower is better)')}</th>
                 </>
               )}
             </tr>
@@ -429,6 +415,27 @@ export function LeaderboardTable({
             ))}
           </tbody>
         </table>
+      </div>
+      <div className="lb-key no-broadcast">
+        <p>
+          Out of 100{typeof baselineIndex === 'number' && <> (pure guessing gets {fmtIndex(baselineIndex)})</>}.
+          {show.categories && cats.length > 1 && ' Colour marks the best in each column.'}
+          {onExplain && ' Click a score to see why.'}
+        </p>
+        <div className="lb-cols" role="group" aria-label="Columns to show">
+          {GROUPS.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              className={cx('toggle-chip', show[g.id] && 'on')}
+              aria-pressed={show[g.id]}
+              title={autoHidden.has(g.id) ? 'Hidden to fit your screen. Click to show it (the table will scroll sideways).' : undefined}
+              onClick={() => toggle(g.id)}
+            >
+              {show[g.id] ? <Icon.Check /> : <Icon.Plus />} {g.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

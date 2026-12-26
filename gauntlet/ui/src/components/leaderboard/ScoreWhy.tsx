@@ -186,6 +186,7 @@ function TestRow({ t, color, scope, contestantId, open, onToggle }: { t: TestLin
 
 function CategoryBlock({
   c,
+  color,
   open,
   onToggle,
   baselineRow,
@@ -195,6 +196,8 @@ function CategoryBlock({
   onToggleTest,
 }: {
   c: CategoryLine;
+  /** The chosen model's colour: every bar here is that model's score. */
+  color: string;
   open: boolean;
   onToggle: () => void;
   baselineRow: boolean;
@@ -207,10 +210,9 @@ function CategoryBlock({
   return (
     <div ref={ref} className={cx('why-cat', open && 'open')} style={{ ['--cat' as string]: c.color } as CSSProperties} data-cat={c.id}>
       <button type="button" className="why-cat-head" aria-expanded={open} onClick={onToggle}>
-        <span className="cat-dot" style={{ background: c.color }} aria-hidden="true" />
         <span className="why-cat-name">{c.name}</span>
         <span className="why-cat-score tnum">{c.score === null ? '—' : one(c.score)}</span>
-        <Bar score={c.score} color={c.color} baseline={baselineRow ? null : c.baseline} />
+        <Bar score={c.score} color={color} baseline={baselineRow ? null : c.baseline} />
         <Icon.ChevronDown width={16} height={16} className="why-chev" />
       </button>
       {open && (
@@ -230,7 +232,7 @@ function CategoryBlock({
           )}
           <ol className="why-tests">
             {c.tests.map((t) => (
-              <TestRow key={t.id} t={t} color={c.color} scope={scope} contestantId={contestantId} open={openTests.has(t.id)} onToggle={() => onToggleTest(t.id)} />
+              <TestRow key={t.id} t={t} color={color} scope={scope} contestantId={contestantId} open={openTests.has(t.id)} onToggle={() => onToggleTest(t.id)} />
             ))}
           </ol>
         </div>
@@ -322,10 +324,7 @@ export function ScoreWhyPanel({ lb, focus }: { lb: Leaderboard; focus: ScoreFocu
       <header className="why-top">
         <div>
           <h3 id="why-title">Why these scores?</h3>
-          <p className="muted">
-            Pick a model, open a category, then open a test to see every question: what the model answered, the mark it got and why. Each answer opens in full. Tip: click any
-            score in the table above to jump straight here.
-          </p>
+          <p className="muted">Open a category, then a test, to read every question, the model’s answer and the mark it got.</p>
         </div>
       </header>
       <ol className="why-ladder" aria-label="How a score is built">
@@ -400,8 +399,8 @@ export function ScoreWhyPanel({ lb, focus }: { lb: Leaderboard; focus: ScoreFocu
           </div>
           {ex.isBaseline && <BaselineExplainer score={ex.index} defaultOpen />}
           <div className="why-cats-head">
-            <span className="eyebrow">Category by category</span>
-            <span className="muted">Each score is the average of that category’s tests. The dashed line on each bar is what random guessing scored.</span>
+            <h4>Category by category</h4>
+            <span className="muted">The mark on each bar is what random guessing scored.</span>
             <span className="spacer" />
             <button type="button" className="btn ghost sm" onClick={() => setOpen(allOpen ? new Set() : new Set(ex.categories.map((c) => c.id)))}>
               {allOpen ? 'Close all' : 'Open all'}
@@ -412,6 +411,7 @@ export function ScoreWhyPanel({ lb, focus }: { lb: Leaderboard; focus: ScoreFocu
               <CategoryBlock
                 key={c.id}
                 c={c}
+                color={row.color}
                 open={open.has(c.id)}
                 onToggle={() => toggle(c.id)}
                 baselineRow={ex.isBaseline}

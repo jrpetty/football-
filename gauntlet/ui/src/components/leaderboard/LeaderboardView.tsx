@@ -1,11 +1,12 @@
 /** Full leaderboard composition, shared by the Leaderboard page and Run detail. */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Leaderboard } from '../../types.ts';
-import { fmtCost, fmtDateTime, fmtIndex, fmtInt } from '../../format.ts';
+import { fmtCost, fmtDateTime, fmtInt } from '../../format.ts';
 import { Callout, HashTag } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
 import { LeaderboardTable } from './LeaderboardTable.tsx';
-import { CategoryPanel, MedalTable, Podium, ScatterPanel, SpeedPanel } from './Panels.tsx';
+import { CategoryPanel, MedalTable, ScatterPanel, SpeedPanel } from './Panels.tsx';
+import { Standings } from './Standings.tsx';
 import { isBaseline } from './util.ts';
 import { ImageGlyph } from '../VisionImage.tsx';
 import { BaselineExplainer, ScoreWhyPanel, type ScoreFocus } from './ScoreWhy.tsx';
@@ -14,51 +15,19 @@ import { scoreNameFor } from '../../../../src/core/areas.ts';
 import { LadderHeightsPanel } from './LadderHeights.tsx';
 import { ladderSpecOf } from '../../ladders.ts';
 
-export function LeaderboardSummary({ lb }: { lb: Leaderboard }) {
-  const scoreName = scoreNameFor(lb.tests);
-  const stats = useMemo(() => {
-    const contenders = lb.rows.filter((r) => !isBaseline(r));
-    const leader = [...contenders].filter((r) => typeof r.index === 'number').sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99))[0];
-    const spend = lb.rows.reduce((s, r) => s + (r.totals?.costUsd ?? 0), 0);
-    const judge = lb.rows.reduce((s, r) => s + (r.totals?.judgeCostUsd ?? 0), 0);
-    const cases = lb.rows.reduce((s, r) => s + (r.totals?.cases ?? 0), 0);
-    const cats = new Set((lb.tests ?? []).map((t) => t.category)).size;
-    return { contenders: contenders.length, leader, spend, judge, cases, cats };
-  }, [lb]);
-
-  return (
-    <div className="stats lb-stats">
-      <div className="stat leader-stat" style={{ ['--c' as string]: stats.leader?.color ?? 'var(--accent)' }}>
-        <span className="k">Leader</span>
-        <span className="v">{stats.leader ? stats.leader.label : '—'}</span>
-        <span className="s">{stats.leader ? `${scoreName} ${fmtIndex(stats.leader.index)}` : 'No scored models yet'}</span>
-      </div>
-      <div className="stat">
-        <span className="k">Models ranked</span>
-        <span className="v">{fmtInt(stats.contenders)}</span>
-        <span className="s">{lb.rows.some(isBaseline) ? 'plus random baseline' : 'no baseline in scope'}</span>
-      </div>
-      <div className="stat">
-        <span className="k">Tests</span>
-        <span className="v">{fmtInt(lb.tests?.length ?? 0)}</span>
-        <span className="s">
-          {stats.cats} categories · {fmtInt(stats.cases)} scored cases
-        </span>
-      </div>
-      <div className="stat">
-        <span className="k">Total spend</span>
-        <span className="v">{fmtCost(stats.spend)}</span>
-        <span className="s">+ {fmtCost(stats.judge)} judges</span>
-      </div>
-      <div className="stat" data-dev>
-        <span className="k">Suite fingerprint</span>
-        <span className="v" style={{ fontSize: '1.1rem', paddingTop: 4 }}>
-          <HashTag value={lb.fingerprint} label="Fingerprint" n={12} />
-        </span>
-        <span className="s">Generated {fmtDateTime(lb.generatedAt)}</span>
-      </div>
-    </div>
-  );
+/** What stands behind the ranking, as short facts for the quiet line under the table. */
+function boardFacts(lb: Leaderboard): string[] {
+  const contenders = lb.rows.filter((r) => !isBaseline(r)).length;
+  const spend = lb.rows.reduce((s, r) => s + (r.totals?.costUsd ?? 0), 0);
+  const judge = lb.rows.reduce((s, r) => s + (r.totals?.judgeCostUsd ?? 0), 0);
+  const cases = lb.rows.reduce((s, r) => s + (r.totals?.cases ?? 0), 0);
+  const tests = lb.tests?.length ?? 0;
+  return [
+    `${fmtInt(contenders)} model${contenders === 1 ? '' : 's'}`,
+    `${fmtInt(tests)} test${tests === 1 ? '' : 's'}`,
+    `${fmtInt(cases)} answers marked`,
+    `${fmtCost(spend + judge)} spent`,
+  ];
 }
 
 interface LbNote {
@@ -119,8 +88,8 @@ function LeaderboardNotes({ lb }: { lb: Leaderboard }) {
     });
   }
   const fair = lb.rows.filter((r) => (r.totals.fairPlayViolations ?? 0) > 0 || (r.totals.fairPlayFlagged ?? 0) > 0);
-  if (!notes.length && !fair.length && !baseline) return null;
-  const shorts = [...notes.map((n) => n.short), ...(baseline ? [`random guessing scored ${fmtIndex(baseline.index)}`] : [])];
+  const shorts = [...boardFacts(lb), ...notes.map((n) => n.short)];
+  const judge = lb.rows.reduce((s, r) => s + (r.totals?.judgeCostUsd ?? 0), 0);
   return (
     <div className="lb-notes no-broadcast">
       {fair.length > 0 && (
@@ -139,10 +108,8 @@ function LeaderboardNotes({ lb }: { lb: Leaderboard }) {
       {shorts.length > 0 && (
         <details className="lb-notes-more">
           <summary>
-            <Icon.Info />
-            <span className="lbn-k">About these results</span>
             <span className="lbn-list">{shorts.join(' · ')}</span>
-            <span className="lbn-more">Details</span>
+            <span className="lbn-more">About these results</span>
           </summary>
           <div className="lbn-body">
             {notes.map((n) => (
@@ -154,6 +121,10 @@ function LeaderboardNotes({ lb }: { lb: Leaderboard }) {
               </div>
             ))}
             {baseline && <BaselineExplainer score={baseline.index} />}
+            <p className="lbn-print">
+              Worked out {fmtDateTime(lb.generatedAt)}
+              {judge > 0 && <> · includes {fmtCost(judge)} for AI judges</>} · fingerprint <HashTag value={lb.fingerprint} label="Fingerprint" n={12} />
+            </p>
           </div>
         </details>
       )}
@@ -171,16 +142,13 @@ export function LeaderboardView({ lb, podium = true, planned = [], demo }: { lb:
       <div className="lb-view">
         {podium && (
           <div className="only-broadcast">
-            <Podium rows={lb.rows} big />
+            <Standings lb={lb} />
           </div>
         )}
-        <div className="no-broadcast">
-          <LeaderboardSummary lb={lb} />
-        </div>
-        <LeaderboardNotes lb={lb} />
         <section className="card lb-card">
           <LeaderboardTable lb={lb} onExplain={(contestantId, categoryId) => setFocus((f) => ({ contestantId, categoryId, nonce: (f?.nonce ?? 0) + 1 }))} />
         </section>
+        <LeaderboardNotes lb={lb} />
         {hasLadders && <LadderHeightsPanel lb={lb} planned={planned} demo={demo} />}
         <ScoreWhyPanel lb={lb} focus={focus} />
         <div className="grid split-7-5 lb-charts">

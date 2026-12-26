@@ -89,6 +89,8 @@
   /* Areas outside the benchmark (ui/src/business/): Business (gold) and Everyday Life (rose) */
   /* The pressed half of a segmented control sits above its track. */
   --seg-on: var(--surface-4);
+  /* Edge shadow that says a table scrolls sideways. */
+  --scroll-hint: rgba(0, 0, 0, 0.45);
 
   --area-business: #f2b84b;
   --area-business-strong: #f9d68f;
@@ -165,6 +167,9 @@
 
   --shadow-1: 0 1px 2px rgba(20, 20, 22, 0.05);
   --shadow-2: 0 24px 60px -22px rgba(20, 20, 22, 0.32), 0 0 0 1px var(--border);
+
+  --seg-on: #ffffff;
+  --scroll-hint: rgba(20, 20, 22, 0.16);
 
   --area-business: #96530a;
   --area-business-strong: #763f05;

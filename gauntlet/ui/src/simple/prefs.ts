@@ -1,5 +1,5 @@
 /**
- * Per-browser settings for simple mode, which pages have had their help opened, and the Home checklist.
+ * Per-browser settings for simple mode, which pages have had their help opened, and which set-up steps are done.
  * Everything lives in localStorage and every read/write is wrapped in try/catch: with storage blocked
  * (private window, locked-down browser) the app still works, it just forgets.
  */
@@ -10,7 +10,6 @@ const K = {
   dismissed: 'gauntlet.guides.dismissed',
   seenResults: 'gauntlet.seen.results',
   seenPresenter: 'gauntlet.seen.presenter',
-  checklistHidden: 'gauntlet.checklist.hidden',
 } as const;
 
 const EVENT = 'gauntlet:simple-prefs';
@@ -60,9 +59,6 @@ export const hasSeen = (f: SeenFlag): boolean => get(f === 'results' ? K.seenRes
 export function markSeen(f: SeenFlag): void {
   if (!hasSeen(f)) set(f === 'results' ? K.seenResults : K.seenPresenter, '1');
 }
-
-export const isChecklistHidden = (): boolean => get(K.checklistHidden) === '1';
-export const setChecklistHidden = (hidden: boolean): void => set(K.checklistHidden, hidden ? '1' : null);
 
 /** Re-render when any of these settings change (in this tab). */
 export function useSimplePrefs<T>(read: () => T): T {

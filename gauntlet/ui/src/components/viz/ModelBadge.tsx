@@ -61,3 +61,17 @@ export function ModelBadge({
     </span>
   );
 }
+
+/** The models taking part, as small badges in one short row. Names on hover and for screen readers. */
+export function ModelStack({ models, max = 6 }: { models: Array<{ id: string; label: string; color?: string }>; max?: number }) {
+  const shown = models.length > max ? models.slice(0, max - 1) : models;
+  const rest = models.slice(shown.length);
+  return (
+    <span className="model-stack" role="img" aria-label={models.map((m) => m.label).join(', ')} title={models.map((m) => m.label).join('\n')}>
+      {shown.map((m) => (
+        <ModelMonogram key={m.id} label={m.label} color={m.color} size="sm" />
+      ))}
+      {rest.length > 0 && <span className="ms-more">+{rest.length}</span>}
+    </span>
+  );
+}

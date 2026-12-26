@@ -10,7 +10,13 @@ import { fmtDate, fmtInt } from '../format.ts';
 import type { Leaderboard, RunListItem, SuiteView } from '../types.ts';
 import { AREAS, BUSINESS_LADDERS_SUITE_ID, areaInfo, areaOfSuite, scoreNameFor, type AreaId } from '../../../src/core/areas.ts';
 import { BusinessLaddersNote, LadderSuiteSoon } from '../components/leaderboard/LadderSuiteSoon.tsx';
+import { isBaseline } from '../components/leaderboard/util.ts';
 import { isLadderSuiteId } from '../ladders.ts';
+
+/** Suite descriptions run long; the page needs only what the suite is. */
+function firstSentence(text: string | undefined): string | undefined {
+  return text?.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? text;
+}
 
 /**
  * `area` (Business results, #/business/results) pins the page to that area's suite. Otherwise the area follows
@@ -47,7 +53,7 @@ export default function LeaderboardPage({ area: pinned }: { area?: AreaId } = {}
   const sub =
     scope === 'run'
       ? `Single-run standings${run ? ` · ${fmtDate(run.createdAt)}` : ''}.`
-      : suite?.description ?? 'Combined standings: the most recent valid result for every model, test, case and repeat across all runs.';
+      : firstSentence(suite?.description) ?? 'Combined standings: the most recent valid result for every model, test, case and repeat across all runs.';
 
   const lb = lbState.data;
   const planned = (suite?.tests ?? []).filter((t) => t.planned).map((t) => t.id);
@@ -55,7 +61,7 @@ export default function LeaderboardPage({ area: pinned }: { area?: AreaId } = {}
   const nModels = (lb?.rows ?? []).length;
   useViewerCaption(
     lb && nModels
-      ? `The overall ranking${scope === 'run' ? ' for this run' : ''}: the ${scoreNameFor(lb.tests)} is each model’s average score out of 100 across every category. Thin lines show uncertainty — overlaps are too close to call.`
+      ? `The overall ranking${scope === 'run' ? ' for this run' : ''}: the ${scoreNameFor(lb.tests)} is each model’s average score out of 100 across every category. Where two models’ likely ranges overlap, it is too close to call.`
       : 'The Gauntlet leaderboard: AI models ranked by their average score across every category of tests.',
     `${lb ? scoreNameFor(lb.tests) : 'Index'} = average of the category scores, out of 100 · thin brackets = likely range`,
   );
@@ -100,16 +106,16 @@ export default function LeaderboardPage({ area: pinned }: { area?: AreaId } = {}
                 else if (runOptions[0]) setQuery({ run: runOptions[0].id, suite: null });
               }}
               options={[
-                { value: 'suite', label: 'Suite (combined)' },
-                { value: 'run', label: 'Single run' },
+                { value: 'suite', label: 'All runs' },
+                { value: 'run', label: 'One run' },
               ]}
             />
             {scope === 'suite' ? (
-              <select className="select" style={{ width: 200 }} aria-label="Suite" value={suiteId ?? ''} onChange={(e) => setQuery({ suite: e.target.value, run: null })}>
+              <select className="select" style={{ width: 250 }} aria-label="Suite" value={suiteId ?? ''} onChange={(e) => setQuery({ suite: e.target.value, run: null })}>
                 {areaSuites.length === 0 && <option value={suiteId ?? ''}>{suiteId ?? '…'}</option>}
                 {areaSuites.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.testCount} tests{s.plannedCount ? ` · ${s.plannedCount} coming soon` : ''})
+                    {s.name} · {s.testCount} tests{s.plannedCount ? ` · ${s.plannedCount} coming soon` : ''}
                   </option>
                 ))}
               </select>
@@ -142,7 +148,7 @@ export default function LeaderboardPage({ area: pinned }: { area?: AreaId } = {}
 
       {lb && (
         <div className="only-broadcast flex broadcast-meta">
-          <span className="badge lg accent">{fmtInt(lb.rows.length)} models</span>
+          <span className="badge lg accent">{fmtInt(lb.rows.filter((r) => !isBaseline(r)).length)} models</span>
           <span className="badge lg">{fmtInt(lb.tests?.length ?? 0)} tests</span>
           <span className="badge lg" data-dev>
             <Icon.Fingerprint /> fingerprint <HashTag value={lb.fingerprint} n={10} />

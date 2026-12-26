@@ -1,50 +1,59 @@
 /**
- * Home: a friendly start page. A "Getting started" checklist worked out from the real app (keys, runs, what
- * has been opened), big "What do you want to do?" cards, and an at-a-glance row (latest run, money spent
- * this month, what is waiting in the copy & paste inbox). The checklist hides in Broadcast mode.
+ * Home: who is winning, what happened last, and the few things you come here to do. Before there are any
+ * results it is a short set-up list instead (worked out from the real app: keys, runs, what has been opened).
+ * The set-up list and next step hide in Broadcast mode.
  */
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { MOCK, api } from '../api.ts';
 import { useAsync } from '../hooks.ts';
 import { Link, pathOf } from '../router.tsx';
 import { Icon } from '../components/icons.tsx';
 import { Progress, RunStatusBadge, Skeleton, cx } from '../components/ui.tsx';
-import { fmtRelative, pluralize } from '../format.ts';
+import { Standings, rankedRows } from '../components/leaderboard/Standings.tsx';
+import { ModelStack } from '../components/viz/ModelBadge.tsx';
+import { fmtIndex, fmtRelative, pluralize } from '../format.ts';
 import { keysApi } from '../keys/keysApi.ts';
 import { budgetApi, type BudgetStatus } from '../budget/budgetApi.ts';
 import { money } from '../budget/BudgetParts.tsx';
-import type { ManualRequest, RunListItem } from '../types.ts';
-import { deriveChecklist, type Checklist, type ChecklistStep } from './checklist.ts';
-import { SimpleIcon } from './icons.tsx';
-import { hasSeen, isChecklistHidden, setChecklistHidden, useSimplePrefs } from './prefs.ts';
-import { VersusIcon } from '../versus/VersusIcon.tsx';
+import type { Leaderboard, ManualRequest, RunListItem } from '../types.ts';
+import { deriveChecklist, type Checklist } from './checklist.ts';
+import { hasSeen, useSimplePrefs } from './prefs.ts';
 
-interface ActionCard {
-  to: string;
-  title: string;
-  text: string;
-  icon: ComponentType<{ className?: string }>;
-  tone: string;
+const ACTIONS: Array<{ to: string; title: string; text: string }> = [
+  { to: '/versus', title: 'Compare two models', text: 'Side by side, question by question' },
+  { to: '/present', title: 'Make a video', text: 'Full-screen slides, ready to record' },
+  { to: '/business/jobs', title: 'Find a model for a job', text: 'Invoices, CVs, support emails and more' },
+  { to: '/run/new?copy=1', title: 'Test a chatbot by copy & paste', text: 'For chatbots with no API key' },
+];
+
+/** The leaderboard Home shows: the flagship suite when it has results. */
+function homeBoard(): Promise<Leaderboard | null> {
+  return api.leaderboard('core').catch(() => null);
 }
 
-const CARDS: ActionCard[] = [
-  { to: '/run/new', title: 'Test AI models', text: 'Give models the same questions and see who does best.', icon: SimpleIcon.Play, tone: 'c1' },
-  { to: '/versus', title: 'Compare two models', text: 'Head to Head: two models side by side, question by question.', icon: VersusIcon, tone: 'c2' },
-  { to: '/run/new?copy=1', title: 'Test a chatbot by copy & paste', text: 'No API key? Copy each question into its chat and paste the reply back.', icon: SimpleIcon.Clipboard, tone: 'c3' },
-  { to: '/leaderboard', title: 'See the leaderboard', text: 'The overall ranking, with a score out of 100.', icon: Icon.Trophy, tone: 'c4' },
-  { to: '/present', title: 'Make a video', text: 'Turn a run into full-screen slides that explain themselves.', icon: Icon.Clapper, tone: 'c5' },
-  { to: '/budget', title: 'Check my spending', text: 'What you’ve spent this month, and your monthly limit.', icon: SimpleIcon.Wallet, tone: 'c6' },
-];
+/** The headline states the result, and says so when the top two are too close to separate. */
+function headline(lb: Leaderboard): { title: string; sub: string } | null {
+  const [a, b] = rankedRows(lb);
+  if (!a) return null;
+  const score = `${fmtIndex(a.index)} out of 100`;
+  if (!b) return { title: `${a.label} leads`, sub: `${score}. Add another model to give it some competition.` };
+  const overlap = !!a.indexCi95 && !!b.indexCi95 && a.indexCi95[0] <= b.indexCi95[1];
+  const gap = fmtIndex((a.index ?? 0) - (b.index ?? 0));
+  return {
+    title: `${a.label} leads`,
+    sub: overlap ? `${score}, ${gap} ahead of ${b.label}. That is close enough to be luck.` : `${score}, a clear ${gap} ahead of ${b.label}.`,
+  };
+}
 
 export default function HomePage() {
   const setup = useAsync(() => keysApi.setup(), []);
   const runs = useAsync<RunListItem[]>(() => api.runs(), []);
   const inbox = useAsync<ManualRequest[]>(() => api.manualQueue(), []);
   const budgetState = useAsync<BudgetStatus>(() => budgetApi.get(), []);
+  const board = useAsync<Leaderboard | null>(homeBoard, []);
   const budget = budgetState.data;
   const seenResults = useSimplePrefs(() => MOCK || hasSeen('results'));
   const seenPresenter = useSimplePrefs(() => !MOCK && hasSeen('presenter'));
-  const hidden = useSimplePrefs(isChecklistHidden);
 
   const list = deriveChecklist({
     anyKey: setup.data ? setup.data.anyKey : setup.error ? false : null,
@@ -52,166 +61,116 @@ export default function HomePage() {
     seenResults,
     seenPresenter,
   });
-  const settingUp = !list.loading && (!list.steps[0]!.done || !list.steps[1]!.done);
-  const showChecklist = !(list.allDone && hidden);
+  const lb = board.data;
+  const head = lb ? headline(lb) : null;
+  const loading = board.loading && !lb;
 
   return (
     <div className="page home-page">
-      <header className="home-hero">
-        <div className="hh-text">
-          <div className="eyebrow">Gauntlet · AI benchmark lab</div>
-          <h1>{list.loading ? 'Welcome' : settingUp ? 'Let’s get you set up' : 'Welcome back'}</h1>
-          <p className="sub">Gauntlet gives AI models the same questions, marks every answer fairly, and turns the results into slides you can record for a video.</p>
+      <header className="page-head home-head">
+        <div className="titles">
+          <h1>{loading ? <Skeleton h={44} w={360} /> : head ? head.title : 'Which AI is best?'}</h1>
+          <p className="sub">{loading ? <Skeleton h={20} w={420} /> : head ? head.sub : 'Gauntlet asks every AI model the same questions, marks the answers fairly, and shows you who won.'}</p>
+        </div>
+        <div className="actions no-broadcast">
+          {head && (
+            <Link to="/leaderboard" className="btn lg">
+              Full leaderboard
+            </Link>
+          )}
+          <Link to="/run/new" className={cx('btn lg', (head || list.steps[0]!.done) && 'primary')}>
+            Run a test
+          </Link>
         </div>
       </header>
 
-      {showChecklist && <GettingStarted list={list} />}
+      {loading ? <Skeleton h={420} r={12} /> : head && lb ? <Standings lb={lb} /> : <GettingStarted list={list} />}
 
-      <section aria-labelledby="home-do">
-        <h2 id="home-do" className="home-h2">
-          What do you want to do?
-        </h2>
-        <div className="home-cards">
-          {CARDS.map((c) => {
-            const I = c.icon;
-            return (
-              <Link key={c.to} to={c.to} className={cx('home-card', c.tone)}>
-                <span className="hc-art" aria-hidden="true">
-                  <I />
-                </span>
-                <span className="hc-text">
-                  <strong>{c.title}</strong>
-                  <span>{c.text}</span>
-                </span>
-                <Icon.ChevronRight className="hc-go" />
-              </Link>
-            );
-          })}
-        </div>
+      {head && list.next && (
+        <p className="home-next no-broadcast">
+          <span>
+            Next step: <b>{list.next.title}</b>
+          </span>
+          <Link to={list.next.cta.to} className="btn sm">
+            {list.next.cta.label}
+          </Link>
+        </p>
+      )}
+
+      <section className="home-facts" aria-label="At a glance">
+        <LatestRun runs={runs.data} loading={runs.loading && !runs.data} />
+        <Fact label={budget ? `Spent in ${budget.month.label}` : 'Spent this month'} value={budget ? money(budget.spentUsd) : budgetState.loading ? <Skeleton h={30} w={90} /> : '—'} to="/budget">
+          {budget && budget.settings.monthlyUsd !== undefined ? (
+            <>
+              <Progress value={budget.fraction ?? 0} label="Share of this month’s budget used" />
+              <span>of your {money(budget.settings.monthlyUsd)} limit</span>
+            </>
+          ) : (
+            <span>No monthly limit set</span>
+          )}
+        </Fact>
+        <Fact
+          label="Copy & paste"
+          value={inbox.data ? (inbox.data.length ? `${inbox.data.length} waiting` : 'All done') : <Skeleton h={30} w={90} />}
+          to={inbox.data?.length ? '/inbox' : '/run/new?copy=1'}
+        >
+          <span>{inbox.data?.length ? 'Questions that need a chatbot’s reply pasted in' : 'Nothing is waiting for a pasted reply'}</span>
+        </Fact>
       </section>
 
-      <section aria-labelledby="home-glance">
-        <h2 id="home-glance" className="home-h2">
-          At a glance
-        </h2>
-        <div className="home-glance">
-          <LatestRun runs={runs.data} loading={runs.loading && !runs.data} />
-          <Glance
-            icon={<SimpleIcon.Wallet />}
-            label={budget ? `Spent in ${budget.month.label}` : 'Spent this month'}
-            value={budget ? money(budget.spentUsd) : budgetState.loading ? <Skeleton h={30} w={90} /> : '—'}
-            link={{ to: '/budget', label: budget?.settings.monthlyUsd !== undefined ? 'See spending' : 'Set a monthly limit' }}
-          >
-            {budget && budget.settings.monthlyUsd !== undefined ? (
-              <>
-                <Progress value={budget.fraction ?? 0} label="Share of this month’s budget used" />
-                <span>
-                  of your {money(budget.settings.monthlyUsd)} monthly limit
-                  {budget.remainingUsd !== null && budget.remainingUsd > 0 ? ` · ${money(budget.remainingUsd)} left` : ''}
-                </span>
-              </>
-            ) : (
-              <span>No monthly limit set yet.</span>
-            )}
-          </Glance>
-          <Glance
-            icon={<SimpleIcon.Clipboard />}
-            label="Copy & paste inbox"
-            value={inbox.data ? (inbox.data.length ? pluralize(inbox.data.length, 'question') : 'Nothing waiting') : <Skeleton h={30} w={90} />}
-            link={inbox.data?.length ? { to: '/inbox', label: 'Answer them' } : { to: '/run/new?copy=1', label: 'Start a copy & paste test' }}
-            tone={inbox.data?.length ? 'live' : undefined}
-          >
-            <span>{inbox.data?.length ? 'waiting for you to paste a chatbot’s reply.' : 'Questions appear here during a copy & paste test.'}</span>
-          </Glance>
-        </div>
-      </section>
+      <nav className="home-actions no-broadcast" aria-label="Things to do">
+        {ACTIONS.map((c) => (
+          <Link key={c.to} to={c.to}>
+            <span>
+              <b>{c.title}</b>
+              <small>{c.text}</small>
+            </span>
+            <Icon.ChevronRight />
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }
 
+/** Before the first results: the set-up steps, with the current one opened up. */
 function GettingStarted({ list }: { list: Checklist }) {
-  if (list.loading) {
-    return (
-      <section className="card home-checklist no-broadcast" aria-busy="true">
-        <Skeleton h={120} r={12} />
-      </section>
-    );
-  }
-  const next = list.next;
+  if (list.loading) return <Skeleton h={260} r={12} />;
   return (
-    <section className="card home-checklist no-broadcast" aria-labelledby="homestart-title">
-      <div className="homestart-head">
-        <div>
-          <h2 id="homestart-title">{list.allDone ? 'You’re all set' : 'Getting started'}</h2>
-          <p className="muted">{list.allDone ? 'You’ve done every step. Gauntlet is ready for your next video.' : 'Four quick steps. Your next one is below.'}</p>
-        </div>
-        <div className="homestart-progress">
-          <span className="tnum">
-            {list.doneCount} of {list.steps.length} done
-          </span>
-          <Progress value={list.doneCount / list.steps.length} label="Getting started progress" />
-        </div>
-      </div>
-
-      {next && <NextStep step={next} />}
-
-      <ol className="homestart-steps">
-        {list.steps.map((s) => (
-          <li key={s.id} className={cx(s.done && 'done', next?.id === s.id && 'current')}>
-            <span className="homestart-mark" aria-hidden="true">
-              {s.done ? <Icon.Check /> : s.n}
-            </span>
-            <span className="homestart-title">{s.title}</span>
-            <span className="sr-only">{s.done ? '(done)' : next?.id === s.id ? '(next)' : '(to do)'}</span>
-            {s.done ? <span className="homestart-state">Done</span> : next?.id !== s.id ? <Link to={s.cta.to} className="homestart-link">{s.cta.label}</Link> : <span className="homestart-state now">Next</span>}
-          </li>
-        ))}
+    <section className="card home-start no-broadcast" aria-label="Getting started">
+      <ol>
+        {list.steps.map((s) => {
+          const now = list.next?.id === s.id;
+          return (
+            <li key={s.id} className={cx(s.done && 'done', now && 'now')}>
+              <span className="hs-mark" aria-hidden="true">
+                {s.done ? <Icon.Check /> : s.n}
+              </span>
+              <div>
+                <h3>{s.title}</h3>
+                {now && <p>{s.why}</p>}
+                <span className="sr-only">{s.done ? '(done)' : now ? '(next)' : '(to do)'}</span>
+              </div>
+              {!s.done && (
+                <Link to={s.cta.to} className={now ? 'btn primary' : 'btn ghost'}>
+                  {s.cta.label}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ol>
-
-      {list.allDone && (
-        <div className="homestart-foot">
-          <button type="button" className="btn sm ghost" onClick={() => setChecklistHidden(true)}>
-            Hide this list
-          </button>
-        </div>
-      )}
     </section>
   );
 }
 
-function NextStep({ step }: { step: ChecklistStep }) {
+function Fact({ label, value, children, to }: { label: string; value: ReactNode; children?: ReactNode; to: string }) {
   return (
-    <div className="homestart-next">
-      <span className="homestart-num" aria-hidden="true">
-        {step.n}
-      </span>
-      <div className="homestart-next-text">
-        <span className="eyebrow">Next step</span>
-        <h3>{step.title}</h3>
-        <p>{step.why}</p>
-      </div>
-      <Link to={step.cta.to} className="btn primary lg homestart-cta">
-        {step.cta.label} <Icon.ChevronRight />
-      </Link>
-    </div>
-  );
-}
-
-function Glance({ icon, label, value, children, link, tone }: { icon: ReactNode; label: string; value: ReactNode; children?: ReactNode; link: { to: string; label: string }; tone?: string }) {
-  return (
-    <div className={cx('card glance', tone)}>
-      <div className="gl-head">
-        <span className="gl-icon" aria-hidden="true">
-          {icon}
-        </span>
-        <span className="gl-label">{label}</span>
-      </div>
-      <div className="gl-value">{value}</div>
-      <div className="gl-body">{children}</div>
-      <Link to={link.to} className="gl-link">
-        {link.label} <Icon.ChevronRight />
-      </Link>
-    </div>
+    <Link to={to} className="hf">
+      <span className="hf-k">{label}</span>
+      <span className="hf-v">{value}</span>
+      <span className="hf-s">{children}</span>
+    </Link>
   );
 }
 
@@ -219,27 +178,21 @@ function LatestRun({ runs, loading }: { runs: RunListItem[] | undefined; loading
   const latest = runs && runs.length ? [...runs].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]! : null;
   if (!latest) {
     return (
-      <Glance icon={<Icon.History />} label="Latest run" value={loading ? <Skeleton h={30} w={140} /> : 'No runs yet'} link={{ to: '/run/new?suite=quick-check&models=cheap', label: 'Run the 2p Quick Check' }}>
-        <span>Your most recent test will show here.</span>
-      </Glance>
+      <Fact label="Latest run" value={loading ? <Skeleton h={30} w={140} /> : 'None yet'} to="/run/new?suite=quick-check&models=cheap">
+        <span>Try the Quick Check: about 2p</span>
+      </Fact>
     );
   }
   const live = latest.status === 'running' || latest.status === 'queued';
   return (
-    <Glance
-      icon={<Icon.History />}
-      label="Latest run"
-      value={<span className="gl-name" title={latest.name}>{latest.name || latest.id}</span>}
-      link={live ? { to: pathOf('runs', latest.id, 'live'), label: 'Watch it live' } : { to: pathOf('runs', latest.id), label: 'See the results' }}
-      tone={live ? 'live' : undefined}
-    >
-      <span className="row wrap" style={{ gap: 8 }}>
-        <RunStatusBadge status={latest.status} />
-        <span>
-          {pluralize(latest.contestants.length, 'model')} · {fmtRelative(latest.createdAt)}
-        </span>
-      </span>
+    <Fact label={live ? 'Running now' : 'Latest run'} value={<span className="hf-name">{latest.name || latest.id}</span>} to={live ? pathOf('runs', latest.id, 'live') : pathOf('runs', latest.id)}>
       {live && <Progress value={latest.totalJobs ? latest.completedJobs / latest.totalJobs : 0} label="Run progress" />}
-    </Glance>
+      <span className="hf-run">
+        <ModelStack models={latest.contestants} />
+        {latest.status !== 'completed' && <RunStatusBadge status={latest.status} />}
+        {!live && fmtRelative(latest.createdAt)}
+        {live && `${pluralize(latest.totalJobs - latest.completedJobs, 'answer')} to go`}
+      </span>
+    </Fact>
   );
 }

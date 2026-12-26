@@ -281,10 +281,10 @@ export function ScoreCostScatter({
             ))}
           </g>
           <text className="axis-title" x={margin.left - 8 * s} y={margin.top - 16 * s} style={{ fontSize: tickSize }}>
-            {scoreName.toUpperCase()}
+            {scoreName}
           </text>
           <text className="axis-title" x={margin.left + plotW / 2} y={height - 8 * s} textAnchor="middle" style={{ fontSize: tickSize }}>
-            {width < 560 ? 'SPEND (USD, LOG) →' : `${costLabel.toUpperCase()} (USD, LOG SCALE) →`}
+            {costLabel} →
           </text>
           <text className="better-hint" x={margin.left + 10 * s} y={margin.top + 16 * s} style={{ fontSize: tickSize }}>
             ↖ cheaper &amp; stronger
@@ -331,7 +331,7 @@ export function ScoreCostScatter({
                 style={{ animationDelay: `${120 + i * 70}ms` }}
                 tabIndex={0}
                 role="img"
-                aria-label={`${p.label}: ${scoreName} ${fmtIndex(p.index)}, cost ${fmtCost(p.cost)}${p.frontier ? ', on the Pareto frontier' : ''}`}
+                aria-label={`${p.label}: ${scoreName} ${fmtIndex(p.index)}, cost ${fmtCost(p.cost)}${p.frontier ? ', best value' : ''}`}
                 onFocus={(e) => {
                   const b = (e.currentTarget as SVGGElement).getBoundingClientRect();
                   setHover({ id: p.id, x: b.left + b.width / 2, y: b.top + b.height / 2 });
@@ -373,7 +373,7 @@ export function ScoreCostScatter({
         {frontier.length > 1 && (
           <span className="lg-item">
             <span className="lg-line accent" />
-            Best value (Pareto frontier)
+            Best value
           </span>
         )}
         {baseline && (
@@ -384,7 +384,7 @@ export function ScoreCostScatter({
         )}
         <span className="lg-item">
           <span className="lg-whisker" />
-          Uncertainty (95% CI)
+          Likely range
         </span>
       </div>
       {unplotted.length > 0 && (
@@ -403,7 +403,7 @@ export function ScoreCostScatter({
           </div>
           {hovered.ci && (
             <div className="tip-row">
-              <span>95% CI</span>
+              <span>Likely range</span>
               <b>
                 {fmtIndex(hovered.ci[0])} – {fmtIndex(hovered.ci[1])}
               </b>
@@ -417,7 +417,7 @@ export function ScoreCostScatter({
             <span>$ / point</span>
             <b>{fmtCost(hovered.costPerPoint)}</b>
           </div>
-          {hovered.frontier && <div style={{ color: 'var(--accent)', fontWeight: 650 }}>On the Pareto frontier</div>}
+          {hovered.frontier && <div style={{ color: 'var(--accent)', fontWeight: 650 }}>Best value: nothing beats it on both</div>}
         </FloatingTip>
       )}
     </div>

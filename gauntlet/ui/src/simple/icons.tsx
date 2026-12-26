@@ -61,6 +61,11 @@ export const SimpleIcon = {
       <path d="M16 13.5h.5" strokeWidth={2.6} />
     </Svg>
   ),
+  Dots: (p: P) => (
+    <Svg {...p}>
+      <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />
+    </Svg>
+  ),
   Lightbulb: (p: P) => (
     <Svg {...p}>
       <path d="M9 18h6M10 21h4" />

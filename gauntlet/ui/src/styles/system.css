@@ -59,7 +59,7 @@ small,
 
 /* ───────── Page header: title, one-line subtitle, one primary action ───────── */
 .page-head {
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--s-4) var(--s-5);
   padding-bottom: var(--s-1);
 }
@@ -209,60 +209,58 @@ table {
 .table-wrap {
   overscroll-behavior-x: contain;
 }
+.model-cell .label {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+@media (max-width: 640px) {
+  .model-cell .label {
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.2;
+  }
+  .card-head {
+    flex-wrap: wrap;
+  }
+  .card-head .t {
+    flex: 1 1 100%;
+  }
+}
 
-/* ───────── Leaderboard notes: one quiet line under the summary (fair play stays a visible alert) ───────── */
+/* ───────── Leaderboard notes: one quiet line under the table (fair play stays a visible alert) ───────── */
 .lb-notes {
   display: grid;
   gap: var(--s-2);
-}
-.lb-notes-more {
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: transparent;
+  margin-top: calc(-1 * var(--s-2));
 }
 .lb-notes-more > summary {
   display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-2) var(--s-4);
-  min-height: 40px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--s-3);
+  padding: 6px var(--s-4);
   cursor: pointer;
   list-style: none;
   color: var(--text-3);
   font-size: var(--fs-small);
-  border-radius: inherit;
+  border-radius: var(--r-md);
 }
 .lb-notes-more > summary::-webkit-details-marker {
   display: none;
 }
-.lb-notes-more > summary:hover {
-  color: var(--text-2);
-  background: var(--surface-2);
-}
-.lb-notes-more > summary svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-.lbn-k {
-  font-weight: 650;
-  color: var(--text-2);
-  white-space: nowrap;
-}
-.lbn-list {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .lbn-more {
-  color: var(--accent);
-  font-weight: 650;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
   white-space: nowrap;
 }
-.lb-notes-more[open] .lbn-more {
-  visibility: hidden;
+.lb-notes-more > summary:hover .lbn-more {
+  color: var(--text-1);
+}
+.lbn-print {
+  color: var(--text-3);
 }
 .lbn-body {
   display: grid;
@@ -289,23 +287,7 @@ table {
 .lbn-item strong {
   color: var(--text-1);
 }
-@media (max-width: 640px) {
-  .lb-notes-more > summary {
-    flex-wrap: wrap;
-    min-height: 44px;
-  }
-  .lbn-list {
-    white-space: normal;
-    flex-basis: 100%;
-    order: 3;
-  }
-}
 
-.lb-folded {
-  font-size: var(--fs-small);
-  color: var(--text-3);
-  font-style: italic;
-}
 
 /* ───────── Charts: one visual language for reference lines ───────── */
 :is(.page, .deck, .bare-root) .biz-score .passline {
@@ -478,4 +460,88 @@ html[data-broadcast='on'] .main,
     order: 3;
     line-height: 1.35;
   }
+}
+
+/* ───────── Small shared pieces ───────── */
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+
+/* "More" menu */
+.more-menu {
+  position: relative;
+}
+.more-menu > summary {
+  list-style: none;
+}
+.more-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.more-menu .mm-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 230px;
+  padding: 6px;
+  display: grid;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
+  animation: fade-in var(--t-fast) ease-out;
+}
+.more-menu .mm-list > * {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-1);
+  font-size: 0.93rem;
+  text-align: left;
+  text-decoration: none;
+}
+.more-menu .mm-list > *:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.more-menu .mm-list > .danger {
+  color: var(--bad-text);
+}
+.more-menu .mm-list > *:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 960px), (pointer: coarse) {
+  .more-menu .mm-list > * {
+    min-height: 44px;
+  }
+}
+
+/* Model badges in a row */
+.model-stack {
+  display: inline-flex;
+  align-items: center;
+}
+.model-stack > * + * {
+  margin-left: 4px;
+}
+.model-stack .ms-more {
+  margin-left: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+
+/* Tabs line up with the page's left edge. */
+.tabs button:first-child {
+  padding-left: 0;
+}
+.tabs button:first-child[aria-selected='true']::after {
+  left: 0;
 }

@@ -130,12 +130,12 @@ export function LineChart({
         </g>
         {xLabel && (
           <text className="axis-title" x={width - margin.right} y={height - 2 * s} textAnchor="end" style={{ fontSize: 10.5 * s }}>
-            {xLabel.toUpperCase()} →
+            {xLabel} →
           </text>
         )}
         {yLabel && (
           <text className="axis-title" x={margin.left - 7 * s} y={margin.top - 14 * s} style={{ fontSize: 10.5 * s }}>
-            {yLabel.toUpperCase()}
+            {yLabel}
           </text>
         )}
         {marker !== undefined && marker !== null && Number.isFinite(marker) && (

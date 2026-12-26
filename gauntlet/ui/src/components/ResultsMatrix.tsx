@@ -84,7 +84,7 @@ export const ResultsMatrix = memo(function ResultsMatrix({ manifest, results, on
 
   return (
     <div className="matrix-wrap">
-      <div className="lb-toolbar">
+      <div className="mx-toolbar">
         <div className="search" style={{ width: 240 }}>
           <Icon.Search />
           <input className="input sm" placeholder="Filter tests…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tests" />

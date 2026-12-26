@@ -47,25 +47,3 @@ export function BandLegend({ compact }: { compact?: boolean }) {
     </span>
   );
 }
-
-/**
- * One-line "what does 100 mean" strip for a score view. `baseline` is the recorded random-guessing
- * score on the same 0–100 scale (omit when there is no baseline in the data — never invent one).
- */
-export function ScoreScale({ what, baseline, bands, className }: { what: ReactNode; baseline?: number | null; bands?: boolean; className?: string }) {
-  return (
-    <div className={cx('score-scale', className)} role="note">
-      <span className="ss-k">Score out of 100</span>
-      <span className="ss-t">
-        <b>100</b> = {what}
-        {typeof baseline === 'number' && Number.isFinite(baseline) && (
-          <>
-            {' '}
-            · random guessing scored <b className="tnum">{baseline.toFixed(1)}</b>
-          </>
-        )}
-      </span>
-      {bands && <BandLegend compact />}
-    </div>
-  );
-}

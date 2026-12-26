@@ -69,7 +69,7 @@ a {
   text-decoration: none;
 }
 /* Links inside running text are ink with an underline (the app has no link colour of its own). */
-:is(p, li, dd, td, .desc, .sub, .hint, .callout, .muted, .eyebrow) a:not(.btn):not([class]) {
+:is(p, li, dd, td, .desc, .sub, .hint, .callout, .muted, .eyebrow) a:not([class]):not(.mm-list > a) {
   color: var(--text-1);
   text-decoration: underline;
   text-decoration-color: var(--accent-line);

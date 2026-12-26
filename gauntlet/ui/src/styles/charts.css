@@ -296,8 +296,8 @@ html[data-broadcast='on'] .bl-bar {
   background:
     linear-gradient(to right, var(--surface-1) 30%, transparent) left / 40px 100% no-repeat local,
     linear-gradient(to left, var(--surface-1) 30%, transparent) right / 40px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.45), transparent) left / 14px 100% no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.45), transparent) right / 14px 100% no-repeat scroll;
+    radial-gradient(farthest-side at 0 50%, var(--scroll-hint), transparent) left / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--scroll-hint), transparent) right / 14px 100% no-repeat scroll;
 }
 .leaders line {
   stroke-width: 1.25;

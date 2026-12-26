@@ -50,7 +50,7 @@ export function MedalTable({ lb }: { lb: Leaderboard }) {
   const byId = useMemo(() => new Map((lb.rows ?? []).map((r) => [r.contestantId, r])), [lb.rows]);
 
   return (
-    <ChartCard title="Medal table" desc={`Per-test podiums across ${events} test${events === 1 ? '' : 's'} · sorted Olympic-style (gold, then silver, then bronze)`}>
+    <ChartCard title="Medal table" desc={`Each of the ${events} test${events === 1 ? '' : 's'} awards a gold, a silver and a bronze.`}>
       {rows.length === 0 ? (
         <div className="chart-empty">No medals awarded yet.</div>
       ) : (
@@ -102,20 +102,16 @@ export function MedalTable({ lb }: { lb: Leaderboard }) {
         </div>
       )}
       {events > 0 && (
-        <>
-          <div className="mini-title" style={{ marginTop: 18, marginBottom: 0 }}>
-            Podium by test
-          </div>
+        <details className="pl-more">
+          <summary>Who won each test</summary>
           <div className="podium-list" role="list" aria-label="Podium per test">
             {(lb.medals ?? [])
               .filter((e) => e.gold || e.silver || e.bronze)
               .map((e) => {
                 const t = (lb.tests ?? []).find((x) => x.id === e.testId);
-                const cat = (lb.categories ?? []).find((c) => c.id === t?.category);
                 return (
                   <div className="pl-row" role="listitem" key={e.testId}>
                     <div className="pl-test">
-                      <span className="cat-dot" style={{ background: cat?.color ?? 'var(--text-3)' }} aria-hidden="true" />
                       <span className="ellipsis" title={t?.name ?? e.testId}>
                         {t?.name ?? e.testId}
                       </span>
@@ -136,7 +132,7 @@ export function MedalTable({ lb }: { lb: Leaderboard }) {
                 );
               })}
           </div>
-        </>
+        </details>
       )}
     </ChartCard>
   );
@@ -182,13 +178,12 @@ export function Podium({ rows, big }: { rows: LeaderboardRow[]; big?: boolean })
 // ───────────────────────────── Score vs cost ─────────────────────────────
 
 export function ScatterPanel({ lb, tall }: { lb: Leaderboard; tall?: boolean }) {
-  const scoreName = useScoreName();
   const [mode, setMode] = useState<CostMode>('total');
   const plotted = lb.rows.filter((r) => !isBaseline(r));
   return (
     <ChartCard
       title="Score vs cost"
-      desc={`${scoreName} against spend (log scale). The frontier links models nobody beats on both price and score.`}
+      desc={`Up is better, left is cheaper. The line joins the models nobody beats on both.`}
       controls={
         <Seg
           small
@@ -197,7 +192,7 @@ export function ScatterPanel({ lb, tall }: { lb: Leaderboard; tall?: boolean }) 
           onChange={setMode}
           options={[
             { value: 'total', label: 'Total' },
-            { value: 'perCase', label: 'Per case' },
+            { value: 'perCase', label: 'Per question' },
           ]}
         />
       }
@@ -207,9 +202,9 @@ export function ScatterPanel({ lb, tall }: { lb: Leaderboard; tall?: boolean }) 
             <tr>
               <th>Model</th>
               <th className="num">Index</th>
-              <th className="num">95% CI</th>
-              <th className="num">{mode === 'total' ? 'Total cost' : 'Cost / case'}</th>
-              <th className="num">$/pt</th>
+              <th className="num">Likely range</th>
+              <th className="num">{mode === 'total' ? 'Total cost' : 'Cost per question'}</th>
+              <th className="num">Cost per point</th>
             </tr>
           </thead>
           <tbody>
@@ -241,16 +236,16 @@ export function SpeedPanel({ lb }: { lb: Leaderboard }) {
   return (
     <ChartCard
       title="Speed"
-      desc="Median time to first token (lower is faster) and visible output throughput."
+      desc="How long before the first word appears, and how fast the answer is written."
       foot={manual.length ? `Not shown: ${manual.map((r) => r.label).join(', ')} — manual models are timed in human time, so speed isn’t comparable.` : undefined}
       table={
         <table className="table compact">
           <thead>
             <tr>
               <th>Model</th>
-              <th className="num">TTFT</th>
-              <th className="num">Case time</th>
-              <th className="num">Tok/s</th>
+              <th className="num">First word</th>
+              <th className="num">Time each</th>
+              <th className="num">Tokens/sec</th>
             </tr>
           </thead>
           <tbody>
@@ -270,7 +265,7 @@ export function SpeedPanel({ lb }: { lb: Leaderboard }) {
     >
       <div className="speed-grid">
         <div>
-          <div className="mini-title">Time to first token · median</div>
+          <div className="mini-title">Wait for the first word</div>
           <BarList
             ariaLabel="Median time to first token"
             sort="asc"
@@ -285,7 +280,7 @@ export function SpeedPanel({ lb }: { lb: Leaderboard }) {
           />
         </div>
         <div>
-          <div className="mini-title">Output speed · tokens / second</div>
+          <div className="mini-title">Writing speed (tokens a second)</div>
           <BarList
             ariaLabel="Output tokens per second"
             sort="desc"
@@ -395,7 +390,6 @@ export function CategoryPanel({ lb }: { lb: Leaderboard }) {
           {cats.map((c) => (
             <div key={c.id} className="multiple">
               <div className="mini-title">
-                <span className="cat-dot" style={{ background: c.color }} />
                 {c.name}
               </div>
               <BarList
