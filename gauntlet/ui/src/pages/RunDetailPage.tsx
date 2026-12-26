@@ -94,7 +94,7 @@ export default function RunDetailPage({ runId }: { runId: string }) {
         sub={
           <>
             <span className="rd-facts tnum">
-              {pluralize(nContenders, 'model')} · {pluralize(nTests, 'test')} · {fmtCost(d.progress.costUsd)} · {fmtMs(dur)} · {fmtDateTime(m.createdAt)}
+              {nContenders ? pluralize(nContenders, 'model') : 'Random guessing only'} · {pluralize(nTests, 'test')} · {fmtCost(d.progress.costUsd)} · {fmtMs(dur)} · {fmtDateTime(m.createdAt)}
             </span>
             {m.notes && <RunNotes text={m.notes} />}
           </>

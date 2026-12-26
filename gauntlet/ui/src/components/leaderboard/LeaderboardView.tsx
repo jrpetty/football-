@@ -23,7 +23,7 @@ function boardFacts(lb: Leaderboard): string[] {
   const cases = lb.rows.reduce((s, r) => s + (r.totals?.cases ?? 0), 0);
   const tests = lb.tests?.length ?? 0;
   return [
-    `${fmtInt(contenders)} model${contenders === 1 ? '' : 's'}`,
+    contenders ? `${fmtInt(contenders)} model${contenders === 1 ? '' : 's'}` : 'Random guessing only',
     `${fmtInt(tests)} test${tests === 1 ? '' : 's'}`,
     `${fmtInt(cases)} answers marked`,
     `${fmtCost(spend + judge)} spent`,

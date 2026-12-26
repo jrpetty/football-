@@ -557,7 +557,7 @@ export async function startRun(req: RunRequest): Promise<string> {
   const contestants = plan.contestants.map(snapshotContestant);
   const manifest: RunManifest = {
     id,
-    name: req.name?.trim() || `${plan.contestants.length} models × ${plan.tests.length} tests`,
+    name: req.name?.trim() || `${plan.contestants.length} model${plan.contestants.length === 1 ? '' : 's'} × ${plan.tests.length} test${plan.tests.length === 1 ? '' : 's'}`,
     status: 'queued',
     createdAt: now(),
     harnessVersion: HARNESS_VERSION,

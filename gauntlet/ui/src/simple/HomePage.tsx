@@ -26,9 +26,25 @@ const ACTIONS: Array<{ to: string; title: string; text: string }> = [
   { to: '/howto', title: 'Learn how it works', text: 'The full guide, in plain English' },
 ];
 
-/** The leaderboard Home shows: the flagship suite when it has results. */
-function homeBoard(): Promise<Leaderboard | null> {
-  return api.leaderboard('core').catch(() => null);
+interface HomeBoard {
+  lb: Leaderboard;
+  /** Set when the standings come from one run, because the main set of tests has no results yet. */
+  run?: { id: string; name: string };
+}
+
+/** The standings Home shows: the main set of tests, or else the newest finished run with a real model in it. */
+async function homeBoard(): Promise<HomeBoard | null> {
+  const core = await api.leaderboard('core').catch(() => null);
+  if (core && rankedRows(core).length) return { lb: core };
+  const runs = (await api.runs().catch(() => [])).filter((r) => r.status === 'completed').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  for (const r of runs.slice(0, 5)) {
+    const lb = await api
+      .run(r.id)
+      .then((d) => d.leaderboard)
+      .catch(() => null);
+    if (lb && rankedRows(lb).length) return { lb, run: { id: r.id, name: r.name || r.id } };
+  }
+  return null;
 }
 
 /** The headline states the result, and says so when the top two are too close to separate. */
@@ -50,7 +66,7 @@ export default function HomePage() {
   const runs = useAsync<RunListItem[]>(() => api.runs(), []);
   const inbox = useAsync<ManualRequest[]>(() => api.manualQueue(), []);
   const budgetState = useAsync<BudgetStatus>(() => budgetApi.get(), []);
-  const board = useAsync<Leaderboard | null>(homeBoard, []);
+  const board = useAsync<HomeBoard | null>(homeBoard, []);
   const budget = budgetState.data;
   const seenResults = useSimplePrefs(() => MOCK || hasSeen('results'));
   const seenPresenter = useSimplePrefs(() => !MOCK && hasSeen('presenter'));
@@ -61,21 +77,22 @@ export default function HomePage() {
     seenResults,
     seenPresenter,
   });
-  const lb = board.data;
+  const lb = board.data?.lb;
+  const from = board.data?.run;
   const head = lb ? headline(lb) : null;
-  const loading = board.loading && !lb;
+  const loading = board.loading && !board.data;
 
   return (
     <div className="page home-page">
       <header className="page-head home-head">
         <div className="titles">
           <h1>{loading ? <Skeleton h={44} w={360} /> : head ? head.title : 'Which AI is best?'}</h1>
-          <p className="sub">{loading ? <Skeleton h={20} w={420} /> : head ? head.sub : 'Gauntlet asks every AI model the same questions, marks the answers fairly, and shows you who won.'}</p>
+          <p className="sub">{loading ? <Skeleton h={20} w={420} /> : head ? `${head.sub}${from ? ` From your run “${from.name}”.` : ''}` : 'Gauntlet asks every AI model the same questions, marks the answers fairly, and shows you who won.'}</p>
         </div>
         <div className="actions no-broadcast">
           {head && (
-            <Link to="/leaderboard" className="btn lg">
-              Full leaderboard
+            <Link to={from ? pathOf('runs', from.id) : '/leaderboard'} className="btn lg">
+              {from ? 'Full results' : 'Full leaderboard'}
             </Link>
           )}
           <Link to="/run/new" className={cx('btn lg', (head || list.steps[0]!.done) && 'primary')}>
