@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { MOCK } from '../api.ts';
 import { useAsync, useHotkeys } from '../hooks.ts';
 import { navigate, setQuery, useRoute } from '../router.tsx';
 import { useMeta } from '../context.tsx';
@@ -39,30 +40,32 @@ function Stage({ section, title, idx, total, caption, fine, children }: { sectio
         <header className="d-top">
           <span className="d-brand">
             <BrandMark className="d-mark" />
-            <span className="d-word">GAUNTLET</span>
+            <span className="d-word">Gauntlet</span>
           </span>
           <span className="d-run">{title}</span>
           <span className="d-spacer" />
+          {MOCK && <span className="d-demo">Demo data — not real results</span>}
           <span className="d-section">{section}</span>
           {total > 1 && (
             <span className="d-prog">
               <span className="tnum">
                 {idx + 1} / {total}
               </span>
-              <i>
-                <b style={{ width: `${((idx + 1) / total) * 100}%` }} />
-              </i>
             </span>
           )}
         </header>
-        <main className="d-body cs-body" key={idx}>
+        <main className="d-body" key={idx}>
           {children}
         </main>
-        <footer className="d-cap">
-          <span className="d-cap-k">What you’re seeing</span>
+        <footer className="d-cap" aria-label="What you’re seeing">
           <span className="d-cap-t">{caption}</span>
           {fine && <span className="d-cap-f">{fine}</span>}
         </footer>
+        {total > 1 && (
+          <i className="d-line" aria-hidden="true">
+            <b style={{ width: `${((idx + 1) / total) * 100}%` }} />
+          </i>
+        )}
       </div>
     </div>
   );
@@ -80,21 +83,22 @@ function HistorySlide() {
   const h = state.data;
   const jump = h?.jumps[0];
   return (
-    <Stage section="Family history" title={`${metricLabel} over time`} idx={0} total={1} caption="Every dot is an AI model at its release date; each line follows one company’s top models over time. Higher means it scored better on the same tests." fine={h ? `${h.suiteId} suite · ${tiers.length ? `${tiers.join(', ')} models` : 'all tiers'} · models without a release date are not shown` : undefined}>
+    <Stage section="Family history" title={`${metricLabel} over time`} idx={0} total={1} caption="Every dot is a model on the day it came out. Each line follows one company’s best. Higher is better." fine={h ? `${h.suiteId} suite · ${tiers.length ? `${tiers.join(', ')} models` : 'all tiers'} · models without a release date are not shown` : undefined}>
       <div className="cs-history">
         <div className="cs-h-title">
-          <h1>Is AI getting better?</h1>
+          <h1 className="p-title">Is AI getting better?</h1>
           {jump && (
-            <div className="cs-jump" style={{ ['--c' as string]: h!.families.find((f) => f.family === jump.family)?.color }}>
-              <span className="k">Biggest jump</span>
+            <div className="cs-jump">
               <span className="v">+{jump.delta.toFixed(1)}</span>
-              <span className="t">
-                {jump.from.label} → <b>{jump.to.label}</b>
+              <span>
+                Biggest jump:
+                <br />
+                {jump.from.label} to <b>{jump.to.label}</b>
               </span>
             </div>
           )}
         </div>
-        {h ? <HistoryChart data={h} metricLabel={metricLabel} big height={600} /> : <div className="cs-loading">{state.error ? state.error.message : 'Loading…'}</div>}
+        {h ? <HistoryChart data={h} metricLabel={metricLabel} big height={690} /> : <div className="cs-loading">{state.error ? state.error.message : 'Loading…'}</div>}
       </div>
     </Stage>
   );
@@ -137,17 +141,14 @@ function ChallengeSlides() {
       title={`Season ${state.data?.season}`}
       idx={idx}
       total={slides.length}
-      caption={reveal ? (s.outcomes.length ? `${right} of ${s.outcomes.length} models got this viewer’s question right.` : 'The answer, checked by the channel before the question was accepted.') : 'A question sent in by a viewer. No AI has seen it before: it is kept in a private test that is never published.'}
-      fine={reveal ? (s.outcomes.length ? 'Every model got the same question in a fresh chat · answers graded automatically' : undefined) : 'Press → to reveal the answer'}
+      caption={reveal ? (s.outcomes.length ? `${right} of ${s.outcomes.length} models got it right.` : 'The answer, checked by the channel before the question was accepted.') : 'Sent in by a viewer, and kept private so no AI has seen it before.'}
+      fine={reveal ? (s.outcomes.length ? 'Every model got the same question in a fresh chat · answers graded automatically' : undefined) : undefined}
     >
       <div className="cs-challenge">
         <div className="cs-credit">
-          <span className="cs-tag">Viewer challenge</span>
-          <span>
-            submitted by <b>{s.credit ?? 'a viewer'}</b>
-          </span>
+          A question from <b>{s.credit ?? 'a viewer'}</b>
         </div>
-        <blockquote className={cx('cs-question', (s.question.length > 260 || s.question.split('\n').length > 4) && 'long')}>{s.question}</blockquote>
+        <blockquote className={cx('cs-question', s.question.length < 90 && 'short', (s.question.length > 260 || s.question.split('\n').length > 4) && 'long')}>{s.question}</blockquote>
         <div className={cx('cs-reveal', reveal && 'on')} aria-hidden={!reveal}>
           <div className="cs-answer">
             <span className="k">Answer</span>
@@ -157,8 +158,9 @@ function ChallengeSlides() {
             <div className="cs-outcomes">
               {s.outcomes.map((o) => (
                 <span key={o.contestantId} className={cx('cs-out', o.passed ? 'ok' : 'no')} style={{ ['--c' as string]: o.color }}>
-                  {o.passed ? <Icon.Check /> : <Icon.X />}
+                  <i aria-hidden="true" />
                   {o.label}
+                  {o.passed ? <Icon.Check aria-label="right" /> : <Icon.X aria-label="wrong" />}
                 </span>
               ))}
             </div>

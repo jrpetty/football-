@@ -4,7 +4,7 @@ import { api } from '../api.ts';
 import { useAsync } from '../hooks.ts';
 import { Link, setQuery, useRoute } from '../router.tsx';
 import { useMeta, useToast, useViewerCaption } from '../context.tsx';
-import { Callout, Card, ErrorState, PageHead, Seg, SkeletonRows, cx } from '../components/ui.tsx';
+import { ErrorState, PageHead, Seg, SkeletonRows, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import type { Contestant, ContestantView, SuiteView } from '../types.ts';
 import { channelApi } from './channelApi.ts';
@@ -52,7 +52,7 @@ function MetadataEditor({ contestants, onSaved }: { contestants: ContestantView[
             <th>Model</th>
             <th>Family</th>
             <th>Release date</th>
-            <th>Tier</th>
+            <th>Size</th>
             <th />
           </tr>
         </thead>
@@ -120,19 +120,18 @@ export default function HistoryPage() {
   return (
     <div className="page ch-page">
       <PageHead
-        title="Model history"
-        sub="Has AI really got better? Every model’s score against its release date, one line per family."
+        title="Is AI getting better?"
+        sub="Every model’s score, by the day it came out."
         actions={
           <Link to={slideHref} className="btn primary">
-            <Icon.Present /> Present as slide
+            <Icon.Present /> Present
           </Link>
         }
       />
 
-      <section className="card no-broadcast">
-        <div className="card-body row wrap" style={{ gap: 16, alignItems: 'flex-end' }}>
-          <label className="field" style={{ minWidth: 220 }}>
-            <span className="label">Suite</span>
+      <div className="ch-filters no-broadcast">
+          <label className="field">
+            <span className="label">Tests</span>
             <select className="select" value={suite} onChange={(e) => setQuery({ suite: e.target.value })}>
               {(suites.length ? suites : [{ id: suite, name: suite } as SuiteView]).map((s) => (
                 <option key={s.id} value={s.id}>
@@ -141,7 +140,7 @@ export default function HistoryPage() {
               ))}
             </select>
           </label>
-          <label className="field" style={{ minWidth: 220 }}>
+          <label className="field">
             <span className="label">Score</span>
             <select className="select" value={metric} onChange={(e) => setQuery({ metric: e.target.value === 'index' ? null : e.target.value })}>
               <option value="index">Gauntlet Index</option>
@@ -153,7 +152,7 @@ export default function HistoryPage() {
             </select>
           </label>
           <div className="field">
-            <span className="label">Tier</span>
+            <span className="label">Size of model</span>
             <Seg
               label="Tier"
               value={tiers.length === 1 ? tiers[0]! : 'all'}
@@ -166,8 +165,7 @@ export default function HistoryPage() {
               ]}
             />
           </div>
-        </div>
-      </section>
+      </div>
 
       {hist.error ? (
         <ErrorState error={hist.error} onRetry={hist.reload} />
@@ -177,58 +175,55 @@ export default function HistoryPage() {
         </div>
       ) : (
         <>
-          <Card title={`${metricLabel} by release date`} desc="Dots are models; each line joins one family’s flagship models (or best model per release), oldest to newest. Hover a dot for details, or a family below to focus it.">
+          <section className="card pad ch-hist" aria-label={`${metricLabel} by release date`}>
             <HistoryChart data={h} metricLabel={metricLabel} highlight={highlight} />
             <div className="ch-family-chips no-broadcast">
               {h.families.map((f) => (
-                <button key={f.family} type="button" className={cx('toggle-chip', highlight === f.family && 'on')} onMouseEnter={() => setHighlight(f.family)} onMouseLeave={() => setHighlight(null)} onClick={() => setHighlight(highlight === f.family ? null : f.family)}>
+                <button key={f.family} type="button" className={cx('toggle-chip', highlight === f.family && 'on')} title={`Show only ${f.family}`} onMouseEnter={() => setHighlight(f.family)} onMouseLeave={() => setHighlight(null)} onClick={() => setHighlight(highlight === f.family ? null : f.family)}>
                   <span className="sw" style={{ background: f.color }} />
-                  {f.family} · {f.points.length}
+                  {f.family}
                 </button>
               ))}
             </div>
-          </Card>
+          </section>
 
           {h.jumps.length > 0 && (
-            <div className="ch-jumps">
-              {h.jumps.map((j, i) => {
-                const color = h.families.find((f) => f.family === j.family)?.color;
-                return (
-                  <div key={i} className="ch-jump" style={{ ['--c' as string]: color }}>
-                    <span className="eyebrow">{i === 0 ? 'Biggest jump' : `Jump #${i + 1}`} · {j.family}</span>
+            <section aria-label="Biggest jumps">
+              <h2 className="ch-h">Biggest jumps</h2>
+              <div className="ch-jumps">
+                {h.jumps.map((j, i) => (
+                  <div key={i} className="ch-jump">
                     <span className="big">+{j.delta.toFixed(1)}</span>
                     <span>
-                      {j.from.label} → <strong>{j.to.label}</strong>
-                    </span>
-                    <span className="muted small">
-                      {j.from.value.toFixed(1)} → {j.to.value.toFixed(1)} in {Math.max(1, Math.round(j.days / 30.4))} months
+                      {j.from.label} to <strong>{j.to.label}</strong>
+                      <small>
+                        {j.from.value.toFixed(1)} to {j.to.value.toFixed(1)} in {Math.max(1, Math.round(j.days / 30.4))} months
+                      </small>
                     </span>
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {(h.undated.length > 0 || h.noResults.length > 0) && (
-            <Callout tone="info" icon={<Icon.Info />}>
-              {h.undated.length > 0 && (
-                <div>
-                  <strong>Not on the chart (no release date):</strong> {h.undated.map((p) => p.label).join(', ')}. Add dates below.
-                </div>
-              )}
-              {h.noResults.length > 0 && (
-                <div>
-                  <strong>No results on this suite yet:</strong> {h.noResults.map((p) => p.label).join(', ')}.
-                </div>
-              )}
-            </Callout>
+            <p className="muted small" style={{ margin: 0 }}>
+              {h.undated.length > 0 && <>Not on the chart, no release date: {h.undated.map((p) => p.label).join(', ')}. </>}
+              {h.noResults.length > 0 && <>No results on these tests yet: {h.noResults.map((p) => p.label).join(', ')}.</>}
+            </p>
           )}
         </>
       )}
 
-      <Card className="no-broadcast" title="Families, release dates and tiers" desc="Used only for this page, the Presenter slide and the public site. Changing them never affects scores.">
-        {lists.error ? <ErrorState error={lists.error} onRetry={lists.reload} /> : !lists.data ? <SkeletonRows rows={6} /> : <MetadataEditor contestants={lists.data[1]} onSaved={() => { lists.reload(); hist.reload(); }} />}
-      </Card>
+      <details className="card ch-more no-broadcast">
+        <summary>
+          <Icon.ChevronDown /> Release dates, families and sizes
+        </summary>
+        <div className="card-body">
+          <p className="muted small">Used only for this chart, its slide and the public site. They never affect scores.</p>
+          {lists.error ? <ErrorState error={lists.error} onRetry={lists.reload} /> : !lists.data ? <SkeletonRows rows={6} /> : <MetadataEditor contestants={lists.data[1]} onSaved={() => { lists.reload(); hist.reload(); }} />}
+        </div>
+      </details>
     </div>
   );
 }

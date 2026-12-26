@@ -284,7 +284,7 @@ export function ScoreCostScatter({
             {scoreName}
           </text>
           <text className="axis-title" x={margin.left + plotW / 2} y={height - 8 * s} textAnchor="middle" style={{ fontSize: tickSize }}>
-            {costLabel} →
+            {width < 560 ? 'Spend (log scale) →' : `${costLabel} (log scale) →`}
           </text>
           <text className="better-hint" x={margin.left + 10 * s} y={margin.top + 16 * s} style={{ fontSize: tickSize }}>
             ↖ cheaper &amp; stronger

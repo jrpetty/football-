@@ -562,26 +562,32 @@ html[data-broadcast='on'] .jam-reqs li { font-size: 1.1rem; }
 html[data-broadcast='on'] .jam-crit-l { font-size: 1.1rem; }
 
 /* ───────────── Presenter slides ───────────── */
-.s-jam { display: grid; grid-template-rows: auto 1fr; gap: 28px; height: 100%; }
-.s-jam-row { display: grid; gap: 34px; align-items: start; align-content: center; }
-.s-jam .jam-cab-marquee b { font-size: 26px; }
-.s-jam .jam-cab-name { font-size: 26px; }
-.s-jam .jam-cab-score { font-size: 42px; }
-.s-jam .jam-cab-foot { font-size: 21px; line-height: 1.35; min-height: 3.2em; }
-.s-jam .jam-stamp { font-size: 24px; }
-.s-jam .jam-clock { font-size: 16px; }
-.s-jam-quote { display: block; margin-top: 0.3rem; font-style: italic; color: #fff; }
-.s-jam-win { display: grid; grid-template-columns: 640px 1fr; gap: 64px; align-items: center; }
-.s-jam-win .jam-cab-foot { min-height: 0; }
-.s-jam-win .big { font-size: 64px; font-stretch: var(--num-stretch); font-family: var(--font-display); font-weight: 700; line-height: 1.05; }
-.s-jam-win .k { font-size: 22px; font-weight: 700; color: var(--text-3); }
+.s-jam { display: grid; grid-template-rows: auto 1fr; gap: 36px; }
+.s-jam-row { display: grid; gap: 34px; align-items: start; align-content: start; }
+.s-jam .jam-cab-name, .s-jam .jam-cab-name b { font-size: 30px; white-space: normal; line-height: 1.1; color: var(--text-1); }
+.s-jam .jam-cab-score { min-width: 0; padding: 0; font-size: 84px; line-height: 0.85; background: none; box-shadow: none; text-shadow: none; color: var(--text-1); }
+.s-jam .jam-cab-foot { margin: 14px 0 0; font-size: 24px; line-height: 1.35; color: var(--text-2); }
+.s-jam .jam-stamp { font-size: 28px; transform: translate(-50%, -50%); padding: 0.3em 0.8em; border: 0; color: #fff; background: #b3262f; box-shadow: none; }
+.s-jam .jam-cab:is(.st-out-of-space, .st-out-of-time) .jam-stamp { color: #1a1400; background: #ffc14d; box-shadow: none; }
+/* On the deck the cabinet is just its screen, the model's colour under it, the name and the score. */
+.s-jam .jam-cab, .s-jam .jam-cab.is-winner { padding: 0; color: var(--text-1); background: none; border-radius: 0; box-shadow: none; }
+.s-jam .jam-cab :is(.jam-cab-marquee, .jam-cab-deck, .jam-scan) { display: none; }
+.s-jam .jam-cab-bezel { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; border-bottom: 14px solid var(--cab); }
+.s-jam .jam-cab-screen { border-radius: 6px 6px 0 0; }
+.s-jam .jam-static { background: #17181b; }
+.s-jam .jam-cab-plate { align-items: flex-start; margin: 24px 0 0; }
+.s-jam .jam-crown { top: -37px; left: 0; width: 46px; transform: none; filter: none; }
+.s-jam .jam-crown svg { stroke: none; }
+.s-jam .jam-clock { font-size: 24px; }
+.s-jam-quote { display: block; margin-top: 10px; color: var(--text-1); }
+.s-jam-win { display: grid; grid-template-columns: 680px 1fr; gap: 88px; align-items: center; }
+.s-jam-win .big { font-size: 200px; font-stretch: var(--d-num-w, 78%); font-family: var(--font-display); font-weight: 800; letter-spacing: -0.04em; line-height: 0.8; }
+.s-jam-win .k { font-size: 28px; color: var(--text-2); }
 .s-jam-win .why { font-size: 28px; line-height: 1.4; color: var(--text-2); }
-.s-jam-win blockquote { margin: 0; font-size: 30px; line-height: 1.35; font-style: italic; }
-.s-jam-table { display: grid; gap: 12px; margin-top: 8px; }
-.s-jam-table .r { display: grid; grid-template-columns: 44px 1fr 110px 150px; align-items: center; gap: 16px; font-size: 26px; }
-.s-jam-table .r.first { font-weight: 700; }
-.s-jam-table .r i { width: 22px; height: 22px; border-radius: 50%; }
-.s-jam-trophy { width: 120px; height: 120px; }
+.s-jam-table { display: grid; }
+.s-jam-table .r { display: grid; grid-template-columns: 44px 1fr 90px 140px; align-items: center; gap: 16px; min-height: 64px; border-top: 1px solid var(--border); font-size: 28px; }
+.s-jam-table .r.first { font-weight: 650; }
+.s-jam-table .r i { width: 18px; height: 18px; border-radius: 4px; }
 
 /* Long model names wrap on the shelf rather than being cut off. */
 .jam-shelf-model .mb-name {

@@ -3,8 +3,8 @@
  * run (GET /api/runs/:id), its tests (GET /api/tests/:id) and server meta.
  *
  * The deck renders on a fixed 1920×1080 stage that is scaled to fit the window,
- * so what the camera records is identical at any screen size. Every slide ends
- * with a plain-English "What you're seeing" caption.
+ * so what the camera records is identical at any screen size. Every slide makes
+ * one point and ends with a one-line plain-English caption.
  *
  * Keys: → / Space / PageDown next · ← / PageUp back · Home / End · F full screen
  *       A auto (reveal / advance) · S sound effects · ? help · Esc exit.
@@ -15,9 +15,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { summaryFor, useRunSummaries } from '../grading/useSummaries.ts';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { MOCK, api } from '../api.ts';
-import { scoreNameFor, withArticle } from '../../../src/core/areas.ts';
+import { scoreNameFor } from '../../../src/core/areas.ts';
 import { useAsync, useCountUp, useElementSize, useHotkeys, useInterval } from '../hooks.ts';
 import { navigate, pathOf, setQuery, useRoute } from '../router.tsx';
 import { useMeta, usePrefs } from '../context.tsx';
@@ -33,14 +33,16 @@ import { selectTrickHighlights, type TrickHighlight } from '../../../src/present
 import { TruthSlide } from '../components/present/TruthSlide.tsx';
 import { LadderSlide } from '../components/present/LadderSlide.tsx';
 import { BusinessLadderSlide, runHasBusinessLadder } from '../business/BusinessLadderSlide.tsx';
-import { JobsSlide, jobsFromRun, jobsSlideTitle, runHasBusinessJobs } from '../business/jobs/JobsSlide.tsx';
+import { JobsSlide, jobsFromRun, runHasBusinessJobs } from '../business/jobs/JobsSlide.tsx';
 import { isLadderTest, ladderSpecOf } from '../ladders.ts';
 import { pickInterestingCase, type InterestPick } from '../../../src/presenter/visuals/interest.ts';
 import { visualEntry, visualFamilyFor } from '../components/viz/caseVisuals.tsx';
 import { docVisualFor } from '../business/docs/docVisuals.ts';
+import { calibrationClimbText } from '../../../src/core/ladders.ts';
 import { runningStandings, revealSteps, revealState, type StandingsStep } from '../../../src/presenter/standings.ts';
 import { StandingsSlide } from '../components/present/StandingsSlide.tsx';
 import { PodiumSlide } from '../components/present/PodiumSlide.tsx';
+import { inkOn } from '../components/clarity/plain.ts';
 import { RandomGuessLine, randomGuessText } from '../components/viz/RandomGuessLine.tsx';
 import { setSfxOn, sfx, useSfx } from '../components/present/sfx.ts';
 import { autoHoldMs, stageBusy } from '../components/present/autoPace.ts';
@@ -132,6 +134,7 @@ type Slide =
   | { kind: 'intro'; test: DeckTest }
   | { kind: 'result'; test: DeckTest }
   | { kind: 'final' }
+  | { kind: 'cats' }
   | { kind: 'scatter' }
   | { kind: 'medals' }
   | { kind: 'outro' }
@@ -411,6 +414,8 @@ function buildSlides(deck: Deck, vertical = false, show: ShowOpts = { race: true
   const comps = standings(deck).filter((r) => typeof r.index === 'number');
   if (comps.length && show.podium) slides.push({ kind: 'podium' });
   if (comps.length) slides.push({ kind: 'final' });
+  // Where each model is strong: one score per category, when there is more than one category.
+  if (comps.length && deck.cats.length > 1) slides.push({ kind: 'cats' });
   // The Business Ladder: how far up the five levels the run's top models climbed (business/BusinessLadderSlide.tsx).
   if (runHasBusinessLadder(deck.d.results ?? [])) slides.push({ kind: 'business-ladder' });
   // Which model for a business job: the job this run covers best, ranked by the published rule (business/jobs/JobsSlide.tsx).
@@ -446,13 +451,13 @@ function captionFor(slide: Slide, deck: Deck): Caption {
   switch (slide.kind) {
     case 'title':
       return {
-        text: `Meet the contenders: ${nModels} AI ${noun(nModels, 'model')} take on the same ${m.tests.length} ${noun(m.tests.length, 'test')}${R > 1 ? `, with ${R} attempts at every question` : ''}.${deck.contenders.some((c) => c.baseline) ? ' A random-guessing player sets the floor.' : ''}`,
+        text: `${nModels} AI ${noun(nModels, 'model')}, the same ${m.tests.length} ${noun(m.tests.length, 'test')}${R > 1 ? `, ${R} attempts at every question` : ''}.${deck.contenders.some((c) => c.baseline) ? ' A random guesser sets the floor.' : ''}`,
         fine: `Fingerprint ${shortHash(m.fingerprint, 12)} identifies the exact prompts, answer keys and scoring rules used`,
       };
     case 'how':
       return {
-        text: `The rules: every test is scored out of 100, the ${deck.scoreName} averages the categories into one number, and brackets show how certain each score is.`,
-        fine: `Thin lines = likely range (95%) · temperature ${m.settings?.temperature ?? 0}${deck.hasManual ? ' · hand-pasted chatbots used their own apps' : ''}${viaOpenRouter(deck).length ? ` · via OpenRouter: ${viaOpenRouter(deck).join(', ')}` : ''}`,
+        text: `Four rules, the same for every model.`,
+        fine: `Range = 95% confidence · temperature ${m.settings?.temperature ?? 0}${deck.hasManual ? ' · hand-pasted chatbots used their own apps' : ''}${viaOpenRouter(deck).length ? ` · via OpenRouter: ${viaOpenRouter(deck).join(', ')}` : ''}`,
       };
     case 'intro':
       return introCaption({ name: slide.test.snap.name, n: slide.test.n, total: deck.tests.length, modelScores: introScores(deck, slide.test).modelScores });
@@ -461,7 +466,7 @@ function captionFor(slide: Slide, deck: Deck): Caption {
       const sc = friendlyScoring(t.detail?.definition, t.detail?.program ?? deck.programs.get(t.detail?.definition.kind === 'program' ? t.detail.definition.program : ''), deck.judgeCross);
       const n = t.snap.caseIds.length;
       return {
-        text: `Challenge ${t.n} of ${deck.tests.length}: what we ask the models in “${t.snap.name}”, and how the answers are checked.`,
+        text: `What the models are asked in “${t.snap.name}”, and how the answers are checked.`,
         fine: `Scorer: ${sc.tech} · ${n} ${casesWord(t, n)} × ${R} ${noun(R, 'attempt')} · test v${t.snap.version}`,
       };
     }
@@ -474,39 +479,42 @@ function captionFor(slide: Slide, deck: Deck): Caption {
         const ci = deck.rowsById.get(c.id)?.tests?.[t.snap.id]?.ci95;
         return !!ci && ci[1] - ci[0] > 0.002;
       });
-      const baseNote = typeof base === 'number' ? (hasCi ? '; grey is random guessing' : ' Grey is random guessing') : '';
-      const unc = hasCi ? ` Brackets show uncertainty${baseNote}.` : baseNote ? `${baseNote}.` : '';
       return {
-        text: program ? `Each model’s score out of 100 — longer is better — with how its typical run went underneath.${unc}` : `Each model’s score on this test, out of 100 — longer is better.${unc}`,
-        fine: `Average of ${n} ${casesWord(t, n)} × ${R} ${noun(R, 'attempt')} · thin lines = likely range · time = median per ${program ? 'run' : casesWord(t, 1)}`,
+        text: `Score out of 100.${hasCi ? ' The brackets show the likely range.' : ''}${typeof base === 'number' ? ' The dashed line is random guessing.' : ''}`,
+        fine: `Average of ${n} ${casesWord(t, n)} × ${R} ${noun(R, 'attempt')} · ${program ? 'under each bar: a typical run · ' : ''}right: cost of this test and median time per ${program ? 'run' : casesWord(t, 1)}`,
       };
     }
     case 'final':
       return {
-        text: `The final ranking: the ${deck.scoreName} combines every category into one score out of 100. Squares show each category; brackets show uncertainty.`,
-        fine: `Thin lines = likely range · cost per point = spend ÷ Index${deck.hasManual ? ' · * pasted by hand' : ''}`,
+        text: `The ${deck.scoreName} averages every category into one score out of 100. The brackets show the likely range.`,
+        fine: `Cost per point = spend ÷ score${deck.hasManual ? ' · * pasted by hand' : ''}`,
+      };
+    case 'cats':
+      return {
+        text: 'Each model’s score in every category, out of 100. The colour marks the best in each.',
+        fine: `The ${deck.scoreName} is the average of these columns${deck.hasManual ? ' · * pasted by hand' : ''}`,
       };
     case 'scatter':
       return {
-        text: 'Up and to the left is better: higher score, lower cost. The bright line links the models that give the best score for the money.',
-        fine: 'Across: total spend in USD · line: best score for the money · thin lines: likely range',
+        text: 'Up and to the left is better: a higher score for less money. The line links the best scores for the money.',
+        fine: 'Across: total spend, each step is ten times more · thin lines: likely range',
       };
     case 'medals':
       return {
-        text: `Who won the most individual tests: first place on a test earns gold, second silver and third bronze — across all ${deck.tests.length} tests.`,
-        fine: 'Ranked Olympic-style: most golds first, then silvers, then bronzes',
+        text: 'First place on a test earns gold, second silver, third bronze.',
+        fine: 'Most golds first, then silvers, then bronzes',
       };
     case 'trick': {
       const late = slide.h.models.some((m) => m.verdict === 'out-of-time');
       return {
-        text: `One of the questions the models disagreed on most. Each model's most common answer is shown; a tick means it got it right, a cross means it was fooled${late ? ', and the clock means it ran out of time' : ''}.`,
-        fine: `${R > 1 ? `Verdict = majority of ${R} attempts · ` : ''}time = median response time; API speeds differ by provider, only correctness is scored`,
+        text: `A question the models disagreed on. Tick: right. Cross: fooled.${late ? ' Clock: out of time.' : ''}`,
+        fine: `${R > 1 ? `Most common answer of ${R} attempts · ` : ''}times are the median reply; only correctness is scored`,
       };
     }
     case 'sim': {
       const who = deck.contenders.find((c) => c.id === slide.pick.contestantId);
       return {
-        text: `The moment that decided it: ${who?.baseline ? 'the random player' : (who?.label ?? 'the best model')}’s run of “${slide.test.snap.name}”, replayed from the recorded game — and how it ended.`,
+        text: `The moment that decided ${who?.baseline ? 'the random player' : (who?.label ?? 'the best model')}’s run of “${slide.test.snap.name}”, and how it ended.`,
         fine: `Best-scoring run · ${slide.pick.caseId} · drawn from the recorded replay, nothing re-simulated`,
       };
     }
@@ -525,20 +533,21 @@ function captionFor(slide: Slide, deck: Deck): Caption {
       return momentCaption(slide.moment);
     case 'business-jobs':
       return {
-        text: 'Which model for this business job? Each model gets one verdict by a fixed rule: ready with spot checks (at least 95% right, at least 90% allowing for luck, no serious safety mistake), use with a human check (at least 85%), or not ready.',
-        fine: 'From this run’s results only · bar = share of the job done right, whisker = its 95% range · cost is the recorded API cost',
+        text: 'One verdict by a fixed rule: ready with spot checks (95% right, no serious safety mistake), use with a human check (85%), or not ready.',
+        fine: 'This run only · ready also needs at least 90% allowing for luck · thin line = 95% range · recorded API cost',
       };
     case 'business-ladder':
       return {
-        text: 'How far up the Business Ladder: five levels of real company work, from reading one document to running a department. Each model stands on the highest level where it scored at least 70 on every test, and on every level below.',
+        text: 'Five levels of company work. A model stands on the highest level where it scored at least 70 on every test, and on every level below.',
         fine: 'From this run’s results only · dashed levels are still being built · bars show each score’s 95% range against the 70 line',
       };
     case 'ladder': {
       const pm = ladderSpecOf(slide.test.snap.id)?.passMark ?? 1;
+      const cal = ladderSpecOf(slide.test.snap.id)?.calibration;
       const mark = pm >= 1 ? 'full marks' : `at least ${Math.round(pm * 100)}% of the marks`;
       return {
-        text: 'How high can it climb? Ten levels, each harder than the last. Each model climbs to the highest level it passed without missing one below; a cracked ledge marks the wall nobody got past.',
-        fine: `Passed reliably = ${mark} on ${R > 1 ? 'at least 2 in 3 attempts' : 'its attempt'} · a lucky pass higher up shows as a dashed “once” but does not lift the height · the levels are frozen, so future models climb the same ladder`,
+        text: 'Ten levels, each harder than the last. A model stands on the highest level it passed without missing one below.',
+        fine: `${cal ? `${calibrationClimbText(cal)} · ` : ''}passed = ${mark} on ${R > 1 ? 'at least 2 in 3 attempts' : 'its attempt'} · “once” = a lucky pass higher up, not counted`,
       };
     }
     case 'jam-genre': {
@@ -551,20 +560,20 @@ function captionFor(slide: Slide, deck: Deck): Caption {
       const st = deck.standings[slide.step]!;
       const base = typeof st.baseline === 'number';
       return {
-        text: `The overall race after ${st.step} of ${st.of} ${noun(st.of, 'test')}: longer bar = higher score so far. Arrows show who moved up or down after “${slide.test.snap.name}”.${base ? ' The dashed line is what random guessing scores.' : ''}`,
-        fine: `Running ${deck.scoreName}: the leaderboard formula applied to the tests played so far${base ? ` · ${randomGuessText(st.baseline!)}` : ''}${deck.hasManual ? ' · * pasted by hand' : ''}`,
+        text: `The overall score after ${st.step} of ${st.of} ${noun(st.of, 'test')}.${st.step > 1 ? ' Arrows show places gained or lost.' : ''}${base ? ' The dashed line is random guessing.' : ''}`,
+        fine: `Running ${deck.scoreName}: the leaderboard formula on the tests played so far${base ? ` · ${randomGuessText(st.baseline!)}` : ''}${deck.hasManual ? ' · * pasted by hand' : ''}`,
       };
     }
     case 'podium':
       return {
-        text: 'The final ranking, revealed from last place to first. Each model’s overall score out of 100, with the test it did best and worst on.',
+        text: 'The final ranking, from last place to first, with each model’s best and worst test.',
         fine: `${deck.scoreName} = every category averaged into one score · best/worst = highest and lowest test score${deck.hasManual ? ' · * pasted by hand' : ''}`,
       };
     case 'gallery': {
       const code = slide.test.snap.id.includes('painted-in-code');
       return {
-        text: `Commission ${slide.i} of ${slide.of}: every AI ${code ? 'painted the same museum brief in SVG code' : 'painted the same museum brief'}. Each placard shows how much of the brief it followed and its artistry out of 10; the rosette marks the best score.`,
-        fine: 'Ticks on each painting = brief lines met (green yes · amber partly · red no) · artistry = median of AI judges from other companies · a judgement, not a measurement',
+        text: `Every AI ${code ? 'painted the same museum brief in SVG code' : 'painted the same museum brief'}. The rosette marks the best score.`,
+        fine: 'Dots = brief lines met (green yes, amber partly, red no) · artistry = median of AI judges from other companies, a judgement',
       };
     }
     case 'gallery-winner':
@@ -575,9 +584,9 @@ function captionFor(slide: Slide, deck: Deck): Caption {
     case 'outro':
       return {
         text: deck.hasPrivate
-          ? 'Every public prompt, answer key and scoring rule is published; held-out tests stay private. The fingerprint proves every model faced exactly the same tests.'
-          : 'Every prompt, answer key and scoring rule behind this episode is published. The fingerprint proves every model faced exactly the same tests.',
-        fine: `Fingerprint = hash over every test hash, the judge prompts and protocol v${m.settings?.protocolVersion ?? '—'}`,
+          ? 'Every public prompt, answer key and scoring rule is published. Held-out tests stay private.'
+          : 'Every prompt, answer key and scoring rule behind this episode is published.',
+        fine: 'The fingerprint proves every model faced exactly the same tests',
       };
   }
 }
@@ -597,6 +606,8 @@ function sectionFor(slide: Slide, deck: Deck): string {
       return `Test ${slide.test.n} of ${deck.tests.length} · ${slide.test.cat.name}`;
     case 'final':
       return 'Final standings';
+    case 'cats':
+      return 'Category by category';
     case 'scatter':
       return 'Value for money';
     case 'medals':
@@ -604,15 +615,15 @@ function sectionFor(slide: Slide, deck: Deck): string {
     case 'outro':
       return 'Methodology';
     case 'trick':
-      return `Can it be fooled? · ${slide.test.snap.name}`;
+      return 'Can it be fooled?';
     case 'trick-empty':
       return 'Can it be fooled?';
     case 'truth':
-      return `Answer vs truth · ${slide.test.snap.name}`;
+      return 'Answer vs truth';
     case 'sim':
       return `Test ${slide.test.n} of ${deck.tests.length} · Best moment`;
     case 'standings':
-      return `Standings · after ${deck.standings[slide.step]?.step ?? slide.test.n} of ${deck.tests.length}`;
+      return `Standings after ${deck.standings[slide.step]?.step ?? slide.test.n} of ${deck.tests.length}`;
     case 'podium':
       return 'The verdict';
     case 'gallery':
@@ -620,11 +631,11 @@ function sectionFor(slide: Slide, deck: Deck): string {
     case 'gallery-winner':
       return 'The Gallery · Masterpiece of the Show';
     case 'ladder':
-      return `Test ${slide.test.n} of ${deck.tests.length} · How high can it climb?`;
+      return 'How high can it climb?';
     case 'business-ladder':
-      return 'Business · How far up the ladder?';
+      return 'Business: how far up the ladder?';
     case 'business-jobs':
-      return `Business · ${jobsSlideTitle(jobsFromRun(deck.d.results ?? [], deck.contenders, deck.tests.map((t) => t.snap))?.job)}`;
+      return 'Business: which model for the job?';
   }
 }
 
@@ -636,15 +647,6 @@ function PMedal({ kind, size = 'md' }: { kind: 'gold' | 'silver' | 'bronze'; siz
   return (
     <span className={cx('pmedal', kind, size)} role="img" aria-label={label} title={label}>
       {n}
-    </span>
-  );
-}
-
-function CatTag({ cat }: { cat: CategoryInfo }) {
-  return (
-    <span className="pcat" style={{ ['--cc' as string]: cat.color }}>
-      <i />
-      {cat.name}
     </span>
   );
 }
@@ -663,15 +665,11 @@ function Difficulty({ value }: { value: string }) {
   );
 }
 
-function SlideHead({ eyebrow, title, sub, right }: { eyebrow?: ReactNode; title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
+function SlideHead({ title, sub }: { title: ReactNode; sub?: ReactNode }) {
   return (
     <div className="p-head">
-      <div className="p-head-t">
-        {eyebrow && <div className="p-eyebrow">{eyebrow}</div>}
-        <h1 className="p-title">{title}</h1>
-        {sub && <div className="p-sub">{sub}</div>}
-      </div>
-      {right}
+      <h1 className="p-title">{title}</h1>
+      {sub && <div className="p-sub">{sub}</div>}
     </div>
   );
 }
@@ -682,51 +680,43 @@ function TitleSlide({ deck }: { deck: Deck }) {
   const m = deck.d.manifest;
   const nModels = deck.contenders.filter((c) => !c.baseline).length;
   const n = deck.contenders.length;
-  // Up to 8 contenders in two rows of ≤4; bigger line-ups go to compact rows of up to 6.
-  const cols = n <= 4 ? Math.max(2, n) : n <= 8 ? Math.ceil(n / 2) : Math.min(6, Math.ceil(n / 3));
-  // "Core Gauntlet · September 2026" → a title line and a gradient sub-line.
+  // Up to 5 contenders in one row, then two rows, then three.
+  const cols = n <= 5 ? Math.max(3, n) : n <= 10 ? Math.ceil(n / 2) : Math.min(6, Math.ceil(n / 3));
+  // "Core Gauntlet · September 2026" → a title line and a second, quieter line.
   const nameParts = (m.name || m.id).split(/\s+·\s+/);
+  const longest = Math.max(...nameParts.map((x) => x.length));
   return (
     <div className="s-title">
-      <div className="p-eyebrow">Gauntlet · AI benchmark</div>
-      <h1 className="t-run">
-        {nameParts.length > 1 ? (
-          <>
-            {nameParts[0]}
-            <span className="t-run-2">{nameParts.slice(1).join(' · ')}</span>
-          </>
-        ) : (
-          m.name || m.id
-        )}
-      </h1>
-      <div className="t-meta">
-        <span>{longDate(m.startedAt ?? m.createdAt)}</span>
-        <span className="dot" aria-hidden="true" />
-        <span>
-          <b>{nModels}</b> {noun(nModels, 'model')}
-        </span>
-        <span className="dot" aria-hidden="true" />
-        <span>
-          <b>{m.tests.length}</b> {noun(m.tests.length, 'test')}
-        </span>
-        <span className="dot" aria-hidden="true" />
-        <span>
-          <b>{deck.repeats}</b> {noun(deck.repeats, 'repeat')}
-        </span>
+      <div className="t-top">
+        <h1 className={cx('t-run', longest > 26 && 'long')}>
+          {nameParts[0]}
+          {nameParts.length > 1 && <span className="t-run-2">{nameParts.slice(1).join(' · ')}</span>}
+        </h1>
+        <div className="t-meta">
+          <span>{longDate(m.startedAt ?? m.createdAt)}</span>
+          <span>
+            <b>{nModels}</b> {noun(nModels, 'model')}
+          </span>
+          <span>
+            <b>{m.tests.length}</b> {noun(m.tests.length, 'test')}
+          </span>
+          <span>
+            <b>{deck.repeats}</b> {noun(deck.repeats, 'attempt')} at each question
+          </span>
+        </div>
       </div>
-      <div className={cx('t-cards', n > 8 && 'many')} style={{ ['--cols' as string]: cols }}>
+      <div className={cx('t-cards', n > 10 && 'many')} style={{ ['--cols' as string]: cols }}>
         {deck.contenders.map((c, i) => (
           <div key={c.id} className={cx('t-card', c.baseline && 'is-base')} style={{ ['--c' as string]: c.baseline ? 'var(--text-3)' : c.color, ['--i' as string]: i }}>
             <span className="t-sw" aria-hidden="true" />
             <div className="t-lbl">{c.baseline ? 'Random guessing' : c.label}</div>
-            <div className="t-ven">{c.baseline ? 'Reference player' : c.via ? `${c.vendor} · via OpenRouter` : c.vendor}</div>
-            {c.manual && <span className="t-tag">Pasted by hand</span>}
-            {c.baseline && <span className="t-tag">Sets the floor</span>}
+            <div className="t-ven">
+              {c.baseline ? 'Sets the floor' : c.vendor}
+              {c.via && ' · via OpenRouter'}
+              {c.manual && ' · pasted by hand'}
+            </div>
           </div>
         ))}
-      </div>
-      <div className="t-fine mono">
-        Fingerprint {shortHash(m.fingerprint, 16)} · harness v{m.harnessVersion} · protocol {m.settings?.protocolVersion ?? '—'}
       </div>
     </div>
   );
@@ -735,69 +725,54 @@ function TitleSlide({ deck }: { deck: Deck }) {
 function HowSlide({ deck }: { deck: Deck }) {
   const weights = Object.values(deck.lb?.categoryWeights ?? {});
   const equal = weights.length === 0 || weights.every((w) => w === weights[0]);
-  const shown = deck.cats.slice(0, 6);
+  const shown = deck.cats.slice(0, 5);
+  const via = viaOpenRouter(deck);
   return (
     <div className="s-how">
-      <SlideHead eyebrow="Before we start" title="How scoring works" />
+      <SlideHead title="How scoring works" />
       <div className="how-grid">
         <section className="how-card" style={{ ['--i' as string]: 0 }}>
-          <div className="how-vis scale-vis" aria-hidden="true">
-            <div className="sv-track">
-              <div className="sv-fill" />
-              <span className="sv-mark">83</span>
-            </div>
-            <div className="sv-ticks">
-              <span>0</span>
-              <span>50</span>
-              <span>100</span>
-            </div>
+          <div className="how-vis how-num" aria-hidden="true">
+            <b>83</b>
+            <span>/100</span>
           </div>
-          <h2>Every test is scored 0–100</h2>
-          <p>Right answers, working code or a finished task earn points. Some tests give partial credit.</p>
+          <h2>Every test is scored out of 100</h2>
+          <p>Points for right answers, working code or a finished task. Some tests give partial credit.</p>
         </section>
         <section className="how-card" style={{ ['--i' as string]: 1 }}>
-          <div className="how-vis index-vis" aria-hidden="true">
-            <div className="iv-cats">
-              {shown.map((c) => (
-                <span key={c.id} style={{ ['--cc' as string]: c.color }}>
-                  {shortCat(c.id, c.name)}
-                </span>
-              ))}
-              {deck.cats.length > shown.length && <span className="more">+{deck.cats.length - shown.length}</span>}
-            </div>
-            <span className="iv-arrow">↓</span>
-            <span className="iv-index">{deck.scoreName}</span>
-          </div>
+          <ul className="how-vis how-cats" aria-hidden="true">
+            {shown.map((c) => (
+              <li key={c.id}>{shortCat(c.id, c.name)}</li>
+            ))}
+            {deck.cats.length > shown.length && <li className="more">and {deck.cats.length - shown.length} more</li>}
+          </ul>
           <h2>One number: the {deck.scoreName}</h2>
-          <p>We average the tests in each category, then average the categories — so every skill counts {equal ? 'equally' : 'by its published weight'}, no matter how many tests it has.</p>
+          <p>The average of the categories. Each one counts {equal ? 'equally' : 'by its published weight'}, however many tests it has.</p>
         </section>
         <section className="how-card" style={{ ['--i' as string]: 2 }}>
-          <div className="how-vis ci-vis" aria-hidden="true">
-            <div className="cv-track">
-              <div className="cv-fill" />
-              <div className="cv-ci" />
+          <div className="how-vis how-ci" aria-hidden="true">
+            <div className="hc-track">
+              <i />
+              <span />
             </div>
-            <div className="cv-cap">scored 70 — really somewhere from 60 to 80</div>
+            <div className="hc-cap">
+              <b>70</b>, likely 60 to 80
+            </div>
           </div>
-          <h2>Brackets show uncertainty</h2>
-          <p>How far a score could move if we ran the tests again. When two models’ brackets overlap, it’s too close to call.</p>
+          <h2>Brackets show the likely range</h2>
+          <p>Where the score could land if we ran it again. If two ranges overlap, it’s too close to call.</p>
         </section>
         <section className="how-card" style={{ ['--i' as string]: 3 }}>
-          <div className="how-vis fair-vis" aria-hidden="true">
-            <span>
-              <Icon.Copy /> Identical prompts
-            </span>
-            <span>
-              <Icon.Sparkles /> Fresh every time
-            </span>
-            <span>
-              <Icon.Lock /> No tools, no internet
-            </span>
-          </div>
+          <ul className="how-vis how-cats" aria-hidden="true">
+            <li>Same prompts</li>
+            <li>Fresh every time</li>
+            <li>No tools</li>
+            <li>No internet</li>
+          </ul>
           <h2>A fair fight</h2>
           <p>
-            Every model sees every test fresh, with no tools, and gets exactly the same prompts{deck.repeats > 1 ? ` — ${deck.repeats} attempts at each question` : ''}.
-            {viaOpenRouter(deck).length > 0 && ` ${listNames(viaOpenRouter(deck))} ${viaOpenRouter(deck).length === 1 ? 'was' : 'were'} reached through OpenRouter, not ${viaOpenRouter(deck).length === 1 ? 'its maker’s' : 'their makers’'} own service.`}
+            Every model gets exactly the same questions{deck.repeats > 1 ? `, ${deck.repeats} times each` : ''}.
+            {via.length > 0 && ` ${listNames(via)} ${via.length === 1 ? 'was' : 'were'} reached through OpenRouter, not ${via.length === 1 ? 'its maker’s' : 'their makers’'} own service.`}
           </p>
         </section>
       </div>
@@ -828,13 +803,6 @@ function ExplainerSlide({ deck, test }: { deck: Deck; test: DeckTest }) {
   const finalLine = def?.kind === 'prompt' && /FINAL ANSWER/.test(`${def.preamble ?? ''}\n${def.system ?? ''}`);
   return (
     <div className="s-exp">
-      <div className="x-top">
-        <CatTag cat={test.cat} />
-        <span className="x-count">
-          Test {test.n} of {deck.tests.length}
-        </span>
-        {def?.difficulty && <Difficulty value={def.difficulty} />}
-      </div>
       <h1 className="x-name">{test.snap.name}</h1>
       {hook && <p className="x-hook">{hook}</p>}
       <div className="x-grid">
@@ -848,6 +816,7 @@ function ExplainerSlide({ deck, test }: { deck: Deck; test: DeckTest }) {
             <p className="x-score">{def?.kind === 'program' ? brief(sc.text, 200) : sc.text}</p>
           </section>
           <div className="x-facts">
+            {def?.difficulty && <Difficulty value={def.difficulty} />}
             <div>
               <b className="tnum">{n}</b>
               <span>{test.snap.kind === 'program' ? `seeded ${noun(n, 'world')}` : casesWord(test, n)}</span>
@@ -940,10 +909,9 @@ function RaceRow({
   nullNote,
   baseLine,
   baseLabel,
-  unit,
   perf,
 }: {
-  /** The model's 30-word performance summary on this test (src/grading/summary.ts), shown as a small line. */
+  /** The model's 30-word performance summary on this test (src/grading/summary.ts), on the row's tooltip. */
   perf?: string;
   e: RaceEntry;
   i: number;
@@ -954,56 +922,49 @@ function RaceRow({
   /** Random-guessing score (0..1) marked on the track, or null. */
   baseLine: number | null;
   baseLabel: boolean;
-  /** Singular case noun: "question", "task", "run"… */
-  unit: string;
 }) {
   const target = e.score === null ? 0 : e.score * 100;
   const v = useCountUp(target, 1300, 280 + i * 120);
   const summary = program && !e.baseline ? e.agg?.summary : undefined;
-  const stats = e.baseline
-    ? 'Picks answers at random'
-    : (e.agg?.skipped ?? 0) > 0 && !e.agg?.n
-      ? 'Left out of this model’s average, not scored as 0'
-      : e.manual
-      ? 'Answers pasted by hand · time and cost not comparable'
-      : `${fmtCost(e.agg?.costUsd)} for this test · ${fmtMs(e.agg?.medianCaseMs)} per ${unit}`;
+  const skipped = (e.agg?.skipped ?? 0) > 0 && !e.agg?.n;
+  const foot = skipped ? 'Left out of its average, not scored as 0' : e.manual && !summary ? 'Pasted by hand: time and cost not comparable' : summary;
+  const timed = !e.baseline && !skipped && !e.manual;
   const href = `#${pathOf('runs', runId)}?tab=matrix&test=${encodeURIComponent(testId)}&c=${encodeURIComponent(e.id)}`;
   return (
-    <div className={cx('rr', e.baseline && 'is-base', e.score === null && 'is-null', e.medal && `m-${e.medal}`)} style={{ ['--c' as string]: e.baseline ? 'var(--text-3)' : e.color, ['--i' as string]: i }}>
+    <div className={cx('rr', e.baseline && 'is-base', e.score === null && 'is-null', e.medal && `m-${e.medal}`)} style={{ ['--c' as string]: e.baseline ? 'var(--text-3)' : e.color, ['--i' as string]: i }} title={perf}>
       <div className="rr-rank">{e.medal ? <PMedal kind={e.medal} /> : <span className="rr-n tnum">{e.baseline ? '' : e.rank ?? '–'}</span>}</div>
       <div className="rr-name">
-        <span className="rr-sw" aria-hidden="true" />
-        <div className="rr-nt">
-          <div className="rr-lbl">{e.label}</div>
-          <div className="rr-sub">{e.sub}</div>
-        </div>
+        <div className="rr-lbl">{e.label}</div>
+        <div className="rr-sub">{e.sub}</div>
       </div>
       <div className="rr-main">
-        <div className="rr-track">
-          {baseLine !== null && e.score !== null && <RandomGuessLine pct={baseLine * 100} label={baseLabel} />}
-          {e.score === null ? (
-            <span className="rr-none">{(e.agg?.skipped ?? 0) > 0 && !e.agg?.n ? (/image output/.test(e.agg?.summary ?? '') ? 'Skipped: this model can’t make pictures' : /picture-only/.test(e.agg?.summary ?? '') ? 'Skipped: picture-only model' : 'Skipped: this model can’t see images') : nullNote}</span>
-          ) : (
-            <>
-              <div className="rr-fill" style={{ width: `${v}%` }} />
-              {e.ci && e.ci[1] - e.ci[0] > 0.002 && <div className="rr-ci" style={{ left: `${e.ci[0] * 100}%`, width: `${(e.ci[1] - e.ci[0]) * 100}%` }} aria-hidden="true" />}
-              <span className="rr-val tnum" style={{ left: `${v}%` }}>
-                {Math.round(v)}
-              </span>
-            </>
-          )}
-        </div>
-        <div className="rr-foot">
-          {summary && <span className="rr-sum">{summary}</span>}
-          <span className="rr-stats tnum">{stats}</span>
-          {!e.baseline && e.score !== null && (
-            <a className={cx('rr-link', !program && 'hover-only')} href={href}>
-              {program ? '▶ Watch replay' : 'Open answers'}
-            </a>
-          )}
-        </div>
-        {perf && <div className="rr-perf">{perf}</div>}
+        {e.score === null ? (
+          <div className="rr-none">{skipped ? (/image output/.test(e.agg?.summary ?? '') ? 'Skipped: this model can’t make pictures' : /picture-only/.test(e.agg?.summary ?? '') ? 'Skipped: picture-only model' : 'Skipped: this model can’t see images') : nullNote}</div>
+        ) : (
+          <div className="rr-track">
+            {baseLine !== null && <RandomGuessLine pct={baseLine * 100} label={baseLabel} />}
+            <div className="rr-fill" style={{ width: `${v}%` }} />
+            {e.ci && e.ci[1] - e.ci[0] > 0.002 && <div className="rr-ci" style={{ left: `${e.ci[0] * 100}%`, width: `${(e.ci[1] - e.ci[0]) * 100}%` }} aria-hidden="true" />}
+          </div>
+        )}
+        {foot && <div className="rr-foot">{foot}</div>}
       </div>
+      <div className="rr-stats tnum">
+        {timed && (
+          <>
+            <span>{fmtCost(e.agg?.costUsd)}</span>
+            <span>
+              {fmtMs(e.agg?.medianCaseMs)}
+            </span>
+          </>
+        )}
+        {!e.baseline && e.score !== null && (
+          <a className="rr-link" href={href}>
+            {program ? 'Watch replay' : 'Open answers'}
+          </a>
+        )}
+      </div>
+      <div className="rr-val tnum">{e.score === null ? '–' : Math.round(v)}</div>
     </div>
   );
 }
@@ -1020,7 +981,7 @@ function ResultSlide({ deck, test }: { deck: Deck; test: DeckTest }) {
     return {
       id: c.id,
       label: c.baseline ? 'Random guessing' : c.label,
-      sub: c.baseline ? 'Reference' : c.manual ? `${c.vendor} · pasted by hand` : c.vendor,
+      sub: c.baseline ? 'The floor' : c.manual ? `${c.vendor} · pasted by hand` : c.vendor,
       color: c.color,
       score,
       ci: agg?.ci95 ?? null,
@@ -1044,27 +1005,22 @@ function ResultSlide({ deck, test }: { deck: Deck; test: DeckTest }) {
   const pending = ordered.some((e) => (e.agg?.pendingHuman ?? 0) > 0);
   const nullNote = pending ? 'Awaiting human review' : 'No score — every attempt failed';
   const baseLine = typeof base?.score === 'number' ? base.score : null;
+  const nTop = winner ? competitors.filter((e) => e.score === winner.score).length : 0;
 
   return (
     <div className="s-res">
-      <div className="r-head">
-        <div className="r-head-t">
-          <div className="x-top">
-            <CatTag cat={test.cat} />
-            <span className="x-count">Results</span>
-          </div>
-          <h1 className="r-name">{test.snap.name}</h1>
-        </div>
-        {winner && winner.score !== null && (
-          <div className="r-winner" style={{ ['--c' as string]: winner.color }}>
-            <PMedal kind="gold" size="lg" />
-            <div>
-              <div className="k">Winner</div>
-              <div className="v">{winner.label}</div>
-            </div>
-          </div>
-        )}
-      </div>
+      <SlideHead
+        title={test.snap.name}
+        sub={
+          winner && winner.score !== null ? (
+            <span className="r-winner">
+              <b>{winner.label}</b> {nTop > 1 ? `takes gold from ${nTop === 2 ? 'a tie' : `a ${nTop}-way tie`} on` : 'wins with'} <b className="tnum">{Math.round(winner.score * 100)}</b>
+            </span>
+          ) : (
+            ' '
+          )
+        }
+      />
       {!anyScore ? (
         <div className="p-empty">
           <Icon.Clock />
@@ -1074,7 +1030,7 @@ function ResultSlide({ deck, test }: { deck: Deck; test: DeckTest }) {
       ) : (
         <div className={cx('race', program && 'with-sum', ordered.length > 8 && 'dense')} style={{ ['--rows' as string]: ordered.length }}>
           {ordered.map((e, i) => (
-            <RaceRow key={e.id} e={e} i={i} program={program} runId={deck.d.manifest.id} testId={test.snap.id} nullNote={nullNote} baseLine={e.baseline ? null : baseLine} baseLabel={i === 0} unit={program ? 'run' : casesWord(test, 1)} perf={ordered.length <= 7 && !e.baseline ? summaryFor(perfs, e.id, test.snap.id)?.text : undefined} />
+            <RaceRow key={e.id} e={e} i={i} program={program} runId={deck.d.manifest.id} testId={test.snap.id} nullNote={nullNote} baseLine={e.baseline ? null : baseLine} baseLabel={false} perf={!e.baseline ? summaryFor(perfs, e.id, test.snap.id)?.text : undefined} />
           ))}
         </div>
       )}
@@ -1082,61 +1038,28 @@ function ResultSlide({ deck, test }: { deck: Deck; test: DeckTest }) {
   );
 }
 
-function CatCells({ row, cats, dim }: { row: LeaderboardRow; cats: CategoryInfo[]; dim?: boolean }) {
-  return (
-    <div className="fs-cats">
-      {cats.map((c) => {
-        const v = row.categoryScores?.[c.id];
-        const has = typeof v === 'number';
-        const style: CSSProperties = has ? { background: `color-mix(in srgb, ${dim ? '#7f8b9d' : c.color} ${Math.round(8 + 62 * (v as number))}%, var(--surface-2))` } : {};
-        return (
-          <span key={c.id} className={cx('fs-cell', !has && 'na')} style={style} title={`${c.name}: ${has ? Math.round((v as number) * 100) : 'not scored'}`}>
-            {has ? Math.round((v as number) * 100) : '–'}
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-function FinalRow({ row, place, cats, baseline, guess, guessLabel }: { row: LeaderboardRow; place: number; cats: CategoryInfo[]; baseline?: boolean; guess?: number | null; guessLabel?: boolean }) {
+function FinalRow({ row, place, baseline, guess }: { row: LeaderboardRow; place: number; baseline?: boolean; guess?: number | null }) {
   const idx = typeof row.index === 'number' ? row.index : null;
   const v = useCountUp(idx ?? 0, 1100, 120);
   const medal = !baseline && place <= 3 && idx !== null ? (['gold', 'silver', 'bronze'] as const)[place - 1] : null;
-  const m = row.medals ?? { gold: 0, silver: 0, bronze: 0 };
   return (
     <div className={cx('fs-row', 'fs-in', baseline && 'is-base', place === 1 && !baseline && 'first')} style={{ ['--c' as string]: baseline ? 'var(--text-3)' : row.color }}>
-      <span className="fs-rank">{medal ? <PMedal kind={medal} size="lg" /> : <span className="tnum">{baseline ? '' : row.rank ?? '–'}</span>}</span>
+      <span className="fs-rank">{medal ? <PMedal kind={medal} /> : <span className="tnum">{baseline ? '' : row.rank ?? '–'}</span>}</span>
       <span className="fs-model">
-        <span className="rr-sw" aria-hidden="true" />
-        <span className="fs-mt">
-          <span className="fs-lbl">{baseline ? 'Random guessing' : row.label}</span>
-          <span className="fs-ven">{baseline ? 'Reference' : row.vendor}</span>
+        <span className="fs-lbl">
+          {baseline ? 'Random guessing' : row.label}
+          {row.manual ? '*' : ''}
         </span>
+        <span className="fs-ven">{baseline ? 'The floor' : row.vendor}</span>
       </span>
-      <span className="fs-index">
-        <span className="fs-num tnum">{idx === null ? '—' : v.toFixed(1)}</span>
-        <span className="fs-bar" aria-hidden="true">
-          <i className="fs-fill" style={{ width: `${v}%` }} />
-          {row.indexCi95 && <i className="fs-ci" style={{ left: `${row.indexCi95[0]}%`, width: `${Math.max(0.5, row.indexCi95[1] - row.indexCi95[0])}%` }} />}
-          {!baseline && <RandomGuessLine pct={guess} label={guessLabel} placement="below" />}
-        </span>
+      <span className="fs-bar" aria-hidden="true">
+        <i className="fs-fill" style={{ width: `${v}%` }} />
+        {row.indexCi95 && <i className="fs-ci" style={{ left: `${row.indexCi95[0]}%`, width: `${Math.max(0.5, row.indexCi95[1] - row.indexCi95[0])}%` }} />}
+        {!baseline && <RandomGuessLine pct={guess} label={false} />}
       </span>
-      <CatCells row={row} cats={cats} dim={baseline} />
-      <span className="fs-medals">
-        {baseline ? (
-          <span className="muted">—</span>
-        ) : (
-          (['gold', 'silver', 'bronze'] as const).map((k) => (
-            <span key={k} className={cx('fs-m', !m[k] && 'zero')}>
-              <PMedal kind={k} size="sm" />
-              <b className="tnum">{m[k]}</b>
-            </span>
-          ))
-        )}
-      </span>
-      <span className="fs-cost tnum">{row.manual ? 'by hand*' : shortCost(row.totals?.costUsd)}</span>
-      <span className="fs-cpp tnum">{row.manual || baseline ? '—' : row.costPerPoint === null ? '—' : shortCost(row.costPerPoint)}</span>
+      <span className="fs-num tnum">{idx === null ? '–' : v.toFixed(1)}</span>
+      <span className="fs-cost tnum">{row.manual ? 'by hand' : shortCost(row.totals?.costUsd)}</span>
+      <span className="fs-cost tnum">{row.manual || baseline || row.costPerPoint === null ? '–' : shortCost(row.costPerPoint)}</span>
     </div>
   );
 }
@@ -1146,29 +1069,21 @@ function FinalSlide({ deck, reveal }: { deck: Deck; reveal: number }) {
   const base = baselineRow(deck);
   const guess = typeof base?.index === 'number' ? base.index : null;
   const n = rows.length;
-  const cats = deck.cats;
   return (
     <div className="s-final">
-      <SlideHead eyebrow="The verdict" title="Final standings" sub={`${deck.scoreName} — the overall score out of 100`} />
-      <div className="fs-table" style={{ ['--cats' as string]: cats.length, ['--rows' as string]: n + (base ? 1 : 0) }}>
+      <SlideHead title="Final standings" />
+      <div className="fs-table" style={{ ['--rows' as string]: n + (base ? 1 : 0) }}>
         <div className="fs-row fs-headrow">
-          <span className="fs-rank">#</span>
-          <span>Model</span>
+          <span />
+          <span />
+          <span />
           <span>{deck.scoreName}</span>
-          <span className="fs-cats fs-cats-h">
-            {cats.map((c, i) => (
-              <span key={c.id} className={cx('fs-cat-h', i % 2 === 1 && 'lo')} title={c.name}>
-                <span>{shortCat(c.id, c.name)}</span>
-              </span>
-            ))}
-          </span>
-          <span>Medals</span>
-          <span className="num">Total cost</span>
-          <span className="num">Cost / point</span>
+          <span>Total cost</span>
+          <span>Cost per point</span>
         </div>
         {rows.map((r, i) =>
           i >= n - reveal ? (
-            <FinalRow key={r.contestantId} row={r} place={i + 1} cats={cats} guess={guess} guessLabel={i === n - 1} />
+            <FinalRow key={r.contestantId} row={r} place={i + 1} guess={guess} />
           ) : (
             <div key={r.contestantId} className="fs-row fs-hidden" aria-hidden="true">
               <span className="fs-rank tnum">{r.rank ?? i + 1}</span>
@@ -1176,7 +1091,54 @@ function FinalSlide({ deck, reveal }: { deck: Deck; reveal: number }) {
             </div>
           ),
         )}
-        {base && <FinalRow row={base} place={99} cats={cats} baseline />}
+        {base && <FinalRow row={base} place={99} baseline />}
+      </div>
+    </div>
+  );
+}
+
+/** Where each model is strong: its score in every category, the best in each marked with that model's colour. */
+function CatsSlide({ deck }: { deck: Deck }) {
+  const rows = standings(deck).filter((r) => typeof r.index === 'number');
+  const base = baselineRow(deck);
+  const cats = deck.cats;
+  const at = (r: LeaderboardRow, id: string) => {
+    const v = r.categoryScores?.[id];
+    return typeof v === 'number' ? Math.round(v * 100) : null;
+  };
+  const best = new Map(cats.map((c) => [c.id, Math.max(-1, ...rows.map((r) => at(r, c.id) ?? -1))]));
+  const all = base ? [...rows, base] : rows;
+  return (
+    <div className="s-cats">
+      <SlideHead title="Who is best at what" />
+      <div className={cx('ct-table', cats.length > 9 && 'tight')} style={{ ['--cats' as string]: cats.length, ['--rows' as string]: all.length }}>
+        <div className="ct-row ct-top">
+          <span />
+          {cats.map((c, i) => (
+            <span key={c.id} className={cx('ct-h', cats.length > 7 && i % 2 === 1 && 'hi')} title={c.name}>
+              {shortCat(c.id, c.name)}
+            </span>
+          ))}
+        </div>
+        {all.map((r, i) => {
+          const isBase = r === base;
+          return (
+            <div key={r.contestantId} className={cx('ct-row', isBase && 'is-base')} style={{ ['--c' as string]: r.color, ['--ci' as string]: inkOn(r.color), ['--i' as string]: i }}>
+              <span className="ct-who">
+                {isBase ? 'Random guessing' : r.label}
+                {r.manual ? '*' : ''}
+              </span>
+              {cats.map((c) => {
+                const v = at(r, c.id);
+                return (
+                  <span key={c.id} className={cx('ct-cell tnum', !isBase && v !== null && v > 0 && v === best.get(c.id) && 'best', v === null && 'na')} title={`${c.name}: ${v ?? 'not scored'}`}>
+                    <b>{v ?? '–'}</b>
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -1185,13 +1147,20 @@ function FinalSlide({ deck, reveal }: { deck: Deck; reveal: number }) {
 function ScatterSlide({ deck }: { deck: Deck }) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const unplotted = (deck.lb?.rows ?? []).some((r) => !isBaseline(r) && typeof r.index === 'number' && !(r.totals?.costUsd > 0));
+  const plotted = (deck.lb?.rows ?? []).filter((r) => !isBaseline(r) && typeof r.index === 'number' && r.totals?.costUsd > 0).length;
+  // Every dot carries its model's name on the plot; the legend repeats the names only when a crowded plot had to drop one.
+  const [named, setNamed] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setNamed((ref.current?.querySelectorAll('.point-labels tspan').length ?? 0) >= plotted), 120);
+    return () => window.clearTimeout(t);
+  }, [ref, size.height, size.width, plotted]);
   // Leave room for the legend (and the "not plotted" note) under the plot.
-  const h = Math.max(320, size.height - 36 - 58 - (unplotted ? 34 : 0));
+  const h = Math.max(320, size.height - 52 - (named ? 0 : 40) - (unplotted ? 40 : 0));
   return (
     <div className="s-scatter">
-      <SlideHead eyebrow="Value for money" title="Score vs cost" sub="Is the most expensive model worth it?" />
-      <div className="sc-wrap" ref={ref}>
-        {size.height > 0 && <ScoreCostScatter rows={deck.lb?.rows ?? []} mode="total" fontScale={1.72} height={h} baselineText={randomGuessText} scoreName={deck.scoreName} />}
+      <SlideHead title="Is the most expensive model worth it?" />
+      <div className={cx('sc-wrap', named && 'named')} ref={ref}>
+        {size.height > 0 && <ScoreCostScatter rows={deck.lb?.rows ?? []} mode="total" fontScale={2.15} height={h} baselineText={randomGuessText} scoreName={deck.scoreName} />}
       </div>
     </div>
   );
@@ -1214,53 +1183,41 @@ function MedalsSlide({ deck }: { deck: Deck }) {
   });
   return (
     <div className="s-medals">
-      <SlideHead eyebrow="Test by test" title="Medal table" sub={`Gold, silver and bronze on each of the ${deck.tests.length} tests`} />
+      <SlideHead title={deck.tests.length === 1 ? 'Medal table' : `Medals from ${deck.tests.length} tests`} />
       <div className="md-table" style={{ ['--rows' as string]: ranked.length }}>
         <div className="md-row md-headrow">
-          <span>#</span>
-          <span>Model</span>
-          <span className="c">
-            <PMedal kind="gold" size="sm" /> Gold
+          <span />
+          <span />
+          <span>
+            <PMedal kind="gold" />
           </span>
-          <span className="c">
-            <PMedal kind="silver" size="sm" /> Silver
+          <span>
+            <PMedal kind="silver" />
           </span>
-          <span className="c">
-            <PMedal kind="bronze" size="sm" /> Bronze
+          <span>
+            <PMedal kind="bronze" />
           </span>
-          <span>Gold medals won in</span>
+          <span className="md-won">Golds won in</span>
         </div>
         {ranked.map(({ r, m, rank: rk }, i) => {
           const won = golds.get(r.contestantId) ?? [];
+          const fit = fitChips(won, 64);
           return (
             <div key={r.contestantId} className="md-row md-in" style={{ ['--c' as string]: r.color, ['--i' as string]: i }}>
-              <span className="md-rank tnum">{rk}</span>
+              <span className="fs-rank tnum">{rk}</span>
               <span className="fs-model">
-                <span className="rr-sw" aria-hidden="true" />
-                <span className="fs-mt">
-                  <span className="fs-lbl">{r.label}</span>
-                  <span className="fs-ven">{r.vendor}</span>
+                <span className="fs-lbl">
+                  {r.label}
+                  {r.manual ? '*' : ''}
                 </span>
+                <span className="fs-ven">{r.vendor}</span>
               </span>
               {(['gold', 'silver', 'bronze'] as const).map((k) => (
                 <span key={k} className={cx('md-n tnum', k, !m[k] && 'zero')}>
                   {m[k]}
                 </span>
               ))}
-              <span className="md-won">
-                {won.length === 0 ? (
-                  <span className="muted">—</span>
-                ) : (
-                  <>
-                    {fitChips(won, 52).map((w) => (
-                      <span key={w} className="md-chip">
-                        {w}
-                      </span>
-                    ))}
-                    {won.length > fitChips(won, 52).length && <span className="md-more">+{won.length - fitChips(won, 52).length} more</span>}
-                  </>
-                )}
-              </span>
+              <span className="md-won">{won.length > 0 && `${fit.join(', ')}${won.length > fit.length ? ` and ${won.length - fit.length} more` : ''}`}</span>
             </div>
           );
         })}
@@ -1284,27 +1241,47 @@ function fitChips(items: string[], budget: number): string[] {
 function OutroSlide({ deck }: { deck: Deck }) {
   const m = deck.d.manifest;
   const top = standings(deck)[0];
+  const won = top && typeof top.index === 'number' ? top : null;
   return (
-    <div className="s-outro">
-      <BrandMark className="o-mark" />
-      <div className="o-word">GAUNTLET</div>
-      {top && typeof top.index === 'number' && (
-        <div className="o-winner" style={{ ['--c' as string]: top.color }}>
-          <PMedal kind="gold" size="lg" />
-          <span>
-            <b>{top.label}</b> wins this episode with {withArticle(deck.scoreName)} of <b className="tnum">{fmtIndex(top.index)}</b>
-          </span>
-        </div>
-      )}
-      <div className="o-title">Methodology &amp; prompts</div>
-      <div className="o-fp mono">
-        fingerprint {shortHash(m.fingerprint, 16)} · harness v{m.harnessVersion}
+    <div className="s-outro" style={{ ['--c' as string]: won?.color ?? 'var(--text-1)' }}>
+      <div className="o-main">
+        {won ? (
+          <>
+            <h1 className="o-title">
+              <i className="o-sw" aria-hidden="true" />
+              {won.label}
+              {won.manual ? '*' : ''} wins
+            </h1>
+            <div className="o-score">
+              <b className="tnum">{fmtIndex(won.index)}</b>
+              <span>{deck.scoreName}, out of 100</span>
+            </div>
+          </>
+        ) : (
+          <h1 className="o-title">Thanks for watching</h1>
+        )}
       </div>
-      {/* Disclose the output and spending limits the run used (money limits give models different token room). */}
-      <div className="o-fp o-limits">Limits: {limitsSummary(m.settings?.limits, m.settings?.maxCostUsd).map((c) => c.text).join(' · ')}</div>
-      <p className="o-note">
-        {deck.hasPrivate ? 'Every public prompt, answer key and scoring rule is published (held-out tests stay private).' : 'Every prompt, answer key and scoring rule is published.'} Re-run the same fingerprint and you get the same test — for any model.
-      </p>
+      <dl className="o-credits">
+        <div>
+          <dt>Fingerprint</dt>
+          <dd className="mono">{shortHash(m.fingerprint, 16)}</dd>
+        </div>
+        <div>
+          <dt>Versions</dt>
+          <dd>
+            Harness {m.harnessVersion}, protocol {m.settings?.protocolVersion ?? '–'}
+          </dd>
+        </div>
+        {/* Disclose the output and spending limits the run used (money limits give models different token room). */}
+        <div>
+          <dt>Limits</dt>
+          <dd>{limitsSummary(m.settings?.limits, m.settings?.maxCostUsd).map((c) => c.text).join(' · ')}</dd>
+        </div>
+        <div>
+          <dt>Try it yourself</dt>
+          <dd>Re-run the same fingerprint and you get the same test, for any model.</dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -1316,7 +1293,7 @@ function showModels(deck: Deck) {
 function SlideView({ slide, deck, reveal, vertical }: { slide: Slide; deck: Deck; reveal: number; vertical: boolean }) {
   switch (slide.kind) {
     case 'trick':
-      return <TrickSlide h={slide.h} cat={slide.test.cat} reveal={reveal} index={slide.i} total={slide.of} vertical={vertical} />;
+      return <TrickSlide h={slide.h} reveal={reveal} index={slide.i} total={slide.of} vertical={vertical} />;
     case 'trick-empty':
       return <TrickEmptySlide />;
     case 'business-jobs':
@@ -1324,9 +1301,9 @@ function SlideView({ slide, deck, reveal, vertical }: { slide: Slide; deck: Deck
     case 'business-ladder':
       return <BusinessLadderSlide results={deck.d.results ?? []} contenders={deck.contenders} names={Object.fromEntries(deck.tests.map((t) => [t.snap.id, t.snap.name]))} />;
     case 'ladder':
-      return <LadderSlide testId={slide.test.snap.id} testName={slide.test.snap.name} cat={slide.test.cat} detail={slide.test.detail} results={deck.d.results ?? []} contenders={deck.contenders} />;
+      return <LadderSlide testId={slide.test.snap.id} testName={slide.test.snap.name} detail={slide.test.detail} results={deck.d.results ?? []} contenders={deck.contenders} />;
     case 'truth':
-      return <TruthSlide runId={deck.d.manifest.id} testName={slide.test.snap.name} cat={slide.test.cat} detail={slide.test.detail} pick={slide.pick} contenders={deck.contenders} />;
+      return <TruthSlide runId={deck.d.manifest.id} testName={slide.test.snap.name} detail={slide.test.detail} pick={slide.pick} contenders={deck.contenders} />;
     case 'title':
       return <TitleSlide deck={deck} />;
     case 'how':
@@ -1339,10 +1316,10 @@ function SlideView({ slide, deck, reveal, vertical }: { slide: Slide; deck: Deck
       return <ResultSlide deck={deck} test={slide.test} />;
     case 'sim': {
       const who = deck.contenders.find((c) => c.id === slide.pick.contestantId);
-      return <SimMomentSlide runId={deck.d.manifest.id} pick={slide.pick} modelLabel={who?.baseline ? 'Random guessing' : (who?.label ?? slide.pick.contestantId)} modelColor={who?.color} />;
+      return <SimMomentSlide runId={deck.d.manifest.id} pick={slide.pick} modelLabel={who?.baseline ? 'Random guessing' : (who?.label ?? slide.pick.contestantId)} />;
     }
     case 'jam-genre':
-      return <JamGenreSlide runId={deck.d.manifest.id} caseId={slide.caseId} results={deck.d.results ?? []} contenders={deck.contenders} cat={slide.test.cat} testName={slide.test.snap.name} />;
+      return <JamGenreSlide runId={deck.d.manifest.id} caseId={slide.caseId} results={deck.d.results ?? []} contenders={deck.contenders} />;
     case 'jam-winner':
       return <JamWinnerSlide runId={deck.d.manifest.id} results={deck.d.results ?? []} contenders={deck.contenders} testName={slide.test.snap.name} />;
     case 'moment':
@@ -1350,7 +1327,6 @@ function SlideView({ slide, deck, reveal, vertical }: { slide: Slide; deck: Deck
         <MomentSlide
           kind={slide.moment}
           test={{ id: slide.test.snap.id, name: slide.test.snap.name, kind: slide.test.snap.kind, caseIds: slide.test.snap.caseIds }}
-          cat={slide.test.cat}
           detail={slide.test.detail}
           results={deck.d.results ?? []}
           contenders={deck.contenders}
@@ -1359,6 +1335,8 @@ function SlideView({ slide, deck, reveal, vertical }: { slide: Slide; deck: Deck
       );
     case 'final':
       return <FinalSlide deck={deck} reveal={reveal} />;
+    case 'cats':
+      return <CatsSlide deck={deck} />;
     case 'standings': {
       const st = deck.standings[slide.step]!;
       return <StandingsSlide step={st} prevBaseline={deck.standings[slide.step - 1]?.baseline ?? null} models={showModels(deck)} testName={slide.test.snap.name} />;
@@ -1382,11 +1360,9 @@ function SlideView({ slide, deck, reveal, vertical }: { slide: Slide; deck: Deck
     case 'outro':
       return <OutroSlide deck={deck} />;
     case 'gallery':
-      return <GalleryBriefSlide data={galleryData(deck, slide.test)} caseId={slide.caseId} n={slide.i} of={slide.of} />;
-    case 'gallery-winner': {
-      const names = new Map([...deck.d.manifest.judges, ...deck.d.manifest.contestants].map((c) => [c.id, c.label]));
-      return <GalleryWinnerSlide data={galleryData(deck, slide.test)} caseIds={slide.test.snap.caseIds} names={(id) => names.get(id) ?? names.get(id.replace(/@judge$/, '')) ?? id.replace(/@judge$/, '')} />;
-    }
+      return <GalleryBriefSlide data={galleryData(deck, slide.test)} caseId={slide.caseId} />;
+    case 'gallery-winner':
+      return <GalleryWinnerSlide data={galleryData(deck, slide.test)} caseIds={slide.test.snap.caseIds} />;
   }
 }
 
@@ -1655,9 +1631,9 @@ export default function PresentPage({ runId }: { runId: string }) {
         <header className="d-top">
           <span className="d-brand">
             <BrandMark className="d-mark" />
-            <span className="d-word">GAUNTLET</span>
+            <span className="d-word">Gauntlet</span>
           </span>
-          <span className="d-run">{deck.d.manifest.name || runId}</span>
+          {slide.kind !== 'title' && <span className="d-run">{deck.d.manifest.name || runId}</span>}
           <span className="d-spacer" />
           {MOCK && <span className="d-demo">Demo data — not real results</span>}
           <span className="d-section">{sectionFor(slide, deck)}</span>
@@ -1665,10 +1641,7 @@ export default function PresentPage({ runId }: { runId: string }) {
             <span className="tnum">
               {idx + 1} / {total}
             </span>
-            <i>
-              <b style={{ width: `${((idx + 1) / total) * 100}%` }} />
-            </i>
-            {auto && <em>AUTO</em>}
+            {auto && <em>Auto</em>}
             {auto && <AutoRing key={stepKey} p={autoP.p} wait={autoP.wait} />}
             {sound.on && !broadcast && (
               <span className="d-sound" title="Sound effects on (S)">
@@ -1680,11 +1653,13 @@ export default function PresentPage({ runId }: { runId: string }) {
         <main className="d-body" key={idx} data-dir={dirRef.current > 0 ? 'fwd' : 'back'} aria-live="polite">
           <SlideView slide={slide} deck={deck} reveal={slide.kind === 'final' && podiumOn ? finalRows : reveal} vertical={vertical} />
         </main>
-        <footer className="d-cap" key={`cap-${idx}`}>
-          <span className="d-cap-k">What you’re seeing</span>
+        <footer className="d-cap" aria-label="What you’re seeing" key={`cap-${idx}`}>
           <span className="d-cap-t">{cap.text}</span>
           {cap.fine && <span className="d-cap-f">{cap.fine}</span>}
         </footer>
+        <i className="d-line" aria-hidden="true">
+          <b style={{ width: `${((idx + 1) / total) * 100}%` }} />
+        </i>
       </div>
 
       <div className={cx('deck-ctrl', ctrl && 'visible')}>

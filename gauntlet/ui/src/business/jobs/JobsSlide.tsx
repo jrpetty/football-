@@ -4,12 +4,9 @@
  * "Which model for this job?" page (src/core/business-jobs.ts), computed from the run's own recorded results.
  */
 import configJson from '../../../../config/business-jobs.json';
-import { buildBusinessJobsView, tasksPerJob, type BusinessJob, type BusinessJobsConfig, type BusinessJobsView, type JobTestInfo } from '../../../../src/core/business-jobs.ts';
+import { SUITABILITY_LABEL, buildBusinessJobsView, tasksPerJob, type BusinessJob, type BusinessJobsConfig, type BusinessJobsView, type JobTestInfo } from '../../../../src/core/business-jobs.ts';
 import type { CaseResultLite, TestSnapshot } from '../../types.ts';
-import { ModelMonogram } from '../../components/viz/ModelBadge.tsx';
-import { ScoreBar, SuitabilityBadge, costWords, modelStyle } from './parts.tsx';
-import '../business.css';
-import './jobs.css';
+import { SuitabilityIcon, costWords, pct } from './parts.tsx';
 
 const config = configJson as unknown as BusinessJobsConfig;
 const JOB_TESTS = new Set(config.jobs.flatMap((j) => j.tests));
@@ -50,32 +47,35 @@ export function JobsSlide({ results, contenders, snaps }: { results: readonly Ca
   const { view, job } = data;
   const rows = (view.results[job.id] ?? []).filter((r) => r.answers > 0).slice(0, 6);
   return (
-    <div className="s-bizjobs biz-page" data-area="business">
-      <div className="tr-top">
-        <span className="pcat" style={{ ['--cc' as string]: 'var(--area-business)' }}>
-          <i />
-          Business
-        </span>
-        <span className="tr-test">
-          {jobsSlideTitle(job)}
-        </span>
-        <span className="tr-k">{job.what}</span>
+    <div className="s-bizjobs">
+      <div className="p-head">
+        <h1 className="p-title">{jobsSlideTitle(job)}</h1>
+        <div className="p-sub">{job.what}</div>
       </div>
       <div className="bj-slide-rows">
         {rows.map((r) => {
           const m = view.models.find((x) => x.id === r.modelId)!;
           const cost = costWords(r.costPerTaskUsd);
           return (
-            <div key={r.modelId} className="bj-slide-row" style={modelStyle(m)}>
-              <ModelMonogram label={m.label} color={m.color} size="lg" />
-              <b>{m.label}</b>
-              <SuitabilityBadge verdict={r.verdict} size="lg" />
-              <div>
-                <ScoreBar score={r.score} ci={r.ci95} />
-                <span className="muted">
-                  {[r.mistakes[0] ? `Most common slip: ${r.mistakes[0].text.replace(/^Serious: /, '')}` : r.score === 1 ? 'Every task right' : '', cost ? `${cost.thousand} per 1,000 tasks` : ''].filter(Boolean).join(' · ')}
+            <div key={r.modelId} className="bj-slide-row" style={{ ['--c' as string]: m.color }}>
+              <span className="rr-name">
+                <span className="rr-lbl">{m.label}</span>
+                <span className="rr-sub">{cost ? `${cost.thousand} per 1,000 tasks` : ''}</span>
+              </span>
+              <span className="rr-main">
+                <span className="rr-track">
+                  <i className="rr-fill" style={{ width: `${(r.score ?? 0) * 100}%` }} />
+                  {r.ci95 && <i className="rr-ci" style={{ left: `${r.ci95[0] * 100}%`, width: `${Math.max(0.4, (r.ci95[1] - r.ci95[0]) * 100)}%` }} />}
                 </span>
-              </div>
+                <span className="rr-foot">
+                  <span className="rr-sum">{r.mistakes[0] ? `Most common slip: ${r.mistakes[0].text.replace(/^Serious: /, '')}` : r.score === 1 ? 'Every task right' : ''}</span>
+                </span>
+              </span>
+              <span className="rr-val tnum">{pct(r.score)}</span>
+              <span className={`bj-verdict v-${r.verdict}`}>
+                <SuitabilityIcon verdict={r.verdict} />
+                {SUITABILITY_LABEL[r.verdict]}
+              </span>
             </div>
           );
         })}

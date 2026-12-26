@@ -14,6 +14,7 @@ import { cx } from '../ui.tsx';
 import { TweenNumber } from '../viz/TweenNumber.tsx';
 import { TrophySvg } from '../viz/TrophySvg.tsx';
 import { RandomGuessLine } from '../viz/RandomGuessLine.tsx';
+import { inkOn } from '../clarity/plain.ts';
 import { Confetti } from './Confetti.tsx';
 import { sfx } from './sfx.ts';
 import { useAutoBusy } from './autoPace.ts';
@@ -58,22 +59,18 @@ function Spotlight({ row, place, tests, baseline, winner }: { row: LeaderboardRo
   }, [idx]);
   const m = row.medals ?? { gold: 0, silver: 0, bronze: 0 };
   return (
-    <div className={cx('pd-spot', winner && 'winner', place <= 3 && `p${place}`)} style={{ ['--c' as string]: row.color } as CSSProperties}>
-      <div className="pd-place">{winner ? 'The winner' : `${ordinal(place)} place`}</div>
+    <div className={cx('pd-spot', winner && 'winner', place <= 3 && `p${place}`)} style={{ ['--c' as string]: row.color, ['--ci' as string]: inkOn(row.color) } as CSSProperties}>
       {winner && (
         <span className="pd-trophy" aria-hidden="true">
           <TrophySvg />
         </span>
       )}
       <div className="pd-who">
-        <i className="pd-sw" aria-hidden="true" />
-        <div className="pd-nt">
-          <b>
-            {row.label}
-            {row.manual ? '*' : ''}
-          </b>
-          <small>{row.vendor}</small>
-        </div>
+        <b className={cx(row.label.length > 16 && 'long')}>
+          {row.label}
+          {row.manual ? '*' : ''}
+        </b>
+        <small>{row.vendor}</small>
       </div>
       <div className="pd-score">
         <span className="pd-num tnum">{typeof row.index === 'number' ? <CountUp value={row.index} /> : '—'}</span>
@@ -81,15 +78,21 @@ function Spotlight({ row, place, tests, baseline, winner }: { row: LeaderboardRo
       </div>
       <div className="pd-bar" aria-hidden="true">
         <i className="pd-fill" style={{ width: `${bar}%` }} />
-        <RandomGuessLine pct={baseline} placement="below" />
+        <RandomGuessLine pct={baseline} label={false} />
       </div>
       <div className="pd-picks">
         <Pick kind="best" t={best} />
         <Pick kind="worst" t={worst} />
       </div>
       {(m.gold > 0 || m.silver > 0 || m.bronze > 0) && (
-        <div className="pd-medals">
-          Test wins: <b className="tnum">{m.gold}</b> gold · <b className="tnum">{m.silver}</b> silver · <b className="tnum">{m.bronze}</b> bronze
+        <div className="pd-medals" aria-label={`Medals: ${m.gold} gold, ${m.silver} silver, ${m.bronze} bronze`}>
+          {(['gold', 'silver', 'bronze'] as const).map((k) =>
+            m[k] > 0 ? (
+              <span key={k}>
+                <i className={cx('pmedal sm', k)}>{k === 'gold' ? 1 : k === 'silver' ? 2 : 3}</i> × <b className="tnum">{m[k]}</b>
+              </span>
+            ) : null,
+          )}
         </div>
       )}
     </div>
@@ -97,30 +100,20 @@ function Spotlight({ row, place, tests, baseline, winner }: { row: LeaderboardRo
 }
 
 function PodiumBlock({ row, place, shown, drum }: { row: LeaderboardRow | undefined; place: 1 | 2 | 3; shown: boolean; drum?: boolean }) {
-  const medal = place === 1 ? 'gold' : place === 2 ? 'silver' : 'bronze';
   return (
-    <div className={cx('pd-block', `b${place}`, shown && 'on', drum && 'drum')} style={{ ['--c' as string]: row?.color ?? 'var(--text-3)' } as CSSProperties}>
-      <div className="pd-stand">
-        {shown && row ? (
-          <div className="pd-bwho">
-            {place === 1 && (
-              <span className="pd-btrophy" aria-hidden="true">
-                <TrophySvg />
-              </span>
-            )}
-            <b>
-              {row.label}
-              {row.manual ? '*' : ''}
-            </b>
-            <span className="tnum">{typeof row.index === 'number' ? row.index.toFixed(1) : '—'}</span>
-          </div>
-        ) : (
-          <div className="pd-bq">?</div>
-        )}
-      </div>
-      <div className={cx('pd-step', medal)}>
-        <span className="tnum">{place}</span>
-      </div>
+    <div className={cx('pd-block', `b${place}`, shown && 'on', drum && 'drum')} style={{ ['--c' as string]: row?.color ?? 'var(--text-3)', ['--ci' as string]: inkOn(row?.color ?? '') } as CSSProperties}>
+      {shown && row ? (
+        <div className="pd-bwho">
+          <b>
+            {row.label}
+            {row.manual ? '*' : ''}
+          </b>
+          <span className="tnum">{typeof row.index === 'number' ? row.index.toFixed(1) : '–'}</span>
+        </div>
+      ) : (
+        <div className="pd-bq">?</div>
+      )}
+      <div className="pd-step tnum">{place}</div>
     </div>
   );
 }
@@ -148,13 +141,7 @@ export function PodiumSlide({ rows, tests, baseline, reveal, scoreName = 'Gauntl
   const ladder = rows.slice(3);
   return (
     <div className={cx('s-podium', st.winner && 'is-winner', st.drumroll && 'is-drum')}>
-      <div className="pd-head">
-        <div className="p-eyebrow">The verdict</div>
-        <h1 className="p-title">{st.winner ? `${rows[0]?.label ?? ''} wins!` : 'And the winner is…'}</h1>
-        <div className="p-sub">
-          Final ranking by {scoreName}, revealed from last place to first · {n} {n === 1 ? 'model' : 'models'}
-        </div>
-      </div>
+      <h1 className="p-title">{st.winner ? `${rows[0]?.label ?? ''} wins` : st.drumroll ? 'And the winner is…' : st.current === null ? 'The final countdown' : `In ${ordinal(st.current)} place`}</h1>
       <div className="pd-grid">
         <div className="pd-left">
           {current && st.current !== null ? (
@@ -166,7 +153,6 @@ export function PodiumSlide({ rows, tests, baseline, reveal, scoreName = 'Gauntl
                 <i />
                 <i />
               </div>
-              <div className="pd-drum-t">And the winner is…</div>
               <div className="pd-drum-s">
                 {rows[1] ? (
                   <>
@@ -180,8 +166,11 @@ export function PodiumSlide({ rows, tests, baseline, reveal, scoreName = 'Gauntl
           ) : (
             <div className="pd-spot pd-intro">
               <div className="pd-intro-n tnum">{n}</div>
-              <div className="pd-intro-t">{n === 1 ? 'model' : 'models'} · one winner</div>
-              <p>We count down from last place. The overall score is the {scoreName}: every category averaged into one number out of 100.</p>
+              <div className="pd-intro-t">
+                {n === 1 ? 'model' : 'models'},<br />
+                one winner
+              </div>
+              <p>Ranked by {scoreName}: every category averaged into one score out of 100.</p>
             </div>
           )}
         </div>

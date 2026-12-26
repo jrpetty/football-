@@ -1598,67 +1598,137 @@
 
 /* ── Presenter best-moment slide ─────────────────────── */
 .sim-moment {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 16px;
-  height: 100%;
-  min-height: 0;
-}
-.smm-head {
   display: flex;
-  align-items: center;
-  gap: 18px;
-  font-size: 24px;
+  flex-direction: column;
+  gap: 28px;
 }
-.smm-k {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--accent);
-}
-.smm-model {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
-}
-.smm-model i {
-  width: 8px;
-  height: 28px;
-  border-radius: 4px;
-}
-.smm-seed,
-.smm-step {
-  color: var(--text-3);
-  font-size: 18px;
-}
+/* The picture on the left; what happened and how it ended on the right. The replay's side panels stay on the replay page. */
 .smm-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 460px;
-  gap: 24px;
+  flex: 1;
   min-height: 0;
-  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 24px 80px;
 }
-.smm-stage {
+.smm-stage,
+.sim-moment .sim-stage {
+  display: contents;
+}
+.sim-moment .sim-body {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  font-size: 24px;
 }
-.sim-moment .sim-stage {
-  font-size: 17px;
+.sim-moment :is(.sim-legend, .sc-legend, .sim-liars .lt-bubble, .sim-island .sim-side, .sim-escape .sim-side, .sim-escape .sim-main, .lt-board-wrap, .lt-cast, .su-grid > .sim-panel:nth-child(1), .su-grid > .sim-panel:nth-child(2)) {
+  display: none;
+}
+.sim-moment .sim-liars .sim-panel:has(.lt-cast) {
+  display: none;
+}
+.sim-moment .sim-headline {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  gap: 14px;
+}
+.sim-moment .sh-top {
+  display: grid;
+  gap: 6px;
+}
+.sim-moment .sh-tag {
+  font-size: 26px;
+}
+.sim-moment .sim-stage .sim-headline .sh-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 44px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.sim-moment .sim-stage .sim-headline .sh-line {
+  margin: 0;
+  font-size: 27px;
+  line-height: 1.4;
+  color: var(--text-2);
 }
 .sim-moment .smm-finale {
-  font-size: 20px;
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: none;
+  font-size: 26px;
 }
-.sim-moment .sim-stage .island-wrap {
-  max-width: 470px;
+.sim-moment .smm-finale :is(.sf-kicker, .sf-sub, .sf-stats, .sf-stats dt, .sf-notes, .sf-big small, .sf-big span) {
+  font-size: 24px;
+}
+.sim-moment .smm-finale .sf-stats {
+  display: none;
+}
+.sim-moment .sim-stage .sim-headline .sh-line {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sim-moment .smm-finale .sf-title {
+  font-family: var(--font-display);
+  font-size: 40px;
+}
+.sim-moment .smm-finale {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px 48px;
+}
+.sim-moment .smm-finale .sf-numbers {
+  flex-wrap: nowrap;
+  gap: 32px;
+  align-items: flex-start;
+  padding-top: 6px;
+}
+.sim-moment .smm-finale .sf-notes {
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+.sim-moment .sim-body > * {
+  margin-block: 0;
+}
+.sim-moment .smm-finale .sf-big b {
+  font-family: var(--font-display);
+  font-stretch: var(--d-num-w);
+  font-size: 76px;
+  line-height: 1;
+}
+.sim-moment .island-wrap {
+  width: 100%;
+  max-width: 660px;
   max-height: none;
 }
-.sim-moment .sim-stage .escape-plan,
-.sim-moment .sim-stage .startup-chart svg {
-  max-height: 330px;
+.sim-moment .sim-stage :is(.escape-plan, .startup-chart svg) {
+  width: 100%;
+  max-height: none;
 }
-.sim-moment .sim-stage .lt-table {
-  max-width: 520px;
+.sim-moment .su-kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sim-moment .kpi-s {
+  display: none;
+}
+.sim-moment .lt-table {
+  max-width: 760px;
 }
 .sim-moment-empty {
   display: grid;

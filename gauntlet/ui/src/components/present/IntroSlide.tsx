@@ -7,9 +7,7 @@
 import type { CategoryInfo, TestExplainer } from '../../types.ts';
 import { cx } from '../ui.tsx';
 import { ExplainIcon } from '../viz/ExplainIcon.tsx';
-import { HowScoredStrip } from '../viz/HowScoredStrip.tsx';
-import { ScoreScale, type ScoreMarker } from '../viz/ScoreScale.tsx';
-import { DifficultyMeter, difficultyFromScores } from '../viz/DifficultyMeter.tsx';
+import { difficultyFromScores } from '../viz/DifficultyMeter.tsx';
 import { SampleQuestion, useTestSample } from '../viz/SampleQuestion.tsx';
 import '../../styles/explain.css';
 
@@ -31,7 +29,7 @@ export interface IntroSlideProps {
 export function introCaption(p: Pick<IntroSlideProps, 'name' | 'n' | 'total' | 'modelScores'>): { text: string; fine: string } {
   const d = difficultyFromScores(p.modelScores);
   return {
-    text: `Test ${p.n} of ${p.total}: what “${p.name}” asks the models, a real example, and how every answer is scored.`,
+    text: `What “${p.name}” asks the models, and how every answer is scored.`,
     fine: d
       ? `Difficulty = average score of the ${d.n} ${d.n === 1 ? 'model' : 'models'} on this run (below 40 hard, 70+ easy)`
       : 'Explainer written in plain English from the test’s real scoring rules',
@@ -42,31 +40,14 @@ export function IntroSlide(p: IntroSlideProps) {
   const x = p.explainer;
   const sample = useTestSample(p.testId);
   const diff = difficultyFromScores(p.modelScores);
-  const markers: ScoreMarker[] = typeof p.randomScore === 'number' ? [{ kind: 'random', value: p.randomScore, label: 'random guessing' }] : [];
   const hookLen = x.hook.length;
-  // Long explainers get a denser type scale so the hook, the skill and the "why" all fit.
-  const dense = hookLen + x.whatItTests.length + x.whyHard.length > 300;
+  // Long explainers get a smaller type scale so the hook, the skill and the "why" all fit.
+  const dense = hookLen + x.whatItTests.length + x.whyHard.length > 290;
   return (
-    <div className="s-intro" style={{ ['--cc' as string]: p.cat.color }}>
-      <div className="in-top">
-        <span className="in-eyebrow">
-          <span className="in-icon" aria-hidden="true">
-            <ExplainIcon name={x.icon} />
-          </span>
-          What this test is
-        </span>
-        <span className="pcat" style={{ ['--cc' as string]: p.cat.color }}>
-          <i />
-          {p.cat.name}
-        </span>
-        <span className="in-count">
-          Test {p.n} of {p.total}
-        </span>
-        <span className="in-name">{p.name}</span>
-      </div>
+    <div className="s-intro">
       <div className="in-grid">
         <div className={cx('in-left', dense && 'dense')}>
-          <h1 className={cx('in-hook', hookLen > 64 && 'long', hookLen > 84 && 'xlong')}>{x.hook}</h1>
+          <h1 className={cx('in-hook', hookLen > 56 && 'long', hookLen > 84 && 'xlong')}>{x.hook}</h1>
           <p className="in-what">{x.whatItTests}</p>
           {x.whyHard && (
             <p className="in-why">
@@ -78,10 +59,36 @@ export function IntroSlide(p: IntroSlideProps) {
           <SampleQuestion sample={sample.data} loading={sample.loading} size="slide" />
         </div>
       </div>
-      <HowScoredStrip steps={x.howScored} size="slide" />
-      <div className={cx('in-bottom', !diff && 'no-diff')}>
-        <ScoreScale markers={markers} goodScore={x.goodScore} size="slide" title={null} />
-        {diff && <DifficultyMeter d={diff} basis="on this run" size="slide" />}
+      <div className={cx('in-facts', !diff && 'no-diff')}>
+        <section>
+          <h2>How it’s scored</h2>
+          <ul className={cx('in-steps', x.howScored.length > 3 && 'four')}>
+            {x.howScored.map((s, i) => (
+              <li key={i}>
+                <ExplainIcon name={s.icon} />
+                <span>{s.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {diff && (
+          <section className="in-diff">
+            <h2>Difficulty</h2>
+            <b className="in-lv">{diff.label}</b>
+            <p>
+              Average here <b className="tnum">{Math.round(diff.mean * 100)}</b>
+              {typeof p.randomScore === 'number' && (
+                <>
+                  , random guessing <b className="tnum">{Math.round(p.randomScore * 100)}</b>
+                </>
+              )}
+            </p>
+          </section>
+        )}
+        <section>
+          <h2>A good score</h2>
+          <p>{x.goodScore}</p>
+        </section>
       </div>
     </div>
   );

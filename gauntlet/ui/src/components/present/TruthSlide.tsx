@@ -7,7 +7,7 @@
 import type { CSSProperties } from 'react';
 import { api } from '../../api.ts';
 import { useAsync } from '../../hooks.ts';
-import type { CategoryInfo, TestDetail } from '../../types.ts';
+import type { TestDetail } from '../../types.ts';
 import type { InterestPick } from '../../../../src/presenter/visuals/interest.ts';
 import { cx } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
@@ -23,14 +23,12 @@ export interface TruthContender {
 export function TruthSlide({
   runId,
   testName,
-  cat,
   detail,
   pick,
   contenders,
 }: {
   runId: string;
   testName: string;
-  cat: CategoryInfo;
   detail: TestDetail | null;
   pick: InterestPick;
   contenders: TruthContender[];
@@ -42,14 +40,11 @@ export function TruthSlide({
   const rows = [...pick.perModel].sort((a, b) => b.mean - a.mean || (byId.get(a.contestantId)?.label ?? '').localeCompare(byId.get(b.contestantId)?.label ?? ''));
   return (
     <div className="s-truth">
-      <div className="tr-top">
-        <span className="pcat" style={{ ['--cc' as string]: cat.color } as CSSProperties}>
-          <i />
-          {cat.name}
-        </span>
-        <span className="tr-test">{testName}</span>
-        <span className="tr-case mono">case {pick.caseId}</span>
-        <span className="tr-k">The question the models disagreed on most</span>
+      <div className="p-head">
+        <h1 className="p-title">The question they disagreed on most</h1>
+        <div className="p-sub">
+          <b>{testName}</b> Case {pick.caseId}
+        </div>
       </div>
       <div className="tr-grid">
         <div className="tr-main">
@@ -68,14 +63,12 @@ export function TruthSlide({
           )}
         </div>
         <aside className="tr-side">
-          <div className="tr-side-k">Every model on this question</div>
           <ol>
             {rows.map((m) => {
               const c = byId.get(m.contestantId);
               const tone = m.mean >= 0.999 ? 'good' : m.mean > 0 ? 'half' : 'bad';
               return (
                 <li key={m.contestantId} className={cx(m.contestantId === pick.featuredContestantId && 'featured')} style={{ ['--c' as string]: c?.color ?? 'var(--text-3)' } as CSSProperties}>
-                  <i className="tr-sw" aria-hidden="true" />
                   <span className="tr-who">
                     <b>{c?.label ?? m.contestantId}</b>
                     {m.contestantId === pick.featuredContestantId && <small>shown on the left</small>}

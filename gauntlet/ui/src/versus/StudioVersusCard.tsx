@@ -23,7 +23,6 @@ export function StudioVersusCard({ runId }: { runId: string }) {
     <Card
       className="no-broadcast vx-studio"
       title="Head to Head Shorts card"
-      desc="Two models of this run, round by round, on one vertical card."
       tools={
         pair && (
           <a className="btn sm" href={href('/versus', { a: pair[0], b: pair[1], run: runId })}>
@@ -39,7 +38,7 @@ export function StudioVersusCard({ runId }: { runId: string }) {
           {pair && (
             <div className="row wrap" style={{ gap: 12 }}>
               {([0, 1] as const).map((i) => (
-                <Field key={i} label={i === 0 ? 'Left corner' : 'Right corner'}>
+                <Field key={i} label={i === 0 ? 'First model' : 'Second model'}>
                   <select className="select" value={pair[i]} onChange={(e) => set(i, e.target.value)}>
                     {fighters.map((f) => (
                       <option key={f.id} value={f.id}>

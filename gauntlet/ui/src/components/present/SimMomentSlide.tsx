@@ -27,7 +27,7 @@ export function pickSimCase(results: CaseResultLite[], testId: string, contender
   })[0]!;
 }
 
-export function SimMomentSlide({ runId, pick, modelLabel, modelColor }: { runId: string; pick: CaseResultLite; modelLabel: string; modelColor?: string }) {
+export function SimMomentSlide({ runId, pick, modelLabel }: { runId: string; pick: CaseResultLite; modelLabel: string }) {
   const st = useAsync(() => api.result(runId, pick.key), [runId, pick.key]);
   const res = st.data;
   const replay = res?.replay;
@@ -37,16 +37,11 @@ export function SimMomentSlide({ runId, pick, modelLabel, modelColor }: { runId:
   const finale = simFinale(replay);
   return (
     <div className="sim-moment">
-      <div className="smm-head">
-        <span className="smm-k">Best moment</span>
-        <span className="smm-model">
-          {modelColor && <i style={{ background: modelColor }} />}
-          {modelLabel}
-        </span>
-        <span className="smm-seed mono">{res?.seed !== undefined ? `world #${res.seed}` : pick.caseId}</span>
-        <span className="smm-step">
-          step {idx + 1} of {replay.frames.length}
-        </span>
+      <div className="p-head">
+        <h1 className="p-title">{modelLabel}: best moment</h1>
+        <div className="p-sub">
+          Step {idx + 1} of {replay.frames.length}, {res?.seed !== undefined ? `world #${res.seed}` : pick.caseId}
+        </div>
       </div>
       <div className="smm-body">
         <div className="smm-stage">

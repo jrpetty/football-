@@ -98,12 +98,8 @@ export function ScriptPanel({ s }: { s: StudioPayload }) {
     <div className="script-grid">
       <Card
         className="script-editor-card"
-        title="Narration script"
-        desc={
-          <>
-            Written from the results, with cues like <code>[Slide 7]</code> that match the Presenter and <code>[Replay: …, step 14]</code> for the clips. Edit freely: your changes are kept in this browser.
-          </>
-        }
+        title="Script"
+        desc="Cues like [Slide 7] match the Presenter. Your edits stay in this browser."
         tools={
           <div className="row wrap no-broadcast" style={{ gap: 6 }}>
             {edited && (
@@ -133,7 +129,7 @@ export function ScriptPanel({ s }: { s: StudioPayload }) {
               <strong>Check these numbers:</strong> {unverified.join(', ')} {unverified.length === 1 ? 'does' : 'do'} not appear anywhere in this run’s data.
             </span>
           ) : (
-            <span>Every number in the script is backed by the run’s data.</span>
+            <span>Every number checks out against the results.</span>
           )}
           {edited && <span className="badge outline">edited</span>}
         </div>
@@ -142,7 +138,7 @@ export function ScriptPanel({ s }: { s: StudioPayload }) {
 
       <div className="stack loose">
         <StudioFacts facts={s.facts} onInsert={(line) => setDraft(`${draft.replace(/\s*$/, '')}\n\n${line}\n`)} />
-        <Card title="Running order" desc={total ? `About ${fmtDur(total)} of narration` : undefined}>
+        <Card title="Running order" desc={total ? `About ${fmtDur(total)} of talking` : undefined}>
           <ol className="script-outline">
             {parts.map((p, i) => (
               <li key={`${p.title}-${i}`}>
@@ -153,10 +149,10 @@ export function ScriptPanel({ s }: { s: StudioPayload }) {
           </ol>
         </Card>
 
-        <Card className="no-broadcast" title={<span className="row" style={{ gap: 8 }}><Icon.Sparkles style={{ width: 16, height: 16 }} /> Polish with AI</span>} desc="Optional. Sends the draft to a model to make it sound more natural. Cues and numbers must stay unchanged — the result is checked.">
+        <Card className="no-broadcast" title="Polish with AI" desc="Optional. A model makes it sound more natural; numbers and cues are checked afterwards.">
           {usable.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>
-              No API model with a key is set up. The template script above is free and ready to use.
+              No model with a key is set up. The script is free and ready to use as it is.
             </p>
           ) : (
             <div className="stack">
@@ -193,7 +189,7 @@ export function ScriptPanel({ s }: { s: StudioPayload }) {
               {last && (
                 <Callout tone={last.unverified.length ? 'warn' : 'info'}>
                   Polished for {fmtCost(last.cost)}.{' '}
-                  {last.unverified.length ? `The model introduced numbers the data can’t back up (${last.unverified.join(', ')}) — fix or undo before recording.` : 'Every number still checks out.'}
+                  {last.unverified.length ? `The model introduced numbers the data can’t back up (${last.unverified.join(', ')}). Fix or undo before recording.` : 'Every number still checks out.'}
                 </Callout>
               )}
             </div>

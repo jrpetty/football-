@@ -6,8 +6,7 @@
 import definitionJson from '../../../config/business-ladder.json';
 import { buildBusinessLadderView, ladderTestIds, type BusinessLadderView, type LadderDefinition, type ModelClusters } from '../../../src/core/business-ladder.ts';
 import type { CaseResultLite } from '../types.ts';
-import { ScenarioLadder } from './LadderParts.tsx';
-import './business.css';
+import { cx } from '../components/ui.tsx';
 
 const definition = definitionJson as unknown as LadderDefinition;
 const BUILT = new Set(definition.scenarios.flatMap((s) => s.tests.filter((t) => !t.planned).map((t) => t.id)));
@@ -55,19 +54,40 @@ export function businessLadderHeadline(view: BusinessLadderView): string {
 
 export function BusinessLadderSlide({ results, contenders, names }: { results: readonly CaseResultLite[]; contenders: readonly SlideContender[]; names: Record<string, string> }) {
   const view = businessLadderFromRun(results, contenders, names);
+  const levels = Math.max(5, ...view.models.flatMap((m) => m.scenarios.flatMap((s) => s.levels.map((l) => l.level))));
   return (
-    <div className="s-bizladder biz-page" data-area="business">
-      <div className="tr-top">
-        <span className="pcat" style={{ ['--cc' as string]: 'var(--area-business)' }}>
-          <i />
-          Business
-        </span>
-        <span className="tr-test">How far up the ladder?</span>
-        <span className="tr-k">{businessLadderHeadline(view)}</span>
+    <div className="s-bizladder">
+      <div className="p-head">
+        <h1 className="p-title">{businessLadderHeadline(view)}</h1>
       </div>
-      <div className="biz-slide-grid">
+      <div className="bl-table" style={{ ['--n' as string]: Math.max(1, view.models.length) }}>
+        <div className="bl-row bl-head">
+          <span />
+          {view.models.map((m) => (
+            <span key={m.id} className="bl-model" style={{ ['--c' as string]: m.color }}>
+              <i aria-hidden="true" />
+              {m.label}
+            </span>
+          ))}
+        </div>
         {view.definition.scenarios.map((s) => (
-          <ScenarioLadder key={s.id} view={view} scenario={s} models={view.models} slide />
+          <div key={s.id} className="bl-row">
+            <span className="bl-area">{s.name}</span>
+            {view.models.map((m) => {
+              const r = m.scenarios.find((x) => x.id === s.id);
+              return (
+                <span key={m.id} className="bl-cell" style={{ ['--c' as string]: m.color }} role="img" aria-label={`${m.label}: level ${r?.height ?? 0} of ${levels}`}>
+                  <span className="bl-steps">
+                    {Array.from({ length: levels }, (_, i) => {
+                      const st = r?.levels.find((l) => l.level === i + 1)?.status;
+                      return <i key={i} className={cx(i < (r?.height ?? 0) && 'on', st === 'coming-soon' && 'soon')} />;
+                    })}
+                  </span>
+                  <b className="tnum">{r?.height ?? 0}</b>
+                </span>
+              );
+            })}
+          </div>
         ))}
       </div>
     </div>

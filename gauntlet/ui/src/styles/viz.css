@@ -46,11 +46,27 @@
   border: 0;
 }
 .vz-slide {
-  font-size: 21px;
+  font-size: 24px;
   height: 100%;
   min-height: 0;
-  padding: 18px 24px 14px;
-  background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.vz-slide .vz-head {
+  border-left: 0;
+  padding: 0.7em 1em;
+}
+.vz-slide .vz-eyebrow {
+  font-size: 1em;
+}
+.vz-slide .vz-headline {
+  font-family: var(--font-display);
+  font-size: 1.6em;
+}
+.vz-slide .vz-legend {
+  font-size: 0.92em;
 }
 .vz-slide .vz-body {
   flex: 1;
@@ -2204,107 +2220,62 @@
 }
 
 /* ── Presenter: answer vs truth slide (TruthSlide.tsx), px on the 1920×1080 stage ── */
-.s-truth {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-}
-.tr-top {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  font-size: 22px;
-  color: var(--text-2);
-  flex-wrap: wrap;
-}
-.tr-test {
-  font-weight: 750;
-  color: var(--text-1);
-  font-size: 26px;
-}
-.tr-case {
-  color: var(--text-3);
-}
-.tr-k {
-  margin-left: auto;
-  font-weight: 650;
-  color: var(--accent);
-}
 .tr-grid {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 22px;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: 56px;
 }
 .tr-main {
   min-width: 0;
   min-height: 0;
 }
-.tr-side {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-}
-.tr-side-k {
-  font-size: 16px;
-  font-weight: 750;
-  color: var(--text-3);
-}
 .tr-side ol {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 .tr-side li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  font-size: 21px;
-}
-.tr-side li.featured {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 1px var(--accent-line) inset;
-}
-.tr-sw {
-  width: 12px;
-  height: 36px;
-  border-radius: 4px;
-  background: var(--c);
-  flex: none;
+  gap: 16px;
+  min-height: 84px;
+  border-top: 1px solid var(--border);
 }
 .tr-who {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
   line-height: 1.15;
 }
 .tr-who b {
-  overflow-wrap: anywhere;
-  line-height: 1.1;
+  display: block;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+.tr-who b::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 12px;
+  border-radius: 4px;
+  background: var(--c);
 }
 .tr-who small {
-  font-size: 15px;
-  color: var(--accent);
+  font-size: 24px;
+  color: var(--text-3);
 }
 .tr-score {
-  font-weight: 700;
-  font-size: 26px;
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 750;
 }
 .tr-side .vz-mark {
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
 }
 
 /* Slides have room to spare: draw the grids and islanders bigger. */

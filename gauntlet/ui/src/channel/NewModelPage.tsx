@@ -22,13 +22,13 @@ const ORDER: Stage[] = ['model', 'ping', 'cost', 'running', 'done'];
 function Step({ n, title, stage, current, children, summary }: { n: number; title: string; stage: Stage; current: Stage; children?: ReactNode; summary?: ReactNode }) {
   const state = ORDER.indexOf(current) > ORDER.indexOf(stage) ? 'done' : current === stage ? 'active' : 'todo';
   return (
-    <section className={cx('card ch-step', state)} aria-current={state === 'active' ? 'step' : undefined}>
+    <section className={cx('ch-step', state)} aria-current={state === 'active' ? 'step' : undefined}>
       <header className="ch-step-head">
         <span className="ch-step-n">{state === 'done' ? <Icon.Check /> : n}</span>
         <h2>{title}</h2>
         {state === 'done' && summary && <span className="ch-step-sum">{summary}</span>}
       </header>
-      {state === 'active' && <div className="card-body">{children}</div>}
+      {state === 'active' && <div className="ch-step-body">{children}</div>}
     </section>
   );
 }
@@ -171,7 +171,7 @@ export default function NewModelPage() {
     <div className="page ch-page">
       <PageHead
         title="New Model Day"
-        sub="A new model just dropped. Add it, check it works, see the price, run it and find out where it ranks: in five steps."
+        sub="A model just came out. Find out where it ranks."
         actions={
           stage !== 'model' && (
             <button
@@ -191,10 +191,10 @@ export default function NewModelPage() {
         }
       />
 
-      <div className="ch-steps">
+      <div className="card ch-steps">
         <Step n={1} title="Add the model" stage="model" current={stage} summary={c && <>{c.label} · <code>{c.model}</code> · ${c.pricing.inputPerM} / ${c.pricing.outputPerM} per 1M tokens{c.pricing.verifiedAt ? '' : ' · price unverified'}</>}>
           <div className="form-grid ch-form">
-            <Field label="Provider">
+            <Field label="Company">
               <select className="select" value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })}>
                 {providers.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -204,7 +204,7 @@ export default function NewModelPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Model id" hint={discovered.data?.length ? `${discovered.data.length} models found for your key: start typing to pick one.` : 'Exactly as the API expects it, e.g. gpt-6'}>
+            <Field label="Model id" hint={discovered.data?.length ? `Start typing: ${discovered.data.length} found for your key.` : 'Exactly as the provider writes it.'}>
               <input className="input mono" list="nm-models" value={form.model} placeholder="gpt-6" onChange={(e) => setForm({ ...form, model: e.target.value })} />
               <datalist id="nm-models">
                 {(discovered.data ?? []).map((m) => (
@@ -212,22 +212,28 @@ export default function NewModelPage() {
                 ))}
               </datalist>
             </Field>
-            <Field label="Display name" hint="How it appears on screen.">
+            <Field label="Name on screen">
               <input className="input" value={form.label} placeholder="GPT-6" onChange={(e) => setForm({ ...form, label: e.target.value })} />
             </Field>
-            <Field label="Input price" hint="USD per 1M input tokens (0 for free/local).">
+            <Field label="Price to read" hint="Dollars per million tokens. 0 if free.">
               <input className="input" inputMode="decimal" value={form.input} placeholder="5" onChange={(e) => setForm({ ...form, input: e.target.value })} />
             </Field>
-            <Field label="Output price" hint="USD per 1M output tokens.">
+            <Field label="Price to write" hint="Dollars per million tokens.">
               <input className="input" inputMode="decimal" value={form.output} placeholder="20" onChange={(e) => setForm({ ...form, output: e.target.value })} />
             </Field>
-            <Field label="Release date" hint="For the History chart.">
+          </div>
+          <details className="ch-inline">
+            <summary>
+              <Icon.ChevronDown /> Release date, family and size
+            </summary>
+            <div className="form-grid ch-form">
+            <Field label="Release date" hint="Puts it on the History chart.">
               <input className="input" type="date" value={form.releaseDate} onChange={(e) => setForm({ ...form, releaseDate: e.target.value })} />
             </Field>
-            <Field label="Family" hint="Optional: guessed from the name (e.g. GPT).">
+            <Field label="Family" hint="Guessed from the name.">
               <input className="input" value={form.family} placeholder="auto" onChange={(e) => setForm({ ...form, family: e.target.value })} />
             </Field>
-            <Field label="Tier" hint="Optional: guessed from the name.">
+            <Field label="Size" hint="Guessed from the name.">
               <select className="select" value={form.tier} onChange={(e) => setForm({ ...form, tier: e.target.value })}>
                 <option value="">auto</option>
                 <option value="flagship">flagship</option>
@@ -236,15 +242,16 @@ export default function NewModelPage() {
               </select>
             </Field>
           </div>
+          </details>
           <label className="row ch-check">
             <input type="checkbox" checked={form.verified} onChange={(e) => setForm({ ...form, verified: e.target.checked })} />
-            I checked these prices on the provider’s official price page today
+            I checked these prices on the company’s own price page today
           </label>
           <div className="row" style={{ gap: 10, marginTop: 14 }}>
             <button className="btn primary" disabled={busy || !form.model.trim() || num(form.input) === undefined || num(form.output) === undefined} onClick={() => void submitModel()}>
               <Icon.Plus /> {busy ? 'Adding…' : 'Add model'}
             </button>
-            <span className="muted small">Free: this only saves the model to config/models.json and checks the id against your key’s model list.</span>
+            <span className="muted small">Free: nothing is run yet.</span>
           </div>
         </Step>
 
@@ -270,7 +277,7 @@ export default function NewModelPage() {
               )}
               <div className="row" style={{ gap: 10 }}>
                 <button className="btn primary" disabled={busy} onClick={() => void doPing()}>
-                  <Icon.Zap /> {busy ? 'Waiting for the model…' : 'Send a one-word test message (costs < $0.01)'}
+                  <Icon.Zap /> {busy ? 'Waiting for the model…' : 'Say hello (less than $0.01)'}
                 </button>
               </div>
             </div>
@@ -283,21 +290,21 @@ export default function NewModelPage() {
               <div className="ch-costs">
                 {costs.map((s) => (
                   <button key={s.suiteId} type="button" className={cx('ch-cost', chosen.includes(s.suiteId) && 'on')} aria-pressed={chosen.includes(s.suiteId)} onClick={() => setChosen((x) => (x.includes(s.suiteId) ? x.filter((y) => y !== s.suiteId) : [...x, s.suiteId]))}>
-                    <span className="eyebrow">{s.name}</span>
+                    <span className="n">{s.name}</span>
                     <span className="v">{fmtCost(s.estimate.estCostUsd)}</span>
                     <span className="s">up to {fmtCost(s.estimate.estCostUsdHigh)}</span>
                     <span className="s">
-                      {s.tests} tests · {s.cases} cases
+                      {s.tests} tests, {s.cases} questions
                     </span>
                     <span className="tick">{chosen.includes(s.suiteId) ? <Icon.Check /> : null}</span>
                   </button>
                 ))}
               </div>
               <div className="row wrap" style={{ gap: 14, alignItems: 'flex-end' }}>
-                <Field label="Spending cap (USD)" hint="The runs stop starting new cases when this is reached.">
+                <Field label="Spending limit (USD)" hint="No new questions start once this is reached.">
                   <input className="input" inputMode="decimal" value={cap} placeholder={plan.defaultCap.toFixed(2)} onChange={(e) => setCap(e.target.value)} style={{ maxWidth: 160 }} />
                 </Field>
-                <button className="btn primary lg" style={{ marginBottom: 22 }} disabled={busy || plan.sel.length === 0 || !(capUsd > 0)} onClick={() => setConfirming(true)}>
+                <button className="btn primary" style={{ marginBottom: 22 }} disabled={busy || plan.sel.length === 0 || !(capUsd > 0)} onClick={() => setConfirming(true)}>
                   <Icon.Rocket /> Run {chosen.join(' + ') || '…'}
                 </button>
               </div>
@@ -324,7 +331,7 @@ export default function NewModelPage() {
                 </Link>
               </div>
             ))}
-            <p className="muted small">You can leave this page: the runs continue on the server. Come back to see the headline.</p>
+            <p className="muted small">You can leave this page. The run carries on.</p>
           </div>
         </Step>
 
@@ -333,9 +340,9 @@ export default function NewModelPage() {
             {headlines.map((h) => (
               <div key={h.suiteId} className="ch-verdict">
                 <div className="ch-verdict-main">
-                  <span className="eyebrow">{h.suiteName}</span>
-                  <div className="ch-rank">{h.rank ? `#${h.rank}` : '—'}<small>{h.rank ? ` of ${h.of}` : ''}</small></div>
-                  <div className="ch-idx">{h.index?.toFixed(1) ?? '—'} <small>{scoreNameForSuite({ id: h.suiteId })}{h.indexCi95 ? ` (95% CI ${h.indexCi95[0].toFixed(1)}–${h.indexCi95[1].toFixed(1)})` : ''}</small></div>
+                  <span className="muted">{h.suiteName}</span>
+                  <div className="ch-rank">{h.rank ? `#${h.rank}` : '–'}<small>{h.rank ? ` of ${h.of}` : ''}</small></div>
+                  <div className="ch-idx">{h.index?.toFixed(1) ?? '—'} <small>{scoreNameForSuite({ id: h.suiteId })}{h.indexCi95 ? ` (likely ${h.indexCi95[0].toFixed(1)} to ${h.indexCi95[1].toFixed(1)})` : ''}</small></div>
                   <p className="ch-headline">{h.headline}</p>
                   {h.bestCategory && (
                     <p className="muted">
@@ -363,7 +370,7 @@ export default function NewModelPage() {
                 </ol>
                 {h.titles.length > 0 && (
                   <div className="ch-titles">
-                    <span className="eyebrow">Video title ideas</span>
+                    <h3>Video title ideas</h3>
                     {h.titles.map((t) => (
                       <div key={t} className="row">
                         <span className="spacer">{t}</span>

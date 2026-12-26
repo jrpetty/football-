@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api.ts';
 import { useToast } from '../../context.tsx';
 import { useElementSize } from '../../hooks.ts';
-import { Callout, Card, Field, Seg, cx } from '../ui.tsx';
+import { Card, Field, Seg, cx } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
 import { CARD_KINDS, CARD_STYLES, cardFileName, cardSize, cardTitle, defaultCards, renderCardHtml } from '../../../../src/media/cards.ts';
 import { downloadBlob, htmlToPng } from './png.ts';
@@ -105,17 +105,14 @@ export function CardsPanel({ s, highlightId }: { s: StudioPayload; highlightId?:
   return (
     <div className="stack loose">
       <div className="cards-grid">
-        <Card title="Template" desc="Pick what to make; the preview updates as you type." className="no-broadcast">
+        <Card className="no-broadcast">
           <div className="stack">
             <Field label="Format">
               <div className="kind-list" role="radiogroup" aria-label="Card format">
                 {CARD_KINDS.map((k) => (
                   <button key={k.id} type="button" role="radio" aria-checked={spec.kind === k.id} className={cx('kind-opt', spec.kind === k.id && 'on')} onClick={() => set({ kind: k.id })}>
                     <span className={cx('kind-shape', k.id === 'thumbnail' ? 'wide' : 'tall')} />
-                    <span className="stack tight">
-                      <b>{k.label}</b>
-                      <span className="muted">{k.hint}</span>
-                    </span>
+                    <span title={k.hint}>{k.label}</span>
                   </button>
                 ))}
               </div>
@@ -123,7 +120,7 @@ export function CardsPanel({ s, highlightId }: { s: StudioPayload; highlightId?:
             <Field label="Style">
               <Seg<CardStyle> label="Style" value={spec.style} onChange={(v) => set({ style: v })} options={CARD_STYLES.map((x) => ({ value: x.id, label: x.label, title: x.hint }))} />
             </Field>
-            <Field label="Headline" hint="Optional. Leave empty for the automatic one.">
+            <Field label="Headline" hint="Leave empty for the automatic one.">
               <input className="input" value={spec.headline ?? ''} maxLength={80} placeholder={effective.kind === 'thumbnail' ? 'e.g. THE CHEAP ONE WON?!' : 'Automatic'} onChange={(e) => set({ headline: e.target.value || undefined })} />
             </Field>
             {effective.kind === 'thumbnail' && comps.length > 2 && (
@@ -190,7 +187,7 @@ export function CardsPanel({ s, highlightId }: { s: StudioPayload; highlightId?:
             <CardFrame html={html} kind={effective.kind} maxHeight={effective.kind === 'thumbnail' ? undefined : 620} />
           </div>
           <div className="muted no-broadcast" style={{ fontSize: '0.84rem', marginTop: 10 }}>
-            {s.browser.available ? 'PNGs are rendered by headless Chrome on the server — pixel-identical to this preview.' : s.browser.hint}
+            {!s.browser.available && s.browser.hint}
             {engine === 'browser' && s.browser.available ? ' (Last one fell back to your browser.)' : ''}
           </div>
         </Card>
@@ -198,18 +195,21 @@ export function CardsPanel({ s, highlightId }: { s: StudioPayload; highlightId?:
 
       <Card
         className="no-broadcast"
-        title="Everything for this run"
-        desc={`${gallery.length} cards in the "${CARD_STYLES.find((x) => x.id === spec.style)?.label}" style: every thumbnail style, the standings, one card per test, question cards and the top highlights.`}
+        title={`All ${gallery.length} pictures for this run`}
         tools={
           <button type="button" className="btn" onClick={exportAll} disabled={busy !== null}>
             <Icon.Layers /> {busy === 'all' ? 'Exporting…' : 'Export all'}
           </button>
         }
       >
-        <Callout tone="plain">
-          <strong>Export all</strong> saves every PNG plus <code>script.md</code>, <code>script.txt</code> and <code>highlights.json</code> into <code className="mono">{s.exportDir}</code>
-          {s.browser.available ? '.' : ' (the PNGs download through your browser, because the server has no Chrome).'}
-        </Callout>
+        <p className="muted small" style={{ margin: 0 }}>
+          Click one to edit it. “Export all” also saves the script and the highlights
+          {s.browser.available ? '' : ' (the pictures download through your browser)'}.
+          <span data-dev>
+            {' '}
+            Folder: <code className="mono">{s.exportDir}</code>
+          </span>
+        </p>
         <div className="card-gallery">
           {gallery.map(({ sp, html: page }, i) => (
             <figure key={`${cardFileName(sp, i)}`} className={cx('gal-item', sp.kind === 'thumbnail' ? 'wide' : 'tall')}>

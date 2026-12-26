@@ -56,13 +56,10 @@ export function VersusCardPanel({ data, runId, maxHeight }: { data: VersusData; 
     <div className="vx-card-panel">
       <VersusCardPreview html={html} maxHeight={maxHeight} />
       <div className="vx-card-side">
-        <p>
-          A vertical <b>1080×1920</b> card for YouTube Shorts, TikTok or Reels: who won, the score in rounds, every round’s scores and the cost. Made from the same stored results as this page.
-        </p>
-        <button type="button" className="btn primary" onClick={download} disabled={busy}>
+        <p>A vertical 1080×1920 picture for YouTube Shorts, TikTok or Reels: who won, every round’s scores and the cost.</p>
+        <button type="button" className="btn" onClick={download} disabled={busy} title={versusCardFileName(data)}>
           <Icon.Download /> {busy ? 'Rendering…' : 'Download PNG'}
         </button>
-        <p className="muted small">File: {versusCardFileName(data)}</p>
       </div>
     </div>
   );

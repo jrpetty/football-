@@ -39,14 +39,14 @@ html.overlay-mode {
 
 /* ─────────── Themes ─────────── */
 .ov-theme-glass {
-  --ov-bg: rgba(16, 17, 19, 0.78);
+  --ov-bg: rgba(14, 15, 17, 0.84);
   --ov-bg-2: rgba(255, 255, 255, 0.07);
   --ov-fg: #f7f7f5;
   --ov-dim: #b9bbbe;
   --ov-line: rgba(255, 255, 255, 0.12);
   --ov-accent: #f7f7f5;
   --ov-blur: blur(14px);
-  --ov-shadow: 0 18px 48px -14px rgba(0, 0, 0, 0.65);
+  --ov-shadow: none;
 }
 .ov-theme-solid {
   --ov-bg: #141517;
@@ -56,7 +56,7 @@ html.overlay-mode {
   --ov-line: #303338;
   --ov-accent: #ffffff;
   --ov-blur: none;
-  --ov-shadow: 0 18px 48px -14px rgba(0, 0, 0, 0.7);
+  --ov-shadow: none;
 }
 .ov-theme-light {
   --ov-bg: rgba(255, 255, 255, 0.96);
@@ -65,8 +65,8 @@ html.overlay-mode {
   --ov-dim: #4a4c50;
   --ov-line: #dcdcd8;
   --ov-accent: #141517;
-  --ov-blur: blur(10px);
-  --ov-shadow: 0 18px 44px -18px rgba(20, 20, 22, 0.4);
+  --ov-blur: none;
+  --ov-shadow: none;
 }
 .ov-theme-minimal {
   --ov-bg: transparent;
@@ -126,8 +126,7 @@ html.overlay-mode {
   background: var(--ov-bg);
   backdrop-filter: var(--ov-blur);
   -webkit-backdrop-filter: var(--ov-blur);
-  border: 1.5px solid var(--ov-line);
-  border-radius: 22px;
+  border-radius: 14px;
   box-shadow: var(--ov-shadow);
   animation: ov-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -143,23 +142,25 @@ html.overlay-mode {
   gap: 10px;
 }
 .ov-mark {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
 }
 .ov-word {
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 20px;
+  font-size: 26px;
 }
 .ov-live {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #ff3b4e;
+  background: #dc2537;
   color: #fff;
-  font-weight: 700;
-  font-size: 14px;
-  border-radius: 999px;
-  padding: 3px 10px;
+  font-weight: 650;
+  font-size: 20px;
+  line-height: 1.2;
+  border-radius: 6px;
+  padding: 4px 11px;
   text-shadow: none;
 }
 .ov-live::before {
@@ -176,35 +177,31 @@ html.overlay-mode {
   }
 }
 .ov-sw {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border-radius: 4px;
   background: var(--c);
   flex: none;
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.25);
 }
 .ov-dim {
   color: var(--ov-dim);
 }
 .ov-sub {
   color: var(--ov-dim);
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 22px;
 }
 .ov-chip {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: var(--ov-bg-2);
-  border-radius: 999px;
-  padding: 8px 18px 8px 14px;
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 26px;
+  font-size: 32px;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 .ov-chip.sm {
-  font-size: 20px;
-  padding: 5px 14px 5px 11px;
+  font-size: 26px;
 }
 .ov-chip b {
   margin-left: 4px;
@@ -214,8 +211,8 @@ html.overlay-mode {
 /* ─────────── Scoreboard & test board ─────────── */
 .ov-scoreboard,
 .ov-board {
-  width: 600px;
-  padding: 20px 22px 16px;
+  width: 700px;
+  padding: 24px 28px 20px;
 }
 .ov-head {
   display: flex;
@@ -224,7 +221,7 @@ html.overlay-mode {
   gap: 12px;
   padding-bottom: 12px;
   margin-bottom: 8px;
-  border-bottom: 1.5px solid var(--ov-line);
+  border-bottom: 1px solid var(--ov-line);
 }
 .ov-rows {
   list-style: none;
@@ -232,16 +229,19 @@ html.overlay-mode {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 .ov-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  font-size: 24px;
+  padding: 9px 10px;
+  margin: 0 -10px;
+  border-radius: 8px;
+  font-family: var(--font-display);
+  font-size: 32px;
   font-weight: 700;
+  letter-spacing: -0.012em;
   transition: background 0.4s;
 }
 .ov-row.flash {
@@ -272,24 +272,26 @@ html.overlay-mode {
   text-overflow: ellipsis;
 }
 .ov-bar {
-  width: 110px;
-  height: 10px;
-  border-radius: 5px;
+  width: 130px;
+  height: 16px;
+  border-radius: 3px;
   background: var(--ov-bg-2);
   overflow: hidden;
 }
 .ov-bar i {
   display: block;
   height: 100%;
-  border-radius: 5px;
+  border-radius: 3px;
   background: var(--c);
   transition: width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .ov-score {
-  width: 76px;
+  width: 104px;
   text-align: right;
-  font-weight: 700;
-  font-size: 28px;
+  font-stretch: 78%;
+  font-weight: 750;
+  font-size: 46px;
+  line-height: 1;
 }
 .ov-foot {
   display: flex;
@@ -297,10 +299,9 @@ html.overlay-mode {
   gap: 12px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1.5px solid var(--ov-line);
+  border-top: 1px solid var(--ov-line);
   color: var(--ov-dim);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 22px;
 }
 .ov-run {
   white-space: nowrap;
@@ -309,15 +310,15 @@ html.overlay-mode {
 }
 .ov-board .ov-row {
   justify-content: space-between;
-  font-size: 22px;
+  font-size: 28px;
 }
 
 /* ─────────── Ticker ─────────── */
 .ov-ticker {
   display: flex;
   align-items: stretch;
-  height: 76px;
-  border-radius: 18px;
+  height: 92px;
+  border-radius: 14px;
   overflow: hidden;
 }
 .ov-ticker-label {
@@ -326,9 +327,7 @@ html.overlay-mode {
   gap: 14px;
   padding: 0 22px;
   background: var(--ov-bg-2);
-  border-right: 1.5px solid var(--ov-line);
-  font-weight: 700;
-  font-size: 18px;
+  font-size: 24px;
   white-space: nowrap;
 }
 .ov-ticker-track {
@@ -354,17 +353,17 @@ html.overlay-mode {
 .ov-tick {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font-size: 26px;
+  gap: 14px;
+  font-size: 32px;
 }
 .ov-tick.flash b {
   color: var(--ov-accent);
 }
 .ov-pts {
-  font-weight: 700;
-  background: var(--ov-bg-2);
-  border-radius: 8px;
-  padding: 2px 10px;
+  font-family: var(--font-display);
+  font-stretch: 78%;
+  font-size: 44px;
+  font-weight: 750;
 }
 .ov-ticker-empty {
   padding-left: 30px;
@@ -375,36 +374,33 @@ html.overlay-mode {
 /* ─────────── Lower third ─────────── */
 .ov-lower {
   min-width: 720px;
-  max-width: 1100px;
-  padding: 22px 30px 24px;
-  border-left: 8px solid var(--ov-accent);
+  max-width: 1500px;
+  padding: 28px 40px 32px;
 }
 .ov-eyebrow {
-  color: var(--ov-accent);
-  font-weight: 700;
-  font-size: 20px;
+  color: var(--ov-dim);
+  font-size: 28px;
 }
 .ov-title {
-  font-size: 56px;
+  font-size: 84px;
   font-family: var(--font-display);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.03em;
   margin-top: 4px;
 }
 .ov-hook {
-  font-size: 24px;
+  font-size: 30px;
   color: var(--ov-dim);
-  margin-top: 6px;
-  font-weight: 600;
+  margin-top: 12px;
 }
 .ov-vs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 16px;
-  font-size: 22px;
+  gap: 12px 24px;
+  margin-top: 24px;
+  font-size: 28px;
 }
 .ov-vs-item {
   display: inline-flex;
@@ -412,15 +408,85 @@ html.overlay-mode {
   gap: 10px;
 }
 .ov-vs-word {
-  font-weight: 700;
   color: var(--ov-dim);
-  font-size: 18px;
+  font-size: 26px;
 }
 
 .ov-error {
   padding: 14px 18px;
-  font-size: 18px;
+  font-size: 26px;
   color: #ffb4b4;
+}
+
+/* Made-up numbers say so, on every overlay. */
+.ov-demo {
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 6px;
+  background: #fab219;
+  color: #1d1504;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-shadow: none;
+}
+.ov-lower .ov-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* ─────────── Live run band (components/live/LiveOverlay.tsx) ─────────── */
+.ov-stage .ovl {
+  padding: 22px 28px 0;
+}
+.ov-stage .ovl-k {
+  font-size: 24px;
+  color: var(--ov-dim);
+}
+.ov-stage .ovl-k svg {
+  display: none;
+}
+.ov-stage .ovl-leader {
+  border-left: 0;
+}
+.ov-stage .ovl-name {
+  font-family: var(--font-display);
+  font-size: 40px;
+  letter-spacing: -0.015em;
+}
+.ov-stage .ovl-score {
+  font-family: var(--font-display);
+  font-stretch: 78%;
+  font-size: 56px;
+  line-height: 1;
+}
+.ov-stage .ovl-score small {
+  font-size: 24px;
+}
+.ov-stage .ovl-prog-row {
+  font-size: 26px;
+}
+.ov-stage .ovl .crawl {
+  margin: 0 -28px;
+  height: 72px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 0 0 14px 14px;
+}
+.ov-stage .ovl .crawl-label {
+  display: none;
+}
+.ov-stage .ovl .crawl-item {
+  font-size: 30px;
+}
+.ov-stage .ovl-bar {
+  height: 18px;
+  border-radius: 3px;
+  box-shadow: none;
+}
+.ov-stage .ovl-spend b {
+  font-size: 34px;
 }
 
 @media (prefers-reduced-motion: reduce) {
