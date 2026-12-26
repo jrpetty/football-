@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Which model for this job?",
   "tagline": "Pick a job your business does. See which AI models can do it, how often they get it wrong, what it costs and how fast it is.",
   "rule": {
@@ -24,7 +24,7 @@
       "name": "Check supplier invoices before paying",
       "what": "Matches each invoice to its order and delivery, then says pay, hold or reject, and how much.",
       "icon": "receipt",
-      "tests": ["work.invoice-matching", "work.invoice-read", "work.delivery-note", "work.invoices-ladder", "work.accounts-clerk"]
+      "tests": ["work.invoice-matching", "work.supplier-statement", "work.invoice-read", "work.delivery-note", "work.invoices-ladder", "work.accounts-clerk"]
     },
     {
       "id": "payroll",
@@ -45,10 +45,10 @@
     {
       "id": "month-end",
       "short": "Month end",
-      "name": "Bank reconciliation and month end",
-      "what": "Ties the bank statement to your books line by line, finds the differences and closes the month.",
+      "name": "Bank reconciliation, VAT and month end",
+      "what": "Ties the bank statement to your books line by line, works out the VAT return and closes the month.",
       "icon": "scale",
-      "tests": ["work.bank-reconciliation", "work.reconciliation-ladder", "work.month-end"]
+      "tests": ["work.bank-reconciliation", "work.vat-return", "work.reconciliation-ladder", "work.month-end"]
     },
     {
       "id": "customer-support",

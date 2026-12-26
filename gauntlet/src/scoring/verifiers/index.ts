@@ -13,6 +13,7 @@ import { reorder } from './reorder.ts';
 import { rota } from './rota.ts';
 import { routes } from './routes.ts';
 import { reply } from './reply.ts';
+import { scams } from './scams.ts';
 
 export const VERIFIERS: Record<string, Verifier> = {
   trip: trip as unknown as Verifier,
@@ -24,6 +25,7 @@ export const VERIFIERS: Record<string, Verifier> = {
   rota: rota as unknown as Verifier,
   routes: routes as unknown as Verifier,
   reply: reply as unknown as Verifier,
+  scams: scams as unknown as Verifier,
 };
 
 export const VERIFIER_NAMES: readonly string[] = Object.keys(VERIFIERS);

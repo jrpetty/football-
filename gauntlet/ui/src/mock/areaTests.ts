@@ -32,22 +32,28 @@ import wShiftRota from '../../../tests/work/shift-rota.json';
 import wSqlHard from '../../../tests/work/sql-hard.json';
 import wSqlQuestions from '../../../tests/work/sql-questions.json';
 import wStockReorder from '../../../tests/work/stock-reorder.json';
+import wSupplierStatement from '../../../tests/work/supplier-statement.json';
 import wSupportRefunds from '../../../tests/work/support-refunds.json';
 import wSupportReplies from '../../../tests/work/support-replies.json';
 import wSupportWeek from '../../../tests/work/support-week.json';
 import wTicketTag from '../../../tests/work/ticket-tag.json';
+import wVatReturn from '../../../tests/work/vat-return.json';
 import wWarehouseWeek from '../../../tests/work/warehouse-week.json';
 import lBillSplit from '../../../tests/life/bill-split.json';
+import lGroupChat from '../../../tests/life/group-chat.json';
 import lLoanOverpayment from '../../../tests/life/loan-overpayment.json';
 import lPackingLimits from '../../../tests/life/packing-limits.json';
+import lPayslipReader from '../../../tests/life/payslip-reader.json';
 import lRecipeShopping from '../../../tests/life/recipe-shopping.json';
+import lScamSpotter from '../../../tests/life/scam-spotter.json';
+import lSmallPrint from '../../../tests/life/small-print.json';
 import lTariffChooser from '../../../tests/life/tariff-chooser.json';
 import lTripPlanner from '../../../tests/life/trip-planner.json';
 
 /** Every built Business Ladder test (tests/work/). */
-export const WORK_TESTS: TestDefinition[] = [wAccountsClerk, wAnalystAgent, wAssistant, wAssistantHard, wBankReconciliation, wBoardReport, wContractRedline, wCrmDedupe, wCvRead, wCvShortlist, wDeliveryNote, wDeliveryRoutes, wEmailActions, wExpenseAudit, wHelpdeskAgent, wInboxTriage, wInvoiceMatching, wInvoiceRead, wMeetingScheduler, wMonthEnd, wOfficeWeek, wPayrollCheck, wRecruiter, wSheetLookup, wShiftRota, wSqlHard, wSqlQuestions, wStockReorder, wSupportRefunds, wSupportReplies, wSupportWeek, wTicketTag, wWarehouseWeek] as unknown as TestDefinition[];
+export const WORK_TESTS: TestDefinition[] = [wAccountsClerk, wAnalystAgent, wAssistant, wAssistantHard, wBankReconciliation, wBoardReport, wContractRedline, wCrmDedupe, wCvRead, wCvShortlist, wDeliveryNote, wDeliveryRoutes, wEmailActions, wExpenseAudit, wHelpdeskAgent, wInboxTriage, wInvoiceMatching, wInvoiceRead, wMeetingScheduler, wMonthEnd, wOfficeWeek, wPayrollCheck, wRecruiter, wSheetLookup, wShiftRota, wSqlHard, wSqlQuestions, wStockReorder, wSupplierStatement, wSupportRefunds, wSupportReplies, wSupportWeek, wTicketTag, wVatReturn, wWarehouseWeek] as unknown as TestDefinition[];
 
 /** Every Everyday Life test (tests/life/). */
-export const LIFE_TESTS: TestDefinition[] = [lBillSplit, lLoanOverpayment, lPackingLimits, lRecipeShopping, lTariffChooser, lTripPlanner] as unknown as TestDefinition[];
+export const LIFE_TESTS: TestDefinition[] = [lPayslipReader, lScamSpotter, lGroupChat, lBillSplit, lLoanOverpayment, lPackingLimits, lRecipeShopping, lTariffChooser, lTripPlanner, lSmallPrint] as unknown as TestDefinition[];
 
 export const AREA_TESTS: TestDefinition[] = [...WORK_TESTS, ...LIFE_TESTS];

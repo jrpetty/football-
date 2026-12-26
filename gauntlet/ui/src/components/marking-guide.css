@@ -1,0 +1,68 @@
+/* MarkingGuide: two short columns (earns / loses) and the pass line. Sized by its own width, not the window's. */
+.mg {
+  container-type: inline-size;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+.mg-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-5);
+}
+.mg-col {
+  min-width: 0;
+}
+.mg-col h3 {
+  margin: 0 0 var(--s-2);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 650;
+}
+.mg-col ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mg-col li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: var(--s-2);
+  max-width: 60ch;
+  color: var(--text-2);
+}
+.mg-mark {
+  width: 14px;
+  height: 14px;
+  margin-top: 0.23em;
+}
+.mg-plus {
+  color: var(--good-text);
+}
+.mg-minus {
+  color: var(--bad-text);
+}
+.mg-pass {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--s-4) 0 0;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+}
+.mg-pass strong {
+  font-weight: 650;
+}
+.mg-pass span {
+  max-width: 70ch;
+  color: var(--text-2);
+}
+@container (max-width: 520px) {
+  .mg-cols {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+  }
+}

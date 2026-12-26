@@ -32,7 +32,7 @@ const LEVEL_MEAN: Record<string, number[]> = {
   'meridian-atlas-4-mini': [0.86, 0.69, 0.52, 0.33, 0.2],
   'helios-quill-flash': [0.8, 0.6, 0.42, 0.24, 0.14],
 };
-/** Invented Everyday Life means (by test difficulty: hard, extreme). */
+/** Invented Everyday Life means (by test difficulty: hard, extreme; the easier tests score a little above hard). */
 const LIFE_MEAN: Record<string, [number, number]> = {
   'meridian-atlas-4-ultra': [0.88, 0.8],
   'kestrel-kite-reasoner': [0.91, 0.86],
@@ -83,7 +83,7 @@ function target(modelId: string, t: TestDefinition): number | null {
   if (t.category === 'life') {
     const m = LIFE_MEAN[modelId];
     if (!m) return null;
-    return clamp((t.difficulty === 'extreme' ? m[1] : m[0]) + noise(`${modelId}|${t.id}`) * 0.04);
+    return clamp((t.difficulty === 'extreme' ? m[1] : m[0] + (t.difficulty === 'easy' ? 0.07 : t.difficulty === 'medium' ? 0.03 : 0)) + noise(`${modelId}|${t.id}`) * 0.04);
   }
   const place = PLACE.get(t.id);
   const levels = LEVEL_MEAN[modelId];

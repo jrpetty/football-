@@ -19,6 +19,7 @@ import { LADDERS } from '../ladders.ts';
 import { BUSINESS_LADDERS_SUITE_ID } from '../../../src/core/areas.ts';
 import { api } from '../api.ts';
 import { CaseCloseUpHost } from '../components/viz/CaseCloseUpLauncher.tsx';
+import { MarkingFor } from '../components/ExplainerCard.tsx';
 
 const ladders = LADDERS.tests.filter((t) => t.area === 'business').map((t) => t.id);
 
@@ -107,11 +108,7 @@ export default function BusinessTestsPage() {
                     how={
                       <>
                         <p>{info.whatItTests}</p>
-                        <ul>
-                          {(info.howScored ?? []).map((h) => (
-                            <li key={h}>{h}</li>
-                          ))}
-                        </ul>
+                        <MarkingFor testId={t.id} />
                       </>
                     }
                   />

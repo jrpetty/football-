@@ -621,7 +621,7 @@ function sectionFor(slide: Slide, deck: Deck): string {
     case 'truth':
       return 'Answer vs truth';
     case 'sim':
-      return `Test ${slide.test.n} of ${deck.tests.length} · Best moment`;
+      return `Test ${slide.test.n} of ${deck.tests.length} · Key moment`;
     case 'standings':
       return `Standings after ${deck.standings[slide.step]?.step ?? slide.test.n} of ${deck.tests.length}`;
     case 'podium':

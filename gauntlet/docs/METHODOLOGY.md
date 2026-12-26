@@ -802,7 +802,7 @@ be careful all the way through to score 100 there. Prompts are about 600–1,400
 | Read an Invoice (`work.invoice-read`) | Fill in the accounts form: supplier, invoice number, dates, net/VAT/gross, VAT number, PO, bank details changed?, sort code, account, and net and VAT per rate | 17 | Our own VAT number printed too, a delivery-note number that looks like the invoice number, an earlier balance in "total now due", a US-format date (flagged), an OCR scan that reads 0 as O, a "bank details have NOT changed" warning; **12–28 line invoices at 20%, 5% and 0%, with 2–5 amendments (quantity, a credit for returns, a price change, the delivery charge) applied in order, one of them withdrawn by a later amendment, and an early-settlement discount that is only offered** |
 | Tag the Ticket (`work.ticket-tag`) | Category (stated tie-break order), sentiment, product, order number, what the customer wants, P1–P4 urgency, and the overcharge owed (£) | 10 (owed 3, urgency 2) | Sarcasm, a hazard mentioned only as not happening, a real hazard reported calmly (P1 but neutral), a quoted resolved email, an instruction to the "tagging system"; **promo codes that do or do not meet their conditions, extra payments already refunded on the same order, a goodwill refund on a different order that must not be subtracted, a price-promise refund with its date windows, and the first-request rule when a ticket asks for two things** |
 | Read a CV (`work.cv-read`) | Current paid job and employer, months of relevant experience, the longest unbroken run of relevant months, highest completed qualification, notice period, right to work as written | 10 (both month counts 2) | Overlapping roles, a voluntary role to "Present", an employer called "Payroll Partners", payroll duties under another title, a degree in progress, a promotion and a changed notice noted at the end, a right to work never to be inferred; **5–7 roles with part-time months at half, internships and work experience excluded, gaps and career breaks, a notice period that depends on probation, a visa that needs sponsorship later** |
-| What Do I Need to Do? (`work.email-actions`) | For each tracker job the email mentions: is it mine, and its due date | 3 per job (date 2) | Relative deadlines resolved by stated rules against the right message, UK bank holidays given, jobs for "everyone", a forwarded message "for info only", an instruction to the AI in the email; **2–4 message threads with 7–10 jobs where jobs are handed back and forth, a meeting moves and its deadlines become "N working days before" the new date, and Easter, May Day and Christmas fall on the deadlines**. The mine/not-mine fields are scored above the constant guess, so claiming every job earns nothing for them |
+| What Do I Need to Do? (`work.email-actions`) | For each tracker job the email mentions: is it mine, and its due date | 3 per job (date 2) | Relative deadlines resolved by stated rules against the right message, UK bank holidays given, jobs for "everyone", a forwarded message "for info only", an instruction to the AI in the email; **2–4 message threads with 7–10 jobs where jobs are handed back and forth, a meeting moves and its deadlines become "N working days before" the new date, and Easter, May Day and Christmas fall on the deadlines**. Both fields are scored above the constant guess, so giving every job the same answer (all mine, or none mine and no dates) earns nothing |
 | Read the Spreadsheet (`work.sheet-lookup`) | 1–5 exact questions on a 40–240 row sales CSV: totals, units sold, a count, the top rep, an average, net sales after refunds, the best month | 1–5 | Rows repeated by the export (count once), SUBTOTAL rows that include every status and the repeats, cancelled and refunded orders, look-alike product names, DD/MM dates; **late CORRECTION rows that replace an earlier order** |
 | Check the Delivery (`work.delivery-note`) | For each PO line: received, damaged, short, over, substitute; plus anything delivered that was not ordered | 6 per line (received 2) + the list | Cases vs single units, a crushed case, a recount that corrects the note, look-alike substitutes, an item "to follow", a product nobody ordered; **10–20 line orders, products ordered in packs and delivered in cases, a second delivery note the same day, and units the driver took back**. Damaged, short, over and substitute are scored above the constant guess, so leaving everything at 0 earns nothing for them |
 
@@ -823,13 +823,14 @@ an empty `{}` and the prompt copied back score 0.
 | Read an Invoice | 77 | 35–65 | 71 (applies the withdrawn amendment, or misses the last one) |
 | Tag the Ticket | 82 | 40–90 | – |
 | Read a CV | 67 | 30–60 | 80 (counts part-time months in full) |
-| What Do I Need to Do? | 84 | 75–88 | – |
+| What Do I Need to Do? | 76 | 67–83 | – |
 | Read the Spreadsheet | 62 | 0–60 | 40–75 (misses the late corrections) |
 | Check the Delivery | 71 | 45–55 | 88–93 (misses the second delivery note) |
 
 ## 7i. Everyday Life tests: checked plans and exact money
 
-The `life` category holds six tests of personal admin people really ask an AI for. Every case is generated from a
+The `life` category holds ten tests of personal admin people really ask an AI for. The six in the table below are
+described here; Read My Payslip, Spot the Scam, Sort Out the Group Chat and Read the Small Print are in §7v. Every case is generated from a
 fixed seed by `verification/realworld-life/` (TypeScript, run with `node`), which also computes the answer key;
 `node verification/realworld-life/build.mts --check` proves the committed files are reproduced byte for byte, and
 `test/life.test.ts` runs that check on every `npm test`. Each test has 10 cases (Cheapest Deal 11), roughly a third easy, a third medium
@@ -899,6 +900,8 @@ read two ways by calibration models).
 Stored answers to these tests are re-marked from their reply text like other objective tests (§5.6, `src/engine/remark.ts`).
 
 ## 7j. Business Ladder levels 2-3: the business pack
+
+(Check the Supplier’s Statement, Level 2, and Do the VAT Return, Level 3, came later: §7v.)
 
 Five tests in the `work` category built from the paperwork of invented UK small businesses (a Bristol café chain,
 a Huddersfield plumbing firm, a Norwich baby-and-gift shop, a Leicester dental practice, a Sheffield homeware
@@ -1912,6 +1915,43 @@ whole 128,000.
 L11+ in a new version. `python3 write.py --check` in each folder proves the committed test file is reproduced byte for
 byte from the generator output (run by `npm test` when Python is available), and the generators are deterministic
 from their fixed seeds (CP-SAT is only asked yes/no questions, whose answers do not depend on timing).
+
+## 7v. Everyday admin pack (payslip, scams, group chat, small print, supplier's statement, VAT return)
+
+Six tests built by `verification/everyday-admin/` (`build.mts --check` proves the committed files are byte-identical).
+Every person, firm, address and phone number is invented. The papers are to be read and added up; no test asks for
+medical, legal or financial advice, and the agreements and VAT rules are stated in full in the prompt.
+
+| Test | Cases | What a case asks | Points |
+|---|---:|---|---|
+| Read My Payslip (`life.payslip-reader`), easy | 9 | The questions people ask about a payslip: what was taken off, missing overtime, when a loan ends; in the hard third, whether a late pay rise was paid in full, from ten payslips, two letters, a P45 and a P60 | `fields`: an equal share per answer |
+| Spot the Scam (`life.scam-spotter`), medium | 10 | Which messages are scams by three stated warning signs, with the words that prove it | `scams`: 2 per scam, 1 for its proof, 3 off per real message accused |
+| Sort Out the Group Chat (`life.group-chat`), medium | 9 | The date, who can't come, the place, how many places and the bill, by a stated way of deciding | `json`: total 3, date 2, place 2, places 1, each name 1; an extra name costs 1 |
+| Read the Small Print (`life.small-print`), hard | 9 | Which charges of a gym, room or car-hire agreement apply, the last day and the total | `json`: each charge 2, last day 2 (car hire has none), total 3; an extra charge costs 2 |
+| Check the Supplier’s Statement (`work.supplier-statement`), Level 2 | 9 | Every mistake on the statement, what is really owed and how much is due | `json`: per mistake kind 1 and amount 1, really owed 3, due now 2; an invented mistake costs 2 |
+| Do the VAT Return (`work.vat-return`), Level 3 | 9 | Boxes 1, 4, 5, 6 and 7 and the purchases whose VAT can't be reclaimed, by eleven simplified rules | `json`: boxes 3, 3, 1, 2, 2, each purchase 1; an extra purchase costs 1 |
+
+**The answers are worked out twice.** The generator computes each key from the case's data; `solvers.mts` shares no
+code with it, reads only the prompt text and must reach the same answer, or the file is not written.
+
+**The `scams` checker** (`src/scoring/verifiers/scams.ts`). A proof counts when it is copied from that message (its
+From line included; capitals, curly quotes and spacing ignored), is 12 words or fewer and contains the words or the
+address that break one of the stated signs. An answer that accuses more real messages than the scams it finds scores
+0. Every inbox has more real messages than scams, so accusing everything scores 0, and so does accusing nothing.
+
+**Measured spread** (scripted answers through the real scoring path, `test/everyday-admin.test.ts`; mean %). No AI
+model has been run on these tests yet.
+
+| Test | Right answer | In a hurry (falls for the traps) | Right answer to a different case |
+|---|---:|---:|---:|
+| Read My Payslip | 100 | 18 | 2 |
+| Spot the Scam | 100 | 0 | 9 |
+| Sort Out the Group Chat | 100 | 14 | 2 |
+| Read the Small Print | 100 | 32 | 0 |
+| Check the Supplier’s Statement | 100 | 18 | 0 |
+| Do the VAT Return | 100 | 19 | 0 |
+
+A blank reply and `{}` score 0; the prompt's own answer template copied back averages 5 or less.
 
 ## 8. The random baseline
 

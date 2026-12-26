@@ -15,6 +15,7 @@ import { LIFE_SUITE_ID, areaInfo, areaOfTest } from '../../../src/core/areas.ts'
 import type { TestSummary } from '../types.ts';
 import { isBaseline } from './docs/caseExamples.ts';
 import { modelVar } from './LadderParts.tsx';
+import { MarkingFor } from '../components/ExplainerCard.tsx';
 import { TestCard, type TopScore } from './TestCard.tsx';
 import './business.css';
 
@@ -88,7 +89,7 @@ export default function LifePage() {
           )}
           <div className="bt-grid">
             {tests.map((t) => (
-              <TestCard key={t.id} id={t.id} name={t.name} hook={t.hook} cases={t.caseCount} kind={t.kind === 'program' ? 'agent' : 'prompt'} top={topOf(t.id)} how={<p>{t.description}</p>} howLabel="What it asks" />
+              <TestCard key={t.id} id={t.id} name={t.name} hook={t.hook} cases={t.caseCount} kind={t.kind === 'program' ? 'agent' : 'prompt'} top={topOf(t.id)} how={<><p>{t.description}</p><MarkingFor testId={t.id} /></>} />
             ))}
           </div>
         </>

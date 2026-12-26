@@ -214,6 +214,7 @@ const LADDERS = [
     levels: SUPPORT_LEVELS,
     meta: {
       id: 'work.support-ladder',
+      version: '1.0.1', // 1.0.1: fault descriptions match the item (a mirror no longer "runs in the wash"); every answer unchanged
       name: 'Customer Support Queue: Ladder',
       description:
         'Ten levels of the same overnight support queue for an online homeware shop, worked by the handbook (change of mind, faulty goods, wrong items, missing and late parcels, billing, fraud, discount codes, priorities and SLA deadlines in UK business hours). Level 1 is four simple returns in winter and level 2 adds missing parcels and wrong items. From level 3 customers have several tickets and an account history, and section 4.15 adds account limits applied in received order: a change-of-mind allowance over 90 days, a yearly goodwill cap, repeat-fault escalation over 180 days, escalation memory that raises later priorities (and so SLA deadlines), and Fernbrook Plus exceptions that end on a date. Each ticket’s outcome depends on the final outcomes of that customer’s earlier tickets, and the answer carries each customer’s refunded total and remaining goodwill. Levels 6 to 10 grow to 120 tickets from 36 accounts around clock changes and bank holidays. A level is passed at 90% of its points.',
@@ -339,7 +340,7 @@ export function buildLadders() {
       report[meta.id].push({ level: spec.id, tokens: tok(prompt), ...st });
     }
     const est = Math.round(cases.reduce((s, c) => s + tok(c.prompt), 0) / cases.length);
-    const m = { ...meta, version: '1.0.0', category: 'work', estimate: { inputTokens: est, outputTokens: meta.outputTokens } };
+    const m = { ...meta, version: meta.version ?? '1.0.0', category: 'work', estimate: { inputTokens: est, outputTokens: meta.outputTokens } };
     delete m.outputTokens;
     files.push({ file: testPath(meta.id), text: serializeTest(m, cases) });
   }

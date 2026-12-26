@@ -394,6 +394,37 @@ calibration above and keep showing their design targets, labelled as such.
 * **Tool logs.** One top-tier solver once used a shell command to copy its own answer file; it did not run code or read
   anything else. Every other solver used only Read and Write, as its tool log confirms.
 
+## Real-world tests: answer keys worked out again (December 2026)
+
+**Method.** No AI model was run. Every Business and Everyday Life test was read as a sceptical owner would, and its
+answer keys were worked out a second time by code that reads only the prompt and shares nothing with the generators
+(`verification/key-recheck/`, run on every `npm test` by `test/real-world-keys.test.ts`). Constant, blank and
+copied-template answers were then put through the real scorers.
+
+**Re-derived, no wrong key found:** Splitting the Bills, Cheapest Deal, Pay It Off Faster, Cook for Twelve, What Do We
+Reorder?, Plan the Van Routes, Read an Invoice (all but the supplier's name), Read a CV (both month counts), Read the
+Spreadsheet, Check the Delivery, Expense Policy Check, Numbers for the Board, Find a Slot, Clean the Customer List,
+Check the Payslips, Reconcile the Account (every match adds up and the balance follows) and What Changed in the
+Contract? (exactly the listed clauses differ).
+
+**Not re-derived this time:** Weekend Away, Build the Rota and Ask the Database already have an independent check of
+their own. Invoices to Pay, Customer Support Queue, Shortlist the Candidates, Tag the Ticket, Monday Inbox, Reply
+Within Policy and the ladders rest on their generators' own double derivation plus cases read by hand. Pack for the
+Flight was attacked by random search: it never beat the key, matched it on eight trips and fell short on two. The
+agent simulations have scripted reference players only.
+
+**Two defects fixed** (each new version marks older results of that test as stale):
+
+* **What Do I Need to Do? 1.0.1.** Saying "not mine, no date" for every job scored 34 on average and up to 44. Dates
+  are now scored above the constant guess, like the mine/not-mine answers, and that reply scores 0.
+* **Customer Support Queue 1.0.1 and its ladder 1.0.1.** Some faults did not suit the product they were about. The
+  wording now fits the item. No answer changed.
+
+**Known floors, left as they are:** the most common tag for every field averages about 43 on Tag the Ticket (one ticket
+per case, so there is no "same answer for every row" to subtract); approving every invoice at face value averages about
+46 on Invoices to Pay and the most common answers about 45 on the Customer Support Queue. All are well below the 70 the Business
+Ladder asks for.
+
 ## What the audit changed
 
 The blind play found real problems, and each was fixed before release:

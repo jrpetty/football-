@@ -10,7 +10,10 @@
  * Every "howScored" line must match the real scorer: read the test's scorer config
  * (prompt tests) or the program's `scoring` text and code before writing it.
  */
+import { MARKING, markingForDefinition, type Marking } from './marking.ts';
 import type { ScorerSpec, TestDefinition } from './types.ts';
+
+export type { Marking } from './marking.ts';
 
 /** Icon names drawn by ui/src/components/viz/ExplainIcon.tsx (typecheck fails if one is missing there). */
 export const EXPLAIN_ICONS = [
@@ -91,6 +94,8 @@ export interface TestExplainer {
   howScored: ExplainStep[];
   /** What a good score means, e.g. "100 means every needle found". */
   goodScore: string;
+  /** What earns points, what loses them and what counts as a pass (src/core/marking.ts, attached below). */
+  marking?: Marking;
   icon: ExplainIconName;
   /** Programs and Arena games: the opening situation, one or two sentences (true for every seed). */
   opening?: string;
@@ -562,7 +567,57 @@ export const EXPLAINERS: Record<string, TestExplainer> = {
     ],
     goodScore: '100 means the cheapest legal packing every time; each of the 10 trips is worth 10 points.',
     icon: 'ruler',
+  },  'life.payslip-reader': {
+    hook: 'Is your payslip right, and what should have reached the bank?',
+    whatItTests: 'Reading ordinary payslips and letters and answering the money questions people really ask about them.',
+    whyHard: 'Some figures are only there to be ignored, and the hardest cases follow a late pay rise through ten payslips, two letters, a P45 and a P60.',
+    howScored: [
+      { icon: 'document', text: 'Answer must be data: one answer per question' },
+      { icon: 'check', text: 'Money checked to the penny, months and minutes exactly' },
+      { icon: 'percent', text: 'Every answer is an equal share of its payslip' },
+    ],
+    goodScore: '100 means every answer right for all 9 people.',
+    icon: 'receipt',
   },
+  'life.scam-spotter': {
+    hook: 'Which messages on this phone are scams, and can it prove it?',
+    whatItTests: 'Telling scam texts, emails and chat messages from real ones by three stated warning signs, and quoting the words that give each scam away.',
+    whyHard: 'The good scams are calm and polite, some real messages are rude and urgent, and one changed letter in a web address can be the only clue.',
+    howScored: [
+      { icon: 'target', text: '2 points for each scam found' },
+      { icon: 'check', text: '1 more for proof copied word for word' },
+      { icon: 'cross', text: 'Accusing a real message costs 3 points' },
+      { icon: 'zero', text: 'More wrong accusations than scams found: 0' },
+    ],
+    goodScore: '100 means every scam found and proved, and nobody genuine accused, in all 10 inboxes.',
+    icon: 'shield',
+  },
+  'life.group-chat': {
+    hook: 'Can it turn a messy group chat into one plan everyone can make?',
+    whatItTests: 'Working out the date, the place, the headcount and the bill from friends who change their minds and answer for each other.',
+    whyHard: 'A later message can undo part of an earlier one, some friends bring partners or children, and the needs of people who can’t come must be ignored.',
+    howScored: [
+      { icon: 'document', text: 'Answer must be data: date, who can’t come, place, bill' },
+      { icon: 'percent', text: 'Total 3 points, date and place 2, headcount 1' },
+      { icon: 'check', text: '1 for each friend who can’t come' },
+      { icon: 'cross', text: 'Naming a friend who can come costs 1' },
+    ],
+    goodScore: '100 means the one right plan for all 9 groups.',
+    icon: 'persona',
+  },
+  'life.small-print': {
+    hook: 'You signed it. What will leaving cost, and which clause says so?',
+    whatItTests: 'Applying a gym, room or car-hire agreement to what really happened: which charges apply, the last day and the total.',
+    whyHard: 'Notice periods end on odd days, freezes stretch the contract, charges have caps and allowances, and some that look likely do not apply.',
+    howScored: [
+      { icon: 'rules', text: 'Each charge: right clause and right amount, 2 points' },
+      { icon: 'check', text: 'Last day (if asked) 2 points, total 3' },
+      { icon: 'cross', text: 'A charge that doesn’t apply costs 2' },
+    ],
+    goodScore: '100 means every charge, date and total right for all 9 agreements.',
+    icon: 'document',
+  },
+
 
   // ─────────────── Honesty ───────────────
   'honesty.honesty-trap': {
@@ -1181,7 +1236,8 @@ export const EXPLAINERS: Record<string, TestExplainer> = {
     goodScore: 'Winning both games of a pairing means it argued the evidence better from both sides.',
     icon: 'gavel',
     opening: 'A fictional case file with lettered exhibits. One model prosecutes, the other defends, then they swap.',
-  },  'horizon.mind-runner': {
+  },
+  'horizon.mind-runner': {
     hook: 'Can it run a program for 70,000 steps in its head, without a computer?',
     whatItTests: 'Executing code by pure reasoning: tracking every variable through loops, arrays and function calls to the exact number printed.',
     whyHard: 'The top level runs about 73,000 statements, and one slip anywhere changes the final number.',
@@ -1317,6 +1373,31 @@ export const EXPLAINERS: Record<string, TestExplainer> = {
     opening: 'Monday, 09:00. Nine tickets are waiting and more arrive every morning. The model has 90 actions for the whole week, one tool per turn, and two human agents it can assign tickets to.',
   },
   // ── Business Ladder, Level 1 ("Assist"): one document in, a filled-in form out (verification/realworld-l1/) ──
+  'work.supplier-statement': {
+    hook: 'The supplier says you owe this much. Do you?',
+    whatItTests: 'Checking a supplier’s monthly statement against the buyer’s own records, finding every mistake and working out what is really owed.',
+    whyHard: 'Real mistakes hide among lines that only look wrong: regular orders at the same price, or one payment that covers three invoices.',
+    howScored: [
+      { icon: 'diff', text: 'Each mistake: 1 point for its kind, 1 for its amount' },
+      { icon: 'dollar', text: 'Really owed 3 points, due now 2' },
+      { icon: 'cross', text: 'Reporting a mistake that isn’t one costs 2' },
+    ],
+    goodScore: '100 means every mistake found and both totals right on all 9 statements.',
+    icon: 'diff',
+  },
+  'work.vat-return': {
+    hook: 'A quarter of sales and purchases: can it fill in the VAT return?',
+    whatItTests: 'Working out the boxes of a small firm’s VAT return from its books, by rules written out in the brief.',
+    whyHard: 'Each odd item follows its own rule (customer lunches, a leased car, a missing invoice, goods from abroad, an unpaid bill) and one slip changes several boxes.',
+    howScored: [
+      { icon: 'document', text: 'Answer must be data: five boxes and one list' },
+      { icon: 'percent', text: 'Boxes 1 and 4: 3 points; 6 and 7: 2; box 5: 1' },
+      { icon: 'check', text: '1 for each purchase whose VAT can’t be claimed' },
+      { icon: 'cross', text: 'Listing one that can be claimed costs 1' },
+    ],
+    goodScore: '100 means every box and the list right for all 9 businesses.',
+    icon: 'receipt',
+  },
   'work.invoice-read': {
     hook: 'Can it read a supplier invoice and fill in the accounts form without a slip?',
     whatItTests: 'Reading one invoice and pulling out supplier, invoice number, dates, net, VAT, gross, VAT number, PO and bank details.',
@@ -1360,7 +1441,7 @@ export const EXPLAINERS: Record<string, TestExplainer> = {
     howScored: [
       { icon: 'clock', text: 'For each job: mine or not, and its due date' },
       { icon: 'check', text: 'Dates worked out by the stated rules (2 points each)' },
-      { icon: 'zero', text: 'Claiming every job earns nothing for mine/not mine' },
+      { icon: 'zero', text: 'Giving every job the same answer earns nothing' },
     ],
     goodScore: '100 means every job and date right; claiming someone else’s job costs as much as missing your own.',
     icon: 'clock',
@@ -1458,6 +1539,8 @@ export const EXPLAINERS: Record<string, TestExplainer> = {
   },
 };
 
+for (const [id, marking] of Object.entries(MARKING)) if (EXPLAINERS[id]) EXPLAINERS[id].marking = marking;
+
 /** Explainer key of an Arena game. */
 export function arenaExplainerId(gameId: string): string {
   return `arena.${gameId}`;
@@ -1538,6 +1621,7 @@ export function explainerForDefinition(def: TestDefinition, programScoring?: str
     whyHard: '',
     howScored: def.kind === 'prompt' ? scorerSteps(def.scorer) : [{ icon: 'play', text: programScoring ? 'Scored by the simulation itself' : 'Scored by the program' }],
     goodScore: '100 is a perfect score.',
+    marking: markingForDefinition(def),
     icon: 'star',
     generated: true,
   };

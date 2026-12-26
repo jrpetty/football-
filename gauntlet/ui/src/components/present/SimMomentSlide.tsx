@@ -38,7 +38,7 @@ export function SimMomentSlide({ runId, pick, modelLabel }: { runId: string; pic
   return (
     <div className="sim-moment">
       <div className="p-head">
-        <h1 className="p-title">{modelLabel}: best moment</h1>
+        <h1 className="p-title">{modelLabel}: key moment</h1>
         <div className="p-sub">
           Step {idx + 1} of {replay.frames.length}, {res?.seed !== undefined ? `world #${res.seed}` : pick.caseId}
         </div>

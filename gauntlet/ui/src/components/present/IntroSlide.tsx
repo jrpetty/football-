@@ -42,14 +42,17 @@ export function IntroSlide(p: IntroSlideProps) {
   const diff = difficultyFromScores(p.modelScores);
   const hookLen = x.hook.length;
   // Long explainers get a smaller type scale so the hook, the skill and the "why" all fit.
-  const dense = hookLen + x.whatItTests.length + x.whyHard.length > 290;
+  const words = hookLen + x.whatItTests.length + x.whyHard.length;
+  const dense = words > 290;
+  // The longest ones keep the question and what it tests; "why it's hard" is on the test's own page.
+  const packed = words > 430;
   return (
     <div className="s-intro">
       <div className="in-grid">
         <div className={cx('in-left', dense && 'dense')}>
           <h1 className={cx('in-hook', hookLen > 56 && 'long', hookLen > 84 && 'xlong')}>{x.hook}</h1>
           <p className="in-what">{x.whatItTests}</p>
-          {x.whyHard && (
+          {x.whyHard && !packed && (
             <p className="in-why">
               <b>Why it’s hard for AI:</b> {x.whyHard}
             </p>

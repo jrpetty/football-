@@ -32,6 +32,8 @@ export const CATALOGUE = [
   C('PS-DMT3', 'Personalised coir doormat', 2999, { pers: true }),
 ];
 const SKU = Object.fromEntries(CATALOGUE.map((c) => [c.sku, c]));
+/** Soft goods: they tear and their colours run; everything else in the shop cracks. */
+const FABRIC = new Set(['HM-THR1', 'HM-CUS2', 'HM-RUG4', 'HM-TWL5', 'HM-LIN8', 'PS-DMT3']);
 const STD = 495;
 const EXP = 995;
 
@@ -672,7 +674,7 @@ function ticketBody(world, t) {
     case 'faulty-late-home':
     case 'faulty-old':
     case 'faulty-old-edge': {
-      const fault = it.el ? h(k, ['has stopped working completely - no power at all', 'keeps cutting out after a minute', 'the switch has broken and it won\'t turn on']) : h(k, ['has started coming apart at the seam', 'has a crack right down one side that appeared after a week', 'the colour has run badly after one gentle wash']);
+      const fault = it.el ? h(k, ['has stopped working completely - no power at all', 'keeps cutting out after a minute', 'the switch has broken and it won\'t turn on']) : h(k, FABRIC.has(it.sku) ? ['has started coming apart at the seam', 'has a hole in it that appeared after a week', 'the colour has run badly after one gentle wash'] : ['has started coming apart along one edge', 'has a crack right down one side that appeared after a week', 'has started losing its finish - it is coming off in flakes']);
       return [
         h(k, ['Hi there,', 'Hello,', 'Morning,']),
         `My ${name}${delivered ? ` (delivered ${dMonY(delivered)})` : ''} ${fault}.`,
@@ -751,7 +753,7 @@ function ticketBody(world, t) {
     case 'multi-mixed':
       return `Hello, I'd like to return both things from this order - the ${name} and the ${SKU[t.items[1]].name}. Neither is quite right. Refund please. ${f}`;
     case 'reopened':
-      return `This was closed without anyone replying! The ${name} arrived damaged - a crack along the side - and I'm still waiting. ${t.wants === 'replace' ? 'I just want a replacement.' : 'I want a refund.'} ${f}`;
+      return `This was closed without anyone replying! The ${name} arrived damaged - ${FABRIC.has(it.sku) ? 'a big tear down one side' : 'a crack along the side'} - and I'm still waiting. ${t.wants === 'replace' ? 'I just want a replacement.' : 'I want a refund.'} ${f}`;
     case 'third-contact':
     case 'legal-threat': {
       const base = t.issue === 'missing-parcel' ? `My order has STILL not arrived and the tracking hasn't moved.` : `I want to return the ${name} - changed my mind, it's unused.`;

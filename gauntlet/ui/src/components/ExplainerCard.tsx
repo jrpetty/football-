@@ -13,6 +13,7 @@ import { SkeletonRows, cx } from './ui.tsx';
 import { Link } from '../router.tsx';
 import { ladderSpecOf } from '../ladders.ts';
 import { RungThumb, hasRungThumb } from './viz/rung-thumbs/index.tsx';
+import { MarkingGuide } from './MarkingGuide.tsx';
 import { Icon } from './icons.tsx';
 import { isBaseline } from './leaderboard/util.ts';
 import { ExplainIcon } from './viz/ExplainIcon.tsx';
@@ -156,10 +157,10 @@ export function AboutTest({ testId, explainer, description }: { testId: string; 
             <p>{explainer.whyHard}</p>
           </div>
         )}
-        <div>
-          <h3>How it’s scored</h3>
-          <HowScoredStrip steps={explainer.howScored} size="sm" title={null} />
-        </div>
+      </div>
+      <div className="td-marking">
+        <h2>How it’s marked</h2>
+        {explainer.marking ? <MarkingGuide marking={explainer.marking} /> : <HowScoredStrip steps={explainer.howScored} size="sm" title={null} />}
       </div>
       <DepthToggle testId={testId} />
       <details className="td-desc">
@@ -198,6 +199,12 @@ async function loadExplainer(id: string): Promise<TestExplainer | null> {
   if (all[id]) return all[id]!;
   if (id.startsWith('arena.')) return null;
   return (await api.test(id).catch(() => null))?.explainer ?? null;
+}
+
+/** One test's marking rules, loaded when shown (test cards open it on request). */
+export function MarkingFor({ testId }: { testId: string }) {
+  const x = useAsync(() => loadExplainer(testId), [testId]);
+  return x.data ? <MarkingGuide marking={x.data.marking} /> : null;
 }
 
 /**
@@ -239,7 +246,7 @@ export function AboutTestPanel({
       {open && (
         <div className="at-body">
           <p className="at-what">{x.whatItTests}</p>
-          <HowScoredStrip steps={x.howScored} size="sm" />
+          {x.marking ? <MarkingGuide marking={x.marking} /> : <HowScoredStrip steps={x.howScored} size="sm" />}
           {testId.startsWith('arena.') ? (
             // Arena games are won on points or chips, not scored 0–100.
             <p className="at-good">
