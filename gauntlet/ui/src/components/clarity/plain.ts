@@ -15,7 +15,9 @@ export type ScoreBand = (typeof SCORE_BANDS)[number]['id'];
 
 export function scoreBand(score: number | null | undefined): ScoreBand | null {
   if (typeof score !== 'number' || !Number.isFinite(score)) return null;
-  for (const b of SCORE_BANDS) if (score >= b.min) return b.id;
+  // Colour the number the viewer sees: 79.6 is shown as 80, so it gets 80's colour.
+  const shown = Math.round(score * 100) / 100;
+  for (const b of SCORE_BANDS) if (shown >= b.min) return b.id;
   return 'poor';
 }
 
@@ -99,9 +101,23 @@ export function plainValue(key: string, v: unknown): string {
 export function plainCaseName(caseId: string): string {
   const seed = /^seed[-_]?(\d+)$/i.exec(caseId);
   if (seed) return `World #${Number(seed[1])}`;
-  const q = /^(?:c|case|q)[-_]?(\d+)$/i.exec(caseId);
+  const level = /^l[-_]?(\d{1,2})$/i.exec(caseId);
+  if (level) return `Level ${Number(level[1])}`;
+  const q = /^(?:[a-z]|case)[-_]?(\d+)$/i.exec(caseId);
   if (q) return `Question ${Number(q[1])}`;
   return humanizeKey(caseId);
+}
+
+/** A check's name in words: "transfers[0].amount" → "Transfers 1: amount". Names already in words are left alone. */
+export function plainCheck(label: string): string {
+  if (!/^[A-Za-z_]\w*(?:\[\d+\]|\.\w+)+$/.test(label)) return label;
+  const words = label
+    .replace(/\[(\d+)\]/g, (_, n: string) => ` ${Number(n) + 1}`)
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .split('.');
+  const text = words.length > 1 ? `${words.slice(0, -1).join(', ')}: ${words[words.length - 1]}` : words[0]!;
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** Zero-based repeat index → "Try 1". */

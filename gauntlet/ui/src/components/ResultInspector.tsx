@@ -14,7 +14,7 @@ import { CaseVisualPanel } from './viz/CaseVisualPanel.tsx';
 import { OpenCloseUp } from '../business/docs/people-money/OpenCloseUp.tsx';
 import { ArtifactShowcase, showcaseArtifact } from './viz/ArtifactShowcase.tsx';
 import { Jargon } from './clarity/Jargon.tsx';
-import { plainAttempt, plainCaseName, plainKey, plainValue } from './clarity/plain.ts';
+import { plainAttempt, plainCaseName, plainCheck, plainKey, plainValue } from './clarity/plain.ts';
 import { ModelBadge } from './viz/ModelBadge.tsx';
 import { AboutTestPanel } from './ExplainerCard.tsx';
 import { GalleryResultPanel } from './viz/GalleryResultPanel.tsx';
@@ -79,38 +79,36 @@ function Breakdown({ r, names }: { r: CaseResult; names?: Map<string, string> })
 export function ScoreBreakdownView({ d, passed, humanScores, names }: { d: ScoreDetail; passed: boolean | null; humanScores?: CaseResult['humanScores']; names?: Map<string, string> }) {
   const r = { passed, humanScores };
   const known = new Set(['extracted', 'expected', 'formatOk', 'items', 'judge', 'notes']);
+  // A structured key (a whole invoice, a plan) is data for the marker, not something to read first.
+  const simple = d.expected === undefined || d.expected === null || typeof d.expected !== 'object';
   const extra = Object.entries(d).filter(([k, v]) => !known.has(k) && v !== undefined);
   return (
     <div className="stack loose">
-      {(d.extracted !== undefined || d.expected !== undefined) && (
+      {simple && (d.extracted !== undefined || d.expected !== undefined) && (
         <div className="grid cols-2 answer-compare">
           <div>
-            <div className="mini-title">
-              <Jargon dev="Extracted answer" plain="Model’s answer" />
-            </div>
+            <h4>The model’s answer</h4>
             <pre className={cx('code', r.passed ? 'ok-border' : 'bad-border')}>{d.extracted ?? '—'}</pre>
-            {d.formatOk === false && <div className="warn-text" style={{ fontSize: '0.8rem', marginTop: 6 }}>⚠ Answer format not followed (fallback extraction used)</div>}
+            {d.formatOk === false && <div className="warn-text" style={{ fontSize: '0.8rem', marginTop: 6 }}>The model didn’t use the answer format it was asked for, so Gauntlet had to look for the answer.</div>}
           </div>
           <div>
-            <div className="mini-title">
-              <Jargon dev="Expected" plain="Correct answer" />
-            </div>
+            <h4>The correct answer</h4>
             <pre className="code">{prettyJson(d.expected) || '—'}</pre>
           </div>
         </div>
       )}
       {d.items && d.items.length > 0 && (
         <div>
-          <div className="mini-title">
-            Checks · {d.items.filter((i) => i.passed).length}/{d.items.length} passed
-          </div>
+          <h4>
+            {d.items.filter((i) => i.passed).length} of {d.items.length} checks passed
+          </h4>
           <ul className="checklist">
             {d.items.map((it, i) => (
               <li key={i} className={it.passed ? 'pass' : 'fail'}>
                 <span className="ck" aria-label={it.passed ? 'passed' : 'failed'}>
                   {it.passed ? '✓' : '✕'}
                 </span>
-                <span className="ck-label">{it.label}</span>
+                <span className="ck-label">{plainCheck(it.label)}</span>
                 {typeof it.score === 'number' && <span className="muted tnum">{fmtScore(it.score)}</span>}
                 {it.detail && <span className="ck-detail">{it.detail}</span>}
               </li>
@@ -120,7 +118,7 @@ export function ScoreBreakdownView({ d, passed, humanScores, names }: { d: Score
       )}
       {d.judge && d.judge.length > 0 && (
         <div>
-          <div className="mini-title">Judge panel</div>
+          <h4>AI judges</h4>
           <div className="stack tight">
             {d.judge.map((j, i) => (
               <div key={i} className="judge-card">
@@ -139,7 +137,7 @@ export function ScoreBreakdownView({ d, passed, humanScores, names }: { d: Score
       )}
       {r.humanScores && r.humanScores.length > 0 && (
         <div>
-          <div className="mini-title">Human scores · graded by people</div>
+          <h4>Marked by people</h4>
           <div className="chip-list">
             {r.humanScores.map((h, i) => (
               <span key={i} className="chip pill" title={h.note}>
@@ -155,9 +153,24 @@ export function ScoreBreakdownView({ d, passed, humanScores, names }: { d: Score
           <div>{d.notes}</div>
         </div>
       )}
+      {!simple && (
+        <details className="insp-more">
+          <summary>Raw answer and answer key</summary>
+          <div className="grid cols-2">
+            <div>
+              <h4>What was read from the reply</h4>
+              <pre className="code">{d.extracted ?? 'The reply was marked directly.'}</pre>
+            </div>
+            <div>
+              <h4>Answer key</h4>
+              <pre className="code">{prettyJson(d.expected) || '—'}</pre>
+            </div>
+          </div>
+        </details>
+      )}
       {extra.length > 0 && (
-        <div>
-          <div className="mini-title">Details</div>
+        <details className="insp-more">
+          <summary>How the marker worked it out</summary>
           <dl className="kv">
             {extra.map(([k, v]) => (
               <div key={k} style={{ display: 'contents' }}>
@@ -170,39 +183,61 @@ export function ScoreBreakdownView({ d, passed, humanScores, names }: { d: Score
               </div>
             ))}
           </dl>
-        </div>
+        </details>
       )}
     </div>
   );
 }
 
+/** Time, length and cost in one line; everything else that was measured is a click away. */
 function Metrics({ r }: { r: CaseResult }) {
   const m = r.metrics;
-  // [owner label, value, metric key for the plain label, owner-only?] — owner-only rows are hidden in Broadcast mode.
-  const items: Array<[string, string, string, boolean?]> = [
-    ['Wall time', fmtMs(m?.wallMs), 'wallMs'],
-    ['Time to first token', fmtMs(m?.ttftMs), 'ttftMs', true],
-    ['API calls', String(m?.apiCalls ?? '—'), 'apiCalls', true],
-    ['Input tokens', fmtTokens(m?.inputTokens), 'inputTokens'],
-    ['Output tokens', fmtTokens(m?.outputTokens), 'outputTokens'],
-    ['Reasoning tokens', fmtTokens(m?.reasoningTokens), 'reasoningTokens'],
-    ['Cached input', fmtTokens(m?.cachedInputTokens), 'cachedInputTokens', true],
-    ['Cost', fmtCost(m?.costUsd), 'costUsd'],
-    ['Judge cost', fmtCost(m?.judgeCostUsd), 'judgeCostUsd', true],
-    ['Output speed', fmtRate(m?.outputTokensPerSec), 'outputTokensPerSec', true],
-    ['Retries', String(m?.retries ?? 0), 'retries', true],
-    ['Response length', `${(m?.responseChars ?? 0).toLocaleString()} chars`, 'responseChars', true],
+  const more: Array<[string, string]> = [
+    ['Wait before the first word', fmtMs(m?.ttftMs)],
+    ['Writing speed', fmtRate(m?.outputTokensPerSec)],
+    ['Text read (tokens)', fmtTokens(m?.inputTokens)],
+    ['Of which remembered from before', fmtTokens(m?.cachedInputTokens)],
+    ['Text written (tokens)', fmtTokens(m?.outputTokens)],
+    ['Of which thinking', fmtTokens(m?.reasoningTokens)],
+    ['Reply length', `${(m?.responseChars ?? 0).toLocaleString()} characters`],
+    ['Calls to the model', String(m?.apiCalls ?? '—')],
+    ['Retries', String(m?.retries ?? 0)],
+    ['AI judges’ cost', fmtCost(m?.judgeCostUsd)],
   ];
   return (
-    <div className="metric-grid">
-      {items.map(([k, v, key, dev]) => (
-        <div key={k} className="metric" data-dev={dev || undefined}>
-          <span>
-            <Jargon dev={k} plain={plainKey(key)} />
-          </span>
-          <b className="tnum">{v}</b>
+    <div>
+      <dl className="insp-facts">
+        <div>
+          <dt>Time</dt>
+          <dd>{fmtMs(m?.wallMs)}</dd>
         </div>
-      ))}
+        <div>
+          <dt>Cost</dt>
+          <dd>{fmtCost(m?.costUsd)}</dd>
+        </div>
+        <div>
+          <dt>Written</dt>
+          <dd>{fmtTokens(m?.outputTokens)} tokens</dd>
+        </div>
+      </dl>
+      <details className="insp-more" data-dev>
+        <summary>All measurements</summary>
+        <dl className="kv">
+          {more.map(([k, v]) => (
+            <div key={k} style={{ display: 'contents' }}>
+              <dt>{k}</dt>
+              <dd className="tnum">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="insp-print">
+          <span className="mono">
+            {r.testId}@{r.testVersion} · test {r.testHash?.slice(0, 12)} · model settings {r.contestantHash?.slice(0, 12)}
+            {r.seed !== undefined ? ` · seed ${r.seed}` : ''}
+          </span>
+          <CopyButton text={r.key} label="Copy key" />
+        </p>
+      </details>
     </div>
   );
 }
@@ -245,12 +280,8 @@ function ResultDetail({ runId, lite, names, target }: { runId: string; lite: Cas
     <div className="stack loose">
       <div className="result-head">
         <ScorePill score={res.score} status={res.status} mode="pct" />
-        <ResultStatusBadge status={res.status} summary={res.summary} />
+        {res.status !== 'ok' && <ResultStatusBadge status={res.status} summary={res.summary} />}
         <span className="result-summary">{res.summary || '—'}</span>
-        <span className="spacer" />
-        <span data-dev>
-          <CopyButton text={res.key} label="Copy key" />
-        </span>
       </div>
       {res.error && (
         <div className="callout bad">
@@ -273,8 +304,8 @@ function ResultDetail({ runId, lite, names, target }: { runId: string; lite: Cas
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'overview', label: 'Score' },
-          { id: 'transcript', label: 'Transcript', count: res.transcript?.length ?? 0 },
+          { id: 'overview', label: 'Marking' },
+          { id: 'transcript', label: 'Full conversation' },
           { id: 'artifacts', label: 'Files', count: files.length, hidden: files.length === 0 },
           { id: 'replay', label: 'Replay', hidden: !res.replay },
         ]}
@@ -296,14 +327,7 @@ function ResultDetail({ runId, lite, names, target }: { runId: string; lite: Cas
             <Breakdown r={res} names={names} />
           )}
           <InspectorGrading res={res} />
-          <div>
-            <div className="mini-title">Metrics</div>
-            <Metrics r={res} />
-          </div>
-          <div className="muted mono" style={{ fontSize: '0.74rem' }} data-dev>
-            test {res.testId}@{res.testVersion} · hash {res.testHash?.slice(0, 12)} · model config {res.contestantHash?.slice(0, 12)}
-            {res.seed !== undefined ? ` · seed ${res.seed}` : ''}
-          </div>
+          <Metrics r={res} />
         </>
       )}
       {tab === 'transcript' && <TranscriptView entries={res.transcript ?? []} />}
@@ -363,8 +387,9 @@ export function ResultInspector({
   const selected = rows.find((r) => r.key === key) ?? null;
   useViewerCaption(
     target ? `${target.contestantLabel} on “${target.testName}”: every question it was asked, the score it earned and the full conversation, exactly as recorded.` : null,
-    target ? 'Scores 0–100 per attempt · judges and checks shown under “Score”' : undefined,
+    target ? 'Scores 0–100 per attempt · judges and checks shown under “Marking”' : undefined,
   );
+  const tries = rows.reduce((n, r) => Math.max(n, r.repeat + 1), 1);
   const scored = rows.filter((r) => typeof r.score === 'number');
   const mean = scored.length ? scored.reduce((s, r) => s + (r.score as number), 0) / scored.length : null;
   const randomMean = useMemo(() => {
@@ -387,14 +412,7 @@ export function ResultInspector({
       sub={
         target && (
           <>
-            <Jargon
-              dev={
-                <>
-                  <span className="mono">{target.testId}</span> · {rows.length} case run{rows.length === 1 ? '' : 's'} · mean {fmtScore(mean, 'pct')}
-                </>
-              }
-              plain={`${rows.length} ${rows.length === 1 ? 'answer' : 'answers'} · average score ${mean === null ? '—' : Math.round(mean * 100)} out of 100`}
-            />
+            <span title={target.testId}>{`${rows.length} ${rows.length === 1 ? 'answer' : 'answers'}, average ${mean === null ? '—' : Math.round(mean * 100)} out of 100`}</span>
           </>
         )
       }
@@ -430,20 +448,15 @@ export function ResultInspector({
               }}
             >
               <div className="row" style={{ gap: 8 }}>
-                <span className="mono insp-case">
-                  {isGalleryTest(r.testId) && briefForCase(r.caseId) ? `No. ${briefForCase(r.caseId)!.n} · ${briefForCase(r.caseId)!.title}` : <Jargon dev={r.caseId} plain={plainCaseName(r.caseId)} />}
-                </span>
-                <span className="muted" style={{ fontSize: '0.76rem' }}>
-                  <Jargon dev={`r${r.repeat + 1}`} plain={plainAttempt(r.repeat)} />
+                <span className="insp-case" title={r.caseId}>
+                  {isGalleryTest(r.testId) && briefForCase(r.caseId) ? `No. ${briefForCase(r.caseId)!.n} · ${briefForCase(r.caseId)!.title}` : plainCaseName(r.caseId)}
+                  {tries > 1 && <small> {plainAttempt(r.repeat)}</small>}
                 </span>
                 <span className="spacer" />
-                {r.hasReplay && <span className="badge outline" title="Has replay">▶</span>}
+                {r.hasReplay && <Icon.Play className="insp-play" aria-label="Has a replay" />}
                 <ScorePill score={r.score} status={r.status} />
               </div>
               <div className="insp-sum">{r.summary || '—'}</div>
-              <div className="insp-meta tnum">
-                {fmtMs(r.metrics?.wallMs)} · {fmtCost(r.metrics?.costUsd)}
-              </div>
             </button>
           ))}
         </div>

@@ -168,8 +168,10 @@ export function durationBetween(a?: string | null, b?: string | null): number | 
 /** Plain-language status for a score (used with status colours + icon). */
 export function scoreTone(score: number | null | undefined): 'good' | 'mid' | 'bad' | 'none' {
   if (!isNum(score)) return 'none';
-  if (score >= 0.8) return 'good';
-  if (score >= 0.4) return 'mid';
+  // Judge the number on screen: 79.6 is shown as 80, so it gets 80's colour.
+  const shown = Math.round(score * 100) / 100;
+  if (shown >= 0.8) return 'good';
+  if (shown >= 0.4) return 'mid';
   return 'bad';
 }
 

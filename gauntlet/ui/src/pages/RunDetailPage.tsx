@@ -31,7 +31,7 @@ export default function RunDetailPage({ runId }: { runId: string }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [showSums, setShowSums] = useLocalStorage('gauntlet.run.summaries', true);
+  const [showSums, setShowSums] = useLocalStorage('gauntlet.run.summaries', false);
   const d = state.data;
   useInterval(() => state.reload(), d?.active ? 5000 : null);
 

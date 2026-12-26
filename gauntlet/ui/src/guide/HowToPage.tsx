@@ -257,7 +257,7 @@ function Reading() {
           <b>The bar and bracket.</b> The bar is the score. The bracket is the <b>likely range</b>: how far the score could move by luck. If two models’ brackets overlap, it is too close to call.
         </li>
         <li>
-          <b>A category score.</b> How it did in one kind of test, such as maths. Brighter means higher.
+          <b>A category score.</b> How it did in one kind of test, such as maths. Stronger shading means higher.
         </li>
         <li>
           <b>A coloured category score.</b> The best in that column. Scan for a model’s colour to see what it is best at.

@@ -112,7 +112,7 @@ export function ResultStatusBadge({ status, summary }: { status: ResultStatus | 
 /** Score with status colour + icon + value (never colour alone). */
 export function ScorePill({ score, status, mode = 'pct', title }: { score: number | null | undefined; status?: ResultStatus; mode?: 'pct' | 'dec'; title?: string }) {
   if (status && status !== 'ok' && (score === null || score === undefined)) {
-    const map: Partial<Record<ResultStatus, string>> = { error: 'ERR', timeout: 'T/O', refusal: 'REF', 'pending-human': 'HUMAN', cancelled: 'CXL', skipped: 'SKIP' };
+    const map: Partial<Record<ResultStatus, string>> = { error: 'Failed', timeout: 'Too slow', refusal: 'Refused', 'pending-human': 'To mark', cancelled: 'Cancelled', skipped: 'Skipped' };
     const tone = status === 'pending-human' || status === 'cancelled' || status === 'skipped' ? 'none' : 'bad';
     return (
       <span className={cx('score-pill', tone)} title={title ?? status}>

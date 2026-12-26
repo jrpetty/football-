@@ -6,7 +6,7 @@ import { useMeta } from '../context.tsx';
 import { cx } from './ui.tsx';
 import { Icon } from './icons.tsx';
 import { ModelBadge } from './viz/ModelBadge.tsx';
-import { BandLegend, Jargon, ScoreHint } from './clarity/Jargon.tsx';
+import { BandLegend, ScoreHint } from './clarity/Jargon.tsx';
 import { scoreBand } from './clarity/plain.ts';
 
 interface Cell {
@@ -87,11 +87,11 @@ export const ResultsMatrix = memo(function ResultsMatrix({ manifest, results, on
       <div className="mx-toolbar">
         <div className="search" style={{ width: 240 }}>
           <Icon.Search />
-          <input className="input sm" placeholder="Filter tests…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tests" />
+          <input className="input sm" placeholder="Find a test" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tests" />
         </div>
         <span className="spacer" />
         <span className="muted" style={{ fontSize: '0.8rem' }}>
-          <Jargon dev="Mean score ×100 (repeats averaged per case, then cases) · click a cell to inspect" plain="Each cell: average score out of 100 · 100 = every question right" />
+          Average out of 100. Click one to read the answers.
           <ScoreHint text="Each cell is the model’s average score on that test, out of 100, over every question and every try. 100 means it got everything right; 0 means nothing." />
         </span>
         <BandLegend compact />
@@ -140,16 +140,7 @@ export const ResultsMatrix = memo(function ResultsMatrix({ manifest, results, on
                         {t.name}
                       </div>
                       <div className="m-test-meta">
-                        <Jargon
-                          dev={
-                            <>
-                              <span className="mono">{t.id}</span> · {t.caseIds.length} case{t.caseIds.length === 1 ? '' : 's'}
-                              {reps > 1 ? ` × ${reps}` : ''}
-                              {t.kind === 'program' ? ' · sim' : ''}
-                            </>
-                          }
-                          plain={`${t.caseIds.length} ${t.kind === 'program' ? (t.caseIds.length === 1 ? 'game' : 'games') : t.caseIds.length === 1 ? 'question' : 'questions'}${reps > 1 ? ` × ${reps} tries` : ''}`}
-                        />
+                        {`${t.caseIds.length} ${t.kind === 'program' ? (t.caseIds.length === 1 ? 'game' : 'games') : t.caseIds.length === 1 ? 'question' : 'questions'}${reps > 1 ? ` × ${reps} tries` : ''}`}
                       </div>
                     </td>
                     {cons.map((c) => {
@@ -161,7 +152,7 @@ export const ResultsMatrix = memo(function ResultsMatrix({ manifest, results, on
                         : `${c.label} on ${t.name}: no results`;
                       return (
                         <td key={c.id} className="m-cell">
-                          <button type="button" className={cx('mcell', band ? `band-${band}` : 'empty', cell && cell.n < expected && 'partial')} onClick={() => onCell(t.id, c.id)} aria-label={label} title={label} disabled={!cell}>
+                          <button type="button" className={cx('mcell', band ? `band-${band}` : 'blank', cell && cell.n < expected && 'partial')} onClick={() => onCell(t.id, c.id)} aria-label={label} title={label} disabled={!cell}>
                             <span className="mv">{cell ? (cell.mean === null ? (cell.pending ? 'review' : '—') : fmtScore100(cell.mean)) : '—'}</span>
                             {cell && cell.errors > 0 && (
                               <span className="m-flag err" aria-hidden="true">
@@ -194,13 +185,13 @@ export const ResultsMatrix = memo(function ResultsMatrix({ manifest, results, on
       </div>
       <div className="card-foot row wrap" style={{ gap: 16 }}>
         <span className="row" style={{ gap: 6 }}>
-          <span className="m-flag err static">!</span> errors or timeouts in this cell
+          <span className="m-flag err static">!</span> an answer failed or ran out of time
         </span>
         <span className="row" style={{ gap: 6 }}>
-          <span className="m-flag pend static">…</span> awaiting human review
+          <span className="m-flag pend static">…</span> waiting for a person to mark it
         </span>
         <span className="row" style={{ gap: 6 }}>
-          <span className="partial-key" /> incomplete (fewer results than cases × repeats)
+          <span className="partial-key" /> not finished
         </span>
       </div>
     </div>

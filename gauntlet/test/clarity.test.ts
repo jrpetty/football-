@@ -47,6 +47,11 @@ test('case ids become viewer names', () => {
   assert.equal(p.plainCaseName('c03'), 'Question 3');
   assert.equal(p.plainCaseName('q12'), 'Question 12');
   assert.equal(p.plainCaseName('goat-rope'), 'Goat rope');
+  assert.equal(p.plainCaseName('b07'), 'Question 7');
+  assert.equal(p.plainCaseName('L08'), 'Level 8');
+  assert.equal(p.plainCheck('transfers[0].amount'), 'Transfers 1: amount');
+  assert.equal(p.plainCheck('balances.Rosa'), 'Balances: Rosa');
+  assert.equal(p.plainCheck('Total is right'), 'Total is right');
   assert.equal(p.plainCaseName('digitSum'), 'Digit sum');
   assert.equal(p.plainAttempt(0), 'Try 1');
   assert.equal(p.plainAttempt(2), 'Try 3');
@@ -55,7 +60,8 @@ test('case ids become viewer names', () => {
 test('score bands match the score-pill thresholds (80 / 40)', () => {
   assert.equal(p.scoreBand(1), 'good');
   assert.equal(p.scoreBand(0.8), 'good');
-  assert.equal(p.scoreBand(0.7999), 'partial');
+  assert.equal(p.scoreBand(0.7999), 'good', 'shown as 80, so coloured as 80');
+  assert.equal(p.scoreBand(0.794), 'partial');
   assert.equal(p.scoreBand(0.4), 'partial');
   assert.equal(p.scoreBand(0.39), 'poor');
   assert.equal(p.scoreBand(0), 'poor');
@@ -64,8 +70,8 @@ test('score bands match the score-pill thresholds (80 / 40)', () => {
   assert.equal(p.scoreBand(Number.NaN), null);
   // Same cut-offs as format.ts scoreTone, so pills, matrix and guide agree.
   const fmt = readFileSync(new URL('../ui/src/format.ts', import.meta.url), 'utf8');
-  assert.match(fmt, /score >= 0\.8\) return 'good'/);
-  assert.match(fmt, /score >= 0\.4\) return 'mid'/);
+  assert.match(fmt, /shown >= 0\.8\) return 'good'/);
+  assert.match(fmt, /shown >= 0\.4\) return 'mid'/);
 });
 
 test('monograms are two characters and stable', () => {

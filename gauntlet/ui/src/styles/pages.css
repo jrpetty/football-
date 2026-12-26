@@ -742,11 +742,10 @@ html[data-broadcast='on'] .table.lb .sticky-2 {
 }
 .table.matrix thead .m-test {
   z-index: 3;
-  background: var(--surface-2);
 }
 .m-test-name {
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 1rem;
 }
 .m-test-meta {
   font-size: 0.8rem;
@@ -786,16 +785,8 @@ html[data-broadcast='on'] .table.lb .sticky-2 {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.8rem;
-  font-weight: 750;
-  color: var(--text-1);
-}
-.m-group-label::before {
-  content: '';
-  width: 14px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--cat);
+  font-weight: 550;
+  color: var(--text-3);
 }
 .m-group-label .muted {
   font-weight: 600;
@@ -819,15 +810,12 @@ html[data-broadcast='on'] .table.lb .sticky-2 {
     box-shadow var(--t-fast);
 }
 .mcell:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow:
-    0 0 0 2px var(--text-1),
-    0 6px 16px -6px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 2px var(--text-1);
 }
 .mcell:disabled {
   cursor: default;
 }
-.mcell.empty {
+.mcell.blank {
   background: transparent;
   color: var(--text-3);
   box-shadow: 0 0 0 1px var(--border) inset;
@@ -939,37 +927,78 @@ html[data-broadcast='on'] .table.lb .sticky-2 {
 .insp-item {
   text-align: left;
   display: grid;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 0;
   border-radius: var(--r-md);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  background: transparent;
   color: var(--text-1);
-  transition:
-    border-color var(--t-fast),
-    background var(--t-fast);
 }
 .insp-item:hover {
-  border-color: var(--border-strong);
+  background: var(--surface-2);
 }
 .insp-item.active {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
+  background: var(--surface-3);
 }
 .insp-case {
-  font-size: 0.82rem;
   font-weight: 600;
 }
+.insp-case small {
+  color: var(--text-3);
+  font-weight: 450;
+}
+.insp-play {
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+}
 .insp-sum {
-  font-size: 0.8rem;
-  color: var(--text-2);
+  font-size: var(--fs-small);
+  color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.insp-meta {
-  font-size: 0.8rem;
+.insp-detail h4 {
+  margin-bottom: 8px;
+}
+.insp-facts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px var(--s-6);
+}
+.insp-facts dt {
   color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.insp-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.insp-more {
+  border-top: 1px solid var(--border);
+}
+.insp-more > summary {
+  padding: 12px 0;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.insp-more[open] {
+  padding-bottom: 14px;
+}
+.insp-facts + .insp-more {
+  margin-top: 14px;
+}
+.insp-print {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-3);
+  font-size: var(--fs-small);
 }
 .insp-detail {
   min-width: 0;
@@ -998,18 +1027,15 @@ html[data-broadcast='on'] .table.lb .sticky-2 {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
 }
 .checklist li {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto;
   gap: 4px 10px;
   align-items: center;
-  padding: 8px 12px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.88rem;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
 }
 .checklist .ck {
   width: 20px;
@@ -1028,14 +1054,15 @@ html[data-broadcast='on'] .table.lb .sticky-2 {
   background: var(--bad);
 }
 .checklist .ck-label {
-  font-weight: 600;
-  text-transform: capitalize;
+  font-weight: 550;
+}
+.checklist .ck-label::first-letter {
+  text-transform: uppercase;
 }
 .checklist .ck-detail {
   grid-column: 2 / -1;
   font-size: 0.8rem;
   color: var(--text-3);
-  font-family: var(--font-mono);
 }
 .ok-border {
   border-color: color-mix(in srgb, var(--good) 55%, transparent) !important;
@@ -1054,26 +1081,6 @@ html[data-broadcast='on'] .table.lb .sticky-2 {
 .judge-card p {
   color: var(--text-2);
   font-size: 0.88rem;
-}
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-}
-.metric {
-  display: grid;
-  gap: 2px;
-  padding: 9px 12px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-.metric span {
-  font-size: 0.8rem;
-  color: var(--text-3);
-}
-.metric b {
-  font-size: 0.98rem;
 }
 .artifact {
   margin: 0;
