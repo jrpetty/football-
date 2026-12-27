@@ -49,7 +49,15 @@ var shots_mode := false
 ##   mod_interact(eye, fwd, reach, wall_t) -> Dictionary   {} or {t, prompt, act: Callable}
 ##   mod_blocks_control() -> bool                     true while the player may not move (asleep, placing…)
 ##   mod_save() -> Variant / mod_load(data)           persisted under the module's file name
-const MODULES := ["sys_build", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "arms", "music", "weather"]
+##   mod_blocks_attack() -> bool                      true while left / right mouse mean something else
+##   mod_melee(eye, flat, reach, dmg, w) -> bool      a swing that met none of the dead: true = it hit something here
+##   mod_shot(eye, dir, max_t) -> Dictionary          {} or {t, hit: Callable(dmg, dir) -> bool killed}: things bullets find
+##   mod_use(stack, def) -> bool                      an item was used from the pack or hotbar: true = handled
+##   mod_fire(stack, weapon) -> bool                  attack with this weapon in hand: true = handled (thrown weapons)
+##   mod_camera(cam, dt) -> bool                      true = this module placed the camera (driving, third person)
+##   mod_hides_arms() -> bool                         true = no first-person arms or weapon right now
+##   mod_zombie_host(host: Dictionary)                edit what the dead know this frame (base_center, base_heat…)
+const MODULES := ["sys_build", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -203,6 +211,13 @@ func _mods(method: String, args: Array = []) -> void:
 	for k in modules:
 		if modules[k].has_method(method):
 			modules[k].callv(method, args)
+
+## the first module that answers true to `method`
+func _mod_any(method: String, args: Array = []) -> bool:
+	for k in modules:
+		if modules[k].has_method(method) and modules[k].callv(method, args):
+			return true
+	return false
 
 func make_noise(pos: Vector3, radius: float) -> void:
 	_noise(pos, radius)
@@ -422,12 +437,16 @@ func _process(dt: float) -> void:
 			if not near.is_empty():
 				var gz = near[rng.randi() % near.size()]
 				Sfx.play("zombie_alert" if String(gz.state) in ["chase", "attack"] else "zombie_groan", {"pos": gz.pos + Vector3(0, 1.5, 0), "pitch": 0.7 if int(gz.type) in [2, 5] else 1.0})
-		zombies.update(dt, dt_min, {"player_pos": p.pos, "player_eye": p.eye(), "player_noise": maxf(p.noise, loud_t), "player_visibility": p.visibility, "player_alive": true, "player_inside": p.inside, "player_bleeding": p.stats.bleeding() > 0.3, "base_center": null, "base_heat": 0.0, "daylight": sky.daylight, "hours": hours(), "day": day(), "luck": 0.0, "camera_pos": cam.global_position})
+		var host := {"player_pos": p.pos, "player_eye": p.eye(), "player_noise": maxf(p.noise, loud_t), "player_visibility": p.visibility, "player_alive": true, "player_inside": p.inside, "player_bleeding": p.stats.bleeding() > 0.3, "base_center": null, "base_heat": 0.0, "daylight": sky.daylight, "hours": hours(), "day": day(), "luck": 0.0, "camera_pos": cam.global_position}
+		_mods("mod_zombie_host", [host])
+		zombies.update(dt, dt_min, host)
 	# camera
 	var shake := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0.0) * p.cam_shake * 0.03 * float(Settings.v("cam_shake"))
 	cam.position = p.eye() + (Basis(Vector3.UP, p.yaw) * p.head_bob if Settings.v("head_bob") else Vector3.ZERO) + shake
 	cam.rotation = Vector3(p.pitch, p.yaw, 0.0)
 	cam.fov = lerpf(cam.fov, (float(Settings.v("fov")) + (6.0 if p.sprinting else 0.0)) * (1.0 - 0.22 * vm.ads), 1.0 - exp(-dt * 8.0))
+	_mod_any("mod_camera", [cam, dt])
+	vm.visible = not _mod_any("mod_hides_arms")
 	var es = p.equipped_stack()
 	vm.set_item(String(es.id) if es != null else "")
 	vm.want_ads = not ui_open and Settings.key_down("aim")
@@ -758,6 +777,8 @@ func use_item(uid: int) -> void:
 		return
 	var d := Items.def(s.id)
 	var id := String(s.id)
+	if _mod_any("mod_use", [s, d]):
+		hud.refresh(); return
 	if d.has("weapon") or id == "flashlight":
 		p.equipped = null if (p.equipped != null and int(p.equipped) == uid) else uid
 		hud.refresh(); return
@@ -929,6 +950,8 @@ var _rmb_was := false
 func _start_swing(st) -> void:
 	var p := player
 	var w = _weapon(st)
+	if st != null and w != null and _mod_any("mod_fire", [st, w]):
+		return
 	var cost: float = float(w.stamina) if w != null else 2.0
 	if p.stats.stamina < cost * 0.5:
 		return
@@ -987,6 +1010,11 @@ func _melee_hit() -> void:
 		_noise(p.pos, float(w.noise) if w != null else 4.0)
 		if st != null and w != null: _wear(st, 1.0)
 		p.cam_shake = maxf(p.cam_shake, 0.15)
+		return
+	var base_dmg: float = (float(w.damage) if w != null else 9.0) * (1.0 + skill * 0.07) * (1.0 + p.level("strength") * 0.04) * p.stats.melee_mult() * rng.randf_range(0.85, 1.15)
+	if _mod_any("mod_melee", [eye, flat, reach, base_dmg, w]):
+		if st != null and w != null: _wear(st, 1.0)
+		_hitstop = 0.045; p.cam_shake = maxf(p.cam_shake, 0.12)
 		return
 	var hit: Dictionary = WorldData.raycast(eye, fwd, reach + 0.3)
 	if hit.obj != null:
@@ -1082,6 +1110,8 @@ var _ores: Dictionary = {}
 func _fire(st) -> void:
 	var p := player
 	var w: Dictionary = Items.def(st.id).weapon
+	if _mod_any("mod_fire", [st, w]):
+		return
 	if int(st.get("ammo", 0)) <= 0:
 		fire_cooldown = 0.3
 		Sfx.play("empty_click")
@@ -1101,7 +1131,17 @@ func _fire(st) -> void:
 		var gt := WorldData.ray_ground(eye, d, minf(float(w.range), 120.0))
 		var lim := minf(minf(float(w.range), float(wh.t)), gt)
 		var zh = zombies.raycast(eye, d, lim) if zombies != null else null
-		if zh != null and zh.get("zombie") != null:
+		var other: Dictionary = {}
+		var other_t: float = float(zh.t) if (zh != null and zh.get("zombie") != null) else lim
+		for mk in modules:
+			if modules[mk].has_method("mod_shot"):
+				var mh: Dictionary = modules[mk].mod_shot(eye, d, other_t)
+				if not mh.is_empty() and float(mh.t) < other_t:
+					other = mh; other_t = float(mh.t)
+		if not other.is_empty():
+			var ko: bool = other.hit.call(float(w.damage) * (1.0 + skill * 0.05) * (clampf(1.2 - other_t / float(w.range), 0.3, 1.0) if w.has("pellets") else 1.0), d)
+			hit_any = true; killed_any = killed_any or ko
+		elif zh != null and zh.get("zombie") != null:
 			var falloff := clampf(1.2 - float(zh.t) / float(w.range), 0.3, 1.0) if w.has("pellets") else 1.0
 			var head := int(zh.get("part", 1)) == 0
 			var killed: bool = zombies.damage(zh.zombie, float(w.damage) * falloff * (1.0 + skill * 0.05) * rng.randf_range(0.9, 1.1), d, {"head": head, "knock": float(w.knock), "by_player": true})
@@ -1208,6 +1248,17 @@ func _player_attacked(z, _dmg := 0.0) -> void:
 	hud.notify("%s on the %s!%s" % ["BITTEN" if type == "bite" else ("Lacerated" if type == "laceration" else "Scratched"), pname, " That is not good." if type == "bite" else ""], "bad")
 	var push := Vector3(p.pos.x - z.pos.x, 0.0, p.pos.z - z.pos.z).normalized() * 2.0
 	p.vel += push
+
+## anything other than a zombie hurting the player: a crash, a wolf, a blast. `from` turns the damage marker.
+func hurt_player(part: String, type: String, dmg: float, from = null, msg := "") -> void:
+	if state != "play": return
+	player.stats.add_wound(part, type, dmg)
+	hud.damage_flash(0.5); player.cam_shake = maxf(player.cam_shake, 0.4); _hit_fx = 1.0
+	if from != null and hud.has_method("damage_from"): hud.damage_from(from)
+	Sfx.play("player_hurt")
+	cancel_action()
+	player.sleeping = false
+	if msg != "": hud.notify(msg, "bad")
 
 func _weighted(list: Array):
 	var total := 0.0
