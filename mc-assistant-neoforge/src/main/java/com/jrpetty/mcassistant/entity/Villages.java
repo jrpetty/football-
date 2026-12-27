@@ -1416,15 +1416,15 @@ public final class Villages {
                 // [ages7] Houses, and a bed for everybody. It asked for room for everybody and three to spare (folk >= room - 2),
                 // and a town drawing households faster than it builds never had it: every newcomer laid a bed in a tent and
                 // took it, every child took a spare, and a real-ground town of two hundred and fifty with nine houses was still
-                // in the Wood Age on its eighteenth day. Now: its first house standing (VillageMath.woodAgeHouses), and nobody
-                // sleeping on the ground but one in ten. A bed in a tent at the edge is a bed (Settlers slows the road
-                // while too many sleep in tents).
+                // in the Wood Age on its eighteenth day. Now: its first house standing (VillageMath.woodAgeHouses), and a
+                // quarter of its folk with a bed ([beds78] VillageMath.bedsForAge: more with each age). A bed in a tent at
+                // the edge is a bed (Settlers slows the road while too many sleep in tents).
                 int houses = Math.min(homesBuilt(villageId), com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk));
                 boolean houseUp = houses < com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk) && sitesOf(villageId).containsKey("house");
                 out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Houses", "houses",
                     com.jrpetty.mcassistant.village.AgeTrack.Kind.COUNT, houses, com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk), folk,
                     houseUp ? "going up" : ""), Task.BUILD));
-                bedsWant(out, villageId, folk, "more houses");
+                bedsWant(out, villageId, at, folk);
                 buildingWant(out, villageId, "well", "A well", "a well");
             }
             case STONE -> {
@@ -1439,8 +1439,8 @@ public final class Villages {
                 // same (projectsWantedInOrder). Asking for five beds to spare before the Iron Age held a town of sixty,
                 // with its wall, smeltery and hall built and stone and coal enough, in the Stone Age from day 23 to
                 // day 44 and on: every new house filled before the next one went up. The age waits on houses only
-                // when more than one in ten has no bed.
-                bedsWant(out, villageId, folk, "more houses");
+                // while fewer than two in five have a bed ([beds78] VillageMath.bedsForAge).
+                bedsWant(out, villageId, at, folk);
                 buildingWant(out, villageId, "smeltery", "A smeltery", "a smeltery");
                 buildingWant(out, villageId, "hall", "A meeting hall", "a meeting hall");
                 stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
@@ -1456,6 +1456,7 @@ public final class Villages {
                 buildingWant(out, villageId, "workshop", "A workshop", "a workshop");
                 buildingWant(out, villageId, "watchtower", "A watchtower", "a watchtower");
                 buildingWant(out, villageId, "market", "A market", "a market");
+                bedsWant(out, villageId, at, folk);                                  // [beds78]
                 stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
             }
             case DIAMOND -> {
@@ -1467,6 +1468,7 @@ public final class Villages {
                 stockWant(out, level, v, "Iron", "iron", Task.IRON, 2 * com.jrpetty.mcassistant.village.VillageMath.ironWanted(ageFolk));   // [econ32d] 128 bars at most
                 buildingWant(out, villageId, "lighthouse", "A lighthouse", "a lighthouse");
                 buildingWant(out, villageId, "chapel", "A chapel", "a chapel");
+                bedsWant(out, villageId, at, folk);                                  // [beds78]
                 stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
             }
             case NETHER -> {
@@ -1512,10 +1514,10 @@ public final class Villages {
             up ? 1 : 0, 1, 0, state), Task.BUILD));
     }
 
-    /** [ages7] A bed for everybody but one in ten (VillageMath.unbeddedAllowed): the beds made up, at the camp and the tents too (housing). */
-    private static void bedsWant(List<AgeWant> out, UUID villageId, int folk, String what) {
-        out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Beds", what, com.jrpetty.mcassistant.village.AgeTrack.Kind.AT_MOST,
-            Math.max(0, folk - housing(villageId)), com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk), folk, ""), Task.BUILD));
+    /** [beds78] A share of the folk with a bed, more with each age (VillageMath.bedsForAge): the beds made up, at the camp and the tents too (housing). */
+    private static void bedsWant(List<AgeWant> out, UUID villageId, Age at, int folk) {
+        out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Beds", "more houses", com.jrpetty.mcassistant.village.AgeTrack.Kind.SHARE,
+            Math.min(folk, housing(villageId)), com.jrpetty.mcassistant.village.VillageMath.bedsForAge(at.ordinal(), folk), folk, ""), Task.BUILD));
     }
 
     /** [ages7] The homes the village has built: houses, manors, blocks of flats and terraces. */
@@ -2116,14 +2118,13 @@ public final class Villages {
     private static final List<String> WOOD_BUILDINGS = List.of("storage", "shelter", "well");
 
     /**
-     * [ages7] Do the age's own buildings go up before another house: while all but a few have a bed (one in ten in the Wood
-     * Age, never fewer than four after it), whatever the town's size. A bed in a tent at the edge is a bed: a town of twenty
-     * in tents wanted a house every day and, with one crew, never got to its wall.
+     * [ages7] Do the age's own buildings go up before another house: while as many of the folk have a bed as the next age
+     * asks for ([beds78] VillageMath.bedsForAge: a quarter in the Wood Age, more with each age). A bed in a tent at the edge
+     * is a bed: a town of twenty in tents wanted a house every day and, with one crew, never got to its wall.
      */
     static boolean ageBuildingsFirst(UUID villageId) {
         int folk = headcount(villageId);
-        int allowed = com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk);
-        return folk - housing(villageId) <= (age(villageId) == Age.WOOD ? allowed : Math.max(4, allowed));
+        return housing(villageId) >= com.jrpetty.mcassistant.village.VillageMath.bedsForAge(Math.min(age(villageId).ordinal(), Age.DIAMOND.ordinal()), folk);
     }
 
     /** The buildings an age asks for before the next (Villages.needs): the wall, the smeltery and the hall;
@@ -2132,7 +2133,7 @@ public final class Villages {
         "fortify", "smeltery", "hall", "workshop", "watchtower", "market", "lighthouse", "chapel", "gateway");
 
     /**
-     * In a town where all but a few have a bed, the age's own buildings go up before the next house.
+     * In a town where as many have a bed as its next age asks for, the age's own buildings go up before the next house.
      * A town having children faster than it can house them always wants one more: a mountain town of
      * seventy-seven, every day of its third week with "a new house, the meeting hall" at the head of its
      * list, was nineteen days in the Stone Age for want of a hall. Short of beds for more than a few,
@@ -2144,10 +2145,13 @@ public final class Villages {
      * crew, the house goes up meanwhile. In the Wood Age the storehouse, shelter and well count as the age's (the house for
      * the tents at the edge was wanted every day the town drew a household, asked for first by every party that came, and a
      * real-ground town of forty-four with one crew had not begun its well by its ninth day).
+     *
+     * <p>[beds78] With homes first (a sixth of the town in tents) too: the next of the age's buildings, then the house, turn
+     * about. The house stood ahead of the wall for as long as anybody was in a tent, and a long game's town, in tents all
+     * through its growth, was thirty days in the Stone Age.
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
         if (!ageBuildingsFirst(villageId)) return out;
-        if (homesFirst(villageId)) return out;                              // [tents] a sixth in tents: the house where it stands
         java.util.Set<String> own = age(villageId) == Age.WOOD ? new java.util.HashSet<>(WOOD_BUILDINGS) : AGE_BUILDINGS;
         int house = out.indexOf("house");
         if (house < 0) return out;

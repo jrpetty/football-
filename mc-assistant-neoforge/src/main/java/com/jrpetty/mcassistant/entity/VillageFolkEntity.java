@@ -8801,12 +8801,21 @@ public class VillageFolkEntity extends AssistantEntity {
         return true;
     }
 
-    /** A bed somebody gave it: laid at the camp by the heart, and its own from tonight. */
+    /** A bed somebody gave it: laid at the camp by the heart (once the town has houses, out with the tents: [beds78]), and
+     *  its own from tonight. */
     public boolean layGivenBed() {
         if (villageCentre == null || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
         for (net.minecraft.world.item.ItemStack st : getInventoryItems()) {
             if (!st.is(net.minecraft.tags.ItemTags.BEDS)
                     || !(net.minecraft.world.level.block.Block.byItem(st.getItem()) instanceof net.minecraft.world.level.block.BedBlock bed)) continue;
+            Villages.Village town = ownerId() == null ? null : Villages.get(ownerId());
+            if (town != null && Square.housed(town.id())) {
+                BlockPos at = Settlers.layBedding(server, town, bed, java.util.List.of());
+                if (at == null) return false;
+                st.shrink(1);
+                if (bedOnOffer(at)) takeBed(at);
+                return true;
+            }
             if (!com.jrpetty.mcassistant.VillageSpawner.campBed(server, villageCentre, bed)) return false;
             st.shrink(1);
             for (BlockPos head : com.jrpetty.mcassistant.VillageSpawner.campBeds(server, villageCentre)) {

@@ -213,21 +213,21 @@ own, and each step is there for a reason the village can see.
    children come out of a surplus, the larder each age asks for is there too.
 5. **A well** at the middle marks the camp as a village, and the Wood Age asks for it
    with timber, food in the stores, the storehouse, the shelter, its first house and a bed
-   for all but one in ten (a bed in a tent at the edge counts). The timber it wants is what the houses it still asks for are made of, and half
+   for a quarter of its folk (a bed in a tent at the edge counts). The timber it wants is what the houses it still asks for are made of, and half
    a stack of logs over: a roof and a pile of logs, not six houses' timber put by while the
    builders spend every log on the next house. Once the first houses stand, the well goes up before
    the next house. Press J: the journal's Village page opens on every want of the next age,
    ticked when met, with what the town has against what it needs; the board in the square and
    the town's books (Overview, Next age) say the same.
 6. **The Stone Age:** quarry stone and coal, a **wall** round the village (it follows
-   the ground and goes round the houses, fields and ponds already there), houses
-   enough that no more than one in ten goes without a bed (a growing town is always a
-   few beds behind its births, and builds for them all the same), a **smeltery** of
+   the ground and goes round the houses, fields and ponds already there), a bed for two in
+   five of its folk (a growing town is always a few beds behind its births, and builds for
+   them all the same; the share rises with the ages: 25, 40, 55 then 70 in a hundred), a **smeltery** of
    three furnaces, and a **meeting hall**. The miners take
    their mines down to the iron seam (height 16, where this game puts the most
    iron) to be ready for the next age.
 7. **The Iron Age:** iron in the stores for the watch's armour and a smith's stock, a
-   **workshop**, a **watchtower** and a **market**. Iron is kept for the age: a folk
+   **workshop**, a **watchtower**, a **market** and a bed for 55 in a hundred. Iron is kept for the age: a folk
    makes itself iron armour or iron tools only out of what the village holds beyond
    what it is saving.
 8. **The Diamond Age:** every other miner has an iron pickaxe made from the stores

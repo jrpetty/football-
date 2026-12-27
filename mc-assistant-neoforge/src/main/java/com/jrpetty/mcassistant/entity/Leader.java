@@ -510,8 +510,8 @@ public final class Leader {
         int laid = bedsOut(level, v);
         if (laid > 0) {
             Villages.tell(id, day, who + " had " + laid + " bed" + (laid == 1 ? "" : "s")
-                + " out of the stores laid at the camp, so nobody sleeps on their feet");
-            calls.add(laid + " bed" + (laid == 1 ? "" : "s") + " put out at the camp");
+                + " out of the stores laid " + (Square.housed(id) ? "out with the tents" : "at the camp") + ", so nobody sleeps on their feet");
+            calls.add(laid + " bed" + (laid == 1 ? "" : "s") + " put out " + (Square.housed(id) ? "with the tents" : "at the camp"));
         }
 
         // The pay: the leader's usual, and part held back when there is buying to do and no coin.
@@ -542,7 +542,8 @@ public final class Leader {
             + (pay != 100 ? "; wages at " + pay + "%" : ""));
     }
 
-    /** Beds out of the stores laid at the camp, one for each grown folk with none. Returns how many. */
+    /** Beds out of the stores, one for each grown folk with none: laid at the camp while the town has no house, else out with
+     *  the tents ([beds78]: they went down on the square for good, a town's whole life). Returns how many. */
     static int bedsOut(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         int without = 0;
@@ -552,8 +553,8 @@ public final class Leader {
             ItemStack bed = Crafts.takeOne(level, v, s -> s.is(net.minecraft.tags.ItemTags.BEDS));
             if (bed.isEmpty()) break;
             if (!(net.minecraft.world.level.block.Block.byItem(bed.getItem()) instanceof net.minecraft.world.level.block.BedBlock b)
-                    || !com.jrpetty.mcassistant.VillageSpawner.campBed(level, v.centre(), b)) {
-                Crafts.store(level, v, bed);                              // no room left at the camp
+                    || Settlers.layBedding(level, v, b, java.util.List.of()) == null) {
+                Crafts.store(level, v, bed);                              // no room left for it
                 break;
             }
             laid++;

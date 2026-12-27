@@ -679,6 +679,8 @@ public final class VillageSpawner {
                 if (!(st.getBlock() instanceof net.minecraft.world.level.block.BedBlock)
                         || st.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
                 if (pass == 0 && claimed.contains(head)) continue;
+                // [beds78] A bed a player set down near the heart is the player's: a builder carried it off into a house.
+                if (level instanceof ServerLevel server && com.jrpetty.mcassistant.entity.PlayerBlocks.placed(server, head)) continue;
                 pick = head;
                 break;
             }

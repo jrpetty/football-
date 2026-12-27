@@ -3,6 +3,7 @@ package com.jrpetty.mcassistant.entity;
 import com.jrpetty.mcassistant.AssistantConfig;
 import com.jrpetty.mcassistant.ChunkLoad;
 import com.jrpetty.mcassistant.VillageSpawner;
+import com.jrpetty.mcassistant.village.TownPlan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -352,13 +353,14 @@ public final class Settlers {
         if (last != null && now - last < 1200L && now >= last) return;
         PITCHED.put(id, now);
         strikeEmptyTents(level, v);                                          // [tents] a tent its folk have left
+        clearCamp(level, v);                                                 // [beds78] the founders' camp off a grown town's square
         java.util.List<VillageFolkEntity> without = new java.util.ArrayList<>();
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (a instanceof VillageFolkEntity f && !f.isBaby() && !f.isShowcase() && !Newcomers.is(f) && f.bedPos() == null) without.add(f);
         }
         if (without.isEmpty() || Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.BEDS)) <= 0) return;
         boolean housed = Square.housed(id);
-        BlockPos edge = housed ? Square.campEdge(level, v, without) : null;
+        BlockPos edge = housed ? tentGround(level, v, without) : null;
         int pitched = 0;
         for (VillageFolkEntity f : without) {
             if (pitched >= 4) break;
@@ -422,6 +424,73 @@ public final class Settlers {
             LOG.info("[MCA-SETTLERS] {}: {} empty tents struck at the edge, their bedding into the stores", Villages.name(id), struck);
         }
         return struck;
+    }
+
+    /** [beds78] Where a town with houses pitches the next tent: by the tents it has, while they stand; else at its edge (Square.campEdge). */
+    @Nullable
+    static BlockPos tentGround(ServerLevel level, Villages.Village v, java.util.List<VillageFolkEntity> party) {
+        for (long t : CivicRecord.town(v.id()).getLongArray(TENTS)) {
+            BlockPos p = BlockPos.of(t);
+            if (level.isLoaded(p) && level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                    && !Square.within(p, v.centre(), TownPlan.PLAZA + 2)) return p;
+        }
+        return Square.campEdge(level, v, party);
+    }
+
+    /**
+     * [beds78] One bed laid for somebody with none: at the camp by the heart while the town has no house; after that never
+     * on the square, but as a tent at the edge. Where its head went, or null (no ground for it: the bed is the caller's still).
+     */
+    @Nullable
+    static BlockPos layBedding(ServerLevel level, Villages.Village v, Block bed, java.util.List<VillageFolkEntity> party) {
+        if (!Square.housed(v.id())) return layBed(level, v.centre(), bed) ? v.centre() : null;
+        BlockPos edge = tentGround(level, v, party);
+        BlockPos at = edge == null ? null : layNear(level, edge, bed, 1, 7);
+        if (at != null) tent(v.id(), at);
+        return at;
+    }
+
+    /** [beds78] The most of the camp's beds taken up at one look (once a minute). */
+    static final int CLEAR_MOST = 4;
+
+    /**
+     * [beds78] The founders' camp taken up off the square once the town has houses and has come out of the Wood Age, a few
+     * beds at a look. It was taken up only once every single one of the town had a bed in a house, and a growing town, a few
+     * behind its newcomers and births for good, never had: a town of day fifty-one still had forty-five beds standing about
+     * its paved square. A bed nobody calls their own goes into the stores for the next house; one whose sleeper has a bed
+     * waiting in a house, the same; and one whose sleeper has nowhere else yet is carried out to the tents at the edge and
+     * is still theirs. Never one somebody is in, nor a bed a player set down.
+     */
+    static int clearCamp(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        if (Villages.ageOf(id) == Villages.Age.WOOD || !Square.housed(id) || !Villages.hasStores(level, id)) return 0;
+        int cleared = 0, moved = 0;
+        for (BlockPos head : VillageSpawner.campBeds(level, v.centre())) {
+            if (cleared + moved >= CLEAR_MOST) break;
+            net.minecraft.world.level.block.state.BlockState st = level.getBlockState(head);
+            if (PlayerBlocks.placed(level, head) || st.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
+            if (TownBlocks.buildingAt(level, v, head) != null) continue;       // a bed in a building by the square is the building's
+            if (TidyFixes.campBed(level, v, head)) { cleared++; continue; }
+            VillageFolkEntity sleeper = null;
+            for (AssistantEntity a : Villages.folkOf(id)) if (a instanceof VillageFolkEntity f && head.equals(f.bedPos())) { sleeper = f; break; }
+            if (sleeper == null || sleeper.isSleeping()) continue;
+            BlockPos ground = tentGround(level, v, java.util.List.of());
+            BlockPos at = ground == null ? null : layNear(level, ground, st.getBlock(), 1, 7);
+            if (at == null) continue;                                          // no ground out there: it stays where it is for now
+            tent(id, at);
+            level.setBlock(head.relative(st.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite()), Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(head, Blocks.AIR.defaultBlockState(), 3);
+            sleeper.forgetBed();
+            sleeper.claimBedNear(at);
+            sleeper.brain("the camp is off the square: my bed is out with the tents till there is a house");
+            moved++;
+        }
+        if (cleared + moved > 0) {
+            Villages.recountBeds(id);
+            Villages.bedsMadeUp(level, id);
+            LOG.info("[MCA-SETTLERS] {}: {} of the camp's beds taken up off the square into the stores, {} moved out to the tents", Villages.name(id), cleared, moved);
+        }
+        return cleared + moved;
     }
 
     /** [ages7] Tests: the town's turn to pitch its stored bedding for folk with none, now. */

@@ -210,7 +210,7 @@ final class TidyFixes {
 
     /** A camp bed taken up into the stores: never one somebody is in; one somebody calls its own only if there is a
      *  bed in a house for it (it is told to find that one tonight). */
-    private static boolean campBed(ServerLevel level, Villages.Village v, BlockPos head) {
+    static boolean campBed(ServerLevel level, Villages.Village v, BlockPos head) {
         BlockState st = level.getBlockState(head);
         if (!(st.getBlock() instanceof BedBlock) || st.getValue(BedBlock.OCCUPIED)) return false;
         for (AssistantEntity a : Villages.folkOf(v.id())) {

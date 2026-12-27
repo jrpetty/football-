@@ -18,27 +18,26 @@ public final class AgeTrack {
 
     private AgeTrack() {}
 
-    /** How a want is measured: a stock against a mark, a building standing or not, so many built, at most so many short. */
-    public enum Kind { STOCK, BUILDING, COUNT, AT_MOST }
+    /** How a want is measured: a stock against a mark, a building standing or not, so many built, a share of the folk. */
+    public enum Kind { STOCK, BUILDING, COUNT, SHARE }
 
     /**
      * One want. {@code have} and {@code need}: for a stock, what is in the stores and the mark; for a building, 1 or 0 of
-     * 1; for a count, how many are built of how many; for at-most, how many are over (folk without a bed) and the most
-     * allowed, of {@code of} (the folk). {@code state}: a building's "built", "going up" or "not begun"; a count's "going up"
+     * 1; for a count, how many are built of how many; for a share, how many of the folk have it (a bed) and how many must,
+     * of {@code of} (the folk). {@code state}: a building's "built", "going up" or "not begun"; a count's "going up"
      * while one more is going up; else empty.
      */
     public record Row(String label, String what, Kind kind, int have, int need, int of, String state) {
 
         public boolean met() {
-            return kind == Kind.AT_MOST ? have <= need : have >= need;
+            return have >= need;
         }
 
-        /** How far short: what is still to get, how many more to build, how many over the most; 1 for a building. */
+        /** How far short: what is still to get, how many more to build, how many more need a bed; 1 for a building. */
         public int shortBy() {
             if (met()) return 0;
             return switch (kind) {
-                case STOCK, COUNT -> need - have;
-                case AT_MOST -> have - need;
+                case STOCK, COUNT, SHARE -> need - have;
                 case BUILDING -> 1;
             };
         }
@@ -47,20 +46,19 @@ public final class AgeTrack {
         public float progress() {
             if (met()) return 1F;
             return switch (kind) {
-                case STOCK -> need <= 0 ? 1F : Math.max(0F, Math.min(1F, have / (float) need));
+                case STOCK, SHARE -> need <= 0 ? 1F : Math.max(0F, Math.min(1F, have / (float) need));
                 case COUNT -> need <= 0 ? 1F : Math.max(0F, Math.min(1F, (have + ("going up".equals(state) ? 0.5F : 0F)) / need));
-                case AT_MOST -> of - need <= 0 ? 0F : Math.max(0F, Math.min(1F, (of - have) / (float) (of - need)));
                 case BUILDING -> "going up".equals(state) ? 0.5F : 0F;
             };
         }
 
-        /** The want's figures as the panel shows them: "140 / 288", "going up", "1 / 2 built", "14 of 31 without a bed (3 at most)". */
+        /** The want's figures as the panel shows them: "140 / 288", "going up", "1 / 2 built", "5 of 31 have a bed (8 needed)". */
         public String amounts() {
             return switch (kind) {
                 case STOCK -> have + " / " + need;
                 case BUILDING -> state.isEmpty() ? (met() ? "built" : "not begun") : state;
                 case COUNT -> have + " / " + need + " built" + ("going up".equals(state) ? ", one going up" : "");
-                case AT_MOST -> have + " of " + of + " without a bed (" + need + " at most)";
+                case SHARE -> have + " of " + of + " have a bed (" + need + " needed)";
             };
         }
 
@@ -70,7 +68,7 @@ public final class AgeTrack {
                 case STOCK -> shortBy() + " " + what;
                 case BUILDING -> what;
                 case COUNT -> shortBy() + " more " + (shortBy() == 1 ? singular(what) : what);
-                case AT_MOST -> "beds for " + shortBy() + " more folk";
+                case SHARE -> "beds for " + shortBy() + " more folk";
             };
         }
     }

@@ -25,7 +25,7 @@ import java.util.UUID;
  * [ages7] What the next age waits on, as the journal, the town's books and the board show it (Villages.ageTrack): every
  * want of the age, met and unmet, with the same figures the age itself goes by, so the unmet are exactly the needs that
  * hold advance back and the age comes the moment the last is met. And the Wood Age's houses as a town outgrows its beds:
- * its first houses standing and a bed (a tent's will do) for all but one in ten, not room for everybody and three spare.
+ * its first houses standing and a bed (a tent's will do) for a quarter of its folk, not room for everybody and three spare.
  */
 @GameTestHolder("mc_assistant")
 @PrefixGameTestTemplate(false)
@@ -150,8 +150,8 @@ public class AgeTrackGameTests {
 
     /**
      * The Wood Age's houses as the town outgrows them. A town of a hundred and ten drawn by the work, two houses standing and
-     * every newcomer in a tent with a bed of its own (room for exactly the headcount): the old rule (room for everybody and
-     * three spare) held it in the Wood Age; now it is met. Twenty on the ground, or a town of thirty with no house, is not.
+     * beds for twenty-eight: the old rules (room for everybody, then for nine in ten) held it in the Wood Age; [beds78] a
+     * quarter of its folk in a bed is enough. Nine beds for forty, or a town of thirty with no house, is not.
      */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at02_wood_houses_as_it_grows")
     public static void at02_wood_houses_as_it_grows(GameTestHelper helper) {
@@ -164,7 +164,7 @@ public class AgeTrackGameTests {
         long now = level.getGameTime();
         List<String> built = List.of("storage", "shelter", "house", "house", "well");
         String[] report = new String[3];
-        int[][] cases = { { 110, 110, 1 }, { 40, 20, 0 }, { 30, 30, 0 } };   // folk, beds, met?
+        int[][] cases = { { 110, 28, 1 }, { 40, 9, 0 }, { 30, 30, 0 } };   // folk, beds, met?
         for (int i = 0; i < cases.length; i++) {
             UUID id = UUID.randomUUID();
             List<String> b = i == 2 ? List.of("storage", "shelter", "well") : built;
@@ -185,7 +185,7 @@ public class AgeTrackGameTests {
     }
 
     /**
-     * The Wood Age's own buildings, one at a time, before the next house while all but one in ten have a bed, even with a house asked for
+     * The Wood Age's own buildings, one at a time, before the next house while a quarter of its folk have a bed, even with a house asked for
      * by the party that came (Newcomers asks for one): a real-ground town of forty-four with one crew, a house always at the
      * head of its list, had not begun its well by its ninth day. With a crowd on the ground the house still comes first.
      */
@@ -217,14 +217,14 @@ public class AgeTrackGameTests {
             "the shelter, the house, then the well: " + first);
         UUID crowd = UUID.randomUUID();
         Villages.restore(level, crowd, heart.offset(300, 0, 0), Villages.Age.WOOD, List.of("storage", "shelter", "house"), 40);
-        Villages.bedsForTests(crowd, now, 20);                           // twenty on the ground
+        Villages.bedsForTests(crowd, now, 9);                            // thirty-one on the ground: short of the quarter the age asks for
         Villages.request(crowd, "house");
         List<String> crowded = Villages.projectsWanted(crowd);
-        Kit.log("at03 forty, twenty on the ground: " + crowded);
+        Kit.log("at03 forty, nine beds: " + crowded);
         // The storehouse's units still head the list (Villages.storehouseFirst: nothing goes before them), then the house.
         int shed = Math.max(crowded.indexOf("storage"), crowded.indexOf("storehouse"));
         helper.assertTrue(crowded.indexOf("house") == shed + 1 && crowded.indexOf("house") < crowded.indexOf("well"),
-            "a house next with twenty on the ground, only the storehouse before it: " + crowded);
+            "a house next with nine beds for forty, only the storehouse before it: " + crowded);
         helper.succeed();
     }
 
@@ -385,6 +385,62 @@ public class AgeTrackGameTests {
         helper.assertTrue(gate != null && gate.contains("tents"), "two in three in tents: the road shut: " + gate);
         helper.assertTrue(!com.jrpetty.mcassistant.entity.VillageFolkEntity.birthsWithTents(id), "and no child born");
         Villages.tentedForTests(id, 0);
+        helper.succeed();
+    }
+
+    /**
+     * [beds78] The founders' camp comes off a grown town's square though not everybody has a bed in a house: the beds nobody
+     * calls their own into the stores, the ones that are somebody's out to the tents at the edge and still theirs, and the
+     * leader's beds out of the stores never laid on the square again. The bed a player set down there is left alone. In the
+     * Wood Age the camp stays as it is.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "at08_camp_off_the_square")
+    public static void at08_camp_off_the_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<com.jrpetty.mcassistant.entity.VillageFolkEntity> folk = MineSiteGameTests.town(level, 157600, 24,
+            6, com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        helper.assertTrue(folk.size() == 6, "the town");
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = v.centre();
+        for (BlockPos p : BlockPos.betweenClosed(heart.offset(-20, -4, -20), heart.offset(20, 4, 20)))
+            if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (var f : folk) f.forgetBed();
+        chestAt(level, heart.offset(3, 0, 3));
+        int laid = com.jrpetty.mcassistant.VillageSpawner.pitchCamp(level, heart, 9);
+        List<BlockPos> camp = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, heart);
+        helper.assertTrue(laid == 9 && camp.size() == 9, "a camp of nine: " + laid);
+        // Six of them somebody's; one of the other three set down by a player.
+        for (int i = 0; i < 6; i++) folk.get(i).takeBedForTests(camp.get(i));
+        BlockPos mine = camp.get(8);
+        com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, mine, true);
+        // A house of the town's own (no bed in it): the town is housed.
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", heart.offset(30, 0, 0), net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.Settlers.liveForTests(true, -1);
+        try {
+            Villages.ageForTests(id, Villages.Age.WOOD);
+            for (int i = 0; i < 4; i++) com.jrpetty.mcassistant.entity.Settlers.pitchForTests(level, v);
+            helper.assertTrue(com.jrpetty.mcassistant.VillageSpawner.campBeds(level, heart).size() == 9, "in the Wood Age the camp stays");
+            Villages.ageForTests(id, Villages.Age.STONE);
+            int stored = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.BEDS));
+            for (int i = 0; i < 4; i++) com.jrpetty.mcassistant.entity.Settlers.pitchForTests(level, v);
+            List<BlockPos> left = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, heart);
+            int now = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.BEDS));
+            int out = 0;
+            for (var f : folk) if (f.bedPos() != null && com.jrpetty.mcassistant.entity.Settlers.isTent(id, f.bedPos())
+                && level.getBlockState(f.bedPos()).getBlock() instanceof net.minecraft.world.level.block.BedBlock) out++;
+            Kit.log("at08 the camp: " + left.size() + " left on the square, " + (now - stored) + " into the stores, " + out + " folk with a tent of their own");
+            helper.assertTrue(left.equals(List.of(mine)), "only the player's bed left on the square: " + left);
+            helper.assertTrue(now - stored == 2, "the two nobody's into the stores: " + (now - stored));
+            helper.assertTrue(out == 6, "six with their own beds out with the tents: " + out);
+            // The leader's beds out of the stores: with the tents too, for one with none.
+            folk.get(0).forgetBed();
+            com.jrpetty.mcassistant.entity.Settlers.pitchForTests(level, v);
+            helper.assertTrue(com.jrpetty.mcassistant.VillageSpawner.campBeds(level, heart).equals(List.of(mine)), "and none laid on the square again");
+        } finally {
+            com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, mine, false);
+            com.jrpetty.mcassistant.entity.Settlers.liveForTests(false, -1);
+        }
         helper.succeed();
     }
 }

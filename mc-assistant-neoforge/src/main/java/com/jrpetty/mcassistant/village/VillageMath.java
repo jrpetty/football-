@@ -254,7 +254,7 @@ public final class VillageMath {
 
     /**
      * [ages7] The homes the Wood Age asks to see standing before the Stone Age: its first house, whatever its size (the beds
-     * for the rest are {@link #unbeddedAllowed}'s). Two for a town of a dozen held a growth soak's town in the Wood Age from its
+     * for the rest are {@link #bedsForAge}'s). Two for a town of a dozen held a growth soak's town in the Wood Age from its
      * fourth day with everything else met: its builders could not pay for a second house out of a thinned wood.
      */
     public static int woodAgeHouses(int folk) {
@@ -298,9 +298,22 @@ public final class VillageMath {
         return Math.min(4.0, 1.0 + (share - 0.10) * 20.0);
     }
 
-    /** [ages7] The most folk an age lets go without a bed before it waits on houses: one in ten, and never fewer than two. */
-    public static int unbeddedAllowed(int folk) {
-        return Math.max(2, Math.max(0, folk) / 10);
+    /**
+     * [beds78] The share of the folk an age wants in a bed before the next, in hundredths, by the age the town is in: a
+     * quarter for the Stone Age, two in five for the Iron, then more than half and seven in ten. It was all but one in ten
+     * from the start, and a growing town (always behind its own newcomers and births) sat in its age for want of beds with
+     * everything else done.
+     */
+    private static final int[] BED_SHARE = { 25, 40, 55, 70 };
+
+    /** [beds78] The share of the folk, in hundredths, the next age wants in a bed (0 past the last age that asks). */
+    public static int bedShare(int ageOrdinal) {
+        return ageOrdinal >= 0 && ageOrdinal < BED_SHARE.length ? BED_SHARE[ageOrdinal] : 0;
+    }
+
+    /** [beds78] How many of the folk must have a bed before the town comes out of this age (Wood 0 to Diamond 3), rounded up. */
+    public static int bedsForAge(int ageOrdinal, int folk) {
+        return (Math.max(0, folk) * bedShare(ageOrdinal) + 99) / 100;
     }
 
     /** Iron to put a full set of armour on every watchman — the first call on
