@@ -264,7 +264,10 @@ public final class Settlers {
         for (int i = 0; i < Math.max(bedding, n - spare); i++) {          // a bed each, brought with them, and more if the town is short
             Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
             BlockPos at;
-            if (!housed && layBed(level, town.centre(), bed)) laid++;
+            boolean camp = !housed && layBed(level, town.centre(), bed);
+            // [square78] The camp's ground still to be levelled (or full): at the edge, in tents, not in the crew's way.
+            if (!camp && edge == null) edge = Square.campEdge(level, town, Newcomers.members(level, p));
+            if (camp) laid++;
             else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; tent(town.id(), at); }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
             else if (i < bedding && Villages.hasStores(level, town.id())
@@ -383,7 +386,8 @@ public final class Settlers {
             if (bed == null) break;
             BlockPos at = null;
             if (!housed && layBed(level, v.centre(), bed)) at = v.centre();
-            else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) tent(id, at);
+            else if (edge == null) edge = tentGround(level, v, without);       // [square78]
+            if (at == null && edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) tent(id, at);
             if (at == null) {                                                // no ground for it: back into the stores
                 Market.intoStores(level, id, new ItemStack(bed.asItem()));     // [ages7] the bed just taken out of the stores
                 break;
