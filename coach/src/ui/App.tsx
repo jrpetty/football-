@@ -267,6 +267,8 @@ export function App() {
             ? 'Mic problem'
             : 'Listening off'
 
+  // HUNGER with "Live (my decision)" chosen: the top bar says so, as the panels do.
+  const hungerLive = profile.id === 'hunger' && session.liveChosen()
   return (
     <div className="app">
       <header className="topbar">
@@ -291,12 +293,12 @@ export function App() {
         </div>
         <button
           type="button"
-          className={`topbar-policy${policy.scope.has('live') ? ' live' : ''}`}
+          className={`topbar-policy${policy.scope.has('live') || hungerLive ? ' live' : ''}`}
           onClick={() => setTab('privacy')}
           title={[policy.reasons[0], `${MODE_INFO[effective.mode].label}: ${effective.downgradeReason ?? MODE_INFO[effective.mode].summary}`, 'Click for Policy & privacy.'].filter(Boolean).join('\n')}
         >
           <span className="topbar-game">{profile.game.title}</span>
-          <span className="topbar-when">{policy.scope.has('live') ? 'Live help' : profile.id === 'hunger' ? 'Help after the raid' : 'Help after the match'}</span>
+          <span className="topbar-when">{policy.scope.has('live') ? 'Live help' : hungerLive ? 'Live help (your choice)' : profile.id === 'hunger' ? 'Help after the raid' : 'Help after the match'}</span>
         </button>
         <div className="spacer" />
         {cloudOn || cloud.spend.calls > 0 ? (
@@ -508,7 +510,7 @@ export function App() {
           )}
           {tab === 'map' && profile.id === 'dayz' && <DayzMapView state={state} settings={settings} policy={policy} capturing={capturing} session={session} focus={mapFocus} />}
           {profile.id === 'hunger' && state.askAbout ? <RaidQuestions state={state} session={session} /> : null}
-          {tab === 'main' && profile.id === 'hunger' && <HungerMainView state={state} session={session} profile={profile} settings={settings} capturing={capturing} cloud={cloud} onTab={setTab} />}
+          {tab === 'main' && profile.id === 'hunger' && <HungerMainView state={state} session={session} profile={profile} settings={settings} capturing={capturing} cloud={cloud} usage={usage} onSettings={updateSettings} onTab={setTab} />}
           {tab === 'map' && profile.id === 'hunger' && <HungerMapView state={state} session={session} settings={settings} capturing={capturing} cloud={cloud} onSettings={() => setTab('settings')} />}
           {tab === 'quests' && profile.id === 'hunger' && <HungerQuestsView state={state} session={session} settings={settings} capturing={capturing} onOpenMap={() => setTab('map')} />}
           {tab === 'challenges' && profile.id === 'hunger' && <HungerChallengesView state={state} session={session} />}

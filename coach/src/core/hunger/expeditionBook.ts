@@ -3,8 +3,9 @@
 // "I extracted" or "I died" (or presses a button) and the coach notes what it already knew.
 // Kept apart from the reference data so the main process can check it without loading the reference.
 
-// (keyLog.ts has no imports of its own either.)
+// (keyLog.ts and watch.ts have no imports of their own either.)
 import { isKeyLog, type KeyLog } from './keyLog.ts'
+import { isWatchReport, type WatchReport } from './watch.ts'
 
 export type Outcome = 'extracted' | 'died'
 
@@ -53,6 +54,8 @@ export interface Expedition {
   readonly challenge?: { readonly title: string; readonly done?: boolean; readonly game?: true; readonly score?: number; readonly code?: string }
   /** What the sound engine counted in the raid (when it was listening): others' shots by how near, explosions, busy fights. */
   readonly sounds?: { readonly shots: number; readonly near: number; readonly mid: number; readonly far: number; readonly explosions: number; readonly fights: number }
+  /** What the coach saw on your own HUD: seconds bleeding, on very low health and so on, and what was still going on at the end. */
+  readonly watch?: WatchReport
 }
 
 export interface ExpeditionBook {
@@ -128,6 +131,7 @@ export function isExpedition(v: unknown): v is Expedition {
     const keys = ['shots', 'near', 'mid', 'far', 'explosions', 'fights']
     if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== keys.length || !keys.every((k) => typeof c[k] === 'number' && Number.isInteger(c[k]) && (c[k] as number) >= 0 && (c[k] as number) <= 9999)) return false
   }
+  if (e.watch !== undefined && !isWatchReport(e.watch)) return false
   return true
 }
 

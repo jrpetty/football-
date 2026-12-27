@@ -30,6 +30,7 @@ import { sessionCard, sessionCardText } from '../core/hunger/shareCard.ts'
 import { noteKind, notesText, NOTE_KINDS, type NoteKind } from '../core/hunger/trainBook.ts'
 import { metresSaid, soundLine } from '../core/sound/detector.ts'
 import { TRAIN_START, TrainHub, type TrainState } from './train.ts'
+import { HungerWatch, WATCH_START, type TalkLevel, type WatchState } from './hungerWatch.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
 import { BOARD, boardLine, boardProgress, boardSquare, isBeaten, readBoard, setBeaten, type BoardSquare } from '../core/hunger/board.ts'
 import { CHALLENGE_LIST, challengeCode, challengeText, GAME_MODE_LIST, goalCheck, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
@@ -39,7 +40,9 @@ import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hun
 import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, MAX_GUNS, MAX_KILLERS, MAX_PATH, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
 import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeToPoint, type KeyFind, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
-import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
+import { hmapCard, hungerTurn, runHungerTool, type HungerToolEnv } from '../core/hunger/tools.ts'
+import { LINK_HELD, LINK_WRITES } from '../core/hunger/linkTools.ts'
+import { raidLogText, seenText } from '../core/hunger/linkAnswers.ts'
 import { imageType, stitchTiles } from './mapTiles.ts'
 import { balloons, costGrid, dangersFrom, gridPath, type Danger, type RouteMode, type Sighting } from '../core/hunger/routes.ts'
 import { planRaid as planRaidRoute, questRaids, questRaidsLine, raidPlanDrawing, raidPlanLine, spawnPoints, type RaidPlan } from '../core/hunger/raidPlan.ts'
@@ -269,6 +272,8 @@ export interface SessionState extends TrainState {
   readonly askAbout: string | null
   /** HUNGER: player kills said during this raid, by who ("You", a squadmate). */
   readonly raidKills: Readonly<Record<string, number>>
+  /** HUNGER: what the coach notices on your own HUD, the raid it logged for you, and how the last raid went. */
+  readonly watch: WatchState
   /** HUNGER challenge mode: the challenge rolled for the next raid, and whether you took it on. */
   readonly challenge: { readonly c: Challenge; readonly taken: boolean; readonly code: string; readonly weekly?: boolean } | null
   /** HUNGER game modes: the tally this raid ("chased", "parried", or +1). */
@@ -440,6 +445,7 @@ const INITIAL: SessionState = {
   lastExpedition: null,
   askAbout: null,
   raidKills: {},
+  watch: WATCH_START,
   challenge: null,
   modeCount: 0,
   quiz: EMPTY_QUIZ,
@@ -523,6 +529,12 @@ export class CoachSession {
     itemPictures.init(bridge)
     this.bridge = bridge
     this.state = { ...this.state, checkView: savedCheckView() }
+    bridge.onClaudeCall((id, tool, args) => {
+      void this.claudeCall(tool, args)
+        .catch(() => ({ text: 'Sightline could not answer that.', error: true }))
+        .then((a) => bridge.claudeAnswer(id, a))
+        .catch(() => undefined)
+    })
     this.speech = createBrowserSpeech(
       {
         onStart: (id) => this.updateSpeech(id, 'speaking'),
@@ -1200,6 +1212,7 @@ export class CoachSession {
     this.unsubGameState?.()
     this.unsubGameState = null
     this.source = null
+    this.watcher.reset()
     this.stopFindMe()
     source?.stop()
     this.speech.stopAll()
@@ -1241,7 +1254,7 @@ export class CoachSession {
     const now = new Date()
     this.restartCheckedAt = now
     const settings = this.settings
-    if (settings && this.profile?.id === 'hunger') (this.checkRaidClock(prev.getTime(), now.getTime()), this.afterHold())
+    if (settings && this.profile?.id === 'hunger') (this.checkRaidClock(prev.getTime(), now.getTime()), this.watcher.leaving(), this.afterHold())
     if (!settings || this.profile?.id !== 'dayz') return
     const restarts = parseRestarts(String(settings.context.dayz?.restarts ?? ''))
     const due = dueWarning(restarts, prev, now)
@@ -1598,7 +1611,7 @@ export class CoachSession {
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
     if (fresh) this.keyCalled.clear()
     this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP, raidSpawn: null, spawnOpener: null } : { raidClock: clock })
-    if (fresh) this.plotForRaid()
+    if (fresh) (this.watcher.told(), this.plotForRaid())
     if (!clock) this.afterHold()
   }
 
@@ -1817,7 +1830,7 @@ export class CoachSession {
     const { [map]: _old, ...rest } = this.state.myPos
     this.set({ myPos: p ? { ...rest, [map]: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), ...(p.space === 'atlas' ? { space: 'atlas' as const } : {}) } } : rest })
     void this.savePins(game)
-    if (p && game === 'hunger') this.keyCallout(map)
+    if (p && game === 'hunger') (this.keyCallout(map), this.watcher.placed())
   }
 
   /** Key spawns already called out this raid (their ids). */
@@ -2741,6 +2754,8 @@ export class CoachSession {
     this.flushPickups()
     const b = this.state.stash
     const n = Object.values(b.haul).reduce((s, x) => s + x, 0)
+    const again = this.amendAuto(extracted ? 'extracted' : 'died')
+    if (again) return again
     this.recordExpedition(extracted ? 'extracted' : 'died', b.haul)
     this.setStash(extracted ? extractHaul(b) : loseHaul(b))
     this.resetRaidMap()
@@ -2858,6 +2873,7 @@ export class CoachSession {
     const after: Record<string, number> = { ...this.state.stash.stash }
     if (outcome === 'extracted') for (const [k, n] of Object.entries(kept)) after[k] = (after[k] ?? 0) + n
     const stashWorth = Math.round(worthOf(after).copper)
+    const seen = this.watcher.close(outcome)
     const e: Expedition = {
       id: expeditionId(now),
       map,
@@ -2878,7 +2894,9 @@ export class CoachSession {
       stashWorth,
       ...(this.state.raidSounds.shots || this.state.raidSounds.explosions ? { sounds: { shots: this.state.raidSounds.shots, near: this.state.raidSounds.near, mid: this.state.raidSounds.mid, far: this.state.raidSounds.far, explosions: this.state.raidSounds.explosions, fights: this.state.raidSounds.fights } } : {}),
       ...(this.state.challenge?.taken ? { challenge: this.challengeResult(outcome, kept, worth, kills, startedAt, now) } : {}),
+      ...(seen ? { watch: seen.report } : {}),
     }
+    this.set({ watch: { ...this.state.watch, auto: null, debrief: seen?.text ? { id: e.id, text: seen.text } : null } })
     this.questsSince = []
     this.raidPath = []
     this.gunsSeen.clear()
@@ -2888,6 +2906,156 @@ export class CoachSession {
     queueMicrotask(() => (this.train.release(), this.afterHold()))
     if (e.challenge?.done) this.boardBeaten(e.challenge.code, e.id)
     return e
+  }
+
+  // --- HUNGER: raids started and ended for you ---------------------------------------------------
+
+  /** The raid logged for you, with what it takes to put it right or take it back. */
+  private autoRaid: { readonly id: string; readonly at: number; readonly outcome: Outcome; readonly haul: Readonly<Record<string, number>>; readonly before: Pick<SessionState, 'raidClock' | 'raidKills' | 'raidMap' | 'raidNotes' | 'modeCount' | 'challenge' | 'lastExpedition'> } | null = null
+
+  /** The screen shows a raid has begun: its timer starts when live help is your choice, else only its start is noted for the record. */
+  private autoStart(at: number): void {
+    if (this.state.raidClock && this.raidRunning(Date.now())) return
+    const length = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
+    const clock: RaidClock = { setAt: at, endsAt: at + (Number.isFinite(length) && length > 0 ? length : 25) * 60_000 }
+    if (!this.liveChosen()) {
+      this.lastClock = clock
+      return
+    }
+    if (this.state.raidClock) this.set({ raidClock: null })
+    this.setRaidClock(clock)
+    this.set({ watch: { ...this.state.watch, startedAt: at } })
+    this.flash('Raid started: the timer is running.')
+  }
+
+  /** The death or extraction screen: the raid is logged as if you had pressed the button, with a way to take it back. */
+  private autoEnd(outcome: Outcome): void {
+    const { raidClock, raidKills, raidMap, raidNotes, modeCount, challenge, lastExpedition } = this.state
+    this.flushPickups()
+    const haul = this.state.stash.haul
+    this.endHaul(outcome === 'extracted')
+    const id = this.state.lastExpedition?.id
+    if (!id) return
+    const at = Date.now()
+    this.autoRaid = { id, at, outcome, haul, before: { raidClock, raidKills, raidMap, raidNotes, modeCount, challenge, lastExpedition } }
+    this.set({ watch: { ...this.state.watch, auto: { id, outcome, at } } })
+    const text = `Raid logged: ${outcome === 'extracted' ? 'you got out' : 'you died'}.${this.state.watch.debrief ? ` ${this.state.watch.debrief.text}` : ''}`
+    this.flash(text)
+    if (this.watcher.talk() === 'Everything') this.watchSay(text, false)
+  }
+
+  /** The raid just logged for you, when what you say now is about that one (not a raid since). */
+  private autoNow(): { readonly a: NonNullable<CoachSession['autoRaid']>; readonly e: Expedition } | null {
+    const a = this.autoRaid
+    if (!a || Date.now() - a.at > 10 * 60_000 || this.state.lastExpedition?.id !== a.id || this.state.raidClock || this.watcher.running()) return null
+    const e = this.state.expeditions.find((x) => x.id === a.id)
+    return e ? { a, e } : null
+  }
+
+  /** A raid's haul into the stash (+1) or back out of it (−1). */
+  private haulToStash(haul: Readonly<Record<string, number>>, sign: 1 | -1): void {
+    this.setStash(Object.entries(haul).reduce((b, [item, n]) => addToStash(b, item, sign * n), this.state.stash))
+  }
+
+  /**
+   * "I died at the mill", or Got out, just after the raid was logged for you: the same raid, not a second one. What
+   * you say goes with it; when you say it ended the other way, the log and the stash are put right.
+   */
+  private amendAuto(outcome: Outcome, said?: string): string | null {
+    const now = this.autoNow()
+    if (!now) return null
+    const { a, e } = now
+    this.autoRaid = null
+    // Picked up and told since: part of the same raid.
+    const late = this.state.stash.haul
+    const haul = { ...a.haul }
+    for (const [k, n] of Object.entries(late)) haul[k] = (haul[k] ?? 0) + n
+    if (e.outcome !== outcome) this.haulToStash(a.haul, outcome === 'extracted' ? 1 : -1)
+    this.setStash(outcome === 'extracted' ? extractHaul(this.state.stash) : loseHaul(this.state.stash))
+    const atlas = isAtlasMap(e.map) ? (this.state.atlases[e.map] ?? null) : null
+    const named = said ? placeSaid(said, atlas) : null
+    const note = said ? noteFromWords(said, named?.place ?? null) : undefined
+    const kept = Object.fromEntries(Object.entries(haul).filter(([k, n]) => k.length <= 80 && n >= 1 && n <= 1_000_000))
+    const worth = Math.round(worthOf(kept).copper)
+    const { killedBy, worth: _w, ...rest } = e
+    this.replaceExpedition({
+      ...rest,
+      outcome,
+      haul: kept,
+      stashWorth: Math.round(worthOf(this.state.stash.stash).copper),
+      ...(worth > 0 ? { worth } : {}),
+      ...(killedBy && outcome === 'died' ? { killedBy } : {}),
+      ...(named ? { at: { x: named.x, y: named.y, space: 'atlas' as const }, place: named.place } : {}),
+      ...(note ? { note } : {}),
+    })
+    if (e.outcome !== outcome && e.challenge?.done) this.setExpeditionChallenge(e.id, null)
+    this.set({ watch: { ...this.state.watch, auto: null, ...(e.outcome !== outcome && this.state.watch.debrief ? { debrief: null } : {}) } })
+    const where = named ? ` near ${named.place}` : ''
+    return e.outcome === outcome ? `That raid was already logged as ${outcome === 'died' ? 'died' : 'got out'}${where ? `; added: ${where.trim()}` : ''}.` : `Put right: ${outcome === 'died' ? 'you died' : 'you got out'}${where} on that raid.`
+  }
+
+  /** Take back the raid logged for you: off the log, its haul back in hand, the timer and notes as they were. */
+  undoAutoRaid(): string {
+    const now = this.autoNow()
+    this.autoRaid = null
+    if (!now) return 'That raid can no longer be taken back here: remove it under Progress.'
+    const { a, e } = now
+    if (e.challenge?.done) this.setExpeditionChallenge(e.id, false)
+    if (a.outcome === 'extracted') this.haulToStash(a.haul, -1)
+    this.setStash(Object.entries(a.haul).reduce((b, [item, n]) => addToHaul(b, item, n), this.state.stash))
+    this.questsSince = [...(e.quests ?? []), ...this.questsSince]
+    this.removeExpedition(a.id)
+    this.set({ ...a.before, askAbout: null, watch: { ...this.state.watch, auto: null, debrief: null } })
+    return 'Taken back: that raid is not logged and your haul is as it was.'
+  }
+
+  /** Said over the raid's start or end, or to a notice: never when muted, in a tournament or in silent mode. */
+  private watchSay(text: string, urgent: boolean): void {
+    const st = this.settings
+    if (!st || st.muted || st.tournament || st.mode === 'silent') return
+    this.speech.enqueue({ id: uid('watch'), text, category: 'post_event', priority: urgent ? 'high' : 'normal', expiresAt: Date.now() + (urgent ? 6000 : 15_000) })
+  }
+
+  readonly watcher: HungerWatch = new HungerWatch({
+    get: () => this.state.watch,
+    set: (patch) => this.set({ watch: { ...this.state.watch, ...patch } }),
+    setting: (key) => this.settings?.context.hunger?.[key],
+    live: () => this.liveAllowed(),
+    say: (text, urgent) => this.watchSay(text, urgent),
+    clock: () => this.state.raidClock,
+    book: () => this.state.stash,
+    raids: () => this.state.expeditions,
+    atlas: () => {
+      const map = this.hungerMap()
+      return isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null
+    },
+    me: () => {
+      const map = this.hungerMap()
+      const p = this.meAtlas(map)
+      return p ? { x: p.x, y: p.y, at: this.posAt[map] ?? 0 } : null
+    },
+    balloons: () => this.state.raidMap.active[this.hungerMap()] ?? [],
+    raidStarted: (at) => this.autoStart(at),
+    raidEnded: (outcome) => this.autoEnd(outcome),
+  })
+
+  /** Hands-free raids on or off; how much is said out loud. Kept in Coach settings. */
+  setHandsFree(on: boolean): void {
+    this.setHungerSetting('handsFree', on ? 'On' : 'Off')
+  }
+
+  setWatchTalk(level: TalkLevel): void {
+    this.setHungerSetting('watchTalk', level)
+  }
+
+  /** Live help during expeditions: your decision, or after each one. */
+  setLiveHelp(live: boolean): void {
+    this.setHungerSetting('livePosition', live ? 'Live (my decision)' : 'After the expedition')
+  }
+
+  private setHungerSetting(key: string, value: string): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), [key]: value } } })
   }
 
   private replaceExpedition(e: Expedition): void {
@@ -3435,6 +3603,8 @@ export class CoachSession {
     const stash = stashSaid(q, this.state.stash)
     if (stash) {
       if (stash.ended) {
+        const again = this.amendAuto(stash.ended, stash.said)
+        if (again) return { text: again, card: null }
         const e = this.recordExpedition(stash.ended, this.state.stash.haul, stash.said)
         this.setStash(stash.book)
         this.resetRaidMap()
@@ -3657,6 +3827,7 @@ export class CoachSession {
       return
     }
     this.setStash(addToHaul(this.state.stash, got.item, got.count))
+    this.watcher.gained()
   }
 
   private flushPickups(): void {
@@ -4212,21 +4383,7 @@ export class CoachSession {
    * (stash, quests, where they are) is kept at once, as when they say it.
    */
   private async hungerTurn(id: string, q: string, hold: boolean): Promise<{ ok: true; text: string; costUsd: number; tools: string[] } | { ok: false; error: string }> {
-    const ctx = this.mapCtx()
-    const env: HungerToolEnv = {
-      // What the screen showed (the quest tracker) goes only when live help allows it.
-      ctx: hold ? { ...ctx, objective: null } : ctx,
-      held: this.heldWeapon(),
-      local: (text) => {
-        const r = this.hungerLocal(text)
-        if (r) return r
-        const loose = searchAll(text, this.state.stash)
-        return loose ? { text: loose.text, card: loose.card, map: null } : null
-      },
-      setStash: (b) => this.setStash(b),
-      saved: () => this.state.stash,
-      record: (a) => this.applyMapAnswer({ ...a, show: null }),
-    }
+    const env = this.toolEnv(hold)
     return hungerTurn({
       question: q,
       history: this.state.conversation.filter((e) => e.id !== id && e.status === 'answered' && e.answer).map((e) => ({ question: e.question, answer: e.answer! })),
@@ -4242,6 +4399,49 @@ export class CoachSession {
         if (out.map) this.applyMapAnswer(out.map)
       },
     })
+  }
+
+  /** What the HUNGER tools run on: the raid and stash as they are now. */
+  private toolEnv(hold: boolean): HungerToolEnv {
+    const ctx = this.mapCtx()
+    return {
+      // What the screen showed (the quest tracker) goes only when live help allows it.
+      ctx: hold ? { ...ctx, objective: null } : ctx,
+      held: this.heldWeapon(),
+      local: (text) => {
+        const r = this.hungerLocal(text)
+        if (r) return r
+        const loose = searchAll(text, this.state.stash)
+        return loose ? { text: loose.text, card: loose.card, map: null } : null
+      },
+      setStash: (b) => this.setStash(b),
+      saved: () => this.state.stash,
+      record: (a) => this.applyMapAnswer({ ...a, show: null }),
+    }
+  }
+
+  /**
+   * A question from the player's own Claude app, over the local link (electron/claudeLink.ts): the same tools as the
+   * Companion, on the same data. While live help is held, only what the player says is written down; the rest waits.
+   */
+  async claudeCall(tool: string, args: Readonly<Record<string, unknown>>): Promise<{ text: string; jpeg?: Uint8Array; error?: boolean }> {
+    if (this.profile?.id !== 'hunger') return { text: `Sightline has ${this.profile?.game.title ?? 'no game'} chosen. These tools are for HUNGER: the player can pick it in Sightline.`, error: true }
+    const hold = !this.liveAllowed()
+    if (tool === 'raid_log' && !hold) return { text: raidLogText(this.state.expeditions, Number(args.latest ?? 8), this.state.expeditionsKept) }
+    if (tool === 'seen_now' && !hold) {
+      const w = this.state.watch
+      const last = [...this.state.expeditions].sort((a, b) => b.endedAt - a.endedAt)[0] ?? null
+      return { text: seenText({ watching: this.state.source?.kind === 'screen' && this.visionEnabled && !!this.settings && !!this.profile && !visionPrefsFor(this.profile, this.settings).onDemand, hud: w.hud, hudAt: w.hudAt, notices: w.notices, last, debrief: w.debrief?.text ?? null }, Date.now()) }
+    }
+    if (tool === 'screen_picture' && !hold) {
+      if (this.state.source?.kind !== 'screen') return { text: 'Sightline is not watching the screen: the player starts that under Coach settings.', error: true }
+      const shot = await this.snapshot(1280)
+      return shot ? { text: 'The captured screen, taken now.', jpeg: new Uint8Array(shot.jpeg) } : { text: 'No picture could be taken now.', error: true }
+    }
+    if (hold && !LINK_WRITES.has(tool)) return { text: LINK_HELD }
+    const out = runHungerTool(tool, { ...args }, this.toolEnv(hold))
+    if (!hold && out.map) this.applyMapAnswer(out.map)
+    return { text: hold ? firstSentence(out.text) : out.text }
   }
 
   /** "I'm at …" or "I found …": the reply (and its card), after updating the spot or the kit; null for anything else. */
@@ -4729,7 +4929,11 @@ export class CoachSession {
     // HUNGER: answers released after the expedition bring their cards and drawings; the quest tracker and pick-ups (live help only).
     if (this.profile?.id === 'hunger') {
       if (this.heldHunger.size) this.releaseHeldHunger()
-      if (hungerScreen) this.watchHungerScreen(hungerScreen)
+      if (hungerScreen) {
+        this.watchHungerScreen(hungerScreen)
+        const seen = this.state.status?.visible
+        if (seen && this.sourceKind === 'screen') this.watcher.look(seen.values, hungerScreen.mapOpen === 'open')
+      }
     }
     if (msg.matches.length) {
       this.progress.refreshPlan()

@@ -13,6 +13,7 @@ import type { CoachSettings } from '../../core/settings.ts'
 import { averageCall, FEATURE_LABEL, MEASURED_MIN_LOOKS, type UsageCounts, type UsageSummary } from '../../core/usage.ts'
 import { FALLBACK_PRICES, imageTokens, jobEstimate, MODELS, modelPrice, PRICES_CHECKED_AT, PRICING_URL, WEB_SEARCH_USD, type CloudJob } from '../../core/vision/cost.ts'
 import type { ProfileCatalog } from '../App.tsx'
+import { PlanUsageBlock } from '../components/ClaudePlan.tsx'
 import { Notice, Segmented, Switch } from '../components/common.tsx'
 import { FEATURE_COLOR, UsageChart } from '../components/UsageChart.tsx'
 import { compact, dateShort, formatMs, modelName, usd, usdFine, usdRange } from '../format.ts'
@@ -67,6 +68,14 @@ export function UsageView({ summary, cloud, onCloud, bridge, settings, profile, 
           {toCap !== null ? <> · this session’s {usd(s.sessionCapUsd)} cap in about {toCap < 1 ? 'a minute' : `${Math.round(toCap)} min`}</> : null}
         </div>
       ) : null}
+
+      <section className="panel cp" aria-labelledby="u-plan">
+        <div className="panel-head">
+          <h2 id="u-plan">Your Claude plan</h2>
+          <span className="muted small">Pro, Max or Ultra, apart from the API costs on this page</span>
+        </div>
+        <PlanUsageBlock bridge={bridge} />
+      </section>
 
       <section className="panel" aria-labelledby="u-days">
         <div className="panel-head">

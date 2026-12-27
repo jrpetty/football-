@@ -121,6 +121,23 @@ const bridge: SightlineBridge = {
   screenStatus: () => invoke('sightline:screen-status'),
   screenNewCode: () => invoke('sightline:screen-new-code'),
   screenView: (view) => invoke('sightline:screen-view', view),
+  claudeLinkStatus: () => invoke('sightline:claude-link-status'),
+  claudeLinkSet: (patch) => invoke('sightline:claude-link-set', patch),
+  claudeLinkNewKey: () => invoke('sightline:claude-link-new-key'),
+  claudeLinkAddOn: () => invoke('sightline:claude-link-add-on'),
+  onClaudeCall: (cb) => {
+    const listener = (_e: unknown, id: unknown, tool: unknown, args: unknown) => {
+      if (typeof id === 'number' && typeof tool === 'string') cb(id, tool, args && typeof args === 'object' ? (args as Record<string, unknown>) : {})
+    }
+    ipcRenderer.on('sightline:claude-call', listener)
+    return () => {
+      ipcRenderer.removeListener('sightline:claude-call', listener)
+    }
+  },
+  claudeAnswer: (id, answer) => invoke('sightline:claude-answer', id, answer),
+  claudeUsageStatus: () => invoke('sightline:claude-usage-status'),
+  claudeUsageConnect: () => invoke('sightline:claude-usage-connect'),
+  claudeUsageDisconnect: () => invoke('sightline:claude-usage-disconnect'),
   captureMapImage: (rect) => invoke('sightline:capture-map-image', rect),
   saveMapImage: (png, name) => invoke('sightline:save-map-image', png, name),
   saveCsv: (text, name) => invoke('sightline:save-csv', text, name),

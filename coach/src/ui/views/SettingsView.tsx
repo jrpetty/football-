@@ -12,6 +12,7 @@ import { modelPrice, MODELS } from '../../core/vision/cost.ts'
 import { DEFAULT_CAPTURE } from '../../capture/sources.ts'
 import { fitFor, KNOWN_LOCAL_AIS, pickModels, type LocalAiFound, type LocalAiScan } from '../../../shared/localAis.ts'
 import type { ProfileCatalog } from '../App.tsx'
+import { ClaudePlan } from '../components/ClaudePlan.tsx'
 import { Notice, Segmented, Switch } from '../components/common.tsx'
 import { VoicePanel } from '../components/VoicePanel.tsx'
 import { MinimapAlign } from '../components/MinimapAlign.tsx'
@@ -75,6 +76,7 @@ export function SettingsView({ settings, onSettings, session, info, catalog, bri
       </div>
 
       <CloudPanel bridge={bridge} cloud={cloud} onCloud={onCloud} profile={profile} settings={settings} usage={usage} onUsage={onUsage} />
+      <ClaudePlan bridge={bridge} />
       {profile.vision ? <ScreenReadingPanel settings={settings} onSettings={onSettings} bridge={bridge} cloud={cloud} onCloud={onCloud} profile={profile} usage={usage} /> : null}
       {profile.learning ? <LearningPanel settings={settings} onSettings={onSettings} session={session} profile={profile} /> : null}
       {profile.hudNumbers?.length && profile.vision ? <HudPanel settings={settings} onSettings={onSettings} session={session} profile={profile} bridge={bridge} /> : null}

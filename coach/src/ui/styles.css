@@ -5861,3 +5861,52 @@ td > .swatch {
 .page h2[id] {
   scroll-margin-top: 16px;
 }
+
+/* Your Claude plan: the link for the player's own Claude app, and how much of the plan is used. */
+.cp {
+  display: grid;
+  gap: 12px;
+}
+.cp p {
+  margin: 0;
+}
+.cp-h {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.cp-link,
+.cp-usage {
+  display: grid;
+  gap: 10px;
+}
+.cp-ways,
+.cp-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.cp-ways > div,
+.cp-limit {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  justify-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.cp-limit {
+  justify-items: stretch;
+}
+.cp-limit-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cp-code {
+  display: block;
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

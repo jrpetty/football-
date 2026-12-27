@@ -9,6 +9,7 @@ import { ItemIcon } from './ItemIcon.tsx'
 import { GunPicker } from './GunPicker.tsx'
 import { itemCount, mapName, questNames, raidMinutes } from '../../core/hunger/expeditions.ts'
 import { killerChoices, raidTip } from '../../core/hunger/raidStats.ts'
+import { watchLine } from '../../core/hunger/watch.ts'
 import { worthText } from '../../core/hunger/raidFlow.ts'
 import type { Expedition } from '../../core/hunger/expeditions.ts'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -28,6 +29,8 @@ export function RaidRecap({ state, session, e, say }: Props) {
   const worth = e.worth ? worthText({ copper: e.worth, priced: 1, unpriced: 0 }) : ''
   const tip = useMemo(() => raidTip(state.expeditions, e), [state.expeditions, e])
   const quests = questNames(e)
+  // What the coach saw on your HUD over the raid (with how long, for the raid just ended).
+  const seen = state.watch.debrief?.id === e.id ? state.watch.debrief.text : e.watch ? watchLine(e.watch, e.outcome) : ''
   const [moving, setMoving] = useState(false)
   const needSpot = died && !e.at && !e.level
   const haul = Object.entries(e.haul).filter(([, k]) => k > 0)
@@ -46,6 +49,11 @@ export function RaidRecap({ state, session, e, say }: Props) {
         </span>
       </header>
 
+      {seen ? (
+        <p className="small recap-row recap-seen">
+          <span className="qn-label">What I saw</span> {seen}
+        </p>
+      ) : null}
       <QuickQuestions session={session} e={e} say={say} />
       {e.sounds ? <p className="small muted">Heard: {soundLine({ ...e.sounds, yours: 0 })}</p> : null}
 

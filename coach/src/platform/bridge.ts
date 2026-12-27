@@ -80,6 +80,9 @@ const previewOverheads = new Map<string, Map<string, { png: Uint8Array; savedAt:
 const NO_KNOWLEDGE = { building: false, stage: null, error: null, knowledge: null, screens: 0 }
 const desktopOnly = { ok: false as const, error: 'Cloud features need the desktop app (your API key never touches a web page).', fatal: true }
 
+const NO_LINK = { on: false, url: null, command: null, picture: false, lastAsked: null, client: null, calls: 0, error: 'Connecting your Claude app needs the desktop app.' }
+const NO_USAGE = { connected: false, installed: false, usage: null, error: 'Your plan’s usage needs the desktop app.', byHand: null }
+
 export const browserBridge: SightlineBridge = {
   async info() {
     return { shell: 'browser', platform: navigator.platform || 'web', appVersion: 'dev', systemPicker: true, stopShortcut: null, talkShortcut: null, markShortcut: null, shortcutErrors: [] }
@@ -372,6 +375,33 @@ export const browserBridge: SightlineBridge = {
   },
   async screenView() {
     return false
+  },
+  async claudeLinkStatus() {
+    return NO_LINK
+  },
+  async claudeLinkSet() {
+    return NO_LINK
+  },
+  async claudeLinkNewKey() {
+    return NO_LINK
+  },
+  async claudeLinkAddOn() {
+    return { opened: false, error: 'This needs the desktop app.' }
+  },
+  onClaudeCall() {
+    return () => {}
+  },
+  async claudeAnswer() {
+    return false
+  },
+  async claudeUsageStatus() {
+    return NO_USAGE
+  },
+  async claudeUsageConnect() {
+    return NO_USAGE
+  },
+  async claudeUsageDisconnect() {
+    return NO_USAGE
   },
   async captureMapImage() {
     return null

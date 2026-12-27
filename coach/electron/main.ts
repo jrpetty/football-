@@ -56,6 +56,8 @@ import { deleteItemPictures, fetchItemPictures, loadItemPictures } from './itemP
 import { bundledPicture, bundleTags, hungerBundle, hungerMapsDir } from './hungerMaps.ts'
 import { checkMaps, MapTagStore, type MapSource } from './mapTags.ts'
 import { SecondScreen, type ScreenView } from './secondScreen.ts'
+import { ClaudeLink, writeAddOn, type LinkAnswer } from './claudeLink.ts'
+import { ClaudeUsage } from './claudeUsage.ts'
 import { SCREEN_CSS, SCREEN_HTML, SCREEN_JS } from './screenPage.ts'
 import { localTileTags } from './atlas.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
@@ -140,6 +142,7 @@ let cloudSettings: CloudSettings = DEFAULT_CLOUD
 let settings: CoachSettings | null = null
 /** The second screen's server (made with the window's handlers). */
 let secondScreen: SecondScreen | null = null
+let claudeLink: ClaudeLink | null = null
 
 /** What the window sends for the second screen, checked and trimmed: numbers in range, short strings, capped lists. */
 function screenViewFrom(raw: unknown): ScreenView | null {
@@ -747,9 +750,9 @@ function registerIpc(): void {
     if (!page) return { ok: false, error: 'This map has no official page to download from. Import an image instead.' }
     return fetchOverhead(page)
   })
-  // A few fixed pages only (HUNGER's press kit, store page and site, and the fan atlas its maps come from): nothing else can be opened this way.
+  // A few fixed pages only (HUNGER's press kit, store page and site, the fan atlas its maps come from, and Claude's own usage and download pages): nothing else can be opened this way.
   handle(CHANNELS.openLink, async (url) => {
-    const allowed = ['https://bit.ly/HUNGERpresskit', 'https://store.steampowered.com/app/1752080/HUNGER/', 'https://playhunger.com/', 'https://hungermap.wiki/']
+    const allowed = ['https://bit.ly/HUNGERpresskit', 'https://store.steampowered.com/app/1752080/HUNGER/', 'https://playhunger.com/', 'https://hungermap.wiki/', 'https://claude.ai/settings/usage', 'https://claude.com/download']
     if (typeof url !== 'string' || !allowed.includes(url)) return false
     await shell.openExternal(url)
     return true
@@ -797,6 +800,53 @@ function registerIpc(): void {
     screen.setView(screenViewFrom(v))
     return true
   })
+  // The player's own Claude app asking about HUNGER, on this computer only, while they have it on (electron/claudeLink.ts).
+  // Each question goes to the window, which answers it under the same live-help rule as everything else.
+  const claudeDir = join(app.getPath('userData'), 'claude')
+  const asked = new Map<number, (a: LinkAnswer) => void>()
+  let askedSeq = 0
+  claudeLink = new ClaudeLink(join(claudeDir, 'link.json'), app.getVersion(), (tool, args) => {
+    const to = win?.webContents
+    if (!to) return Promise.resolve({ text: 'The Sightline window is closed.', error: true })
+    const id = ++askedSeq
+    return new Promise<LinkAnswer>((resolve) => {
+      asked.set(id, resolve)
+      setTimeout(() => asked.delete(id), 30_000).unref()
+      to.send(CHANNELS.claudeCall, id, tool, args)
+    })
+  })
+  const link = claudeLink
+  void link.load().catch((err: unknown) => logProblem('Claude link', err))
+  handle(CHANNELS.claudeAnswer, (id, raw) => {
+    const resolve = typeof id === 'number' ? asked.get(id) : undefined
+    const a = raw as { text?: unknown; jpeg?: unknown; error?: unknown } | null
+    if (!resolve || !a || typeof a.text !== 'string') return false
+    asked.delete(id as number)
+    const jpeg = a.jpeg instanceof Uint8Array && a.jpeg.byteLength <= 3_000_000 && a.jpeg[0] === 0xff && a.jpeg[1] === 0xd8 ? a.jpeg : undefined
+    resolve({ text: a.text.slice(0, 40_000), ...(jpeg ? { jpeg } : {}), ...(a.error === true ? { error: true } : {}) })
+    return true
+  })
+  handle(CHANNELS.claudeLinkStatus, () => link.status())
+  handle(CHANNELS.claudeLinkSet, (raw) => {
+    const p = raw as { on?: unknown; picture?: unknown } | null
+    return link.set({ ...(typeof p?.on === 'boolean' ? { on: p.on } : {}), ...(typeof p?.picture === 'boolean' ? { picture: p.picture } : {}) })
+  })
+  handle(CHANNELS.claudeLinkNewKey, () => link.newKey())
+  handle(CHANNELS.claudeLinkAddOn, async () => {
+    try {
+      const path = await writeAddOn(claudeDir, link.keyFile, app.getVersion())
+      const problem = await shell.openPath(path)
+      if (problem) shell.showItemInFolder(path)
+      return { opened: !problem }
+    } catch (err) {
+      return { opened: false, error: `Could not make the add-on file: ${err instanceof Error ? err.message : String(err)}` }
+    }
+  })
+  // How much of their Claude plan is used, as Claude Code on this computer tells its status line (electron/claudeUsage.ts).
+  const planUsage = new ClaudeUsage(claudeDir)
+  handle(CHANNELS.claudeUsageStatus, () => planUsage.status())
+  handle(CHANNELS.claudeUsageConnect, () => planUsage.connect())
+  handle(CHANNELS.claudeUsageDisconnect, () => planUsage.disconnect())
   // The map as it shows in the app's own window (never the game's screen), and saving it where the player chooses.
   handle(CHANNELS.captureMapImage, async (rect) => {
     const r = rect as { x?: unknown; y?: unknown; width?: unknown; height?: unknown } | null
@@ -1052,6 +1102,7 @@ if (!app.requestSingleInstanceLock()) {
     // would stop the next one from opening.
     setTimeout(() => app.exit(0), 5000).unref()
     secondScreen?.stop()
+    claudeLink?.stop()
     // The last few seconds of usage, not yet written.
     if (usageTimer) {
       clearTimeout(usageTimer)

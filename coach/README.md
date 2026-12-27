@@ -727,6 +727,35 @@ Then press **Choose the game window**, play, and listen.
     Settings and Policy & privacy. The button in the top bar says when
     help is given ("Help after the raid" or "Live help") and opens the
     policy page.
+  - **What I'm noticing** (Main screen, beside the map): with your screen
+    shared and **Keep watching** on, the coach follows the raid by itself.
+    It starts the raid timer when it sees a raid begin, logs the raid when
+    it sees you get out or die (one press puts it right or undoes it), and
+    when it only sees the menus it asks how it ended. In the raid it reads
+    your health, armour, bleeding, poison, limbs, energy, ammo and healing
+    items, and says the one thing that matters most: health falling fast,
+    bleeding and nothing to dress it with, low ammo, time to eat. It adds
+    what it knows of a place when you get there (bosses, the danger, your
+    own deaths there), says when to leave for your balloon by the distance
+    and the time left, and says when what you carry finishes a quest. The
+    recap then says what it saw: how long you bled, how often you were low
+    and what was wrong when you died, and your tip uses the pattern over
+    your raids. Say out loud: everything, urgent only or nothing. All of it
+    waits for the end of the raid unless you chose Live (my decision).
+    Watching the whole time costs AI looks; the panel shows about how much
+    an hour, and an AI on your own PC is free.
+  - **Your Claude plan** (Settings): your own Claude app, signed in with
+    your Pro, Max or Ultra plan, can use Sightline as a tool. Turn on **Let
+    my Claude app use Sightline**, press **Add to my Claude app** (or copy
+    the command for Claude Code), then ask Claude "why do I keep dying?" or
+    "plan my next raid": it looks up your maps, quests, stash and raids on
+    this PC and can note what you tell it. A picture of your screen only
+    with its own switch. **Plan usage** shows how much of your 5-hour and
+    weekly limits is used and when they start again, here and on Usage &
+    cost. The numbers come from Claude Code's status line, so they need
+    Claude Code on this PC and change while it is in use. Anthropic does not
+    let other apps spend a plan, so Sightline's own screen reading and
+    answers still use an API key, ChatGPT or an AI on your PC.
   - **Main screen** (where the app opens with HUNGER): the map, the
     Companion and the quests you are on together, with the raid timer,
     Got out and Died, and your party size along the top. A question asked

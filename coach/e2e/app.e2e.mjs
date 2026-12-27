@@ -21,7 +21,7 @@ import zlib from 'node:zlib'
 import { createServer, request } from 'node:http'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -104,6 +104,8 @@ const openaiFake = createServer((req, res) => {
   })
 })
 await new Promise((r) => openaiFake.listen(0, '127.0.0.1', r))
+// A stand-in for Claude Code's settings folder: the tests must never touch a real one.
+const claudeHome = mkdtempSync(join(tmpdir(), 'sightline-e2e-claude-'))
 const OPENAI_BASE = `http://127.0.0.1:${openaiFake.address().port}/v1`
 mkdirSync(atlasDir, { recursive: true })
 {
@@ -156,7 +158,7 @@ const app = await _electron.launch({
   executablePath: require('electron'),
   args: ARGS,
   cwd: root,
-  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, SIGHTLINE_ITEMS_DIR: itemsDir, SIGHTLINE_OPENAI_BASE: OPENAI_BASE, SIGHTLINE_HUNGER_MAPS: 'off', ...LINUX_ENV },
+  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, SIGHTLINE_ITEMS_DIR: itemsDir, SIGHTLINE_OPENAI_BASE: OPENAI_BASE, SIGHTLINE_HUNGER_MAPS: 'off', CLAUDE_CONFIG_DIR: claudeHome, ...LINUX_ENV },
 })
 const mainLog = []
 app.process().stdout?.on('data', (d) => mainLog.push(String(d).trim()))
@@ -2186,6 +2188,144 @@ await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tes
   } finally {
     await win.evaluate(() => window.sightline.setCloudSettings({ enabled: false, provider: 'claude', visionProvider: 'claude' }))
     await win.evaluate(() => window.sightline.setOpenAiKey(null))
+    server.close()
+  }
+})
+
+/** One message to the app's link for the Claude app, as Claude Code sends it. */
+async function claudeRpc(method, params) {
+  const k = JSON.parse(readFileSync(join(userData, 'claude', 'link.json'), 'utf8'))
+  const res = await fetch(`http://127.0.0.1:${k.port}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${k.token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
+  return (await res.json()).result
+}
+const claudeAsk = async (name, args = {}) => (await claudeRpc('tools/call', { name, arguments: args })).content.at(-1).text
+
+await check('HUNGER your Claude plan: the link is off until turned on, then a Claude app on this computer can look things up and note what you say; plan usage connects to Claude Code and shows both limits', async () => {
+  await settings({ profileId: 'hunger', profileModeId: 'expedition' })
+  await win.click('nav >> text=/^Settings$/')
+  assert(!existsSync(join(userData, 'claude', 'link.json')), 'nothing is open before it is turned on')
+  await win.locator('.cp').first().scrollIntoViewIfNeeded()
+  await win.click('.cp label.switch:has-text("Let my Claude app use Sightline") input')
+  await win.waitForSelector('.cp button:has-text("Copy the command")', { timeout: 5_000 })
+  const hi = await claudeRpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '1' } })
+  assert(hi.serverInfo.name === 'sightline', 'it says what it is')
+  const tools = (await claudeRpc('tools/list')).tools.map((t) => t.name)
+  assert(tools.includes('find_on_map') && tools.includes('raid_log') && !tools.includes('screen_picture'), `tools: ${tools.join(', ')}`)
+  const before = await win.evaluate(() => window.sightline.loadDoc('stash', 'hunger').then((b) => b?.stash?.Flour ?? 0))
+  const noted = await claudeAsk('update_stash', { item: 'flour', count: 3, change: 'add', where: 'stash' })
+  await win.waitForFunction((n) => window.sightline.loadDoc('stash', 'hunger').then((b) => (b?.stash?.Flour ?? 0) === n + 3), before, { timeout: 10_000 })
+  const quest = await claudeAsk('quest_info', { quest: 'Making Dough' })
+  assert(/Flour/.test(quest), `the quest is looked up: ${quest}`)
+  const log = await claudeAsk('raid_log', { latest: 3 })
+  assert(/raids? logged/i.test(log), `the raid log: ${log.slice(0, 80)}`)
+  await win.waitForSelector('.cp >> text=/^claude-code last asked just now · 3 questions/', { timeout: 8_000 })
+
+  // Plan usage: one line in Claude Code's settings, then what its status line would hand over.
+  writeFileSync(join(claudeHome, 'settings.json'), JSON.stringify({ model: 'opus' }))
+  await win.click('.cp button:has-text("Connect plan usage")')
+  await win.waitForSelector('.cp >> text=/^Connected\\. Use Claude Code once/', { timeout: 5_000 })
+  const kept = JSON.parse(readFileSync(join(claudeHome, 'settings.json'), 'utf8'))
+  assert(kept.model === 'opus' && /claude-plan-usage/.test(kept.statusLine?.command ?? ''), 'its own line, the rest as it was')
+  const now = Math.floor(Date.now() / 1000)
+  writeFileSync(join(userData, 'claude', 'plan-usage.json'), JSON.stringify({ at: now, five_hour: { used_percentage: 34, resets_at: now + 7200 }, seven_day: { used_percentage: 82, resets_at: now + 200_000 } }))
+  if (!(await win.locator('nav >> text=Usage & cost').isVisible())) await win.click('.nav-more')
+  await win.click('nav >> text=Usage & cost')
+  await win.waitForSelector('.cp-limit:has-text("5-hour limit") >> text=34% used', { timeout: 5_000 })
+  await win.waitForSelector('.cp-limit:has-text("Weekly limit") >> text=82% used', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'claude-plan-usage.png') })
+  await win.click('nav >> text=/^Settings$/')
+  await win.waitForSelector('.cp-limits', { timeout: 5_000 })
+  await win.locator('.cp').first().screenshot({ path: join(out, 'claude-plan.png') })
+  await win.click('.cp button:has-text("Disconnect")')
+  await win.waitForSelector('.cp button:has-text("Connect plan usage")', { timeout: 5_000 })
+  assert(!JSON.parse(readFileSync(join(claudeHome, 'settings.json'), 'utf8')).statusLine, 'taken out again')
+  await win.click('.cp label.switch:has-text("Let my Claude app use Sightline") input')
+  await win.waitForFunction(() => window.sightline.claudeLinkStatus().then((s) => !s.on), null, { timeout: 5_000 })
+  await claudeRpc('ping').then(() => assert(false, 'still answering after it was turned off'), () => undefined)
+  return { tools: tools.length, noted }
+})
+
+await check('HUNGER watching: the coach sees a raid start, says what is wrong with you, sees you die, logs it with what it saw, and lets you put it right; with live help off it keeps quiet and holds Claude too', async () => {
+  // A stand-in for an AI on this computer that reads the screen: it answers with the HUD set here.
+  let hud = { phase: 'menu', outcome: null, state: {} }
+  let looks = 0
+  const server = createServer((req, res) => {
+    req.resume()
+    req.on('end', () => {
+      res.setHeader('content-type', 'application/json')
+      if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'fake-vision' }] }))
+      looks++
+      const answer = { phase: hud.phase, phaseConfidence: 0.95, visibleOutcome: hud.outcome, visibleHealth: null, state: Object.entries(hud.state).map(([key, value]) => ({ key, value: String(value), confidence: 0.95 })), events: [], unreadable: '', screen: null }
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) }, finish_reason: 'stop' }] }))
+    })
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const FINE = { health: 'ok', bleeding: 'none', poisoned: 'none', maimed: 'false', armour: 'full', mapOpen: 'closed' }
+  try {
+    // Something on the screen that changes, so there is always a new picture to read.
+    await app.evaluate(({ BrowserWindow }) => {
+      const w = new BrowserWindow({ width: 420, height: 320, x: 0, y: 0, alwaysOnTop: true, focusable: false, title: 'Stand-in game' })
+      let n = 0
+      globalThis.__standIn = { w, t: setInterval(() => !w.isDestroyed() && w.setBackgroundColor(['#803020', '#205080', '#208040'][n++ % 3]), 500) }
+    })
+    await settings({ profileId: 'hunger', profileModeId: 'expedition', muted: true, saveTendencies: true, vision: { hunger: { onDemand: false, intervalMs: 1000 } }, context: { hunger: { map: 'Sombre Forest', raidMinutes: 25, livePosition: 'Live (my decision)', askAfter: 0 } } })
+    await win.evaluate((u) => window.sightline.setCloudSettings({ enabled: true, provider: 'local', visionProvider: 'local', localUrl: u, localModel: 'fake-vision', localVisionModel: 'fake-vision' }), `http://127.0.0.1:${server.address().port}/v1`)
+    await win.evaluate(() => window.sightline.claudeLinkSet({ on: true }))
+    await win.reload()
+    await win.waitForSelector('.hunger-main .no', { timeout: 30_000 })
+    const raids = () => win.evaluate(() => window.sightline.loadDoc('expeditions', 'hunger').then((d) => d?.expeditions ?? []))
+    const had = (await raids()).length
+    await win.click('.no button:has-text("Start watching")')
+    await win.click('button.btn.primary.lg')
+    await win.click('.modal [role="radio"]:has-text("Screens")')
+    await win.locator('.modal .sources .source').first().click({ timeout: 15_000 })
+    await win.locator('.modal .btn.primary').click()
+    await win.waitForSelector('button.stop', { timeout: 30_000 })
+    await win.click('nav >> text=/^Main/')
+    await win.waitForSelector('.no .badge >> text=Watching', { timeout: 10_000 })
+
+    hud = { phase: 'round', outcome: null, state: FINE }
+    await win.waitForSelector('.hmain-time', { timeout: 25_000 })
+    const started = Date.now()
+    await win.waitForSelector('.no-hud li:has-text("Health") >> text=ok', { timeout: 15_000 })
+    hud = { phase: 'round', outcome: null, state: { ...FINE, bleeding: 'mid', health: 'very_low' } }
+    await win.waitForSelector('.no-list li >> text=/^(Bleeding|Health dropping)/', { timeout: 20_000 })
+    const seen = await claudeAsk('seen_now')
+    assert(/bleeding mid/.test(seen), `Claude is told what the coach sees: ${seen}`)
+    await win.locator('.no').screenshot({ path: join(out, 'hunger-noticing.png') })
+    await sleep(Math.max(0, 47_000 - (Date.now() - started)))
+    hud = { phase: 'match_end', outcome: 'failure', state: {} }
+    await win.waitForSelector('.no-ask >> text=Logged for you: died', { timeout: 25_000 })
+    await win.waitForSelector('.recap-seen >> text=/When you died you were bleeding/', { timeout: 5_000 })
+    assert((await win.locator('.hmain-time').count()) === 0, 'the raid timer stopped')
+    await win.waitForFunction((n) => window.sightline.loadDoc('expeditions', 'hunger').then((d) => d?.expeditions?.length === n + 1), had, { timeout: 10_000 })
+    await win.screenshot({ path: join(out, 'hunger-watched-raid.png') })
+    const newest = async () => (await raids()).sort((a, b) => b.endedAt - a.endedAt)[0]
+    const died = await newest()
+    assert(died.outcome === 'died' && died.watch?.end.includes('bleeding') && died.startedAt, `logged with what was seen: ${JSON.stringify(died)}`)
+    await win.click('.no-ask button:has-text("I got out")')
+    await win.waitForFunction((id) => window.sightline.loadDoc('expeditions', 'hunger').then((d) => d.expeditions.find((e) => e.id === id)?.outcome === 'extracted'), died.id, { timeout: 10_000 })
+    assert((await raids()).length === had + 1, 'put right, not logged twice')
+
+    // Live help off: the next raid shows and says nothing while it is on, and Claude's questions wait too.
+    await win.click('.no-more summary')
+    await win.click('.no-more label:has-text("Live help during raids") input')
+    hud = { phase: 'menu', outcome: null, state: {} }
+    await sleep(4000)
+    hud = { phase: 'round', outcome: null, state: { ...FINE, bleeding: 'heavy' } }
+    const from = looks
+    for (let i = 0; i < 60 && looks < from + 8; i++) await sleep(500)
+    assert(looks >= from + 8, `the screen is still read (${looks - from})`)
+    assert((await win.locator('.hmain-time, .no-hud li, .no-list li').count()) === 0, 'nothing shown during the raid')
+    assert(/^Held:/.test(await claudeAsk('find_on_map', { what: 'balloon' })), 'Claude’s look-ups wait')
+    assert(/^Held:/.test(await claudeAsk('seen_now')), 'and what the coach sees')
+    return { looks }
+  } finally {
+    await win.locator('button.stop').first().click({ timeout: 3_000 }).catch(() => undefined)
+    await app.evaluate(() => (clearInterval(globalThis.__standIn?.t), globalThis.__standIn?.w.destroy()))
+    await win.evaluate(() => window.sightline.setCloudSettings({ enabled: false, provider: 'claude', visionProvider: 'claude' }))
+    await win.evaluate(() => window.sightline.claudeLinkSet({ on: false }))
+    await settings({ vision: {}, context: { hunger: { map: 'Sombre Forest', raidMinutes: 25 } } })
     server.close()
   }
 })

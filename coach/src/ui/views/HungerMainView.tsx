@@ -7,11 +7,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { CloudStatus } from '../../../shared/cloud.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
 import type { CoachSettings } from '../../core/settings.ts'
+import type { UsageSummary } from '../../core/usage.ts'
 import { MAPS } from '../../core/hunger/data.ts'
 import { isAtlasMap } from '../../core/hunger/atlas.ts'
 import { expeditionStats, hotspotLine } from '../../core/hunger/expeditions.ts'
 import { minutesLeft, partyFrom, PARTY_NAMES, RAID_WARN_AT, type Party } from '../../core/hunger/raid.ts'
 import { NextUp } from '../components/NextUp.tsx'
+import { Noticing } from '../components/Noticing.tsx'
 import { QuestsNow } from '../components/QuestsNow.tsx'
 import { StartHere } from '../components/StartHere.tsx'
 import type { Tab } from '../App.tsx'
@@ -26,12 +28,14 @@ interface Props {
   readonly settings: CoachSettings
   readonly capturing: boolean
   readonly cloud: CloudStatus
+  readonly usage: UsageSummary | null
+  readonly onSettings: (patch: Partial<CoachSettings>) => void
   readonly onTab: (tab: Tab) => void
 }
 
 const clockText = (left: number) => `${Math.floor(left)}:${String(Math.floor((left % 1) * 60)).padStart(2, '0')}`
 
-export function HungerMainView({ state, session, profile, settings, capturing, cloud, onTab }: Props) {
+export function HungerMainView({ state, session, profile, settings, capturing, cloud, usage, onSettings, onTab }: Props) {
   const [minutes, setMinutes] = useState(String(settings.context.hunger?.raidMinutes ?? 25))
   const [note, setNote] = useState('')
   const mapRef = useRef<HTMLDivElement>(null)
@@ -123,6 +127,7 @@ export function HungerMainView({ state, session, profile, settings, capturing, c
         </div>
         <div className="hmain-side">
           <NextUp state={state} session={session} map={map} now={now} ask={(q) => void session.ask(q, 'text', cloud)} />
+          <Noticing state={state} session={session} profile={profile} settings={settings} capturing={capturing} cloud={cloud} usage={usage} now={now} onSettings={onSettings} onCoach={() => onTab('coach')} onAi={() => onTab('settings')} say={setNote} />
           <QuestsNow state={state} session={session} onQuests={() => onTab('quests')} onMap={showMap} />
           <div className="hmain-comp">
             <CompanionView state={state} session={session} profile={profile} settings={settings} cloud={cloud} onOpenMap={showMap} compact />

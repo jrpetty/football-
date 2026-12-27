@@ -251,6 +251,19 @@ export interface SightlineBridge {
   screenNewCode(): Promise<import('../electron/secondScreen.ts').ScreenStatus>
   /** HUNGER: what the second screen shows now (the window sends it while sharing is on). */
   screenView(view: import('../electron/secondScreen.ts').ScreenView | null): Promise<boolean>
+  /** The link for the player's own Claude app (this computer only, off until turned on): how it stands, its switches, a new key. */
+  claudeLinkStatus(): Promise<import('../electron/claudeLink.ts').ClaudeLinkStatus>
+  claudeLinkSet(patch: { readonly on?: boolean; readonly picture?: boolean }): Promise<import('../electron/claudeLink.ts').ClaudeLinkStatus>
+  claudeLinkNewKey(): Promise<import('../electron/claudeLink.ts').ClaudeLinkStatus>
+  /** Make the add-on file for the Claude app and open it there (or show it in its folder). */
+  claudeLinkAddOn(): Promise<{ readonly opened: boolean; readonly error?: string }>
+  /** A question from the player's Claude app, for the window to answer. Returns a function that stops listening. */
+  onClaudeCall(cb: (id: number, tool: string, args: Readonly<Record<string, unknown>>) => void): () => void
+  claudeAnswer(id: number, answer: { readonly text: string; readonly jpeg?: Uint8Array; readonly error?: boolean }): Promise<boolean>
+  /** How much of the player's Claude plan is used, from Claude Code's status line on this computer; connect and disconnect it. */
+  claudeUsageStatus(): Promise<import('../electron/claudeUsage.ts').ClaudeUsageStatus>
+  claudeUsageConnect(): Promise<import('../electron/claudeUsage.ts').ClaudeUsageStatus>
+  claudeUsageDisconnect(): Promise<import('../electron/claudeUsage.ts').ClaudeUsageStatus>
   /** The app's own window (never the game's screen), the part given in CSS pixels from its top left, as a PNG: the map as it shows. */
   captureMapImage(rect: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | null>
   /** Save a PNG where the player chooses in a save dialog: the file's name, or nothing when they cancel. */

@@ -563,3 +563,79 @@
 .nu-opener ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; }
 .nu-opener ol .nu-check-note { display: block; }
 .nu-opener .nu-checks-head .btn { margin-left: auto; }
+
+/* What I'm noticing: your HUD as read, the latest notices, the raid logged for you. */
+.panel.no {
+  display: grid;
+  gap: 9px;
+  padding: 14px;
+}
+.no-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-soft);
+  border-radius: 8px;
+}
+.no-ask p {
+  margin: 0;
+}
+.no-keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.no-hud {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.no-hud li {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.no-hud span {
+  color: var(--text-2);
+}
+.no-hud .no-warn {
+  border-color: var(--warn);
+}
+.no-hud .no-bad {
+  border-color: var(--live);
+}
+.no-hud .no-bad b,
+.no-list .no-urgent {
+  font-weight: 650;
+}
+.no-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.no-more summary {
+  cursor: pointer;
+  color: var(--text-2);
+}
+.no-set {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.no-check,
+.no-talk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
