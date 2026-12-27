@@ -4977,7 +4977,7 @@ Every push to CI:
   and a village alongside JEI and Jade (scenario `modpack`);
 * keeps the long game's numbers day by day (`epic-metrics.jsonl`), the last twenty
   builds' side by side (`epic-history.json`), and a page of charts drawn from them
-  (`epic-dashboard.html`) on the `village-test-latest` release;
+  (`epic-dashboard.html`) on the `village-reports-latest` release;
 * puts beds into a house that went up without them, from the stores' wool and planks,
   one at a time and no more than the wool allows (game test `t43`);
 * runs the links between the trades (game test `t41`): the first farmer brings cane and
@@ -5107,7 +5107,7 @@ can be traced to the call that caused it. The reports print those stacks, the
 chunk queue (`MCA-CHUNKS`), and why a village was or was not building
 (`MCA-BUILD`).
 
-The reports are published to the `village-test-latest` release: `vt-report.txt`,
+The reports are published to the `village-reports-latest` release: `vt-report.txt`,
 `real-<scenario>.txt` and `smoke.txt` with its pictures. Each dashboard line says what one folk is doing and
 why it is not doing more.
 

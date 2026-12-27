@@ -398,4 +398,126 @@ public class GroundPlainGameTests {
             else helper.fail(expect.summary());
         });
     }
+
+    // ============================================================ the square
+
+    /**
+     * [square78] gp13: the square of a town on rolling ground is one level floor. While the plain is still being levelled the
+     * streets' hands are at work beside it, and pave no column that is not at its height; the plain done and the square paved,
+     * a hole dug and paved at the bottom, one left open and a hump of cobbles are put right by hand; a player's own block on
+     * the square, and the pit under it, are left as they are.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 9000, batch = "gp13_square")
+    public static void gp13_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        TownJobs.instantForTests(true);
+        level.setDayTime(1000);
+        int cx = X0 + 4000 * (KINDS.length + 3), cz = Z;
+        int radius = FoundingPlan.coreRadius(FOLK), half = radius + FoundingPlan.BAND_MAX + 14;
+        Kit.hold(level, cx, cz, half + 16);
+        Kit.prepare(level, cx, cz, half + 16);
+        lay(level, "rolling", cx, cz, half);
+        BlockPos heart = Kit.surface(level, cx, cz);
+        Founding.Outcome o = Founding.foundNow(level, heart, FOLK, 0F, null);
+        helper.assertTrue(o.ok(), "founded: " + o.message());
+        final UUID[] town = { null };
+        final int[] stage = { 0 }, worst = { 0 };
+        final long[] since = { 0 };
+        final String[] first = { "" };
+        final BlockPos[] spots = new BlockPos[4];
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (town[0] == null) {
+                if (Founding.near(level, heart, 8)) return;
+                Villages.Village v = Villages.nearest(level, heart, 64);
+                if (v == null) { helper.fail("no town was founded"); return; }
+                town[0] = v.id();
+                Villages.ageForTests(v.id(), Villages.Age.STONE);
+                return;
+            }
+            UUID id = town[0];
+            Villages.Village v = Villages.get(id);
+            int hx = v.centre().getX(), hz = v.centre().getZ(), lv = TownPlain.level(id);
+            if (now % 10 == 0) {
+                com.jrpetty.mcassistant.entity.Market.intoStoresForTests(level, id, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+                com.jrpetty.mcassistant.entity.TownWork.pavingForTests(level, v);
+            }
+            if (stage[0] < 2) {                                                  // nothing paved off the level, all the while
+                int bad = 0;
+                for (int dx = -11; dx <= 11; dx++) for (int dz = -11; dz <= 11; dz++) {
+                    int want = TownPlain.targetAt(id, hx + dx, hz + dz);
+                    if (want == Integer.MIN_VALUE) continue;
+                    for (int y = want - 10; y <= want + 10; y++) {
+                        if (y != want && paved(level.getBlockState(new BlockPos(hx + dx, y, hz + dz)))) {
+                            bad++;
+                            if (first[0].isEmpty()) first[0] = (hx + dx) + "," + y + "," + (hz + dz) + " for " + want + " @" + now;
+                        }
+                    }
+                }
+                worst[0] = Math.max(worst[0], bad);
+            }
+            switch (stage[0]) {
+                case 0 -> {
+                    if (!TownPlain.finished(id)) return;
+                    stage[0] = 1;
+                    since[0] = now;
+                }
+                case 1 -> {
+                    if (now - since[0] < 1200) return;
+                    int cobbled = 0, open = 0, off = 0;
+                    for (int dx = -11; dx <= 11; dx++) for (int dz = -11; dz <= 11; dz++) {
+                        BlockPos p = new BlockPos(hx + dx, lv, hz + dz);
+                        if (paved(level.getBlockState(p))) cobbled++;
+                        else if (level.getBlockState(p).isAir()) off++;
+                        else open++;
+                    }
+                    Kit.log("[VT] gp13 the square: " + cobbled + " cells paved, " + open + " turf or built on, " + off + " open holes; most paved off its level " + worst[0]
+                        + " " + first[0] + "; " + TownPlain.status(id));
+                    if (worst[0] > 0) { helper.fail("a cell of the square paved off its level: " + first[0]); return; }
+                    if (cobbled < 250 || off > 0) { helper.fail("the square paved, and no hole in it: " + cobbled + " paved, " + off + " holes"); return; }
+                    // Four spots of plain paving: a hole paved at the bottom, one left open, a hump, and a player's.
+                    int n = 0;
+                    for (int dx = -9; dx <= 9 && n < 4; dx += 3) for (int dz = -9; dz <= 9 && n < 4; dz += 3) {
+                        BlockPos p = new BlockPos(hx + dx, lv, hz + dz);
+                        if (paved(level.getBlockState(p)) && level.getBlockState(p.above()).isAir()) spots[n++] = p;
+                    }
+                    if (n < 4) { helper.fail("four spots of paving to spoil: " + n); return; }
+                    BlockState cobble = Blocks.COBBLESTONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+                    for (int y = 0; y < 3; y++) level.setBlockAndUpdate(spots[0].below(y), air);
+                    level.setBlockAndUpdate(spots[0].below(3), cobble);
+                    for (int y = 0; y < 2; y++) level.setBlockAndUpdate(spots[1].below(y), air);
+                    level.setBlockAndUpdate(spots[2].above(), cobble);
+                    level.setBlockAndUpdate(spots[2].above(2), cobble);
+                    level.setBlockAndUpdate(spots[3], air);
+                    level.setBlockAndUpdate(spots[3].below(), cobble);
+                    com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, spots[3].below(), true);
+                    int again = TownPlain.recheckForTests(level, id);
+                    Kit.log("[VT] gp13 spoiled; " + again + " columns to put right");
+                    if (again != 3) { helper.fail("the three spoiled columns taken up again, and not the player's: " + again); return; }
+                    stage[0] = 2;
+                    since[0] = now;
+                }
+                default -> {
+                    if (now - since[0] < 800) return;
+                    TownJobs.instantForTests(false);
+                    Kit.Expect expect = new Kit.Expect();
+                    for (int i = 0; i < 3; i++) {
+                        expect.that(paved(level.getBlockState(spots[i])) && level.getBlockState(spots[i].above()).isAir() && !level.getBlockState(spots[i].below()).isAir(),
+                            "spot " + i + " level and paved again: " + level.getBlockState(spots[i]).getBlock() + ", over it " + level.getBlockState(spots[i].above()).getBlock());
+                    }
+                    expect.that(level.getBlockState(spots[3]).isAir() && level.getBlockState(spots[3].below()).is(Blocks.COBBLESTONE), "the player's own block left as it is");
+                    expect.that(TownPlain.finished(id), "and the plain done again: " + TownPlain.status(id));
+                    com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, spots[3].below(), false);
+                    if (expect.clean()) helper.succeed();
+                    else helper.fail(expect.summary());
+                }
+            }
+        });
+    }
+
+    private static boolean paved(BlockState s) {
+        return s.is(Blocks.COBBLESTONE) || s.is(Blocks.STONE_BRICKS) || s.is(Blocks.DIRT_PATH) || s.is(Blocks.GRAVEL) || s.is(Blocks.MOSSY_COBBLESTONE);
+    }
 }

@@ -173,6 +173,7 @@ jobs:
           export DISPLAY=:99
           set +e
           python3 tools/realworld/photo.py | tee hundred-photos.txt
+          zip -q0 pictures-hundred.zip smoke-hundred-*.png                      # one file, not one a picture
           set -e
 
       - name: Stop everything
@@ -183,12 +184,12 @@ jobs:
         if: always()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: village-test-latest
+          tag_name: village-reports-latest
           name: "Village behaviour test output (latest)"
           prerelease: true
           make_latest: "false"
           body: "Raw output of the empirical village tests. Not a mod build."
           files: |
             mc-assistant-neoforge/hundred-photos.txt
-            mc-assistant-neoforge/smoke-hundred-*.png
+            mc-assistant-neoforge/pictures-hundred.zip
           overwrite_files: true

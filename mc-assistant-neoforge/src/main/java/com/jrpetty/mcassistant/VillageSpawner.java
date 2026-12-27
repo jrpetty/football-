@@ -587,6 +587,11 @@ public final class VillageSpawner {
             return false;
         }
         if (!level.getFluidState(foot).isEmpty() || !level.getFluidState(head).isEmpty()) return false;
+        // [square78] Never on ground the town has still to level: the crew left the column under a bed as it was and filled in
+        // round it, and the square was full of beds down in pits the shape of a bed.
+        com.jrpetty.mcassistant.entity.Villages.Village town = com.jrpetty.mcassistant.entity.Villages.nearest(level, heart, 8);
+        if (town != null && (com.jrpetty.mcassistant.entity.TownPlain.offLevel(town.id(), foot.below())
+                || com.jrpetty.mcassistant.entity.TownPlain.offLevel(town.id(), head.below()))) return false;
         net.minecraft.world.level.block.state.BlockState st = bed.defaultBlockState()
             .setValue(net.minecraft.world.level.block.BedBlock.FACING, out);
         level.setBlock(foot, st.setValue(net.minecraft.world.level.block.BedBlock.PART,

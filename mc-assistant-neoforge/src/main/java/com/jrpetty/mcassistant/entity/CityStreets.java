@@ -69,7 +69,10 @@ public final class CityStreets {
         if (have < 0) return 0;
         int want = due(square, avenue, age);
         if (have >= want) return 0;
-        if (!above.isAir() && !(above.canBeReplaced() && above.getFluidState().isEmpty())) return 0;
+        // [square78] A wild flower on the paved square is picked for the stores (not one a player set down): each kept its tuft of turf.
+        boolean flower = square && want >= 3 && above.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS) && !PlayerBlocks.placed(level, top.above());
+        if (!flower && !above.isAir() && !(above.canBeReplaced() && above.getFluidState().isEmpty())) return 0;
+        if (TownPlain.offLevel(v.id(), top)) return 0;                                          // [square78] its ground made level first
         if (!TownBlocks.mayPlace(level, v, top, TownBlocks.Why.ROAD)) return 0;                // [integrity] not a building's floor
         if (bySite(v, top)) return 0;              // a building going up beside it: its builders ease the ground round it first
         // The best the stores can spare, down to the next grade up from what lies there.
@@ -92,6 +95,7 @@ public final class CityStreets {
             STOCK.merge(it, -1, Integer::sum);
         }
         if (!above.isAir()) level.removeBlock(top.above(), false);       // the grass and flowers in the way
+        if (flower) TownWork.give(level, v, new ItemStack(above.getBlock()));   // [square78]
         Item up = have >= 2 ? PAID[have] : null;
         level.setBlockAndUpdate(top, SURFACE[lay].defaultBlockState());
         if (up != null) TownWork.give(level, v, new ItemStack(up));        // what came up, back into the stores

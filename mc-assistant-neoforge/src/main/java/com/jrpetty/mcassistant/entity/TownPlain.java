@@ -3,6 +3,7 @@ package com.jrpetty.mcassistant.entity;
 import com.jrpetty.mcassistant.McAssistantMod;
 import com.jrpetty.mcassistant.VillageSpawner;
 import com.jrpetty.mcassistant.village.FoundingPlan;
+import com.jrpetty.mcassistant.village.TownPlan;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -105,6 +106,8 @@ public final class TownPlain extends SavedData {
         BitSet done = new BitSet(), slope = new BitSet();
         int camp;
         boolean board, finished;
+        /** [square78] Done once, and taken up again to put columns of the square right (recheck): it ends without a word. */
+        boolean mending;
         /** A standing town's camp, packed up till its ground is level (FoundingCamp), or null. */
         @Nullable CompoundTag struck;
         long spoil;
@@ -185,6 +188,7 @@ public final class TownPlain extends SavedData {
             if (struck != null) t.put("Struck", struck);
             t.putBoolean("Board", board);
             t.putBoolean("Finished", finished);
+            t.putBoolean("Mending", mending);
             t.putLong("Spoil", spoil);
             t.putInt("Turf", turf);
             CompoundTag tk = new CompoundTag();
@@ -209,6 +213,7 @@ public final class TownPlain extends SavedData {
             if (t.contains("Struck")) p.struck = t.getCompound("Struck");
             p.board = t.getBoolean("Board");
             p.finished = t.getBoolean("Finished");
+            p.mending = t.getBoolean("Mending");
             p.spoil = t.getLong("Spoil");
             p.turf = t.getInt("Turf");
             CompoundTag tk = t.getCompound("Turfs");
@@ -463,6 +468,10 @@ public final class TownPlain extends SavedData {
             boolean instant = TownJobs.instantNow();
             if (!instant && server.getTickCount() % SWING != 0) return;
             for (Plan p : t.plans.values()) {
+                if (p.want.length > 0 && Math.floorMod(server.getTickCount() / SWING + p.village.hashCode(), RECHECK / SWING) == 0) {   // [square78]
+                    ServerLevel at = server.getLevel(p.dim);
+                    if (at != null && at.isLoaded(new BlockPos(p.hx, p.level, p.hz)) && recheck(at, p) > 0) t.setDirty();
+                }
                 if (p.finished || p.want.length == 0) continue;
                 ServerLevel level = server.getLevel(p.dim);
                 if (level == null || !level.isLoaded(new BlockPos(p.hx, p.level, p.hz))) continue;
@@ -501,6 +510,72 @@ public final class TownPlain extends SavedData {
     }
 
     private record Op(char kind, BlockPos pos) {}
+
+    /**
+     * [square78] Is this the top of a column of the plain not at its height (still to be cut or filled)? Nothing is laid on it
+     * till it is: the streets' hands paved the square ahead of the levelling, wherever the ground happened to lie, and a
+     * paved column was then somebody's work and left as it was. A town's square of day fifty-one was cobbled round a dozen
+     * pits, each neatly paved at the bottom.
+     */
+    public static boolean offLevel(@Nullable UUID village, BlockPos top) {
+        Plan p = plan(village);
+        if (p == null || p.want.length == 0) return false;
+        int i = p.index(top.getX(), top.getZ());
+        return i >= 0 && p.want[i] != NONE && top.getY() != p.target(i);
+    }
+
+    /** [square78] How often a town's square is looked over for columns off the level (ticks). */
+    static final int RECHECK = 2400;
+
+    /**
+     * [square78] The square looked over: a column of it off the plain's level that a hand could put right (paved in a dip,
+     * dug since, or held once for a bed or a chest since carried off) is the crew's again. Columns looked over: the square's
+     * own, inside its wall. A tree on the square's greens is left be. How many were put back on the crew's list.
+     */
+    static int recheck(ServerLevel level, Plan p) {
+        int again = 0;
+        for (int dx = -TownPlan.PLAZA + 1; dx < TownPlan.PLAZA; dx++) {
+            for (int dz = -TownPlan.PLAZA + 1; dz < TownPlan.PLAZA; dz++) {
+                int i = p.index(p.hx + dx, p.hz + dz);
+                if (i < 0 || p.want[i] == NONE || !p.done.get(i)) continue;
+                if (level.getChunkSource().getChunkNow(p.x(i) >> 4, p.z(i) >> 4) == null) continue;
+                if (top(level, p, i) == p.target(i)) continue;
+                Op op = opFor(level, p, i);
+                if (op == DONE || op == HELD || op == WAIT || op.kind() == 'F') continue;
+                p.done.clear(i);
+                again++;
+            }
+        }
+        if (again == 0) return 0;
+        if (p.finished) { p.finished = false; p.mending = true; }
+        p.retried = true;                                                     // what is held was looked at just now
+        p.index();
+        LOG.info("[MCA-PLAIN] {}: {} columns of the square off its level, to be put right", Villages.name(p.village), again);
+        return again;
+    }
+
+    /** [square78] Tests: the square looked over now. */
+    public static int recheckForTests(ServerLevel level, UUID village) {
+        Plan p = plan(village);
+        return p == null ? -1 : recheck(level, p);
+    }
+
+    /** [square78] A column's top: its ground (Terraform.groundY), and the town's own paving on it. */
+    private static int top(ServerLevel level, Plan p, int i) {
+        int g = Terraform.groundY(level, p.x(i), p.z(i));
+        if (g == Integer.MIN_VALUE) return g;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int k = 0; k < 8 && ours(level, p, i, m.set(p.x(i), g + 1, p.z(i)), level.getBlockState(m)); k++) g++;
+        return g;
+    }
+
+    /** [square78] Is this the town's own paving on a cell of its square or streets (nobody's floor, nor a player's block)? */
+    private static boolean ours(ServerLevel level, Plan p, int i, BlockPos pos, BlockState s) {
+        if (s.isAir() || !SiteWork.townPaving(level, pos, s)) return false;
+        if (!TownPlan.isSquare(p.dx(i), p.dz(i)) && !TownPlan.isStreet(p.dx(i), p.dz(i))) return false;
+        Villages.Village v = Villages.get(p.village);
+        return v != null && TownBlocks.buildingAt(level, v, pos) == null && TownBlocks.buildingAt(level, v, pos.above()) == null;
+    }
 
     private static final Op DONE = new Op('.', BlockPos.ZERO), HELD = new Op('h', BlockPos.ZERO), WAIT = new Op('w', BlockPos.ZERO);
 
@@ -654,7 +729,7 @@ public final class TownPlain extends SavedData {
         int x = p.x(i), z = p.z(i), t = p.target(i);
         net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
         if (chunk == null) return WAIT;
-        int g = Terraform.groundY(level, x, z);
+        int g = top(level, p, i);                                             // [square78] the town's paving on it too
         if (g == Integer.MIN_VALUE || Math.abs(g - t) > 40) return HELD;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         BlockState at = level.getBlockState(m.set(x, g, z));
@@ -672,6 +747,8 @@ public final class TownPlain extends SavedData {
             if (y > g && GroundCrew.tree(level, m, s)) continue;
             // A torch stuck in the ground (the camp's, the town's night lights): picked up into the stores, set again after.
             if (y > g && (s.is(Blocks.TORCH) || s.is(Blocks.SOUL_TORCH))) return new Op('T', m.immutable());
+            // [square78] The town's own paving on its square and streets, no building's floor: taken up and laid again on the level.
+            if (y <= g && ours(level, p, i, m, s)) continue;
             if (PlayerBlocks.placed(level, m) || !Terraform.natural(s) && Terraform.madeBy(chunk, m.immutable(), s) != FoundingPlan.MADE_WORLD) {
                 if (p.heldSet.cardinality() < 3) LOG.info("[MCA-PLAIN] {}: {},{},{} left for somebody's: {}", Villages.name(p.village), x, y, z,
                     net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath());
@@ -694,6 +771,7 @@ public final class TownPlain extends SavedData {
             }
         }
         BlockPos top = new BlockPos(x, g, z), over = top.above();
+        if (g < t && !Terraform.natural(at)) return new Op('D', top);         // [square78] the paving up first, back into the stores
         BlockState on = level.getBlockState(over);
         boolean plant = !on.isAir() && on.getFluidState().isEmpty() && Terraform.growth(on) && !on.is(BlockTags.LOGS) && !on.is(BlockTags.LEAVES);
         if (g > t) {
@@ -927,6 +1005,11 @@ public final class TownPlain extends SavedData {
             if (in == 0) break;
         }
         p.spoil = 0;                                                          // past the stores' room: spread over the land
+        if (p.mending) {                                                      // [square78] a few columns put right: nothing to announce
+            p.mending = false;
+            LOG.info("[MCA-PLAIN] {}: the square put right", Villages.name(p.village));
+            return;
+        }
         long day = level.getDayTime() / 24000L;
         Villages.tell(v.id(), day, "the ground of " + Villages.name(v.id()) + " was levelled by hand, " + (2 * p.radius + 1)
             + " blocks across: " + p.cut + " blocks cut and " + p.laid + " laid" + (p.borrowed > 0 ? ", " + p.borrowed + " dug from a borrow pit" : ""));

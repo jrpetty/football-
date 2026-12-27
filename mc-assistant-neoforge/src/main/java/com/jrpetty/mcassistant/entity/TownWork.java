@@ -76,6 +76,11 @@ public final class TownWork {
         CityCrossings.work(level, v, now);                                     // [fixes14] its streets carried over the water
     }
 
+    /** Tests: one round of the streets now. */
+    public static void pavingForTests(ServerLevel level, Villages.Village v) {
+        streets(level, v, level.getGameTime());
+    }
+
     private static void streets(ServerLevel level, Villages.Village v, long now) {
         UUID id = v.id();
         PAVED.put(id, now);
@@ -108,7 +113,7 @@ public final class TownWork {
             List<int[]> out = new ArrayList<>();
             for (int x = -r; x <= r; x++) {
                 for (int z = -r; z <= r; z++) {
-                    boolean square = TownPlan.isSquare(x, z) && Math.max(Math.abs(x), Math.abs(z)) > 4;  // not the camp
+                    boolean square = TownPlan.isSquare(x, z);                          // [square78] its middle too, once the camp is up (work)
                     if (square || TownPlan.isStreet(x, z)) out.add(new int[]{ x, z });
                 }
             }
@@ -132,6 +137,9 @@ public final class TownWork {
         if (Math.abs(top.getY() + 1 - v.centre().getY()) > 10 && !CityPlan.net(level, v).has(dx, dz)) return 0;
         boolean square = TownPlan.isSquare(dx, dz);
         if (square && CityGreen.bed(dx, dz)) return 0;                     // [city9] the square's greens are turf, not paving
+        // [square78] The camp's own ground, round the heart, is left as it is in the Wood Age; paved with the rest from the Stone Age
+        // (it was left bare for good, a ring of worn earth in the middle of the paving).
+        if (square && age == Villages.Age.WOOD && Math.max(Math.abs(dx), Math.abs(dz)) <= 4) return 0;
         boolean avenue = !square && (Math.abs(dx) <= TownPlan.AVENUE || Math.abs(dz) <= TownPlan.AVENUE
             || ring(dx, dz));
         // [city9] A side street is laid as the town comes to it: within a block of a building standing or going up (CityPlan),

@@ -295,7 +295,9 @@ public final class Settlers {
      */
     static boolean layBed(ServerLevel level, BlockPos heart, Block bed) {
         if (VillageSpawner.campBed(level, heart, bed)) return true;
-        return layNear(level, heart, bed, 3, VillageSpawner.CAMP_REACH - 1) != null;   // the camp's ground: clear of the lots and streets
+        // The camp's ground: clear of the lots and streets, and [square78] in a town that levels its ground, only what is level.
+        Villages.Village v = Villages.nearest(level, heart, 8);
+        return layNear(level, heart, bed, 3, VillageSpawner.CAMP_REACH - 1, v != null && TownPlain.has(v.id())) != null;
     }
 
     /**
@@ -304,7 +306,15 @@ public final class Settlers {
      */
     @Nullable
     static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to) {
+        BlockPos at = layNear(level, centre, bed, from, to, true);             // [square78] level ground first
+        return at != null ? at : layNear(level, centre, bed, from, to, false);
+    }
+
+    /** The same; {@code ready}: only on ground the town has not still to level (a bed there ends in a pit its own shape). */
+    @Nullable
+    private static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to, boolean ready) {
         BlockPos heart = centre;
+        Villages.Village town = ready ? Villages.nearest(level, centre, 160) : null;
         for (int r = from; r <= to; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
@@ -316,6 +326,7 @@ public final class Settlers {
                     BlockPos headGround = ground(level, head.getX(), head.getZ());
                     if (headGround == null || headGround.getY() != foot.getY()) continue;
                     if (!level.getBlockState(foot.above()).isAir() || !level.getBlockState(head.above()).isAir()) continue;
+                    if (town != null && (TownPlain.offLevel(town.id(), foot.below()) || TownPlain.offLevel(town.id(), head.below()))) continue;
                     net.minecraft.world.level.block.state.BlockState st = bed.defaultBlockState()
                         .setValue(net.minecraft.world.level.block.BedBlock.FACING, out);
                     level.setBlock(foot, st.setValue(net.minecraft.world.level.block.BedBlock.PART,
@@ -443,7 +454,7 @@ public final class Settlers {
      */
     @Nullable
     static BlockPos layBedding(ServerLevel level, Villages.Village v, Block bed, java.util.List<VillageFolkEntity> party) {
-        if (!Square.housed(v.id())) return layBed(level, v.centre(), bed) ? v.centre() : null;
+        if (!Square.housed(v.id()) && layBed(level, v.centre(), bed)) return v.centre();   // [square78] no level ground left there: a tent
         BlockPos edge = tentGround(level, v, party);
         BlockPos at = edge == null ? null : layNear(level, edge, bed, 1, 7);
         if (at != null) tent(v.id(), at);
