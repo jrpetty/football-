@@ -329,7 +329,7 @@ public final class TaxBook {
             }
             FolkTalk.speak(collector, FolkTalk.pick(level.getRandom(), "Tax day! Have your coin ready, everybody.",
                 "It's tax day — I'll be round. Don't make me chase you.", "Collector for the town, coming round!"));
-            collectFrom(level, v, null, collector, guarded);                // its own first, into the bag before anybody else's
+            collectFrom(level, v, null, collector, true);                   // its own first, into the bag before anybody else's
             collector.persona().remember(day, "I went round for the taxes on day " + day, 2);
         }
         tag.put("round", round);
@@ -338,7 +338,9 @@ public final class TaxBook {
 
     /**
      * Who goes round: a shopkeeper, a storekeeper or the banker, the steadiest of them; else the hardest-working grown
-     * hand; and in a town where every such hand is one of the angry, one of the watch is sent.
+     * hand; and in a town where every such hand is one of the angry, one of the watch is sent. [fix78] Sent, whatever it
+     * thinks of the taxes itself (the calmest of them first): with the watch angry too, no collector was chosen, so nobody
+     * went round, nobody was chased off, and the watch was never sent along the next week.
      */
     @Nullable
     static VillageFolkEntity collector(UUID village, List<VillageFolkEntity> folk) {
@@ -353,8 +355,9 @@ public final class TaxBook {
         UUID elder = Villages.elder(village);
         for (VillageFolkEntity f : folk) {
             if (f.isHired() || f.getUUID().equals(elder) || (f.stationTask() == AssistantEntity.StationTask.GUARD) != watch) continue;
-            if (TaxUnrest.aggrieved(village, f)) continue;                    // not one of the angry
-            int s = f.veteranLevel();
+            boolean angry = TaxUnrest.aggrieved(village, f);
+            if (angry && !watch) continue;                                    // not one of the angry
+            int s = f.veteranLevel() - (angry ? 100 + TaxUnrest.grievance(village, f) : 0);
             switch (f.stationTask()) {
                 case BANK -> s += 40;
                 case STORE, SHOP -> s += 30;
