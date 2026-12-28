@@ -37,8 +37,8 @@ const FIX_POL_CAPT = { ...FIX_POL, skip: set('settings', 'saved', 'hist', 'time'
 const LOCAL_CAPT = set('settings', 'time', 'raid')
 
 // Host events that guests hear too (their listeners only draw and toast).
-const FORWARD = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'raidResolved', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'signalPhase', 'raidStart', 'medal', 'stride', 'dayMade')
-const GUEST_EV = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'medal', 'stride', 'dayMade')
+const FORWARD = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'raidResolved', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'signalPhase', 'raidStart', 'medal', 'stride', 'dayMade', 'mended')
+const GUEST_EV = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'medal', 'stride', 'dayMade', 'mended')
 
 const DELTA_EVERY = 0.35
 const now = () => performance.now() / 1000

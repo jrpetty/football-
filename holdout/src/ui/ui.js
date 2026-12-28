@@ -120,7 +120,11 @@ export class UI {
     this.tierSeen = campTier()
     on('milestone', () => {
       const t = campTier()
-      if (t > this.tierSeen) tierBanner(this, t)
+      if (t > this.tierSeen) {
+        tierBanner(this, t)
+        // out of the way: the camp is celebrating
+        setTimeout(() => this.closePanel(), 60)
+      }
       this.tierSeen = t
     })
   }

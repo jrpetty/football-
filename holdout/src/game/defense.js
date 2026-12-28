@@ -69,32 +69,36 @@ export function mendTarget(st) {
   }
   return best
 }
+// their timers stay out of the save (and off the wire)
+const menders = new WeakMap()
 export function tickMender(st, dt, pinfo) {
   st.active = false
   if (!working(st, pinfo)) return
   const d = defOf(st)
-  if (st.mendT == null || (st.mendT -= dt) <= 0) {
-    st.mendT = 1
-    st.mendAt = mendTarget(st)
+  let m = menders.get(st)
+  if (!m) menders.set(st, (m = { t: 0, at: -1, owed: 0 }))
+  if ((m.t -= dt) <= 0) {
+    m.t = 1
+    m.at = mendTarget(st)
   }
-  const i = st.mendAt ?? -1
+  const i = m.at
   if (i < 0) return
   const k = ['plates', 'metal', 'wood'].find((x) => canLoad(st, x))
   if (!k) return void (st.stalled = 'Nothing to mend with')
   const mx = fenceMax()
   const was = S.fence.hp[i] ?? mx
-  if (S.raid && was <= 0) return void (st.mendT = 0)
+  if (S.raid && was <= 0) return void (m.t = 0)
   st.active = true
-  st.mendOwed = (st.mendOwed || 0) - dt * d.rate[st.level - 1] * (magOf(st, k) >= 1 ? BELT_FED : 1)
+  m.owed = m.owed - dt * d.rate[st.level - 1] * (magOf(st, k) >= 1 ? BELT_FED : 1)
   // a unit is hung each time the last one is used up
-  if (st.mendOwed > 0) return
+  if (m.owed > 0) return
   if (!spend(st, k)) return
-  st.mendOwed += MEND[k]
+  m.owed += MEND[k]
   const now = (S.fence.hp[i] = Math.min(mx, was + MEND[k]))
   st.mended = (st.mended || 0) + (now - was)
   bus.emit('mended', st, i, k)
   if ((was <= 0) !== (now <= 0) || was < mx * 0.5 !== now < mx * 0.5) bus.emit('fence')
-  if (now >= mx - 0.5) st.mendT = 0
+  if (now >= mx - 0.5) m.t = 0
 }
 
 // ---------------------------------------------------------------- a horde settled on paper

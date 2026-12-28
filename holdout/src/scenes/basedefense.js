@@ -133,11 +133,11 @@ export const DefenseMixin = {
     this.spent(t, k, 1)
     t.cool = (D.rate[L] * R.every) / (how === 'belt' ? BELT_FED : 1)
     const from = this.muzzleAt(t)
-    this.fx.muzzle(from)
-    if (this.nearCamera(from)) this.sound(R.sound, from, { throttle: 70, loud: 0.7 })
+    this.gunFx(t, k)
     const dmg = D.dmg[L] * R.dmg
     if (!R.hits) {
       this.fx.tracer(from, near.z.chestPos(1.1), R.color)
+      this.defSend(t, k, near.z.pos)
       if (chance(0.78)) this.defHit(t, near.z, dmg * rand(0.85, 1.15))
       return
     }
@@ -150,6 +150,7 @@ export const DefenseMixin = {
       if (Math.hypot(dx, dz) > D.range[L] + R.range || Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - t.view.rotY - t.aim), Math.cos(Math.atan2(dx, dz) - t.view.rotY - t.aim))) > 0.3) continue
       left--
       this.fx.tracer(from, z.chestPos(1.1), R.color)
+      this.defSend(t, k, z.pos)
       this.defHit(t, z, dmg * rand(0.7, 1.2), { knock: 0.15 })
     }
   },
@@ -185,15 +186,8 @@ export const DefenseMixin = {
     // lead whoever is still walking
     const lead = best.path ? best.speed * T * 0.7 : 0
     const to = new THREE.Vector3(best.pos.x + Math.sin(best.heading || 0) * lead + rand(-0.35, 0.35), 0.15, best.pos.z + Math.cos(best.heading || 0) * lead + rand(-0.35, 0.35))
-    this.sound('slam', from, { throttle: 60, loud: 0.8, pitch: 1.2 })
-    this.sound('swing', from, { throttle: 60 })
-    this.throwShot('scrap', from, to, T, 5.5, () => {
-      this.fx.burst(to, '#8a6a4e', 14, 4.5, 1.1, 3.6, 1.1)
-      this.fx.dust(to, 7)
-      this.fx.sparks(new THREE.Vector3(to.x, 0.4, to.z), 9)
-      this.sound('slam', to, { throttle: 40, loud: 1.2, pitch: 0.75 })
-      this.sound('clank', to, { throttle: 40, pitch: 0.8 })
-      if (this.nearCamera(to)) view.rig.shake = Math.max(view.rig.shake || 0, 0.16)
+    this.defSend(t, 'scrap', to)
+    this.flingScrap(t, to, T, () => {
       for (const z of S.raid ? this.zombies : this.wanderers || []) {
         const d = Math.hypot(z.pos.x - to.x, z.pos.z - to.z)
         if (!z.dead && d < D.blast[L] + 0.3) this.defHit(t, z, D.dmg[L] * (1 - (0.45 * d) / D.blast[L]) * rand(0.9, 1.1), { knock: 0.5 })
@@ -218,15 +212,14 @@ export const DefenseMixin = {
       t.lit += defOf(st).use / defOf(st).burn
     }
     t.on = true
+    if ((t.told = (t.told || 0) - dt) <= 0) {
+      t.told = 0.2
+      this.defSend(t, 'fuel', near.z.pos)
+    }
     const from = this.muzzleAt(t)
     const a = t.view.pivots.head.rotation.y + t.view.rotY
     _d.set(Math.sin(a), 0.02, Math.cos(a))
-    this.fx.flameJet(from, _d, D.range[L], dt)
-    if ((t.hiss -= dt) <= 0) {
-      t.hiss = 0.22
-      this.sound('flame', from, { throttle: 80, pitch: rand(0.92, 1.08) })
-      this.fx.flash(from.clone().addScaledVector(_d, 2.4), '#ff8a30', 12, 0.24, 11)
-    }
+    this.jetFx(t, from, D.range[L], dt)
     if ((t.bite = (t.bite || 0) - dt) > 0) return
     t.bite = 0.25
     for (const z of targets) {
@@ -238,6 +231,65 @@ export const DefenseMixin = {
       z.litBy = t
       z.ignite(2.5)
       this.defHit(t, z, D.dmg[L] * 0.25 * t.fed)
+    }
+  },
+
+  // ---- how each one looks, here and in a friend's game
+  gunFx(t, k) {
+    const from = this.muzzleAt(t)
+    this.fx.muzzle(from)
+    if (this.nearCamera(from)) this.sound(ROUNDS[k].sound, from, { throttle: 70, loud: 0.7 })
+    return from
+  },
+  flingScrap(t, to, T, land) {
+    const from = new THREE.Vector3(t.view.cx, 2.7, t.view.cz)
+    this.sound('slam', from, { throttle: 60, loud: 0.8, pitch: 1.2 })
+    this.sound('swing', from, { throttle: 60 })
+    this.throwShot('scrap', from, to, T, 5.5, () => {
+      this.fx.burst(to, '#8a6a4e', 14, 4.5, 1.1, 3.6, 1.1)
+      this.fx.dust(to, 7)
+      this.fx.sparks(new THREE.Vector3(to.x, 0.4, to.z), 9)
+      this.sound('slam', to, { throttle: 40, loud: 1.2, pitch: 0.75 })
+      this.sound('clank', to, { throttle: 40, pitch: 0.8 })
+      if (this.nearCamera(to)) view.rig.shake = Math.max(view.rig.shake || 0, 0.16)
+      land?.()
+    })
+  },
+  jetFx(t, from, range, dt) {
+    const a = t.view.pivots.head.rotation.y + t.view.rotY
+    _d.set(Math.sin(a), 0.02, Math.cos(a))
+    this.fx.flameJet(from, _d, range, dt)
+    if ((t.hiss -= dt) <= 0) {
+      t.hiss = 0.22
+      this.sound('flame', from, { throttle: 80, pitch: rand(0.92, 1.08) })
+      this.fx.flash(from.clone().addScaledVector(_d, 2.4), '#ff8a30', 12, 0.24, 11)
+    }
+  },
+  // Noted for the next frame that goes to the friends watching (raidnet.js).
+  defSend(t, k, at) {
+    const net = this.game.net
+    if (!S.raid || !net || (!net.captain && !net.peers?.size)) return
+    ;(this.defOut ??= []).push([t.st.id, k, Math.round(at.x * 10) / 10, Math.round(at.z * 10) / 10])
+  },
+  mirrorDefenses(list) {
+    if (!Array.isArray(list) || !list.length) return
+    const views = new Map(this.defViews().map((t) => [t.st.id, t]))
+    for (const [id, k, x, z] of list) {
+      const t = views.get(id)
+      if (!t || !Number.isFinite(x) || !Number.isFinite(z)) continue
+      this.aimAt(t, x, z)
+      if (k === 'fuel') t.jet = 0.45
+      else if (k === 'scrap') {
+        t.arm = 0
+        this.flingScrap(t, new THREE.Vector3(x, 0.15, z), 0.9 + Math.hypot(x - t.view.cx, z - t.view.cz) * 0.035)
+      } else if (ROUNDS[k]) this.fx.tracer(this.gunFx(t, k), _v.set(x, 1.1, z).clone(), ROUNDS[k].color)
+    }
+  },
+  mirrorFlames(dt) {
+    for (const t of this.defViews()) {
+      if (!(t.jet > 0)) continue
+      t.jet -= dt
+      this.jetFx(t, this.muzzleAt(t), STATIONS.flamer.range[t.st.level - 1], dt)
     }
   },
 

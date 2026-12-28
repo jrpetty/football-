@@ -54,7 +54,10 @@ export function tally(st, out) {
 
 // ---- stride
 export const inStride = (st) => !!st.strideOn
-// dt in seconds of camp time. Called once a tick, after the station worked.
+const STEP = 0.02
+const part = new WeakMap()
+// Kept in steps, so a camp shared with friends isn't sending every station
+// again several times a second. dt in seconds of camp time. Called once a tick, after the station worked.
 export function tickStride(st, dt) {
   // resting because there is enough of everything is not a hold-up
   if (!st.active && st.stalled && /^(At target|Everything at target|Stopped|Paused)/.test(st.stalled)) return
@@ -62,7 +65,12 @@ export function tickStride(st, dt) {
   const s = st.stride || 0
   // a stop costs three times what the same minutes of work earn, so waiting
   // a moment for a belt is forgiven and a real hold-up is not
-  st.stride = Math.max(0, Math.min(1, s + ((ok ? 1 : -3) * dt) / (SEC_PER_DAY * STRIDE_DAYS)))
+  if ((ok && s >= 1) || (!ok && s <= 0)) return void part.delete(st)
+  const p = (part.get(st) || 0) + ((ok ? 1 : -3) * dt) / (SEC_PER_DAY * STRIDE_DAYS)
+  const n = Math.trunc(p / STEP + (p < 0 ? -1e-9 : 1e-9))
+  part.set(st, p - n * STEP)
+  if (!n) return
+  st.stride = Math.max(0, Math.min(1, Math.round((s + n * STEP) * 1000) / 1000))
   if (!st.strideOn && st.stride >= 1) {
     st.strideOn = true
     bus.emit('stride', st)

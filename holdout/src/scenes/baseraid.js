@@ -378,6 +378,20 @@ export const RaidMixin = {
         }
       }
     }
+    // a quiet stretch with some still out there: whoever is free goes along
+    // the wall to where they are
+    if (this.quietT > 12 && this.rallyT === 2) {
+      const left = this.zombies.filter((z) => !z.dead)
+      const free = this.squad.filter((a) => !a.downed && !a.tower && !a.order && !a.path && a !== this.selectedDef)
+      const b = bounds()
+      const range = (a) => (a.st?.range || 1)
+      for (const z of left.slice(0, 3)) {
+        const x = clamp(z.pos.x, b.x0 + 1.6, b.x1 - 0.6)
+        const zz = clamp(z.pos.z, b.z0 + 1.6, b.z1 - 0.6)
+        free.sort((p, q) => (range(q) > 3) - (range(p) > 3) || p.dist(z) - q.dist(z))
+        for (const a of free.splice(0, 3)) if (Math.hypot(a.pos.x - x, a.pos.z - zz) > 3) a.command({ type: 'move', x: x + rand(-1, 1), z: zz + rand(-1, 1) })
+      }
+    }
     if (R.spawned < R.count) return
     const sig = `${R.killed}|${this.zombies.filter((z) => z.dead).length}|${this.squad.filter((a) => a.downed).length}|${S.fence.hp.filter((h) => h <= 0).length}`
     if (sig !== this.quietSig) {

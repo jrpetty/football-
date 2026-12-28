@@ -29,9 +29,12 @@ export const RaidNetMixin = {
       return [a.nid, a.type, r1(a.pos.x), r1(a.pos.z), r2(a.heading), r2(Math.max(0, a.hp / a.maxHp)), a.dead ? 1 : 0, moving ? 1 : 0, a.swing > 0.05 || (a.state === 'fence' && !moving) ? 1 : 0]
     })
     const s = (this.squad || []).map((a) => [a.data.id, r1(a.pos.x), r1(a.pos.z), r2(a.heading), a.lastMode || 'idle', r2(Math.max(0, a.hp / a.maxHp)), a.downed ? 1 : 0, a.shots || 0, a.tower ? 1 : 0, r1(a.pos.y || 0)])
+    // what the machines on the wall did since the last frame
+    const d = this.defOut?.splice(0, 40) || []
+    if (this.defOut) this.defOut.length = 0
     // a captain sends through the host, which passes it on to everyone
-    if (net.captain) net.c.send({ t: 'rz', z, s, k: S.raid.killed }, net.hostPeer)
-    else net.c.send({ t: 'rz', z, s, k: S.raid.killed })
+    if (net.captain) net.c.send({ t: 'rz', z, s, d, k: S.raid.killed }, net.hostPeer)
+    else net.c.send({ t: 'rz', z, s, d, k: S.raid.killed })
   },
   // A guest's order for a defender they lead.
   raidCommand(pid, m) {
@@ -78,6 +81,7 @@ export const RaidNetMixin = {
       }
     }
     for (const [id, p] of M.z) if (!seen.has(id)) (p.remove(), M.z.delete(id))
+    this.mirrorDefenses(m.d)
     const want = new Set()
     for (const [sid, x, z, hd, mode, hp, down, shots, tower, y] of m.s || []) {
       want.add(sid)
@@ -138,6 +142,7 @@ export const RaidNetMixin = {
     if (!S.raid) return this.stopMirror()
     const M = this.mirror
     const k = 1 - Math.exp(-dt * 9)
+    this.mirrorFlames(dt)
     for (const p of M.z.values()) {
       const t = p.tgt
       if (!t) continue
