@@ -921,12 +921,21 @@ public class EmeraldGameTests {
                 "the Trading Post page has the offer as it stands now");
             String after = EmeraldTrader.askForTests(f, you, "Who sells mending?");
             end.that(after.contains("librarian sells Mending (a book) for 12 emeralds and a book"), "asked who sells Mending, it says: " + after);
-            // The smith lays it on the town's best tool (its own round may have got there first).
+            // The smith lays it on the town's best tool (its own round may have got there first): on the shelf, or, now that a
+            // new town's miner has the best pick out of the stores the first morning, in the miner's pack as it stands by the bench.
+            java.util.function.Predicate<ItemStack> mended = s -> s.is(Items.DIAMOND_PICKAXE)
+                && EnchantmentHelper.getItemEnchantmentLevel(mending(level), s) > 0;
+            String whose = "the stores";
+            for (VillageFolkEntity o : t.folk()) {
+                if (o == smith || CaveDwellerGameTests.has(o, s -> s.is(Items.DIAMOND_PICKAXE)) == 0) continue;
+                o.moveTo(smith.getX() + 1.0, smith.getY(), smith.getZ(), 0.0F, 0.0F);
+                whose = o.displayNameCap() + " (" + o.stationTask() + ")";
+            }
             String laid = EmeraldTrader.layBookForTests(level, t.v(), smith);
             fresh(t);
-            int picks = Market.stock(level, t.id(), s -> s.is(Items.DIAMOND_PICKAXE)
-                && EnchantmentHelper.getItemEnchantmentLevel(mending(level), s) > 0);
-            Kit.log("ep08 laid: " + laid + "; mended picks " + picks);
+            int picks = Market.stock(level, t.id(), mended);
+            for (VillageFolkEntity o : t.folk()) picks += CaveDwellerGameTests.has(o, mended);
+            Kit.log("ep08 laid: " + laid + "; mended picks " + picks + "; the diamond pickaxe with " + whose);
             end.that(picks == 1, "the diamond pickaxe has Mending on it: " + laid);
             end.that(Market.stock(level, t.id(), s -> s.is(Items.ENCHANTED_BOOK)) == 0, "and the book is used up");
             done(helper, end);
