@@ -345,8 +345,8 @@ public final class MineWorks {
     /**
      * [0.380.0] A shaft that has not gone down a step in a day's work at it, and no level open yet, is left, and a new mine
      * opened on other ground (MineSites). By the work put in and not by the days gone by: a town whose one miner was at the
-     * quarry had its mine moved twice in five days, further out each time, and nobody had yet set foot in it. A town's shaft stood seven steps down beside a lake from its first day to its
-     * fifty-first, forty-five miners finding "nothing free to cut", and with no stone and no iron the whole town stood with it.
+     * quarry had its mine moved twice in five days, further out each time, and nobody had yet set foot in it. A town's shaft
+     * stood seven steps down beside a lake from its first day to its fifty-first, forty-five miners finding "nothing free to cut", and with no stone and no iron the whole town stood with it.
      */
     private static void stalled(ServerLevel level, Villages.Village v, Works w) {
         List<Lvl> plan = plan(level, w);
