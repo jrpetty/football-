@@ -532,13 +532,14 @@ public class TownWaysGameTests {
         Town mother = town(helper, level, 1504000, 3, Homeland.Land.COAST);
         TownWays.heartForTests(mother.id(), Values.Value.FOOD, Values.Value.FOOD);
         // Stocked like a town that can spare a party (as t16): timber, stone and bread put by, no storehouse units loose.
+        // [fix78] Bread for the ten a colony goes out with ([grow54]; it was eight), ten apiece: the founding chest brings none now.
         Container motherChest = (Container) level.getBlockEntity(mother.heart());
         helper.assertTrue(motherChest != null, "the mother's stores at its heart");
         for (int i = 0; i < motherChest.getContainerSize(); i++) {
             if (motherChest.getItem(i).is(McAssistantMod.STOREHOUSE_ITEM.get())) motherChest.setItem(i, ItemStack.EMPTY);
         }
         for (ItemStack st : List.of(new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.COBBLESTONE, 64),
-                new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.BREAD, 64))) put(motherChest, st);
+                new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.BREAD, 64), new ItemStack(Items.BREAD, 64))) put(motherChest, st);
         helper.runAtTickTime(10, () -> {
             Villages.Village mv = village(helper, mother.id());
             trades(mother, StationTask.FISH, StationTask.HAUL);
