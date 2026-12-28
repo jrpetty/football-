@@ -181,15 +181,32 @@ public class MineStuckGameTests {
         BlockPos heart = Kit.surface(level, x, z), bank = Kit.surface(level, x + 60, z), plain = Kit.surface(level, x - 60, z);
         List<BlockPos> both = List.of(bank, plain);
         BlockPos dry = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, both, 200.0, 0.0);
-        for (int dz = -96; dz <= 96; dz++) for (int dx = 28; dx <= 34; dx++) {
+        for (int dz = -118; dz <= 118; dz++) for (int dx = 28; dx <= 34; dx++) {
             level.setBlock(Kit.surface(level, x + dx, z + dz).below(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
         }
         BlockPos river = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, both, 200.0, 0.0);
         BlockPos rich = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, both, 400.0, 0.0);
-        Kit.log("[VT] ms04 no river " + dry + "; a river " + river + "; the far bank richer still " + rich);
+        // A far bank with room for forty of the mine's places, every one better ground than the one place on this side.
+        List<BlockPos> many = new java.util.ArrayList<>();
+        double[] sits = new double[41];
+        for (int i = 0; i < 40; i++) {
+            many.add(Kit.surface(level, x + 60 + 3 * (i % 8), z - 20 + 8 * (i / 8)));
+            sits[i] = 150.0 + i;
+        }
+        many.add(plain);
+        BlockPos crowd = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, many, sits);
+        // A bank five high right round the heart, which every way out has to climb: the river still counts.
+        for (int d = -12; d <= 12; d++) for (int h = 0; h < 5; h++) for (int[] c : new int[][]{ { d, -12 }, { d, 12 }, { -12, d }, { 12, d } }) {
+            level.setBlock(new BlockPos(x + c[0], heart.getY() + h, z + c[1]), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        }
+        BlockPos banked = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, both, 200.0, 0.0);
+        Kit.log("[VT] ms04 no river " + dry + "; a river " + river + "; the far bank richer still " + rich + "; forty places over there " + crowd
+            + "; a bank round the town " + banked);
         helper.assertTrue(bank.equals(dry), "no river: the better ground, " + dry);
         helper.assertTrue(plain.equals(river), "a river: the ground that can be walked to, " + river);
         helper.assertTrue(bank.equals(rich), "much the better ground is worth a bridge, " + rich);
+        helper.assertTrue(plain.equals(crowd), "however many places the far bank has, " + crowd);
+        helper.assertTrue(plain.equals(banked), "a bank to climb whichever way it goes is no reason to cross a river, " + banked);
         helper.succeed();
     }
 }

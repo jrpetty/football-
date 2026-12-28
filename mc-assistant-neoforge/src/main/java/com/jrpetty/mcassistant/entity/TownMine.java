@@ -34,6 +34,8 @@ import java.util.function.Predicate;
  */
 public final class TownMine {
 
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
     private TownMine() {}
 
     /** A face is one miner's plot: a square of radius eight. */
@@ -91,33 +93,101 @@ public final class TownMine {
     record Place(BlockPos top, double score) {}
 
     /**
-     * [0.380.0] What it takes off a place that nobody can walk to: the bridges and the stairs out to it are a new town's first
-     * days and its first logs. A town had its mine put across two rivers for the sake of a rocky bank, and its miners stood at
-     * the water till the third evening while four hundred and forty planks went into the bridges and not into its houses.
+     * [0.380.0] What the way out there takes off a place: each water to bridge, each block across it, and each bank to cut
+     * steps in. The bridges and the stairs out to its mine are a new town's first days and its first logs. A town had its mine
+     * put across two rivers for the sake of a rocky bank, and its miners stood at the water till the third evening while four
+     * hundred and forty planks went into the bridges and not into its houses.
      */
-    static final double CUT_OFF = 250.0;
-    /** The most places looked into for a way there. */
-    private static final int WAYS_MOST = 24;
+    static final int CROSSING = 200, ACROSS = 5, BANK = 40;
+    /** The most the way there takes off a place, and what a block of ground not loaded yet counts for. */
+    private static final int WAY_MOST = 900, UNKNOWN = 1;
 
-    /** The best of these places: the best to dig, unless there is one near as good that can be walked to as the ground lies. */
+    /** The best of these places: how well the mine would sit there, less what the way out to it wants laid and cut. */
     @Nullable
     static BlockPos pick(ServerLevel level, BlockPos heart, List<Place> places) {
-        places.sort((p, q) -> Double.compare(q.score(), p.score()));
-        BlockPos best = null;
-        double bestScore = Double.NEGATIVE_INFINITY;
-        int looked = 0;
-        for (Place p : places) {
-            if (p.score() <= bestScore || looked++ >= WAYS_MOST) break;     // (the rest are no better, however they are come by)
-            // (Some of the ground round about not loaded yet, a new town's first morning: by the water on the straight way there.)
-            Boolean walked = MineWay.walkable(level, heart, p.top());
-            boolean cut = walked == null ? MineWay.waterOnTheWay(level, heart, p.top()) > 0 : !walked;
-            double score = p.score() - (cut ? CUT_OFF : 0.0);
-            if (score > bestScore) {
-                bestScore = score;
-                best = p.top();
-            }
+        if (places.isEmpty()) return null;
+        int[] ways = ways(level, heart, places);
+        int best = 0, richest = 0;
+        for (int i = 1; i < ways.length; i++) {
+            if (places.get(i).score() - ways[i] > places.get(best).score() - ways[best]) best = i;
+            if (places.get(i).score() > places.get(richest).score()) richest = i;
         }
-        return best;
+        LOG.info("[MCA-MINESITE] {} places looked at round {}: {} (sits {}, its way {}); the best ground alone {} (sits {}, its way {})",
+            ways.length, heart.toShortString(), places.get(best).top().toShortString(), Math.round(places.get(best).score()), ways[best],
+            places.get(richest).top().toShortString(), Math.round(places.get(richest).score()), ways[richest]);
+        return places.get(best).top();
+    }
+
+    /**
+     * What the cheapest way on foot from the heart to each of these places wants laid and cut ({@link #CROSSING}), all of them in
+     * one walk out over the top of the ground: nothing where it can be walked as it lies. (Each place walked to by itself, the
+     * best two dozen, was not enough: a rocky far bank had that many places on it, and the near side was never looked at.)
+     */
+    static int[] ways(ServerLevel level, BlockPos heart, List<Place> places) {
+        int r = 24;
+        for (Place p : places) r = Math.max(r, Math.max(Math.abs(p.top().getX() - heart.getX()), Math.abs(p.top().getZ() - heart.getZ())) + 24);
+        final int side = 2 * r + 1;
+        final int far = Integer.MAX_VALUE, unread = Integer.MIN_VALUE, unloaded = Integer.MIN_VALUE + 1;
+        int[] top = new int[side * side], cost = new int[side * side];
+        boolean[] wet = new boolean[side * side];
+        java.util.Arrays.fill(top, unread);
+        java.util.Arrays.fill(cost, far);
+        it.unimi.dsi.fastutil.ints.IntArrayList[] at = new it.unimi.dsi.fastutil.ints.IntArrayList[WAY_MOST + 1];
+        int start = r * side + r;
+        cost[start] = 0;
+        read(level, heart, r, side, start, top, wet, unloaded);
+        wet[start] = false;
+        at[0] = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        at[0].add(start);
+        int[][] steps = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+        for (int c = 0; c <= WAY_MOST; c++) {
+            if (at[c] == null) continue;
+            while (!at[c].isEmpty()) {                               // (cells at the same cost are added to as it is walked)
+                int from = at[c].removeInt(at[c].size() - 1);
+                if (cost[from] != c) continue;
+                int fi = from / side, fk = from % side;
+                for (int[] s : steps) {
+                    int ni = fi + s[0], nk = fk + s[1];
+                    if (ni < 0 || nk < 0 || ni >= side || nk >= side) continue;
+                    int n = ni * side + nk;
+                    if (cost[n] <= c) continue;
+                    if (top[n] == unread) read(level, heart, r, side, n, top, wet, unloaded);
+                    int step;
+                    if (top[n] == unloaded || top[from] == unloaded) step = UNKNOWN;
+                    else if (wet[n]) step = wet[from] ? ACROSS : CROSSING;
+                    else step = wet[from] || Math.abs(top[n] - top[from]) <= 1 ? 0 : BANK;
+                    int whole = c + step;
+                    if (whole > WAY_MOST || whole >= cost[n]) continue;
+                    cost[n] = whole;
+                    if (at[whole] == null) at[whole] = new it.unimi.dsi.fastutil.ints.IntArrayList();
+                    at[whole].add(n);
+                }
+            }
+            at[c] = null;
+        }
+        int[] out = new int[places.size()];
+        for (int i = 0; i < out.length; i++) {
+            BlockPos p = places.get(i).top();
+            int least = WAY_MOST;
+            // (To within a few blocks of it: the shaft's own way in is its ramp's business, placeScore.)
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                least = Math.min(least, cost[(p.getX() - heart.getX() + dx + r) * side + p.getZ() - heart.getZ() + dz + r]);
+            }
+            out[i] = least;
+        }
+        return out;
+    }
+
+    /** One column of the ground read for {@link #ways}: the height of its top, and whether that is water (or lava). */
+    private static void read(ServerLevel level, BlockPos heart, int r, int side, int n, int[] top, boolean[] wet, int unloaded) {
+        int x = heart.getX() - r + n / side, z = heart.getZ() - r + n % side;
+        if (!level.hasChunk(x >> 4, z >> 4)) {
+            top[n] = unloaded;
+            return;
+        }
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        top[n] = y;
+        wet[n] = !level.getBlockState(new BlockPos(x, y - 1, z)).getFluidState().isEmpty();
     }
 
     /** Tests: which of these places the mine goes to, this well as each would sit there. */
