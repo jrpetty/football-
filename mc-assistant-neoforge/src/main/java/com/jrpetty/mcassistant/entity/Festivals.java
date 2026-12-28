@@ -485,8 +485,9 @@ public final class Festivals extends SavedData {
     /** Air, or what a block put there would push aside (grass, a flower, a layer of snow), and no water. */
     static boolean open(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
+        // [fix78] A look along the avenue for a spot, not a try at it: nothing booked as refused (gw01's nineteen lantern spots).
         return (s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty())
-            && TownBlocks.mayPlace(level, p, TownBlocks.Why.CIVIC);                // [integrity] never a doorway, a road or a building
+            && TownBlocks.allows(level, p, TownBlocks.Why.CIVIC);                  // [integrity] never a doorway, a road or a building
     }
 
     /**
