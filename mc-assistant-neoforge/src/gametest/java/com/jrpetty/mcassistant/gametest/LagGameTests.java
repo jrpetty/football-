@@ -47,6 +47,7 @@ public class LagGameTests {
             if (t[0] < 20) return;
             if (t[0] < 140) {
                 f.clearQueue();
+                f.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);   // it stands where it stood (one in a corner has the far wall to walk to)
                 BlockPos to = t[0] % 2 == 0 ? out : stop;        // turn about, as a long walk asks for a stop on the way and then its end
                 f.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0);
                 f.getNavigation().stop();                        // as one whose walk ends where it stands: it asks again next tick
