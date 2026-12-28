@@ -237,11 +237,12 @@ public final class Inn {
         }
     }
 
-    /** Where in the inn a bed is, in words: "the room on the left, by the wall". */
+    /** Where in the inn a bed is, in words: "upstairs, the room on the left, the bed by the wall". */
     static String where(Ledger.Building b, BlockPos head) {
         Direction right = b.facing().getClockWise();
         int across = (head.getX() - b.anchor().getX()) * right.getStepX() + (head.getZ() - b.anchor().getZ()) * right.getStepZ();
-        String room = across < 0 ? "the room on the left" : "the room on the right";
+        // [folk80] The rooms are up the stairs in the inns as drawn now: said, or a guest looks for its bed in the common room.
+        String room = (head.getY() > b.anchor().getY() + 2 ? "upstairs, " : "") + (across < 0 ? "the room on the left" : "the room on the right");
         return room + (Math.abs(across) >= 3 ? ", the bed by the wall" : ", the bed by the partition");
     }
 
