@@ -1871,6 +1871,9 @@ public class VillageFolkEntity extends AssistantEntity {
         // hurt from the wall, and no step out of it (stepped out, it was walked back into the rock, two hundred times in a soak).
         if (!level().isClientSide && source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)
                 && MineLift.state(getUUID()) == MineLift.State.RIDING) return false;
+        // [0.380.0] Nobody is crushed to death in a crowd: the game's own rule for penned beasts (six hearts gone with two dozen in
+        // one spot) reached a town's miners waiting their turn at the pithead, and its folk round the square on a fair day.
+        if (source.is(net.minecraft.world.damagesource.DamageTypes.CRAMMING)) return false;
         if (!level().isClientSide && StepOut.fromTheWall(this, source)) return false;   // [soak40] out of the wall, not buried in it
         boolean took = super.hurt(source, amount);
         if (took) Individual.wounded(this, source, amount);   // [individual] a real wound leaves a scar
@@ -1985,6 +1988,11 @@ public class VillageFolkEntity extends AssistantEntity {
             // [watch-clears] Under the bell, what took it and the raid after it, not "when the raiders came" for a fall (WatchClears.how).
             String how = passing ? (passingOf.isEmpty() ? "of old age" : passingOf) : WatchClears.how(village, cause);
             Mishap.record(village, day, level().getGameTime(), how);                    // [economy] for the books' daily line and the watch
+            // [0.380.0] And in the server's log, with what the game itself calls it: four of a town died "by misfortune" in a day,
+            // and nothing anywhere said of what, or where.
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-DEATH] {} of {}, {}, died {} ({}{}) at {}, at: {}", displayNameCap(), Villages.name(village),
+                stationTask().title, how, cause.getMsgId(), cause.getEntity() == null ? "" : " by " + cause.getEntity().getType().toShortString(),
+                blockPosition().toShortString(), brainNoteForBooks());
             WatchClears.fell(this, how, day);                                           // [watch-clears] where it fell, doing what
             if (!passing) Plaques.fell(this, how, day);                                 // [batchD] a plaque where a hero fell (Plaques)
             com.jrpetty.mcassistant.village.Ledger.buried(village, new com.jrpetty.mcassistant.village.Ledger.Grave(

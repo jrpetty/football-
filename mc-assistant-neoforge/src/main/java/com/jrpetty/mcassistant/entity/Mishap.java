@@ -40,6 +40,14 @@ public final class Mishap {
         if (cause.is(DamageTypeTags.IS_FREEZING)) return "of the cold";
         if (cause.is(DamageTypes.CACTUS) || cause.is(DamageTypes.SWEET_BERRY_BUSH)) return "among the thorns";
         if (cause.is(DamageTypes.FELL_OUT_OF_WORLD)) return "out of the world";
+        if (cause.is(DamageTypeTags.IS_LIGHTNING)) return "struck by lightning";       // [0.380.0] no more nameless ones
+        if (cause.is(DamageTypes.CRAMMING)) return "in a crush";
+        if (cause.is(DamageTypes.FALLING_BLOCK) || cause.is(DamageTypes.FALLING_ANVIL) || cause.is(DamageTypes.FALLING_STALACTITE)) return "under a fall of rock";
+        if (cause.is(DamageTypes.STALAGMITE)) return "in a fall";
+        if (cause.is(DamageTypes.MAGIC) || cause.is(DamageTypes.INDIRECT_MAGIC)) return "of poison";
+        if (cause.is(DamageTypes.WITHER)) return "of the withering";
+        if (cause.is(DamageTypes.HOT_FLOOR)) return "in a fire";
+        if (cause.is(DamageTypes.OUTSIDE_BORDER)) return "out of the world";
         return "by misfortune";
     }
 

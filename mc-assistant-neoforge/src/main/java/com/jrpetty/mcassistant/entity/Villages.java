@@ -1396,14 +1396,15 @@ public final class Villages {
         int food = stock(level, v.centre(), Task.FOOD, radius);
         food -= TradeDeals.spokenFor(villageId, Task.FOOD);              // [econ-trade] promised to a partner: no glut
         int larder = Math.max(64, larderForBirth(villageId));
-        cut.put(AssistantEntity.StationTask.FARM, food > 4 * larder ? 0.5 : food > 2 * larder ? 0.75 : 1.0);
+        // [0.380.0] And past eight, a third: a town with ten thousand logs and fourteen thousand meals put by kept half of each at it.
+        cut.put(AssistantEntity.StationTask.FARM, food > 8 * larder ? 0.35 : food > 4 * larder ? 0.5 : food > 2 * larder ? 0.75 : 1.0);
         int logs = stock(level, v.centre(), Task.LOGS, radius);
         logs -= TradeDeals.spokenFor(villageId, Task.LOGS);              // [econ-trade]
         int timber = Math.max(256, com.jrpetty.mcassistant.village.VillageMath.timberWanted(folk));
         // [organic4] And the other way: a town with next to no timber put by (its first days, nothing in the stores but what its
         // own axes bring) sends more hands to the woods, as a survival party fells trees before anything else: every
         // table, tool, plank, chest and roof waits on logs.
-        cut.put(AssistantEntity.StationTask.WOOD, logs > 4 * timber ? 0.5 : logs > 2 * timber ? 0.75
+        cut.put(AssistantEntity.StationTask.WOOD, logs > 8 * timber ? 0.3 : logs > 4 * timber ? 0.5 : logs > 2 * timber ? 0.75
             : logs < timber / 8 ? 2.0 : logs < timber / 4 ? 1.5 : 1.0);
         boolean deepShort = false;
         for (Need n : wants) if (n.task() == Task.IRON || n.task() == Task.DIAMOND || n.task() == Task.OBSIDIAN) deepShort = true;
