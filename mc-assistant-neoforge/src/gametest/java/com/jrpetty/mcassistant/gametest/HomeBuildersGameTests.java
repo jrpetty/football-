@@ -139,6 +139,11 @@ public class HomeBuildersGameTests {
         Kit.log("hbd03 six woodcutters of twenty-one, no food: " + kept + " kept while homes wait on logs, " + after + " when they do not");
         helper.assertTrue(kept == 3, "three of the six stay at the trees while homes wait on logs: " + kept);
         helper.assertTrue(after < kept, "and with no home waiting on logs more go to the fields: " + after);
+        Villages.timberShortForTests(v, true);
+        helper.assertTrue(Villages.vacancy(v) == AssistantEntity.StationTask.WOOD,
+            "short of axes while homes wait on logs: the woods before any craft: " + Villages.vacancy(v));
+        Villages.tentedForTests(v, 0);
+        helper.assertTrue(Villages.vacancy(v) != AssistantEntity.StationTask.WOOD, "everybody housed: the trades nobody does first, as ever");
         helper.succeed();
     }
 

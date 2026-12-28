@@ -9330,7 +9330,9 @@ public class VillageFolkEntity extends AssistantEntity {
         }
         // [homes79] Homes waiting on logs: one woodcutter in seven folk stays at the trees, however short the larder. Fields take
         // days to come in, and a hungry town of thirty was left two axes on its second morning, with nineteen of it in tents.
-        int kept = mine == StationTask.WOOD && Villages.timberForHomes(village) ? Math.max(2, folk / 7) : 1;
+        // And its miners, one in twelve: the walls are stone.
+        int kept = mine == StationTask.WOOD && Villages.timberForHomes(village) ? Villages.axesForHomes(folk)
+            : mine == StationTask.MINE && Villages.homesFirst(village) ? Villages.picksForHomes(folk) : 1;
         if (same <= kept || farmers * 2 >= folk) return false;
         avoidHere = workZone();
         BlockPos site = findSite(StationTask.FARM, radiusFor(StationTask.FARM));

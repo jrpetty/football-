@@ -551,8 +551,9 @@ public final class Assemblies {
         step(level, a, now);
         if (a.phase == Phase.CALL) return false;
         UUID me = f.getUUID();
-        // [homes79] The town's builders at a building stay at it: a house stood half up while its builder heard the morning's news.
-        if (HomeBuilders.is(f) && f.peekJob() != null && f.peekJob().type() == Job.Type.BUILD && !me.equals(a.host) && !a.principals.contains(me)
+        // [homes79] While homes come first, whoever is at a building stays at it: a house stood half up while its builder heard
+        // the morning's news.
+        if (Villages.homesFirst(village) && f.peekJob() != null && f.peekJob().type() == Job.Type.BUILD && !me.equals(a.host) && !a.principals.contains(me)
             && !a.called.contains(me)) return false;
         if (a.phase == Phase.DISPERSE) return linger(f, level, a, now);
         if (!invited(a, f)) return false;

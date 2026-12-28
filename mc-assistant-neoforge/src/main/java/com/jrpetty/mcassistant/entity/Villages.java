@@ -904,6 +904,24 @@ public final class Villages {
         return best;
     }
 
+    /** [homes79] The fewest hands at the axes, and in the pits, while the homes wait: one in seven folk, and one in twelve. */
+    static int axesForHomes(int folk) { return Math.max(2, folk / 7); }
+    static int picksForHomes(int folk) { return Math.max(1, folk / 12); }
+
+    /**
+     * [homes79] What the homes are short of hands for, before any other trade is filled, or null. A trade with nobody at it was
+     * always filled first: a town of thirty, twenty-three of them in tents and its stores bare of logs and stone, took on a
+     * tailor, a beekeeper and a ferryman, with one woodcutter and one miner to its name.
+     */
+    @Nullable
+    private static AssistantEntity.StationTask handsForHomes(@Nullable UUID villageId, int total, Map<AssistantEntity.StationTask, Integer> have) {
+        if (villageId == null || total < 12 || !homesFirst(villageId)) return null;
+        if (timberForHomes(villageId) && have.getOrDefault(AssistantEntity.StationTask.WOOD, 0) < axesForHomes(total)) return AssistantEntity.StationTask.WOOD;
+        if (have.getOrDefault(AssistantEntity.StationTask.MINE, 0) < picksForHomes(total)
+            && craftReady(villageId, AssistantEntity.StationTask.MINE)) return AssistantEntity.StationTask.MINE;
+        return null;
+    }
+
     /**
      * A trade this settlement has NOBODY left doing and is big enough to want.
      * The one case worth asking a working hand to change trade over: a village
@@ -922,6 +940,8 @@ public final class Villages {
                 have.merge(a.stationTask(), 1, Integer::sum);
             }
         }
+        AssistantEntity.StationTask homes = handsForHomes(villageId, total, have);
+        if (homes != null) return homes;
         Age at = villageId == null ? Age.WOOD : ageOf(villageId);
         for (Slot slot : SLOTS) {
             if (!wantedHere(slot, villageId, total, at)) continue;   // too small (or too young) to want one yet

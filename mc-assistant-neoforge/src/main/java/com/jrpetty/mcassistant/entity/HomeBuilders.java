@@ -106,6 +106,7 @@ public final class HomeBuilders {
         if (!f.isAlive() || f.isBaby() || f.isHired() || Visitors.is(f) || Health.laidUp(f)) return false;
         if (f.trip() != null || f.expedition() != null || Nether.away(f) || Fleet.out(f)) return false;
         if (Enterprise.employerOf(village, f) != null || School.teaching(f)) return false;
+        if (Orders.elderOf(village) == f) return false;                  // it speaks at the assemblies, and is called away to all of them
         AssistantEntity.StationTask trade = f.stationTask();
         switch (trade) {
             // Posts of one or two hands the town leans on, and the watch.
