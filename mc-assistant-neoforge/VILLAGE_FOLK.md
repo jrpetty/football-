@@ -16698,3 +16698,27 @@ built after goes up to the new drawing. It grows into large and grand premises a
 Tests: BlueprintSoundnessTest and BigPremisesTest (the drawings, their footprints, their parts against the large ones);
 BaseDesignGameTests (bd01 every trade's old premises with the new drawings: unsorted every one would be queued, sorted
 none is, over a save and a load, and a new one stands to the new drawing; bd02 the new premises stood up and looked over).
+
+### Fields kept, and other small mends (fix78)
+- **A hungry town keeps its fields.** The council buys out a field, a pen or a hunting ground inside the town's room to grow
+  only once the town is fed: never before its leader has made up a morning's books, nor while they say short commons or
+  famine (nor the few days after). A town just founded, or hungry, had its first fields bought up from under the crops. A
+  full field just past the line widens outward, away from the town, its first square the row nearest it; widened round
+  itself it lay over the line and was bought out the morning after. A pond inside the line is a fisher's all the same.
+- **The planner says what it drew.** What the planner set out in the morning is what it drew up at the table, as long as the
+  town still wants it, though the storehouse waits for its materials at the head of the list.
+- **The way to the mine goes through gates.** The road crew's look for a dry way follows gateways, doorways and arches; from
+  inside a walled square it found none at all, and a river with a bridge over it was bridged again.
+- **Boards for boards.** The once-over of a town's buildings lays a floor cell in what the floor is laid in (a small house has
+  more stone round it than boards in it, and its floor was made good in cobblestone); and the bell frame's stairs and slabs
+  are of the wood the town builds in, never oak in a birch town.
+- **On fire beside water**, a folk goes in. Its dread of water, which keeps it to the bridges, held it at the brink.
+- **Up a ladder hand over hand.** A folk going up a ladder is drawn up the middle of the shaft to the top rung, then steps off.
+  Come at along the wall, the game's own climb (a jump at the rungs) carried it across the shaft and down the other side and
+  back, and a guard sent up to its post on the wall never got there.
+- **A guard has no break while the bell rings.**
+- **A sleeping town's stores are said from its books** ("/village status"): its chests are not loaded, and the line read "food 0".
+
+Tests: CityGrowGameTests cg06; EconomyGameTests ec09, ec10, ec12, ec15; SafetyGameTests sf01, sf03, sf05; BlinkGameTests bk07;
+BusinessLookGameTests bl04; DefenceGameTests dw04; OrganicGameTests og08; TidyGameTests tdy02;
+RoadsRanksGameTests re06; TownLodGameTests lod01.
