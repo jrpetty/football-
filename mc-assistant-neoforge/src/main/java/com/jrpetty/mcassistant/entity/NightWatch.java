@@ -63,6 +63,8 @@ public final class NightWatch {
     static final int STEP = 8;
     /** Ticks a watchman stands at each stop, looking out. */
     static final int PAUSE = 80;
+    /** [health380] With nobody near, a watchman's own beats come 120 ticks apart: still on the wall, and looking out, between them. */
+    static final long BEATS = 140L;
     /** Ticks it tries for a stop before giving it up. */
     static final int TRY = 600;
     /** How far a watchman sees trouble from the wall. */
@@ -221,6 +223,9 @@ public final class NightWatch {
                 if (r.route.size() > 1) {
                     if (r.at + r.dir < 0 || r.at + r.dir >= r.route.size()) r.dir = -r.dir;
                     r.at += r.dir;
+                    // [health380] Off at once, not at its next beat (six seconds on, with nobody near): it stood three times as long
+                    // at a stop as it was to, and a lone guard was called to bed at midnight short of the wall's far end.
+                    Incidents.walk(g, r.route.get(r.at), 0.6D);
                 }
                 r.arrived = -1;
                 r.sent = now;
@@ -342,7 +347,7 @@ public final class NightWatch {
         Set<UUID> called = CALLED.computeIfAbsent(id, k -> ConcurrentHashMap.newKeySet());
         for (Map.Entry<UUID, Round> e : ROUNDS.entrySet()) {
             Round r = e.getValue();
-            if (!id.equals(r.village) || now - r.lastTick > 100L) continue;
+            if (!id.equals(r.village) || now - r.lastTick > BEATS) continue;
             if (!(level.getEntity(e.getKey()) instanceof VillageFolkEntity g) || !g.isAlive()) continue;
             List<Mob> seen = new ArrayList<>();
             boolean raiders = false;
@@ -379,7 +384,7 @@ public final class NightWatch {
         long t = Math.floorMod(dayTime, 24000L);
         if (t >= 18000L && t < 18020L) {
             for (Map.Entry<UUID, Round> e : ROUNDS.entrySet()) {
-                if (!id.equals(e.getValue().village) || now - e.getValue().lastTick > 100L) continue;
+                if (!id.equals(e.getValue().village) || now - e.getValue().lastTick > BEATS) continue;
                 if (level.getEntity(e.getKey()) instanceof VillageFolkEntity g && g.isAlive() && !g.isSleeping()) {
                     FolkTalk.speak(g, "Midnight, and all's well!");
                 }
