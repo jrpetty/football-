@@ -302,6 +302,72 @@ public class HomeBuildersGameTests {
     }
 
     /**
+     * [0.381.0] A folk at the edge of a hill, looking out over the drop, sent somewhere below out of everybody's sight: it gets there
+     * (its walk was stopped every tick for the drop in front of its nose, and it stood there for good).
+     */
+    @GameTest(template = "empty", timeoutTicks = 1500, batch = "hbd15_off_the_hill")
+    public static void hbd15_off_the_hill(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        level.setDayTime(2000);
+        int x = 592000, z = 60000;
+        Kit.hold(level, x, z, 80);
+        Kit.prepare(level, x, z, 80);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int y = 0; y < 10; y++)
+            level.setBlock(heart.offset(dx, y, dz), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(-4, 10, 0), 90.0F);
+        BlockPos below = heart.offset(-44, 0, 0);
+        com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 20) return;
+            f.setYRot(90.0F);                                            // out over the drop
+            f.boundForTests(20L);
+            if (t % 20 == 0 && f.getNavigation().isDone()) f.walkTo(below, 0.9D);
+            boolean there = f.blockPosition().distSqr(below) <= 25.0;
+            if (!there && t < 1400) return;
+            com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
+            Kit.log("hbd15 at " + f.blockPosition().subtract(heart).toShortString() + " from the hill's foot by " + t);
+            helper.assertTrue(there, "down off the hill to where it was sent: it is at " + f.blockPosition().subtract(heart).toShortString());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [0.381.0] Two well-trodden spots twenty blocks apart, and a folk sent on past them, asked again every second as the town's
+     * work asks: it gets there (it went to and fro between the two).
+     */
+    @GameTest(template = "empty", timeoutTicks = 2600, batch = "hbd14_to_and_fro")
+    public static void hbd14_to_and_fro(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        level.setDayTime(2000);
+        int x = 588000, z = 60000;
+        Kit.hold(level, x, z, 90);
+        Kit.prepare(level, x, z, 90);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        BlockPos far = heart.offset(-60, 0, 0);
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 40) return;
+            f.trodForTests(heart.offset(2, 0, -10), 5000);
+            f.trodForTests(heart.offset(2, 0, 10), 5000);
+            f.boundForTests(20L);
+            if (t % 20 == 0) f.walkTo(far, 0.9D);
+            if (t % 200 == 0) Kit.log("hbd14 @" + t + " at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + " | " + f.brainNoteForBooks());
+            if (f.blockPosition().distSqr(far) <= 25.0) {
+                Kit.log("hbd14 there by " + t);
+                helper.succeed();
+            }
+            if (t == 2500) helper.fail("never got past the two trodden spots: at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z));
+        });
+    }
+
+    /**
      * [0.381.0] A long bank across the way with one end open: a folk sent to the far side of it goes round by the town's walk map, and
      * gets there. It used to walk up to the bank, stand, and turn back.
      */
@@ -349,12 +415,17 @@ public class HomeBuildersGameTests {
         VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, z), 0.0F);
         f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
         f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, x + 60, z), 4, 8), "Field");
-        helper.runAtTickTime(60, () -> {
+        // (Its first minute it may have a break, or its chest to set down: asked till nothing has it.)
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (now < 60 || now % 10 != 0) return;
             String free = f.stationForTests();
+            boolean leashed = free.startsWith("true: walking back to the plot");
+            if (!leashed && now < 1500) return;
             f.boundForTests(400L);
             String bound = f.stationForTests();
-            Kit.log("hbd09 sixty blocks off its plot: " + free + "; bound for a building: " + bound);
-            helper.assertTrue(free.startsWith("true: walking back to the plot"), "back to its plot when nothing calls it: " + free);
+            Kit.log("hbd09 at " + now + ", " + (int) Math.sqrt(f.blockPosition().distSqr(Kit.surface(level, x + 60, z))) + " blocks off its plot: " + free + "; bound for a building: " + bound);
+            helper.assertTrue(leashed, "back to its plot when nothing calls it: " + free);
             helper.assertTrue(bound.startsWith("false:"), "left to its walk while bound: " + bound);
             helper.succeed();
         });

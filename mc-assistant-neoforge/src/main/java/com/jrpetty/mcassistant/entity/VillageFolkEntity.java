@@ -9330,6 +9330,21 @@ public class VillageFolkEntity extends AssistantEntity {
         return via;
     }
 
+    /**
+     * [0.381.0] Off the ground its town walks (on a strip of beach under a bank, over the water, out past the last field), and no way
+     * from there to where it is sent: back onto the town's ground first, where that is nearest. Hands stood on such beaches from
+     * the morning till they were let go for the night.
+     */
+    @Override
+    @Nullable
+    protected BlockPos ontoTheTownsGround() {
+        UUID village = ownerId();
+        BlockPos heart = villageCentre;
+        if (village == null || heart == null || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return null;
+        Reach walk = Reach.of(sl, village, heart);
+        return walk == null || walk.on(blockPosition()) ? null : walk.nearest(blockPosition(), 9, 90);
+    }
+
     @Override
     protected boolean onWalkedGround(BlockPos p) {
         Reach walk = ownerId() == null ? null : Reach.last(ownerId());

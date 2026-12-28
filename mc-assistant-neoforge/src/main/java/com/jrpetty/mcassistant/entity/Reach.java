@@ -156,6 +156,32 @@ public final class Reach {
         return -1;
     }
 
+    /** [0.381.0] Is this spot on the ground the town walks (a step off it at the most, and as high)? */
+    public boolean on(BlockPos p) {
+        int cx = p.getX() - heart.getX() + R, cz = p.getZ() - heart.getZ() + R;
+        for (int ix = Math.max(0, cx - 1); ix <= Math.min(SIZE - 1, cx + 1); ix++)
+            for (int iz = Math.max(0, cz - 1); iz <= Math.min(SIZE - 1, cz + 1); iz++)
+                if (dist[ix * SIZE + iz] != 0 && Math.abs(feet[ix * SIZE + iz] - p.getY()) <= 2) return true;
+        return false;
+    }
+
+    /** [0.381.0] The nearest of the town's walked ground to this spot, no nearer than {@code least} and no further than {@code most}; or null. */
+    @Nullable
+    public BlockPos nearest(BlockPos p, int least, int most) {
+        int cx = p.getX() - heart.getX() + R, cz = p.getZ() - heart.getZ() + R;
+        for (int r = least; r <= most; r++) {
+            for (int k = 0; k <= 2 * r; k++) {
+                int o = (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2);              // out from the middle of each side
+                int[][] four = { { cx + r, cz + o }, { cx - r, cz + o }, { cx + o, cz + r }, { cx + o, cz - r } };
+                for (int[] c : four) {
+                    if (c[0] < 0 || c[1] < 0 || c[0] >= SIZE || c[1] >= SIZE) continue;
+                    if (dist[c[0] * SIZE + c[1]] != 0) return at(c[0] * SIZE + c[1]);
+                }
+            }
+        }
+        return null;
+    }
+
     /** One step nearer the heart: a neighbouring column one step less from it; -1 at the heart. */
     private int down(int i) {
         int d = dist[i];
@@ -186,31 +212,57 @@ public final class Reach {
         // to the walkable ground nearest it, and the last few blocks are the pathfinder's.
         int f = nearestWalked(from.getX(), from.getZ(), 6), t = nearestWalked(to.getX(), to.getZ(), 20);
         if (f < 0 || t < 0) return null;
-        // The way from the destination in to the heart, and where each column of it falls.
-        java.util.HashMap<Integer, Integer> onWay = new java.util.HashMap<>();
-        java.util.ArrayList<Integer> way = new java.util.ArrayList<>();
-        for (int c = t; c >= 0; c = down(c)) {
-            onWay.put(c, way.size());
-            way.add(c);
-        }
-        // In toward the heart until on that way...
+        // The way from the destination in to the heart, a column at a time.
+        int[] way = new int[dist[t]];
+        int n = 0;
+        for (int c = t; c >= 0 && n < way.length; c = down(c)) way[n++] = c;
+        // In toward the heart until that way is beside it...
         int c = f, taken = 0;
-        while (!onWay.containsKey(c)) {
+        while (true) {
+            // [0.381.0] Beside it, over open ground, and not only on it: the two ways in from one side of a town are lanes a few
+            // blocks apart that meet at the heart alone. Hands sent out to a far plot were led back in along the one, out along the
+            // other, and in again, by turns, for as long as they were asked.
+            int join = -1;
+            for (int k = 0; k < n && join < 0; k++) if (apart(c, way[k]) <= LANES && open(c, way[k])) join = k;
+            if (join >= 0) {
+                taken += apart(c, way[join]);
+                return at(way[Math.max(0, join - Math.max(0, steps - taken))]);
+            }
             if (taken >= steps) return at(c);
             int next = down(c);
             if (next < 0) {
                 // [0.381.0] In at the heart's own square, and the other way comes into it at another side: across it to there. (The
                 // two never met, there was no way, and anybody within thirty blocks of the heart had only the straight way.)
-                int in = way.get(way.size() - 1);
-                taken += Math.abs(in / SIZE - c / SIZE) + Math.abs(in % SIZE - c % SIZE);
-                c = in;
-                break;
+                taken += apart(c, way[n - 1]);
+                return at(way[Math.max(0, n - 1 - Math.max(0, steps - taken))]);
             }
             c = next;
             taken++;
         }
-        // ...then out along it.
-        return at(way.get(Math.max(0, onWay.get(c) - Math.max(0, steps - taken))));
+    }
+
+    /** This near one another, two lanes over open ground are one way. */
+    private static final int LANES = 10;
+
+    private static int apart(int a, int b) {
+        return Math.abs(a / SIZE - b / SIZE) + Math.abs(a % SIZE - b % SIZE);
+    }
+
+    /** Is the ground between two columns walked all the way, a step up or down at a time (round the one corner or the other)? */
+    private boolean open(int a, int b) {
+        return a == b || along(a, b, true) || along(a, b, false);
+    }
+
+    private boolean along(int a, int b, boolean xFirst) {
+        int x = a / SIZE, z = a % SIZE, tx = b / SIZE, tz = b % SIZE, y = feet[a];
+        while (x != tx || z != tz) {
+            if (xFirst ? x != tx : z == tz) x += Integer.signum(tx - x);
+            else z += Integer.signum(tz - z);
+            int i = x * SIZE + z;
+            if (dist[i] == 0 || Math.abs(feet[i] - y) > 1) return false;
+            y = feet[i];
+        }
+        return true;
     }
 
     /**

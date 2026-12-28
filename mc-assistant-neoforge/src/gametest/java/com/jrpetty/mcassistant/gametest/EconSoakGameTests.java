@@ -271,6 +271,8 @@ public class EconSoakGameTests {
         boolean barterGuard;                                                 // [barter] es02: ends at barter, or failed at BARTER_BY
         final double[] basket0 = new double[1];
         int worstHungry, worstNoBed, earlyHungry;
+        /** Whose pack had no food in it yesterday morning. */
+        java.util.Set<UUID> emptyYesterday = new java.util.HashSet<>();
         long sumDrift;
         final List<String> conjuredDays = new ArrayList<>();
         final long[] worthParts = new long[3];
@@ -382,7 +384,8 @@ public class EconSoakGameTests {
             for (AssistantEntity a : Villages.folkOf(id)) if (a instanceof VillageFolkEntity f) all.add(f);
             int heads = Villages.headcount(id);
             long alive = level.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(VillageFolkEntity.class), f -> id.equals(f.ownerId()) && f.isAlive()).size();
-            int kids = 0, hungry = 0, noBed = 0, idleTrade = 0, grippe = 0;
+            int kids = 0, hungry = 0, noBed = 0, idleTrade = 0, grippe = 0, unfed = 0;
+            java.util.Set<UUID> empty = new java.util.HashSet<>();
             TreeMap<String, Integer> trades = new TreeMap<>();
             List<Integer> purses = new ArrayList<>(), worths = new ArrayList<>();
             long wageSum = 0;
@@ -392,7 +395,11 @@ public class EconSoakGameTests {
                 if (f.isBaby()) { kids++; continue; }
                 carried += f.countFood();
                 trades.merge(f.stationTask().name().toLowerCase(Locale.ROOT), 1, Integer::sum);
-                if (f.countFood() == 0) hungry++;
+                if (f.countFood() == 0) {
+                    hungry++;
+                    empty.add(f.getUUID());
+                    if (emptyYesterday.contains(f.getUUID())) unfed++;
+                }
                 if (f.bedPos() == null) noBed++;
                 if (f.stationTask() == AssistantEntity.StationTask.NONE) idleTrade++;
                 purses.add(f.purse());
@@ -411,7 +418,10 @@ public class EconSoakGameTests {
             // before its first crops come in, as any party starting out is; after that, a hungry town is a failing one.
             if (d >= 2) worstNoBed = Math.max(worstNoBed, noBed);
             if (d >= 2 && d < 5) earlyHungry = Math.max(earlyHungry, hungry);
-            if (d >= 5) worstHungry = Math.max(worstHungry, hungry);
+            // Unfed: nothing in the pack two mornings running. (A pack empty one morning is a child grown up that night, or a
+            // newcomer: it has its rations from the stores that day. Eleven came of age at once with 1,011 food in the stores.)
+            if (d >= 5) worstHungry = Math.max(worstHungry, unfed);
+            emptyYesterday = empty;
             // The money.
             long coin = CoinCensus.count(id);
             long drift = CoinCensus.lastDrift(id);

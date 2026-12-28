@@ -514,6 +514,7 @@ public final class Restore {
                 // The footing, in the ground: earth back in its place out of the stores (grass on top), or the
                 // footing left as a pad of stone; never a pit where a house was begun.
                 boolean ground = p.getY() < b.anchor().getY();
+                if (TownJobs.outOfTheWay(v.id(), "repairs", p, level.getGameTime())) break;          // [0.381.0] nobody gets to it: the next
                 if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) continue;
                 if (!TownJobs.atWork(level, v, "repairs", p, "taking down a building given up")) return done;
                 BlockState st = level.getBlockState(p);

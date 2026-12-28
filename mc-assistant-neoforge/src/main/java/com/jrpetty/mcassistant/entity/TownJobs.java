@@ -6,6 +6,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -76,6 +77,39 @@ public final class TownJobs {
     }
 
     private static final org.slf4j.Logger LOG_LIFE = com.mojang.logging.LogUtils.getLogger();
+
+    /** [0.381.0] A spot of these works hand after hand never got to: how many running, and till when nobody more is called to it. */
+    private record Missed(BlockPos at, int times, long until) {}
+    private static final Map<String, List<Missed>> MISSED = new ConcurrentHashMap<>();
+    /** Within this of one another, two spots are the same ground. */
+    private static final int SAME_GROUND = 12;
+    /** Three hands running that never got there, and the spot is left for a day. */
+    private static final int MISSES = 3;
+    private static final long LEFT_FOR = 24000L;
+
+    /**
+     * [0.381.0] Is this ground nobody gets to, left for now? A ruin across a lake had a hand called to it from its trade every turn
+     * of every day, each to stand on the near shore till dusk, and the ruins after it on the list were never come to.
+     */
+    static boolean outOfTheWay(UUID village, String works, BlockPos at, long now) {
+        List<Missed> l = MISSED.get(village + "/" + works);
+        if (l == null) return false;
+        for (Missed m : l) if (m.at.distSqr(at) <= SAME_GROUND * SAME_GROUND) return now < m.until && m.until - now <= LEFT_FOR;
+        return false;
+    }
+
+    /** A hand's turn there over: it never got to it, or it did (then it is forgotten). */
+    private static void noteMissed(String key, BlockPos at, boolean missed, long now) {
+        List<Missed> l = MISSED.get(key);
+        Missed was = null;
+        if (l != null) for (Missed m : l) if (m.at.distSqr(at) <= SAME_GROUND * SAME_GROUND) { was = m; break; }
+        if (was != null) l.remove(was);
+        if (!missed) return;
+        int times = was == null ? 1 : was.times + 1;
+        if (l == null) MISSED.put(key, l = new java.util.concurrent.CopyOnWriteArrayList<>());
+        l.add(new Missed(at.immutable(), times, times >= MISSES ? now + LEFT_FOR : 0L));
+        if (times == MISSES) LOG_LIFE.info("[MCA-TOWNJOBS] {}: nobody gets to {}: left for a day", key, at.toShortString());
+    }
     private static final Map<String, Crew> CREW = new ConcurrentHashMap<>();
     private static final Map<UUID, String> ON = new ConcurrentHashMap<>();
     /** Hands resting from the town's work after a turn at it, till when. */
@@ -152,6 +186,7 @@ public final class TownJobs {
         UNSTAFFED.clear();                                             // [life28]
         OWN.clear();
         CREW.clear();
+        MISSED.clear();
         ON.clear();
         RESTING.clear();
         HOMEWARD.clear();
@@ -186,6 +221,7 @@ public final class TownJobs {
         if (Weather.stormy(level)) return false;                       // [wf] nobody up a ladder in a thunderstorm
         long now = level.getGameTime();
         String key = id + "/" + works;
+        if (outOfTheWay(id, works, at, now)) return false;           // [0.381.0]
         Crew c = CREW.get(key);
         VillageFolkEntity f = c == null ? null : live(level, c.folk);
         if (f != null && least(works) && !key.equals(ON.get(f.getUUID()))) {
@@ -222,6 +258,7 @@ public final class TownJobs {
             // Its turn is done: back to its own work, and the next call sends somebody else.
             if (c.pieces == 0) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} never got to its work ({}) at {} in {} ticks: it is at {}, {} off", Villages.name(id),
                 f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))));
+            if (c.at != null) noteMissed(key, c.at, c.pieces == 0, now);                                                                   // [0.381.0]
             if (c.pieces == 0 && c.at != null && works.startsWith(GroundCrew.WORKS)) GroundCrew.neverGotThere(level, id, works, c.at);   // [0.381.0]
             CREW.remove(key);
             ON.remove(f.getUUID());

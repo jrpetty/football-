@@ -1295,7 +1295,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
                     BlockPos wp = new BlockPos((c.getX() << 2) + 2, (c.getY() << 2) + 2, (c.getZ() << 2) + 2);
                     double toWp = Math.sqrt(wp.distSqr(blockPosition()));
                     if (toWp < 8.0) continue;       // already there
-                    double detour = toWp + Math.sqrt(wp.distSqr(dest));
+                    double after = Math.sqrt(wp.distSqr(dest));
+                    // [0.381.0] Nearer to where it is going, or it is no stop on the way: of two well-trodden spots twelve blocks
+                    // apart each was the other's best, and folk sent across town went to and fro between them all day.
+                    if (after > directDist - 8.0) continue;
+                    double detour = toWp + after;
                     if (detour > directDist * 1.35) continue;   // not on the way
                     bestUse = e.getValue();
                     best = wp;
@@ -1311,6 +1315,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         }
         getNavigation().moveTo(dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5, speed);
         if (direct > 20.0 * 20.0 && fallsShort(dest)) goRound(dest, speed);
+    }
+
+    /** Tests: this spot trodden so often by its town's folk. */
+    public void trodForTests(BlockPos at, int times) {
+        TRAFFIC.computeIfAbsent(ownerId, k -> new ConcurrentHashMap<>()).put(new BlockPos(at.getX() >> 2, at.getY() >> 2, at.getZ() >> 2).asLong(), times);
     }
 
     /** [0.381.0] Does the path it has just been given stop well short of where it is going? */
@@ -1329,10 +1338,12 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      */
     private boolean goRound(BlockPos dest, double speed) {
         BlockPos via = wayToward(dest);
+        if (via == null) via = ontoTheTownsGround();
         if (via == null || via.distSqr(blockPosition()) < 9.0) { roundTo = null; return false; }
         if (!getNavigation().moveTo(via.getX() + 0.5, via.getY(), via.getZ() + 0.5, speed)) return false;
+        // (Every half minute the straight way is looked at again: from nearer by, it may get there.)
+        if (roundTo == null || tickCount >= roundUntil || roundTo.distSqr(dest) > 64.0) roundUntil = tickCount + 600;
         roundTo = dest.immutable();
-        roundUntil = tickCount + 600;
         roadDest = roundTo;
         roadLeg = via;
         roadUntil = tickCount + 400;
@@ -4338,6 +4349,15 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      * lava, drowning in their own irrigation, and stepping off a drop that was
      * never on the path. The pathfinder handles routes; this handles the moment.
      */
+    /** [0.381.0] Does the walk it is on go on this way from where it stands (or is there no telling)? */
+    private boolean headedFor(net.minecraft.core.Direction way) {
+        net.minecraft.world.level.pathfinder.Path p = getNavigation().getPath();
+        if (p == null || p.isDone()) return true;
+        net.minecraft.world.phys.Vec3 next = p.getNextEntityPos(this);
+        double dx = next.x - getX(), dz = next.z - getZ(), far = Math.sqrt(dx * dx + dz * dz);
+        return far < 0.3 || (dx * way.getStepX() + dz * way.getStepZ()) / far > 0.5;
+    }
+
     private void avoidStupidDeaths() {
         if (level().isClientSide) return;
 
@@ -4369,6 +4389,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         }
         // About to walk off something that will hurt: stop and re-route.
         if (!onGround() || getNavigation().isDone()) return;
+        // [0.381.0] Not where it only happens to face the drop: on a travel out of everybody's sight it is not walking there at all,
+        // and on a walk that leads another way it has yet to turn. Its walk was stopped every tick, before either could be: anybody
+        // stood at the edge of a town on a hill, looking out, stayed there, whatever it was sent to do.
+        if (getNavigation() instanceof FolkNavigation walk && walk.travelling()) return;
+        if (!headedFor(getDirection())) return;
         BlockPos ahead = blockPosition().relative(getDirection());
         if (dropBelow(ahead) > 5 || level().getBlockState(ahead.below()).is(Blocks.LAVA)) {
             getNavigation().stop();
@@ -7736,6 +7761,12 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      *  (VillageFolkEntity: along its village's walk map, Reach); null to go straight there. */
     @Nullable
     protected BlockPos wayToward(BlockPos dest) {
+        return null;
+    }
+
+    /** [0.381.0] Off the ground its town walks, with no way on from there: where that ground is nearest. Null where it is on it. */
+    @Nullable
+    protected BlockPos ontoTheTownsGround() {
         return null;
     }
 
