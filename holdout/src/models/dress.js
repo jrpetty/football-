@@ -853,8 +853,8 @@ function pantsDetail(c) {
       onSurf(b, T, waistTop - 0.02, lx, 1, 0.0045, () => b.box(0.009, 0.036, 0.004, { mat: lk === 'jeans' ? 'denim' : 'cloth', color: hex(pc(1, 1).multiplyScalar(0.92)) }))
     }
   }
-  if (lk === 'jeans' || lk === 'slacks' || lk === 'cargo') {
-    // back pockets
+  // back pockets, unless the top hangs over them (they would poke through)
+  if ((lk === 'jeans' || lk === 'slacks' || lk === 'cargo') && !(covered && S.hem < 0.93)) {
     for (const sx of [1, -1]) {
       onSurf(b, T, 0.935, sx * 0.068, -1, 0.0008, () => {
         b.box(0.07, 0.075, 0.003, { mat: lk === 'jeans' ? 'denim' : 'cloth', color: hex(pc(0.93, -1).multiplyScalar(0.9)), r: 0.001 })
@@ -1617,9 +1617,9 @@ function extra(c, e) {
       }
       break
     case 'stripesChest':
-      band(c, T, 1.12, 1.146, 0.003, '#c8c8a0', 'glowWhite')
+      band(c, T, 1.172, 1.198, 0.004, '#c8c8a0', 'glowWhite')
       band(c, T, 1.3, 1.326, 0.003, '#c8c8a0', 'glowWhite', { th0: PI / 2 + 0.06, th1: PI / 2 - 0.06 + TAU })
-      if (c.skirt) band(c, c.skirt, 0.84, 0.866, 0.003, '#c8c8a0', 'glowWhite', { th0: PI / 2 + 0.06, th1: PI / 2 - 0.06 + TAU, wfn: skirtW, off: 0.004 })
+      if (c.skirt) band(c, c.skirt, 0.84, 0.866, 0.012, '#c8c8a0', 'glowWhite', { th0: PI / 2 + 0.06, th1: PI / 2 - 0.06 + TAU, wfn: skirtW })
       break
     case 'suspenders':
       b.rigid('chest')
