@@ -1506,6 +1506,22 @@ h3 .fillbest { text-transform: none; letter-spacing: 0.02em; font-family: var(--
 .bactions { display: flex; flex-wrap: wrap; gap: 6px; }
 .bactions .lmax { font-size: 12px; color: var(--dim); align-self: center; }
 .lchip.on { border-style: solid; border-color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 24%, transparent); }
+.placebar.pastebar { border-color: rgba(122, 200, 255, 0.45); width: max-content; max-width: min(90vw, 1180px); flex-wrap: wrap; justify-content: center; row-gap: 6px; }
+.placebar.pastebar .pb-ic { color: #8fd0ff; }
+.pb-cost { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pb-cost small { color: var(--muted); font-size: 11.5px; }
+.pb-cost small.short { color: #ffd98a; }
+.plancard { position: relative; cursor: pointer; }
+.plancard .bc-name { padding-right: 24px; }
+.plancard.last .bc-name { padding-right: 42px; }
+.placebar.pastebar { gap: 9px; }
+.plancard .pl-x { position: absolute; top: 6px; right: 6px; }
+.plancard .pl-x.keep { font-size: 11px; padding: 1px 6px; width: auto; }
+input.nameplan { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: rgba(0, 0, 0, 0.3); color: var(--fg); font: 600 16px var(--font-display); }
+input.nameplan:focus { outline: 2px solid var(--accent); }
+.slabel.wait .sl-name { color: #9ad0ff; }
+.slabel.wait .sl-warn { color: #cfe8ff; background: rgba(20, 50, 84, 0.78); }
+.selbox { position: fixed; z-index: 5; pointer-events: none; border: 2px solid var(--accent); background: rgba(234, 165, 60, 0.16); border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
 .placebar .pb-txt { display: flex; flex-direction: column; min-width: 0; }
 .placebar .pb-txt .pb-ok { font-size: 12.5px; }
 .placebar .pb-chips { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; max-width: 46vw; }

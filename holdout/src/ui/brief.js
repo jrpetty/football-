@@ -7,6 +7,7 @@ import { S, day, canControl, campTier, tierMilestones, tierLock, msDone, claimGo
 import { GOALS, MILESTONES, INFECTION, RES, STATIONS, LOCATIONS } from '../game/data.js'
 import { dailyNeeds, upkeepNeeds, campFlow, raidIntel, power, powerNeed } from '../game/economy.js'
 import { h, fmt } from '../core/util.js'
+import { owedNow } from '../game/blueprint.js'
 import { view } from '../render/view.js'
 import * as THREE from 'three'
 import { sfx } from '../core/audio.js'
@@ -109,8 +110,13 @@ export function alerts(ui) {
   if (S.recruit?.pending) out.push({ sev: 'info', key: 'gate', text: 'Someone is at the gate', sub: S.recruit.pending.s?.name || 'They want to join', act: 'Meet', fn: () => ui.showRecruit() })
   const done = GOALS.filter((x) => S.goals?.[x.id] === 'done')
   if (done.length) out.push({ sev: 'good', key: 'claim', text: `${plural(done.length, 'task')} done`, sub: 'Rewards waiting', act: 'Claim', fn: () => (done.forEach((x) => claimGoal(x.id)), sfx('coin'), ui.toast(`Claimed ${plural(done.length, 'reward')}`, 'good')) })
+  const owe = owedNow()
+  if (owe) {
+    const short = Object.entries(owe.cost).filter(([k, v]) => (S.res[k] || 0) < v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${fmt(Math.ceil(v - (S.res[k] || 0)))} ${(RES[k].short || RES[k].name).toLowerCase()}`)
+    if (short.length) out.push({ sev: 'info', key: 'owed', text: `Copied line: ${owe.n ? `${plural(owe.n, 'station')} waiting` : `${plural(owe.belts, 'belt')} waiting`}`, sub: `Short of ${short.join(', ')}`, act: 'See', fn: () => { const st = S.stations.find((x) => x.building?.owed); if (st) ui.openStation(st.id); else ui.openProduction() } })
+  }
   const idle = S.survivors.filter((s) => s.status === 'ok' && !s.job && canControl(s))
-  if (idle.length >= 2 && !S.stations.some((st) => st.building)) out.push({ sev: 'info', key: 'idle', text: `${idle.length} ${idle.length === 1 ? 'person' : 'people'} with no job`, sub: 'They forage the yard; a job pays more', act: 'Crew', fn: () => ui.openCrew() })
+  if (idle.length >= 2 && !S.stations.some((st) => st.building && !st.building.owed)) out.push({ sev: 'info', key: 'idle', text: `${idle.length} ${idle.length === 1 ? 'person' : 'people'} with no job`, sub: 'They forage the yard; a job pays more', act: 'Crew', fn: () => ui.openCrew() })
   const full = ['food', 'water', 'wood', 'scrap', 'metal'].filter((k) => (S.res[k] || 0) >= capOf(k) - 0.5)
   if (full.length) out.push({ sev: 'info', key: 'full', text: `Storage full: ${full.map((k) => RES[k].name.toLowerCase()).join(', ')}`, sub: 'Build more storage or put it to use', act: 'Build', fn: () => ui.toggleBuild(true) })
   const ev = (S.events || []).find((e) => e.expires > S.time)

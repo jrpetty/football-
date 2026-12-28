@@ -551,7 +551,7 @@ export class BaseWorld {
     for (const st of S.stations) {
       if (st.type === 'campfire') continue
       const [w, d] = stationSize(st)
-      const front = st.rot ? [st.x + w + 0.6, st.z + d / 2] : [st.x + w / 2, st.z + d + 0.6]
+      const front = [[st.x + w / 2, st.z + d + 0.6], [st.x + w + 0.6, st.z + d / 2], [st.x + w / 2, st.z - 0.6], [st.x - 0.6, st.z + d / 2]][(st.rot || 0) & 3]
       sp.line([fc, front], 1.3, 2, 0.4, 0.8, 0.4)
       if (st.level >= 2) sp.rect(st.x - 0.3, st.z - 0.3, st.x + w + 0.3, st.z + d + 0.3, 1, st.level >= 3 ? 0.85 : 0.6, 0.8, 0.4)
       if (st.type === 'collector' || st.type === 'filter') sp.circle(st.x + w / 2, st.z + d / 2, Math.max(w, d) * 0.6, 2, 0.6, 1.5)

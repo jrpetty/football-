@@ -101,6 +101,7 @@ export const ICON = {
   binoculars: svg('<circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M10 15h4M4 13l2-8h3l1 8M20 13l-2-8h-3l-1 8"/>'),
   bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
   barricade: svg('<path d="M3 9h18M3 15h18"/><path d="M5 5v15M19 5v15"/><path d="M5 9l14 6M5 15l14-6"/>'),
+  copy: svg('<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="1.5"/><path d="M15.5 8.5v-3A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/><path d="M14.2 11.5v5.5M11.5 14.2H17"/>'),
   select: svg('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M10 10l7 3-3 1-1 3z"/>'),
   next: svg('<path d="M5 5l9 7-9 7z"/><path d="M18 5v14"/>'),
   diary: svg('<path d="M5 4a1 1 0 0 1 1-1h11a2 2 0 0 1 2 2v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M9 3v18"/><path d="M12 8h4M12 11.5h4"/>'),

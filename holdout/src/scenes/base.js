@@ -23,6 +23,7 @@ import { WorksMixin } from './baseworks.js'
 import { isDefense } from '../game/defense.js'
 import { campTier } from '../game/state.js'
 import { DefenseMixin } from './basedefense.js'
+import { CopyMixin } from './basecopy.js'
 import { stationModel } from '../models/stations.js'
 import { makeSurvivorCharacter } from '../world/agents.js'
 import { STATIONS, RES, EXPANSIONS } from '../game/data.js'
@@ -120,6 +121,7 @@ export class BaseScene {
     on('expanded', () => this.onExpanded())
     on('expansions', () => this.world.refresh(true))
     on('links', () => this.syncBelts())
+    on('lineDone', () => this.active && this.lineDone())
     on('vehicles', () => this.world.buildVehicles())
     this.syncStations()
     this.initWorks()
@@ -255,10 +257,11 @@ export class BaseScene {
       }
     })
     this.scene.add(ghost)
-    const rot = move ? move.rot : 0
+    const rot = move ? move.rot || 0 : 0
     this.placing = { type, rot, ghost, x: 0, z: 0, ok: false, move }
-    ghost.rotation.y = rot ? Math.PI / 2 : 0
+    ghost.rotation.y = (rot * Math.PI) / 2
     this.cursor.visible = true
+    this.game.ui?.hoverTip(null)
     if (move) {
       const v = this.stationViews.get(move.id)
       if (v) v.setVisible(false)
@@ -268,12 +271,14 @@ export class BaseScene {
     this.game.ui?.showPlaceBar(STATIONS[type].name, !!move)
   }
   cancelPlacing() {
+    this.cancelCopyTool()
     if (!this.placing) return
     if (this.placing.move) {
       const v = this.stationViews.get(this.placing.move.id)
       if (v) v.setVisible(true)
     }
     this.scene.remove(this.placing.ghost)
+    if (this.placing.paste) this.endPaste()
     this.hideReach()
     this.placing = null
     this.cursor.visible = false
@@ -281,8 +286,9 @@ export class BaseScene {
   }
   rotatePlacing() {
     if (!this.placing) return
-    this.placing.rot = this.placing.rot ? 0 : 1
-    this.placing.ghost.rotation.y = this.placing.rot ? Math.PI / 2 : 0
+    if (this.placing.paste) return this.turnPaste()
+    this.placing.rot = (this.placing.rot + 1) & 3
+    this.placing.ghost.rotation.y = (this.placing.rot * Math.PI) / 2
     this.updatePlacingAt(this.placing.x, this.placing.z)
     sfx('click')
   }
@@ -292,8 +298,9 @@ export class BaseScene {
   }
   updatePlacingAt(px, pz) {
     const P = this.placing
+    if (P.paste) return this.updatePaste(px, pz)
     const [w0, d0] = STATIONS[P.type].size
-    const [w, d] = P.rot ? [d0, w0] : [w0, d0]
+    const [w, d] = P.rot & 1 ? [d0, w0] : [w0, d0]
     const x = Math.round(px - w / 2)
     const z = Math.round(pz - d / 2)
     P.x = px
@@ -341,7 +348,8 @@ export class BaseScene {
       sfx('error')
       return false
     }
-    const [pw, pd] = P.rot ? [STATIONS[P.type].size[1], STATIONS[P.type].size[0]] : STATIONS[P.type].size
+    if (P.paste) return this.confirmPaste(keep)
+    const [pw, pd] = P.rot & 1 ? [STATIONS[P.type].size[1], STATIONS[P.type].size[0]] : STATIONS[P.type].size
     const under = this.beltsUnder(P.tx, P.tz, pw, pd, P.move || null)
     if (P.move) {
       const st = P.move
@@ -445,10 +453,19 @@ export class BaseScene {
     if (this.world.vehGroup) list.push(...this.world.vehGroup.children)
     return list
   }
-  onPress() {
-    return false
+  // Shift+drag (or the copy tool) draws a box round stations
+  onPress(x, y, e) {
+    if (e.button !== 0 || S.raid || this.placing || this.linking || this.beltTool || !(e.shiftKey || this.copyTool)) return false
+    return this.startBox(x, y)
+  }
+  onDragMove(x, y) {
+    this.dragBox(x, y)
+  }
+  onRelease(x, y, moved) {
+    this.endBox(moved)
   }
   onTap(x, y, e) {
+    if (this.copyTool) return this.onCopyTap(x, y, e)
     if (this.linking) return this.onLinkTap(x, y, e)
     if (this.beltTool) {
       if (e.button === 2) return this.cancelBeltTool()
@@ -586,6 +603,11 @@ export class BaseScene {
   onKey(e) {
     if (e._handled) return
     const k = e.key.toLowerCase()
+    if ((k === 'c' || k === 'v') && (e.ctrlKey || e.metaKey)) return this.onCopyKey(k, e)
+    if (this.copyTool) {
+      if (k === 'escape') this.cancelCopyTool()
+      return
+    }
     if (this.linking) {
       if (k === 'escape') this.cancelLinking(this.linking.fromPanel)
       if (k === 'backspace' && this.linking?.via.length) this.popBend()
@@ -709,13 +731,14 @@ export class BaseScene {
       nearCam: (x, z) => Math.hypot(x - view.rig.target.x, z - view.rig.target.z) < view.rig.dist * 1.1 + 10,
     }
     for (const v of this.stationViews.values()) {
-      if (v.key !== `${v.st.level}|${v.st.building?.to || 0}|${v.st.rot}|${v.st.x},${v.st.z}`) v.refresh()
+      if (v.key !== `${v.st.level}|${v.st.building?.to || 0}${v.st.building?.owed ? 'w' : ''}|${v.st.rot}|${v.st.x},${v.st.z}`) v.refresh()
       v.update(dt, ctx)
     }
     this.updateLights(dt, night)
     this.updateBelts(dt, simDt)
     this.updateWorks(dt, simDt)
     this.updateFlares(dt)
+    this.updateRises(dt)
     this.tickDefenseViews(dt)
     // a guest's camp mirrors the host's: raids arrive as a stream, and the
     // stragglers at the wall belong to the host's simulation
@@ -749,4 +772,4 @@ export class BaseScene {
     }
   }
 }
-Object.assign(BaseScene.prototype, RaidMixin, RaidNetMixin, BeltMixin, BaseFPMixin, WorksMixin, DefenseMixin)
+Object.assign(BaseScene.prototype, RaidMixin, RaidNetMixin, BeltMixin, BaseFPMixin, WorksMixin, DefenseMixin, CopyMixin)

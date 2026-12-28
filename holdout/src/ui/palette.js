@@ -40,6 +40,7 @@ function entries(ui) {
   // panels and tools
   const P = (label, sub, ic, run, kw = '') => add('Go to', 'go:' + label, label, sub, icon(ic), run, kw)
   P('Build', 'Put up a station or a belt', 'build', () => ui.toggleBuild(true), 'construct place')
+  P('Copy a line', 'Copy stations and their belts, then place them again', 'copy', () => (ui.toggleBuild(false), g.base?.startCopyTool()), 'paste blueprint plan duplicate')
   P('Crew', 'Everyone in camp and their jobs', 'people', () => ui.openCrew(), 'survivors people')
   P('Items', 'Weapons, armor and gear', 'items', () => ui.openItems(), 'inventory gear')
   P('Trade', 'The black market', 'market', () => ui.openMarket(), 'sell buy market')
@@ -92,6 +93,7 @@ function entries(ui) {
     const who = ownerOf(it.uid)
     add('Items', 'it:' + it.uid, itemName(it), who ? `${who.first} has it` : 'unused', icon('items'), () => (who ? ui.openSurvivor(who.id) : ui.openItems('free')), ITEMS[it.id].slot)
   }
+  for (const p of S.plans || []) add('Build', 'plan:' + p.id, `Place ${p.name}`, 'saved plan', icon('copy'), () => (ui.toggleBuild(false), g.base?.startPasting(p)), 'plan blueprint line')
   // things to build
   for (const [type, D] of Object.entries(STATIONS)) {
     if (D.fixed || !isUnlocked('station', type)) continue

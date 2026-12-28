@@ -17,7 +17,7 @@ import { view } from '../render/view.js'
 import { applyLockerOp, tidyLockers } from './lockers.js'
 
 // bumped whenever two builds could misread each other's diffs
-export const PROTO = 2
+export const PROTO = 3
 export const COLORS = ['#e8b54a', '#5fb2ea', '#e3685b', '#7bc66a', '#c58be6', '#ec9347', '#4fd3c1', '#ea70aa']
 
 const ADD = { add: true }
@@ -37,8 +37,8 @@ const FIX_POL_CAPT = { ...FIX_POL, skip: set('settings', 'saved', 'hist', 'time'
 const LOCAL_CAPT = set('settings', 'time', 'raid')
 
 // Host events that guests hear too (their listeners only draw and toast).
-const FORWARD = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'raidResolved', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'signalPhase', 'raidStart', 'medal', 'stride', 'dayMade', 'mended')
-const GUEST_EV = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'medal', 'stride', 'dayMade', 'mended')
+const FORWARD = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'raidResolved', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'signalPhase', 'raidStart', 'medal', 'stride', 'dayMade', 'mended', 'lineDone')
+const GUEST_EV = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'medal', 'stride', 'dayMade', 'mended', 'lineDone')
 
 const DELTA_EVERY = 0.35
 const now = () => performance.now() / 1000

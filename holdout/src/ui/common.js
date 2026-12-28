@@ -75,7 +75,9 @@ export function hpBar(s) {
   const st = survivorStats(s)
   return bar(s.hp / st.maxHp, s.status === 'injured' ? 'hp.low' : 'hp', `${Math.round(s.hp)} / ${st.maxHp}`)
 }
-export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+// Text a player typed, made safe to put inside a tooltip's markup.
+export const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export const plural = (n, w, many = w + 's') => `${n} ${n === 1 ? w : many}`
 export function seg(opts, value, onChange) {
   return h(
     'div.seg',

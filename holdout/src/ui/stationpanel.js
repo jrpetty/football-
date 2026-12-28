@@ -20,6 +20,7 @@ import { sfx } from '../core/audio.js'
 import { bus, h, fmt, clamp } from '../core/util.js'
 import { icon } from './icons.js'
 import { leaderChip } from './netui.js'
+import { lineOf } from '../game/blueprint.js'
 import { costList, resChip, resIcon, bar, qualityTag, condBar, itemCard, seg, stepper, plural } from './common.js'
 
 const TYPE_ICON = { memorial: 'heart', hopper: 'hopper', recycler: 'recycle', coop: 'hen', goatpen: 'wool', priority: 'belt', panel: 'sun', sollamp: 'sun' }
@@ -37,7 +38,7 @@ export function renderStation(ui, id) {
   const v = ui.game.base?.stationViews?.get(st.id)
   const warn = v ? v.warnShow : st.stalled
   const busy = v ? v.runK > 0.3 : st.active
-  const status = st.building ? `Under construction` : warn ? warn : v?.pace ? v.pace : busy ? 'Working' : D.workers[Math.max(0, st.level - 1)] && !workersOf(st).length && !isAutomated(st, pinfo) ? 'Idle: no workers' : 'Ready'
+  const status = st.building?.owed ? 'Waiting for materials' : st.building ? `Under construction` : warn ? warn : v?.pace ? v.pace : busy ? 'Working' : D.workers[Math.max(0, st.level - 1)] && !workersOf(st).length && !isAutomated(st, pinfo) ? 'Idle: no workers' : 'Ready'
   const sub = h('span', h('span.lvl', st.level ? `Level ${st.level}` : 'New'), ' · ', h('span' + (warn ? '.bad' : v?.pace ? '.warn' : busy ? '.good' : ''), status))
   body.push(h('p.desc', D.desc))
   if (st.building) body.push(constructionBlock(st))
@@ -78,6 +79,13 @@ export function memorialBlock() {
 // ---------------------------------------------------------------- construction
 function constructionBlock(st) {
   const b = st.building
+  if (b.owed)
+    return h(
+      'section.card',
+      h('h3', 'Waiting for materials', h('small', b.to > 1 ? `level ${b.to}` : 'a copy')),
+      costList(b.owed),
+      h('p.note', 'Work starts by itself as soon as the store can pay for it. Demolish it to call it off; nothing has been spent.'),
+    )
   const sp = constructSpeed()
   const left = b.left / Math.max(0.01, sp)
   return h(
@@ -1193,8 +1201,10 @@ function actionsBlock(ui, st) {
   const same = S.stations.filter((x) => x.type === st.type)
   const pausable = !D.node && !D.depot && (D.recipe || D.recipes || D.queue || D.passive || D.livestock || D.def || ['generator', 'boiler', 'floodlight', 'research', 'training', 'pedal', 'digester'].includes(st.type))
   const on = isRunning(st)
+  const line = ui.game.base?.lineSize(st) || 0
   return h(
     'div.pactions',
+    line ? h('button.btn.small.ghost', { 'data-tip': line > 1 ? 'Copy everything its belts reach, up to storage, and place it again' : 'Place another just like it: same level, recipe and targets', onclick: () => (ui.closePanel(), ui.game.base.copyThese(lineOf(st))) }, h('i', { html: icon('copy') }), line > 1 ? `Copy line (${line})` : 'Copy') : null,
     pausable && st.level > 0 ? h('button.btn.small' + (on ? '.ghost' : '.go'), { 'data-tip': on ? 'Stop it working for now (its workers stay assigned)' : 'Start it working again', onclick: () => (setRunning(st, !on), sfx('click'), ui.refreshPanel()) }, h('i', { html: icon(on ? 'pause' : 'play') }), on ? 'Pause' : 'Resume') : null,
     same.length > 1 ? h('button.btn.small.ghost', { 'data-tip': `Select every ${D.name} to work on them together (or Shift-click stations)`, onclick: () => ((ui.game.base.multi = new Set(same.map((x) => x.id))), ui.openMulti(), sfx('select')) }, h('i', { html: icon('select') }), `All ${same.length}`) : null,
     h('button.btn.small.ghost', { onclick: () => (ui.closePanel(), ui.game.base.startPlacing(st.type, st)) }, h('i', { html: icon('move') }), 'Move'),

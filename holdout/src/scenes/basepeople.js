@@ -399,7 +399,7 @@ export class CampPeople {
   buildSite(s) {
     const B = this.base
     const sites = []
-    for (const st of S.stations) if (st.building) sites.push({ st })
+    for (const st of S.stations) if (st.building && !st.building.owed) sites.push({ st })
     if (S.expanding) sites.push({ exp: S.expanding.id })
     if (S.fence.building) sites.push({ fence: true })
     if (!sites.length) return null

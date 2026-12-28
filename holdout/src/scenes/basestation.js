@@ -60,7 +60,7 @@ export class StationView {
   // Rebuild visuals when the level, rotation or construction state changes.
   refresh() {
     const st = this.st
-    const key = `${st.level}|${st.building?.to || 0}|${st.rot}|${st.x},${st.z}`
+    const key = `${st.level}|${st.building?.to || 0}${st.building?.owed ? 'w' : ''}|${st.rot}|${st.x},${st.z}`
     if (key === this.key) return
     this.key = key
     this.unbatch()
@@ -75,7 +75,7 @@ export class StationView {
     this.penT = 0
     const [w, d] = stationSize(st)
     const [w0, d0] = STATIONS[st.type].size
-    this.rotY = st.rot ? Math.PI / 2 : 0
+    this.rotY = ((st.rot || 0) * Math.PI) / 2
     this.cx = st.x + w / 2
     this.cz = st.z + d / 2
     this.group.position.set(this.cx, 0, this.cz)
@@ -125,9 +125,12 @@ export class StationView {
         this.ghost.rotation.y = this.rotY
         this.group.add(this.ghost)
       }
-      this.scaf = scaffold(w0, d0)
-      this.scaf.rotation.y = this.rotY
-      this.group.add(this.scaf)
+      // a drawing still waiting for its materials has no scaffold yet
+      if (!st.building.owed) {
+        this.scaf = scaffold(w0, d0)
+        this.scaf.rotation.y = this.rotY
+        this.group.add(this.scaf)
+      }
     }
     // roofs get their own fadeable materials
     if (this.model) {
@@ -245,8 +248,9 @@ export class StationView {
     let cls = ''
     if (st.building) {
       name = `${D.name}${st.building.to > 1 ? ` → L${st.building.to}` : ''}`
-      bar = 1 - st.building.left / st.building.total
-      cls = 'build'
+      if (st.building.owed) warn = 'Waiting for materials'
+      else bar = 1 - st.building.left / st.building.total
+      cls = st.building.owed ? 'wait' : 'build'
     } else if (st.working) {
       const o = st.orders.find((x) => x.id === st.working)
       if (o && o.total) {

@@ -48,6 +48,7 @@ export const BaseFPMixin = {
     if (this.placing) this.cancelPlacing()
     if (this.linking) this.cancelLinking?.()
     if (this.beltTool) this.cancelBeltTool?.()
+    this.cancelCopyTool()
     this.multi?.clear?.()
     this.hovered = null
     this.game.ui?.hoverTip?.(null)
@@ -76,7 +77,7 @@ export const BaseFPMixin = {
   // every frame: the dense grass follows the feet
   fpTick() {
     // placing a building is done from above
-    if (this.placing || this.linking || this.beltTool) {
+    if (this.placing || this.linking || this.beltTool || this.copyTool) {
       this.game.toggleFirstPerson(false)
       return
     }

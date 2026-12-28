@@ -10,6 +10,7 @@ import { sfx } from '../core/audio.js'
 import { h } from '../core/util.js'
 import { icon } from './icons.js'
 import { costList, stepper, plural } from './common.js'
+import { copyable, lineOf, capture } from '../game/blueprint.js'
 
 const POWERED = { has: (t) => ['generator', 'boiler', 'floodlight'].includes(t) || !!STATIONS[t].def }
 // Is a station running (not paused by the player, or switched off)?
@@ -93,11 +94,26 @@ export function renderMulti(ui) {
       h('button.mini', { 'data-tip': 'Take it out of the selection', onclick: () => (base.multi.delete(st.id), ui.refreshPanel()), html: icon('close') }),
     )
   })
+  // copying: these, or everything their belts reach
+  const canCopy = sel.some(copyable)
+  const whole = new Set(sel.flatMap(lineOf).concat(sel).map((st) => st.id))
   return ui.frame(
     `${sel.length} stations`,
     h('span', types.length === 1 ? `All ${STATIONS[types[0]].name}s` : `${types.length} kinds`, ' · ', h('a.link', { onclick: () => (base.multi.clear(), ui.closePanel()) }, 'clear')),
     [
-      h('section.card', h('h3', 'Selected', h('small', 'Shift-click stations to add or remove')), list),
+      h('section.card', h('h3', 'Selected', h('small', 'Shift-click or Shift-drag to add')), list),
+      canCopy
+        ? h(
+            'section.card',
+            h('h3', 'Copy', h('small', 'stations, belts and settings')),
+            h(
+              'div.bactions',
+              h('button.btn.small.go', { onclick: () => base.copyThese(sel) }, h('i', { html: icon('copy') }), ` Copy and place${sel.length > 1 ? ` (${sel.filter(copyable).length})` : ''}`),
+              whole.size > sel.length ? h('button.btn.small.ghost', { 'data-tip': 'Add everything their belts reach, up to storage', onclick: () => ((base.multi = whole), sfx('select'), ui.refreshPanel()) }, h('i', { html: icon('belt') }), ` Whole line (${whole.size})`) : null,
+              h('button.btn.small.ghost', { 'data-tip': 'Keep it under Build → Plans', onclick: () => ui.namePlan(capture(sel)) }, ' Save as a plan'),
+            ),
+          )
+        : null,
       h(
         'section.card',
         h('h3', 'All at once'),

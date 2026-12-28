@@ -19,6 +19,7 @@ import { isLooted } from './state.js'
 import { bus, pick, rint, rand, chance, clamp, weighted } from '../core/util.js'
 import { armed, defenseValue, drainDefenses, tickMender } from './defense.js'
 import { tickLinks, belted, pulled, outCap } from './belts.js'
+import { tickPlans, lotDone } from './blueprint.js'
 import { tally, tickStride, closeDay, lineBonus } from './output.js'
 import { tickStory } from './story.js'
 import { afterVote } from './events.js'
@@ -453,7 +454,7 @@ export function campFlow() {
   const pinfo = power()
   const total = {}
   for (const st of S.stations) for (const [k, v] of Object.entries(stationFlow(st, pinfo))) total[k] = (total[k] || 0) + v
-  if (!S.expanding && !S.fence.building && !S.stations.some((st) => st.building)) {
+  if (!S.expanding && !S.fence.building && !S.stations.some((st) => st.building && !st.building.owed)) {
     const idle = S.survivors.filter((s) => s.status === 'ok' && !s.job).length
     for (const [k, v] of Object.entries(forageRates())) if (idle) total[k] = (total[k] || 0) + v * idle
   }
@@ -495,7 +496,7 @@ export function resourceFlow(k) {
     if (f > 0) add(sources, st.id, name, f, { st })
     else if (f < 0) add(sinks, st.id, name, -f, { st })
   }
-  if (!S.expanding && !S.fence.building && !S.stations.some((st) => st.building)) {
+  if (!S.expanding && !S.fence.building && !S.stations.some((st) => st.building && !st.building.owed)) {
     const idle = S.survivors.filter((s) => s.status === 'ok' && !s.job).length
     const fr = forageRates()[k]
     if (idle && fr) add(sources, 'forage', `${k === 'food' ? 'Fishing' : 'Foraging'} (${idle} without a job)`, fr * idle, { kind: 'people' })
@@ -592,11 +593,14 @@ export function econTick(dt, opts = {}) {
   tickPower(pinfo, dt)
 
   // ---- construction, wall upgrades, expansions
+  tickPlans(dt)
   const cs = constructSpeed()
   for (const st of S.stations) {
-    if (!st.building) continue
+    // a copied station still owes its cost until the store can pay it
+    if (!st.building || st.building.owed) continue
     st.building.left -= dt * cs
     if (st.building.left <= 0) {
+      const lot = st.building.lot
       st.level = st.building.to
       st.building = null
       if (STATIONS[st.type].livestock && st.flock == null) {
@@ -604,6 +608,7 @@ export function econTick(dt, opts = {}) {
         st.grace = day() + 2
       }
       bus.emit('built', st)
+      lotDone(lot)
       S.stats.built = (S.stats.built || 0) + 1
       log(`${STATIONS[st.type].name} ${st.level > 1 ? `upgraded to level ${st.level}` : 'built'}.`, 'good')
       for (const s of S.survivors)
@@ -632,7 +637,7 @@ export function econTick(dt, opts = {}) {
   }
   // With nothing to build, people without a job forage the yard for
   // deadwood and junk, so a camp can never run completely dry.
-  if (!S.expanding && !S.fence.building && !S.stations.some((st) => st.building)) {
+  if (!S.expanding && !S.fence.building && !S.stations.some((st) => st.building && !st.building.owed)) {
     const idle = S.survivors.filter((s) => s.status === 'ok' && !s.job).length
     if (idle) gain(Object.fromEntries(Object.entries(forageRates()).map(([k, v]) => [k, (v * idle * dt) / SEC_PER_DAY])))
   }

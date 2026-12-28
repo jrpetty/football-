@@ -3,13 +3,14 @@
 // toasts, tooltips, modals, the raid HUD and reports.
 import { revealNav } from './firstday.js'
 import { RES, TOP_BAR, STATIONS, STATION_CATS, AMMO_KEYS, FENCE, EXPANSIONS, HORDES, OCCUPATIONS, SEC_PER_HOUR, GAME_MIN_PER_SEC, MILESTONES, SEASON_DAYS, BELTS } from '../game/data.js'
-import { campTier, NET, S, day, hour, clockStr, gameDur, capOf, bedCount, buildCost, reqMet, canAfford, countType, maxLevelOf, expansionAvailable, expansionCost, fenceUpgradeCost, getS, survivorStats, unlockedBy, msDone, season, seasonDay, year } from '../game/state.js'
+import { campTier, NET, S, day, hour, clockStr, gameDur, capOf, bedCount, buildCost, reqMet, canAfford, countType, maxLevelOf, expansionAvailable, expansionCost, fenceUpgradeCost, getS, survivorStats, unlockedBy, msDone, isUnlocked, season, seasonDay, year } from '../game/state.js'
 import { raidIntel, campFlow, power, moraleFactors } from '../game/economy.js'
 import { WEATHER } from '../render/sky.js'
 import { sfx } from '../core/audio.js'
 import { bus, h, fmt, fmtTime, clamp } from '../core/util.js'
 import { icon } from './icons.js'
-import { costList, resIcon, bar, plural } from './common.js'
+import { costList, resIcon, bar, plural, esc } from './common.js'
+import { planCost, planLocked, planName, savePlan, dropPlan, PLAN_MAX } from '../game/blueprint.js'
 import { view } from '../render/view.js'
 
 const resChipSigned = (k, v) => h('span.ci', { style: { '--c': RES[k].color } }, h('i.ic', { html: resIcon(k) }), `${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}`)
@@ -260,7 +261,7 @@ export class UI {
       return true
     }
     if (k === 'escape') {
-      if (this.game.base?.placing) return false
+      if (this.game.base?.placing || this.game.base?.copyTool) return false
       if (!this.dock.hidden) {
         this.dock.hidden = true
         return true
@@ -797,7 +798,10 @@ export class UI {
   renderBuild() {
     const D = this.dock
     D.innerHTML = ''
-    const cats = [...STATION_CATS, { id: 'walls', name: 'Walls & Land' }]
+    // plans come with the first belts
+    const plans = isUnlocked('belt', 1) || S.plans?.length
+    if (this.buildCat === 'plans' && !plans) this.buildCat = STATION_CATS[0].id
+    const cats = [...STATION_CATS, ...(plans ? [{ id: 'plans', name: 'Plans' }] : []), { id: 'walls', name: 'Walls & Land' }]
     const tabs = h(
       'div.dtabs',
       cats.map((c) => h('button' + (c.id === this.buildCat ? '.on' : ''), { onclick: () => ((this.buildCat = c.id), this.renderBuild()) }, c.name)),
@@ -806,6 +810,7 @@ export class UI {
     )
     let cards
     if (this.buildCat === 'walls') cards = this.landCards()
+    else if (this.buildCat === 'plans') cards = this.planCards()
     else
       cards = (this.buildCat === 'logistics' ? [this.beltCard()] : []).concat(Object.entries(STATIONS)
         .filter(([, d]) => d.cat === this.buildCat && !d.fixed)
@@ -837,7 +842,7 @@ export class UI {
         }))
     // what can be built now, then a taste of what comes next; the rest stays
     // out of the way until it is near
-    if (this.buildCat !== 'walls') {
+    if (this.buildCat !== 'walls' && this.buildCat !== 'plans') {
       const open = cards.filter((c) => !c.classList.contains('locked'))
       const shut = cards.filter((c) => c.classList.contains('locked'))
       cards = open.concat(shut.slice(0, 2))
@@ -863,6 +868,41 @@ export class UI {
       h('div.bc-size', 'pod to pod · 1 m a tile'),
       open ? costList(BELTS[1].cost, { small: true }) : h('div.bc-lock', h('i', { html: icon('lock') }), `Milestone: ${MILESTONES[ms].name}`),
     )
+  }
+  // The copy tool, the last thing copied and every plan the camp has kept.
+  planCards() {
+    const base = this.game.base
+    const card = (bp, name, sub, saved) => {
+      const cost = planCost(bp)
+      const no = planLocked(bp)
+      return h(
+        'div.bcard.plancard' + (saved ? '' : '.last') + (no ? '.locked' : !canAfford(cost) ? '.poor' : ''),
+        {
+          role: 'button',
+          onclick: () => (this.toggleBuild(false), base.startPasting(bp)),
+          'data-tip': `<b>${esc(name)}</b>${bp.st.map((s) => `${STATIONS[s.type].name}${s.level > 1 ? ` L${s.level}` : ''}`).join(', ')}<br><em>${bp.w} × ${bp.d} m</em>`,
+        },
+        h('div.bc-name', name),
+        h('div.bc-size', sub),
+        costList(cost, { small: true }),
+        saved
+          ? h('button.mini.pl-x', { 'data-tip': 'Delete this plan', onclick: (e) => (e.stopPropagation(), this.confirm(`Delete the plan "${name}"?`, 'What was built from it stays.', 'Delete', () => (dropPlan(bp.id), this.renderBuild()), { danger: true })), html: icon('close') })
+          : h('button.mini.pl-x.keep', { 'data-tip': 'Save it as a plan', onclick: (e) => (e.stopPropagation(), this.namePlan(bp)) }, 'Save'),
+      )
+    }
+    const kept = S.plans || []
+    return [
+      h(
+        'button.bcard.beltcard',
+        { onclick: () => (this.toggleBuild(false), base.startCopyTool()), 'data-tip': '<b>Copy a line</b>Click a station to take its whole line, belts and all, or drag a box round the ones you want. Then put the copy down.' },
+        h('div.bc-name', 'Copy a line'),
+        h('div.bc-size', 'stations, belts and settings'),
+        h('div.bc-size', 'Or Ctrl+C, then Ctrl+V'),
+      ),
+      base.clip && !base.clip.id ? card(base.clip, planName(base.clip), 'Copied last', false) : null,
+      ...kept.map((p) => card(p, p.name, base.sayPlan(p), true)),
+      kept.length ? null : h('div.bc-more', 'Save a line you like and it stays here, ready to place'),
+    ].filter(Boolean)
   }
   landCards() {
     const out = []
@@ -911,7 +951,7 @@ export class UI {
       h('b', move ? `Moving ${name}` : `Placing ${name}`),
       h('span.pb-ok'),
       h('button.btn.small', { onclick: () => this.game.base.rotatePlacing() }, h('i', { html: icon('rotate') }), 'Rotate', h('kbd', 'R')),
-      move ? null : h('span.pb-hint', h('kbd', 'Shift'), ' places several'),
+      move ? '' : h('span.pb-hint', h('kbd', 'Shift'), ' places several'),
       h('button.btn.small.ghost', { onclick: () => this.game.base.cancelPlacing() }, 'Cancel', h('kbd', 'Esc')),
     )
   }
@@ -922,22 +962,77 @@ export class UI {
       el.className = 'pb-ok ' + (ok ? 'good' : 'bad')
     }
   }
+  // Putting a copied line down: what it costs (and what is short), its
+  // levels, and keeping it as a plan.
+  showPasteBar(P) {
+    const B = this.placebar
+    const base = this.game.base
+    const up = P.paste.st.some((s) => s.level > 1)
+    B.hidden = false
+    B.innerHTML = ''
+    B.classList.add('pastebar')
+    this.dock.classList.add('placing')
+    B.append(
+      h('i.pb-ic', { html: icon('copy') }),
+      h('div.pb-txt', h('b', P.name), h('span.pb-ok')),
+      h('div.pb-cost'),
+      up ? h('div.pb-chips', h('button.lchip' + (P.same ? '.on' : ''), { onclick: () => base.pasteLevels(true), 'data-tip': 'Every station at the level the original has' }, 'Same levels'), h('button.lchip' + (P.same ? '' : '.on'), { onclick: () => base.pasteLevels(false), 'data-tip': 'Every station at level 1: cheaper and quicker' }, 'Level 1')) : '',
+      h('button.btn.small', { onclick: () => base.rotatePlacing() }, h('i', { html: icon('rotate') }), 'Turn', h('kbd', 'R')),
+      P.paste.id ? '' : h('button.btn.small', { onclick: () => this.namePlan(P.paste), 'data-tip': 'Keep it under Build → Plans' }, 'Save'),
+      h('span.pb-hint', h('kbd', 'Shift'), ' places several'),
+      h('button.btn.small.ghost', { onclick: () => base.cancelPlacing() }, 'Cancel', h('kbd', 'Esc')),
+    )
+    if (P.tx != null) this.pasteOk(P)
+  }
+  pasteOk(P) {
+    const el = this.placebar.querySelector('.pb-ok')
+    if (!el) return
+    this.placebar.querySelector('.pb-cost').replaceChildren(costList(P.cost, { small: true }), canAfford(P.cost) ? h('small', this.game.base.sayPlan(P.paste)) : h('small.short', 'The rest starts as it comes in'))
+    el.textContent = P.bad ? `${P.bad === P.parts.length ? 'It doesn\'t' : `${P.bad} of ${P.parts.length} stations don\'t`} fit here` : P.cut ? `${plural(P.cut, 'belt')} can\'t connect here: no room by the pod` : P.full ? `No free storage hatch for ${plural(P.full, 'belt')}` : `Click to place${P.moves ? ` · ${plural(P.moves, 'belt')} will find another way` : ''}`
+    el.className = 'pb-ok ' + (P.bad || P.cut || P.full ? 'bad' : 'good')
+  }
+  // Keep a copied line under Build → Plans.
+  namePlan(bp) {
+    if ((S.plans || []).length >= PLAN_MAX) return this.toast(`The camp keeps ${PLAN_MAX} plans: delete one first`, 'bad')
+    let close
+    const input = h('input.nameplan', { value: planName(bp).slice(0, 40), maxlength: 40, spellcheck: false })
+    const ok = () => {
+      const p = savePlan(bp, input.value.trim())
+      close()
+      if (!p) return
+      sfx('select')
+      this.toast(`Saved: ${p.name}. Find it under Build → Plans.`, 'good')
+      if (this.game.base.placing?.paste === bp) {
+        Object.assign(this.game.base.placing, { paste: p, name: p.name })
+        this.showPasteBar(this.game.base.placing)
+      }
+    }
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ok()
+      if (e.key === 'Escape') close()
+      e.stopPropagation()
+    })
+    close = this.modal(h('div', h('h2', 'Save this plan'), h('p.note', this.game.base.sayPlan(bp) + ', with their levels, recipes and targets.'), input), { small: true, actions: [h('button.btn.ghost', { onclick: () => close() }, 'Cancel'), h('button.btn.go', { onclick: ok }, 'Save')] })
+    input.focus()
+    input.select()
+  }
   hidePlaceBar() {
     this.placebar.hidden = true
+    this.placebar.classList.remove('pastebar')
     this.dock.classList.remove('placing')
     if (!this.dock.hidden) this.renderBuild()
   }
   // Laying a belt: what is being connected and how to finish.
   // The bar while laying a belt: what it is, how to finish, and (when the
   // building deals in several goods) chips to choose what the belt carries.
-  showLinkBar(title, hint, onCancel = () => this.game.base.cancelLinking(true), chips = null, onChip = null) {
+  showLinkBar(title, hint, onCancel = () => this.game.base.cancelLinking(true), chips = null, onChip = null, ic = 'belt') {
     const P = this.placebar
     this.closePanel()
     P.hidden = false
     P.innerHTML = ''
     P.classList.add('linkbar')
     P.append(
-      h('i.pb-ic', { html: icon('belt') }),
+      h('i.pb-ic', { html: icon(ic) }),
       h('div.pb-txt', h('b', title), h('span.pb-ok.good', hint)),
       chips ? h('div.pb-chips', h('small', 'Carry'), chips.map((c) => h('button.lchip' + (c.on ? '.on' : ''), { style: { '--c': c.color }, onclick: () => (sfx('click'), onChip(c.k)) }, h('i.ic', { html: resIcon(c.k) }), c.name)), h('button.lchip' + (chips.some((c) => c.on) ? '' : '.on'), { onclick: () => (sfx('click'), onChip(null)), 'data-tip': 'Whatever the far end needs' }, 'Auto')) : '',
       h('button.btn.small.ghost', { onclick: onCancel }, 'Cancel', h('kbd', 'Esc')),

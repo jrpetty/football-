@@ -311,13 +311,37 @@ export function planLink(a, b, k, tier = 1, opts = {}) {
   if (!r) return { why: opts.via?.length ? 'No route through those bends' : 'No route: buildings or the wall are in the way' }
   return { ...r, cost: linkCost(tier, r.len), layer: pickLayer(r.tiles, opts.ignore), tier, via: opts.via || [] }
 }
+// A belt that keeps a route worked out before (a copied line): the same pods
+// and the same tiles if they are clear, else the best way through.
+export function planCopy(a, b, k, tier, { tiles, pts, len, via = [] }) {
+  const n = tiles.length
+  const at = (st, x, z, [ex, ez]) => portsOf(st).find((p) => p.x === x && p.z === z && Math.abs(p.ex - ex) < 0.01 && Math.abs(p.ez - ez) < 0.01)
+  const pa = at(a, tiles[0], tiles[1], pts[0])
+  const pb = at(b, tiles[n - 2], tiles[n - 1], pts[pts.length - 1])
+  if (podSends(pa) && podTakes(pb) && !linkProblem(a, b, k, { fromPort: pa.i, toPort: pb.i })) {
+    const F = beltField()
+    let clear = true
+    for (let i = 0; i < n && clear; i += 2) {
+      const t = F.idx(tiles[i], tiles[i + 1])
+      clear = t >= 0 && !F.block[t]
+    }
+    if (clear) return { pts, tiles, len, fromPort: pa.i, toPort: pb.i, cost: linkCost(tier, len), layer: pickLayer(tiles), tier, via }
+  }
+  return planLink(a, b, k, tier)
+}
 export function addLink(a, b, k, tier = 1, opts = {}) {
   const p = planLink(a, b, k, tier, opts)
   if (p.why) return p.why
-  if (!pay(p.cost)) return 'Not enough materials'
-  const l = { id: uid('ln'), from: a.id, to: b.id, res: k, tier, layer: p.layer, pts: p.pts, tiles: p.tiles, len: p.len, fromPort: p.fromPort, toPort: p.toPort, via: p.via.length ? p.via : undefined, items: [], flow: 0, moved: 0 }
-  S.links.push(l)
+  const l = layLink(a, b, k, p)
+  if (!l) return 'Not enough materials'
   bus.emit('links')
+  return l
+}
+// Pay for a planned belt and put it up (the caller tells everyone).
+export function layLink(a, b, k, p) {
+  if (!pay(p.cost)) return null
+  const l = { id: uid('ln'), from: a.id, to: b.id, res: k, tier: p.tier, layer: p.layer, pts: p.pts, tiles: p.tiles, len: p.len, fromPort: p.fromPort, toPort: p.toPort, via: p.via.length ? p.via : undefined, items: [], flow: 0, moved: 0 }
+  S.links.push(l)
   return l
 }
 export const upgradeCostOf = (l) => (l.tier < BELTS.length - 1 ? linkCost(l.tier + 1, l.len) : null)
@@ -377,7 +401,9 @@ export function ensurePorts() {
     if (!a || !b) continue
     const okA = podSends(portAt(a, l.fromPort)) && !linkAt(a, l.fromPort, l)
     const okB = podTakes(portAt(b, l.toPort)) && !linkAt(b, l.toPort, l)
-    if (okA && okB) continue
+    // (or whose building's pods have shifted along the wall)
+    const off = (st, i, [x, z]) => Math.hypot(portAt(st, i).ex - x, portAt(st, i).ez - z) > 0.01
+    if (okA && okB && !off(a, l.fromPort, l.pts[0]) && !off(b, l.toPort, l.pts[l.pts.length - 1])) continue
     const near = (st, dir, pt) => {
       const pods = freePods(st, dir, l)
       pods.sort((p, q) => Math.hypot(p.ex - pt[0], p.ez - pt[1]) - Math.hypot(q.ex - pt[0], q.ez - pt[1]))
@@ -394,6 +420,7 @@ export function ensurePorts() {
     l.toPort = pb.i
     const r = routeBelt(a, b, { ignore: l, fromPorts: [pa], toPorts: [pb] })
     if (r) Object.assign(l, { pts: r.pts, tiles: r.tiles, len: r.len, layer: pickLayer(r.tiles, l) })
+    else l.legacy = true
   }
   return changed
 }

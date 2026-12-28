@@ -192,7 +192,7 @@ function dir(p, q) {
 
 // Build a belt's mesh. `lower` holds tiles where a lower belt runs (no post
 // may stand there). `ghost` swaps every material for a preview one.
-function buildBelt(l, lower, ghost = null) {
+export function buildBelt(l, lower, ghost = null) {
   const B = new Builder()
   const L = LOOK[l.tier]
   const path = beltPath(l)
@@ -603,7 +603,7 @@ export const BeltMixin = {
       const ports = portsOf(st)
       if (!ports.length) continue
       live.add(st.id)
-      const key = `${st.x},${st.z},${st.rot ? 1 : 0}|${nodeKind(st) === 'prio' ? firstOut(st)?.id || '' : ''}|` + ports.map((p) => `${p.kind}${p.x},${p.z}${podKind(st, p)}${linkAt(st, p.i)?.res || ''}`).join(';')
+      const key = `${st.x},${st.z},${st.rot || 0}|${nodeKind(st) === 'prio' ? firstOut(st)?.id || '' : ''}|` + ports.map((p) => `${p.kind}${p.x},${p.z}${podKind(st, p)}${linkAt(st, p.i)?.res || ''}`).join(';')
       const v = this.podViews.get(st.id)
       if (v && v.key === key) continue
       if (v) this.disposePods(v)

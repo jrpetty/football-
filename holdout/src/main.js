@@ -6,7 +6,7 @@ import { initView, view, groundAt } from './render/view.js'
 import { pregenerate } from './render/texgen.js'
 import { initAudio, sfx, setSound, setVolume } from './core/audio.js'
 import { initMusic, setMood, setMusicVolume } from './core/music.js'
-import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, MODES, killSurvivor, getS, setSite } from './game/state.js'
+import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, costTo, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, MODES, killSurvivor, getS, setSite } from './game/state.js'
 import { Session, readIntent, writeIntent, me, initMp } from './net/mp.js'
 import { Coop } from './net/coop.js'
 import { newCode } from './net/transport.js'
@@ -689,7 +689,7 @@ class Game {
     this.ui?.updateTop()
   }
   isBuilding() {
-    return S.stations.some((st) => st.building) || !!S.fence.building || !!S.expanding
+    return S.stations.some((st) => st.building && !st.building.owed) || !!S.fence.building || !!S.expanding
   }
   liveEvents() {
     return (S.events || []).filter((e) => e.expires > S.time).map((e) => e.locId + ':' + e.kind)
@@ -730,25 +730,30 @@ class Game {
     pay(cost)
     const st = newStation(type, x, z, rot)
     sfx('build')
-    this.lastPlaced = { id: st.id, cost, at: performance.now() }
+    this.lastPlaced = { ids: [st.id], at: performance.now() }
     this.ui.toast(`${STATIONS[type].name}: construction started`, '', { label: 'Undo', fn: () => this.undoPlace() })
     return true
   }
-  // Changed your mind: a station placed in the last few seconds comes back
-  // down with everything it cost.
+  // Changed your mind: a station (or a whole copied line) placed in the last
+  // few seconds comes back down with everything it cost.
   undoPlace() {
     const L = this.lastPlaced
     this.lastPlaced = null
-    const st = L && S.stations.find((x) => x.id === L.id)
-    if (!st || st.level > 0 || !st.building || performance.now() - L.at > UNDO_MS) return
-    for (const s of workersOf(st)) s.job = null
-    for (const l of (S.links || []).filter((x) => x.from === st.id || x.to === st.id)) removeLink(l, 1)
-    S.stations = S.stations.filter((x) => x !== st)
-    gain(L.cost)
+    if (!L || performance.now() - L.at > UNDO_MS) return
+    const list = S.stations.filter((x) => L.ids.includes(x.id) && x.level === 0 && x.building)
+    if (!list.length) return
+    for (const st of list) {
+      for (const s of workersOf(st)) s.job = null
+      for (const l of (S.links || []).filter((x) => x.from === st.id || x.to === st.id)) removeLink(l, 1)
+      if (!st.building.owed) gain(costTo(st.type, st.building.to))
+    }
+    S.stations = S.stations.filter((x) => !list.includes(x))
+    const gone = new Set(list.map((x) => x.id))
+    S.beltPlans = (S.beltPlans || []).filter((p) => ![p.st, p.from, p.to].some((id) => gone.has(id)))
     bus.emit('stations')
     bus.emit('change')
     sfx('click')
-    this.ui.toast(`${STATIONS[st.type].name} taken down, cost returned`)
+    this.ui.toast(`${list.length > 1 ? `${list.length} stations` : STATIONS[list[0].type].name} taken down, cost returned`)
   }
   // ---------------------------------------------------------------- scenes
   openMap(locId) {

@@ -288,6 +288,16 @@ settles, what holds it back, upgrade, take down, and **Splitter here** /
 - Belts upgrade in place. Moving a station reroutes its belts. Logistics
   research makes every belt carry 25% more.
 
+**Copying a line.** Shift+drag a box round stations (or Shift-click them), then
+Ctrl+C and Ctrl+V; or press "Copy line" on a station to take everything its
+belts reach, up to storage. Build → Plans has the same tool for touch screens,
+and keeps lines saved by name. A copy (`src/game/blueprint.js`) holds each
+station's type, level, recipes, targets and standing orders, and the exact run
+of every belt between them; belts to storage go to the nearest free hatch. R
+turns it a quarter at a time (buildings now face all four ways). Nothing has to
+be paid up front: what the store can't cover yet stands as a blue drawing that
+owes its cost and starts by itself as materials come in.
+
 **The maths.** Everything is per day.
 - A belt carries `speed ÷ gap × stack × seconds a day`: Mk1 is 0.4 m/s with
   items 2 m apart, 0.2 items a second, 96 a day. A camp day is 8 real

@@ -485,7 +485,7 @@ export const ammoTotal = () => S.res.pammo + S.res.rammo + S.res.shells
 // ---------------------------------------------------------------- stations
 export const stationSize = (st) => {
   const [w, d] = STATIONS[st.type].size
-  return st.rot ? [d, w] : [w, d]
+  return st.rot & 1 ? [d, w] : [w, d]
 }
 export const countType = (type, minLevel = 1) => S.stations.filter((s) => s.type === type && s.level >= minLevel).length
 export const maxLevelOf = (type) => S.stations.filter((s) => s.type === type).reduce((a, s) => Math.max(a, s.level), 0)
@@ -521,7 +521,14 @@ export function upgradeCost(st) {
   return discount(d.cost[st.level])
 }
 export const buildCost = (type) => discount(STATIONS[type].cost[0])
-export function newStation(type, x, z, rot = 0, level = 0) {
+// Building one straight to a level: every step's cost and time together.
+export function costTo(type, level) {
+  const out = {}
+  for (let i = 0; i < level; i++) for (const [k, v] of Object.entries(discount(STATIONS[type].cost[i]))) out[k] = (out[k] || 0) + v
+  return out
+}
+export const timeTo = (type, level) => STATIONS[type].time.slice(0, level).reduce((a, b) => a + b, 0)
+export function newStation(type, x, z, rot = 0, level = 0, quiet = false) {
   const d = STATIONS[type]
   const st = {
     id: uid('st'),
@@ -544,7 +551,7 @@ export function newStation(type, x, z, rot = 0, level = 0) {
     trainSkill: 'auto',
   }
   S.stations.push(st)
-  bus.emit('stations')
+  if (!quiet) bus.emit('stations')
   return st
 }
 export function startUpgrade(st) {
@@ -1273,6 +1280,8 @@ export function newGame() {
     looted: {},
     explored: {},
     links: [],
+    plans: [],
+    beltPlans: [],
     milestones: {},
     signal: { phase: 0, paid: {} },
     research: { done: {}, alts: [], pick: null },
@@ -1365,6 +1374,8 @@ function migrate() {
     }
   }
   S.links = S.links || []
+  S.plans = S.plans || []
+  S.beltPlans = S.beltPlans || []
   S.explored = S.explored || {}
   // the ending's numbers, counted from now on in older camps
   const st = S.stats

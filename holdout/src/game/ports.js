@@ -28,6 +28,8 @@ export const splits = (st) => {
 }
 
 // ---------------------------------------------------------------- what goes in and out
+// The level it works at, or for one still going up, the level it will have.
+const levelFor = (st) => Math.max(1, st.level || st.building?.to || 1)
 function recipesOf(st) {
   const D = STATIONS[st.type]
   const out = []
@@ -35,7 +37,7 @@ function recipesOf(st) {
   if (D.recipes) out.push(...Object.values(D.recipes))
   for (const a of Object.values(st.alts || {})) if (ALT_RECIPES[a]) out.push(ALT_RECIPES[a].recipe)
   // crafting benches: their resource recipes (gear and tools leave by hand)
-  if (D.queue) for (const r of RECIPES) if (r.station === st.type && (r.lvl || 1) <= Math.max(1, st.level)) out.push(r)
+  if (D.queue) for (const r of RECIPES) if (r.station === st.type && (r.lvl || 1) <= levelFor(st)) out.push(r)
   return out
 }
 export { recipesOf }
@@ -66,11 +68,13 @@ function widest(st, key) {
 
 // ---------------------------------------------------------------- where the pods are
 // World directions: 0 east (+x), 1 south (+z), 2 west (-x), 3 north (-z).
-// A building turned (rot 1) has its left side to the south, its right to
-// the north and its front to the east.
+// Each quarter turn (rot 0 to 3) takes a building's left side from west to
+// south, east and north.
 const SIDE = [
-  { left: 2, right: 0, back: 3, front: 1 },
-  { left: 1, right: 3, back: 2, front: 0 },
+  { left: 2, right: 0 },
+  { left: 1, right: 3 },
+  { left: 0, right: 2 },
+  { left: 3, right: 1 },
 ]
 // The tiles along one side of a footprint, in order of the world axis.
 function sideTiles(st, dir) {
@@ -105,23 +109,29 @@ export function podCounts(st) {
 const cache = new Map()
 export function portsOf(st) {
   if (!st) return []
-  const key = `${st.id}|${st.type}|${st.x},${st.z}|${st.rot ? 1 : 0}|${st.level}|${Object.values(st.alts || {}).join(',')}`
+  const key = `${st.id}|${st.type}|${st.x},${st.z}|${st.rot || 0}|${levelFor(st)}|${Object.values(st.alts || {}).join(',')}`
   const hit = cache.get(st.id)
   if (hit && hit.key === key) return hit.ports
   const n = podCounts(st)
-  const S1 = SIDE[st.rot ? 1 : 0]
+  const S1 = SIDE[(st.rot || 0) & 3]
+  // turned past half way, a side's tiles run the other way along the map
+  const along = (dir) => (st.rot >= 2 ? sideTiles(st, dir).reverse() : sideTiles(st, dir))
   const out = []
   const add = (t, kind, dir) => out.push({ i: out.length, kind, dir, x: t.x, z: t.z, ex: t.ex, ez: t.ez })
   if (n.io) {
-    if (isNode(st)) for (const dir of [0, 1, 2, 3]) add(sideTiles(st, dir)[0], 'io', dir)
-    else
-      for (const dir of [3, 0, 1, 2]) {
-        const tiles = sideTiles(st, dir)
-        for (const t of spread(tiles, tiles.length >= 5 ? 2 : 1)) add(t, 'io', dir)
-      }
+    // the hatches turn with the building, numbered by the way they face
+    const pick = (dir, choose) => {
+      const tiles = sideTiles(st, dir)
+      const r = (st.rot || 0) & 3
+      const flip = (dir + r) & 1 ? r === 1 || r === 2 : r >= 2
+      const got = choose(flip ? [...tiles].reverse() : tiles)
+      for (const t of tiles) if (got.includes(t)) add(t, 'io', dir)
+    }
+    if (isNode(st)) for (const dir of [0, 1, 2, 3]) pick(dir, (T) => [T[0]])
+    else for (const dir of [3, 0, 1, 2]) pick(dir, (T) => spread(T, T.length >= 5 ? 2 : 1))
   } else {
-    if (n.in) for (const t of spread(sideTiles(st, S1.left), n.in)) add(t, 'in', S1.left)
-    if (n.out) for (const t of spread(sideTiles(st, S1.right), n.out)) add(t, 'out', S1.right)
+    if (n.in) for (const t of spread(along(S1.left), n.in)) add(t, 'in', S1.left)
+    if (n.out) for (const t of spread(along(S1.right), n.out)) add(t, 'out', S1.right)
   }
   cache.set(st.id, { key, ports: out })
   return out
