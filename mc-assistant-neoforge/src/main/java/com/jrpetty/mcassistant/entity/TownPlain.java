@@ -82,6 +82,10 @@ public final class TownPlain extends SavedData {
     static final byte NONE = Byte.MIN_VALUE;
     /** How far round the heart the camp's ground reaches (its beds, its stores, its board on the square's edge). */
     public static final int CAMP = VillageSpawner.CAMP_REACH + 2;
+    /** [fix78] The earth a hand sent to cut for the fill leaves on the heap before it goes back to laying: a stack. */
+    static final int LOAD = 64;
+    /** [fix78] How far round the column it has done a hand looks for its next, before it is sent across the plain. */
+    static final int BESIDE = 6;
     /** The earth kept on the spoil heap for fill before the rest goes into the stores. */
     static final int KEEP_SPOIL = 256;
     /** The borrow pit: how deep (a block in each layer), the widest it is let out (half), and how many are opened. */
@@ -119,7 +123,7 @@ public final class TownPlain extends SavedData {
         // Not kept: the order, how far along it, the hands' columns, what lots asked for.
         int[] order;
         int cursor, workable, doneCount, campLeft;
-        final int[] at = filled(), cutFor = filled();
+        final int[] at = filled(), cutFor = filled(), last = filled();
         final ArrayDeque<Integer> wanted = new ArrayDeque<>();
         final BitSet asked = new BitSet();
         long noCutUntil = -1;
@@ -511,11 +515,11 @@ public final class TownPlain extends SavedData {
         for (int checks = 0; checks < 64 && !p.finished; checks++) {
             int i = p.cutFor[k] >= 0 ? p.cutFor[k] : p.at[k];
             if (i >= 0 && p.done.get(i)) {
-                if (p.cutFor[k] == i) p.cutFor[k] = -1; else p.at[k] = -1;
+                leave(level, p, k, i, p.cutFor[k] == i);
                 continue;
             }
             if (i < 0) {
-                i = next(p, k);
+                i = next(level, p, k);
                 if (i < 0) {
                     boolean idle = true;
                     for (int h = 0; h < MOST_HANDS; h++) if (p.at[h] >= 0 || p.cutFor[h] >= 0) idle = false;
@@ -537,7 +541,9 @@ public final class TownPlain extends SavedData {
             if (op == WAIT) { p.why = "waiting for the ground at " + p.x(i) + "," + p.z(i) + " to load"; return any; }
             if (op == DONE || op == HELD) {
                 if (op == HELD) { p.held++; p.heldSet.set(i); }
+                boolean cut = p.cutFor[k] == i;
                 met(level, v, p, i);
+                leave(level, p, k, i, cut);
                 any = true;
                 continue;
             }
@@ -564,13 +570,51 @@ public final class TownPlain extends SavedData {
         return any;
     }
 
-    /** The next column for hand {@code k}: one a lot is waiting on, else the nearest the heart not yet met. -1 for none. */
-    private static int next(Plan p, int k) {
+    /**
+     * [fix78] Hand {@code k} is done with this column. One {@code cut} for its earth: on to the next standing over its height
+     * till there is a load of it on the heap, before it goes back to its fill. (It walked across the plain and back for each
+     * two or three blocks, and a town on hills had not its camp's ground level in four days.)
+     */
+    private static void leave(ServerLevel level, Plan p, int k, int i, boolean cut) {
+        p.last[k] = i;
+        if (cut) p.cutFor[k] = p.spoil < LOAD ? findCut(level, p, k) : -1;
+        else p.at[k] = -1;
+    }
+
+    /** [fix78] The nearest column to the one this hand was last at, within BESIDE of it, that is still to do and nobody's: no
+     *  further from the heart than {@code most}, and (for earth) standing over its height. -1 for none. */
+    private static int beside(ServerLevel level, Plan p, int k, double most, boolean high) {
+        int from = p.last[k], best = -1, near = Integer.MAX_VALUE;
+        if (from < 0) return -1;
+        int dx = p.dx(from), dz = p.dz(from);
+        for (int ox = -BESIDE; ox <= BESIDE; ox++) {
+            for (int oz = -BESIDE; oz <= BESIDE; oz++) {
+                int d = ox * ox + oz * oz, i = d >= near ? -1 : p.index(p.hx + dx + ox, p.hz + dz + oz);
+                if (i < 0 || p.want[i] == NONE || p.done.get(i) || claimed(p, i, k) || FoundingPlan.reach(dx + ox, dz + oz) > most) continue;
+                if (high) {
+                    int x = p.x(i), z = p.z(i);
+                    if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null || Terraform.groundY(level, x, z) <= p.target(i)) continue;
+                }
+                near = d;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** The next column for hand {@code k}: one a lot is waiting on, else the nearest the heart not yet met ([fix78] beside its
+     *  last, of those as near the heart as any or nearly: they lie in rings round it, and it crossed the town from one to the
+     *  next). -1 for none. */
+    private static int next(ServerLevel level, Plan p, int k) {
         while (!p.wanted.isEmpty()) {
             int i = p.wanted.poll();
             if (!p.done.get(i) && !claimed(p, i, k)) return i;
         }
         while (p.cursor < p.order.length && p.done.get(p.order[p.cursor])) p.cursor++;
+        if (p.cursor < p.order.length) {
+            int front = p.order[p.cursor], i = beside(level, p, k, FoundingPlan.reach(p.dx(front), p.dz(front)) + BESIDE, false);
+            if (i >= 0) return i;
+        }
         for (int j = p.cursor; j < p.order.length; j++) {
             int i = p.order[j];
             if (!p.done.get(i) && !claimed(p, i, k)) return i;
@@ -587,6 +631,8 @@ public final class TownPlain extends SavedData {
     private static int findCut(ServerLevel level, Plan p, int k) {
         long now = level.getGameTime();
         if (now < p.noCutUntil) return -1;
+        int by = beside(level, p, k, Double.MAX_VALUE, true);                   // [fix78]
+        if (by >= 0) return by;
         for (int j = p.cursor, n = 0; j < p.order.length && n < 6000; j++, n++) {
             int i = p.order[j];
             if (p.done.get(i) || claimed(p, i, k)) continue;
