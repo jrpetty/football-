@@ -455,6 +455,8 @@ public class VisitorsGameTests {
         helper.runAtTickTime(10, () -> {
             Villages.Village v = Villages.get(id);
             MapRoom.bigForTests(false);
+            // [fix80] The frame's planks in the stores now: the town's first signs could take the eight of them before the map was drawn.
+            put(box, new ItemStack(Items.OAK_PLANKS, 4));
             int paper0 = stock(level, id, Items.PAPER), leather0 = stock(level, id, Items.LEATHER);
             String did = MapRoom.makeNowForTests(level, v);
             List<ItemStack> maps = MapRoom.mapsForTests(level, id);

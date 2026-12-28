@@ -354,7 +354,8 @@ public final class MapRoom {
         int make = Math.max(0, n - have);
         if (make == 0) return true;
         return Crafts.stock(level, v, s -> s.is(Items.LEATHER)) >= make
-            && Crafts.stock(level, v, s -> s.is(net.minecraft.tags.ItemTags.PLANKS) || s.is(net.minecraft.tags.ItemTags.LOGS)) >= make;
+            // [fix80] Four planks a frame, as payForFrames takes them: at one plank a hand was sent for nothing, and nobody told what was short.
+            && Crafts.stock(level, v, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) + 4 * Crafts.stock(level, v, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= 4 * make;
     }
 
     static boolean payForFrames(ServerLevel level, Villages.Village v, int n) {
