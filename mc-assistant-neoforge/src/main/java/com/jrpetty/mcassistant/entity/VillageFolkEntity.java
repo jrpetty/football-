@@ -6953,6 +6953,12 @@ public class VillageFolkEntity extends AssistantEntity {
         return Divers.underwater(this);
     }
 
+    /** [health380] The town's diver on its way out to it, and time yet to wait for it. */
+    @Override
+    protected boolean rescuerComing() {
+        return Divers.comingFor(this);
+    }
+
     private int kelpCheckTick = -100000;
     private boolean kelpFuel;
 

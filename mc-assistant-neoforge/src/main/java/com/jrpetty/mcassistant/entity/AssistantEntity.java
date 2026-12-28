@@ -803,6 +803,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     private void climbOutOfTheWater() {
         if (!isInWater() || isPassenger() || isSleeping()) { wetFor = 0; wetSwims = 0; wetNoBank = 0; wetSince = -1; return; }
         if (underwaterWork()) { wetFor = 0; return; }        // [diver] down there on purpose, or being pulled out
+        if (rescuerComing()) { wetFor = 0; return; }         // [health380] the diver on its way out to it: not lifted out from under it
         if (MineLift.state(getUUID()) == MineLift.State.RIDING) { wetFor = 0; wetSwims = 0; return; }   // [tp43] in the cage, at the well's foot
         if (wetFor++ == 0) wetFrom = position();
         if (wetSince < 0) wetSince = level().getGameTime();
@@ -1996,6 +1997,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [diver] Under the water on purpose (a diver at work below, or one being pulled out): its float held off, and no
      *  climbing out of the water of its own accord (VillageFolkEntity: Divers). */
     protected boolean underwaterWork() { return false; }
+
+    /** [health380] In trouble in the water, with the town's diver swimming out to it (Divers). */
+    protected boolean rescuerComing() { return false; }
 
     /** [diver] Has its village dried kelp blocks in the stores for its fires (VillageFolkEntity: FuelBook)? */
     public boolean kelpForFuel() { return false; }

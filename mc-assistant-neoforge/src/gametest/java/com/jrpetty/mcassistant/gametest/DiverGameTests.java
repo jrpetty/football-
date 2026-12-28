@@ -6,6 +6,7 @@ import com.jrpetty.mcassistant.block.StorehouseBlockEntity;
 import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
 import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
 import com.jrpetty.mcassistant.entity.Bench;
+import com.jrpetty.mcassistant.entity.Blink;
 import com.jrpetty.mcassistant.entity.Cafe;
 import com.jrpetty.mcassistant.entity.Crafts;
 import com.jrpetty.mcassistant.entity.DiverSwim;
@@ -1063,6 +1064,9 @@ public class DiverGameTests {
         VillageFolkEntity who = t.folk().get(2);
         who.setNoAi(true);
         who.moveTo(lx + 10.5, top - 2, lz + 10.5, 0.0F, 0.0F);
+        // Somebody on the bank to see it: with nobody by, a folk in the water has been put on the bank within a couple of
+        // seconds since [tp46] (7bdf34b6b), and there is nothing to rescue. In sight it swims, and the diver goes out to it.
+        Blink.watch(level, lx - 1.5, lz + 13.5);
         float health = who.getHealth();
         int[] leastAir = { 300 };
         boolean[] done = { false };
@@ -1078,17 +1082,20 @@ public class DiverGameTests {
             }
             if (!who.isAlive()) {
                 done[0] = true;
+                Blink.unwatchAll();
                 helper.fail(who.displayNameCap() + " drowned: " + Divers.stateForTests(f));
                 return;
             }
             if (w.rescued == 0 || Divers.jobOf(f) != null) {
                 if (tick > 1500) {
                     done[0] = true;
+                    Blink.unwatchAll();
                     helper.fail("nobody pulled out: " + Divers.stateForTests(f) + " — " + f.debugLine());
                 }
                 return;
             }
             done[0] = true;
+            Blink.unwatchAll();
             boolean told = false;
             for (Chronicle.Entry e : Chronicle.of(id)) if (e.text().contains("pulled " + who.displayNameCap())) told = true;
             Kit.log("dv09 rescued at " + tick + ": " + who.displayNameCap() + " at " + who.blockPosition().toShortString() + ", in the water "
