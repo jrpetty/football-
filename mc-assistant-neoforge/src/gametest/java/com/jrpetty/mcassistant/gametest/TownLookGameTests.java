@@ -582,7 +582,9 @@ public class TownLookGameTests {
             helper.assertTrue(level.getBlockState(sign).getBlock() instanceof WallSignBlock && "The Inn".equals(text(level, sign, 0)),
                 "the inn's sign up by its door: " + level.getBlockState(sign) + " '" + text(level, sign, 0) + "'");
             List<BlockPos> beds = Inn.bedsForTests(level, id);
-            helper.assertTrue(beds.size() == 4, "four beds in its rooms: " + beds.size());
+            // [folk80] Six since the inn was drawn afresh in two storeys ([basedesign]): four along the back wall upstairs, two by the side.
+            helper.assertTrue(beds.size() == 6, "six beds in its rooms: " + beds.size());
+            helper.assertTrue(beds.stream().allMatch(b -> b.getY() >= inn.getY() + 3), "all of them upstairs, over the common room: " + beds);
             helper.assertTrue(Inn.isInnBed(id, beds.get(0)), "not a bed for the town's own folk");
             // A player takes a room.
             Player p = helper.makeMockPlayer(GameType.SURVIVAL);
