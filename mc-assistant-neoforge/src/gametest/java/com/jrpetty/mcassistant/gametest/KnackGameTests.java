@@ -182,16 +182,19 @@ public class KnackGameTests {
 
             // An empty treasury: set aside, and paid when it has the coin.
             Ledger.takeCoins(id, Ledger.coins(id));
+            // [fix78] Three tenths of its own house's price: no two houses are priced alike since the housing market values each one.
+            int priceB = Homes.termsForTests(id, houseB)[3];
+            int expectedB = (int) Math.round(priceB * FolkSkills.NEST_EGG_PERCENT / 100.0);
             Knack k2 = FolkSkills.chooseNow(level, late);
             int[] t2 = Homes.termsForTests(id, houseB);
-            helper.assertTrue(k2 == Knack.NEST_EGG && t2[2] == 0 && late.knacks().nestDue() == expected,
-                "with nothing in the treasury it is set aside: " + k2 + ", put by " + t2[2] + ", owed " + late.knacks().nestDue());
-            helper.assertTrue(FolkSkills.encode(late).contains("\nN|0|" + expected), "and the Skills page says so: " + FolkSkills.encode(late));
+            helper.assertTrue(k2 == Knack.NEST_EGG && t2[2] == 0 && expectedB > 0 && late.knacks().nestDue() == expectedB,
+                "with nothing in the treasury it is set aside: " + k2 + ", put by " + t2[2] + ", owed " + late.knacks().nestDue() + " of " + priceB);
+            helper.assertTrue(FolkSkills.encode(late).contains("\nN|0|" + expectedB), "and the Skills page says so: " + FolkSkills.encode(late));
             Ledger.addCoins(id, 500);
             FolkSkills.payOwedForTests(level, late);
             int[] t3 = Homes.termsForTests(id, houseB);
             Kit.log("kn02 set aside, then paid: put by " + t3[2] + " of " + t3[3] + ", owed " + late.knacks().nestDue());
-            helper.assertTrue(t3[2] == expected && late.knacks().nestDue() == 0, "paid once the treasury has it: " + t3[2]);
+            helper.assertTrue(t3[2] == expectedB && late.knacks().nestDue() == 0, "paid once the treasury has it: " + t3[2]);
             helper.succeed();
         });
     }

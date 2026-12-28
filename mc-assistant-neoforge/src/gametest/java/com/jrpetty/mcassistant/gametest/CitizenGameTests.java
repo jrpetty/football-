@@ -373,7 +373,13 @@ public class CitizenGameTests {
             Kit.log("[VT] cz07 purse " + purse + "; account " + saved + " -> " + after + "; treasury " + treasury + " -> " + Ledger.coins(t.id()));
             helper.assertTrue(com.jrpetty.mcassistant.entity.PlayerFamily.spouse(t.id(), p.getUUID()) == null, "the marriage ends with a death");
             helper.assertTrue(after - saved == purse, "the purse into the player's account: " + saved + " -> " + after + " of " + purse);
-            helper.assertTrue(Ledger.coins(t.id()) - treasury == purse, "the coin went through the treasury, none made");
+            // [fix78] The parish pays for its coffin out of the treasury (CommissionWants.died): what it put down is not lost.
+            int coffin = 0;
+            for (net.minecraft.nbt.CompoundTag j : com.jrpetty.mcassistant.entity.Commissions.jobs(t.id())) {
+                if (j.getString("deliver").equals("GRAVE") && j.getString("payer").equals("TOWN")) coffin += j.getInt("paid");
+            }
+            helper.assertTrue(Ledger.coins(t.id()) - treasury + coffin == purse, "the coin went through the treasury, none made: "
+                + treasury + " -> " + Ledger.coins(t.id()) + ", " + coffin + " of it down on the coffin");
             Kit.noLeftoverPlayers(level);
             helper.succeed();
         });

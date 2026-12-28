@@ -363,6 +363,15 @@ public class DiningGameTests {
         Town t = town(helper, 1881300, 1, new ItemStack(Items.BEEF, 6), cider.copyWithCount(4));
         VillageFolkEntity diner = t.folk().get(4);
         int[] start = new int[3];
+        // [fix78] What left its purse the moment it paid: a folk with coin buys other things of an evening (a better hoe ordered
+        // from the smith, a keepsake), and none of that is its dinner.
+        int[] paid = { 0, -1, 0 };
+        helper.onEachTick(() -> {
+            int purse = diner.purse(), till = Dining.booksForTests(t.id())[0];
+            if (paid[1] >= 0 && till > paid[2]) paid[0] += paid[1] - purse;
+            paid[1] = purse;
+            paid[2] = till;
+        });
         Dining.Order[] folkOrder = new Dining.Order[1];
         helper.startSequence()
             .thenExecuteAfter(5, () -> {
@@ -380,7 +389,7 @@ public class DiningGameTests {
                 + " " + (Dining.order(Diners.orderForTests(diner)) == null ? "" : steps(Dining.order(Diners.orderForTests(diner))))))
             .thenExecute(() -> {
                 // The till's own books (the treasury moves for the town's other business meanwhile: wages, upkeep).
-                int spent = start[0] - diner.purse(), till = Dining.booksForTests(t.id())[0] - start[1], tip = folkOrder[0].tip;
+                int spent = paid[0], till = Dining.booksForTests(t.id())[0] - start[1], tip = folkOrder[0].tip;
                 Kit.log("dn02 a folk's dinner: spent " + spent + ", the till +" + till + ", the waiter's tip " + tip + "; ate " + diner.meals().lastWhat());
                 helper.assertTrue(spent > 0 && spent == till + tip, "the coin conserved: spent " + spent + " = till " + till + " + tip " + tip);
                 helper.assertTrue(!diner.meals().lastWhat().isEmpty(), "its meal booked");

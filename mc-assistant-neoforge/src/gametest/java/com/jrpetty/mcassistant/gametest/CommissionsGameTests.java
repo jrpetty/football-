@@ -358,8 +358,9 @@ public class CommissionsGameTests {
         VillageFolkEntity carpenter = t.folk().get(1), buyer = t.folk().get(3);
         carpenter.setJob(StationTask.SHOP);
         buyer.earn(200);
-        stores(level, t, 4, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64));
         helper.runAtTickTime(5, () -> {
+            // [fix78] As the order is placed: the town has no other timber, and its builder takes what it finds in the stores to its first house.
+            stores(level, t, 4, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64));
             Kit.Expect ok = new Kit.Expect();
             long[] before = census(id);
             int purse = buyer.purse(), carp = carpenter.purse();
@@ -537,8 +538,9 @@ public class CommissionsGameTests {
         dead.life().partnerWith(widow.getUUID(), widow.displayNameCap());
         widow.life().partnerWith(dead.getUUID(), dead.displayNameCap());
         widow.earn(200);
-        stores(level, t, 4, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64));
         helper.runAtTickTime(5, () -> {
+            // [fix78] As the order is placed: the town has no other timber, and its builder takes what it finds in the stores to its first house.
+            stores(level, t, 4, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64));
             Kit.Expect ok = new Kit.Expect();
             long[] before = census(id);
             int purse = widow.purse(), chests = Market.stock(level, id, s -> s.is(Items.CHEST));
