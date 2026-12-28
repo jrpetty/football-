@@ -51,6 +51,12 @@ final class StorySmugglers implements QuestStories.Story {
 
     static final StorySmugglers STORY = new StorySmugglers();
 
+    /**
+     * [fix78] What makes a haul: three bars of gold and a bit, in coin. It was thirty coins, from when a bar was nine; at fifty to
+     * the bar one bar of gold was over it, and the ring left the iron where it lay.
+     */
+    private static final double HAUL = Market.COINS_PER_GOLD * 10 / 3.0;
+
     /** The goods the ring goes for, the dearest first: a third of what the stores hold, at most so many. */
     private static final Object[][] LOOT = {
         { Items.DIAMOND, 2 }, { Items.EMERALD, 6 }, { Items.GOLD_INGOT, 8 }, { Items.IRON_INGOT, 12 }, { Items.LAPIS_LAZULI, 12 },
@@ -140,7 +146,7 @@ final class StorySmugglers implements QuestStories.Story {
             if (n <= 0) continue;
             take.add(new Object[]{ it, n });
             worth += Prices.each(it) * n;
-            if (take.size() >= 3 || worth >= 30) break;
+            if (take.size() >= 3 || worth >= HAUL) break;
         }
         if (take.isEmpty() || worth < 4) {
             QuestStories.why(id, "nothing in the stores worth stealing");
