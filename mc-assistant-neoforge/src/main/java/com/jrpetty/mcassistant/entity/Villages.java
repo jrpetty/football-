@@ -562,6 +562,7 @@ public final class Villages {
         LAPS.clear();
         DEFERRED.clear();
         DEFER_WHY.clear();
+        SAVING.clear();
         Elections.resetForTests();
         Homes.resetForTests();
         FOUNDED.clear();
@@ -1450,6 +1451,7 @@ public final class Villages {
         for (String home : new String[]{ "storage", "shelter", "house", "storehouse" }) {
             if (setAsideNow(villageId, home) && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(home))) waiting = true;
         }
+        if (savingFor(villageId, projectsWanted(villageId)) != null) waiting = true;                // [0.380.0]
         // Never while the larder is short: food first, as ever (a town's first night, everybody without a bed, is no call for axes).
         // Only for a home the builders have set aside for want of them: a town with no building under way (a harness's camp of
         // eight with nowhere yet to build) keeps its shares as they were.
@@ -3051,8 +3053,74 @@ public final class Villages {
         if (mine != null && mine.project != null && wanted.contains(mine.project) && open(villageId, mine.project)) return mine.project;
         java.util.Set<String> taken = new java.util.HashSet<>();
         if (m != null) for (Crew c : m.values()) if (!c.folk.equals(me) && c.project != null) taken.add(c.project);
-        for (String p : wanted) if (open(villageId, p) && !taken.contains(p)) return p;
+        String saving = savingFor(villageId, wanted);
+        for (String p : wanted) {
+            if (saving != null && (p.equals(saving) ? taken.contains(p) : isHome(p))) return null;   // [0.380.0] the homes and all behind it wait
+            if (open(villageId, p) && !taken.contains(p)) return p;
+            if (p.equals(saving)) return null;
+        }
         return null;
+    }
+
+    /** [0.380.0] What a town is putting its blocks by for, since when, and how many buildings stood when its time ran out (-1: at it still). */
+    private static final class Saving {
+        final String project;
+        final long since;
+        int spent = -1;
+        Saving(String project, long since) { this.project = project; this.since = since; }
+    }
+
+    private static final Map<UUID, Saving> SAVING = new ConcurrentHashMap<>();
+    private static final org.slf4j.Logger SAVING_LOG = com.mojang.logging.LogUtils.getLogger();
+
+    /** How long a town saves for one of its age's buildings before a home has its turn; half that with a sixth of it in tents. */
+    static final long SAVE_FOR = 24000L;
+
+    /**
+     * [0.380.0] One of the age's own buildings could not be paid for: with half of what it takes to begin in the stores, and beds
+     * enough for the next age, the town puts by for it, and no home or anything further down the list is begun meanwhile
+     * ({@link #projectFor}). For a day at most; then something else goes up, and it saves again. Set aside with nothing kept
+     * for it, a real town's hall read "520 of 533" on its ninth day, 365 a house later, 475 of 489 on its thirteenth and a
+     * house again, and sixty folk were in the Stone Age for want of thirteen blocks.
+     */
+    static void saveFor(UUID villageId, String project, int have, int need) {
+        if (need <= 0 || have * 2 < need || age(villageId) == Age.WOOD || !AGE_BUILDINGS.contains(project) || !ageBuildingsFirst(villageId)) return;
+        Saving s = SAVING.get(villageId);
+        if (s != null && s.project.equals(project) && (s.spent < 0 || BUILT.getOrDefault(villageId, List.of()).size() <= s.spent)) return;
+        SAVING.put(villageId, new Saving(project, CLOCK));
+        SAVING_LOG.info("[MCA-BUILD] {} puts its blocks by for {}: {} of {}", name(villageId), spoken(project), have, need);
+    }
+
+    /** [0.380.0] Is the town putting its blocks by for this one just now? */
+    static boolean isSaving(UUID villageId, String project) {
+        Saving s = SAVING.get(villageId);
+        return s != null && s.spent < 0 && s.project.equals(project);
+    }
+
+    /** [0.380.0] Tests: a builder's look at a building it could not pay for ({@link #saveFor}), and another building up. */
+    public static void saveForTests(UUID villageId, String project, int have, int need) {
+        saveFor(villageId, project, have, need);
+        defer(villageId, project, CLOCK + 800L, "cannot afford it yet");
+    }
+
+    public static void upForTests(UUID villageId, String structure) {
+        BUILT.computeIfAbsent(villageId, k -> new ArrayList<>()).add(structure);
+    }
+
+    /** The building the town is saving for just now, or null ({@link #saveFor}). */
+    @Nullable
+    static String savingFor(UUID villageId, List<String> wanted) {
+        Saving s = SAVING.get(villageId);
+        if (s == null) return null;
+        if (!wanted.contains(s.project)) { SAVING.remove(villageId); return null; }                 // it stands
+        if (s.spent >= 0) return null;
+        if (setAsideNow(villageId, s.project) && !"cannot afford it yet".equals(setAsideWhy(villageId, s.project))) return null;   // (no lot for it: not the blocks)
+        long at = CLOCK - s.since;
+        if (at < 0 || at >= (homesFirst(villageId) ? SAVE_FOR / 2 : SAVE_FOR) || !ageBuildingsFirst(villageId)) {
+            s.spent = BUILT.getOrDefault(villageId, List.of()).size();
+            return null;
+        }
+        return s.project;
     }
 
     /**
