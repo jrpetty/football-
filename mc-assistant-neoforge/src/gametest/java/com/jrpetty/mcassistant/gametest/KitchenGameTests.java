@@ -349,7 +349,10 @@ public class KitchenGameTests {
                 && stores(level, id, Items.EGG) == 0 && stores(level, id, Items.WHEAT) == 13, "out of the milk, the wheat and the egg, the buckets back");
             // A second (the reserve keeps one), and the cook sets a wheel out on the café's table.
             stock(level, id, new ItemStack(wheel));
+            // [folk80] A fed town: no wheel goes out on short commons (below), and founders bring five loaves now, not sixteen ([organic3]).
+            Leader.booksForTests(id, new Leader.Books(400, 60, 40, 60, 40, 10, Leader.Plan.STEADY, day));
             String set = Kitchen.craftForTests(level, cook);
+            Kit.log("kt02 the second: " + set + "; the plan " + Leader.plan(id) + ", wheels " + stores(level, id, wheel));
             helper.assertTrue(set != null && set.contains("café's table") && level.getBlockState(table).getBlock() instanceof CheeseWheelBlock
                 && stores(level, id, wheel) == 1, "a wheel out on the café's table, one left put by: " + set);
             // Folk at their meal there eat it a slice at a time.
