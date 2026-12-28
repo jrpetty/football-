@@ -356,7 +356,7 @@ def twin(r, days=3):
         for name, (x, z) in (("A", a), ("B", b)):
             status = r.cmd("execute positioned %d 64 %d run village status" % (x, z)).replace("\n", " ")
             m = re.search(r"— (\d+) folk.*?, (the \w+ Age)\.", status)
-            built = re.search(r"Built: \[([^\]]*)\]", status)
+            built = re.search(r"Built: ([^.]*)\.", status)
             say("TWIN day %d village %s: %s folk, %s, built [%s]" % (day, name, m.group(1) if m else "?",
                 m.group(2) if m else "?", built.group(1) if built else ""))
     say("village list: " + r.cmd("village list").replace("\n", " | "))
@@ -402,8 +402,13 @@ def epic_day(r, x, z, day, began, last_age, metrics_file="epic-metrics.jsonl"):
     world = sum(int(m) for m in re.findall(r"— (\d+) folk", listing))
     m = re.search(r"— (\d+) folk.*?, (the \w+ Age)\.", status)
     folk, age = (m.group(1), m.group(2)) if m else ("?", "?")
-    built = re.search(r"Built: \[([^\]]*)\]", status)
-    names = [b.strip() for b in built.group(1).split(",") if b.strip()] if built else []
+    # "Built: storage, house ×5, shelter": each kind once, counted (it was a list in brackets once, and read as none at all).
+    built = re.search(r"Built: ([^.]*)\.", status)
+    names = []
+    for b in (built.group(1).split(",") if built else []):
+        k = re.match(r"\s*(.+?)(?: ×(\d+))?\s*$", b)
+        if k and k.group(1) not in ("nothing", "nothing yet"):
+            names += [k.group(1)] * int(k.group(2) or 1)
     renown = re.search(r"Renown (\d+)", status)
     colonies = names.count("colony")
     community = re.search(r"Community: \d+ folk: ([^;]*)", status)

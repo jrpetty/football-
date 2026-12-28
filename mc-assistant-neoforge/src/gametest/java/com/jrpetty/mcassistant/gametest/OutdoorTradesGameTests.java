@@ -97,6 +97,52 @@ import java.util.function.Predicate;
 @PrefixGameTestTemplate(false)
 public class OutdoorTradesGameTests {
 
+    // ============================================================ [timber78] od09 the nearest wood it can walk to
+
+    /**
+     * [timber78] od09: three woods about a town: one near, up a cliff nobody can climb; one a little further on the level; one
+     * twice as far. A new woodcutter takes the level one near by, and while the town's homes wait on logs it is not called to
+     * the town's street lights (a farmer is), but still to the ground a house waits on.
+     */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "od09_nearest_wood")
+    public static void od09_nearest_wood(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 2037000;
+        List<VillageFolkEntity> folk = town(helper, x, DAY + 2000, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
+        Kit.hold(level, x, Z, 132);
+        Kit.prepare(level, x, Z, 132);
+        int y = flat(level, x, Z, 124).getY();
+        for (int dx = -14; dx <= 14; dx++) for (int dz = 48; dz <= 76; dz++) for (int dy = 0; dy < 9; dy++) {   // the cliff, its top wooded
+            level.setBlock(new BlockPos(x + dx, y + dy, Z + dz), Blocks.STONE.defaultBlockState(), 2 | 16);
+        }
+        for (int i = 0; i < 16; i++) {
+            int dx = -9 + 6 * (i % 4), dz = -9 + 6 * (i / 4);
+            Kit.wildTree(level, x + dx, Z + 62 + dz);
+            Kit.wildTree(level, x + 68 + dx, Z + dz);
+            Kit.wildTree(level, x - 108 + dx, Z + dz);
+        }
+        UUID id = folk.get(0).ownerId();
+        helper.runAfterDelay(40, () -> {
+            jobs(folk, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
+            VillageFolkEntity cutter = folk.get(1);
+            boolean took = cutter.takeUpTrade(StationTask.WOOD);
+            BlockPos wood = took && cutter.workZone() != null ? cutter.workZone().center() : null;
+            Kit.Expect ok = new Kit.Expect();
+            ok.that(wood != null && Math.abs(wood.getX() - (x + 68)) <= 22 && Math.abs(wood.getZ() - Z) <= 22,
+                "the wood on the level, near by: " + (wood == null ? "none" : (wood.getX() - x) + "," + (wood.getZ() - Z)));
+            Villages.timberShortForTests(id, true);
+            Villages.Village v = Villages.get(id);
+            for (int i = 0; i < folk.size(); i++) if (i != 1) folk.get(i).setJob(StationTask.GUARD);          // the only hand but the watch
+            VillageFolkEntity lamps = com.jrpetty.mcassistant.entity.TownJobs.chooseForTests(level, v, "paving", v.centre(), level.getGameTime());
+            ok.that(lamps != cutter, "not called to the paving while the homes wait on its logs");
+            Villages.timberShortForTests(id, false);
+            VillageFolkEntity then = com.jrpetty.mcassistant.entity.TownJobs.chooseForTests(level, v, "paving", v.centre(), level.getGameTime());
+            ok.that(then == cutter, "the logs in, it is called again: " + (then == null ? "nobody" : then.stationTask()));
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
     private static final String EMPTY = "empty";
     private static final int Z = 66000;
     private static final long DAY = 24000L * 4;

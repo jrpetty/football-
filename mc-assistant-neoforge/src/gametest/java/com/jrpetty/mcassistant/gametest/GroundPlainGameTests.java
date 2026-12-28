@@ -463,9 +463,23 @@ public class GroundPlainGameTests {
                     if (!TownPlain.finished(id)) return;
                     stage[0] = 1;
                     since[0] = now;
+                    // [heart78] As a town founded eight blocks under its plain (its heart kept at the day-one height), with more
+                    // newcomers' beds than the founders' camp holds.
+                    Villages.heartAt(id, lv - 7);
                 }
                 case 1 -> {
                     if (now - since[0] < 1200) return;
+                    // [heart78] The heart stands on its square again, and the camp's beds are found there.
+                    int beds = 0;
+                    for (int dx = -14; dx <= 14; dx++) for (int dz = -14; dz <= 14; dz++) for (int y = lv - 12; y <= lv + 12; y++) {
+                        BlockState s = level.getBlockState(new BlockPos(hx + dx, y, hz + dz));
+                        if (s.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                            && s.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD) beds++;
+                    }
+                    int seen = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, v.centre()).size();
+                    Kit.log("[VT] gp13 the heart at " + v.centre().getY() + ", the plain at " + lv + "; " + beds + " beds on the square, " + seen + " of them known to be the camp's");
+                    if (v.centre().getY() != lv + 1) { helper.fail("the heart on its level square: " + v.centre() + ", the plain at " + lv); return; }
+                    if (seen != beds || beds > 12) { helper.fail("every bed on the square known, and a dozen at most: " + seen + " of " + beds); return; }
                     int cobbled = 0, open = 0, off = 0;
                     for (int dx = -11; dx <= 11; dx++) for (int dz = -11; dz <= 11; dz++) {
                         BlockPos p = new BlockPos(hx + dx, lv, hz + dz);

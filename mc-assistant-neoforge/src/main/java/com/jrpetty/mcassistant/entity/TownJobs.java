@@ -334,6 +334,12 @@ public final class TownJobs {
         return id == null || !Villages.holdsTheLead(id, f.getUUID(), f.level().getGameTime());
     }
 
+    /** Tests: the hand it would call for these works now, or null. */
+    @Nullable
+    public static VillageFolkEntity chooseForTests(ServerLevel level, Villages.Village v, String works, BlockPos at, long now) {
+        return choose(level, v, works, at, null, now);
+    }
+
     /** The hand the village can best spare for this work, near enough the spot; or null if it has none to spare. */
     @Nullable
     static VillageFolkEntity choose(ServerLevel level, Villages.Village v, String works, BlockPos at,
