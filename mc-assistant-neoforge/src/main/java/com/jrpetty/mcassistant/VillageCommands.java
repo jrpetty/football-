@@ -1654,7 +1654,7 @@ public final class VillageCommands {
         for (Villages.Task t : Villages.Task.values()) {
             if (t == Villages.Task.BUILD || t == Villages.Task.HANDS || t == Villages.Task.NONE) continue;
             sb.append(' ').append(t.name().toLowerCase()).append(' ').append(
-                Villages.stock(level, v.centre(), t, Villages.storesRadius(v.id())));
+                Villages.stockSaid(level, v, t));                                                  // [fix78] a sleeping town's from its books
         }
         sb.append(". Built: ").append(Villages.builtWords(v.id()));                          // [ages7] each kind once, counted
         String mineGround = com.jrpetty.mcassistant.entity.MineGround.line(v.id());              // [mine7]

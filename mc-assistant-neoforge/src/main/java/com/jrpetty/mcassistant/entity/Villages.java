@@ -1669,6 +1669,17 @@ public final class Villages {
         return cache[task.ordinal()];
     }
 
+    /**
+     * [fix78] What the stores hold, for saying so (the status line): the count as it stands, or for a town asleep with nobody
+     * near what its books kept when it slept, and what came and went since (TownLod). Its chests are not loaded then, and the
+     * count of them read "food 0" for weeks of a run over a town with thousands put by.
+     */
+    public static int stockSaid(net.minecraft.server.level.ServerLevel level, Village v, Task task) {
+        if (!TownLod.away(v.id())) return stock(level, v.centre(), task, storesRadius(v.id()));
+        int n = TownLod.stock(v.id(), st -> matches(task, st));
+        return task == Task.FOOD ? n + TownLod.stock(v.id(), st -> st.is(net.minecraft.world.item.Items.WHEAT)) / 3 : n;
+    }
+
     /** [sf] The stores' last good morning reading, by village: what each count read, and the morning it was last doubted. */
     private static final class Steady {
         final int[] good = new int[Task.values().length];
