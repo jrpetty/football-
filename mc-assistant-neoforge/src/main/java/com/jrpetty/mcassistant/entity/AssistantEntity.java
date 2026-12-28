@@ -10512,7 +10512,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
                 Player o = getOwnerPlayer();
                 if (o != null && distanceToSqr(o) > 9.0) wantsToMove = true; // trailing, but pinned
             }
-            if (wantsToMove && this.position().distanceToSqr(lastPathPos) < 0.25) { // <0.5 block in ~1s
+            // [0.380.0] A folk swims not quite half a block a second: every one was called stuck, stopped where it was and not
+            // sent on for ten seconds, over and over, a minute and a half for a lake of twenty blocks. In the water, a fifth.
+            if (wantsToMove && this.position().distanceToSqr(lastPathPos) < (isInWater() ? 0.04 : 0.25)) { // <0.5 block in ~1s
                 this.stuckStreak++;
                 // One hop clears a lip, a fence post or a step. Hopping on the
                 // spot for a minute clears nothing — it is a bot committed to
