@@ -423,6 +423,9 @@ final class Misdeeds {
         m.lootAt = homeChest;
         m.loot = homeChest != null ? "the chest at home" : "";
         ItemStack carried = deed(level, v, m, f, victim, where, r);
+        // [fix78] Empty-handed (no stick of its own and none in the stores, nothing worth lifting), it hides nothing: the case told
+        // the player of a cudgel in the culprit's chest that nobody had ever put there.
+        if (carried.isEmpty()) { m.lootAt = null; m.loot = ""; }
         // A body falls where the victim stood; the town will know it was murder when the body is found (Casework).
         String carrying = carried.isEmpty() ? "" : kind.violent() ? "something wrapped in a cloth" : carried.getCount() > 1 ? "a bundle" : "something under their arm";
         if (kind == Mystery.Kind.PICKPOCKET || kind == Mystery.Kind.FRAUD) carrying = "";
@@ -598,6 +601,7 @@ final class Misdeeds {
                     club = Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(Items.STICK));
                 }
                 if (!club.isEmpty()) mark(club, m.id, "Cudgel");
+                else { m.secret = "bare hands"; m.method = "set upon from behind, with bare hands"; }     // [fix78]
                 return club;
             }
             case MURDER -> {
@@ -623,6 +627,7 @@ final class Misdeeds {
                     item = owned(level, null, f, Items.IRON_AXE, Items.STONE_AXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE, Items.STONE_SWORD,
                         Items.WOODEN_SWORD, Items.STONE_SHOVEL, Items.WOODEN_PICKAXE, Items.WOODEN_AXE, Items.STONE_HOE, Items.STICK);
                 }
+                if (item.isEmpty() && !cause.equals("poison")) weapon = "bare hands";                        // [fix78] as it was
                 m.secret = weapon;
                 m.cause = cause;
                 m.method = cause.equals("poison") ? "poison in a drink" : "attacked when they were alone";
