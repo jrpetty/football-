@@ -168,6 +168,8 @@ public class OutdoorTradesGameTests {
         Kit.Expect ok = new Kit.Expect();
         try {
             Villages.ageForTests(id, Villages.Age.WOOD);
+            com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(0, 0, 20, 0.0, 20.0, 0.0,
+                com.jrpetty.mcassistant.entity.Leader.Plan.FAMINE, level.getDayTime() / 24000L));   // empty stores on the first morning, and booked a famine
             int[] first = census(id);
             ok.that(first[0] >= 4 && first[1] <= first[0] + 3, "the trees first: " + first[0] + " woodcutters, " + first[1] + " farmers of twenty");
             ok.that(Villages.timberShort(id), "its woodcutters kept at the trees");

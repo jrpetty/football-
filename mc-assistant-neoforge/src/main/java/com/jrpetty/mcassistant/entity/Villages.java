@@ -1126,12 +1126,34 @@ public final class Villages {
      * [timber78] A new town of five or more with its storehouse or its shelter still to go up: its hands go to the trees first,
      * as any party's do on its first day. Its larder (empty: there are no stores yet) used to call them to the fields instead,
      * and an awake town of thirty stood four days with fifteen farmers, two woodcutters, seven logs and nothing built, waiting
-     * for wheat that had days to grow. Not in a famine, and never past the Wood Age.
+     * for wheat that had days to grow. Not once more than a quarter of its grown folk have nothing left to eat on them, and never
+     * past the Wood Age. (Not the leader's word for it: with no stores yet the books call a famine on the first morning.)
      */
     static boolean settingUp(@Nullable UUID villageId) {
         if (villageId == null || !Settlers.live() || ageOf(villageId) != Age.WOOD || headcount(villageId) < 5) return false;
         if (built(villageId, "storage") >= 1 && built(villageId, "shelter") + built(villageId, "house") >= 1) return false;
-        return Leader.plan(villageId) != Leader.Plan.FAMINE;
+        return !outOfBread(villageId);
+    }
+
+    /** [timber78] Each town's last look at its folk's own food: when, and whether they are out of it (1). */
+    private static final Map<UUID, long[]> BREAD = new ConcurrentHashMap<>();
+
+    /** [timber78] Do more than a quarter of the grown folk here carry nothing to eat? Looked at every ten seconds. */
+    private static boolean outOfBread(UUID villageId) {
+        List<AssistantEntity> folk = folkOf(villageId);
+        if (folk.isEmpty()) return false;
+        long now = folk.get(0).level().getGameTime();
+        long[] last = BREAD.get(villageId);
+        if (last == null || now - last[0] >= 200L || now < last[0]) {
+            int grown = 0, out = 0;
+            for (AssistantEntity a : folk) {
+                if (a.isBaby()) continue;
+                grown++;
+                if (a.countFood() == 0) out++;
+            }
+            BREAD.put(villageId, last = new long[]{ now, out * 4 > grown ? 1 : 0 });
+        }
+        return last[1] == 1;
     }
 
     static double target(@Nullable UUID villageId, Slot slot, int total) {
@@ -1167,7 +1189,7 @@ public final class Villages {
         // A hungry village wants its food-makers: half as many farmers and fishers again while
         // the larder is low. It is fed by its own fields and waters, and nothing else.
         // And the leader, reading its books, wants more again in a famine (Leader.foodFactor).
-        double leader = Leader.foodFactor(villageId, slot.trade());
+        double leader = start && slot.trade() == AssistantEntity.StationTask.FARM ? 1.0 : Leader.foodFactor(villageId, slot.trade());
         if ((slot.trade() == AssistantEntity.StationTask.FARM || slot.trade() == AssistantEntity.StationTask.FISH)
                 && villageId != null && Market.hungry(villageId)
                 && !(start && slot.trade() == AssistantEntity.StationTask.FARM)) leader = Math.max(leader, 1.5);   // [timber78] its settlers eat what they brought

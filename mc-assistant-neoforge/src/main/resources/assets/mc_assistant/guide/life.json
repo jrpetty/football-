@@ -77,7 +77,7 @@
       "q": ["where do folk live", "folk have no bed", "households", "do villagers own houses", "lodgers", "homes page", "folk sleeping outside", "how do folk get houses"],
       "kw": ["home", "homes", "household", "bed", "beds", "lodger", "house", "live", "sleep"],
       "answer": "Every folk belongs to a household with a house of its own, rented from the town at first and bought later. The town's books' Homes page shows them.",
-      "more": ["Grown children move out when a house is free; a folk without a bed lodges in a spare one; the builders put up houses while anyone waits."],
+      "more": ["Grown children move out when a house is free; a folk without a bed lodges in a spare one, or for the night on a floor under the town's nearest roof; the builders put up houses while anyone waits."],
       "controls": ["Town's books → People → Homes", "[Right-click] a folk → About → Home & pet → Your home?"],
       "tips": ["A house shows who lives in it: its trade's things and luxuries (rugs, paintings, quilts), furnished out of ten."],
       "related": ["property_buy_house", "trouble_not_growing", "folk_moods"],

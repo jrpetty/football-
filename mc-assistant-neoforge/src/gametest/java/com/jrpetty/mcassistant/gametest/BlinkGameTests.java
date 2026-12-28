@@ -711,7 +711,9 @@ public class BlinkGameTests {
                 Blink.setOn(true);
                 began[0] = level.getGameTime();
                 Kit.log("[VT] " + label + " " + com.jrpetty.mcassistant.entity.Villages.name(v.id()) + ": " + miners.size() + " miners, the mine at " + site.toShortString()
-                    + " over the river at x " + rx + ".." + (rx + 6) + (bridged ? " (bridged)" : " (no crossing)"));
+                    + " over the river at x " + rx + ".." + (rx + 6) + (bridged ? " (bridged)" : " (no crossing)")
+                    + "; the town's built " + com.jrpetty.mcassistant.entity.Villages.builtList(v.id()) + "; ground walked to "
+                    + (com.jrpetty.mcassistant.entity.Reach.of(level, v.id(), v.centre()) == null ? "too little" : com.jrpetty.mcassistant.entity.Reach.of(level, v.id(), v.centre()).count() + " columns"));
                 return;
             }
             long ran = level.getGameTime() - began[0];

@@ -48,6 +48,10 @@ public final class Bedside {
         int since, gained;
         double best = Double.MAX_VALUE;
         final java.util.List<BlockPos> tried = new java.util.ArrayList<>();
+        /** [fix78] The town's roofs it has looked under tonight and found no floor for it, when it looks under the next few, and whether there were any. */
+        final java.util.Set<BlockPos> looked = new java.util.HashSet<>();
+        int next;
+        boolean more;
         Spot(long night) { this.night = night; }
     }
 
@@ -60,6 +64,7 @@ public final class Bedside {
     public static void resetForTests() {
         SPOTS.clear();
         LYING.clear();
+        BARE.clear();
         FLOOR_NIGHTS = 0;
     }
 
@@ -103,7 +108,10 @@ public final class Bedside {
         }
         if (s.at == null) {
             if (s.tries >= MOST_TRIES) return lastResort(f, s);
+            if (s.more && f.tickCount < s.next) return true;
             s.at = choose(level, f, s, here);
+            // [fix78] None under the nearest few (full, or no way in): the next few, in a little while, till the town has no more.
+            if (s.at == null && s.more) { s.next = f.tickCount + NEXT_ROOFS; return true; }
             s.tries++;
             s.since = f.tickCount;
             s.gained = f.tickCount;
@@ -301,7 +309,10 @@ public final class Bedside {
         if (!under.isEmpty() && under.max(Direction.Axis.Y) > 0.1 || !head.getCollisionShape(level, p.above()).isEmpty()) return false;
         if (!feet.getFluidState().isEmpty() || feet.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) return false;
         if (feet.getBlock() instanceof net.minecraft.world.level.block.BedBlock) return false;
-        return level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP);
+        // [fix78] The floor, not the top of the shelves: a storehouse's units (a chest, a barrel, a furnace) are solid on top, and two
+        // folk with no bed were sent up on them, stuck between two rows, and stood the night out on the square.
+        BlockState under0 = level.getBlockState(p.below());
+        return !under0.hasBlockEntity() && under0.isFaceSturdy(level, p.below(), Direction.UP);
     }
 
     private static boolean hearth(BlockState st) {
@@ -321,7 +332,53 @@ public final class Bedside {
         if (base == null) base = f.getHome();
         if (base == null) base = f.villageCentre();
         if (base == null) base = f.blockPosition();
+        s.more = false;
+        BlockPos at = s.looked.contains(base) ? null : floorRound(level, f, s, base, 6);
+        if (at != null) return at;
+        s.looked.add(base);
+        // [fix78] No roof about there: the town's heart is an open square (and a child's home is its family's, who may have no bed
+        // either), and one with no house stood the night out on it with the storehouse and the shelter empty across the street.
+        // Under the town's nearest roofs then, its public ones before its neighbours' houses.
+        for (BlockPos roof : roofs(level, f, s)) {
+            at = floorRound(level, f, s, roof, 2);
+            Homes.Home h = at == null ? null : Homes.homeAt(f.ownerId(), at);
+            if (at != null && (h == null || h.tenure != Homes.Tenure.PLAYER)) return at;      // (never a player's own house)
+            s.looked.add(roof);
+            s.more = true;
+        }
+        return null;
+    }
+
+    /** [fix78] The town's roofs a folk could be put up under, a few of them: its public buildings first, then the houses,
+     *  each the nearest the folk first; not one found tonight to have no floor to lie on, nor one it has looked under. */
+    private static java.util.List<BlockPos> roofs(ServerLevel level, VillageFolkEntity f, Spot s) {
+        UUID town = f.ownerId();
+        if (town == null) return java.util.List.of();
+        long night = nightOf(level.getDayTime());
+        BARE.values().removeIf(n -> n != night);
+        java.util.TreeMap<Double, BlockPos> near = new java.util.TreeMap<>();
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(town)) {
+            BlockPos a = b.anchor();
+            double d = a.distSqr(f.blockPosition());
+            if (d > 96 * 96 || BARE.containsKey(a) || s.looked.contains(a) || !level.isLoaded(a)) continue;
+            boolean house = Homes.isHome(b.structure()) || b.structure().equals("terrace") || b.structure().equals("flats");
+            near.put(d + (house ? 1.0E6 : 0.0) + a.getX() * 1.0E-7, a);
+            if (near.size() > ROOFS) near.pollLastEntry();
+        }
+        return new java.util.ArrayList<>(near.values());
+    }
+
+    /** [fix78] The most of the town's roofs looked under at a look, and those with no floor to lie on at all (the well, the wall), by night. */
+    private static final int ROOFS = 4;
+    /** [fix78] Ticks between one look under a few roofs and the next. */
+    private static final int NEXT_ROOFS = 100;
+    private static final Map<BlockPos, Long> BARE = new ConcurrentHashMap<>();
+
+    /** The best floor round this spot it can walk to (so many of them tried), or null. */
+    @Nullable
+    private static BlockPos floorRound(ServerLevel level, VillageFolkEntity f, Spot s, BlockPos base, int paths) {
         if (!level.isLoaded(base)) return null;
+        boolean any = false;
         java.util.TreeMap<Double, BlockPos> ranked = new java.util.TreeMap<>();
         BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
         for (int dx = -REACH; dx <= REACH; dx++) {
@@ -329,6 +386,7 @@ public final class Bedside {
                 for (int dy = -DEPTH; dy <= DEPTH; dy++) {
                     q.set(base.getX() + dx, base.getY() + dy, base.getZ() + dz);
                     if (!level.isLoaded(q) || !standable(level, q) || !indoors(level, q)) continue;   // [tp50] properly indoors
+                    any = true;
                     BlockPos p = q.immutable();
                     if (s.tried.contains(p) || taken(f, p)) continue;
                     boolean room = false;
@@ -350,10 +408,12 @@ public final class Bedside {
                 }
             }
         }
+        if (!any) BARE.put(base.immutable(), nightOf(level.getDayTime()));
         // The best of them it can walk to (a floor in a room it has no way into is no bed for the night).
         boolean near = f.blockPosition().distSqr(base) < 48 * 48;
         for (BlockPos p : ranked.values()) {
             if (!near) return p;
+            if (paths-- <= 0) break;
             net.minecraft.world.level.pathfinder.Path path = f.getNavigation().createPath(p, 0);
             if (path != null && path.canReach()) return p;
             s.tried.add(p);
