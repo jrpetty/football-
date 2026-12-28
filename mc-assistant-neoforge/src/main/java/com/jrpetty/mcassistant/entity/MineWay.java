@@ -907,12 +907,42 @@ public final class MineWay {
                 int ni = ci + d[0], nk = ck + d[1];
                 if (ni < 0 || nk < 0 || ni >= w || nk >= h) continue;
                 int n = ni * h + nk;
-                if (seen[n] || !ok[n] || Math.abs(top[n] - top[c]) > 1) continue;
+                if (seen[n]) continue;
+                if (!ok[n] || Math.abs(top[n] - top[c]) > 1) {
+                    int t = top[n] > top[c] ? through(level, m, x0 + ni, z0 + nk, top[c]) : NO_WAY;   // [fix78] in at a gate
+                    if (t == NO_WAY) continue;
+                    top[n] = t;
+                }
                 seen[n] = true;
                 q.add(n);
             }
         }
         return false;
+    }
+
+    private static final int NO_WAY = Integer.MIN_VALUE;
+
+    /**
+     * [fix78] The way through a column whose top is over a folk's head: a gate, a doorway or an arch, stood in at the level it
+     * comes from or a step up or down (feet and head clear or a door, a floor under). The feet's height, or {@link #NO_WAY}.
+     * Over the tops alone a town whose square was walled had no way out of its own gates: its mine read as cut off, its miners
+     * were kept home, and any river on the straight line out was bridged again beside the bridge already there.
+     */
+    private static int through(ServerLevel level, BlockPos.MutableBlockPos m, int x, int z, int from) {
+        for (int y : new int[]{ from, from + 1, from - 1 }) {
+            if (!passable(level, m.set(x, y, z)) || !passable(level, m.set(x, y + 1, z))) continue;
+            BlockState floor = level.getBlockState(m.set(x, y - 1, z));
+            if (floor.getFluidState().isEmpty() && !floor.is(net.minecraft.tags.BlockTags.FENCES) && !floor.is(net.minecraft.tags.BlockTags.WALLS)
+                && !passable(level, m)) return y;
+        }
+        return NO_WAY;
+    }
+
+    /** [fix78] Walked through: nothing in the way there but a door or a gate (and no water). */
+    private static boolean passable(ServerLevel level, BlockPos at) {
+        BlockState st = level.getBlockState(at);
+        return st.getFluidState().isEmpty() && (st.getCollisionShape(level, at).isEmpty()
+            || st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock);
     }
 
     /** Where the last flood that found no way got nearest the pithead (the log). */
@@ -941,7 +971,7 @@ public final class MineWay {
         for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) if (!level.hasChunk(cx, cz)) return null;
         int n = w * h;
         int[] top = new int[n];
-        byte[] kind = new byte[n];                                       // 0 land, 1 water, 2 neither (lava, a fence, a wall)
+        byte[] kind = new byte[n];                                       // 0 land, 1 water, 2 neither (lava, a fence, a wall), 3 kept off
         boolean[] earth = new boolean[n];                                // [tp46] the world's own ground (a bank a stair may be cut up)
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int i = 0; i < w; i++) {
@@ -955,7 +985,7 @@ public final class MineWay {
                 else if (!st.getFluidState().isEmpty() || st.is(net.minecraft.tags.BlockTags.FENCES) || st.is(net.minecraft.tags.BlockTags.WALLS)) kind[i * h + k] = 2;
                 else earth[i * h + k] = BridgeKit.earth(st);
                 // [ground3] A way to be built keeps off the pithead (it leads to its edge) and round a tree's trunk.
-                if (build && (Math.max(Math.abs(x - to.getX()), Math.abs(z - to.getZ())) <= PITHEAD_KEEP || st.is(net.minecraft.tags.BlockTags.LOGS))) kind[i * h + k] = 2;
+                if (build && (Math.max(Math.abs(x - to.getX()), Math.abs(z - to.getZ())) <= PITHEAD_KEEP || st.is(net.minecraft.tags.BlockTags.LOGS))) kind[i * h + k] = 3;
             }
         }
         boolean[] ok = new boolean[n];
@@ -982,6 +1012,11 @@ public final class MineWay {
                 int ni = ci + d[0], nk = ck + d[1];
                 if (ni < 0 || nk < 0 || ni >= w || nk >= h) continue;
                 int nb = ni * h + nk;
+                if (kind[nb] == 3) continue;
+                if (dist[nb] == Integer.MAX_VALUE && kind[c] == 0 && kind[nb] != 1 && top[nb] > top[c] + (kind[nb] == 2 ? 0 : 1)) {        // [fix78] in at a gate
+                    int t = through(level, m, x0 + ni, z0 + nk, top[c]);
+                    if (t != NO_WAY) { top[nb] = t; kind[nb] = 0; earth[nb] = false; }
+                }
                 if (kind[nb] == 2) continue;
                 int dy = Math.abs(top[nb] - top[c]);
                 int nd;

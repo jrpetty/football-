@@ -160,7 +160,10 @@ public class WeatherFuelGameTests {
             for (long k = t; k <= t + span && ok; k += 100) {
                 level.setDayTime(k);
                 level.updateSkyBrightness();                 // [health] or isNight() reads the sky as last ticked
-                ok = !f.offWorkNow();
+                // [fix78] And clear of its break with room to spare: the break runs longer once the town's leader is known
+                // (Leader.restScale), and one the morning had been found clear of opened again under the woodcutter's feet.
+                long rest = f.breakStart();
+                ok = !f.offWorkNow() && !(k >= rest && k < rest + f.breakLength() * 3 / 2);
             }
             if (ok) {
                 level.setDayTime(t);
@@ -324,7 +327,10 @@ public class WeatherFuelGameTests {
         }
         helper.assertTrue(f.countCarried(s -> s.is(ItemTags.SAPLINGS)) == 0, "no saplings in its pack");
         // The morning, at its work and not on its break, the clock kept there.
+        // [fix78] A hard worker: a short break, so that there is such a morning whatever the hour of it.
+        f.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);
         final long from = morningAtWork(level, f, 1000);
+        helper.assertTrue(from >= 0, "a morning at its work");
         Kit.log("wf02 the woodcutter's morning from " + from);
         final int[] stage = { 0 }, mark = { 0, 0, 0, 0 }, felledAt = { 0 };
         final long[] since = { 0 };

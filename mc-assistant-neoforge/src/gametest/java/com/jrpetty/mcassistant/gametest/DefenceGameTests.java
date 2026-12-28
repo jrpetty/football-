@@ -519,6 +519,10 @@ public class DefenceGameTests {
                     sb.append(" | off its mark: at ").append(g.blockPosition().subtract(at).toShortString()).append(" mark ").append(m.subtract(at).toShortString())
                         .append(" ").append(level.getBlockState(m)).append(" on ").append(level.getBlockState(m.below())).append(g.getNavigation().isDone() ? " (stopped)" : "");
                 }
+                if (phase[0] == 0 && t % 200 == 0) {
+                    List<VillageFolkEntity> ring = Muster.ringForTests(level, v);
+                    for (VillageFolkEntity g : watch) if (!ring.contains(g) && !g.holdingAPost()) sb.append(" | not up yet: ").append(g.debugLine());
+                }
                 Kit.log(sb.toString());
             }
             switch (phase[0]) {

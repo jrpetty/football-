@@ -4166,6 +4166,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [tp46] Does it keep out of the water now: a village's folk, not one whose work is in it, not on a planned swim. */
     private boolean keepsDry() {
         if (!(this instanceof VillageFolkEntity) || isInWater()) return false;
+        if (isOnFire()) return false;                                  // [fix78] burning: the water is where it is going (intoTheWater)
         if (stationTask == StationTask.DIVER || stationTask == StationTask.FERRY) return false;
         return !(getNavigation() instanceof FolkNavigation fn && fn.mustSwim());
     }
@@ -4285,7 +4286,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             if (!this.isInLava() && !this.isInWater()) {
                 BlockPos water = findNearestWater(4);
                 if (water != null) {
-                    getNavigation().moveTo(water.getX() + 0.5, water.getY(), water.getZ() + 0.5, 1.4D);
+                    intoTheWater(water, 1.4D);
                     return;
                 }
             }
@@ -4310,6 +4311,30 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         if (dropBelow(ahead) > 5 || level().getBlockState(ahead.below()).is(Blocks.LAVA)) {
             getNavigation().stop();
             setDeltaMovement(getDeltaMovement().multiply(0.2, 1.0, 0.2));
+        }
+    }
+
+    /**
+     * [fix78] Burning: into this water, its dread of water put by for the plan. A folk reckons a step in water at forty ([tp43]:
+     * round by the bridge rather than swim), so its way to a pond three steps off searched the whole field for something better
+     * and gave out at the brink, where the edge guard held it out of the water besides (keepsDry), and it stood there and
+     * burned. The last step in is taken straight, in case the plan still ends on the bank.
+     */
+    private void intoTheWater(BlockPos water, double speed) {
+        var wet = net.minecraft.world.level.pathfinder.PathType.WATER;
+        var brink = net.minecraft.world.level.pathfinder.PathType.WATER_BORDER;
+        float dread = getPathfindingMalus(wet), shy = getPathfindingMalus(brink);
+        setPathfindingMalus(wet, 0.0F);
+        setPathfindingMalus(brink, 0.0F);
+        try {
+            getNavigation().moveTo(getNavigation().createPath(water, 0), speed);
+        } finally {
+            setPathfindingMalus(wet, dread);
+            setPathfindingMalus(brink, shy);
+        }
+        double dx = water.getX() + 0.5 - getX(), dz = water.getZ() + 0.5 - getZ();
+        if (getNavigation().isDone() && dx * dx + dz * dz < 6.25 && Math.abs(water.getY() - getY()) < 2.5) {
+            getMoveControl().setWantedPosition(water.getX() + 0.5, getY(), water.getZ() + 0.5, speed);
         }
     }
 
@@ -10467,7 +10492,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         if (this.isOnFire() && !this.isInWaterOrBubble() && tickCount % 10 == 0) {
             BlockPos water = findNearestWater(6);
             if (water != null) {
-                this.getNavigation().moveTo(water.getX() + 0.5, water.getY(), water.getZ() + 0.5, 1.6D);
+                intoTheWater(water, 1.6D);
             }
         }
 

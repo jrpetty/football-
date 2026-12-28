@@ -1170,6 +1170,9 @@ public class EconomyGameTests {
         helper.assertTrue(v != null, "a village");
         helper.runAtTickTime(10, () -> {
             level.setDayTime(24000L * 4 + 2000);
+            // [fix78] No hand out already: the town's own works (the path to its mine) had called its one hand in eight in these
+            // ten ticks on some runs, and the levelling found none to spare, as it should.
+            com.jrpetty.mcassistant.entity.TownJobs.resetForTests();
             com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "levelling", heart.offset(12, 0, 0), "levelling the ground");
             com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "beds", heart.offset(0, 0, 12), "making up the beds");
             com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "paths", heart.offset(-12, 0, 0), "laying a path");

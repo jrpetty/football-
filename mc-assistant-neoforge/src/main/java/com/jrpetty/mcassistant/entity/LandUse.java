@@ -120,24 +120,39 @@ public final class LandUse {
     /** Is this folk's ground in the town's way: inside the growth line, and not a field on the farmland still farmed? */
     static boolean inTheWay(UUID town, BlockPos heart, VillageFolkEntity f) {
         WorkZone z = f.workZone();
-        if (z == null || !outdoor(f.stationTask())) return false;
-        if (TownMine.inMine(town, z.center())) return false;
-        if (!inFieldRoom(town, heart, z.center(), z.radius())) return false;
-        int dx = z.center().getX() - heart.getX(), dz = z.center().getZ() - heart.getZ();
+        return z != null && inTheWay(town, heart, f.stationTask(), z.center(), z.radius());
+    }
+
+    /** [fix78] Would a plot of this trade, this big round this spot, be in the town's way? */
+    static boolean inTheWay(UUID town, BlockPos heart, StationTask trade, BlockPos centre, int radius) {
+        if (!outdoor(trade)) return false;
+        if (TownMine.inMine(town, centre)) return false;
+        if (!inFieldRoom(town, heart, centre, radius)) return false;   // [near78]
+        int dx = centre.getX() - heart.getX(), dz = centre.getZ() - heart.getZ();
         // A field on the farmland's own squares, not yet given over to the town, stays where it is planned to be.
-        return !(f.stationTask() == StationTask.FARM && Villages.onFarmland(town, dx, dz, 0, 0));
+        return !(trade == StationTask.FARM && Villages.onFarmland(town, dx, dz, 0, 0));
+    }
+
+    /**
+     * [fix78] Is the town in no state to give up food ground: no books made up yet (it has grown and eaten nothing to go by),
+     * or its leader calling more hands to food (short commons, and the few days after)? A keeper sent off to break new ground
+     * brings nothing in for a day or two: a hungry town, or one just founded, had its fields bought out from under the crops.
+     */
+    static boolean foodFirst(UUID town) {
+        return Leader.books(town) == null || Leader.foodFactor(town, StationTask.FARM) > 1.0;
     }
 
     /**
      * Once a day (the town's rounds): the farms, pens, woods and hives inside the growth line bought out, the nearest the
      * heart first, a couple a day: each keeper paid what the treasury has of its price, told why, and off to find ground
-     * past the line. Returns how many were bought out.
+     * past the line. Returns how many were bought out. [fix78] None while the town is short of food ({@link #foodFirst}): it
+     * asks again at its next rounds, and buys on the day it is fed.
      */
     public static int tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;
         String was = Ledger.note(id, "land.day");
-        if (Long.toString(day).equals(was)) return 0;
+        if (Long.toString(day).equals(was) || foodFirst(id)) return 0;
         Ledger.note(id, "land.day", Long.toString(day));
         return buyOut(level, v, day, builtRings(id) <= 1 ? 1 : MOVES_A_DAY);   // [near78] a young town's farms one at a time: it eats off them
     }
