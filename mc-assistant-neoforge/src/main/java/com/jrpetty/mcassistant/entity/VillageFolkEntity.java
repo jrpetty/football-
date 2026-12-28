@@ -7859,6 +7859,9 @@ public class VillageFolkEntity extends AssistantEntity {
         if (stationTask() == StationTask.HAUL && Couriers.onARun(this)) return false;
         // [economy] A farmer with a ripe field takes the harvest in first: the break waits (Fields).
         if (Fields.harvestWaits(this)) return false;
+        // [fix78] Nor a guard with the bell ringing: one whose break hour it was turned back to the square for company, its walk
+        // to its post on the wall called off as often as it was begun.
+        if (onWatch()) return false;
         long day = level().getDayTime() % 24000L;
         long start = breakStart();
         if (day < start) return false;                               // early out: most of the day, no more work than this

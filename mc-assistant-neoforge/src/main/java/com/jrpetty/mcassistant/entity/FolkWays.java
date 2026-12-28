@@ -124,6 +124,38 @@ public final class FolkWays {
         return true;
     }
 
+    /** [fix78] A tick's climb, at the game's own pace on a ladder. */
+    private static final double CLIMB = 0.1176;
+
+    /**
+     * [fix78] And one going up: hand over hand up the middle of the shaft to the top rung, then on as ever. The game climbs
+     * by jumping at the ladder, which does where the wall behind it stops the walk; come at along the wall, the jump carried
+     * a folk clean across the shaft and down the other side, and back, and a guard sent up to its post on the wall went to
+     * and fro at the foot of its ladder till the raid was over. True if it is so (the game's own step is not taken this tick).
+     */
+    static boolean goingUp(Mob mob, Path path) {
+        if (path == null || path.isDone() || !mob.onClimbable() || !climbable(mob.level(), mob.blockPosition())) return false;
+        int x = Mth.floor(mob.getX()), z = Mth.floor(mob.getZ());
+        int i = path.getNextNodeIndex();
+        int c = inColumn(path, i, x, z) ? i : inColumn(path, i - 1, x, z) ? i - 1 : -1;
+        if (c < 0) return false;
+        int a = c, b = c;
+        while (inColumn(path, a - 1, x, z)) a--;
+        while (inColumn(path, b + 1, x, z)) b++;
+        Node top = path.getNode(b);
+        if (b == a || top.y <= path.getNode(a).y || !climbable(mob.level(), top.asBlockPos())) return false;
+        if (mob.getY() >= top.y - 0.05) {
+            if (i <= b && b + 1 < path.getNodeCount()) path.setNextNodeIndex(b + 1);
+            return false;
+        }
+        path.setNextNodeIndex(b);
+        double dx = x + 0.5 - mob.getX(), dz = z + 0.5 - mob.getZ();
+        mob.setDeltaMovement(dx * 0.2, CLIMB, dz * 0.2);
+        mob.setZza(0.0F);
+        mob.setXxa(0.0F);
+        return true;
+    }
+
     private static boolean inColumn(Path path, int i, int x, int z) {
         if (i < 0 || i >= path.getNodeCount()) return false;
         Node n = path.getNode(i);
