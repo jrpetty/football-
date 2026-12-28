@@ -424,6 +424,14 @@ public class FolkNavigation extends GroundPathNavigation {
                     DRY_WAYS++;
                     return dry.canReach() ? dry : shoreTrim(dry);              // [tp47] (cut short at a drop to a shore, as below)
                 }
+                // [0.380.0] One on the road to a town from away (settlers, visitors) has the water in its way and nothing to wait for on
+                // this side of it: no dry way there, it swims. Held on the shore, four settlers took a minute and a half over twenty
+                // blocks of lake, set down a few steps on every twenty seconds, and eight never crossed a wider one.
+                if (Newcomers.is(f) || Visitors.is(f)) {
+                    wetPath = p;
+                    wetWhy = "on the road, no dry way";
+                    return p;
+                }
                 // [tp47] Else a leg of it along the way its town opened to its mine (over the bridge), the furthest stop on it that a
                 // dry walk reaches (a walk the length of the way is beyond one search; a walk to the next stop is not).
                 for (BlockPos via : MineWay.legs(f, target)) {

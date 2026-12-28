@@ -461,13 +461,15 @@ public class GrowthBoostGameTests {
         }
         Settlers.setOutForTests(level, stuck, 11_000L);
         final int[] round = { -1 }, in = { -1 };
+        final double[] early = { 0 };
         helper.onEachTick(() -> {
             int t = (int) helper.getTick();
-            if (round[0] < 0) {
-                for (VillageFolkEntity f : Newcomers.membersForTests(level, stuck)) {
-                    if (f.position().distanceTo(from.get(0)) > 8.0) round[0] = t;
-                }
-            }
+            double furthest = 0;
+            for (VillageFolkEntity f : Newcomers.membersForTests(level, stuck)) furthest = Math.max(furthest, f.position().distanceTo(from.get(0)));
+            // A thousand ticks short of its half a day: left to its own way. The half day up: round by another.
+            if (t <= 100) early[0] = Math.max(early[0], furthest);
+            if (t == 100) Settlers.setOutForTests(level, stuck, 12_001L);
+            if (t > 100 && round[0] < 0 && furthest > 30.0) round[0] = t;
             if (in[0] < 0 && Newcomers.stageForTests(swim).startsWith("in")) in[0] = t;
             if (t % 400 == 0) {
                 List<VillageFolkEntity> them = Newcomers.membersForTests(level, swim);
@@ -475,8 +477,11 @@ public class GrowthBoostGameTests {
                     + "; the others came round at " + round[0]);
             }
             if (in[0] >= 0 && round[0] >= 0) {
-                Kit.log("[VT] gb05 taken in at " + in[0] + ", the party in the pit round by another way at " + round[0] + "; the town " + Villages.headcount(id));
-                helper.assertTrue(round[0] >= 900, "it gives the first way its half a day: " + round[0]);
+                Kit.log("[VT] gb05 taken in at " + in[0] + ", the party in the pit round by another way at " + round[0] + " (" + (int) early[0] + " blocks before that); the town "
+                    + Villages.headcount(id));
+                helper.assertTrue(early[0] < 12.0, "it gives the first way its half a day: " + early[0] + " blocks off by then");
+                helper.assertTrue(round[0] <= 200, "and then goes round: " + round[0]);
+                helper.assertTrue(in[0] <= 1400, "the lake swum, not waited at: in at " + in[0]);
                 helper.succeed();
             } else if (t == 5900) {
                 helper.fail("a lake is swum and a pit left: taken in at " + in[0] + ", round at " + round[0]);
