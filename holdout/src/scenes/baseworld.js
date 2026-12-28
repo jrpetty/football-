@@ -10,10 +10,31 @@ import { carModel, busModel, containerModel, forkliftModel, pickupModel, vanMode
 import { Builder, seeded } from '../models/kit.js'
 import { fruitTree, pallet, crate, tireStack, scrapPile, hayBale, barrel, logPile, cableReel, sign, shadeHex, cinderBlocks, plankStack, sack, lampPost, sandbags, tarp, jerrycan, firewood, wheelbarrow, gableRoof, cropRow } from '../models/parts.js'
 import { windowPane } from '../models/stationkit.js'
-import { S, BASE, bounds, stationSize, gateTiles } from '../game/state.js'
-import { EXPANSIONS, STATIONS } from '../game/data.js'
+import { S, BASE, bounds, stationSize, gateTiles, campTier } from '../game/state.js'
+import { EXPANSIONS, STATIONS, RES } from '../game/data.js'
 import { BLOCK } from '../core/grid.js'
+import { wind } from '../render/terrain.js'
 
+// what the camp flies at each tier
+const FLAGS = ['#8a5a3a', '#a8433a', '#3f6fa8', '#4a7a44', '#c08a2a', '#6a4a8a', '#b8542a', '#2a2a30']
+let pennantM = null
+function pennantMat() {
+  if (pennantM) return pennantM
+  pennantM = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 })
+  pennantM.onBeforeCompile = (sh) => {
+    sh.uniforms.uWT = wind.time
+    sh.uniforms.uWS = wind.strength
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSwing;\nuniform float uWT;\nuniform float uWS;').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float pw = uWT * 3.1 - aSwing * 3.4 + position.x * 0.9 + position.z * 1.3;
+      transformed.z += sin(pw) * 0.075 * aSwing * uWS;
+      transformed.x += cos(pw * 0.8) * 0.045 * aSwing * uWS;
+      transformed.y += sin(pw * 1.3) * 0.02 * aSwing * uWS;`,
+    )
+  }
+  return pennantM
+}
 const pick = (r, a) => a[Math.floor(r() * a.length)]
 export const MAXB = { x0: 20, z0: 20, x1: 92, z1: 92 }
 export const ROAD_Z = 104
@@ -546,7 +567,118 @@ export class BaseWorld {
   }
   // Clutter in the strip just inside the wall, where nothing can be built:
   // what's left of the lumber yard, plus the camp's supply van by the gate.
+  // The camp wears what it has done: a pennant over the fire circle for every
+  // production medal, in the colour of the goods, and a flag that climbs its
+  // pole and changes colour with each camp tier.
+  buildPennants() {
+    const fire = S.stations.find((s) => s.type === 'campfire')
+    const tier = campTier()
+    const list = []
+    for (const [k, n] of Object.entries(S.output?.medal || {})) if (RES[k]) for (let i = 1; i <= n; i++) list.push([k, i])
+    const key = fire ? `${fire.x},${fire.z}|${tier}|${list.join(';')}` : ''
+    if (key === this.pennantKey) return
+    this.pennantKey = key
+    if (this.pennants) {
+      this.scene.remove(this.pennants)
+      this.pennants.traverse((o) => o.isMesh && o.geometry.dispose())
+      this.pennants = null
+    }
+    if (!fire || (!list.length && !tier)) return
+    const g = new THREE.Group()
+    const B = new Builder()
+    const R = 1.85
+    const P = [[-R, -R], [R, -R], [R, R], [-R, R]]
+    const top = 3.35
+    if (list.length) for (const [x, z] of P) B.cyl(0.032, 0.038, 0.8, { mat: 'wood', color: '#a88a62', x, y: 2.98, z, seg: 8 })
+    const cloth = pennantMat()
+    const pos = []
+    const nor = []
+    const col = []
+    const swing = []
+    const c = new THREE.Color()
+    const tri = (a, b2, d, n, cc, w) => {
+      for (const [i, v] of [a, b2, d].entries()) {
+        pos.push(...v)
+        nor.push(...n)
+        col.push(cc.r, cc.g, cc.b)
+        swing.push(w[i])
+      }
+    }
+    // 11 to a side; a second row hangs under the first once it is full
+    const per = 11
+    for (let i = 0; i < list.length; i++) {
+      const [k, lv] = list[i]
+      const side = Math.floor(i / per) % 4
+      const row = Math.floor(i / (per * 4))
+      const [ax, az] = P[side]
+      const [bx, bz] = P[(side + 1) % 4]
+      const t = ((i % per) + 0.7) / (per + 0.4)
+      const x = ax + (bx - ax) * t
+      const z = az + (bz - az) * t
+      const y = top - row * 0.42 - Math.sin(t * Math.PI) * 0.16
+      const L = 3.7
+      const ux = (bx - ax) / L
+      const uz = (bz - az) / L
+      const n = [-uz, 0.1, ux]
+      const w = 0.12
+      const h = 0.26 + lv * 0.025
+      c.set(RES[k].color)
+      const l = [x - ux * w, y, z - uz * w]
+      const r = [x + ux * w, y, z + uz * w]
+      tri(l, r, [x, y - h, z], n, c, [0, 0, 1])
+      // from the third medal up, a gold band; the fifth is half gold
+      if (lv >= 3) {
+        const f = lv >= 5 ? 0.55 : lv === 4 ? 0.36 : 0.22
+        const o = [n[0] * 0.006, 0, n[2] * 0.006]
+        const p = (q, e) => [q[0] + (x - q[0]) * e + o[0], y - h * e, q[2] + (z - q[2]) * e + o[2]]
+        c.set('#f0c048')
+        for (const s of [1, -1]) {
+          o[0] = n[0] * 0.006 * s
+          o[2] = n[2] * 0.006 * s
+          tri(p(l, 1 - f), p(r, 1 - f), [x + o[0], y - h, z + o[2]], n, c, [1 - f, 1 - f, 1])
+        }
+      }
+    }
+    if (list.length) for (let i = 0; i < 4; i++) B.rope([[P[i][0], top, P[i][1]], [P[(i + 1) % 4][0], top, P[(i + 1) % 4][1]]], 0.006, { mat: 'rubber', color: '#3a342c', sag: 0.16, steps: 10 })
+    // the camp flag, higher with every tier
+    if (tier) {
+      const H = 4.2 + tier * 0.28
+      const [x, z] = [-R - 0.16, -R - 0.16]
+      B.cyl(0.03, 0.05, H, { mat: 'wood', color: '#c8b088', x, y: H / 2, z, seg: 10 })
+      B.sphere(0.06, { mat: 'metal', color: '#e8c060', x, y: H + 0.04, z, ws: 10, hs: 8 })
+      const W = 1.25
+      const HH = 0.78
+      const nx = 12
+      const at = (u, v) => [x + 0.04 + u * W, H - 0.06 - v * HH, z]
+      const base = new THREE.Color(FLAGS[Math.min(FLAGS.length, tier) - 1])
+      const band = new THREE.Color('#efe6d0')
+      for (let i = 0; i < nx; i++)
+        for (const [v0, v1, cc] of [[0, 0.38, base], [0.38, 0.62, band], [0.62, 1, base]]) {
+          const u0 = i / nx
+          const u1 = (i + 1) / nx
+          tri(at(u0, v0), at(u0, v1), at(u1, v0), [0, 0, 1], cc, [u0 * 2, u0 * 2, u1 * 2])
+          tri(at(u1, v0), at(u0, v1), at(u1, v1), [0, 0, 1], cc, [u1 * 2, u0 * 2, u1 * 2])
+        }
+    }
+    g.add(B.build())
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    geo.setAttribute('aSwing', new THREE.Float32BufferAttribute(swing, 1))
+    g.add(new THREE.Mesh(geo, cloth))
+    g.position.set(fire.x + 2, 0, fire.z + 2)
+    g.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true
+        o.receiveShadow = true
+      }
+    })
+    this.pennants = g
+    this.scene.add(g)
+  }
   buildDecor() {
+    this.buildPennants()
     if (this.decor) {
       this.scene.remove(this.decor)
       this.decor.traverse((o) => o.isMesh && o.geometry.dispose())

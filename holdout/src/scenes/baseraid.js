@@ -128,7 +128,10 @@ export const RaidMixin = {
       }
     }
     this.zombies = []
-    this.turrets = S.stations.filter((st) => st.type === 'turret' && st.level > 0 && !st.building).map((st) => ({ st, cool: 0, view: this.stationViews.get(st.id) }))
+    this.defLog = new Map()
+    this.quietT = 0
+    this.quietSig = ''
+    this.rallyT = 0
     const b = bounds()
     const f = this.sideCenter(S.raid.side, 4)
     view.rig.follow = null
@@ -341,7 +344,7 @@ export const RaidMixin = {
     for (const z of this.zombies) z.update(dt)
     const ground = [...this.squad.filter((a) => !a.tower), ...this.zombies.filter((z) => !z.dead)]
     for (const a of ground) a.separate(dt, ground)
-    this.updateTurrets(dt, this.zombies)
+    this.updateDefenses(dt, this.zombies)
     this.zombies = this.zombies.filter((z) => {
       if (z.dead && z.deadT > 7) {
         z.remove()
@@ -349,54 +352,49 @@ export const RaidMixin = {
       }
       return true
     })
+    this.tickStragglers(dt)
     const done = R.spawned >= R.count && this.zombies.every((z) => z.dead)
     const lost = this.squad.length === 0 || this.squad.every((a) => a.downed)
     if (done || (lost && R.spawned >= R.count && R.t > 20) || (lost && R.t > 75)) this.endRaid(!lost)
   },
-  updateTurrets(dt, targets) {
-    const pinfo = power()
-    for (const t of this.turrets || []) {
-      const v = t.view
-      if (!v?.pivots?.head) continue
-      const head = v.pivots.head
-      if (!pinfo.powered.has(t.st.id) || S.res.pammo <= 0) {
-        head.rotation.y += dt * 0.2
-        continue
-      }
-      t.cool -= dt
-      const D = STATIONS.turret
-      const range = D.range[t.st.level - 1]
-      let best = null
-      let bd = range
-      for (const z of targets) {
-        if (z.dead) continue
-        const d = Math.hypot(z.pos.x - v.cx, z.pos.z - v.cz)
-        if (d < bd) {
-          bd = d
-          best = z
+  // The horde never forgets why it came: one that has lost its prey is set on
+  // the nearest defender again. And if nothing at all happens for a long
+  // while (nobody falls, nothing breaks), whoever is left wanders off.
+  tickStragglers(dt) {
+    const R = S.raid
+    if ((this.rallyT -= dt) <= 0) {
+      this.rallyT = 2
+      const up = this.squad.filter((a) => !a.downed && !a.tower)
+      for (const z of this.zombies) {
+        if (z.dead || !['idle', 'wander', 'investigate'].includes(z.state)) continue
+        const b = bounds()
+        const inside = z.pos.x > b.x0 && z.pos.x < b.x1 + 1 && z.pos.z > b.z0 && z.pos.z < b.z1 + 1
+        if (!inside) {
+          z.state = 'fence'
+          z.fenceIdx = null
+        } else if (up.length) {
+          z.target = up.reduce((a, c) => (z.dist(a) < z.dist(c) ? a : c))
+          z.state = 'chase'
         }
       }
-      if (!best) {
-        head.rotation.y += dt * 0.6
-        continue
-      }
-      const want = Math.atan2(best.pos.x - v.cx, best.pos.z - v.cz) - v.rotY
-      head.rotation.y = angleLerp(head.rotation.y, want, 1 - Math.exp(-dt * 10))
-      if (t.cool <= 0) {
-        t.cool = D.rate[t.st.level - 1]
-        S.res.pammo = Math.max(0, S.res.pammo - 1)
-        const mz = v.info.muzzle || { z: 0.8, y: 0.12 }
-        const from = head.localToWorld(_v.set(0, mz.y, mz.z)).clone()
-        this.fx.muzzle(from)
-        this.fx.tracer(from, best.chestPos(1.1), '#ffd080')
-        if (this.nearCamera(from)) sfx('smg', 70)
-        if (chance(0.75)) best.hurt(D.dmg[t.st.level - 1] * rand(0.85, 1.15), null)
-      }
+    }
+    if (R.spawned < R.count) return
+    const sig = `${R.killed}|${this.zombies.filter((z) => z.dead).length}|${this.squad.filter((a) => a.downed).length}|${S.fence.hp.filter((h) => h <= 0).length}`
+    if (sig !== this.quietSig) {
+      this.quietSig = sig
+      this.quietT = 0
+    } else if ((this.quietT += dt) > 75) {
+      this.quietT = 0
+      const left = this.zombies.filter((z) => !z.dead)
+      if (!left.length) return
+      for (const z of left) z.remove()
+      this.zombies = this.zombies.filter((z) => z.dead)
+      log(left.length > 1 ? `The last ${left.length} of the horde lost the scent and wandered off.` : 'The last of the horde lost the scent and wandered off.')
     }
   },
   endRaid(won) {
     const R = S.raid
-    const report = { count: R.count, killed: R.killed, injured: [], dead: [], lost: {}, won }
+    const report = { count: R.count, killed: R.killed, injured: [], dead: [], lost: {}, won, guns: this.defReport() }
     for (const a of this.squad) {
       const s = a.data
       deed(s, 'raids')
@@ -465,14 +463,17 @@ export const RaidMixin = {
     this.people.sync()
     this.fence.refresh()
     this.game.ui?.raidHud(false)
-    this.game.ui?.banner?.(won ? 'The wall held' : 'They broke through', won ? `${report.killed} of the dead put down` : 'The camp was ransacked', won ? 'good' : 'bad')
+    if (won) {
+      this.game.ui?.hordeHeld?.(report)
+      this.celebrate(5)
+    } else this.game.ui?.banner?.('They broke through', 'The camp was ransacked', 'bad')
     log(won ? `The horde is dead. ${report.killed} zombies put down.` : 'The horde broke through and ransacked the camp.', won ? 'good' : 'bad')
     if (net?.captain) net.captainDone(report, R.finale)
     if (R.finale && NET.role !== 'client') return finishGame(won)
     // the camp fell with them: the ending has the floor
     if (S.over) return
     // the report once the banner has had its moment
-    setTimeout(() => this.game.ui?.raidReport(report), 2400)
+    setTimeout(() => this.game.ui?.raidReport(report), won ? 5600 : 3300)
   },
 
   // ---------------------------------------------------------------- night wanderers
@@ -504,7 +505,7 @@ export const RaidMixin = {
       z.update(dt)
     }
     this.towerGuards(dt)
-    this.updateTurrets(dt, this.wanderers)
+    this.updateDefenses(dt, this.wanderers)
     this.wanderers = this.wanderers.filter((z) => {
       if ((z.dead && z.deadT > 7) || (z.wanderLife > 95 && !z.dead)) {
         z.remove()

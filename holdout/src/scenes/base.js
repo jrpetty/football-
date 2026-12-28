@@ -20,6 +20,9 @@ import { netMarkers } from '../ui/netui.js'
 import { BeltMixin, nearestPod } from './basebelts.js'
 import { BaseFPMixin } from './basefp.js'
 import { WorksMixin } from './baseworks.js'
+import { isDefense } from '../game/defense.js'
+import { campTier } from '../game/state.js'
+import { DefenseMixin } from './basedefense.js'
 import { stationModel } from '../models/stations.js'
 import { makeSurvivorCharacter } from '../world/agents.js'
 import { STATIONS, RES, EXPANSIONS } from '../game/data.js'
@@ -82,6 +85,7 @@ export class BaseScene {
     this.offs = []
     const on = (ev, fn) => this.offs.push(bus.on(ev, fn))
     on('stations', () => {
+      this.world.buildPennants()
       this.syncStations()
       this.syncBelts?.()
     })
@@ -104,7 +108,15 @@ export class BaseScene {
     })
     on('produced', (st, out) => this.showProduce(st, out))
     on('stride', (st) => st && this.strideFx(st))
-    on('medal', () => this.world.buildPennants?.(true))
+    on('mended', (st, i, k) => this.onMended(st, i, k))
+    on('medal', () => this.world.buildPennants())
+    on('milestone', () => {
+      this.world.buildPennants()
+      const t = campTier()
+      if (this.tierWas != null && t > this.tierWas) this.celebrate(3 + t)
+      this.tierWas = t
+    })
+    this.tierWas = campTier()
     on('expanded', () => this.onExpanded())
     on('expansions', () => this.world.refresh(true))
     on('links', () => this.syncBelts())
@@ -262,6 +274,7 @@ export class BaseScene {
       if (v) v.setVisible(true)
     }
     this.scene.remove(this.placing.ghost)
+    this.hideReach()
     this.placing = null
     this.cursor.visible = false
     this.game.ui?.hidePlaceBar()
@@ -289,6 +302,7 @@ export class BaseScene {
     P.tz = z
     P.ok = this.canPlace(x, z, w, d, P.move)
     P.ghost.position.set(x + w / 2, 0, z + d / 2)
+    this.showReach(P.type, P.move ? P.move.level : 1, x + w / 2, z + d / 2)
     const mat = P.ok ? GHOST_OK : GHOST_BAD
     if (P.mat !== mat) {
       P.mat = mat
@@ -526,6 +540,9 @@ export class BaseScene {
   }
   select(id) {
     this.selected = id
+    const st = id && S.stations.find((x) => x.id === id)
+    if (st && isDefense(st)) this.reachOf(st)
+    else if (!this.placing) this.hideReach()
   }
   onHover(x, y) {
     if (this.placing) return this.updatePlacing(x, y)
@@ -698,6 +715,8 @@ export class BaseScene {
     this.updateLights(dt, night)
     this.updateBelts(dt, simDt)
     this.updateWorks(dt, simDt)
+    this.updateFlares(dt)
+    this.tickDefenseViews(dt)
     // a guest's camp mirrors the host's: raids arrive as a stream, and the
     // stragglers at the wall belong to the host's simulation
     const captain = this.game.net?.captain
@@ -730,4 +749,4 @@ export class BaseScene {
     }
   }
 }
-Object.assign(BaseScene.prototype, RaidMixin, RaidNetMixin, BeltMixin, BaseFPMixin, WorksMixin)
+Object.assign(BaseScene.prototype, RaidMixin, RaidNetMixin, BeltMixin, BaseFPMixin, WorksMixin, DefenseMixin)

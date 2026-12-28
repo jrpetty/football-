@@ -45,6 +45,7 @@ export function inputsOf(st) {
   if (st.type === 'generator') return ['fuel']
   if (st.type === 'boiler') return [...STATIONS.boiler.fuels]
   if (st.type === 'mast') return SIGNAL_INPUTS
+  if (STATIONS[st.type].def) return [...STATIONS[st.type].def.feeds]
   const set = new Set()
   for (const r of recipesOf(st)) for (const [k, v] of Object.entries(r.in || {})) if (v > 0) set.add(k)
   return [...set]

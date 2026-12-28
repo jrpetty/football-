@@ -114,6 +114,10 @@ const SFX = {
     noise(0.35, { freq: 3200, freqEnd: 200, gain: 0.6 })
     tone(110, 0.2, { type: 'sine', gain: 0.4, freqEnd: 40 })
   },
+  flame: () => {
+    noise(0.34, { type: 'lowpass', freq: 900, freqEnd: 420, gain: 0.3, attack: 0.05 })
+    noise(0.3, { type: 'bandpass', freq: 2600, freqEnd: 1500, q: 1, gain: 0.08, attack: 0.06 })
+  },
   smg: () => noise(0.12, { freq: 3000, freqEnd: 500, gain: 0.35 }),
   crossbow: () => {
     noise(0.08, { type: 'highpass', freq: 2500, gain: 0.2 })

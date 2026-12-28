@@ -11,7 +11,7 @@ import { h } from '../core/util.js'
 import { icon } from './icons.js'
 import { costList, stepper, plural } from './common.js'
 
-const POWERED = new Set(['generator', 'boiler', 'turret', 'floodlight'])
+const POWERED = { has: (t) => ['generator', 'boiler', 'floodlight'].includes(t) || !!STATIONS[t].def }
 // Is a station running (not paused by the player, or switched off)?
 export const isRunning = (st) => (POWERED.has(st.type) ? st.powerOn !== false : !st.halt)
 export function setRunning(st, on) {

@@ -417,6 +417,15 @@ the last four days, storage fill, power and a list of what is stuck and why.
   them all, pause or resume them, switch their automation, fill their empty
   jobs with the best free hands, or set a shared production target.
 
+### Machines on the wall
+
+The defenses eat from the belts too. An **Auto-Turret** takes pistol rounds,
+rifle rounds or shells, each with its own reach and punch. The **Scrap
+Thrower** lobs scrap over the wall, the **Flame Jet** burns fuel, and the
+**Wall Mender** patches the wall with wood, bars or plates while the horde is
+still on it. A machine fed by a belt works 50% faster than one loaded by hand.
+The report after a horde says what each one did.
+
 ## Supply runs and sight
 
 Each run builds the real building on its lot: typed rooms, doors, windows and
@@ -883,3 +892,11 @@ Dockerfile, fly.toml the fly.io deployment
 
 [`DESIGN.md`](DESIGN.md) has the design analysis behind v3 and notes on where
 the shipped game differs from the plan.
+
+## Credits
+
+The shapes of the people (base mesh, face and body shapes, skin weights) come
+from the [MakeHuman](https://github.com/makehumancommunity/makehuman) data
+files, released as CC0. Clothes, hair, faces' paint, poses and everything else
+in the game are made here. [`tools/human`](tools/human) has the scripts that
+turn the shapes into `src/models/humandata.js`.

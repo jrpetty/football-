@@ -32,7 +32,39 @@ const landSound = (k) => LAND[k] || 'clank'
 // A five-note scale, so notes that fall together always agree.
 const SCALE = [1, 1.125, 1.25, 1.5, 1.6875, 2, 2.25, 2.5]
 
+const _p = new THREE.Vector3()
+
 export const WorksMixin = {
+  // Flares go up from round the fire and burst over the camp.
+  celebrate(n = 4) {
+    const f = S.stations.find((x) => x.type === 'campfire')
+    const x = f ? f.x + 1.5 : 56
+    const z = f ? f.z + 1.5 : 54
+    this.flares ??= []
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      this.flares.push({ t: -0.5 - i * 0.42, x: x + Math.cos(a) * 4, z: z + Math.sin(a) * 4, y: 0.5, vx: Math.cos(a) * 1.4, vz: Math.sin(a) * 1.4, vy: 15 + Math.random() * 3, c: ['#ffd070', '#ff8a50', '#9be06a', '#7fd0ff'][i % 4] })
+    }
+  },
+  updateFlares(dt) {
+    if (!this.flares?.length) return
+    this.flares = this.flares.filter((q) => {
+      const was = q.t
+      q.t += dt
+      if (q.t < 0) return true
+      const p = _p.set(q.x, q.y, q.z)
+      if (was < 0) soundAt(this, 'swing', p, { throttle: 60, range: 90, pitch: 1.6 })
+      q.vy -= 9.8 * dt
+      q.x += q.vx * dt
+      q.y += q.vy * dt
+      q.z += q.vz * dt
+      for (let i = 0; i < 2; i++) this.fx.ember(p, 0.12)
+      if (q.vy > 1) return true
+      this.fx.starburst(p, q.c)
+      soundAt(this, 'slam', p, { throttle: 60, range: 90, loud: 0.5, pitch: 1.5 })
+      return false
+    })
+  },
   initWorks() {
     this.flyers = []
     this.mixT = 0

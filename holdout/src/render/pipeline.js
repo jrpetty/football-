@@ -40,7 +40,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   c = mix(vec3(l), c, saturation);
   // contrast pivots around mid-grey in perceptual space so shadows keep detail
   c = pow(max(c, 0.0), vec3(1.0 / 2.2));
-  c = (c - 0.45) * contrast + 0.45;
+  // (a power curve below it, so a dark night is dark and never clipped black)
+  c = mix(0.45 * pow(c / 0.45, vec3(contrast)), (c - 0.45) * contrast + 0.45, step(0.45, c));
   c = pow(max(c, 0.0), vec3(2.2));
   outputColor = vec4(clamp(c, 0.0, 1.0), inputColor.a);
 }`
@@ -255,7 +256,7 @@ export class Pipeline {
     const smaa = new SMAAEffect({ preset: Q.smaa })
     if (Q.tilt && this.tiltShift) {
       composer.addPass(new EffectPass(camera, smaa))
-      tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 0.95, feather: 0.5, kernelSize: KernelSize.SMALL, resolutionScale: 0.5 })
+      tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 1.35, feather: 0.5, kernelSize: KernelSize.SMALL, resolutionScale: 0.5 })
       // kept here, not on the effect: a pass held by its own effect would
       // make dispose() chase itself round in circles
       tiltPass = new EffectPass(camera, tilt, ...lens())

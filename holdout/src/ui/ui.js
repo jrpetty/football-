@@ -1,8 +1,9 @@
 // The interface: top bar (time, horde timer, resources, power, morale, crew,
 // speed), the left nav, a right-hand detail drawer, the bottom build dock,
 // toasts, tooltips, modals, the raid HUD and reports.
+import { revealNav } from './firstday.js'
 import { RES, TOP_BAR, STATIONS, STATION_CATS, AMMO_KEYS, FENCE, EXPANSIONS, HORDES, OCCUPATIONS, SEC_PER_HOUR, GAME_MIN_PER_SEC, MILESTONES, SEASON_DAYS, BELTS } from '../game/data.js'
-import { NET, S, day, hour, clockStr, gameDur, capOf, bedCount, buildCost, reqMet, canAfford, countType, maxLevelOf, expansionAvailable, expansionCost, fenceUpgradeCost, getS, survivorStats, unlockedBy, msDone, season, seasonDay, year } from '../game/state.js'
+import { campTier, NET, S, day, hour, clockStr, gameDur, capOf, bedCount, buildCost, reqMet, canAfford, countType, maxLevelOf, expansionAvailable, expansionCost, fenceUpgradeCost, getS, survivorStats, unlockedBy, msDone, season, seasonDay, year } from '../game/state.js'
 import { raidIntel, campFlow, power, moraleFactors } from '../game/economy.js'
 import { WEATHER } from '../render/sky.js'
 import { sfx } from '../core/audio.js'
@@ -32,6 +33,7 @@ import { callName, fullName } from '../game/deeds.js'
 import { fullscreenButton } from './fullscreen.js'
 import { playEnding } from './ending.js'
 import { renderRecords } from './records.js'
+import { medalBanner, tierBanner, hordeBanner } from './medal.js'
 import { renderRivals } from './rivalpanel.js'
 import { cityVictoryModal, victoryModal, renderMarket, renderFence, renderExpansion, renderProduction, renderPower, renderMorale, renderSettings, recruitModal, happeningModal, raidReportModal, missionReportModal, gameOverModal, menuModal, hordeInfo } from './camppanels.js'
 import { watchTrades } from './lockerui.js'
@@ -111,6 +113,16 @@ export class UI {
     on('event', (ev) => this.toast(ev.kind === 'distress' ? 'Radio: a distress call. Check the map.' : 'A supply drop came down. Check the map.', 'story'))
     on('weather', () => (this.topT = 0))
     on('newDay', (d) => this.toast(`Day ${d}`, 'story'))
+    on('medal', (m) => medalBanner(this, m))
+    on('dayMade', (d) => {
+      if (d.record) this.toast(`Best day yet: the camp made $${fmt(d.total)} of goods (was $${fmt(d.was)})`, 'good', { label: 'Records', fn: () => this.openRecords() })
+    })
+    this.tierSeen = campTier()
+    on('milestone', () => {
+      const t = campTier()
+      if (t > this.tierSeen) tierBanner(this, t)
+      this.tierSeen = t
+    })
   }
   dispose() {
     for (const off of this.offs) off()
@@ -129,7 +141,7 @@ export class UI {
       'div.nav',
       NAV.map((n) => h('button.navbtn' + (n.primary ? '.primary' : ''), { 'data-nav': n.id, 'data-tip': `${n.label} <kbd>${n.key}</kbd>`, onclick: () => this.navClick(n.id) }, h('i', { html: icon(n.icon) }), h('span', n.label))),
       h('div.navsep'),
-      h('button.navbtn.small.fpnav', { 'data-tip': 'Walk the camp as one of your people, in first or third person <kbd>`</kbd> or <kbd>F5</kbd>; <kbd>T</kbd> swaps the camera', onclick: () => this.game.toggleFirstPerson() }, h('i', { html: icon('eye') })),
+      h('button.navbtn.small.fpnav', { 'data-nav': 'walk', 'data-tip': 'Walk the camp as one of your people, in first or third person <kbd>`</kbd> or <kbd>F5</kbd>; <kbd>T</kbd> swaps the camera', onclick: () => this.game.toggleFirstPerson() }, h('i', { html: icon('eye') })),
       h('button.navbtn.small', { 'data-tip': 'Field manual <kbd>F1</kbd>', onclick: () => this.openManual() }, h('span.qm', '?')),
       fullscreenButton(this),
       h('button.navbtn.small', { 'data-tip': 'Menu <kbd>Esc</kbd>', onclick: () => this.openMenu() }, h('i', { html: icon('menu') })),
@@ -164,6 +176,8 @@ export class UI {
       }
     })
     this.renderTop()
+    this.navSeen = null
+    revealNav(this)
   }
   showCamp(v) {
     this.top.hidden = !v
@@ -710,6 +724,9 @@ export class UI {
   showHappening(e) {
     this.modal(happeningModal(this, e), { small: true })
   }
+  hordeHeld(r) {
+    hordeBanner(this, r)
+  }
   raidReport(r) {
     this.modal(raidReportModal(this, r), { small: true })
   }
@@ -953,6 +970,8 @@ export class UI {
     const R = this.raidbar
     if (rebuild || !R.querySelector('.rb-squad') || R.querySelector('.rb-squad').children.length !== base.squad.length) {
       R.innerHTML = ''
+      // a big crew gets small cards in one row, so the fight stays in view
+      R.classList.toggle('tight', base.squad.length > 6)
       R.append(
         h('div.rb-head', h('i', { html: icon('horde') }), h('b.rb-left'), h('span.rb-ammo')),
         h(
@@ -961,7 +980,7 @@ export class UI {
             h('button.rb-def', { onclick: () => base.selectDefender(a), 'data-tip': `${fullName(a.data)}<br><em>${a.st.weapon.name}</em>` }, h('img', { src: this.game.portrait(a.data) }), h('span', h('kbd', i + 1), callName(a.data)), h('div.bar.hp', h('i'))),
           ),
         ),
-        h('div.rb-hint', 'Select a defender, then right-click to move or attack. Click a downed friend with someone selected to revive them.'),
+        (this.raidHints = (this.raidHints || 0) + (rebuild ? 1 : 0)) > 3 ? null : h('div.rb-hint', 'Select a defender, then right-click to move or attack. Click a downed friend with someone selected to revive them.'),
       )
     }
     R.querySelector('.rb-left').textContent = `Horde · ${Math.max(0, S.raid.count - S.raid.killed)} left`
@@ -1030,6 +1049,7 @@ export class UI {
         this.flowT = 1
         this.flowCache = campFlow()
         this.nav.querySelector('[data-nav=journal]')?.classList.toggle('badge', storyBadge() > 0)
+        revealNav(this)
         // measuring the interface forces a layout: once a second is plenty
         // (opening and closing panels measure straight away)
         this.coverLabels()

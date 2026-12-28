@@ -1,10 +1,11 @@
 // The records: this camp's numbers, the dead put down by each weapon, who
 // has done the most, the bests of every camp you've run, and achievements.
 import { S, day } from '../game/state.js'
-import { ITEMS } from '../game/data.js'
+import { ITEMS, RES } from '../game/data.js'
 import { ACHIEVEMENTS, records } from '../game/achievements.js'
+import { MEDALS, MASTERY_STEP, medalAt, medalsOf, medalCount, worth } from '../game/output.js'
 import { h, fmt } from '../core/util.js'
-import { bar } from './common.js'
+import { bar, resIcon } from './common.js'
 
 export function renderRecords(ui) {
   const st = S.stats
@@ -20,6 +21,7 @@ export function renderRecords(ui) {
     `Day ${day()} · ${got.length} of ${ACHIEVEMENTS.length} achievements`,
     [
       h('div.statgrid.records', stat('Days', day()), stat('Survivors', S.survivors.length), stat('Dead put down', st.kills), stat('Supply runs', st.runs), stat('Hordes held', (st.raids || 0) - (st.raidsLost || 0)), stat('Lost', st.deaths), stat('Taken in', st.recruited), stat('Crafted', st.crafted), stat('Silent kills', st.takedowns), stat('Feasts', st.feasts)),
+      production(),
       weapons.length
         ? h(
             'section.card',
@@ -47,5 +49,41 @@ export function renderRecords(ui) {
       ),
     ],
     { icon: 'star' },
+  )
+}
+
+// What the camp has made: the day so far against its best, and each good's
+// medals with how far the next one is.
+function production() {
+  const o = S.output
+  const made = Object.entries(o?.made || {}).filter(([k, v]) => RES[k] && v >= 1)
+  if (!made.length) return h('section.card', h('h3', 'What the camp makes'), h('p.note', 'Put a station to work and everything it makes is counted here. Make enough of one good and the camp earns a medal for it: faster work for good, some cash and a pennant over the fire.'))
+  const today = worth(o.today)
+  const best = o.bestDay?.v || 0
+  // closest to its next medal first
+  const next = (k) => (medalsOf(k) < MEDALS.length ? Math.min(1, o.made[k] / medalAt(k, medalsOf(k))) : 1)
+  made.sort((a, b) => (medalsOf(a[0]) === MEDALS.length) - (medalsOf(b[0]) === MEDALS.length) || next(b[0]) - next(a[0]))
+  const max = Math.max(...(o.days || []), today, 1)
+  return h(
+    'section.card.output',
+    h('h3', 'What the camp makes', h('small', `${medalCount()} medal${medalCount() === 1 ? '' : 's'}`)),
+    h('div.outday', h('div', h('span', 'Made today'), h('b', `$${fmt(today)}`)), h('div', h('span', best ? `Best day (day ${o.bestDay.day})` : 'Best day'), h('b', best ? `$${fmt(best)}` : 'Tomorrow will tell'))),
+    o.days?.length > 1 ? h('div.outbars', { 'data-tip': 'What each day made was worth, up to today' }, [...o.days.slice(-20), today].map((v, i, a) => h('i' + (i === a.length - 1 ? '.now' : v >= best ? '.best' : ''), { style: { height: `${Math.max(4, (v / max) * 100)}%` } }))) : null,
+    h(
+      'div.outgrid',
+      made.map(([k, v]) => {
+        const n = medalsOf(k)
+        const full = n >= MEDALS.length
+        return h(
+          'div.outrow',
+          { style: { '--c': RES[k].color }, 'data-tip': `<b>${RES[k].name}</b>${n ? `${MEDALS[n - 1].name}: made ${Math.round(n * MASTERY_STEP * 100)}% faster.` : 'No medal yet.'}${full ? '' : ` ${MEDALS[n].name} at ${fmt(medalAt(k, n))}: $${MEDALS[n].cash} and 2% more speed.`}${o.best[k] ? `<br>Best day: ${fmt(o.best[k].n)} on day ${o.best[k].day}` : ''}` },
+          h('i.ic', { html: resIcon(k) }),
+          h('span.on', RES[k].name),
+          h('span.pips', MEDALS.map((_, i) => h('i' + (i < n ? '.on' : '')))),
+          bar(full ? 1 : next(k), full ? 'good' : ''),
+          h('small', full ? fmt(v) : `${fmt(v)} / ${fmt(medalAt(k, n))}`),
+        )
+      }),
+    ),
   )
 }

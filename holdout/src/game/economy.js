@@ -17,6 +17,7 @@ import {
 import { deed, dailyDeeds } from './deeds.js'
 import { isLooted } from './state.js'
 import { bus, pick, rint, rand, chance, clamp, weighted } from '../core/util.js'
+import { armed, defenseValue, drainDefenses, tickMender } from './defense.js'
 import { tickLinks, belted, pulled, outCap } from './belts.js'
 import { tally, tickStride, closeDay, lineBonus } from './output.js'
 import { tickStory } from './story.js'
@@ -36,7 +37,7 @@ export const FUEL_K = { coal: 3, wood: 1 }
 export function powerNeed(st) {
   if (st.building || st.level < 1) return 0
   const d = STATIONS[st.type]
-  if (st.type === 'turret' || st.type === 'floodlight') return st.autoOn === false ? 0 : d.power
+  if (d.def || st.type === 'floodlight') return st.autoOn === false || st.powerOn === false ? 0 : d.power || 0
   if (d.node) return d.draw * (researchDone('efficiency') ? 0.75 : 1)
   const eff = researchDone('efficiency') ? 0.75 : 1
   let n = 0
@@ -48,7 +49,7 @@ export function powerNeed(st) {
 // 0.1 each; with no power a belt stops. They come right after the defences:
 // nothing on the line moves without them.
 export const linkPower = (l) => Math.max(0.1, l.len * (BELTS[l.tier]?.power || 0.01)) * (researchDone('efficiency') ? 0.75 : 1)
-const powerPrio = (st) => (st.type === 'turret' || st.type === 'floodlight' ? 0 : STATIONS[st.type].node ? 0.5 : STATIONS[st.type].machine ? 1 : 2)
+const powerPrio = (st) => (STATIONS[st.type].def || st.type === 'floodlight' ? 0 : STATIONS[st.type].node ? 0.5 : STATIONS[st.type].machine ? 1 : 2)
 export function solarOutput(track = 0) {
   const h = hour()
   if (h < 6 || h > 19.5) return 0
@@ -693,6 +694,10 @@ export function econTick(dt, opts = {}) {
     if (st.type === 'generator' || st.type === 'boiler') {
       st.active = pinfo.load > 0 && pinfo.srcs.some((x) => x.st === st)
       if (!pinfo.srcs.some((x) => x.st === st)) st.stalled = st.powerOn === false ? 'Switched off' : st.type === 'generator' ? 'No fuel' : 'No wood or coal'
+    }
+    if (d.def) {
+      if (d.def.kind === 'mend') tickMender(st, dt, pinfo)
+      else if (!armed(st)) st.stalled = 'Nothing to fire'
     }
     if (st.type === 'wind') st.active = windOutput() > 0.1
     if (st.type === 'battery') st.active = Math.abs(st.flow || 0) > 0.05
@@ -1340,7 +1345,7 @@ export function moraleFactors() {
     if (kit.some((s) => workersOf(s).some((w) => w.occ === 'chef'))) v += 4
     f.push({ text: 'Hot meals', v })
   }
-  const def = Math.min(14, S.fence.level * 3 + countType('watchtower') * 2 + countType('turret') * 2)
+  const def = Math.min(14, S.fence.level * 3 + countType('watchtower') * 2 + (countType('turret') + countType('scrapper') + countType('flamer')) * 2)
   if (def) f.push({ text: 'Feeling safe', v: def })
   const free = bedCount() - S.survivors.length
   if (free < 0) f.push({ text: 'Overcrowded', v: free * 4 })
@@ -1510,12 +1515,14 @@ export function autoResolveRaid(R, offline = false) {
     def += (st.dmg / st.rate) * (st.gun ? 0.5 : 0.3)
   }
   const pinfo = powerInfo()
-  for (const st of S.stations) if (st.type === 'turret' && pinfo.powered.has(st.id) && S.res.pammo > 5) def += STATIONS.turret.dmg[st.level - 1] / STATIONS.turret.rate[st.level - 1]
-  const fence = FENCE[S.fence.level].hp * 0.08
+  const mach = defenseValue(pinfo)
+  def += mach.def
+  const fence = FENCE[S.fence.level].hp * 0.08 + mach.wall
   // a zombie's weight in the fight follows its level (set by threat), not the day
   const horde = R.count * (12 + (R.lvl || clamp(1 + Math.floor(day() / 4), 1, 5)) * 6) * (R.blood ? 1.1 : 1)
   const ratio = (def * 3 + fence) / Math.max(1, horde)
   const report = { count: R.count, injured: [], dead: [], lost: {}, ratio }
+  drainDefenses(R.count, pinfo)
   for (const k of ['pammo', 'rammo', 'shells']) S.res[k] = Math.max(0, S.res[k] - Math.min(S.res[k], R.count))
   const dmgFrac = clamp(1.3 - ratio, 0.05, 1)
   S.fence.hp = S.fence.hp.map((h) => Math.max(0, h - fenceMax() * dmgFrac * rand(0.2, 0.9)))

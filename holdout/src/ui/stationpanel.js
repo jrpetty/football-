@@ -9,7 +9,9 @@ import { NET,
   canControl, canWorkAt,
 } from '../game/state.js'
 import { recycleQueue, salvageOf, flockOf, flockMax, flockFactor, penRisk, buildPenFence, mendPenFence, mendCost, buyAnimal, animalCost, stationFlow, power, powerNeed, linkPower, isAutomated, stationRate, solarOutput, windOutput, boilerFuel, sourcePower, pedalPower, dungPerDay, scrapsPerDay, digesterPower, lampDark, HAND_RATE, kitchenSaving, constructSpeed, raidIntel, activeRecipe, activeSingle, recipeUnlocked, recipeTarget } from '../game/economy.js'
-import { linksOf, inputsOf, outputsOf, linkPerDay, linkState, upgradeCostOf, upgradeLink, upgradeLocked, removeLink, beltBonus, pulled, portsOf, linkAt, isDepot, nodeKind, nodeRes, insertNode, splitProblem, firstOut, setFirst, hopperHold, stackOf, NODE_RULES, beltSpeed as beltSpeedOf } from '../game/belts.js'
+import { STRIDE_BONUS } from '../game/output.js'
+import { magOf, magCap } from '../game/defense.js'
+import { feeds, linksOf, inputsOf, outputsOf, linkPerDay, linkState, upgradeCostOf, upgradeLink, upgradeLocked, removeLink, beltBonus, pulled, portsOf, linkAt, isDepot, nodeKind, nodeRes, insertNode, splitProblem, firstOut, setFirst, hopperHold, stackOf, NODE_RULES, beltSpeed as beltSpeedOf } from '../game/belts.js'
 import { flowsNow, limitText } from '../game/rates.js'
 import { slotGroups, groupFill, STOCK_GROUPS } from '../scenes/basestock.js'
 import { pinButton } from './watch.js'
@@ -189,7 +191,7 @@ function stationIO(type) {
   if (D.burn && !Array.isArray(D.burn)) take(D.burn)
   if (type === 'generator') ins.add('fuel')
   if (type === 'boiler') for (const k of STATIONS.boiler.fuels) ins.add(k)
-  if (type === 'turret') ins.add('pammo')
+  for (const k of STATIONS[type].def?.feeds || []) ins.add(k)
   for (const r of RECIPES) {
     if (r.station !== type) continue
     take(r.in)
@@ -214,7 +216,7 @@ function stationNames(types, extra) {
 }
 function chainBlock(st) {
   const D = STATIONS[st.type]
-  if (!['production', 'crafting'].includes(D.cat) && !['kitchen', 'infirmary', 'generator', 'boiler', 'turret'].includes(st.type)) return null
+  if (!['production', 'crafting'].includes(D.cat) && !['kitchen', 'infirmary', 'generator', 'boiler'].includes(st.type) && !D.def) return null
   const io = stationIO(st.type)
   if (!io.ins.length && !io.outs.length) return null
   const types = Object.keys(STATIONS).filter((t) => t !== st.type)
@@ -415,7 +417,10 @@ function effectBlock(ui, st, pinfo) {
       out.push(card('Lookout', h('div.kv', h('span', 'Guard damage'), h('b', `+${Math.round(D.towerDmg[lv - 1] * 100)}%`)), h('div.kv', h('span', 'Horde intel'), h('b', 'Size and count')), h('p.note', 'A guard up here shoots night wanderers before they reach the wall, and fights from height during hordes.')))
       break
     case 'turret':
-      out.push(card('Auto-turret', h('div.kv', h('span', 'Damage'), h('b', `${D.dmg[lv - 1]} · ${(1 / D.rate[lv - 1]).toFixed(1)} shots/s`)), h('div.kv', h('span', 'Range'), h('b', `${D.range[lv - 1]} m`)), h('div.kv', h('span', 'Uses'), h('b', `${D.power} power, 9mm ammo`)), powerToggle(ui, st, pinfo)))
+    case 'scrapper':
+    case 'flamer':
+    case 'mender':
+      out.push(defenseCard(ui, st, pinfo))
       break
     case 'floodlight':
       out.push(card('Floodlight', h('p.note', 'Lights the ground outside the wall at night. Defenders nearby shoot at full accuracy in the dark.'), h('div.kv', h('span', 'Uses'), h('b', `${D.power} power at night`)), powerToggle(ui, st, pinfo)))
@@ -798,15 +803,20 @@ function logisticsBlock(ui, st) {
     merge: 'Takes from whichever belt has an item waiting. The belt out carries at most its tier\'s rate.',
     hopper: 'Goods wait in the tank until the belt out has room, so a burst upstream or a pause downstream doesn\'t stop the line.',
   }
-  const hint = node
+  const hint = STATIONS[st.type].def
+    ? null
+    : node
     ? h('p.note', NODE_HINT[node])
     : depot
       ? h('p.note', 'Storage hatches work both ways: send any goods out to a station, or take goods in.')
       : bonus > 1
         ? h('p.note.good', `Belts save the hauling: working ${Math.round((bonus - 1) * 100)}% faster.`)
         : h('p.note', `Belt every input and every output to save the hauling: +${Math.round(BELT_BONUS * 100)}% speed for each side.`)
+  // stride: how long it has run without a stop
+  const D0 = STATIONS[st.type]
+  const stride = !depot && !node && (D0.recipe || D0.recipes) ? h('div.stridebar', { 'data-tip': `<b>Stride</b>Half a day of work without a hold-up and it runs ${Math.round(STRIDE_BONUS * 100)}% faster until something stops it. Steady belts and a buffer hopper keep it there.` }, bar(st.strideOn ? 1 : st.stride || 0, st.strideOn ? 'good' : ''), h('small', st.strideOn ? `In its stride: +${Math.round(STRIDE_BONUS * 100)}% speed` : `Working up to its stride (+${Math.round(STRIDE_BONUS * 100)}%)`)) : null
   const carried = node && nodeRes(st) ? h('small', `carries ${RES[nodeRes(st)].name.toLowerCase()}`) : h('small', bonus > 1 ? `+${Math.round((bonus - 1) * 100)}% speed` : mine.length ? `${mine.length} connected` : `${ports.length} pod${ports.length > 1 ? 's' : ''}`)
-  return h('section.card.logi', h('h3', h('span', h('i.inl', { html: icon('belt') }), node ? 'Belts' : 'Pods and belts'), carried), hint, pace, rows.filter(Boolean))
+  return h('section.card.logi', h('h3', h('span', h('i.inl', { html: icon('belt') }), node ? 'Belts' : 'Pods and belts'), carried), hint, stride, pace, rows.filter(Boolean))
 }
 
 // ---------------------------------------------------------------- one belt
@@ -1147,11 +1157,41 @@ function benefits(st, next) {
   return out.filter(Boolean)
 }
 
+// ---------------------------------------------------------------- the machines on the wall
+function defenseCard(ui, st, pinfo) {
+  const D = STATIONS[st.type]
+  const d = D.def
+  const L = st.level - 1
+  const kv = (a, b, tip) => h('div.kv', tip ? { 'data-tip': tip } : null, h('span', a), h('b', b))
+  const rows = []
+  if (d.kind === 'gun') rows.push(kv('Damage', `${D.dmg[L]} · ${(1 / D.rate[L]).toFixed(1)} shots/s`), kv('Range', `${D.range[L]} m`))
+  else if (d.kind === 'throw') rows.push(kv('Damage', `${D.dmg[L]} in ${D.blast[L]} m`), kv('Range', `${D.near} to ${D.range[L]} m`), kv('Throws every', `${D.rate[L]} s`))
+  else if (d.kind === 'flame') rows.push(kv('Damage', `${D.dmg[L]} a second, and sets alight`), kv('Reach', `${D.range[L]} m`), kv('Burns', `${d.burn} fuel a second while firing`))
+  else rows.push(kv('Mends', `${d.rate[L]} wall strength a second`), kv('Reach', `${d.range[L]} m`))
+  const mags = d.feeds.map((k) => {
+    const have = magOf(st, k)
+    const cap = magCap(st, k)
+    const belt = feeds(st, k)
+    if (!belt && have < 0.5 && !d.hand.includes(k)) return h('div.mag.off', h('i.ic', { html: resIcon(k), style: { color: RES[k].color } }), h('span', RES[k].name), h('small', 'by belt only'))
+    return h('div.mag', h('i.ic', { html: resIcon(k), style: { color: RES[k].color } }), h('span', RES[k].name), bar(have / cap, 'prod', `${fmt(Math.floor(have))} / ${cap}`), h('small', belt ? 'by belt' : d.hand.includes(k) ? 'by hand' : 'loaded'))
+  })
+  const fed = d.feeds.some((k) => feeds(st, k))
+  const what = d.kind === 'mend' ? 'mends' : 'fires'
+  return h(
+    'section.card',
+    h('h3', D.name, st.kills ? h('small', `${fmt(st.kills)} put down`) : st.mended ? h('small', `${fmt(st.mended)} mended`) : null),
+    rows,
+    h('div.mags', mags),
+    h('p.note' + (fed ? '.good' : ''), fed ? `Belt-fed: ${what} 50% faster while its magazine lasts.` : `Loaded by hand from storage. Plug a belt into its intake and it ${what} 50% faster.`),
+    D.power ? [kv('Uses', `${D.power} power`), powerToggle(ui, st, pinfo)] : null,
+  )
+}
+
 // ---------------------------------------------------------------- actions
 function actionsBlock(ui, st) {
   const D = STATIONS[st.type]
   const same = S.stations.filter((x) => x.type === st.type)
-  const pausable = !D.node && !D.depot && (D.recipe || D.recipes || D.queue || D.passive || D.livestock || ['generator', 'boiler', 'turret', 'floodlight', 'research', 'training', 'pedal', 'digester'].includes(st.type))
+  const pausable = !D.node && !D.depot && (D.recipe || D.recipes || D.queue || D.passive || D.livestock || D.def || ['generator', 'boiler', 'floodlight', 'research', 'training', 'pedal', 'digester'].includes(st.type))
   const on = isRunning(st)
   return h(
     'div.pactions',

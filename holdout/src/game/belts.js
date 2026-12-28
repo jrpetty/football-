@@ -16,6 +16,7 @@
 // downstream even out.
 import { STATIONS, BELTS, BELT_STACK, BELT_BONUS, SEC_PER_DAY } from './data.js'
 import { S, bounds, gateTiles, stationSize, pay, gain, canAfford, capOf, linkCost, removeLink, isUnlocked, researchDone, newStation } from './state.js'
+import { magCap } from './defense.js'
 import { isDepot, isNode, nodeKind, splits, NODE_RULES, inputsOf, outputsOf, recipesOf, portsOf, portAt, freePods, linkAt, podSends, podTakes } from './ports.js'
 import { bus, uid } from '../core/util.js'
 
@@ -47,6 +48,7 @@ export function inCap(st, k) {
   if (st.type === 'generator') return 10
   if (st.type === 'boiler') return 16
   if (st.type === 'mast') return 40 * stackOf(k)
+  if (STATIONS[st.type].def) return magCap(st, k)
   let m = 0
   for (const r of recipesOf(st)) m = Math.max(m, r.in?.[k] || 0)
   return Math.max(3 * stackOf(k), Math.ceil(m * 4))
@@ -606,6 +608,8 @@ const backedUp = (l) => !l || l.off || (!hasRoom(l) && (l.jam || 0) > 0.05)
 // How a belt is doing, for labels and panels.
 export function linkState(l) {
   if (l.off) return 'off'
+  // a full magazine is what a belt to a defence is for
+  if ((l.jam || 0) > 1.5 && STATIONS[byId(l.to)?.type]?.def) return 'ready'
   if ((l.jam || 0) > 1.5) return 'backed'
   if (!l.items.length) return 'idle'
   return 'moving'

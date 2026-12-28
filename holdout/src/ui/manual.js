@@ -126,6 +126,8 @@ const CHAPTERS = [
       h(
         'ul',
         h('li', `A station gets ${pct(BELT_BONUS)} faster for each side that is fully belted: inputs fed and outputs carried away.`),
+        h('li', 'A station that works half a day without a hold-up hits its stride and runs 10% faster until something stops it. A buffer hopper before it rides out the gaps.'),
+        h('li', 'Everything made is counted (Journal, Records). Make enough of one good and the camp earns a medal for it, up to five: 2% faster each, some cash, and a pennant over the fire.'),
         h('li', 'A station whose output is belted to a consumer works on demand: it makes what the next station needs, not whatever it happens to have.'),
         h('li', 'Belts run on posts above head height, so people walk underneath. They route around buildings and keep off other pods; where two cross, one runs a layer higher.'),
         h('li', 'A machine that makes more than its belt takes runs in bursts. Its label says "Paced by its belt" and how busy it is; a real stoppage shows as a warning once it has lasted a few seconds.'),
@@ -191,7 +193,9 @@ const CHAPTERS = [
       h(
         'ul',
         h('li', 'Upgrade the wall as milestones open better fences, and repair it between nights.'),
-        h('li', 'A Watchtower shows a horde\'s size before it arrives. Turrets and floodlights help hold a wall at night.'),
+        h('li', 'A Watchtower shows a horde\'s size before it arrives. Floodlights help your people shoot straight in the dark.'),
+        h('li', 'Auto-Turrets, Scrap Throwers, Flame Jets and Wall Menders fight with what the camp makes. Run a belt into their intake: while its magazine lasts, a belt-fed machine works 50% faster than one loaded from storage by hand.'),
+        h('li', 'An Auto-Turret takes any calibre. Rifle rounds hit hardest and reach furthest; shells hit several at once, up close.'),
         h('li', 'Everyone in camp fights. A squad out on a run misses the night.'),
       ),
     ],

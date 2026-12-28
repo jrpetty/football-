@@ -109,18 +109,19 @@ export class SkyDome {
 
 // hour → [fog/background, sunColour, sunIntensity, hemiSky, hemiGround, hemiInt, envInt, exposure]
 // The sky's environment light already fills the shade, so the hemisphere
-// light stays low by day: form comes from the sun. Night is properly dark,
-// a cool moon and little ambient, so fires, lamps and torches carry it.
+// light stays low by day: form comes from the sun. Night is moonlit: dark
+// enough for fires, lamps and torches to carry it, light enough to fight a
+// horde by.
 const KEYS = [
-  [0, '#0e1528', '#8ea6e0', 1.0, '#33406e', '#101219', 0.45, 0.09, 1.6],
-  [4.6, '#131b30', '#93a8dc', 1.05, '#38467a', '#12141b', 0.48, 0.1, 1.55],
-  [5.8, '#c08466', '#ffa86e', 3.0, '#b49a8c', '#463828', 0.55, 0.32, 0.92],
-  [7.2, '#a9b8c0', '#ffe9cf', 6.0, '#cdd8e0', '#5a5040', 0.4, 0.55, 0.57],
-  [13, '#a8b8c2', '#fff3e4', 7.0, '#d6dce0', '#5e5444', 0.34, 0.52, 0.53],
-  [17.4, '#b9a58c', '#ffd29a', 6.0, '#d0c0aa', '#54473a', 0.4, 0.55, 0.57],
-  [19.4, '#a85e42', '#ff8144', 4.2, '#8e7488', '#36291f', 0.45, 0.34, 0.76],
-  [20.8, '#232644', '#8fa0d8', 1.2, '#3c4878', '#16161f', 0.55, 0.13, 1.35],
-  [24, '#0e1528', '#8ea6e0', 1.0, '#33406e', '#101219', 0.45, 0.09, 1.6],
+  [0, '#141d36', '#a4b8ea', 2.3, '#54689e', '#1c2130', 1.75, 0.24, 1.7],
+  [4.6, '#18213a', '#a6b8e6', 2.3, '#5a6ea4', '#1e2332', 1.75, 0.24, 1.65],
+  [5.8, '#c08466', '#ffa86e', 3.0, '#b49a8c', '#463828', 0.6, 0.34, 0.92],
+  [7.2, '#a9b8c0', '#ffe9cf', 6.0, '#cdd8e0', '#5a5040', 0.4, 0.57, 0.57],
+  [13, '#a8b8c2', '#fff3e4', 7.0, '#d6dce0', '#5e5444', 0.34, 0.54, 0.53],
+  [17.4, '#b9a58c', '#ffd29a', 6.0, '#d0c0aa', '#54473a', 0.4, 0.57, 0.57],
+  [19.4, '#a85e42', '#ff8144', 4.2, '#8e7488', '#36291f', 0.55, 0.36, 0.76],
+  [20.8, '#262a48', '#a0b2e4', 2.2, '#586aa0', '#1e202c', 1.65, 0.24, 1.45],
+  [24, '#141d36', '#a4b8ea', 2.3, '#54689e', '#1c2130', 1.75, 0.24, 1.7],
 ]
 const _a = new THREE.Color()
 const _b = new THREE.Color()
@@ -239,7 +240,7 @@ export class Atmosphere {
     const day = hour >= 5.4 && hour <= 20.6
     const t = day ? (hour - 5.4) / 15.2 : ((hour + 24 - 20.6) % 24) / 8.8
     const az = lerp(-1.25, 1.95, t)
-    const el = day ? 0.22 + Math.sin(t * Math.PI) * 0.85 : 0.75 + Math.sin(t * Math.PI) * 0.25
+    const el = day ? 0.22 + Math.sin(t * Math.PI) * 0.85 : 0.92 + Math.sin(t * Math.PI) * 0.22
     const dir = this.dirV.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el))
     // first person: the shadow box sits ahead of the eye, where the shadows
     // are looked at, and is a little smaller for crisper ones

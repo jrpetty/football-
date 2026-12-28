@@ -678,7 +678,7 @@ function sleeve(b, B, M, qA, y0, top, side) {
     const i = Math.floor(u)
     return [0, 1, 2].map((k) => lerp(S[i][k], S[i + 1][k], u - i))
   }
-  const mat = top.check ? 'plaid' : top.camo ? 'camo' : top.kind === 'track' ? 'nylon' : 'cloth'
+  const mat = top.check ? 'plaid' : top.camo ? 'camo' : top.kind === 'track' ? 'cloth' : 'cloth'
   const thick = { turnout: 0.012, coat: 0.01, jacket: 0.01, hoodie: 0.009 }[top.kind] || 0.006
   const base0 = new THREE.Color(top.color || '#5a4a3a')
   const c = new THREE.Color()

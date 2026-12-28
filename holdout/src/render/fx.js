@@ -393,6 +393,21 @@ export class FX {
     this.flash(pos)
   }
   // ---- fire, smoke, sparks
+  // A jet of burning fuel: bright and thin at the nozzle, rolling and dark
+  // where it breaks up at the end of its reach.
+  flameJet(from, dir, len, dt) {
+    this.jetAcc = (this.jetAcc || 0) + dt * 70
+    while (this.jetAcc > 1) {
+      this.jetAcc--
+      const life = 0.42 + Math.random() * 0.16
+      const sp = (len / life) * (0.85 + Math.random() * 0.25)
+      const k = 0.13
+      const vx = dir.x * sp + (Math.random() - 0.5) * sp * k
+      const vz = dir.z * sp + (Math.random() - 0.5) * sp * k
+      this.glow.spawn({ x: from.x, y: from.y, z: from.z, vx, vy: (Math.random() - 0.35) * sp * k, vz, g: 1.4, life, age: 0, s0: 0.22, s1: 1.7, a: 0.8, c0: C('#ffd890').multiplyScalar(2.6), c1: C('#ff3c08').multiplyScalar(0.8), fadeIn: 0.02 })
+      if (Math.random() < 0.16) this.smokeC.spawn({ x: from.x + vx * life * 0.8, y: from.y + 0.6, z: from.z + vz * life * 0.8, vx: vx * 0.06, vy: 1.5, vz: vz * 0.06, life: 1.6, age: 0, s0: 0.8, s1: 2.4, a: 0.34, c0: C('#2a2624'), c1: C('#55504c'), rot: Math.random() * 6, vr: 0.6, fadeIn: 0.15 })
+    }
+  }
   smoke(pos, { size = 1, life = 3, color = '#6e6a64', a = 0.4, vy = 0.8, spread = 0.3 } = {}) {
     this.smokeC.spawn({ x: pos.x + (Math.random() - 0.5) * spread, y: pos.y, z: pos.z + (Math.random() - 0.5) * spread, vx: (Math.random() - 0.5) * 0.3 + 0.15, vy: vy * (0.7 + Math.random() * 0.6), vz: (Math.random() - 0.5) * 0.3, life: life * (0.8 + Math.random() * 0.4), age: 0, s0: size * 0.5, s1: size * 2.2, a, c0: C(color), c1: C('#9a9894'), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.6, fadeIn: 0.15 })
   }
@@ -407,6 +422,17 @@ export class FX {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2
       this.glow.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: Math.cos(a) * (1 + Math.random() * 3), vy: 1 + Math.random() * 3, vz: Math.sin(a) * (1 + Math.random() * 3), g: -9.8, floor: true, life: 0.4 + Math.random() * 0.4, age: 0, s0: 0.06, s1: 0.02, a: 1, c0: C(color).multiplyScalar(3), fadeIn: 0.01 })
+    }
+  }
+  // a flare bursting high up: a ring of slow bright stars and a wash of light
+  starburst(pos, color) {
+    this.flash(new THREE.Vector3(pos.x, pos.y, pos.z), color, 90, 0.7, 42)
+    for (let i = 0; i < 46; i++) {
+      const u = Math.random() * 2 - 1
+      const a = Math.random() * Math.PI * 2
+      const s = 5 + Math.random() * 1.6
+      const r = Math.sqrt(1 - u * u) * s
+      this.glow.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: Math.cos(a) * r, vy: u * s + 1, vz: Math.sin(a) * r, g: -2.4, drag: 1.1, life: 1.3 + Math.random() * 0.8, age: 0, s0: 0.32, s1: 0.05, a: 1, c0: C(color).multiplyScalar(3.2), fadeIn: 0.02 })
     }
   }
   dust(pos, n = 6, color = '#a89a80') {

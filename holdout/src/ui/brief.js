@@ -1,7 +1,9 @@
 // The camp brief, top right: what needs you now (problems, each with the fix
 // one click away) and what to do next (the guided first day for a new camp,
 // then a starter task, the next milestone and a place to clear).
-import { S, day, canControl, campTier, tierMilestones, tierLock, msDone, claimGoal, liberation, isCleared, capOf, gameDur, bounds, gateTiles, fenceTiles, stationSize } from '../game/state.js'
+import { stepBanner } from './medal.js'
+import { unarmed } from '../game/defense.js'
+import { S, day, canControl, campTier, tierMilestones, tierLock, msDone, claimGoal, liberation, isCleared, capOf, gameDur, bounds, gateTiles, fenceTiles, stationSize, workersOf } from '../game/state.js'
 import { GOALS, MILESTONES, INFECTION, RES, STATIONS, LOCATIONS } from '../game/data.js'
 import { dailyNeeds, upkeepNeeds, campFlow, raidIntel, power, powerNeed } from '../game/economy.js'
 import { h, fmt } from '../core/util.js'
@@ -24,11 +26,19 @@ const bench = (ui) => {
 export const GUIDE = [
   {
     goal: 'buildFilter',
+    // built, and somebody working it
+    done: () => (!!S.goals?.buildFilter && (!!S.goals.firstRun || day() > 1)) || S.stations.some((x) => x.type === 'filter' && x.level > 0 && workersOf(x).length),
+    parts: () => {
+      const st = S.stations.find((x) => x.type === 'filter')
+      return [['Place a Water Filter', !!st], ['Wait for it to be built', !!st && st.level > 0], ['Put someone to work on it', !!st && workersOf(st).length > 0]]
+    },
     title: 'Clean water',
-    text: 'Everyone drinks every day and the rain barrel will not keep up. Build a Water Filter (under Production), then put someone to work on it.',
+    text: 'Everyone drinks every day and the rain barrel will not keep up.',
     short: 'Build a Water Filter and put someone on it',
     nav: 'build',
     show: (ui) => {
+      const st = S.stations.find((x) => x.type === 'filter')
+      if (st) return ui.openStation(st.id)
       ui.buildCat = 'production'
       ui.coachType = 'filter'
       ui.toggleBuild(true)
@@ -38,8 +48,9 @@ export const GUIDE = [
   { goal: 'craft', title: 'Arm them', short: 'Queue a weapon at the Workbench', text: 'Click the Workbench and queue a weapon. Better gear makes every fight shorter.', show: bench },
   { goal: 'surviveHorde', title: 'Hold the wall', short: 'Get everyone to the wall when the horde comes', text: 'The horde comes at night. Everyone in camp takes the wall: select a defender and right-click to move them to a gap.', nav: null },
 ]
-export const guideOn = () => !!S && !S.guideOff && !S.mp && day() <= 4 && GUIDE.some((g) => !S.goals?.[g.goal])
-const guideStep = () => GUIDE.findIndex((g) => !S.goals?.[g.goal])
+const stepDone = (g) => (g.done ? g.done() : !!S.goals?.[g.goal])
+export const guideOn = () => !!S && !S.guideOff && !S.mp && day() <= 4 && GUIDE.some((g) => !stepDone(g))
+const guideStep = () => GUIDE.findIndex((g) => !stepDone(g))
 
 // ---------------------------------------------------------------- needs you
 export function alerts(ui) {
@@ -69,6 +80,8 @@ export function alerts(ui) {
     const defenders = S.survivors.filter((s) => s.status === 'ok').length
     out.push({ sev: I.in < 90 ? 'bad' : 'warn', key: 'horde', text: `${I.known ? I.name : 'A horde'} in ${gameDur(I.in)}`, sub: `${plural(defenders, 'defender')}${I.count ? ` against ${I.count}` : ''}`, act: 'Intel', fn: () => ui.openHorde() })
   }
+  const empty = I && I.in < 400 ? unarmed() : []
+  if (empty.length) out.push({ sev: 'bad', key: 'unarmed', st: empty[0], text: `${STATIONS[empty[0].type].name} has nothing to fire`, sub: empty.length > 1 ? `And ${empty.length - 1} more` : 'Belt something into it, or stock up', act: 'Load', fn: () => ui.openStation(empty[0].id) })
   const hp = S.fence?.hp || []
   if (hp.length) {
     const max = Math.max(1, ...hp, 1)
@@ -223,7 +236,11 @@ export function renderBrief(ui) {
   const N = nextUp(ui)
   const gi = guideOn() ? guideStep() : -1
   const open = S.briefOpen !== false
-  const sig = JSON.stringify([open, gi, ui.problemKey, alertRules().filter((r) => r.on).length, A.map((a) => [a.key, a.sev, a.text, a.sub]), N.map((n) => [n.text, n.sub])])
+  // a step finished while they watched
+  if (ui.guideAt != null && ui.guideAt >= 0 && gi !== ui.guideAt && !S.guideOff && stepDone(GUIDE[ui.guideAt])) stepBanner(ui, ui.guideAt + 1, GUIDE.length, GUIDE[ui.guideAt].title, gi >= 0 ? GUIDE[gi].title : null)
+  ui.guideAt = gi
+  const parts = gi >= 0 ? GUIDE[gi].parts?.() : null
+  const sig = JSON.stringify([open, gi, parts, ui.briefAll, ui.problemKey, alertRules().filter((r) => r.on).length, A.map((a) => [a.key, a.sev, a.text, a.sub]), N.map((n) => [n.text, n.sub])])
   // the button the guide points at glows
   for (const b of ui.nav?.querySelectorAll('[data-nav]') || []) b.classList.toggle('coach', gi >= 0 && b.dataset.nav === GUIDE[gi].nav)
   // the current step stays on screen when a panel covers the brief, or the
@@ -250,8 +267,8 @@ export function renderBrief(ui) {
     h(
       'button.br-head',
       { onclick: () => ((S.briefOpen = !open), sfx('click'), renderBrief(ui)) },
-      h('b', gi >= 0 ? 'First day' : 'Camp brief'),
-      A.length ? h('span.br-count' + (bad ? '.bad' : ''), A.length) : null,
+      h('b', gi >= 0 ? 'Do this next' : 'Camp brief'),
+      A.length && (gi < 0 || bad) ? h('span.br-count' + (bad ? '.bad' : ''), A.length) : null,
       h('i', open ? '▾' : '▸'),
     ),
   )
@@ -265,10 +282,16 @@ export function renderBrief(ui) {
         h('small', `Step ${gi + 1} of ${GUIDE.length}`),
         h('b', G.title),
         h('p', G.text),
+        parts ? h('ul.bg-parts', parts.map(([t, ok], k) => h('li' + (ok ? '.ok' : parts.findIndex((p) => !p[1]) === k ? '.now' : ''), h('i', { html: ok ? icon('check') : '' }), t))) : null,
         h('div.bg-acts', G.nav || G.show ? h('button.btn.small.go', { onclick: () => (G.show ? (sfx('click'), G.show(ui)) : ui.navClick(G.nav)) }, 'Show me') : null, h('button.btn.small.ghost', { onclick: () => ((S.guideOff = true), sfx('click'), renderBrief(ui)) }, 'Skip the guide')),
       ),
     )
   }
+  // in the guided days only what is urgent gets a line; the rest folds away
+  const quiet = gi >= 0 && !ui.briefAll
+  const rest = quiet ? A.filter((a) => a.sev !== 'bad').length : 0
+  if (quiet) A.splice(0, A.length, ...A.filter((a) => a.sev === 'bad'))
+  if (rest) el.append(h('button.br-fold', { onclick: () => ((ui.briefAll = true), sfx('click'), renderBrief(ui)) }, `${rest} other thing${rest > 1 ? 's' : ''} could use you`, h('i', '▸')))
   if (A.length) {
     const goable = A.filter((a) => a.sev !== 'good').length
     el.append(
@@ -283,6 +306,7 @@ export function renderBrief(ui) {
       ...N.map((n) => h('button.br-row.next', { onclick: () => (sfx('click'), n.fn()) }, h('i.dot'), h('span', h('small.k', n.kind), h('b', n.text), n.sub ? h('small', n.sub) : null))),
     )
   // the tools for a big camp, one click away
+  if (gi >= 0 && !ui.briefAll) return
   const rules = alertRules().filter((r) => r.on).length
   el.append(
     h(

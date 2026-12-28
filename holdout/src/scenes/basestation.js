@@ -1,6 +1,7 @@
 // A station as it appears in the camp: the model for its level (or a blueprint
 // ghost and scaffolding while it's being built), fading roofs, animated parts,
 // flames, smoke and steam, light anchors and a status label.
+import { isDefense, magFill } from '../game/defense.js'
 import * as THREE from 'three'
 import { cloneMat } from '../render/materials.js'
 import { stationModel, scaffold } from '../models/stations.js'
@@ -433,6 +434,8 @@ export class StationView {
       // a digester's gas holder rises as it is fed
       f = st.fed ?? 0
       color = '#3e4a3a'
+    } else if (isDefense(st)) {
+      f = clamp(magFill(st), 0, 1)
     } else if (nodeKind(st) === 'hopper') {
       const k = nodeRes(st)
       if (k) {

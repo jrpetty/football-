@@ -30,7 +30,7 @@ const LOOK = [
   { frame: 'paint', frameC: '#3c4148', rail: 'paint', railC: '#d8a020', post: 'paint', postC: '#4a5058', lamp: '#ffd060' },
   { frame: 'steel', frameC: '#5f6b74', rail: 'paint', railC: '#3f7fc0', post: 'steel', postC: '#6a747c', lamp: '#7ad0ff' },
 ]
-const STATE_LAMP = { moving: '#46ff7a', idle: '#ffb020', backed: '#ff3a30', off: '#1c2433' }
+const STATE_LAMP = { moving: '#46ff7a', idle: '#ffb020', backed: '#ff3a30', ready: '#46ff7a', off: '#1c2433' }
 // Which shape a resource rides in.
 const SHAPE = { water: 'drum', fuel: 'drum', chemicals: 'drum', gunpowder: 'keg', rubber: 'roll', food: 'sack', cloth: 'sack', wood: 'log', metal: 'bar', steel: 'bar', wiring: 'spool' }
 const SHAPES = ['crate', 'drum', 'keg', 'sack', 'log', 'bar', 'spool', 'roll']

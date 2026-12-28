@@ -23,6 +23,7 @@
 // Constraints feed back both ways (a slow forge backs up the scrap belt
 // that feeds it, which slows the scrap yard), so the whole network is
 // settled by repeating the two passes until nothing moves.
+import { isDefense, magOf, magCap } from './defense.js'
 import { STATIONS, SEC_PER_DAY, RECIPES, RES } from './data.js'
 import { S, capOf } from './state.js'
 import { stationRate, power, powerInfo, activeSingle, activeRecipe, recipeUnlocked, seasonMult, passiveMult, stationFlow, linkPower } from './economy.js'
@@ -168,6 +169,7 @@ export function solveFlows() {
     if (splits(st) || nodeKind(st) === 'hopper') return Math.max(0, sum(outof.get(st.id) || [], accept) - sum(others))
     if (nodeKind(st) === 'merge') return Math.max(0, sum(outof.get(st.id) || [], accept) - sum(others))
     if (st.type === 'mast') return Infinity
+    if (isDefense(st)) return magOf(st, k) < magCap(st, k) * 0.9 ? Infinity : 0
     const p = P.get(st.id)
     if (!p || p.fixed || !(p.ins[k] > 0)) return 0
     return Math.max(0, batches(st, k).B * p.ins[k] - sum(others))
@@ -239,7 +241,7 @@ export function solveFlows() {
   const appetite = (l) => {
     const st = byId(l.to)
     const k = l.res
-    if (!st || isDepot(st) || isNode(st) || st.type === 'mast') return demand.get(l.id) ?? Infinity
+    if (!st || isDepot(st) || isNode(st) || st.type === 'mast' || isDefense(st)) return demand.get(l.id) ?? Infinity
     const p = P.get(st.id)
     if (!p || p.fixed || !(p.ins[k] > 0)) return 0
     let B = p.maxB
@@ -291,6 +293,7 @@ export function limitText(l, r) {
   if (r.limit === 'target') {
     if (isDepot(to)) return `Storage is full of ${res}.`
     if (isNode(to)) return `What the ${nm(to).toLowerCase()} passes on can only take ${f(r.demand)} a day.`
+    if (isDefense(to)) return `The ${nm(to)} is loaded. The belt holds the next ${res} ready.`
     return r.demand < EPS ? `The ${nm(to)} isn't using ${res} right now.` : `The ${nm(to)} only uses ${f(r.demand)} ${res} a day. More would just queue on the belt.`
   }
   if (r.limit === 'starved') {

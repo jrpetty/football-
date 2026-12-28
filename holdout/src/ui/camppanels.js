@@ -340,11 +340,11 @@ export function hordeInfo(ui) {
   const defenders = S.survivors.filter((s) => s.status === 'ok')
   const guns = defenders.filter((s) => survivorStats(s).gun).length
   const towers = countType('watchtower')
-  const turrets = countType('turret')
+  const turrets = S.stations.filter((x) => STATIONS[x.type].def && x.level > 0).length
   const body = [
     h('section.card' + (I?.blood ? '.blood' : ''), h('h3', I?.blood ? 'Blood Moon' : 'Next horde'), I ? [h('div.kv', h('span', 'Arrives in'), h('b', gameDur(I.in))), h('div.kv', h('span', 'Size'), h('b', I.known ? `${I.name} · ${I.count} zombies` : 'Unknown')), I.blood ? h('p.note.bad', 'Every seventh night the dead come in force: a bigger horde, tougher and faster.') : null, I.known ? null : h('p.note', 'Build a Watchtower to see how big hordes are before they arrive.')] : h('p', 'No horde on the way.')),
     h('section.card', h('h3', 'Threat', h('small', `level ${threatLevel().toFixed(1)}`)), h('p.note', 'Hordes grow with what the camp has achieved: milestone tiers, Signal phases, how many live here and how far the walls reach. Time survived adds a little.'), h('div.kv', h('span', 'Next Blood Moon'), h('b', `Day ${nextBloodMoon()}`))),
-    h('section.card', h('h3', 'Your defense'), h('div.kv', h('span', 'Wall'), h('b', `${FENCE[S.fence.level].name} · ${fenceMax()} per section`)), h('div.kv', h('span', 'Defenders in camp'), h('b', `${defenders.length} (${guns} with guns)`)), h('div.kv', h('span', 'Watchtowers / turrets'), h('b', `${towers} / ${turrets}`)), h('div.kv', h('span', 'Ammo'), h('span', AMMO_KEYS.map((k) => resChip(k, S.res[k]))))),
+    h('section.card', h('h3', 'Your defense'), h('div.kv', h('span', 'Wall'), h('b', `${FENCE[S.fence.level].name} · ${fenceMax()} per section`)), h('div.kv', h('span', 'Defenders in camp'), h('b', `${defenders.length} (${guns} with guns)`)), h('div.kv', h('span', 'Watchtowers / wall machines'), h('b', `${towers} / ${turrets}`)), h('div.kv', h('span', 'Ammo'), h('span', AMMO_KEYS.map((k) => resChip(k, S.res[k]))))),
     h('p.note', 'When the horde comes, everyone in camp grabs a weapon. Squads out on a run miss the fight: the camp defends itself without them.'),
   ]
   return ui.frame('Horde', I ? (I.known ? I.name : 'Incoming') : '', body, { icon: 'horde' })
@@ -524,6 +524,7 @@ export function raidReportModal(ui, r) {
     'div',
     h('h2', r.won ? 'The wall held' : 'The horde broke through'),
     h('p', `${r.killed ?? r.count} zombies put down.`),
+    r.guns?.length ? h('section.card.guns', h('h3', 'The machines'), r.guns.map((g) => h('div.kv', h('span', `${g.n > 1 ? `${g.n} × ` : ''}${STATIONS[g.type].name}`), h('span.gunrow', h('b', g.mended ? `${fmt(g.mended)} mended` : `${g.kills} put down`), costList(g.used, { have: false }))))) : null,
     r.injured.length ? h('p.bad', `Injured: ${r.injured.join(', ')}`) : h('p.good', 'Nobody was badly hurt.'),
     r.dead.length ? h('p.bad', `Lost: ${r.dead.join(', ')}`) : null,
     Object.keys(r.lost || {}).length ? h('p', 'Stolen: ', costList(r.lost, { have: false })) : null,

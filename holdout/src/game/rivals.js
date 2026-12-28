@@ -55,7 +55,7 @@ export function campDefence() {
   const towers = S.stations.filter((x) => x.type === 'watchtower' && x.level > 0).length
   const turrets = S.stations.filter((x) => x.type === 'turret' && x.level > 0).length
   const home = S.survivors.filter((s) => s.status === 'ok' && canFight(s))
-  return lvl * 14 + towers * 10 + turrets * 14 + partyPower(home) * 0.75
+  return lvl * 14 + towers * 10 + turrets * 14 + S.stations.filter((x) => (x.type === 'scrapper' || x.type === 'flamer') && x.level > 0).length * 9 + partyPower(home) * 0.75
 }
 export function raidable(target) {
   const R = rivals()

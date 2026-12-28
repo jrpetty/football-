@@ -8,7 +8,6 @@ import { seeded } from './kit.js'
 import { shelfItems, crate as crateProp, pallet as palletProp, shadeHex, barrel, blob, screenMat, wheelbarrow } from './parts.js'
 import { canvasMat, decal, plateMat, diamondMat, posterMat, pegboard, heavyBench, partsBins, benchClutter, longGun, pistol, ammoCan, glassSet, wrench, hammer, screwdriver } from './detail.js'
 import { stencilMat, drawForklift } from './vehicles.js'
-import { leafClump } from './nature.js'
 
 const TAU = Math.PI * 2
 const PI = Math.PI
