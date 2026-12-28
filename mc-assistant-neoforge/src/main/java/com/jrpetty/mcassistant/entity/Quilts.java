@@ -150,7 +150,7 @@ public final class Quilts {
         List<Object[]> out = new ArrayList<>();
         ItemStack sample = new ItemStack(LeisureItems.QUILT_ITEM.get());
         for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
-            if (!level.isLoaded(h.anchor)) continue;
+            if (!Arrived.at(level, h.anchor)) continue;
             BlockPos bare = null;
             for (BlockPos head : Homes.bedsIn(level, id, h)) if (!quilted(level, head)) { bare = head; break; }
             if (bare == null) continue;
@@ -404,7 +404,7 @@ public final class Quilts {
     static String status(ServerLevel level, Villages.Village v) {
         int beds = 0, quilts = 0;
         for (Homes.Home h : List.copyOf(Homes.homes(v.id()).values())) {
-            if (!level.isLoaded(h.anchor)) continue;
+            if (!Arrived.at(level, h.anchor)) continue;
             for (BlockPos head : Homes.bedsIn(level, v.id(), h)) {
                 beds++;
                 if (quilted(level, head)) quilts++;

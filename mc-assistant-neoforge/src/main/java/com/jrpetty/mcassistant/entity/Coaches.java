@@ -472,7 +472,7 @@ public final class Coaches {
     static void farStop(ServerLevel level, Business b, CompoundTag r) {
         if (r.contains("farStop") || !r.hasUUID("to")) return;
         Villages.Village to = Villages.get(r.getUUID("to"));
-        if (to == null || !level.isLoaded(to.centre())) return;
+        if (to == null || !Arrived.at(level, to.centre())) return;
         BlockPos spot = Press.spotFor(level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to.centre().offset(3, 0, 3)));
         if (spot == null) return;
         level.setBlock(spot, PressItems.COACH_STOP.get().defaultBlockState(), 3);

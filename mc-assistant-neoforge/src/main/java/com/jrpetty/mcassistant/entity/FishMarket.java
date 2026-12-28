@@ -197,7 +197,7 @@ public final class FishMarket {
         // Yesterday's market never put away (the world stopped, or the town was out of sight at dusk): its fish into the
         // stores now, before today's go into the barrels.
         Villages.Village v = Villages.get(m.village);
-        if (v != null && (m.open || m.closing) && m.stall != null && level.isLoaded(m.stall.stand())) putAway(level, v, m, null);
+        if (v != null && (m.open || m.closing) && m.stall != null && Arrived.at(level, m.stall.stand())) putAway(level, v, m, null);
         if (m.day >= 0 && (m.landed > 0 || m.sold > 0)) {
             String s = Ledger.note(m.village, "fleet.market.log");
             List<String> lines = new ArrayList<>();
@@ -367,7 +367,7 @@ public final class FishMarket {
     /** [business-books] Has the town a fish market standing on its quay (a business of its own: Businesses.ensure)? */
     static boolean standsForBooks(ServerLevel level, UUID village) {
         Stall s = stallNote(village);
-        return s != null && level.isLoaded(s.barrels().get(0)) && stands(level, s);
+        return s != null && Arrived.at(level, s.barrels().get(0)) && stands(level, s);
     }
 
     /** Is the stall still standing (its counter's barrels)? */
@@ -379,7 +379,7 @@ public final class FishMarket {
     static List<Container> barrels(ServerLevel level, Mart m) {
         List<Container> out = new ArrayList<>();
         if (m.stall == null) return out;
-        for (BlockPos p : m.stall.barrels()) if (level.isLoaded(p) && level.getBlockEntity(p) instanceof Container c) out.add(c);
+        for (BlockPos p : m.stall.barrels()) if (Arrived.at(level, p) && level.getBlockEntity(p) instanceof Container c) out.add(c);
         return out;
     }
 
@@ -438,7 +438,7 @@ public final class FishMarket {
             LOG.info("[MCA-FLEET] {}: the fish market stands at {}", Villages.name(v.id()), s.stand().toShortString());
             return;
         }
-        if (!level.isLoaded(m.stall.stand())) return;
+        if (!Arrived.at(level, m.stall.stand())) return;
         if (now - m.checked >= 600L || now < m.checked) {
             m.checked = now;
             if (!stands(level, m.stall)) {

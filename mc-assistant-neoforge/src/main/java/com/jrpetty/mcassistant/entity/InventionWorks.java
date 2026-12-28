@@ -294,7 +294,7 @@ public final class InventionWorks {
         com.jrpetty.mcassistant.Guard.run("the inventions' works", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     if (Inventions.knownSet(v.id()).isEmpty()) continue;
                     chime(level, v, tick);
                     if (tick % 40 == 3 && Inventions.known(v.id(), Invention.STEEL)) foundrySmoke(level, v);
@@ -307,7 +307,7 @@ public final class InventionWorks {
     static void chime(ServerLevel level, Villages.Village v, int tick) {
         if (!Inventions.known(v.id(), Invention.CLOCKTOWER)) return;
         Ledger.Building b = Villages.builtStructure(v.id(), CLOCKTOWER);
-        if (b == null || !level.isLoaded(b.anchor())) return;
+        if (b == null || !Arrived.at(level, b.anchor())) return;
         long t = level.getDayTime() % 24000L;
         int hour = (int) (t / 1000L);                                    // 0 is six in the morning
         int[] c = CHIMES.computeIfAbsent(v.id(), k -> new int[]{ hour, 0 });
@@ -347,7 +347,7 @@ public final class InventionWorks {
     /** The foundry's chimney smoking while the town has steel in hand to make. */
     static void foundrySmoke(ServerLevel level, Villages.Village v) {
         Ledger.Building b = Villages.builtStructure(v.id(), FOUNDRY);
-        if (b == null || !level.isLoaded(b.anchor())) return;
+        if (b == null || !Arrived.at(level, b.anchor())) return;
         BlockPos top = b.anchor().above(7);
         level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, top.getX() + 0.5, top.getY(), top.getZ() + 0.5, 1, 0.1, 0.1, 0.1, 0.02);
     }
@@ -355,7 +355,7 @@ public final class InventionWorks {
     /** A heat of steel blasted: sparks and the roar at the foundry's furnaces. */
     static void foundryFire(ServerLevel level, Villages.Village v) {
         Ledger.Building b = Villages.builtStructure(v.id(), FOUNDRY);
-        if (b == null || !level.isLoaded(b.anchor())) return;
+        if (b == null || !Arrived.at(level, b.anchor())) return;
         BlockPos at = b.anchor();
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-3, 0, -3), at.offset(3, 2, 3))) {
             var st = level.getBlockState(p);

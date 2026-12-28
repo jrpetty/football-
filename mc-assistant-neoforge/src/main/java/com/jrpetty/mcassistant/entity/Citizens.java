@@ -188,7 +188,7 @@ public final class Citizens {
     static BlockPos raise(ServerLevel level, @Nullable Villages.Village v, BlockPos spot, BlockPos heart, String name,
                           @Nullable com.mojang.authlib.GameProfile face, String village, boolean free) {
         if (!free && v == null) return null;
-        if (!level.isLoaded(spot)) return null;
+        if (!Arrived.at(level, spot)) return null;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot.getX(), spot.getZ());
         BlockPos plinth = new BlockPos(spot.getX(), y, spot.getZ());
         if (!level.getBlockState(plinth).isAir() || !level.getBlockState(plinth.above()).isAir()

@@ -70,7 +70,7 @@ public final class TownLook {
      * of them in turn. Each does at most one thing a visit, and nothing while the bell is ringing.
      */
     public static void tick(ServerLevel level, Villages.Village v) {
-        if (Raids.underAlarm(v.id()) || !level.isLoaded(v.centre())) return;
+        if (Raids.underAlarm(v.id()) || !Arrived.at(level, v.centre())) return;
         Avenues.tick(level, v);
         CityGreen.tick(level, v);                     // [city9] the greens in the square's corners
         CityDress.tick(level, v);                     // [city9] each house its own roof and timbers, out of the town's woods

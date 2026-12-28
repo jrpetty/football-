@@ -359,7 +359,7 @@ public final class TerraceRows {
         for (Ledger.Building b : Ledger.buildings(village)) {
             if (b.anchor().equals(site.anchor())) { Ledger.forget(village, SITE_NOTE + project); return null; }   // built
         }
-        if (!level.isLoaded(site.anchor())) return null;
+        if (!Arrived.at(level, site.anchor())) return null;
         int footing = 0, laid = 0;
         for (BuildGoal.Placement pl : BuildGoal.plan(project, site.anchor(), site.facing(), 13)) {
             if (pl.part() != BuildGoal.Part.BLOCK || pl.pos().getY() > site.anchor().getY()) continue;
@@ -463,7 +463,7 @@ public final class TerraceRows {
         int[] floor = new int[n];
         for (int i = 0; i < n; i++) {
             BlockPos street = base.relative(right, t.doorDx(i)).relative(back, -6);
-            if (!level.hasChunk(street.getX() >> 4, street.getZ() >> 4)) return null;
+            if (!Arrived.here(level, street.getX() >> 4, street.getZ() >> 4)) return null;
             int top = BuildGoal.groundTop(level, street.getX(), street.getZ());
             if (!level.getFluidState(new BlockPos(street.getX(), top - 1, street.getZ())).isEmpty()
                     || !level.getFluidState(new BlockPos(street.getX(), top, street.getZ())).isEmpty()) return null;
@@ -481,7 +481,7 @@ public final class TerraceRows {
             for (int dx = t.left(i) - 1; dx <= t.right(i) + 1; dx++) {
                 for (int dz = -5; dz <= 5; dz++) {
                     BlockPos c = base.relative(right, dx).relative(back, dz);
-                    if (!level.hasChunk(c.getX() >> 4, c.getZ() >> 4)) return null;
+                    if (!Arrived.here(level, c.getX() >> 4, c.getZ() >> 4)) return null;
                     int top = BuildGoal.groundTop(level, c.getX(), c.getZ());
                     if (!level.getFluidState(new BlockPos(c.getX(), top - 1, c.getZ())).isEmpty()) return null;
                     if (Math.abs(top - floor[i]) > CUT_MOST) return null;
@@ -509,7 +509,7 @@ public final class TerraceRows {
         for (int i = 0; i < sh.count(); i++) {
             int[] st = sh.street(i);
             BlockPos street = base.relative(right, st[0]).relative(back, st[1]);
-            if (!level.hasChunk(street.getX() >> 4, street.getZ() >> 4)) return null;
+            if (!Arrived.here(level, street.getX() >> 4, street.getZ() >> 4)) return null;
             int top = BuildGoal.groundTop(level, street.getX(), street.getZ());
             if (!level.getFluidState(new BlockPos(street.getX(), top - 1, street.getZ())).isEmpty()
                     || !level.getFluidState(new BlockPos(street.getX(), top, street.getZ())).isEmpty()) return null;
@@ -522,7 +522,7 @@ public final class TerraceRows {
             for (int dz = sh.ground[2]; dz <= sh.ground[3]; dz++) {
                 if (!sh.covers(dx, dz)) continue;
                 BlockPos c = base.relative(right, dx).relative(back, dz);
-                if (!level.hasChunk(c.getX() >> 4, c.getZ() >> 4)) return null;
+                if (!Arrived.here(level, c.getX() >> 4, c.getZ() >> 4)) return null;
                 int top = BuildGoal.groundTop(level, c.getX(), c.getZ());
                 if (!level.getFluidState(new BlockPos(c.getX(), top - 1, c.getZ())).isEmpty()) return null;
                 if (Math.abs(top - floor) > CUT_MOST) return null;
@@ -564,7 +564,7 @@ public final class TerraceRows {
             for (int dz = z0; dz <= z1; dz++) {
                 if (!t.covers(dx, dz)) continue;                                   // [house34c] the corner's fourth lot not its own
                 BlockPos col = base.relative(right, dx).relative(facing, dz);
-                if (!level.hasChunk(col.getX() >> 4, col.getZ() >> 4)) continue;
+                if (!Arrived.here(level, col.getX() >> 4, col.getZ() >> 4)) continue;
                 int g = BuildGoal.groundTop(level, col.getX(), col.getZ());
                 boolean face = !t.covers(dx - 1, dz) || !t.covers(dx + 1, dz) || !t.covers(dx, dz - 1) || !t.covers(dx, dz + 1);
                 for (int y = Math.max(g, floorY - 8); y < floorY; y++) {
@@ -711,7 +711,7 @@ public final class TerraceRows {
     static List<BlockPos> bedsIn(ServerLevel level, UUID village, Homes.Home h) {
         List<BlockPos> out = new ArrayList<>();
         Spot s = spotAt(village, h.anchor);
-        if (s == null || !level.isLoaded(h.anchor)) return out;
+        if (s == null || !Arrived.at(level, h.anchor)) return out;
         for (BuildGoal.Placement p : plan(village, s.row())) {
             if (p.part() != BuildGoal.Part.BED || !inside(s, p.pos())) continue;
             BlockPos head = p.pos().relative(lie(p, s.row().facing()));
@@ -734,7 +734,7 @@ public final class TerraceRows {
     @Nullable
     static BlockPos chestOf(ServerLevel level, UUID village, Homes.Home h) {
         Spot s = spotAt(village, h.anchor);
-        if (s == null || !level.isLoaded(h.anchor)) return null;
+        if (s == null || !Arrived.at(level, h.anchor)) return null;
         BlockPos best = null;
         for (BuildGoal.Placement p : plan(village, s.row())) {
             if (p.part() != BuildGoal.Part.CHEST || !inside(s, p.pos())) continue;
@@ -915,7 +915,7 @@ public final class TerraceRows {
         Homes.Home best = null;
         int bestScore = Integer.MAX_VALUE;
         for (Homes.Home h : Homes.homes(village).values()) {
-            if (!isHouse(h) || !h.vacant() || h.tenure == Homes.Tenure.PLAYER || !level.isLoaded(h.anchor)) continue;
+            if (!isHouse(h) || !h.vacant() || h.tenure == Homes.Tenure.PLAYER || !Arrived.at(level, h.anchor)) continue;
             Tier t = tierOf(village, h);
             if (t == null || !mayHave(village, h, household)) continue;
             int beds = Homes.bedsIn(level, village, h).size();
@@ -1401,7 +1401,7 @@ public final class TerraceRows {
             BlockPos q = p.relative(d);
             for (int y = p.getY(); y >= b.anchor().getY() - 3; y--) {
                 BlockPos at = new BlockPos(q.getX(), y, q.getZ());
-                if (!level.isLoaded(at)) break;
+                if (!Arrived.at(level, at)) break;
                 if (level.getBlockState(at).getCollisionShape(level, at).isEmpty()
                         && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()
                         && level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) return at;

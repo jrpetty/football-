@@ -201,7 +201,7 @@ public final class Lineage {
     /** Where a child is born: on the floor beside its mother's bed at home when she is near it, else where she is. */
     public static BlockPos birthplace(ServerLevel level, VillageFolkEntity mother) {
         BlockPos bed = mother.bedPos();
-        if (bed == null || bed.distSqr(mother.blockPosition()) >= 48 * 48 || !level.isLoaded(bed)) return mother.blockPosition();
+        if (bed == null || bed.distSqr(mother.blockPosition()) >= 48 * 48 || !Arrived.at(level, bed)) return mother.blockPosition();
         for (int r = 1; r <= 2; r++) {
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                 for (int dy = 0; dy >= -1; dy--) {

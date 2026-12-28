@@ -477,7 +477,7 @@ public final class ItemUses {
         }
         // Its home: the household's stocks and the pieces its plan still wants.
         Homes.Home h = Homes.homeOf(village, f.getUUID());
-        boolean home = h != null && !Homes.lodging(f) && !Homes.seat(h) && level.isLoaded(h.anchor);
+        boolean home = h != null && !Homes.lodging(f) && !Homes.seat(h) && Arrived.at(level, h.anchor);
         if (home) homeNeeds(level, v, f, h, tier, day, out);
         else if (f.countCarried(PlayerStalls::food) < 3) {
             out.add(new Need(Kind.FOOD, PlayerStalls::food, new ItemStack(Items.BREAD), 4, Market.hungry(village) ? 0.9 : 0.5,

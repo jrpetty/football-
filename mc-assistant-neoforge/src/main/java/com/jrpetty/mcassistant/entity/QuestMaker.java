@@ -1227,7 +1227,7 @@ public final class QuestMaker {
             if (x.kind() != CaveDwellers.Kind.SPAWNER && x.kind() != CaveDwellers.Kind.DUNGEON) continue;
             if (distance(v.centre(), x.at()) > 140 || already(id, "caves.seal", "at", Long.toString(x.at().asLong()))) continue;
             if (QuestStories.claimed(x.at())) continue;
-            if (level.isLoaded(x.at()) && !level.getBlockState(x.at()).is(Blocks.SPAWNER)) continue;
+            if (Arrived.at(level, x.at()) && !level.getBlockState(x.at()).is(Blocks.SPAWNER)) continue;
             VillageFolkEntity giver = caver(level, id);
             if (giver == null) return null;
             Quest q = newQuest("caves.seal", Kind.CAVES, v, giver, "Seal " + x.label(),
@@ -1266,7 +1266,7 @@ public final class QuestMaker {
         @Override
         public boolean stands(ServerLevel level, Quest q) {
             BlockPos at = BlockPos.of(Long.parseLong(q.flag("at")));
-            return !level.isLoaded(at) || level.getBlockState(at).is(Blocks.SPAWNER);
+            return !Arrived.at(level, at) || level.getBlockState(at).is(Blocks.SPAWNER);
         }
     };
 

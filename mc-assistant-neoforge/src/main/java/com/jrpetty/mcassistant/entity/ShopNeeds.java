@@ -148,7 +148,7 @@ public final class ShopNeeds {
             todo.add(anchor);                                                // hung inside: the room is its own
             Direction out = here.getValue(com.jrpetty.mcassistant.block.ShopSignBlock.FACING);
             BlockPos behind = anchor.relative(out.getOpposite(), 2);         // hung outside: the room behind its wall
-            if (level.isLoaded(behind) && open(level, behind, level.getBlockState(behind))) {
+            if (Arrived.at(level, behind) && open(level, behind, level.getBlockState(behind))) {
                 Survey inside = flood(level, anchor, List.of(anchor));
                 if (!inside.closed || !inside.roofed) return finish(level, anchor, flood(level, anchor, List.of(behind)));
                 return finish(level, anchor, inside);
@@ -156,7 +156,7 @@ public final class ShopNeeds {
         } else {
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos n = anchor.relative(d);
-                if (level.isLoaded(n) && open(level, n, level.getBlockState(n))) todo.add(n);
+                if (Arrived.at(level, n) && open(level, n, level.getBlockState(n))) todo.add(n);
             }
             if (here.getBlock() instanceof com.jrpetty.mcassistant.block.ShopCounterBlock) s.counters.add(anchor);
         }
@@ -188,7 +188,7 @@ public final class ShopNeeds {
             for (Direction d : Direction.values()) {
                 BlockPos n = p.relative(d);
                 if (s.room.contains(n)) continue;
-                if (!level.isLoaded(n)) { s.closed = false; continue; }
+                if (!Arrived.at(level, n)) { s.closed = false; continue; }
                 BlockState st = level.getBlockState(n);
                 if (open(level, n, st)) {
                     todo.add(n);
@@ -279,7 +279,7 @@ public final class ShopNeeds {
     static BlockPos stand(ServerLevel level, BlockPos p) {
         for (int dy : new int[]{ 0, 1, -1 }) {
             BlockPos f = p.above(dy);
-            if (!level.isLoaded(f)) return null;
+            if (!Arrived.at(level, f)) return null;
             BlockState at = level.getBlockState(f), head = level.getBlockState(f.above()), under = level.getBlockState(f.below());
             if (open(level, f, at) && open(level, f.above(), head) && !open(level, f.below(), under) && under.getFluidState().isEmpty()) return f;
         }

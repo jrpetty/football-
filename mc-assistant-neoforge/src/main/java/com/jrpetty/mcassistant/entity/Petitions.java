@@ -200,7 +200,7 @@ public final class Petitions {
     static Object[] grievance(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         BlockPos home = Civics.home(f);
         UUID id = v.id();
-        if (home != null && level.isLoaded(home)) {
+        if (home != null && Arrived.at(level, home)) {
             Ledger.Building house = houseAt(id, home);
             BlockPos door = house == null ? null : TownLife.fittings(house).door();
             String by = house == null ? "near " + f.displayNameCap() + "'s bed" : "by " + where(id, v.centre(), house);
@@ -223,7 +223,7 @@ public final class Petitions {
         if (z != null && !f.isBaby() && f.stationTask() != AssistantEntity.StationTask.GUARD) {
             BlockPos plot = z.center();
             double far = Math.sqrt(plot.distSqr(new BlockPos(v.centre().getX(), plot.getY(), v.centre().getZ())));
-            if (far > Villages.townReach(id) + 8 && far < 160 && level.isLoaded(plot) && roadCells(level, v, plot, false).size() > 4) {
+            if (far > Villages.townReach(id) + 8 && far < 160 && Arrived.at(level, plot) && roadCells(level, v, plot, false).size() > 4) {
                 return new Object[]{ Kind.ROAD, plot.immutable(), "out to " + f.displayNameCap() + "'s " + plotWord(f) };
             }
         }
@@ -352,7 +352,7 @@ public final class Petitions {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     int x = home.getX() + dx, z = home.getZ() + dz;
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                     BlockPos mid = new BlockPos(x, y, z);
                     if (Math.abs(y - home.getY()) > 3) continue;
@@ -388,7 +388,7 @@ public final class Petitions {
         int edge = Villages.townReach(v.id());
         int sx = c.getX() + (int) Math.round(dx / len * edge), sz = c.getZ() + (int) Math.round(dz / len * edge);
         for (int[] cell : Roads.bresenham(sx, sz, plot.getX(), plot.getZ())) {
-            if (!level.hasChunk(cell[0] >> 4, cell[1] >> 4)) continue;
+            if (!Arrived.here(level, cell[0] >> 4, cell[1] >> 4)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cell[0], cell[1]) - 1;
             BlockPos top = new BlockPos(cell[0], y, cell[1]);
             BlockState g = level.getBlockState(top);
@@ -542,7 +542,7 @@ public final class Petitions {
     /** One piece of an approved petition's works, by a hand at it (TownJobs). 1 done or done a piece, 0 nothing to do, -1 waiting. */
     static int work(ServerLevel level, Villages.Village v, CompoundTag c) {
         BlockPos at = BlockPos.of(c.getLong("at"));
-        if (!level.isLoaded(at)) return 0;
+        if (!Arrived.at(level, at)) return 0;
         Kind k = kind(c);
         String what = switch (k) {
             case BENCH -> "putting up the bench the petition asked for";
@@ -657,7 +657,7 @@ public final class Petitions {
                 for (int dz = -r; dz <= r; dz += 2) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) < r - 3) continue;
                     int x = heart.getX() + dx, z = heart.getZ() + dz;
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
                     if (!level.getFluidState(top).isSource() || !level.getFluidState(top).is(net.minecraft.tags.FluidTags.WATER)) continue;
                     int around = 0;

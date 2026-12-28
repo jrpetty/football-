@@ -106,6 +106,8 @@ public final class GroundCrew {
         public boolean done;
         /** [homes79] Which of the town's ground crews has it (its hand's works key): a plot to a hand, three plots at once at most. */
         int lane;
+        /** [0.381.0] Hands running that had their whole turn and never got to it. */
+        int missed;
         @Nullable Runnable then;
 
         Job(@Nullable UUID village, String key, String what, List<Op> ops, BlockPos centre, Set<Long> pad, int top, long now) {
@@ -468,7 +470,7 @@ public final class GroundCrew {
         long now = level.getGameTime();
         Villages.Village v = j.village == null ? null : Villages.get(j.village);
         if (v == null) { JOBS.remove(j.key); return; }
-        if (!level.isLoaded(j.centre)) return;
+        if (!Arrived.at(level, j.centre)) return;
         if (TownJobs.instantNow()) { allAtOnce(level, j, "at once"); return; }   // the tests' works done at once
         if (now % SWING != 0) return;
         // Skip what needs no doing (somebody laid it since), so a hand is never sent to stand at nothing.
@@ -487,6 +489,7 @@ public final class GroundCrew {
             hand.brain("digging and filling the ground for " + j.what);
         }
         j.next++;
+        j.missed = 0;
         j.lastWork = now;
         if (j.next >= j.ops.size()) finish(level, j);
     }
@@ -538,7 +541,7 @@ public final class GroundCrew {
 
     /** As apply, keeping the job's spoil heap ([organic]: the fill paid out of what was cut, the stores, or borrowed earth). */
     static boolean apply(ServerLevel level, @Nullable Villages.Village v, @Nullable Job j, Op op, boolean seen) {
-        if (!level.isLoaded(op.pos()) || !wanted(level, op)) return false;
+        if (!Arrived.at(level, op.pos()) || !wanted(level, op)) return false;
         if (op.kind() == Kind.FILL && !payFill(level, v, j, op.pos())) {
             unfilled++;
             return false;
@@ -831,6 +834,50 @@ public final class GroundCrew {
 
     // ------------------------------------------------------------------ a building's lot
 
+    private static String lotKey(Villages.Village v, String project, Villages.Site site) {
+        return "lot:" + v.id() + ":" + project + ":" + site.anchor().asLong();
+    }
+
+    /** [0.381.0] The ground for this building's lot is wanted no more: its digging called off. */
+    static void callOff(UUID village, String project) {
+        String mine = "lot:" + village + ":" + project + ":";
+        JOBS.keySet().removeIf(k -> k.startsWith(mine));
+    }
+
+    /**
+     * [0.381.0] A hand called to these works has had its whole turn and never got there (TownJobs). Three running for one building's
+     * lot, and the lot is given up for another (Villages.rejectSite).
+     */
+    static void neverGotThere(ServerLevel level, UUID village, String works, BlockPos at) {
+        for (Job j : new ArrayList<>(JOBS.values())) {
+            if (j.done || !village.equals(j.village) || !works.equals(works(j)) || j.next >= j.ops.size() || !j.ops.get(j.next).pos().equals(at)) continue;
+            if (++j.missed < 3 || !j.key.startsWith("lot:")) return;
+            String[] k = j.key.split(":");
+            LOG.info("[MCA-GROUND] {}: nobody gets to the ground for {} at {}: another lot", Villages.name(village), j.what, j.centre.toShortString());
+            JOBS.remove(j.key);
+            if (k.length >= 4) Villages.rejectSite(village, k[2], level.getGameTime());
+            return;
+        }
+    }
+
+    /** [0.381.0] The hand raising this building sees to its lot's ground itself, if nobody is at it (TownJobs.takeUp): true once it is on it. */
+    static boolean leadDigs(ServerLevel level, Villages.Village v, String project, Villages.Site site, VillageFolkEntity f) {
+        Job j = v == null ? null : JOBS.get(lotKey(v, project, site));
+        if (j == null || j.done) return false;
+        while (j.next < j.ops.size() && !wanted(level, j.ops.get(j.next))) j.next++;
+        if (j.next >= j.ops.size()) return false;                          // (finished at its next look)
+        // A lane of its own, if its own is at another plot.
+        for (int i = 0; i < LANES && laneTaken(j, j.lane); i++) if (!laneTaken(j, i)) j.lane = i;
+        if (laneTaken(j, j.lane)) return false;
+        return TownJobs.takeUp(level, v, works(j), j.ops.get(j.next).pos(), "making the ground ready for " + j.what, f);
+    }
+
+    /** Is another plot of the same town's dug by this lane's hand? */
+    private static boolean laneTaken(Job mine, int lane) {
+        for (Job j : JOBS.values()) if (j != mine && !j.done && j.lane == lane && java.util.Objects.equals(j.village, mine.village)) return true;
+        return false;
+    }
+
     /**
      * Is a building's lot ready for its builder: its ground under the footprint at the floor's level (the earth's top a
      * block under it), and its edge feathered out to the land round it? The work is planned the first time it is asked,
@@ -843,7 +890,7 @@ public final class GroundCrew {
             int[] b = com.jrpetty.mcassistant.entity.goal.BuildGoal.box(project, site.anchor(), site.facing(), false);
             if (TownPlain.waits(v.id(), b[0] - 1, b[2] - 1, b[1] + 1, b[3] + 1)) return false;
         }
-        String key = "lot:" + v.id() + ":" + project + ":" + site.anchor().asLong();
+        String key = lotKey(v, project, site);
         Job j = JOBS.get(key);
         if (j != null) return j.done;
         int[] box = com.jrpetty.mcassistant.entity.goal.BuildGoal.box(project, site.anchor(), site.facing(), false);

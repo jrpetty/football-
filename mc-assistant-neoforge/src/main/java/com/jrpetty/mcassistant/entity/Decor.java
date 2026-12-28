@@ -520,7 +520,7 @@ public final class Decor {
         double bestScore = Double.MAX_VALUE;
         for (BlockPos c : room.floor()) {
             if (!room.walls().containsKey(c) || room.clear().contains(c) || taken.contains(c)) continue;
-            if (!level.isLoaded(c) || !level.getBlockState(c).isAir() || !sturdyUnder(level, c)) continue;
+            if (!Arrived.at(level, c) || !level.getBlockState(c).isAir() || !sturdyUnder(level, c)) continue;
             Direction wall = standingWall(level, room, c);
             if (wall == null || byADoor(level, c)) continue;
             if (cutsTheWay(level, c)) continue;
@@ -549,7 +549,7 @@ public final class Decor {
         List<BlockPos> stands = new ArrayList<>(room.floor());
         stands.addAll(room.furniture());
         for (BlockPos f : stands) {
-            if (!level.isLoaded(f)) continue;
+            if (!Arrived.at(level, f)) continue;
             BlockState under = level.getBlockState(f);
             if (under.isAir() || under.getBlock() instanceof BedBlock || !under.isFaceSturdy(level, f, Direction.UP)) continue;
             BlockPos top = f.above();
@@ -573,7 +573,7 @@ public final class Decor {
         List<Spot> out = new ArrayList<>();
         for (BlockPos f : room.floor()) {
             List<Direction> sides = room.walls().get(f);
-            if (sides == null || !level.isLoaded(f) || byADoor(level, f) || byADoor(level, f.above())) continue;
+            if (sides == null || !Arrived.at(level, f) || byADoor(level, f) || byADoor(level, f.above())) continue;
             BlockPos h = f.above(up);
             if (taken.contains(h) || !level.getBlockState(h).isAir()) continue;
             if (!level.getEntitiesOfClass(HangingEntity.class, new AABB(h).inflate(0.05)).isEmpty()) continue;
@@ -598,7 +598,7 @@ public final class Decor {
         BlockPos best = null;
         double bestScore = Double.MAX_VALUE;
         for (BlockPos c : room.floor()) {
-            if (taken.contains(c) || !level.isLoaded(c) || !level.getBlockState(c).isAir() || !sturdyUnder(level, c)) continue;
+            if (taken.contains(c) || !Arrived.at(level, c) || !level.getBlockState(c).isAir() || !sturdyUnder(level, c)) continue;
             if (room.door() != null && c.distManhattan(room.door()) <= 1) continue;
             double score = c.distSqr(near);
             if (score < bestScore) { bestScore = score; best = c; }
@@ -609,7 +609,7 @@ public final class Decor {
     /** The windows standing open (built without glass, or broken since): for panes. */
     static List<BlockPos> openWindows(ServerLevel level, Room room) {
         List<BlockPos> out = new ArrayList<>();
-        for (BlockPos w : room.windows()) if (level.isLoaded(w) && level.getBlockState(w).isAir()) out.add(w);
+        for (BlockPos w : room.windows()) if (Arrived.at(level, w) && level.getBlockState(w).isAir()) out.add(w);
         return out;
     }
 
@@ -645,7 +645,7 @@ public final class Decor {
 
     /** Is the thing the book has at this spot still there (not broken, not carried off)? True if the ground there is not loaded. */
     static boolean present(ServerLevel level, String key, BlockPos pos) {
-        if (!level.isLoaded(pos)) return true;
+        if (!Arrived.at(level, pos)) return true;
         BlockState s = level.getBlockState(pos);
         if (key.startsWith("lux.")) {
             String kind = key.split("\\.")[1];
@@ -913,7 +913,7 @@ public final class Decor {
         if (p.key().equals("wood.block") && Market.stock(level, v.id(), s -> s.is(ItemTags.LOGS)) <= 16) return false;
         if (p.key().equals("enchant.shelf")) {
             for (Ledger.Building lb : Ledger.buildings(v.id())) {
-                if (lb.structure().equals("library") && level.isLoaded(lb.anchor()) && !Crafts.emptyShelves(level, v, lb).isEmpty()) return false;
+                if (lb.structure().equals("library") && Arrived.at(level, lb.anchor()) && !Crafts.emptyShelves(level, v, lb).isEmpty()) return false;
             }
         }
         return true;
@@ -1032,7 +1032,7 @@ public final class Decor {
 
     /** A thing the last household had, cleared back into the stores: the block or the frame, and what was in it. */
     private static void takeDown(ServerLevel level, Villages.Village v, String key, BlockPos at) {
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         Piece p = piece(key);
         if (p != null && p.shape() == Shape.FRAME) {
             for (ItemFrame f : level.getEntitiesOfClass(ItemFrame.class, new AABB(at), e -> e.getTags().contains(TAG))) {
@@ -1110,7 +1110,7 @@ public final class Decor {
                 lux.merge(kind, 1, Integer::sum);
                 if (kind.equals("candle")) {
                     BlockPos at = BlockPos.of(e.getValue());
-                    BlockState s = level.isLoaded(at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
+                    BlockState s = Arrived.at(level, at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
                     if (s.getBlock() instanceof AbstractCandleBlock && AbstractCandleBlock.isLit(s)) lit++;
                 }
                 continue;
@@ -1175,7 +1175,7 @@ public final class Decor {
     @Nullable
     static Furnished of(ServerLevel level, UUID village, Homes.Home h) {
         Ledger.Building b = Homes.building(village, h.anchor);
-        if (b == null || !level.isLoaded(h.anchor)) return known(village, h.anchor);
+        if (b == null || !Arrived.at(level, h.anchor)) return known(village, h.anchor);
         Map<String, Long> book = book(village, h.anchor);
         book.entrySet().removeIf(e -> !present(level, e.getKey(), BlockPos.of(e.getValue())));
         return remember(level, village, h, b, book);

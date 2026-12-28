@@ -317,7 +317,7 @@ public final class WatchClears {
      * watch's business, and the golem's.
      */
     public static void tick(ServerLevel level, Villages.Village v) {
-        if (!level.isLoaded(v.centre())) return;
+        if (!Arrived.at(level, v.centre())) return;
         UUID id = v.id();
         long now = level.getGameTime();
         List<VillageFolkEntity> watch = Patrols.watch(id);
@@ -943,7 +943,7 @@ public final class WatchClears {
     /** For the status (VillageCommands): "monsters about: 3 (2 zombies, 1 creeper); the watch has killed 21 this week
      *  and the golem 4". */
     public static String statusLine(ServerLevel level, Villages.Village v) {
-        List<Mob> about = level.isLoaded(v.centre()) ? about(level, v) : List.of();
+        List<Mob> about = Arrived.at(level, v.centre()) ? about(level, v) : List.of();
         long day = level.getDayTime() / 24000L;
         int[] w = week(v.id(), day - 6);
         StringBuilder sb = new StringBuilder("monsters about: ").append(about.size());
@@ -958,7 +958,7 @@ public final class WatchClears {
         List<String> out = new ArrayList<>();
         long day = level.getDayTime() / 24000L;
         int[] w = week(v.id(), day - 6);
-        int now = level.isLoaded(v.centre()) ? about(level, v).size() : 0;
+        int now = Arrived.at(level, v.centre()) ? about(level, v).size() : 0;
         if (w[0] + w[1] + w[3] > 0 || now > 0) {
             String killed = "the watch killed " + w[0] + " monster" + (w[0] == 1 ? "" : "s") + " over the last 7 days and the golem " + w[1];
             out.add(now > 0 ? "-" + now + " monster" + (now == 1 ? "" : "s") + " still about the town; " + killed + "."
@@ -978,7 +978,7 @@ public final class WatchClears {
         List<String> lines = new ArrayList<>();
         UUID id = v.id();
         BlockPos c = v.centre();
-        List<Mob> about = level.isLoaded(c) ? new ArrayList<>(about(level, v)) : new ArrayList<>();
+        List<Mob> about = Arrived.at(level, c) ? new ArrayList<>(about(level, v)) : new ArrayList<>();
         lines.add("MONSTERS " + Villages.name(id) + ": " + statusLine(level, v) + ".");
         List<VillageFolkEntity> watch = Patrols.watch(id);
         about.sort(Comparator.comparingDouble(m -> m.distanceToSqr(c.getX(), c.getY(), c.getZ())));

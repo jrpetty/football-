@@ -63,7 +63,7 @@ public final class TownMeeting {
         Ledger.Building hall = Villages.builtStructure(id, "hall");
         BlockPos focus = null;
         Direction audience = null;
-        if (hall != null && level.isLoaded(hall.anchor())) {
+        if (hall != null && Arrived.at(level, hall.anchor())) {
             BlockPos door = TownLife.fittings(hall).door();
             audience = hall.facing().getOpposite();
             if (door != null) focus = door.relative(audience, 2);

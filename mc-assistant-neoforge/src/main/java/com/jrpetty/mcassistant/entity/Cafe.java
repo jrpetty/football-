@@ -298,7 +298,7 @@ public final class Cafe {
         if (structure.equals("shop") && StoreFloor.dresses(v.id())) return StoreFloor.dress(level, v);   // [econ-store]
         int changed = 0;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!b.structure().equals(structure) || !level.isLoaded(b.anchor())) continue;
+            if (!b.structure().equals(structure) || !Arrived.at(level, b.anchor())) continue;
             List<ItemStack> goods = open(v.id(), structure)
                 ? (structure.equals("cafe") ? menuGoods(level, v.id()) : shopGoods(level, v.id())) : List.of();
             changed += setOut(level, v, b, goods, false);

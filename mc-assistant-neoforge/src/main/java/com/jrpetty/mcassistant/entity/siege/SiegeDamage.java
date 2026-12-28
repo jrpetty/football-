@@ -216,7 +216,7 @@ public final class SiegeDamage extends SavedData {
         boolean refresh = now % REFRESH < 20;
         for (long k : worn.keySet().toLongArray()) {
             BlockPos p = BlockPos.of(k);
-            if (!level.isLoaded(p)) continue;
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(level, p)) continue;
             BlockState st = level.getBlockState(p);
             if (block.get(k) != Block.getId(st)) {
                 // Changed since (broken, or a mason set a whole stone in its place): its wear goes with it.

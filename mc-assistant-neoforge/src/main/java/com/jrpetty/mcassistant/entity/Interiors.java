@@ -410,7 +410,7 @@ public final class Interiors {
         if (plan == null) return new int[2];
         if (DONE.getOrDefault(b.anchor().asLong(), 0) >= tier) return new int[]{ plan.size(), plan.size() };
         int in = 0;
-        for (Piece p : plan) if (level.isLoaded(p.pos()) && ours(level.getBlockState(p.pos()))) in++;
+        for (Piece p : plan) if (Arrived.at(level, p.pos()) && ours(level.getBlockState(p.pos()))) in++;
         return new int[]{ in, plan.size() };
     }
 

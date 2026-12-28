@@ -299,7 +299,7 @@ public final class Homes {
         if (TerraceRows.isHouse(h)) return TerraceRows.bedsIn(level, village, h);   // [house34] the beds of its own house of the row
         List<BlockPos> out = new ArrayList<>();
         Ledger.Building b = building(village, h.anchor);
-        if (b == null || !level.isLoaded(h.anchor)) return out;
+        if (b == null || !Arrived.at(level, h.anchor)) return out;
         for (BuildGoal.Placement p : BuildGoal.plan(drawing(village, h), b.anchor(), b.facing(), 13)) {
             if (p.part() != BuildGoal.Part.BED) continue;
             Direction lie = p.way() == com.jrpetty.mcassistant.entity.goal.Blueprints.Way.UP ? b.facing()
@@ -516,7 +516,7 @@ public final class Homes {
      * asleep, and not in a player's house (its tenants find theirs at bedtime). Returns how many came home.
      */
     static int comeHome(ServerLevel level, UUID village, Home h) {
-        if (h.members.isEmpty() || h.tenure == Tenure.PLAYER || !level.isLoaded(h.anchor)) return 0;
+        if (h.members.isEmpty() || h.tenure == Tenure.PLAYER || !Arrived.at(level, h.anchor)) return 0;
         List<BlockPos> beds = null;
         int n = 0;
         for (VillageFolkEntity m : loadedMembers(village, h)) {
@@ -602,7 +602,7 @@ public final class Homes {
         UUID id = v.id();
         Home hall = null;
         for (Home h : homes(id).values()) if (seat(h)) { hall = h; break; }
-        if (hall == null || Ledger.raising(id, hall.anchor) || !level.isLoaded(hall.anchor)) return;
+        if (hall == null || Ledger.raising(id, hall.anchor) || !Arrived.at(level, hall.anchor)) return;
         UUID leader = Villages.elder(id);
         VillageFolkEntity f = leader == null ? null : loaded(id, leader);
         if (f == null || f.isBaby() || f.isHired() || hall.members.contains(leader)) return;
@@ -977,7 +977,7 @@ public final class Homes {
     /** One bed bought and set up for a child that has none; false if none was wanted, or none could be had. */
     static boolean childBed(ServerLevel level, Villages.Village v, Home h, long day) {
         UUID id = v.id();
-        if (h.members.isEmpty() || !level.isLoaded(h.anchor) || Ledger.raising(id, h.anchor)) return why(h, "empty, unloaded or going up");
+        if (h.members.isEmpty() || !Arrived.at(level, h.anchor) || Ledger.raising(id, h.anchor)) return why(h, "empty, unloaded or going up");
         List<VillageFolkEntity> members = loadedMembers(id, h);
         List<BlockPos> beds = bedsIn(level, id, h);
         int children = (int) members.stream().filter(VillageFolkEntity::isBaby).count();
@@ -1083,7 +1083,7 @@ public final class Homes {
             return false;
         }
         BlockPos target = e.collected()[0] ? e.spot() : e.shop();
-        if (!level.isLoaded(target)) return false;
+        if (!Arrived.at(level, target)) return false;
         if (f.blockPosition().distSqr(target) > (e.collected()[0] ? 2.5 * 2.5 : 4.0 * 4.0)) {
             if (f.getNavigation().isDone() || (now - e.started()) % 80L == 0) f.walkTo(target, 0.9D);
             f.hobbyNow = e.collected()[0] ? "carrying a bed home for " + e.child() : "off to the shop for a bed for " + e.child();
@@ -1184,7 +1184,7 @@ public final class Homes {
         if (Flats.isFlat(h)) return Flats.chestOf(level, village, h);         // [flats] the chest in its own room
         if (TerraceRows.isHouse(h)) return TerraceRows.chestOf(level, village, h);   // [house34]
         Ledger.Building b = building(village, h.anchor);
-        if (b == null || !level.isLoaded(h.anchor)) return null;
+        if (b == null || !Arrived.at(level, h.anchor)) return null;
         for (BuildGoal.Placement p : BuildGoal.plan(drawing(village, h), b.anchor(), b.facing(), 13)) {
             if (p.part() == BuildGoal.Part.CHEST && level.getBlockState(p.pos()).getBlock() instanceof net.minecraft.world.level.block.ChestBlock) return p.pos();
         }
@@ -1299,7 +1299,7 @@ public final class Homes {
         }
         if (now - m.started() > 4800L) { MOVES.remove(f.getUUID()); return false; }
         BlockPos target = m.fetched()[0] ? m.to() : m.from();
-        if (target == null || !level.isLoaded(target)) { MOVES.remove(f.getUUID()); return false; }
+        if (target == null || !Arrived.at(level, target)) { MOVES.remove(f.getUUID()); return false; }
         if (f.blockPosition().distSqr(target) > 2.5 * 2.5) {
             if (f.getNavigation().isDone() || (now - m.started()) % 80L == 0) f.walkTo(target, 0.9D);
             f.hobbyNow = m.from() != null ? "moving house" : "putting its things away";

@@ -240,6 +240,8 @@ public final class TownBudget {
      *  line, the day's allowance less what the works spent today; under it, the room to the line and a day's share more. */
     public static long worksRoom(@javax.annotation.Nullable UUID village) {
         if (village == null) return Long.MAX_VALUE;
+        Long room = ROOM_FOR_TESTS.get(village);
+        if (room != null) return room;
         Integer forced = PRESSURE_FOR_TESTS.get(village);
         if (forced != null && forced < 2) return Long.MAX_VALUE;
         long a = allowanceToday(village);
@@ -300,6 +302,13 @@ public final class TownBudget {
     private static final java.util.Map<UUID, long[]> PRESSURE = new java.util.concurrent.ConcurrentHashMap<>();
     /** [growth22] Tests: a town's money held this tight (null: as it is). */
     private static final java.util.Map<UUID, Integer> PRESSURE_FOR_TESTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** [0.381.0] Tests: what a town's works may still spend today, whatever its books say (null: as they say). */
+    private static final java.util.Map<UUID, Long> ROOM_FOR_TESTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void roomForTests(UUID village, @javax.annotation.Nullable Long room) {
+        if (room == null) ROOM_FOR_TESTS.remove(village); else ROOM_FOR_TESTS.put(village, room);
+    }
 
     public static void pressureForTests(UUID village, @javax.annotation.Nullable Integer p) {
         if (p == null) PRESSURE_FOR_TESTS.remove(village); else PRESSURE_FOR_TESTS.put(village, p);
@@ -368,6 +377,11 @@ public final class TownBudget {
     /** [econ-1e] Its builders wait for tomorrow's money for this project: short, the day's money for the works spent, and not a
      *  home, food or its age's building; or the town at its borrowing's end (halted), whatever it is. */
     public static boolean worksWait(@javax.annotation.Nullable UUID village, String project) {
+        // [0.381.0] The one building the next age waits on goes up on credit: booked, owed and paid down like the rest, and one of
+        // each an age, so the debt it makes is bounded. Held to the day's allowance with the streets, the lamps and the houses
+        // (29 coins a day for a town of a hundred and sixteen that had hardly struck one), a hall stood half laid for days with
+        // a thousand logs in the stores: "the town has spent what it can on its works today".
+        if (Villages.agesOwn(village, project)) return false;
         if (worksRoom(village) <= 0) return true;                           // [econ51] the day's allowance spent: tomorrow
         return worksWait(village) && !core(project);
     }

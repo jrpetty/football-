@@ -635,7 +635,7 @@ public final class Railways {
         Set<Long> want = new HashSet<>();
         for (List<int[]> r : routes) for (int[] c : r) want.add(net.minecraft.world.level.ChunkPos.asLong(c[0] >> 4, c[1] >> 4));
         List<Long> missing = new ArrayList<>();
-        for (long c : want) if (!level.hasChunk(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c))) missing.add(c);
+        for (long c : want) if (!Arrived.here(level, net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c))) missing.add(c);
         if (!missing.isEmpty()) {
             int n = TRIES.merge(tries, 1, Integer::sum);
             if (n > 30) {
@@ -957,7 +957,7 @@ public final class Railways {
         while (done < steps && !l.laidAll()) {
             BlockPos at = l.rails.get(l.laid);
             keepAwake(level, v, l, at);
-            if (!level.isLoaded(at)) break;
+            if (!Arrived.at(level, at)) break;
             Laid r = layCell(level, v, l, l.laid, false);
             if (r == Laid.UNPAID || r == Laid.WAITING || r == Laid.BLOCKED) {
                 String why = switch (r) {
@@ -1115,7 +1115,7 @@ public final class Railways {
         for (int j = a; j <= b; j++) {
             if (!poweredKind(l, j)) continue;
             BlockPos p = l.rails.get(j);
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState st = level.getBlockState(p);
             if (st.is(Blocks.POWERED_RAIL)) st.handleNeighborChanged(level, p, Blocks.REDSTONE_TORCH, p, false);
         }
@@ -1140,7 +1140,7 @@ public final class Railways {
         for (int sgn = -1; sgn <= 1; sgn += 2) {
             for (int s = 1; s <= MOST_CUT + 1; s++) {
                 int bx = alongX ? at.getX() : at.getX() + sgn * s, bz = alongX ? at.getZ() + sgn * s : at.getZ();
-                if (!level.hasChunk(bx >> 4, bz >> 4)) break;
+                if (!Arrived.here(level, bx >> 4, bz >> 4)) break;
                 Roads.Ground bg = Roads.ground(level, bx, bz);
                 int allowed = at.getY() - 1 + s;
                 if (bg == null || bg.water() || bg.y() <= allowed) break;
@@ -1353,7 +1353,7 @@ public final class Railways {
     static boolean station(ServerLevel level, Villages.Village v, Line l, int end, boolean free) {
         BlockPos anchor = l.stationAnchor(end);
         Direction facing = l.facing(end);
-        if (!level.isLoaded(anchor)) return false;
+        if (!Arrived.at(level, anchor)) return false;
         List<com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement> plan =
             com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("station", anchor, facing, 4);
         List<com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement> todo = new ArrayList<>();
@@ -1530,7 +1530,7 @@ public final class Railways {
         for (int k = 0; k < stretch; k++) {
             int i = Math.floorMod(l.mendCursor, own);
             BlockPos at = l.rails.get(i);
-            if (!level.isLoaded(at)) { l.mendCursor++; continue; }
+            if (!Arrived.at(level, at)) { l.mendCursor++; continue; }
             boolean ok = railRight(level, l, i) && supported(level, at) && (l.kinds[i] != BOOST || torchBeside(level, l, i));
             if (ok) { l.mendCursor++; continue; }
             Laid r = layCell(level, v, l, i, false);
@@ -1555,7 +1555,7 @@ public final class Railways {
         }
         for (int end = 0; end <= (l.kind == Kind.MINE ? 1 : 0); end++) {
             BlockPos lever = l.buffer(end).above();
-            if (level.isLoaded(lever) && !level.getBlockState(lever).is(Blocks.LEVER)) station(level, v, l, end, false);
+            if (Arrived.at(level, lever) && !level.getBlockState(lever).is(Blocks.LEVER)) station(level, v, l, end, false);
         }
         return mended;
     }
@@ -1580,11 +1580,11 @@ public final class Railways {
         for (Line l : mine.values()) {
             // The torches for every run of powered rails still dark, laid or not (a rail is laid before its torch is to hand).
             for (int i = 0; i < l.own(); i++) {
-                if (l.kinds[i] == BOOST && !(level.isLoaded(l.rails.get(i)) && torchBeside(level, l, i))) torches++;
+                if (l.kinds[i] == BOOST && !(Arrived.at(level, l.rails.get(i)) && torchBeside(level, l, i))) torches++;
             }
             if (l.state == State.OPEN) { open = true; continue; }
             for (int i = l.laid; i < l.own(); i++) {
-                if (level.isLoaded(l.rails.get(i)) && railRight(level, l, i)) continue;
+                if (Arrived.at(level, l.rails.get(i)) && railRight(level, l, i)) continue;
                 if (l.kinds[i] == PLAIN) rails++;
                 else powered++;
             }

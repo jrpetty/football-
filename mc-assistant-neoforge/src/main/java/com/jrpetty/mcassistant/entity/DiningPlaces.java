@@ -159,7 +159,7 @@ public final class DiningPlaces {
         List<Place> out = new ArrayList<>();
         for (Kind k : new Kind[]{ Kind.RESTAURANT, Kind.CAFE, Kind.TAVERN }) {
             for (Ledger.Building b : Ledger.buildings(village)) {
-                if (!b.structure().equals(k.structure) || !level.isLoaded(b.anchor())) continue;
+                if (!b.structure().equals(k.structure) || !Arrived.at(level, b.anchor())) continue;
                 Place p = place(level, village, b);
                 if (p != null) out.add(p);
             }
@@ -334,7 +334,7 @@ public final class DiningPlaces {
      * (Crafts.sign: a sign, or two planks), put up through the town's one gate for its blocks.
      */
     static void writeBoard(ServerLevel level, Villages.Village v, Place p, String[] lines) {
-        if (p.board == null || !level.isLoaded(p.board)) return;
+        if (p.board == null || !Arrived.at(level, p.board)) return;
         BlockState here = level.getBlockState(p.board);
         if (!(here.getBlock() instanceof WallSignBlock)) {
             if (!here.isAir() || !TownBlocks.mayBuild(level, v, p.board, p.building.anchor(), TownBlocks.Why.SIGN)) return;

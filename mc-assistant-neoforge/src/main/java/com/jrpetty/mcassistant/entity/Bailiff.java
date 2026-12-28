@@ -166,7 +166,7 @@ public final class Bailiff {
         int r = e.radius();
         for (BlockPos p : BlockPos.betweenClosed(a.offset(-r, -1, -r), a.offset(r, 10, r))) {
             if (value >= owed) break;
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof Container c)) continue;
+            if (!Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof Container c)) continue;
             for (int i = 0; i < c.getContainerSize() && value < owed; i++) {
                 ItemStack s = c.getItem(i);
                 if (s.isEmpty() || essential(s)) continue;

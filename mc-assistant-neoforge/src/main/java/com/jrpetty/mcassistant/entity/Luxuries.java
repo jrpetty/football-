@@ -137,7 +137,7 @@ public final class Luxuries {
         Villages.Village v = Villages.get(village);
         Homes.Home h = v == null ? null : Homes.homeOf(village, f.getUUID());
         Ledger.Building b = h == null ? null : Homes.building(village, h.anchor);
-        if (b == null || !level.isLoaded(h.anchor)) return false;
+        if (b == null || !Arrived.at(level, h.anchor)) return false;
         long day = level.getDayTime() / 24000L;
         Errand e = ERRANDS.computeIfAbsent(f.getUUID(), k -> new Errand());
         // Looked at once a second at most, unless it is about it already.
@@ -235,7 +235,7 @@ public final class Luxuries {
         Ledger.Building b = Homes.building(village, h.anchor);
         if (b == null) return null;
         for (BlockPos chest : Decor.room(village, b).chests()) {
-            if (!level.isLoaded(chest) || !(level.getBlockEntity(chest) instanceof Container c)) continue;
+            if (!Arrived.at(level, chest) || !(level.getBlockEntity(chest) instanceof Container c)) continue;
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack s = c.getItem(i);
                 Kind k = Homes.isKeepsake(s) && Homes.ownedBy(s, f) ? kindOf(s) : null;
@@ -498,7 +498,7 @@ public final class Luxuries {
         UUID id = v.id();
         long t = level.getDayTime() % 24000L;
         for (Homes.Home h : Homes.homes(id).values()) {
-            if (!level.isLoaded(h.anchor)) continue;
+            if (!Arrived.at(level, h.anchor)) continue;
             List<VillageFolkEntity> household = h.members.isEmpty() ? List.of() : Homes.loadedMembers(id, h);
             long bed = -1;
             for (VillageFolkEntity f : household) if (!f.isBaby()) bed = Math.max(bed, f.bedtimeTick());

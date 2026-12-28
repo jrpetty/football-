@@ -132,7 +132,7 @@ public final class Shipyard {
     /** [Ships.tick] The yard's round: a few pieces, a shipwright there first; launched when the last is in. */
     static void tick(ServerLevel level, Ships.Ship s) {
         Villages.Village v = Villages.get(s.home);
-        if (v == null || TownLod.away(s.home) || !level.isLoaded(s.origin)) return;   // [harbour5] asleep: her yard goes on in the books
+        if (v == null || TownLod.away(s.home) || !Arrived.at(level, s.origin)) return;   // [harbour5] asleep: her yard goes on in the books
         if (s.booked > s.yard && fastForStage <= 0) {
             if (!TownLod.settled(s.home)) return;                               // [harbour5] its stores still being brought up to the books
             // [harbour5] What was built of her while her town slept, set up on the slip out of the works' account: at once where nobody

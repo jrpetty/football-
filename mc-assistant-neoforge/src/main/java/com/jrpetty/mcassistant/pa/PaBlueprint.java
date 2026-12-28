@@ -224,7 +224,7 @@ public final class PaBlueprint {
                 BlockPos q = p.offset(dx, dy, dz);
                 if (Math.abs(q.getX() - s0.getX()) >= MAX_W || Math.abs(q.getZ() - s0.getZ()) >= MAX_D || Math.abs(q.getY() - s0.getY()) >= MAX_H) continue;
                 if (!seen.add(q.asLong())) continue;
-                if (!level.isLoaded(q) || naturalAt(level, q)) continue;
+                if (!com.jrpetty.mcassistant.entity.Arrived.at(level, q) || naturalAt(level, q)) continue;
                 todo.add(q);
             }
         }

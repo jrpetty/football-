@@ -148,9 +148,9 @@ public final class Colonies {
     /** The ground has (or has not yet) arrived: found the colony, or keep waiting. */
     private static boolean settle(ServerLevel level, Villages.Village mother, BlockPos at, long now) {
         UUID id = mother.id();
-        if (!level.hasChunk(at.getX() >> 4, at.getZ() >> 4)
-                || !level.hasChunk((at.getX() + 16) >> 4, (at.getZ() + 16) >> 4)
-                || !level.hasChunk((at.getX() - 16) >> 4, (at.getZ() - 16) >> 4)) {
+        if (!com.jrpetty.mcassistant.entity.Arrived.here(level, at.getX() >> 4, at.getZ() >> 4)
+                || !com.jrpetty.mcassistant.entity.Arrived.here(level, (at.getX() + 16) >> 4, (at.getZ() + 16) >> 4)
+                || !com.jrpetty.mcassistant.entity.Arrived.here(level, (at.getX() - 16) >> 4, (at.getZ() - 16) >> 4)) {
             int waited = WAITED.merge(id, 1, Integer::sum);
             if (waited > 30) {                                   // ten minutes: try elsewhere later
                 PENDING.remove(id);

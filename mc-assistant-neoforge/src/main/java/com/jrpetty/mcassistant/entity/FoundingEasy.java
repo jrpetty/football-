@@ -301,7 +301,7 @@ public final class FoundingEasy {
         ServerLevel level = p.serverLevel();
         String no = mayFound(p);
         if (no != null) return Founding.Outcome.no(no);
-        if (!level.isLoaded(board)) return Founding.Outcome.no("That board is too far away.");
+        if (!Arrived.at(level, board)) return Founding.Outcome.no("That board is too far away.");
         Founding.Site s = Founding.siteNear(level, board, 64);
         BlockPos heart = s == null ? board : s.heart;
         Founding.Outcome o = Founding.confirm(level, board, count, p);

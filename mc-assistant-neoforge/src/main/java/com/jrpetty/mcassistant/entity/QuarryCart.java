@@ -146,7 +146,7 @@ public final class QuarryCart {
         if (s == null) return null;
         BlockPos o = Quarry.outside(level, s);
         BlockPos p = o.relative(s.away().getClockWise(), StoneYard.HALF_W + 3);
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return null;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return null;
         int y = Quarry.surface(level, p.getX(), p.getZ());
         return y == Integer.MIN_VALUE ? null : new BlockPos(p.getX(), y + 1, p.getZ());
     }
@@ -179,10 +179,10 @@ public final class QuarryCart {
         if (had != null && !had.isEmpty()) {
             // Out of the world (its ground not loaded): looked for again later. Gone where its ground is loaded: made again.
             BlockPos last = lastAt(id);
-            if (last != null && !level.isLoaded(last)) return;
+            if (last != null && !Arrived.at(level, last)) return;
         }
         BlockPos at = station(level, id);
-        if (at == null || !level.isLoaded(at)) return;
+        if (at == null || !Arrived.at(level, at)) return;
         TradeWagon w = WagonRegistry.TRADE_WAGON.get().create(level);
         if (w == null) return;
         w.town = id;

@@ -48,14 +48,14 @@ public final class Bilge {
             long k = it.next();
             if (want.contains(k)) continue;
             BlockPos p = BlockPos.of(k);
-            if (level.isLoaded(p) && level.getBlockState(p).isAir()) level.setBlock(p, Blocks.WATER.defaultBlockState(), FLAGS);
+            if (Arrived.at(level, p) && level.getBlockState(p).isAir()) level.setBlock(p, Blocks.WATER.defaultBlockState(), FLAGS);
             it.remove();
             changed++;
         }
         for (long k : want) {
             if (s.bilge.contains(k)) continue;
             BlockPos p = BlockPos.of(k);
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             var st = level.getBlockState(p);
             if (!st.is(Blocks.WATER) || !st.getFluidState().isSource()) continue;
             level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS);
@@ -100,7 +100,7 @@ public final class Bilge {
         if (s.bilge.isEmpty()) return;
         for (java.util.Iterator<Long> it = s.bilge.iterator(); it.hasNext(); ) {
             BlockPos p = BlockPos.of(it.next());
-            if (!level.isLoaded(p)) continue;                                    // given back when its ground is loaded again
+            if (!Arrived.at(level, p)) continue;                                    // given back when its ground is loaded again
             if (level.getBlockState(p).isAir()) level.setBlock(p, Blocks.WATER.defaultBlockState(), FLAGS);
             it.remove();
         }

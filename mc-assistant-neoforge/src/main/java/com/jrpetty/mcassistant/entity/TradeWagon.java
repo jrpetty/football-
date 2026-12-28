@@ -349,13 +349,13 @@ public class TradeWagon extends Entity {
     /** Ground height at (x, z): the top of what a wheel would stand on; {@code fallback} if that ground is not loaded. */
     static double ground(ServerLevel level, double x, double z, double fallback) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (!level.hasChunk(bx >> 4, bz >> 4)) return fallback;
+        if (!Arrived.here(level, bx >> 4, bz >> 4)) return fallback;
         int arch = CastleWall.underArch(bx, bz); if (arch != Integer.MIN_VALUE) return arch;   // [defence] through a gate, under its arch
         return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
     }
 
     static boolean groundLoaded(ServerLevel level, double x, double z) {
-        return level.hasChunk(Mth.floor(x) >> 4, Mth.floor(z) >> 4);
+        return Arrived.here(level, Mth.floor(x) >> 4, Mth.floor(z) >> 4);
     }
 
     /** The way it faces, flat. */

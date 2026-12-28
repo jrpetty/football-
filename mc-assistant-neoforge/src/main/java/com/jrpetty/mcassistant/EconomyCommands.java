@@ -165,7 +165,7 @@ public final class EconomyCommands {
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
         for (BlockPos q : BlockPos.betweenClosed(c.offset(-r, -4, -r), c.offset(r, 4, r))) {
-            if (!level.isLoaded(q)) continue;
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(level, q)) continue;
             var st = level.getBlockState(q);
             if (!st.is(net.minecraft.world.level.block.Blocks.FURNACE) && !st.is(net.minecraft.world.level.block.Blocks.BLAST_FURNACE)
                     && !st.is(net.minecraft.world.level.block.Blocks.SMOKER)) continue;
@@ -180,7 +180,7 @@ public final class EconomyCommands {
         int n = 0;
         long sx = 0, sy = 0, sz = 0;
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-r, -4, -r), c.offset(r, 4, r))) {
-            if (!level.isLoaded(p) || !level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.FARMLAND)) continue;
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(level, p) || !level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.FARMLAND)) continue;
             n++;
             sx += p.getX();
             sy += p.getY();

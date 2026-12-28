@@ -995,7 +995,7 @@ public final class Justice extends SavedData {
             for (ServerLevel level : e.getServer().getAllLevels()) {
                 if (tick % 40 == 7) seenWith(level);
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     round(level, v);
                 }
                 apologies(level);

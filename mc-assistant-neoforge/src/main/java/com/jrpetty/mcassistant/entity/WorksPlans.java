@@ -128,7 +128,7 @@ final class WorksPlans {
     }
 
     static boolean loaded(ServerLevel level, int x, int z) {
-        return level.hasChunk(x >> 4, z >> 4);
+        return Arrived.here(level, x >> 4, z >> 4);
     }
 
     /** Is the top of this column water? */

@@ -135,7 +135,7 @@ public final class DoorWays {
             half = 6;
         }
         BlockPos a = b.anchor();
-        if (!level.hasChunk(a.getX() >> 4, a.getZ() >> 4)) return out;
+        if (!Arrived.here(level, a.getX() >> 4, a.getZ() >> 4)) return out;
         for (BlockPos p : BlockPos.betweenClosed(a.offset(-half, -2, -half), a.offset(half, 14, half))) {
             BlockState st = level.getBlockState(p);
             if (!(st.getBlock() instanceof DoorBlock) || st.getValue(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
@@ -167,7 +167,7 @@ public final class DoorWays {
         BlockPos prev = door;
         for (int k = 1; k <= MOST_STEPS; k++) {
             BlockPos col = door.relative(out, k);
-            if (!level.hasChunk(col.getX() >> 4, col.getZ() >> 4)) return null;
+            if (!Arrived.here(level, col.getX() >> 4, col.getZ() >> 4)) return null;
             int want;
             if (k == 1) {
                 want = walk;

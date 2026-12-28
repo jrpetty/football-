@@ -389,7 +389,7 @@ public final class TownLod {
         t.sleptAt = level.getGameTime();
         t.lastStep = t.sleptAt;
         t.othersFrom = 0;
-        Map<String, Integer> stores = level.isLoaded(v.centre()) ? storesNow(level, v.id()) : null;
+        Map<String, Integer> stores = Arrived.at(level, v.centre()) ? storesNow(level, v.id()) : null;
         if (stores != null) t.held.putAll(stores);
         t.aside.clear();
         if (stores != null) t.aside.putAll(storesAside(level, v.id()));
@@ -718,7 +718,7 @@ public final class TownLod {
     private static void applySome(MinecraftServer server, Villages.Village v, Town t) {
         ServerLevel level = server.getLevel(v.dim());
         if (level == null || away(v.id())) return;
-        if (level.getGameTime() - t.wokeAt < SETTLE_TICKS || !level.isLoaded(v.centre())) return;
+        if (level.getGameTime() - t.wokeAt < SETTLE_TICKS || !Arrived.at(level, v.centre())) return;
         int done = 0;
         Iterator<Map.Entry<String, Double>> it = t.pending.entrySet().iterator();
         while (it.hasNext() && done < APPLY_PER_TICK) {
@@ -795,7 +795,7 @@ public final class TownLod {
      * its stores unloaded, settling the goods of its sleep) starts the counts again.
      */
     private static void learn(ServerLevel level, Villages.Village v, Town t, long time) {
-        if (t.applying || !level.isLoaded(v.centre())) {
+        if (t.applying || !Arrived.at(level, v.centre())) {
             t.counts.clear();
             return;
         }

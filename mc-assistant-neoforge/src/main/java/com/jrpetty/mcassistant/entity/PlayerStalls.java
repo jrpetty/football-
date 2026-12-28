@@ -507,7 +507,7 @@ public final class PlayerStalls {
     @Nullable
     static Sold buyFrom(ServerLevel level, Villages.Village v, VillageFolkEntity f, Stall st, Booth b, Predicate<ItemStack> want,
                         Use use, @Nullable Item favourite, boolean there) {
-        if (!level.isLoaded(b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) return null;
+        if (!Arrived.at(level, b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) return null;
         UUID id = v.id();
         Offer best = null, dearest = null;
         List<String> looked = new ArrayList<>();
@@ -586,7 +586,7 @@ public final class PlayerStalls {
      */
     @Nullable
     static Sold buyForUse(ServerLevel level, Villages.Village v, VillageFolkEntity f, Stall st, Booth b, boolean there) {
-        if (!level.isLoaded(b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) return null;
+        if (!Arrived.at(level, b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) return null;
         UUID id = v.id();
         Offer best = null, dearest = null;
         ItemUses.Want bestWant = null;
@@ -868,7 +868,7 @@ public final class PlayerStalls {
             Stall st = stalls.get((start + i) % stalls.size());
             if (st.state(day) != State.OPEN) continue;
             Booth b = boothOf(village, st);
-            if (b == null || !level.isLoaded(b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) continue;
+            if (b == null || !Arrived.at(level, b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) continue;
             if (b.stand().distSqr(f.blockPosition()) > 96.0 * 96.0) continue;
             String visits = st.owner + "/" + day;
             if (VISITS.getOrDefault(visits, 0) >= VISITS_A_DAY) continue;
@@ -1094,7 +1094,7 @@ public final class PlayerStalls {
 
     /** Everything in the stall's barrel back into the player's pack (what won't fit, at their feet). Returns how many. */
     static int goodsBack(ServerLevel level, Booth b, Player p) {
-        if (!level.isLoaded(b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) return 0;
+        if (!Arrived.at(level, b.at()) || !(level.getBlockEntity(b.at()) instanceof Container box)) return 0;
         int n = 0;
         for (int i = 0; i < box.getContainerSize(); i++) {
             ItemStack s = box.getItem(i);
@@ -1152,7 +1152,7 @@ public final class PlayerStalls {
 
     /** Is the booth's barrel still there (or out of sight, and taken on trust)? */
     private static boolean standing(ServerLevel level, Booth b) {
-        return !level.isLoaded(b.at()) || level.getBlockEntity(b.at()) instanceof Container;
+        return !Arrived.at(level, b.at()) || level.getBlockEntity(b.at()) instanceof Container;
     }
 
     // ------------------------------------------------------------------ the booth
@@ -1341,7 +1341,7 @@ public final class PlayerStalls {
 
     /** The sign on a booth's lid: whose it is and what it sells, to let, its rent due, or its goods kept. */
     static void sign(ServerLevel level, UUID village, Booth b, @Nullable Stall st) {
-        if (!level.isLoaded(b.sign()) || !(level.getBlockEntity(b.sign()) instanceof SignBlockEntity sign)) return;
+        if (!Arrived.at(level, b.sign()) || !(level.getBlockEntity(b.sign()) instanceof SignBlockEntity sign)) return;
         long day = today(level);
         String[] lines;
         if (st == null || st.at == null) {
@@ -1401,7 +1401,7 @@ public final class PlayerStalls {
         for (Stall st : all(id)) {
             boolean changed = false;
             Booth b = st.at == null ? null : boothOf(id, st);
-            if (b != null && level.isLoaded(b.at()) && !(level.getBlockEntity(b.at()) instanceof Container)) {
+            if (b != null && Arrived.at(level, b.at()) && !(level.getBlockEntity(b.at()) instanceof Container)) {
                 // Its barrel gone (broken, burnt): what was in it fell where it stood.
                 dropBooth(id, b.at());
                 st.at = null;
@@ -1425,7 +1425,7 @@ public final class PlayerStalls {
                 tellOwner(level, st.owner, "Your stall in " + place + " was given back, its rent unpaid. Your goods are kept in its barrel"
                     + " for you to collect" + (st.till > 0 ? ", and " + st.till + " coins in its till" : "") + ".");
             }
-            if (s == State.HELD && b != null && level.isLoaded(b.at()) && level.getBlockEntity(b.at()) instanceof Container box && box.isEmpty()) {
+            if (s == State.HELD && b != null && Arrived.at(level, b.at()) && level.getBlockEntity(b.at()) instanceof Container box && box.isEmpty()) {
                 st.at = null;                                                 // collected: the booth's to let again
                 changed = true;
             }
@@ -1444,7 +1444,7 @@ public final class PlayerStalls {
             }
         }
         for (Booth b : booths(id)) {
-            if (!level.isLoaded(b.at())) continue;
+            if (!Arrived.at(level, b.at())) continue;
             if (!(level.getBlockEntity(b.at()) instanceof Container)) {
                 dropBooth(id, b.at());
                 continue;
@@ -1641,7 +1641,7 @@ public final class PlayerStalls {
         Map<String, ItemStack> samples = new LinkedHashMap<>();
         Map<String, Integer> counts = new LinkedHashMap<>();
         boolean worn = false;
-        if (b != null && level.isLoaded(b.at()) && level.getBlockEntity(b.at()) instanceof Container box) {
+        if (b != null && Arrived.at(level, b.at()) && level.getBlockEntity(b.at()) instanceof Container box) {
             for (int i = 0; i < box.getContainerSize(); i++) {
                 ItemStack s = box.getItem(i);
                 if (s.isEmpty() || Market.isCoin(s)) continue;

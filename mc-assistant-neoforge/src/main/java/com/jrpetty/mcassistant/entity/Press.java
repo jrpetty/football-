@@ -213,7 +213,7 @@ public final class Press {
     static boolean pressReady(ServerLevel level, Villages.Village v, Business b, CompoundTag r, long day) {
         if (r.contains("press")) {
             BlockPos at = BlockPos.of(r.getLong("press"));
-            if (!level.isLoaded(at) || isPress(level.getBlockState(at))) return true;
+            if (!Arrived.at(level, at) || isPress(level.getBlockState(at))) return true;
             r.remove("press");
         }
         BlockPos near = b.at != null ? b.at : v.centre();

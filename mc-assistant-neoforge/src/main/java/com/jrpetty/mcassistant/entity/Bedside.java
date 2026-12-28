@@ -211,7 +211,7 @@ public final class Bedside {
 
     /** [tp50] A place to lie down for the night: a floor properly indoors, nobody lying on it or beside it. */
     private static boolean layable(ServerLevel level, VillageFolkEntity f, BlockPos p) {
-        return level.isLoaded(p) && standable(level, p) && indoors(level, p) && !taken(f, p);
+        return Arrived.at(level, p) && standable(level, p) && indoors(level, p) && !taken(f, p);
     }
 
     /**
@@ -385,7 +385,7 @@ public final class Bedside {
         for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(town)) {
             BlockPos a = b.anchor();
             double d = a.distSqr(f.blockPosition());
-            if (d > 96 * 96 || BARE.containsKey(a) || s.looked.contains(a) || !level.isLoaded(a)) continue;
+            if (d > 96 * 96 || BARE.containsKey(a) || s.looked.contains(a) || !Arrived.at(level, a)) continue;
             boolean house = Homes.isHome(b.structure()) || b.structure().equals("terrace") || b.structure().equals("flats");
             near.put(d + (house ? 1.0E6 : 0.0) + a.getX() * 1.0E-7, a);
             if (near.size() > ROOFS) near.pollLastEntry();
@@ -402,7 +402,7 @@ public final class Bedside {
     /** The best floor round this spot it can walk to (so many of them tried), or null. */
     @Nullable
     private static BlockPos floorRound(ServerLevel level, VillageFolkEntity f, Spot s, BlockPos base, int paths) {
-        if (!level.isLoaded(base)) return null;
+        if (!Arrived.at(level, base)) return null;
         boolean any = false;
         java.util.TreeMap<Double, BlockPos> ranked = new java.util.TreeMap<>();
         BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
@@ -410,7 +410,7 @@ public final class Bedside {
             for (int dz = -REACH; dz <= REACH; dz++) {
                 for (int dy = -DEPTH; dy <= DEPTH; dy++) {
                     q.set(base.getX() + dx, base.getY() + dy, base.getZ() + dz);
-                    if (!level.isLoaded(q) || !standable(level, q) || !indoors(level, q)) continue;   // [tp50] properly indoors
+                    if (!Arrived.at(level, q) || !standable(level, q) || !indoors(level, q)) continue;   // [tp50] properly indoors
                     any = true;
                     BlockPos p = q.immutable();
                     if (s.tried.contains(p) || taken(f, p)) continue;

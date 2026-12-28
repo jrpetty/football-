@@ -667,7 +667,7 @@ public final class PlayerFarms extends SavedData {
             for (int x = r[0]; x <= r[2] && n < most; x++) {
                 for (int z = r[1]; z <= r[3] && n < most; z++) {
                     BlockPos c = new BlockPos(x, r[4] + 1, z);
-                    if (!level.isLoaded(c)) continue;
+                    if (!Arrived.at(level, c)) continue;
                     BlockState st = level.getBlockState(c);
                     if (!(st.getBlock() instanceof CropBlock cb) || !cb.isMaxAge(st)) continue;
                     for (ItemStack drop : net.minecraft.world.level.block.Block.getDrops(st, level, c, null)) {

@@ -192,7 +192,7 @@ public final class EarnBoard {
         }
         List<Villages.Village> others = new ArrayList<>();
         for (Villages.Village o : Villages.every()) {
-            if (o.id().equals(v.id()) || !o.dim().equals(v.dim()) || !level.isLoaded(o.centre())) continue;
+            if (o.id().equals(v.id()) || !o.dim().equals(v.dim()) || !Arrived.at(level, o.centre())) continue;
             others.add(o);
         }
         others.sort((a, b) -> Double.compare(a.centre().distSqr(p.blockPosition()), b.centre().distSqr(p.blockPosition())));

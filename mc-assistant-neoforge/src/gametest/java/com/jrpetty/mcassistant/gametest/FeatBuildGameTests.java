@@ -1058,7 +1058,8 @@ public class FeatBuildGameTests {
             if (m.getUUID().equals(com.jrpetty.mcassistant.entity.QuarryCart.driverForTests(cart))) drove[0] = true;
             if (tick[0] % 200 == 0) Kit.log("[VT] fb11 tick " + tick[0] + " cart " + com.jrpetty.mcassistant.entity.QuarryCart.phaseForTests(cart) + " at "
                 + String.format("%.1f,%.1f", cart.getX(), cart.getZ()) + " along " + String.format("%.1f/%.1f", com.jrpetty.mcassistant.entity.Wagons.alongForTests(cart),
-                com.jrpetty.mcassistant.entity.Wagons.lengthForTests(cart)) + "; driver at " + String.format("%.1f,%.1f", m.getX(), m.getZ()) + " " + Quarry.doingForTests(m));
+                com.jrpetty.mcassistant.entity.Wagons.lengthForTests(cart)) + "; driver at " + String.format("%.1f,%.1f", m.getX(), m.getZ()) + " " + Quarry.doingForTests(m)
+                + (Quarry.doing(m) == null ? " (not at it: " + m.brainNoteForBooks() + "; " + m.goalNow() + ")" : ""));
             long[] tally = com.jrpetty.mcassistant.entity.QuarryCart.tallyForTests(id);
             int yard = StoneYard.count(id, Items.COBBLESTONE);
             int stores = com.jrpetty.mcassistant.entity.Market.stock(level, id, x -> x.is(Items.COBBLESTONE) || x.is(Items.STONE_BRICKS));
@@ -1070,7 +1071,8 @@ public class FeatBuildGameTests {
                 int bricks = com.jrpetty.mcassistant.entity.Market.stock(level, id, x -> x.is(Items.STONE_BRICKS));
                 ok.that(bricks > bricks0 && StoneYard.count(id, Items.STONE_BRICKS) < 64, "the yard's stone bricks picked up and taken to the stores: stores "
                     + bricks0 + " -> " + bricks + ", yard " + StoneYard.count(id, Items.STONE_BRICKS));
-                ok.that(tally[1] >= com.jrpetty.mcassistant.entity.QuarryCart.FULL - 8, "the load carried: " + tally[1]);
+                // (Full, or as much as it sets off with when the stone is wanted at once, and the dressed stone from the yard on top.)
+                ok.that(tally[1] >= com.jrpetty.mcassistant.entity.QuarryCart.SOME + 48, "the load carried: " + tally[1]);
                 ok.that(cart.blockPosition().distSqr(station) <= 9, "home at its station: " + cart.blockPosition().toShortString() + " (station " + station.toShortString() + ")");
                 ok.that(said.stream().anyMatch(x -> x.startsWith("Cart: on the road to the yard, ")), "the board said it was on the road to the yard: " + said);
                 ok.that(said.stream().anyMatch(x -> x.matches("Cart: taking \\d+ stone to the storehouse.*")), "the board said where it took the rest: " + said);

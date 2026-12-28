@@ -299,6 +299,12 @@ public final class SquareDress {
                 for (int y = lv - 3; y < lv; y++) {
                     BlockPos p = new BlockPos(x, y, z);
                     BlockState s = level.getBlockState(p);
+                    if (!s.isAir() && !s.canBeReplaced() && s.getCollisionShape(level, p).isEmpty() && s.getFluidState().isEmpty()
+                        && !PlayerBlocks.placed(level, p)) {
+                        if (plant(s)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                        else takeUp(level, v, p, s);                                  // [0.381.0] a torch down there kept a hole under the paving
+                        s = level.getBlockState(p);
+                    }
                     if ((s.isAir() || s.canBeReplaced()) && pay.fill(level, v)) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2 | 16);
                 }
                 BlockState top = level.getBlockState(ground);

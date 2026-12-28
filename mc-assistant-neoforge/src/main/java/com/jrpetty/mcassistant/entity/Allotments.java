@@ -165,7 +165,7 @@ public final class Allotments {
         if (let(v.id())) return true;
         if (dugOver(level, v)) return true;                                // [build-world] new allotments made ready
         for (Ledger.Building b : allotments(v.id())) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             for (int[] c : CHANNEL) {
                 BlockPos p = TownLook.cell(b, c[0], -1, c[1]);
                 if (level.getFluidState(p).is(FluidTags.WATER) || !level.getBlockState(p).isAir()) continue;
@@ -191,7 +191,7 @@ public final class Allotments {
      */
     static boolean dugOver(ServerLevel level, Villages.Village v) {
         for (Ledger.Building b : allotments(v.id())) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             for (int plot = 0; plot < PLOTS.length; plot++) {
                 String done = "allotready/" + b.anchor().asLong() + "/" + plot;
                 if (holder(v.id(), b, plot) >= 0 || "1".equals(Ledger.note(v.id(), done))) continue;
@@ -265,7 +265,7 @@ public final class Allotments {
 
     /** Is there anything to do on this plot: a crop ripe, earth to turn, a furrow to sow? */
     static boolean needsWork(ServerLevel level, Ledger.Building b, int plot) {
-        if (!level.isLoaded(b.anchor())) return false;
+        if (!Arrived.at(level, b.anchor())) return false;
         for (BlockPos p : soil(b, plot)) {
             if (ripe(level.getBlockState(p.above())) || untilled(level, p) || bare(level, p)) return true;
         }
@@ -514,7 +514,7 @@ public final class Allotments {
         if (!(f.level() instanceof ServerLevel level) || plot == null) return null;
         Ledger.Building b = (Ledger.Building) plot[0];
         int i = (int) plot[1];
-        if (!level.isLoaded(b.anchor())) return "an allotment by the fields, plot " + (i + 1);
+        if (!Arrived.at(level, b.anchor())) return "an allotment by the fields, plot " + (i + 1);
         int growing = 0, ready = 0;
         for (BlockPos p : soil(b, i)) {
             BlockState st = level.getBlockState(p.above());
@@ -533,7 +533,7 @@ public final class Allotments {
         for (Ledger.Building b : all) {
             for (int i = 0; i < PLOTS.length; i++) {
                 if (holder(v.id(), b, i) != -1L) let++;
-                if (!level.isLoaded(b.anchor())) continue;
+                if (!Arrived.at(level, b.anchor())) continue;
                 for (BlockPos p : soil(b, i)) if (level.getBlockState(p.above()).getBlock() instanceof CropBlock) growing++;
             }
         }

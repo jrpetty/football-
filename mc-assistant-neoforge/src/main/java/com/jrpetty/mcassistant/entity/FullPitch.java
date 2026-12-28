@@ -63,7 +63,7 @@ public final class FullPitch {
 
     /** Are its goals up (a pitch to play a match on)? */
     public static boolean ready(ServerLevel level, Ledger.Building b) {
-        if (!level.isLoaded(b.anchor())) return false;
+        if (!Arrived.at(level, b.anchor())) return false;
         for (int end : new int[]{ -1, 1 }) {
             BlockPos post = SportVenues.at(b.anchor(), b.facing(), POST, end * HALF_LONG);
             if (!level.getBlockState(post).is(net.minecraft.tags.BlockTags.FENCES)) return false;
@@ -100,7 +100,7 @@ public final class FullPitch {
             return "No full-size pitch yet (an Iron Age town of " + SportVenues.FULL_FOLK + " with its cage and "
                 + EconomyEra.meansWords(village, SportVenues.FULL_COINS) + " claims the ground for one).";
         }
-        if (!level.isLoaded(b.anchor())) return "The full-size pitch: out of sight just now.";
+        if (!Arrived.at(level, b.anchor())) return "The full-size pitch: out of sight just now.";
         int[] p = SportVenues.progress(level, plan(b));
         return "The full-size pitch at " + b.anchor().getX() + ", " + b.anchor().getZ() + ": " + (p[0] >= p[1] ? "finished" : p[0] * 100 / Math.max(1, p[1]) + "% laid")
             + (ready(level, b) ? ", its goals up." : ".");

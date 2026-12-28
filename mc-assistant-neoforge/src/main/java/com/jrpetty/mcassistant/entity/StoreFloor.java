@@ -80,7 +80,7 @@ public final class StoreFloor {
 
     /** Somebody can stand here: room for the body and a floor under it. */
     static boolean standable(ServerLevel level, BlockPos p) {
-        if (!level.isLoaded(p)) return false;
+        if (!Arrived.at(level, p)) return false;
         return level.getBlockState(p).getCollisionShape(level, p).isEmpty()
             && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()
             && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP);
@@ -90,7 +90,7 @@ public final class StoreFloor {
     static List<Post> posts(ServerLevel level, UUID village) {
         List<Post> out = new ArrayList<>();
         for (Ledger.Building b : Store.premises(village)) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             Store.Layout l = Store.layout(b);
             for (BlockPos c : l.counters()) {
                 if (!ServicePoints.isCounter(level.getBlockState(c))) continue;   // not built yet ([shops-homes] or the service counter)
@@ -143,7 +143,7 @@ public final class StoreFloor {
         }
         int changed = 0, k = 0;
         for (Ledger.Building b : Store.premises(id)) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             Store.Layout l = Store.layout(b);
             for (BlockPos at : l.counters()) {
                 if (!ServicePoints.isCounter(level.getBlockState(at))) continue;   // [shops-homes] a cask, or the service counter

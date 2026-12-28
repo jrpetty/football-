@@ -122,7 +122,7 @@ public final class KnightManors {
             for (int i = 0; i < 16; i++) {
                 double ang = Math.PI * 2 * ((i * 7 + salt) % 16) / 16.0;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * ring), z = c.getZ() + (int) Math.round(Math.sin(ang) * ring);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 // Its back to the wilds, its door to the town.
                 Direction back = Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang)) ? (Math.cos(ang) > 0 ? Direction.EAST : Direction.WEST)
                     : (Math.sin(ang) > 0 ? Direction.SOUTH : Direction.NORTH);
@@ -152,7 +152,7 @@ public final class KnightManors {
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int dx : new int[]{ -hx, 0, hx }) {
             for (int dz : new int[]{ -hz, 0, hz }) {
-                if (!level.hasChunk((x + dx) >> 4, (z + dz) >> 4)) return null;
+                if (!Arrived.here(level, (x + dx) >> 4, (z + dz) >> 4)) return null;
                 int h = BuildGoal.groundTop(level, x + dx, z + dz);
                 BlockState top = level.getBlockState(new BlockPos(x + dx, h - 1, z + dz));
                 if (!top.getFluidState().isEmpty() || !top.isSolid()) return null;
@@ -161,6 +161,12 @@ public final class KnightManors {
             }
         }
         if (hi - lo > 3) return null;
+        // [0.381.0] Its corners and its middle dry, a stream between them: not dry ground.
+        for (int dx = -hx; dx <= hx; dx += 2) {
+            for (int dz = -hz; dz <= hz; dz += 2) {
+                if (!level.getBlockState(new BlockPos(x + dx, BuildGoal.groundTop(level, x + dx, z + dz) - 1, z + dz)).getFluidState().isEmpty()) return null;
+            }
+        }
         BlockPos at = new BlockPos(x, hi, z);
         int blocked = 0;
         for (int dx = -hx; dx <= hx; dx++) {
@@ -256,7 +262,7 @@ public final class KnightManors {
                 CivicLand.changed();
             }
             if ("built".equals(k.getString("manor")) && !k.getBoolean("hung") && k.getLong("bannerLook") != day + 1
-                    && level.isLoaded(BlockPos.of(k.getLong("plot")))) {
+                    && Arrived.at(level, BlockPos.of(k.getLong("plot")))) {
                 k.putLong("bannerLook", day + 1);
                 hangBanner(level, v, knight, k);
                 CivicLand.changed();

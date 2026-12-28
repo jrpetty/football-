@@ -215,7 +215,7 @@ public final class Winter {
             for (BlockPos p : BlockPos.betweenClosed(at.offset(-GATHER, -2, -GATHER), at.offset(GATHER, 2, GATHER))) {
                 if (balls >= want || spade.isEmpty()) break;
                 BlockState st = level.getBlockState(p);
-                if (!st.is(Blocks.SNOW) || !level.isLoaded(p)) continue;
+                if (!st.is(Blocks.SNOW) || !Arrived.at(level, p)) continue;
                 List<ItemStack> drops = spade.isCorrectToolForDrops(st) ? Block.getDrops(st, level, p.immutable(), null, child, spade) : List.of();
                 level.levelEvent(2001, p, Block.getId(st));
                 level.removeBlock(p, false);

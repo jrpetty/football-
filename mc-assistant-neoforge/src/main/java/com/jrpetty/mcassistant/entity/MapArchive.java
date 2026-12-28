@@ -138,7 +138,7 @@ public final class MapArchive {
      * the archive's other groups: frames out of the stores. False (nothing hung) if there is no room or no frames.
      */
     static boolean hangInMuseum(ServerLevel level, Villages.Village v, Ledger.Building b, List<ItemStack> sheets) {
-        if (!level.isLoaded(b.anchor())) return false;
+        if (!Arrived.at(level, b.anchor())) return false;
         Set<BlockPos> taken = new HashSet<>();
         for (Museum.Place p : Museum.PLACES) {
             BlockPos at = Museum.at(b, p.dx(), p.h(), p.dz());

@@ -171,7 +171,7 @@ public final class CityPlan {
         // there. A river town's heart was kept at seventy-nine with its square paved at eighty-seven; the walk began in the
         // rock under the square, reached nothing, and every lot off the square was "a street not walked" for good: a Diamond
         // Age town of fifty never found a lot for its lighthouse or its chapel.
-        if ((start == NONE || start == WET) && level.hasChunk(heart.getX() >> 4, heart.getZ() >> 4)) {
+        if ((start == NONE || start == WET) && Arrived.here(level, heart.getX() >> 4, heart.getZ() >> 4)) {
             int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, heart.getX(), heart.getZ()) - 1;
             int f = floorNear(level, heart.getX(), heart.getZ(), top, 1, 2);
             if (f != NONE && f != WET) start = f;
@@ -207,7 +207,7 @@ public final class CityPlan {
      * first, NONE if there is no such floor. Ground not loaded is taken as level with the step before.
      */
     static int floorNear(ServerLevel level, int x, int z, int h, int up, int down) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return h;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return h;
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int y = h + up; y >= h - down; y--) {
             p.set(x, y, z);

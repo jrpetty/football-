@@ -177,7 +177,7 @@ public final class Barrages {
     /** The ground (the first thing a falling arrow meets) at this column, near this height. */
     static double ground(ServerLevel level, double x, double z, int nearY) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (!level.hasChunk(bx >> 4, bz >> 4)) return nearY;
+        if (!Arrived.here(level, bx >> 4, bz >> 4)) return nearY;
         return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz);
     }
 
@@ -341,7 +341,7 @@ public final class Barrages {
         for (Iterator<Map.Entry<Long, Long>> it = FIRES.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Long, Long> e = it.next();
             BlockPos p = BlockPos.of(e.getKey());
-            if (now - e.getValue() > SMOKE_FOR || !level.isLoaded(p)) {
+            if (now - e.getValue() > SMOKE_FOR || !Arrived.at(level, p)) {
                 it.remove();
                 continue;
             }

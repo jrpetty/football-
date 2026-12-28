@@ -421,7 +421,7 @@ public final class Traditions {
         // set out already is open: it is that lantern's place), under the open sky.
         for (int y = c.getY() + 4; y >= c.getY() - 6; y--) {
             BlockPos f = new BlockPos(c.getX() + o[0], y, c.getZ() + o[1]);
-            if (!level.isLoaded(f)) return null;
+            if (!Arrived.at(level, f)) return null;
             BlockState here = level.getBlockState(f);
             if (!here.isAir() && !here.is(Blocks.LANTERN) && !here.is(Blocks.TORCH)) continue;
             if (!level.getBlockState(f.below()).isFaceSturdy(level, f.below(), Direction.UP)) continue;

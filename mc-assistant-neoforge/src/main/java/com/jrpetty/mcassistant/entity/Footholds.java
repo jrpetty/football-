@@ -195,7 +195,7 @@ public final class Footholds extends SavedData {
 
     /** Still the block it laid? Anything else there now (dug, built over, washed out) is no longer its to take. */
     private static boolean intact(ServerLevel level, BlockPos pos, Hold h) {
-        return level.isLoaded(pos) && level.getBlockState(pos).is(h.block());
+        return Arrived.at(level, pos) && level.getBlockState(pos).is(h.block());
     }
 
     // ------------------------------------------------------------------ going up
@@ -475,7 +475,7 @@ public final class Footholds extends SavedData {
     }
 
     private static boolean standable(ServerLevel level, BlockPos feet, BlockPos without) {
-        if (!level.isLoaded(feet)) return false;
+        if (!Arrived.at(level, feet)) return false;
         BlockPos floor = feet.below();
         if (floor.equals(without)) return false;
         return level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()

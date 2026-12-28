@@ -749,7 +749,7 @@ public final class WarRoom {
         if (s == null || s.isEmpty()) return null;
         try {
             BlockPos p = BlockPos.of(Long.parseLong(s));
-            if (!level.isLoaded(p)) return p;
+            if (!Arrived.at(level, p)) return p;
             return level.getBlockState(p).getBlock() instanceof MapTableBlock ? p : null;
         } catch (NumberFormatException e) {
             return null;
@@ -779,7 +779,7 @@ public final class WarRoom {
     @Nullable
     static Spot spot(ServerLevel level, UUID town) {
         Ledger.Building hall = Culture.hall(town);
-        if (hall != null && level.isLoaded(hall.anchor())) {
+        if (hall != null && Arrived.at(level, hall.anchor())) {
             Spot best = null;
             double bestD = Double.MAX_VALUE;
             BlockPos mid = Culture.at(hall, 0, 0, 5);
@@ -800,14 +800,14 @@ public final class WarRoom {
         }
         BlockPos lectern = VillageBoards.lectern(town);
         Direction f = VillageBoards.facingOf(town);
-        if (lectern != null && level.isLoaded(lectern)) {
+        if (lectern != null && Arrived.at(level, lectern)) {
             BlockPos p = f == null ? null : besideBoard(level, town, f);
             if (p == null) p = Trades.floorSpot(level, lectern, 4);
             if (p != null) return new Spot(p, f == null ? Direction.SOUTH : f, "beside the board");
         }
         // No hall and no board yet (a camp): by its heart, under the sky.
         Villages.Village v = Villages.get(town);
-        if (v != null && level.isLoaded(v.centre())) {
+        if (v != null && Arrived.at(level, v.centre())) {
             BlockPos p = Trades.floorSpot(level, v.centre(), 6);
             if (p != null) return new Spot(p, Direction.SOUTH, "by the heart of the town");
         }

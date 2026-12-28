@@ -318,7 +318,7 @@ public final class Regimes {
     public static BlockPos raiseFlag(ServerLevel level, Villages.Village v, Government.Form f, boolean tearOld) {
         UUID id = v.id();
         BlockPos old = parse(Ledger.note(id, "gov.flag"));
-        if (old != null && level.isLoaded(old)) {
+        if (old != null && Arrived.at(level, old)) {
             BlockState s = level.getBlockState(old);
             if (s.getBlock() instanceof net.minecraft.world.level.block.BannerBlock) {
                 if (tearOld) {

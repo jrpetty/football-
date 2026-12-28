@@ -92,18 +92,18 @@ final class StoryCursedMine implements QuestStories.Story {
             for (CaveDwellers.Find x : CaveDwellers.report(id)) {
                 if ((x.kind() == CaveDwellers.Kind.SPAWNER || x.kind() == CaveDwellers.Kind.DUNGEON)
                         && Math.abs(x.at().getX() - site.getX()) <= 48 && Math.abs(x.at().getZ() - site.getZ()) <= 48
-                        && (!level.isLoaded(x.at()) || level.getBlockState(x.at()).is(Blocks.SPAWNER))) {
+                        && (!Arrived.at(level, x.at()) || level.getBlockState(x.at()).is(Blocks.SPAWNER))) {
                     place = x.at();
                     kind = "spawner";
                     break;
                 }
             }
         }
-        if (place == null && level.isLoaded(site)) {
+        if (place == null && Arrived.at(level, site)) {
             place = spawnerUnder(level, site);
             if (place != null) kind = "spawner";
         }
-        if (place == null && level.isLoaded(site)) {
+        if (place == null && Arrived.at(level, site)) {
             int top = site.getY() - 6;
             List<Monster> below = level.getEntitiesOfClass(Monster.class, new AABB(site).inflate(24, 40, 24),
                 m -> m.isAlive() && m.getY() < top);
@@ -167,7 +167,7 @@ final class StoryCursedMine implements QuestStories.Story {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = -16; x <= 16; x++) {
             for (int z = -16; z <= 16; z++) {
-                if (!level.isLoaded(p.set(site.getX() + x, site.getY(), site.getZ() + z))) continue;
+                if (!Arrived.at(level, p.set(site.getX() + x, site.getY(), site.getZ() + z))) continue;
                 for (int y = site.getY() - 4; y >= bottom; y--) {
                     if (level.getBlockState(p.set(site.getX() + x, y, site.getZ() + z)).is(Blocks.SPAWNER)) return p.immutable();
                 }

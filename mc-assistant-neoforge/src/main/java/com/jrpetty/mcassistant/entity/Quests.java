@@ -121,7 +121,7 @@ public final class Quests {
         com.jrpetty.mcassistant.Guard.run("quests", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (v.dim().equals(level.dimension()) && level.isLoaded(v.centre())) look(level, v);
+                    if (v.dim().equals(level.dimension()) && Arrived.at(level, v.centre())) look(level, v);
                 }
             }
         });
@@ -285,7 +285,7 @@ public final class Quests {
             if (what == null || a.workZone() == null) continue;
             BlockPos at = a.workZone().center();
             String name = "the " + compass(v.centre(), at) + what;
-            if (already.contains("clear:" + name) || !level.isLoaded(at)) continue;
+            if (already.contains("clear:" + name) || !Arrived.at(level, at)) continue;
             List<Monster> there = level.getEntitiesOfClass(Monster.class, new AABB(at).inflate(32, 16, 32), LivingEntity::isAlive);
             if (there.isEmpty()) continue;
             Map<String, Integer> kinds = new java.util.HashMap<>();

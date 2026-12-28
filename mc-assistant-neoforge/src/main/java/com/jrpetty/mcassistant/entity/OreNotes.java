@@ -98,7 +98,7 @@ public final class OreNotes extends SavedData {
                 if (in == null) continue;
                 for (long p : in) {
                     BlockPos pos = BlockPos.of(p);
-                    if (pos.distSqr(at) > most || !level.isLoaded(pos)) continue;
+                    if (pos.distSqr(at) > most || !Arrived.at(level, pos)) continue;
                     if (OreSight.isOre(level.getBlockState(pos))) out.add(pos);
                     else gone.add(p);
                 }

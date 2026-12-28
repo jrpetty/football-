@@ -285,7 +285,7 @@ public final class ShaftStair {
         for (Map.Entry<Long, Integer> e : cells.entrySet()) {
             BlockPos c = BlockPos.of(e.getKey());
             int high = e.getValue();
-            if (!level.isLoaded(c)) continue;
+            if (!Arrived.at(level, c)) continue;
             boolean wet = false;
             for (int h = 0; h < high && !wet; h++) wet = !level.getFluidState(q.set(c.getX(), c.getY() + h, c.getZ())).isEmpty();
             if (!wet) continue;
@@ -339,7 +339,7 @@ public final class ShaftStair {
         ServerLevel level = cx.level;
         MineWorks.Works w = cx.w;
         List<BlockPos> cells = MineWorks.stepCells(w, i);
-        for (BlockPos c : cells) if (!level.isLoaded(c)) return;
+        for (BlockPos c : cells) if (!Arrived.at(level, c)) return;
         // The steps round it (their own floors and space are theirs to keep), and a level's landing room beside a corner.
         Map<Long, Integer> near = new HashMap<>();
         for (int j = Math.max(0, i - 1); j <= i + 1; j++) for (BlockPos c : MineWorks.stepCells(w, j)) near.put(col(c), c.getY());
@@ -426,7 +426,7 @@ public final class ShaftStair {
     /** A block of the stair's wall. */
     private static void wall(Ctx cx, BlockPos p, int h) {
         ServerLevel level = cx.level;
-        if (!level.isLoaded(p)) return;
+        if (!Arrived.at(level, p)) return;
         MineWorks.Works w = cx.w;
         int ring = Math.max(Math.abs(p.getX() - w.sx), Math.abs(p.getZ() - w.sz));
         if (ring <= 1 && MineLift.windowAt(w, p)) return;                    // the cage's window at a stop: its own
@@ -703,12 +703,12 @@ public final class ShaftStair {
         BlockPos had = null;
         if (raw != null) for (String s : raw.split(",")) if (s.startsWith("p:")) had = BlockPos.of(Long.parseLong(s.substring(2)));
         if (had != null) {
-            if (level.isLoaded(had) && level.getBlockEntity(had) instanceof SignBlockEntity sb
+            if (Arrived.at(level, had) && level.getBlockEntity(had) instanceof SignBlockEntity sb
                     && !sb.getFrontText().getMessage(2, false).getString().equals(cage)) write(level, had, "Main Shaft", "Stairs down", cage, cage2);
             return;
         }
         int x = w.sx - 5, z = w.sz - 4;
-        if (!level.isLoaded(new BlockPos(x, w.top, z))) return;
+        if (!Arrived.at(level, new BlockPos(x, w.top, z))) return;
         int g = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         if (Math.abs(g - w.top) > 4) return;
         BlockPos p = new BlockPos(x, g, z);
@@ -734,7 +734,7 @@ public final class ShaftStair {
         int[] lanes = { w.sz - 2, w.sz - 3 };
         for (int z : lanes) {
             BlockPos a = new BlockPos(w.sx - 4, top, z);
-            if (!level.isLoaded(a)) return;
+            if (!Arrived.at(level, a)) return;
             for (int h = 0; h < HEAD; h++) {
                 BlockPos p = a.above(h);
                 BlockState s = level.getBlockState(p);
@@ -763,7 +763,7 @@ public final class ShaftStair {
             int x = w.sx - 4 - j;
             boolean any = false;
             for (int z : lanes) {
-                if (!level.isLoaded(new BlockPos(x, top, z))) return;
+                if (!Arrived.at(level, new BlockPos(x, top, z))) return;
                 int g = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos upAt = new BlockPos(x, top + j - 1, z), downAt = new BlockPos(x, top - j, z);
                 boolean upOurs = isStair(level.getBlockState(upAt), Direction.WEST), downOurs = isStair(level.getBlockState(downAt), Direction.EAST);

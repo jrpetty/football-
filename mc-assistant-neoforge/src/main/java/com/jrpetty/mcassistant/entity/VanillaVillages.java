@@ -251,7 +251,7 @@ public final class VanillaVillages {
      *  the chunk's own record of what reaches into it. */
     @Nullable
     public static Known sawFrom(ServerLevel level, BlockPos at) {
-        if (!apart() || !level.hasChunk(at.getX() >> 4, at.getZ() >> 4)) return null;
+        if (!apart() || !Arrived.here(level, at.getX() >> 4, at.getZ() >> 4)) return null;
         try {
             var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
             for (Map.Entry<Structure, it.unimi.dsi.fastutil.longs.LongSet> e : level.structureManager().getAllStructuresAt(at).entrySet()) {
@@ -280,7 +280,7 @@ public final class VanillaVillages {
         String path = id == null ? "" : id.getPath();
         String kind = path.startsWith("village_") ? path.substring("village_".length()).replace('_', ' ') : "";
         BlockPos centre = new BlockPos((b.minX() + b.maxX()) / 2, b.minY() + 1, (b.minZ() + b.maxZ()) / 2);
-        if (level.hasChunk(centre.getX() >> 4, centre.getZ() >> 4)) centre = Scouts.surface(level, centre);
+        if (Arrived.here(level, centre.getX() >> 4, centre.getZ() >> 4)) centre = Scouts.surface(level, centre);
         Known k = new Known(key, level.dimension(), centre, b.minX(), b.minZ(), b.maxX(), b.maxZ(), kind, true, level.getGameTime());
         // A village of villagers known by its bell that turns out to be the world's own: the world's bounds win.
         KNOWN.values().removeIf(o -> !o.built() && o.dim().equals(k.dim()) && k.within(o.centre().getX(), o.centre().getZ(), 8));
@@ -329,7 +329,7 @@ public final class VanillaVillages {
         long now = level.getGameTime();
         KNOWN.values().removeIf(k -> !k.built() && k.dim().equals(level.dimension())
             && (now - k.seen() > FORGET_BELL || now < k.seen()
-                || level.isLoaded(k.centre()) && !level.getBlockState(k.centre()).is(net.minecraft.world.level.block.Blocks.BELL)));
+                || Arrived.at(level, k.centre()) && !level.getBlockState(k.centre()).is(net.minecraft.world.level.block.Blocks.BELL)));
     }
 
     // ------------------------------------------------------------------ for the tests and the books

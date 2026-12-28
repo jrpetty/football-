@@ -285,7 +285,7 @@ public final class FireworkShows {
             for (int k = 0; k < 8; k++) {
                 double a = (k * 45 + 22.5) * Math.PI / 180.0;
                 int x = focus.getX() + (int) Math.round(Math.cos(a) * r), z = focus.getZ() + (int) Math.round(Math.sin(a) * r);
-                if (!level.isLoaded(new BlockPos(x, focus.getY(), z))) continue;
+                if (!Arrived.at(level, new BlockPos(x, focus.getY(), z))) continue;
                 BlockPos g = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
                 if (Math.abs(g.getY() - focus.getY()) > 6 || !open(level, g)) continue;
                 int clear = 0;
@@ -398,7 +398,7 @@ public final class FireworkShows {
     /** One look at a display: the storm waited out, the crew at the rack, the next volley when it is due. */
     static void step(ServerLevel level, Villages.Village v, Show s) {
         long now = level.getGameTime();
-        if (!level.isLoaded(s.spot)) {
+        if (!Arrived.at(level, s.spot)) {
             if (now - s.began > STORM_WAIT) end(level, v, s, "the town went out of the world");
             return;
         }

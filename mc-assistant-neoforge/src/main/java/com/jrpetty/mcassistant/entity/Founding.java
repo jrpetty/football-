@@ -257,7 +257,7 @@ public final class Founding extends SavedData {
             double d = dx * dx + dz * dz;
             if (d > bestD) continue;
             // A waiting board that is no longer there (blown up, set over by a command) waits for nobody.
-            if (s.state == PENDING && level.isLoaded(s.board)
+            if (s.state == PENDING && Arrived.at(level, s.board)
                     && !(level.getBlockEntity(s.board) instanceof VillageBoardBlockEntity be && be.founding() == PENDING)) {
                 f.sites.remove(s);
                 f.setDirty();

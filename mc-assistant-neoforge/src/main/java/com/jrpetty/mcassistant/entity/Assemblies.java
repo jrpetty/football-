@@ -898,7 +898,7 @@ public final class Assemblies {
     /** Somewhere a folk can stand on this column, near this height: a floor, room for its head, dry. */
     @Nullable
     static BlockPos standable(ServerLevel level, BlockPos col, int y) {
-        if (!level.isLoaded(col)) return null;
+        if (!Arrived.at(level, col)) return null;
         for (int dy : new int[]{ 0, 1, -1, 2, -2, 3, -3 }) {
             BlockPos p = new BlockPos(col.getX(), y + dy, col.getZ());
             if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()) continue;

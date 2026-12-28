@@ -275,7 +275,7 @@ public final class Wagons {
         }
         BlockPos anchor = yardAnchor(v);
         Spot found = null;
-        if (level.isLoaded(anchor)) {
+        if (Arrived.at(level, anchor)) {
             outer:
             for (int r = 3; r <= 14; r++) {
                 for (int dx = -r; dx <= r; dx++) {
@@ -295,7 +295,7 @@ public final class Wagons {
         }
         if (found == null) {
             BlockPos c = v.centre().offset(avoid == null ? 5 : -5, 0, 5);
-            int y = level.isLoaded(c) ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ()) : c.getY();
+            int y = Arrived.at(level, c) ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ()) : c.getY();
             return new Spot(new BlockPos(c.getX(), y, c.getZ()), 0.0F);          // not kept: tried again when the ground is in
         }
         Ledger.note(v.id(), key, found.pos().getX() + "," + found.pos().getY() + "," + found.pos().getZ() + "," + found.yaw());
@@ -342,7 +342,7 @@ public final class Wagons {
         Villages.Village v = here.get(Math.floorMod(upkeepIndex++, here.size()));
         long day = level.getDayTime() / 24000L;
         if (Long.toString(day).equals(Ledger.note(v.id(), DAY))) return;
-        if (!level.isLoaded(v.centre())) return;
+        if (!Arrived.at(level, v.centre())) return;
         Ledger.note(v.id(), DAY, Long.toString(day));
         build(level, v, day);
     }
@@ -1382,7 +1382,7 @@ public final class Wagons {
     /** No road for a wagon at (x, z) from ground at {@code y}: a wall or a house, an edge, open water, a field. */
     static boolean noRoad(ServerLevel level, double x, double z, double y) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (!level.hasChunk(bx >> 4, bz >> 4)) return false;
+        if (!Arrived.here(level, bx >> 4, bz >> 4)) return false;
         int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz);
         if (CastleWall.underArch(bx, bz) != Integer.MIN_VALUE) return false;           // [defence] a gate's passage is road
         if (gy - y > TradeWagon.STEP || y - gy > TradeWagon.DROP) return true;

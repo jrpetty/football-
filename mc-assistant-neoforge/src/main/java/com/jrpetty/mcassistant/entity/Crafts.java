@@ -717,7 +717,7 @@ public final class Crafts {
         int shelves = 0;
         boolean standing = false;
         for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(v.id())) {
-            if (!b.structure().equals("library") || !level.isLoaded(b.anchor())) continue;
+            if (!b.structure().equals("library") || !Arrived.at(level, b.anchor())) continue;
             standing = true;
             shelves += emptyShelves(level, v, b).size();
         }

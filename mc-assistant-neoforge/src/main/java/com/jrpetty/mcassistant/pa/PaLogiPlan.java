@@ -584,7 +584,7 @@ final class PaLogiPlan {
     @Nullable
     static PaPlan.Step topUpStep(PlayerAssistantEntity a, PaStore.Stock s) {
         BlockPos b = s.at();
-        if (!a.level().isLoaded(b) || PaContainers.refuse(a, b) != null) return null;
+        if (!com.jrpetty.mcassistant.entity.Arrived.at(a.level(), b) || PaContainers.refuse(a, b) != null) return null;
         Container c = PaContainers.open(a, b);
         if (c == null) return null;
         int have = PaContainers.count(c, PaLogiItems.of(s.item));
@@ -619,7 +619,7 @@ final class PaLogiPlan {
         String dim = a.level().dimension().location().toString();
         List<BlockPos> cands = s.furnaces ? PaLogistics.nearest(a, PaStore.of(owner), dim, centre, "furnace", 48, true) : List.of(s.at());
         for (BlockPos b : cands) {
-            if (!a.level().isLoaded(b) || PaContainers.refuse(a, b) != null) continue;
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(a.level(), b) || PaContainers.refuse(a, b) != null) continue;
             Container c = PaContainers.open(a, b);
             if (c == null || c.getContainerSize() < 3) continue;
             boolean working = !c.getItem(0).isEmpty();

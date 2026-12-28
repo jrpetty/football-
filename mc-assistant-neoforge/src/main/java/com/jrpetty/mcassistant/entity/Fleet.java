@@ -645,7 +645,7 @@ public final class Fleet {
         Villages.Village v = Villages.get(village);
         if (v == null || !big(village)) return;
         Waterfront.Dock q = quay(level, v, t);
-        if (q == null || !level.isLoaded(q.start())) return;
+        if (q == null || !Arrived.at(level, q.start())) return;
         FishMarket.tick(level, v, q);
         long dt = level.getDayTime(), day = dt / 24000L, tod = dt % 24000L;
         if (now - t.lastBoats >= 200L || now < t.lastBoats) {

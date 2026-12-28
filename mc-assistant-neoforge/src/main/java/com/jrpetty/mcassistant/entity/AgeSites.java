@@ -36,7 +36,7 @@ public final class AgeSites {
         for (int dx = -SHORE; dx <= SHORE; dx += 4) {
             for (int dz = -SHORE; dz <= SHORE; dz += 4) {
                 int cx = x + dx, cz = z + dz;
-                if (!level.hasChunk(cx >> 4, cz >> 4)) continue;
+                if (!Arrived.here(level, cx >> 4, cz >> 4)) continue;
                 BlockPos top = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE, new BlockPos(cx, 0, cz)).below();
                 if (!level.getFluidState(top).isEmpty() && level.getFluidState(top).is(net.minecraft.tags.FluidTags.WATER)) return 400;
             }
@@ -58,6 +58,7 @@ public final class AgeSites {
         MISSES.clear();
         HELD.clear();
         BARE.clear();
+        CUT_OFF.clear();
     }
 
     /** Has this age's building missed so many looks for its street that it may take a lot walked dry? */
@@ -171,7 +172,16 @@ public final class AgeSites {
      *  its mine, its wall's ring, its railways, the flood's ground, a player's building and any other town's. */
     @javax.annotation.Nullable
     static Villages.Site edgeGround(ServerLevel level, Villages.Village v, String project) {
+        Villages.Site flat = edgeGround(level, v, project, false);
+        return flat != null ? flat : edgeGround(level, v, project, true);
+    }
+
+    /** @param sloping no level ground anywhere: a slope the town's hands can level instead, the least earth to move there is. */
+    @javax.annotation.Nullable
+    private static Villages.Site edgeGround(ServerLevel level, Villages.Village v, String project, boolean sloping) {
         java.util.UUID id = v.id();
+        Villages.Site best = null;
+        int least = Integer.MAX_VALUE;
         BlockPos c = v.centre();
         int[] half = com.jrpetty.mcassistant.entity.goal.Blueprints.has(project)
             ? com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(project) : com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(project);
@@ -186,18 +196,31 @@ public final class AgeSites {
             reach = Math.max(reach, (int) Math.ceil(d) + Math.max(h[0], h[1]));
         }
         Map<String, Villages.Site> others = Villages.sitesOf(id);
-        for (int ring = reach + mine + 4; ring <= reach + mine + 40; ring += 6) {
-            for (int i = 0; i < 16; i++) {
-                double ang = Math.PI * 2 * i / 16.0;
+        // [0.381.0] Only ground the town walks to. The nearest level ground past its last building was the far shore for a town on
+        // a lake: its hall was set out there on its eighteenth day, its builders walked up and down their own bank with the load in
+        // their packs, and a hundred and twenty folk sat in the Stone Age. Nothing out there to walk to: a gap inside the town, off
+        // its square and its streets.
+        Reach walk = Reach.again(level, id, c);
+        List<Integer> rings = new java.util.ArrayList<>();
+        for (int ring = reach + mine + 4; ring <= reach + mine + 40; ring += 6) rings.add(ring);
+        int outer = rings.size();
+        for (int ring = mine + 28; ring < reach + mine + 4; ring += 6) rings.add(ring);
+        for (int n = 0; n < rings.size(); n++) {
+            int ring = rings.get(n), ways = n < outer ? 16 : 32;
+            for (int i = 0; i < ways; i++) {
+                double ang = Math.PI * 2 * i / ways;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * ring), z = c.getZ() + (int) Math.round(Math.sin(ang) * ring);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
+                if (walk != null && walk.covers(x, z) && !walk.reaches(x, z, mine + 2)) continue;
+                if (n >= outer && onAStreet(v, x, z, mine)) continue;
                 net.minecraft.core.Direction back = Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))
                     ? (Math.cos(ang) > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST)
                     : (Math.sin(ang) > 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH);
                 boolean turned = back.getAxis() == net.minecraft.core.Direction.Axis.X;
                 int hx = turned ? half[1] : half[0], hz = turned ? half[0] : half[1];
-                BlockPos ground = KnightManors.level(level, x, z, hx, hz);
-                if (ground == null) continue;
+                int[] slope = sloping ? sloping(level, x, z, hx, hz) : null;
+                BlockPos ground = !sloping ? KnightManors.level(level, x, z, hx, hz) : slope == null ? null : new BlockPos(x, slope[0], z);
+                if (ground == null || sloping && slope[1] + 6 * ring >= least) continue;
                 boolean clear = true;
                 for (com.jrpetty.mcassistant.village.Ledger.Building b : built) {
                     if (Footways.skip(b.structure())) continue;
@@ -217,10 +240,84 @@ public final class AgeSites {
                 Villages.Village other = Villages.nearest(level, ground, Villages.VILLAGE_RANGE);
                 if (other != null && !other.id().equals(id)) continue;
                 if (VanillaVillages.meets(level, x - hx, z - hz, x + hx, z + hz, VanillaVillages.MARGIN)) continue;
-                return new Villages.Site(ground, back, 0);
+                if (!sloping) return new Villages.Site(ground, back, 0);
+                least = slope[1] + 6 * ring;
+                best = new Villages.Site(ground, back, 0);
             }
         }
-        return null;
+        return best;
+    }
+
+    /** The most earth moved for a building set on a slope, and the most its ground may rise across it. */
+    private static final int MOST_EARTH = 1200, MOST_RISE = 9;
+
+    /**
+     * [0.381.0] A slope that can be levelled for a footprint so many each way: the floor's height (the middle of its columns) and the
+     * blocks to cut and fill; null for ground that is wet, too steep, or has anything on it but earth, stone, plants and trees. A hill
+     * town had not a level place big enough for its hall inside its walk, and stood in the Stone Age with hands to spare.
+     */
+    @javax.annotation.Nullable
+    private static int[] sloping(ServerLevel level, int x, int z, int hx, int hz) {
+        int[] tops = new int[(2 * hx + 1) * (2 * hz + 1)];
+        int n = 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                if (!Arrived.here(level, (x + dx) >> 4, (z + dz) >> 4)) return null;
+                int h = com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x + dx, z + dz);
+                BlockPos top = new BlockPos(x + dx, h - 1, z + dz);
+                net.minecraft.world.level.block.state.BlockState s = level.getBlockState(top);
+                if (!s.getFluidState().isEmpty() || !Terraform.natural(s) && !s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
+                    || PlayerBlocks.placed(level, top)) return null;
+                lo = Math.min(lo, h);
+                hi = Math.max(hi, h);
+                if (hi - lo > MOST_RISE) return null;
+                tops[n++] = h;
+            }
+        }
+        java.util.Arrays.sort(tops);
+        int floor = tops[n / 2], work = 0;
+        for (int h : tops) work += Math.abs(h - floor);
+        return work > MOST_EARTH ? null : new int[]{ floor, work };
+    }
+
+    /** [0.381.0] Does a building this big here lie on the town's square or a street of its plan? */
+    private static boolean onAStreet(Villages.Village v, int x, int z, int half) {
+        for (int dx = -half; dx <= half; dx += 3) {
+            for (int dz = -half; dz <= half; dz += 3) if (Footways.street(v, x + dx, z + dz) || Footways.square(v, x + dx, z + dz)) return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ [0.381.0] ground nobody can walk to
+
+    /** Looks running, a while apart, that find a building's ground cut off from the town before it is given up. */
+    static final int CUT_OFF_LOOKS = 3;
+    private static final long CUT_OFF_EVERY = 2000L;
+    /** By town and building: when last looked, and how many looks running found it cut off. */
+    private static final Map<String, long[]> CUT_OFF = new ConcurrentHashMap<>();
+
+    /**
+     * [0.381.0] Is the ground set out for this age's building cut off from the town: loaded, inside its survey, and not to be walked
+     * to on look after look? Its crossing gone, the land cut since, or never to be walked to at all: another lot, then, begun or not.
+     */
+    static boolean cutOff(ServerLevel level, Villages.Village v, String project, Villages.Site site) {
+        if (site.radius() > 0 || !ASKED.contains(project) || !Villages.usesALot(project)) return false;
+        long now = level.getGameTime();
+        long[] c = CUT_OFF.computeIfAbsent(v.id() + "|" + project, k -> new long[]{ now - CUT_OFF_EVERY, 0 });
+        if (now >= c[0] && now - c[0] < CUT_OFF_EVERY) return false;
+        c[0] = now;
+        int x = site.anchor().getX(), z = site.anchor().getZ();
+        if (!Arrived.here(level, site.anchor())) return false;
+        Reach walk = Reach.again(level, v.id(), v.centre());
+        if (walk == null || !walk.covers(x, z)) return false;
+        int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(project);
+        if (walk.reaches(x, z, Math.max(half[0], half[1]) + 4)) { c[1] = 0; return false; }
+        if (++c[1] < CUT_OFF_LOOKS) return false;
+        CUT_OFF.remove(v.id() + "|" + project);
+        BARE.put(v.id() + "|" + project, EDGE_AFTER);                       // no lot of the plan either: the town's edge at once
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-BUILD] {}: the ground for the {} at {}, {} is cut off from the town: another lot for it",
+            Villages.name(v.id()), project, x, z);
+        return true;
     }
 
     /** Tests: a look with no lot of the plan for it (edge). */

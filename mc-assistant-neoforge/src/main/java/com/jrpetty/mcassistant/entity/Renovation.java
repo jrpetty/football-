@@ -228,7 +228,7 @@ public final class Renovation {
     static int unfitIn(ServerLevel level, Villages.Village v, Ledger.Building b, String drawing) {
         int n = 0;
         for (BuildGoal.Placement p : BuildGoal.plan(drawing, b.anchor(), b.facing(), 13)) {
-            if (p.part() != BuildGoal.Part.BLOCK || !level.isLoaded(p.pos())) continue;
+            if (p.part() != BuildGoal.Part.BLOCK || !Arrived.at(level, p.pos())) continue;
             if (Materials.unfit(v.id(), p.style(), level.getBlockState(p.pos()))) n++;
         }
         return n;
@@ -333,7 +333,7 @@ public final class Renovation {
         com.jrpetty.mcassistant.Guard.run("the renovation", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     turn(level, v);
                 }
             }
@@ -594,7 +594,7 @@ public final class Renovation {
                 for (int dz = z0; dz <= z1; dz++) {
                     for (int dy = 0; dy <= top; dy++) {
                         BlockPos q = b.anchor().offset(dx, dy, dz);
-                        if (!level.isLoaded(q)) continue;
+                        if (!Arrived.at(level, q)) continue;
                         inside.add(q.asLong());
                         BlockState s = level.getBlockState(q);
                         BuildGoal.Part part = partOf(s);
@@ -616,7 +616,7 @@ public final class Renovation {
             sorted.sort(Comparator.comparingInt((BuildGoal.Placement p) -> p.pos().getY()).thenComparingLong(p -> p.pos().asLong()));
             for (BuildGoal.Placement p : sorted) {
                 BlockState s = level.getBlockState(p.pos());
-                if (!level.isLoaded(p.pos())) continue;
+                if (!Arrived.at(level, p.pos())) continue;
                 if (p.part() == BuildGoal.Part.BLOCK) {
                     boolean open = s.isAir() || BuildGoal.soft(s) && s.getFluidState().isEmpty() || BuildGoal.isWildPlant(s);
                     if (halves.contains(p.pos().asLong()) && (s.getBlock() instanceof BedBlock || s.getBlock() instanceof DoorBlock)) continue;

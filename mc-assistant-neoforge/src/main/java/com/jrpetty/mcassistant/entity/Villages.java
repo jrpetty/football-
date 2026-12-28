@@ -1985,8 +1985,10 @@ public final class Villages {
     /** How many buildings a town may have going up at once: one; two in a thriving town of twelve or more;
      *  three in a thriving town of forty or more. Each crew raises a different building. */
     public static int crewsAllowed(UUID villageId) {
-        if (TownBudget.oneCrew(villageId)) return 1;                     // [econ-1d] a town short of money: one building at a time
         int folk = headcount(villageId);
+        // [econ-1d] a town short of money: one building at a time. [0.381.0] Two in a town of forty with folk in tents: its homes
+        // go up out of what it has cut and dug, and the hall its next age waits on is not kept behind them.
+        if (TownBudget.oneCrew(villageId)) return folk >= 40 && homesFirst(villageId) ? 2 : 1;
         if (folk < 12 || !buildsFast(villageId)) return 1;
         // [growth5] And a crew more for every thirty past forty, six at most: a town of a hundred and twenty growing by
         // a family a day kept three crews at its houses and fell further behind every week.
@@ -2298,6 +2300,30 @@ public final class Villages {
      *  the workshop, the watchtower and the market; the lighthouse and the chapel; the gateway. */
     private static final java.util.Set<String> AGE_BUILDINGS = java.util.Set.of(
         "fortify", "smeltery", "hall", "workshop", "watchtower", "market", "lighthouse", "chapel", "gateway");
+
+    /** [0.381.0] Is this one of the buildings the town's next age asks for, and not up yet? */
+    static boolean agesOwn(UUID villageId, @Nullable String project) {
+        return project != null && AGE_BUILDINGS.contains(project) && built(villageId, project) == 0;
+    }
+
+    /** [0.381.0] Is this hand leading one of them just now? */
+    static boolean raisingForTheAge(UUID villageId, UUID me, long now) {
+        Map<UUID, Crew> m = CREWS.get(villageId);
+        Crew c = m == null ? null : m.get(me);
+        return c != null && now - c.since < LEAD_TERM && agesOwn(villageId, c.project);
+    }
+
+    /** [0.381.0] Tests: this building stands. */
+    public static void upForTests(UUID villageId, String structure) {
+        BUILT.computeIfAbsent(villageId, k -> new ArrayList<>()).add(structure);
+    }
+
+    /** [0.381.0] Tests: this hand leads the crew on this building. */
+    public static boolean leadForTests(UUID villageId, UUID me, String project, long now) {
+        if (!isLead(villageId, me, now)) return false;
+        leadOn(villageId, me, project);
+        return raisingForTheAge(villageId, me, now);
+    }
 
     /**
      * In a town where as many have a bed as its next age asks for, the age's own buildings go up before the next house.
@@ -3144,7 +3170,7 @@ public final class Villages {
         int work = 0;
         for (int x = x0; x <= x1; x += 2) for (int z = z0; z <= z1; z += 2) {
             int t = TownPlain.targetAt(villageId, x, z);
-            if (t == Integer.MIN_VALUE || !level.hasChunk(x >> 4, z >> 4)) continue;
+            if (t == Integer.MIN_VALUE || !Arrived.here(level, x >> 4, z >> 4)) continue;
             work += Math.abs(com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x, z) - 1 - t);
         }
         return work;
@@ -3244,7 +3270,7 @@ public final class Villages {
         BlockPos store = Storehouses.doorFor(level, villageId);
         // [soak6] The town's storehouse is its stores wherever its plan put the shed: one sixty blocks out was passed over (the
         // store area is thirty), and the market's goods in it were nobody's to sell to the traders or to take for the works.
-        if (store != null && !out.contains(store) && level.isLoaded(store)) out.add(store);
+        if (store != null && !out.contains(store) && Arrived.at(level, store)) out.add(store);
         out.sort(java.util.Comparator.<BlockPos>comparingInt(p -> p.equals(store) ? -1 : house != null && p.distSqr(house) <= 36 ? 0 : 1)
             .thenComparingDouble(p -> p.distSqr(heart)));
         return out;
@@ -3617,6 +3643,10 @@ public final class Villages {
         }
         Map<String, Site> pending = SITES.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>());
         Site have = pending.get(project);
+        if (have != null && AgeSites.cutOff(level, v, project, have)) {               // [0.381.0] nobody can walk to it
+            giveUpSite(villageId, project, level.getGameTime());
+            have = null;
+        }
         if (have != null) return have;
         // [econ32c] An age's building begun before a restart: its ground again, not a new lot.
         Site kept = AgeSites.kept(villageId, project);
@@ -3882,7 +3912,7 @@ public final class Villages {
         if (board == null || f == null) return null;
         BlockPos c = board.relative(com.jrpetty.mcassistant.block.VillageBoardBlock.right(f), com.jrpetty.mcassistant.block.VillageBoardBlock.WIDE / 2)
             .relative(f, 4);
-        if (!level.hasChunk(c.getX() >> 4, c.getZ() >> 4)) return null;
+        if (!Arrived.here(level, c.getX() >> 4, c.getZ() >> 4)) return null;
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
         return new Site(new BlockPos(c.getX(), Math.min(y, board.getY()), c.getZ()), f.getOpposite(), 0);
     }
@@ -4000,18 +4030,24 @@ public final class Villages {
             LAST_PROJECT.put(villageId, gameTime - gapFor(villageId));
             return;
         }
+        giveUpSite(villageId, project, gameTime);
+        crewDone(villageId, project);
+        long gap = gapFor(villageId);
+        LAST_PROJECT.put(villageId, gameTime - gap + Math.min(600L, gap / 8));
+    }
+
+    /** The ground set out for this building given up, and never picked again: what was laid of it taken up again, the digging for it called off. */
+    private static void giveUpSite(UUID villageId, String project, long gameTime) {
         Map<String, Site> pending = SITES.get(villageId);
         Site gone = pending == null ? null : pending.remove(project);
         AgeSites.forget(villageId, project);                          // [econ32c] its ground given up
+        GroundCrew.callOff(villageId, project);                       // [0.381.0] (a plot nobody got to kept its lane's hand from every other)
         if (gone != null) {
             Restore.abandoned(villageId, new com.jrpetty.mcassistant.village.Ledger.Building(project, gone.anchor(), gone.facing()), gameTime);   // [integrity] what was laid of it comes down
             why(whyNot(villageId), TAKEN);
             BAD_LOTS.computeIfAbsent(villageId, k -> ConcurrentHashMap.newKeySet())
                 .add(BlockPos.asLong(gone.anchor().getX(), 0, gone.anchor().getZ()));
         }
-        crewDone(villageId, project);
-        long gap = gapFor(villageId);
-        LAST_PROJECT.put(villageId, gameTime - gap + Math.min(600L, gap / 8));
     }
 
     /** [econ51] Does this building go on a lot of the plan (another can be picked when one is given up)? */
@@ -4055,7 +4091,7 @@ public final class Villages {
     private static boolean lotLoaded(net.minecraft.server.level.ServerLevel level, int x, int z, int hx, int hz) {
         for (int dx : new int[]{ -hx, 0, hx }) {
             for (int dz : new int[]{ -hz, 0, hz }) {
-                if (!level.hasChunk((x + dx) >> 4, (z + dz) >> 4)) return false;
+                if (!Arrived.here(level, (x + dx) >> 4, (z + dz) >> 4)) return false;
             }
         }
         return true;
@@ -4063,7 +4099,7 @@ public final class Villages {
 
     /** The height of the ground at the heart, or MIN_VALUE if it is not loaded. */
     private static int heartGround(net.minecraft.server.level.ServerLevel level, BlockPos centre) {
-        if (!level.hasChunk(centre.getX() >> 4, centre.getZ() >> 4)) return Integer.MIN_VALUE;
+        if (!Arrived.here(level, centre.getX() >> 4, centre.getZ() >> 4)) return Integer.MIN_VALUE;
         return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             centre.getX(), centre.getZ());
     }
@@ -4095,7 +4131,7 @@ public final class Villages {
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int dx : new int[]{ -hx, 0, hx }) {
             for (int dz : new int[]{ -hz, 0, hz }) {
-                if (!level.hasChunk((x + dx) >> 4, (z + dz) >> 4)) return null;
+                if (!Arrived.here(level, (x + dx) >> 4, (z + dz) >> 4)) return null;
                 int h = com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x + dx, z + dz);
                 // The ground itself has to be dry and something a wall can stand on.
                 net.minecraft.world.level.block.state.BlockState top =

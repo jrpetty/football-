@@ -317,7 +317,7 @@ public final class LandPlots implements PlayerLife.Page {
         int[][] pts = { { (world[0] + world[2]) / 2, (world[1] + world[3]) / 2 }, { world[0] + 2, world[1] + 2 }, { world[2] - 2, world[1] + 2 },
             { world[0] + 2, world[3] - 2 }, { world[2] - 2, world[3] - 2 } };
         for (int[] p : pts) {
-            if (!level.isLoaded(new BlockPos(p[0], 64, p[1]))) continue;
+            if (!Arrived.at(level, new BlockPos(p[0], 64, p[1]))) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p[0], p[1]);
             net.minecraft.world.level.block.state.BlockState g = level.getBlockState(new BlockPos(p[0], y - 1, p[1]));
             if (!BuildPlots.natural(g) && !g.is(net.minecraft.tags.BlockTags.LEAVES) && !g.is(net.minecraft.tags.BlockTags.LOGS)) return true;
@@ -388,7 +388,7 @@ public final class LandPlots implements PlayerLife.Page {
             int[] b = t.box();
             if (x + FIELD >= b[0] - 2 && x - FIELD <= b[2] + 2 && z + FIELD >= b[1] - 2 && z - FIELD <= b[3] + 2) return "it's " + t.ownerName() + "'s";
         }
-        if (!level.isLoaded(new BlockPos(x, c.getY(), z))) return "that ground isn't loaded";
+        if (!Arrived.at(level, new BlockPos(x, c.getY(), z))) return "that ground isn't loaded";
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         if (!level.getBlockState(new BlockPos(x, y - 1, z)).getFluidState().isEmpty()) return "it's water";
         return "";
@@ -561,7 +561,7 @@ public final class LandPlots implements PlayerLife.Page {
             ListTag at = new ListTag();
             int[][] cs = { { b[0], b[1] }, { b[2], b[1] }, { b[0], b[3] }, { b[2], b[3] } };
             for (int[] k : cs) {
-                if (!level.isLoaded(new BlockPos(k[0], 64, k[1]))) continue;
+                if (!Arrived.at(level, new BlockPos(k[0], 64, k[1]))) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, k[0], k[1]);
                 BlockPos post = new BlockPos(k[0], y, k[1]);
                 if (!level.getBlockState(post).canBeReplaced() || !level.getBlockState(post.above()).canBeReplaced()) continue;
@@ -579,7 +579,7 @@ public final class LandPlots implements PlayerLife.Page {
         } else {
             for (Tag e : t.getList("posts", Tag.TAG_LONG)) {
                 BlockPos post = BlockPos.of(((net.minecraft.nbt.LongTag) e).getAsLong());
-                if (!level.isLoaded(post)) continue;
+                if (!Arrived.at(level, post)) continue;
                 // [organic3] Taken up into the stores they came out of.
                 Villages.Village v = Villages.nearest(level, post, Villages.VILLAGE_RANGE * 2);
                 net.minecraft.world.level.block.state.BlockState top = level.getBlockState(post.above());
@@ -804,7 +804,7 @@ public final class LandPlots implements PlayerLife.Page {
         }
         int w = box[2] - box[0] + 1, d = box[3] - box[1] + 1;
         BlockPos mid = heart.offset((box[0] + box[2]) / 2, 0, (box[1] + box[3]) / 2);
-        int y = level.isLoaded(mid) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mid.getX(), mid.getZ()) : heart.getY();
+        int y = Arrived.at(level, mid) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mid.getX(), mid.getZ()) : heart.getY();
         CompoundTag g = new CompoundTag();
         g.putIntArray("lot", new int[]{ heart.getX() + box[0], heart.getZ() + box[1], heart.getX() + box[2], heart.getZ() + box[3], y });
         g.putBoolean("ok", bad.isEmpty());

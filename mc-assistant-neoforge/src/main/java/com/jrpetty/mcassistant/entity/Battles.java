@@ -1957,7 +1957,7 @@ public final class Battles {
         for (Watch.Gate g : Watch.gates(level, v.id())) if (!g.doors().isEmpty() && g.doors().get(0).distSqr(c.gate) < 9) doors.addAll(g.doors());
         if (doors.isEmpty()) doors.add(c.gate);
         for (BlockPos p : doors) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
             if (st.isAir() || !(st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock
                 || st.is(net.minecraft.tags.BlockTags.PLANKS))) continue;

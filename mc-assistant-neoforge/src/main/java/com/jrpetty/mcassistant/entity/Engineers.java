@@ -359,7 +359,7 @@ public final class Engineers {
         com.jrpetty.mcassistant.Guard.run("redstone", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     tick(level, v);
                 }
             }
@@ -382,7 +382,7 @@ public final class Engineers {
             for (Machine m : works(id).machines) {
                 if (m.state != State.WORKING) continue;
                 BlockPos chest = outputChest(m);
-                if (chest != null && level.isLoaded(chest)) tally(level, v, m, null);
+                if (chest != null && Arrived.at(level, chest)) tally(level, v, m, null);
             }
         }
     }
@@ -717,7 +717,7 @@ public final class Engineers {
         while (m.placed < plan.size() && laid < most) {
             Machines.Placement p = plan.get(m.placed);
             BlockState here = level.getBlockState(p.pos());
-            if (!level.isLoaded(p.pos())) return Step.LAID;
+            if (!Arrived.at(level, p.pos())) return Step.LAID;
             if (here.getBlock() instanceof StorehouseBlock) { m.placed++; continue; }        // the sorter against the storehouse
             if (p.cell().key().air()) {
                 if (!here.isAir() && !keepOpen(here)) clear(level, v, p.pos(), here);
@@ -788,7 +788,7 @@ public final class Engineers {
     /** Is there water within reach of a site to fill a bucket at? */
     private static boolean water(ServerLevel level, Villages.Village v, BlockPos at) {
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-24, -4, -24), at.offset(24, 2, 24))) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             if (level.getFluidState(p).isSource() && level.getBlockState(p).is(Blocks.WATER)) return true;
         }
         return false;
@@ -897,7 +897,7 @@ public final class Engineers {
         List<Machines.Placement> plan = plan(level, v, m);
         int put = 0;
         for (Machines.Placement p : plan) {
-            if (!level.isLoaded(p.pos())) continue;
+            if (!Arrived.at(level, p.pos())) continue;
             BlockState here = level.getBlockState(p.pos());
             if (here.getBlock() instanceof StorehouseBlock) continue;
             if (p.cell().key().air()) {
@@ -1128,7 +1128,7 @@ public final class Engineers {
             char ch = c.key().ch();
             if (ch != 'K' && ch != 'X') continue;
             BlockPos p = Machines.at(m.origin, m.back, c);
-            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof Container) out.add(p.immutable());
+            if (Arrived.at(level, p) && level.getBlockEntity(p) instanceof Container) out.add(p.immutable());
         }
         return out;
     }
@@ -1189,7 +1189,7 @@ public final class Engineers {
             for (int i = 0; i < 16; i++) {
                 double a = i * Math.PI / 8;
                 int x = anchor.getX() + (int) Math.round(Math.cos(a) * r), z = anchor.getZ() + (int) Math.round(Math.sin(a) * r);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos origin = new BlockPos(x, y, z);
                 Direction away = Direction.getNearest(x - v.centre().getX(), 0, z - v.centre().getZ());
@@ -1215,7 +1215,7 @@ public final class Engineers {
         for (long col : cols) {
             int dx = (int) (col >> 32), dz = (int) col;
             BlockPos p = Machines.at(origin, back, dx, 0, dz);
-            if (!level.isLoaded(p)) return false;
+            if (!Arrived.at(level, p)) return false;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
             if (y != origin.getY()) return false;
             BlockState ground = level.getBlockState(p.below());
@@ -1269,7 +1269,7 @@ public final class Engineers {
             for (int dz = -reach; dz <= reach; dz++) {
                 if (!TownWork.lampSpot(dx, dz)) continue;
                 int x = c.getX() + dx, z = c.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 out.add(groundUnderPost(level, new BlockPos(x, y - 1, z)));
             }
@@ -1422,7 +1422,7 @@ public final class Engineers {
      */
     static void gateWatch(ServerLevel level, Villages.Village v) {
         BlockPos lever = lever(v.id());
-        if (lever == null || !level.isLoaded(lever)) return;
+        if (lever == null || !Arrived.at(level, lever)) return;
         BlockState st = level.getBlockState(lever);
         if (!st.is(Blocks.LEVER)) return;
         boolean shut = Watch.knows(v.id()) ? Watch.isShut(v.id()) : isNight(level);
@@ -1531,7 +1531,7 @@ public final class Engineers {
         BlockPos heart = v.centre();
         for (Machines.Cell c : d.cells()) {
             BlockPos p = Machines.at(origin, back, c);
-            if (!level.isLoaded(p)) return false;
+            if (!Arrived.at(level, p)) return false;
             BlockState s = level.getBlockState(p);
             if (s.getBlock() instanceof StorehouseBlock) continue;
             int rx = p.getX() - heart.getX(), rz = p.getZ() - heart.getZ();

@@ -719,7 +719,7 @@ public final class MineWay {
     private static void skipDone(ServerLevel level, BridgeKit.Plan p) {
         while (p.cursor < p.pieces.size()) {
             BridgeKit.Piece pc = p.pieces.get(p.cursor);
-            if (!level.isLoaded(pc.pos())) return;
+            if (!Arrived.at(level, pc.pos())) return;
             BlockState st = level.getBlockState(pc.pos());
             if (!BridgeKit.done(st, pc) && !BridgeKit.theirs(st)) return;
             p.cursor++;

@@ -690,7 +690,7 @@ public final class FireBrigade {
             a.next = now + ALARM_STROKE;
             a.left--;
             RUNG.merge(e.getKey(), 1, Integer::sum);
-            BlockState st = a.bell == null || !level.isLoaded(a.bell) ? null : level.getBlockState(a.bell);
+            BlockState st = a.bell == null || !Arrived.at(level, a.bell) ? null : level.getBlockState(a.bell);
             if (st != null && st.getBlock() instanceof net.minecraft.world.level.block.BellBlock bell) {
                 bell.attemptToRing(level, a.bell, st.getValue(net.minecraft.world.level.block.BellBlock.FACING));
             } else {

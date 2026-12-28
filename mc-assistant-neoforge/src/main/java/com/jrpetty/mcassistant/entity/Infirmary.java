@@ -83,7 +83,7 @@ public final class Infirmary {
     public static List<BlockPos> beds(ServerLevel level, Ledger.Building b) {
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos head : planned(b)) {
-            if (!level.isLoaded(head)) continue;
+            if (!Arrived.at(level, head)) continue;
             BlockPos h = Health.head(level, head);
             if (h != null && !out.contains(h)) out.add(h);
         }
@@ -97,7 +97,7 @@ public final class Infirmary {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
         for (Ledger.Building b : all(village)) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             for (BlockPos head : beds(level, b)) {
                 BlockState st = level.getBlockState(head);
                 boolean mine = head.equals(f.health().bed);

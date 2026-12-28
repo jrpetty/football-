@@ -35,7 +35,7 @@ public final class BuildPlots {
             for (int a = 0; a < 16 && out.size() < most; a++) {
                 double ang = Math.PI * 2 * (a + (r % 8 == 0 ? 0.5 : 0)) / 16.0;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * r), z = c.getZ() + (int) Math.round(Math.sin(ang) * r);
-                if (!level.isLoaded(new BlockPos(x, c.getY(), z))) continue;
+                if (!Arrived.at(level, new BlockPos(x, c.getY(), z))) continue;
                 BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 Direction facing = toward(at, c);
                 if (!whyNot(level, v, blueprint, at, facing).isEmpty()) continue;
@@ -86,7 +86,7 @@ public final class BuildPlots {
         for (int x = box[0] - 1; x <= box[1] + 1; x++) {
             for (int z = box[2] - 1; z <= box[3] + 1; z++) {
                 BlockPos col = new BlockPos(x, at.getY(), z);
-                if (!level.isLoaded(col)) return "the ground there isn't loaded";
+                if (!Arrived.at(level, col)) return "the ground there isn't loaded";
                 if (Footways.street(v, x, z)) return "it would stand on a street";
                 if (MineGround.reserved(v.id(), x, z)) return "it would stand on the mine's ground";
                 if (TownBlocks.buildingAt(level, v, col) != null) return "a building of the town's stands there";

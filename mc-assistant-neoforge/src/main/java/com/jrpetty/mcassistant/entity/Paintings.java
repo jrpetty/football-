@@ -304,7 +304,7 @@ public final class Paintings {
         UUID id = v.id();
         if (!free && Crafts.stock(level, v, s -> s.is(Items.PAINTING)) <= 0) return false;
         for (Ledger.Building b : rooms(id)) {
-            int up = level.isLoaded(b.anchor()) ? hanging(level, id, b) : EACH;
+            int up = Arrived.at(level, b.anchor()) ? hanging(level, id, b) : EACH;
             if (up >= EACH) continue;
             Decor.Room room = Decor.room(id, b);
             Set<BlockPos> taken = Decor.reserved(level, id, b);

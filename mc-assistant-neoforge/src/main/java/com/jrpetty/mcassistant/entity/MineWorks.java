@@ -194,7 +194,7 @@ public final class MineWorks {
             }
         }
         BlockPos site = TownMine.siteOf(village);
-        if (site == null || !level.hasChunk(site.getX() >> 4, site.getZ() >> 4)) return null;
+        if (site == null || !Arrived.here(level, site.getX() >> 4, site.getZ() >> 4)) return null;
         w = new Works(village);
         w.sx = site.getX();
         w.sz = site.getZ();
@@ -234,7 +234,7 @@ public final class MineWorks {
     static int rampAt(ServerLevel level, int sx, int sz, int top) {
         for (int j = 0; j <= RAMP; j++) {
             int x = sx - 4 - j;
-            if (!level.hasChunk(x >> 4, (sz - 2) >> 4) || !level.hasChunk(x >> 4, (sz - 3) >> 4)) return 0;
+            if (!Arrived.here(level, x >> 4, (sz - 2) >> 4) || !Arrived.here(level, x >> 4, (sz - 3) >> 4)) return 0;
             if (Math.max(groundAt(level, x, sz - 2), groundAt(level, x, sz - 3)) <= top + j) return j;
         }
         return RAMP + 1;
@@ -247,7 +247,7 @@ public final class MineWorks {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
                 int x = sx + dx * r, z = sz + dz * r;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (!level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) n++;
             }
@@ -578,7 +578,7 @@ public final class MineWorks {
         for (int dx = 2; dx <= 3; dx++) for (int dz = 2; dz <= 3; dz++)
             top = Math.min(top, groundAt(level, sx - dx, sz - dz));
         // [0.380.0] Nor over the ground at the way in, where that is a few blocks lower (the first landing is cut into the slope).
-        if (level.hasChunk((sx - 4) >> 4, (sz - 2) >> 4) && level.hasChunk((sx - 4) >> 4, (sz - 3) >> 4)) {
+        if (Arrived.here(level, (sx - 4) >> 4, (sz - 2) >> 4) && Arrived.here(level, (sx - 4) >> 4, (sz - 3) >> 4)) {
             int way = Math.min(groundAt(level, sx - 4, sz - 2), groundAt(level, sx - 4, sz - 3));
             if (way < top) top = Math.max(way, top - 4);
         }
@@ -663,7 +663,7 @@ public final class MineWorks {
         for (int dx = -SKIN; dx <= SKIN; dx++) {
             for (int dz = -SKIN; dz <= SKIN; dz++) {
                 int x = cell.getX() + dx, z = cell.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 if (level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) <= roof) return true;
             }
         }
@@ -1882,7 +1882,7 @@ public final class MineWorks {
     /** The plot every miner of the works holds: the pithead, at ground level (TownMine.faceFor). */
     @Nullable
     public static BlockPos pithead(ServerLevel level, UUID village, BlockPos site) {
-        if (!level.hasChunk(site.getX() >> 4, site.getZ() >> 4)) return null;
+        if (!Arrived.here(level, site.getX() >> 4, site.getZ() >> 4)) return null;
         // [econ32d] The pithead's floor, not the top of the headframe over it (MineRoof.floor): the heightmap's top over the
         // shaft was the headframe's beams, and the miners' plot, and the miners, stood up there.
         BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, site);

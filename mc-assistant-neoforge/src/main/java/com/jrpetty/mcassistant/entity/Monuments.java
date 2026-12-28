@@ -532,7 +532,7 @@ public final class Monuments {
                 g.putString("statue", s == null ? "" : s[2]);
                 g.putString("plaque", s == null ? "" : s[4]);
                 int water = 0;
-                for (BlockPos p : pond(b)) if (level.isLoaded(p) && !level.getFluidState(p).isEmpty()) water++;
+                for (BlockPos p : pond(b)) if (Arrived.at(level, p) && !level.getFluidState(p).isEmpty()) water++;
                 g.putInt("water", water);
             } else {
                 g.putString("status", Park.status(level, v));

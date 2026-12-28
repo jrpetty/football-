@@ -331,7 +331,7 @@ public final class Spying {
                 double ang = base + Math.toRadians(deg);
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * (r + out)), z = c.getZ() + (int) Math.round(Math.sin(ang) * (r + out));
                 if (fallback == null) fallback = new BlockPos(x, c.getY(), z);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos p = Scouts.surface(level, new BlockPos(x, c.getY(), z));
                 if (wet(level, p)) continue;
                 int score = 2 * p.getY() - Math.abs(deg) / 10 - out / 4 - (level.canSeeSky(p.above()) ? 0 : 6);
@@ -349,7 +349,7 @@ public final class Spying {
         if (!level.getFluidState(p).isEmpty() || !level.getFluidState(p.below()).isEmpty()) return true;
         for (int dx = -3; dx <= 3; dx += 3) {
             for (int dz = -3; dz <= 3; dz += 3) {
-                if (dx == 0 && dz == 0 || !level.hasChunk((p.getX() + dx) >> 4, (p.getZ() + dz) >> 4)) continue;
+                if (dx == 0 && dz == 0 || !Arrived.here(level, (p.getX() + dx) >> 4, (p.getZ() + dz) >> 4)) continue;
                 BlockPos q = Scouts.surface(level, p.offset(dx, 0, dz));
                 if (!level.getFluidState(q.below()).isEmpty()) return true;
             }

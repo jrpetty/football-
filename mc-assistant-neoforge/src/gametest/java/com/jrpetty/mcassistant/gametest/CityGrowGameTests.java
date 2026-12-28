@@ -346,6 +346,7 @@ public class CityGrowGameTests {
     public static void cg05_farms_move_out(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
+        level.setDayTime(1500);                                          // (a farmer looks for ground by day)
         int x = 5880000;
         int reach = TownPlan.reach(6) + 40;
         Kit.hold(level, x, Z, reach);

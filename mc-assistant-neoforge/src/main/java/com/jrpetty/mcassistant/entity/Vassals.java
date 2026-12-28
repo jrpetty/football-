@@ -122,7 +122,7 @@ public final class Vassals {
         Villages.tell(overlord, day, vn + " became our vassal, " + how);
         for (Villages.Village o : Villages.every()) if (!o.id().equals(overlord) && !o.id().equals(vassal)) Ledger.relate(o.id(), overlord, -1);
         Villages.Village v = Villages.get(vassal);
-        if (v != null && level.isLoaded(v.centre())) showLordship(level, v);
+        if (v != null && Arrived.at(level, v.centre())) showLordship(level, v);
         return vn + " to be " + on + "'s vassal";
     }
 
@@ -135,7 +135,7 @@ public final class Vassals {
         Villages.Village v = Villages.get(vassal), o = Villages.get(b.overlord());
         for (String e : WarBooks.list(vassal, "vassal.banners")) {
             BlockPos p = BlockPos.of(WarBooks.num(e, 0));
-            if (level.isLoaded(p) && level.getBlockState(p).getBlock() instanceof BannerBlock) {
+            if (Arrived.at(level, p) && level.getBlockState(p).getBlock() instanceof BannerBlock) {
                 ItemStack cloth = level.getBlockEntity(p) instanceof BannerBlockEntity be ? be.getItem() : ItemStack.EMPTY;
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
                 if (o != null && !cloth.isEmpty()) TownWork.give(level, o, cloth);
@@ -145,7 +145,7 @@ public final class Vassals {
         String post = Ledger.note(vassal, "vassal.post");
         if (post != null && !post.isEmpty()) {
             BlockPos p = BlockPos.of(WarBooks.num(post, 0));
-            for (BlockPos q : new BlockPos[]{ p.above(2), p.above(), p }) if (level.isLoaded(q)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+            for (BlockPos q : new BlockPos[]{ p.above(2), p.above(), p }) if (Arrived.at(level, q)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
             Ledger.forget(vassal, "vassal.post");
         }
         String vn = Villages.name(vassal), on = Villages.name(b.overlord());
@@ -175,7 +175,7 @@ public final class Vassals {
         if (rebel(level, v, lord, day)) return;
         if ((day - b.since()) % WEEK == 0 && day > b.since()) tribute(level, v, lord, day);
         levies(level, v, lord, day);
-        if (level.isLoaded(v.centre())) showLordship(level, v);
+        if (Arrived.at(level, v.centre())) showLordship(level, v);
     }
 
     /** The overlord's cost of its vassals: a coin a day each for the reeve and the post. */

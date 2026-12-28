@@ -375,7 +375,7 @@ public final class Ferries {
         for (int i = 0; i < line.size(); i++) {
             int x = line.get(i)[0], z = line.get(i)[1];
             if (Math.max(Math.abs(x - heart.getX()), Math.abs(z - heart.getZ())) <= reach) { run = 0; continue; }
-            if (!level.hasChunk(x >> 4, z >> 4)) return null;
+            if (!Arrived.here(level, x >> 4, z >> 4)) return null;
             Roads.Ground g = Roads.ground(level, x, z);
             if (g != null && g.water() && !Villages.onFarmland(v.id(), heart, new BlockPos(x, 0, z), 0)) {
                 if (run == 0) first = i;
@@ -401,7 +401,7 @@ public final class Ferries {
         for (Direction d : new Direction[]{ side, side.getOpposite() }) {
             for (int k = 1; k <= 32; k++) {
                 BlockPos p = mid.relative(d, k);
-                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) break;
+                if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) break;
                 Roads.Ground g = Roads.ground(level, p.getX(), p.getZ());
                 if (g == null || !g.water()) break;
                 n++;
@@ -444,7 +444,7 @@ public final class Ferries {
     /** The water through this spot along this way: banks either side, all of it one level. Null if it will not do. */
     @Nullable
     static Crossing measure(ServerLevel level, int x, int z, Direction way) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return null;
         Roads.Ground g = Roads.ground(level, x, z);
         if (g == null || !g.water()) return null;
         int surface = g.y();
@@ -452,7 +452,7 @@ public final class Ferries {
         BlockPos a = null, b = null;
         for (int k = 1; k <= MOST_WIDE + 1; k++) {
             int qx = x - way.getStepX() * k, qz = z - way.getStepZ() * k;
-            if (!level.hasChunk(qx >> 4, qz >> 4)) return null;
+            if (!Arrived.here(level, qx >> 4, qz >> 4)) return null;
             Roads.Ground q = Roads.ground(level, qx, qz);
             if (q == null) return null;
             if (q.water()) {
@@ -466,7 +466,7 @@ public final class Ferries {
         }
         for (int k = 1; k <= MOST_WIDE + 1; k++) {
             int qx = x + way.getStepX() * k, qz = z + way.getStepZ() * k;
-            if (!level.hasChunk(qx >> 4, qz >> 4)) return null;
+            if (!Arrived.here(level, qx >> 4, qz >> 4)) return null;
             Roads.Ground q = Roads.ground(level, qx, qz);
             if (q == null) return null;
             if (q.water()) {
@@ -503,7 +503,7 @@ public final class Ferries {
             save(id, c);
         }
         for (int end = 0; end <= 1; end++) {
-            if (!level.isLoaded(c.root(end))) continue;
+            if (!Arrived.at(level, c.root(end))) continue;
             boolean done = landing(level, v, c, end, free);
             int bit = end == 0 ? 1 : 2;
             if (done && (c.landings & bit) == 0) {
@@ -534,7 +534,7 @@ public final class Ferries {
 
     /** [fix78] Can the jetty be walked onto from its bank (or nothing be done about it)? Its ground asleep: not looked at. */
     private static boolean stepped(ServerLevel level, Crossing c, int end) {
-        if (!level.isLoaded(c.root(end))) return true;
+        if (!Arrived.at(level, c.root(end))) return true;
         List<LandSteps.Piece> steps = steps(level, c, end);
         return steps == null || steps.isEmpty();
     }
@@ -629,10 +629,10 @@ public final class Ferries {
         if (have != null) return true;
         if (c.boat != null) {
             BlockPos last = c.boatSpot(c.boatAt);
-            if (!level.isLoaded(last)) return false;                     // its water not loaded: it may be there yet
+            if (!Arrived.at(level, last)) return false;                     // its water not loaded: it may be there yet
         }
         BlockPos spot = c.boatSpot(0);
-        if (!level.isLoaded(spot)) return false;
+        if (!Arrived.at(level, spot)) return false;
         if (!free && !Crafts.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.BOATS) && !s.is(net.minecraft.tags.ItemTags.CHEST_BOATS), 1)
                 && !Crafts.usePlanks(level, v, 5)) return false;
         Boat boat = EntityType.BOAT.create(level);
@@ -1277,7 +1277,7 @@ public final class Ferries {
     private static boolean roofed(ServerLevel level, Crossing c) {
         for (int end = 0; end <= 1; end++) {
             BlockPos s = c.stand(end);
-            if (!level.isLoaded(s)) continue;
+            if (!Arrived.at(level, s)) continue;
             for (int k = 1; k <= 3; k++) {
                 BlockPos q = s.above(k);
                 BlockState st = level.getBlockState(q);

@@ -100,13 +100,13 @@ public final class SportVenues {
      * hole too many while nothing of it was down.
      */
     public static boolean layingOut(ServerLevel level, UUID village, Ledger.Building b) {
-        if (!level.isLoaded(b.anchor())) return false;
+        if (!Arrived.at(level, b.anchor())) return false;
         String s = b.structure();
         if (s.equals(FullPitch.STRUCTURE)) return !FullPitch.ready(level, b);
         if (s.equals(COURT)) return !Basketball.ready(level, b);
         if (s.equals(Golf.HOLE)) {
             Golf.Course c = Golf.course(village);
-            if (c != null) for (Golf.Hole h : c.holes) if (h.tee.equals(b.anchor())) return level.isLoaded(h.cup) && !Golf.ready(level, h);
+            if (c != null) for (Golf.Hole h : c.holes) if (h.tee.equals(b.anchor())) return Arrived.at(level, h.cup) && !Golf.ready(level, h);
         }
         return false;
     }

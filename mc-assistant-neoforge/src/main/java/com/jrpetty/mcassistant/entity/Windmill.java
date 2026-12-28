@@ -161,7 +161,7 @@ public final class Windmill {
     /** The mill's chests, as they stand. */
     static List<Container> chests(ServerLevel level, Ledger.Building b) {
         List<Container> out = new ArrayList<>();
-        if (!level.isLoaded(b.anchor())) return out;
+        if (!Arrived.at(level, b.anchor())) return out;
         for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
             if (p.part() != BuildGoal.Part.CHEST) continue;
             if (level.getBlockState(p.pos()).getBlock() instanceof ChestBlock && level.getBlockEntity(p.pos()) instanceof Container c) out.add(c);
@@ -349,7 +349,7 @@ public final class Windmill {
     @Nullable
     static String boardPart(ServerLevel level, UUID village) {
         Ledger.Building b = mill(village);
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         int hung = 0;
         for (BlockPos p : cloth(b)) if (level.getBlockState(p).is(BlockTags.WOOL)) hung++;
         VillageFolkEntity miller = miller(village);                      // [roles-c] its miller by name

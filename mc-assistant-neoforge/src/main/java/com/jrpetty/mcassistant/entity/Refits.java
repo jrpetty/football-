@@ -89,7 +89,7 @@ public final class Refits {
         if (k == null) return out;
         int[] b = box(t);
         for (BlockPos p : BlockPos.betweenClosed(b[0], b[1], b[2], b[3], b[4], b[5])) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState st = level.getBlockState(p);
             for (Block want : k.keySet()) {
                 boolean same = st.is(want) || want instanceof BedBlock && st.getBlock() instanceof BedBlock || want == Blocks.OAK_STAIRS
@@ -143,7 +143,7 @@ public final class Refits {
     }
 
     static boolean free(ServerLevel level, BlockPos p) {
-        return level.isLoaded(p) && level.getBlockState(p).isAir() && level.getBlockState(p.above()).isAir()
+        return Arrived.at(level, p) && level.getBlockState(p).isAir() && level.getBlockState(p.above()).isAir()
             && level.getBlockState(p.below()).isSolidRender(level, p.below());
     }
 

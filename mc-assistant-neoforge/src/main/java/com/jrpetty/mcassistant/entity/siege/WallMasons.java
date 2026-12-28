@@ -85,7 +85,7 @@ public final class WallMasons {
     /** The town's mason a step at the wall (or sent for). */
     static void work(ServerLevel level, UUID town) {
         BlockPos heart = SiegeTown.heart(town);
-        if (heart == null || !level.isLoaded(heart) || SiegeTown.dimOf(town) != level.dimension()) return;
+        if (heart == null || !com.jrpetty.mcassistant.entity.Arrived.at(level, heart) || SiegeTown.dimOf(town) != level.dimension()) return;
         if (!Wars.enemies(town).isEmpty() || com.jrpetty.mcassistant.entity.SiegeWorks.besieged(town)) {
             STATUS.put(town, "at war: the wall waits for the peace");
             return;

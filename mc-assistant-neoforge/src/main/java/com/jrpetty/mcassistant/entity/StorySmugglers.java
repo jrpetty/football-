@@ -130,7 +130,7 @@ final class StorySmugglers implements QuestStories.Story {
         // The camp: in a cave the cave team found, else a hollow under the ground round about.
         BlockPos camp = QuestStories.pos(given, "camp");
         if (camp == null) camp = camp(level, v);
-        if (camp == null || !level.isLoaded(camp)) {
+        if (camp == null || !Arrived.at(level, camp)) {
             QuestStories.why(id, "no cave near enough for a camp");
             return null;
         }
@@ -244,7 +244,7 @@ final class StorySmugglers implements QuestStories.Story {
         for (CaveDwellers.Find x : CaveDwellers.report(v.id())) {
             if (x.kind() != CaveDwellers.Kind.CAVE && x.kind() != CaveDwellers.Kind.MINESHAFT && x.kind() != CaveDwellers.Kind.RAVINE) continue;
             int d = QuestMaker.distance(v.centre(), x.at());
-            if (d < 45 || d > 150 || !level.isLoaded(x.at())) continue;
+            if (d < 45 || d > 150 || !Arrived.at(level, x.at())) continue;
             for (BlockPos p : BlockPos.betweenClosed(x.at().offset(-3, -2, -3), x.at().offset(3, 2, 3))) {
                 if (standable(level, p)) return p.immutable();
             }
@@ -253,7 +253,7 @@ final class StorySmugglers implements QuestStories.Story {
             double a = level.getRandom().nextDouble() * Math.PI * 2;
             int r = 55 + level.getRandom().nextInt(50);
             int x = v.centre().getX() + (int) Math.round(Math.cos(a) * r), z = v.centre().getZ() + (int) Math.round(Math.sin(a) * r);
-            if (!level.isLoaded(new BlockPos(x, 64, z))) continue;
+            if (!Arrived.at(level, new BlockPos(x, 64, z))) continue;
             int top = QuestStories.surface(level, x, z).getY();
             for (int y = top - 8; y > Math.max(level.getMinBuildHeight() + 6, top - 48); y--) {
                 BlockPos p = new BlockPos(x, y, z);

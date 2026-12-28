@@ -62,7 +62,7 @@ public final class LifeTick {
         if (server.getTickCount() % 20 != 7) return;
         ServerLevel level = server.overworld();
         for (Villages.Village v : Villages.every()) {
-            if (!level.isLoaded(v.centre())) continue;
+            if (!Arrived.at(level, v.centre())) continue;
             round(level, v);
         }
     }

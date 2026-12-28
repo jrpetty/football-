@@ -52,7 +52,7 @@ public final class Graves {
         if (v == null) return 0;                                         // nobody's stores to make them of
         int put = 0, i = 0;
         for (Ledger.Building b : Ledger.buildings(village)) {
-            if (!b.structure().equals("graveyard") || !level.isLoaded(b.anchor())) {
+            if (!b.structure().equals("graveyard") || !Arrived.at(level, b.anchor())) {
                 if (b.structure().equals("graveyard")) i += PLOTS.length;
                 continue;
             }
@@ -146,7 +146,7 @@ public final class Graves {
         UUID village = v.id();
         Ledger.Building chapel = null;
         for (Ledger.Building b : Ledger.buildings(village)) if (b.structure().equals("chapel")) { chapel = b; break; }
-        if (chapel == null || !level.isLoaded(chapel.anchor())) return;
+        if (chapel == null || !Arrived.at(level, chapel.anchor())) return;
         int k = 0;
         for (Board spot : boards(chapel)) {
             if (k >= dead.size()) break;

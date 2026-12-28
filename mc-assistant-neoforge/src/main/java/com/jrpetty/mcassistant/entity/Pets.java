@@ -691,7 +691,7 @@ public final class Pets {
     static List<Homes.Home> wanting(ServerLevel level, UUID village) {
         List<Homes.Home> out = new ArrayList<>();
         for (Homes.Home h : List.copyOf(Homes.homes(village).values())) {
-            if (!level.isLoaded(h.anchor) || !wants(level, village, h)) continue;
+            if (!Arrived.at(level, h.anchor) || !wants(level, village, h)) continue;
             out.add(h);
         }
         out.sort((x, y) -> Integer.compare(children(village, y).size(), children(village, x).size()));
@@ -767,7 +767,7 @@ public final class Pets {
         if (s == null || s.isEmpty()) return null;
         try {
             BlockPos p = BlockPos.of(Long.parseLong(s));
-            if (!level.isLoaded(p) || is.test(level.getBlockState(p))) return p;
+            if (!Arrived.at(level, p) || is.test(level.getBlockState(p))) return p;
         } catch (NumberFormatException ignored) { }
         Ledger.forget(village, key);
         return null;
@@ -805,9 +805,9 @@ public final class Pets {
         if (seen != null && now - (Long) seen[0] < 200L && now >= (Long) seen[0]) return (BlockPos) seen[1];
         BlockPos found = null;
         Ledger.Building b = Homes.building(village, h.anchor);
-        if (b != null && level.isLoaded(h.anchor)) {
+        if (b != null && Arrived.at(level, h.anchor)) {
             for (BlockPos c : Decor.room(village, b).floor()) {
-                if (level.isLoaded(c) && is.test(level.getBlockState(c))) { found = c.immutable(); break; }
+                if (Arrived.at(level, c) && is.test(level.getBlockState(c))) { found = c.immutable(); break; }
             }
         }
         LOOKED.put(key, new Object[]{ now, found });
@@ -848,7 +848,7 @@ public final class Pets {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     for (int dy = -1; dy <= 1; dy++) {
                         BlockPos c = hearth.offset(dx, dy, dz);
-                        if (!level.isLoaded(c) || !level.getBlockState(c).isAir() || !level.getBlockState(c.above()).isAir()) continue;
+                        if (!Arrived.at(level, c) || !level.getBlockState(c).isAir() || !level.getBlockState(c.above()).isAir()) continue;
                         if (!level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP)) continue;
                         if (Homes.homeAt(village, c) != h && !Flats.isFlat(h)) continue;
                         if (Decor.cutsTheWay(level, c)) continue;
@@ -1685,7 +1685,7 @@ public final class Pets {
             if (!sills.isEmpty()) {
                 Map.Entry<BlockPos, BlockPos> e = sills.get(Math.floorMod(cat.getUUID().hashCode() + (int) (now / 2400L), sills.size()));
                 BlockPos w = e.getKey(), sill = e.getValue();
-                if (level.isLoaded(sill) && !level.getBlockState(w).isAir()) {
+                if (Arrived.at(level, sill) && !level.getBlockState(w).isAir()) {
                     BlockPos seat = null;
                     if (level.getBlockState(sill).isAir() && level.getBlockState(sill.below()).isFaceSturdy(level, sill.below(), Direction.UP)) seat = sill;
                     else if (level.getBlockState(sill.below()).isAir() && level.getBlockState(sill.below(2)).isFaceSturdy(level, sill.below(2), Direction.UP)) seat = sill.below();
@@ -1719,7 +1719,7 @@ public final class Pets {
         order.addAll(grown(village, h));
         for (VillageFolkEntity m : order) {
             BlockPos head = m.bedPos();
-            if (head == null || !level.isLoaded(head)) continue;
+            if (head == null || !Arrived.at(level, head)) continue;
             BlockState st = level.getBlockState(head);
             if (!(st.getBlock() instanceof BedBlock)) continue;
             Direction facing = st.getValue(BedBlock.FACING);
@@ -1755,7 +1755,7 @@ public final class Pets {
         List<BlockPos> floor = Decor.room(village, b).floor();
         BlockPos best = null;
         for (BlockPos c : floor) {
-            if (!level.isLoaded(c)) continue;
+            if (!Arrived.at(level, c)) continue;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
             BlockPos at = new BlockPos(c.getX(), top, c.getZ());
             if (top <= c.getY() + 2) continue;                         // open to the sky over the room: no roof here
@@ -1977,7 +1977,7 @@ public final class Pets {
             double ang = r.nextDouble() * Math.PI * 2.0;
             int dist = reach + LOST_FROM + r.nextInt(LOST_TO - LOST_FROM + 1);
             int x = v.centre().getX() + (int) Math.round(Math.cos(ang) * dist), z = v.centre().getZ() + (int) Math.round(Math.sin(ang) * dist);
-            if (!level.isLoaded(new BlockPos(x, 64, z))) continue;
+            if (!Arrived.at(level, new BlockPos(x, 64, z))) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos g = new BlockPos(x, y, z);
             if (!level.getBlockState(g.below()).getFluidState().isEmpty() || !level.getBlockState(g.below()).isFaceSturdy(level, g.below(), Direction.UP)) continue;
@@ -2105,7 +2105,7 @@ public final class Pets {
         UUID id = v.id();
         demandOnce();
         for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
-            if (h.members.isEmpty() || !level.isLoaded(h.anchor)) continue;
+            if (h.members.isEmpty() || !Arrived.at(level, h.anchor)) continue;
             Families.Pet p = Families.pet(id, h.anchor.asLong());
             if (p == null) {
                 graveDue(level, v, h, day, t);
@@ -2529,7 +2529,7 @@ public final class Pets {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     int x = a.getX() + dx, z = a.getZ() + dz;
-                    if (!level.isLoaded(new BlockPos(x, a.getY(), z))) continue;
+                    if (!Arrived.at(level, new BlockPos(x, a.getY(), z))) continue;
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                     BlockPos at = new BlockPos(x, y, z);
                     if (Math.abs(y - a.getY()) > 4) continue;
@@ -2673,7 +2673,7 @@ public final class Pets {
             if (to == null && day - o.since() >= YOUNG_WANTED) {
                 for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
                     if (h.anchor.asLong() == o.home() || h.members.isEmpty() || Families.pet(id, h.anchor.asLong()) != null || grown(id, h).isEmpty()) continue;
-                    if (!level.isLoaded(h.anchor)) continue;
+                    if (!Arrived.at(level, h.anchor)) continue;
                     to = h;
                     break;
                 }
@@ -2821,7 +2821,7 @@ public final class Pets {
             double ang = r.nextDouble() * Math.PI * 2.0;
             int dist = Math.min(40, reach) - r.nextInt(8);
             int x = v.centre().getX() + (int) Math.round(Math.cos(ang) * dist), z = v.centre().getZ() + (int) Math.round(Math.sin(ang) * dist);
-            if (!level.isLoaded(new BlockPos(x, 64, z))) continue;
+            if (!Arrived.at(level, new BlockPos(x, 64, z))) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos g = new BlockPos(x, y, z);
             if (!level.getBlockState(g.below()).getFluidState().isEmpty() || Homes.homeAt(id, g) != null) continue;
@@ -2943,7 +2943,7 @@ public final class Pets {
         Map<Item, Integer> out = new LinkedHashMap<>();
         for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
             Families.Pet p = Families.pet(id, h.anchor.asLong());
-            if (p == null || !level.isLoaded(h.anchor)) continue;
+            if (p == null || !Arrived.at(level, h.anchor)) continue;
             boolean cat = "cat".equals(p.kind());
             if (bowlOf(level, id, h) == null) out.merge(McAssistantMod.PET_BOWL_ITEM.get(), 1, Integer::sum);
             if (bedOf(level, id, h, cat) == null) out.merge(cat ? McAssistantMod.CAT_BED_ITEM.get() : McAssistantMod.DOG_BED_ITEM.get(), 1, Integer::sum);
@@ -3386,7 +3386,7 @@ public final class Pets {
             if (cat) cats++;
             else dogs++;
             Care c = care(village, p.id());
-            boolean bowl = level.isLoaded(h.anchor) && bowlOf(level, village, h) != null, bed = level.isLoaded(h.anchor) && bedOf(level, village, h, cat) != null;
+            boolean bowl = Arrived.at(level, h.anchor) && bowlOf(level, village, h) != null, bed = Arrived.at(level, h.anchor) && bedOf(level, village, h, cat) != null;
             if (bowl) bowls++;
             if (bed) beds++;
             if (!c.collar.isEmpty()) collars++;
@@ -3674,7 +3674,7 @@ public final class Pets {
         long day = level.getDayTime() / 24000L;
         Homes.Home dogHome = null, catHome = null;
         for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
-            if (h.members.isEmpty() || !level.isLoaded(h.anchor) || grown(id, h).isEmpty()) continue;
+            if (h.members.isEmpty() || !Arrived.at(level, h.anchor) || grown(id, h).isEmpty()) continue;
             Families.Pet p = Families.pet(id, h.anchor.asLong());
             boolean kids = !children(id, h).isEmpty();
             if (dogHome == null && kids && (p == null || !"cat".equals(p.kind()))) dogHome = h;

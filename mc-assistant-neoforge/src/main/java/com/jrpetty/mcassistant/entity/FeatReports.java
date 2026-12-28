@@ -61,7 +61,7 @@ public final class FeatReports {
                 else {
                     int[] o = WallPlan.offset(side, s.of(side) + 1, 12);
                     int x = v.centre().getX() + o[0], z = v.centre().getZ() + o[1];
-                    at = new BlockPos(x, level.hasChunk(x >> 4, z >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : v.centre().getY(), z);
+                    at = new BlockPos(x, Arrived.here(level, x >> 4, z >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : v.centre().getY(), z);
                 }
                 sd.putIntArray("at", new int[]{ at.getX(), at.getY(), at.getZ() });
                 sd.putInt("line", s.of(side));

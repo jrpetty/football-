@@ -532,7 +532,7 @@ public final class SearchParties {
     }
 
     private static BlockPos surface(ServerLevel level, BlockPos p) {
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return p;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return p;
         return new BlockPos(p.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()), p.getZ());
     }
 

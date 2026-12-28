@@ -206,7 +206,7 @@ public final class Harbours {
             for (int o : offs) {
                 for (int r = 6; r <= reach; r++) {
                     int x = c.getX() + d.getStepX() * r + side.getStepX() * o, z = c.getZ() + d.getStepZ() * r + side.getStepZ() * o;
-                    if (!level.hasChunk(x >> 4, z >> 4)) {
+                    if (!Arrived.here(level, x >> 4, z >> 4)) {
                         unloaded++;
                         break;
                     }
@@ -261,7 +261,7 @@ public final class Harbours {
         s.out = d;
         s.surface = surface;
         BlockPos bankAt = s.at(-1, 0, 0);
-        if (!level.hasChunk(bankAt.getX() >> 4, bankAt.getZ() >> 4)) return null;
+        if (!Arrived.here(level, bankAt.getX() >> 4, bankAt.getZ() >> 4)) return null;
         Roads.Ground bank = Roads.ground(level, bankAt.getX(), bankAt.getZ());
         if (bank == null || bank.water() || bank.y() < surface - 1 || bank.y() > surface + 2) {
             whyNot[0] = "the banks are too steep for a pier";
@@ -283,7 +283,7 @@ public final class Harbours {
             for (int lat = ShipHull.PLANK_LAT; lat <= ShipHull.MIDDLE + 2; lat++) {
                 if (lat == ShipHull.PLANK_LAT && k > PIER) continue;
                 BlockPos p = s.at(k, lat, 0);
-                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return null;
+                if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return null;
                 if (!water(level, p) || !level.getBlockState(p.above()).isAir()) {
                     whyNot[0] = "no clear water out to sea for a ship to come in by";
                     return null;
@@ -299,7 +299,7 @@ public final class Harbours {
         for (int k = 20; k <= 52; k += 4) {
             for (int lat = -12; lat <= 20; lat += 4) {
                 BlockPos p = s.at(k, lat, 0);
-                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
+                if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) continue;
                 all++;
                 Roads.Ground g = Roads.ground(level, p.getX(), p.getZ());
                 if (g != null && g.water()) wet++;
@@ -347,7 +347,7 @@ public final class Harbours {
 
     /** Open water at the surface here (and nothing growing in it)? */
     private static boolean water(ServerLevel level, BlockPos p) {
-        return level.hasChunk(p.getX() >> 4, p.getZ() >> 4) && level.getBlockState(p).is(Blocks.WATER);
+        return Arrived.here(level, p.getX() >> 4, p.getZ() >> 4) && level.getBlockState(p).is(Blocks.WATER);
     }
 
     /**
@@ -487,7 +487,7 @@ public final class Harbours {
         boolean waiting = false;
         for (Piece p : plan) {
             if (laid >= budget) break;
-            if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4)) return laid;
+            if (!Arrived.here(level, p.pos().getX() >> 4, p.pos().getZ() >> 4)) return laid;
             if (!missing(level, s, p)) continue;
             if (!TownJobs.atWork(level, v, WORKS, p.pos(), "laying the harbour's pier", StationTask.FISH)) return laid;
             if (!layPiece(level, v, s, p)) {
@@ -499,7 +499,7 @@ public final class Harbours {
         if (!waiting && laid < budget) {
             boolean any = false;
             for (Piece p : plan) {
-                if (level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) && missing(level, s, p) && p.kind() != Kind.CASK) { any = true; break; }
+                if (Arrived.here(level, p.pos().getX() >> 4, p.pos().getZ() >> 4) && missing(level, s, p) && p.kind() != Kind.CASK) { any = true; break; }
             }
             if (!any && !pierDone(id)) {
                 String was = Ledger.note(id, PIER_NOTE);
@@ -590,7 +590,7 @@ public final class Harbours {
         for (Piece p : plan(s)) {
             if (p.kind() == Kind.CASK) continue;
             all++;
-            if (level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) && !missing(level, s, p)) laid++;
+            if (Arrived.here(level, p.pos().getX() >> 4, p.pos().getZ() >> 4) && !missing(level, s, p)) laid++;
         }
         return new int[]{ laid, all };
     }
@@ -611,7 +611,7 @@ public final class Harbours {
     /** Is the light burning now? */
     public static boolean lit(ServerLevel level, UUID village) {
         BlockPos at = beacon(village);
-        if (at == null || !level.isLoaded(at)) return false;
+        if (at == null || !Arrived.at(level, at)) return false;
         BlockState st = level.getBlockState(at);
         return st.getBlock() instanceof CampfireBlock && st.getValue(CampfireBlock.LIT);
     }
@@ -629,7 +629,7 @@ public final class Harbours {
     static void keepLight(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         BlockPos at = beacon(id);
-        if (at == null || !level.isLoaded(at)) return;
+        if (at == null || !Arrived.at(level, at)) return;
         BlockState st = level.getBlockState(at);
         if (st.isAir() && !beaconMade(level, v, at)) return;                // the builders had no fire for it: made, or not yet
         st = level.getBlockState(at);
@@ -771,7 +771,7 @@ public final class Harbours {
         else if (level.getGameTime() % 2400L < 200L) {
             // Once in a while: a pier somebody has broken is mended.
             Piece end = new Piece(new BlockPos(s.at(PIER - 1, 0, 0).getX(), s.deck, s.at(PIER - 1, 0, 0).getZ()), Kind.DECK);
-            if (level.isLoaded(end.pos()) && missing(level, s, end)) Ledger.note(id, PIER_NOTE, "mending");
+            if (Arrived.at(level, end.pos()) && missing(level, s, end)) Ledger.note(id, PIER_NOTE, "mending");
         }
         keepLight(level, v);
         ShipCalls.townTick(level, v, s);

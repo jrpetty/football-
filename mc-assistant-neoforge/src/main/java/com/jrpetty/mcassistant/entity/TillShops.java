@@ -123,7 +123,7 @@ final class TillShops {
         Villages.Village v = Villages.nearest(level, pos, 160);
         if (v == null) return null;
         for (PlayerShops.Shop s : PlayerShops.all(v.id())) {
-            if (!level.isLoaded(s.anchor) || s.anchor.distSqr(pos) > 24 * 24) continue;
+            if (!Arrived.at(level, s.anchor) || s.anchor.distSqr(pos) > 24 * 24) continue;
             ShopNeeds.Survey sv = PlayerShops.survey(level, s);
             if (sv.room.contains(pos) || sv.room.contains(pos.below()) || sv.counters.contains(pos.below()) || s.anchor.distSqr(pos) <= 4 * 4) {
                 return new String[]{ v.id().toString(), "pshop:" + s.key() };

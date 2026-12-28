@@ -407,7 +407,7 @@ public final class ShiftTasks {
             for (int dx = -r; dx <= r && out.size() < most; dx++) {
                 for (int dz = -r; dz <= r && out.size() < most; dz++) {
                     int x = c.getX() + dx, z = c.getZ() + dz;
-                    if (!level.isLoaded(new BlockPos(x, c.getY(), z))) continue;
+                    if (!Arrived.at(level, new BlockPos(x, c.getY(), z))) continue;
                     BlockPos crop = Fields.cropIn(level, x, c.getY(), z);
                     if (crop == null || out.contains(crop) || claimed(crop)) continue;
                     BlockState st = level.getBlockState(crop);
@@ -526,7 +526,7 @@ public final class ShiftTasks {
         int[][] at = { { 0, -r }, { r, 0 }, { 0, r }, { -r, 0 } };
         for (int[] d : at) {
             BlockPos col = new BlockPos(c.getX() + d[0], c.getY(), c.getZ() + d[1]);
-            out.add(level.isLoaded(col) ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col) : col);
+            out.add(Arrived.at(level, col) ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col) : col);
         }
         return out;
     }
@@ -596,10 +596,10 @@ public final class ShiftTasks {
             int looked = 0;
             for (Ledger.Building b : Ledger.buildings(v.id())) {
                 if (out.size() >= 12 || looked >= 6) break;
-                if (!level.isLoaded(b.anchor()) || !BuildGoal.STRUCTURES.contains(b.structure())) continue;
+                if (!Arrived.at(level, b.anchor()) || !BuildGoal.STRUCTURES.contains(b.structure())) continue;
                 looked++;
                 for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
-                    if (p.part() != BuildGoal.Part.BLOCK || !level.isLoaded(p.pos()) || !level.getBlockState(p.pos()).isAir()) continue;
+                    if (p.part() != BuildGoal.Part.BLOCK || !Arrived.at(level, p.pos()) || !level.getBlockState(p.pos()).isAir()) continue;
                     if (level.getBlockState(p.pos().below()).isAir()) continue;
                     Item it = BuildGoal.choose(v.id(), p.style(), held);
                     if (it == null || !(it instanceof BlockItem)) continue;

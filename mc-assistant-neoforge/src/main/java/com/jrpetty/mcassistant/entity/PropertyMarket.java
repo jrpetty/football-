@@ -321,7 +321,7 @@ public final class PropertyMarket {
         BlockPos a = BlockPos.of(t.getLong("anchor"));
         int r = Math.max(t.getInt("hw"), t.getInt("hd"));
         for (BlockPos p : BlockPos.betweenClosed(a.offset(-r, 0, -r), a.offset(r, 12, r))) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             if (level.getBlockEntity(p) instanceof Container c) out.add(c);
         }
         return out;

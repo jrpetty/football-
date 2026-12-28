@@ -688,7 +688,7 @@ public final class Kitchen {
     static int emptyTables(ServerLevel level, UUID village) {
         int n = 0;
         for (Ledger.Building b : Ledger.buildings(village)) {
-            if (!eatery(b) || !level.isLoaded(b.anchor())) continue;
+            if (!eatery(b) || !Arrived.at(level, b.anchor())) continue;
             boolean has = false, any = false;
             for (BlockPos p : tables(b)) {
                 BlockState st = level.getBlockState(p);
@@ -711,7 +711,7 @@ public final class Kitchen {
         long day = level.getDayTime() / 24000L;
         if (shortOfFood(level, id, day) || Market.stock(level, id, s -> s.is(wheel())) < 2) return null;
         for (Ledger.Building b : Ledger.buildings(id)) {
-            if (!eatery(b) || !level.isLoaded(b.anchor())) continue;
+            if (!eatery(b) || !Arrived.at(level, b.anchor())) continue;
             BlockPos free = null;
             boolean has = false;
             for (BlockPos p : tables(b)) {
@@ -745,7 +745,7 @@ public final class Kitchen {
     static BlockPos wheelNear(ServerLevel level, VillageFolkEntity f, UUID village) {
         BlockPos me = f.blockPosition();
         for (Ledger.Building b : Ledger.buildings(village)) {
-            if (!eatery(b) || b.anchor().distSqr(me) > 16 * 16 || !level.isLoaded(b.anchor())) continue;
+            if (!eatery(b) || b.anchor().distSqr(me) > 16 * 16 || !Arrived.at(level, b.anchor())) continue;
             for (BlockPos p : tables(b)) if (level.getBlockState(p).getBlock() instanceof CheeseWheelBlock) return p;
         }
         return null;
@@ -1286,7 +1286,7 @@ public final class Kitchen {
             e -> e.isAlive() && e.getItem().is(Items.APPLE) && !Sweepers.playersOwn(e));
         if (lying.isEmpty()) return 0;
         BlockPos at = f.productionChest();
-        Container chest = at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof Container c ? c : null;
+        Container chest = at != null && Arrived.at(level, at) && level.getBlockEntity(at) instanceof Container c ? c : null;
         int took = 0;
         for (ItemEntity e : lying) {
             ItemStack st = e.getItem().copy();

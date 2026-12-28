@@ -179,7 +179,7 @@ public final class Fairground {
             for (int k = 0; k < 8; k++) {
                 double a = Math.toRadians((start + k) * 45.0);
                 int x = c.getX() + (int) Math.round(Math.sin(a) * out), z = c.getZ() + (int) Math.round(Math.cos(a) * out);
-                if (!level.hasChunk(x >> 4, z >> 4) || Blink.seenAt(level, x, z, 8.0)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4) || Blink.seenAt(level, x, z, 8.0)) continue;
                 if (!level.isPositionEntityTicking(new BlockPos(x, c.getY(), z))) continue;      // it must walk from its first tick
                 BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (!level.getFluidState(top.below()).isEmpty() || !level.getFluidState(top).isEmpty()) continue;
@@ -316,7 +316,7 @@ public final class Fairground {
         for (int k = 0; k < n * 2 && put.size() < n; k++) {
             double a = Math.toRadians(k * (360.0 / (n * 2)) + 11);
             int x = c.getX() + (int) Math.round(Math.sin(a) * 11), z = c.getZ() + (int) Math.round(Math.cos(a) * 11);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
             if (Math.abs(at.getY() - c.getY()) > 2) continue;
             if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.above()).canBeReplaced() || !level.getBlockState(at.above(2)).canBeReplaced()) continue;
@@ -381,7 +381,7 @@ public final class Fairground {
             }
         }
         for (BlockPos p : all) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             for (int h = 0; h <= 2; h++) {
                 BlockState st = level.getBlockState(p.above(h));
                 if (st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(Blocks.LANTERN) || st.is(Blocks.TORCH)) {

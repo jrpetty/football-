@@ -237,7 +237,7 @@ public final class Buskers {
     }
 
     private static void add(ServerLevel level, List<Pitch> out, BlockPos p, int y, String words) {
-        if (!level.isLoaded(p)) return;
+        if (!Arrived.at(level, p)) return;
         BlockPos floor = Watch.floorAt(level, p.getX(), p.getZ(), y);
         if (floor != null) out.add(new Pitch(floor, words));
     }
@@ -264,7 +264,7 @@ public final class Buskers {
         if (Assemblies.underWay(id) != null) return null;              // the town is gathered: everybody is there
         Ledger.Building tav = Tavern.of(id);
         if (f.getUUID().equals(booked(id)) && tav != null && RestDay.today(id, day) && t >= TAVERN_FROM && t < TAVERN_TO
-                && !Music.playing(id) && level.isLoaded(tav.anchor())) {
+                && !Music.playing(id) && Arrived.at(level, tav.anchor())) {
             return new Stint(f.getUUID(), id, Bard.stage(tav), "at the tavern", true);
         }
         if (!f.offWorkNow() || level.isRaining()) return null;

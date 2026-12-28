@@ -91,7 +91,7 @@ public final class Gazette {
     static String write(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         Ledger.Building hall = hall(id);
-        if (hall == null || !level.isLoaded(hall.anchor())) return null;
+        if (hall == null || !Arrived.at(level, hall.anchor())) return null;
         BlockPos at = lecternSpot(level, hall);
         if (at == null) return null;
         BlockState st = level.getBlockState(at);

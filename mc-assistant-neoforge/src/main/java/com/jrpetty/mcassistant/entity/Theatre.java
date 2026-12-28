@@ -460,7 +460,7 @@ public final class Theatre {
                     && occasion(id, day) == null) {
                 REHEARSED_ON.put(id, day);
                 Venue venue = venue(level, id, level.isRaining());
-                if (venue != null && level.isLoaded(venue.b().anchor())) s = begin(level, v, day, true, "a rehearsal");
+                if (venue != null && Arrived.at(level, venue.b().anchor())) s = begin(level, v, day, true, "a rehearsal");
                 if (s == null) return;
             } else {
                 if (t < START || t >= LATEST || played(id) == day) return;
@@ -471,7 +471,7 @@ public final class Theatre {
                     if (level.isRaining() && Culture.building(id, STRUCTURE) != null) rainedOff(level, id, day);
                     return;
                 }
-                if (!level.isLoaded(venue.b().anchor())) return;
+                if (!Arrived.at(level, venue.b().anchor())) return;
                 played(id, day);
                 s = begin(level, v, day, false, why);
                 if (s == null) return;

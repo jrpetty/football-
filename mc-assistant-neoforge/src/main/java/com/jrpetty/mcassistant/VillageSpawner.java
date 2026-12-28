@@ -153,11 +153,21 @@ public final class VillageSpawner {
         BlockPos anchor = c.anchor();
         // Not loaded any more: leave it. It is queued again the next time the
         // chunk loads, and reading it now would only load it for us.
-        if (!level.hasChunk(anchor.getX() >> 4, anchor.getZ() >> 4)) return;
+        if (!com.jrpetty.mcassistant.entity.Arrived.here(level, anchor.getX() >> 4, anchor.getZ() >> 4)) return;
         if (Villages.nearest(level, anchor) != null || folkNearby(level, anchor)
                 || com.jrpetty.mcassistant.entity.Founding.near(level, anchor, Villages.VILLAGE_RANGE * 2)) {
             CONSIDERED.add(c.key());               // somebody already lives here, or its ground is being made ready
             return;
+        }
+        // [0.381.0] Nor the ground round it, read next (the flattest spot thirty-two blocks about, and twelve more round that): the
+        // anchor's own chunk is often the last ring a walking player has loaded, and its neighbours were made there and then,
+        // the server standing still meanwhile. Looked at again in five seconds, as long as the anchor stays loaded.
+        for (int cx = anchor.getX() - 44 >> 4; cx <= anchor.getX() + 44 >> 4; cx++) {
+            for (int cz = anchor.getZ() - 44 >> 4; cz <= anchor.getZ() + 44 >> 4; cz++) {
+                if (com.jrpetty.mcassistant.entity.Arrived.here(level, cx, cz)) continue;
+                if (QUEUED.add(c.key())) WAITING.add(new Cell(level, c.key(), anchor, level.getGameTime() + 100L));
+                return;
+            }
         }
         BlockPos ground = groundAt(level, anchor.getX(), anchor.getZ());
         CONSIDERED.add(c.key());                    // from a tick, the answer is final
@@ -706,7 +716,7 @@ public final class VillageSpawner {
         // (two of twenty-four counted on a first evening), never taken up when the houses stood.
         for (int cx = heart.getX() - CAMP_REACH >> 4; cx <= heart.getX() + CAMP_REACH >> 4; cx++) {
             for (int cz = heart.getZ() - CAMP_REACH >> 4; cz <= heart.getZ() + CAMP_REACH >> 4; cz++) {
-                if (!level.hasChunk(cx, cz)) continue;
+                if (!com.jrpetty.mcassistant.entity.Arrived.here(level, cx, cz)) continue;
                 for (BlockPos p : level.getChunk(cx, cz).getBlockEntitiesPos()) {
                     if (Math.max(Math.abs(p.getX() - heart.getX()), Math.abs(p.getZ() - heart.getZ())) > CAMP_REACH || Math.abs(p.getY() - heart.getY()) > 24) continue;
                     net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);

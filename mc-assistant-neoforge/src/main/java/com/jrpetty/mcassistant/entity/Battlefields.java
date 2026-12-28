@@ -240,7 +240,7 @@ public final class Battlefields {
         for (int i = -HALF_LONG; i <= HALF_LONG; i += LOOK_STEP) {
             for (int j = -HALF_WIDE; j <= HALF_WIDE; j += LOOK_STEP) {
                 int x = Mth.floor(cx + ax * i - az * j), z = Mth.floor(cz + az * i + ax * j);
-                if (!level.hasChunk(x >> 4, z >> 4)) {
+                if (!Arrived.here(level, x >> 4, z >> 4)) {
                     if (!load) return null;
                     level.getChunk(x >> 4, z >> 4);
                 }
@@ -323,7 +323,7 @@ public final class Battlefields {
         for (int i = -HALF_LONG; i <= HALF_LONG; i += LOOK_STEP * 2) {
             for (int j = -HALF_WIDE; j <= HALF_WIDE; j += LOOK_STEP * 2) {
                 int x = Mth.floor(cx + ax * i - az * j), z = Mth.floor(cz + az * i + ax * j);
-                if (!level.hasChunk(x >> 4, z >> 4)) {
+                if (!Arrived.here(level, x >> 4, z >> 4)) {
                     if (!load) return Long.MAX_VALUE;
                     level.getChunk(x >> 4, z >> 4);
                 }
@@ -361,7 +361,7 @@ public final class Battlefields {
         for (int i = -HALF_LONG; i <= HALF_LONG; i += LOOK_STEP) {
             for (int j = -HALF_WIDE; j <= HALF_WIDE; j += LOOK_STEP) {
                 int x = Mth.floor(c.getX() + 0.5 + g.ax() * i - g.az() * j), z = Mth.floor(c.getZ() + 0.5 + g.az() * i + g.ax() * j);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockState top = level.getBlockState(new BlockPos(x, y - 1, z));
                 if (!top.getFluidState().isEmpty() || top.is(BlockTags.ICE)) return true;
@@ -399,7 +399,7 @@ public final class Battlefields {
         for (int along = -reach; along <= reach; along++) {
             for (int across = -HALF_WIDE; across <= HALF_WIDE; across++) {
                 BlockPos p = g.at(along, across);
-                if (!level.isLoaded(p)) continue;
+                if (!Arrived.at(level, p)) continue;
                 BlockPos at = new BlockPos(p.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()), p.getZ());
                 if (brush(level.getBlockState(at))) {
                     level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);         // a tall plant's top half goes with it
@@ -421,7 +421,7 @@ public final class Battlefields {
     }
 
     static BlockPos surface(ServerLevel level, BlockPos p) {
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return p;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return p;
         return new BlockPos(p.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()), p.getZ());
     }
 
@@ -433,7 +433,7 @@ public final class Battlefields {
         for (int back = 16; back <= 28; back += 4) {
             for (int across = -16; across <= 16; across += 8) {
                 BlockPos p = BlockPos.containing(centre.getX() + ax * side * back - az * across, 0, centre.getZ() + az * side * back + ax * across);
-                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
+                if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) continue;
                 BlockPos s = surface(level, p);
                 if (s.getY() > top) {
                     top = s.getY();
@@ -450,7 +450,7 @@ public final class Battlefields {
         for (int across : new int[]{ 22, -22, 28, -28 }) {
             for (int back = 4; back <= 12; back += 4) {
                 int x = Mth.floor(centre.getX() + ax * side * back - az * across), z = Mth.floor(centre.getZ() + az * side * back + ax * across);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) > ground + 2) {
                     // Behind the trees, on the field's side of them.
@@ -471,7 +471,7 @@ public final class Battlefields {
             if (Math.abs(across) < 30) continue;
             for (int along = -16; along <= 16; along += 8) {
                 int x = Mth.floor(centre.getX() + ax * along - az * across), z = Mth.floor(centre.getZ() + az * along + ax * across);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (y > top) {
                     top = y;
@@ -506,7 +506,7 @@ public final class Battlefields {
      */
     static Camp pitch(ServerLevel level, Armies.Army army, BlockPos centre, double ax, double az, @Nullable ItemStack banner) {
         Camp c = new Camp(centre);
-        if (!level.isLoaded(centre)) return c;
+        if (!Arrived.at(level, centre)) return c;
         BlockPos fire = surface(level, centre);
         if (army.carried(Items.CAMPFIRE) > 0 && open(level, fire, 0) && army.use(Items.CAMPFIRE, 1)) {
             level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true), 3);
@@ -588,7 +588,7 @@ public final class Battlefields {
         for (BlockPos p : c.poles) if (takeUp(level, p, Blocks.OAK_FENCE)) army.supply.merge(Items.OAK_FENCE, 1, Integer::sum);
         if (c.fire != null && takeUp(level, c.fire, Blocks.CAMPFIRE)) army.supply.merge(Items.CAMPFIRE, 1, Integer::sum);
         ItemStack banner = ItemStack.EMPTY;
-        if (c.banner != null && level.isLoaded(c.banner) && level.getBlockState(c.banner).getBlock() instanceof BannerBlock) {
+        if (c.banner != null && Arrived.at(level, c.banner) && level.getBlockState(c.banner).getBlock() instanceof BannerBlock) {
             level.setBlock(c.banner, Blocks.AIR.defaultBlockState(), 3);
             banner = c.bannerItem;
         }
@@ -600,7 +600,7 @@ public final class Battlefields {
     }
 
     static boolean takeUp(ServerLevel level, BlockPos p, net.minecraft.world.level.block.Block was) {
-        if (!level.isLoaded(p) || !level.getBlockState(p).is(was)) return false;
+        if (!Arrived.at(level, p) || !level.getBlockState(p).is(was)) return false;
         level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
         return true;
     }
@@ -610,7 +610,7 @@ public final class Battlefields {
     /** The ram, three logs laid end to end on the road, pointing at the gate. Where its head lies, or null (no logs). */
     @Nullable
     static List<BlockPos> ram(ServerLevel level, Armies.Army army, BlockPos gate, Direction out) {
-        if (army.carried(Items.OAK_LOG) < RAM_LOGS || !level.isLoaded(gate)) return null;
+        if (army.carried(Items.OAK_LOG) < RAM_LOGS || !Arrived.at(level, gate)) return null;
         List<BlockPos> beam = new ArrayList<>();
         for (int k = 2; k < 2 + RAM_LOGS; k++) {
             BlockPos p = surface(level, gate.relative(out, k));
@@ -645,7 +645,7 @@ public final class Battlefields {
         List<String> worn = new ArrayList<>();
         for (int k = 0; k < SCARS * 2 && worn.size() < SCARS; k++) {
             BlockPos p = surface(level, g.at(rng.nextGaussian() * 3.0, (rng.nextDouble() - 0.5) * 18.0)).below();
-            if (!level.isLoaded(p) || !level.getBlockState(p).is(Blocks.GRASS_BLOCK) || !TownBlocks.mayPlace(level, p, TownBlocks.Why.OTHER)) continue;
+            if (!Arrived.at(level, p) || !level.getBlockState(p).is(Blocks.GRASS_BLOCK) || !TownBlocks.mayPlace(level, p, TownBlocks.Why.OTHER)) continue;
             level.setBlock(p, (rng.nextBoolean() ? Blocks.COARSE_DIRT : Blocks.DIRT).defaultBlockState(), 3);
             if (level.getBlockState(p.above()).is(net.minecraft.tags.BlockTags.REPLACEABLE_BY_TREES)) level.setBlock(p.above(), Blocks.AIR.defaultBlockState(), 3);
             worn.add(Long.toString(p.asLong()));
@@ -660,7 +660,7 @@ public final class Battlefields {
             boolean all = true;
             for (String one : n.getValue().split(",")) {
                 BlockPos p = BlockPos.of(WarBooks.num(one, 0));
-                if (!level.isLoaded(p)) { all = false; continue; }
+                if (!Arrived.at(level, p)) { all = false; continue; }
                 BlockState st = level.getBlockState(p);
                 if (st.is(Blocks.COARSE_DIRT) || st.is(Blocks.DIRT)) level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
             }
@@ -677,7 +677,7 @@ public final class Battlefields {
     @Nullable
     static BlockPos cairn(ServerLevel level, Villages.Village winner, Ground g, String[] lines) {
         BlockPos at = surface(level, g.at(0, 9));
-        if (!level.isLoaded(at) || !open(level, at, 2) || !open(level, at.relative(Direction.EAST), 1)) return null;
+        if (!Arrived.at(level, at) || !open(level, at, 2) || !open(level, at.relative(Direction.EAST), 1)) return null;
         if (!TownWork.take(level, winner, s -> s.is(Items.COBBLESTONE), 5)) return null;
         boolean sign = TownWork.take(level, winner, s -> s.is(net.minecraft.tags.ItemTags.SIGNS), 1)
             || TownWork.take(level, winner, s -> s.is(net.minecraft.tags.ItemTags.PLANKS), 2);

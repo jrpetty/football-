@@ -141,7 +141,7 @@ public final class Eyesores {
 
     /** Walk on through the town by so many columns (a whole walk finished and kept as the last one when it gets round). */
     public static void step(ServerLevel level, Villages.Village v, int columns) {
-        if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) return;
+        if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) return;
         Survey s = SURVEYS.computeIfAbsent(v.id(), k -> new Survey());
         if (s.reach < 0 || s.again) {
             s.again = false;
@@ -497,7 +497,7 @@ public final class Eyesores {
      */
     public static boolean still(ServerLevel level, Villages.Village v, Spot spot) {
         BlockPos p = spot.pos();
-        if (!level.isLoaded(p)) return false;
+        if (!Arrived.at(level, p)) return false;
         if (spot.kind() == Kind.CAMP_BED) {
             BlockState b = level.getBlockState(p);
             return b.getBlock() instanceof net.minecraft.world.level.block.BedBlock;

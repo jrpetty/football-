@@ -489,7 +489,7 @@ public final class Dining {
 
     @Nullable
     static Place placeOf(ServerLevel level, Order o) {
-        if (!level.isLoaded(o.place.anchor())) return null;
+        if (!Arrived.at(level, o.place.anchor())) return null;
         return DiningPlaces.place(level, o.village, o.place);
     }
 
@@ -497,7 +497,7 @@ public final class Dining {
     private static Place placeByAnchor(ServerLevel level, long anchor) {
         for (Villages.Village v : Villages.every()) {
             for (Ledger.Building b : Ledger.buildings(v.id())) {
-                if (b.anchor().asLong() == anchor && level.isLoaded(b.anchor())) return DiningPlaces.place(level, v.id(), b);
+                if (b.anchor().asLong() == anchor && Arrived.at(level, b.anchor())) return DiningPlaces.place(level, v.id(), b);
             }
         }
         return null;

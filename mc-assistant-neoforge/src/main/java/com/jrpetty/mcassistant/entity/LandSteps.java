@@ -43,7 +43,7 @@ final class LandSteps {
         int walk = edge.getY();
         for (int k = 1; k <= MOST; k++) {
             BlockPos t = edge.relative(out, k).atY(walk);
-            if (!level.hasChunk(t.getX() >> 4, t.getZ() >> 4)) return landed;
+            if (!Arrived.here(level, t.getX() >> 4, t.getZ() >> 4)) return landed;
             BlockState at = level.getBlockState(t);
             if (!at.getFluidState().isEmpty()) return landed;
             boolean up = step(at, out);

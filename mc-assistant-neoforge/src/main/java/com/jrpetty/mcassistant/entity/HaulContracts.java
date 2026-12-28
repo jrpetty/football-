@@ -68,7 +68,7 @@ public final class HaulContracts {
             Villages.Village best = null;
             double bestD = FARTHEST;
             for (Villages.Village from : Villages.every()) {
-                if (from.id().equals(to.id()) || !from.dim().equals(to.dim()) || !level.isLoaded(from.centre())) continue;
+                if (from.id().equals(to.id()) || !from.dim().equals(to.dim()) || !Arrived.at(level, from.centre())) continue;
                 double d = Math.sqrt(from.centre().distSqr(to.centre()));
                 if (d >= bestD) continue;
                 if (Budget.spare(level, from.id(), one) < Math.min(o.left(), LOAD_MOST)) continue;

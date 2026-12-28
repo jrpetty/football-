@@ -1235,6 +1235,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     @Nullable private BlockPos roadDest;    // where the walk is really going
     @Nullable private BlockPos roadLeg;     // the waypoint we are taking first
     private int roadUntil;                  // give up on the leg after this
+    /** [0.381.0] Somewhere no straight path got to of late, till when it is gone to by its town's own walk map, a stop at a time. */
+    @Nullable private BlockPos roundTo;
+    private int roundUntil;
+    private boolean roadRound;
+    private double roadPace = 1.0D;
 
     private static long cell(BlockPos p) {
         return new BlockPos(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2).asLong();
@@ -1262,6 +1267,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         roadLeg = null;
         if (movementBlocked()) return;   // benched: do not re-path around it
         double direct = dest.distSqr(blockPosition());
+        roadRound = false;
+        if (roundTo != null && tickCount < roundUntil && direct > 12.0 * 12.0 && roundTo.distSqr(dest) <= 64.0 && goRound(dest, speed)) return;
         // A long way to go, and in no mood to dawdle: break into a run, as anybody would.
         if (direct > 20.0 * 20.0 && speed >= 0.9D && fitToRun()) setSprinting(true);
         // [tp46] Along its town's way to the mine where that is the way (the bridge's hand sent out a hundred blocks to the
@@ -1303,6 +1310,35 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             }
         }
         getNavigation().moveTo(dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5, speed);
+        if (direct > 20.0 * 20.0 && fallsShort(dest)) goRound(dest, speed);
+    }
+
+    /** [0.381.0] Does the path it has just been given stop well short of where it is going? */
+    private boolean fallsShort(BlockPos dest) {
+        net.minecraft.world.level.pathfinder.Path p = getNavigation().getPath();
+        if (p == null) return true;
+        if (p.canReach()) return false;
+        net.minecraft.world.level.pathfinder.Node end = p.getEndNode();
+        return end == null || end.distanceTo(dest) > 6.0F;
+    }
+
+    /**
+     * [0.381.0] By its town's walk map, a stop at a time (wayToward): for somewhere the pathfinder's straight way does not get to. A town
+     * on a rise with a ten-block drop at the end of its west street had the way down on its south side; everybody sent west walked to the
+     * top of the drop, stood, and turned back, and the hall never had its ground dug. False where there is no such way.
+     */
+    private boolean goRound(BlockPos dest, double speed) {
+        BlockPos via = wayToward(dest);
+        if (via == null || via.distSqr(blockPosition()) < 9.0) { roundTo = null; return false; }
+        if (!getNavigation().moveTo(via.getX() + 0.5, via.getY(), via.getZ() + 0.5, speed)) return false;
+        roundTo = dest.immutable();
+        roundUntil = tickCount + 600;
+        roadDest = roundTo;
+        roadLeg = via;
+        roadUntil = tickCount + 400;
+        roadRound = true;
+        roadPace = speed;
+        return true;
     }
 
     /** Second leg of a road walk: once the waypoint is behind us (or the
@@ -1319,9 +1355,16 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         boolean arrived = roadLeg.distSqr(blockPosition()) < 16.0;
         if (arrived || tickCount > roadUntil || getNavigation().isDone()) {
             BlockPos dest = roadDest;
+            boolean round = roadRound;
             roadLeg = null;
             roadDest = null;
+            roadRound = false;
+            if (round) {                                    // [0.381.0] the next stop on the way round; stopped short of this one, its own errand asks again
+                if (arrived) walkTo(dest, roadPace);
+                return;
+            }
             getNavigation().moveTo(dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5, 1.0D);
+            if (dest.distSqr(blockPosition()) > 20.0 * 20.0 && fallsShort(dest)) goRound(dest, 1.0D);
         }
     }
 
@@ -1394,6 +1437,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
 
     /** Off its plot on its proper business: at a crewmate's shoulder on escort, or (a village's
      *  guard) walking the town's streets. The leash back to the plot does not apply. */
+    /** [0.381.0] Is it on its way to one of its town's buildings (VillageFolkEntity)? */
+    protected boolean boundForABuilding() {
+        return false;
+    }
+
     protected boolean walksAbroad() {
         return escortWard() != null;
     }
@@ -2163,7 +2211,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** The linked chest, if it still exists, is loaded, and is near enough to
      *  be worth a walk. Null means "no standing instruction — pick sensibly". */
     @Nullable public BlockPos usablePreferredChest() {
-        if (preferredChest == null || !level().isLoaded(preferredChest)) return null;
+        if (preferredChest == null || !Arrived.at(level(), preferredChest)) return null;
         if (preferredChest.distSqr(blockPosition()) > 160.0 * 160.0) return null;
         return level().getBlockEntity(preferredChest) instanceof Container ? preferredChest : null;
     }
@@ -3427,6 +3475,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [wf] Called away from its own work just now — at a fire, or in out of a thunderstorm (VillageFolkEntity):
      *  the idle brain plans nothing for it till it is back. */
     protected boolean calledAway() { return false; }
+
+    /** [0.381.0] Has something other than its own day had it these last ticks (VillageFolkEntity)? */
+    public boolean heldByAnother() { return false; }
 
     /** Is its village short of coal (so logs burn before coal, and charcoal is made)? (VillageFolkEntity) */
     public boolean savingCoal() { return false; }
@@ -7688,6 +7739,12 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         return null;
     }
 
+    /** Tests: the next stop on the way there by its town's walk map, or null. */
+    @Nullable
+    public BlockPos wayForTests(BlockPos dest) {
+        return wayToward(dest);
+    }
+
     /** Is this ground its village can walk to (VillageFolkEntity), for the bank it climbs out on? */
     protected boolean onWalkedGround(BlockPos p) {
         return false;
@@ -7900,6 +7957,12 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [homes79] And a woodcutter's looks round its plot that brought down not one log, in a row. */
     public int barrenCuts;
 
+    /** Tests: what the station's brain makes of it now. */
+    public String stationForTests() {
+        boolean job = decideStation();
+        return job + ": " + brainNote;
+    }
+
     private boolean decideStation() {
         chosenFacing = null;
         BlockPos st = stationPos;
@@ -7917,6 +7980,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // Lent out to somebody else's ground: its own trade waits, and the agenda walks it
         // there and sets it to work (VillageFolkEntity.lendOut).
         if (lentZone() != null) { brain("lending a hand"); return false; }
+        // [0.381.0] On its way to one of the town's buildings: its own plot waits, and its walk is not taken from it.
+        if (boundForABuilding()) return false;
         // The bell is ringing: the watch's orders (the wall, the gates) come before its own
         // patch and its checklist — the wall is outside the patch, and a guard short of a
         // torch still turns out.
@@ -7947,6 +8012,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         if (workZone != null && !walksAbroad() && stationTask != StationTask.HAUL
                 && !workZone.containsColumn(blockPosition())
                 && !(stationTask == StationTask.MINE && isSettler() && MineWay.cutOff(ownerId))) {   // [tp43] no walk to the water
+            // [0.381.0] Not while something else has it (a service, an errand, the town's work): the plot had its legs one tick in
+            // two, and it stood in the road between the two of them.
+            if (heldByAnother()) return false;
             brain("walking back to the plot" + headForPlot());
             return true;
         }
@@ -8768,7 +8836,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
                 if (st.isEmpty() || !what.test(st)) continue;
                 int take = Math.min(st.getCount(), max - moved);
                 // [econ51] A town in debt lets its works have only what the day's allowance buys (TownBudget.mayTake).
-                if (isSettler() && level() instanceof net.minecraft.server.level.ServerLevel budget) take = TownBudget.mayTake(budget, ownerId(), st, take);
+                // [0.381.0] But for whoever is raising the building its next age waits on (TownBudget.worksWait).
+                if (isSettler() && level() instanceof net.minecraft.server.level.ServerLevel budget
+                        && !(ownerId() != null && Villages.raisingForTheAge(ownerId(), getUUID(), budget.getGameTime()))) take = TownBudget.mayTake(budget, ownerId(), st, take);
                 if (take <= 0) continue;
                 ItemStack leftover = insertItem(st.copyWithCount(take));
                 int taken = take - leftover.getCount();

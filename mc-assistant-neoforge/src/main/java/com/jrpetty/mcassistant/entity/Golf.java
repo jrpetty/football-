@@ -312,7 +312,7 @@ public final class Golf {
         // [sportfix] The holes laid and in play, and any the town is still laying out (a claimed hole read as one too many).
         int laid = 0, par = 0;
         for (Hole h : c.holes) {
-            if (level.isLoaded(h.cup) && !ready(level, h)) continue;
+            if (Arrived.at(level, h.cup) && !ready(level, h)) continue;
             laid++;
             par += h.par;
         }
@@ -377,7 +377,7 @@ public final class Golf {
 
     /** Is a hole ready to play (its cup in)? */
     static boolean ready(ServerLevel level, Hole h) {
-        return level.isLoaded(h.cup) && level.getBlockState(h.cup.below()).getBlock() instanceof GolfHoleBlock;
+        return Arrived.at(level, h.cup) && level.getBlockState(h.cup.below()).getBlock() instanceof GolfHoleBlock;
     }
 
     /** A round begun: a ball each out of the stores, down on the first tee. Null with too few balls. */
@@ -446,7 +446,7 @@ public final class Golf {
     static void tick(ServerLevel level) {
         if (ROUNDS.isEmpty()) return;
         for (Round r : new ArrayList<>(ROUNDS.values())) {
-            if (!level.isLoaded(r.hole().tee)) continue;
+            if (!Arrived.at(level, r.hole().tee)) continue;
             try {
                 step(level, r);
             } catch (RuntimeException e) {

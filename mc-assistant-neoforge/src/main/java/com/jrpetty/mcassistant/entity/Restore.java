@@ -128,7 +128,7 @@ public final class Restore {
         for (BuildGoal.Placement p : plan) {
             if (p.part() == BuildGoal.Part.CLEAR || p.part() == BuildGoal.Part.STOREHOUSE) continue;
             BlockPos at = p.pos();
-            if (!level.isLoaded(at)) continue;
+            if (!Arrived.at(level, at)) continue;
             BlockState st = level.getBlockState(at);
             // A bed's head lies in the next cell, which the drawing may have as floor-level air or another part.
             if (bedHeads.contains(at.asLong()) && st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) continue;
@@ -165,7 +165,7 @@ public final class Restore {
         java.util.Set<Long> listed = new java.util.HashSet<>();
         for (Fix f : out) listed.add(f.pos().asLong());
         for (BuildGoal.Placement p : BuildGoal.plan(fromDesign, b.anchor(), b.facing(), 13)) {
-            if (p.part() == BuildGoal.Part.CLEAR || keep.contains(p.pos().asLong()) || !level.isLoaded(p.pos())) continue;
+            if (p.part() == BuildGoal.Part.CLEAR || keep.contains(p.pos().asLong()) || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (empty(st) || natural(st) || !listed.add(p.pos().asLong())) continue;
             out.add(new Fix(p.pos().immutable(), null, Kind.FOREIGN, st));
@@ -179,7 +179,7 @@ public final class Restore {
 
     /** Something no part of the building, in a cell that must be clear. */
     private static void foreign(Level level, BlockPos c, java.util.Set<Long> mine, List<Fix> out) {
-        if (mine.contains(c.asLong()) || !level.isLoaded(c)) return;
+        if (mine.contains(c.asLong()) || !Arrived.at(level, c)) return;
         BlockState st = level.getBlockState(c);
         if (clearEnough(st) || natural(st)) return;                       // ground the world made is DoorWays' to cut
         for (Fix f : out) if (f.pos().equals(c)) return;
@@ -474,7 +474,7 @@ public final class Restore {
     static List<BlockPos> laid(Level level, Villages.Village v, Ledger.Building b) {
         List<BlockPos> out = new ArrayList<>();
         for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
-            if (p.part() == BuildGoal.Part.CLEAR || !level.isLoaded(p.pos())) continue;
+            if (p.part() == BuildGoal.Part.CLEAR || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (empty(st) || natural(st) || TownBlocks.fitting(st)) continue;
             Ledger.Building over = TownBlocks.buildingAt(level, v, p.pos());
@@ -747,7 +747,7 @@ public final class Restore {
     private static Map<String, Block> lookOf(ServerLevel level, Job j) {
         Map<String, Map<Block, Integer>> seen = new HashMap<>();
         for (BuildGoal.Placement p : BuildGoal.plan(j.design, j.building.anchor(), j.building.facing(), 13)) {
-            if (p.part() == BuildGoal.Part.CLEAR || !level.isLoaded(p.pos())) continue;
+            if (p.part() == BuildGoal.Part.CLEAR || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (!serves(st, p)) continue;
             seen.computeIfAbsent(p.part() + "/" + p.style(), k -> new HashMap<>()).merge(st.getBlock(), 1, Integer::sum);

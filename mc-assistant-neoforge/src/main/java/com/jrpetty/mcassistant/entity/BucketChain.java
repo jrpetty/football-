@@ -309,7 +309,7 @@ public final class BucketChain {
 
     /** Room to stand: two clear blocks (no fire, no water) over something firm. */
     static boolean stand(ServerLevel level, BlockPos p) {
-        if (!level.isLoaded(p)) return false;
+        if (!Arrived.at(level, p)) return false;
         BlockState feet = level.getBlockState(p), head = level.getBlockState(p.above()), below = level.getBlockState(p.below());
         if (!feet.getCollisionShape(level, p).isEmpty() || !head.getCollisionShape(level, p.above()).isEmpty()) return false;
         if (feet.is(BlockTags.FIRE) || head.is(BlockTags.FIRE) || !level.getFluidState(p).isEmpty()) return false;

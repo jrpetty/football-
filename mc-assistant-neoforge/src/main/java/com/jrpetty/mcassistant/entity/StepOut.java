@@ -75,7 +75,7 @@ public final class StepOut {
 
     /** Room for the folk standing here: nothing it would collide with, no fluid at its head, and something under it. */
     static boolean fits(ServerLevel level, VillageFolkEntity f, BlockPos p) {
-        if (!level.isLoaded(p)) return false;
+        if (!Arrived.at(level, p)) return false;
         AABB box = f.getDimensions(f.getPose()).makeBoundingBox(p.getX() + 0.5, p.getY(), p.getZ() + 0.5).deflate(1.0E-3);
         if (!level.noCollision(f, box)) return false;
         BlockPos head = BlockPos.containing(p.getX() + 0.5, p.getY() + f.getEyeHeight(), p.getZ() + 0.5);

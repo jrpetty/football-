@@ -52,7 +52,7 @@ public final class Transport {
                 Ferries.tick(level);
                 if (level.getGameTime() % 20 != 7) continue;
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     Railways.tick(level, v);
                     RailCarts.work(level, v);
                     Ferries.tick(level, v);

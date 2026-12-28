@@ -645,7 +645,7 @@ final class InterviewScript {
             if (home.equals(iv.village)) chests.addAll(Villages.storeChests(level, home));
         }
         for (BlockPos p : chests) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof Container box)) continue;
+            if (!Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof Container box)) continue;
             for (int i = 0; i < box.getContainerSize(); i++) {
                 ItemStack s = box.getItem(i);
                 if (!s.isEmpty() && me.equals(maker(s)) && better(s, best)) best = new Piece(s, i, p.immutable());

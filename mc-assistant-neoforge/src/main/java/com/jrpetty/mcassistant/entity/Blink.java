@@ -509,7 +509,7 @@ public final class Blink {
             if (site == null || !v.dim().equals(level.dimension())) continue;
             int all = 0, atMine = 0, below = 0, wet = 0;
             StringBuilder wetAt = new StringBuilder();
-            int ground = level.hasChunk(site.getX() >> 4, site.getZ() >> 4)
+            int ground = Arrived.here(level, site.getX() >> 4, site.getZ() >> 4)
                 ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, site.getX(), site.getZ()) : 64;
             for (AssistantEntity a : Villages.folkOf(v.id())) {
                 if (a.stationTask() != AssistantEntity.StationTask.MINE) continue;

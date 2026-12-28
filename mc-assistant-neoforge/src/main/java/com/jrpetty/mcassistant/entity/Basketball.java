@@ -189,7 +189,7 @@ public final class Basketball {
 
     /** The court's hoops both up (a court to play on)? */
     public static boolean ready(ServerLevel level, Ledger.Building court) {
-        return level.isLoaded(court.anchor()) && level.getBlockState(hoopAt(court, 1)).getBlock() instanceof HoopBlock
+        return Arrived.at(level, court.anchor()) && level.getBlockState(hoopAt(court, 1)).getBlock() instanceof HoopBlock
             && level.getBlockState(hoopAt(court, -1)).getBlock() instanceof HoopBlock;
     }
 
@@ -304,7 +304,7 @@ public final class Basketball {
     static void tick(ServerLevel level) {
         if (GAMES.isEmpty()) return;
         for (Game g : new ArrayList<>(GAMES.values())) {
-            if (!level.isLoaded(g.court.anchor())) {
+            if (!Arrived.at(level, g.court.anchor())) {
                 // [sportfix] Its time up even with the court out of sight: never a game that holds its players for ever.
                 if (level.getGameTime() >= g.endAt) end(level, g, "nobody was near to see it out");
                 continue;
@@ -810,7 +810,7 @@ public final class Basketball {
     static boolean hold(VillageFolkEntity f, ServerLevel level) {
         Game g = PLAYERS.get(f.getUUID());
         if (g == null) return false;
-        if (!level.isLoaded(g.court.anchor())) {
+        if (!Arrived.at(level, g.court.anchor())) {
             // [sportfix] The court's corner out of sight for a moment: still a player, kept to the court, not off to its own day
             // (half a side had wandered back to town mid-game and the rest played on in a knot).
             Vec3 c = Pitch.point(g.court, 0, 0);
@@ -1025,7 +1025,7 @@ public final class Basketball {
     public static String status(ServerLevel level, UUID village) {
         Ledger.Building c = SportVenues.court(village);
         if (c == null) return "No basketball court yet (a town in stone of " + SportVenues.COURT_FOLK + " with " + EconomyEra.meansWords(village, SportVenues.COURT_COINS) + " builds one).";
-        if (!level.isLoaded(c.anchor())) return "The basketball court: out of sight just now.";
+        if (!Arrived.at(level, c.anchor())) return "The basketball court: out of sight just now.";
         int[] p = SportVenues.progress(level, SportVenues.court(c.anchor(), c.facing()));
         return "The basketball court: " + (p[0] >= p[1] ? "finished" : p[0] * 100 / Math.max(1, p[1]) + "% laid") + (ready(level, c) ? ", its hoops up." : ".");
     }

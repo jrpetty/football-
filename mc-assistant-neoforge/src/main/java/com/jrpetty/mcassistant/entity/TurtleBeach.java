@@ -158,7 +158,7 @@ final class TurtleBeach {
      */
     @Nullable
     static Divers.Dive beachWork(ServerLevel level, Villages.Village v, Divers.Waterside w, VillageFolkEntity f, long now) {
-        if (w.beach == null || !level.isLoaded(w.beach)) return null;
+        if (w.beach == null || !Arrived.at(level, w.beach)) return null;
         Long last = BEACH_AT.get(f.getUUID());
         if (last != null && now - last < BEACH_EVERY && now >= last) return null;
         BEACH_AT.put(f.getUUID(), now);
@@ -528,7 +528,7 @@ final class TurtleBeach {
     static Divers.Dive lightsDive(ServerLevel level, Villages.Village v, Divers.Waterside w, VillageFolkEntity f, long now) {
         Fleet.Town t = Fleet.town(v.id());
         Waterfront.Dock q = t.quay;
-        if (q == null || !level.isLoaded(q.end())) return null;
+        if (q == null || !Arrived.at(level, q.end())) return null;
         List<BlockPos> spots = new ArrayList<>();
         for (BlockPos berth : Fleet.berths(level, q)) {
             BlockPos floor = berth;
@@ -567,7 +567,7 @@ final class TurtleBeach {
         if (!Fleet.has(id)) return null;
         Fleet.Town t = Fleet.town(id);
         Waterfront.Dock q = t.quay;
-        if (q == null || !t.crew.isEmpty() || !level.isLoaded(q.end())) return null;
+        if (q == null || !t.crew.isEmpty() || !Arrived.at(level, q.end())) return null;
         long tod = level.getDayTime() % 24000L;
         if (tod < Fleet.HOME_AT || tod > 12000L) return null;
         List<BlockPos> berths = Fleet.berths(level, q);

@@ -357,7 +357,7 @@ public final class FinanceSheet {
             PlayerStalls.Booth b = PlayerStalls.boothOf(id, st);
             CompoundTag store = PlayerFinance.sub(PlayerFinance.player(who), "stallStock");
             long stock = store.getLong(id.toString());
-            if (b != null && level.isLoaded(b.at()) && level.getBlockEntity(b.at()) instanceof Container box) {
+            if (b != null && Arrived.at(level, b.at()) && level.getBlockEntity(b.at()) instanceof Container box) {
                 stock = 0;
                 for (int i = 0; i < box.getContainerSize(); i++) {
                     ItemStack it = box.getItem(i);
@@ -366,7 +366,7 @@ public final class FinanceSheet {
                 }
                 store.putLong(id.toString(), stock);
             }
-            if (stock > 0) s.assets.add(new Row(BUSINESSES, "Stall stock", stock, town, "stall:" + id, "The goods in your stall at the going price" + (b != null && level.isLoaded(b.at()) ? "." : " (as last seen).")));
+            if (stock > 0) s.assets.add(new Row(BUSINESSES, "Stall stock", stock, town, "stall:" + id, "The goods in your stall at the going price" + (b != null && Arrived.at(level, b.at()) ? "." : " (as last seen).")));
             PlayerStalls.State state = st.state(day);
             int rent = PlayerStalls.rent(id);
             if (state == PlayerStalls.State.DUE) {

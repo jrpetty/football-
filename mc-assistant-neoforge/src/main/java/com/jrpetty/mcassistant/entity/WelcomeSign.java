@@ -134,7 +134,7 @@ public final class WelcomeSign {
         BlockPos old = remembered(v.id());
         for (int in = 0; in <= 6; in++) {
             BlockPos col = heart.relative(out, reach - in).relative(left, ACROSS);
-            if (!level.isLoaded(col)) return null;
+            if (!Arrived.at(level, col)) return null;
             // Its own post still standing here: that is the spot. (The ground under the column, read from the
             // top down, is the post itself, a fence being solid; so the sign once took the next column in each
             // morning, and the one after back again, and the test of the sign written up found none.)
@@ -238,7 +238,7 @@ public final class WelcomeSign {
 
     /** The old sign taken down as the town outgrew it: the post and the sign back into the stores. */
     private static void takeDown(ServerLevel level, Villages.Village v, BlockPos post) {
-        if (!level.isLoaded(post)) return;
+        if (!Arrived.at(level, post)) return;
         BlockState ps = level.getBlockState(post), ss = level.getBlockState(post.above());
         if (!(ps.getBlock() instanceof FenceBlock) || !(ss.getBlock() instanceof StandingSignBlock)) return;
         level.setBlock(post.above(), Blocks.AIR.defaultBlockState(), 3);

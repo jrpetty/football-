@@ -244,13 +244,13 @@ public final class Housekeeping {
         HomeMaking.Piece q = p == null ? null : p.piece("stove");
         if (q != null && q.standing()) {
             BlockPos at = BlockPos.of(q.pos);
-            if (level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof AbstractFurnaceBlock) return at;
+            if (Arrived.at(level, at) && level.getBlockState(at).getBlock() instanceof AbstractFurnaceBlock) return at;
         }
         HomeMaking.Rooms rooms = HomeMaking.rooms(level, village, h);
         for (BlockPos c : rooms.floor()) {
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos n = c.relative(d);
-                if (level.isLoaded(n) && level.getBlockState(n).getBlock() instanceof AbstractFurnaceBlock) return n.immutable();
+                if (Arrived.at(level, n) && level.getBlockState(n).getBlock() instanceof AbstractFurnaceBlock) return n.immutable();
             }
         }
         return null;
@@ -263,7 +263,7 @@ public final class Housekeeping {
         HomeMaking.Piece q = p == null ? null : p.piece("cauldron");
         if (q == null || !q.standing()) return null;
         BlockPos at = BlockPos.of(q.pos);
-        BlockState s = level.isLoaded(at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
+        BlockState s = Arrived.at(level, at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
         return s.is(Blocks.CAULDRON) || s.is(Blocks.WATER_CAULDRON) ? at : null;
     }
 
@@ -775,7 +775,7 @@ public final class Housekeeping {
         if (village == null || f.isBaby() || f.isSleeping() || f.isShowcase() || f.isHired() || Homes.lodging(f)) return false;
         Villages.Village v = Villages.get(village);
         Homes.Home h = v == null ? null : Homes.homeOf(village, f.getUUID());
-        if (h == null || !level.isLoaded(h.anchor)) return false;
+        if (h == null || !Arrived.at(level, h.anchor)) return false;
         long now = level.getGameTime();
         Doing d = CHORES.get(f.getUUID());
         if (d == null) {
@@ -885,7 +885,7 @@ public final class Housekeeping {
             String s = b.structure();
             if (!(s.equals("well") || s.equals("fountain") || s.equals("aqueduct") || s.equals("watermill"))) continue;
             for (BlockPos p : BlockPos.betweenClosed(b.anchor().offset(-4, -4, -4), b.anchor().offset(4, 3, 4))) {
-                if (!level.isLoaded(p) || !lasting(level, p)) continue;
+                if (!Arrived.at(level, p) || !lasting(level, p)) continue;
                 double dd = p.distSqr(h.anchor);
                 if (dd < bestD) { bestD = dd; best = p.immutable(); }
             }
@@ -894,7 +894,7 @@ public final class Housekeeping {
             for (int dx = -40; dx <= 40; dx += 2) {
                 for (int dz = -40; dz <= 40; dz += 2) {
                     int x = h.anchor.getX() + dx, z = h.anchor.getZ() + dz;
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
                     if (!lasting(level, top)) continue;
                     double dd = top.distSqr(h.anchor);
@@ -991,7 +991,7 @@ public final class Housekeeping {
         for (int dx = -48; dx <= 48; dx += 2) {
             for (int dz = -48; dz <= 48; dz += 2) {
                 int x = h.anchor.getX() + dx, z = h.anchor.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos log = new BlockPos(x, top - 1, z);
                 if (!level.getBlockState(log).is(BlockTags.LOGS_THAT_BURN)) continue;
@@ -1101,7 +1101,7 @@ public final class Housekeeping {
         Set<UUID> friends = new HashSet<>();
         for (Map.Entry<UUID, Social.Bond> e : f.life().bonds.entrySet()) if (e.getValue().affinity >= Social.FRIEND) friends.add(e.getKey());
         for (Homes.Home o : Homes.homes(id).values()) {
-            if (o == h || o.members.isEmpty() || !level.isLoaded(o.anchor)) continue;
+            if (o == h || o.members.isEmpty() || !Arrived.at(level, o.anchor)) continue;
             int rank = -1;
             for (VillageFolkEntity m : Homes.loadedMembers(id, o)) {
                 if (m.isBaby()) continue;
@@ -1221,7 +1221,7 @@ public final class Housekeeping {
 
     /** The stocks in a line: "food 3 days, water 4 of 6, fuel 8 of 16, clothes 2 of 2, tools 2 of 3, remedies none". */
     public static String line(ServerLevel level, UUID village, Homes.Home h) {
-        if (!level.isLoaded(h.anchor)) return "";
+        if (!Arrived.at(level, h.anchor)) return "";
         Levels l = levels(level, village, h);
         List<String> parts = new ArrayList<>();
         parts.add("food " + l.days() + (l.days() == 1 ? " day" : " days") + " (" + l.have().get(Stock.FOOD) + " of " + l.want().get(Stock.FOOD) + ")");
@@ -1236,7 +1236,7 @@ public final class Housekeeping {
 
     /** What the home is short of, in words ("" if nothing). */
     public static String shortWords(ServerLevel level, UUID village, Homes.Home h) {
-        if (!level.isLoaded(h.anchor)) return "";
+        if (!Arrived.at(level, h.anchor)) return "";
         Levels l = levels(level, village, h);
         List<String> out = new ArrayList<>();
         for (Stock s : Stock.values()) if (l.shortOf(s)) out.add(s.words);

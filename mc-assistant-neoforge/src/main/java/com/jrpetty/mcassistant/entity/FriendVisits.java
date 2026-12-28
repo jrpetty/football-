@@ -294,7 +294,7 @@ public final class FriendVisits {
         }
         if (town == null) return ItemStack.EMPTY;
         for (BlockPos p : Villages.storeChests(level, town.id())) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof net.minecraft.world.Container c)) continue;
+            if (!Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof net.minecraft.world.Container c)) continue;
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack s = c.getItem(i);
                 if (s.isEmpty() || !FOOD.test(s)) continue;

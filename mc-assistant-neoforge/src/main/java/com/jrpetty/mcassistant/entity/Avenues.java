@@ -135,7 +135,7 @@ public final class Avenues {
             int[] c = spots.get(Math.floorMod(cursor, spots.size()));
             cursor++;
             BlockPos p = at(level, v, c);
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             if (planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS)) {
                 if (trim(level, v, c, trunk(level, p)) > 0) {
                     CURSOR.put(id, cursor);
@@ -234,11 +234,11 @@ public final class Avenues {
     /** How many trees (saplings and grown) stand along the village's avenues. */
     static int trees(ServerLevel level, UUID village) {
         Villages.Village v = Villages.get(village);
-        if (v == null || !level.isLoaded(v.centre())) return 0;
+        if (v == null || !Arrived.at(level, v.centre())) return 0;
         int n = 0;
         for (int[] c : spots(Villages.townReach(village))) {
             BlockPos p = at(level, v, c);
-            if (level.isLoaded(p) && (planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS))) n++;
+            if (Arrived.at(level, p) && (planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS))) n++;
         }
         return n;
     }

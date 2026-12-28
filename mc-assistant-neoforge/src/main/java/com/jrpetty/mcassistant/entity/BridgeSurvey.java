@@ -372,7 +372,7 @@ public final class BridgeSurvey {
                 for (int[] p : new int[][]{ { i, -r }, { i, r }, { -r, i }, { r, i } }) {
                     if (out.size() >= max) break;
                     int x = centre.getX() + p[0], z = centre.getZ() + p[1];
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     BridgeKit.Column col = BridgeKit.column(level, x, z);
                     if (col == null || !col.water()) continue;
                     boolean near = false;
@@ -400,7 +400,7 @@ public final class BridgeSurvey {
         if (width < 3 || width > widest) return null;
         int ax = a[0] - (int) Math.round(dx / len * 18), az = a[1] - (int) Math.round(dz / len * 18);
         int bx = b[0] + (int) Math.round(dx / len * 18), bz = b[1] + (int) Math.round(dz / len * 18);
-        if (!level.hasChunk(ax >> 4, az >> 4) || !level.hasChunk(bx >> 4, bz >> 4)) return null;
+        if (!Arrived.here(level, ax >> 4, az >> 4) || !Arrived.here(level, bx >> 4, bz >> 4)) return null;
         BridgeKit.Column ca = BridgeKit.column(level, ax, az), cb = BridgeKit.column(level, bx, bz);
         if (ca == null || cb == null || ca.water() || cb.water()) return null;
         List<int[]> line = Roads.bresenham(ax, az, bx, bz);
@@ -418,7 +418,7 @@ public final class BridgeSurvey {
     private static int[] land(ServerLevel level, int x, int z, int dx, int dz, int widest) {
         List<int[]> ray = Roads.bresenham(x, z, x + dx * widest, z + dz * widest);
         for (int[] q : ray) {
-            if (!level.hasChunk(q[0] >> 4, q[1] >> 4)) return null;
+            if (!Arrived.here(level, q[0] >> 4, q[1] >> 4)) return null;
             BridgeKit.Column c = BridgeKit.column(level, q[0], q[1]);
             if (c == null) return null;
             if (!c.water()) return q;

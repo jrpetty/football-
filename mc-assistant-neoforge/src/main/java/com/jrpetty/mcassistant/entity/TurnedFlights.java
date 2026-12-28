@@ -66,7 +66,7 @@ public final class TurnedFlights {
         if (ourTop(level.getBlockState(first.atY(y - 2))) || ourTop(level.getBlockState(first.atY(y - 1)))) return 0;
         for (int k = 2; k <= DoorWays.MOST_STEPS; k++) {
             BlockPos col = door.relative(d.out(), k);
-            if (!level.hasChunk(col.getX() >> 4, col.getZ() >> 4)) return 0;
+            if (!Arrived.here(level, col.getX() >> 4, col.getZ() >> 4)) return 0;
             int g = DoorWays.standNear(level, col, walk);
             if (g > walk + 1) return 0;
             if (g >= walk - 1) return y - Math.min(g, walk);
@@ -116,7 +116,7 @@ public final class TurnedFlights {
         Villages.Village v = TownBlocks.townAt(level, door);
         for (int k = 1; k <= DoorWays.MOST_STEPS; k++) {
             BlockPos col = landing.relative(side, k);
-            if (!level.hasChunk(col.getX() >> 4, col.getZ() >> 4)) return no("unloaded");
+            if (!Arrived.here(level, col.getX() >> 4, col.getZ() >> 4)) return no("unloaded");
             int want = y - k + 1;
             BlockPos wall = col.relative(d.out().getOpposite());
             for (int h = -1; h <= 1; h++) if (level.getBlockState(wall.atY(y + h)).getBlock() instanceof DoorBlock) return no("door at " + k);   // another door

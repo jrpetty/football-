@@ -387,7 +387,7 @@ public final class StoneYard {
     static void tick(ServerLevel level, Villages.Village v) {
         if (Quarry.stoodDown()) return;
         Site s = site(v.id());
-        if (s == null || !level.isLoaded(s.centre())) return;
+        if (s == null || !Arrived.at(level, s.centre())) return;
         long now = level.getGameTime();
         Long last = LOOKED.get(v.id());
         if (last != null && now - last < 100L && now >= last && !DIRTY.containsKey(v.id())) return;
@@ -612,7 +612,7 @@ public final class StoneYard {
     static int fit(ServerLevel level, Villages.Village v, Site s, boolean free) {
         int n = 0;
         for (Fitting f : fittings(s)) {
-            if (!level.isLoaded(f.at())) continue;
+            if (!Arrived.at(level, f.at())) continue;
             BlockState st = level.getBlockState(f.at());
             if (stands(st, f)) continue;
             String fw = TownWood.of(f.state().getBlock());
@@ -670,7 +670,7 @@ public final class StoneYard {
         UUID id = v.id();
         Site s = site(id);
         if (s == null) return;
-        if (Ledger.note(id, "yard.laid") != null && level.isLoaded(s.centre())) {
+        if (Ledger.note(id, "yard.laid") != null && Arrived.at(level, s.centre())) {
             Map<Item, Integer> st = stock(id);
             for (int row = 0; row < 3; row++) {
                 Block pile = pileBlock(row);

@@ -738,7 +738,7 @@ public final class Outings {
         List<BlockPos> out = new ArrayList<>();
         for (Ledger.Building b : Ledger.buildings(v.id())) {
             if (!BuildPicker.PREMISES.contains(b.structure()) || b.structure().equals("tavern") || b.structure().equals("storage")) continue;
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             out.add(Neighbourly.doorSpot(level, v.id(), b.anchor()));
         }
         java.util.Collections.shuffle(out, new java.util.Random(f.getUUID().getLeastSignificantBits() ^ level.getDayTime()));
@@ -763,7 +763,7 @@ public final class Outings {
         Ledger.Building best = null;
         double bd = Double.MAX_VALUE;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!Park.isGreen(b.structure()) || !level.isLoaded(b.anchor())) continue;
+            if (!Park.isGreen(b.structure()) || !Arrived.at(level, b.anchor())) continue;
             double d = b.anchor().distSqr(from);
             if (d < bd) { bd = d; best = b; }
         }

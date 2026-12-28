@@ -485,7 +485,7 @@ public final class BizFronts {
     public static void tick(ServerLevel level, Villages.Village v) {
         Ledger.Building b = PENDING.get(v.id());
         if (b == null) return;
-        if (!level.isLoaded(b.anchor()) || !Ledger.buildings(v.id()).contains(b)) { PENDING.remove(v.id()); return; }
+        if (!Arrived.at(level, b.anchor()) || !Ledger.buildings(v.id()).contains(b)) { PENDING.remove(v.id()); return; }
         int tries = TRIES.merge(v.id(), 1, Integer::sum);
         boolean up = board(level, v.id(), v.centre(), b, v, false);
         if (up || tries > 90) {                                              // (up; or a quarter of an hour on it: the round's again)

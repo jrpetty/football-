@@ -87,7 +87,7 @@ public final class PaSleep {
     @Nullable
     static BlockPos bed(PlayerAssistantEntity a, PaData.Rec r) {
         for (BlockPos b : new BlockPos[]{r.lastBed, r.bed}) {
-            if (b == null || !a.level().isLoaded(b)) continue;
+            if (b == null || !com.jrpetty.mcassistant.entity.Arrived.at(a.level(), b)) continue;
             BlockState st = a.level().getBlockState(b);
             if (!(st.getBlock() instanceof BedBlock)) continue;
             if (st.getValue(BlockStateProperties.OCCUPIED) && !(a.isSleeping() && a.getSleepingPos().map(b::equals).orElse(false))) continue;

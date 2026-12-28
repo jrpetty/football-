@@ -130,7 +130,7 @@ public final class OutdoorBases {
     @Nullable
     static Ledger.Building building(ServerLevel level, UUID village, String structure) {
         Ledger.Building b = Visitors.building(village, structure);
-        return b == null || !level.isLoaded(b.anchor()) ? null : b;
+        return b == null || !Arrived.at(level, b.anchor()) ? null : b;
     }
 
     /** A part of a building's drawing (the lodge's smoker), where it stands, or null. */

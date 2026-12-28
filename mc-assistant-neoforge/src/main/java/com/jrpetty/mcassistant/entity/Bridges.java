@@ -398,7 +398,7 @@ public final class Bridges {
         int i = Math.max(0, Math.min(c.bridgeDone, plan.size()));
         while (i < plan.size() && laid < steps) {
             Place p = plan.get(i);
-            if (!level.isLoaded(p.pos())) break;
+            if (!Arrived.at(level, p.pos())) break;
             if (done(level, p, bricks(level, v))) { i++; continue; }
             if (!free && !TownJobs.atWork(level, v, "bridge", p.pos(), "building the stone bridge", AssistantEntity.StationTask.MINE)) break;
             BlockState st = paid(level, v, p, free);
@@ -417,7 +417,7 @@ public final class Bridges {
         c.bridgeDone = i;
         if (i >= plan.size()) {
             boolean all = true;
-            for (Place p : plan) if (p.what() != 'L' && level.isLoaded(p.pos()) && !done(level, p, bricks(level, v))) { all = false; c.bridgeDone = 0; break; }
+            for (Place p : plan) if (p.what() != 'L' && Arrived.at(level, p.pos()) && !done(level, p, bricks(level, v))) { all = false; c.bridgeDone = 0; break; }
             if (all) {
                 open(level, v, c, plan);
                 return laid;

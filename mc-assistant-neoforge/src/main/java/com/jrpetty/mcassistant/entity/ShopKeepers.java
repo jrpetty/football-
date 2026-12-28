@@ -170,7 +170,7 @@ public final class ShopKeepers {
     /** Every tick for a keeper in its hours: to its place behind the counter, and the work there. True while at it. */
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
         PlayerShops.Shop s = shopOf(f);
-        if (s == null || f.isSleeping() || !level.isLoaded(s.anchor)) return false;
+        if (s == null || f.isSleeping() || !Arrived.at(level, s.anchor)) return false;
         if (!PlayerShops.inHours(level, s.kOpens, s.kCloses) || PlayerShops.state(level, s) == PlayerShops.State.INCOMPLETE) return false;
         ShopNeeds.Survey sv = PlayerShops.survey(level, s);
         BlockPos counter = sv.counter();

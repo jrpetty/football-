@@ -261,7 +261,7 @@ public final class BuildOrders {
     /** The ground made good: the earth inside the building's box above its floor cut away, and the hollows under it filled. */
     static List<BlockPos>[] ground(ServerLevel level, String drawing, BlockPos anchor, Direction facing, List<Cell> cells) {
         @SuppressWarnings("unchecked") List<BlockPos>[] out = new List[]{ new ArrayList<>(), new ArrayList<>() };
-        if (!level.isLoaded(anchor)) return out;
+        if (!Arrived.at(level, anchor)) return out;
         int[] half = BuildGoal.footprint(drawing);
         java.util.Set<Long> own = new java.util.HashSet<>();
         int top = anchor.getY();
@@ -442,7 +442,7 @@ public final class BuildOrders {
             for (int dx = -r; dx <= r; dx += 2) for (int dz = -r; dz <= r; dz += 2) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                 int x = near.getX() + dx, z = near.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos p = new BlockPos(x, y, z);
                 if (plotProblem(level, v, drawing, p, facing, null).isEmpty()) return p;

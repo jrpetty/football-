@@ -175,7 +175,7 @@ public final class StreetAmenities {
     /** The pieces whose block is gone (broken, burnt), let go. */
     static void prune(ServerLevel level, UUID village) {
         List<Piece> l = pieces(village);
-        boolean gone = l.removeIf(p -> level.isLoaded(p.pos()) && !(level.getBlockState(p.pos()).getBlock() instanceof FurnitureBlock));
+        boolean gone = l.removeIf(p -> Arrived.at(level, p.pos()) && !(level.getBlockState(p.pos()).getBlock() instanceof FurnitureBlock));
         if (gone) write(village);
     }
 
@@ -214,14 +214,14 @@ public final class StreetAmenities {
     public static List<Seating.Spot> freeSeats(ServerLevel level, Villages.Village v, BlockPos near, int r, @Nullable Entity me) {
         List<Seating.Spot> out = new ArrayList<>();
         for (Piece p : pieces(v.id())) {
-            if (p.pos().distSqr(near) > (double) r * r || !level.isLoaded(p.pos())) continue;
+            if (p.pos().distSqr(near) > (double) r * r || !Arrived.at(level, p.pos())) continue;
             if (!Seating.dry(level, p.pos())) continue;
             for (Seating.Spot s : Seating.spots(level, p.pos())) if (!Seating.taken(level, s, me)) out.add(s);
         }
         for (Seating.Spot s : Seating.near(level, near, Math.min(r, 8), me)) if (!out.contains(s)) out.add(s);
         // [lifefix] The gazebo's bench too (built, not set out as a piece): sat in as any bench of the town's.
         BlockPos gazebo = gazeboAt(v.id());
-        if (gazebo != null && gazebo.distSqr(near) <= (double) r * r && level.isLoaded(gazebo)) {
+        if (gazebo != null && gazebo.distSqr(near) <= (double) r * r && Arrived.at(level, gazebo)) {
             for (Seating.Spot s : Seating.near(level, gazebo, 2, me)) if (!out.contains(s)) out.add(s);
         }
         out.sort(Comparator.comparingDouble(s -> s.pos().distSqr(near)));
@@ -261,7 +261,7 @@ public final class StreetAmenities {
         com.jrpetty.mcassistant.Guard.run("street furniture", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     round(level, v);
                 }
             }
@@ -559,7 +559,7 @@ public final class StreetAmenities {
     /** Is this cell somewhere a piece may stand: on firm ground at the surface, room over it, open ground the gate lets the
      *  town's dressing into (no street, square, doorway, way in or building's ground), no farmland, no other site's claim. */
     static boolean open(ServerLevel level, Villages.Village v, BlockPos p, int headroom) {
-        if (!level.isLoaded(p)) return false;
+        if (!Arrived.at(level, p)) return false;
         for (int h = 0; h < headroom; h++) {
             BlockState st = level.getBlockState(p.above(h));
             if (!st.canBeReplaced() || !level.getFluidState(p.above(h)).isEmpty()) return false;
@@ -593,7 +593,7 @@ public final class StreetAmenities {
         UUID id = v.id();
         for (Piece p : pieces(id)) {
             BlockPos at = p.pos();
-            if (!level.isLoaded(at)) continue;
+            if (!Arrived.at(level, at)) continue;
             String site = onMarket(id, at) ? "market place"
                 : SiteClaims.meets(id, at.getX(), at.getZ(), at.getX(), at.getZ(), 0, "plot", "plaza", CLAIM, "gazebo");
             if (site == null) continue;
@@ -690,7 +690,7 @@ public final class StreetAmenities {
     @Nullable
     static Spot benchSpot(ServerLevel level, Villages.Village v) {
         for (Piece p : pieces(v.id())) {
-            if (!p.kind().equals(BENCH) || !level.isLoaded(p.pos())) continue;
+            if (!p.kind().equals(BENCH) || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (!(st.getBlock() instanceof ParkBenchBlock) || st.getValue(ParkBenchBlock.PART) != ParkBenchBlock.Part.SINGLE) continue;
             Direction f = st.getValue(FurnitureBlock.FACING);
@@ -708,7 +708,7 @@ public final class StreetAmenities {
     @Nullable
     static Spot parkEdge(ServerLevel level, Villages.Village v, String kind, int apart) {
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!Park.isGreen(b.structure()) || !level.isLoaded(b.anchor())) continue;
+            if (!Park.isGreen(b.structure()) || !Arrived.at(level, b.anchor())) continue;
             int[] fp = Footways.footprint(b, true);
             List<Spot> ring = new ArrayList<>();
             for (int x = fp[0] - 1; x <= fp[1] + 1; x++) {
@@ -760,7 +760,7 @@ public final class StreetAmenities {
     @Nullable
     static Spot terraceTable(ServerLevel level, Villages.Village v) {
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!TERRACES.contains(b.structure()) || !level.isLoaded(b.anchor())) continue;
+            if (!TERRACES.contains(b.structure()) || !Arrived.at(level, b.anchor())) continue;
             int have = 0;
             for (Piece p : pieces(v.id())) if (p.kind().equals(TABLE) && p.pos().distSqr(b.anchor()) < 14 * 14) have++;
             int heads = Villages.headcount(v.id());
@@ -807,7 +807,7 @@ public final class StreetAmenities {
     @Nullable
     static Spot chairSpot(ServerLevel level, Villages.Village v) {
         for (Piece p : pieces(v.id())) {
-            if (!p.kind().equals(TABLE) || !level.isLoaded(p.pos()) || !(level.getBlockState(p.pos()).getBlock() instanceof CafeTableBlock)) continue;
+            if (!p.kind().equals(TABLE) || !Arrived.at(level, p.pos()) || !(level.getBlockState(p.pos()).getBlock() instanceof CafeTableBlock)) continue;
             int chairs = 0;
             for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.pos().relative(d)).getBlock() instanceof CafeChairBlock) chairs++;
             if (chairs >= 2) continue;
@@ -825,7 +825,7 @@ public final class StreetAmenities {
     @Nullable
     static Spot parasolSpot(ServerLevel level, Villages.Village v) {
         for (Piece p : pieces(v.id())) {
-            if (!p.kind().equals(TABLE) || !level.isLoaded(p.pos()) || !(level.getBlockState(p.pos()).getBlock() instanceof CafeTableBlock)) continue;
+            if (!p.kind().equals(TABLE) || !Arrived.at(level, p.pos()) || !(level.getBlockState(p.pos()).getBlock() instanceof CafeTableBlock)) continue;
             BlockPos up = p.pos().above();
             if (level.getBlockState(up).getBlock() instanceof ParasolBlock || !level.getBlockState(up).isAir()) continue;
             boolean room = true;
@@ -897,7 +897,7 @@ public final class StreetAmenities {
     static BlockPos edgeOfGreen(ServerLevel level, Villages.Village v) {
         BlockPos centre = v.centre();
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!Park.isGreen(b.structure()) || !level.isLoaded(b.anchor())) continue;
+            if (!Park.isGreen(b.structure()) || !Arrived.at(level, b.anchor())) continue;
             int[] fp = Footways.footprint(b, true);
             int x = b.anchor().getX() >= centre.getX() ? fp[1] + 2 : fp[0] - 2;
             int z = b.anchor().getZ();
@@ -951,7 +951,7 @@ public final class StreetAmenities {
             open = Direction.byName(p[3]);
             if (open == null) open = Direction.SOUTH;
         }
-        if (!level.isLoaded(c)) return false;
+        if (!Arrived.at(level, c)) return false;
         Wood wood = townWood(level, v);
         List<Object[]> plan = gazeboPlan(c, open, wood);
         int laid = 0;
@@ -1105,7 +1105,7 @@ public final class StreetAmenities {
     /** A bin half full or more, emptied into the stores by the streets' hand (sweepers first). True if a hand is at it. */
     static boolean emptyBins(ServerLevel level, Villages.Village v) {
         for (Piece p : pieces(v.id())) {
-            if (!p.kind().equals(BIN) || !level.isLoaded(p.pos())) continue;
+            if (!p.kind().equals(BIN) || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (!(st.getBlock() instanceof LitterBinBlock) || st.getValue(LitterBinBlock.FILL) < 2) continue;
             if (!(level.getBlockEntity(p.pos()) instanceof LitterBinBlockEntity bin)) continue;

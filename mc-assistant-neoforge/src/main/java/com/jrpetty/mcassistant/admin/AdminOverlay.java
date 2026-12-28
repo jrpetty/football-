@@ -118,7 +118,7 @@ public final class AdminOverlay {
     }
 
     private static void ground(ServerLevel level, BlockPos at, List<BlockPos> out) {
-        if (out.size() >= MOST_POINTS || !level.isLoaded(at)) return;
+        if (out.size() >= MOST_POINTS || !com.jrpetty.mcassistant.entity.Arrived.at(level, at)) return;
         out.add(new BlockPos(at.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()), at.getZ()));
     }
 

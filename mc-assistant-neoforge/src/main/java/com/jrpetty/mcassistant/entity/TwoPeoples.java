@@ -106,7 +106,7 @@ public final class TwoPeoples {
                     undone++;
                     continue;
                 }
-                if (m == MemoryModuleType.MEETING_POINT && level.isLoaded(g.pos()) && level.getBlockState(g.pos()).is(Blocks.BELL)) {
+                if (m == MemoryModuleType.MEETING_POINT && Arrived.at(level, g.pos()) && level.getBlockState(g.pos()).is(Blocks.BELL)) {
                     List<BlockPos> ground = bells.computeIfAbsent(g.pos().immutable(), k -> new ArrayList<>());
                     ground.add(v.blockPosition());
                     for (MemoryModuleType<GlobalPos> own : List.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE)) {

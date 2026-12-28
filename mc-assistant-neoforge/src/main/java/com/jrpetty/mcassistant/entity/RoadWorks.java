@@ -390,7 +390,7 @@ public final class RoadWorks {
     private static boolean loaded(ServerLevel level, int x, int z) {
         for (int dx = -3; dx <= 3; dx += 3) {
             for (int dz = -3; dz <= 3; dz += 3) {
-                if (!level.hasChunk((x + dx) >> 4, (z + dz) >> 4)) return false;
+                if (!Arrived.here(level, (x + dx) >> 4, (z + dz) >> 4)) return false;
             }
         }
         return true;

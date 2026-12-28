@@ -358,7 +358,7 @@ public final class Possessions {
     static int passOn(ServerLevel level, VillageFolkEntity dead) {
         UUID village = dead.ownerId();
         Homes.Home h = village == null ? null : Homes.homeOf(village, dead.getUUID());
-        if (h == null || !level.isLoaded(h.anchor)) return 0;
+        if (h == null || !Arrived.at(level, h.anchor)) return 0;
         VillageFolkEntity heir = null;
         UUID partner = dead.life().partner();
         if (partner != null && level.getEntity(partner) instanceof VillageFolkEntity p && p.isAlive() && p != dead && h.members.contains(partner)) heir = p;
@@ -400,7 +400,7 @@ public final class Possessions {
         Homes.Home h = village == null ? null : Homes.homeOf(village, f.getUUID());
         if (h == null) {
             BlockPos camp = village == null ? null : CAMPS.get(village);
-            if (camp != null && level.isLoaded(camp) && level.getBlockEntity(camp) instanceof Container c && named(level, camp, CAMP)) {
+            if (camp != null && Arrived.at(level, camp) && level.getBlockEntity(camp) instanceof Container c && named(level, camp, CAMP)) {
                 for (int i = 0; i < c.getContainerSize(); i++) {
                     ItemStack s = c.getItem(i);
                     if (!s.isEmpty() && Homes.ownedBy(s, f)) out.add(new Belongings.Thing(s.copy(), Goods.of(s), CAMP, f.displayNameCap()));
@@ -435,10 +435,10 @@ public final class Possessions {
     static BlockPos campChest(ServerLevel level, Villages.Village v, boolean take) {
         UUID id = v.id();
         BlockPos known = CAMPS.get(id);
-        if (known != null && level.isLoaded(known) && level.getBlockState(known).getBlock() instanceof ChestBlock && named(level, known, CAMP)) return known;
+        if (known != null && Arrived.at(level, known) && level.getBlockState(known).getBlock() instanceof ChestBlock && named(level, known, CAMP)) return known;
         CAMPS.remove(id);
         BlockPos heart = v.centre();
-        if (!level.isLoaded(heart)) return null;
+        if (!Arrived.at(level, heart)) return null;
         BlockPos spare = null;
         int r = FoundingCamp.STORES;
         for (BlockPos p : BlockPos.betweenClosed(heart.offset(-r, -FoundingCamp.RISE, -r), heart.offset(r, FoundingCamp.RISE, r))) {

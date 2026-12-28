@@ -320,7 +320,7 @@ public final class Tailoring {
         }
         if (flowers.isEmpty()) return;
         BlockPos at = FLOWER_AT.get(id);
-        if (at == null || !level.isLoaded(at) || !wanted(level, at, flowers)) {
+        if (at == null || !Arrived.at(level, at) || !wanted(level, at, flowers)) {
             Long looked = FLOWER_LOOKED.get(id);
             if (looked != null && now - looked < 600L && now >= looked) return;     // looked lately, and none
             FLOWER_LOOKED.put(id, now);
@@ -373,7 +373,7 @@ public final class Tailoring {
                 for (int dz = -ring; dz <= ring; dz += Math.abs(dx) == ring ? 1 : 2 * ring) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                     int x = c.getX() + dx, z = c.getZ() + dz;
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     if (++looked > 6000) return null;
                     BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                     BlockState st = level.getBlockState(p);
@@ -395,7 +395,7 @@ public final class Tailoring {
         for (int i = 0; i < 24; i++) {
             double a = level.getRandom().nextDouble() * Math.PI * 2;
             int x = c.getX() + (int) (Math.cos(a) * r), z = c.getZ() + (int) (Math.sin(a) * r);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
             if (level.getBlockState(p.below()).is(Blocks.GRASS_BLOCK) && level.getBlockState(p).canBeReplaced()
                     && !Villages.onFarmland(v.id(), x - c.getX(), z - c.getZ(), 2, 2)) return p;

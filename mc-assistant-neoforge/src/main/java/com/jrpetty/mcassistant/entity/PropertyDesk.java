@@ -45,7 +45,7 @@ public final class PropertyDesk {
             tagBusiness(s, found);
             return found;
         }
-        if (!level.isLoaded(s.anchor)) return null;
+        if (!Arrived.at(level, s.anchor)) return null;
         ShopNeeds.Survey sv = PlayerShops.survey(level, s);
         if (sv.room.isEmpty()) return null;
         int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE, y0 = Integer.MAX_VALUE;
@@ -112,7 +112,7 @@ public final class PropertyDesk {
         }
         double coins = 0;
         for (BlockPos b : shell) {
-            if (!level.isLoaded(b)) continue;
+            if (!Arrived.at(level, b)) continue;
             BlockState st = level.getBlockState(b);
             if (st.isAir() || !st.getFluidState().isEmpty()) continue;
             ItemStack one = new ItemStack(st.getBlock().asItem());

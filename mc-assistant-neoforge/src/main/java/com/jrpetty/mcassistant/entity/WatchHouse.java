@@ -144,7 +144,7 @@ final class WatchHouse {
     @Nullable
     static Cell freeCell(ServerLevel level, UUID village) {
         Ledger.Building b = of(village);
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         for (Cell c : cells(b)) {
             if (occupied(village, c.index())) continue;
             if (PlayerLaw.cellTaken(village, c.index())) continue;
@@ -671,7 +671,7 @@ final class WatchHouse {
     /** The station desk's guard (Police.duty): at the desk behind the counter, its eye on the door. False with no watch house. */
     static boolean desk(VillageFolkEntity g, ServerLevel level, Villages.Village v) {
         Ledger.Building b = of(v.id());
-        if (b == null || !level.isLoaded(b.anchor())) return false;
+        if (b == null || !Arrived.at(level, b.anchor())) return false;
         BlockPos stand = at(b, DESK);
         if (!Mischief.near(g, stand, 1.2)) {
             walk(g, stand, 0.8D);
@@ -696,10 +696,10 @@ final class WatchHouse {
         for (Map.Entry<BlockPos, Long> e : TO_SHUT.entrySet()) {
             if (gt < e.getValue()) continue;
             TO_SHUT.remove(e.getKey());
-            if (level.isLoaded(e.getKey())) setDoor(level, e.getKey(), false);
+            if (Arrived.at(level, e.getKey())) setDoor(level, e.getKey(), false);
         }
         Ledger.Building b = of(v.id());
-        if (b != null && level.isLoaded(b.anchor())) {
+        if (b != null && Arrived.at(level, b.anchor())) {
             long last = FITTED.getOrDefault(v.id(), -100000L);
             if (gt - last >= 200 || gt < last) {
                 FITTED.put(v.id(), gt);
@@ -1040,7 +1040,7 @@ final class WatchHouse {
     @Nullable
     static String smith(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         Ledger.Building b = of(v.id());
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         int barsWanted = 0, doorsWanted = 0;
         for (Cell c : cells(b)) {
             for (BlockPos p : c.bars()) if (!level.getBlockState(p).is(Blocks.IRON_BARS)) barsWanted++;
@@ -1264,7 +1264,7 @@ final class WatchHouse {
                 ? "No watch house: a town builds one from the Stone Age once its watch is " + GUARDS + " strong. Prisoners wait at the hall."
                 : "No watch house yet.";
         }
-        if (!level.isLoaded(b.anchor())) return "The watch house stands at " + b.anchor().toShortString() + ".";
+        if (!Arrived.at(level, b.anchor())) return "The watch house stands at " + b.anchor().toShortString() + ".";
         int iron = 0;
         List<Cell> cells = cells(b);
         for (Cell c : cells) if (ironClad(level, c)) iron++;

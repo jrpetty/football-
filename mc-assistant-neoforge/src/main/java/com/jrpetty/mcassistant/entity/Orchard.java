@@ -197,7 +197,7 @@ public final class Orchard {
     static int[] count(ServerLevel level, UUID village) {
         int grown = 0, young = 0;
         for (Ledger.Building b : orchards(village)) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             for (int i = 0; i < TREES.length; i++) {
                 BlockPos p = tree(b, i);
                 if (grown(level, p)) grown++;

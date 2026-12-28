@@ -645,7 +645,7 @@ public final class FieldTools {
         ItemStack can = carried(f, FieldItems.WATERING_CAN.get());
         if (can.isEmpty() || WateringCanItem.water(can) < 2) return;
         BlockPos home = Homes.homeOf(f);
-        if (home == null || !level.isLoaded(home)) return;
+        if (home == null || !Arrived.at(level, home)) return;
         GARDENED.put(f.getUUID(), day);
         List<BlockPos> spots = gardenSpots(level, v, home);
         if (spots.isEmpty()) return;
@@ -1000,7 +1000,7 @@ public final class FieldTools {
     /** Hens near a box with hay in it lay a little more often: a fifth again. */
     static void boxes(ServerLevel level) {
         for (BlockPos p : FieldBlockEntity.all(level, FieldBlockEntity.Kind.BOX)) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof FieldBlockEntity be) || be.hay() <= 0) continue;
+            if (!Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof FieldBlockEntity be) || be.hay() <= 0) continue;
             if (be.count() >= NestingBoxBlock.MOST) continue;
             for (Chicken c : level.getEntitiesOfClass(Chicken.class, new AABB(p).inflate(NEST_REACH), x -> x.isAlive() && !x.isBaby())) {
                 c.eggTime = Math.max(1, c.eggTime - 4);
@@ -1012,7 +1012,7 @@ public final class FieldTools {
     static void troughs(ServerLevel level, boolean pull) {
         long now = level.getGameTime();
         for (BlockPos p : FieldBlockEntity.all(level, FieldBlockEntity.Kind.TROUGH)) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof FieldBlockEntity be) || be.count() <= 0) continue;
+            if (!Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof FieldBlockEntity be) || be.count() <= 0) continue;
             if (pull) pull(level, p, be);
             Long last = BRED_AT.get(p.asLong());
             if (last == null) {
@@ -1139,7 +1139,7 @@ public final class FieldTools {
                         if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                         for (int dy = 1; dy >= -3; dy--) {
                             BlockPos p = from.offset(dx, dy, dz);
-                            if (!level.isLoaded(p) || !level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.WATER)
+                            if (!Arrived.at(level, p) || !level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.WATER)
                                     || !level.getFluidState(p).isSource()) continue;
                             BlockState above = level.getBlockState(p.above());
                             if (!above.isAir() && !above.is(net.minecraft.world.level.block.Blocks.WATER)) continue;
@@ -1269,7 +1269,7 @@ public final class FieldTools {
     static void calmTheBees(MinecraftServer server) {
         for (BeeSmokerItem.Calm c : BeeSmokerItem.calmNow(server.overworld().getGameTime())) {
             ServerLevel level = server.getLevel(c.dim());
-            if (level == null || !level.isLoaded(c.at())) continue;
+            if (level == null || !Arrived.at(level, c.at())) continue;
             for (Bee b : level.getEntitiesOfClass(Bee.class, new AABB(c.at()).inflate(BeeSmokerItem.REACH + 2), Bee::isAngry)) {
                 b.stopBeingAngry();
                 b.setTarget(null);
@@ -1366,7 +1366,7 @@ public final class FieldTools {
     static List<Object[]> barrelPlaces(ServerLevel level, Villages.Village v) {
         List<Object[]> out = new ArrayList<>();
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!FireSafety.WORKSHOPS.contains(b.structure()) || !level.isLoaded(b.anchor())) continue;
+            if (!FireSafety.WORKSHOPS.contains(b.structure()) || !Arrived.at(level, b.anchor())) continue;
             if (!FieldBlockEntity.near(level, FieldBlockEntity.Kind.BARREL, b.anchor(), 9).isEmpty()) continue;
             BlockPos s = FireSafety.cauldronSpot(level, b);
             if (s == null || !level.canSeeSky(s)) continue;
@@ -1376,7 +1376,7 @@ public final class FieldTools {
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f.stationTask() != StationTask.FARM || f.workZone() == null) continue;
             WorkZone z = f.workZone();
-            if (!level.isLoaded(z.center())) continue;
+            if (!Arrived.at(level, z.center())) continue;
             if (!FieldBlockEntity.near(level, FieldBlockEntity.Kind.BARREL, z.center(), z.radius() + 3).isEmpty()) continue;
             BlockPos chest = f.productionChest();
             BlockPos s = beside(level, chest != null ? chest : z.center());
@@ -1467,7 +1467,7 @@ public final class FieldTools {
                 }
                 case RANCH -> {
                     WorkZone z = f.workZone();
-                    if (z == null || !level.isLoaded(z.center())) continue;
+                    if (z == null || !Arrived.at(level, z.center())) continue;
                     int r = ground(z);
                     if (FieldBlockEntity.near(level, FieldBlockEntity.Kind.BOX, z.center(), r).isEmpty() && !has(f, FieldItems.NESTING_BOX_ITEM.get())
                             && animals(level, z.center(), r + 4, x -> x instanceof Chicken) > 0) out.merge(FieldItems.NESTING_BOX_ITEM.get(), 1, Integer::sum);

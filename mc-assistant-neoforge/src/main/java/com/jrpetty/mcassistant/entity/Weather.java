@@ -66,7 +66,7 @@ public final class Weather {
         int put = 0;
         for (String name : RODDED) {
             Ledger.Building b = Villages.builtStructure(id, name);
-            if (b == null || !level.isLoaded(b.anchor()) || hasRod(level, id, name)) continue;
+            if (b == null || !Arrived.at(level, b.anchor()) || hasRod(level, id, name)) continue;
             if (!copperFor(level, v)) break;                            // nothing to make one of
             BlockPos top = roofTop(level, b, id, name);
             if (top == null) continue;
@@ -86,7 +86,7 @@ public final class Weather {
     /** Is there a rod on this building (the one the town put up, still standing there)? */
     static boolean hasRod(ServerLevel level, UUID id, String name) {
         BlockPos at = parse(Ledger.note(id, "rod." + name));
-        return at != null && level.isLoaded(at) && level.getBlockState(at).is(Blocks.LIGHTNING_ROD);
+        return at != null && Arrived.at(level, at) && level.getBlockState(at).is(Blocks.LIGHTNING_ROD);
     }
 
     /** The copper for a rod in the stores: a rod put by, or three ingots. */
@@ -114,7 +114,7 @@ public final class Weather {
         double bestMid = Double.MAX_VALUE;
         for (int x = box[0]; x <= box[1]; x++) {
             for (int z = box[2]; z <= box[3]; z++) {
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (y > a.getY() + 48) continue;                       // not the building's
                 BlockPos spot = new BlockPos(x, y, z);

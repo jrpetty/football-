@@ -87,7 +87,7 @@ public final class Inn {
     /** The heads of the inn's beds, as they stand now. */
     static List<BlockPos> beds(ServerLevel level, Ledger.Building b) {
         List<BlockPos> out = new ArrayList<>();
-        if (!level.isLoaded(b.anchor())) return out;
+        if (!Arrived.at(level, b.anchor())) return out;
         for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
             if (p.part() != BuildGoal.Part.BED) continue;
             BlockPos head = head(level, p.pos());
@@ -463,7 +463,7 @@ public final class Inn {
     @Nullable
     static String boardPart(ServerLevel level, UUID village) {
         Ledger.Building b = inn(village);
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         VillageFolkEntity keeper = keeper(village);
         if (keeper == null) return "the inn (shut: no keeper)";
         List<BlockPos> beds = beds(level, b);

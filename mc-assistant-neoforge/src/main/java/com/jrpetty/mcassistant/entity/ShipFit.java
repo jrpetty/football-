@@ -112,7 +112,7 @@ public final class ShipFit {
             for (int y = col.getValue(); y <= plan.maxY + 2; y++) {
                 long key = ShipDesign.pack(ab[0], ab[1], y);
                 BlockPos p = ShipPlace.at(s.origin, s.bow, ab[0], ab[1], y);
-                if (!level.isLoaded(p)) continue;
+                if (!Arrived.at(level, p)) continue;
                 BlockState world = level.getBlockState(p).rotate(net.minecraft.world.level.block.Rotation.NONE);
                 // The world's block turned back into her frame (bow east).
                 BlockState here = unturn(world, s.bow);
@@ -141,7 +141,7 @@ public final class ShipFit {
             Map.Entry<Long, BlockState> e = it.next();
             int[] k = ShipDesign.unpack(e.getKey());
             BlockPos p = ShipPlace.at(s.origin, s.bow, k[0], k[1], k[2]);
-            if (level.isLoaded(p) && level.getBlockState(p).isAir() && !cells.containsKey(e.getKey())) {
+            if (Arrived.at(level, p) && level.getBlockState(p).isAir() && !cells.containsKey(e.getKey())) {
                 it.remove();
                 changes++;
             }

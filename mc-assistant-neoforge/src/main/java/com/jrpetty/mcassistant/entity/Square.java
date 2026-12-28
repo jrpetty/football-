@@ -317,7 +317,7 @@ public final class Square {
     static BlockPos groundNear(ServerLevel level, BlockPos aim, BlockPos heart, RandomSource r) {
         for (int i = 0; i < 8; i++) {
             int x = aim.getX() + (i == 0 ? 0 : r.nextInt(7) - 3), z = aim.getZ() + (i == 0 ? 0 : r.nextInt(7) - 3);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             BlockPos at = Land.surface(level, x, z);
             if (at == null || within(at, heart, NEAR)) continue;
             if (!level.getFluidState(at).isEmpty() || !level.getFluidState(at.below()).isEmpty()) continue;

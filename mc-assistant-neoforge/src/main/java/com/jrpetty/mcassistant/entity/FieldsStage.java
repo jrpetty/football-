@@ -55,7 +55,7 @@ public final class FieldsStage {
         long now = level.getGameTime();
         LIVE.entrySet().removeIf(e -> now > (Long) e.getValue()[1]);
         for (Map.Entry<BlockPos, Object[]> e : LIVE.entrySet()) {
-            if (!level.isLoaded(e.getKey())) continue;
+            if (!Arrived.at(level, e.getKey())) continue;
             if ("can".equals(e.getValue()[0])) {
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, e.getKey().getX() + 0.5, e.getKey().getY() + 1.2,
                     e.getKey().getZ() + 0.5, 24, 0.9, 0.1, 0.9, 0.15);

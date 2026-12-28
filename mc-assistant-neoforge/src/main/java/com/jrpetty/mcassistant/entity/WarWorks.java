@@ -262,7 +262,7 @@ public final class WarWorks {
     static List<BlockPos> undone(ServerLevel level, Work w, List<BlockPos> plan) {
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos p : plan) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState there = level.getBlockState(p);
             if (w.digging() ? diggable(there) : BuildGoal.soft(there) && there.getFluidState().isEmpty()) out.add(p);
         }
@@ -337,7 +337,7 @@ public final class WarWorks {
                 int along = Math.abs(dx) == r ? dz : dx;
                 if (Math.abs(along) <= TownPlan.AVENUE && !(Math.abs(dx) == r && Math.abs(dz) == r)) continue;
                 int x = c.getX() + dx, z = c.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) return null;
+                if (!Arrived.here(level, x >> 4, z >> 4)) return null;
                 int g = BuildGoal.groundTop(level, x, z);
                 if (Math.abs(g - c.getY()) > 8 || !BuildGoal.wallFits(level, x, z, g)) continue;
                 out.add(new BlockPos(x, g, z));
@@ -353,7 +353,7 @@ public final class WarWorks {
         String s = Ledger.note(id, "war.plan/" + Work.PALISADE.name());
         List<BlockPos> logs = new ArrayList<>();
         if (s != null && !s.isEmpty()) {
-            for (BlockPos p : decode(s)) if (!level.isLoaded(p) || level.getBlockState(p).is(BlockTags.LOGS)) logs.add(p);
+            for (BlockPos p : decode(s)) if (!Arrived.at(level, p) || level.getBlockState(p).is(BlockTags.LOGS)) logs.add(p);
         }
         long day = level.getDayTime() / 24000L;
         if (logs.isEmpty()) {
@@ -364,12 +364,12 @@ public final class WarWorks {
             return 0;
         }
         BlockPos first = logs.get(0);
-        if (!level.isLoaded(first)) return -1;
+        if (!Arrived.at(level, first)) return -1;
         if (!TownJobs.atWork(level, v, "war works", first, Work.DOWN.doing)) return -1;
         int n = 0;
         for (BlockPos p : logs) {
             if (n >= BATCH * 3) break;
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState st = level.getBlockState(p);
             level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
             TownWork.give(level, v, new ItemStack(st.getBlock().asItem()));
@@ -397,7 +397,7 @@ public final class WarWorks {
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
                 int cx = a.getX() + sx * r, cz = a.getZ() + sz * r;
-                if (!level.hasChunk((cx - 1) >> 4, (cz - 1) >> 4) || !level.hasChunk((cx + 1) >> 4, (cz + 1) >> 4)) return null;
+                if (!Arrived.here(level, (cx - 1) >> 4, (cz - 1) >> 4) || !Arrived.here(level, (cx + 1) >> 4, (cz + 1) >> 4)) return null;
                 BlockPos top = Watch.wallTop(level, cx, cz, a.getY());
                 if (top == null) continue;                              // no corner standing to build out from
                 int foot = top.getY() - 4, crown = top.getY() + 1;      // the corner is five high, its lantern over it
@@ -463,7 +463,7 @@ public final class WarWorks {
             for (int along = -(r - 2); along <= r - 2; along++) {
                 if (Math.abs(along) <= TownPlan.AVENUE + 1) continue;      // the causeway over it to the gate
                 BlockPos wall = Watch.cell(a, side, along);
-                if (!level.hasChunk(wall.getX() >> 4, wall.getZ() >> 4)) return null;
+                if (!Arrived.here(level, wall.getX() >> 4, wall.getZ() >> 4)) return null;
                 BlockPos top = Watch.wallTop(level, wall.getX(), wall.getZ(), a.getY());
                 if (top == null) continue;
                 BlockPos ground = new BlockPos(wall.getX(), top.getY() - 3, wall.getZ()).relative(side);   // level with the wall's foot
@@ -532,7 +532,7 @@ public final class WarWorks {
     static List<Container> racks(ServerLevel level, UUID village) {
         List<Container> out = new ArrayList<>();
         Ledger.Building b = armoury(village);
-        if (b == null || !level.isLoaded(b.anchor())) return out;
+        if (b == null || !Arrived.at(level, b.anchor())) return out;
         int[] half = com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf("armoury");
         int reach = Math.max(half[0], half[1]);
         for (BlockPos p : BlockPos.betweenClosed(b.anchor().offset(-reach, 0, -reach), b.anchor().offset(reach, 2, reach))) {
@@ -585,7 +585,7 @@ public final class WarWorks {
     /** [build-world] The armoury's frames that hang now. */
     static List<net.minecraft.world.entity.decoration.ItemFrame> onTheWalls(ServerLevel level, UUID village) {
         Ledger.Building b = armoury(village);
-        if (b == null || !level.isLoaded(b.anchor())) return List.of();
+        if (b == null || !Arrived.at(level, b.anchor())) return List.of();
         return level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class,
             new net.minecraft.world.phys.AABB(b.anchor()).inflate(4, 3, 4), f -> f.getTags().contains(FRAME_TAG));
     }
@@ -598,7 +598,7 @@ public final class WarWorks {
      */
     static boolean hangArms(ServerLevel level, Villages.Village v) {
         Ledger.Building b = armoury(v.id());
-        if (b == null || !level.isLoaded(b.anchor()) || racks(level, v.id()).isEmpty()) return false;
+        if (b == null || !Arrived.at(level, b.anchor()) || racks(level, v.id()).isEmpty()) return false;
         List<net.minecraft.world.entity.decoration.ItemFrame> up = onTheWalls(level, v.id());
         Direction right = b.facing().getClockWise();
         for (int i = 0; i < FRAMES.length; i++) {
@@ -694,7 +694,7 @@ public final class WarWorks {
      */
     static int fill(ServerLevel level, Villages.Village v) {
         Ledger.Building b = armoury(v.id());
-        if (b == null || !level.isLoaded(b.anchor()) || racks(level, v.id()).isEmpty()) return 0;
+        if (b == null || !Arrived.at(level, b.anchor()) || racks(level, v.id()).isEmpty()) return 0;
         for (Want w : wants(v.id())) {
             int have = inArmoury(level, v.id(), w.is());
             int spare = Crafts.stock(level, v, w.is()) - (w.what().equals("arrows") ? 32 : 1);

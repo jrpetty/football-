@@ -455,7 +455,7 @@ public final class Routes {
         int[] ground(int x, int z) {
             int flags = 0;
             if (ownGround(x, z) == 0 && strangersGround(x, z)) flags |= 4;
-            if (level.hasChunk(x >> 4, z >> 4)) {
+            if (Arrived.here(level, x >> 4, z >> 4)) {
                 Roads.Ground g = Roads.ground(level, x, z);
                 if (g == null) return new int[]{ level.getSeaLevel(), 4 };
                 int y = g.y();
@@ -507,7 +507,7 @@ public final class Routes {
         boolean builtNear(int x, int y, int z) {
             if (built(x, y, z)) return true;
             for (int[] d : new int[][]{ { 2, 0 }, { -2, 0 }, { 0, 2 }, { 0, -2 } }) {
-                if (!level.hasChunk((x + d[0]) >> 4, (z + d[1]) >> 4)) continue;
+                if (!Arrived.here(level, (x + d[0]) >> 4, (z + d[1]) >> 4)) continue;
                 Roads.Ground g = Roads.ground(level, x + d[0], z + d[1]);
                 if (g != null && !g.water() && built(x + d[0], g.y(), z + d[1])) return true;
             }
@@ -544,7 +544,7 @@ public final class Routes {
                 int reach = Villages.townReach(t.id()) + 8;
                 if (Math.abs(x - t.centre().getX()) <= reach && Math.abs(z - t.centre().getZ()) <= reach) return true;
             }
-            return level.hasChunk(x >> 4, z >> 4) && VanillaVillages.within(level, x, z, 4);
+            return Arrived.here(level, x >> 4, z >> 4) && VanillaVillages.within(level, x, z, 4);
         }
 
         /** What going from one column to the next costs, or a negative number for no way. */

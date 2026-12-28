@@ -167,7 +167,7 @@ public final class Fields {
             long chunk = net.minecraft.world.level.ChunkPos.asLong(x >> 4, zz >> 4);
             if (chunk != lastChunk) {
                 lastChunk = chunk;
-                ticks = level.hasChunk(x >> 4, zz >> 4) && ticksNaturally(level, x >> 4, zz >> 4);
+                ticks = Arrived.here(level, x >> 4, zz >> 4) && ticksNaturally(level, x >> 4, zz >> 4);
             }
             if (!ticks) continue;                                   // the game grows nothing there now: nor do we
             BlockPos crop = cropIn(level, x, c.getY(), zz);
@@ -231,7 +231,7 @@ public final class Fields {
         var rnd = level.getRandom();
         for (int i = 0; i < 24; i++) {
             int x = c.getX() + rnd.nextInt(2 * r + 1) - r, zz = c.getZ() + rnd.nextInt(2 * r + 1) - r;
-            if (!level.hasChunk(x >> 4, zz >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, zz >> 4)) continue;
             BlockPos crop = cropIn(level, x, c.getY(), zz);
             if (crop == null) continue;
             crops++;
@@ -365,7 +365,7 @@ public final class Fields {
             for (int o : along) {
                 if (laid >= 2) break;
                 int x = c.getX() + (side == 0 ? edge : side == 1 ? -edge : o), zz = c.getZ() + (side == 2 ? edge : side == 3 ? -edge : o);
-                if (!level.hasChunk(x >> 4, zz >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, zz >> 4)) continue;
                 BlockPos spot = torchSpot(level, x, c.getY(), zz);
                 if (spot == null || !TownBlocks.mayPlace(level, v, spot, TownBlocks.Why.LAMP)) continue;   // [integrity]
                 // [tidy6] In the town's growth line a field's light goes up on a post of the stores' fence (or two of their

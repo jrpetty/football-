@@ -40,7 +40,7 @@ final class PoliceStage {
         UUID id = v.id();
         Crime.hurryForTests(false);
         Ledger.Building b = WatchHouse.of(id);
-        if (b == null || !level.isLoaded(b.anchor())) {
+        if (b == null || !Arrived.at(level, b.anchor())) {
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
             BlockPos site = new BlockPos(at.getX(), y, at.getZ());
             // Level ground for it: the footprint and a block round it cleared, a floor of earth under it.

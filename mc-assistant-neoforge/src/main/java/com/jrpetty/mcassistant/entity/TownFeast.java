@@ -350,7 +350,7 @@ public final class TownFeast {
         placed.sort((a, b) -> Integer.compare(BlockPos.of(Culture.num(b[0], 0)).getY(), BlockPos.of(Culture.num(a[0], 0)).getY()));
         for (String[] r : placed) {
             BlockPos at = BlockPos.of(Culture.num(r[0], 0));
-            if (!level.isLoaded(at)) continue;
+            if (!Arrived.at(level, at)) continue;
             Item it = BuiltInRegistries.ITEM.get(ResourceLocation.parse(r[2]));
             BlockState s = level.getBlockState(at);
             if (!s.isAir() && (s.getBlock().asItem() == it || s.getBlock() == Block.byItem(it) || it == Items.COBBLESTONE && s.is(Blocks.COBBLESTONE_WALL)

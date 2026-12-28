@@ -717,7 +717,7 @@ public final class CivicSites {
         if (noted != null) {
             try {
                 BlockPos p = BlockPos.of(Long.parseLong(noted));
-                if (level.isLoaded(p) && level.getBlockState(p).is(Blocks.BELL)) return p;
+                if (Arrived.at(level, p) && level.getBlockState(p).is(Blocks.BELL)) return p;
             } catch (NumberFormatException ignored) {
                 // an old note: looked for afresh
             }

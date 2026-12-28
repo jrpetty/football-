@@ -311,7 +311,7 @@ public final class Flats {
     static List<BlockPos> bedsIn(ServerLevel level, UUID village, Homes.Home h) {
         List<BlockPos> out = new ArrayList<>();
         Spot s = spotAt(village, h.anchor);
-        if (s == null || !level.isLoaded(h.anchor)) return out;
+        if (s == null || !Arrived.at(level, h.anchor)) return out;
         for (BuildGoal.Placement p : plan(drawing(village, s.block()), s.block())) {
             if (p.part() != BuildGoal.Part.BED || !inside(s, p.pos())) continue;
             BlockPos head = p.pos().relative(lie(p, s.block().facing()));
@@ -338,7 +338,7 @@ public final class Flats {
     @Nullable
     static BlockPos chestOf(ServerLevel level, UUID village, Homes.Home h) {
         Spot s = spotAt(village, h.anchor);
-        if (s == null || !level.isLoaded(h.anchor)) return null;
+        if (s == null || !Arrived.at(level, h.anchor)) return null;
         for (BuildGoal.Placement p : plan(drawing(village, s.block()), s.block())) {
             if (p.part() == BuildGoal.Part.CHEST && inside(s, p.pos())
                     && level.getBlockState(p.pos()).getBlock() instanceof net.minecraft.world.level.block.ChestBlock) return p.pos();
@@ -437,7 +437,7 @@ public final class Flats {
         Homes.Home best = null;
         int bestScore = Integer.MAX_VALUE;
         for (Homes.Home h : Homes.homes(village).values()) {
-            if (!isFlat(h) || !h.vacant() || h.tenure == Homes.Tenure.PLAYER || !level.isLoaded(h.anchor)) continue;
+            if (!isFlat(h) || !h.vacant() || h.tenure == Homes.Tenure.PLAYER || !Arrived.at(level, h.anchor)) continue;
             Spot s = spotAt(village, h.anchor);
             if (s == null) continue;
             int beds = bedsIn(level, village, h).size();
@@ -662,7 +662,7 @@ public final class Flats {
         int bestScore = Integer.MAX_VALUE;
         for (Homes.Home h : Homes.homes(village).values()) {
             if (!h.vacant() || isFlat(h) || Homes.seat(h) || h.tenure == Homes.Tenure.PLAYER || !"house".equals(h.structure)) continue;
-            if (Ledger.raising(village, h.anchor) || !level.isLoaded(h.anchor)) continue;
+            if (Ledger.raising(village, h.anchor) || !Arrived.at(level, h.anchor)) continue;
             int beds = Homes.bedsIn(level, village, h).size();
             if (beds < Math.max(1, grown)) continue;
             int score = (beds >= all ? 0 : 100) + beds;

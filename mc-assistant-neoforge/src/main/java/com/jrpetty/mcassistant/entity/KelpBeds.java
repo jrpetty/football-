@@ -162,7 +162,7 @@ final class KelpBeds {
 
     /** The bed's plants still standing (a plant eaten by something, or dug out, comes off the books). */
     static int live(ServerLevel level, Divers.Waterside w) {
-        w.bed.removeIf(r -> level.isLoaded(r) && !isKelp(level.getBlockState(r)));
+        w.bed.removeIf(r -> Arrived.at(level, r) && !isKelp(level.getBlockState(r)));
         return w.bed.size();
     }
 
@@ -173,7 +173,7 @@ final class KelpBeds {
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
                 int x = w.middle.getX() + dx, z = w.middle.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos top = surfaceAt(level, x, z);
                 if (top == null) continue;
                 BlockPos q = top;
@@ -215,7 +215,7 @@ final class KelpBeds {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     int x = w.middle.getX() + dx, z = w.middle.getZ() + dz;
                     if (((x + z) & 1) != 0) continue;                              // rows, a column apart
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     BlockPos top = surfaceAt(level, x, z);
                     if (top == null) continue;
                     BlockPos q = top;
@@ -239,9 +239,9 @@ final class KelpBeds {
         boolean wantKelp = w.bed.size() < bedWanted(level, v.id()) && f.countCarried(KELP) == 0
             && Market.stock(level, v.id(), KELP) == 0;
         List<BlockPos> ripe = new ArrayList<>();
-        for (BlockPos r : w.bed) if (level.isLoaded(r) && ripe(level, r)) ripe.add(r);
+        for (BlockPos r : w.bed) if (Arrived.at(level, r) && ripe(level, r)) ripe.add(r);
         for (BlockPos r : w.wild) {
-            if (!level.isLoaded(r) || !isKelp(level.getBlockState(r))) continue;
+            if (!Arrived.at(level, r) || !isKelp(level.getBlockState(r))) continue;
             if (ripe(level, r) || wantKelp && height(level, r) >= 2) ripe.add(r);
         }
         if (ripe.isEmpty()) return null;
@@ -289,7 +289,7 @@ final class KelpBeds {
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
                 int x = w.middle.getX() + dx, z = w.middle.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos top = surfaceAt(level, x, z);
                 if (top == null) continue;
                 BlockPos q = top;
@@ -464,7 +464,7 @@ final class KelpBeds {
             }
             if (p != null) FIRE.put(village, p);
         }
-        if (p != null && level.isLoaded(p) && !level.getBlockState(p).is(Blocks.CAMPFIRE)) {
+        if (p != null && Arrived.at(level, p) && !level.getBlockState(p).is(Blocks.CAMPFIRE)) {
             FIRE.remove(village);
             Ledger.forget(village, "diver.fire");
             return null;

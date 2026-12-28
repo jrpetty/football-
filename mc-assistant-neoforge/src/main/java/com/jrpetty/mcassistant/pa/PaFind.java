@@ -36,7 +36,7 @@ public final class PaFind {
 
     @Nullable
     private static BlockPos column(ServerLevel level, PlayerAssistantEntity a, GatherGoal.Kind kind, int x, int z) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!com.jrpetty.mcassistant.entity.Arrived.here(level, x >> 4, z >> 4)) return null;
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         BlockPos lowest = null;                                           // [pa33d] the lowest of a run (a trunk's foot, not its crown)
         for (int y = top; y >= top - 12 && y > level.getMinBuildHeight(); y--) {

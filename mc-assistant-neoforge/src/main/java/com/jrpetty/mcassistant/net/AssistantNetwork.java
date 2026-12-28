@@ -151,7 +151,7 @@ public final class AssistantNetwork {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)
                     || !(player.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-            if (!level.isLoaded(payload.board())) return;
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(level, payload.board())) return;
             com.jrpetty.mcassistant.entity.Founding.Outcome said =
                 com.jrpetty.mcassistant.entity.Founding.confirm(level, payload.board(), payload.count(), player);
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal("<Village> " + said.message()));

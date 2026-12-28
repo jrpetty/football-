@@ -108,7 +108,7 @@ public final class SiegeWorks {
         int lastGround = ground(level, p);
         for (int i = 0; i < steps; i++) {
             BlockPos q = p.relative(in);
-            if (!level.isLoaded(q)) return null;
+            if (!Arrived.at(level, q)) return null;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()) - 1;
             if (top - lastGround + 1 >= WALL_LEAST && solidRun(level, q.getX(), lastGround, q.getZ(), WALL_LEAST)) {
                 return faceAt(level, new BlockPos(q.getX(), lastGround, q.getZ()), in, lastGround);

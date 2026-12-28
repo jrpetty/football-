@@ -139,7 +139,7 @@ public final class Tidy {
         Crew c = crew(level, v.id());
         boolean walk = now - c.walked >= WALK_EVERY || now < c.walked, work = now - c.looked >= every(v.id()) || now < c.looked;
         if (!walk && !work) return;
-        if (!level.isLoaded(v.centre())) return;
+        if (!Arrived.at(level, v.centre())) return;
         try {
             if (walk) {
                 c.walked = now;

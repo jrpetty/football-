@@ -288,7 +288,7 @@ public final class Clubs {
     @Nullable
     static BlockPos water(ServerLevel level, Villages.Village v) {
         BlockPos known = WATER.get(v.id());
-        if (known != null && level.isLoaded(known) && waterBeside(level, known)) return known;
+        if (known != null && Arrived.at(level, known) && waterBeside(level, known)) return known;
         Long looked = DRY.get(v.id());
         if (looked != null && level.getGameTime() - looked < 1200 && level.getGameTime() >= looked) return null;
         DRY.put(v.id(), level.getGameTime());
@@ -297,7 +297,7 @@ public final class Clubs {
             for (int k = 0; k < 24; k++) {
                 double a = Math.toRadians(k * 15.0);
                 int x = c.getX() + (int) Math.round(Math.sin(a) * r), z = c.getZ() + (int) Math.round(Math.cos(a) * r);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (!level.getFluidState(top.below()).isEmpty()) continue;
                 if (waterBeside(level, top)) {
@@ -558,7 +558,7 @@ public final class Clubs {
             for (int k = 0; k < (r == 0 ? 1 : 8); k++) {
                 double a = Math.toRadians(k * 45.0);
                 int x = base.getX() + (int) Math.round(Math.sin(a) * (r + 14)), z = base.getZ() + (int) Math.round(Math.cos(a) * (r + 14));
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos c = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (flat(level, c, Direction.EAST)) return new Field(c, Direction.EAST, false);
             }
@@ -777,7 +777,7 @@ public final class Clubs {
             for (String s : kept.split(";")) {
                 try {
                     BlockPos p = BlockPos.of(Long.parseLong(s));
-                    if (!level.isLoaded(p)) continue;
+                    if (!Arrived.at(level, p)) continue;
                     takeUpMark(level, Villages.get(village), p);
                 } catch (RuntimeException ignored) { }
             }

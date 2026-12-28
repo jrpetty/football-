@@ -725,7 +725,7 @@ public final class Auctions {
      *  benches; before it, on the square, a spot of open ground a little off the heart, facing it, the crowd between. */
     static void stand(ServerLevel level, Villages.Village v, Sale s) {
         Ledger.Building house = house(v.id());
-        if (house != null && level.isLoaded(house.anchor())) {
+        if (house != null && Arrived.at(level, house.anchor())) {
             int[] l = rostrumCell(house);
             s.house = house;
             s.rostrum = inHouse(house, l[0], 0, l[1] + 1);
@@ -813,7 +813,7 @@ public final class Auctions {
     /** Standing room at a column: the ground's top, with two of air over it. */
     @Nullable
     static BlockPos surface(ServerLevel level, BlockPos at) {
-        if (!level.isLoaded(at)) return null;
+        if (!Arrived.at(level, at)) return null;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
         BlockPos p = new BlockPos(at.getX(), y, at.getZ());
         if (!level.getFluidState(p.below()).isEmpty() || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) return null;

@@ -245,7 +245,7 @@ public final class Settlers {
         int n = 0, steps = (int) Math.sqrt(Visitors.flat(from, heart)) / 2;
         for (int i = 1; i < steps; i++) {
             int x = from.getX() + (heart.getX() - from.getX()) * i / steps, z = from.getZ() + (heart.getZ() - from.getZ()) * i / steps;
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             if (!level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) n++;
         }
@@ -286,7 +286,7 @@ public final class Settlers {
     /** Somewhere to stand at this column: dry, solid underfoot, two clear blocks overhead; null if not. */
     @Nullable
     static BlockPos ground(ServerLevel level, int x, int z) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return null;
         BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
         if (!level.getFluidState(top).isEmpty() || !level.getFluidState(top.below()).isEmpty()) return null;
         if (!level.getBlockState(top.below()).isFaceSturdy(level, top.below(), Direction.UP)) return null;
@@ -480,7 +480,7 @@ public final class Settlers {
         for (long t : all) {
             if (struck >= STRIKE_MOST) break;
             BlockPos head = BlockPos.of(t);
-            if (!level.isLoaded(head) || claimed.contains(head)) continue;
+            if (!Arrived.at(level, head) || claimed.contains(head)) continue;
             net.minecraft.world.level.block.state.BlockState st = level.getBlockState(head);
             if (!(st.getBlock() instanceof net.minecraft.world.level.block.BedBlock)
                     || st.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
@@ -506,7 +506,7 @@ public final class Settlers {
     static BlockPos tentGround(ServerLevel level, Villages.Village v, java.util.List<VillageFolkEntity> party) {
         for (long t : CivicRecord.town(v.id()).getLongArray(TENTS)) {
             BlockPos p = BlockPos.of(t);
-            if (level.isLoaded(p) && level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock
+            if (Arrived.at(level, p) && level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock
                     && !Square.within(p, v.centre(), TownPlan.PLAZA + 2)) return p;
         }
         return Square.campEdge(level, v, party);
@@ -744,7 +744,7 @@ public final class Settlers {
         java.util.List<Long> keep = new java.util.ArrayList<>();
         for (long t : all) {
             BlockPos p = BlockPos.of(t);
-            if (!level.isLoaded(p) || level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) keep.add(t);
+            if (!Arrived.at(level, p) || level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) keep.add(t);
         }
         if (keep.size() != all.length) {
             town.putLongArray(TENTS, keep.stream().mapToLong(Long::longValue).toArray());
@@ -764,7 +764,7 @@ public final class Settlers {
         for (int pass = 0; pass < 2 && pick == null; pass++) {
             for (long t : all) {
                 BlockPos p = BlockPos.of(t);
-                if (!level.isLoaded(p)) continue;
+                if (!Arrived.at(level, p)) continue;
                 net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
                 if (!(st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) || st.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
                 if (pass == 0 && claimed.contains(p)) continue;

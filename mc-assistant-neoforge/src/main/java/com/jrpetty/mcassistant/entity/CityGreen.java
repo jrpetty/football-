@@ -85,7 +85,7 @@ public final class CityGreen {
     static int corner(ServerLevel level, Villages.Village v, int[] m) {
         int hx = v.centre().getX(), hz = v.centre().getZ();
         BlockPos mid = TownLook.ground(level, hx + m[0], hz + m[1]);
-        if (!level.isLoaded(mid)) return 0;
+        if (!Arrived.at(level, mid)) return 0;
         BlockPos trunk = Avenues.trunk(level, mid);
         int floor = trunk.getY() - 1;                                   // the square's floor under the bed
         if (Math.abs(floor + 1 - v.centre().getY()) > 3) return 0;      // not a square that was never levelled
@@ -211,7 +211,7 @@ public final class CityGreen {
         int n = 0;
         for (int[] m : middles()) {
             BlockPos mid = TownLook.ground(level, v.centre().getX() + m[0], v.centre().getZ() + m[1]);
-            if (!level.isLoaded(mid)) continue;
+            if (!Arrived.at(level, mid)) continue;
             BlockState st = level.getBlockState(Avenues.trunk(level, mid));
             if (st.getBlock() instanceof SaplingBlock || st.is(BlockTags.LOGS)) n++;
         }

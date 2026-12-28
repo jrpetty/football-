@@ -294,7 +294,7 @@ public final class Port {
         for (int k = k0; k <= k1; k += (k1 - k0 > 12 ? 2 : 1)) {
             for (int lat = lo; lat <= hi; lat += (hi - lo > 6 ? 2 : 1)) {
                 BlockPos p = s.at(k, lat, 0);
-                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return false;
+                if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return false;
                 if (!level.getBlockState(p).is(Blocks.WATER) || !level.getBlockState(p.above()).isAir()) return false;
                 for (int d = 1; d < depth; d++) if (!level.getBlockState(p.below(d)).is(Blocks.WATER)) return false;
             }
@@ -311,7 +311,7 @@ public final class Port {
         for (int k = k0; k <= k1; k++) {
             for (int lat = lo; lat <= hi; lat++) {
                 BlockPos p = s.at(k, lat, 0);
-                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return null;
+                if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return null;
                 BlockPos f = Divers.standable(level, p.getX(), p.getZ());
                 if (f == null || f.getY() < s.surface || f.getY() > s.surface + DECK + 3) return null;
                 if (y0 == null) y0 = f.getY();
@@ -573,7 +573,7 @@ public final class Port {
         for (int k = k0; k <= k1; k++) {
             for (int lat = lo; lat <= hi; lat++) {
                 BlockPos top = s.at(k, lat, 0);
-                if (!level.hasChunk(top.getX() >> 4, top.getZ() >> 4) || !level.getBlockState(top).is(Blocks.WATER)) continue;
+                if (!Arrived.here(level, top.getX() >> 4, top.getZ() >> 4) || !level.getBlockState(top).is(Blocks.WATER)) continue;
                 for (int d = 1; d < draught + 1; d++) {
                     BlockPos p = top.below(d);
                     BlockState b = level.getBlockState(p);
@@ -893,7 +893,7 @@ public final class Port {
         int narrow = 99, shallow = 99;
         for (int k = 24; k <= 140; k += 6) {
             BlockPos mid = s.at(k, lat0, 0);
-            if (!level.isLoaded(mid)) return;                                    // not all there to measure: another time
+            if (!Arrived.at(level, mid)) return;                                    // not all there to measure: another time
             int d = depth(level, mid);
             if (d == 0) break;                                                   // past the end of the water out this way: the open sea is behind
             shallow = Math.min(shallow, d);
@@ -901,7 +901,7 @@ public final class Port {
             for (int sg = -1; sg <= 1; sg += 2) {
                 for (int q = 1; q <= 40; q++) {
                     BlockPos p = s.at(k, lat0 + sg * q, 0);
-                    if (!level.isLoaded(p) || depth(level, p) < 2) break;
+                    if (!Arrived.at(level, p) || depth(level, p) < 2) break;
                     w++;
                 }
             }
@@ -976,7 +976,7 @@ public final class Port {
         String short_ = "";
         int passed = 0, at = -1;
         for (Piece p : plan) {
-            if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4)) return laid;
+            if (!Arrived.here(level, p.pos().getX() >> 4, p.pos().getZ() >> 4)) return laid;
             if (p.cost() != Cost.DREDGE) passed++;
             if (!missing(level, p)) continue;
             if (!free(level, p)) continue;                          // something that is not the bank's: the works go round it
@@ -1048,7 +1048,7 @@ public final class Port {
         List<LandSteps.Piece> both = new ArrayList<>();
         for (int lat : latA == latB ? new int[]{ latA } : new int[]{ latA, latB }) {
             BlockPos edge = s.at(k, lat, 0).atY(q + 1);
-            if (!level.hasChunk(edge.getX() >> 4, edge.getZ() >> 4) || TownPlanStreet.on(v, edge.relative(way))) return false;
+            if (!Arrived.here(level, edge.getX() >> 4, edge.getZ() >> 4) || TownPlanStreet.on(v, edge.relative(way))) return false;
             if (level.getBlockState(edge.below()).getCollisionShape(level, edge.below()).isEmpty()
                 || !level.getBlockState(edge).getCollisionShape(level, edge).isEmpty()) return false;
             List<LandSteps.Piece> one = LandSteps.flight(level, edge, way, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICKS);
@@ -1202,7 +1202,7 @@ public final class Port {
             int budget = seen ? STEPS : CATCH_UP_MOST, laid = 0;
             boolean stopped = false;
             for (Piece p : pieces(level, id, t)) {
-                if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4)) return true;     // its ground not all back yet
+                if (!Arrived.here(level, p.pos().getX() >> 4, p.pos().getZ() >> 4)) return true;     // its ground not all back yet
                 if (!missing(level, p) || !free(level, p)) continue;
                 boolean paid = p.cost() != Cost.NONE && p.cost() != Cost.DREDGE;
                 if (!opened && owed <= 0) break;                                  // past what the books had built: the works' own
@@ -1232,7 +1232,7 @@ public final class Port {
             Ledger.forget(id, BK_OPEN + t.name());
             if (opened) {
                 if (t == Tier.PORT) lens(level, v);
-                for (BlockPos wc : warehouseChests(level, id)) if (level.isLoaded(wc) && level.getBlockState(wc).is(Blocks.CHEST)) ZoneChests.mark(level, wc);
+                for (BlockPos wc : warehouseChests(level, id)) if (Arrived.at(level, wc) && level.getBlockState(wc).is(Blocks.CHEST)) ZoneChests.mark(level, wc);
                 Villages.tell(id, level.getDayTime() / 24000L, "the harbour's " + t.label + ", built while the town was quiet, stands finished");
             }
         }
@@ -1269,7 +1269,7 @@ public final class Port {
     }
 
     private static boolean anyLeft(ServerLevel level, List<Piece> plan) {
-        for (Piece p : plan) if (level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) && missing(level, p) && free(level, p)) return true;
+        for (Piece p : plan) if (Arrived.here(level, p.pos().getX() >> 4, p.pos().getZ() >> 4) && missing(level, p) && free(level, p)) return true;
         return false;
     }
 
@@ -1303,7 +1303,7 @@ public final class Port {
      *  again each night the light is lit (Harbours.light). */
     static void lens(ServerLevel level, Villages.Village v) {
         BlockPos fire = Harbours.beacon(v.id());
-        if (fire == null || !level.isLoaded(fire)) return;
+        if (fire == null || !Arrived.at(level, fire)) return;
         for (int h = 1; h <= 2; h++) if (level.getBlockState(fire.above(h)).is(HarbourItems.HARBOUR_LAMP.get())) return;   // set already
         for (int h = 1; h <= 2; h++) {
             BlockPos p = fire.above(h);
@@ -1333,7 +1333,7 @@ public final class Port {
         scaffold = true;
         try {
             for (Piece p : pieces(level, id, t)) {
-                if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) || !missing(level, p) || !free(level, p)) continue;
+                if (!Arrived.here(level, p.pos().getX() >> 4, p.pos().getZ() >> 4) || !missing(level, p) || !free(level, p)) continue;
                 lay(level, v, p);
             }
             landWays(level, v, t, Integer.MAX_VALUE);                       // [fix78]

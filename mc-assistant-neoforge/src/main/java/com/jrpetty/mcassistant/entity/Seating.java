@@ -158,7 +158,7 @@ public final class Seating {
     public static List<Spot> near(ServerLevel level, BlockPos from, int r, @Nullable Entity me) {
         List<Spot> out = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(from.offset(-r, -2, -r), from.offset(r, 2, r))) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState st = level.getBlockState(p);
             if (!(st.getBlock() instanceof FurnitureBlock fb) || fb.seats(st).isEmpty()) continue;
             if (!dry(level, p)) continue;

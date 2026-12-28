@@ -153,7 +153,7 @@ public final class Lodge {
     /** The town's look at its lodge (CaveDwellers.tick): the map wall, a trophy, the log, each when due. */
     public static void tick(ServerLevel level, Villages.Village v, long day) {
         Ledger.Building b = of(v.id());
-        if (b == null || !level.isLoaded(b.anchor())) return;
+        if (b == null || !Arrived.at(level, b.anchor())) return;
         VillageFolkEntity hand = handAt(level, v.id(), b);
         if (hand == null) return;                                     // the team's work, done by the team at home
         if (mapsDue(level, v.id(), day)) maps(level, v, b, hand, day);
@@ -181,7 +181,7 @@ public final class Lodge {
 
     /** Can a frame hang here: air, a sound wall behind, nothing hanging there. */
     private static boolean hangs(ServerLevel level, BlockPos at, Direction facing) {
-        if (!level.isLoaded(at) || !level.getBlockState(at).isAir()) return false;
+        if (!Arrived.at(level, at) || !level.getBlockState(at).isAir()) return false;
         return new ItemFrame(level, at, facing).survives();
     }
 
@@ -407,7 +407,7 @@ public final class Lodge {
     static List<String> shown(ServerLevel level, UUID village) {
         List<String> out = new ArrayList<>();
         Ledger.Building b = of(village);
-        if (b == null || !level.isLoaded(b.anchor())) return out;
+        if (b == null || !Arrived.at(level, b.anchor())) return out;
         for (int[] c : TROPHIES) {
             ItemFrame f = frame(level, at(b, c));
             if (f != null && !f.getItem().isEmpty()) out.add(key(f.getItem().getItem()));

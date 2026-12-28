@@ -464,7 +464,7 @@ public final class Golems {
                 for (int dz = -d; dz <= d; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != d) continue;
                     int x = near.getX() + dx, z = near.getZ() + dz;
-                    if (!level.isLoaded(new BlockPos(x, near.getY(), z))) continue;
+                    if (!Arrived.at(level, new BlockPos(x, near.getY(), z))) continue;
                     BlockPos base = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                     if (Math.abs(base.getY() - near.getY()) > 3) continue;
                     if (tFits(level, base, across)) return base;
@@ -848,7 +848,7 @@ public final class Golems {
 
     /** Can a snow golem be built here: a sturdy floor under it, and its three blocks clear. */
     static boolean snowFits(ServerLevel level, BlockPos at) {
-        if (!level.isLoaded(at)) return false;
+        if (!Arrived.at(level, at)) return false;
         BlockState f = level.getBlockState(at.below());
         if (!f.isFaceSturdy(level, at.below(), Direction.UP)) return false;
         for (int up = 0; up < 3; up++) if (!clearable(level.getBlockState(at.above(up)))) return false;
@@ -936,7 +936,7 @@ public final class Golems {
         for (Kept k : new ArrayList<>(t.kept)) {
             if (k.kind != Kind.SNOW) continue;
             Entity e = level.getEntity(k.golem);
-            if (e == null && level.isLoaded(k.post)) {
+            if (e == null && Arrived.at(level, k.post)) {
                 t.kept.remove(k);                                         // gone already
                 continue;
             }

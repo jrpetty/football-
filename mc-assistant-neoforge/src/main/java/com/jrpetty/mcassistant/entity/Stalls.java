@@ -240,7 +240,7 @@ public final class Stalls {
             for (int k = 0; k < 16; k++) {
                 double a = Math.toRadians((k * 22.5) + (n * 37) % 360);
                 int x = c.getX() + (int) Math.round(Math.sin(a) * ring), z = c.getZ() + (int) Math.round(Math.cos(a) * ring);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (Math.abs(y - c.getY()) > 2) continue;
                 BlockPos at = new BlockPos(x, y, z);
@@ -333,7 +333,7 @@ public final class Stalls {
         ps.add(at);
         for (int k = -1; k <= 1; k += 2) { ps.add(at.relative(side, k)); ps.add(at.relative(side, k).above()); }
         for (int k = -1; k <= 1; k++) ps.add(at.relative(side, k).above(2));
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         for (BlockPos p : ps) {
             BlockState st = level.getBlockState(p);
             if (st.is(Blocks.BARREL) || st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.WOOL)

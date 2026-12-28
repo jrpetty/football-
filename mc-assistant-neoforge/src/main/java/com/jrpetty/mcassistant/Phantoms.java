@@ -120,7 +120,7 @@ public final class Phantoms {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % 40L != 13L) return;
         boolean allowed = AssistantConfig.villagePhantoms();
         for (Villages.Village v : Villages.every()) {
-            if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+            if (!v.dim().equals(level.dimension()) || !com.jrpetty.mcassistant.entity.Arrived.at(level, v.centre())) continue;
             int r = Villages.townReach(v.id()) + MARGIN;
             BlockPos c = v.centre();
             AABB sky = new AABB(c.getX() - r, c.getY() - 48, c.getZ() - r, c.getX() + r + 1, c.getY() + 128, c.getZ() + r + 1);

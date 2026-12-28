@@ -126,7 +126,7 @@ public final class IdleCensus {
         com.jrpetty.mcassistant.Guard.run("idle census", () -> {
             for (Villages.Village v : Villages.every()) {
                 ServerLevel level = server.getLevel(v.dim());
-                if (level == null || !level.isLoaded(v.centre())) continue;
+                if (level == null || !Arrived.at(level, v.centre())) continue;
                 Count c = count(level, v.id());
                 if (c.folk() == 0) continue;
                 long t = level.getDayTime() % 24000L;

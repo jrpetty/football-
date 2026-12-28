@@ -255,7 +255,7 @@ final class Casework {
         if (last != null && last == day) return;
         BOARD_LOOKED.put(v.id(), day);
         BlockPos wh = Villages.builtAt(v.id(), WatchHouse.STRUCTURE);
-        if (wh == null || !level.isLoaded(wh)) return;
+        if (wh == null || !Arrived.at(level, wh)) return;
         for (BlockPos p : BlockPos.betweenClosed(wh.offset(-10, -2, -10), wh.offset(10, 5, 10))) {
             if (level.getBlockState(p).getBlock() instanceof com.jrpetty.mcassistant.block.CrimeBoardBlock) return;
         }

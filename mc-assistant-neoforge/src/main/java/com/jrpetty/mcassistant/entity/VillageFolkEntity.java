@@ -273,6 +273,7 @@ public class VillageFolkEntity extends AssistantEntity {
      */
     private void handBackTheBuild() {
         drewForBuild = false;
+        loadedFor = "";
         if (villageCentre == null) return;
         int r = buildStoresRadius();
         int back = returnTo(villageCentre, BuildGoal::isBuildingBlock, 0, r);
@@ -832,6 +833,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // the legs every tick, and the trip ran out of time halfway with nothing bought). Only its own time starts one.
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel shopping
                 && ShoppingTrips.underWay(this) && ShoppingTrips.errand(this, shopping)) return;
+        ownTick = tickCount;                                   // [0.381.0] nothing has it: its day is its own (heldByAnother)
         if (tickCount - agendaTick < 100) return;   // folk think slowly, on purpose
         agendaTick = tickCount;
         flyTheColours();
@@ -3127,7 +3129,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (supperDay == day && t >= 12900L) return false;
         if (life.partner() == null && life.children() == 0) return false;
         BlockPos home = bedPos();
-        if (!level().isLoaded(home)) return false;
+        if (!Arrived.at(level(), home)) return false;
         if (blockPosition().distSqr(home) > 3.0 * 3.0) {
             if (getNavigation().isDone() || tickCount - socialWalkTick >= 100) {
                 walkTo(home, 0.9D);
@@ -3343,6 +3345,19 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!onShift()) return "off shift";
         return onBreak() ? "on a break" : "";
     }
+
+    /**
+     * [0.381.0] Has something had it these last ticks (the quarry, a service, the watch, an errand: every hold in its tick goes back
+     * before its own brain)? Then it is not standing idle, whatever its legs are doing. A quarryman resting between two cuts was taken
+     * for idle and sent off for a stroll, the quarry fetched it back, and it walked up and down between the two all day.
+     */
+    @Override
+    public boolean heldByAnother() {
+        return tickCount - ownTick > 8;
+    }
+
+    /** [0.381.0] The last tick its own brain was left to run. */
+    private int ownTick;
 
     @Override
     public boolean onShift() {
@@ -5261,7 +5276,39 @@ public class VillageFolkEntity extends AssistantEntity {
             || Engineers.abroad(this)                  // [redstone] the engineer at a machine, a guard sent to the gate's lever
             || Dining.busy(this)                       // [dining] a plate to carry, a dish to cook, a runner out in town
             || OutdoorBases.abroad(this) || OutdoorTalk.partying(this)    // [roles-d] to the lodge or the barn; hunting with a player
-            || Sport.busy(this);                       // [sportfix] at a game: never "put on its plot" from the court mid-match
+            || Sport.busy(this)                        // [sportfix] at a game: never "put on its plot" from the court mid-match
+            || boundForABuilding();                    // [0.381.0] on its way to raise one of the town's
+    }
+
+    /** [0.381.0] Till when this hand is on its way to one of the town's buildings, or waiting by for it ({@link #boundForABuilding}). */
+    private long boundTill;
+
+    /**
+     * [0.381.0] Is it on its way to the stores for one of the town's buildings, or waiting on its ground or a part for it? Off
+     * the leash of its own plot then. The leash turned it back at every look (it had no job in its hands yet): a real town's
+     * five builders set out for the stores for their hall and were "walking back to the plot" a moment later, all morning,
+     * and a hall with a thousand logs lying by for it stood half laid for four days.
+     */
+    @Override
+    protected boolean boundForABuilding() {
+        return boundTill > 0 && level().getGameTime() < boundTill && onShift() && !onBreak();
+    }
+
+    /** [0.381.0] The building (and its lot) whose load is in this hand's pack, its ground not ready yet; or "". */
+    private String loadedFor = "";
+
+    /** [0.381.0] Tests: {@link #boundForABuilding}. */
+    public boolean boundForTests() {
+        return boundForABuilding();
+    }
+
+    /** [0.381.0] Tests: bound for a building for so many ticks. */
+    public void boundForTests(long ticks) {
+        bound(ticks);
+    }
+
+    private void bound(long ticks) {
+        boundTill = level().getGameTime() + ticks;
     }
 
     /** What it just drew out of the Village Storehouse: one request, served by the storekeeper at the
@@ -7050,7 +7097,7 @@ public class VillageFolkEntity extends AssistantEntity {
     protected Job outputDeposit() {
         if (level() instanceof net.minecraft.server.level.ServerLevel server) {
             BlockPos chest = keepProductionChest(server);
-            if (chest != null && server.isLoaded(chest) && server.getBlockEntity(chest) instanceof net.minecraft.world.Container c) {
+            if (chest != null && Arrived.at(server, chest) && server.getBlockEntity(chest) instanceof net.minecraft.world.Container c) {
                 for (int i = 0; i < c.getContainerSize(); i++) {
                     if (c.getItem(i).isEmpty()) return Job.depositAt(chest);
                 }
@@ -7172,7 +7219,7 @@ public class VillageFolkEntity extends AssistantEntity {
             letTheOldChestGo(false);
             return false;
         }
-        boolean loaded = server.isLoaded(old);
+        boolean loaded = Arrived.at(server, old);
         boolean standing = !loaded || server.getBlockEntity(old) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity;
         if (!standing) {
             // Taken up (by its own hands, or it is gone): down it goes at the new plot, from the pack.
@@ -7251,7 +7298,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (villageCentre == null || ownerId() == null || isBaby()) return null;
         int reach = (t == StationTask.FARM ? Math.max(FIELD_MOST, z.radius()) : z.radius()) + 2;
         if (productionChest != null) {
-            if (!level.isLoaded(productionChest)) return productionChest;
+            if (!Arrived.at(level, productionChest)) return productionChest;
             BlockPos c = z.center();
             // And on the plot's own level: a riverside fisher's chest set down on the clifftop fourteen blocks
             // over its bank was never reached again, and three days' catch went nowhere.
@@ -8088,7 +8135,7 @@ public class VillageFolkEntity extends AssistantEntity {
             return;
         }
         // [homes79] By day the town's builders have the crews: a hand that happened by took one, and its builder had none.
-        if (!builder && HomeBuilders.any(village) && level().isDay() && !Villages.holdsTheLead(village, getUUID(), now)) {
+        if (!builder && HomeBuilders.atHand(village, now) && level().isDay() && !Villages.holdsTheLead(village, getUUID(), now)) {
             buildNote("build: the town's builders have it");
             return;
         }
@@ -8138,8 +8185,13 @@ public class VillageFolkEntity extends AssistantEntity {
         // stone — and lays it block by block. (Three tries to get there: a store it cannot
         // walk to is loaded from where it stands, rather than never building again.)
         BlockPos stores = storesSpot(server, village);
-        if (stores != null && horizontalDistSqr(stores) > 6.0 * 6.0 && toTheStoresTries < 3) {
+        // [0.381.0] Its load in its pack and itself at the lot (it saw to the ground there): the building begun, not a walk back to
+        // the stores and out again first.
+        String load = project + "@" + site.anchor().asLong();
+        boolean loaded = load.equals(loadedFor) && horizontalDistSqr(site.anchor()) <= 40.0 * 40.0;
+        if (!loaded && stores != null && horizontalDistSqr(stores) > 6.0 * 6.0 && toTheStoresTries < 3) {
             toTheStoresTries++;
+            bound(600L);                                                     // [0.381.0]
             getNavigation().moveTo(stores.getX() + 0.5, stores.getY(), stores.getZ() + 0.5, 1.0D);
             buildNote("build: going to the stores for the " + project);
             return;
@@ -8153,7 +8205,7 @@ public class VillageFolkEntity extends AssistantEntity {
         //
         // A look that finds the stores not yet up to it is not a project begun,
         // so it costs two minutes and not the eight that pace real building.
-        if (!stockedFor(project, site)) {
+        if (!loaded && !stockedFor(project, site)) {
             // A part nobody can make (obsidian before anybody has found any), or a making
             // that has not come to anything four visits running: set this one aside a while.
             if (stuckOnAPart) Villages.defer(village, project, now + 2400L, "a part nobody can make yet");
@@ -8163,6 +8215,7 @@ public class VillageFolkEntity extends AssistantEntity {
             // stopping it will not have changed in thirty seconds.)
             if (madeAFixture && fixtureTries < 4) { madeAFixture = false; Villages.retryIn(village, now, 600L); }
             else { madeAFixture = false; Villages.retrySoon(village, now); }
+            if (!stuckOnAPart) bound(700L);                                  // [0.381.0] by the stores while the chest is made
             return;
         }
         // [convert] The lot's ground made ready first: brought level under the footing and feathered out round it, by a
@@ -8171,9 +8224,14 @@ public class VillageFolkEntity extends AssistantEntity {
             buildNote("build: the ground being made ready for the " + project);
             if (builder) Villages.leadProgress(village, getUUID(), now);   // [homes79] its post kept while the ground is dug (by itself, as often as not)
             Villages.retryIn(village, now, 200L);
+            bound(400L);                                                     // [0.381.0] its load in its pack: not sent home with it
+            loadedFor = load;
+            GroundCrew.leadDigs(server, Villages.get(village), project, site, this);
             return;
         }
         Villages.noteAttempt(village, now);
+        boundTill = 0;
+        loadedFor = "";
         buildNote("build: raising the " + project);
         enqueue(Job.buildAt(project, site.anchor(), site.facing(), site.radius()));
     }
@@ -8188,6 +8246,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (village == null || villageCentre == null || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
         HomeBuilders.look(server, village);
         if (!HomeBuilders.is(this) || breakNow()) return false;
+        HomeBuilders.answers(village, this);                                 // [0.381.0] at hand for a building
         Job j = peekJob();
         if (j != null && !HomeBuilders.ownTrade(j, queued(Job.Type.CRAFT))) return j.type() == Job.Type.BUILD;
         if (j != null) {
@@ -8952,7 +9011,7 @@ public class VillageFolkEntity extends AssistantEntity {
         for (int dx = -r; dx <= r; dx += 2) {
             for (int dz = -r; dz <= r; dz += 2) {
                 int x = near.getX() + dx, z = near.getZ() + dz;
-                if (!level().hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level(), x >> 4, z >> 4)) continue;
                 BlockPos top = new BlockPos(x, level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) - 1, z);
                 if (!level().getFluidState(top).isSourceOfType(net.minecraft.world.level.material.Fluids.WATER)) continue;
                 double d = top.distSqr(near);

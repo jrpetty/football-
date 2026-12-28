@@ -354,7 +354,7 @@ public final class Wheelwrights {
         com.jrpetty.mcassistant.Guard.run("wheelwright", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     step(level, v);
                 }
             }
@@ -648,7 +648,7 @@ public final class Wheelwrights {
     @Nullable
     static BlockPos bench(ServerLevel level, Villages.Village v) {
         Ledger.Building b = Villages.builtStructure(v.id(), SHED);
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         BlockPos[] kept = BENCH.get(v.id());
         if (kept != null && kept[0].equals(b.anchor())) return kept[1];
         BlockPos got = null;

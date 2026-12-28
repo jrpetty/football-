@@ -488,15 +488,17 @@ public class IdentityGameTests {
             long shutBefore = Ethos.gatesShut(id);
             double crimeBefore = Ethos.crimeFactor(id);
             LawBook.setForTests(id, LawBook.Law.CURFEW, 1);
-            int sent = 0, still = 0;
+            int sent = 0, still = 0, later = 0;
             for (int i = 0; i < all.size(); i++) {
                 long now = all.get(i).bedtimeTick();
-                if (now <= 13050L && usual[i] > 13050L) sent++;
+                if (now <= 13050L) sent++;
+                if (usual[i] > 13050L) later++;                          // (a tired folk goes to bed before the curfew of its own accord)
             }
             for (VillageFolkEntity f : going) if (Tavern.evening(f, 13200L)) still++;
             Kit.log("id06 bedtimes " + java.util.Arrays.toString(usual) + " -> " + all.get(0).bedtimeTick() + "; at the tavern " + going.size()
                 + " -> " + still + "; the gates " + shutBefore + " -> " + Ethos.gatesShut(id) + "; crime x" + crimeBefore + " -> x" + Ethos.crimeFactor(id));
             helper.assertTrue(sent == all.size(), "a curfew sends every folk to bed soon after dusk: " + sent + " of " + all.size());
+            helper.assertTrue(later > 0, "some of them stayed up later before it: " + later);
             helper.assertTrue(!going.isEmpty() && still == 0, "and empties the tavern: " + going.size() + " -> " + still);
             helper.assertTrue(Ethos.gatesShut(id) < shutBefore, "the gates shut sooner");
             helper.assertTrue(Ethos.crimeFactor(id) < crimeBefore, "and crime is kept down");

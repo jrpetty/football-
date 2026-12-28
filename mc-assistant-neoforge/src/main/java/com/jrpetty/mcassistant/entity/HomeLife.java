@@ -51,7 +51,7 @@ public final class HomeLife {
         }
         Possessions.camp(level, v, evening);                       // [homes4] camp days: the camp chest
         for (Homes.Home h : List.copyOf(Homes.homes(v.id()).values())) {
-            if (h.members.isEmpty() || !level.isLoaded(h.anchor)) continue;
+            if (h.members.isEmpty() || !Arrived.at(level, h.anchor)) continue;
             if (evening) {
                 Housekeeping.evening(level, v, h, day);
                 for (VillageFolkEntity f : Homes.loadedMembers(v.id(), h)) {
@@ -99,7 +99,7 @@ public final class HomeLife {
         Seasons.Season s = Housekeeping.season(village, day);
         if (hard[0] && s == Seasons.Season.WINTER) { m -= 6; why.add(new Object[]{"chillyhome", 6}); }
         if (hard[1]) { m -= 3; why.add(new Object[]{"nowater", 3}); }
-        if ((s == Seasons.Season.AUTUMN || s == Seasons.Season.WINTER) && f.level() instanceof ServerLevel level && level.isLoaded(h.anchor)
+        if ((s == Seasons.Season.AUTUMN || s == Seasons.Season.WINTER) && f.level() instanceof ServerLevel level && Arrived.at(level, h.anchor)
                 && level.getGameTime() >= STOCK_LOOK.getOrDefault(f.getUUID(), 0L)) {
             // Looked at once a minute (the counting goes through the house's boxes): stocked up for the winter.
             STOCK_LOOK.put(f.getUUID(), level.getGameTime() + 1200L);

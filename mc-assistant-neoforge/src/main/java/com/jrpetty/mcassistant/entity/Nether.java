@@ -75,7 +75,7 @@ public final class Nether {
     /** The gateway lit again now (a run that finds it dark), with the stores' flint and steel. */
     static boolean relight(ServerLevel level, Villages.Village v) {
         BlockPos gate = Villages.builtAt(v.id(), "gateway");
-        return gate != null && level.isLoaded(gate) && (lit(level, gate) || light(level, v, gate));
+        return gate != null && Arrived.at(level, gate) && (lit(level, gate) || light(level, v, gate));
     }
 
     /** Light the gateway with flint and steel (a flint and an iron out of the stores). */

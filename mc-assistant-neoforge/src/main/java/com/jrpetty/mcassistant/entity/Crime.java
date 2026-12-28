@@ -819,7 +819,7 @@ public final class Crime extends SavedData {
         com.jrpetty.mcassistant.Guard.run("crime and the watch", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     tick(level, v);
                 }
             }

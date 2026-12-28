@@ -605,7 +605,7 @@ public final class WarCommand {
         for (int j = 0; j < n; j++) {
             for (int i = 0; i < n; i++) {
                 int x = cx - half + i * step, z = cz - half + j * step;
-                if (!level.hasChunk(x >> 4, z >> 4)) { out[j * n + i] = 0x404040; continue; }
+                if (!Arrived.here(level, x >> 4, z >> 4)) { out[j * n + i] = 0x404040; continue; }
                 int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
                 BlockPos p = new BlockPos(x, y, z);
                 MapColor mc = level.getBlockState(p).getMapColor(level, p);

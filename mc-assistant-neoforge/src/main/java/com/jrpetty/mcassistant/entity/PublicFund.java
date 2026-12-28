@@ -178,7 +178,7 @@ public final class PublicFund {
     static boolean plaque(ServerLevel level, Villages.Village v, Ledger.Building statue, boolean free) {
         Direction front = statue.facing().getOpposite();
         BlockPos at = statue.anchor().relative(front, 3);
-        if (!level.isLoaded(at)) return false;
+        if (!Arrived.at(level, at)) return false;
         boolean up = level.getBlockState(at).getBlock() instanceof StandingSignBlock;
         if (!up) {
             if (!Petitions.clear(level, at)) return false;

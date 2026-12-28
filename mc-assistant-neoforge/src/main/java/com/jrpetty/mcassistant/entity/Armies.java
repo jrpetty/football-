@@ -183,7 +183,7 @@ public final class Armies {
             tx = x;
             tz = z;
             int bx = Mth.floor(x), bz = Mth.floor(z);
-            ty = level.hasChunk(bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : ty;
+            ty = Arrived.here(level, bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : ty;
             yaw = facing;
             placed = true;
         }
@@ -620,7 +620,7 @@ public final class Armies {
      */
     static int mountUp(ServerLevel level, Villages.Village v, Army a, Map<UUID, VillageFolkEntity> byId) {
         Stables.Stable st = Stables.stableNow(v.id(), level.getGameTime());
-        if (st == null || !level.isLoaded(st.anchor())) return 0;
+        if (st == null || !Arrived.at(level, st.anchor())) return 0;
         List<Fighter> riders = new ArrayList<>();
         Fighter cap = a.officer(Rank.CAPTAIN);
         if (cap != null) riders.add(cap);

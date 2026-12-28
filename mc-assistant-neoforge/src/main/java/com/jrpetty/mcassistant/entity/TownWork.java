@@ -125,7 +125,7 @@ public final class TownWork {
     /** Wear, pave or light one cell, by hand (TownJobs). 1 if it changed, 0 if nothing to do, -1 if it waits for a hand. */
     private static int work(ServerLevel level, Villages.Village v, int dx, int dz, Villages.Age age) {
         int x = v.centre().getX() + dx, z = v.centre().getZ() + dz;
-        if (!level.hasChunk(x >> 4, z >> 4)) return 0;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return 0;
         // The streets stop at the farmland: the town grows round its fields, never through them.
         if (Villages.onFarmland(v.id(), dx, dz, 0, 0)) return 0;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
@@ -219,7 +219,7 @@ public final class TownWork {
         if (Villages.ageOf(id).ordinal() < Villages.Age.IRON.ordinal()) return false;
         if (Golems.keeps(id) || Golems.wanted(id)) return false;          // [golems] the keeper's (Golems)
         BlockPos c = v.centre();
-        if (!level.isLoaded(c)) return false;
+        if (!Arrived.at(level, c)) return false;
         net.minecraft.world.phys.AABB town = new net.minecraft.world.phys.AABB(c).inflate(64, 24, 64);
         if (!level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, town,
                 net.minecraft.world.entity.LivingEntity::isAlive).isEmpty()) return false;

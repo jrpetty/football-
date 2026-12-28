@@ -232,7 +232,7 @@ public final class Roadside {
             int[] p = r.line().get(i);
             for (int side : new int[]{ -1, 1 }) {
                 int x = alongX ? p[0] : p[0] + side * off, z = alongX ? p[1] + side * off : p[1];
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos anchor = Divers.standable(level, x, z);
                 if (anchor == null) continue;
                 boolean ok = true;
@@ -259,7 +259,7 @@ public final class Roadside {
 
     /** The inn paid for out of the town's stores, all at once; or it waits, and asks again in a while. */
     static void pay(ServerLevel level, Villages.Village v, RoadWorks.Road r, House h) {
-        if (!level.isLoaded(h.anchor)) return;
+        if (!Arrived.at(level, h.anchor)) return;
         if (level.getGameTime() % 2400L >= 200L && !h.look.isEmpty()) return;
         List<BuildGoal.Placement> cells = new ArrayList<>(BuildGoal.plan(DRAWING, h.anchor, h.back, 13));
         cells.removeIf(p -> p.part() == BuildGoal.Part.CLEAR);
@@ -285,7 +285,7 @@ public final class Roadside {
 
     /** A dozen blocks of the inn a visit, from the footing up, a hand of the road crew there; then its beds and casks. */
     static int build(ServerLevel level, Villages.Village v, RoadWorks.Road r, House h) {
-        if (!level.isLoaded(h.anchor) || !Land.areaLoaded(level, h.anchor, 8)) return 0;
+        if (!Arrived.at(level, h.anchor) || !Land.areaLoaded(level, h.anchor, 8)) return 0;
         Masonry.Look look = Masonry.Look.decode(h.look);
         if (look == null) {
             h.state = "paying";
@@ -368,7 +368,7 @@ public final class Roadside {
     /** The inn's sign: by the door, as a town's inn has it; what it says kept true (open, shut by war, no keeper). */
     static void sign(ServerLevel level, House h) {
         BlockPos at = Inn.signAt(h.building());
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         BlockState st = level.getBlockState(at);
         if (!(st.getBlock() instanceof WallSignBlock)) {
             if (!st.isAir() || !level.getBlockState(at.relative(h.back)).isSolid()) return;
@@ -389,10 +389,10 @@ public final class Roadside {
 
     /** Kept: its keeper (a new one two days after the last was lost), its sign, its larder stocked from the town's stores. */
     static void keep(ServerLevel level, Villages.Village v, RoadWorks.Road r, House h) {
-        if (!level.isLoaded(h.anchor)) return;
+        if (!Arrived.at(level, h.anchor)) return;
         long day = level.getDayTime() / 24000L;
         VillageFolkEntity k = keeper(level, h);
-        if (k == null && h.keeper != null && level.isLoaded(Inn.signAt(h.building()))) {
+        if (k == null && h.keeper != null && Arrived.at(level, Inn.signAt(h.building()))) {
             // Its keeper not about: gone (killed, or lost). The lease stands empty a couple of days.
             if (h.keeperGone < 0) {
                 h.keeperGone = day;
@@ -476,7 +476,7 @@ public final class Roadside {
     @Nullable
     static VillageFolkEntity newKeeper(ServerLevel level, Villages.Village v, House h) {
         BlockPos door = h.anchor.relative(h.back.getOpposite(), 2);
-        if (!level.isLoaded(door)) return null;
+        if (!Arrived.at(level, door)) return null;
         VillageFolkEntity f = McAssistantMod.VILLAGE_FOLK.get().create(level);
         if (f == null) return null;
         RandomSource r = level.getRandom();

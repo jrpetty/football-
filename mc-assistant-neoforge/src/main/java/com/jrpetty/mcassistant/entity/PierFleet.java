@@ -75,7 +75,7 @@ public final class PierFleet {
             tidy(level, v);
             return pier;
         }
-        if (!t.crew.isEmpty() || !level.isLoaded(pier.start())) return null;        // the boats come home to the old quay first
+        if (!t.crew.isEmpty() || !Arrived.at(level, pier.start())) return null;        // the boats come home to the old quay first
         Waterfront.Dock old = t.quay != null ? t.quay : Fleet.quayNote(id);
         t.quay = pier;
         t.chart = null;
@@ -110,7 +110,7 @@ public final class PierFleet {
         if (last != null && now - last < TIDY_EVERY && now >= last) return;
         TIDIED.put(id, now);
         Waterfront.Dock old = decode(Ledger.note(id, OLD_QUAY));
-        if (old != null && level.isLoaded(old.end())) {
+        if (old != null && Arrived.at(level, old.end())) {
             Harbours.Shore s = Harbours.shore(id);
             Waterfront.Dock pier = s == null ? null : dock(s);
             List<BlockPos> berths = pier == null ? List.of() : Fleet.berths(level, pier);
@@ -128,7 +128,7 @@ public final class PierFleet {
             if (hauled > 0) LOG.info("[MCA-FLEET] {}: {} boats brought in from the old moorings and hauled up into the stores", Villages.name(id), hauled);
         }
         FishMarket.Stall stall = stallOf(Ledger.note(id, OLD_STALL));
-        if (stall != null && level.isLoaded(stall.stand())) {
+        if (stall != null && Arrived.at(level, stall.stand())) {
             takeDown(level, v, stall);
             Ledger.forget(id, OLD_STALL);
         }

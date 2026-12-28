@@ -208,7 +208,7 @@ public final class Thatch {
         if (c != null && now - (Long) c[0] < ROOFS_LOOK && now >= (Long) c[0]) return (Map<BlockPos, List<BlockPos>>) c[1];
         Map<BlockPos, List<BlockPos>> out = new java.util.LinkedHashMap<>();
         for (Ledger.Building b : Ledger.buildings(village)) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             String plan = Ages.drawing(village, b);
             if (!Blueprints.has(plan)) continue;
             List<BlockPos> cells = new ArrayList<>();

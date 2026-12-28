@@ -260,7 +260,7 @@ public final class TownAudit {
                 for (int dz = -reach; dz <= reach; dz++) {
                     if (!TownPlan.isStreet(dx, dz)) continue;
                     int x = c.getX() + dx, z = c.getZ() + dz;
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                     if (Math.abs(top.getY() - c.getY()) > 12) continue;
                     // The ground's own top, under whatever stands on it.

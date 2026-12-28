@@ -161,7 +161,7 @@ public final class Busywork {
         if (t >= 12000L) return false;                                     // the evening and the night are for rest
         if (f.getTarget() != null || f.isHired() || f.talkPartner() != null || f.companionPlayer() != null || f.guidePlayer() != null) return false;
         if (f.trip() != null || f.expedition() != null || f.getPose() != Pose.STANDING) return false;
-        if (f.peekJob() != null || working(f)) return false;
+        if (f.peekJob() != null || working(f) || f.heldByAnother() || f.boundForABuilding()) return false;      // [0.381.0]
         if (Assemblies.attending(f) || TownJobs.busy(f) || Seats.sitting(f) || Health.laidUp(f)) return false;
         if (f.stationTask() == StationTask.GUARD && f.onShift()) return false;     // the watch is watching
         if (f.isInWater() || !f.onGround()) return false;
@@ -180,6 +180,7 @@ public final class Busywork {
         if (f.getPose() != Pose.STANDING) return "pose " + f.getPose();
         if (f.peekJob() != null) return "job";
         if (working(f)) return "goal";
+        if (f.heldByAnother()) return "called away";
         if (Assemblies.attending(f)) return "gathering";
         if (TownJobs.busy(f)) return "town work";
         if (Seats.sitting(f)) return "seat";
@@ -233,7 +234,7 @@ public final class Busywork {
     private static boolean stillFree(VillageFolkEntity f, ServerLevel level) {
         if (f.isSleeping() || f.isPassenger() || f.getTarget() != null || f.talkPartner() != null || f.isHired()) return false;
         if (level.getDayTime() % 24000L >= 12000L) return false;
-        if (f.peekJob() != null || working(f)) return false;
+        if (f.peekJob() != null || working(f) || f.heldByAnother() || f.boundForABuilding()) return false;      // [0.381.0]
         if (Assemblies.attending(f) || TownJobs.busy(f) || Seats.sitting(f) || Health.laidUp(f)) return false;
         if (f.trip() != null || f.expedition() != null) return false;
         return f.getPose() == Pose.STANDING;

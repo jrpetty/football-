@@ -389,7 +389,7 @@ public final class TownBell {
         Peal p = d.striking;
         if (p == null || now < d.nextStroke) return;
         BlockPos b = d.strikeAt;
-        BlockState s = b == null || !level.isLoaded(b) ? null : level.getBlockState(b);
+        BlockState s = b == null || !Arrived.at(level, b) ? null : level.getBlockState(b);
         if (s == null || !(s.getBlock() instanceof BellBlock bell)) {
             d.striking = null;
             return;
@@ -467,7 +467,7 @@ public final class TownBell {
     @Nullable
     public static BlockPos bellAt(ServerLevel level, Villages.Village v) {
         BlockPos known = BELL.get(v.id());
-        if (known != null && level.isLoaded(known) && level.getBlockState(known).is(Blocks.BELL)) return known;
+        if (known != null && Arrived.at(level, known) && level.getBlockState(known).is(Blocks.BELL)) return known;
         long now = level.getGameTime();
         Long looked = LOOKED.get(v.id());
         if (known == null && looked != null && now - looked < 1200L) return null;
@@ -514,7 +514,7 @@ public final class TownBell {
                 if (dx == 0 && dz == 0) continue;
                 for (int dy = 1; dy >= -20; dy--) {
                     BlockPos p = bell.offset(dx, dy, dz);
-                    if (!level.isLoaded(p)) break;
+                    if (!Arrived.at(level, p)) break;
                     BlockState here = level.getBlockState(p), head = level.getBlockState(p.above());
                     if (!here.getCollisionShape(level, p).isEmpty() || !head.getCollisionShape(level, p.above()).isEmpty()) continue;
                     if (!level.getFluidState(p).isEmpty()) continue;

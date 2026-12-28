@@ -356,7 +356,7 @@ public final class Stables {
         UUID id = f.ownerId();
         if (id == null) return;
         Stable st = stableNow(id, level.getGameTime());
-        if (st == null || !level.isLoaded(st.door())) return;
+        if (st == null || !Arrived.at(level, st.door())) return;
         if (f.distanceToSqr(Vec3.atCenterOf(st.door())) > 10.0 * 10.0) return;
         mindGates(level, id, st);
     }
@@ -364,7 +364,7 @@ public final class Stables {
     /** Open while anybody of the village (or one of its animals on the move) is at the door; shut a couple of seconds after. */
     static void mindGates(ServerLevel level, UUID village, Stable st) {
         BlockPos door = st.door();
-        if (!level.isLoaded(door)) return;
+        if (!Arrived.at(level, door)) return;
         BlockState mid = level.getBlockState(door);
         if (!(mid.getBlock() instanceof FenceGateBlock)) return;
         boolean open = mid.getValue(FenceGateBlock.OPEN);
@@ -394,7 +394,7 @@ public final class Stables {
     /** Open the gates now, for one coming through (they are shut behind it by mindGates). */
     static void openGates(ServerLevel level, UUID village, Stable st) {
         BlockPos door = st.door();
-        if (!level.isLoaded(door)) return;
+        if (!Arrived.at(level, door)) return;
         BlockState mid = level.getBlockState(door);
         if (!(mid.getBlock() instanceof FenceGateBlock) || mid.getValue(FenceGateBlock.OPEN)) {
             OPENED.computeIfPresent(door.asLong(), (k, t) -> level.getGameTime());
@@ -482,7 +482,7 @@ public final class Stables {
         if (last != null && now - last < 100 && now >= last) return;
         UPKEPT.put(id, now);
         Villages.Village v = Villages.get(id);
-        if (v == null || !v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) return;
+        if (v == null || !v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) return;
         Riding.sweep(level, id);
         scoutsHome(level, v);
         Herd counted = HERDS.get(id);
@@ -710,7 +710,7 @@ public final class Stables {
             if (atWork(h) || !h.isAlive()) continue;
             Vec3 place = placeOf(st, id, ordered, h);
             double far = flat(h.position(), place);
-            if (far <= YARD || !level.isLoaded(h.blockPosition())) continue;
+            if (far <= YARD || !Arrived.at(level, h.blockPosition())) continue;
             if (h.isTamed() && h.isSaddled() && h instanceof Horse && !Riding.lowOverhead(level, h) && Riding.fetchStray(f, level, h)) return true;
             if (lure(f, level, h) == null) continue;
             Work w = new Work(Chore.STRAY, id, now);

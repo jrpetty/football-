@@ -117,7 +117,7 @@ public final class KeptGifts {
         if (s == null || s.isEmpty()) return null;
         BlockPos at;
         try { at = BlockPos.of(Long.parseLong(s)); } catch (NumberFormatException e) { return null; }
-        if (!level.isLoaded(at)) return new Shown(at, ItemStack.EMPTY);
+        if (!Arrived.at(level, at)) return new Shown(at, ItemStack.EMPTY);
         ItemFrame frame = frameAt(level, at, f.getUUID());
         if (frame == null || frame.getItem().isEmpty()) {
             Ledger.forget(f.ownerId(), "kept/" + f.getUUID());
@@ -177,7 +177,7 @@ public final class KeptGifts {
         Container chest = chestAt != null && level.getBlockEntity(chestAt) instanceof Container c ? c : null;
         Shown now = shown(level, f);
         // Moved house: the frame at the old one comes down, gift and frame, and goes up again here.
-        if (now != null && level.isLoaded(now.at()) && now.at().distSqr(h.anchor) > 12.0 * 12.0) {
+        if (now != null && Arrived.at(level, now.at()) && now.at().distSqr(h.anchor) > 12.0 * 12.0) {
             takeDown(level, f, now.at());
             now = null;
         }

@@ -108,7 +108,7 @@ final class StoryHeirloom implements QuestStories.Story {
         }
         Villages.Village nextTown = null;
         for (Villages.Village o : Diplomacy.neighboursOf(id)) {
-            if (!Wars.atWar(id, o.id()) && level.isLoaded(o.centre()) && !Villages.storeChests(level, o.id()).isEmpty()) { nextTown = o; break; }
+            if (!Wars.atWar(id, o.id()) && Arrived.at(level, o.centre()) && !Villages.storeChests(level, o.id()).isEmpty()) { nextTown = o; break; }
         }
         if (QuestStories.given(given, "pedlar") instanceof Villages.Village o) nextTown = o;
         int suspects = (neighbour != null ? 1 : 0) + (child != null ? 1 : 0) + (nextTown != null ? 1 : 0);

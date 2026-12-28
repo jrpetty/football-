@@ -226,7 +226,7 @@ public final class QuestStories {
     static BlockPos along(ServerLevel level, BlockPos from, BlockPos to, double part) {
         int x = (int) Math.round(from.getX() + (to.getX() - from.getX()) * part);
         int z = (int) Math.round(from.getZ() + (to.getZ() - from.getZ()) * part);
-        return level.isLoaded(new BlockPos(x, 64, z)) ? surface(level, x, z) : new BlockPos(x, to.getY(), z);
+        return Arrived.at(level, new BlockPos(x, 64, z)) ? surface(level, x, z) : new BlockPos(x, to.getY(), z);
     }
 
     static String where(BlockPos from, BlockPos to) {
@@ -265,7 +265,7 @@ public final class QuestStories {
      * mark left in the world. False if the stores cannot run to one or there is no room.
      */
     static boolean sign(ServerLevel level, Villages.Village v, BlockPos at, String[] lines) {
-        if (!level.isLoaded(at)) return false;
+        if (!Arrived.at(level, at)) return false;
         BlockPos spot = null;
         for (BlockPos p : new BlockPos[]{ at, at.east(), at.west(), at.north(), at.south() }) {
             BlockState here = level.getBlockState(p);

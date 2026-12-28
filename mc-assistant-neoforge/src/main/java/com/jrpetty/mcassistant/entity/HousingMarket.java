@@ -236,7 +236,7 @@ public final class HousingMarket {
         int waiting = c[1], saving = c[8], empty = c[6], households = c[0] + c[1];
         int outgrowing = 0;
         for (Homes.Home h : Homes.homes(id).values()) {
-            if (h.members.isEmpty() || Homes.seat(h) || !level.isLoaded(h.anchor)) continue;
+            if (h.members.isEmpty() || Homes.seat(h) || !Arrived.at(level, h.anchor)) continue;
             if (h.members.size() > Math.max(1, Homes.bedsIn(level, id, h).size())) outgrowing++;
         }
         int going = load(id) == null ? 0 : 1;
@@ -510,7 +510,7 @@ public final class HousingMarket {
         List<BlockPos> out = new ArrayList<>();
         for (int x = box[0]; x <= box[1]; x++) {
             for (int z = box[2]; z <= box[3]; z++) {
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int top = BuildGoal.groundTop(level, x, z);
                 while (top > anchor.getY() - 8 && !level.getBlockState(new BlockPos(x, top - 1, z)).getFluidState().isEmpty()) top--;
                 for (int y = Math.max(top, anchor.getY() - 8); y < anchor.getY(); y++) {
@@ -534,7 +534,7 @@ public final class HousingMarket {
     static Villages.Site privateLot(ServerLevel level, Villages.Village v, Design d) {
         UUID id = v.id();
         BlockPos heart = v.centre();
-        int heartY = level.hasChunk(heart.getX() >> 4, heart.getZ() >> 4) ? BuildGoal.groundTop(level, heart.getX(), heart.getZ()) : Integer.MIN_VALUE;
+        int heartY = Arrived.here(level, heart.getX() >> 4, heart.getZ() >> 4) ? BuildGoal.groundTop(level, heart.getX(), heart.getZ()) : Integer.MIN_VALUE;
         int[] half = BuildGoal.footprint(d.drawing);
         List<Ledger.Building> built = Ledger.buildings(id);
         java.util.Collection<Villages.Site> going = Villages.sitesOf(id).values();
@@ -557,14 +557,14 @@ public final class HousingMarket {
             if (taken) continue;
             if (Footways.crowds(id, d.siteKey(), x, z, Villages.direction(lot.back()))) continue;   // [paths] never wall to wall
             Villages.Village town = Villages.get(id);                                         // [city9] on a street the town walks
-            if (town != null && level.hasChunk(x >> 4, z >> 4) && !CityPlan.reaches(level, town, lot)) continue;
+            if (town != null && Arrived.here(level, x >> 4, z >> 4) && !CityPlan.reaches(level, town, lot)) continue;
             Direction back = Villages.direction(lot.back());
             int[] box = BuildGoal.box(d.drawing, new BlockPos(x, 0, z), back, false);   // [house34b] its own ground, not one past an even drawing's end
             int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, wet = 0, deep = 0;
             boolean ok = true;
             for (int cx = box[0]; cx <= box[1] && ok; cx++) {
                 for (int cz = box[2]; cz <= box[3]; cz++) {
-                    if (!level.hasChunk(cx >> 4, cz >> 4)) { ok = false; break; }
+                    if (!Arrived.here(level, cx >> 4, cz >> 4)) { ok = false; break; }
                     int h = BuildGoal.groundTop(level, cx, cz);
                     BlockState top = level.getBlockState(new BlockPos(cx, h - 1, cz));
                     if (!top.getFluidState().isEmpty()) {
@@ -636,7 +636,7 @@ public final class HousingMarket {
             (furnishing(p.part()) ? things : house).merge(it, 1, Integer::sum);
             b.cells++;
         }
-        b.ground = ground && level.isLoaded(anchor) ? groundCells(level, anchor, facing, d).size() : 0;
+        b.ground = ground && Arrived.at(level, anchor) ? groundCells(level, anchor, facing, d).size() : 0;
         if (b.ground > 0) house.merge(Items.COBBLESTONE, b.ground, Integer::sum);
         for (Map.Entry<Item, Integer> e : house.entrySet()) b.lines.add(line(level, id, e.getKey(), e.getValue(), false));
         for (Map.Entry<Item, Integer> e : things.entrySet()) b.lines.add(line(level, id, e.getKey(), e.getValue(), true));
@@ -775,7 +775,7 @@ public final class HousingMarket {
         for (VillageFolkEntity f : grown) if (Wealth.tier(f).ordinal() > best.ordinal()) best = Wealth.tier(f);
         if (best.ordinal() >= Wealth.Tier.WELL_OFF.ordinal()) { score += 2; why.add(best.label); mine = "we've done well enough for a house of our own"; }
         else if (best == Wealth.Tier.COMFORTABLE) { score += 1; why.add("comfortable"); }
-        if (home != null && level.isLoaded(home.anchor) && household.size() > Math.max(1, Homes.bedsIn(level, village, home).size())) {
+        if (home != null && Arrived.at(level, home.anchor) && household.size() > Math.max(1, Homes.bedsIn(level, village, home).size())) {
             score += 2;
             why.add("outgrowing its house");
             mine = "we've outgrown the house";
@@ -1819,7 +1819,7 @@ public final class HousingMarket {
             List<VillageFolkEntity> hh = Homes.loadedMembers(id, o);
             if (!hh.isEmpty() && Homes.wish(id, o, hh).yes()) buyers.add(hh);
         }
-        int beds = level.isLoaded(h.anchor) ? Homes.bedsIn(level, id, h).size() : 4;
+        int beds = Arrived.at(level, h.anchor) ? Homes.bedsIn(level, id, h).size() : 4;
         List<VillageFolkEntity> buyer = null;
         // A house worth less than its mortgage (the market fallen since it was bought) goes back to the council, which takes on
         // what its seller cannot pay off (Bank.reconcile): a buyer never takes on another's debt with the house.

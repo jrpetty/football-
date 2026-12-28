@@ -194,14 +194,14 @@ public final class Intel {
         int sides = 0, gates = 0;
         BlockPos a = Watch.wall(village);
         if (a != null) {
-            if (level == null || !level.isLoaded(a)) {
+            if (level == null || !Arrived.at(level, a)) {
                 sides = 4;
             } else {
                 for (Direction side : Watch.SIDES) {
                     int stone = 0;
                     for (int along : new int[]{ -10, -5, 5, 10 }) {
                         BlockPos c = Watch.cell(a, side, along);
-                        if (level.isLoaded(c) && Watch.wallTop(level, c.getX(), c.getZ(), a.getY()) != null) stone++;
+                        if (Arrived.at(level, c) && Watch.wallTop(level, c.getX(), c.getZ(), a.getY()) != null) stone++;
                     }
                     if (stone >= 2) sides++;
                 }

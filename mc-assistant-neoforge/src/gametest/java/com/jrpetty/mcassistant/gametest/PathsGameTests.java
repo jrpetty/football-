@@ -207,11 +207,9 @@ public class PathsGameTests {
                 "the lamp off the street and the path");
             var walk = com.jrpetty.mcassistant.entity.Footways.reach(level, heart, 60, 16, 200000);
             helper.assertTrue(walk.contains(d.pos().asLong()), "the door reached from the heart");
-            // The light is worked out at the end of the tick: looked at on the next.
-            helper.runAfterDelay(2, () -> {
-                helper.assertTrue(com.jrpetty.mcassistant.entity.DoorWays.lit(level, d, way), "the way lit");
-                helper.succeed();
-            });
+            // The light is worked out on a thread of its own, in its own time (two ticks were not enough on a busy machine):
+            // looked at till it is there.
+            helper.succeedWhen(() -> helper.assertTrue(com.jrpetty.mcassistant.entity.DoorWays.lit(level, d, way), "the way lit"));
         });
     }
 

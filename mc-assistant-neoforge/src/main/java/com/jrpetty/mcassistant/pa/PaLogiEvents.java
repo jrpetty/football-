@@ -63,7 +63,7 @@ public final class PaLogiEvents {
         BlockPos pos = OPEN.remove(p.getUUID());
         if (pos == null || p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 10 * 10) return;
         Level level = p.level();
-        if (!level.isLoaded(pos)) return;
+        if (!com.jrpetty.mcassistant.entity.Arrived.at(level, pos)) return;
         Container c = containerOf(level, pos, p);
         if (c == null) return;
         String dim = level.dimension().location().toString();

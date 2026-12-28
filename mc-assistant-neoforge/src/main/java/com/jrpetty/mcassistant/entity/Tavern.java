@@ -100,7 +100,7 @@ public final class Tavern {
     public static boolean evening(VillageFolkEntity f, long t) {
         UUID village = f.ownerId();
         Ledger.Building tav = of(village);
-        if (tav == null || f.isBaby() || !(f.level() instanceof ServerLevel level) || !level.isLoaded(tav.anchor())) return false;
+        if (tav == null || f.isBaby() || !(f.level() instanceof ServerLevel level) || !Arrived.at(level, tav.anchor())) return false;
         if (!LawBook.tavernOpen(village, t)) return false;            // [identity] shut at nightfall by law, or by the curfew
         if (Appropriations.tavernShut(village, level.getDayTime() / 24000L)) return false;   // [services] shut while the sickness is about
         long day = level.getDayTime() / 24000L;
@@ -229,7 +229,7 @@ public final class Tavern {
         if (Music.playing(v.id())) return;                         // [batchD] the band has the tavern tonight (Music)
         if (Buskers.atTheTavern(v.id())) return;                   // [arms] and its busker before the band
         Ledger.Building tav = of(v.id());
-        if (tav == null || !level.isLoaded(tav.anchor())) return;
+        if (tav == null || !Arrived.at(level, tav.anchor())) return;
         if (company(level, tav) < 2) return;
         int beat = BEAT.merge(tav.anchor(), 1, Integer::sum);
         int[] tune = t < 15000L ? JIG : AIR;

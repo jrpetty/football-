@@ -320,7 +320,7 @@ public final class WeddingDecor {
     /** The free space on the ground at this column, near this height: air with something sturdy under it. Null if none. */
     @Nullable
     static BlockPos ground(ServerLevel level, BlockPos col, int y) {
-        if (!level.isLoaded(col)) return null;
+        if (!Arrived.at(level, col)) return null;
         for (int dy = 2; dy >= -3; dy--) {
             BlockPos at = col.atY(y + dy);
             if (level.getBlockState(at).isAir() && level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)

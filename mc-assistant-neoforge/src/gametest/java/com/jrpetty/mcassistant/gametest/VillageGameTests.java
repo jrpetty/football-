@@ -3404,14 +3404,20 @@ public class VillageGameTests {
                 // Still at it on the second day: more dug than by the first afternoon, and a fair
                 // pile in all (106 and 78 on two runs of the same build; the patches on this
                 // ground are shallow, and a hand moves on from a spent one).
-                ex.that(dug >= Math.max(60, dugFirst[0] + 5), "the miners keep digging (" + dug + " blocks, "
-                    + dugFirst[0] + " by the first afternoon)");
+                // [0.381.0] Or its storehouse up meanwhile: the town's one miner raised it, its day's work and the town's timber in it (no
+                // handle for a pick to be had till the evening). By the third day it is digging again whatever was built (below).
+                boolean raised = v != null && Villages.builtList(v.id()).contains("storage");
+                ex.that(dug >= Math.max(60, dugFirst[0] + 5) || raised && dug >= 60, "the miners keep digging (" + dug + " blocks, "
+                    + dugFirst[0] + " by the first afternoon; the storehouse up " + raised + ")");
                 ex.that(crew.size() >= 11, "at most one lost in two days (" + crew.size() + ")");
                 Kit.log("  " + ex.summary());
             }
             if (!done[5] && t >= 72000) {
                 done[5] = true;
                 Kit.log("---- checkpoint 72000: three days");
+                int dug = 0;
+                for (AssistantEntity a : crew) dug += a.deedCount(AssistantEntity.Deed.BLOCKS_MINED);
+                ex.that(dug >= Math.max(60, dugFirst[0] + 5), "the miners are still digging on the third day (" + dug + " blocks, " + dugFirst[0] + " by the first afternoon)");
                 ex.that(crew.size() >= 11, "at most one lost in three days (" + crew.size() + " of 12+)");
                 ex.that(v != null && !Villages.builtList(v.id()).isEmpty(),
                     "the village has built something: " + (v == null ? "-" : Villages.builtList(v.id())));

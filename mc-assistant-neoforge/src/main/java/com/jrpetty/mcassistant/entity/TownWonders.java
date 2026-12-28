@@ -573,7 +573,7 @@ public final class TownWonders extends SavedData {
         com.jrpetty.mcassistant.Guard.run("the town's wonder", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     tick(level, v);
                 }
             }
@@ -604,7 +604,7 @@ public final class TownWonders extends SavedData {
         Ledger.Building belfry = standing(id, BELFRY);
         if (belfry != null && (t >= 23900L || t < 100L || t >= 11900L && t < 12000L)) {
             BlockPos bell = Culture.at(belfry, 0, 18, 0);
-            if (level.isLoaded(bell)) level.playSound(null, bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3.0F, 0.6F);
+            if (Arrived.at(level, bell)) level.playSound(null, bell, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3.0F, 0.6F);
         }
     }
 
@@ -940,7 +940,7 @@ public final class TownWonders extends SavedData {
             for (int dx = full[0]; dx <= full[1]; dx++) {
                 for (int h = 0; h <= 6; h++) {
                     BlockPos p = Culture.at(b, dx, h, dz);
-                    if (!level.isLoaded(p) || mine.contains(p.asLong())) continue;
+                    if (!Arrived.at(level, p) || mine.contains(p.asLong())) continue;
                     BlockState st = level.getBlockState(p);
                     if (st.isAir() || st.canBeReplaced() && st.getFluidState().isEmpty()) continue;
                     if (!Restore.natural(st) && !BuildGoal.isWildPlant(st)) continue;    // the town's own, left be
@@ -949,7 +949,7 @@ public final class TownWonders extends SavedData {
                 }
                 if (dx < g[0] || dx > g[1] || dz < g[2] || dz > g[3]) continue;
                 BlockPos under = Culture.at(b, dx, -2, dz);
-                if (level.isLoaded(under) && (level.getBlockState(under).isAir() || !level.getFluidState(under).isEmpty())) {
+                if (Arrived.at(level, under) && (level.getBlockState(under).isAir() || !level.getFluidState(under).isEmpty())) {
                     dig[0] = false;
                     return under;
                 }
@@ -1010,7 +1010,7 @@ public final class TownWonders extends SavedData {
         if (pick < 0) return false;                                         // the stage is done; the next starts tomorrow
         Cell c = cells.get(pick);
         BlockPos at = c.p().pos();
-        if (!level.isLoaded(at)) return false;
+        if (!Arrived.at(level, at)) return false;
         if (level.isRaining() && c.h() >= 6) {
             w.putString("waiting", "the rain: nobody works up high in it");
             return false;
@@ -1121,7 +1121,7 @@ public final class TownWonders extends SavedData {
             for (int h = 0; h <= want; h++) {
                 BlockPos p = base.above(h);
                 if (up.contains(p.asLong())) continue;
-                if (!level.isLoaded(p) || !level.getBlockState(p).isAir()) break;
+                if (!Arrived.at(level, p) || !level.getBlockState(p).isAir()) break;
                 if (h == 0 && !level.getBlockState(p.below()).isSolid()) break;
                 Block fence = takeTagged(level, v, ItemTags.WOODEN_FENCES);
                 if (fence == null) {
@@ -1171,7 +1171,7 @@ public final class TownWonders extends SavedData {
     /** The plaque put up before the site (a sign of the stores'), and written up: the wonder, its fund, its givers. */
     static boolean plaque(ServerLevel level, Villages.Village v, CompoundTag w, boolean free) {
         BlockPos at = plaqueAt(w);
-        if (!level.isLoaded(at)) return false;
+        if (!Arrived.at(level, at)) return false;
         boolean up = level.getBlockState(at).getBlock() instanceof StandingSignBlock;
         if (!up) {
             if (w.getBoolean("noPlaque") && !free) return false;
@@ -1452,7 +1452,7 @@ public final class TownWonders extends SavedData {
         shown.putLong("finishedOn", day);
         shown.put("donors", one.getCompound("donors"));
         BlockPos at = plaqueAt(w);
-        if (level.isLoaded(at) && level.getBlockEntity(at) instanceof SignBlockEntity sign) {
+        if (Arrived.at(level, at) && level.getBlockEntity(at) instanceof SignBlockEntity sign) {
             List<String> lines = plaqueLines(id, shown);
             SignText face = new SignText(), back = new SignText();
             for (int i = 0; i < 4; i++) face = face.setMessage(i, Component.literal(lines.get(i)));
@@ -1478,7 +1478,7 @@ public final class TownWonders extends SavedData {
             for (int i = laid.length() - 1; i >= 0 && pulled < want; i--) {
                 if (!laid.get(i)) continue;
                 BlockPos p = cells.get(i).p().pos();
-                if (level.isLoaded(p) && !level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                if (Arrived.at(level, p) && !level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
                 laid.clear(i);
                 pulled++;
             }
@@ -1502,7 +1502,7 @@ public final class TownWonders extends SavedData {
             int pulled = 0, want = Math.max(10, plan.size() / 7);
             for (BuildGoal.Placement p : plan) {
                 if (pulled >= want) break;
-                if (!level.isLoaded(p.pos()) || level.getBlockState(p.pos()).isAir()) continue;
+                if (!Arrived.at(level, p.pos()) || level.getBlockState(p.pos()).isAir()) continue;
                 level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
                 pulled++;
             }

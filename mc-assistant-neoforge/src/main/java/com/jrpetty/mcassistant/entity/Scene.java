@@ -125,7 +125,7 @@ final class Scene {
     private static void putBack(ServerLevel level, BlockPos p, String e) {
         int bar = e.indexOf('|');
         BlockState before = read(level, e.substring(0, bar)), put = read(level, e.substring(bar + 1));
-        if (before == null || put == null || !level.isLoaded(p)) return;
+        if (before == null || put == null || !Arrived.at(level, p)) return;
         BlockState now = level.getBlockState(p);
         boolean ours = now.getBlock() == put.getBlock();
         boolean gone = now.isAir() && (put.isAir() || before.canBeReplaced() || before.isAir());
@@ -367,7 +367,7 @@ final class Scene {
 
     /** From the watch's round, every second: the lid kept up, the prints smeared by folk walking through, the weather. */
     static void tick(ServerLevel level, Mystery m) {
-        if (m.opened != null && level.isLoaded(m.opened)) {
+        if (m.opened != null && Arrived.at(level, m.opened)) {
             BlockState s = level.getBlockState(m.opened);
             if (s.getBlock() instanceof ChestBlock) {
                 if (level.getNearestPlayer(m.opened.getX() + 0.5, m.opened.getY(), m.opened.getZ() + 0.5, 64, false) != null) {
@@ -376,11 +376,11 @@ final class Scene {
             } else m.opened = null;
         }
         // A forced door stays as it was found (folk going in and out shut doors behind them) till the scene is cleaned up.
-        if (m.forced != null && m.was.containsKey(m.forced.asLong()) && level.isLoaded(m.forced)) {
+        if (m.forced != null && m.was.containsKey(m.forced.asLong()) && Arrived.at(level, m.forced)) {
             BlockState d = level.getBlockState(m.forced);
             if (d.getBlock() instanceof DoorBlock door && !d.getValue(DoorBlock.OPEN)) door.setOpen(null, level, d, m.forced, true);
         }
-        if (!m.taped && !m.traces.isEmpty() && level.isLoaded(m.where)) trample(level, m);
+        if (!m.taped && !m.traces.isEmpty() && Arrived.at(level, m.where)) trample(level, m);
         long days = level.getDayTime() / 24000L - m.time / 24000L;
         if (!m.weathered && (days >= 2 || level.isRaining() && level.getRandom().nextInt(40) == 0)) weather(level, m, days >= 2 ? "days" : "rain");
     }
@@ -424,7 +424,7 @@ final class Scene {
         int took = 0;
         for (Long l : new ArrayList<>(m.traces.keySet())) {
             BlockPos p = BlockPos.of(l);
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState s = level.getBlockState(p);
             if (!(s.getBlock() instanceof ClueBlock) || s.getValue(ClueBlock.TRACE) != ClueBlock.Trace.FOOTPRINT) continue;
             if (!open(level, p, true) || kept(m, p)) continue;

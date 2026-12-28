@@ -157,7 +157,7 @@ public final class BorderMarkers {
     /** Is a town's banner (or stone) standing here? */
     static boolean standing(ServerLevel level, Marker m) {
         BlockPos p = m.pos();
-        if (!level.isLoaded(p)) return true;                             // asleep: as it was left
+        if (!Arrived.at(level, p)) return true;                             // asleep: as it was left
         BlockState st = level.getBlockState(p);
         return m.stone ? st.is(BlockTags.WALLS) : st.getBlock() instanceof AbstractBannerBlock;
     }
@@ -218,7 +218,7 @@ public final class BorderMarkers {
             if (!m.town.equals(id) || m.byPlayer) continue;
             UUID o = land.owner.get(chunk(m.pos));
             if (id.equals(o)) continue;
-            if (!level.isLoaded(m.pos())) { if (wake(level, id, m.pos())) return true; continue; }
+            if (!Arrived.at(level, m.pos())) { if (wake(level, id, m.pos())) return true; continue; }
             if (!standing(level, m)) { all.remove(m.pos); b.setDirty(); continue; }
             if (!atWork(level, v, m.pos(), "taking our border banner down from ground that is " + (o == null ? "nobody's" : Villages.name(o) + "'s") + " now")) return true;
             takeDown(level, v, m);
@@ -231,7 +231,7 @@ public final class BorderMarkers {
         // 2. Another town's banner a player planted on our land.
         for (Marker m : new ArrayList<>(all.values())) {
             if (m.town.equals(id) || !m.byPlayer || !id.equals(land.owner.get(chunk(m.pos)))) continue;
-            if (!level.isLoaded(m.pos())) { if (wake(level, id, m.pos())) return true; continue; }
+            if (!Arrived.at(level, m.pos())) { if (wake(level, id, m.pos())) return true; continue; }
             if (!standing(level, m)) { all.remove(m.pos); b.setDirty(); continue; }
             if (!atWork(level, v, m.pos(), "pulling up " + Villages.name(m.town) + "'s banner from our land")) return true;
             level.destroyBlock(m.pos(), true);
@@ -245,7 +245,7 @@ public final class BorderMarkers {
         // 3. Ours, knocked down.
         for (Marker m : new ArrayList<>(all.values())) {
             if (!m.town.equals(id) || m.byPlayer || !id.equals(land.owner.get(chunk(m.pos)))) continue;
-            if (!level.isLoaded(m.pos())) continue;
+            if (!Arrived.at(level, m.pos())) continue;
             if (standing(level, m)) continue;
             Plant p = plant(level, b, v, new Spot(chunk(m.pos), Direction.NORTH, Borders.uuid(m.with), m.stone, m.pos()), m);
             if (p == Plant.SKIP) { all.remove(m.pos); b.setDirty(); continue; }
@@ -284,7 +284,7 @@ public final class BorderMarkers {
     static Plant plant(ServerLevel level, Borders b, Villages.Village v, Spot s, @Nullable Marker again) {
         UUID id = v.id();
         BlockPos probe = s.at != null ? s.at : edgeColumn(s);
-        if (!level.isLoaded(probe)) return wake(level, id, probe) ? Plant.WALKING : Plant.SKIP;
+        if (!Arrived.at(level, probe)) return wake(level, id, probe) ? Plant.WALKING : Plant.SKIP;
         // Planted again: on its own post where the post still stands (only the banner was knocked off it), else on
         // fresh ground at the same spot.
         boolean post = false;
@@ -755,7 +755,7 @@ public final class BorderMarkers {
         for (Spot s : wanted(level, b, land, v)) {
             if (hasMarker(of(b, Borders.dim(level)), v.id(), s)) continue;
             BlockPos at = s.stone ? s.at : findGround(level, s);
-            if (at == null || !level.isLoaded(at)) continue;
+            if (at == null || !Arrived.at(level, at)) continue;
             if (s.stone) {
                 level.setBlock(at, Blocks.COBBLESTONE_WALL.defaultBlockState(), 3);
                 record(level, b, v.id(), at, true, s.with, null);

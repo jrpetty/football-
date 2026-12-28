@@ -417,7 +417,7 @@ public final class Caravans {
     }
 
     private static BlockPos surface(ServerLevel level, BlockPos p) {
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return p;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return p;
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         return new BlockPos(p.getX(), y, p.getZ());
     }

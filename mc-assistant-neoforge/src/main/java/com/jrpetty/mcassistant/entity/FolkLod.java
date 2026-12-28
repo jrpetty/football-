@@ -82,8 +82,8 @@ public final class FolkLod {
             if (!unseenAt(level, at.x, at.y, at.z, EDGE_MARGIN) || Blink.seenAt(level, at.x, at.z, EDGE_MARGIN)) continue;   // [tp43]
             BlockPos column = BlockPos.containing(at);
             for (int dy = 0; dy <= 4; dy++) {
-                if (standable(level, column.above(dy))) return column.above(dy);
-                if (dy > 0 && standable(level, column.below(dy))) return column.below(dy);
+                if (standable(level, column.above(dy)) && !sealed(level, column.above(dy))) return column.above(dy);
+                if (dy > 0 && standable(level, column.below(dy)) && !sealed(level, column.below(dy))) return column.below(dy);
             }
             return null;
         }
@@ -166,10 +166,42 @@ public final class FolkLod {
             && at.getFluidState().isEmpty() && !under.getCollisionShape(level, p.below()).isEmpty();
     }
 
+    /** Cells of open air round a spot that make it a place and not a pocket in the ground. */
+    private static final int ROOM = 32;
+
+    /**
+     * [0.381.0] A pocket in the ground: a cell with no way out of it on any side, and next to no room in it (a door, a hatch, a gate
+     * or a ladder is a way out). A town's square raised over its founding camp was left hollow round two of the camp's torches, and a
+     * walk out of everybody's sight ended on the old ground's height, inside: six of a town's hands stood in one of them, for good,
+     * each sent there for a job a hundred blocks away.
+     */
+    public static boolean sealed(Level level, BlockPos feet) {
+        if (level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, feet.getX(), feet.getZ()) <= feet.getY() + 1) return false;
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
+        queue.add(feet);
+        seen.add(feet);
+        while (!queue.isEmpty()) {
+            BlockPos p = queue.poll();
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos n = p.relative(d);
+                if (seen.contains(n)) continue;
+                if (!Arrived.at(level, n)) return false;                     // the edge of what is known
+                var st = level.getBlockState(n);
+                if (!st.getCollisionShape(level, n).isEmpty() && !st.is(net.minecraft.tags.BlockTags.DOORS) && !st.is(net.minecraft.tags.BlockTags.TRAPDOORS)
+                    && !st.is(net.minecraft.tags.BlockTags.FENCE_GATES) && !st.is(net.minecraft.tags.BlockTags.CLIMBABLE)) continue;
+                seen.add(n.immutable());
+                if (seen.size() >= ROOM) return false;
+                queue.add(n.immutable());
+            }
+        }
+        return true;
+    }
+
     /** Where a folk would stand to be at this target: the target if it can be stood in, else the nearest place beside
      *  it (a step round or up or down) that can, nearest {@code from}; null if there is none. */
     static BlockPos standAt(Level level, BlockPos target, Vec3 from) {
-        if (standable(level, target)) return target;
+        if (standable(level, target) && !sealed(level, target)) return target;
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
         for (int dy = -1; dy <= 1; dy++) {
@@ -177,12 +209,16 @@ public final class FolkLod {
                 for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dz == 0 && dy == 0) continue;
                     BlockPos p = target.offset(dx, dy, dz);
-                    if (!standable(level, p)) continue;
                     double d = p.distToCenterSqr(from);
-                    if (d < bestD) { bestD = d; best = p; }
+                    if (d < bestD && standable(level, p) && !sealed(level, p)) { bestD = d; best = p; }
                 }
             }
         }
         return best;
+    }
+
+    /** Tests: where a walk out of sight to here would end. */
+    public static BlockPos standAtForTests(Level level, BlockPos target, Vec3 from) {
+        return standAt(level, target, from);
     }
 }

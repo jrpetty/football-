@@ -109,7 +109,7 @@ final class DiverRaids {
             if (g.getHealth() >= g.getMaxHealth() * 0.8F && !ESCORTING.containsKey(g.getUUID())) guards.add(g);
         }
         if (watch < WATCH_AT_HOME + 2 || guards.size() < 2) return null;
-        if (!level.isLoaded(w.monument)) return null;
+        if (!Arrived.at(level, w.monument)) return null;
         // The walls want a pickaxe: one drawn at the stores beforehand (wantsPick), or no raid (and no look at the walls).
         if (f.countCarried(s -> s.getItem() instanceof PickaxeItem) == 0) return null;
         List<BlockPos> wall = wall(level, w);
@@ -144,7 +144,7 @@ final class DiverRaids {
         for (int dx = -r; dx <= r; dx += 1) {
             for (int dz = -r; dz <= r; dz += 1) {
                 int x = m.getX() + dx, z = m.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos top = KelpBeds.surfaceAt(level, x, z);
                 if (top == null) continue;
                 BlockPos q = top;

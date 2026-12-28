@@ -140,7 +140,7 @@ public final class MarketDay {
         if (e.getServer().getTickCount() % 20 != 13) return;
         ServerLevel level = e.getServer().overworld();
         com.jrpetty.mcassistant.Guard.run("market day", () -> {
-            for (Villages.Village v : Villages.every()) if (level.isLoaded(v.centre())) round(level, v);
+            for (Villages.Village v : Villages.every()) if (Arrived.at(level, v.centre())) round(level, v);
         });
     }
 

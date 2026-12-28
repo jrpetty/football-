@@ -107,7 +107,7 @@ public final class TownHallDesk implements ServicePoints.Desk {
             if (StoreFloor.standable(level, in)) return in;
         }
         BlockPos c = v.centre();
-        return level.isLoaded(c) ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.offset(2, 0, 2)) : null;
+        return Arrived.at(level, c) ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.offset(2, 0, 2)) : null;
     }
 
     /** Where the desk was set (Ledger note): kept, as it stands in a cell its hall's drawing leaves empty. */
@@ -119,7 +119,7 @@ public final class TownHallDesk implements ServicePoints.Desk {
         if (n == null || n.isEmpty() || !out.isEmpty()) return;
         BlockPos at;
         try { at = BlockPos.of(Long.parseLong(n)); } catch (NumberFormatException e) { return; }
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         net.minecraft.world.level.block.state.BlockState s = level.getBlockState(at);
         if (!(s.getBlock() instanceof com.jrpetty.mcassistant.block.ServiceCounterBlock)) return;
         Ledger.Building h = hall(village);
@@ -157,7 +157,7 @@ public final class TownHallDesk implements ServicePoints.Desk {
         if (FITTED.getOrDefault(v.id(), -1L) == day) return;
         FITTED.put(v.id(), day);
         Ledger.Building h = hall(v.id());
-        if (h == null || !level.isLoaded(h.anchor())) return;
+        if (h == null || !Arrived.at(level, h.anchor())) return;
         if (!ServicePoints.of(level, v.id(), ServiceRole.HALL).isEmpty()) return;
         fit(level, v, h, false);
     }
@@ -205,7 +205,7 @@ public final class TownHallDesk implements ServicePoints.Desk {
             Direction front = StoreFloor.front(c, door);
             int lateral = Math.abs(front.getAxis() == Direction.Axis.X ? c.getZ() - door.getZ() : c.getX() - door.getX());
             if (lateral < 2) continue;                                      // never in the way in
-            if (!level.isLoaded(c) || !level.getBlockState(c).isAir() || !level.getBlockState(c.above()).isAir()) continue;
+            if (!Arrived.at(level, c) || !level.getBlockState(c).isAir() || !level.getBlockState(c.above()).isAir()) continue;
             if (!level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP)) continue;
             if (!StoreFloor.standable(level, c.relative(front)) || !StoreFloor.standable(level, c.relative(front.getOpposite()))) continue;
             best = c.immutable();

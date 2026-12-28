@@ -320,12 +320,12 @@ public final class PaLife {
             for (ServerLevel l : server.getAllLevels()) {
                 if (dim == null || !l.dimension().location().equals(dim)) continue;
                 net.minecraft.world.level.block.state.BlockState s = l.getBlockState(b);
-                if (l.isLoaded(b) && s.getBlock() instanceof net.minecraft.world.level.block.BedBlock && !s.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) {
+                if (com.jrpetty.mcassistant.entity.Arrived.at(l, b) && s.getBlock() instanceof net.minecraft.world.level.block.BedBlock && !s.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) {
                     level = l;
                     at = net.minecraft.world.level.block.BedBlock.findStandUpPosition(McAssistantMod.PLAYER_ASSISTANT.get(), l, b,
                         s.getValue(net.minecraft.world.level.block.BedBlock.FACING), 0.0F).map(BlockPos::containing).orElse(b.above());
                     onBed = true;
-                } else if (l.isLoaded(b) && !(s.getBlock() instanceof net.minecraft.world.level.block.BedBlock)) {
+                } else if (com.jrpetty.mcassistant.entity.Arrived.at(l, b) && !(s.getBlock() instanceof net.minecraft.world.level.block.BedBlock)) {
                     bedGone = true;                                       // broken: forget it, fall back
                     if (k == 0) r.lastBed = null; else r.bed = null;
                 }
@@ -334,7 +334,7 @@ public final class PaLife {
         if (!onBed && r.spawner != null) {
             ResourceLocation dim = ResourceLocation.tryParse(r.spawnerDim);
             for (ServerLevel l : server.getAllLevels()) {
-                if (dim != null && l.dimension().location().equals(dim) && l.isLoaded(r.spawner)
+                if (dim != null && l.dimension().location().equals(dim) && com.jrpetty.mcassistant.entity.Arrived.at(l, r.spawner)
                         && l.getBlockState(r.spawner).is(McAssistantMod.ASSISTANT_SPAWNER.get())) {
                     level = l;
                     at = r.spawner.above();

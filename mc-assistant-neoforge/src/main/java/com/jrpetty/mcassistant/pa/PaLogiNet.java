@@ -62,7 +62,7 @@ public final class PaLogiNet {
         for (PaStore.Known k : ks) {
             if (l.size() >= 60) break;
             BlockPos b = k.at();
-            if (p.level().isLoaded(b)) {
+            if (com.jrpetty.mcassistant.entity.Arrived.at(p.level(), b)) {
                 Container c = PaContainers.open(a, b);
                 if (c != null) PaContainers.snapshot(a, b, c);
                 else if (!PaContainers.is(p.level(), b)) continue;

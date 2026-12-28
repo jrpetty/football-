@@ -35,7 +35,7 @@ public final class Seafarers {
     static void comeAshore(ServerLevel level, Villages.Village v, Harbours.Shore s, ShipCalls.Ship ship) {
         BlockPos at = ShipHull.gangway(s, ship.pos, ship.bowIn);
         if (ship.anchored) at = s.onDeck(Harbours.PIER - 2, 0);         // rowed ashore in the ship's boat
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         ship.crew.removeIf(u -> !(level.getEntity(u) instanceof VillageFolkEntity f && f.isAlive()));
         boolean haveCaptain = captain(level, ship) != null;
         while (ship.crew.size() < 2) {
@@ -49,7 +49,7 @@ public final class Seafarers {
     /** Its people kept: any lost while the ground slept found again or replaced (a ship is never without its captain). */
     static void keepAshore(ServerLevel level, Villages.Village v, Harbours.Shore s, ShipCalls.Ship ship) {
         BlockPos at = ShipHull.gangway(s, ship.pos, ship.bowIn);
-        if (!level.isLoaded(at) || ship.called >= 0) return;
+        if (!Arrived.at(level, at) || ship.called >= 0) return;
         if (captain(level, ship) == null) {
             // Not about (unloaded and not yet read back, or gone astray): a few minutes' grace, then the mate comes ashore.
             if (ship.waitedSince < 0) ship.waitedSince = level.getGameTime();

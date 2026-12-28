@@ -59,7 +59,7 @@ public final class PlayerGap {
             for (int dz = -hz - GAP; dz <= hz + GAP; dz++) {
                 for (int dy = -1; dy <= 8; dy++) {
                     m.set(x + dx, ground.getY() + dy, z + dz);
-                    if (!PlayerBlocks.placed(level, m) || !level.isLoaded(m)) continue;
+                    if (!PlayerBlocks.placed(level, m) || !Arrived.at(level, m)) continue;
                     BlockState st = level.getBlockState(m);
                     if (st.isAir() || st.getCollisionShape(level, m).isEmpty()) continue;
                     if (++found >= 2) return true;

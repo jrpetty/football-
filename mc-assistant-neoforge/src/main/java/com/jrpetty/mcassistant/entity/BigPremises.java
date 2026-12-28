@@ -920,7 +920,7 @@ public final class BigPremises {
         int looked = 0;
         for (BlockPos a0 : blockMiddles(v)) {
             if (looked > 160) break;
-            if (!level.isLoaded(a0)) continue;
+            if (!Arrived.at(level, a0)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, a0.getX(), a0.getZ());
             BlockPos a = new BlockPos(a0.getX(), y, a0.getZ());
             for (Direction f : backs(a, c)) {
@@ -1009,7 +1009,7 @@ public final class BigPremises {
         BlockPos c = v.centre();
         int looked = 0;
         for (BlockPos a0 : blockMiddles(v)) {
-            if (looked > 160 || !level.isLoaded(a0)) continue;
+            if (looked > 160 || !Arrived.at(level, a0)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, a0.getX(), a0.getZ());
             BlockPos a = new BlockPos(a0.getX(), y, a0.getZ());
             for (Direction f : backs(a, c)) {
@@ -1036,7 +1036,7 @@ public final class BigPremises {
         for (int x = box[0]; x <= box[1]; x++) {
             for (int z = box[2]; z <= box[3]; z++) {
                 BlockPos col = new BlockPos(x, y, z);
-                if (!level.isLoaded(col)) return "the ground isn't loaded";
+                if (!Arrived.at(level, col)) return "the ground isn't loaded";
                 boolean old = ignore != null && x >= ignore[0] && x <= ignore[1] && z >= ignore[2] && z <= ignore[3];
                 if (old) continue;
                 Ledger.Building there = TownBlocks.buildingAt(level, v, col);
@@ -1468,7 +1468,7 @@ public final class BigPremises {
         int n = 0;
         Map<Item, Integer> back = new HashMap<>();
         for (BlockPos q : order) {
-            if (!level.isLoaded(q)) continue;
+            if (!Arrived.at(level, q)) continue;
             BlockState st = level.getBlockState(q);
             if (st.isAir() || !st.getFluidState().isEmpty()) continue;
             BlockEntity be = level.getBlockEntity(q);

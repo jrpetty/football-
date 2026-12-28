@@ -299,7 +299,7 @@ public final class PaLogistics {
         for (PaStore.Known kn : st.known) {
             if (!kn.dim.equals(dim)) continue;
             BlockPos b = kn.at();
-            if (b.distSqr(centre) > (double) radius * radius || !level.isLoaded(b) || !PaContainers.is(level, b)) continue;
+            if (b.distSqr(centre) > (double) radius * radius || !com.jrpetty.mcassistant.entity.Arrived.at(level, b) || !PaContainers.is(level, b)) continue;
             if (!PaContainers.fits(type.isEmpty() ? "" : type, PaContainers.type(level, b))) continue;
             out.add(b);
         }
@@ -307,7 +307,7 @@ public final class PaLogistics {
             PaData.Rec r = a.rec();
             if (r != null) for (long l : r.pointed) {
                 BlockPos b = BlockPos.of(l);
-                if (out.contains(b) || b.distSqr(centre) > (double) radius * radius || !level.isLoaded(b) || !PaContainers.is(level, b)) continue;
+                if (out.contains(b) || b.distSqr(centre) > (double) radius * radius || !com.jrpetty.mcassistant.entity.Arrived.at(level, b) || !PaContainers.is(level, b)) continue;
                 if (PaContainers.fits(type.isEmpty() ? "" : type, PaContainers.type(level, b))) out.add(b);
             }
         }
@@ -525,7 +525,7 @@ public final class PaLogistics {
         if (PaContainers.packFreeSlots(a) > 1) return;
         String dim = a.level().dimension().location().toString();
         PaStore.Known d = st.dropoff(dim);
-        if (d == null || !a.level().isLoaded(d.at())) return;
+        if (d == null || !com.jrpetty.mcassistant.entity.Arrived.at(a.level(), d.at())) return;
         PaLogiJob j = PaLogiJob.of(new PaLogiOrder(Op.EMPTY_PACK, "*", PaQty.Qty.ALL, Ref.of(Ref.Kind.PACK), Ref.of(Ref.Kind.DROPOFF), PaLogiOrder.Src.PACK, ""));
         j.to.add(d.at());
         j.quietStart = true;
@@ -564,7 +564,7 @@ public final class PaLogistics {
         String dim = a.level().dimension().location().toString();
         for (BlockPos b : where) {
             int n = 0;
-            Container c = a.level().isLoaded(b) ? PaContainers.open(a, b) : null;
+            Container c = com.jrpetty.mcassistant.entity.Arrived.at(a.level(), b) ? PaContainers.open(a, b) : null;
             if (c != null) {
                 for (int i = 0; i < c.getContainerSize(); i++) {
                     ItemStack s = c.getItem(i);

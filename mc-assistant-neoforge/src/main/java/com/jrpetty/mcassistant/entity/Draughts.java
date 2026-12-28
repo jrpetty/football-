@@ -283,7 +283,7 @@ public final class Draughts {
     }
 
     static boolean standing(ServerLevel level, BlockPos p) {
-        return level.isLoaded(p) && level.getBlockState(p).getBlock() instanceof DraughtsBoardBlock;
+        return Arrived.at(level, p) && level.getBlockState(p).getBlock() instanceof DraughtsBoardBlock;
     }
 
     /** The boards the town wants: one for the tavern's table and one for the park, till each is out. */
@@ -330,18 +330,18 @@ public final class Draughts {
     static void setUp(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         List<Board> list = boards(id);
-        boolean changed = list.removeIf(b -> level.isLoaded(b.pos()) && !standing(level, b.pos()));
+        boolean changed = list.removeIf(b -> Arrived.at(level, b.pos()) && !standing(level, b.pos()));
         if (changed) saveBoards(id, list);
         if (Market.stock(level, id, s -> s.is(LeisureItems.DRAUGHTS_BOARD_ITEM.get())) <= 0) return;
         Ledger.Building tav = Tavern.of(id);
-        if (tav != null && boardAt(id, "tavern") == null && level.isLoaded(tav.anchor())) {
+        if (tav != null && boardAt(id, "tavern") == null && Arrived.at(level, tav.anchor())) {
             BlockPos post = tavernTable(level, tav);
             if (post != null && TownJobs.atWork(level, v, "draughts", post, "setting a draughts board on the tavern's table")) {
                 if (place(level, v, post, "tavern")) return;
             }
         }
         List<Ledger.Building> parks = Park.parks(id);
-        if (!parks.isEmpty() && boardAt(id, "park") == null && level.isLoaded(parks.get(0).anchor())) {
+        if (!parks.isEmpty() && boardAt(id, "park") == null && Arrived.at(level, parks.get(0).anchor())) {
             BlockPos post = parkTable(level, v, parks.get(0));
             if (post != null && TownJobs.atWork(level, v, "draughts", post, "putting a draughts table up in the park")) place(level, v, post, "park");
         }
@@ -601,7 +601,7 @@ public final class Draughts {
 
     /** The board as the game has it, for everybody near to see. */
     static void show(ServerLevel level, Game g, int from, int to) {
-        if (level.isLoaded(g.board) && level.getBlockEntity(g.board) instanceof DraughtsBoardBlockEntity be) {
+        if (Arrived.at(level, g.board) && level.getBlockEntity(g.board) instanceof DraughtsBoardBlockEntity be) {
             be.show(g.cells, from, to, g.redName, g.blackName);
         }
     }

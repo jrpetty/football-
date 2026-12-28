@@ -302,7 +302,7 @@ public final class ArmyInns {
         Kind kind = inn == null || !"open".equals(inn.state) ? null : kind(a.town, inn, day);
         if (kind == null) return false;
         // The inn's ground woken for the reckoning: its larder is a cask behind its bar.
-        if (!level.isLoaded(inn.anchor)) level.getChunk(inn.anchor.getX() >> 4, inn.anchor.getZ() >> 4);
+        if (!Arrived.at(level, inn.anchor)) level.getChunk(inn.anchor.getX() >> 4, inn.anchor.getZ() >> 4);
         Container larder = Roadside.larderBox(level, inn);
         if (larder == null) return false;
         boolean night = kind == Kind.STAY && (tod >= NIGHT_FROM || tod < MARCH_ON);

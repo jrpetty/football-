@@ -603,7 +603,7 @@ public final class Health {
     }
 
     static boolean isBed(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof BedBlock;
+        return Arrived.at(level, pos) && level.getBlockState(pos).getBlock() instanceof BedBlock;
     }
 
     /** Is this bed of the infirmary's taken by some other patient still laid up in it (or on its way to it)? */

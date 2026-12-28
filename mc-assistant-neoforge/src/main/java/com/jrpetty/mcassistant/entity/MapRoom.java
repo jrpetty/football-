@@ -119,7 +119,7 @@ public final class MapRoom {
         if (Villages.headcount(id) < TownJobs.SETTLED) return;
         if (Cartographers.keepsTheHallMap(id)) return;               // [cartographer] its walked maps, not the clerk's (MapSurveys)
         Ledger.Building hall = hall(id);
-        if (hall == null || !level.isLoaded(hall.anchor())) return;
+        if (hall == null || !Arrived.at(level, hall.anchor())) return;
         Record r = record(id);
         int want = sheets(id);
         if (r != null && day - r.day() < EVERY && r.frames().size() == want && hanging(level, r) == want) return;
@@ -136,7 +136,7 @@ public final class MapRoom {
     static int hanging(ServerLevel level, Record r) {
         int n = 0;
         for (BlockPos p : r.frames()) {
-            if (!level.isLoaded(p)) { n++; continue; }
+            if (!Arrived.at(level, p)) { n++; continue; }
             ItemFrame f = frame(level, p);
             if (f != null && f.getItem().is(Items.FILLED_MAP)) n++;
         }
@@ -176,7 +176,7 @@ public final class MapRoom {
         int newFrames = 0;
         for (Decor.Spot s : spots) if (frame(level, s.at()) == null) newFrames++;
         int old = 0;
-        for (BlockPos p : stale) if (level.isLoaded(p) && frame(level, p) != null) old++;
+        for (BlockPos p : stale) if (Arrived.at(level, p) && frame(level, p) != null) old++;
         if (!framesToHand(level, v, Math.max(0, newFrames - old))) {
             want(id, newFrames + " item frames (or their sticks and leather) for the map room");
             return null;
@@ -223,7 +223,7 @@ public final class MapRoom {
 
     /** A frame of the map room taken down: its map and the frame itself back to the stores. */
     private static void takeDown(ServerLevel level, Villages.Village v, BlockPos at) {
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         ItemFrame f = frame(level, at);
         if (f == null) return;
         if (!f.getItem().isEmpty()) Crafts.store(level, v, f.getItem().copy());
@@ -308,7 +308,7 @@ public final class MapRoom {
 
     /** Free for a frame facing this way: air, a sound wall behind, nothing hanging there, no door by it. */
     static boolean free(ServerLevel level, BlockPos at, Direction facing) {
-        if (!level.isLoaded(at) || !level.getBlockState(at).isAir()) return false;
+        if (!Arrived.at(level, at) || !level.getBlockState(at).isAir()) return false;
         BlockPos wall = at.relative(facing.getOpposite());
         BlockState w = level.getBlockState(wall);
         if (!w.isFaceSturdy(level, wall, facing) || w.getBlock() instanceof DoorBlock) return false;
@@ -434,7 +434,7 @@ public final class MapRoom {
         Record r = record(v.id());
         if (r == null) return out;
         for (BlockPos p : r.frames()) {
-            ItemFrame f = level.isLoaded(p) ? frame(level, p) : null;
+            ItemFrame f = Arrived.at(level, p) ? frame(level, p) : null;
             out.add("MAPFRAME " + p.getX() + " " + p.getY() + " " + p.getZ() + " " + (f == null ? "?" : f.getDirection().getName())
                 + " day " + (r.day() + 1));
         }

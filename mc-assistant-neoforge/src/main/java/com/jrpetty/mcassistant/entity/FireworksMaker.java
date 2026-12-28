@@ -280,7 +280,7 @@ public final class FireworksMaker {
 
     @Nullable
     static Container container(ServerLevel level, @Nullable BlockPos p) {
-        return p != null && level.isLoaded(p) && level.getBlockEntity(p) instanceof Container c ? c : null;
+        return p != null && Arrived.at(level, p) && level.getBlockEntity(p) instanceof Container c ? c : null;
     }
 
     /** How much of what matches a container holds. */
@@ -345,7 +345,7 @@ public final class FireworksMaker {
         Fit fit = fit(b);
         List<String> did = new ArrayList<>();
         for (BlockPos p : new BlockPos[]{ fit.powder(), fit.stock() }) {
-            if (p == null || !level.isLoaded(p) || !(level.getBlockEntity(p) instanceof ChestBlockEntity chest)) continue;
+            if (p == null || !Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof ChestBlockEntity chest)) continue;
             Component name = chest.getCustomName();
             if (name != null && HUT_NAME.equals(name.getString())) continue;
             // Named the hut's first (so the stores no longer count it), then the town's goods out of it to the stores.
@@ -376,7 +376,7 @@ public final class FireworksMaker {
     @Nullable
     static String keepTheCauldron(ServerLevel level, Villages.Village v, Fit fit) {
         BlockPos at = fit.cauldron();
-        if (at == null || !level.isLoaded(at)) return null;
+        if (at == null || !Arrived.at(level, at)) return null;
         BlockState st = level.getBlockState(at);
         if (st.isAir()) {
             if (!TownWork.take(level, v, s -> s.is(Items.CAULDRON), 1)) return null;
@@ -399,7 +399,7 @@ public final class FireworksMaker {
     public static boolean cauldronFull(ServerLevel level, UUID village) {
         Ledger.Building b = hut(village);
         BlockPos at = b == null ? null : fit(b).cauldron();
-        if (at == null || !level.isLoaded(at)) return false;
+        if (at == null || !Arrived.at(level, at)) return false;
         BlockState st = level.getBlockState(at);
         return st.is(Blocks.WATER_CAULDRON) && st.getValue(LayeredCauldronBlock.LEVEL) >= 3;
     }
@@ -421,7 +421,7 @@ public final class FireworksMaker {
         if (b == null) return null;
         Fit fit = fit(b);
         if (fit.door() == null) return null;
-        for (BlockPos at : signSpots(fit)) if (level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof WallSignBlock) return at;
+        for (BlockPos at : signSpots(fit)) if (Arrived.at(level, at) && level.getBlockState(at).getBlock() instanceof WallSignBlock) return at;
         return signAt(village);
     }
 
@@ -440,7 +440,7 @@ public final class FireworksMaker {
         // the door: the sign goes beside it, at head height, and the lamp stays).
         BlockPos at = null;
         for (BlockPos p : signSpots(fit)) {
-            if (!level.isLoaded(p)) return false;
+            if (!Arrived.at(level, p)) return false;
             if (level.getBlockState(p).getBlock() instanceof WallSignBlock) { at = p; break; }
         }
         boolean hung = false;
@@ -889,7 +889,7 @@ public final class FireworksMaker {
         }
         if (FireworkShows.crewing(f)) return false;
         Fit fit = fit(b);
-        if (!level.isLoaded(fit.bench())) return false;
+        if (!Arrived.at(level, fit.bench())) return false;
         int last = LAST.getOrDefault(f.getUUID(), -100000);
         int every = f.pacedTicks(EVERY, 100);
         if (f.tickCount - last < every && f.tickCount >= last) return false;

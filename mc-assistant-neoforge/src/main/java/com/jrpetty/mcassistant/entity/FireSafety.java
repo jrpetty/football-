@@ -166,7 +166,7 @@ public final class FireSafety {
         List<Object[]> lit = new ArrayList<>();                         // {forge, building, burnables}
         for (Ledger.Building b : Ledger.buildings(id)) {
             for (BlockPos f : forgesOf(b)) {
-                if (!level.isLoaded(f) || !lit(level.getBlockState(f))) continue;
+                if (!Arrived.at(level, f) || !lit(level.getBlockState(f))) continue;
                 List<BlockPos> burn = burnables(level, f);
                 if (!burn.isEmpty()) lit.add(new Object[]{ f, b, burn });
             }
@@ -376,7 +376,7 @@ public final class FireSafety {
         int n = 0;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
             List<BlockPos> forges = forgesOf(b);
-            if (forges.isEmpty() || !level.isLoaded(b.anchor())) continue;
+            if (forges.isEmpty() || !Arrived.at(level, b.anchor())) continue;
             List<BlockPos> near = new ArrayList<>();
             for (BlockPos f : forges) near.addAll(burnables(level, f));
             if (near.isEmpty()) continue;                                   // careful already
@@ -409,7 +409,7 @@ public final class FireSafety {
     static int cauldrons(ServerLevel level, Villages.Village v, Disasters.Town t) {
         int n = 0;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!WORKSHOPS.contains(b.structure()) && !b.structure().equals(STATION) || !level.isLoaded(b.anchor())) continue;
+            if (!WORKSHOPS.contains(b.structure()) && !b.structure().equals(STATION) || !Arrived.at(level, b.anchor())) continue;
             boolean has = false;
             for (long k : t.cauldronsAt) {
                 BlockPos p = BlockPos.of(k);
@@ -477,7 +477,7 @@ public final class FireSafety {
     static List<BlockPos> racks(ServerLevel level, UUID village) {
         Ledger.Building b = Villages.builtStructure(village, STATION);
         List<BlockPos> out = new ArrayList<>();
-        if (b == null || !level.isLoaded(b.anchor())) return out;
+        if (b == null || !Arrived.at(level, b.anchor())) return out;
         for (BuildGoal.Placement p : BuildGoal.plan(STATION, b.anchor(), b.facing(), 13)) {
             if (p.part() == BuildGoal.Part.CHEST && level.getBlockEntity(p.pos()) instanceof Container) out.add(p.pos());
         }
@@ -488,7 +488,7 @@ public final class FireSafety {
     @Nullable
     static BlockPos stationBell(ServerLevel level, Villages.Village v) {
         Ledger.Building b = Villages.builtStructure(v.id(), STATION);
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         for (BuildGoal.Placement p : BuildGoal.plan(STATION, b.anchor(), b.facing(), 13)) {
             if (p.part() == BuildGoal.Part.BELL && level.getBlockState(p.pos()).is(Blocks.BELL)) return p.pos();
         }

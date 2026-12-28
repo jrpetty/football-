@@ -702,7 +702,7 @@ public final class BigWorks {
                 next++;
                 continue;
             }
-            if (!level.isLoaded(p.pos())) {
+            if (!Arrived.at(level, p.pos())) {
                 w.putInt("next", next);
                 return false;                                       // its ground asleep: the works wait for somebody there
             }

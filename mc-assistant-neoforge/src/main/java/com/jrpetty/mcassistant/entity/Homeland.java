@@ -132,7 +132,7 @@ public final class Homeland {
         for (int dx = -48; dx <= 48; dx += 12) {
             for (int dz = -48; dz <= 48; dz += 12) {
                 int x = centre.getX() + dx, z = centre.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 BlockPos at = new BlockPos(x, y - 1, z);
                 seen++;

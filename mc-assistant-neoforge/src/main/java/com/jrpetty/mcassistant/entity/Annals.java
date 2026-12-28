@@ -859,7 +859,7 @@ public final class Annals {
         }
         for (long at : VillageFolkEntity.productionChests(id)) {
             net.minecraft.core.BlockPos p = net.minecraft.core.BlockPos.of(at);
-            if (level.isLoaded(p) && level.getBlockEntity(p) instanceof net.minecraft.world.Container c) count.accept(c, 2);
+            if (Arrived.at(level, p) && level.getBlockEntity(p) instanceof net.minecraft.world.Container c) count.accept(c, 2);
         }
         // What the village keeps back of its plain stacks, and why; and what its next age wants.
         java.util.Map<net.minecraft.world.item.Item, String> why = new java.util.HashMap<>();

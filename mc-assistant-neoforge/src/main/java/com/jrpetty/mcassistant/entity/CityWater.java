@@ -130,7 +130,7 @@ public final class CityWater {
         if (all.isEmpty()) return 0;
         int i = Math.floorMod(CURSOR.merge(v.id(), 1, Integer::sum), all.size());
         Ledger.Building b = all.get(i);
-        if (!level.isLoaded(b.anchor())) return 0;
+        if (!Arrived.at(level, b.anchor())) return 0;
         List<BlockPos> cells = waterCells(b);
         if (cells.isEmpty()) return 0;
         java.util.function.Predicate<BlockPos> ok = own(b, cells);
@@ -152,7 +152,7 @@ public final class CityWater {
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 int x = heart.getX() + dx, z = heart.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
                 var f = level.getFluidState(new BlockPos(x, y, z));
                 if (f.is(FluidTags.WATER) && !f.isSource()) n++;

@@ -345,7 +345,7 @@ public final class Scholars {
             return l;
         }
         List<BlockPos> out = new ArrayList<>();
-        if (level.isLoaded(b.anchor())) {
+        if (Arrived.at(level, b.anchor())) {
             for (BlockPos p : BlockPos.betweenClosed(b.anchor().offset(-6, -1, -6), b.anchor().offset(6, 5, 6))) {
                 if (level.getBlockState(p).getBlock() instanceof LecternBlock) out.add(p.immutable());
             }

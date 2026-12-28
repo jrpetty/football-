@@ -609,7 +609,7 @@ public final class TaxBook {
     /** Where the hall's door is (or the board, or the heart): where one pays at, or runs back to. */
     static BlockPos hall(ServerLevel level, Villages.Village v) {
         Ledger.Building hall = Villages.builtStructure(v.id(), "hall");
-        if (hall != null && level.isLoaded(hall.anchor())) {
+        if (hall != null && Arrived.at(level, hall.anchor())) {
             BlockPos door = TownLife.fittings(hall).door();
             if (door != null) return door.relative(hall.facing().getOpposite(), 2);
         }

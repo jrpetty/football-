@@ -171,7 +171,7 @@ public final class Roads {
     private static boolean loaded(ServerLevel level, int x, int z) {
         for (int dx = -3; dx <= 3; dx += 3) {
             for (int dz = -3; dz <= 3; dz += 3) {
-                if (!level.hasChunk((x + dx) >> 4, (z + dz) >> 4)) return false;
+                if (!Arrived.here(level, (x + dx) >> 4, (z + dz) >> 4)) return false;
             }
         }
         return true;
@@ -427,7 +427,7 @@ public final class Roads {
         int dx = Integer.signum(at.getX() - here.centre().getX()), dz = Integer.signum(at.getZ() - here.centre().getZ());
         // Beside the avenue's end, on the right going out.
         int px = at.getX() + (dz != 0 ? -dz * 3 : 0), pz = at.getZ() + (dx != 0 ? dx * 3 : 0);
-        if (!level.hasChunk(px >> 4, pz >> 4)) return;
+        if (!Arrived.here(level, px >> 4, pz >> 4)) return;
         Ground g = ground(level, px, pz);
         if (g == null || g.water) return;
         BlockPos post = new BlockPos(px, g.y + 1, pz);

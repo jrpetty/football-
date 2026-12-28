@@ -162,7 +162,7 @@ public final class NetherHome {
         UUID id = v.id();
         if (Villages.ageOf(id) != Villages.Age.NETHER && Crafts.stock(level, v, s -> s.is(Items.SOUL_SAND)) == 0 && farm(id).isEmpty()) return null;
         List<BlockPos> cells = plan(level, v);
-        if (cells == null || cells.isEmpty() || !level.isLoaded(cells.get(0))) return null;
+        if (cells == null || cells.isEmpty() || !Arrived.at(level, cells.get(0))) return null;
         String did = null;
         int laid = 0, plants = 0;
         for (BlockPos g : cells) {

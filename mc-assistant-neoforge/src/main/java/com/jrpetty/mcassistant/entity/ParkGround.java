@@ -138,7 +138,7 @@ public final class ParkGround {
         for (int dx = -HALF; dx <= HALF; dx++) {
             for (int dz = -HALF; dz <= HALF; dz++) {
                 int x = ground.getX() + dx, z = ground.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) return ground;
+                if (!Arrived.here(level, x >> 4, z >> 4)) return ground;
                 tops[i++] = BuildGoal.groundTop(level, x, z);
             }
         }
@@ -158,7 +158,7 @@ public final class ParkGround {
         for (int dx = -HALF - 1; dx <= HALF + 1; dx++) {
             for (int dz = -HALF - 1; dz <= HALF + 1; dz++) {
                 int x = floor.getX() + dx, z = floor.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int top = BuildGoal.groundTop(level, x, z);
                 int k = ring(floor, x, z);
                 if (top > floor.getY() + k) cut += top - floor.getY() - k;
@@ -196,7 +196,7 @@ public final class ParkGround {
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 int x = base.getX() + dx, z = base.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int from = base.getY() + ring(base, x, z);
                 int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                 if (top <= from || built(level, x, z, top, from)) continue;
@@ -236,7 +236,7 @@ public final class ParkGround {
             for (int dx = -HALF - k; dx <= HALF + k; dx++) {
                 for (int dz = -HALF - k; dz <= HALF + k; dz++) {
                     int x = centre.getX() + dx, z = centre.getZ() + dz;
-                    if (ring(centre, x, z) != k || !level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (ring(centre, x, z) != k || !Arrived.here(level, x >> 4, z >> 4)) continue;
                     int lawn = centre.getY() - k;                       // the first free block, when it is done
                     int firm = firmTop(level, x, z, lawn - 1, lawn - 1 - BANK_DEEP);
                     if (firm == Integer.MIN_VALUE || firm >= lawn - 1) continue;
@@ -341,7 +341,7 @@ public final class ParkGround {
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 int x = centre.getX() + dx, z = centre.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int k = ring(centre, x, z);
                 int lawn = centre.getY() - k;
                 int deep = k == 0 ? 16 : BANK_DEEP;
@@ -466,7 +466,7 @@ public final class ParkGround {
     public static void watch(ServerLevel level, Villages.Village v) {
         for (Ledger.Building b : Park.parks(v.id())) {
             if (GreatParks.mine(b.structure())) continue;               // [featbuild] kept by its own round
-            if (!level.isLoaded(b.anchor().offset(-BASIN - 1, 0, -BASIN - 1)) || !level.isLoaded(b.anchor().offset(BASIN + 1, 0, BASIN + 1))) continue;
+            if (!Arrived.at(level, b.anchor().offset(-BASIN - 1, 0, -BASIN - 1)) || !Arrived.at(level, b.anchor().offset(BASIN + 1, 0, BASIN + 1))) continue;
             int n = stopLeaks(level, Park.layout(b));
             if (n > 0) LOG.info("[MCA-PARK] the fountain at {} would not hold its water: {} of it taken up till it is mended",
                 b.anchor().toShortString(), n);

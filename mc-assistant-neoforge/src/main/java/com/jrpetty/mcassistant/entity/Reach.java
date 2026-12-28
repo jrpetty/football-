@@ -198,12 +198,19 @@ public final class Reach {
         while (!onWay.containsKey(c)) {
             if (taken >= steps) return at(c);
             int next = down(c);
-            if (next < 0) return null;
+            if (next < 0) {
+                // [0.381.0] In at the heart's own square, and the other way comes into it at another side: across it to there. (The
+                // two never met, there was no way, and anybody within thirty blocks of the heart had only the straight way.)
+                int in = way.get(way.size() - 1);
+                taken += Math.abs(in / SIZE - c / SIZE) + Math.abs(in % SIZE - c % SIZE);
+                c = in;
+                break;
+            }
             c = next;
             taken++;
         }
         // ...then out along it.
-        return at(way.get(Math.max(0, onWay.get(c) - (steps - taken))));
+        return at(way.get(Math.max(0, onWay.get(c) - Math.max(0, steps - taken))));
     }
 
     /**

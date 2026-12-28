@@ -1397,10 +1397,10 @@ public final class JobMarket {
         Homes.Home h = Homes.homeOf(village, f.getUUID());
         if (h != null && Ledger.raising(village, h.anchor)) return false;         // its house is going up a storey: its beds come back
         BlockPos bed = f.bedPos();
-        if (bed != null && level.isLoaded(bed) && !isBed(level, bed)) return true;
+        if (bed != null && Arrived.at(level, bed) && !isBed(level, bed)) return true;
         BlockPos had = hadBeds == null ? null : hadBeds.get(f.getUUID());
-        if (had != null && level.isLoaded(had) && !isBed(level, had) && (bed == null || bed.equals(had))) return true;
-        return h != null && level.isLoaded(h.anchor) && Homes.bedsIn(level, village, h).isEmpty();
+        if (had != null && Arrived.at(level, had) && !isBed(level, had) && (bed == null || bed.equals(had))) return true;
+        return h != null && Arrived.at(level, h.anchor) && Homes.bedsIn(level, village, h).isEmpty();
     }
 
     private static boolean isBed(ServerLevel level, BlockPos p) {

@@ -47,7 +47,7 @@ public final class PaContainers {
 
     /** Is this block a container the assistant works with? */
     public static boolean is(Level level, BlockPos p) {
-        if (!level.isLoaded(p)) return false;
+        if (!com.jrpetty.mcassistant.entity.Arrived.at(level, p)) return false;
         BlockState s = level.getBlockState(p);
         if (s.getBlock() instanceof ComposterBlock || s.getBlock() instanceof EnderChestBlock) return true;
         return level.getBlockEntity(p) instanceof Container;
@@ -99,7 +99,7 @@ public final class PaContainers {
     @Nullable
     public static Container open(PlayerAssistantEntity a, BlockPos p) {
         Level level = a.level();
-        if (!level.isLoaded(p)) return null;
+        if (!com.jrpetty.mcassistant.entity.Arrived.at(level, p)) return null;
         BlockState s = level.getBlockState(p);
         if (s.getBlock() instanceof EnderChestBlock) {
             ServerPlayer o = owner(a);
@@ -125,7 +125,7 @@ public final class PaContainers {
     @Nullable
     public static String refuse(PlayerAssistantEntity a, BlockPos p) {
         Level level = a.level();
-        if (!level.isLoaded(p)) return "I can't see that chest from here.";
+        if (!com.jrpetty.mcassistant.entity.Arrived.at(level, p)) return "I can't see that chest from here.";
         if (!is(level, p)) return "That isn't a container.";
         String dim = level.dimension().location().toString();
         UUID owner = a.getOwnerId();

@@ -110,7 +110,7 @@ public final class StepKit {
         List<Direction> ups = new ArrayList<>();
         for (int k = 1; k <= DoorWays.MOST_STEPS + 1; k++) {
             BlockPos col = door.relative(out, k);
-            if (!level.hasChunk(col.getX() >> 4, col.getZ() >> 4) || onTheWall(v, door, col)) break;   // [fix78]
+            if (!Arrived.here(level, col.getX() >> 4, col.getZ() >> 4) || onTheWall(v, door, col)) break;   // [fix78]
             int f = feet(level, col, prev);
             if (f == Integer.MIN_VALUE || Math.abs(f - prev) > 1) break;
             feet.add(f);

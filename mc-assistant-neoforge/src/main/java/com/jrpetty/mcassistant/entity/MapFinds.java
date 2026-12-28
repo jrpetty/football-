@@ -602,7 +602,7 @@ public final class MapFinds {
     /** The structure a found place is, for a map of it: the world's own where it stands loaded, else none. */
     @Nullable
     static Holder<Structure> structureAt(ServerLevel level, Found x) {
-        if (x.place() == Place.DUNGEON || !level.isLoaded(x.at())) return null;
+        if (x.place() == Place.DUNGEON || !Arrived.at(level, x.at())) return null;
         HolderSet<Structure> set = set(level, x.place());
         if (set == null) return null;
         for (Holder<Structure> h : set) {

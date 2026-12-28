@@ -553,7 +553,7 @@ public final class Bank {
         State s = state(id);
         if (s.opened < 0) {
             openBank(v, b, s, day);
-            if (level.isLoaded(b.anchor())) tidy(level, v, b);           // nothing of a tree left in its rooms
+            if (Arrived.at(level, b.anchor())) tidy(level, v, b);           // nothing of a tree left in its rooms
         }
         appoint(level, v, day);
     }
@@ -953,7 +953,7 @@ public final class Bank {
         s.week.from = day;
         saveAll(id, s);
         Ledger.Building b = building(id);
-        if (b != null && level.isLoaded(b.anchor())) ledger(level, v, b, banker(id), false);      // the ledger written up, if one lies there
+        if (b != null && Arrived.at(level, b.anchor())) ledger(level, v, b, banker(id), false);      // the ledger written up, if one lies there
     }
 
     /** A mortgage's week: its interest run up, its payment taken, and what comes of it (paid off, behind, the house taken back). */
@@ -1232,7 +1232,7 @@ public final class Bank {
     static String work(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         UUID id = v.id();
         Ledger.Building b = building(id);
-        if (b == null || !open(id) || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !open(id) || !Arrived.at(level, b.anchor())) return null;
         if (tidy(level, v, b) > 0) return "the leaves and the litter swept out of the bank";
         String bars = bars(level, v, b);
         if (bars != null) return bars;
@@ -1275,7 +1275,7 @@ public final class Bank {
     static String ledger(ServerLevel level, Villages.Village v, Ledger.Building b, @Nullable VillageFolkEntity f, boolean make) {
         UUID id = v.id();
         BlockPos at = lectern(b);
-        if (at == null || !level.isLoaded(at)) return null;
+        if (at == null || !Arrived.at(level, at)) return null;
         BlockState st = level.getBlockState(at);
         if (!(st.getBlock() instanceof LecternBlock)) return null;
         State s = state(id);
@@ -2091,7 +2091,7 @@ public final class Bank {
             for (int dz = -3; dz <= 3; dz++) {
                 for (int h = 0; h <= 2; h++) {
                     BlockPos p = b.anchor().relative(right, dx).relative(b.facing(), dz).above(h);
-                    if (drawn.contains(p.asLong()) || !level.isLoaded(p)) continue;
+                    if (drawn.contains(p.asLong()) || !Arrived.at(level, p)) continue;
                     BlockState st = level.getBlockState(p);
                     if (st.isAir() || st.is(Blocks.IRON_BARS) || !st.getFluidState().isEmpty()) continue;
                     boolean wood = st.is(net.minecraft.tags.BlockTags.LOGS);

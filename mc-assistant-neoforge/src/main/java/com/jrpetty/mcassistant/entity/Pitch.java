@@ -315,7 +315,7 @@ public final class Pitch {
             return Villages.projectsWanted(village).contains(STRUCTURE) ? "The football pitch is on the builders' list."
                 : "No football pitch yet (a town in stone of " + FOLK + " folk builds one).";
         }
-        if (!level.isLoaded(b.anchor())) return "The football pitch: out of sight just now.";
+        if (!Arrived.at(level, b.anchor())) return "The football pitch: out of sight just now.";
         int laid = 0, all = 0;
         for (BlockPos p : lines(b)) {
             all++;

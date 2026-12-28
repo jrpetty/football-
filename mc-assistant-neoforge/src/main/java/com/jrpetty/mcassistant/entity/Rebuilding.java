@@ -121,7 +121,7 @@ public final class Rebuilding {
     static Map<Long, BlockState> snapshot(ServerLevel level, UUID village, Ledger.Building b) {
         Map<Long, BlockState> out = new LinkedHashMap<>();
         for (BuildGoal.Placement p : BuildGoal.plan(drawing(village, b), b.anchor(), b.facing(), 13)) {
-            if (p.part() == BuildGoal.Part.CLEAR || !level.isLoaded(p.pos())) continue;
+            if (p.part() == BuildGoal.Part.CLEAR || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (st.isAir() || st.is(BlockTags.FIRE) || !st.getFluidState().isEmpty()) continue;
             out.put(p.pos().asLong(), st);
@@ -173,7 +173,7 @@ public final class Rebuilding {
             List<Map.Entry<Long, BlockState>> burnt = new ArrayList<>();
             for (Map.Entry<Long, BlockState> c : e.getValue().entrySet()) {
                 BlockPos p = BlockPos.of(c.getKey());
-                if (!level.isLoaded(p)) continue;
+                if (!Arrived.at(level, p)) continue;
                 BlockState now = level.getBlockState(p);
                 if (now.isAir() || now.is(BlockTags.FIRE)) burnt.add(c);
             }
@@ -218,7 +218,7 @@ public final class Rebuilding {
         Disasters.Rebuild r = null;
         for (Disasters.Rebuild x : t.rebuilds) if (workable(v.id(), x)) { r = x; break; }   // [wpc-risk] an owner's waits for its money
         if (r == null) return 0;
-        if (!level.isLoaded(r.anchor) || FireBrigade.burningNear(v.id(), r.anchor)) return 0;   // not while it still burns
+        if (!Arrived.at(level, r.anchor) || FireBrigade.burningNear(v.id(), r.anchor)) return 0;   // not while it still burns
         if (r.cells.isEmpty()) {
             finish(level, v, t, r);
             return 0;
@@ -671,7 +671,7 @@ public final class Rebuilding {
         }
         if (best != null) return new Lodge(best, best, "at the " + household(id, bestHome) + "'s", night, now);
         Ledger.Building inn = Inn.inn(id);
-        if (inn != null && level.isLoaded(inn.anchor())) {
+        if (inn != null && Arrived.at(level, inn.anchor())) {
             BlockPos bed = Inn.freeBed(level, id, inn);
             if (bed != null && !taken.contains(bed)) return new Lodge(bed, bed, "at the inn", night, now);
         }

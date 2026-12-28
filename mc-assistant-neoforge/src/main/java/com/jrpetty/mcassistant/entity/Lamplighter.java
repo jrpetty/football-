@@ -195,7 +195,7 @@ public final class Lamplighter {
             int total = Math.max(d.size(), POSTS.getOrDefault(id, d.size()));
             if (total - d.size() >= Appropriations.lampsPaid(id, total)) return false;   // [services] the oil paid for is lit
             BlockPos next = nearestTo(d, v.centre());
-            if (!level.isLoaded(next)) { d.remove(next); save(id); return false; }
+            if (!Arrived.at(level, next)) { d.remove(next); save(id); return false; }
             if (!TownJobs.atWork(level, v, WORKS, next.above(), "lighting the street lamps")) return false;
             relight(level, v, next);
             d.remove(next);
@@ -228,7 +228,7 @@ public final class Lamplighter {
 
     /** A doused post's torch back on it; or, its post gone, the torch back to the stores. True if lit. */
     private static boolean relight(ServerLevel level, Villages.Village v, BlockPos fence) {
-        if (!level.isLoaded(fence)) return false;
+        if (!Arrived.at(level, fence)) return false;
         if (level.getBlockState(fence).is(BlockTags.FENCES) && level.getBlockState(fence.above()).isAir()) {
             level.setBlock(fence.above(), Blocks.TORCH.defaultBlockState(), 3);
             level.playSound(null, fence.above(), SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 0.5F, 1.1F);
@@ -264,7 +264,7 @@ public final class Lamplighter {
         com.jrpetty.mcassistant.Guard.run("lamps", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     long t = level.getDayTime() % 24000L;
                     boolean window = t >= DOUSE_FROM && t < DOUSE_TILL || t >= LIGHT_FROM && t < LIGHT_TILL;
                     if (!window && doused(v.id()).isEmpty()) continue;

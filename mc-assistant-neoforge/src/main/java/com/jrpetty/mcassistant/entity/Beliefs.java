@@ -380,7 +380,7 @@ public final class Beliefs {
     static BlockPos shore(ServerLevel level, Villages.Village v) {
         BlockPos had = spot(v.id(), "rites.shore");
         if (had != null || lookedFor(v.id(), "rites.shore")) return had;
-        if (!level.isLoaded(v.centre())) return null;
+        if (!Arrived.at(level, v.centre())) return null;
         Waterfront.Dock d = Waterfront.site(level, v.centre(), 40);
         if (d == null) {
             TownWays.note(v.id(), "rites.shore", NONE);
@@ -402,7 +402,7 @@ public final class Beliefs {
             for (int dz = -40; dz <= 40; dz += 4) {
                 if (Math.abs(dx) < 12 && Math.abs(dz) < 12) continue;                // not on the square
                 int x = c.getX() + dx, z = c.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(top.below());
                 // The land itself, not a roof or a tree: earth, sand, stone, snow.
@@ -689,7 +689,7 @@ public final class Beliefs {
         if (b == null) return false;
         Ledger.Building chapel = Culture.building(id, "chapel");
         if (chapel == null) chapel = Culture.hall(id);
-        if (chapel == null || !level.isLoaded(chapel.anchor())) return false;
+        if (chapel == null || !Arrived.at(level, chapel.anchor())) return false;
         Item want = token(b);
         String had = TownWays.note(id, "rites.shrine");
         BlockPos at = null;

@@ -34,7 +34,7 @@ public final class FinanceJoin {
         if (shop.till > 0) s.assets.add(new FinanceSheet.Row(FinanceSheet.OWED_TO_YOU, "Your shop's till: " + shop.name, shop.till * 100L, town, link,
             "Takings in " + shop.name + "'s till, waiting for you (booked as shop takings as they came in)."));
         long stock = 0;
-        boolean seen = level.isLoaded(shop.anchor);
+        boolean seen = Arrived.at(level, shop.anchor);
         CompoundTag store = PlayerFinance.sub(PlayerFinance.player(s.who), "shopStock");
         if (seen) {
             java.util.List<Container> all = new java.util.ArrayList<>(PlayerShops.shelves(level, shop));

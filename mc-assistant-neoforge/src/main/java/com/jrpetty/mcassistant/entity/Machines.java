@@ -324,7 +324,7 @@ public final class Machines {
         List<Placement> out = new ArrayList<>();
         for (Placement p : plan) {
             if (p.cell().key().air()) continue;
-            if (!level.isLoaded(p.pos())) continue;
+            if (!Arrived.at(level, p.pos())) continue;
             if (!asDrawn(level.getBlockState(p.pos()), p)) out.add(p);
         }
         return out;

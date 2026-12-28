@@ -638,7 +638,7 @@ public class ShipEntity extends Entity {
             Vec3 l = new Vec3(c.a(), c.y() + 0.75, c.b() == 0 ? 0 : c.b() - Math.signum(c.b()) * 0.4);
             Vec3 w = DeckWalk.toWorld(at.x, oy, at.z, heading, l);
             BlockPos p = BlockPos.containing(w);
-            if (!level().isLoaded(p)) continue;
+            if (!Arrived.at(level(), p)) continue;
             net.minecraft.world.level.block.state.BlockState st = level().getBlockState(p);
             if (st.isAir() || !st.getFluidState().isEmpty() && st.getCollisionShape(level(), p).isEmpty() || !st.blocksMotion()) continue;
             if (BlockPos.containing(DeckWalk.toWorld(was.x, oy, was.z, wasHeading, l)).equals(p)) continue;   // touching it already (her berth)

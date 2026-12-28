@@ -153,7 +153,7 @@ public final class TownPlanner {
                 long t = level.getDayTime() % 24000L;
                 if (t < MORNING_FROM || t >= MORNING_TILL) continue;
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     morning(level, v);
                 }
             }
@@ -215,7 +215,7 @@ public final class TownPlanner {
     @Nullable
     static BlockPos desk(ServerLevel level, UUID id) {
         Ledger.Building b = hall(id);
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         BlockPos[] kept = DESK.get(id);
         if (kept != null && kept[0].equals(b.anchor())) return kept[1];
         BlockPos got = null;

@@ -381,7 +381,7 @@ public final class PlayerShops {
     }
 
     public static boolean ready(ServerLevel level, Shop s) {
-        return level.isLoaded(s.anchor) && ShopNeeds.ready(needs(level, s));
+        return Arrived.at(level, s.anchor) && ShopNeeds.ready(needs(level, s));
     }
 
     /** How a shop stands now. */
@@ -396,7 +396,7 @@ public final class PlayerShops {
     }
 
     public static State state(ServerLevel level, Shop s) {
-        if (!level.isLoaded(s.anchor)) return State.SHUT;
+        if (!Arrived.at(level, s.anchor)) return State.SHUT;
         if (!ShopNeeds.ready(needs(level, s))) return State.INCOMPLETE;
         if (!s.setUp) return State.UNSET;
         return inHours(level, s.opens, s.closes) ? State.OPEN : State.SHUT;
@@ -407,7 +407,7 @@ public final class PlayerShops {
         State st = state(level, s);
         return switch (st) {
             case INCOMPLETE -> "Closed: " + ShopNeeds.missing(s.needs);
-            case SHUT -> level.isLoaded(s.anchor) ? "Closed till " + clock(s.opens) : "Closed";
+            case SHUT -> Arrived.at(level, s.anchor) ? "Closed till " + clock(s.opens) : "Closed";
             case OPEN -> "Open till " + clock(s.closes);
             default -> st.words;
         };
@@ -428,7 +428,7 @@ public final class PlayerShops {
     static List<Container> shelves(ServerLevel level, Shop s) {
         List<Container> out = new ArrayList<>();
         for (BlockPos p : survey(level, s).stock) {
-            if (s.back.contains(p) || !level.isLoaded(p)) continue;
+            if (s.back.contains(p) || !Arrived.at(level, p)) continue;
             if (level.getBlockEntity(p) instanceof Container c) out.add(c);
         }
         return out;
@@ -438,7 +438,7 @@ public final class PlayerShops {
     static List<Container> stockroom(ServerLevel level, Shop s) {
         List<Container> out = new ArrayList<>();
         for (BlockPos p : survey(level, s).stock) {
-            if (!s.back.contains(p) || !level.isLoaded(p)) continue;
+            if (!s.back.contains(p) || !Arrived.at(level, p)) continue;
             if (level.getBlockEntity(p) instanceof Container c) out.add(c);
         }
         return out;
@@ -482,7 +482,7 @@ public final class PlayerShops {
         Shop s = null;
         Shop moved = null;
         for (Shop o : ofAll(v.id(), p.getUUID())) {
-            if (!level.isLoaded(o.anchor) || o.anchor.equals(pos)) { if (o.anchor.equals(pos)) { s = o; break; } continue; }
+            if (!Arrived.at(level, o.anchor) || o.anchor.equals(pos)) { if (o.anchor.equals(pos)) { s = o; break; } continue; }
             ShopNeeds.Survey sv = ShopNeeds.survey(level, o.anchor);
             if (!sv.room.isEmpty() && (sv.counters.contains(pos) || touches(sv, pos))) { s = o; break; }
             if (!anchorStands(level, o) && moved == null) moved = o;
@@ -491,7 +491,7 @@ public final class PlayerShops {
             s = moved;
             s.anchor = pos.immutable();                                     // its old mark is gone: it moves here
         }
-        if (s != null && level.isLoaded(s.anchor) && !(s.anchor.equals(pos))) {
+        if (s != null && Arrived.at(level, s.anchor) && !(s.anchor.equals(pos))) {
             if (counter && !s.anchor.equals(pos) && !level.getBlockState(s.anchor).is(McAssistantMod.SHOP_COUNTER.get())) s.anchor = pos.immutable();
             resurvey(level, s);
             save(s);
@@ -535,7 +535,7 @@ public final class PlayerShops {
     }
 
     static boolean anchorStands(ServerLevel level, Shop s) {
-        if (!level.isLoaded(s.anchor)) return true;
+        if (!Arrived.at(level, s.anchor)) return true;
         var st = level.getBlockState(s.anchor);
         return st.is(McAssistantMod.SHOP_COUNTER.get()) || st.is(McAssistantMod.SHOP_SIGN.get());
     }
@@ -732,7 +732,7 @@ public final class PlayerShops {
             com.jrpetty.mcassistant.Guard.run("player shops' morning", () -> morning(level, v, day));
         }
         for (Shop s : all(v.id())) {
-            if (!level.isLoaded(s.anchor)) continue;
+            if (!Arrived.at(level, s.anchor)) continue;
             survey(level, s);
             boolean ready = ShopNeeds.ready(s.needs);
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(s.owner);
@@ -803,7 +803,7 @@ public final class PlayerShops {
             if (day % WEEK == 0) { s.fair = 0; s.dearN = 0; s.bare = 0; s.greeted = 0; }
             save(s);
             // [fix78] Its till, if the town had neither one nor the makings of one the day it was registered: the morning it has.
-            if (s.setUp && level.isLoaded(s.anchor)) com.jrpetty.mcassistant.Guard.run("shop till", () -> Tills.fitShop(level, s));
+            if (s.setUp && Arrived.at(level, s.anchor)) com.jrpetty.mcassistant.Guard.run("shop till", () -> Tills.fitShop(level, s));
         }
     }
 
@@ -811,7 +811,7 @@ public final class PlayerShops {
 
     /** A line of words floating over the shop's counter or sign: its name and how it stands, or what it is missing. */
     static void display(ServerLevel level, Shop s) {
-        if (!level.isLoaded(s.anchor)) return;
+        if (!Arrived.at(level, s.anchor)) return;
         String state = stateWords(level, s);
         String text = s.name + "\n" + state;
         Entity e = s.display == null ? null : level.getEntity(s.display);
@@ -856,7 +856,7 @@ public final class PlayerShops {
             Entity e = level.getEntity(s.display);
             if (e != null) e.discard();
         }
-        if (level.isLoaded(s.anchor)) {
+        if (Arrived.at(level, s.anchor)) {
             for (Display.TextDisplay d : level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(s.anchor).inflate(2))) {
                 if (d.getTags().contains(TAG)) d.discard();
             }

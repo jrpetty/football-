@@ -512,7 +512,7 @@ public final class TownDigs {
             if (done >= most) break;
             for (int w = 0; w <= 1 && done < most; w++) {
                 int x = c[0] + (alongX ? 0 : w), z = c[1] + (alongX ? w : 0);
-                if (!level.hasChunk(x >> 4, z >> 4)) return done;
+                if (!Arrived.here(level, x >> 4, z >> 4)) return done;
                 if (Villages.onFarmland(id, heart, new BlockPos(x, 0, z), 0)) continue;
                 BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z)).below();
                 BlockState st = level.getBlockState(top);

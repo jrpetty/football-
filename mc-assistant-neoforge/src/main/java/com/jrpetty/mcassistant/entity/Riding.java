@@ -641,7 +641,7 @@ public final class Riding {
         double far = Math.sqrt(flat(c.position(), to));
         if (far < LONG) return false;
         Stables.Stable st = Stables.stableNow(v, now);
-        if (st == null || !level.isLoaded(st.anchor())) return false;
+        if (st == null || !Arrived.at(level, st.anchor())) return false;
         AbstractHorse h = freeHorse(level, v, st);
         if (h == null) return false;
         double toStable = Math.sqrt(flat(c.position(), st.door()));
@@ -741,7 +741,7 @@ public final class Riding {
         if (v == null || e.returning() || f.tickCount - e.startedTick > 200 || late(level, v)) return false;
         if (NOT_BEFORE.getOrDefault(f.getUUID(), 0L) > now) return false;
         Stables.Stable st = Stables.stableNow(v, now);
-        if (st == null || !level.isLoaded(st.anchor()) || flat(f.position(), st.door()) > 64 * 64) return false;
+        if (st == null || !Arrived.at(level, st.anchor()) || flat(f.position(), st.door()) > 64 * 64) return false;
         AbstractHorse h = freeHorse(level, v, st);
         if (h == null) return false;
         Ride ride = new Ride(f.getUUID(), h.getUUID(), v, Why.SCOUT, now);
@@ -781,7 +781,7 @@ public final class Riding {
             return true;
         }
         BlockPos c = BlockPos.of(going[0]);
-        if (!level.isLoaded(c) || now - going[1] > 400 || now < going[1] || f.expedition() != e) {
+        if (!Arrived.at(level, c) || now - going[1] > 400 || now < going[1] || f.expedition() != e) {
             LOOKED_IN.add(c.asLong());
             CHEST_TO.remove(f.getUUID());
             return false;
@@ -880,7 +880,7 @@ public final class Riding {
         if (PACKS.containsKey(carrier.getUUID()) || RIDES.containsKey(carrier.getUUID())) return;
         Stables.Stable st = Stables.stable(v.id());
         BlockPos home = st != null ? st.anchor() : Stables.home(v.id());
-        if (home == null || !level.isLoaded(home)) return;
+        if (home == null || !Arrived.at(level, home)) return;
         AbstractChestedHorse best = null;
         for (AbstractChestedHorse d : level.getEntitiesOfClass(AbstractChestedHorse.class, new AABB(home).inflate(12, 4, 12),
                 x -> Stables.kind(x) && Stables.ours(x, v.id()) && x.hasChest() && !x.isBaby() && !x.isLeashed() && !x.isVehicle()

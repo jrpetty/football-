@@ -93,7 +93,7 @@ public final class SchoolDays {
         Ledger.Building b = School.schoolhouse(village, level.getGameTime());
         if (b == null || School.teacher(level, village, false) == null) return false;
         BlockPos yard = yard(b);
-        if (yard == null || !level.isLoaded(yard)) return false;
+        if (yard == null || !Arrived.at(level, yard)) return false;
         RandomSource r = child.getRandom();
         if (child.blockPosition().distSqr(yard) > 5.0 * 5.0) {
             if (child.getNavigation().isDone() || child.tickCount % 40 == 0) {

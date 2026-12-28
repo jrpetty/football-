@@ -118,7 +118,7 @@ public final class LapseBuild {
         if (t == null) return;
         Villages.Village v = Villages.get(t.village());
         ServerLevel level = v == null ? null : server.getLevel(v.dim());
-        if (level == null || !level.isLoaded(t.b().anchor())) return;
+        if (level == null || !Arrived.at(level, t.b().anchor())) return;
         long now = System.nanoTime();
         double share = Math.min(1.0, (now - t.from()) / (double) (t.until() - t.from()));
         int due = (int) Math.ceil(t.total() * share) - laid;

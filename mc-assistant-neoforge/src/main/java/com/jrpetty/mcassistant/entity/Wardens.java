@@ -182,7 +182,7 @@ public final class Wardens {
                 }
                 if (!near) continue;
             }
-            if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) continue;
+            if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) continue;
             mine.add(new BlockPos(p.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()), p.getZ()));
         }
         if (mine.size() > 5) {
@@ -251,7 +251,7 @@ public final class Wardens {
                 int x = at.getX() + dx, z = at.getZ() + dz;
                 int ox = x - heart.getX(), oz = z - heart.getZ();
                 if (Math.max(Math.abs(ox), Math.abs(oz)) > reach || !TownPlan.isStreet(ox, oz)) continue;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (level.getBrightness(LightLayer.BLOCK, p) >= DARK || wanted(id, p)) continue;
                 BlockPos edge = edge(level, heart, p);
@@ -303,7 +303,7 @@ public final class Wardens {
         if (dark.isEmpty()) return;
         if (!(dark.get(0) instanceof LongTag l)) { dark.remove(0); return; }
         BlockPos at = BlockPos.of(l.getAsLong());
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         if (!Petitions.clear(level, at) || level.getBrightness(LightLayer.BLOCK, at) >= DARK + 4) {
             dark.remove(0);                                      // something stands there now, or it is lit already
             Civics.changed();

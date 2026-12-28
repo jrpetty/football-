@@ -67,14 +67,14 @@ public final class CameraCommands {
 
     /** Where a camera meant to stand at {@code feet} should stand to see {@code target} (see the class). */
     public static Spot clearSpot(ServerLevel level, Vec3 feet, Vec3 target) {
-        if (!level.isLoaded(BlockPos.containing(feet)) || !level.isLoaded(BlockPos.containing(target))) return new Spot(feet, "unloaded");
+        if (!com.jrpetty.mcassistant.entity.Arrived.at(level, BlockPos.containing(feet)) || !com.jrpetty.mcassistant.entity.Arrived.at(level, BlockPos.containing(target))) return new Spot(feet, "unloaded");
         if (sees(level, feet, target)) return new Spot(feet, "clear");
         Vec3 away = new Vec3(feet.x - target.x, 0, feet.z - target.z);
         away = away.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : away.normalize();
         for (int k = 1; k <= TRIES; k++) {
             Vec3 back = feet.add(away.scale(STEP * k)), up = feet.add(0, STEP * k, 0), both = back.add(0, STEP * k / 2, 0);
             for (Vec3 p : new Vec3[]{ up, back, both }) {
-                if (level.isLoaded(BlockPos.containing(p)) && sees(level, p, target)) return new Spot(p, "moved");
+                if (com.jrpetty.mcassistant.entity.Arrived.at(level, BlockPos.containing(p)) && sees(level, p, target)) return new Spot(p, "moved");
             }
         }
         Vec3 eye = feet.add(0, EYES, 0), line = target.subtract(eye);

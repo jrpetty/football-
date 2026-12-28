@@ -197,7 +197,7 @@ public final class QuestRun {
                 for (ServerLevel level : event.getServer().getAllLevels()) {
                     if (quiet) break;                       // the tests make their own offers, and nobody else's
                     for (Villages.Village v : Villages.every()) {
-                        if (v.dim().equals(level.dimension()) && level.isLoaded(v.centre())) look(level, v);
+                        if (v.dim().equals(level.dimension()) && Arrived.at(level, v.centre())) look(level, v);
                     }
                 }
             }
@@ -372,11 +372,11 @@ public final class QuestRun {
                     if (QuestItems.count(p, QuestItems.matcher(step.item, q.id)) >= step.count) reached(level, q, step, null, p);
                 }
                 case SEAL -> {
-                    if (step.at != null && level.isLoaded(step.at) && near(p, step.at, 24)
+                    if (step.at != null && Arrived.at(level, step.at) && near(p, step.at, 24)
                             && !level.getBlockState(step.at).is(Blocks.SPAWNER)) reached(level, q, step, null, p);
                 }
                 case LIGHT -> {
-                    if (step.at != null && level.isLoaded(step.at) && near(p, step.at, 16)) {
+                    if (step.at != null && Arrived.at(level, step.at) && near(p, step.at, 16)) {
                         int lit = lights(level, step.at, step.radius);
                         if (lit != step.progress) {
                             step.progress = lit;

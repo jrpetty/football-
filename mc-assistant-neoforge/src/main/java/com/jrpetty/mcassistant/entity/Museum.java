@@ -552,7 +552,7 @@ public final class Museum {
             scan(level, v);
         }
         Ledger.Building b = building(id);
-        if (b == null || !level.isLoaded(b.anchor())) return;
+        if (b == null || !Arrived.at(level, b.anchor())) return;
         whichHall(level, b);
         MuseumRecords.Book book = MuseumRecords.book(id);
         Errand e = ERRANDS.get(id);
@@ -1699,7 +1699,7 @@ public final class Museum {
             VISITED.put(f.getUUID(), day);
             MuseumRecords.Book book = MuseumRecords.book(id);
             Ledger.Building b = building(id);
-            if (b == null || book.shown.isEmpty() || !level.isLoaded(b.anchor())) return false;
+            if (b == null || book.shown.isEmpty() || !Arrived.at(level, b.anchor())) return false;
             int roll = Math.floorMod((int) (day * 37L) + f.getUUID().hashCode(), 12);
             boolean finder = false;
             for (MuseumRecords.Shown s : book.shown) if (f.getUUID().equals(s.finderId)) finder = true;

@@ -25,4 +25,9 @@ public final class Arrived {
     public static boolean here(Level level, BlockPos p) {
         return here(level, p.getX() >> 4, p.getZ() >> 4);
     }
+
+    /** [0.381.0] As Level.isLoaded, of ground that has arrived: false over and under the world, too. */
+    public static boolean at(Level level, BlockPos p) {
+        return !level.isOutsideBuildHeight(p) && here(level, p);
+    }
 }

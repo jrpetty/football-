@@ -181,13 +181,13 @@ public final class VillageBoards {
     @Nullable
     public static String keepNow(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        if (!level.isLoaded(v.centre()) || Raids.underAlarm(id)) return null;
+        if (!Arrived.at(level, v.centre()) || Raids.underAlarm(id)) return null;
         BlockPos at = BOARDS.get(id);
-        if (at != null && level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof VillageBoardBlock && CHECKED.add(id)) {
+        if (at != null && Arrived.at(level, at) && level.getBlockState(at).getBlock() instanceof VillageBoardBlock && CHECKED.add(id)) {
             String moved = moveIfBroken(level, v, at);                  // [convert] once: a board on stilts or in water
             if (moved != null) return moved;
         }
-        if (at != null && (!level.isLoaded(at) || level.getBlockState(at).getBlock() instanceof VillageBoardBlock)) return null;
+        if (at != null && (!Arrived.at(level, at) || level.getBlockState(at).getBlock() instanceof VillageBoardBlock)) return null;
         if (at == null) {
             // Not heard of: a board may stand all the same, in a chunk whose blocks are not ticking. Looked for along the
             // lines a board goes on (a thousand blocks, once a minute, and only while the town has not heard of one).
@@ -247,7 +247,7 @@ public final class VillageBoards {
         int lowest = Integer.MAX_VALUE;
         for (int c = 0; c < VillageBoardBlock.WIDE; c++) {
             BlockPos col = anchor.relative(right, c);
-            if (!level.isLoaded(col)) return null;
+            if (!Arrived.at(level, col)) return null;
             // Down from under the board, past its posts and what grows, to what it stands on.
             int y = anchor.getY() - 1;
             while (y > anchor.getY() - 32) {
@@ -259,7 +259,7 @@ public final class VillageBoards {
             lowest = Math.min(lowest, anchor.getY() - 1 - y);
             for (int j = 1; j <= 2; j++) {
                 BlockPos front = col.relative(facing, j);
-                if (!level.isLoaded(front)) return null;
+                if (!Arrived.at(level, front)) return null;
                 int g = groundY(level, front.getX(), front.getZ());
                 if (!level.getFluidState(front.atY(g - 1)).isEmpty() || !level.getFluidState(front.atY(g)).isEmpty()) {
                     return "standing with water in front of it";
@@ -334,7 +334,7 @@ public final class VillageBoards {
                 BlockPos mid = heart.relative(side, d);
                 for (int c = -12; c < VillageBoardBlock.WIDE - 12; c++) {
                     BlockPos col = mid.relative(right, c);
-                    if (!level.isLoaded(col)) continue;
+                    if (!Arrived.at(level, col)) continue;
                     for (int dy = -8; dy <= 12; dy += 2) {
                         BlockPos p = col.above(dy);
                         BlockState st = level.getBlockState(p);
@@ -409,7 +409,7 @@ public final class VillageBoards {
         GroundCrew.forget(groundKey(v.id()));
         if (w == null || Villages.get(v.id()) == null) return;
         BlockPos at = BOARDS.get(v.id());
-        if (at != null && level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof VillageBoardBlock) return;
+        if (at != null && Arrived.at(level, at) && level.getBlockState(at).getBlock() instanceof VillageBoardBlock) return;
         Spot spot = spotOf(level, w);
         put(level, spot, v);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());

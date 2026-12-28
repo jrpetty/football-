@@ -587,7 +587,7 @@ public final class School {
         if (!child && !f.getUUID().equals(teacherId(village))) return false;      // the quick no, for everybody else
         if (!lessonTime(level, village)) return false;
         Ledger.Building b = schoolhouse(village, level.getGameTime());
-        if (b == null || !level.isLoaded(b.anchor())) return false;
+        if (b == null || !Arrived.at(level, b.anchor())) return false;
         Villages.Village v = Villages.get(village);
         if (v == null) return false;
         return child ? attend(f, level, v, b) : teach(f, level, v, b);
@@ -1106,9 +1106,9 @@ public final class School {
             out.putString("where", b.anchor().getX() + ", " + b.anchor().getZ());
             out.putInt("desks", seats(b).size());
             int board = 0;
-            for (BlockPos p : board(b)) if (level.isLoaded(p) && slate(level.getBlockState(p))) board++;
+            for (BlockPos p : board(b)) if (Arrived.at(level, p) && slate(level.getBlockState(p))) board++;
             out.putInt("board", board);
-            BlockState ls = level.isLoaded(lectern(b)) ? level.getBlockState(lectern(b)) : Blocks.AIR.defaultBlockState();
+            BlockState ls = Arrived.at(level, lectern(b)) ? level.getBlockState(lectern(b)) : Blocks.AIR.defaultBlockState();
             out.putBoolean("lectern", ls.getBlock() instanceof LecternBlock);
             out.putBoolean("book", ls.getBlock() instanceof LecternBlock && ls.getValue(LecternBlock.HAS_BOOK));
         } else {

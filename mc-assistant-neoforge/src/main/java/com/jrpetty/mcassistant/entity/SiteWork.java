@@ -68,7 +68,7 @@ public final class SiteWork {
             for (int z = box[2] - CUT_RINGS; z <= box[3] + CUT_RINGS; z++) {
                 int ring = Math.max(Math.max(Math.max(box[0] - x, x - box[1]), Math.max(box[2] - z, z - box[3])), 0);
                 if (ring == 0) continue;                             // the footing itself: the builders' own (groundInside)
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int keep = floor + ring - 1;                         // the highest the ground may stand here: its top cell below this
                 for (int y = floor + CUT_HIGH; y >= keep; y--) {
                     BlockPos c = new BlockPos(x, y, z);
@@ -195,7 +195,7 @@ public final class SiteWork {
     /** May the square's wall stand on this column, on its ground {@code g}: open ground, the town's paving, or its own
      *  courses already laid there; never a field, a floor, water or somebody's building. */
     public static boolean wallFits(Level level, int x, int z, int g) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return false;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return false;
         BlockPos at = new BlockPos(x, g - 1, z);
         BlockState ground = level.getBlockState(at);
         if (!ground.getFluidState().isEmpty() || ground.is(Blocks.FARMLAND)) return false;

@@ -159,7 +159,7 @@ public final class Store {
     static List<Container> containers(ServerLevel level, UUID village, boolean counters) {
         List<Container> out = new ArrayList<>();
         for (Ledger.Building b : premises(village)) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             Layout l = layout(b);
             if (counters) for (BlockPos p : l.counters()) add(level, p, out);
             for (BlockPos p : l.stockroom()) add(level, p, out);
@@ -169,7 +169,7 @@ public final class Store {
     }
 
     private static void add(ServerLevel level, BlockPos p, List<Container> out) {
-        if (!level.isLoaded(p)) return;
+        if (!Arrived.at(level, p)) return;
         BlockEntity be = level.getBlockEntity(p);
         if (!(be instanceof Container c) || ZoneChests.isVillageStore(be)) return;
         if (WorkStock.isMakings(be)) return;                                // [shops-homes] the bench's makings are not for sale

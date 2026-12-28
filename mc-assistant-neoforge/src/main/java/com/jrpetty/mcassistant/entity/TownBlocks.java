@@ -437,7 +437,7 @@ public final class TownBlocks {
             if (pos.getY() < o.y0 || pos.getY() > o.y1 || !o.inFull(pos.getX(), pos.getZ())) continue;
             return new Here(o.inGround(pos.getX(), pos.getZ()) ? Zone.BUILDING : Zone.EAVES, o, false);
         }
-        BlockState st = level.isLoaded(pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
+        BlockState st = Arrived.at(level, pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
         if (fitting(st)) return new Here(Zone.FITTING, null, false);
         int dx = pos.getX() - v.centre().getX(), dz = pos.getZ() - v.centre().getZ();
         if (Math.max(Math.abs(dx), Math.abs(dz)) <= CityGrowth.reach(v.id()) && atGround(level, pos, st)) {   // [city26]
@@ -451,7 +451,7 @@ public final class TownBlocks {
     /** At or above the ground: not a cell of earth or stone with more of it over it (underground is nobody's road). */
     private static boolean atGround(Level level, BlockPos pos, BlockState st) {
         if (st.isAir() || st.canBeReplaced()) return true;
-        BlockState over = level.isLoaded(pos.above()) ? level.getBlockState(pos.above()) : Blocks.AIR.defaultBlockState();
+        BlockState over = Arrived.at(level, pos.above()) ? level.getBlockState(pos.above()) : Blocks.AIR.defaultBlockState();
         return over.isAir() || over.canBeReplaced() || !over.isSolid();
     }
 

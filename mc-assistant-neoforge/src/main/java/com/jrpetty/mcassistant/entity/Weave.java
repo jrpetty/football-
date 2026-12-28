@@ -147,7 +147,7 @@ public final class Weave {
             init();
             for (Villages.Village v : List.copyOf(Villages.every())) {
                 ServerLevel level = server.getLevel(v.dim());
-                if (level == null || !level.isLoaded(v.centre())) continue;
+                if (level == null || !Arrived.at(level, v.centre())) continue;
                 tick(level, v);
             }
         });

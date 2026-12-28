@@ -889,7 +889,7 @@ public final class JobSeekers {
     private static void belongings(ServerLevel level, VillageFolkEntity m, UUID from, boolean refugee, Set<UUID> going) {
         if (m.isBaby()) return;
         Homes.Home h = Homes.homeOf(from, m.getUUID());
-        if (h != null && level.isLoaded(h.anchor)) {
+        if (h != null && Arrived.at(level, h.anchor)) {
             boolean whole = going.containsAll(h.members);
             BlockPos chest = Homes.chestOf(level, from, h);
             if (chest != null && level.getBlockEntity(chest) instanceof net.minecraft.world.Container c) {
@@ -1187,7 +1187,7 @@ public final class JobSeekers {
     }
 
     private static BlockPos surface(ServerLevel level, BlockPos p) {
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return p;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return p;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         return new BlockPos(p.getX(), y, p.getZ());
     }

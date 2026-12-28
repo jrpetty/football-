@@ -125,7 +125,7 @@ public final class Bench {
         if (seen != null && now - seen[0] < 1200L && now >= seen[0]) return seen[1] != 0L;
         boolean found = false;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (!b.structure().equals(building) || !level.isLoaded(b.anchor())) continue;
+            if (!b.structure().equals(building) || !Arrived.at(level, b.anchor())) continue;
             BlockPos a = b.anchor();
             for (BlockPos p : BlockPos.betweenClosed(a.offset(-8, -2, -8), a.offset(8, 8, 8))) {
                 if (level.getBlockState(p).is(block)) { found = true; break; }

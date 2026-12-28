@@ -441,10 +441,11 @@ public class CapitalGameTests {
         // The wages: short of yesterday's bill, bonds sold for them (room permitting).
         TownBonds.paydayForTests(id, 10, 0);
         Accounts.debitForTests(level, id, Accounts.Account.dept(Accounts.Dept.WORKS), 0, Accounts.Purpose.BUILD);
-        long t0 = Businesses.treasuryPence(id), out0 = TownBonds.outstanding(id);
+        long t0 = Businesses.treasuryPence(id), out0 = TownBonds.outstanding(id), owed0 = Accounts.debts(id);
         TownBonds.beforeWagesForTests(level, v);
         Kit.log("[VT] cap06 wages: treasury " + t0 + " -> " + Businesses.treasuryPence(id) + ", bonds " + out0 + " -> " + TownBonds.outstanding(id));
-        ok.that(TownBonds.outstanding(id) == out0 || Businesses.treasuryPence(id) > t0, "short of the wages: bonds sold toward them as its room allows");
+        // (What it owes the market comes first: the last of its room may go on that.)
+        ok.that(TownBonds.outstanding(id) == out0 || Businesses.treasuryPence(id) > t0 || Accounts.debts(id) == owed0 - (TownBonds.outstanding(id) - out0), "short of the wages: bonds sold toward them as its room allows");
         // A week on, the coupons; the treasury empty at the due day, rolled over; then repaid.
         long d0 = day(level);
         Ledger.addCoins(id, 50);

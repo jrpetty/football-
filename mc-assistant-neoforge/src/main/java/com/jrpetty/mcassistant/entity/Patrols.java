@@ -454,7 +454,7 @@ public final class Patrols {
      * nearest free guard. And the leader's escort chosen afresh, for the board.
      */
     public static void tick(ServerLevel level, Villages.Village v) {
-        if (!level.isLoaded(v.centre())) return;
+        if (!Arrived.at(level, v.centre())) return;
         UUID id = v.id();
         long now = level.getGameTime();
         // Who was sent after what is kept a few minutes, for the asking, and then forgotten.

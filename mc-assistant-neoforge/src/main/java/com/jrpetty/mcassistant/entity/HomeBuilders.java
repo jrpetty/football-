@@ -30,7 +30,42 @@ public final class HomeBuilders {
     /** A town smaller than this has no hand to set aside: whoever is free builds, as ever. */
     static final int LEAST_FOLK = 12;
 
+    /** [0.381.0] Each builder, and when it was last at hand for a building (its shift, no break, no errand). */
+    private static final Map<UUID, Long> ANSWERED = new ConcurrentHashMap<>();
+    /** [0.381.0] A hand let go because it was not at hand, and till when it is not asked again. */
+    private static final Map<UUID, Long> PASSED_OVER = new ConcurrentHashMap<>();
+    /** [0.381.0] A builder not at hand this long in the working day gives its place to another. */
+    static final long ABSENT = 1200L;
+    /** [0.381.0] And is not asked again for half a day. */
+    static final long PASS_OVER = 12000L;
+
+    /** [0.381.0] This builder is at hand: it looks to the town's buildings now. */
+    static void answers(UUID village, AssistantEntity f) {
+        ANSWERED.put(f.getUUID(), f.level().getGameTime());
+    }
+
+    /**
+     * [0.381.0] Is any of the town's builders at hand for its buildings? Only then does everybody else leave them be: a town of a
+     * hundred and sixteen had one builder, who had nothing to eat and sat at home, and its hall stood half laid while every
+     * other hand that came by was told "the town's builders have it".
+     */
+    public static boolean atHand(UUID village, long now) {
+        Map<UUID, Long> m = ON.get(village);
+        if (m == null) return false;
+        for (Map.Entry<UUID, Long> e : m.entrySet()) if (now - ANSWERED.getOrDefault(e.getKey(), e.getValue()) < ABSENT / 2) return true;
+        return false;
+    }
+
+    /** [0.381.0] Tests: this builder last looked in then. */
+    public static void answeredForTests(VillageFolkEntity f, long at) {
+        ANSWERED.put(f.getUUID(), at);
+        Map<UUID, Long> m = ON.get(f.ownerId());
+        if (m != null) m.computeIfPresent(f.getUUID(), (k, since) -> Math.min(since, at));
+    }
+
     public static void resetForTests() {
+        ANSWERED.clear();
+        PASSED_OVER.clear();
         ON.clear();
         LOOKED.clear();
     }
@@ -79,6 +114,15 @@ public final class HomeBuilders {
             for (AssistantEntity a : folk) if (a.getUUID().equals(u)) return !(a instanceof VillageFolkEntity f) || !may(level, village, f);
             return true;
         });
+        // [0.381.0] One that has not been at hand for a while (its break, its dinner, nothing to eat, an afternoon at home):
+        // another in its place. Not one with a building begun and its load in its pack: that it finishes.
+        if (t >= 2 * ABSENT) mine.entrySet().removeIf(e -> {
+            if (now - Math.max(e.getValue(), ANSWERED.getOrDefault(e.getKey(), 0L)) < ABSENT || Villages.holdsTheLead(village, e.getKey(), now)) return false;
+            PASSED_OVER.put(e.getKey(), now + PASS_OVER);
+            ANSWERED.remove(e.getKey());
+            return true;
+        });
+        PASSED_OVER.values().removeIf(till -> now >= till);
         // Somebody else's crew that is not at a building (a watchman who took it up in the night): its post to the builders.
         for (AssistantEntity a : folk) {
             if (mine.isEmpty() || mine.containsKey(a.getUUID()) || !Villages.holdsTheLead(village, a.getUUID(), now)) continue;
@@ -90,6 +134,7 @@ public final class HomeBuilders {
             double bestScore = -Double.MAX_VALUE;
             for (AssistantEntity a : folk) {
                 if (!(a instanceof VillageFolkEntity f) || mine.containsKey(f.getUUID()) || !may(level, village, f)) continue;
+                if (PASSED_OVER.containsKey(f.getUUID()) || f.offWorkNow()) continue;             // [0.381.0]
                 double s = score(village, f, now);
                 if (s > bestScore) { bestScore = s; best = f; }
             }

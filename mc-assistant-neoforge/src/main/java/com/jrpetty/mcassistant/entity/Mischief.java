@@ -1216,7 +1216,7 @@ final class Mischief {
             for (int dz = -r; dz <= r; dz++) {
                 for (int dy = dy0; dy <= dy1; dy++) {
                     m.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
-                    if (!level.isLoaded(m) || !what.test(level.getBlockState(m))) continue;
+                    if (!Arrived.at(level, m) || !what.test(level.getBlockState(m))) continue;
                     double d = m.distSqr(from);
                     if (d < bd) { bd = d; best = m.immutable(); }
                 }

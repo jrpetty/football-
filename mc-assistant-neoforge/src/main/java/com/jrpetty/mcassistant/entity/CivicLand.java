@@ -149,7 +149,7 @@ public final class CivicLand extends SavedData {
         com.jrpetty.mcassistant.Guard.run("taxes and knights", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     tick(level, v);
                 }
             }
@@ -331,7 +331,7 @@ public final class CivicLand extends SavedData {
     static Spot beforeTheHall(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         com.jrpetty.mcassistant.village.Ledger.Building hall = Villages.builtStructure(id, "hall");
-        net.minecraft.core.BlockPos door = hall != null && level.isLoaded(hall.anchor()) ? TownLife.fittings(hall).door() : null;
+        net.minecraft.core.BlockPos door = hall != null && Arrived.at(level, hall.anchor()) ? TownLife.fittings(hall).door() : null;
         if (door != null) {
             net.minecraft.core.Direction out = hall.facing().getOpposite();
             return new Spot(door.relative(out, 2), out);

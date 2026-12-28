@@ -113,6 +113,7 @@ public final class StuckSpots {
         Going g = GOING.computeIfAbsent(a.getUUID(), k -> new Going());
         Vec3 here = a.position();
         boolean held = a.isPassenger() || a.isSleeping();
+        if (!held && (a.tickCount / 20 + a.getId()) % 5 == 0 && outOfThePocket((ServerLevel) a.level(), a)) return;
         if (held || here.distanceToSqr(g.from) > 2.25) {
             g.from = here;
             g.since = a.tickCount;
@@ -142,6 +143,29 @@ public final class StuckSpots {
             Ledger.note(village, "paths.longstuck", Integer.toString(count(village, "paths.longstuck") + 1));
             a.brain("stuck going nowhere for half a minute");
         }
+    }
+
+    /**
+     * [0.381.0] In a pocket under the ground with no way out (FolkLod.sealed): up through the turf over its head, and on with its day.
+     * A miner far down is left to its pick. True if it was brought up.
+     */
+    static boolean outOfThePocket(ServerLevel level, AssistantEntity a) {
+        BlockPos here = a.blockPosition();
+        if (!a.onGround() || !FolkLod.sealed(level, here)) return false;
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, here.getX(), here.getZ());
+        BlockPos up = new BlockPos(here.getX(), top, here.getZ());
+        if (top - here.getY() > 8 || !FolkLod.standable(level, up)) {
+            if (a.stationTask() == AssistantEntity.StationTask.MINE && top - here.getY() > 8) return false;
+            Villages.Village v = a.ownerId() == null ? null : Villages.get(a.ownerId());
+            up = v == null || !v.dim().equals(level.dimension()) ? null : nearestStreet(level, v, here);
+            if (up == null) return false;
+        }
+        Blink.safety(a, "out of a pocket in the ground");
+        a.getNavigation().stop();
+        a.teleportTo(up.getX() + 0.5, up.getY(), up.getZ() + 0.5);
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-STUCK] {}: {} was shut in under the ground at {}, up at {}",
+            a.ownerId() == null ? "-" : Villages.name(a.ownerId()), a.getAssistantName(), here.toShortString(), up.toShortString());
+        return true;
     }
 
     /**
@@ -178,7 +202,7 @@ public final class StuckSpots {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     int x = here.getX() + dx, z = here.getZ() + dz;
                     if (!Footways.street(v, x, z) && !Footways.square(v, x, z)) continue;
-                    if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                     BlockPos feet = new BlockPos(x, top, z);
                     if (Footways.standable(level, feet) && !level.getFluidState(feet).is(FluidTags.WATER)) return feet;

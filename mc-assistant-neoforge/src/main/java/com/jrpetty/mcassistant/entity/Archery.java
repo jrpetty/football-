@@ -254,7 +254,7 @@ public final class Archery {
         UUID village = f.ownerId();
         if (village == null || !free(f, level)) return null;
         Ledger.Building range = of(village);
-        if (range == null || !level.isLoaded(range.anchor())) return null;
+        if (range == null || !Arrived.at(level, range.anchor())) return null;
         long day = level.getDayTime() / 24000L, t = Math.floorMod(level.getDayTime(), 24000L);
         Contest c = CONTESTS.get(village);
         boolean contest = c != null && c.entrants.contains(f.getUUID()) && !c.scores.containsKey(f.getUUID());
@@ -642,7 +642,7 @@ public final class Archery {
             return Villages.projectsWanted(village).contains(STRUCTURE) ? "The archery range is on the builders' list."
                 : "No archery range yet (an Iron Age town with " + GUARDS + " guards or more builds one).";
         }
-        if (!level.isLoaded(b.anchor())) return "The archery range: out of sight just now.";
+        if (!Arrived.at(level, b.anchor())) return "The archery range: out of sight just now.";
         int targets = 0, bales = 0;
         for (Lane l : lanes(b)) {
             if (level.getBlockState(l.target()).is(Blocks.TARGET)) targets++;

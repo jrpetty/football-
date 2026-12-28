@@ -388,14 +388,14 @@ public final class Fletchers {
         UUID id = v.id();
         Town t = town(id);
         BlockPos home = tableSpot(id);
-        if (t.table != null && level.isLoaded(t.table) && !level.getBlockState(t.table).is(Blocks.FLETCHING_TABLE)) {
+        if (t.table != null && Arrived.at(level, t.table) && !level.getBlockState(t.table).is(Blocks.FLETCHING_TABLE)) {
             t.table = null;                                                 // broken, or taken: another made
             save(id, t);
         }
         if (t.table != null && (home == null || t.table.equals(home))) return null;
         if (t.table != null) {
             // The hut stands: the table off the square and into it.
-            if (!level.isLoaded(home) || !level.getBlockState(home).canBeReplaced()) return null;
+            if (!Arrived.at(level, home) || !level.getBlockState(home).canBeReplaced()) return null;
             level.removeBlock(t.table, false);
             level.setBlock(home, Blocks.FLETCHING_TABLE.defaultBlockState(), 3);
             level.playSound(null, home, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -403,7 +403,7 @@ public final class Fletchers {
             save(id, t);
             return "carried the fletching table into the hut";
         }
-        BlockPos at = home != null && level.isLoaded(home) && level.getBlockState(home).canBeReplaced() ? home
+        BlockPos at = home != null && Arrived.at(level, home) && level.getBlockState(home).canBeReplaced() ? home
             : Trades.floorSpot(level, f.workZone() != null ? f.workZone().center() : f.blockPosition(), 3);
         if (at == null) return null;
         // The stores' own table, else two flint and four planks.
@@ -434,7 +434,7 @@ public final class Fletchers {
             BlockPos p = at(b, SIFT_DX, SIFT_DZ);
             for (int dy : new int[]{ 0, 1, -1 }) {
                 BlockPos q = p.above(dy);
-                if (level.isLoaded(q) && level.getBlockState(q).isAir()
+                if (Arrived.at(level, q) && level.getBlockState(q).isAir()
                     && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP)) return q;
             }
         }
@@ -581,7 +581,7 @@ public final class Fletchers {
      * and the next is set down. Stops when the stores' gravel does. Returns {gravel broken, flint got}.
      */
     static int[] sift(ServerLevel level, Villages.Village v, @Nullable VillageFolkEntity by, BlockPos spot, int most) {
-        if (!level.isLoaded(spot) || !level.getBlockState(spot).isAir()) return new int[]{ 0, 0 };
+        if (!Arrived.at(level, spot) || !level.getBlockState(spot).isAir()) return new int[]{ 0, 0 };
         ItemStack shovel = Crafts.takeOne(level, v, s -> s.is(ItemTags.SHOVELS));
         int broke = 0, flint = 0;
         try {
@@ -1182,7 +1182,7 @@ public final class Fletchers {
     /** Arrows of the town's watch lying about the range (gone into the boards, the grass), pulled and into the stores. */
     static int sweep(ServerLevel level, Villages.Village v) {
         Ledger.Building range = Archery.of(v.id());
-        if (range == null || !level.isLoaded(range.anchor())) return 0;
+        if (range == null || !Arrived.at(level, range.anchor())) return 0;
         List<UUID> watch = new ArrayList<>();
         for (VillageFolkEntity g : WatchKit.watch(v.id())) watch.add(g.getUUID());
         int n = 0;

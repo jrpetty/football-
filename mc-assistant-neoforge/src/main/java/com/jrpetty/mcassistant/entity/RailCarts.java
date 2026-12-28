@@ -238,7 +238,7 @@ public final class RailCarts {
             final int e = end;
             String key = id + "/" + l.key() + "/" + end;
             BlockPos lever = l.buffer(end).above();
-            if (!level.isLoaded(lever)) continue;
+            if (!Arrived.at(level, lever)) continue;
             BlockState st = level.getBlockState(lever);
             boolean ours = carts(id).stream().anyMatch(c -> c.line.equals(l.key()) && c.leverEnd == e);   // thrown just now
             if (ours || !(st.getBlock() instanceof LeverBlock lb) || !st.getValue(LeverBlock.POWERED)) {
@@ -262,7 +262,7 @@ public final class RailCarts {
         java.util.function.Predicate<ItemStack> what = role == Role.ORE ? s -> s.is(Items.CHEST_MINECART) : s -> s.is(Items.MINECART);
         if (Market.stock(level, v.id(), what) == 0) return false;
         BlockPos at = l.rail(role == Role.ORE ? 3 : 1);              // the riders' cart by the buffer, the ore cart before it
-        if (!level.isLoaded(at) || !(level.getBlockState(at).getBlock() instanceof BaseRailBlock)) return false;
+        if (!Arrived.at(level, at) || !(level.getBlockState(at).getBlock() instanceof BaseRailBlock)) return false;
         if (!TownJobs.atWork(level, v, "railway", at, "putting a cart on " + l.name(), AssistantEntity.StationTask.HAUL)) return false;
         if (!Crafts.take(level, v, what, 1)) return false;
         AbstractMinecart cart = AbstractMinecart.createMinecart(level, at.getX() + 0.5, at.getY() + 0.0625, at.getZ() + 0.5,
@@ -334,7 +334,7 @@ public final class RailCarts {
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f.stationTask() != AssistantEntity.StationTask.MINE) continue;
             BlockPos chest = f.productionChest();
-            if (chest == null || chest.distSqr(station) > 56 * 56 || !level.isLoaded(chest)) continue;
+            if (chest == null || chest.distSqr(station) > 56 * 56 || !Arrived.at(level, chest)) continue;
             if (!(level.getBlockEntity(chest) instanceof Container from)) continue;
             moved += move(from, box, s -> AssistantEntity.haulWeight(s) > 0);
             if (slotsTaken(box) >= box.getContainerSize()) break;
@@ -349,7 +349,7 @@ public final class RailCarts {
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f.stationTask() != AssistantEntity.StationTask.MINE) continue;
             BlockPos chest = f.productionChest();
-            if (chest == null || chest.distSqr(station) > 56 * 56 || !level.isLoaded(chest)) continue;
+            if (chest == null || chest.distSqr(station) > 56 * 56 || !Arrived.at(level, chest)) continue;
             if (!(level.getBlockEntity(chest) instanceof Container from)) continue;
             for (int i = 0; i < from.getContainerSize(); i++) {
                 ItemStack s = from.getItem(i);
@@ -532,7 +532,7 @@ public final class RailCarts {
     private static boolean watch(ServerLevel level, Villages.Village v, Railways.Line l, Cart c, long now) {
         AbstractMinecart e = entity(level, c);
         if (e == null) {
-            if (c.lastPos != null && level.isLoaded(c.lastPos) && level.getChunkSource().hasChunk(c.lastPos.getX() >> 4, c.lastPos.getZ() >> 4)
+            if (c.lastPos != null && Arrived.at(level, c.lastPos) && level.getChunkSource().hasChunk(c.lastPos.getX() >> 4, c.lastPos.getZ() >> 4)
                     && now - c.since > 40L) {
                 // Its ground is there and it is not: broken up, or run off somewhere for good. The smith makes another.
                 carts(v.id()).remove(c);

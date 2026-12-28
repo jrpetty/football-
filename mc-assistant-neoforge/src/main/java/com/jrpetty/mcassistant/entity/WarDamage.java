@@ -120,7 +120,7 @@ public final class WarDamage {
         for (java.util.Iterator<Map.Entry<Long, BlockState>> it = m.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Long, BlockState> e = it.next();
             BlockPos p = BlockPos.of(e.getKey());
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             if (level.getBlockState(p).equals(e.getValue())) { it.remove(); dirty.add(town); continue; }
             double score = p.getY() * 10000.0 + (near == null ? 0 : near.distSqr(p));
             if (score < bestScore) { bestScore = score; best = p; }
@@ -176,7 +176,7 @@ public final class WarDamage {
         for (Long k : order) {
             if (n >= most) break;
             BlockPos p = BlockPos.of(k);
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState was = m.get(k), now = level.getBlockState(p);
             if (now.equals(was)) { m.remove(k); continue; }
             // Stone and earth are the breach's own rubble gathered back up; anything else is paid for out of the stores.

@@ -522,7 +522,7 @@ public final class Library {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;
         Ledger.Building b = building(id);
-        if (b == null || !level.isLoaded(b.anchor())) return;
+        if (b == null || !Arrived.at(level, b.anchor())) return;
         Shelf shelf = LibraryRecords.shelf(id);
         VillageFolkEntity librarian = librarian(level, id, shelf, day);
         // The shelves looked over every half minute; every ten seconds with a player about the library, so a book a player
@@ -1016,7 +1016,7 @@ public final class Library {
         if (seen != null && seen == day) return false;
         if (!leisure(f, level)) return false;
         Ledger.Building b = building(id);
-        if (b == null || !level.isLoaded(b.anchor())) return false;
+        if (b == null || !Arrived.at(level, b.anchor())) return false;
         VISITED.put(f.getUUID(), day);
         Title book = choose(f, LibraryRecords.shelf(id), day);
         if (book == null) return false;

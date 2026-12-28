@@ -243,7 +243,7 @@ public final class BuildDesk {
             if (door == null && p.part() == BuildGoal.Part.DOOR) door = p.pos();
         }
         if (counter == null && door != null) counter = door.relative(facing.getOpposite(), 2);
-        if (counter == null || !level.isLoaded(counter)) return;
+        if (counter == null || !Arrived.at(level, counter)) return;
         level.setBlockAndUpdate(counter, McAssistantMod.SHOP_COUNTER.get().defaultBlockState()
             .setValue(com.jrpetty.mcassistant.block.ShopCounterBlock.FACING, facing));
         if (chest == null || !level.getBlockState(chest).is(Blocks.CHEST)) {

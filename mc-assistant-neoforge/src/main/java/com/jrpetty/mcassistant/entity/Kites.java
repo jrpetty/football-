@@ -130,7 +130,7 @@ public final class Kites {
         double x = flier.getX() + dx * reach - dz * sway, z = flier.getZ() + dz * reach + dx * sway;
         double y = flier.getY() + flier.getBbHeight() + height + bob;
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (level.hasChunk(bx >> 4, bz >> 4)) y = Math.max(y, level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz) + 2.5);
+        if (Arrived.here(level, bx >> 4, bz >> 4)) y = Math.max(y, level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz) + 2.5);
         return new Vec3(x, y, z);
     }
 

@@ -363,7 +363,7 @@ public final class ShipCalls {
         if (!Wars.enemies(id).isEmpty()) return "no merchant ship will sail into a war: the ship " + from + " stayed away";
         if (Weather.stormy(level)) return "the ship " + from + " due today was held in port by the storm";
         BlockPos berth = s.at(ShipHull.BERTH + ShipHull.LENGTH / 2, ShipHull.MIDDLE, 0);
-        if (level.isLoaded(berth) && (level.getBlockState(berth).is(Blocks.ICE) || level.getBlockState(berth).is(Blocks.PACKED_ICE))) {
+        if (Arrived.at(level, berth) && (level.getBlockState(berth).is(Blocks.ICE) || level.getBlockState(berth).is(Blocks.PACKED_ICE))) {
             return "the harbour was iced over: the ship " + from + " waits for the thaw";
         }
         if (Raids.underAlarm(id)) return "the ship " + from + " stood off while the bell rang";
@@ -489,7 +489,7 @@ public final class ShipCalls {
                 }
                 BlockPos berth = ShipHull.origin(s, plan, ShipHull.BERTH, true), off = ShipHull.origin(s, plan, ShipHull.OFFING, true);
                 if (e == null) {
-                    boolean seen = Blink.seenAt(level, berth.getX(), berth.getZ(), 64) && level.isLoaded(off) && level.isLoaded(berth);
+                    boolean seen = Blink.seenAt(level, berth.getX(), berth.getZ(), 64) && Arrived.at(level, off) && Arrived.at(level, berth);
                     if (!seen || ship.pos < ShipHull.OFFING) {
                         // Nobody to see it come in (or its ship lost with the ground): it is simply alongside when the harbour is looked at.
                         ShipHull.Move m = ShipHull.move(level, s, ship.flag(), false, 0, true, ShipHull.BERTH, true);
@@ -542,7 +542,7 @@ public final class ShipCalls {
                 if (e == null) {
                     if (ship.drawn) {
                         BlockPos berth = ShipHull.origin(s, plan, ship.pos, ship.bowIn);
-                        boolean seen = Blink.seenAt(level, berth.getX(), berth.getZ(), 64) && level.isLoaded(berth);
+                        boolean seen = Blink.seenAt(level, berth.getX(), berth.getZ(), 64) && Arrived.at(level, berth);
                         if (!ShipHull.erase(level, s, ship.flag(), ship.pos, ship.bowIn)) return;      // her ground asleep: she goes when it wakes
                         ship.drawn = false;
                         if (!seen) {
@@ -666,7 +666,7 @@ public final class ShipCalls {
     /** The office's bell rung for a sail (or the sound of it, with the bell gone). */
     static void ringTheBell(ServerLevel level, UUID village) {
         Ledger.Building b = Villages.builtStructure(village, Harbours.OFFICE);
-        if (b == null || !level.isLoaded(b.anchor())) return;
+        if (b == null || !Arrived.at(level, b.anchor())) return;
         for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p
                 : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(Harbours.OFFICE, b.anchor(), b.facing(), 13)) {
             if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BELL) continue;

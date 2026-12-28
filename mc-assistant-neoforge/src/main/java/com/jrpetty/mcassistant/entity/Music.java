@@ -169,7 +169,7 @@ public final class Music {
             }
         }
         Ledger.Building tav = Tavern.of(id);
-        if (tav != null && RestDay.today(id, day) && t >= TAVERN_FROM && t < TAVERN_TO && !Theatre.onOrToCome(level, id) && level.isLoaded(tav.anchor())) {
+        if (tav != null && RestDay.today(id, day) && t >= TAVERN_FROM && t < TAVERN_TO && !Theatre.onOrToCome(level, id) && Arrived.at(level, tav.anchor())) {
             Direction back = tav.facing(), out = back.getOpposite();
             List<BlockPos> blocks = Tavern.noteBlocks(tav);
             BlockPos spot = blocks.isEmpty() ? tav.anchor().relative(back, 2) : blocks.get(0).relative(out);
@@ -198,7 +198,7 @@ public final class Music {
         Choir c = CHOIRS.get(id);
         Ledger.Building chapel = Culture.building(id, "chapel");
         boolean service = chapel != null && RestDay.today(id, day) && t >= RestDay.SERVICE_FROM && t < RestDay.GAMES_FROM
-            && level.isLoaded(chapel.anchor());
+            && Arrived.at(level, chapel.anchor());
         if (c != null && (!service || c.day != day)) {
             CHOIRS.remove(id, c);
             c = null;

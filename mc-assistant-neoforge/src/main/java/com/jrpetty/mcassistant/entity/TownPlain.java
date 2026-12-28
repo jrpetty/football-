@@ -474,12 +474,12 @@ public final class TownPlain extends SavedData {
             for (Plan p : t.plans.values()) {
                 if (p.want.length > 0 && Math.floorMod(server.getTickCount() / SWING + p.village.hashCode(), RECHECK / SWING) == 0) {   // [square78]
                     ServerLevel at = server.getLevel(p.dim);
-                    if (at != null && at.isLoaded(new BlockPos(p.hx, p.level, p.hz)) && recheck(at, p) > 0) t.setDirty();
+                    if (at != null && Arrived.at(at, new BlockPos(p.hx, p.level, p.hz)) && recheck(at, p) > 0) t.setDirty();
                 }
                 if (p.want.length > 0 && Math.floorMod(server.getTickCount() / SWING + p.village.hashCode(), 200 / SWING) == 0) heart(p);   // [heart78]
                 if (p.finished || p.want.length == 0) continue;
                 ServerLevel level = server.getLevel(p.dim);
-                if (level == null || !level.isLoaded(new BlockPos(p.hx, p.level, p.hz))) continue;
+                if (level == null || !Arrived.at(level, new BlockPos(p.hx, p.level, p.hz))) continue;
                 Villages.Village v = Villages.get(p.village);
                 if (v == null) continue;                                        // not back on the map yet
                 if (instant) {
@@ -951,7 +951,7 @@ public final class TownPlain extends SavedData {
                 int h = p.pitHalf - (d - 1), y = p.pitY - d + 1;
                 for (int dx = -h; dx <= h; dx++) for (int dz = -h; dz <= h; dz++) {
                     BlockPos q = new BlockPos(p.pitX + dx, y, p.pitZ + dz);
-                    if (!level.isLoaded(q)) return null;
+                    if (!Arrived.at(level, q)) return null;
                     if (pitDiggable(level, q)) return q;
                 }
             }

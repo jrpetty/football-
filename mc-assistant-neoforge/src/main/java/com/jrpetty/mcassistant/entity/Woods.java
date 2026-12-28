@@ -227,7 +227,7 @@ public final class Woods {
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(me.offset(-LOOK_ROUND, -4, -LOOK_ROUND), me.offset(LOOK_ROUND, 12, LOOK_ROUND))) {
-            if (!z.containsColumn(p) || !level.isLoaded(p)) continue;
+            if (!z.containsColumn(p) || !Arrived.at(level, p)) continue;
             if (!felledLeaves(level.getBlockState(p))) continue;
             double d = p.distSqr(me);
             if (d < bd) {
@@ -298,7 +298,7 @@ public final class Woods {
             g.want = Math.max(1, z.sizeX() * z.sizeZ() / GROUND_PER_TREE);
             for (int x = z.min().getX(); x <= z.max().getX(); x++) {
                 for (int zz = z.min().getZ(); zz <= z.max().getZ(); zz++) {
-                    if (!level.hasChunk(x >> 4, zz >> 4)) continue;
+                    if (!Arrived.here(level, x >> 4, zz >> 4)) continue;
                     int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz);
                     BlockPos top = new BlockPos(x, y - 1, zz);
                     BlockState st = level.getBlockState(top);
@@ -393,7 +393,7 @@ public final class Woods {
             BlockPos best = null;
             for (Long l : new ArrayList<>(stumps)) {
                 BlockPos s = BlockPos.of(l);
-                if (!level.isLoaded(s)) continue;
+                if (!Arrived.at(level, s)) continue;
                 if (!z.containsColumn(s) || !plantable(level, s, true)) {
                     // A sapling on it already (its own, at the felling), a tree grown back, or no room: done with.
                     if (!level.getBlockState(s).isAir() || !z.containsColumn(s)) stumps.remove(l);
@@ -411,7 +411,7 @@ public final class Woods {
         List<BlockPos> open = new ArrayList<>();
         for (int x = z.min().getX(); x <= z.max().getX(); x++) {
             for (int zz = z.min().getZ(); zz <= z.max().getZ(); zz++) {
-                if (!level.hasChunk(x >> 4, zz >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, zz >> 4)) continue;
                 open.add(topOf(level, x, zz));
             }
         }

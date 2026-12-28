@@ -57,7 +57,7 @@ public final class SiegeAim {
         for (int t = 0; t < Ballistics.MAX_TICKS; t++) {
             Vec3 from = new Vec3(p[0], p[1], p[2]);
             Vec3 to = new Vec3(p[0] + v[0], p[1] + v[1], p[2] + v[2]);
-            if (!level.isLoaded(net.minecraft.core.BlockPos.containing(to)) && t > 2) {
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(level, net.minecraft.core.BlockPos.containing(to)) && t > 2) {
                 // Off where the world is not loaded: carried on to the muzzle's level as though over flat ground.
                 Ballistics.step(p, v, air);
                 pts.add(new Vec3(p[0], p[1], p[2]));

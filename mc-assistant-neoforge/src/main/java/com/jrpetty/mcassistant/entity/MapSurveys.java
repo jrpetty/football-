@@ -456,7 +456,7 @@ public final class MapSurveys {
         if (Ledger.buildings(village).size() >= w.buildings() + 6) return "the town has grown since its map was drawn";
         MapRoom.Record r = MapRoom.record(village);
         if (r == null || r.frames().size() != w.across() * w.across()) return "the hall's map is not all there";
-        if (level.isLoaded(r.frames().get(0)) && MapRoom.hanging(level, r) < r.frames().size()) return "a sheet of the hall's map is gone";
+        if (Arrived.at(level, r.frames().get(0)) && MapRoom.hanging(level, r) < r.frames().size()) return "a sheet of the hall's map is gone";
         return null;
     }
 
@@ -499,13 +499,13 @@ public final class MapSurveys {
     @Nullable
     static BlockPos bannerSpot(ServerLevel level, UUID village, Marker m) {
         BlockPos kept = keptBanner(village, m.name());
-        if (kept != null && level.isLoaded(kept) && named(level, kept, m.name())) return kept;
+        if (kept != null && Arrived.at(level, kept) && named(level, kept, m.name())) return kept;
         BlockPos c = m.near();
         int[] order = { 2, -2, 3, -3, 1, -1, 4, -4, 0 };
         for (int dz : new int[]{ 0, -1, 1, -2, 2 }) {
             for (int dx : order) {
                 int x = c.getX() + dx, z = c.getZ() + dz;
-                if (!level.isLoaded(new BlockPos(x, c.getY(), z))) continue;
+                if (!Arrived.at(level, new BlockPos(x, c.getY(), z))) continue;
                 BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (standable(level, p)) return p;
             }
@@ -640,7 +640,7 @@ public final class MapSurveys {
         // A three-by-three wants a stretch of wall three frames across and three high: where the hall has none (and none
         // hangs already), the same ground on a two-by-two at twice the scale.
         MapRoom.Record had = MapRoom.record(id);
-        if (lay[0] == 3 && (had == null || had.frames().size() != 9) && level.isLoaded(hall.anchor())
+        if (lay[0] == 3 && (had == null || had.frames().size() != 9) && Arrived.at(level, hall.anchor())
                 && MapRoom.wall(level, id, hall, 9) == null) {
             lay = new int[]{ 2, lay[1] + 1 };
         }
@@ -1117,7 +1117,7 @@ public final class MapSurveys {
         List<ItemStack> down = new ArrayList<>();
         int reused = 0;
         for (BlockPos p : stale) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             ItemFrame fr = MapRoom.frame(level, p);
             if (fr == null) continue;
             if (!fr.getItem().isEmpty()) down.add(fr.getItem().copy());
@@ -1198,7 +1198,7 @@ public final class MapSurveys {
         int marks = MapFinds.markRegion(level, v, sheet);
         // Take down last fortnight's, if it hangs: the new one goes up in its frame.
         BlockPos frameAt = regionFrame(id);
-        ItemFrame fr = frameAt != null && level.isLoaded(frameAt) ? regionFrameAt(level, frameAt) : null;
+        ItemFrame fr = frameAt != null && Arrived.at(level, frameAt) ? regionFrameAt(level, frameAt) : null;
         if (fr == null) {
             Set<BlockPos> taken = new HashSet<>();
             MapRoom.Record r = MapRoom.record(id);
@@ -1312,7 +1312,7 @@ public final class MapSurveys {
         while (of(v.id()) == s && guard++ < 400) {
             if (s.next < s.stops.size()) {
                 BlockPos at = s.stops.get(s.next).at();
-                BlockPos ground = level.isLoaded(at)
+                BlockPos ground = Arrived.at(level, at)
                     ? new BlockPos(at.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()), at.getZ()) : at;
                 f.moveTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5, f.getYRot(), 0.0F);
                 Stop st = s.stops.get(s.next);

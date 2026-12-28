@@ -132,7 +132,7 @@ public final class StreetFurniture {
     static boolean bench(ServerLevel level, Villages.Village v) {
         for (Seat s : seats(Villages.townReach(v.id()))) {
             BlockPos p = TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz());
-            if (!level.isLoaded(p) || benchAt(level, p.below()) || benchAt(level, p) || !benchFits(level, v, s, p)) continue;
+            if (!Arrived.at(level, p) || benchAt(level, p.below()) || benchAt(level, p) || !benchFits(level, v, s, p)) continue;
             if (!TownBlocks.mayPlace(level, v, p, TownBlocks.Why.DECOR)) continue;          // [integrity]
             Architecture.Style style = Architecture.of(v.id());          // [culture2] stone benches in the stone towns
             boolean stone = style == Architecture.Style.HILL_FORT || style == Architecture.Style.GRAND_CIVIC || style == Architecture.Style.DESERT_COURT;
@@ -153,7 +153,7 @@ public final class StreetFurniture {
         int n = 0;
         for (Seat s : seats(Villages.townReach(v.id()))) {
             BlockPos p = TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz());
-            if (level.isLoaded(p) && (benchAt(level, p) || benchAt(level, p.below()))) n++;
+            if (Arrived.at(level, p) && (benchAt(level, p) || benchAt(level, p.below()))) n++;
         }
         return n;
     }
@@ -223,7 +223,7 @@ public final class StreetFurniture {
         for (Homes.Home h : Homes.homes(id).values()) {
             if (Flats.isFlat(h) || h.members.isEmpty() || !wellOff(id, h)) continue;
             Ledger.Building b = Homes.building(id, h.anchor);
-            if (b == null || !level.isLoaded(b.anchor())) continue;
+            if (b == null || !Arrived.at(level, b.anchor())) continue;
             if (boxedCount(level, b) >= BOXES) continue;
             for (Box box : boxes(b)) {
                 if (boxed(level, box) || !boxFits(level, box)) continue;
@@ -289,7 +289,7 @@ public final class StreetFurniture {
         for (Homes.Home h : Homes.homes(v.id()).values()) {
             if (Flats.isFlat(h)) continue;
             Ledger.Building b = Homes.building(v.id(), h.anchor);
-            if (b == null || !level.isLoaded(b.anchor())) continue;
+            if (b == null || !Arrived.at(level, b.anchor())) continue;
             n += boxedCount(level, b);
         }
         return n;
@@ -309,7 +309,7 @@ public final class StreetFurniture {
             for (int sx : new int[]{ -1, 1 }) {
                 BlockPos a = noticeSpot(level, heart.getX() + sx * (TownPlan.AVENUE + 3), heart.getZ() + sz * out);
                 BlockPos b = noticeSpot(level, heart.getX() + sx * (TownPlan.AVENUE + 4), heart.getZ() + sz * out);
-                if (!level.isLoaded(a) || !level.isLoaded(b)) continue;
+                if (!Arrived.at(level, a) || !Arrived.at(level, b)) continue;
                 if (isNotice(level, a) && isNotice(level, b)) return new BlockPos[]{ a, b };
                 if (a.getY() != b.getY() || Math.abs(a.getY() - heart.getY()) > 10) continue;
                 if (!noticeFits(level, a) || !noticeFits(level, b) || TownLook.doorNear(level, a, 2) || TownLook.doorNear(level, b, 2)) continue;

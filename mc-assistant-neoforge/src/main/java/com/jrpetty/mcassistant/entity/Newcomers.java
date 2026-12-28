@@ -416,7 +416,7 @@ public final class Newcomers {
             for (int side : new int[]{ 0, 4, -4, 8, -8 }) {
                 int x = c.getX() + (int) Math.round(dx / len * out - dz / len * side);
                 int z = c.getZ() + (int) Math.round(dz / len * out + dx / len * side);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos top = new BlockPos(x, y, z);
                 if (!level.getFluidState(top.below()).isEmpty() || !level.getBlockState(top.below()).isFaceSturdy(level, top.below(), Direction.UP)) continue;

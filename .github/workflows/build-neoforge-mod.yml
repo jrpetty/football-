@@ -164,6 +164,7 @@ jobs:
 
       - name: Publish the report
         if: always()
+        continue-on-error: true   # 0.381.0: a report refused by the release is not a failed test (the step after says which failed)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: village-reports-latest

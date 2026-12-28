@@ -87,7 +87,7 @@ public final class Milestones {
         int[] p = line.get(i);
         boolean alongX = Math.abs(line.get(line.size() - 1)[0] - line.get(0)[0]) >= Math.abs(line.get(line.size() - 1)[1] - line.get(0)[1]);
         int sx = alongX ? p[0] : p[0] - 2, sz = alongX ? p[1] - 2 : p[1];
-        if (!level.hasChunk(sx >> 4, sz >> 4)) return null;
+        if (!Arrived.here(level, sx >> 4, sz >> 4)) return null;
         Roads.Ground g = Roads.ground(level, sx, sz);
         if (g == null || g.water()) return null;
         // A stone set there already stops motion, so it reads as the ground: its own cell is the place, not the air on

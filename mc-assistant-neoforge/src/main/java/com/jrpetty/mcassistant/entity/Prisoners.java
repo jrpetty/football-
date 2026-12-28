@@ -601,7 +601,7 @@ public final class Prisoners {
                 for (int dz = -7; dz <= 7; dz++) {
                     for (int dy = -2; dy <= 2; dy++) {
                         BlockPos p = c.offset(dx, dy, dz);
-                        if (!level.isLoaded(p)) continue;
+                        if (!Arrived.at(level, p)) continue;
                         BlockState st = level.getBlockState(p);
                         if (!(st.getBlock() instanceof CropBlock cb) || !cb.isMaxAge(st)) continue;
                         double d = p.distSqr(near);

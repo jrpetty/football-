@@ -216,7 +216,8 @@ public class LifeFilmGameTests {
             // One more folk, with nothing at all to do, and more of the town's work posted.
             com.jrpetty.mcassistant.entity.VillageFolkEntity idle = null;
             for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(v.id())) {
-                if (a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity f && !TownJobs.busy(f) && f.stationTask() != com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.GUARD) { idle = f; break; }
+                if (a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity f && !TownJobs.busy(f) && f.stationTask() != com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.GUARD
+                    && f.stationTask() != com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.MINE) { idle = f; break; }   // (a miner is kept at the mine: TownJobs.kept)
             }
             helper.assertTrue(idle != null, "a folk not on the town's work");
             Busywork.idleForTests(idle);

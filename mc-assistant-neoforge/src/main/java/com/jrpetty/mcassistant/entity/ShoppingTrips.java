@@ -272,7 +272,7 @@ public final class ShoppingTrips {
     /** The town's one gate for a block it places ([integrity] TownBlocks): a larder or a wardrobe is furniture, on a
      *  free floor cell against a wall inside the home (Decor.floorSpot), never a doorway, a way in or a stair. */
     private static boolean mayPlace(ServerLevel level, Villages.Village v, BlockPos at) {
-        return level.isLoaded(at) && level.getBlockState(at).isAir() && TownBlocks.mayPlace(level, v, at, TownBlocks.Why.FURNISH);
+        return Arrived.at(level, at) && level.getBlockState(at).isAir() && TownBlocks.mayPlace(level, v, at, TownBlocks.Why.FURNISH);
     }
 
     private static boolean giveUp(VillageFolkEntity f, long day, String why) {

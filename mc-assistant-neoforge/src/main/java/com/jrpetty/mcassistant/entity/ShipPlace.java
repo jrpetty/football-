@@ -94,7 +94,7 @@ public final class ShipPlace {
         for (int a = plan.minA; a <= plan.maxA + 15; a += 15) {
             for (int b = plan.minB; b <= plan.maxB + 15; b += 15) {
                 BlockPos p = at(origin, bow, Math.min(a, plan.maxA), Math.min(b, plan.maxB), 0);
-                if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return false;
+                if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return false;
             }
         }
         return true;

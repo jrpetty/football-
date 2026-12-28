@@ -123,7 +123,7 @@ public final class BuildingAudit {
         Report r = new Report();
         UUID id = v.id();
         for (Ledger.Building b : Ledger.buildings(id)) {
-            if (Ledger.raising(id, b.anchor()) || !level.isLoaded(b.anchor())) continue;
+            if (Ledger.raising(id, b.anchor()) || !Arrived.at(level, b.anchor())) continue;
             building(level, v, b.structure(), TownBlocks.designOf(id, b), b.anchor(), b.facing(), r);
         }
         return r;
@@ -168,7 +168,7 @@ public final class BuildingAudit {
         for (BuildGoal.Placement p : mine.values()) {
             if (p.pos().getY() != minY || p.part() != BuildGoal.Part.BLOCK) continue;
             BlockPos f = p.pos();
-            if (!level.isLoaded(f) || !holds(level.getBlockState(f))) continue;
+            if (!Arrived.at(level, f) || !holds(level.getBlockState(f))) continue;
             // On nothing, and seen to be (a cave shut in under the ground is nobody's view): the cell under it open to a side.
             if (!holds(level.getBlockState(f.below())) && !holds(level.getBlockState(f.below(2))) && openSide(level, f.below())) {
                 floating++;
@@ -194,7 +194,7 @@ public final class BuildingAudit {
                 int top = indoor ? roof : minY + 3;
                 // The ground floor: the drawing's floor cell, or the cell the floor stands on.
                 BlockPos floor = new BlockPos(x, minY, z);
-                if (level.isLoaded(floor) && !playerPut(level, floor)) {
+                if (Arrived.at(level, floor) && !playerPut(level, floor)) {
                     BlockState fs = level.getBlockState(floor);
                     BuildGoal.Placement fp = mine.get(floor.asLong());
                     boolean drawnFloor = fp != null && fp.part() == BuildGoal.Part.BLOCK && fp.style() != Blueprints.Style.SOIL;
@@ -213,7 +213,7 @@ public final class BuildingAudit {
                 }
                 for (int y = minY + 1; y < Math.min(top, minY + 12); y++) {
                     BlockPos c = new BlockPos(x, y, z);
-                    if (!level.isLoaded(c)) continue;
+                    if (!Arrived.at(level, c)) continue;
                     BuildGoal.Placement p = mine.get(c.asLong());
                     BlockState st = level.getBlockState(c);
                     if (p != null) {
@@ -267,7 +267,7 @@ public final class BuildingAudit {
         BlockPos aW = null, rW = null, cW = null;
         for (BuildGoal.Placement p : mine.values()) {
             BlockPos c = p.pos();
-            if (!level.isLoaded(c)) continue;
+            if (!Arrived.at(level, c)) continue;
             BlockState st = level.getBlockState(c);
             if (p.part() == BuildGoal.Part.BLOCK && fixture(st) && !playerPut(level, c)) {
                 asBlock++;
@@ -294,7 +294,7 @@ public final class BuildingAudit {
             BlockPos door = p.pos();
             drawnDoors.add(door.asLong());
             drawnDoors.add(door.above().asLong());
-            if (!level.isLoaded(door)) continue;
+            if (!Arrived.at(level, door)) continue;
             if (!(level.getBlockState(door).getBlock() instanceof DoorBlock)) {
                 missing++;
                 r.add(name, "door_missing", 1, "door " + door.toShortString() + " " + id(level.getBlockState(door)));
@@ -336,7 +336,7 @@ public final class BuildingAudit {
         if (BUSINESSES.contains(Blueprints.baseOf(structure)) && !signed(level, x0, x1, z0, z1, minY)) r.add(name, "no_sign", 1, "");
         int scaff = 0;
         for (BlockPos q : BlockPos.betweenClosed(x0 - 3, minY - 1, z0 - 3, x1 + 3, maxY + 2, z1 + 3)) {
-            if (level.isLoaded(q) && level.getBlockState(q).is(Blocks.SCAFFOLDING)) scaff++;
+            if (Arrived.at(level, q) && level.getBlockState(q).is(Blocks.SCAFFOLDING)) scaff++;
         }
         r.add(name, "scaffolding", scaff, "");
     }
@@ -441,7 +441,7 @@ public final class BuildingAudit {
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos n = c.relative(d);
                 if (n.getX() >= x0 && n.getX() <= x1 && n.getZ() >= z0 && n.getZ() <= z1) continue;   // round it, not through it
-                if (!level.isLoaded(n)) continue;
+                if (!Arrived.at(level, n)) continue;
                 for (int dy = 1; dy >= -2; dy--) {
                     BlockPos m = n.above(dy);
                     if (seen.contains(m.asLong())) break;

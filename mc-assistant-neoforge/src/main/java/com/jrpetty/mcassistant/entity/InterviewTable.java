@@ -149,7 +149,7 @@ final class InterviewTable {
     /** Does it still stand as it was found (its chairs still chairs)? A standing table always does. */
     static boolean still(ServerLevel level, Table t) {
         if (!t.seated()) return true;
-        if (!level.isLoaded(t.cand().pos())) return true;                       // not to be looked at now: taken on trust
+        if (!Arrived.at(level, t.cand().pos())) return true;                       // not to be looked at now: taken on trust
         if (!chair(level, t.cand().pos())) return false;
         for (Seat s : t.panel()) if (!chair(level, s.pos())) return false;
         return true;
@@ -167,7 +167,7 @@ final class InterviewTable {
     static Table hall(ServerLevel level, Villages.Village v) {
         Ledger.Building hall = null;
         for (Ledger.Building b : Ledger.buildings(v.id())) if (b.structure().equals("hall")) { hall = b; break; }
-        if (hall == null || Ledger.raising(v.id(), hall.anchor()) || !level.isLoaded(hall.anchor())) return null;
+        if (hall == null || Ledger.raising(v.id(), hall.anchor()) || !Arrived.at(level, hall.anchor())) return null;
         int[] half = Blueprints.fullHalf("hall");
         int r = Math.max(half[0], half[1]) + 1;
         Direction back = hall.facing();
@@ -296,7 +296,7 @@ final class InterviewTable {
     /** The ground's top at a column (the block one would stand in), if it is loaded. */
     @Nullable
     private static BlockPos ground(ServerLevel level, BlockPos p) {
-        if (!level.isLoaded(p)) return null;
+        if (!Arrived.at(level, p)) return null;
         return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p);
     }
 

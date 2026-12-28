@@ -118,7 +118,7 @@ final class ShipHull {
 
     /** Every chunk under these blocks loaded? */
     static boolean loaded(ServerLevel level, Iterable<BlockPos> ps) {
-        for (BlockPos p : ps) if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return false;
+        for (BlockPos p : ps) if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return false;
         return true;
     }
 
@@ -198,7 +198,7 @@ final class ShipHull {
     /** The gangplank laid (or taken up). */
     static void gangplank(ServerLevel level, Harbours.Shore s, int pos, boolean bowIn, boolean down) {
         BlockPos p = plank(s, pos, bowIn);
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return;
         BlockState now = level.getBlockState(p);
         BlockState step = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, s.side());
         if (down && open(level, s, p)) level.setBlock(p, step, FLAGS);

@@ -215,7 +215,7 @@ public final class BellFrame {
 
     /** Is the town's bell hung in its frame? */
     public static boolean hung(ServerLevel level, @Nullable Frame f) {
-        return f != null && level.isLoaded(f.bell()) && level.getBlockState(f.bell()).is(Blocks.BELL);
+        return f != null && Arrived.at(level, f.bell()) && level.getBlockState(f.bell()).is(Blocks.BELL);
     }
 
     /** Is there a frame planned for this town that is not finished (its bell not in it)? Its works go quicker then. */
@@ -303,7 +303,7 @@ public final class BellFrame {
     static boolean clearGround(ServerLevel level, BlockPos o, Direction along, Direction front) {
         for (int k = -2; k <= 2; k++) {
             BlockPos col = o.relative(along, k);
-            if (!level.isLoaded(col)) return false;
+            if (!Arrived.at(level, col)) return false;
             BlockState under = level.getBlockState(col.below());
             if (!under.isFaceSturdy(level, col.below(), Direction.UP) || under.is(Blocks.DIRT_PATH)) return false;
             for (int h = 0; h <= 4; h++) {
@@ -358,7 +358,7 @@ public final class BellFrame {
         UUID id = v.id();
         Frame f = planned(level, v);
         if (f == null || hung(level, f)) return;
-        if (!level.isLoaded(f.origin)) return;
+        if (!Arrived.at(level, f.origin)) return;
         long now = level.getGameTime();
         for (Piece p : pieces(f)) {
             if (p.part() == Part.BELL || done(level, f, p)) continue;

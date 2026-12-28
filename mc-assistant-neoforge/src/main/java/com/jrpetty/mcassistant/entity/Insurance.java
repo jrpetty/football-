@@ -166,7 +166,7 @@ public final class Insurance {
         Ledger.Building b = building(village, anchor);
         double timber = 0;
         boolean forge = false, cauldron = false;
-        if (b != null && level.isLoaded(anchor)) {
+        if (b != null && Arrived.at(level, anchor)) {
             int[] box = BuildGoal.box(b.structure(), b.anchor(), b.facing(), false);
             int solid = 0, burns = 0;
             for (int x = box[0]; x <= box[1]; x++) {
@@ -878,7 +878,7 @@ public final class Insurance {
         UUID id = v.id();
         if (insurer(id, day) == null) return;
         for (Homes.Home h : new ArrayList<>(Homes.homes(id).values())) {
-            if (Homes.seat(h) || Flats.isFlat(h) || !level.isLoaded(h.anchor)) continue;
+            if (Homes.seat(h) || Flats.isFlat(h) || !Arrived.at(level, h.anchor)) continue;
             VillageFolkEntity holder = null;
             if (h.tenure == Homes.Tenure.OWNED) {
                 for (VillageFolkEntity f : Homes.loadedMembers(id, h)) if (!f.isBaby() && (holder == null || f.purse() > holder.purse())) holder = f;

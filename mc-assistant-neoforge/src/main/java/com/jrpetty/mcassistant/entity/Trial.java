@@ -167,7 +167,7 @@ final class Trial {
         Ledger.Building hall = Court.hall(v.id());
         BlockPos at, dock;
         Direction faces;
-        boolean inHall = hall != null && !Ledger.raising(v.id(), hall.anchor()) && level.isLoaded(hall.anchor());
+        boolean inHall = hall != null && !Ledger.raising(v.id(), hall.anchor()) && Arrived.at(level, hall.anchor());
         if (inHall) {
             at = Court.seat(hall);
             dock = hall.anchor().relative(hall.facing(), 2).above();
@@ -884,7 +884,7 @@ final class Trial {
         if (p.length < 3) return null;
         try {
             BlockPos at = new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
-            if (!level.isLoaded(at)) return at;
+            if (!Arrived.at(level, at)) return at;
             if (level.getBlockState(at).getBlock() instanceof StocksBlock) return at;
         } catch (NumberFormatException ignored) { }
         Ledger.forget(v.id(), STOCKS);
@@ -922,7 +922,7 @@ final class Trial {
         ADOPT_LOOKED.put(v.id(), now);
         BlockPos heart = v.centre();
         for (BlockPos p : BlockPos.betweenClosed(heart.offset(-12, -4, -12), heart.offset(12, 6, 12))) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState st = level.getBlockState(p);
             if (!(st.getBlock() instanceof StocksBlock)) continue;
             Direction facing = st.getValue(StocksBlock.FACING);

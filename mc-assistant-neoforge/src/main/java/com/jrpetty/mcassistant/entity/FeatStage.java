@@ -92,7 +92,7 @@ public final class FeatStage {
             for (int k = 0; k < Math.max(8, r / 3); k++) {
                 double a = Math.PI * 2 * k / Math.max(8, r / 3);
                 int x = c.getX() + (int) Math.round(Math.cos(a) * r), z = c.getZ() + (int) Math.round(Math.sin(a) * r);
-                if (!level.hasChunk((x - 7) >> 4, (z - 7) >> 4) || !level.hasChunk((x + 7) >> 4, (z + 7) >> 4)) continue;
+                if (!Arrived.here(level, (x - 7) >> 4, (z - 7) >> 4) || !Arrived.here(level, (x + 7) >> 4, (z + 7) >> 4)) continue;
                 int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
                 boolean ok = true;
                 for (int dx = -6; dx <= 6 && ok; dx++) {

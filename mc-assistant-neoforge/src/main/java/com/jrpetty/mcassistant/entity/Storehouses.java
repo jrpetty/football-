@@ -92,7 +92,7 @@ public final class Storehouses {
         double bestDist = Double.MAX_VALUE;
         for (Door d : DOORS) {
             if (!d.dim().equals(v.dim()) || !near(v.centre(), d.pos()) && !inOwnShed(v, d.pos())) continue;
-            if (level.isLoaded(d.pos())
+            if (Arrived.at(level, d.pos())
                     && !(level.getBlockEntity(d.pos()) instanceof StorehouseBlockEntity s && s.isStore())) {
                 DOORS.remove(d);                               // gone since, and nobody said
                 continue;
@@ -107,7 +107,7 @@ public final class Storehouses {
     @Nullable
     public static StorehouseBlockEntity storeFor(Level level, @Nullable UUID villageId) {
         BlockPos d = doorFor(level, villageId);
-        if (d == null || !level.isLoaded(d)) return null;
+        if (d == null || !Arrived.at(level, d)) return null;
         return level.getBlockEntity(d) instanceof StorehouseBlockEntity s && s.isStore() ? s : null;
     }
 
@@ -134,7 +134,7 @@ public final class Storehouses {
     @Nullable
     public static BlockPos standingSpot(Level level, @Nullable UUID villageId) {
         BlockPos d = doorFor(level, villageId);
-        if (d == null || !level.isLoaded(d)) return d;
+        if (d == null || !Arrived.at(level, d)) return d;
         return com.jrpetty.mcassistant.block.StorehouseBlock.standingSpot(d, level.getBlockState(d));
     }
 

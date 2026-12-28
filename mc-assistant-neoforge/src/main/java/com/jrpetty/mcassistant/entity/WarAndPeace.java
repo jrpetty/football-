@@ -247,7 +247,7 @@ public final class WarAndPeace {
                 List<Villages.Village> here = new ArrayList<>();
                 for (Villages.Village v : Villages.every()) if (v.dim().equals(level.dimension())) here.add(v);
                 for (Villages.Village v : here) {
-                    if (TOWN_DAY.getOrDefault(v.id(), -1L) >= day || !level.isLoaded(v.centre())) continue;
+                    if (TOWN_DAY.getOrDefault(v.id(), -1L) >= day || !Arrived.at(level, v.centre())) continue;
                     TOWN_DAY.put(v.id(), day);
                     townDaily(level, v, day);
                 }
@@ -352,7 +352,7 @@ public final class WarAndPeace {
         }
         for (UUID foe : Wars.enemies(id)) {
             // No cloth for the banner on the day: hung when the stores have it.
-            if (WarBanner.where(id, foe) == null && level.isLoaded(v.centre()) && WarBanner.hang(level, v, foe) != null) {
+            if (WarBanner.where(id, foe) == null && Arrived.at(level, v.centre()) && WarBanner.hang(level, v, foe) != null) {
                 Villages.tell(id, day, "the war banner was hung at last, for the war with " + name(foe));
             }
             account(level, id, foe, day);
@@ -1278,7 +1278,7 @@ public final class WarAndPeace {
             Villages.Village v = Villages.get(side);
             if (v == null) continue;
             ring(level, v, true);
-            if (level.isLoaded(v.centre())) {
+            if (Arrived.at(level, v.centre())) {
                 BlockPos at = WarBanner.hang(level, v, other);
                 if (at != null) {
                     WarBooks.course(side, other, day, "the war banner hung at " + at.getX() + ", " + at.getY() + ", " + at.getZ());
@@ -1304,7 +1304,7 @@ public final class WarAndPeace {
 
     /** The bell, three strokes: for war, deep; for peace, bright. At the town's bell, else the board. */
     static void ring(ServerLevel level, Villages.Village v, boolean war) {
-        if (!level.isLoaded(v.centre())) return;
+        if (!Arrived.at(level, v.centre())) return;
         BlockPos at = TownBell.bellAt(level, v);
         if (at == null) at = VillageBoards.lectern(v.id());
         if (at == null) at = v.centre();
@@ -1912,7 +1912,7 @@ public final class WarAndPeace {
         if (!Wars.enemies(village).isEmpty()) return;
         long day = level.getDayTime() / 24000L;
         Villages.Village v = Villages.get(village);
-        if (v != null && level.isLoaded(v.centre())) Watch.keep(level, v, false);
+        if (v != null && Arrived.at(level, v.centre())) Watch.keep(level, v, false);
         if (v != null && WarFooting.footing(village) == Wars.Footing.PEACE) {
             Wars.Footing was = WarFooting.lastFooting(village);
             Militia.standDown(level, v, day);

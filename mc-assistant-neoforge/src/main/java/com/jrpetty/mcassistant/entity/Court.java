@@ -60,7 +60,7 @@ public final class Court {
         long time = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
         if (time < 3000L || time > 6000L || Raids.underAlarm(village)) return false;
         Ledger.Building hall = hall(village);
-        if (hall == null || Ledger.raising(village, hall.anchor()) || !level.isLoaded(hall.anchor())) return false;
+        if (hall == null || Ledger.raising(village, hall.anchor()) || !Arrived.at(level, hall.anchor())) return false;
         long[] m = MORNING.get(f.getUUID());
         if (m != null && m[0] == day && m[1] == -2) return false;              // done for the day
         if (m == null || m[0] != day) {

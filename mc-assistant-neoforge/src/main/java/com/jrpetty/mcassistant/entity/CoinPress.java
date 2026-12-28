@@ -58,7 +58,7 @@ public final class CoinPress {
     public static boolean stands(ServerLevel level, UUID village) {
         BlockPos p = at(village);
         if (p == null) return false;
-        if (!level.isLoaded(p)) return true;
+        if (!Arrived.at(level, p)) return true;
         if (level.getBlockState(p).is(McAssistantMod.COIN_PRESS.get())) return true;
         Ledger.forget(village, AT);
         return false;
@@ -153,7 +153,7 @@ public final class CoinPress {
      */
     @Nullable
     static BlockPos ground(ServerLevel level, BlockPos col, int baseY) {
-        if (!level.isLoaded(col)) return null;
+        if (!Arrived.at(level, col)) return null;
         for (int y = baseY - 1; y <= baseY + 1; y++) {
             BlockPos p = new BlockPos(col.getX(), y, col.getZ());
             if (!Polls.standable(level, p)) continue;

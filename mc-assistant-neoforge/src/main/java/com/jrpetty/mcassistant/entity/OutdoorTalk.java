@@ -211,7 +211,7 @@ public final class OutdoorTalk {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     int x = c.getX() + dx, zz = c.getZ() + dz;
-                    if (!level.isLoaded(new BlockPos(x, c.getY(), zz))) continue;
+                    if (!Arrived.at(level, new BlockPos(x, c.getY(), zz))) continue;
                     BlockPos at = Fields.cropIn(level, x, c.getY(), zz);
                     if (at == null) continue;
                     BlockState st = level.getBlockState(at);

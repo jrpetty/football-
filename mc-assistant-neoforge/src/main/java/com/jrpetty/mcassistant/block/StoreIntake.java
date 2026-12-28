@@ -51,7 +51,7 @@ public final class StoreIntake implements IItemHandler {
 
     @Nullable
     private StorehouseBlockEntity store() {
-        if (!level.isLoaded(door)) return null;
+        if (!com.jrpetty.mcassistant.entity.Arrived.at(level, door)) return null;
         return level.getBlockEntity(door) instanceof StorehouseBlockEntity sb && sb.isStore() ? sb : null;
     }
 

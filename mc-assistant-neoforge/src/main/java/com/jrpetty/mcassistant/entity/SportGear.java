@@ -26,21 +26,21 @@ public final class SportGear {
         Ledger.Building court = SportVenues.court(v.id());
         if (court != null) {
             out.put(SportsItems.BASKETBALL.get(), 2);
-            if (level.isLoaded(court.anchor())) missing(level, SportVenues.court(court.anchor(), court.facing()), out);
+            if (Arrived.at(level, court.anchor())) missing(level, SportVenues.court(court.anchor(), court.facing()), out);
         }
         Golf.Course course = Golf.course(v.id());
         if (course != null) {
             out.put(SportsItems.GOLF_BALL.get(), 8);
-            for (Golf.Hole h : course.holes) if (level.isLoaded(h.cup)) missing(level, Golf.plan(h, false), out);
+            for (Golf.Hole h : course.holes) if (Arrived.at(level, h.cup)) missing(level, Golf.plan(h, false), out);
         }
         Ledger.Building cage = Pitch.of(v.id());
-        if (cage != null && level.isLoaded(cage.anchor())) {
+        if (cage != null && Arrived.at(level, cage.anchor())) {
             int want = 0;
             for (net.minecraft.core.BlockPos p : Pitch.netCells(cage)) if (!(level.getBlockState(p).getBlock() instanceof com.jrpetty.mcassistant.block.GoalNetBlock)) want++;
             if (want > 0) out.merge(SportsItems.GOAL_NET_ITEM.get(), want, Integer::sum);
         }
         Ledger.Building full = FullPitch.of(v.id());
-        if (full != null && level.isLoaded(full.anchor())) missing(level, FullPitch.plan(full), out);
+        if (full != null && Arrived.at(level, full.anchor())) missing(level, FullPitch.plan(full), out);
         return out;
     }
 

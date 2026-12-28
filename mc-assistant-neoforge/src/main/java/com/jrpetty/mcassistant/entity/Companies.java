@@ -1038,7 +1038,7 @@ public final class Companies {
 
     static double groundY(ServerLevel level, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        return level.hasChunk(bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : level.getSeaLevel();
+        return Arrived.here(level, bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : level.getSeaLevel();
     }
 
     // ------------------------------------------------------------------ the march

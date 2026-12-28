@@ -77,7 +77,7 @@ final class WarBanner {
      */
     @Nullable
     static BlockPos hang(ServerLevel level, Villages.Village v, UUID enemy) {
-        if (!level.isLoaded(v.centre())) return null;
+        if (!Arrived.at(level, v.centre())) return null;
         String was = Ledger.note(v.id(), "wp.banner/" + enemy);
         if (was != null && !was.isEmpty()) return BlockPos.of(WarBooks.num(was.split(",")[0], 0));
         DyeColor c = cloth(level, v);
@@ -110,7 +110,7 @@ final class WarBanner {
     static boolean takeDown(ServerLevel level, Villages.Village v, UUID enemy) {
         BlockPos at = where(v.id(), enemy);
         Ledger.forget(v.id(), "wp.banner/" + enemy);
-        if (at == null || !level.isLoaded(at)) return false;
+        if (at == null || !Arrived.at(level, at)) return false;
         BlockState st = level.getBlockState(at);
         if (!(st.getBlock() instanceof AbstractBannerBlock banner)) return false;
         DyeColor c = banner.getColor();
@@ -148,7 +148,7 @@ final class WarBanner {
     private static BlockPos onHall(ServerLevel level, Villages.Village v, DyeColor c) {
         for (String s : new String[]{ "townhall", "hall", "court" }) {
             for (Ledger.Building b : Ledger.buildings(v.id())) {
-                if (!b.structure().equals(s) || !level.isLoaded(b.anchor())) continue;
+                if (!b.structure().equals(s) || !Arrived.at(level, b.anchor())) continue;
                 Direction f = b.facing();
                 for (int side : new int[]{ 0, 1, -1, 2, -2 }) {
                     for (int up = 3; up <= 5; up++) {
@@ -218,7 +218,7 @@ final class WarBanner {
      */
     @Nullable
     private static BlockPos poleSpot(ServerLevel level, BlockPos col, int y, boolean road) {
-        if (!level.isLoaded(col)) return null;
+        if (!Arrived.at(level, col)) return null;
         BlockPos spot = new BlockPos(col.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col.getX(), col.getZ()), col.getZ());
         if (spot.getY() < y - 4 || spot.getY() > y + 1) return null;                 // not on a roof, not down a bank
         for (BlockPos p : new BlockPos[]{ spot, spot.above() }) {
@@ -239,7 +239,7 @@ final class WarBanner {
     }
 
     private static boolean hangOn(ServerLevel level, BlockPos wall, BlockPos spot, Direction out, DyeColor c) {
-        if (!level.isLoaded(spot) || !level.getBlockState(spot).isAir()) return false;
+        if (!Arrived.at(level, spot) || !level.getBlockState(spot).isAir()) return false;
         if (!level.getBlockState(wall).isFaceSturdy(level, wall, out)) return false;
         if (!TownBlocks.mayPlace(level, spot, TownBlocks.Why.SIGN)) return false;                   // [integrity] a banner on a wall, never a doorway
         BlockState banner = wallBanner(c).defaultBlockState();

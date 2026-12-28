@@ -241,12 +241,12 @@ public final class Lanterns {
 
     /** The morning after: a hand takes the lanterns down, then the string and the posts, all back into the stores. */
     static void takeDown(ServerLevel level, Villages.Village v, List<Up> ups, long upDay, long day) {
-        for (Up u : ups) if (!level.isLoaded(u.pos())) return;                 // all of it in sight, or none of it yet
+        for (Up u : ups) if (!Arrived.at(level, u.pos())) return;                 // all of it in sight, or none of it yet
         if (!TownJobs.atWork(level, v, "lanterns", ups.get(0).pos(), "taking down the festival lanterns") && day <= upDay + 3) return;
         int back = 0;
         // In the order they were written: the lanterns first, so none is left hanging off a line that has gone (and dropped).
         for (Up u : ups) {
-            if (!level.isLoaded(u.pos())) continue;
+            if (!Arrived.at(level, u.pos())) continue;
             if (level.getBlockState(u.pos()).is(u.block())) {
                 level.setBlock(u.pos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                 Crafts.store(level, v, new ItemStack(u.back(), u.n()));

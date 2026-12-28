@@ -176,7 +176,7 @@ public final class Seats {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     BlockPos p = from.offset(dx, dy, dz);
-                    if (!level.isLoaded(p)) continue;
+                    if (!Arrived.at(level, p)) continue;
                     BlockState st = level.getBlockState(p);
                     if (!seat(level, p, st)) continue;
                     if (wet && level.canSeeSky(p.above())) continue;

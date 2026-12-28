@@ -432,7 +432,7 @@ public final class Voyages {
         int k = 1;
         for (; k <= 220; k++) {
             BlockPos p = s.origin.relative(out, k);
-            if (!level.isLoaded(p)) break;
+            if (!Arrived.at(level, p)) break;
             boolean wet = level.getFluidState(p).isSource() && level.getBlockState(p.above()).getFluidState().isEmpty()
                 && level.getBlockState(p.above(2)).isAir();
             if (!wet && k > 6) break;
@@ -589,7 +589,7 @@ public final class Voyages {
         if (s.port != null && Ships.moor(level, s, s.port, s.berth, false)) {
             ShipCrew.spawnAboard(level, s, null);
             arrived(level, s);
-        } else if (s.port != null && !level.isLoaded(s.origin)) {
+        } else if (s.port != null && !Arrived.at(level, s.origin)) {
             callInBooks(level, s, s.port, s.berth);
         } else {
             s.state = Ships.State.AT_SEA;
@@ -1318,7 +1318,7 @@ public final class Voyages {
     private static final Map<UUID, Seen> SAW = new java.util.concurrent.ConcurrentHashMap<>();
 
     static void witnesses(ServerLevel level, Ships.Ship s, UUID port, long day, String goods) {
-        if (s.origin == null || !level.isLoaded(s.origin) || s.calling) return;  // in the books: nobody saw it
+        if (s.origin == null || !Arrived.at(level, s.origin) || s.calling) return;  // in the books: nobody saw it
         net.minecraft.world.phys.AABB near = new net.minecraft.world.phys.AABB(s.origin).inflate(40, 12, 40);
         String line = "I saw the " + s.name + " come in" + (s.from != null && !s.from.equals(port) ? " from " + Villages.name(s.from) : "")
             + (goods.isEmpty() ? "" : " with " + goods) + ".";

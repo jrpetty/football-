@@ -355,7 +355,7 @@ public class BuildGoal extends Goal {
             for (int dz = g[2]; dz <= g[3]; dz++) {
                 for (int dy = 0; dy <= top; dy++) {
                     BlockPos c = cell(anchor, right, facing, dx, dz).above(dy);
-                    if (planned.contains(c) || !level.isLoaded(c) || !isWildPlant(level.getBlockState(c))) continue;
+                    if (planned.contains(c) || !com.jrpetty.mcassistant.entity.Arrived.at(level, c) || !isWildPlant(level.getBlockState(c))) continue;
                     level.setBlock(c, Blocks.AIR.defaultBlockState(), 2 | 16);
                     n++;
                 }
@@ -757,7 +757,7 @@ public class BuildGoal extends Goal {
             long key = BlockPos.asLong(x, 0, z);
             // [build5] Its ground under its own courses already laid, never on top of them (SiteWork.wallGround).
             int g = ground.computeIfAbsent(key,
-                k -> level.hasChunk(x >> 4, z >> 4) ? com.jrpetty.mcassistant.entity.SiteWork.wallGround(level, x, z) : base.getY());
+                k -> com.jrpetty.mcassistant.entity.Arrived.here(level, x >> 4, z >> 4) ? com.jrpetty.mcassistant.entity.SiteWork.wallGround(level, x, z) : base.getY());
             // The ring is laid out before anybody looks at what stands on it. Thirteen
             // blocks out from the heart it crosses houses, fields and ponds: a wall through
             // a house fills its rooms, across a field it buries the crop. It goes round them.
@@ -784,7 +784,7 @@ public class BuildGoal extends Goal {
      * Integer.MIN_VALUE where it is not water, too deep, or lava.
      */
     static int wetBed(net.minecraft.world.level.Level level, int x, int z, int g) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return Integer.MIN_VALUE;
+        if (!com.jrpetty.mcassistant.entity.Arrived.here(level, x >> 4, z >> 4)) return Integer.MIN_VALUE;
         BlockPos top = new BlockPos(x, g - 1, z);
         if (!level.getFluidState(top).is(net.minecraft.tags.FluidTags.WATER)) return Integer.MIN_VALUE;
         for (int dy = 0; dy <= 4; dy++) {
@@ -825,7 +825,7 @@ public class BuildGoal extends Goal {
     /** May the wall stand on this column: open ground the world made, not a floor, a
      *  field, a path, water, or anything somebody has put up there? */
     public static boolean wallFits(net.minecraft.world.level.Level level, int x, int z, int g) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return false;
+        if (!com.jrpetty.mcassistant.entity.Arrived.here(level, x >> 4, z >> 4)) return false;
         BlockState ground = level.getBlockState(new BlockPos(x, g - 1, z));
         if (!ground.getFluidState().isEmpty()) return false;                     // a pond, a river
         // [build5] The town's own paving and its worn paths are no floor of anybody's: the wall stands on them. (The
@@ -895,7 +895,7 @@ public class BuildGoal extends Goal {
             for (int dx = all[0] - 1; dx <= all[1] + 1; dx++) {
                 for (int dz = all[2] - 1; dz <= all[3] + 1; dz++) {
                     BlockPos c = cell(base, right, facing, dx, dz).above(dy);
-                    if (level.isLoaded(c) && isInTheWay(level, c, level.getBlockState(c))) out.add(c);
+                    if (com.jrpetty.mcassistant.entity.Arrived.at(level, c) && isInTheWay(level, c, level.getBlockState(c))) out.add(c);
                 }
             }
         }
@@ -963,7 +963,7 @@ public class BuildGoal extends Goal {
         List<BlockPos> out = new ArrayList<>();
         for (int x = box[0]; x <= box[1]; x++) {
             for (int z = box[2]; z <= box[3]; z++) {
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!com.jrpetty.mcassistant.entity.Arrived.here(level, x >> 4, z >> 4)) continue;
                 int top = groundTop(level, x, z);
                 for (int y = Math.max(top, anchor.getY() - 8); y < anchor.getY(); y++) {
                     out.add(new BlockPos(x, y, z));
@@ -980,7 +980,7 @@ public class BuildGoal extends Goal {
             for (int dz = -half; dz <= half; dz++) {
                 int x = anchor.getX() + dx;
                 int z = anchor.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!com.jrpetty.mcassistant.entity.Arrived.here(level, x >> 4, z >> 4)) continue;
                 int top = groundTop(level, x, z);
                 for (int y = Math.max(top, anchor.getY() - 8); y < anchor.getY(); y++) {
                     out.add(new BlockPos(x, y, z));
@@ -1821,14 +1821,14 @@ public class BuildGoal extends Goal {
             for (Direction d : Direction.values()) look.add(p.pos().relative(d));
         }
         for (BlockPos at : look) {
-            if (!level.isLoaded(at)) continue;
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(level, at)) continue;
             BlockState st = level.getBlockState(at);
             if (!fitsNeighbours(st)) continue;
             BlockState joined = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(st, level, at);
             if (joined != st && !joined.isAir()) level.setBlock(at, joined, 2 | 16);
         }
         for (Placement p : whole) {
-            if (p.part() != Part.DOOR || !look.contains(p.pos()) || !level.isLoaded(p.pos())) continue;
+            if (p.part() != Part.DOOR || !look.contains(p.pos()) || !com.jrpetty.mcassistant.entity.Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (!lowerDoor(st)) continue;
             var side = hinge(level, p.pos(), st.getValue(net.minecraft.world.level.block.DoorBlock.FACING));

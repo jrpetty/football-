@@ -165,7 +165,7 @@ public final class OreSight {
                 cell.set(ox + x, oy + y, oz + z);
                 double dx = cell.getX() + 0.5 - eye.x, dy = cell.getY() + 0.5 - eye.y, dz = cell.getZ() + 0.5 - eye.z;
                 if (dx * dx + dy * dy + dz * dz > most) continue;
-                if (!level.isLoaded(cell) || !wanted.test(level.getBlockState(cell))) continue;
+                if (!Arrived.at(level, cell) || !wanted.test(level.getBlockState(cell))) continue;
                 if (exposed(level, cell)) showing.add(cell.immutable());
             }
             for (int rays = 0; rays < RAYS_PER_TICK && !showing.isEmpty(); rays++) {

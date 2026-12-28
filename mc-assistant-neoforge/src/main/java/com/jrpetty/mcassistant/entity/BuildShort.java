@@ -46,7 +46,7 @@ public final class BuildShort {
         boolean begun = false;
         for (BuildGoal.Placement p : plan) {
             if (p.part() != BuildGoal.Part.BLOCK || !CHOSEN.contains(p.style())) continue;
-            if (!level.isLoaded(p.pos())) return null;
+            if (!Arrived.at(level, p.pos())) return null;
             BlockState st = level.getBlockState(p.pos());
             if (toLay(st, p)) empty.add(p.style());
             else begun |= laid(st);
@@ -70,7 +70,7 @@ public final class BuildShort {
         if (project.equals("fortify")) plan = BuildGoal.onTheGround(level, plan, site.anchor());       // [wall79] where it is laid
         for (BuildGoal.Placement p : plan) {
             if (p.part() != BuildGoal.Part.BLOCK) continue;
-            if (!level.isLoaded(p.pos())) return null;
+            if (!Arrived.at(level, p.pos())) return null;
             BlockState st = level.getBlockState(p.pos());
             if (toLay(st, p)) left.merge(p.style(), 1, Integer::sum);
             else if (CHOSEN.contains(p.style())) begun |= laid(st);

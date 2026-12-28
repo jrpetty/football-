@@ -341,7 +341,7 @@ public final class AdminTools {
                 double a = i * Math.PI * 2 / (8 * r);
                 int x = c.getX() + (int) Math.round(Math.cos(a) * r), z = c.getZ() + (int) Math.round(Math.sin(a) * r);
                 BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-                if (!level.isLoaded(at) || !level.getBlockState(at).isAir() || !level.getBlockState(at.below()).isSolidRender(level, at.below())) continue;
+                if (!Arrived.at(level, at) || !level.getBlockState(at).isAir() || !level.getBlockState(at.below()).isSolidRender(level, at.below())) continue;
                 if (BuildGoal.isWildPlant(level.getBlockState(at))) continue;
                 level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3);
                 ZoneChests.mark(level, at);
@@ -393,7 +393,7 @@ public final class AdminTools {
         double reach = 3.0 + 1.2 * Math.sqrt(i % 400);
         int x = v.centre().getX() + (int) Math.round(Math.cos(angle) * reach);
         int z = v.centre().getZ() + (int) Math.round(Math.sin(angle) * reach);
-        if (!level.isLoaded(new BlockPos(x, 0, z))) { x = v.centre().getX(); z = v.centre().getZ(); }
+        if (!Arrived.at(level, new BlockPos(x, 0, z))) { x = v.centre().getX(); z = v.centre().getZ(); }
         BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
         VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, at, rng.nextFloat() * 360F, Integer.MAX_VALUE);
         if (f == null || !v.id().equals(f.ownerId())) return f;

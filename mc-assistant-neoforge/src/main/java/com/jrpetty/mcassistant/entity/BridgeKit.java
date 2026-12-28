@@ -314,7 +314,7 @@ public final class BridgeKit {
 
     private static boolean loadedAt(ServerLevel level, boolean alongX, int minor, int m) {
         int x = alongX ? m : minor, z = alongX ? minor : m;
-        return level.hasChunk(x >> 4, z >> 4);
+        return Arrived.here(level, x >> 4, z >> 4);
     }
 
     /** Is there water under any of the strip's columns at this step along it (its top kept, the highest)? */
@@ -613,7 +613,7 @@ public final class BridgeKit {
             Piece p = plan.pieces.get(i);
             int c = planksFor(plan.family, p);
             if (c == 0) continue;
-            if (level.isLoaded(p.pos())) {
+            if (Arrived.at(level, p.pos())) {
                 BlockState st = level.getBlockState(p.pos());
                 if (done(st, p) || theirs(st)) continue;
             }
@@ -671,7 +671,7 @@ public final class BridgeKit {
         while (plan.cursor < plan.pieces.size()) {
             Piece p = plan.pieces.get(plan.cursor);
             if (level.isOutsideBuildHeight(p.pos())) { plan.cursor++; continue; }   // [bridgefix] nothing laid (or paid for) out of the world
-            if (!level.isLoaded(p.pos())) level.getChunk(p.pos());
+            if (!Arrived.at(level, p.pos())) level.getChunk(p.pos());
             BlockState was = level.getBlockState(p.pos());
             if (done(was, p) || theirs(was)) {
                 plan.cursor++;
@@ -729,7 +729,7 @@ public final class BridgeKit {
     private static boolean begun(ServerLevel level, Plan plan) {
         if (plan.cursor > 0) return true;
         for (Piece p : plan.pieces) {
-            if (p.kind() != 'P' && p.kind() != 'D' || level.isOutsideBuildHeight(p.pos()) || !level.isLoaded(p.pos())) continue;
+            if (p.kind() != 'P' && p.kind() != 'D' || level.isOutsideBuildHeight(p.pos()) || !Arrived.at(level, p.pos())) continue;
             if (done(level.getBlockState(p.pos()), p)) return true;
         }
         return false;
@@ -789,7 +789,7 @@ public final class BridgeKit {
     /** [fix78] A piece that wants nothing more: there already, or somebody else's block in its place. */
     private static boolean standing(ServerLevel level, Piece p) {
         if (level.isOutsideBuildHeight(p.pos())) return true;
-        if (!level.isLoaded(p.pos())) return false;
+        if (!Arrived.at(level, p.pos())) return false;
         BlockState st = level.getBlockState(p.pos());
         return done(st, p) || theirs(st);
     }
@@ -1082,7 +1082,7 @@ public final class BridgeKit {
     /** [bridgefix] Is anything of this bridge that should stand not standing (a light it could not hang, a railing gone)? */
     static boolean wanting(ServerLevel level, Plan plan) {
         for (Piece p : plan.pieces) {
-            if ("PAHDSLREQ".indexOf(p.kind()) < 0 || level.isOutsideBuildHeight(p.pos()) || !level.isLoaded(p.pos())) continue;
+            if ("PAHDSLREQ".indexOf(p.kind()) < 0 || level.isOutsideBuildHeight(p.pos()) || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (!done(st, p) && !theirs(st)) return true;
         }
@@ -1118,7 +1118,7 @@ public final class BridgeKit {
         for (Plan p : BridgeBook.of(v.id(), "", true)) {
             if (!BridgeBook.done(v.id(), p.key)) continue;                // building: its builder lays it
             BlockPos mid = p.shape.at((p.shape.w0() + p.shape.w1()) / 2, 0, p.shape.deckY() + 1);
-            if (!level.isLoaded(mid) || !wanting(level, p)) continue;
+            if (!Arrived.at(level, mid) || !wanting(level, p)) continue;
             BlockPos head = stand(level, p.shape, v.centre());
             Plan live = PLANS.getOrDefault(v.id() + "|" + p.key, p);
             live.cursor = 0;
@@ -1200,7 +1200,7 @@ public final class BridgeKit {
             for (int n = 0; n < half && budget > 0; n++) {
                 int i = r.index(v.id(), n);
                 int[] p = r.line().get(i);
-                if (!level.hasChunk(p[0] >> 4, p[1] >> 4)) continue;
+                if (!Arrived.here(level, p[0] >> 4, p[1] >> 4)) continue;
                 Span s = spanAt(level, r.a(), road, r.line(), i, 2);
                 if (s == null) continue;
                 Plan plan = plan(level, v, r.a(), road, r.line(), s, grade >= 3, true);

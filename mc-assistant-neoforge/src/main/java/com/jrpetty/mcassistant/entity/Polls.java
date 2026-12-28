@@ -127,8 +127,8 @@ public final class Polls {
     public static BlockPos station(ServerLevel level, Villages.Village v, boolean place) {
         UUID id = v.id();
         BlockPos at = Regimes.parse(Ledger.note(id, "polls.box"));
-        if (at != null && level.isLoaded(at) && level.getBlockState(at).is(McAssistantMod.BALLOT_BOX.get())) return at;
-        if (at != null && !level.isLoaded(at)) return at;                     // unloaded: trust the books
+        if (at != null && Arrived.at(level, at) && level.getBlockState(at).is(McAssistantMod.BALLOT_BOX.get())) return at;
+        if (at != null && !Arrived.at(level, at)) return at;                     // unloaded: trust the books
         if (!place) return null;
         BlockPos spot = boxSpot(level, v);
         if (spot == null) return null;
@@ -184,7 +184,7 @@ public final class Polls {
      */
     @Nullable
     public static BlockPos outdoors(ServerLevel level, BlockPos col, int near) {
-        if (!level.isLoaded(col)) return null;
+        if (!Arrived.at(level, col)) return null;
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col.getX(), col.getZ());
         if (Math.abs(y - near) <= 6) {
             BlockPos p = new BlockPos(col.getX(), y, col.getZ());
@@ -212,7 +212,7 @@ public final class Polls {
     /** The way the queue runs out from the box: the box's own facing, else toward the board's front. */
     static Direction queueDirection(ServerLevel level, Villages.Village v) {
         BlockPos at = Regimes.parse(Ledger.note(v.id(), "polls.box"));
-        if (at != null && level.isLoaded(at)) {
+        if (at != null && Arrived.at(level, at)) {
             BlockState s = level.getBlockState(at);
             if (s.hasProperty(HorizontalDirectionalBlock.FACING)) return s.getValue(HorizontalDirectionalBlock.FACING);
         }
@@ -254,7 +254,7 @@ public final class Polls {
 
     /** Can a crowd gather here: a dozen or more open cells within four blocks, at about the same height? (Not a ledge on a hillside.) */
     static boolean roomForCrowd(ServerLevel level, BlockPos at) {
-        if (!level.isLoaded(at)) return true;
+        if (!Arrived.at(level, at)) return true;
         int n = 0;
         for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
             if (dx * dx + dz * dz > 16) continue;
@@ -267,7 +267,7 @@ public final class Polls {
     /** Open ground at a column: a sturdy floor, the block and the one above it free. Null if none within four up or down. */
     @Nullable
     public static BlockPos groundAt(ServerLevel level, BlockPos col) {
-        if (!level.isLoaded(col)) return null;
+        if (!Arrived.at(level, col)) return null;
         for (int dy = 4; dy >= -4; dy--) {
             BlockPos p = col.offset(0, dy, 0);
             BlockState here = level.getBlockState(p), up = level.getBlockState(p.above()), below = level.getBlockState(p.below());
@@ -414,7 +414,7 @@ public final class Polls {
             if (!which.test(cand)) { kept.add(s); continue; }
             for (int i = 1; i < q.length; i++) {
                 BlockPos p = Regimes.parse(q[i]);
-                if (p == null || !level.isLoaded(p)) continue;
+                if (p == null || !Arrived.at(level, p)) continue;
                 BlockState st = level.getBlockState(p);
                 if (st.getBlock() instanceof StandingSignBlock || st.getBlock() instanceof BannerBlock) {
                     level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, st), p.getX() + 0.5, p.getY() + 0.8, p.getZ() + 0.5, 18, 0.25, 0.4, 0.25, 0.05);
@@ -484,7 +484,7 @@ public final class Polls {
         Villages.Village v = Villages.get(c.village);
         if (v == null) return false;
         BlockPos box = station(level, v, true);
-        if (box == null || !level.isLoaded(box)) return false;
+        if (box == null || !Arrived.at(level, box)) return false;
         UUID me = f.getUUID(), id = v.id();
         long now = level.getGameTime();
         List<UUID> q = QUEUE.computeIfAbsent(id, k -> new CopyOnWriteArrayList<>());
@@ -599,7 +599,7 @@ public final class Polls {
 
     /** The floating notice over the box, made if it is not there, its words changed if they differ. */
     static void notice(ServerLevel level, Villages.Village v, BlockPos box, Component text) {
-        if (!level.isLoaded(box)) return;
+        if (!Arrived.at(level, box)) return;
         UUID id = v.id();
         sweep(level, v, box);
         Entity e = NOTICE.containsKey(id) ? level.getEntity(NOTICE.get(id)) : null;
@@ -635,7 +635,7 @@ public final class Polls {
         Entity e = n == null ? null : level.getEntity(n);
         if (e != null) e.discard();
         BlockPos box = Regimes.parse(Ledger.note(v.id(), "polls.box"));
-        if (box == null || !level.isLoaded(box)) return;
+        if (box == null || !Arrived.at(level, box)) return;
         for (Display.TextDisplay d : level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(box).inflate(4))) {
             if (d.getTags().contains(TAG)) d.discard();
         }

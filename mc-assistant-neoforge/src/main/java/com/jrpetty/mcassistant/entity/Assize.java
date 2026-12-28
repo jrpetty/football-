@@ -163,7 +163,7 @@ public final class Assize {
     static void sittings(ServerLevel level) {
         long now = level.getGameTime();
         for (Villages.Village v : Villages.every()) {
-            if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+            if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
             Sitting s = SITTINGS.get(v.id());
             if (s != null) {
                 com.jrpetty.mcassistant.Guard.run("the court sitting", () -> run(level, v, s, now));

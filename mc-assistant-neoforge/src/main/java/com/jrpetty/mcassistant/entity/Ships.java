@@ -549,7 +549,7 @@ public final class Ships {
         if (s.port == null) return;
         Villages.Village v = Villages.get(s.port);
         if (v == null) return;
-        if (Voyages.FORCE_BOOKS || TownLod.away(s.port) || !level.isLoaded(s.origin)) {
+        if (Voyages.FORCE_BOOKS || TownLod.away(s.port) || !Arrived.at(level, s.origin)) {
             Voyages.toBooks(level, s);                                           // her port asleep (nobody near): her calls go on in the books
             return;
         }
@@ -721,7 +721,7 @@ public final class Ships {
     // ================================================================== casting off
 
     static void castingOff(ServerLevel level, Ship s) {
-        if (!level.isLoaded(s.origin)) {
+        if (!Arrived.at(level, s.origin)) {
             Voyages.toBooks(level, s);
             return;
         }

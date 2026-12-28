@@ -41,12 +41,13 @@ public class DepositGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return isDeposit(assistant.peekJob()) && assistant.getTarget() == null;
+        return isDeposit(assistant.peekJob()) && assistant.getTarget() == null
+            && !assistant.heldByAnother();                    // [0.381.0] its pack waits: the quarry's man was walked off its cart to put things by
     }
 
     @Override
     public boolean canContinueToUse() {
-        return active && assistant.getTarget() == null && assistant.taskGen() == myGen;
+        return active && assistant.getTarget() == null && assistant.taskGen() == myGen && !assistant.heldByAnother();
     }
 
     /**

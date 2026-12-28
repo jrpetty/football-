@@ -538,7 +538,7 @@ public final class CastleWall {
             for (int u = 0; u < WallPlan.THICK; u++) {
                 int[] o = WallPlan.offset(side, line + u, a);
                 int x = c.getX() + o[0], z = c.getZ() + o[1];
-                if (!level.hasChunk(x >> 4, z >> 4)) return null;
+                if (!Arrived.here(level, x >> 4, z >> 4)) return null;
                 boolean stood = begun || stood(s, was, wasTowers, o[0], o[1]);
                 int y = ground(level, x, z, c.getY(), stood);
                 if (y == Integer.MIN_VALUE) {
@@ -701,7 +701,7 @@ public final class CastleWall {
         for (int k = 1; k <= CAUSEWAY_MOST; k++) {
             int[] o = WallPlan.offset(side, face + step * k, 0);
             int x = c.getX() + o[0], z = c.getZ() + o[1];
-            if (!level.hasChunk(x >> 4, z >> 4)) return Integer.MIN_VALUE;
+            if (!Arrived.here(level, x >> 4, z >> 4)) return Integer.MIN_VALUE;
             int y = ground(level, x, z, c.getY(), false);
             if (y != Integer.MIN_VALUE) return y;
         }
@@ -761,7 +761,7 @@ public final class CastleWall {
         java.util.function.BiFunction<Integer, Integer, Boolean> foreign = (a, o) -> seen.computeIfAbsent(((long) a << 32) ^ (o & 0xffffffffL), k -> {
             int[] q = WallPlan.offset(side, o, a);
             int x = c.getX() + q[0], z = c.getZ() + q[1];
-            return level.hasChunk(x >> 4, z >> 4) && foreignAt(level, v, x, z, ours);
+            return Arrived.here(level, x >> 4, z >> 4) && foreignAt(level, v, x, z, ours);
         });
         // The line's cells, and the towers' ground out past it.
         List<int[]> starts = new ArrayList<>();
@@ -770,7 +770,7 @@ public final class CastleWall {
             for (WallPlan.Tower t : towers) if (t.side() == side && Math.abs(a - t.centre()) <= WallPlan.TOWER / 2) towerHere = true;
             for (int o = line; o < line + (towerHere ? WallPlan.TOWER : WallPlan.THICK); o++) {
                 int[] q = WallPlan.offset(side, o, a);
-                if (!level.hasChunk((c.getX() + q[0]) >> 4, (c.getZ() + q[1]) >> 4)) return null;
+                if (!Arrived.here(level, (c.getX() + q[0]) >> 4, (c.getZ() + q[1]) >> 4)) return null;
                 if (foreign.apply(a, o)) starts.add(new int[]{ a, o });
             }
         }
@@ -1195,7 +1195,7 @@ public final class CastleWall {
     static void causeway(ServerLevel level, int x, int z, Direction dir, int floor, int length, List<Want> out) {
         for (int k = 1; k <= length; k++) {
             int px = x + dir.getStepX() * k, pz = z + dir.getStepZ() * k;
-            if (!level.hasChunk(px >> 4, pz >> 4)) return;
+            if (!Arrived.here(level, px >> 4, pz >> 4)) return;
             int bed = foot(level, px, pz, floor - 1);
             boolean fill = bed != Integer.MIN_VALUE && floor - bed <= CAUSEWAY_FILL;
             boolean pier = bed != Integer.MIN_VALUE && (fill || k % PIER_EVERY == 0);
@@ -1220,7 +1220,7 @@ public final class CastleWall {
             for (int a = -WallPlan.GATE; a <= WallPlan.GATE && !wet; a++) {
                 int[] o = WallPlan.offset(side, face + step * k, a);
                 int x = w.heart.getX() + o[0], z = w.heart.getZ() + o[1];
-                if (!level.hasChunk(x >> 4, z >> 4)) return -1;
+                if (!Arrived.here(level, x >> 4, z >> 4)) return -1;
                 wet = ground(level, x, z, w.heart.getY(), false) == Integer.MIN_VALUE && waterTop(level, x, z, w.heart.getY(), false) != Integer.MIN_VALUE;
             }
             if (!wet) return k - 1;
@@ -1263,13 +1263,13 @@ public final class CastleWall {
         long key = TownPlan.cellKey(dx, dz);
         int[] jog = w.jogCells.get(key);
         if (jog != null) {
-            if (level.hasChunk(x >> 4, z >> 4)) jogWants(level, w, jog, x, z, out);
+            if (Arrived.here(level, x >> 4, z >> 4)) jogWants(level, w, jog, x, z, out);
             return out;
         }
         if (w.cut.contains(key)) return out;                                   // gone round, or a build stands in here
         WallPlan.Cell c = WallPlan.cell(w.sides, w.towers, dx, dz);
         if (c == null) return out;
-        if (!level.hasChunk(x >> 4, z >> 4)) return out;                     // never a chunk loaded for the wall's sake
+        if (!Arrived.here(level, x >> 4, z >> 4)) return out;                     // never a chunk loaded for the wall's sake
         Direction outD = outward(c.side()), along = alongward(c.side()), in = outD.getOpposite();
         Fit f = w.fits[c.side()];
         int a = c.across(), layer = c.layer();
@@ -1667,7 +1667,7 @@ public final class CastleWall {
             if (Math.abs(d.getX() + 0.5 - x) > 9 || Math.abs(d.getZ() + 0.5 - z) > 9) continue;
             boolean opened = false;
             for (BlockPos p : o.doors()) {
-                if (!level.isLoaded(p)) continue;
+                if (!Arrived.at(level, p)) continue;
                 BlockState bs = level.getBlockState(p);
                 if (bs.getBlock() instanceof DoorBlock door && !bs.getValue(DoorBlock.OPEN)) {
                     door.setOpen(null, level, bs, p, true);
@@ -1702,7 +1702,7 @@ public final class CastleWall {
         for (Opening o : st.openings) {
             if (!o.gate() || o.doors().isEmpty()) continue;
             BlockPos d = o.doors().get(o.doors().size() / 2);
-            if (!(level.isLoaded(d) && level.getBlockState(d).getBlock() instanceof DoorBlock)) continue;    // once the gate is hung
+            if (!(Arrived.at(level, d) && level.getBlockState(d).getBlock() instanceof DoorBlock)) continue;    // once the gate is hung
             Direction outD = outward(o.side());
             BlockPos at = d.above(4).relative(outD);
             if (!level.getBlockState(at.relative(outD.getOpposite())).isFaceSturdy(level, at.relative(outD.getOpposite()), outD)) continue;
@@ -2232,7 +2232,7 @@ public final class CastleWall {
     static int shutGates(ServerLevel level, State st, boolean shut) {
         int moved = 0;
         for (BlockPos d : st.doors) {
-            if (!level.isLoaded(d)) continue;
+            if (!Arrived.at(level, d)) continue;
             BlockState s = level.getBlockState(d);
             if (!(s.getBlock() instanceof DoorBlock door) || s.getValue(DoorBlock.OPEN) == !shut) continue;
             door.setOpen(null, level, s, d, !shut);
@@ -2248,7 +2248,7 @@ public final class CastleWall {
         for (Opening o : st.openings) {
             if (o.portcullis().isEmpty()) continue;
             boolean hung = false;
-            for (BlockPos p : o.portcullis()) if (level.isLoaded(p) && level.getBlockState(p.above(2)).is(Blocks.IRON_BARS)) hung = true;
+            for (BlockPos p : o.portcullis()) if (Arrived.at(level, p) && level.getBlockState(p.above(2)).is(Blocks.IRON_BARS)) hung = true;
             if (!hung) continue;                                                // not hung yet
             for (BlockPos p : o.portcullis()) {
                 BlockState bs = level.getBlockState(p);
@@ -2273,7 +2273,7 @@ public final class CastleWall {
         for (Opening o : st.openings) {
             if (!o.gate() || o.doors().isEmpty()) continue;
             BlockPos d = o.doors().get(o.doors().size() / 2);
-            if (level.isLoaded(d) && level.getBlockState(d).getBlock() instanceof DoorBlock) out.add(o);
+            if (Arrived.at(level, d) && level.getBlockState(d).getBlock() instanceof DoorBlock) out.add(o);
         }
         return out;
     }
@@ -2358,7 +2358,7 @@ public final class CastleWall {
         for (int[] col : cols) {
             if (WallPlan.cell(now, st.wall.towers, col[0], col[1]) != null) continue;   // still the wall's
             int x = v.centre().getX() + col[0], z = v.centre().getZ() + col[1];
-            if (!level.hasChunk(x >> 4, z >> 4)) return 0;
+            if (!Arrived.here(level, x >> 4, z >> 4)) return 0;
             int g = ground(level, x, z, v.centre().getY(), true);
             if (g == Integer.MIN_VALUE) continue;
             for (int y = g + high + 6; y >= g - 1; y--) {
@@ -2412,7 +2412,7 @@ public final class CastleWall {
             BlockPos stand = new BlockPos(v.centre().getX() + mid[0], top + 3, v.centre().getZ() + mid[1]);
             int fx = v.centre().getX() + shaft[0], fz = v.centre().getZ() + shaft[1];
             int footY = foot(level, fx, fz, top - 1);
-            if (footY == Integer.MIN_VALUE || !level.isLoaded(stand)) continue;
+            if (footY == Integer.MIN_VALUE || !Arrived.at(level, stand)) continue;
             if (!level.getBlockState(stand.below()).isSolid() || !level.getBlockState(stand).isAir()) continue;
             out.add(new Watch.Post(stand, new BlockPos(fx, footY, fz), outward(t.side())));
         }
@@ -2443,7 +2443,7 @@ public final class CastleWall {
             for (int a = -WallPlan.GATE; a <= WallPlan.GATE; a++) {
                 int[] o = WallPlan.offset(side, line + WallPlan.THICK - 1, a);
                 BlockPos d = new BlockPos(c.getX() + o[0], floor, c.getZ() + o[1]);
-                if (level.hasChunk(d.getX() >> 4, d.getZ() >> 4) && level.getBlockState(d).getBlock() instanceof DoorBlock) doors.add(d);
+                if (Arrived.here(level, d.getX() >> 4, d.getZ() >> 4) && level.getBlockState(d).getBlock() instanceof DoorBlock) doors.add(d);
                 else hung = false;
             }
             int[] g = WallPlan.offset(side, line + WallPlan.THICK - 1, 0), in = WallPlan.offset(side, line - 2, 0);
@@ -2469,7 +2469,7 @@ public final class CastleWall {
         for (int a = lo; a <= hi; a += Math.max(2, step)) {
             int[] o = WallPlan.offset(side, line + 1, a);
             BlockPos p = new BlockPos(v.centre().getX() + o[0], w.top(side, a), v.centre().getZ() + o[1]);
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             if (!level.getBlockState(p.below()).isSolid() || !level.getBlockState(p).getCollisionShape(level, p).isEmpty()
                 || !level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) continue;
             out.add(p);
@@ -2488,7 +2488,7 @@ public final class CastleWall {
         for (int a = WallPlan.lo(s, side) + 4; a <= WallPlan.hi(s, side) - 4; a += Math.max(2, step)) {
             int[] o = WallPlan.offset(side, line - 2, a);
             int x = v.centre().getX() + o[0], z = v.centre().getZ() + o[1];
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             out.add(new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z));
         }
         return out;
@@ -2651,7 +2651,7 @@ public final class CastleWall {
         for (int dx = -far; dx <= far; dx += 8) {
             for (int dz = -far; dz <= far; dz += 8) {
                 int x = c.getX() + dx, z = c.getZ() + dz;
-                if (level.hasChunk(x >> 4, z >> 4)) high = Math.max(high, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z));
+                if (Arrived.here(level, x >> 4, z >> 4)) high = Math.max(high, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z));
             }
         }
         int y = Math.min(level.getMaxBuildHeight() - 4, Math.max(high + 24, c.getY() + far));

@@ -604,7 +604,7 @@ public final class Families {
     static void pets(ServerLevel level, Villages.Village v, long day, long t) {
         UUID id = v.id();
         for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
-            if (h.members.isEmpty() || !level.isLoaded(h.anchor)) continue;
+            if (h.members.isEmpty() || !Arrived.at(level, h.anchor)) continue;
             Pet p = pet(id, h.anchor.asLong());
             if (p != null) {
                 keep(level, v, h, p, day);
@@ -1247,7 +1247,7 @@ public final class Families {
     public static Table table(ServerLevel level, VillageFolkEntity f, UUID village, int tod, int to) {
         if (tod >= to - SUPPER_LATE || f.isHired() || f.stationTask() == AssistantEntity.StationTask.GUARD) return Table.NONE;
         Homes.Home h = household(village, f);
-        if (h == null || !level.isLoaded(h.anchor) || f.blockPosition().distSqr(h.anchor) > (double) SUPPER_REACH * SUPPER_REACH) return Table.NONE;
+        if (h == null || !Arrived.at(level, h.anchor) || f.blockPosition().distSqr(h.anchor) > (double) SUPPER_REACH * SUPPER_REACH) return Table.NONE;
         return atHome(village, h, f, hearth(level, village, h)) ? Table.HOME : Table.WAIT;
     }
 
@@ -1262,7 +1262,7 @@ public final class Families {
         if (t < SUPPER_FROM || t >= SUPPER_TO) return null;
         if (!free(f) || f.stationTask() == AssistantEntity.StationTask.GUARD) return null;
         Homes.Home h = household(village, f);
-        if (h == null || !level.isLoaded(h.anchor) || f.blockPosition().distSqr(h.anchor) > (double) SUPPER_REACH * SUPPER_REACH) return null;
+        if (h == null || !Arrived.at(level, h.anchor) || f.blockPosition().distSqr(h.anchor) > (double) SUPPER_REACH * SUPPER_REACH) return null;
         long now = level.getGameTime();
         Seat s = SUPPER.get(f.getUUID());
         if (s == null || s.day != day) {
@@ -1629,7 +1629,7 @@ public final class Families {
         if (t < 2000L || t >= 12500L || level.isRaining()) return;
         UUID id = v.id();
         for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
-            if (h.members.isEmpty() || Flats.isFlat(h) || h.tenure == Homes.Tenure.PLAYER || !level.isLoaded(h.anchor)) continue;
+            if (h.members.isEmpty() || Flats.isFlat(h) || h.tenure == Homes.Tenure.PLAYER || !Arrived.at(level, h.anchor)) continue;
             if (gardened(id, h.anchor.asLong())) continue;
             String k = key(id, h);
             if (GARDEN_LOOKED.getOrDefault(k, -1L) == day) continue;
@@ -1701,7 +1701,7 @@ public final class Families {
     /** A spot of open ground near here, at about the house's floor: earth under it, room over it, nobody's building on it. */
     @Nullable
     private static BlockPos plot(ServerLevel level, UUID village, Homes.Home h, int r, BlockPos near, boolean tree) {
-        if (!level.isLoaded(near)) return null;
+        if (!Arrived.at(level, near)) return null;
         for (int dy = 2; dy >= -3; dy--) {
             BlockPos p = near.above(dy);
             BlockState st = level.getBlockState(p);
@@ -2031,7 +2031,7 @@ public final class Families {
         UUID id = v.id();
         List<String> out = new ArrayList<>();
         for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
-            if (h.members.isEmpty() || !level.isLoaded(h.anchor)) continue;
+            if (h.members.isEmpty() || !Arrived.at(level, h.anchor)) continue;
             BlockPos a = h.anchor, chest = Homes.chestOf(level, id, h);
             Pet p = pet(id, a.asLong());
             Entity pe = p == null ? null : level.getEntity(p.id());
@@ -2058,7 +2058,7 @@ public final class Families {
             petsForTests(level, v);
         } else {
             for (Homes.Home h : List.copyOf(Homes.homes(id).values())) {
-                if (h.members.isEmpty() || Flats.isFlat(h) || h.tenure == Homes.Tenure.PLAYER || !level.isLoaded(h.anchor)) continue;
+                if (h.members.isEmpty() || Flats.isFlat(h) || h.tenure == Homes.Tenure.PLAYER || !Arrived.at(level, h.anchor)) continue;
                 if (gardened(id, h.anchor.asLong())) continue;
                 if (planGarden(level, v, h, level.getDayTime() / 24000L)) break;
             }

@@ -258,7 +258,7 @@ public final class Floods {
         for (int r = 0; r <= zone; r += 4) {
             for (int[] d : new int[][]{ { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r }, { r, r }, { -r, -r }, { r, -r }, { -r, r } }) {
                 BlockPos p = new BlockPos(c.getX() + d[0], w, c.getZ() + d[1]);
-                if (!level.isLoaded(p) || !openWater(level, p)) continue;
+                if (!Arrived.at(level, p) || !openWater(level, p)) continue;
                 var biome = level.getBiome(p);
                 if (biome.is(BiomeTags.IS_RIVER)) return "the river";
                 if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_BEACH)) return "the sea";
@@ -284,7 +284,7 @@ public final class Floods {
             int x = col[0], z = col[1];
             {
                 BlockPos p = new BlockPos(x, fl.w, z);
-                if (!level.isLoaded(p) || !openWater(level, p) || Land.inABuilding(v.id(), p)) continue;
+                if (!Arrived.at(level, p) || !openWater(level, p) || Land.inABuilding(v.id(), p)) continue;
                 long k = p.above().asLong();
                 if (seen.add(k)) todo.add(new long[]{ k, 0 });
             }
@@ -318,7 +318,7 @@ public final class Floods {
     /** May the flood fill this cell: empty, low enough, standing on something, the town's, and nothing of a player's by it? */
     private static boolean fills(ServerLevel level, Villages.Village v, BlockPos p, BlockPos c, int zone, Set<Long> in) {
         if (!inZone(v, p)) return false;
-        if (!level.isLoaded(p) || !level.getBlockState(p).isAir()) return false;
+        if (!Arrived.at(level, p) || !level.getBlockState(p).isAir()) return false;
         BlockPos below = p.below();
         BlockState b = level.getBlockState(below);
         boolean stands = in.contains(below.asLong()) || b.getFluidState().is(FluidTags.WATER) || b.isSolid();
@@ -368,7 +368,7 @@ public final class Floods {
             int n = 0;
             while (fl.drained < order.size() && n < STEP) {
                 BlockPos p = BlockPos.of(order.get(order.size() - 1 - fl.drained));
-                if (!level.isLoaded(p)) return;                      // its ground not here: it waits
+                if (!Arrived.at(level, p)) return;                      // its ground not here: it waits
                 take(level, p);
                 fl.drained++;
                 n++;
@@ -387,7 +387,7 @@ public final class Floods {
         while (!fl.pending.isEmpty() && n < STEP) {
             long k = fl.pending.remove(0);
             BlockPos p = BlockPos.of(k);
-            if (!level.isLoaded(p) || !level.getBlockState(p).isAir()) continue;
+            if (!Arrived.at(level, p) || !level.getBlockState(p).isAir()) continue;
             BlockState b = level.getBlockState(p.below());
             if (!(fl.cells.contains(p.below().asLong()) || b.getFluidState().is(FluidTags.WATER) || b.isSolid())) continue;
             put(level, p);
@@ -430,7 +430,7 @@ public final class Floods {
         for (long k : fl.cells) {
             if (i++ >= standing) break;
             m.set(k);
-            if (!level.isLoaded(m)) continue;
+            if (!Arrived.at(level, m)) continue;
             if (ticks.hasScheduledTick(m, Fluids.WATER) || ticks.hasScheduledTick(m, Fluids.FLOWING_WATER)) {
                 ticks.clearArea(new BoundingBox(m.immutable()));
             }
@@ -607,7 +607,7 @@ public final class Floods {
     static int levee(ServerLevel level, Villages.Village v, Disasters.Town t, int most) {
         if (t.levee.isEmpty()) return 0;
         BlockPos first = BlockPos.of(t.levee.get(0));
-        if (!level.isLoaded(first)) return 0;
+        if (!Arrived.at(level, first)) return 0;
         if (!TownJobs.atWork(level, v, "levee", first, "raising the levee along the bank")) return 0;
         int n = 0;
         while (!t.levee.isEmpty() && n < most) {
@@ -808,7 +808,7 @@ public final class Floods {
      * water, not on a fence or a wall, not up in the leaves).
      */
     static boolean refugeStill(ServerLevel level, Disasters.Flood fl, BlockPos s) {
-        if (!level.isLoaded(s) || fl.cells.contains(s.asLong()) || !level.getFluidState(s).isEmpty()) return false;
+        if (!Arrived.at(level, s) || fl.cells.contains(s.asLong()) || !level.getFluidState(s).isEmpty()) return false;
         if (!level.getBlockState(s).isAir() || !level.getBlockState(s.above()).isAir()) return false;
         BlockState under = level.getBlockState(s.below());
         if (!under.getFluidState().isEmpty() || under.is(BlockTags.LEAVES)) return false;

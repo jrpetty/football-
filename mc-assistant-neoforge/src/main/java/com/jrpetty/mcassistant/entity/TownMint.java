@@ -866,7 +866,7 @@ public final class TownMint {
                 long t = level.getDayTime() % 24000L;
                 if (t < MORNING_FROM) continue;
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     work(level, v, t);
                 }
             }
@@ -937,7 +937,7 @@ public final class TownMint {
         int coins = took * Market.COINS_PER_GOLD;
         String who = m == null ? "the minter" : m.displayNameCap();
         BlockPos press = CoinPress.at(id);
-        if (press != null && level.isLoaded(press)) {
+        if (press != null && Arrived.at(level, press)) {
             level.playSound(null, press, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8F, 1.2F);
             level.sendParticles(ParticleTypes.WAX_ON, press.getX() + 0.5, press.getY() + 1.0, press.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.0);
         }
@@ -1009,7 +1009,7 @@ public final class TownMint {
         Ledger.note(id, EconomyEra.FIRST, day + "|" + r + "|" + (r / Market.COINS_PER_GOLD) + "|" + paid + "|" + grown.size() + "|" + each);
         EconomyEra.advance(level, v, EconomyEra.Stage.COIN, route, day);
         BlockPos p = CoinPress.at(id);
-        if (p != null && level.isLoaded(p)) {
+        if (p != null && Arrived.at(level, p)) {
             level.playSound(null, p, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.0F, 1.0F);
             level.sendParticles(ParticleTypes.WAX_ON, p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5, 16, 0.4, 0.4, 0.4, 0.0);
         }

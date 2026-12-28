@@ -105,7 +105,7 @@ public final class DiningStage {
     /** The town's restaurant, or one built here to its drawing (for the camera: a building of the town from then on). */
     private static DiningPlaces.Place restaurant(ServerLevel level, Villages.Village v, BlockPos at, List<String> out) {
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (b.structure().equals(DiningPlaces.RESTAURANT) && level.isLoaded(b.anchor())) {
+            if (b.structure().equals(DiningPlaces.RESTAURANT) && Arrived.at(level, b.anchor())) {
                 out.add("RESTAURANT " + b.anchor().getX() + " " + b.anchor().getY() + " " + b.anchor().getZ());
                 return DiningPlaces.place(level, v.id(), b);
             }

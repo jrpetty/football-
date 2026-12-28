@@ -237,7 +237,7 @@ public final class Playbill {
         if (b == null || now - LOOKED.getOrDefault(id, -1000L) < 200) return;           // every ten seconds
         LOOKED.put(id, now);
         BlockPos at = spot(b);
-        if (!level.isLoaded(at)) return;
+        if (!Arrived.at(level, at)) return;
         boolean up = level.getBlockState(at).getBlock() instanceof StandingSignBlock;
         if (!up) {
             if (!Petitions.clear(level, at) || !level.getBlockState(at.below()).isSolid()) return;

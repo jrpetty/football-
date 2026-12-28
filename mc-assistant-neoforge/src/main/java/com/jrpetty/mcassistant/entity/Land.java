@@ -154,7 +154,7 @@ public final class Land {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
                     if (Math.floorMod(v.id().hashCode(), 5) != phase) continue;
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     long t0 = System.nanoTime();
                     // [city26] Not a terraced town's ground (the founding made it to its terraces: levelling it to the square's
                     // height took the terraces' edges and steps down a block at a time), nor while a founding works it.

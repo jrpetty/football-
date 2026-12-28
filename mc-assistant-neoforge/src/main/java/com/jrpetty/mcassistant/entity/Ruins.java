@@ -409,7 +409,7 @@ public final class Ruins {
         if (!live) return;
         long day = level.getDayTime() / 24000L;
         for (Ruin r : all()) {
-            if (!r.dim().equals(level.dimension()) || !level.isLoaded(r.centre())) continue;
+            if (!r.dim().equals(level.dimension()) || !Arrived.at(level, r.centre())) continue;
             int owed = (int) Math.min(Integer.MAX_VALUE, (day - r.day()) * PER_DAY) - r.decayed();
             if (owed <= 0) continue;
             List<BuildGoal.Placement> plan = plan(r);
@@ -449,7 +449,7 @@ public final class Ruins {
     /** One block of a drawing gone to ruin, if it is as the town built it. Returns 1 if anything changed. */
     static int decayOne(ServerLevel level, BuildGoal.Placement p, Random rng) {
         BlockPos at = p.pos();
-        if (!level.isLoaded(at)) return 0;
+        if (!Arrived.at(level, at)) return 0;
         BlockState st = level.getBlockState(at);
         if (st.isAir() || st.hasBlockEntity() || !Restore.serves(st, p)) return 0;      // only what the town built, as it built it
         BlockState to = null;
@@ -518,11 +518,11 @@ public final class Ruins {
         for (Ruin r : all()) {
             if (!r.dim().equals(level.dimension())) continue;
             CompoundTag t = AfterWarBooks.ruins().getCompound(r.id().toString());
-            if (t.getLong("spoiled") >= day || !level.isLoaded(r.centre())) continue;
+            if (t.getLong("spoiled") >= day || !Arrived.at(level, r.centre())) continue;
             int days = (int) Math.max(1, day - Math.max(r.day(), t.getLong("spoiled")));
             t.putLong("spoiled", day);
             for (BlockPos c : r.chests()) {
-                if (!level.isLoaded(c) || !(level.getBlockEntity(c) instanceof Container box)) continue;
+                if (!Arrived.at(level, c) || !(level.getBlockEntity(c) instanceof Container box)) continue;
                 for (int i = 0; i < box.getContainerSize(); i++) {
                     ItemStack s = box.getItem(i);
                     if (s.isEmpty() || s.get(net.minecraft.core.component.DataComponents.FOOD) == null || s.is(Items.ROTTEN_FLESH)) continue;

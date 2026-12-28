@@ -106,7 +106,7 @@ public final class Culture {
         com.jrpetty.mcassistant.Guard.run("the town's culture", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     Music.beat(level, v);                                  // the band and the choir, a beat at a time
                     if (tick % 20 == 1) tick(level, v);
                 }
@@ -335,7 +335,7 @@ public final class Culture {
         for (int dx : columns) {
             for (int dz = -depth - 2; dz <= 0; dz++) {
                 BlockPos w = at(b, dx, h, dz);
-                if (!level.isLoaded(w)) break;
+                if (!Arrived.at(level, w)) break;
                 BlockState ws = level.getBlockState(w);
                 if (ws.isAir() || ws.canBeReplaced() || ws.getBlock() instanceof WallBannerBlock || ws.getBlock() instanceof WallSignBlock) continue;
                 if (!ws.isFaceSturdy(level, w, face) || ws.getBlock() instanceof DoorBlock) break;

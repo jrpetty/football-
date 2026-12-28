@@ -130,7 +130,7 @@ public final class OutdoorShifts {
             for (int dx = -WOODS_REACH; dx <= WOODS_REACH; dx++) {
                 for (int dz = -WOODS_REACH; dz <= WOODS_REACH; dz++) {
                     int x = c.getX() + dx, z = c.getZ() + dz;
-                    if (!level.isLoaded(new BlockPos(x, c.getY(), z))) continue;
+                    if (!Arrived.at(level, new BlockPos(x, c.getY(), z))) continue;
                     BlockPos base = trunkBase(level, x, z);
                     if (base == null || claimed(base)) continue;
                     if (near == null) return base;
@@ -186,7 +186,7 @@ public final class OutdoorShifts {
     @Nullable
     static Sheep sheep(ServerLevel level, Villages.Village v, @Nullable BlockPos near) {
         Drover.Pen pen = Drover.pen(v.id());
-        if (pen == null || !level.isLoaded(pen.centre())) return null;
+        if (pen == null || !Arrived.at(level, pen.centre())) return null;
         Sheep best = null;
         for (Sheep sh : level.getEntitiesOfClass(Sheep.class, new AABB(pen.centre()).inflate(PEN_REACH, 6, PEN_REACH),
                 x -> x.isAlive() && !x.isBaby() && x.readyForShearing() && x.getTags().contains(Drover.HERD))) {

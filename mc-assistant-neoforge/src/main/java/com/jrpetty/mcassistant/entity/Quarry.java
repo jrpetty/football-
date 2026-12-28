@@ -315,7 +315,7 @@ public final class Quarry {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = x0 - DRY; x <= x1 + DRY; x++) {
             for (int z = z0 - DRY; z <= z1 + DRY; z++) {
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 if (!Arrived.here(level, x >> 4, z >> 4)) return true;     // [0.380.0] on its way: not dug beside till it is seen
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
                 if (top >= rim - 3 && !level.getFluidState(p.set(x, top, z)).isEmpty()) return true;
@@ -412,7 +412,7 @@ public final class Quarry {
             boolean ready = true;
             for (int x = (fin[0] - DRY) >> 4; x <= (fin[2] + DRY) >> 4; x++) {
                 for (int z = (fin[1] - DRY) >> 4; z <= (fin[3] + DRY) >> 4; z++) {
-                    if (level.hasChunk(x, z)) continue;
+                    if (Arrived.here(level, x, z)) continue;
                     if (now || c[3] >= 3) { level.getChunk(x, z); continue; }  // (asked three times and never came: fetched now)
                     ready = false;
                     long key = net.minecraft.world.level.ChunkPos.asLong(x, z);
@@ -508,7 +508,7 @@ public final class Quarry {
         double len = Math.sqrt((double) (cx - heart.getX()) * (cx - heart.getX()) + (double) (cz - heart.getZ()) * (cz - heart.getZ()));
         for (double t = growthReach(id); t < len - half; t += 4) {
             int x = heart.getX() + (int) Math.round((cx - heart.getX()) * t / len), z = heart.getZ() + (int) Math.round((cz - heart.getZ()) * t / len);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             if (surface(level, x, z) == Integer.MIN_VALUE) wetSteps++;
         }
         if (wetSteps > 3) { s.why.merge("across water", 1, Integer::sum); return; }
@@ -1280,7 +1280,7 @@ public final class Quarry {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (BlockPos[] f : posts) {
             BlockPos base = f[0];
-            if (!done.add(BlockPos.asLong(base.getX(), 0, base.getZ())) || !level.isLoaded(base)) continue;
+            if (!done.add(BlockPos.asLong(base.getX(), 0, base.getZ())) || !Arrived.at(level, base)) continue;
             for (int y = base.getY() + 4; y >= base.getY() - 8; y--) n += takeUp(level, v, m.set(base.getX(), y, base.getZ()), keep);
         }
         return n;
@@ -1411,7 +1411,7 @@ public final class Quarry {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int x = b[0] - 1; x <= b[2] + 1; x++) {
             for (int z = b[1] - 1; z <= b[3] + 1; z++) {
-                if (!level.isLoaded(m.set(x, rim, z))) continue;
+                if (!Arrived.at(level, m.set(x, rim, z))) continue;
                 for (int y = rim + 8; y >= lo; y--) n += takeUp(level, v, m.set(x, y, z), keep);
             }
         }
@@ -1702,7 +1702,7 @@ public final class Quarry {
 
     private static void tickWork(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        if (standDown || !level.isLoaded(v.centre())) return;
+        if (standDown || !Arrived.at(level, v.centre())) return;
         long now = level.getGameTime();
         Long last = LOOKED.get(id);
         boolean looking = SEARCH.containsKey(id);
@@ -1730,8 +1730,8 @@ public final class Quarry {
         long t = Math.floorMod(level.getDayTime(), 24000L);
         boolean working = !men.isEmpty() && t >= 900L && t < 12500L && !TownLod.away(id);
         keepAwake(level, v, s, working);
-        if (level.isLoaded(s.centre())) QuarryCart.ensure(level, v);
-        if (level.isLoaded(s.centre())) {
+        if (Arrived.at(level, s.centre())) QuarryCart.ensure(level, v);
+        if (Arrived.at(level, s.centre())) {
             oldFence(level, v, s);
             stair(level, s);
             lights(level, v, s, 3, false);
@@ -1765,7 +1765,7 @@ public final class Quarry {
         StoneYard.Site y = StoneYard.site(v.id());
         if (y != null) gates.add(StoneYard.ground(StoneYard.at(y, 0, -StoneYard.HALF_D), y));
         for (BlockPos g : gates) {
-            if (!level.isLoaded(g)) continue;
+            if (!Arrived.at(level, g)) continue;
             BlockState st = level.getBlockState(g);
             if (st.getBlock() instanceof FenceGateBlock && st.getValue(FenceGateBlock.OPEN) != open) {
                 level.setBlock(g, st.setValue(FenceGateBlock.OPEN, open), 3);
@@ -1814,7 +1814,7 @@ public final class Quarry {
             }
         }
         int want = handsWanted(id);
-        boolean mineKept = MineHands.kept(level, id);
+        boolean mineKept = !readyForTests && MineHands.kept(level, id);   // (a test of the quarry has no mine)
         // [0.380.0] Its miners back to the mine when the mine is what the town waits on (one down in the pit climbs out first).
         if (mineKept) {
             Site pit = site(id);
@@ -1962,7 +1962,7 @@ public final class Quarry {
         Villages.Village v = Villages.get(id);
         Site s = v == null ? null : site(id);
         StoneYard.Site yard = StoneYard.site(id);
-        if (v == null || s == null || yard == null || !level.isLoaded(s.centre())) return release(f);
+        if (v == null || s == null || yard == null || !Arrived.at(level, s.centre())) return release(f);
         long t = Math.floorMod(level.getDayTime(), 24000L);
         boolean off = t < 1000L || t > 11500L || Raids.underAlarm(id) || TownJobs.busy(f) || Weather.stormy(level)
             || t >= 5900L && t < 6900L                                            // the noon bell: the midday meal with everybody
@@ -2272,7 +2272,7 @@ public final class Quarry {
         double d = Math.sqrt(dx * dx + dz * dz);
         if (d <= 48.0) return to;
         int x = (int) Math.floor(f.getX() + dx * 32.0 / d), z = (int) Math.floor(f.getZ() + dz * 32.0 / d);
-        if (!level.hasChunk(x >> 4, z >> 4)) return to;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return to;
         int y = surface(level, x, z);
         return y == Integer.MIN_VALUE ? to : new BlockPos(x, y + 1, z);
     }

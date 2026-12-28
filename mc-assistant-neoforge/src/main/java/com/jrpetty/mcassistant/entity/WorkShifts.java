@@ -139,7 +139,7 @@ public final class WorkShifts {
             for (int i = plan.size() - 1; i >= 0; i--) {
                 MineWorks.Lvl l = plan.get(i);
                 BlockPos mid = MineWorks.roomMiddle(w, l);
-                if (!level.isLoaded(mid) || !level.getBlockState(mid).isAir()) continue;
+                if (!Arrived.at(level, mid) || !level.getBlockState(mid).isAir()) continue;
                 return new Face(mid, MineWorks.mouth(w), "the " + l.name() + " level", i + 1, MineLift.has(v.id()) ? "the cage" : "the stair");
             }
         }
@@ -232,7 +232,7 @@ public final class WorkShifts {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     for (int dy = 0; dy <= 1 && out.size() < FACE_CELLS; dy++) {
                         BlockPos c = at.offset(dx, dy, dz);
-                        if (!level.isLoaded(c)) continue;
+                        if (!Arrived.at(level, c)) continue;
                         BlockState st = level.getBlockState(c);
                         if (!cuttable(st) || !touchesAir(level, c)) continue;
                         if (!test && !MineWorks.mayCut(level, village, c, st) && !st.is(BlockTags.BASE_STONE_OVERWORLD)) continue;

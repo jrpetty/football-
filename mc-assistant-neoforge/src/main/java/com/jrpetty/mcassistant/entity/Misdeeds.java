@@ -228,7 +228,7 @@ final class Misdeeds {
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(from.offset(-14, -3, -14), from.offset(14, 4, 14))) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockEntity be = level.getBlockEntity(p);
             if (!(be instanceof Container c) || be instanceof net.minecraft.world.level.block.entity.HopperBlockEntity) continue;
             boolean any = false;
@@ -335,7 +335,7 @@ final class Misdeeds {
 
     /** Into the chest planned for it; else any box of the house with room; else a barrel set down by the house. */
     static boolean stash(ServerLevel level, VillageFolkEntity f, BlockPos chest, ItemStack s) {
-        if (!level.isLoaded(chest)) return false;
+        if (!Arrived.at(level, chest)) return false;
         if (level.getBlockEntity(chest) instanceof Container c && put(c, s)) return true;
         BlockPos home = f.getHome() != null ? f.getHome() : chest;
         // The house search looks within seven blocks of home, three down and four up: somewhere it will look.

@@ -228,7 +228,7 @@ public final class VillagerTakeover {
 
     /** Mark a bed a villager was saved asleep in as free again. */
     private static void freeBed(ServerLevel level, @javax.annotation.Nullable BlockPos bed) {
-        if (bed == null || !level.isLoaded(bed)) return;
+        if (bed == null || !com.jrpetty.mcassistant.entity.Arrived.at(level, bed)) return;
         BlockState st = level.getBlockState(bed);
         if (st.getBlock() instanceof net.minecraft.world.level.block.BedBlock
             && st.hasProperty(net.minecraft.world.level.block.BedBlock.OCCUPIED)
@@ -321,7 +321,7 @@ public final class VillagerTakeover {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
                     int cx = cx0 + dx, cz = cz0 + dz;
-                    if (!level.hasChunk(cx, cz)) continue;
+                    if (!com.jrpetty.mcassistant.entity.Arrived.here(level, cx, cz)) continue;
                     if (!read.add(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) continue;
                     net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunk(cx, cz);
                     for (BlockEntity be : new java.util.ArrayList<>(chunk.getBlockEntities().values())) {

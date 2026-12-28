@@ -186,7 +186,7 @@ public final class CoreSites extends SavedData {
     }
 
     static boolean fits(ServerLevel level, BlockPos p) {
-        if (!level.isLoaded(p) || !level.isLoaded(p.below())) return false;
+        if (!Arrived.at(level, p) || !Arrived.at(level, p.below())) return false;
         BlockState s = level.getBlockState(p), up = level.getBlockState(p.above()), below = level.getBlockState(p.below());
         if (!s.isAir() || !up.isAir() || !below.isFaceSturdy(level, p.below(), Direction.UP)) return false;
         if (below.is(Blocks.DIRT_PATH) || below.is(Blocks.FARMLAND) || below.is(Blocks.GRAVEL) || !level.getFluidState(p).isEmpty()) return false;
@@ -234,15 +234,15 @@ public final class CoreSites extends SavedData {
         if (v == null) return;
         long day = Businesses.today(level);
         for (Biz z : businesses(v.id())) {
-            if (z.anchor() == null || !z.anchor().closerThan(near.blockPosition(), 96) || !level.isLoaded(z.anchor())) continue;
+            if (z.anchor() == null || !z.anchor().closerThan(near.blockPosition(), 96) || !Arrived.at(level, z.anchor())) continue;
             Site s = site(v.id(), z.key());
             if (s != null && s.held) continue;
-            if (s != null && level.isLoaded(s.at())) {
+            if (s != null && Arrived.at(level, s.at())) {
                 if (level.getBlockState(s.at()).is(CoreItems.CORE.get())) { refresh(level, s); continue; }
                 if (s.brokenDay >= day) continue;                           // broken today: set again tomorrow
                 if (fits(level, s.at())) { put(level, z, s.at()); continue; }
             }
-            if (s != null && !level.isLoaded(s.at())) continue;
+            if (s != null && !Arrived.at(level, s.at())) continue;
             BlockPos spot = spotNear(level, z.anchor());
             if (spot != null) {
                 put(level, z, spot);
@@ -254,7 +254,7 @@ public final class CoreSites extends SavedData {
         }
         // Shut businesses: closed on the sign, then taken away.
         for (Site s : new ArrayList<>(of().sites.values())) {
-            if (!s.village.equals(v.id()) || !level.isLoaded(s.at()) || !s.at().closerThan(near.blockPosition(), 96)) continue;
+            if (!s.village.equals(v.id()) || !Arrived.at(level, s.at()) || !s.at().closerThan(near.blockPosition(), 96)) continue;
             if (biz(s.village, s.key) != null && (s.key.startsWith("firm:") ? Businesses.of(s.village, s.key.substring(5)).open : true)) continue;
             if (s.shutDay < 0) { s.shutDay = day; changed(); }
             if (level.getBlockEntity(s.at()) instanceof BusinessCoreBlockEntity be) be.show(be.name(), "Closed for good", "", false);
@@ -335,7 +335,7 @@ public final class CoreSites extends SavedData {
             return;
         }
         Site old = site(best.village(), best.key());
-        if (old != null && !old.held && !old.at().equals(pos) && level.isLoaded(old.at()) && level.getBlockState(old.at()).is(CoreItems.CORE.get())) {
+        if (old != null && !old.held && !old.at().equals(pos) && Arrived.at(level, old.at()) && level.getBlockState(old.at()).is(CoreItems.CORE.get())) {
             level.removeBlock(old.at(), false);                             // the move: the old one taken up
         }
         put(level, best, pos);

@@ -80,13 +80,13 @@ public final class Floors {
     /** As {@link #inside(Level, UUID, Ledger.Building)}, for a given drawing (the tests' buildings, not in any register). */
     public static List<Fix> inside(Level level, String drawing, Ledger.Building b) {
         BlockPos a = b.anchor();
-        if (!level.isLoaded(a)) return List.of();
+        if (!Arrived.at(level, a)) return List.of();
         List<BuildGoal.Placement> plan = plan(drawing, b);
         java.util.Set<BlockPos> planned = new java.util.HashSet<>();
         for (BuildGoal.Placement p : plan) planned.add(p.pos());
         List<Fix> out = new ArrayList<>();
         for (BuildGoal.Placement p : plan) {
-            if (!level.isLoaded(p.pos())) continue;
+            if (!Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (BuildGoal.earthUnderfoot(p, st)) out.add(new Fix(p.pos(), true, p.style(), drawing));
             // A plant standing on a floor cell, where the drawing leaves the room open.

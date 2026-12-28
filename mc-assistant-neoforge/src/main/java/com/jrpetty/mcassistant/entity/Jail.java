@@ -135,7 +135,7 @@ public final class Jail {
             if (!b.structure().equals(structure) || Ledger.raising(village, b.anchor())) continue;
             if (level == null) return b;
             BlockPos at = at(b, probe);
-            if (level.isLoaded(at) && is.test(level.getBlockState(at))) return b;   // out of reach, it can't be walked to anyway
+            if (Arrived.at(level, at) && is.test(level.getBlockState(at))) return b;   // out of reach, it can't be walked to anyway
         }
         return null;
     }
@@ -172,7 +172,7 @@ public final class Jail {
 
     /** The bars, the iron doors, the buckets, the key on its hook (the watch sees to them once the house stands). */
     static void fit(ServerLevel level, Villages.Village v, Ledger.Building b) {
-        if (!level.isLoaded(b.anchor())) return;
+        if (!Arrived.at(level, b.anchor())) return;
         Direction right = b.facing().getClockWise();
         for (int[][] c : CELLS) {
             for (int k = 3; k <= 4; k++) {
@@ -225,7 +225,7 @@ public final class Jail {
         Spot mine = spotOf(player);
         if (mine != null) return mine;
         Ledger.Building jh = of(v.id());
-        if (jh != null && level.isLoaded(jh.anchor())) {
+        if (jh != null && Arrived.at(level, jh.anchor())) {
             fit(level, v, jh);
             for (Spot s : cells(jh)) if (!cellTaken(v.id(), Kind.JAILHOUSE, s.index)) return s;
         }

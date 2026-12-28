@@ -664,7 +664,7 @@ public final class MarketPlace {
         for (int k = 0; k < ps.size(); k++) {
             if (done.contains(k)) continue;
             Piece p = ps.get(k);
-            if (!level.isLoaded(p.blocks().keySet().iterator().next())) return;
+            if (!Arrived.at(level, p.blocks().keySet().iterator().next())) return;
             if (!clear(level, p)) {                                 // something set down in its way since: it waits
                 String in = blocker(level, p);
                 if (in != null) WHY_NOT.merge(("in the way of " + p.name() + ": " + in).substring(0, Math.min(90, ("in the way of " + p.name() + ": " + in).length())), 1, Integer::sum);
@@ -891,7 +891,7 @@ public final class MarketPlace {
         List<Item> goods = TownLife.storeGoods(level, v.id());
         int g = 0;
         for (Piece p : ps) {
-            if (!level.isLoaded(p.blocks().keySet().iterator().next())) continue;
+            if (!Arrived.at(level, p.blocks().keySet().iterator().next())) continue;
             // Kept whole: a missing block of a standing piece put back, out of the stores, one piece a visit.
             LinkedHashMap<BlockPos, BlockState> missing = new LinkedHashMap<>();
             for (Map.Entry<BlockPos, BlockState> e : p.blocks().entrySet()) {
@@ -925,7 +925,7 @@ public final class MarketPlace {
             List<BlockPos> cells = new ArrayList<>(ps.get(k).blocks().keySet());
             java.util.Collections.reverse(cells);                    // top down
             for (BlockPos at : cells) {
-                if (!level.isLoaded(at)) continue;
+                if (!Arrived.at(level, at)) continue;
                 BlockState now = level.getBlockState(at), was = ps.get(k).blocks().get(at);
                 for (ItemFrame fr : level.getEntitiesOfClass(ItemFrame.class, new AABB(at))) if (fr.getTags().contains("mca_stall")) fr.discard();
                 if (!laid(now, was)) continue;                          // [lifefix] in whatever wood it went up in
@@ -989,7 +989,7 @@ public final class MarketPlace {
         UUID id = v.id();
         if ("1".equals(Ledger.note(id, OLD))) return;
         BlockPos heart = v.centre();
-        if (!level.isLoaded(heart.offset(9, 0, 9)) || !level.isLoaded(heart.offset(-9, 0, -9))) return;
+        if (!Arrived.at(level, heart.offset(9, 0, 9)) || !Arrived.at(level, heart.offset(-9, 0, -9))) return;
         int back = 0;
         for (int[] c : new int[][]{ { 8, 8 }, { -8, 8 }, { 8, -8 }, { -8, -8 } }) {
             for (int dx = -2; dx <= 2; dx++) {

@@ -127,7 +127,7 @@ public final class MarchTrain {
             double s = Math.max(0, c.along[i] - t.tail - 4 - k * CART_GAP);
             double[] p = along(c.ways.get(i), s), h = Campaigns.heading(c.ways.get(i), s);
             BlockPos at = BlockPos.containing(p[0], 0, p[1]);
-            if (!level.isLoaded(at)) continue;
+            if (!Arrived.at(level, at)) continue;
             TradeWagon w = WagonRegistry.TRADE_WAGON.get().create(level);
             if (w == null) continue;
             w.prop = true;
@@ -233,7 +233,7 @@ public final class MarchTrain {
 
     static double ground(ServerLevel level, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        return level.hasChunk(bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : level.getSeaLevel();
+        return Arrived.here(level, bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : level.getSeaLevel();
     }
 
     /** Tests: the army's wagons and scouts. */

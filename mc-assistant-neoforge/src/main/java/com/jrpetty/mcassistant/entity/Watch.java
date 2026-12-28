@@ -211,7 +211,7 @@ public final class Watch {
     @Nullable
     private static Post postAt(ServerLevel level, BlockPos a, Direction side, int along) {
         BlockPos c = cell(a, side, along);
-        if (!level.isLoaded(c)) return null;
+        if (!Arrived.at(level, c)) return null;
         BlockPos top = wallTop(level, c.getX(), c.getZ(), a.getY());
         if (top == null) return null;
         BlockPos stand = top.above();
@@ -286,7 +286,7 @@ public final class Watch {
             sb.append(' ').append(side.getName()).append('=');
             String why = null;
             for (int along = -2; along <= 2 && why == null; along++) {
-                if (!level.isLoaded(cell(a, side, along))) why = "unloaded";
+                if (!Arrived.at(level, cell(a, side, along))) why = "unloaded";
             }
             if (why == null) {
                 boolean hung = false;
@@ -326,7 +326,7 @@ public final class Watch {
         for (Direction side : SIDES) {
             for (int along : POSTS) {
                 BlockPos c = cell(a, side, along);
-                if (!level.isLoaded(c)) continue;
+                if (!Arrived.at(level, c)) continue;
                 BlockPos top = wallTop(level, c.getX(), c.getZ(), a.getY());
                 if (top == null) { noTop++; continue; }
                 if (!level.getBlockState(top.above()).isAir() || !level.getBlockState(top.above(2)).isAir()) { blocked++; continue; }
@@ -359,12 +359,12 @@ public final class Watch {
         for (Direction side : SIDES) {
             for (int along = -1; along <= 1; along++) {
                 BlockPos c = cell(heart, side, along);
-                BlockPos d = level.isLoaded(c) ? doorIn(level, c, aroundY) : null;
+                BlockPos d = Arrived.at(level, c) ? doorIn(level, c, aroundY) : null;
                 if (d == null) continue;
                 out.put(net.minecraft.world.level.ChunkPos.asLong(c.getX(), c.getZ()), d.getY());
                 if (along == 0) continue;
                 BlockPos post = cell(heart, side, along * 2);
-                if (level.isLoaded(post) && masonry(level.getBlockState(post.atY(d.getY())))) {
+                if (Arrived.at(level, post) && masonry(level.getBlockState(post.atY(d.getY())))) {
                     out.put(net.minecraft.world.level.ChunkPos.asLong(post.getX(), post.getZ()), d.getY());
                 }
             }
@@ -374,7 +374,7 @@ public final class Watch {
 
     @Nullable
     private static Gate gate(ServerLevel level, Villages.Village v, BlockPos a, Direction side, boolean free) {
-        for (int along = -2; along <= 2; along++) if (!level.isLoaded(cell(a, side, along))) return null;
+        for (int along = -2; along <= 2; along++) if (!Arrived.at(level, cell(a, side, along))) return null;
         // Hung already: its doors are what is in the gap.
         List<BlockPos> doors = new ArrayList<>();
         for (int along = -1; along <= 1; along++) {
@@ -504,7 +504,7 @@ public final class Watch {
         // second bell is hung for it.
         if (!free && BellFrame.of(v.id()) != null) return TownBell.bellAt(level, v);
         BlockPos at = v.centre().offset(BELL_AT[0], 0, BELL_AT[1]);
-        if (!level.isLoaded(at)) return null;
+        if (!Arrived.at(level, at)) return null;
         for (int y = v.centre().getY() - 6; y <= v.centre().getY() + 7; y++) {
             BlockPos p = new BlockPos(at.getX(), y, at.getZ());
             if (level.getBlockState(p).is(Blocks.BELL)) return p;
@@ -562,7 +562,7 @@ public final class Watch {
         BlockPos known = CHAPEL_BELL.get(village);
         if (known != null && level.getBlockState(known).is(Blocks.BELL)) return known;
         BlockPos chapel = Villages.builtAt(village, "chapel");
-        if (chapel == null || !level.isLoaded(chapel)) return null;
+        if (chapel == null || !Arrived.at(level, chapel)) return null;
         for (BlockPos p : BlockPos.betweenClosed(chapel.offset(-11, 6, -11), chapel.offset(11, 12, 11))) {
             if (level.getBlockState(p).is(Blocks.BELL)) {
                 CHAPEL_BELL.put(village, p.immutable());

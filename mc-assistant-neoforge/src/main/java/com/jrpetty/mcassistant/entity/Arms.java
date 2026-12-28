@@ -373,7 +373,7 @@ public final class Arms {
             for (Direction side : new Direction[]{ Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST }) {
                 Direction along = side.getClockWise();
                 BlockPos corner = a.relative(side, Watch.R).relative(along, Watch.R);
-                if (!level.isLoaded(corner)) continue;
+                if (!Arrived.at(level, corner)) continue;
                 BlockPos top = Watch.wallTop(level, corner.getX(), corner.getZ(), a.getY());
                 if (top == null) continue;
                 String quarter = (side.getAxis() == Direction.Axis.Z ? side : along).getName() + "-"
@@ -384,7 +384,7 @@ public final class Arms {
         // The board's poles are a town's, not a camp's: they go up once it has come into the Stone Age.
         BlockPos foot = VillageBoards.lectern(village);
         Direction f = VillageBoards.facingOf(village);
-        if (foot != null && f != null && f.getAxis().isHorizontal() && level.isLoaded(foot)
+        if (foot != null && f != null && f.getAxis().isHorizontal() && Arrived.at(level, foot)
                 && Villages.ageOf(village).ordinal() >= Villages.Age.STONE.ordinal()) {
             Direction right = VillageBoardBlock.right(f);
             int first = -VillageBoardBlock.WIDE / 2, last = first + VillageBoardBlock.WIDE - 1;
@@ -399,7 +399,7 @@ public final class Arms {
     /** The foot of a pole on this column, near {@code y}: firm ground under it, not the road. Null if not. */
     @Nullable
     static BlockPos poleAt(ServerLevel level, BlockPos col, int y) {
-        if (!level.isLoaded(col)) return null;
+        if (!Arrived.at(level, col)) return null;
         BlockPos spot = new BlockPos(col.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col.getX(), col.getZ()), col.getZ());
         if (spot.getY() < y - 4 || spot.getY() > y + 1) return null;
         BlockPos below = spot.below();

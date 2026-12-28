@@ -375,7 +375,7 @@ public final class Visitors {
             double a = Math.toRadians((start + k) * 45.0);
             for (int out = reach; out >= 16; out -= 8) {
                 int x = c.getX() + (int) Math.round(Math.sin(a) * out), z = c.getZ() + (int) Math.round(Math.cos(a) * out);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos top = surface(level, new BlockPos(x, c.getY(), z));
                 if (!level.getFluidState(top.below()).isEmpty() || !level.getFluidState(top).isEmpty()) continue;
                 if (!level.getBlockState(top.below()).isFaceSturdy(level, top.below(), Direction.UP)) continue;
@@ -386,7 +386,7 @@ public final class Visitors {
     }
 
     static BlockPos surface(ServerLevel level, BlockPos p) {
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return p;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return p;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         return new BlockPos(p.getX(), y, p.getZ());
     }
@@ -712,7 +712,7 @@ public final class Visitors {
         BlockPos head = v.bedroll;
         v.bedroll = null;
         save(f, v);
-        if (!level.isLoaded(head)) return;
+        if (!Arrived.at(level, head)) return;
         BlockState st = level.getBlockState(head);
         if (!(st.getBlock() instanceof BedBlock)) return;
         Direction lie = st.getValue(BedBlock.FACING);
@@ -727,7 +727,7 @@ public final class Visitors {
     }
 
     private static boolean isBed(ServerLevel level, BlockPos p) {
-        return level.isLoaded(p) && level.getBlockState(p).getBlock() instanceof BedBlock;
+        return Arrived.at(level, p) && level.getBlockState(p).getBlock() instanceof BedBlock;
     }
 
     /** A bed in the inn nobody sleeps in and nobody calls their own: the head of it, or null. */
@@ -736,7 +736,7 @@ public final class Visitors {
         java.util.Set<BlockPos> claimed = Villages.bedsClaimed(town);
         BlockPos a = inn.anchor();
         for (BlockPos p : BlockPos.betweenClosed(a.offset(-7, -2, -7), a.offset(7, 6, 7))) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             BlockState st = level.getBlockState(p);
             if (!(st.getBlock() instanceof BedBlock) || st.getValue(BedBlock.PART) != BedPart.HEAD) continue;
             if (st.getValue(BedBlock.OCCUPIED) || claimed.contains(p)) continue;
@@ -802,7 +802,7 @@ public final class Visitors {
     }
 
     private static boolean lieable(ServerLevel level, BlockPos c) {
-        if (!level.isLoaded(c)) return false;
+        if (!Arrived.at(level, c)) return false;
         BlockPos under = c.below();
         return level.getBlockState(c).isAir() && level.getBlockState(c.above()).isAir()
             && level.getBlockState(under).isFaceSturdy(level, under, Direction.UP);

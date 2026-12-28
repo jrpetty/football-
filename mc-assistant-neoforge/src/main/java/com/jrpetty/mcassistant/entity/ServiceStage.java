@@ -122,7 +122,7 @@ public final class ServiceStage {
         for (int x = SITE_X0; x <= SITE_X1; x += 2) {
             for (int z = SITE_Z0; z <= SITE_Z1; z += 3) {
                 int qx = at.getX() + x, qz = at.getZ() + z;
-                if (!level.isLoaded(new BlockPos(qx, at.getY(), qz))) return false;
+                if (!Arrived.at(level, new BlockPos(qx, at.getY(), qz))) return false;
                 BlockPos q = new BlockPos(qx, BuildGoal.groundTop(level, qx, qz), qz);
                 if (Math.abs(q.getY() - at.getY()) > HOMES_LEVEL || !level.getFluidState(q.below()).isEmpty()) return false;
                 if (TownBlocks.buildingAt(level, v, q) != null || PlayerBlocks.placed(level, q.below())) return false;

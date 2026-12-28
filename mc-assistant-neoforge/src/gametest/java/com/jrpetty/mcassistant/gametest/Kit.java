@@ -247,7 +247,9 @@ final class Kit {
     static void forest(ServerLevel level, int cx, int cz, int spread, int trees, long seed) {
         RandomSource rnd = RandomSource.create(seed);
         for (int i = 0; i < trees; i++) {
-            tree(level, cx - spread + rnd.nextInt(spread * 2 + 1), cz - spread + rnd.nextInt(spread * 2 + 1));
+            // [0.381.0] Trees as the world grows them. With leaves marked as set by a player's hand they never fell, no sapling ever
+            // dropped, and a town's woodcutters could plant nothing again: t10's twelve cut every tree there was in two days.
+            wildTree(level, cx - spread + rnd.nextInt(spread * 2 + 1), cz - spread + rnd.nextInt(spread * 2 + 1));
         }
     }
 

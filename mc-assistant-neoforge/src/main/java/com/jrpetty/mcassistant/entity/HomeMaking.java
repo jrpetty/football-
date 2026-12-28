@@ -540,7 +540,7 @@ public final class HomeMaking {
         Set<BlockPos> clear = new HashSet<>();
         BlockPos door = null;
         for (BlockPos p : BlockPos.betweenClosed(h.anchor.offset(-6, -1, -6), h.anchor.offset(6, 3, 6))) {
-            if (!level.isLoaded(p) || Homes.homeAt(village, p) != h) continue;
+            if (!Arrived.at(level, p) || Homes.homeAt(village, p) != h) continue;
             BlockState st = level.getBlockState(p);
             if (st.getBlock() instanceof DoorBlock) {
                 if (door == null || p.getY() < door.getY()) door = p.immutable();
@@ -589,7 +589,7 @@ public final class HomeMaking {
     private static BlockPos stoveIn(ServerLevel level, Rooms rooms) {
         for (BlockPos c : rooms.floor()) {
             for (BlockPos n : new BlockPos[]{ c, c.north(), c.south(), c.east(), c.west() }) {
-                if (!level.isLoaded(n)) continue;
+                if (!Arrived.at(level, n)) continue;
                 Block b = level.getBlockState(n).getBlock();
                 if (b instanceof AbstractFurnaceBlock || b instanceof CampfireBlock) return n.immutable();
             }
@@ -603,11 +603,11 @@ public final class HomeMaking {
         for (BlockPos c : rooms.floor()) {
             for (int up = 0; up <= 2; up++) {
                 BlockPos a = c.above(up);
-                if (level.isLoaded(a) && level.getBlockState(a).getLightEmission() >= 10) return a.immutable();
+                if (Arrived.at(level, a) && level.getBlockState(a).getLightEmission() >= 10) return a.immutable();
             }
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos a = c.above().relative(d);
-                if (level.isLoaded(a) && level.getBlockState(a).getLightEmission() >= 10) return a.immutable();
+                if (Arrived.at(level, a) && level.getBlockState(a).getLightEmission() >= 10) return a.immutable();
             }
         }
         return null;
@@ -617,7 +617,7 @@ public final class HomeMaking {
     @Nullable
     private static BlockPos tableIn(ServerLevel level, Rooms rooms) {
         for (BlockPos c : rooms.floor()) {
-            if (!level.isLoaded(c) || !(level.getBlockState(c).getBlock() instanceof FenceBlock)) continue;
+            if (!Arrived.at(level, c) || !(level.getBlockState(c).getBlock() instanceof FenceBlock)) continue;
             BlockState top = level.getBlockState(c.above());
             if (top.getBlock() instanceof PressurePlateBlock || top.is(BlockTags.WOOL_CARPETS)) return c.immutable();
         }
@@ -640,7 +640,7 @@ public final class HomeMaking {
         for (Piece q : p.pieces) if (q.standing()) used.add(q.pos);
         boolean changed = false;
         for (Piece q : p.pieces) {
-            if (q.standing() && level.isLoaded(BlockPos.of(q.pos)) && !present(level, q)) {
+            if (q.standing() && Arrived.at(level, BlockPos.of(q.pos)) && !present(level, q)) {
                 String was = q.how == How.HOUSE ? "the house's own " : "";
                 used.remove(q.pos);
                 q.state = State.WANTED;
@@ -683,7 +683,7 @@ public final class HomeMaking {
                 if (!q.key.startsWith("seat.") || q.done()) continue;
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     BlockPos s = t.relative(d);
-                    if (used.contains(s.asLong()) || !level.isLoaded(s)) continue;
+                    if (used.contains(s.asLong()) || !Arrived.at(level, s)) continue;
                     BlockState st = level.getBlockState(s);
                     if (st.getBlock() instanceof StairBlock && st.getValue(StairBlock.HALF) == Half.BOTTOM) {
                         q.state = State.HOUSE;
@@ -740,7 +740,7 @@ public final class HomeMaking {
     private static BlockPos cauldronIn(ServerLevel level, Rooms rooms) {
         for (BlockPos c : rooms.floor()) {
             for (BlockPos n : new BlockPos[]{ c, c.north(), c.south(), c.east(), c.west() }) {
-                if (!level.isLoaded(n)) continue;
+                if (!Arrived.at(level, n)) continue;
                 BlockState s = level.getBlockState(n);
                 if (s.is(Blocks.CAULDRON) || s.is(Blocks.WATER_CAULDRON)) return n.immutable();
             }
@@ -765,7 +765,7 @@ public final class HomeMaking {
     static boolean present(ServerLevel level, Piece q) {
         if (q.pos == NONE) return false;
         BlockPos at = BlockPos.of(q.pos);
-        if (!level.isLoaded(at)) return true;
+        if (!Arrived.at(level, at)) return true;
         Spec s = q.spec();
         if (s == null) return true;
         BlockState st = level.getBlockState(at);
@@ -862,7 +862,7 @@ public final class HomeMaking {
      * would cut the room in two, and one the town's gate allows furniture in.
      */
     static boolean free(ServerLevel level, @Nullable Villages.Village v, Rooms rooms, BlockPos c, Set<BlockPos> taken) {
-        if (!level.isLoaded(c) || taken.contains(c) || rooms.clear().contains(c)) return false;
+        if (!Arrived.at(level, c) || taken.contains(c) || rooms.clear().contains(c)) return false;
         if (!level.getBlockState(c).isAir() || !level.getBlockState(c.above()).isAir() || !sturdyUnder(level, c)) return false;
         if (byADoor(level, c) || inFrontOfSomething(level, c) || lastWayToABed(level, rooms, c)) return false;
         for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(c.relative(d)).getBlock() instanceof LadderBlock) return false;
@@ -984,7 +984,7 @@ public final class HomeMaking {
         double bestScore = Double.MAX_VALUE;
         for (BlockPos c : rooms.floor()) {
             BlockPos at = c.above();
-            if (taken.contains(at) || !level.isLoaded(at) || !level.getBlockState(at).isAir() || byADoor(level, c)) continue;
+            if (taken.contains(at) || !Arrived.at(level, at) || !level.getBlockState(at).isAir() || byADoor(level, c)) continue;
             if (!TownBlocks.allows(level, v, at, TownBlocks.Why.FURNISH)) continue;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos w = at.relative(d);
@@ -1008,7 +1008,7 @@ public final class HomeMaking {
         Set<BlockPos> stands = new HashSet<>(rooms.floor());
         for (BlockPos c : rooms.floor()) for (Direction d : Direction.Plane.HORIZONTAL) stands.add(c.relative(d));
         for (BlockPos f : stands) {
-            if (!level.isLoaded(f)) continue;
+            if (!Arrived.at(level, f)) continue;
             BlockState under = level.getBlockState(f);
             Block b = under.getBlock();
             if (!(b instanceof BarrelBlock || b instanceof ChestBlock || b instanceof CraftingTableBlock || under.is(Blocks.BOOKSHELF))) continue;
@@ -1028,7 +1028,7 @@ public final class HomeMaking {
         Spot best = null;
         double bestScore = Double.MAX_VALUE;
         for (BlockPos f : rooms.floor()) {
-            if (!level.isLoaded(f) || byADoor(level, f)) continue;
+            if (!Arrived.at(level, f) || byADoor(level, f)) continue;
             BlockPos at = f.above(up);
             if (taken.contains(at) || !level.getBlockState(at).isAir()) continue;
             if (!level.getEntitiesOfClass(HangingEntity.class, new AABB(at).inflate(0.05)).isEmpty()) continue;
@@ -1051,7 +1051,7 @@ public final class HomeMaking {
         BlockPos best = null;
         double bestScore = Double.MAX_VALUE;
         for (BlockPos c : rooms.floor()) {
-            if (taken.contains(c) || !level.isLoaded(c) || !level.getBlockState(c).isAir() || !sturdyUnder(level, c)) continue;
+            if (taken.contains(c) || !Arrived.at(level, c) || !level.getBlockState(c).isAir() || !sturdyUnder(level, c)) continue;
             if (rooms.door() != null && c.distManhattan(rooms.door()) <= 1 || byADoor(level, c)) continue;
             if (!TownBlocks.allows(level, v, c, TownBlocks.Why.FURNISH)) continue;
             double score = c.distSqr(near);
@@ -1255,7 +1255,7 @@ public final class HomeMaking {
             Spec os = o.spec();
             // The basics stay with whoever of the household stays behind; its own things go with their owner.
             if (!empty && (os == null || os.stage() == Stage.BASIC)) continue;
-            if (!level.isLoaded(BlockPos.of(o.pos))) continue;
+            if (!Arrived.at(level, BlockPos.of(o.pos))) continue;
             return o;
         }
         return null;
@@ -1298,7 +1298,7 @@ public final class HomeMaking {
         UUID id = v.id();
         if (Homes.lodging(f)) return null;                       // a spare bed in another's house is no home to furnish
         Homes.Home h = Homes.homeOf(id, f.getUUID());
-        if (h == null || !level.isLoaded(h.anchor) || Homes.seat(h)) return null;   // the leader's hall goes with the office
+        if (h == null || !Arrived.at(level, h.anchor) || Homes.seat(h)) return null;   // the leader's hall goes with the office
         if (Ledger.raising(id, h.anchor)) return null;
         Plan p = planFor(level, v, h);
         long now = level.getGameTime();
@@ -1564,7 +1564,7 @@ public final class HomeMaking {
     /** A piece of its old home taken up and carried: the blocks (a table's post and board) into its pack, its owner's still. */
     private static boolean takeUp(ServerLevel level, Villages.Village v, Homes.Home h, VillageFolkEntity f, Piece o) {
         BlockPos at = BlockPos.of(o.pos);
-        if (!level.isLoaded(at)) return false;
+        if (!Arrived.at(level, at)) return false;
         UUID id = v.id();
         Spec s = o.spec();
         if (s == null) return false;
@@ -2041,7 +2041,7 @@ public final class HomeMaking {
         if (last != null && now - last < 600L && now >= last) return;
         TICKED.put(v.id(), now);
         for (Homes.Home h : List.copyOf(Homes.homes(v.id()).values())) {
-            if (h.members.isEmpty() || Homes.seat(h) || !level.isLoaded(h.anchor) || Ledger.raising(v.id(), h.anchor)) continue;
+            if (h.members.isEmpty() || Homes.seat(h) || !Arrived.at(level, h.anchor) || Ledger.raising(v.id(), h.anchor)) continue;
             if (Homes.loadedMembers(v.id(), h).isEmpty()) continue;
             Plan p = planFor(level, v, h);
             if (now - p.looked > 1200L) {

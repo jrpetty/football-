@@ -147,7 +147,7 @@ public final class Drover {
         UUID village = f.ownerId();
         if (village == null) return;
         Pen p = penNow(village, level.getGameTime());
-        if (p == null || !level.isLoaded(p.gate())) return;
+        if (p == null || !Arrived.at(level, p.gate())) return;
         BlockPos g = p.gate();
         net.minecraft.world.level.block.state.BlockState st = level.getBlockState(g);
         if (!(st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock)) return;

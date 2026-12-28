@@ -442,7 +442,7 @@ public final class Divers {
             for (int dz = -reach; dz <= reach; dz += 4) {
                 int x = heart.getX() + dx, z = heart.getZ() + dz;
                 samples++;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 loaded++;
                 Roads.Ground g = Roads.ground(level, x, z);
                 if (g == null || !g.water()) continue;
@@ -501,7 +501,7 @@ public final class Divers {
         for (int dx = -r; dx <= r; dx += step) {
             for (int dz = -r; dz <= r; dz += step) {
                 int x = c.getX() + dx, z = c.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 Roads.Ground g = Roads.ground(level, x, z);
                 if (g != null && g.water()) n++;
             }
@@ -528,7 +528,7 @@ public final class Divers {
         int n = 0;
         for (int k = 1; k <= 48; k++) {
             int x = p.getX() + d.getStepX() * k, z = p.getZ() + d.getStepZ() * k;
-            if (!level.hasChunk(x >> 4, z >> 4)) break;
+            if (!Arrived.here(level, x >> 4, z >> 4)) break;
             Roads.Ground g = Roads.ground(level, x, z);
             if (g == null || !g.water() || Math.abs(g.y() - p.getY()) > 1) break;
             n++;
@@ -567,7 +567,7 @@ public final class Divers {
     /** The feet of somebody stood on the ground in this column: dry, solid under it, room for its head. Or null. */
     @Nullable
     static BlockPos standable(ServerLevel level, int x, int z) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return null;
         int y = com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x, z);
         BlockPos feet = new BlockPos(x, y, z);
         BlockState under = level.getBlockState(feet.below());

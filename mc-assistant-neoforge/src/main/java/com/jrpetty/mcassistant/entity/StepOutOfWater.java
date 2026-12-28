@@ -24,7 +24,7 @@ final class StepOutOfWater {
                 if (flat > r * r || flat >= bestD) continue;
                 for (int dy = -1; dy <= up; dy++) {
                     q.set(here.getX() + dx, here.getY() + dy, here.getZ() + dz);
-                    if (!level.isLoaded(q) || !level.getFluidState(q).isEmpty()) continue;
+                    if (!Arrived.at(level, q) || !level.getFluidState(q).isEmpty()) continue;
                     if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) continue;
                     BlockPos head = q.above(), under = q.below();
                     if (!level.getBlockState(head).getCollisionShape(level, head).isEmpty() || !level.getFluidState(head).isEmpty()) continue;

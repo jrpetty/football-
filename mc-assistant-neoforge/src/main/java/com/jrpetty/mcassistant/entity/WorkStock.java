@@ -103,7 +103,7 @@ public final class WorkStock {
         if (building == null && VillageFolkEntity.buildingFor(trade) == null) building = workshopOf(trade);   // [roles-d] an outdoor base
         if (building == null) return null;
         for (Ledger.Building b : Ledger.buildings(village)) {
-            if (!b.structure().equals(building) || !level.isLoaded(b.anchor())) continue;
+            if (!b.structure().equals(building) || !Arrived.at(level, b.anchor())) continue;
             for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
                 if (p.part() == BuildGoal.Part.CHEST && level.getBlockState(p.pos()).getBlock() instanceof ChestBlock) return p.pos();
             }
@@ -189,7 +189,7 @@ public final class WorkStock {
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f.isBaby() || !KIT.containsKey(f.stationTask())) continue;
             BlockPos chest = f.productionChest();
-            if (chest == null || !level.isLoaded(chest) || !(level.getBlockEntity(chest) instanceof Container c)) continue;
+            if (chest == null || !Arrived.at(level, chest) || !(level.getBlockEntity(chest) instanceof Container c)) continue;
             if (f.blockPosition().closerThan(chest, 4.0)) stowKit(f, c);
             sendFor(level, v, KIT.get(f.stationTask()), f.displayNameCap() + "'s work chest", chest, c);
         }

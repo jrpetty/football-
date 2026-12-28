@@ -887,7 +887,7 @@ public final class Interviews {
             return false;
         }
         BlockPos p = vis.way.get(vis.at);
-        BlockPos onGround = level.hasChunk(p.getX() >> 4, p.getZ() >> 4)
+        BlockPos onGround = Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)
             ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p) : p;
         double dx = f.getX() - (onGround.getX() + 0.5), dz = f.getZ() - (onGround.getZ() + 0.5), d = dx * dx + dz * dz;
         if (d <= 9.0) {
@@ -2677,7 +2677,7 @@ public final class Interviews {
         for (int h = 0; h <= 4; h++) {
             for (int d : ds) {
                 BlockPos p = BlockPos.containing(at.getX() + 0.5 + dx * d, from.getY() + h, at.getZ() + 0.5 + dz * d);
-                if (!level.isLoaded(p) || !level.getBlockState(p).getCollisionShape(level, p).isEmpty()
+                if (!Arrived.at(level, p) || !level.getBlockState(p).getCollisionShape(level, p).isEmpty()
                     || !level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) continue;
                 Vec3 eye = new Vec3(p.getX() + 0.5, p.getY() + 1.62, p.getZ() + 0.5);
                 net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(eye, target,

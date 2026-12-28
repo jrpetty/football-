@@ -90,7 +90,7 @@ public final class Retiring {
             if (claim != null && now < claim[1] && claim[0] != f.getUUID().getLeastSignificantBits()) continue;
             Long away = UNREACHABLE.get(key);
             if (away != null && now < away) continue;
-            if (!level.isLoaded(p) || !retirable(level, p, level.getBlockEntity(p))) continue;
+            if (!Arrived.at(level, p) || !retirable(level, p, level.getBlockEntity(p))) continue;
             double d = p.distSqr(f.blockPosition());
             if (d < bestDist) { bestDist = d; best = p; }
         }

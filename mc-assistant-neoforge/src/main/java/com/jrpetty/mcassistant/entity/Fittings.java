@@ -172,7 +172,7 @@ public final class Fittings {
             Known k = KNOWN.get(p);
             if (k == null) continue;
             counts.merge(k.kind(), 1, Integer::sum);
-            if (k.kind().holds && level.isLoaded(p) && level.getBlockEntity(p) instanceof FittingBlockEntity be) {
+            if (k.kind().holds && Arrived.at(level, p) && level.getBlockEntity(p) instanceof FittingBlockEntity be) {
                 full += be.fullness();
                 holding++;
             }
@@ -342,7 +342,7 @@ public final class Fittings {
             String key = "firm:" + b.id;
             List<BlockPos> tills = Tills.tillsOf(v.id(), key, b.at == null ? v.centre() : b.at);
             BlockPos at = !tills.isEmpty() ? tills.get(0) : BusinessCore.siteOf(level, v, b);
-            if (at == null || !level.isLoaded(at)) continue;
+            if (at == null || !Arrived.at(level, at)) continue;
             int have = of(v.id(), key).size();
             long purse = b.till;
             int cap = 2 + (purse > 20000 ? 2 : purse > 6000 ? 1 : 0);
@@ -396,7 +396,7 @@ public final class Fittings {
             BlockPos pos = e.getKey();
             Known k = e.getValue();
             String biz = k.village() + "/" + k.key();
-            if (!level.isLoaded(pos)) continue;
+            if (!Arrived.at(level, pos)) continue;
             if (!(level.getBlockEntity(pos) instanceof FittingBlockEntity be)) { KNOWN.remove(pos); continue; }
             TillShops.Source src = TillShops.of(level, k.village(), k.key());
             if (src == null) continue;

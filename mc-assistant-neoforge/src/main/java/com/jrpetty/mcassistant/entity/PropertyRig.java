@@ -51,7 +51,7 @@ public final class PropertyRig {
             if (!BuildPicker.lotProblem(village, heart, l, false).isEmpty()) continue;
             if (!LandPlots.lotProblem(village, heart, l).isEmpty()) continue;
             int x = heart.getX() + l.x(), z = heart.getZ() + l.z();
-            if (!level.isLoaded(new BlockPos(x, 64, z))) continue;
+            if (!Arrived.at(level, new BlockPos(x, 64, z))) continue;
             BlockPos at = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
             if (second == null) second = new int[]{ l.x(), l.z() };
             if (BuildPlots.whyNot(level, v, "house", at, LandPlots.door(l.back())).isEmpty()) return new int[]{ l.x(), l.z() };

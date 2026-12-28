@@ -124,7 +124,7 @@ public final class PaLogiJob {
                 else if (moved > 0) b.append(moved).append(" moved");
             }
         }
-        if (o.op() == Op.FILL && !to.isEmpty() && a.level().isLoaded(to.get(0))) {
+        if (o.op() == Op.FILL && !to.isEmpty() && com.jrpetty.mcassistant.entity.Arrived.at(a.level(), to.get(0))) {
             Container c = PaContainers.open(a, to.get(0));
             if (c != null && c.getContainerSize() > 0) b.append(" · chest ").append(100 * (c.getContainerSize() - PaContainers.freeSlots(c)) / c.getContainerSize()).append('%');
         }
@@ -1222,7 +1222,7 @@ public final class PaLogiJob {
                 stall = 0;
                 best = Double.MAX_VALUE;
             }
-            if (!a.level().isLoaded(at) || !PaContainers.is(a.level(), at)) { next(a); return -1; }
+            if (!com.jrpetty.mcassistant.entity.Arrived.at(a.level(), at) || !PaContainers.is(a.level(), at)) { next(a); return -1; }
             Vec3 c = Vec3.atCenterOf(at);
             double dx = a.getX() - c.x, dz = a.getZ() - c.z, dy = a.getY() - at.getY();
             double h = Math.sqrt(dx * dx + dz * dz);

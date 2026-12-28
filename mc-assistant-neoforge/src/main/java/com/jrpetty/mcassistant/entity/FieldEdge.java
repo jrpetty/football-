@@ -75,7 +75,7 @@ public final class FieldEdge {
 
     /** One post (or the gate) on the ground here, if it may stand. */
     static int post(ServerLevel level, Villages.Village v, VillageFolkEntity f, int x, int z, boolean gate, Direction facing) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return 0;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return 0;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         BlockPos at = new BlockPos(x, y, z);
         BlockState here = level.getBlockState(at.below());
@@ -137,7 +137,7 @@ public final class FieldEdge {
 
     /** A post (or gate) of the town's own standing inside a field: up, into the stores. */
     static int takeUp(ServerLevel level, Villages.Village v, int x, int z) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return 0;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return 0;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
         BlockPos at = new BlockPos(x, y, z);
         BlockState st = level.getBlockState(at);

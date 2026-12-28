@@ -433,7 +433,7 @@ public final class Sweepers {
         t.sweepableGoods = 0;
         t.avoid.values().removeIf(until -> until < now);
         BlockPos c = v.centre();
-        if (!v.dim().equals(level.dimension()) || !level.isLoaded(c)) return;
+        if (!v.dim().equals(level.dimension()) || !Arrived.at(level, c)) return;
         int reach = Villages.townReach(v.id());
         AABB box = new AABB(c.getX() - reach, c.getY() - 24, c.getZ() - reach, c.getX() + reach + 1, c.getY() + 40, c.getZ() + reach + 1);
         List<ItemEntity> all = level.getEntitiesOfClass(ItemEntity.class, box, e -> e.isAlive() && !e.getItem().isEmpty());
@@ -486,7 +486,7 @@ public final class Sweepers {
             return;
         }
         BlockPos c = v.centre();
-        if (!v.dim().equals(level.dimension()) || !level.isLoaded(c)) return;
+        if (!v.dim().equals(level.dimension()) || !Arrived.at(level, c)) return;
         int reach = Villages.townReach(v.id());
         // Ring by ring out from the heart, so the square and the streets nearest it are cleared first.
         for (int r = 0; r <= reach && t.snow.size() < SNOW_CELLS; r++) {
@@ -507,7 +507,7 @@ public final class Sweepers {
     /** One column of the town looked at for snow on its streets. */
     private static void lookAtForSnow(ServerLevel level, Town t, BlockPos c, int dx, int dz) {
         int x = c.getX() + dx, z = c.getZ() + dz;
-        if (!level.hasChunk(x >> 4, z >> 4)) return;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         if (Math.abs(y - c.getY()) > 12) return;
         BlockPos at = new BlockPos(x, y, z);

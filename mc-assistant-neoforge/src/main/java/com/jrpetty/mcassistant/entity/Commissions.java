@@ -1741,7 +1741,7 @@ public final class Commissions {
     }
 
     static void putInto(ServerLevel level, @Nullable BlockPos at, List<ItemStack> goods) {
-        if (at == null || !level.isLoaded(at) || !(level.getBlockEntity(at) instanceof Container box)) return;
+        if (at == null || !Arrived.at(level, at) || !(level.getBlockEntity(at) instanceof Container box)) return;
         List<ItemStack> rest = new ArrayList<>();
         for (ItemStack s : goods) {
             ItemStack r = s;
@@ -1767,7 +1767,7 @@ public final class Commissions {
         BlockPos best = null;
         double d = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -3, -r), at.offset(r, 4, r))) {
-            if (!level.isLoaded(p)) continue;
+            if (!Arrived.at(level, p)) continue;
             if (level.getBlockEntity(p) instanceof Container && level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.ChestBlock
                 || level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity) {
                 double dd = p.distSqr(at);

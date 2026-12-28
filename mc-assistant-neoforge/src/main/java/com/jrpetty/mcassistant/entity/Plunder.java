@@ -93,7 +93,7 @@ public final class Plunder {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) > r || Math.max(Math.abs(dx), Math.abs(dz)) <= r - 4) continue;
                     for (int dy = -6; dy <= 6 && n < most; dy++) {
                         BlockPos p = c.offset(dx, dy, dz);
-                        if (!level.isLoaded(p)) continue;
+                        if (!Arrived.at(level, p)) continue;
                         BlockState st = level.getBlockState(p);
                         if (!(st.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(st)) continue;
                         if (!WarSafety.mayBreak(level, v.id(), p)) continue;

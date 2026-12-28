@@ -418,7 +418,7 @@ public final class PlayerServices {
 
     /** What the stores of a village are worth at the market's prices: counted now if its heart is loaded, else as last counted (each morning). */
     static int storesWorth(@Nullable ServerLevel level, Villages.Village v) {
-        if (level != null && level.isLoaded(v.centre())) {
+        if (level != null && Arrived.at(level, v.centre())) {
             double sum = 0;
             for (BlockPos at : Villages.storeChests(level, v.id())) {
                 if (!(level.getBlockEntity(at) instanceof Container c)) continue;
@@ -746,7 +746,7 @@ public final class PlayerServices {
         if (at == null || at.isEmpty()) return null;
         try {
             BlockPos p = BlockPos.of(Long.parseLong(at));
-            if (!level.isLoaded(p)) return p;
+            if (!Arrived.at(level, p)) return p;
             return level.getBlockEntity(p) instanceof ChestBlockEntity c && isLostAndFound(c) ? p : null;
         } catch (NumberFormatException e) {
             return null;
@@ -771,7 +771,7 @@ public final class PlayerServices {
     public static boolean lostAndFoundOpen(ServerLevel level, Villages.Village v) {
         BlockPos at = lostAndFoundAt(level, v.id());
         if (at != null) {
-            if (!level.isLoaded(at) || !(level.getBlockEntity(at) instanceof Container c)) return false;
+            if (!Arrived.at(level, at) || !(level.getBlockEntity(at) instanceof Container c)) return false;
             for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).isEmpty()) return true;
             return false;
         }
@@ -830,7 +830,7 @@ public final class PlayerServices {
     @Nullable
     static BlockPos setUpLostAndFound(ServerLevel level, Villages.Village v, @Nullable VillageFolkEntity by) {
         BlockPos have = lostAndFoundAt(level, v.id());
-        if (have != null) return level.isLoaded(have) ? have : null;
+        if (have != null) return Arrived.at(level, have) ? have : null;
         if (!storehouse(v.id())) return null;
         BlockPos base = Storehouses.standingSpot(level, v.id());
         if (base == null) base = Villages.builtAt(v.id(), "storage");
@@ -842,7 +842,7 @@ public final class PlayerServices {
                     for (int dz = -d; dz <= d && spot == null; dz++) {
                         if (Math.max(Math.abs(dx), Math.abs(dz)) != d) continue;
                         BlockPos p = base.offset(dx, dy, dz);
-                        if (!level.isLoaded(p) || !Villages.inStoreArea(v.id(), p)) continue;
+                        if (!Arrived.at(level, p) || !Villages.inStoreArea(v.id(), p)) continue;
                         if (!level.getBlockState(p).isAir() || !level.getBlockState(p.above()).isAir()
                                 || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) continue;
                         boolean crowded = false;
@@ -906,7 +906,7 @@ public final class PlayerServices {
     public static List<ItemStack> reclaim(ServerLevel level, UUID village, Player p) {
         List<ItemStack> back = new ArrayList<>();
         BlockPos at = lostAndFoundAt(level, village);
-        if (at == null || !level.isLoaded(at) || !(level.getBlockEntity(at) instanceof Container c)) return back;
+        if (at == null || !Arrived.at(level, at) || !(level.getBlockEntity(at) instanceof Container c)) return back;
         for (int i = 0; i < c.getContainerSize(); i++) {
             ItemStack s = c.getItem(i);
             if (s.isEmpty() || !p.getUUID().equals(lostBy(s))) continue;
@@ -939,7 +939,7 @@ public final class PlayerServices {
     /** Players' things a town is keeping, for the sweeper's page: "3 things for 2 players", or "". */
     public static String lostAndFoundLine(ServerLevel level, UUID village) {
         BlockPos at = lostAndFoundAt(level, village);
-        if (at == null || !level.isLoaded(at) || !(level.getBlockEntity(at) instanceof Container c)) return "";
+        if (at == null || !Arrived.at(level, at) || !(level.getBlockEntity(at) instanceof Container c)) return "";
         int things = 0;
         Set<UUID> whose = new LinkedHashSet<>();
         for (int i = 0; i < c.getContainerSize(); i++) {
@@ -960,7 +960,7 @@ public final class PlayerServices {
         if (!now && LOST_KEPT.getOrDefault(v.id(), -1L) == day) return 0;
         LOST_KEPT.put(v.id(), day);
         BlockPos at = lostAndFoundAt(level, v.id());
-        if (at == null || !level.isLoaded(at) || !(level.getBlockEntity(at) instanceof Container c)) return 0;
+        if (at == null || !Arrived.at(level, at) || !(level.getBlockEntity(at) instanceof Container c)) return 0;
         int moved = 0;
         for (int i = 0; i < c.getContainerSize(); i++) {
             ItemStack s = c.getItem(i);
@@ -1122,7 +1122,7 @@ public final class PlayerServices {
         Guard.run("player services", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     watchTick(level, v);
                     long now = level.getGameTime();
                     long last = LOOKED.getOrDefault(v.id(), -100000L);

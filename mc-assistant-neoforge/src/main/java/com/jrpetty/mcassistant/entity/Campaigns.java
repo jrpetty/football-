@@ -1585,7 +1585,7 @@ public final class Campaigns {
         for (Armies.Fighter f : a.fighters) {
             if (!f.placed || !(level.getEntity(f.id) instanceof VillageFolkEntity e)) continue;
             BlockPos to = BlockPos.containing(f.tx, f.ty, f.tz);
-            if (!level.isLoaded(to)) continue;
+            if (!Arrived.at(level, to)) continue;
             e.getNavigation().stop();
             Riding.carry(e, f.tx, f.ty, f.tz);
             Armies.face(e, f.yaw);
@@ -1740,7 +1740,7 @@ public final class Campaigns {
     /** The top of whatever stands at (x, z), leaves and all; the floor of the world if its ground is not to hand. */
     static int treetops(ServerLevel level, double x, double z) {
         int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (!level.hasChunk(bx >> 4, bz >> 4)) return level.getMinBuildHeight();
+        if (!Arrived.here(level, bx >> 4, bz >> 4)) return level.getMinBuildHeight();
         return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz);
     }
 

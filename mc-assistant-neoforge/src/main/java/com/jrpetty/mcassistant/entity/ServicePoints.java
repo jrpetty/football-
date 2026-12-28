@@ -132,7 +132,7 @@ public final class ServicePoints {
         List<Point> out = new ArrayList<>();
         for (String structure : role.structures) {
             for (Ledger.Building b : Ledger.buildings(village)) {
-                if (!b.structure().equals(structure) || !level.isLoaded(b.anchor())) continue;
+                if (!b.structure().equals(structure) || !Arrived.at(level, b.anchor())) continue;
                 BlockPos door = TownLife.fittings(b).door();
                 for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
                     BlockState s = level.getBlockState(p.pos());
@@ -644,7 +644,7 @@ public final class ServicePoints {
             if (role.point != ServiceRole.Point.COUNTER || role == ServiceRole.HALL) continue;
             for (String structure : role.structures) {
                 for (Ledger.Building b : Ledger.buildings(v.id())) {
-                    if (!b.structure().equals(structure) || !level.isLoaded(b.anchor())) continue;
+                    if (!b.structure().equals(structure) || !Arrived.at(level, b.anchor())) continue;
                     if (hasCounter(level, b) || fit(level, v, b)) {
                         com.jrpetty.mcassistant.Guard.run("till fitted", () -> Tills.fitTill(level, v, b, role));   // [till] a till on its counter
                     }
@@ -718,7 +718,7 @@ public final class ServicePoints {
     /** The town's one gate for a block it places ([integrity] TownBlocks): a counter only ever goes where the
      *  building's own cask stood, one of its drawing's own cells (as a renovation of it). */
     private static boolean mayPlace(ServerLevel level, Villages.Village v, BlockPos at, Ledger.Building b) {
-        return level.isLoaded(at) && TownBlocks.mayBuild(level, v, at, b.anchor(), TownBlocks.Why.RENOVATE);
+        return Arrived.at(level, at) && TownBlocks.mayBuild(level, v, at, b.anchor(), TownBlocks.Why.RENOVATE);
     }
 
     /** Is this block one of the shop's counters (a cask, or the service counter that took a cask's place)? */

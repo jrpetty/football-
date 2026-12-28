@@ -2562,7 +2562,7 @@ public final class CaveDwellers {
             for (int dz = -1; dz <= 1; dz++) {
                 for (int y = b.getY() - 1; y >= b.getY() - Footholds.MOST_HIGH - Footholds.REACH_ABOVE_FEET; y--) {
                     BlockPos q = new BlockPos(b.getX() + dx, y, b.getZ() + dz);
-                    if (!level.isLoaded(q)) break;
+                    if (!Arrived.at(level, q)) break;
                     if (!standable(level, q)) {
                         if (!level.getBlockState(q).canBeReplaced()) break;     // rock: no column under it here
                         continue;
@@ -2719,7 +2719,7 @@ public final class CaveDwellers {
             for (int dx = -3; dx <= 3; dx++) {
                 for (int dz = -3; dz <= 3; dz++) {
                     BlockPos q = b.offset(dx, dy, dz);
-                    if (q.equals(b) || q.below().equals(b) || !level.isLoaded(q) || !standable(level, q)) continue;
+                    if (q.equals(b) || q.below().equals(b) || !Arrived.at(level, q) || !standable(level, q)) continue;
                     double reach = new Vec3(q.getX() + 0.5, q.getY() + 1.62, q.getZ() + 0.5).distanceToSqr(Vec3.atCenterOf(b));
                     if (reach > 4.0 * 4.0) continue;
                     double score = q.distSqr(feet) + reach;

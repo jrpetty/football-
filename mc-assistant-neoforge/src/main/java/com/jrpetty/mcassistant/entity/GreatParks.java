@@ -254,7 +254,7 @@ public final class GreatParks {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int x = x0; x <= x1; x += 2) {
             for (int z = z0; z <= z1; z += 2) {
-                if (!level.hasChunk(x >> 4, z >> 4)) return Integer.MIN_VALUE;
+                if (!Arrived.here(level, x >> 4, z >> 4)) return Integer.MIN_VALUE;
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
                 int y = top;
                 for (; y > top - 16; y--) {
@@ -698,7 +698,7 @@ public final class GreatParks {
         }
         boolean planting = false;
         for (Green g : gs) {
-            if (!level.isLoaded(new BlockPos(g.x0(), g.y(), g.z0())) || !level.isLoaded(new BlockPos(g.x1(), g.y(), g.z1()))) continue;
+            if (!Arrived.at(level, new BlockPos(g.x0(), g.y(), g.z0())) || !Arrived.at(level, new BlockPos(g.x1(), g.y(), g.z1()))) continue;
             if (!finished(id, g)) {
                 lay(level, id, g, A_ROUND);
                 break;

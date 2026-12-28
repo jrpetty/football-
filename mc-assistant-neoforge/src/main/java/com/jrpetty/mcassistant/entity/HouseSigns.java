@@ -131,7 +131,7 @@ public final class HouseSigns {
             if (n >= PER_ROUND) break;
             Ledger.Building b = homes.get(key);
             if (b == null) { due.remove(key); continue; }      // a flat, or gone: not a home with a sign of its own
-            if (!level.isLoaded(b.anchor())) continue;           // its ground asleep: when it wakes
+            if (!Arrived.at(level, b.anchor())) continue;           // its ground asleep: when it wakes
             due.remove(key);
             TownLife.addressSign(level, v.id(), v.centre(), b, v, false);
             n++;

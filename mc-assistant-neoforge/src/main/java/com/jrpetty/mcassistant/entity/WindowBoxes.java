@@ -328,7 +328,7 @@ public final class WindowBoxes {
             boolean flowers = Seasons.season(id, day) != Seasons.Season.WINTER;
             BlockPos dry = null;
             for (BlockPos p : boxes) {
-                if (!level.isLoaded(p)) continue;
+                if (!Arrived.at(level, p)) continue;
                 BlockState s = level.getBlockState(p);
                 if (!(s.getBlock() instanceof WindowBoxBlock)) {
                     WorkSites.boxGone(level, p);
@@ -380,7 +380,7 @@ public final class WindowBoxes {
         for (Homes.Home h : Homes.homes(id).values()) {
             if (Flats.isFlat(h) || !Ledger.grown(id, h.anchor) || Ledger.raising(id, h.anchor)) continue;
             Ledger.Building b = Homes.building(id, h.anchor);
-            if (b == null || !level.isLoaded(b.anchor()) || StreetFurniture.boxedCount(level, b) > 0) continue;
+            if (b == null || !Arrived.at(level, b.anchor()) || StreetFurniture.boxedCount(level, b) > 0) continue;
             for (StreetFurniture.Box box : StreetFurniture.boxes(b)) {
                 if (StreetFurniture.boxed(level, box) || !level.getBlockState(box.ledge()).isAir()) continue;
                 if (!TownJobs.atWork(level, v, "furniture", box.ledge(), "hanging window boxes on the raised house")) return;
@@ -404,7 +404,7 @@ public final class WindowBoxes {
         for (Homes.Home h : Homes.homes(id).values()) {
             if (Flats.isFlat(h) || h.members.isEmpty() || !StreetFurniture.wellOff(id, h)) continue;
             Ledger.Building b = Homes.building(id, h.anchor);
-            if (b == null || !level.isLoaded(b.anchor())) continue;
+            if (b == null || !Arrived.at(level, b.anchor())) continue;
             if (StreetFurniture.boxedCount(level, b) >= StreetFurniture.BOXES) continue;
             for (StreetFurniture.Box box : StreetFurniture.boxes(b)) {
                 if (!StreetFurniture.boxed(level, box) && level.getBlockState(box.ledge()).isAir()) { n++; break; }
@@ -427,7 +427,7 @@ public final class WindowBoxes {
         if (c != null && c[0] == day) return (int) c[1];
         int n = 0;
         for (BlockPos p : WorkSites.boxesNear(level, anchor, 9)) {
-            if (Math.abs(p.getY() - anchor.getY()) > 12 || !level.isLoaded(p)) continue;
+            if (Math.abs(p.getY() - anchor.getY()) > 12 || !Arrived.at(level, p)) continue;
             BlockState s = level.getBlockState(p);
             if (s.getBlock() instanceof WindowBoxBlock && s.getValue(WindowBoxBlock.BLOOM)) n++;
         }

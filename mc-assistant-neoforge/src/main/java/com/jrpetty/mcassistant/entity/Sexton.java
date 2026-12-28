@@ -194,7 +194,7 @@ public final class Sexton {
     @Nullable
     static BlockPos candle(ServerLevel level, UUID id) {
         BlockPos a = altar(id);
-        if (a == null || !level.isLoaded(a)) return null;
+        if (a == null || !Arrived.at(level, a)) return null;
         return level.getBlockState(a.above()).is(BlockTags.CANDLES) ? a.above() : null;
     }
 
@@ -209,7 +209,7 @@ public final class Sexton {
         boolean light = t >= LIGHT_FROM && t < LIGHT_TILL, snuff = t >= SNUFF_FROM && t < SNUFF_TILL;
         if (!light && !snuff) return false;
         BlockPos altar = altar(id);
-        if (altar == null || !level.isLoaded(altar) || !level.getBlockState(altar).isFaceSturdy(level, altar, net.minecraft.core.Direction.UP)) return false;
+        if (altar == null || !Arrived.at(level, altar) || !level.getBlockState(altar).isFaceSturdy(level, altar, net.minecraft.core.Direction.UP)) return false;
         BlockPos at = altar.above();
         BlockState st = level.getBlockState(at);
         boolean has = st.is(BlockTags.CANDLES);
@@ -244,7 +244,7 @@ public final class Sexton {
                 long t = level.getDayTime() % 24000L;
                 if (!(t >= LIGHT_FROM && t < LIGHT_TILL) && !(t >= SNUFF_FROM && t < SNUFF_TILL)) continue;
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     candles(level, v);
                 }
             }

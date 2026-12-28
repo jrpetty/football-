@@ -65,7 +65,7 @@ public final class StageViews {
      * with leaves over its eyes (within four), it goes up over the treetop.
      */
     public static BlockPos outOfTheCrown(ServerLevel level, BlockPos feet) {
-        if (!level.isLoaded(feet)) return feet;
+        if (!Arrived.at(level, feet)) return feet;
         int eye = feet.getY() + 1;
         for (int dy = 0; dy <= 4; dy++) {
             if (level.getBlockState(feet.atY(eye + dy)).is(BlockTags.LEAVES)) {

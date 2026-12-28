@@ -235,7 +235,7 @@ public final class Couriers {
             long key = p.asLong();
             chests.add(key);
             if (busy.contains(key) || o.avoid.containsKey(key)) continue;
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof Container box)) continue;
+            if (!Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof Container box)) continue;
             int held = 0, food = 0;
             boolean room = false;
             java.util.Map<net.minecraft.world.item.Item, Integer> lots = new java.util.HashMap<>();   // [supply]
@@ -555,7 +555,7 @@ public final class Couriers {
     private static boolean fetch(VillageFolkEntity c, ServerLevel level, UUID v, Office o, Run r, BlockPos base) {
         if (r.stage == Stage.OUT) {
             BlockPos at = r.at;
-            if (at == null || (level.isLoaded(at) && !(level.getBlockEntity(at) instanceof Container))) {
+            if (at == null || (Arrived.at(level, at) && !(level.getBlockEntity(at) instanceof Container))) {
                 close(level, v, o, c, r, 0L);
                 return true;
             }

@@ -88,14 +88,14 @@ public final class TownLife {
         List<Ledger.Building> all = Ledger.buildings(id);
         long time = level.getDayTime() % 24000L;
         for (Ledger.Building b : all) {
-            if (!level.isLoaded(b.anchor())) continue;
+            if (!Arrived.at(level, b.anchor())) continue;
             lights(level, b, wantLit(b, time));
         }
         int turn = CURSOR.merge(id, 1, Integer::sum);
         // One building a visit, in turn, has its chimney, its number and its washing seen to.
         if (!all.isEmpty()) {
             Ledger.Building b = all.get(Math.floorMod(turn, all.size()));
-            if (level.isLoaded(b.anchor())) {
+            if (Arrived.at(level, b.anchor())) {
                 // Out of the village's stores, all of it (and none of it when they can't pay).
                 chimney(level, b, v, false);
                 addressSign(level, id, v.centre(), b, v, false);
@@ -484,7 +484,7 @@ public final class TownLife {
         int[][] spots = { { r, r }, { -r, -r }, { r, -r }, { -r, r }, { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } };
         for (int[] s : spots) {
             int x = centre.getX() + s[0], z = centre.getZ() + s[1];
-            if (!level.isLoaded(new BlockPos(x, centre.getY(), z))) continue;
+            if (!Arrived.at(level, new BlockPos(x, centre.getY(), z))) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos foot = new BlockPos(x, y, z);
             BlockState ground = level.getBlockState(foot.below());
@@ -548,7 +548,7 @@ public final class TownLife {
         boolean built = false;
         for (int i = 0; i < STALLS.length; i++) {
             BlockPos at = heart.offset(STALLS[i][0], 0, STALLS[i][1]);
-            if (!level.isLoaded(at)) continue;
+            if (!Arrived.at(level, at)) continue;
             Direction front = STALLS[i][0] > 0 ? Direction.WEST : Direction.EAST;
             BlockPos ground = groundAt(level, at);
             if (ground == null) continue;
@@ -1015,7 +1015,7 @@ public final class TownLife {
         if (TownPlan.isStreet(cx, cz) || TownPlan.isSquare(cx, cz)) return false;
         int wx = heart.getX() + cx, wz = heart.getZ() + cz;
         BlockPos probe = new BlockPos(wx, heart.getY(), wz);
-        if (!level.isLoaded(probe)) return false;
+        if (!Arrived.at(level, probe)) return false;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz);
         if (Math.abs(y - heart.getY()) > 10) return false;
         BlockPos post = new BlockPos(wx, y, wz);

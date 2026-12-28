@@ -313,7 +313,7 @@ public final class BorderDisputes {
         }
         for (long c : chunks) {
             BlockPos mid = new BlockPos(ChunkPos.getX(c) * 16 + 8, 48, ChunkPos.getZ(c) * 16 + 8);
-            if (!level.isLoaded(mid)) continue;
+            if (!Arrived.at(level, mid)) continue;
             List<BlockPos> ore = OreNotes.near(level, mid, 12);
             if (!ore.isEmpty()) {
                 String kind = Scouts.ore(level.getBlockState(ore.get(0)));

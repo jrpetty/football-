@@ -420,7 +420,7 @@ public final class Festivals extends SavedData {
         com.jrpetty.mcassistant.Guard.run("the year's festivals", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
                 for (Villages.Village v : Villages.every()) {
-                    if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
+                    if (!v.dim().equals(level.dimension()) || !Arrived.at(level, v.centre())) continue;
                     tick(level, v);
                 }
             }
@@ -475,7 +475,7 @@ public final class Festivals extends SavedData {
     /** The first open block over the ground in this column (past grass, flowers and lying snow), or null. */
     @Nullable
     static BlockPos groundAt(ServerLevel level, int x, int z) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return null;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         BlockPos p = new BlockPos(x, y, z);
         for (int i = 0; i < 3 && open(level, p.below()); i++) p = p.below();
@@ -522,7 +522,7 @@ public final class Festivals extends SavedData {
         for (int x = -hx; x <= hx; x++) {
             for (int z = -hz; z <= hz; z++) {
                 BlockPos col = spot.offset(x, 0, z);
-                if (!level.isLoaded(col) || ours.contains(BlockPos.asLong(col.getX(), 0, col.getZ()))) return false;
+                if (!Arrived.at(level, col) || ours.contains(BlockPos.asLong(col.getX(), 0, col.getZ()))) return false;
                 BlockPos floor = col.below();
                 BlockState f = level.getBlockState(floor);
                 if (!f.isFaceSturdy(level, floor, Direction.UP) || !f.getFluidState().isEmpty()) return false;
@@ -813,8 +813,8 @@ public final class Festivals extends SavedData {
                     if (Seasons.season(id, day) == Seasons.Season.WINTER) continue;
                     for (Placed p : g) {
                         // The thaw: the snow goes as snow does; a pumpkin head, if one is left, back to the stores.
-                        if (level.isLoaded(p.pos()) && level.getBlockState(p.pos()).is(p.block())) level.removeBlock(p.pos(), false);
-                        if (!p.back().isEmpty() && level.isLoaded(p.pos())) Crafts.store(level, v, p.back().copy());
+                        if (Arrived.at(level, p.pos()) && level.getBlockState(p.pos()).is(p.block())) level.removeBlock(p.pos(), false);
+                        if (!p.back().isEmpty() && Arrived.at(level, p.pos())) Crafts.store(level, v, p.back().copy());
                         town.placed.remove(p);
                         changed = true;
                     }
@@ -841,7 +841,7 @@ public final class Festivals extends SavedData {
 
     /** One thing taken up, and its makings back into the stores if it is still there as it was set down. */
     private static boolean lift(ServerLevel level, Villages.Village v, Town town, Placed p) {
-        if (!level.isLoaded(p.pos())) return false;
+        if (!Arrived.at(level, p.pos())) return false;
         if (level.getBlockState(p.pos()).is(p.block())) {
             level.setBlockAndUpdate(p.pos(), Blocks.AIR.defaultBlockState());
             if (!p.back().isEmpty()) Crafts.store(level, v, p.back().copy());

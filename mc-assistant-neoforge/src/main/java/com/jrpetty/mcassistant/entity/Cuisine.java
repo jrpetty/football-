@@ -604,7 +604,7 @@ public final class Cuisine {
     public static boolean tavernSign(ServerLevel level, Villages.Village v, boolean free) {
         Dish d = dishOf(v.id());
         Ledger.Building tav = Tavern.of(v.id());
-        if (d == null || tav == null || !level.isLoaded(tav.anchor())) return false;
+        if (d == null || tav == null || !Arrived.at(level, tav.anchor())) return false;
         BlockPos barrel = bar(tav);
         if (barrel == null || !level.getBlockState(barrel).is(Blocks.BARREL)) return false;
         BlockPos at = barrel.above();

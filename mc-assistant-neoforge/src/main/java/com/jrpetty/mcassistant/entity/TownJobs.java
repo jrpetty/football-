@@ -62,6 +62,8 @@ public final class TownJobs {
         long calledAt, spotCalledAt = -100000L, since;
         int walkTick = -1000;
         int pieces;
+        /** [0.381.0] Ticks its way to the work may take, over and above its turn at it. */
+        long walk;
         /** [vision27] When it was sent to this spot (the walk there timed: a spot it cannot reach is worked from as near
          *  as it can get). */
         long sentAt;
@@ -148,6 +150,7 @@ public final class TownJobs {
 
     public static void resetForTests() {
         UNSTAFFED.clear();                                             // [life28]
+        OWN.clear();
         CREW.clear();
         ON.clear();
         RESTING.clear();
@@ -201,6 +204,7 @@ public final class TownJobs {
             if (back != null) release(level, f, back);
             c = new Crew(f.getUUID());
             c.since = now;
+            c.walk = walk(f, at);
             CREW.put(key, c);
             ON.put(f.getUUID(), key);
             f.clearQueue();
@@ -212,10 +216,16 @@ public final class TownJobs {
         // [tp46] The way to the mine keeps its hand till it is done, once it has got there (a fresh hand each turn spent its
         // turn on the walk out to the bank, and the bridge stood "waiting for a hand" half of every day); one that never gets
         // there in its turn is let go for another as ever.
-        if (!(MINEWAY.equals(works) && c.pieces > 0) && now - c.since > (works.startsWith("road/") ? ROAD_SHIFT : SHIFT)) {
+        // [0.381.0] Its turn runs from when it gets there (c.since, below), its way there on top of it.
+        if (!(MINEWAY.equals(works) && c.pieces > 0)
+                && now - c.since > (works.startsWith("road/") ? ROAD_SHIFT : SHIFT) + (c.pieces == 0 ? c.walk : 0L)) {
             // Its turn is done: back to its own work, and the next call sends somebody else.
+            if (c.pieces == 0) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} never got to its work ({}) at {} in {} ticks: it is at {}, {} off", Villages.name(id),
+                f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))));
+            if (c.pieces == 0 && c.at != null && works.startsWith(GroundCrew.WORKS)) GroundCrew.neverGotThere(level, id, works, c.at);   // [0.381.0]
             CREW.remove(key);
             ON.remove(f.getUUID());
+            OWN.remove(f.getUUID());
             RESTING.put(f.getUUID(), now + REST);
             sendHome(level, f, c);
             f.brain("its turn at the town's work done: " + c.what);
@@ -237,6 +247,7 @@ public final class TownJobs {
         if (near(f, at, REACH) || stuckNear) {
             f.getLookControl().setLookAt(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            if (c.pieces == 0) c.since = now;                        // [0.381.0] there at last: its turn begins
             if (c.pieces++ % 4 == 0) {
                 level.playSound(null, at, SoundEvents.WOOD_PLACE, SoundSource.NEUTRAL, 0.6F, 0.9F + level.getRandom().nextFloat() * 0.2F);
             }
@@ -249,6 +260,64 @@ public final class TownJobs {
             c.walkTick = f.tickCount;
         }
         return false;
+    }
+
+    /**
+     * [0.381.0] How long a hand's way to the work may take, in ticks: some seven to the block, there and round what is between,
+     * and three minutes at the most. A turn of two minutes ran from the call, and a plot a hundred and fifty blocks from the stores
+     * was a two minutes' walk: ten blocks of digging for a town's hall waited a day and a half, hand after hand sent home a few
+     * steps from it.
+     */
+    private static long walk(VillageFolkEntity f, BlockPos at) {
+        return Math.min(3600L, Math.round(7.0 * Math.sqrt(f.blockPosition().distSqr(at))));
+    }
+
+    /** [0.381.0] Hands at the ground of the building they lead themselves ({@link #takeUp}): the works each is at. */
+    private static final Map<UUID, String> OWN = new ConcurrentHashMap<>();
+
+    /**
+     * [0.381.0] The hand raising a building does the ground for it itself, when nobody is at it: it stood by with its load in its
+     * pack while the works called some other hand over from its own trade, half the town away. False where somebody is there
+     * already, or it cannot just now (the night, a storm, an alarm, other works of the town's in hand).
+     */
+    static boolean takeUp(ServerLevel level, Villages.Village v, String works, BlockPos at, String what, VillageFolkEntity f) {
+        if (instant) return false;
+        long t = level.getDayTime() % 24000L, now = level.getGameTime();
+        if (t >= 12500L && t < 23500L || Raids.underAlarm(v.id()) || Weather.stormy(level)) return false;
+        String key = v.id() + "/" + works, on = ON.get(f.getUUID());
+        if (on != null && busy(f)) return on.equals(key);
+        Crew c = CREW.get(key);
+        VillageFolkEntity other = c == null ? null : live(level, c.folk);
+        if (other != null && other != f && fit(other, works)) {
+            // (Somebody there, or nearer to it: theirs.)
+            if (near(other, at, REACH * 2) || other.blockPosition().distSqr(at) <= f.blockPosition().distSqr(at)) return false;
+        }
+        String was = OWN.put(f.getUUID(), works);
+        if (!fit(f, works)) {
+            if (was == null) OWN.remove(f.getUUID()); else OWN.put(f.getUUID(), was);
+            return false;
+        }
+        if (c != null) {
+            CREW.remove(key);
+            ON.remove(c.folk);
+            if (other != null && other != f) {
+                sendHome(level, other, c);
+                other.brain("back to its own work: the builder has the ground in hand");
+            }
+        }
+        Crew back = HOMEWARD.remove(f.getUUID());
+        if (back != null) release(level, f, back);
+        UNSTAFFED.remove(key);
+        RESTING.remove(f.getUUID());
+        Crew mine = new Crew(f.getUUID());
+        mine.since = now;
+        mine.calledAt = now;
+        mine.walk = walk(f, at);
+        CREW.put(key, mine);
+        ON.put(f.getUUID(), key);
+        f.getNavigation().stop();
+        f.brain("off to see to the ground itself: " + what);
+        return true;
     }
 
     /** [trade-world] The hand at these works just now (the road gang's, paid by the stretch: RoadWorks), or null. */
@@ -384,7 +453,8 @@ public final class TownJobs {
         UUID id = f.ownerId();
         // [homes79] The town's builders are at its homes: called to nothing else, but to the ground for the next of them.
         if (HomeBuilders.is(f)) return works.contains(GroundCrew.WORKS) && (f.peekJob() == null || f.peekJob().type() != Job.Type.BUILD);
-        return id == null || !Villages.holdsTheLead(id, f.getUUID(), f.level().getGameTime());
+        return id == null || !Villages.holdsTheLead(id, f.getUUID(), f.level().getGameTime())
+            || works.equals(OWN.get(f.getUUID()));                                // [0.381.0] at the ground of its own building
     }
 
     /** [homes79] Tests: may this folk be called to these works? */

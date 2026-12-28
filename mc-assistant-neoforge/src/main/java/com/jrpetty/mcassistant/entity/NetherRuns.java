@@ -426,9 +426,9 @@ public final class NetherRuns {
     @Nullable
     public static BlockPos gatePortal(ServerLevel home, UUID village) {
         BlockPos known = GATES.get(village);
-        if (known != null && home.isLoaded(known) && home.getBlockState(known).is(Blocks.NETHER_PORTAL)) return known;
+        if (known != null && Arrived.at(home, known) && home.getBlockState(known).is(Blocks.NETHER_PORTAL)) return known;
         BlockPos gate = Villages.builtAt(village, "gateway");
-        if (gate == null || !home.isLoaded(gate)) return null;
+        if (gate == null || !Arrived.at(home, gate)) return null;
         BlockPos best = null;
         for (BlockPos p : BlockPos.betweenClosed(gate.offset(-6, -2, -6), gate.offset(6, 7, 6))) {
             if (!home.getBlockState(p).is(Blocks.NETHER_PORTAL)) continue;

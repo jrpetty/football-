@@ -211,7 +211,7 @@ public final class LandValue {
             double a = Math.PI * 2 * i / 12;
             int r = i % 2 == 0 ? 7 : WATER_REACH;
             int x = at.getX() + (int) Math.round(Math.cos(a) * r), z = at.getZ() + (int) Math.round(Math.sin(a) * r);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             looked++;
             int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
             if (!level.getFluidState(new BlockPos(x, y, z)).isEmpty() && level.getFluidState(new BlockPos(x, y, z)).is(net.minecraft.tags.FluidTags.WATER)) wet++;

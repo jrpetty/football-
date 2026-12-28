@@ -187,7 +187,7 @@ public final class Raids {
 
     /** The watch's look round one village. */
     public static void tick(ServerLevel level, Villages.Village v) {
-        if (!level.isLoaded(v.centre())) return;
+        if (!Arrived.at(level, v.centre())) return;
         UUID id = v.id();
         long now = level.getGameTime();
         long t = level.getDayTime() % 24000L;
@@ -328,7 +328,7 @@ public final class Raids {
         List<UUID> band = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             BlockPos at = base.relative(across, (i - n / 2) * 2).relative(from, level.getRandom().nextInt(3));
-            if (!level.isLoaded(at)) continue;
+            if (!Arrived.at(level, at)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
             Mob m = raider(level, age, i);
             if (m == null) continue;
@@ -352,8 +352,8 @@ public final class Raids {
         near = CastleWall.outside(v.id(), near);              // [defence] out past the town wall, where it stands
         for (int out = Math.max(near, Villages.townReach(v.id()) + 8); out > near; out -= 8) {
             BlockPos at = v.centre().relative(from, out);
-            if (level.isLoaded(at) && level.isLoaded(at.relative(from.getClockWise(), 10))
-                && level.isLoaded(at.relative(from.getCounterClockWise(), 10))) return at;
+            if (Arrived.at(level, at) && Arrived.at(level, at.relative(from.getClockWise(), 10))
+                && Arrived.at(level, at.relative(from.getCounterClockWise(), 10))) return at;
         }
         return v.centre().relative(from, near);
     }

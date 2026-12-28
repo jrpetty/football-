@@ -106,7 +106,7 @@ final class StoryLostChild implements QuestStories.Story {
         if (place == null) {
             for (CaveDwellers.Find x : CaveDwellers.report(id)) {
                 int d = QuestMaker.distance(v.centre(), x.at());
-                if ((x.kind() == CaveDwellers.Kind.CAVE || x.kind() == CaveDwellers.Kind.RAVINE) && d >= 40 && d <= 110 && level.isLoaded(x.at())) {
+                if ((x.kind() == CaveDwellers.Kind.CAVE || x.kind() == CaveDwellers.Kind.RAVINE) && d >= 40 && d <= 110 && Arrived.at(level, x.at())) {
                     place = x.at();
                     variant = x.kind() == CaveDwellers.Kind.RAVINE ? "ravine" : "cave";
                     break;
@@ -239,7 +239,7 @@ final class StoryLostChild implements QuestStories.Story {
             double a = angle + i * Math.PI / 4;
             int r = 50 + level.getRandom().nextInt(26);
             int x = v.centre().getX() + (int) Math.round(Math.cos(a) * r), z = v.centre().getZ() + (int) Math.round(Math.sin(a) * r);
-            if (!level.isLoaded(new BlockPos(x, 64, z))) continue;
+            if (!Arrived.at(level, new BlockPos(x, 64, z))) continue;
             BlockPos p = QuestStories.surface(level, x, z);
             if (level.getFluidState(p.below()).isEmpty() && level.getFluidState(p).isEmpty()) return p;
         }
@@ -392,7 +392,7 @@ final class StoryLostChild implements QuestStories.Story {
             double t = i / (double) steps;
             int x = (int) Math.round(from.getX() + (to.getX() - from.getX()) * t), z = (int) Math.round(from.getZ() + (to.getZ() - from.getZ()) * t);
             if (p.distanceToSqr(x + 0.5, p.getY(), z + 0.5) > 20 * 20) continue;
-            BlockPos ground = level.isLoaded(new BlockPos(x, 64, z)) ? QuestStories.surface(level, x, z) : new BlockPos(x, (int) p.getY(), z);
+            BlockPos ground = Arrived.at(level, new BlockPos(x, 64, z)) ? QuestStories.surface(level, x, z) : new BlockPos(x, (int) p.getY(), z);
             if (i == steps) ground = to;
             double side = (i % 2 == 0 ? 0.18 : -0.18);
             level.sendParticles(p, ParticleTypes.WAX_OFF, true, x + 0.5 + side, ground.getY() + 0.05, z + 0.5, 2, 0.04, 0.0, 0.04, 0.0);
@@ -545,7 +545,7 @@ final class StoryLostChild implements QuestStories.Story {
         if (child == null || v == null) return;
         BlockPos home = Civics.home(child);
         BlockPos to = home != null ? home : v.centre();
-        if (!QuestStories.watched(level, child.blockPosition(), 24) && level.isLoaded(to)) {
+        if (!QuestStories.watched(level, child.blockPosition(), 24) && Arrived.at(level, to)) {
             child.moveTo(to.getX() + 0.5, to.getY() + 0.1, to.getZ() + 0.5, child.getYRot(), 0.0F);
         }
         Villages.tell(q.village, QuestRun.day(level), QuestStories.name(q, "child") + " found its own way home in the end, cold and frightened");

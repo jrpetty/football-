@@ -80,6 +80,356 @@ public class HomeBuildersGameTests {
         helper.succeed();
     }
 
+    /**
+     * [0.381.0] A builder not at hand (its break, nothing to eat, an afternoon at home) does not keep everybody else off the
+     * town's buildings, and gives its place to another; one that is at hand keeps it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "hbd05_absent_builder")
+    public static void hbd05_absent_builder(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(4000);
+        int x = 568000, z = 60000;
+        Kit.hold(level, x, z, 24);
+        Kit.prepare(level, x, z, 24);
+        BlockPos at = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        for (int i = 0; i < 14; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
+            f.setJob(i < 8 ? AssistantEntity.StationTask.FARM : i < 12 ? AssistantEntity.StationTask.WOOD : AssistantEntity.StationTask.FISH);
+            folk.add(f);
+        }
+        UUID v = folk.get(0).ownerId();
+        Villages.tentedForTests(v, 8);
+        HomeBuilders.lookForTests(level, v);
+        List<VillageFolkEntity> first = folk.stream().filter(HomeBuilders::is).toList();
+        long now = level.getGameTime();
+        boolean fresh = HomeBuilders.atHand(v, now), hourOn = HomeBuilders.atHand(v, now + 700L);
+        for (VillageFolkEntity f : first) HomeBuilders.answeredForTests(f, now - 1300L);
+        boolean gone = HomeBuilders.atHand(v, now);
+        HomeBuilders.lookForTests(level, v);
+        List<VillageFolkEntity> second = folk.stream().filter(HomeBuilders::is).toList();
+        for (VillageFolkEntity f : second) HomeBuilders.answeredForTests(f, now - 1000L);
+        HomeBuilders.lookForTests(level, v);
+        List<VillageFolkEntity> third = folk.stream().filter(HomeBuilders::is).toList();
+        Kit.log("hbd05 builders " + first.size() + ", at hand when set " + fresh + ", not looked in for 700 ticks " + hourOn + ", for 1300 " + gone
+            + "; then " + second.size() + " others " + second.stream().noneMatch(first::contains) + "; those kept " + third.equals(second));
+        helper.assertTrue(!first.isEmpty() && fresh, "builders set, and at hand to begin with");
+        helper.assertTrue(!hourOn && !gone, "none at hand: the building is anybody's");
+        helper.assertTrue(second.size() == first.size() && second.stream().noneMatch(first::contains), "others in their place: " + second.size());
+        helper.assertTrue(third.equals(second), "one that looks in keeps its place");
+        helper.succeed();
+    }
+
+    /**
+     * [0.381.0] A builder with its own field seventy blocks off, set out for the stores for a house: it is not walked home on the
+     * way, and has the house going up inside a quarter of a day.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 7000, batch = "hbd06_off_the_leash")
+    public static void hbd06_off_the_leash(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 570000, z = 60000;
+        Kit.hold(level, x, z, 96);
+        Kit.prepare(level, x, z, 96);
+        BlockPos at = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        for (int i = 0; i < 14; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
+            f.setJob(i < 12 ? AssistantEntity.StationTask.WOOD : AssistantEntity.StationTask.FISH);
+            folk.add(f);
+        }
+        UUID v = folk.get(0).ownerId();
+        Villages.tentedForTests(v, 8);
+        HomeBuilders.lookForTests(level, v);
+        List<VillageFolkEntity> builders = folk.stream().filter(HomeBuilders::is).toList();
+        helper.assertTrue(!builders.isEmpty(), "a builder");
+        BlockPos far = Kit.surface(level, x + 70, z);
+        for (VillageFolkEntity b : builders) {
+            b.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(far, 4, 8), "Field");
+            b.teleportTo(x + 40.5, Kit.surface(level, x + 40, z).getY(), z + 0.5);
+        }
+        final int[] home = { 0 }, bound = { 0 };
+        final boolean[] raising = { false };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            Villages.tentedForTests(v, 8);
+            if (t % 200 == 1) Kit.stockForGrowth(level, Villages.get(v));
+            // (Whoever has the post now: it goes to another when one is away from it a while.)
+            List<VillageFolkEntity> all = Villages.folkOf(v).stream().filter(a -> a instanceof VillageFolkEntity && HomeBuilders.is(a)).map(a -> (VillageFolkEntity) a).toList();
+            for (VillageFolkEntity b : all) {
+                if (b.boundForTests()) {
+                    bound[0]++;
+                    String brain = b.brainNoteForBooks();
+                    if (brain != null && brain.startsWith("walking back to the plot")) home[0]++;
+                }
+                if (b.peekJob() != null && b.peekJob().type() == com.jrpetty.mcassistant.entity.Job.Type.BUILD) raising[0] = true;
+            }
+            if (!raising[0] && t < 6800) return;
+            String notes = all.stream().map(b -> b.buildNoteForTests()).toList().toString();
+            Kit.log("hbd06 at " + t + ": raising " + raising[0] + ", bound for it " + bound[0] + " ticks, sent home meanwhile " + home[0] + "; last notes " + notes);
+            helper.assertTrue(raising[0], "a building begun: " + notes);
+            helper.assertTrue(home[0] == 0, "never walked home on its way to it (" + bound[0] + " ticks): " + home[0]);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [0.381.0] A town with water all round it, sixty blocks out. The hall's ground, where no lot of its plan will do, is never set out
+     * over the water; and a hall set out there by an older version is given up and set out where the town can walk to it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 9000, batch = "hbd10_over_the_water")
+    public static void hbd10_over_the_water(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        level.setDayTime(2000);
+        int x = 580000, z = 60000;
+        Kit.hold(level, x, z, 120);
+        Kit.prepare(level, x, z, 120);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int d = -62; d <= 62; d++) {
+            for (int w = 58; w <= 62; w++) {
+                for (int y = 1; y <= 3; y++) {
+                    for (BlockPos p : new BlockPos[]{ heart.offset(d, -y, w), heart.offset(d, -y, -w), heart.offset(w, -y, d), heart.offset(-w, -y, d) })
+                        level.setBlock(p, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+                }
+            }
+        }
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        UUID v = f.ownerId();
+        Villages.Village town = Villages.get(v);
+        com.jrpetty.mcassistant.village.Ledger.built(v, "house", heart.offset(46, 0, 0), net.minecraft.core.Direction.EAST);
+        final Villages.Site[] edge = { null };
+        final BlockPos over = Kit.surface(level, x - 90, z);
+        helper.runAtTickTime(700, () -> {
+            for (int i = 0; i < 8 && edge[0] == null; i++) edge[0] = com.jrpetty.mcassistant.entity.AgeSites.edgeForTests(level, town, "hall");
+            helper.assertTrue(edge[0] != null, "ground for the hall in a town with water all round");
+            int off = Math.max(Math.abs(edge[0].anchor().getX() - x), Math.abs(edge[0].anchor().getZ() - z));
+            Kit.log("hbd10 the hall's ground " + edge[0].anchor().toShortString() + ", " + off + " from the heart (the water at 58)");
+            helper.assertTrue(off <= 50, "all of it on the town's own side of the water: " + off);
+            Villages.holdPrivateSite(v, "hall", new Villages.Site(over, net.minecraft.core.Direction.WEST, 0));
+        });
+        final boolean[] seen = { false };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 720 || t % 50 != 0) return;
+            Villages.Site s = Villages.siteFor(level, v, "hall");
+            if (s != null && s.anchor().equals(over)) seen[0] = true;
+            if ((s == null || s.anchor().equals(over)) && t < 8900) return;
+            Kit.log("hbd10 the hall held over the water " + seen[0] + "; by " + t + " it goes to " + (s == null ? "nowhere" : s.anchor().toShortString()));
+            helper.assertTrue(seen[0], "held there to begin with");
+            helper.assertTrue(s != null && Math.max(Math.abs(s.anchor().getX() - x), Math.abs(s.anchor().getZ() - z)) <= 50, "set out again on the town's own side");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [0.381.0] A town on a long slope with no level place for its hall: the slope that wants least earth moved, and the hands level it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "hbd13_on_a_slope")
+    public static void hbd13_on_a_slope(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 586000, z = 60000;
+        Kit.hold(level, x, z, 100);
+        Kit.prepare(level, x, z, 100);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int dx = 14; dx <= 84; dx++) for (int dz = -84; dz <= 84; dz++) for (int y = 0; y < (dx - 10) / 4; y++) slopeAt(level, heart.offset(dx, y, dz));
+        for (int dx = -84; dx <= -14; dx++) for (int dz = -84; dz <= 84; dz++) for (int y = 0; y < (-dx - 10) / 4; y++) slopeAt(level, heart.offset(dx, y, dz));
+        for (int dz = 14; dz <= 84; dz++) for (int dx = -13; dx <= 13; dx++) for (int y = 0; y < (dz - 10) / 4; y++) { slopeAt(level, heart.offset(dx, y, dz)); slopeAt(level, heart.offset(dx, y, -dz)); }
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        Villages.Village town = Villages.get(f.ownerId());
+        helper.runAtTickTime(60, () -> {
+            Villages.Site s = null;
+            for (int i = 0; i < 8 && s == null; i++) s = com.jrpetty.mcassistant.entity.AgeSites.edgeForTests(level, town, "hall");
+            helper.assertTrue(s != null, "ground for the hall in a town on a slope");
+            int[] box = com.jrpetty.mcassistant.entity.goal.BuildGoal.box("hall", s.anchor(), s.facing(), false);
+            int off = offLevel(level, box, s.anchor().getY());
+            boolean ready = com.jrpetty.mcassistant.entity.GroundCrew.lotReady(level, town, "hall", s);
+            int left = offLevel(level, box, s.anchor().getY());
+            Kit.log("hbd13 the hall's ground on the slope " + s.anchor().subtract(heart).toShortString() + " from the heart: " + off
+                + " columns off its level; levelled at once " + ready + ", " + left + " left");
+            helper.assertTrue(off > 0, "a slope to begin with");
+            helper.assertTrue(!ready || left == 0, "a hand called to level it, or it is level: " + left + " columns off");
+            helper.succeed();
+        });
+    }
+
+    private static int offLevel(ServerLevel level, int[] box, int y) {
+        int n = 0;
+        for (int x = box[0]; x <= box[1]; x++) for (int z = box[2]; z <= box[3]; z++)
+            if (com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x, z) != y) n++;
+        return n;
+    }
+
+    private static void slopeAt(ServerLevel level, BlockPos p) {
+        level.setBlock(p, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2 | 16);
+    }
+
+    /**
+     * [0.381.0] A hole under the turf with a torch in it (a square raised over its founding camp): nobody's walk ends in it, and one
+     * shut in there is up in the open again within seconds.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "hbd11_shut_in")
+    public static void hbd11_shut_in(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 582000, z = 60000;
+        Kit.hold(level, x, z, 40);
+        Kit.prepare(level, x, z, 40);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        // The ground raised three round a hole two high, a torch at the bottom of it.
+        BlockPos hole = Kit.surface(level, x + 20, z);
+        for (BlockPos p : BlockPos.betweenClosed(hole.offset(-6, 0, -6), hole.offset(6, 2, 6))) level.setBlock(p, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        level.setBlock(hole, net.minecraft.world.level.block.Blocks.TORCH.defaultBlockState(), 2);
+        level.setBlock(hole.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        helper.runAtTickTime(20, () -> {
+            helper.assertTrue(com.jrpetty.mcassistant.entity.FolkLod.sealed(level, hole), "a hole in the ground is one");
+            helper.assertTrue(!com.jrpetty.mcassistant.entity.FolkLod.sealed(level, heart), "the open ground is not");
+            BlockPos end = com.jrpetty.mcassistant.entity.FolkLod.standAtForTests(level, hole, f.position());
+            helper.assertTrue(end == null || end.getY() > hole.getY() + 1, "no walk ends in it: " + end);
+            f.teleportTo(hole.getX() + 0.5, hole.getY(), hole.getZ() + 0.5);
+        });
+        helper.runAtTickTime(40, () -> helper.succeedWhen(() -> {
+            helper.assertTrue(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, f.getBlockX(), f.getBlockZ()) <= f.getBlockY() + 1,
+                "up in the open: " + f.blockPosition().toShortString() + ", the hole " + hole.toShortString());
+        }));
+    }
+
+    /**
+     * [0.381.0] A long bank across the way with one end open: a folk sent to the far side of it goes round by the town's walk map, and
+     * gets there. It used to walk up to the bank, stand, and turn back.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 5000, batch = "hbd12_the_way_round")
+    public static void hbd12_the_way_round(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        level.setDayTime(2000);
+        int x = 584000, z = 60000;
+        Kit.hold(level, x, z, 110);
+        Kit.prepare(level, x, z, 110);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int dz = -100; dz <= 60; dz++) {
+            for (int w = 0; w < 3; w++) for (int y = 0; y < 5; y++) level.setBlock(heart.offset(-20 - w, y, dz), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        }
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        BlockPos far = heart.offset(-60, 0, 0);
+        final double[] nearest = { 1e9 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 40) return;
+            f.boundForTests(20L);
+            if (t % 20 == 0 && f.getNavigation().isDone()) f.walkTo(far, 0.9D);
+            if (t % 250 == 0) Kit.log("hbd12 @" + t + " at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + ", next stop " + f.wayForTests(far) + ", walking to "
+                + f.getNavigation().getTargetPos() + (f.getNavigation().isDone() ? " (done)" : "") + " | " + f.brainNoteForBooks());
+            nearest[0] = Math.min(nearest[0], Math.sqrt(f.blockPosition().distSqr(far)));
+            if (f.blockPosition().distSqr(far) <= 25.0) {
+                Kit.log("hbd12 round the bank to the far side by " + t);
+                helper.succeed();
+            }
+            if (t == 4900) helper.fail("never got to the far side: at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + ", nearest " + Math.round(nearest[0]) + " (" + f.brainNoteForBooks() + ")");
+        });
+    }
+
+    /** [0.381.0] A hand bound for a building stays by it; not bound any more, it goes back to its own ground. */
+    @GameTest(template = EMPTY, timeoutTicks = 1500, batch = "hbd09_bound")
+    public static void hbd09_bound(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 578000, z = 60000;
+        Kit.hold(level, x, z, 80);
+        Kit.prepare(level, x, z, 80);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, z), 0.0F);
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, x + 60, z), 4, 8), "Field");
+        helper.runAtTickTime(60, () -> {
+            String free = f.stationForTests();
+            f.boundForTests(400L);
+            String bound = f.stationForTests();
+            Kit.log("hbd09 sixty blocks off its plot: " + free + "; bound for a building: " + bound);
+            helper.assertTrue(free.startsWith("true: walking back to the plot"), "back to its plot when nothing calls it: " + free);
+            helper.assertTrue(bound.startsWith("false:"), "left to its walk while bound: " + bound);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [0.381.0] Work for the town a long way out: the hand called to it gets there and does a turn at it. Its turn ran from the call,
+     * the walk used it up, and ten blocks of digging for a hall a hundred and fifty blocks from the stores waited day after day.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6200, batch = "hbd08_the_far_plot")
+    public static void hbd08_the_far_plot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(true, level.getServer());
+        level.setDayTime(1500);
+        int x = 576000, z = 60000;
+        Kit.hold(level, x + 70, z, 100);
+        Kit.prepare(level, x + 70, z, 100);
+        VillageFolkEntity first = null;
+        for (int i = 0; i < 8; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x - 4 + i, z), 0.0F);
+            if (first == null) first = f;
+        }
+        final UUID v = first.ownerId();
+        final BlockPos far = Kit.surface(level, x + 150, z);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        final int[] done = { 0 }, hands = { 0 };
+        final long[] there = { -1 };
+        final UUID[] last = { null };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 20 || t % 10 != 0) return;
+            if (com.jrpetty.mcassistant.entity.TownJobs.atWork(level, Villages.get(v), com.jrpetty.mcassistant.entity.GroundCrew.WORKS, far, "digging a far plot")) {
+                done[0]++;
+                if (there[0] < 0) there[0] = t;
+            }
+            VillageFolkEntity h = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, v, com.jrpetty.mcassistant.entity.GroundCrew.WORKS);
+            if (h != null && !h.getUUID().equals(last[0])) { last[0] = h.getUUID(); hands[0]++; }
+            // (Its turn over, or somebody else's begun.)
+            boolean over = there[0] >= 0 && (h == null || hands[0] > 1);
+            if (!over && t < 6000) return;
+            Kit.log("hbd08 a plot 150 out: there at " + there[0] + ", " + done[0] + " pieces of work, its turn over at " + t + ", " + hands[0] + " hands called");
+            helper.assertTrue(there[0] >= 0 && t - there[0] >= 2300, "a whole turn at the far plot from when it got there: there at " + there[0] + ", over at " + t);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [0.381.0] A town far in debt, its day's allowance for the works spent: a house waits for tomorrow's money; the hall its next
+     * age asks for does not, and whoever raises it draws its load. A hall that stands already is held to the allowance like the rest.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "hbd07_hall_on_credit")
+    public static void hbd07_hall_on_credit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 574000, z = 60000;
+        Kit.hold(level, x, z, 24);
+        Kit.prepare(level, x, z, 24);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, z), 0.0F);
+        UUID v = f.ownerId();
+        long now = level.getGameTime();
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(v, 0L);
+        boolean house = com.jrpetty.mcassistant.entity.TownBudget.worksWait(v, "house"), hall = com.jrpetty.mcassistant.entity.TownBudget.worksWait(v, "hall");
+        boolean leads = Villages.leadForTests(v, f.getUUID(), "hall", now);
+        Villages.upForTests(v, "hall");
+        boolean second = com.jrpetty.mcassistant.entity.TownBudget.worksWait(v, "hall");
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(v, null);
+        Kit.log("hbd07 the day's money spent: a house waits " + house + ", the hall waits " + hall + ", its builder draws for the age " + leads + "; a second hall waits " + second);
+        helper.assertTrue(house, "a house waits for tomorrow's money");
+        helper.assertTrue(!hall && leads, "the hall the next age asks for does not");
+        helper.assertTrue(second, "one of each: the next is held to the day's money");
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "hbd02_back_to_it")
     public static void hbd02_back_to_it(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

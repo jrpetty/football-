@@ -90,7 +90,7 @@ public final class WaysCommands {
         TownWays.workOutForTests(level, v);
         int dressed = 0;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (b.structure().equals("house") && level.isLoaded(b.anchor())) dressed += Math.max(0, Architecture.dress(level, v, b, 64, false));
+            if (b.structure().equals("house") && com.jrpetty.mcassistant.entity.Arrived.at(level, b.anchor())) dressed += Math.max(0, Architecture.dress(level, v, b, 64, false));
         }
         boolean shrine = Beliefs.shrineForTests(level, v, false);
         boolean sign = Cuisine.tavernSign(level, v, false);

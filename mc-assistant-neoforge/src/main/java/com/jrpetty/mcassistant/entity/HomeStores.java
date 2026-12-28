@@ -108,7 +108,7 @@ public final class HomeStores {
 
     private static List<Box> look(ServerLevel level, UUID village, Homes.Home h) {
         List<Box> out = new ArrayList<>();
-        if (!level.isLoaded(h.anchor)) return out;
+        if (!Arrived.at(level, h.anchor)) return out;
         BlockPos own = Homes.chestOf(level, village, h);
         List<BlockPos> chests = new ArrayList<>(), barrels = new ArrayList<>();
         if (own != null) chests.add(own);
@@ -192,7 +192,7 @@ public final class HomeStores {
     static int claim(ServerLevel level, Villages.Village v) {
         int named = 0;
         for (Homes.Home h : Homes.homes(v.id()).values()) {
-            if (h.members.isEmpty() || h.tenure == Homes.Tenure.PLAYER || Homes.seat(h) || !level.isLoaded(h.anchor)) continue;
+            if (h.members.isEmpty() || h.tenure == Homes.Tenure.PLAYER || Homes.seat(h) || !Arrived.at(level, h.anchor)) continue;
             SEEN.remove(h.anchor.asLong());
             for (Box b : of(level, v.id(), h)) {
                 BlockEntity be = level.getBlockEntity(b.pos());

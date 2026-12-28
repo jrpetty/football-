@@ -467,7 +467,7 @@ public final class ShopCustomers {
         String key = PlayerStalls.key(one);
         Sellers.Offer best = null;
         for (PlayerShops.Shop s : shops) {
-            if (s.owner.equals(buyer.getUUID()) || !level.isLoaded(s.anchor) || PlayerShops.state(level, s) != PlayerShops.State.OPEN) continue;
+            if (s.owner.equals(buyer.getUUID()) || !Arrived.at(level, s.anchor) || PlayerShops.state(level, s) != PlayerShops.State.OPEN) continue;
             int have = 0;
             for (Container c : PlayerShops.shelves(level, s)) have += count(c, one);
             if (have < n) continue;

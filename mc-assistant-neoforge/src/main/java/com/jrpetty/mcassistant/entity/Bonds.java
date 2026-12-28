@@ -207,7 +207,7 @@ public final class Bonds {
         VillageFolkEntity mover = aMoves ? fa : fb, stays = aMoves ? fb : fa;
         Villages.Village from = aMoves ? a : b, to = aMoves ? b : a;
         BlockPos home = stays.blockPosition();
-        if (!level.isLoaded(home) || !level.isLoaded(mover.blockPosition())) return null;
+        if (!Arrived.at(level, home) || !Arrived.at(level, mover.blockPosition())) return null;
         if (!Blink.mayJumpTo(mover, home.getX() + 0.5, home.getZ() + 0.5, "marriage: moved to its partner's town")) return null;   // [tp43] not in sight
         mover.life().partnerWith(stays.getUUID(), stays.displayNameCap());
         stays.life().partnerWith(mover.getUUID(), mover.displayNameCap());

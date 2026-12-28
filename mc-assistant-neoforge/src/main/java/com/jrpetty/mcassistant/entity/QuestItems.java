@@ -242,7 +242,7 @@ public final class QuestItems {
 
     @Nullable
     static Container chest(ServerLevel level, @Nullable BlockPos at) {
-        if (at == null || !level.isLoaded(at)) return null;
+        if (at == null || !Arrived.at(level, at)) return null;
         return level.getBlockEntity(at) instanceof Container c ? c : null;
     }
 

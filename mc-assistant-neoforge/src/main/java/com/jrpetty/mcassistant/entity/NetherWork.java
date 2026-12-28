@@ -494,7 +494,7 @@ public final class NetherWork {
             for (int dz = -SCAN; dz <= SCAN; dz++) {
                 for (int dy = -SCAN_DOWN; dy <= SCAN_UP; dy++) {
                     q.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
-                    if (!level.isLoaded(q) || boundsForTests != null && !boundsForTests.isInside(q)) continue;
+                    if (!Arrived.at(level, q) || boundsForTests != null && !boundsForTests.isInside(q)) continue;
                     BlockState st = level.getBlockState(q);
                     if (st.isAir()) continue;
                     if (st.is(Blocks.LAVA)) {
@@ -799,7 +799,7 @@ public final class NetherWork {
     /** A spot to stand near this one (the first open floor up or down from it), or null. */
     @Nullable
     static BlockPos groundNear(ServerLevel level, BlockPos p) {
-        if (!level.isLoaded(p)) return null;
+        if (!Arrived.at(level, p)) return null;
         for (int dy = 0; dy <= 8; dy++) {
             for (int sgn : new int[]{ 1, -1 }) {
                 BlockPos q = p.above(dy * sgn);

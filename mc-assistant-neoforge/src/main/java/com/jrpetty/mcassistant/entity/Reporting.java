@@ -290,7 +290,7 @@ public final class Reporting {
     @Nullable
     static BlockPos deskSpot(ServerLevel level, Villages.Village v) {
         Ledger.Building b = WatchHouse.of(v.id());
-        if (b == null || !level.isLoaded(b.anchor())) return null;
+        if (b == null || !Arrived.at(level, b.anchor())) return null;
         return WatchHouse.at(b, 2, 0, -3);
     }
 

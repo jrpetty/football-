@@ -56,7 +56,7 @@ public final class RampWalls {
     public static void tick(ServerLevel level, Villages.Village v) {
         long day = level.getDayTime() / 24000L;
         for (BlockPos site : sites(level, v.id())) {
-            if (!level.isLoaded(site)) continue;
+            if (!Arrived.at(level, site)) continue;
             String key = DONE + site.asLong();
             String last = Ledger.note(v.id(), key);
             if (last != null && !last.isEmpty()) {
@@ -88,7 +88,7 @@ public final class RampWalls {
         int laid = 0;
         for (Piece p : todo) {
             if (laid >= steps) break;
-            if (!level.isLoaded(p.pos())) break;
+            if (!Arrived.at(level, p.pos())) break;
             if (!open(level, p.pos())) continue;
             if (!free && !TownJobs.atWork(level, v, "bridge/ramp", p.pos(), "walling the old bridge's ramp")) break;
             if (ClearOfWalls.standingIn(level, p.pos(), 1)) break;           // a folk there: it steps aside first
@@ -153,7 +153,7 @@ public final class RampWalls {
             BlockPos end = site;
             for (int k = 1; k <= MOST_DECK; k++) {
                 BlockPos q = site.relative(way, k);
-                if (!level.isLoaded(q) || !deck(level, q, side)) break;
+                if (!Arrived.at(level, q) || !deck(level, q, side)) break;
                 end = q;
             }
             // Down the ramp from the deck's end: a step of stairs at the middle of each column, a block lower each time.
@@ -163,7 +163,7 @@ public final class RampWalls {
                 BlockPos step = null;
                 for (int dy = 0; dy >= -2; dy--) {
                     BlockPos s = col.atY(y + dy);
-                    if (level.isLoaded(s) && stair(level.getBlockState(s))) { step = s; break; }
+                    if (Arrived.at(level, s) && stair(level.getBlockState(s))) { step = s; break; }
                 }
                 if (step == null) break;
                 y = step.getY();
@@ -176,7 +176,7 @@ public final class RampWalls {
 
     /** One open side of a step: the cheek's stone from the ground under it up to the step's height, and the wall on it. */
     private static void cheek(ServerLevel level, BlockPos at, WorksPlans.Family family, List<Piece> out) {
-        if (!level.isLoaded(at) || !open(level, at) && !(level.getBlockState(at).is(family.block) && open(level, at.above()))) return;
+        if (!Arrived.at(level, at) || !open(level, at) && !(level.getBlockState(at).is(family.block) && open(level, at.above()))) return;
         if (!drop(level, at, family)) return;
         if (!open(level, at)) {                                            // the cheek up already: its wall
             out.add(new Piece(at.above(), true));
@@ -185,7 +185,7 @@ public final class RampWalls {
         BlockPos ground = at;
         for (int d = 1; d <= MOST_CHEEK; d++) {
             BlockPos q = at.below(d);
-            if (!level.isLoaded(q) || !open(level, q)) break;
+            if (!Arrived.at(level, q) || !open(level, q)) break;
             ground = q;
         }
         // From the ground up (a floating cheek where the ground is too far down: the step's own height and the wall only).
@@ -219,7 +219,7 @@ public final class RampWalls {
     }
 
     private static boolean wall(ServerLevel level, BlockPos p) {
-        return level.isLoaded(p) && level.getBlockState(p).getBlock() instanceof WallBlock;
+        return Arrived.at(level, p) && level.getBlockState(p).getBlock() instanceof WallBlock;
     }
 
     private static boolean deck(ServerLevel level, BlockPos p, Direction side) {

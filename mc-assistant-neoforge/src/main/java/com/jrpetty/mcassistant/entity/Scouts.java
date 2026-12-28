@@ -572,7 +572,7 @@ public final class Scouts {
         for (int k = first; k < offsets.length && checked < 5; k++) {
             double ang = base + Math.toRadians(offsets[k]);
             int x = (int) Math.floor(from.x + Math.cos(ang) * step), z = (int) Math.floor(from.z + Math.sin(ang) * step);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             BlockPos p = surface(level, new BlockPos(x, feet, z));
             FluidState fluid = level.getFluidState(p.below());
             boolean wet = !level.getFluidState(p).isEmpty() || !fluid.isEmpty();
@@ -781,7 +781,7 @@ public final class Scouts {
         for (int i = -2; i <= 2; i++) {
             for (int j = -2; j <= 2; j++) {
                 int x = here.getX() + i * 8, z = here.getZ() + j * 8;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 samples++;
                 if (y > highest) { highest = y; top = new BlockPos(x, y, z); }
@@ -863,7 +863,7 @@ public final class Scouts {
         for (int dx = -r; dx <= r; dx += 6) {
             for (int dz = -r; dz <= r; dz += 6) {
                 int x = at.getX() + dx, z = at.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (level.getFluidState(new BlockPos(x, y - 1, z)).is(Fluids.WATER)) return true;
             }
@@ -955,7 +955,7 @@ public final class Scouts {
     }
 
     static BlockPos surface(ServerLevel level, BlockPos p) {
-        if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return p;
+        if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return p;
         return new BlockPos(p.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()), p.getZ());
     }
 

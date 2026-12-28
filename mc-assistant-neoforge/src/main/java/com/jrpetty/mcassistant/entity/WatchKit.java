@@ -1188,7 +1188,7 @@ public final class WatchKit {
         int span = (int) Math.ceil(2 * STAGE_GAP) + 1;                         // the guards' columns, and their shields
         for (int i = 0; i <= span; i++) {
             int cx = x + i;
-            if (!level.hasChunk(cx >> 4, z >> 4) || !level.hasChunk(cx >> 4, (z + 3) >> 4)) return null;
+            if (!Arrived.here(level, cx >> 4, z >> 4) || !Arrived.here(level, cx >> 4, (z + 3) >> 4)) return null;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx, z);
             if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, cx, z) != y) return null;   // leaves overhead
             BlockPos under = new BlockPos(cx, y - 1, z);

@@ -54,7 +54,7 @@ public final class BuildPicker implements PlayerLife.Page {
     record Site(String id, int[] box, Direction facing, String label, boolean own) {
         BlockPos centre(ServerLevel level) {
             int x = (box[0] + box[2]) / 2, z = (box[1] + box[3]) / 2;
-            int y = level.isLoaded(new BlockPos(x, 64, z)) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : 64;
+            int y = Arrived.at(level, new BlockPos(x, 64, z)) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : 64;
             return new BlockPos(x, y, z);
         }
     }
@@ -126,7 +126,7 @@ public final class BuildPicker implements PlayerLife.Page {
             if (st == null || st.isAir() || st.is(Blocks.WATER)) continue;
             st = BuildDesk.orient(st, p, facing);
             BlockPos at = p.pos();
-            BlockState there = level.isLoaded(at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
+            BlockState there = Arrived.at(level, at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
             if (rest && !there.isAir() && !there.canBeReplaced()) continue;   // built already
             boolean bad = !rest && at.getY() >= anchor.getY() && !there.isAir() && !there.canBeReplaced() && !there.is(BlockTags.LEAVES)
                 && !there.is(BlockTags.FLOWERS) && !there.is(BlockTags.REPLACEABLE_BY_TREES);
@@ -167,7 +167,7 @@ public final class BuildPicker implements PlayerLife.Page {
     static BlockPos anchor(ServerLevel level, Site s, PlayerLife.Ctx c) {
         BlockPos m = s.centre(level);
         int x = m.getX() + c.args.getInt("nx"), z = m.getZ() + c.args.getInt("nz");
-        int y = level.isLoaded(new BlockPos(x, 64, z)) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : m.getY();
+        int y = Arrived.at(level, new BlockPos(x, 64, z)) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : m.getY();
         return new BlockPos(x, y, z);
     }
 

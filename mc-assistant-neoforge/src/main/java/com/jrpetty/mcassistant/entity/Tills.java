@@ -148,7 +148,7 @@ public final class Tills {
         spots.add(sc);                                                       // no counter beside it: on the service counter
         for (BlockPos c : spots) {
             BlockPos at = c.above();
-            if (!level.isLoaded(at)) continue;
+            if (!Arrived.at(level, at)) continue;
             for (ItemFrame fr : level.getEntitiesOfClass(ItemFrame.class, new AABB(at))) {
                 if (fr.getTags().contains("mca_stall") && !c.equals(sc)) fr.discard();   // the counter's ware makes room for the till
             }
@@ -184,7 +184,7 @@ public final class Tills {
         ShopNeeds.Survey sv = PlayerShops.survey(level, s);
         for (BlockPos c : sv.counters) {
             BlockPos at = c.above();
-            if (!level.isLoaded(at) || !level.getBlockState(at).isAir()) continue;
+            if (!Arrived.at(level, at) || !level.getBlockState(at).isAir()) continue;
             BlockState cs = level.getBlockState(c);
             Direction front = cs.hasProperty(com.jrpetty.mcassistant.block.ShopCounterBlock.FACING)
                 ? cs.getValue(com.jrpetty.mcassistant.block.ShopCounterBlock.FACING) : Direction.NORTH;
@@ -209,7 +209,7 @@ public final class Tills {
         if (!(src instanceof TillShops.Firm f) || f.b.owners.stream().anyMatch(s -> s.holder() == Business.Holder.PLAYER)) return;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos at = core.relative(d);
-            if (!level.isLoaded(at) || !level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir()) continue;
+            if (!Arrived.at(level, at) || !level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir()) continue;
             if (!level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
             Villages.Village v = Villages.get(village);
             if (v == null || !TownBlocks.mayPlace(level, v, at, TownBlocks.Why.RENOVATE)) continue;
@@ -716,7 +716,7 @@ public final class Tills {
             ServerLevel level = event.getServer().overworld();
             for (Map.Entry<BlockPos, Known> e : KNOWN.entrySet()) {
                 BlockPos pos = e.getKey();
-                if (!level.isLoaded(pos) || level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 20, false) == null) continue;
+                if (!Arrived.at(level, pos) || level.getNearestPlayer(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 20, false) == null) continue;
                 if (!(level.getBlockEntity(pos) instanceof TillBlockEntity be)) { KNOWN.remove(pos); continue; }
                 TillShops.Source src = TillShops.of(level, e.getValue().village(), e.getValue().key());
                 if (src != null) com.jrpetty.mcassistant.Guard.run("till sign", () -> refreshSign(level, pos, be, src));
