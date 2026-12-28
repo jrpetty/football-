@@ -535,15 +535,20 @@ public class GuardKitGameTests {
         return false;
     }
 
-    /** Pieces in the stores still carrying the town's mark (there should be none). */
+    /** Pieces in the stores still carrying the town's mark, the armour apart (there should be none: the armour alone keeps it). */
     private static int marked(ServerLevel level, UUID village) {
-        return count(level, village, WatchKit::issued);
+        return count(level, village, s -> WatchKit.issued(s) && !(s.getItem() instanceof ArmorItem));
+    }
+
+    /** [econ32b] The armour in the stores that has the town's mark on it, so that whoever wears it next hands it back in turn. */
+    private static int markedArmour(ServerLevel level, UUID village) {
+        return count(level, village, s -> WatchKit.issued(s) && s.getItem() instanceof ArmorItem);
     }
 
     /**
      * A guard is issued an iron suit, an iron sword, a bow, sixteen arrows and a shield, each with the town's mark;
-     * it takes up farming, and every issued piece goes back into the stores (the mark off), its own stone sword
-     * staying with it. Another guard is issued the same kit and goes to live in another town: the kit goes back
+     * it takes up farming, and every issued piece goes back into the stores (the mark off, but for the armour's: that keeps
+     * it, so the next to wear it hands it back too), its own stone sword staying with it. Another guard is issued the same kit and goes to live in another town: the kit goes back
      * into the old town's stores before it goes, and nothing into the new town's.
      */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "gk07_the_kit_handed_back")
@@ -576,12 +581,14 @@ public class GuardKitGameTests {
         Kit.log("gk07 issued " + words(got) + " (all marked " + allMarked + ", its own stone sword unmarked " + stoneOwn + "); the stores' kit "
             + kit0 + " -> " + kitOut + " -> " + kitBack + ", arrows " + arrows0 + " -> " + arrowsBack + " after it took up farming; it wears "
             + suit(first) + ", carries anything issued " + anyIssued(first) + ", its stone sword " + stoneKept + "; marked in the stores "
-            + marked(level, village));
+            + marked(level, village) + " and " + markedArmour(level, village) + " of armour");
         helper.assertTrue(allMarked && stoneOwn, "the town's mark on what it issued, not on the guard's own stone sword");
         helper.assertTrue(kitOut < kit0 && kitBack == kit0 && arrowsBack == arrows0, "every issued piece back in the stores: kit " + kit0 + " -> "
             + kitOut + " -> " + kitBack + ", arrows " + arrows0 + " -> " + arrowsBack);
         helper.assertTrue(firstClear && stoneKept, "off the watch with nothing of the town's, and its own stone sword still: " + suit(first));
-        helper.assertTrue(marked(level, village) == 0, "the mark off what went back");
+        // [econ32b] (d6f6a2d8e, 22 Nov) The armour goes back with the mark on: unmarked, it was the next guard's for good.
+        helper.assertTrue(marked(level, village) == 0, "the mark off the blade, the bow, the arrows and the shield that went back: " + marked(level, village));
+        helper.assertTrue(markedArmour(level, village) == 4, "and kept on the four pieces of armour, for the next to hand back: " + markedArmour(level, village));
         // Another guard, and another town.
         second.setJob(StationTask.GUARD);
         WatchKit.fit(level, t.v(), second);
