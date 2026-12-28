@@ -611,7 +611,10 @@ public class TradeWorldGameTests {
             Ledger.addCoins(a, 300);
             chestAt(level, new BlockPos(x - 3, y, Z - 5), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64),
                 new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
-                new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.STONE_BRICKS, 64),
+                // [fix78] The inn's ground storey is stone since its drawing was done afresh (131 blocks of it with the footing), on top of
+                // the 192 a town of the Stone Age keeps back for the age.
+                new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+                new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
                 new ItemStack(Items.GLASS, 32), new ItemStack(Items.GLASS_PANE, 32), new ItemStack(Items.TORCH, 32),
                 new ItemStack(Items.WHITE_WOOL, 16), new ItemStack(Items.CHEST, 4));
             chestAt(level, new BlockPos(x - 5, y, Z - 5), new ItemStack(Items.BREAD, 32), new ItemStack(Items.OAK_PLANKS, 64),

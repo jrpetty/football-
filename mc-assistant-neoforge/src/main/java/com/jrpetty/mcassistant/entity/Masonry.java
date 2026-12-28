@@ -726,6 +726,10 @@ public final class Masonry {
      * costs; timber a plank a board, out of whatever wood the stores hold (the village's own: its oak or
      * its spruce). Null when the stores cannot pay for the walls, the frame, the floor and the roof:
      * nothing is taken then.
+     *
+     * <p>[fix78] The best of each in turn could use up what a later cell can be made of nothing else: an inn's upper walls in the
+     * stores' stone, and none left for its stone ground storey, so the town "could not run to it" for ever with timber enough for
+     * those walls. Where the best in turn does not come out, it is tried again from the plainest up ({@link #plainest}).
      */
     @Nullable
     public static Look buildIn(ServerLevel level, Villages.Village v, com.jrpetty.mcassistant.Showcase.Palette want,
@@ -768,8 +772,16 @@ public final class Masonry {
                 chosen = b;
                 break;
             }
-            if (chosen == null && essential(r)) return null;
+            if (chosen == null && essential(r)) { look = null; break; }
             look.blocks.put(r, chosen);
+        }
+        if (look == null) {
+            look = plainest(level, v, want, wood, count, planksHeld, logsHeld, seen);
+            if (look == null) return null;
+            int[] timber = new int[2];
+            bill = billOf(look, count, timber);
+            planks = timber[0];
+            logs = timber[1];
         }
         if (!pay) return look;
         if (!takeAll(level, v, bill)) return null;
@@ -783,6 +795,71 @@ public final class Masonry {
             return null;
         }
         return look;
+    }
+
+    /**
+     * [fix78] The building laid in the plainest the stores can pay for: rough stone where only stone will do, first, then the
+     * village's own boards for the rest; and from there each kind of cell bettered, in the order of buildIn, as far as the stores
+     * can pay for the whole of it. Null when they cannot pay for even the plainest.
+     */
+    @Nullable
+    private static Look plainest(ServerLevel level, Villages.Village v, com.jrpetty.mcassistant.Showcase.Palette want, String wood,
+                                 Map<Role, Integer> count, int planksHeld, int logsHeld, Map<Item, Integer> seen) {
+        Map<Role, List<Block>> best = new java.util.EnumMap<>(Role.class);
+        List<Role> stone = new ArrayList<>(), rest = new ArrayList<>();
+        for (Role r : count.keySet()) {
+            List<Block> c = candidates(r, want, wood);
+            best.put(r, c);
+            if (essential(r)) (c.stream().noneMatch(Masonry::wooden) ? stone : rest).add(r);
+        }
+        Look look = new Look();
+        stone.addAll(rest);
+        for (Role r : stone) {
+            List<Block> c = best.get(r);
+            Block chosen = null;
+            for (int i = c.size() - 1; i >= 0 && chosen == null; i--) {
+                look.blocks.put(r, c.get(i));
+                if (canPay(level, v, look, count, planksHeld, logsHeld, seen)) chosen = c.get(i);
+            }
+            if (chosen == null) return null;
+        }
+        for (Role r : count.keySet()) {
+            Block plain = look.blocks.get(r);
+            for (Block b : best.get(r)) {
+                if (b == plain) break;
+                look.blocks.put(r, b);
+                if (canPay(level, v, look, count, planksHeld, logsHeld, seen)) break;
+                look.blocks.put(r, plain);
+            }
+            if (!look.blocks.containsKey(r)) look.blocks.put(r, null);
+        }
+        return look;
+    }
+
+    /** What these cells come to laid in this look, but for the timber: that in {planks, logs}. */
+    private static Map<Item, Integer> billOf(Look look, Map<Role, Integer> count, int[] timber) {
+        Map<Item, Integer> bill = new LinkedHashMap<>();
+        for (Map.Entry<Role, Block> e : look.blocks.entrySet()) {
+            Block b = e.getValue();
+            int n = count.getOrDefault(e.getKey(), 0);
+            if (b == null || n == 0) continue;
+            if (b.defaultBlockState().is(net.minecraft.tags.BlockTags.LOGS)) timber[1] += n;
+            else if (wooden(b)) timber[0] += n * planksFor(e.getKey());
+            else bill.merge(b.asItem(), n, Integer::sum);
+        }
+        return bill;
+    }
+
+    /** Could the stores pay for all of this look at once? */
+    private static boolean canPay(ServerLevel level, Villages.Village v, Look look, Map<Role, Integer> count, int planksHeld, int logsHeld,
+                                  Map<Item, Integer> seen) {
+        int[] timber = new int[2];
+        Map<Item, Integer> bill = billOf(look, count, timber);
+        int logsLeft = logsHeld - timber[1];
+        if (logsLeft < 0 || planksHeld + 4 * logsLeft < timber[0]) return false;
+        Plan p = new Plan(level, v.id(), seen);
+        for (Map.Entry<Item, Integer> e : bill.entrySet()) if (!need(p, e.getKey(), e.getValue(), 0)) return false;
+        return true;
     }
 
     // ------------------------------------------------------------------ roofs
