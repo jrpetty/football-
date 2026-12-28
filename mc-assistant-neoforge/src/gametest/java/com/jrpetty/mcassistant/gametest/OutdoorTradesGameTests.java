@@ -105,7 +105,7 @@ public class OutdoorTradesGameTests {
      * as far. A new woodcutter takes a level one near by, and while the town's homes wait on logs it is not called to the
      * town's works; the logs in, it is.
      */
-    @GameTest(template = "empty", timeoutTicks = 600, batch = "od09_nearest_wood")
+    @GameTest(template = "empty", timeoutTicks = 1400, batch = "od09_nearest_wood")
     public static void od09_nearest_wood(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int x = 2037000;
@@ -125,14 +125,17 @@ public class OutdoorTradesGameTests {
             Kit.wildTree(level, x - 108 + dx, Z - 108 + dz);
         }
         UUID id = folk.get(0).ownerId();
-        helper.runAfterDelay(40, () -> {
+        helper.runAfterDelay(640, () -> {                                    // (its map of the ground made at the founding, when little of it was in)
             jobs(folk, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
             VillageFolkEntity cutter = folk.get(1);
             boolean took = cutter.takeUpTrade(StationTask.WOOD);
             BlockPos wood = took && cutter.workZone() != null ? cutter.workZone().center() : null;
             Kit.Expect ok = new Kit.Expect();
             ok.that(wood != null && Math.max(Math.abs(wood.getX() - x), Math.abs(wood.getZ() - Z)) <= 90 && wood.getY() <= y + 2,
-                "the wood on the level, near by: " + (wood == null ? "none" : (wood.getX() - x) + "," + (wood.getZ() - Z)));
+                "the wood on the level, near by: " + (wood == null ? "none" : (wood.getX() - x) + "," + (wood.getZ() - Z)) + "; ground walked "
+                    + (com.jrpetty.mcassistant.entity.Reach.last(id) == null ? "unknown" : com.jrpetty.mcassistant.entity.Reach.last(id).count() + ", to the woods "
+                        + com.jrpetty.mcassistant.entity.Reach.last(id).reaches(x + 66, Z, 4) + " " + com.jrpetty.mcassistant.entity.Reach.last(id).reaches(x - 66, Z, 4)
+                        + " " + com.jrpetty.mcassistant.entity.Reach.last(id).reaches(x, Z - 66, 4)));
             Villages.timberShortForTests(id, true);
             Villages.Village v = Villages.get(id);
             for (int i = 0; i < folk.size(); i++) if (i != 1) folk.get(i).setJob(StationTask.GUARD);          // the only hand but the watch

@@ -65,6 +65,18 @@ public final class Reach {
         return r.count < TOO_FEW ? null : r;
     }
 
+    /**
+     * [timber78] The survey made again if it is more than half a minute old: for whoever found nothing by it. A new town's is made
+     * the minute it is founded, over what little ground is in by then, and for five minutes after everything past that was
+     * ground nobody could walk to, the nearest wood with it. The same survey back if it is newer than that.
+     */
+    @Nullable
+    static Reach again(ServerLevel level, UUID village, BlockPos heart) {
+        Reach r = SURVEYS.get(village);
+        if (r != null && level.getGameTime() - r.made >= 600) SURVEYS.remove(village);
+        return of(level, village, heart);
+    }
+
     /** The village's last survey, if it has one, without making a new one (the report line). */
     @Nullable
     public static Reach last(UUID village) {

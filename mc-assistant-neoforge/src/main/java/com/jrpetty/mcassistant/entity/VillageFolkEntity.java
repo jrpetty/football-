@@ -5802,6 +5802,11 @@ public class VillageFolkEntity extends AssistantEntity {
                     ? Reach.of(sl, town, heart) : null;
                 BlockPos wood = scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius,
                     p -> clear.test(p) && canopy(p) && (walk == null || walk.reaches(p, 4)) && woodland(p));
+                Reach now = wood == null && walk != null ? Reach.again((net.minecraft.server.level.ServerLevel) level(), town, heart) : null;
+                if (now != null && now != walk) {                             // more of the ground is in since
+                    wood = scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius,
+                        p -> clear.test(p) && canopy(p) && now.reaches(p, 4) && woodland(p));
+                }
                 yield wood != null ? wood : scan(from, SCAN, 6, radius, p -> clear.test(p) && woodland(p));
             }
             // A village's miners work the town's mine, side by side, out beyond the town (TownMine); a
