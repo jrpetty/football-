@@ -1813,9 +1813,14 @@ public final class Quarry {
             }
         }
         int want = handsWanted(id);
+        boolean mineKept = MineHands.kept(level, id);
+        // [0.380.0] Its miners back to the mine when the mine is what the town waits on (one down in the pit climbs out first).
+        if (mineKept) {
+            Site pit = site(id);
+            out.removeIf(f -> f.stationTask() == AssistantEntity.StationTask.MINE && !(pit != null && inPit(pit, f.getX(), f.getY(), f.getZ())));
+        }
         if (out.size() < want) {
             List<VillageFolkEntity> pool = new ArrayList<>();
-            boolean mineKept = MineHands.kept(level, id);
             for (AssistantEntity a : Villages.folkOf(id)) {
                 if (!(a instanceof VillageFolkEntity f) || f.isBaby() || out.contains(f) || f.isHired()) continue;
                 AssistantEntity.StationTask t = f.stationTask();

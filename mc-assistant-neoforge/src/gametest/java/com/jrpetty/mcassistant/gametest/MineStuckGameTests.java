@@ -133,20 +133,31 @@ public class MineStuckGameTests {
         Villages.Village v = Villages.get(r.v());
         MineWorksGameTests.tower(r, MineWorksGameTests.TOP - 20);
         MineWorks.tick(level, v);
-        MineWorks.stallForTests(level, r.v(), 30_000L);
+        long now = level.getGameTime();
+        // Nobody at it, however long it stands: the shaft is kept (a town with its one miner busy elsewhere).
+        MineWorks.atIt(r.v(), now - 90_000L);
+        MineWorks.stallForTests(level, r.v(), 600L, 11_900L);
         MineWorks.tick(level, v);
-        String day = MineSites.pending(r.v());
-        MineWorks.stallForTests(level, r.v(), 49_000L);
+        String idle = MineSites.pending(r.v());
+        // Worked at for half a day: kept.
+        MineWorks.atIt(r.v(), now);
+        MineWorks.stallForTests(level, r.v(), 600L, 5_000L);
+        MineWorks.tick(level, v);
+        String half = MineSites.pending(r.v());
+        // A day's work, but it went down: kept.
+        MineWorks.stallForTests(level, r.v(), 600L, 11_900L);
         MineWorks.sinkForTests(level, r.v(), 4, r.miners().get(0));
         MineWorks.tick(level, v);
         String moved = MineSites.pending(r.v());
-        MineWorks.stallForTests(level, r.v(), 49_000L);
+        // A day's work and not a step: other ground wanted.
+        MineWorks.stallForTests(level, r.v(), 600L, 11_900L);
         MineWorks.tick(level, v);
         String stood = MineSites.pending(r.v());
-        Kit.log("[VT] ms03 after a day and a bit: " + day + "; two days but gone down: " + moved + "; two days standing: " + stood);
-        helper.assertTrue(day == null, "a day is not enough: " + day);
+        Kit.log("[VT] ms03 nobody at it: " + idle + "; half a day's work: " + half + "; a day's, gone down: " + moved + "; a day's, standing: " + stood);
+        helper.assertTrue(idle == null, "a shaft nobody has worked at is kept: " + idle);
+        helper.assertTrue(half == null, "half a day is not enough: " + half);
         helper.assertTrue(moved == null, "a shaft going down is kept: " + moved);
-        helper.assertTrue(stood != null, "two days standing: a new mine wanted");
+        helper.assertTrue(stood != null, "a day's work and not a step: a new mine wanted");
         MineSiteGameTests.standDown(level);
         helper.succeed();
     }

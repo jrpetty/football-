@@ -192,6 +192,7 @@ public class WorksGoal extends Goal {
         if (shiftTicks % 1200 == 0) com.jrpetty.mcassistant.entity.MineWhy.note(a, "on a shift: " + STATE.get(a.getUUID())
             + " stuck " + stuck + " out " + outTicks + " tasks " + tasks + " broke " + broke);   // [econ32b] minewhy only
         if (phase == Phase.WALK || phase == Phase.CUT) {
+            if (shiftTicks % 20 == 0) MineWorks.atIt(a.ownerId(), level.getGameTime());
             if (broke != gainBroke || tasks != gainTasks) { gainBroke = broke; gainTasks = tasks; idle = 0; }
             else if (++idle > NO_GAIN) { giveUp(level); return; }
         } else idle = 0;

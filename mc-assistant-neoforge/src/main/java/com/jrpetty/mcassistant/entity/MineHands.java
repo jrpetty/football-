@@ -41,13 +41,19 @@ public final class MineHands {
         // [econ7] And while the town's economy waits on the mine's gold: the press's first striking, or a market town's coin
         // run short (EconomyEra.goldWanted). Two founders' miners met a seam of gold once in a fortnight.
         if (!on && EconomyEra.wantsGold(level, village)) on = true;
-        KEPT.put(village, new long[]{ now, on ? 1 : 0 });
-        return on;
+        // [0.380.0] And while its shaft has yet to reach a first level, its first roofs up: every stone, coal and bar the town
+        // will have is down there. A town's one miner was the quarry's man from its first day (the quarry takes miners first),
+        // called to fill and build besides, and on the sixth day nobody had cut a step of the shaft.
+        boolean opening = !on && !Villages.settingUp(village) && MineWorks.opening(level, village);
+        KEPT.put(village, new long[]{ now, on ? 1 : opening ? 2 : 0 });
+        return on || opening;
     }
 
     /** [econ32d] Of the town, the share kept at the mine while the age waits on it; and the most. */
     static final double SHARE = 0.2;
     static final int MOST = 16;
+    /** [0.380.0] The share while the first level is still to reach: a tenth, two at the least. */
+    static final double OPENING = 0.1;
 
     /**
      * [econ32d] The miners' share while the town's age waits on the mine (as last looked at: kept): a fifth of the town, at
@@ -60,6 +66,7 @@ public final class MineHands {
         if (village == null) return 0.0;
         long[] k = KEPT.get(village);
         if (k == null || k[1] == 0) return 0.0;
+        if (k[1] == 2) return Math.max(2.0, Math.ceil(folk * OPENING));
         return Math.min(MOST, Math.ceil(folk * SHARE));
     }
 

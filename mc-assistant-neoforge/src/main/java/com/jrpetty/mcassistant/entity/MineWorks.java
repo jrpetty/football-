@@ -324,34 +324,51 @@ public final class MineWorks {
 
     /** [0.380.0] When each town's shaft last went down a step, and how far down it was then (only while no level is open). */
     private static final Map<UUID, long[]> SUNK = new ConcurrentHashMap<>();
-    /** How long a shaft may stand before the town looks for other ground: two days. */
-    static final long STALLED = 48_000L;
+    /** How long miners may be at a shaft without a step gained before the town looks for other ground: a good day's work. */
+    static final long STALLED = 12_000L;
+    /** When a miner of each town was last at the works, on its way or cutting (WorksGoal). */
+    private static final Map<UUID, Long> AT_IT = new ConcurrentHashMap<>();
+
+    /** A miner of this town is at its works just now, walking to its piece or cutting it. */
+    public static void atIt(@Nullable UUID village, long now) {
+        if (village != null) AT_IT.put(village, now);
+    }
+
+    /** [0.380.0] Has this town a shaft to sink still: works, and not a level of them open? Its miners are for that first (MineHands). */
+    static boolean opening(ServerLevel level, UUID village) {
+        Works w = works(level, village);
+        if (w == null) return false;
+        List<Lvl> plan = plan(level, w);
+        return !plan.isEmpty() && w.sunk <= plan.get(0).corner();
+    }
 
     /**
-     * [0.380.0] A shaft that has not gone down a step in two days, with miners to sink it and no level open yet, is left, and a
-     * new mine opened on other ground (MineSites). A town's shaft stood seven steps down beside a lake from its first day to its
+     * [0.380.0] A shaft that has not gone down a step in a day's work at it, and no level open yet, is left, and a new mine
+     * opened on other ground (MineSites). By the work put in and not by the days gone by: a town whose one miner was at the
+     * quarry had its mine moved twice in five days, further out each time, and nobody had yet set foot in it. A town's shaft stood seven steps down beside a lake from its first day to its
      * fifty-first, forty-five miners finding "nothing free to cut", and with no stone and no iron the whole town stood with it.
      */
     private static void stalled(ServerLevel level, Villages.Village v, Works w) {
         List<Lvl> plan = plan(level, w);
         long now = level.getGameTime();
-        long[] at = SUNK.get(w.village);
-        boolean miners = false;
-        for (AssistantEntity a : Villages.folkOf(w.village)) if (a.stationTask() == AssistantEntity.StationTask.MINE) { miners = true; break; }
-        if (plan.isEmpty() || w.sunk > plan.get(0).corner() || !miners || at == null || at[0] != w.sunk || now < at[1]) {
-            SUNK.put(w.village, new long[]{ w.sunk, now });
+        long[] at = SUNK.get(w.village);                         // the steps down, when last looked, and the ticks somebody was at it since
+        if (plan.isEmpty() || w.sunk > plan.get(0).corner() || at == null || at[0] != w.sunk || now < at[1]) {
+            SUNK.put(w.village, new long[]{ w.sunk, now, 0 });
             return;
         }
-        if (now - at[1] < STALLED) return;
+        Long last = AT_IT.get(w.village);
+        if (last != null && last >= at[1]) at[2] += Math.min(1200L, now - at[1]);
         at[1] = now;
-        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: the shaft at {}, {} has stood at {} steps for two days", Villages.name(w.village), w.sx, w.sz, w.sunk);
+        if (at[2] < STALLED) return;
+        at[2] = 0;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: the shaft at {}, {} has stood at {} steps through a day's work at it", Villages.name(w.village), w.sx, w.sz, w.sunk);
         MineSites.stuck(level, w);
     }
 
-    /** Tests: the shaft last moved this long ago. */
-    public static void stallForTests(ServerLevel level, UUID village, long ago) {
+    /** Tests: the shaft looked at this long ago, and this long worked at since its last step. */
+    public static void stallForTests(ServerLevel level, UUID village, long ago, long worked) {
         Works w = works(level, village);
-        if (w != null) SUNK.put(village, new long[]{ w.sunk, level.getGameTime() - ago });
+        if (w != null) SUNK.put(village, new long[]{ w.sunk, level.getGameTime() - ago, worked });
     }
 
     /** Tests: steps of ramp up to the ground, and where it comes out. */
