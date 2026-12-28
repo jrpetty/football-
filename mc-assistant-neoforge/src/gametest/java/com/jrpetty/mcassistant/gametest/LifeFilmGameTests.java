@@ -89,7 +89,9 @@ public class LifeFilmGameTests {
         Founding.resetForTests(level.getServer());
         Busywork.resetForTests();
         IdleCensus.resetForTests();
-        TownJobs.instantForTests(false);                      // the town's works done by hand, as in a game
+        // [folk80] The ground made level and the buildings put up at once, for a grown town to count; the works by hand from its
+        // first morning. (By hand from the founding, the ground was still being levelled and not one of the buildings found a site.)
+        TownJobs.instantForTests(true);
         Busywork.ENABLED = busy;
         level.setDayTime(22000L);
         int cz = Z;
@@ -131,6 +133,8 @@ public class LifeFilmGameTests {
                 Kit.stockForGrowth(level, v);
                 Kit.log("[VT] " + label + " founded " + Villages.name(v.id()) + " with " + Villages.headcount(v.id()) + " folk; " + built
                     + " buildings put up: " + Ledger.buildings(v.id()).size() + " in its register");
+                if (Ledger.buildings(v.id()).size() < 12) { finish(helper, busy, "a grown town to count: " + Ledger.buildings(v.id()).size() + " buildings"); return; }
+                TownJobs.instantForTests(false);              // the town's works done by hand, as in a game
                 level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L);           // the next morning, six o'clock
                 began[0] = level.getGameTime();
                 return;
@@ -197,6 +201,11 @@ public class LifeFilmGameTests {
         helper.assertTrue(v != null && Villages.headcount(v.id()) == 16, "a town of sixteen");
         helper.runAtTickTime(40, () -> {
             BlockPos spot = Kit.surface(level, cx + 6, cz + 6);
+            // [folk80] A fed town with logs enough: since [growth5] a hungry one keeps its farmers in the fields between one row
+            // and the next, and since [timber78] one short of logs its woodcutters at the woods (TownJobs.kept).
+            com.jrpetty.mcassistant.entity.Leader.booksForTests(v.id(), new com.jrpetty.mcassistant.entity.Leader.Books(400, 60, 40, 60.0, 40.0, 10.0,
+                com.jrpetty.mcassistant.entity.Leader.Plan.STEADY, level.getDayTime() / 24000L));
+            Villages.timberShortForTests(v.id(), false);
             // The town's share of hands for its works taken: four works, a hand each (one in four of sixteen).
             int taken = 0;
             for (int i = 0; i < 6; i++) {

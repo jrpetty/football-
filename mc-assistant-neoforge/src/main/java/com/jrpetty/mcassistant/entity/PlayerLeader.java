@@ -974,7 +974,7 @@ public final class PlayerLeader {
             if (a instanceof VillageFolkEntity f && !f.isBaby()) {
                 f.ensurePersona();
                 f.persona().met(p.getUUID());
-                if (f.persona().affinity(p.getUUID()) < 45) f.persona().feelFor(p.getUUID(), name, 45 - f.persona().affinity(p.getUUID()));
+                MayorPath.warm(f, p.getUUID(), name, 90);   // [folk80] the world of it: a folk that only liked it voted for its own friend
             }
         }
         Standing.stir(id, p.getUUID());
@@ -993,6 +993,8 @@ public final class PlayerLeader {
             if (c == null || c.counted) Elections.callForTests(level, v, day);
             c = Elections.campaign(id);
             if (c != null) Hustings.enterNow(c, id, p.getUUID());
+            // [folk80] And its campaign made: every voter called on and heard out, as a candidate does (Hustings, CampaignTrail).
+            for (VillageFolkEntity f : Elections.voters(id)) Hustings.sway(id, f.getUUID(), p.getUUID(), 20);
             Elections.Result r = Elections.countForTests(level, v);
             out.add("COUNT " + (r.winner() == null ? "none" : r.winner().name()) + " " + Elections.tally(r));
         }

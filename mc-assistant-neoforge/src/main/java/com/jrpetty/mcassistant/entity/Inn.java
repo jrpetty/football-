@@ -118,12 +118,20 @@ public final class Inn {
         return null;
     }
 
-    /** Is this bed one of an inn's (for the town's folk: not theirs to sleep in)? Cheap: by the inn's footprint. */
+    /** The highest an inn's rooms go over its floor (the grand inn's top storey, and to spare). */
+    private static final int ROOMS_UP_TO = 16;
+
+    /** Is this bed one of an inn's (for the town's folk: not theirs to sleep in)? Cheap: by the inn's footprint.
+     *  [folk80] The footprint of the inn that stands, and every storey of it: the inns are drawn with their rooms upstairs now, and
+     *  a box five each way and three up took in none of their beds, so the town's folk moved into the rooms kept for travellers. */
     public static boolean isInnBed(UUID village, BlockPos p) {
         Ledger.Building b = inn(village);
         if (b == null) return false;
-        return Math.abs(p.getX() - b.anchor().getX()) <= 5 && Math.abs(p.getZ() - b.anchor().getZ()) <= 5
-            && p.getY() >= b.anchor().getY() - 1 && p.getY() <= b.anchor().getY() + 3;
+        BlockPos a = b.anchor();
+        if (p.getY() < a.getY() - 1 || p.getY() > a.getY() + ROOMS_UP_TO) return false;
+        if (Math.abs(p.getX() - a.getX()) > 20 || Math.abs(p.getZ() - a.getZ()) > 20) return false;
+        int[] box = BuildGoal.box(b.structure(), a, b.facing(), false);
+        return p.getX() >= box[0] && p.getX() <= box[1] && p.getZ() >= box[2] && p.getZ() <= box[3];
     }
 
     /**
@@ -229,11 +237,12 @@ public final class Inn {
         }
     }
 
-    /** Where in the inn a bed is, in words: "the room on the left, by the wall". */
+    /** Where in the inn a bed is, in words: "upstairs, the room on the left, the bed by the wall". */
     static String where(Ledger.Building b, BlockPos head) {
         Direction right = b.facing().getClockWise();
         int across = (head.getX() - b.anchor().getX()) * right.getStepX() + (head.getZ() - b.anchor().getZ()) * right.getStepZ();
-        String room = across < 0 ? "the room on the left" : "the room on the right";
+        // [folk80] The rooms are up the stairs in the inns as drawn now: said, or a guest looks for its bed in the common room.
+        String room = (head.getY() > b.anchor().getY() + 2 ? "upstairs, " : "") + (across < 0 ? "the room on the left" : "the room on the right");
         return room + (Math.abs(across) >= 3 ? ", the bed by the wall" : ", the bed by the partition");
     }
 

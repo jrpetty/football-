@@ -81,14 +81,57 @@ public final class TownJobs {
     /** [life28] The town's works that last asked for a hand and found none to spare, and when (the census, the tests). */
     private static final Map<String, Long> UNSTAFFED = new ConcurrentHashMap<>();
 
-    /** [life28] Could the town's works call this folk now (fit, on no other works, not a miner the age keeps at its mine)? */
+    /** [life28] Could the town's works call this folk, stood idle, now (fit, on no other works, not kept at its trade)? */
     static boolean callable(ServerLevel level, VillageFolkEntity f) {
         UUID id = f.ownerId();
-        if (id == null || !fit(f, "") || busy(f) || PostStints.busy(f)) return false;
-        if (f.stationTask() == AssistantEntity.StationTask.NONE && f.workZone() == null) return false;
-        if (SmelterFuel.kept(level, f)) return false;                 // [econ32] the age's iron raw at its smelters
-        if (Enterprise.benchFirst(f)) return false;                   // [biz30d] its firm's shelf short: its bench first
-        return !(f.stationTask() == AssistantEntity.StationTask.MINE && MineHands.kept(level, id));
+        return id != null && fit(f, "") && !busy(f) && kept(level, id, f, "", true, hungry(id, ""), 0).isEmpty();
+    }
+
+    /**
+     * [folk80] Why a folk fit to be called is left at its own trade all the same, in a word, or "" when these works may have
+     * it. One rule for the works that ask (choose), its log and the census: the census counted the farmers a hungry town
+     * keeps in its fields, and the woodcutters its homes wait on, as hands stood idle while the town's work waited.
+     */
+    private static String kept(ServerLevel level, UUID id, VillageFolkEntity f, String works, boolean idleHand, boolean hungry, int adults) {
+        AssistantEntity.StationTask trade = f.stationTask();
+        if (PostStints.busy(f)) return "post";                       // [roles-e] at its post's work: the wagon, the town's plans
+        if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) return "its own time";   // [lifefix] sat out, out for the evening, at the market
+        if (hungry && feeds(trade) && !(idleHand && f.workedOut())) return "the town's food first";   // [growth5] the fields first
+        // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
+        if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, id) && !MINEWAY.equals(works)) return "mine kept";
+        // [timber78] The homes wait on its logs: a town of eight or more has other hands for its levelling and its benches too.
+        // (A new town's three woodcutters spent a quarter of their first day at those, and one part in sixteen felling.)
+        if (trade == AssistantEntity.StationTask.WOOD && (adults >= 8 || !essential(works) && !paid(works)) && !MINEWAY.equals(works)
+            && Villages.timberShort(id) && !(idleHand && f.workedOut())) return "the homes' logs first";
+        if (SmelterFuel.kept(level, f)) return "furnaces kept";      // [econ32] the age's iron raw at the smelters
+        // [biz30d] A firm's hand whose firm's shelf is short is at its bench (Enterprise.benchFirst), not the town's works:
+        // a bakery's two hands were called out to washing lines, rain barrels and the green on the square eight times in a
+        // morning while its loaves ran out and the town's folk went without (the firm paying their wages all the while).
+        if (Enterprise.benchFirst(f)) return "its firm's shelf short";
+        // Not yet decided on a trade: it is about to, and that comes first. (Once decided, a
+        // folk with no ground for it yet is just the hand to spare: choose.)
+        return trade == AssistantEntity.StationTask.NONE && f.workZone() == null ? "no trade yet" : "";
+    }
+
+    /**
+     * [growth5] A town short of food keeps the hands that feed it at it: no farmer, fisher, hunter or herder called off
+     * to the town's rain barrels, quilts and streets unless it stands idle with nothing in its own line. A soak's town of
+     * thirty went hungry for days with two hundred ripe crops in its fields, its farmers at the bench and the paving.
+     * (Not the works everything else waits on: the plain, the beds, the stores, a lot's ground.)
+     */
+    private static boolean hungry(UUID id, String works) {
+        Leader.Plan plan = Leader.plan(id);
+        return (plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE) && !essential(works) && !MINEWAY.equals(works);
+    }
+
+    /** [folk80] Works the town puts off for now, its homes before them: they wait on its roofs and its logs, not on a hand. */
+    private static boolean putOff(UUID id, String works) {
+        // [timber78] A town with its first roofs still to go up has no hands for park benches, lutes and rain barrels: a founder
+        // was called to a park bench in the town's first ten seconds, before there was a storehouse to make it out of.
+        if (!essential(works) && !paid(works) && !MINEWAY.equals(works) && Villages.settingUp(id)) return true;
+        // [homes79] Nor while its homes wait on logs: a town of thirty with seventeen in tents and not a log in its stores had a hand
+        // at the bench making rain barrels, and another at the signs.
+        return FOR_SHOW.contains(works) && Villages.timberForHomes(id);
     }
 
     /** [life28] The works of this town waiting on a hand just now (asked within the last ten seconds and none to spare). */
@@ -149,7 +192,10 @@ public final class TownJobs {
         if (f == null || !fit(f, works)) {
             if (c != null) ON.remove(c.folk);
             f = choose(level, v, works, at, prefer, now);
-            if (f == null) { UNSTAFFED.put(key, now); return false; }    // [life28] the town's work waiting on a hand
+            if (f == null) {
+                if (!putOff(id, works)) UNSTAFFED.put(key, now);         // [life28] the town's work waiting on a hand
+                return false;
+            }
             UNSTAFFED.remove(key);
             Crew back = HOMEWARD.remove(f.getUUID());          // called out again on its way home
             if (back != null) release(level, f, back);
@@ -356,12 +402,7 @@ public final class TownJobs {
     @Nullable
     static VillageFolkEntity choose(ServerLevel level, Villages.Village v, String works, BlockPos at,
                                     @Nullable AssistantEntity.StationTask prefer, long now) {
-        // [timber78] A town with its first roofs still to go up has no hands for park benches, lutes and rain barrels: a founder
-        // was called to a park bench in the town's first ten seconds, before there was a storehouse to make it out of.
-        if (!essential(works) && !paid(works) && !MINEWAY.equals(works) && Villages.settingUp(v.id())) return null;
-        // [homes79] Nor while its homes wait on logs: a town of thirty with seventeen in tents and not a log in its stores had a hand
-        // at the bench making rain barrels, and another at the signs.
-        if (FOR_SHOW.contains(works) && Villages.timberForHomes(v.id())) return null;
+        if (putOff(v.id(), works)) return null;
         int adults = 0, busy = 0;
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (a.isBaby()) continue;
@@ -384,50 +425,26 @@ public final class TownJobs {
             }
         }
         RESTING.values().removeIf(until -> until <= now);
-        // [growth5] A town short of food keeps the hands that feed it at it: no farmer, fisher, hunter or herder called off
-        // to the town's rain barrels, quilts and streets unless it stands idle with nothing in its own line. A soak's town of
-        // thirty went hungry for days with two hundred ripe crops in its fields, its farmers at the bench and the paving.
-        // (Not the works everything else waits on: the plain, the beds, the stores, a lot's ground.)
-        Leader.Plan plan = Leader.plan(v.id());
-        boolean hungry = (plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE) && !essential(works) && !MINEWAY.equals(works);
+        boolean hungry = hungry(v.id(), works);                      // [growth5]
         VillageFolkEntity best = null;
         double bestScore = -Double.MAX_VALUE;
         java.util.Map<String, Integer> passed = new java.util.TreeMap<>();   // [life28] why the idle hands were passed over (the log)
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (a instanceof VillageFolkEntity g && Busywork.spare(g)) {
                 String why = !fit(g, works) ? "unfit" : ON.containsKey(g.getUUID()) && busy(g) ? "on other works"
-                    : PostStints.busy(g) ? "post" : g.stationTask() == AssistantEntity.StationTask.MINE && MineHands.kept(level, v.id()) && !MINEWAY.equals(works) ? "mine kept"
-                    : SmelterFuel.kept(level, g) ? "furnaces kept"                                        // [econ32]
-                    : Enterprise.benchFirst(g) ? "its firm's shelf short"                                // [biz30d]
-                    : g.stationTask() == AssistantEntity.StationTask.NONE && g.workZone() == null ? "no trade yet" : "";
+                    : kept(level, v.id(), g, works, true, hungry, adults);
                 if (!why.isEmpty()) passed.merge(why, 1, Integer::sum);
             }
             if (!(a instanceof VillageFolkEntity f) || !fit(f, works)
                 || ON.containsKey(f.getUUID()) && busy(f) && (least(works) || !onLeast(f))) continue;
             boolean idleHand = Busywork.spare(f);                         // [life28] nothing at all to do just now
             if (RESTING.containsKey(f.getUUID()) && !idleHand) continue; // had its turn: somebody else's now (unless it stands idle)
-            if (PostStints.busy(f)) continue;                            // [roles-e] at its post's work: the wagon, the town's plans
-            if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) continue;   // [lifefix] sat out, out for the evening, at the market
             // [city9] The streets' hands, past the eighth, are never a post's holder (its stints would wait on the streets).
             if (streetsWork(works) && (f == Wheelwrights.holder(v.id()) || f == TownPlanner.holder(v.id()))) continue;
             if (idleOnly && !idleHand) continue;
-            if (hungry && feeds(f.stationTask()) && !(idleHand && f.workedOut())) continue;   // [growth5] the fields first
             if (over != null && !spare(f, over) && !idleHand) continue;  // past the eighth: only a hand standing idle
+            if (!kept(level, v.id(), f, works, idleHand, hungry, adults).isEmpty()) continue;   // [folk80] left at its own trade
             AssistantEntity.StationTask trade = f.stationTask();
-            // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
-            if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, v.id()) && !MINEWAY.equals(works)) continue;
-            // [timber78] The homes wait on its logs: a town of eight or more has other hands for its levelling and its benches too.
-            // (A new town's three woodcutters spent a quarter of their first day at those, and one part in sixteen felling.)
-            if (trade == AssistantEntity.StationTask.WOOD && (adults >= 8 || !essential(works) && !paid(works)) && !MINEWAY.equals(works)
-                && Villages.timberShort(v.id()) && !(idleHand && f.workedOut())) continue;
-            if (SmelterFuel.kept(level, f)) continue;                    // [econ32] the age's iron raw at the smelters
-            // [biz30d] A firm's hand whose firm's shelf is short is at its bench (Enterprise.benchFirst), not the town's works:
-            // a bakery's two hands were called out to washing lines, rain barrels and the green on the square eight times in a
-            // morning while its loaves ran out and the town's folk went without (the firm paying their wages all the while).
-            if (Enterprise.benchFirst(f)) continue;
-            // Not yet decided on a trade: it is about to, and that comes first. (Once decided, a
-            // folk with no ground for it yet is just the hand to spare: see below.)
-            if (trade == AssistantEntity.StationTask.NONE && f.workZone() == null) continue;
             double score = 0;
             if (prefer != null && trade == prefer) score += 60;
             if (MINEWAY.equals(works) && trade == AssistantEntity.StationTask.MINE) {

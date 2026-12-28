@@ -40,6 +40,8 @@ public final class Bedside {
     static final int NO_HEADWAY = 400;
     /** Spots tried in a night before it lies down where it stands (indoors) or stands the night out. */
     static final int MOST_TRIES = 3;
+    /** [folk80] So near a floor picked from far off, the way to it is looked into. */
+    static final int PROVE = 24;
 
     static final class Spot {
         final long night;
@@ -52,6 +54,8 @@ public final class Bedside {
         final java.util.Set<BlockPos> looked = new java.util.HashSet<>();
         int next;
         boolean more;
+        /** [folk80] The floor picked from too far off to know there is a way to it: looked into once, when it comes near. */
+        boolean unproved;
         Spot(long night) { this.night = night; }
     }
 
@@ -60,6 +64,15 @@ public final class Bedside {
     private static final Map<UUID, BlockPos> LYING = new ConcurrentHashMap<>();
     /** The tests: nights spent on a floor. */
     public static volatile int FLOOR_NIGHTS;
+
+    /** [folk80] Tests: the floor this folk is making for tonight, and the ones it has tried, in words. */
+    public static String spotForTests(AssistantEntity f) {
+        Spot s = SPOTS.get(f.getUUID());
+        if (s == null) return "looked for no floor";
+        return (s.at == null ? "no floor in mind" : "for the floor at " + s.at.toShortString()) + ", tries " + s.tries + ", tried "
+            + s.tried.stream().map(BlockPos::toShortString).toList() + ", roofs looked under " + s.looked.stream().map(BlockPos::toShortString).toList()
+            + (s.more ? ", more to look under" : "");
+    }
 
     public static void resetForTests() {
         SPOTS.clear();
@@ -119,6 +132,18 @@ public final class Bedside {
             if (s.at == null) { s.tries = MOST_TRIES; return lastResort(f, s); }
         }
         BlockPos at = s.at;
+        // [folk80] Near it now: is there a way to it at all? A storehouse's loft under the roof has a floor and no stair, and folk who
+        // had picked it from across the town stood twenty seconds on the barrel below it, three times over, and then all night.
+        if (s.unproved && f.blockPosition().distSqr(at) < PROVE * PROVE) {
+            s.unproved = false;
+            net.minecraft.world.level.pathfinder.Path way = f.getNavigation().createPath(at, 0);
+            if (way == null || !way.canReach()) {
+                s.tried.add(at);
+                s.at = null;
+                s.tries--;
+                return true;
+            }
+        }
         double dx = at.getX() + 0.5 - f.getX(), dz = at.getZ() + 0.5 - f.getZ();
         double d2 = dx * dx + dz * dz;
         boolean level0 = Math.abs(f.getY() - at.getY()) < 1.2;
@@ -389,10 +414,13 @@ public final class Bedside {
                     any = true;
                     BlockPos p = q.immutable();
                     if (s.tried.contains(p) || taken(f, p)) continue;
-                    boolean room = false;
-                    for (Direction d : Direction.Plane.HORIZONTAL) if (standable(level, p.relative(d))) { room = true; break; }
-                    if (!room) continue;
-                    double score = dx * dx + dz * dz + dy * dy * 4.0;
+                    int beside = 0;
+                    for (Direction d : Direction.Plane.HORIZONTAL) if (standable(level, p.relative(d))) beside++;
+                    if (beside == 0) continue;
+                    // [folk80] In a corner or along a wall before the middle of the floor: nobody lies down beside another, so the
+                    // first of a young town's bedless, down in the middle of its storehouse, had the whole floor of it to itself,
+                    // and the other three stood the night out on the square.
+                    double score = dx * dx + dz * dz + dy * dy * 4.0 + beside * 6.0;
                     for (Direction d : Direction.Plane.HORIZONTAL) {
                         BlockPos n = p.relative(d);
                         if (level.getBlockState(n).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) score += 40;   // in the way through
@@ -412,7 +440,7 @@ public final class Bedside {
         // The best of them it can walk to (a floor in a room it has no way into is no bed for the night).
         boolean near = f.blockPosition().distSqr(base) < 48 * 48;
         for (BlockPos p : ranked.values()) {
-            if (!near) return p;
+            if (!near) { s.unproved = true; return p; }
             if (paths-- <= 0) break;
             net.minecraft.world.level.pathfinder.Path path = f.getNavigation().createPath(p, 0);
             if (path != null && path.canReach()) return p;

@@ -1154,6 +1154,13 @@ public class VillageGameTests {
             a.life().feel(b.getUUID(), b.displayNameCap(), 50);
             b.life().feel(a.getUUID(), a.displayNameCap(), 50);
             helper.assertTrue(!b.persona().knows(you.getUUID()), "the second has never met you");
+            // [folk80] Only what it saw or did with you itself is passed on ([featfolk] "Witnesses only": Witness.passOn): fond of you
+            // or not, a folk with nothing of its own to tell says nothing.
+            a.gossip(b, true, false, village);
+            helper.assertTrue(b.persona().heardFrom(you.getUUID()).isEmpty() && b.persona().affinity(you.getUUID()) == 0,
+                "nothing told where there is nothing of its own to tell: " + b.persona().heardFrom(you.getUUID()));
+            // You gave it something once: that it can tell.
+            com.jrpetty.mcassistant.entity.Witness.dealt(a, you, com.jrpetty.mcassistant.entity.Witness.Kind.GIFT, "a loaf of bread");
             a.gossip(b, true, false, village);
             Kit.log("t25 " + b.displayNameCap() + " heard from " + b.persona().heardFrom(you.getUUID())
                 + ", thinks " + b.persona().affinity(you.getUUID()));
@@ -2076,7 +2083,7 @@ public class VillageGameTests {
     public static void t35_life(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
-        level.setDayTime(1500);                 // after the morning assembly: a child at it learns nothing
+        level.setDayTime(1500);                 // lesson time ([featfolk] School days)
         Kit.hold(level, 16000, 12000, 40);
         Kit.prepare(level, 16000, 12000, 40);
         BlockPos heart = Kit.surface(level, 16000, 12000);
@@ -2090,11 +2097,23 @@ public class VillageGameTests {
         VillageFolkEntity child = mum.raiseChildWith(dad);
         helper.assertTrue(child != null && child.isBaby(), "a child");
         child.bornDaysAgo(1);
-        final long[] apprenticed = { -1 }, grown = { -1 };
+        final long[] taught = { -1 }, apprenticed = { -1 }, grown = { -1 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
+            // [folk80] The morning goes first to its lessons ([featfolk]: a town with no school teaches its children at home), and what
+            // is left of it to a trade at a grown-up's side: the lesson seen, then on to the hour they are over.
+            if (taught[0] < 0) {
+                helper.assertTrue(child.apprenticedTo() == StationTask.NONE, "its lessons before its trade");
+                if (child.hobbyNow() != null && child.hobbyNow().startsWith("learning at home with ")) {
+                    taught[0] = t;
+                    Kit.log("t35 at tick " + t + " " + child.displayNameCap() + " is " + child.hobbyNow());
+                    level.setDayTime(5500);
+                }
+            }
             if (apprenticed[0] < 0 && child.apprenticedTo() != StationTask.NONE) {
                 apprenticed[0] = t;
+                helper.assertTrue(child.hobbyNow() != null && child.hobbyNow().startsWith("learning ") && child.hobbyNow().contains(" from "),
+                    "learning a trade from somebody: " + child.hobbyNow());
                 Kit.log("t35 at tick " + t + " " + child.displayNameCap() + " is " + child.hobbyNow());
                 child.bornDaysAgo(3);                 // and grows up at its next look round
             }
@@ -2106,7 +2125,8 @@ public class VillageGameTests {
                 helper.assertTrue(child.veteranLevel() >= 3, "with a few levels' knack already");
                 rest(helper, level, village, v, heart, mum, dad, child);
             }
-            if (t == 850 && grown[0] < 0) helper.fail("no apprenticeship and growing up: " + child.debugLine());
+            if (t == 850 && grown[0] < 0) helper.fail("no " + (taught[0] < 0 ? "lesson at home" : apprenticed[0] < 0 ? "apprenticeship" : "growing up")
+                + ": " + child.debugLine());
         });
     }
 
@@ -3019,11 +3039,12 @@ public class VillageGameTests {
         BuildGoal.stamp(level, "graveyard", yard, Direction.NORTH, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
         com.jrpetty.mcassistant.village.Ledger.built(village, "graveyard", yard, Direction.NORTH);
         // The masons' stone bricks in the stores: a headstone is chiselled out of them (two slabs, Masonry),
-        // never out of cobble.
+        // never out of cobble; and two planks for the name on it (the founders bring none: [organic3]).
         BlockPos masons = Kit.surface(level, heart.getX() - 4, heart.getZ() - 4);
         level.setBlock(masons, Blocks.CHEST.defaultBlockState(), 3);
         com.jrpetty.mcassistant.entity.ZoneChests.mark(level, masons);
         ((net.minecraft.world.Container) level.getBlockEntity(masons)).setItem(0, new ItemStack(Items.STONE_BRICKS, 3));
+        ((net.minecraft.world.Container) level.getBlockEntity(masons)).setItem(1, new ItemStack(Items.OAK_PLANKS, 2));
         int stones = com.jrpetty.mcassistant.entity.Graves.tend(level, village);
         int[] plot = com.jrpetty.mcassistant.entity.Graves.PLOTS[0];
         BlockPos mound = yard.relative(Direction.EAST, plot[0]).relative(Direction.NORTH, plot[1]);
@@ -3809,8 +3830,9 @@ public class VillageGameTests {
     }
 
     /**
-     * The morning assembly: the bell, everybody walks to the board and takes a place in the
-     * rows before it — not in a heap — the elder says what the day holds, and they go to work.
+     * The town called together at the board (its meeting: the morning's word goes up on the board with no crowd, [square6]):
+     * the bell, everybody walks to the board and takes a place in the rows before it — not in a heap — the elder says how
+     * things stand, and they go back to what they were at.
      */
     @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "t50_assembly")
     public static void t50_assembly(GameTestHelper helper) {
@@ -3825,8 +3847,14 @@ public class VillageGameTests {
         helper.assertTrue(v != null && stood >= 4, "a village of a few: " + stood);
         int[] best = { 0, 0, 0 };   // most in their places, furthest line, furthest phase
         java.util.List<String> trail = new java.util.ArrayList<>();
-        helper.runAtTickTime(20, () -> helper.assertTrue(com.jrpetty.mcassistant.entity.Assemblies.startNow(level, v,
-            com.jrpetty.mcassistant.entity.Assemblies.Kind.MORNING), "the bell is rung"));
+        helper.runAtTickTime(20, () -> {
+            // [folk80] The morning's word is on the board now, and nobody walks over for it ([square6]); the town still gathers there
+            // for its meeting, its votes and its feasts.
+            com.jrpetty.mcassistant.entity.Assemblies.morningForTests(level, v);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Assemblies.progress(v.id()) == null, "no crowd called out for the morning's word");
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Assemblies.startNow(level, v,
+                com.jrpetty.mcassistant.entity.Assemblies.Kind.MEETING), "the bell is rung");
+        });
         for (int t = 40; t <= 1500; t += 20) {
             final int at = t;
             helper.runAtTickTime(t, () -> {
@@ -3845,7 +3873,7 @@ public class VillageGameTests {
             });
         }
         helper.runAtTickTime(1520, () -> {
-            Kit.log("t50 the morning assembly: " + String.join(" | ", trail) + " — most in place " + best[0] + ", lines " + best[1]);
+            Kit.log("t50 the town meeting: " + String.join(" | ", trail) + " — most in place " + best[0] + ", lines " + best[1]);
             helper.assertTrue(best[0] >= 3, "they came and took their places: " + best[0]);
             helper.assertTrue(best[1] >= 3, "the elder spoke: " + best[1] + " lines");
             helper.assertTrue(best[2] >= 4, "and it closed and they went to work: " + best[2]);
