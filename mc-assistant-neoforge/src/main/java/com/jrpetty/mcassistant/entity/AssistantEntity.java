@@ -4524,10 +4524,18 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     }
 
     private boolean jumpableObstacleAhead() {
-        BlockPos ahead = blockPosition().relative(getDirection());
-        if (level().getBlockState(ahead).isAir()) return false;      // nothing in the way
+        // [0.381.0] From where its feet are: on a dirt path (a hair lower than the ground) its own block is the path, and the river
+        // beside the path was "something in the way". It hopped over it, and in. What is in the way is solid, and higher than a step.
+        BlockPos ahead = BlockPos.containing(getX(), getY() + 0.1, getZ()).relative(getDirection());
+        net.minecraft.world.phys.shapes.VoxelShape there = level().getBlockState(ahead).getCollisionShape(level(), ahead);
+        if (there.isEmpty() || ahead.getY() + there.max(net.minecraft.core.Direction.Axis.Y) <= getY() + maxUpStep()) return false;      // nothing in the way
         return level().getBlockState(ahead.above()).isAir()
             && level().getBlockState(ahead.above(2)).isAir();        // room to land and stand
+    }
+
+    /** Tests: would it hop at what is ahead of it? */
+    public boolean hopsAtWhatIsAheadForTests() {
+        return jumpableObstacleAhead();
     }
 
     /** How far it is down from a block before something solid catches you. */

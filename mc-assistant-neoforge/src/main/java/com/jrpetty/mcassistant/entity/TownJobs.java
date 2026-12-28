@@ -71,6 +71,9 @@ public final class TownJobs {
         /** [vision27] Its way to the spot itself found not to get there (a bank, a wall): make for the near side. */
         boolean unreach;
 
+        /** [0.381.0] When it last did a piece of the work. */
+        long workedAt = -1;
+
         @Nullable BlockPos window;
 
         Crew(UUID folk) { this.folk = folk; }
@@ -279,24 +282,39 @@ public final class TownJobs {
         // [vision27] A spot it cannot get right up to (a plot raised over the street on its own bank, a wall's top): after
         // half a minute's trying, worked from the nearest it got, if that is near enough to reach up to. A villa paid for
         // and ordered sat all day at "waiting for a hand": its hands walked to the foot of its bank and stood there.
-        boolean stuckNear = (c.unreach || now - c.sentAt > 600L) && f.getNavigation().isDone() && near(f, at, REACH * 2 + 2)
-            && Math.abs(f.getY() - at.getY()) <= 8;
+        // [0.381.0] Or from the edge over it, well above: the foot of a cliff filled from its top, the earth tipped down. (Five up or down
+        // was all that counted, whatever this said, and hand after hand stood on a ledge seven over its work till its turn ran out.)
+        double over = f.getY() - at.getY();
+        boolean stuckNear = (c.unreach || now - c.sentAt > 600L) && f.getNavigation().isDone() && beside(f, at, REACH * 2 + 2)
+            && over >= -8 && over <= 20;
         if (near(f, at, REACH) || stuckNear) {
             f.getLookControl().setLookAt(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             if (c.pieces == 0) c.since = now;                        // [0.381.0] there at last: its turn begins
+            c.workedAt = now;
             if (c.pieces++ % 4 == 0) {
                 level.playSound(null, at, SoundEvents.WOOD_PLACE, SoundSource.NEUTRAL, 0.6F, 0.9F + level.getRandom().nextFloat() * 0.2F);
             }
             f.note(AssistantEntity.Deed.BLOCKS_BUILT, 1);
             return true;
         }
-        if (f.getNavigation().isDone() || f.tickCount - c.walkTick > 60) {
+        if (!atTheChest(f, c, now) && (f.getNavigation().isDone() || f.tickCount - c.walkTick > 60)) {
             f.walkTo(approach(f, c, at, now), 1.0D);
             noteWay(f, c, at);
             c.walkTick = f.tickCount;
         }
         return false;
+    }
+
+    /**
+     * [0.381.0] Off to the chest for its rations: it has them first, and its way to the work begins from there. (The errand walked it one
+     * way and the work the other, a step each by turns, and a morning's hands stood half a minute in the road between the two.)
+     */
+    private static boolean atTheChest(VillageFolkEntity f, Crew c, long now) {
+        Job j = f.peekJob();
+        if (j == null || j.type() != Job.Type.WITHDRAW || c.pieces > 0) return false;
+        c.sentAt = now;
+        return true;
     }
 
     /**
@@ -362,6 +380,23 @@ public final class TownJobs {
     public static VillageFolkEntity handAt(ServerLevel level, UUID village, String works) {
         Crew c = CREW.get(village + "/" + works);
         return c == null ? null : live(level, c.folk);
+    }
+
+    /**
+     * [0.381.0] Is a hand of the town's on its way to this building, and nothing done there yet? The round of the houses waits for it
+     * (a minute and a quarter at the most). A house a visit, a visit every ten seconds: a hand sent to light one hearth was called on
+     * to the next before it was half way there, and went to and fro between the houses its whole turn, and lit none.
+     */
+    static boolean comingTo(UUID village, BlockPos building, long now) {
+        String of = village + "/";
+        for (Map.Entry<String, Crew> e : CREW.entrySet()) {
+            Crew c = e.getValue();
+            if (!e.getKey().startsWith(of) || c.at == null || c.workedAt >= c.sentAt || now - c.sentAt > 1500L || now < c.sentAt) continue;
+            if (now - c.spotCalledAt > HOLD) continue;                // the round has left it already
+            int dx = c.at.getX() - building.getX(), dz = c.at.getZ() - building.getZ();
+            if (dx * dx + dz * dz <= 12 * 12) return true;
+        }
+        return false;
     }
 
     /** Is this folk on the town's work just now (its own trade waits)? */
@@ -436,6 +471,7 @@ public final class TownJobs {
         }
         if (c.at == null) return false;
         keepAwake(level, f, c);
+        if (atTheChest(f, c, level.getGameTime())) return true;      // [0.381.0]
         if (!near(f, c.at, REACH - 1)) {
             if (f.getNavigation().isDone() || f.tickCount - c.walkTick > 60) {
                 f.walkTo(approach(f, c, c.at, level.getGameTime()), 1.0D);   // [vision27] the near side, if the spot cannot be reached
@@ -756,7 +792,12 @@ public final class TownJobs {
     }
 
     private static boolean near(VillageFolkEntity f, BlockPos at, int reach) {
+        return beside(f, at, reach) && Math.abs(f.getY() - at.getY()) <= 5;
+    }
+
+    /** Within {@code reach} of it over the ground, however high or low. */
+    private static boolean beside(VillageFolkEntity f, BlockPos at, int reach) {
         double dx = f.getX() - (at.getX() + 0.5), dz = f.getZ() - (at.getZ() + 0.5);
-        return dx * dx + dz * dz <= (double) reach * reach && Math.abs(f.getY() - at.getY()) <= 5;
+        return dx * dx + dz * dz <= (double) reach * reach;
     }
 }

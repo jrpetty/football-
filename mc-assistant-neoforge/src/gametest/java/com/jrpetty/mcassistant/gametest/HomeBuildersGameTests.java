@@ -301,6 +301,33 @@ public class HomeBuildersGameTests {
         }));
     }
 
+    /** [0.381.0] On a dirt path by the river it does not hop at the river; at a block in its way it does, and at a slab (a step) it does not. */
+    @GameTest(template = "empty", timeoutTicks = 100, batch = "hbd16_no_hop_at_the_river")
+    public static void hbd16_no_hop_at_the_river(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 596000, z = 60000;
+        Kit.hold(level, x, z, 32);
+        Kit.prepare(level, x, z, 32);
+        BlockPos heart = Kit.surface(level, x, z), ground = heart.below(), ahead = ground.relative(net.minecraft.core.Direction.EAST);
+        level.setBlock(ground, net.minecraft.world.level.block.Blocks.DIRT_PATH.defaultBlockState(), 2);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 270.0F);
+        boolean[] hops = new boolean[4];
+        for (int k = 0; k < 4; k++) {
+            level.setBlock(ahead, (k == 0 ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.DIRT).defaultBlockState(), 2);
+            level.setBlock(ahead.above(), (k == 2 ? net.minecraft.world.level.block.Blocks.COBBLESTONE : k == 3 ? net.minecraft.world.level.block.Blocks.COBBLESTONE_SLAB
+                : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+            f.moveTo(x + 0.5, ground.getY() + 0.9375, z + 0.5, 270.0F, 0.0F);
+            hops[k] = f.hopsAtWhatIsAheadForTests();
+        }
+        Kit.log("hbd16 hops at: the river " + hops[0] + ", level ground " + hops[1] + ", a block " + hops[2] + ", a slab " + hops[3]);
+        helper.assertTrue(!hops[0], "not at the river");
+        helper.assertTrue(!hops[1], "not at level ground");
+        helper.assertTrue(hops[2], "at a block in its way");
+        helper.assertTrue(!hops[3], "not at a slab");
+        helper.succeed();
+    }
+
     /**
      * [0.381.0] A folk at the edge of a hill, looking out over the drop: sent somewhere below out of everybody's sight, or back the other
      * way on its feet, its walk is not stopped for the drop in front of its nose (it was, every few ticks, and it stood there for good).

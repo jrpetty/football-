@@ -66,6 +66,7 @@ public final class TownLife {
     public static void resetForTests() {
         LAST.clear();
         CURSOR.clear();
+        SEEN_TO.clear();
         LIT.clear();
         GUARDED.clear();
         FITTINGS.clear();
@@ -76,6 +77,9 @@ public final class TownLife {
         Seats.resetForTests();
         Greetings.resetForTests();
     }
+
+    /** [0.381.0] The building each town's round last saw to. */
+    private static final Map<UUID, BlockPos> SEEN_TO = new ConcurrentHashMap<>();
 
     /** One visit to a village's life: at most once every ten seconds. */
     public static void tick(ServerLevel level, Villages.Village v) {
@@ -95,6 +99,9 @@ public final class TownLife {
         // One building a visit, in turn, has its chimney, its number and its washing seen to.
         if (!all.isEmpty()) {
             Ledger.Building b = all.get(Math.floorMod(turn, all.size()));
+            BlockPos was = SEEN_TO.get(id);                       // [0.381.0] its hand on the way there yet: the same one
+            if (was != null && TownJobs.comingTo(id, was, now)) for (Ledger.Building o : all) if (o.anchor().equals(was)) { b = o; break; }
+            SEEN_TO.put(id, b.anchor());
             if (Arrived.at(level, b.anchor())) {
                 // Out of the village's stores, all of it (and none of it when they can't pay).
                 chimney(level, b, v, false);
