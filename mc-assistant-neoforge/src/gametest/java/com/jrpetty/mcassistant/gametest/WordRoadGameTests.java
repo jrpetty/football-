@@ -314,18 +314,33 @@ public class WordRoadGameTests {
                     rb.putBoolean("leanSet", true);
                     java.util.Map<UUID, double[]> before = new java.util.HashMap<>();
                     for (VillageFolkEntity f : t.folk()) before.put(f.getUUID(), new double[]{ Press.pull(f, Factions.Party.WATCH), Press.pull(f, Factions.Party.GREENWOOD) });
+                    // [health380] The letters printed draw their readers a little too, half a day's pull each to the side they take
+                    // (Press.lettersRead), and how many a paper prints is chance: counted, and taken off what the two lines pulled.
+                    double[] byLetters = new double[2];
+                    Set<UUID> wrote = new HashSet<>();
                     for (int d = 0; d < 6; d++) {
                         at(level, 47 + d);
                         for (VillageFolkEntity f : t.folk()) if (f != poor && f.purse() < 25) f.earn(25 - f.purse());
                         Press.morningForTests(level, t.v(), a);
                         Press.morningForTests(level, t.v(), b);
+                        for (CompoundTag r : List.of(ra, rb)) {
+                            for (Tag x : r.getCompound("issue").getList("letters", Tag.TAG_COMPOUND)) {
+                                CompoundTag l = (CompoundTag) x;
+                                Factions.Party p = PressLines.Topic.of(l.getString("topic")).helps(l.getBoolean("for"));
+                                if (p == Factions.Party.WATCH) byLetters[0] += 0.075;
+                                if (p == Factions.Party.GREENWOOD) byLetters[1] += 0.075;
+                                if (l.hasUUID("uuid")) wrote.add(l.getUUID("uuid"));   // (its own letter moves nobody's own mind)
+                            }
+                        }
                     }
                     int both = 0;
                     for (VillageFolkEntity f : t.folk()) {
                         double[] b0 = before.get(f.getUUID());
-                        double dw = Press.pull(f, Factions.Party.WATCH) - b0[0], dg = Press.pull(f, Factions.Party.GREENWOOD) - b0[1];
+                        if (wrote.contains(f.getUUID())) continue;
+                        double dw = Press.pull(f, Factions.Party.WATCH) - b0[0] - byLetters[0], dg = Press.pull(f, Factions.Party.GREENWOOD) - b0[1] - byLetters[1];
                         if (dg > 0.1 && Math.abs(dw - dg) < 0.1 && Press.pull(f, Factions.Party.WATCH) < 3.0) both++;
                     }
+                    Kit.log("[VT] wd04 pulled alike " + both + ", by letters " + byLetters[0] + " to the Watch and " + byLetters[1] + " to the Greenwood");
                     ok.that(both >= 3, "two opposite lines read alike, pulling alike: " + both);
                 }
                 Kit.log("[VT] wd04 " + ok.summary());
