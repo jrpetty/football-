@@ -435,7 +435,9 @@ public class RedstoneGameTests {
             tick[0]++;
             for (BlockPos p : stems) {
                 BlockState s = level.getBlockState(p);
-                if ((s.is(Blocks.MELON_STEM) || s.is(Blocks.PUMPKIN_STEM)) && level.random.nextInt(3) == 0) s.randomTick(level, p, level.random);
+                // [0.382.0] Quick, but no quicker than the one hopper carries: at one in three the melons kept it full of slices
+                // (twenty-five every two hundred ticks, its top speed) and the pumpkins never got a turn at it.
+                if ((s.is(Blocks.MELON_STEM) || s.is(Blocks.PUMPKIN_STEM)) && level.random.nextInt(10) == 0) s.randomTick(level, p, level.random);
             }
             if (tick[0] % 200 == 0) Kit.log("rs04 t" + tick[0] + " slices " + held(level, chest, Items.MELON_SLICE) + " pumpkins " + held(level, chest, Items.PUMPKIN));
         });
