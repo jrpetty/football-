@@ -1400,7 +1400,7 @@ public final class Villages {
      * the gazebo or a lute at the bench (TownJobs.choose), which took a fifth of an awake town's woodcutters' day.
      */
     public static boolean timberShort(@Nullable UUID villageId) {
-        return villageId != null && TIMBER_SHORT.contains(villageId);
+        return villageId != null && (TIMBER_SHORT.contains(villageId) || settingUp(villageId));
     }
 
     /** [timber78] Tests: the town's homes waiting on logs, or not. */

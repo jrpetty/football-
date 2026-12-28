@@ -344,6 +344,9 @@ public final class TownJobs {
     @Nullable
     static VillageFolkEntity choose(ServerLevel level, Villages.Village v, String works, BlockPos at,
                                     @Nullable AssistantEntity.StationTask prefer, long now) {
+        // [timber78] A town with its first roofs still to go up has no hands for park benches, lutes and rain barrels: a founder
+        // was called to a park bench in the town's first ten seconds, before there was a storehouse to make it out of.
+        if (!essential(works) && !paid(works) && !MINEWAY.equals(works) && Villages.settingUp(v.id())) return null;
         int adults = 0, busy = 0;
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (a.isBaby()) continue;

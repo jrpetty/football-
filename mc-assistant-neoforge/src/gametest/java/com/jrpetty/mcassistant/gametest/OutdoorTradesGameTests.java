@@ -170,6 +170,9 @@ public class OutdoorTradesGameTests {
             Villages.ageForTests(id, Villages.Age.WOOD);
             int[] first = census(id);
             ok.that(first[0] >= 4 && first[1] <= first[0] + 3, "the trees first: " + first[0] + " woodcutters, " + first[1] + " farmers of twenty");
+            ok.that(Villages.timberShort(id), "its woodcutters kept at the trees");
+            ok.that(com.jrpetty.mcassistant.entity.TownJobs.chooseForTests(level, v, "bench", v.centre(), level.getGameTime()) == null, "nobody called to a park bench yet");
+            ok.that(com.jrpetty.mcassistant.entity.TownJobs.chooseForTests(level, v, "stores", v.centre(), level.getGameTime()) != null, "but to the stores, yes");
             Villages.noteProject(id, "storage", level.getGameTime());
             Villages.noteProject(id, "shelter", level.getGameTime());
             int[] then = census(id);
