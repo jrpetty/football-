@@ -139,6 +139,13 @@ public class GalleryGameTests {
                 if (!d.is(BlockTags.DOORS) && !d.is(BlockTags.FENCE_GATES)) FAULTS.add(n + ": no door at " + s.door().toShortString() + " (" + d + ")");
                 if (!s.doorSeen()) FAULTS.add(n + ": the door is not in sight from outside");
             }
+            // [fix78] Only three have doors and none of them its front: a market hall's is its stair's, inside the open arcade, and
+            // the Clockwork Gate's its tower's, under the arch. They are pictured from their open front, every other by its door.
+            boolean doors = false;
+            for (BuildGoal.Placement p : BuildGoal.plan(n, s.anchor(), Gallery.BACK, 13)) if (p.part() == BuildGoal.Part.DOOR) doors = true;
+            boolean open = n.equals("market_large") || n.equals("market_grand") || n.equals("clockworkgate");
+            if (doors && (s.door() == null) != open) FAULTS.add(n + (open ? ": pictured from an inner door at " + s.door() : ": its front door not found"));
+            if (open && !s.inHow().equals("open")) FAULTS.add(n + ": not pictured from its open front: " + s.inHow());
             if (!CameraCommands.sees(level, s.out(), s.outCheck())) FAULTS.add(n + ": the outside camera is not clear at " + v(s.out()));
             if (!CameraCommands.sees(level, s.in(), s.inCheck())) FAULTS.add(n + ": the inside camera is not clear at " + v(s.in()));
             if (s.door() != null && !s.inHow().equals("above")) {

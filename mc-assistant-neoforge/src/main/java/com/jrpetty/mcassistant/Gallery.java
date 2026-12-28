@@ -45,8 +45,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -427,21 +429,52 @@ public final class Gallery {
         return box;
     }
 
-    /** The front door: the lowest of its doors, and of those the one nearest the front (a gate if it has no door). */
+    /**
+     * The front door: the lowest of its doors, and of those the one nearest the front (a gate if it has no door). [fix78] A
+     * door that only opens under the building's own roof is none (a market hall's: an arcade open to the street, its one door
+     * the stair house's at the back of it; the Clockwork Gate's, its tower's under the arch): pictured from its open front.
+     */
     @Nullable
     static BlockPos door(Ledger.Building b) {
         Direction front = b.facing().getOpposite();
+        List<BuildGoal.Placement> plan = BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13);
+        Map<Long, List<BuildGoal.Placement>> columns = new HashMap<>();
+        for (BuildGoal.Placement p : plan) {
+            if (p.part() != BuildGoal.Part.CLEAR) columns.computeIfAbsent(BlockPos.asLong(p.pos().getX(), 0, p.pos().getZ()), k -> new ArrayList<>()).add(p);
+        }
         BlockPos best = null;
         for (BuildGoal.Part part : new BuildGoal.Part[]{ BuildGoal.Part.DOOR, BuildGoal.Part.GATE }) {
-            for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
+            for (BuildGoal.Placement p : plan) {
                 if (p.part() != part) continue;
                 BlockPos q = p.pos();
+                if (part == BuildGoal.Part.DOOR && !opensOut(columns, q)) continue;
                 if (best == null || q.getY() < best.getY()
                     || q.getY() == best.getY() && along(q, front) > along(best, front)) best = q;
             }
             if (best != null) return best;
         }
         return null;
+    }
+
+    /** [fix78] The deepest porch a front door stands in. */
+    private static final int PORCH = 4;
+
+    /** Is it no more than a porch's depth from this door, straight one way or another, to the open sky? */
+    private static boolean opensOut(Map<Long, List<BuildGoal.Placement>> columns, BlockPos door) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int k = 1; k <= PORCH + 1; k++) {
+                BlockPos q = door.relative(d, k);
+                boolean wall = false, roof = false;
+                for (BuildGoal.Placement p : columns.getOrDefault(BlockPos.asLong(q.getX(), 0, q.getZ()), List.of())) {
+                    int up = p.pos().getY() - door.getY();
+                    if (up == 0 || up == 1) wall = true;
+                    else if (up > 1) roof = true;
+                }
+                if (!wall && !roof) return true;
+                if (wall && roof) break;                                 // the building's own wall; a hedge or a step before it is no roof
+            }
+        }
+        return false;
     }
 
     private static int along(BlockPos p, Direction d) {
