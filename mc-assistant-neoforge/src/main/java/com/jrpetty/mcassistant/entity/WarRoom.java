@@ -2,10 +2,12 @@ package com.jrpetty.mcassistant.entity;
 
 import com.jrpetty.mcassistant.block.MapTableBlock;
 import com.jrpetty.mcassistant.block.MapTableBlockEntity;
+import com.jrpetty.mcassistant.block.VillageBoardBlock;
 import com.jrpetty.mcassistant.item.BorderItems;
 import com.jrpetty.mcassistant.net.WarRoomDataPayload;
 import com.jrpetty.mcassistant.net.WarRoomTilesPayload;
 import com.jrpetty.mcassistant.village.Ledger;
+import com.jrpetty.mcassistant.village.TownPlan;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
@@ -799,7 +801,8 @@ public final class WarRoom {
         BlockPos lectern = VillageBoards.lectern(town);
         Direction f = VillageBoards.facingOf(town);
         if (lectern != null && level.isLoaded(lectern)) {
-            BlockPos p = Trades.floorSpot(level, lectern, 4);
+            BlockPos p = f == null ? null : besideBoard(level, town, f);
+            if (p == null) p = Trades.floorSpot(level, lectern, 4);
             if (p != null) return new Spot(p, f == null ? Direction.SOUTH : f, "beside the board");
         }
         // No hall and no board yet (a camp): by its heart, under the sky.
@@ -809,6 +812,35 @@ public final class WarRoom {
             if (p != null) return new Spot(p, Direction.SOUTH, "by the heart of the town");
         }
         return null;
+    }
+
+    /**
+     * [fix80] Under one end of the board, a step before it: the end by the square's corner, clear of whoever stands at the
+     * middle to read it, of the avenue and of the wall's line. The board is on the square's edge, where nothing is set down
+     * loose (Trades.floorSpot, TownGround), and so a town with no hall found no place for its table at all: this one is set
+     * there on purpose, as the board is.
+     */
+    @Nullable
+    static BlockPos besideBoard(ServerLevel level, UUID town, Direction f) {
+        BlockPos board = VillageBoards.boardOf(town);
+        Villages.Village v = Villages.get(town);
+        if (board == null || v == null) return null;
+        Direction right = VillageBoardBlock.right(f);
+        BlockPos best = null;
+        int bestOff = -1;
+        for (int along : new int[]{ 0, VillageBoardBlock.WIDE - 1, 1, VillageBoardBlock.WIDE - 2 }) {
+            for (int dy = 1; dy >= -3; dy--) {
+                BlockPos p = board.relative(right, along).relative(f).above(dy);
+                int dx = Math.abs(p.getX() - v.centre().getX()), dz = Math.abs(p.getZ() - v.centre().getZ());
+                int off = Math.min(dx, dz);                                    // how far from the avenue: the corner's end wins
+                if (off <= TownPlan.AVENUE || off <= bestOff || Math.max(dx, dz) == TownPlan.PLAZA || TownPlan.isStreet(dx, dz)) continue;
+                if (!freeFloor(level, p)) continue;
+                best = p;
+                bestOff = off;
+                break;
+            }
+        }
+        return best;
     }
 
     static boolean freeFloor(ServerLevel level, BlockPos p) {
