@@ -7675,6 +7675,12 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         return leashFails > 0 ? " (no headway x" + leashFails + ")" : "";
     }
 
+    /** [0.380.0] Off to somewhere far, a stop at a time along the walk map where there is one (WorksGoal's walk to a shift). */
+    public void walkByStops(BlockPos dest, double speed) {
+        BlockPos via = dest.distSqr(blockPosition()) > 28.0 * 28.0 ? wayToward(dest) : null;
+        walkTo(via == null ? dest : via, speed);
+    }
+
     /** A stop on the way to somewhere far, near enough that the pathfinder will surely find it
      *  (VillageFolkEntity: along its village's walk map, Reach); null to go straight there. */
     @Nullable

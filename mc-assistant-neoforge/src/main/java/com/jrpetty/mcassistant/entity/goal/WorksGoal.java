@@ -753,7 +753,9 @@ public class WorksGoal extends Goal {
 
     private void go(BlockPos dest, boolean far) {
         lastGo = a.tickCount;                                    // [soak40]
-        if (far) { a.walkTo(dest, 1.1D); return; }
+        // [0.380.0] A stop at a time: asked for a hundred blocks at once the pathfinder ran out part way, and a town's miners
+        // gave their shifts up ninety blocks from the pithead ("no way to").
+        if (far) { a.walkByStops(dest, 1.1D); return; }
         // [fixes14] To the spot itself (the pathfinder's own reach of a block stopped it a cell short).
         net.minecraft.world.level.pathfinder.Path path = a.getNavigation().createPath(dest, 0);
         if (path != null) a.getNavigation().moveTo(path, PACE);
