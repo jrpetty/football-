@@ -754,6 +754,9 @@ public class GatherGoal extends Goal {
      */
     private boolean repath(BlockPos target) {
         BlockPos feet = assistant.feetPos();
+        // [lag79] No side of it could be got to from here a moment ago: the same answer for a second, not nine searches of the
+        // country round it every tick (a seventh of the server's time in a town of forty).
+        if (target.equals(noWayTo) && feet.distSqr(noWayFrom) <= 2.0 && assistant.tickCount - noWayAt >= 0 && assistant.tickCount - noWayAt < 20) return false;
         java.util.List<BlockPos> cells = approachCells(target);
         cells.sort(java.util.Comparator.comparingDouble(c -> c.distSqr(feet)));
         for (BlockPos cell : cells) {
@@ -764,8 +767,16 @@ public class GatherGoal extends Goal {
                 return true;
             }
         }
+        noWayTo = target.immutable();
+        noWayFrom = feet.immutable();
+        noWayAt = assistant.tickCount;
         return false;
     }
+
+    /** [lag79] The last block no side of which could be got to on foot, from where, and when. */
+    @Nullable private BlockPos noWayTo;
+    private BlockPos noWayFrom = BlockPos.ZERO;
+    private int noWayAt;
 
     /** Cells from which the block at t is within reach: beside it (same level and
      *  one down, to mine sideways/upward) and directly on top of it (to mine down). */

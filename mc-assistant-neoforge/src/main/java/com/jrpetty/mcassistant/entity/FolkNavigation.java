@@ -38,8 +38,9 @@ public class FolkNavigation extends GroundPathNavigation {
     }
 
     /** [sf] The last place the careful plan could not reach, and when: planned at full drop straight away for a while. */
-    @Nullable private BlockPos looseTo;
-    private long looseAt;
+    /** The last few places no careful way was found to, and when. */
+    private final BlockPos[] looseTo = new BlockPos[KEPT];
+    private final long[] looseAt = new long[KEPT];
 
     // ------------------------------------------------------------ [scale] the server's budget for path searches
 
@@ -328,9 +329,30 @@ public class FolkNavigation extends GroundPathNavigation {
     // ------------------------------------------------------------ [lag79] a walk that ended short is not looked for again at once
 
     /** Where the last search that got it no nearer was for and from, till when it is not made again, and how many there have been running. */
-    @Nullable private BlockPos shortTo, shortFrom;
-    private long shortUntil;
-    private int shortRun;
+    /** [lag79] How many places a folk cannot get to it keeps in mind: a long walk asks for a stop on the way and then for its end,
+     *  turn about, and a hand at the levelling for one spot after another. */
+    private static final int KEPT = 4;
+    /** Places this near one another (squared) are one: the next block of the same bank is no nearer than the last. */
+    private static final double SAME_PLACE = 36.0;
+    private final BlockPos[] shortTo = new BlockPos[KEPT], shortFrom = new BlockPos[KEPT];
+    private final long[] shortUntil = new long[KEPT];
+    private final int[] shortRun = new int[KEPT];
+
+    /** Which of the places kept in mind this is, or -1. */
+    private static int kept(BlockPos[] places, BlockPos to) {
+        for (int i = 0; i < places.length; i++) if (places[i] != null && places[i].distSqr(to) <= SAME_PLACE) return i;
+        return -1;
+    }
+
+    /** Where to keep a new one: an empty place, else the oldest. */
+    private static int spare(BlockPos[] places, long[] when) {
+        int at = 0;
+        for (int i = 0; i < places.length; i++) {
+            if (places[i] == null) return i;
+            if (when[i] < when[at]) at = i;
+        }
+        return at;
+    }
     /** The longest a folk stands before it looks again for a way that was not there: three seconds. */
     private static final long LONGEST_WAIT = 60L;
     private boolean searched;
@@ -346,7 +368,7 @@ public class FolkNavigation extends GroundPathNavigation {
      * on: each time the whole search (a hundred and twelve blocks about, the dearest there is: it looks everywhere before it
      * gives up). A town's hands stood below a bank they could not climb were a tenth of the server's time, in a town of
      * forty. The search that got it no nearer than where it stands is made again after half a second, then one, two and
-     * three, while it stands there and asks for the same place: a block moved out of its way meanwhile is found within three
+     * three, while it stands there and asks for the same place (or one a few blocks from it): a block moved out of its way meanwhile is found within three
      * seconds. Never in a fight, and never where a way was found.
      */
     @Nullable
@@ -354,8 +376,9 @@ public class FolkNavigation extends GroundPathNavigation {
     protected Path createPath(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
         BlockPos to = targets.size() == 1 && this.mob instanceof VillageFolkEntity f && f.getTarget() == null ? targets.iterator().next() : null;
         long now = this.level.getGameTime();
-        boolean same = to != null && shortTo != null && to.distSqr(shortTo) <= 4.0 && this.mob.blockPosition().distSqr(shortFrom) <= 2.0;
-        if (same && now < shortUntil && shortUntil - now <= LONGEST_WAIT) {
+        int at = to == null ? -1 : kept(shortTo, to);
+        boolean same = at >= 0 && this.mob.blockPosition().distSqr(shortFrom[at]) <= 2.0;
+        if (same && now < shortUntil[at] && shortUntil[at] - now <= LONGEST_WAIT) {
             sparedInAll++;
             return null;
         }
@@ -366,13 +389,14 @@ public class FolkNavigation extends GroundPathNavigation {
         net.minecraft.world.level.pathfinder.Node end = p == null ? null : p.getEndNode();
         boolean noNearer = p == null || !p.canReach() && (end == null || end.asBlockPos().distSqr(this.mob.blockPosition()) <= 4.0);
         if (!noNearer) {
-            if (p.canReach()) { shortTo = null; shortRun = 0; }
+            if (at >= 0 && p.canReach()) shortTo[at] = null;
             return p;
         }
-        shortRun = same ? Math.min(shortRun + 1, 4) : 0;
-        shortTo = to.immutable();
-        shortFrom = this.mob.blockPosition().immutable();
-        shortUntil = now + Math.min(LONGEST_WAIT, 10L << shortRun);
+        if (at < 0) at = spare(shortTo, shortUntil);
+        shortRun[at] = same ? Math.min(shortRun[at] + 1, 4) : 0;
+        shortTo[at] = to.immutable();
+        shortFrom[at] = this.mob.blockPosition().immutable();
+        shortUntil[at] = now + Math.min(LONGEST_WAIT, 10L << shortRun[at]);
         return p;
     }
 
@@ -624,7 +648,9 @@ public class FolkNavigation extends GroundPathNavigation {
         // not tried carefully again for half a minute: the second search is not paid for twice.)
         long now = this.level.getGameTime();
         Path current = this.path;
-        boolean skip = looseTo != null && now - looseAt < 600 && targets.contains(looseTo);
+        BlockPos there = targets.isEmpty() ? null : targets.iterator().next();
+        int known = there == null ? -1 : kept(looseTo, there);
+        boolean skip = known >= 0 && now - looseAt[known] < 600;
         if (!skip) {
             Path careful;
             a.capDrops(AssistantEntity.CAREFUL_DROP);
@@ -638,8 +664,11 @@ public class FolkNavigation extends GroundPathNavigation {
                 a.plannedDrop(AssistantEntity.CAREFUL_DROP);
                 return careful;
             }
-            looseTo = targets.isEmpty() ? null : targets.iterator().next();
-            looseAt = now;
+            if (there != null) {
+                if (known < 0) known = spare(looseTo, looseAt);
+                looseTo[known] = there.immutable();
+                looseAt[known] = now;
+            }
         }
         Path loose = createPath(targets, regionOffset, offsetUpward, accuracy, range);
         if (loose != null && loose != current) a.plannedDrop(this.mob.getMaxFallDistance());

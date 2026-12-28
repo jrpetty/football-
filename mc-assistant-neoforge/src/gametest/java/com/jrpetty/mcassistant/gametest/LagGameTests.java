@@ -39,7 +39,7 @@ public class LagGameTests {
         }
         f.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         f.setNoAi(false);
-        BlockPos out = Kit.surface(level, x + 20, z);
+        BlockPos out = Kit.surface(level, x + 20, z), stop = Kit.surface(level, x, z + 20);
         final long spared0 = FolkNavigation.sparedInAll();
         final int[] t = { 0, 0 };
         helper.onEachTick(() -> {
@@ -47,7 +47,8 @@ public class LagGameTests {
             if (t[0] < 20) return;
             if (t[0] < 140) {
                 f.clearQueue();
-                f.getNavigation().moveTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 1.0);
+                BlockPos to = t[0] % 2 == 0 ? out : stop;        // turn about, as a long walk asks for a stop on the way and then its end
+                f.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0);
                 f.getNavigation().stop();                        // as one whose walk ends where it stands: it asks again next tick
                 return;
             }
