@@ -225,6 +225,7 @@ func make_noise(pos: Vector3, radius: float) -> void:
 
 func _start_play() -> void:
 	state = "play"
+	get_viewport().disable_3d = false
 	_played = true
 	hud.close_window(); hud.set_playing(true)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -475,6 +476,7 @@ func _process(dt: float) -> void:
 		if Settings.v("autosave"): save_game(true)
 
 var _view_sig := ""
+var _keyart := ResourceLoader.exists("res://assets/ui/keyart.png")
 ## graphics options that live on the viewport rather than in the environment
 func _apply_view_settings() -> void:
 	var S := Settings
@@ -505,6 +507,8 @@ func _apply_view_settings() -> void:
 
 func _menu_frame(_dt: float) -> void:
 	_apply_view_settings()
+	# nothing of the valley shows through the key art, so don't spend a graphics card on it
+	get_viewport().disable_3d = _keyart
 	var a := time * 0.03
 	var c := Vector3(0.0, 0.0, 0.0); c.y = WorldData.height_at(0.0, 0.0)
 	var pos := c + Vector3(cos(a) * 150.0, 46.0, sin(a) * 150.0)

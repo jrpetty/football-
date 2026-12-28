@@ -25,7 +25,7 @@ func _ready() -> void:
 	var s := Sky.new()
 	s.sky_material = sky_mat
 	s.radiance_size = Sky.RADIANCE_SIZE_128
-	s.process_mode = Sky.PROCESS_MODE_REALTIME      # the sky changes all day
+	s.process_mode = Sky.PROCESS_MODE_INCREMENTAL   # the sky changes all day, but slowly: spread the work
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = s
