@@ -4704,6 +4704,17 @@ public class VillageFolkEntity extends AssistantEntity {
         // The next ring of nine-by-nine squares round the first (FarmGoal lays them out, a water source
         // in the middle of each): from one square to three by three.
         int grown = Math.min(FIELD_MOST, r < FIELD_MOST ? FIELD_MOST : r + 1);
+        // [fix78] A field just past the town's growth line widens away from the town, never back over the line: its first square
+        // becomes the row nearest the town (the squares are nine across, so its water and furrows keep their places). Widened
+        // round itself it lay in the town's room to grow, and the council bought it out next morning, crops and all, as soon
+        // as it was full: the farmer broke new ground just past the line, filled it, and lost that too.
+        if (!LandUse.inTheWay(id, villageCentre, StationTask.FARM, c, r) && LandUse.inTheWay(id, villageCentre, StationTask.FARM, c, grown)) {
+            int dx = c.getX() - villageCentre.getX(), dz = c.getZ() - villageCentre.getZ(), out = com.jrpetty.mcassistant.entity.goal.FarmGoal.CELL;
+            c = Math.abs(dx) >= Math.abs(dz) ? c.offset(Integer.signum(dx) * out, 0, 0) : c.offset(0, 0, Integer.signum(dz) * out);
+            if (LandUse.inTheWay(id, villageCentre, StationTask.FARM, c, grown)) return;
+            BlockPos there = surfaceAt(c.getX(), c.getZ());
+            if (there == null || Math.abs(there.getY() - c.getY()) > 4) return;       // up a bank, or not in yet: it stays as it is
+        }
         // Clear of the town's own ground and of every lot it has built on (the town keeps off a
         // field once it is there: Villages.lotKeptOff).
         int fx = c.getX() - villageCentre.getX(), fz = c.getZ() - villageCentre.getZ();
@@ -5712,12 +5723,14 @@ public class VillageFolkEntity extends AssistantEntity {
         // fisher may cast from its banks: water is not a field).
         UUID town = ownerId();
         int keep = trade == StationTask.FARM ? FIELD_MOST : radius;
-        if (outdoor && town != null) reach = Math.max(reach, LandUse.growthReach(town) + keep + 8);   // [econ51] past the growth line
+        // [econ51] past the growth line; [fix78] but for a fisher: water is nobody's building ground, and the pond nearest the town
+        // is its fisher's (a town with ponds sixty blocks off "had no water within reach", and its fishers went to the plough)
+        if (outdoor && town != null && trade != StationTask.FISH) reach = Math.max(reach, LandUse.growthReach(town) + keep + 8);
         java.util.function.Predicate<BlockPos> clear = p -> !outdoor || town == null
             || Villages.outsideTown(town, heart, p, keep)
                // [econ51] the town's room to grow kept clear; [fix4] but not of its woodcutters: wild wood felled inside the line
                // is ground cleared for the town, and a young town's nearest timber was all inside it (t10: no log cut in a day)
-               && (trade == StationTask.WOOD || !LandUse.inGrowthRoom(town, heart, p, keep))
+               && (trade == StationTask.WOOD || trade == StationTask.FISH || !LandUse.inGrowthRoom(town, heart, p, keep))
                && (trade == StationTask.FARM || trade == StationTask.FISH || !Villages.onFarmland(town, heart, p, radius))
                && !Bonds.overBorder(town, heart, p, keep)                  // never over the line toward a neighbour
                && !VanillaVillages.within(level(), p.getX(), p.getZ(), keep + VanillaVillages.MARGIN)   // [emerald] nor the villagers' ground

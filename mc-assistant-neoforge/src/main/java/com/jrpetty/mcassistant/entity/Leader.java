@@ -390,9 +390,10 @@ public final class Leader {
         return Plan.STEADY;
     }
 
-    /** [economy] Tests: these books, as though the leader had made them up this morning. */
-    public static void booksForTests(UUID village, Books b) {
-        BOOKS.put(village, b);
+    /** [economy] Tests: these books, as though the leader had made them up this morning (null: none made up yet). */
+    public static void booksForTests(UUID village, @Nullable Books b) {
+        if (b == null) BOOKS.remove(village);
+        else BOOKS.put(village, b);
     }
 
     /** Tests: the plan for these books. */

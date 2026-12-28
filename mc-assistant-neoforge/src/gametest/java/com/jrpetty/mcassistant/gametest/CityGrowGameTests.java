@@ -427,4 +427,64 @@ public class CityGrowGameTests {
             }
         });
     }
+
+    // ============================================================ cg06: a hungry town keeps its fields; a full one widens outward
+
+    /**
+     * [fix78] A field staked just past the growth line widens away from the town when it is full, and is not in the town's way
+     * for it; and a field that is in the way is left to its farmer while the town's books are short of food (or there are none
+     * yet), and bought out the first round the town is fed.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "cg06_fed_first")
+    public static void cg06_fed_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 5884000;
+        Kit.hold(level, x, Z, 112);
+        Kit.prepare(level, x, Z, 112);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity farmer = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, Z), 0.0F);
+        helper.assertTrue(farmer != null && farmer.ownerId() != null, "a village");
+        UUID id = farmer.ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = v.centre();
+        com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, 1);
+        int line = com.jrpetty.mcassistant.entity.LandUse.growthReach(id);
+        // A first square a step past the line, all of it under furrows.
+        BlockPos site = Kit.surface(level, heart.getX() + line + 6, heart.getZ());
+        farmer.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        farmer.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(site, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Farm");
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) level.setBlockAndUpdate(site.offset(dx, -1, dz), Blocks.FARMLAND.defaultBlockState());
+        }
+        boolean wayBefore = com.jrpetty.mcassistant.entity.LandUse.inTheWayForTests(id, heart, farmer);
+        farmer.growTheFieldForTests();
+        com.jrpetty.mcassistant.entity.WorkZone z = farmer.workZone();
+        boolean wayAfter = com.jrpetty.mcassistant.entity.LandUse.inTheWayForTests(id, heart, farmer);
+        Kit.log("[VT] cg06 growth line " + line + ": a full field " + site.subtract(heart).toShortString() + " grew to " + (2 * z.radius() + 1)
+            + " across round " + z.center().subtract(heart).toShortString() + "; in the way " + wayBefore + " -> " + wayAfter);
+        helper.assertTrue(!wayBefore && z.radius() == 13, "a full field past the line widens: " + z.radius());
+        helper.assertTrue(!wayAfter, "widened, it is not in the town's way");
+        helper.assertTrue(z.center().getX() == site.getX() + 9 && z.center().getZ() == site.getZ(),
+            "it grew away from the town, its first square the row nearest it: " + z.center().subtract(site).toShortString());
+        // The same field inside the line: kept while there are no books, or short ones; bought once the town is fed.
+        BlockPos near = Kit.surface(level, heart.getX() + line - 8, heart.getZ());
+        farmer.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(near, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Farm");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.LandUse.inTheWayForTests(id, heart, farmer), "a field inside the line is in the way");
+        long day = level.getDayTime() / 24000L;
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, null);
+        int none = com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(2, 1, 6, 1.0, 6.0, 0.3,
+            com.jrpetty.mcassistant.entity.Leader.Plan.SHORT, day));
+        int hungry = com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        boolean kept = farmer.workZone() != null;
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(400, 12, 6, 12.0, 6.0, 66.0,
+            com.jrpetty.mcassistant.entity.Leader.Plan.PLENTY, day));
+        int fed = com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, null);
+        Kit.log("[VT] cg06 bought out with no books " + none + ", short of food " + hungry + " (field kept " + kept + "), fed " + fed);
+        helper.assertTrue(none == 0 && hungry == 0 && kept, "no field taken from a town with no books, or a hungry one");
+        helper.assertTrue(fed == 1 && farmer.workZone() == null, "the same field bought out once the town is fed: " + fed);
+        helper.succeed();
+    }
 }
