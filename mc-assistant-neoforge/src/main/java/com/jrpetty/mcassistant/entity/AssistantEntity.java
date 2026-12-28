@@ -4353,9 +4353,17 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     private boolean headedFor(net.minecraft.core.Direction way) {
         net.minecraft.world.level.pathfinder.Path p = getNavigation().getPath();
         if (p == null || p.isDone()) return true;
-        net.minecraft.world.phys.Vec3 next = p.getNextEntityPos(this);
-        double dx = next.x - getX(), dz = next.z - getZ(), far = Math.sqrt(dx * dx + dz * dz);
-        return far < 0.3 || (dx * way.getStepX() + dz * way.getStepZ()) / far > 0.5;
+        for (int i = p.getNextNodeIndex(); i < p.getNodeCount(); i++) {
+            net.minecraft.world.phys.Vec3 next = p.getEntityPosAtNode(this, i);
+            double dx = next.x - getX(), dz = next.z - getZ(), far = Math.sqrt(dx * dx + dz * dz);
+            if (far > 0.8) return (dx * way.getStepX() + dz * way.getStepZ()) / far > 0.5;      // (the first of it past its own feet)
+        }
+        return true;
+    }
+
+    /** Tests: its look for fire, deep water and a drop ahead, now. */
+    public void mindTheDropForTests() {
+        avoidStupidDeaths();
     }
 
     private void avoidStupidDeaths() {

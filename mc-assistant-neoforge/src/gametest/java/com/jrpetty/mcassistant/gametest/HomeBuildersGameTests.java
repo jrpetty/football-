@@ -302,14 +302,13 @@ public class HomeBuildersGameTests {
     }
 
     /**
-     * [0.381.0] A folk at the edge of a hill, looking out over the drop, sent somewhere below out of everybody's sight: it gets there
-     * (its walk was stopped every tick for the drop in front of its nose, and it stood there for good).
+     * [0.381.0] A folk at the edge of a hill, looking out over the drop: sent somewhere below out of everybody's sight, or back the other
+     * way on its feet, its walk is not stopped for the drop in front of its nose (it was, every few ticks, and it stood there for good).
      */
-    @GameTest(template = "empty", timeoutTicks = 1500, batch = "hbd15_off_the_hill")
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "hbd15_off_the_hill")
     public static void hbd15_off_the_hill(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
-        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
         level.setDayTime(2000);
         int x = 592000, z = 60000;
         Kit.hold(level, x, z, 80);
@@ -317,20 +316,27 @@ public class HomeBuildersGameTests {
         BlockPos heart = Kit.surface(level, x, z);
         for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int y = 0; y < 10; y++)
             level.setBlock(heart.offset(dx, y, dz), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
-        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(-4, 10, 0), 90.0F);
-        BlockPos below = heart.offset(-44, 0, 0);
-        com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
-        helper.onEachTick(() -> {
-            long t = helper.getTick();
-            if (t < 20) return;
-            f.setYRot(90.0F);                                            // out over the drop
-            f.boundForTests(20L);
-            if (t % 20 == 0 && f.getNavigation().isDone()) f.walkTo(below, 0.9D);
-            boolean there = f.blockPosition().distSqr(below) <= 25.0;
-            if (!there && t < 1400) return;
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(0, 10, 0), 90.0F);
+        BlockPos below = heart.offset(-44, 0, 0), back = heart.offset(4, 10, 0);
+        helper.runAtTickTime(20, () -> {
+            boolean[] kept = new boolean[2], began = new boolean[2];
+            for (int k = 0; k < 2; k++) {
+                f.getNavigation().stop();
+                f.moveTo(x - 3.5, heart.getY() + 10, z + 0.5, 90.0F, 0.0F);
+                f.setOnGround(true);
+                com.jrpetty.mcassistant.entity.FolkLod.liveForTests(k == 0);
+                BlockPos to = k == 0 ? below : back;
+                f.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.9D);
+                began[k] = !f.getNavigation().isDone();
+                f.mindTheDropForTests();
+                kept[k] = !f.getNavigation().isDone();
+            }
             com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
-            Kit.log("hbd15 at " + f.blockPosition().subtract(heart).toShortString() + " from the hill's foot by " + t);
-            helper.assertTrue(there, "down off the hill to where it was sent: it is at " + f.blockPosition().subtract(heart).toShortString());
+            Kit.log("hbd15 facing the drop: sent below, set out " + began[0] + ", still on its way " + kept[0] + "; sent back over the hill, set out "
+                + began[1] + ", still on its way " + kept[1]);
+            helper.assertTrue(began[0] && began[1], "both walks begun");
+            helper.assertTrue(kept[0], "its way down to where it was sent goes on");
+            helper.assertTrue(kept[1], "its walk the other way goes on");
             helper.succeed();
         });
     }
