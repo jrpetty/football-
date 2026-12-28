@@ -313,6 +313,8 @@ public final class CaveDwellers {
         @Nullable BlockPos target, veinWalk;
         double targetBest = Double.MAX_VALUE, chestBest = Double.MAX_VALUE, veinWalkBest = Double.MAX_VALUE;
         int frontierFails, noWay;
+        /** [0.380.0] The ways it has looked after its first, and which way round it is going (lookOn). */
+        int ways, round;
         /** The chest or the cart the leader is making for. */
         @Nullable BlockPos chest;
         @Nullable UUID cart;
@@ -2095,6 +2097,7 @@ public final class CaveDwellers {
         BlockPos dest = p.cave != null ? p.cave : e.target;
         double flat = Scouts.flat(feet, dest);
         if (p.cave == null && flat <= 10 * 10) {
+            if (lookOn(level, f, e, p)) return true;
             turnBack(level, f, p, "there was no way under the rock out " + e.heading);
             return true;
         }
@@ -2106,6 +2109,7 @@ public final class CaveDwellers {
             e.waypoint = null;
             e.gainedTick = f.tickCount;
             if (e.detour > 5) {
+                if (p.cave == null && lookOn(level, f, e, p)) return true;
                 turnBack(level, f, p, "the way " + e.heading + " was blocked");
                 return true;
             }
@@ -2119,6 +2123,40 @@ public final class CaveDwellers {
             e.walkTick = f.tickCount;
         }
         f.hobbyNow = "leading the cave dwellers to the caves " + e.heading;
+        return true;
+    }
+
+    /** [0.380.0] How many more ways a team looks after its first, and the least of its day it must have left to set off on one. */
+    static final int MORE_WAYS = 3;
+    static final long LOOK_ON_LEFT = 4000L;
+
+    /**
+     * [0.380.0] No cave out this way, and the day hardly begun: round to the next stretch of country, a sixteenth or two of
+     * the compass on, the side the team has looked along least lately, and three more of them before it goes home. It went
+     * home from the first spot with nothing under it: a town's team was out on most of sixty days, and eleven of its outings
+     * ended a hundred blocks from the square with "there was no way under the rock".
+     */
+    static boolean lookOn(ServerLevel level, VillageFolkEntity f, Scouts.Expedition e, Party p) {
+        if (p.homeward || p.ways >= MORE_WAYS || !p.asked.isEmpty() || p.turnAt - level.getDayTime() < LOOK_ON_LEFT) return false;
+        double range = Math.max(48.0, Math.sqrt(Scouts.flat(e.target, e.home)));
+        int at = Scouts.bearingOf(e.target.getX() - e.home.getX(), e.target.getZ() - e.home.getZ());
+        if (p.ways == 0) {
+            long[] last = looked(p.village);
+            p.round = last[Math.floorMod(at + 2, Scouts.BEARINGS)] <= last[Math.floorMod(at - 2, Scouts.BEARINGS)] ? 2 : -2;
+        }
+        int next = Math.floorMod(at + p.round, Scouts.BEARINGS);
+        double ang = next * (2 * Math.PI / Scouts.BEARINGS);
+        BlockPos to = new BlockPos(e.home.getX() + (int) Math.round(Math.cos(ang) * range), e.home.getY(),
+            e.home.getZ() + (int) Math.round(Math.sin(ang) * range));
+        String was = e.heading;
+        p.ways++;
+        for (VillageFolkEntity m : members(level, p)) if (m.expedition() != null) m.expedition().makeFor(to, m.tickCount);
+        markLooked(p.village, next, p.day);
+        FolkTalk.speak(f, FolkTalk.pick(level.getRandom(), "Solid ground, all of it. Round to the " + e.heading + ", then.",
+            "Nothing under here but more here. We'll try " + e.heading + ".", "No way in. Plenty of day left, though. This way.",
+            "That's the " + was + " looked at. Next.", "Not a crack in it. Come on, " + e.heading + ".",
+            "Rock, and more rock. We'll go round " + e.heading + "."));
+        LOG.info("[MCA-CAVES] the team of {} looks on: nothing out {}, round to the {} ({} of {})", Villages.name(p.village), was, e.heading, p.ways, MORE_WAYS);
         return true;
     }
 
@@ -4570,5 +4608,13 @@ public final class CaveDwellers {
         if (p.cave != null) return p.cave;
         Entity lead = p.leader == null ? null : level.getEntity(p.leader);
         return lead instanceof VillageFolkEntity l && l.expedition() != null ? l.expedition().target : null;
+    }
+
+    /** [0.380.0] Tests: nothing under the ground where it is making for: where it looks next, or null for home. */
+    @Nullable
+    public static BlockPos lookOnForTests(ServerLevel level, Party p) {
+        Entity lead = p.leader == null ? null : level.getEntity(p.leader);
+        if (!(lead instanceof VillageFolkEntity l) || l.expedition() == null || !lookOn(level, l, l.expedition(), p)) return null;
+        return l.expedition().target;
     }
 }

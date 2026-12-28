@@ -121,8 +121,8 @@ public final class Scouts {
         final UUID village;
         final BlockPos home;
         final int bearing;
-        final BlockPos target;
-        final String heading;
+        BlockPos target;                                     // [0.380.0] the cave team looks on from a spot with no way in (CaveDwellers)
+        String heading;
         final List<BlockPos> trail = new ArrayList<>();
         final List<Find> found = new ArrayList<>();
         final Set<UUID> greeted = new HashSet<>();
@@ -148,6 +148,16 @@ public final class Scouts {
             this.bearing = bearing;
             this.target = target;
             this.heading = Guide.direction(home, target);
+        }
+
+        /** [0.380.0] Making for somewhere else now. */
+        void makeFor(BlockPos to, int tick) {
+            target = to;
+            heading = Guide.direction(home, to);
+            waypoint = null;
+            detour = 0;
+            best = Double.MAX_VALUE;
+            gainedTick = tick;
         }
 
         public boolean returning() { return returning; }

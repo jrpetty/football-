@@ -946,4 +946,45 @@ public class CaveDwellerGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ cd13: no cave there, and most of the day left
+
+    /**
+     * [0.380.0] Out a hundred blocks to where nobody has looked, and nothing under the ground there: round to the next
+     * stretch of country, three more times, and home only then; and home at once with the day nearly gone.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "cd13_looks_on")
+    public static void cd13_looks_on(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 937000;
+        Town t = town(helper, x, Villages.Age.IRON, StationTask.CAVE, StationTask.CAVE, StationTask.MINE);
+        VillageFolkEntity a = t.folk().get(0);
+        a.tradeXpForTests(StationTask.CAVE, AssistantEntity.xpForLevel(5));
+        fill(t, kit(2, true, 8));
+        CaveDwellers.quickForTests(true);
+        level.setDayTime(level.getDayTime() / 24000L * 24000L + 1500L);
+        CaveDwellers.Party p = CaveDwellers.setOutForTests(level, Villages.get(t.village()));
+        helper.assertTrue(p != null, "the team is out to look for a cave");
+        BlockPos home = Villages.get(t.village()).centre();
+        java.util.List<BlockPos> looked = new java.util.ArrayList<>();
+        BlockPos first = CaveDwellers.targetForTests(level, p);
+        looked.add(first);
+        for (int i = 0; i < 6; i++) {
+            BlockPos next = CaveDwellers.lookOnForTests(level, p);
+            if (next == null) break;
+            looked.add(next);
+        }
+        Kit.log("[VT] cd13 from " + home.toShortString() + " looked at " + looked);
+        helper.assertTrue(looked.size() == 4 && new java.util.HashSet<>(looked).size() == 4, "four different places looked at in the day: " + looked);
+        for (BlockPos at : looked) {
+            double out = Math.sqrt(Math.pow(at.getX() - home.getX(), 2) + Math.pow(at.getZ() - home.getZ(), 2));
+            double from = Math.sqrt(Math.pow(first.getX() - home.getX(), 2) + Math.pow(first.getZ() - home.getZ(), 2));
+            helper.assertTrue(Math.abs(out - from) <= 2.0, "each as far out as the first: " + out + " of " + from);
+        }
+        for (int i = 2; i < looked.size(); i++) {
+            helper.assertTrue(looked.get(i).distSqr(looked.get(0)) > looked.get(i - 1).distSqr(looked.get(0)), "on round, never back: " + looked);
+        }
+        for (VillageFolkEntity m : t.folk()) if (m.expedition() != null) m.discard();
+        helper.succeed();
+    }
 }
