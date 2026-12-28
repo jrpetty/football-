@@ -260,8 +260,8 @@ public final class WeddingDecor {
 
     /** [organic] A pot taken up: the pot and what grew in it back into the stores. */
     private static void unpot(ServerLevel level, Villages.Village v, net.minecraft.world.level.block.FlowerPotBlock pot) {
-        Crafts.store(level, v, new ItemStack(Items.FLOWER_POT));
-        if (pot.getPotted() != Blocks.AIR) Crafts.store(level, v, new ItemStack(pot.getPotted().asItem()));
+        Crafts.store(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(Items.FLOWER_POT)));
+        if (pot.getPotted() != Blocks.AIR) Crafts.store(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(pot.getPotted().asItem())));
     }
 
     static final String GLASS = "coloured glass";
@@ -466,7 +466,7 @@ public final class WeddingDecor {
         if (d != null) d.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         if (last.returns()) {
             if (last.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock pot) unpot(level, v, pot);
-            else if (last.state().getBlock().asItem() != Items.AIR) Crafts.store(level, v, new ItemStack(last.state().getBlock().asItem()));
+            else if (last.state().getBlock().asItem() != Items.AIR) Crafts.store(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(last.state().getBlock().asItem())));
         }
     }
 
@@ -593,7 +593,7 @@ public final class WeddingDecor {
             if (level.getBlockState(last.at()).getBlock() == last.state().getBlock()) level.setBlock(last.at(), Blocks.AIR.defaultBlockState(), 3);
             if (!last.returns()) continue;
             if (last.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock pot) unpot(level, v, pot);
-            else Crafts.store(level, v, new ItemStack(last.state().getBlock().asItem()));
+            else Crafts.store(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(last.state().getBlock().asItem())));
         }
         PLANS.remove(v.id());
         com.jrpetty.mcassistant.village.Ledger.forget(v.id(), LEFT);

@@ -376,7 +376,6 @@ OPERATOR|com/jrpetty/mcassistant/entity/TownWonders.java|f.setItemSlot(net.minec
 OPERATOR|com/jrpetty/mcassistant/entity/WatchKit.java|for (Kind k : SUIT) g.setItemSlot(k.slot, new ItemStack(piece(k, rows[i])));
 OPERATOR|com/jrpetty/mcassistant/entity/WatchKit.java|g.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(blade));
 OPERATOR|com/jrpetty/mcassistant/entity/WatchKit.java|if (rows[i] != Metal.LEATHER) g.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-OPERATOR|com/jrpetty/mcassistant/entity/WeddingDecor.java|if (last.returns()) Crafts.store(level, v, new ItemStack(last.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock
 RETURN|com/jrpetty/mcassistant/block/PlaceSettingBlock.java|if (state.getValue(CUP) != Cup.NONE) give(player, new ItemStack(com.jrpetty.mcassistant.item.DiningItems.CUP.get()));
 RETURN|com/jrpetty/mcassistant/block/PlaceSettingBlock.java|if (state.getValue(DISH).plate()) give(player, new ItemStack(com.jrpetty.mcassistant.item.DiningItems.PLATE.get()));
 RETURN|com/jrpetty/mcassistant/entity/Archery.java|if (back > 0) Crafts.store(level, v, new ItemStack(Items.ARROW, back));

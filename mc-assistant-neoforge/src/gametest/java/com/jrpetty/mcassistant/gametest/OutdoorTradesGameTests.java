@@ -31,7 +31,7 @@ import com.jrpetty.mcassistant.entity.TalkTopic;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.WorkStock;
-import WorkZone;
+import com.jrpetty.mcassistant.entity.WorkZone;
 import com.jrpetty.mcassistant.entity.ZoneChests;
 import com.jrpetty.mcassistant.entity.goal.BuildGoal;
 import com.jrpetty.mcassistant.village.Ledger;
