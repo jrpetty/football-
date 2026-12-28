@@ -5776,7 +5776,17 @@ public class VillageFolkEntity extends AssistantEntity {
                 }
                 yield wet;
             }
-            case WOOD -> scan(from, SCAN, 6, radius, p -> clear.test(p) && woodland(p));
+            // [timber78] The nearest standing timber to the town that it can walk to, looked for from the heart out. Each cutter
+            // looked on a bearing of its own from well past the growth line, and an awake town's thirty had their woods a
+            // hundred and twenty to three hundred blocks off, some over the lake: they walked all day, cut for a fiftieth of
+            // it, and the houses waited on logs with six thousand food in the stores.
+            case WOOD -> {
+                Reach walk = town != null && level() instanceof net.minecraft.server.level.ServerLevel sl
+                    ? Reach.of(sl, town, heart) : null;
+                BlockPos wood = scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius,
+                    p -> clear.test(p) && canopy(p) && (walk == null || walk.reaches(p, 4)) && woodland(p));
+                yield wood != null ? wood : scan(from, SCAN, 6, radius, p -> clear.test(p) && woodland(p));
+            }
             // A village's miners work the town's mine, side by side, out beyond the town (TownMine); a
             // look round for a plot of its own only while the town has no mine to give.
             case MINE -> {
@@ -6021,6 +6031,19 @@ public class VillageFolkEntity extends AssistantEntity {
             BlockPos up = p.above();
             if (!level().getBlockState(up).canBeReplaced() || !level().getFluidState(up).isEmpty()) continue;
             if (++water >= 9) return true;
+        }
+        return false;
+    }
+
+    /** [timber78] Leaves overhead anywhere about the spot: a cheap look at the height maps before woodland() reads its box. */
+    private boolean canopy(BlockPos pos) {
+        if (!boxReady(pos, 6)) return false;
+        for (int dx = -6; dx <= 6; dx += 3) {
+            for (int dz = -6; dz <= 6; dz += 3) {
+                int x = pos.getX() + dx, z = pos.getZ() + dz;
+                if (level().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+                    > level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)) return true;
+            }
         }
         return false;
     }

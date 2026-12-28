@@ -392,6 +392,8 @@ public final class TownJobs {
             AssistantEntity.StationTask trade = f.stationTask();
             // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
             if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, v.id()) && !MINEWAY.equals(works)) continue;
+            if (trade == AssistantEntity.StationTask.WOOD && !essential(works) && !paid(works) && !MINEWAY.equals(works)
+                && Villages.timberShort(v.id()) && !(idleHand && f.workedOut())) continue;   // [timber78] the homes wait on its logs
             if (SmelterFuel.kept(level, f)) continue;                    // [econ32] the age's iron raw at the smelters
             // [biz30d] A firm's hand whose firm's shelf is short is at its bench (Enterprise.benchFirst), not the town's works:
             // a bakery's two hands were called out to washing lines, rain barrels and the green on the square eight times in a
@@ -427,6 +429,7 @@ public final class TownJobs {
                 default -> { if (trade.isCraft()) score -= 10; }
             }
             if (f.workedOut()) score += 25;                              // nothing to work at in its own trade
+            if (trade == AssistantEntity.StationTask.WOOD && Villages.timberShort(v.id())) score -= 40;   // [timber78] others first
             if (idleHand) score += 45;                                   // [life28] stood idle: the first to call
             score += Hospitality.townWorkLean(f, works);                 // [dining] the baker to the ovens; the floor kept at its post
             score += Sexton.lean(f, works);                              // [roles-a] the sexton to the graves and the chapel's candles

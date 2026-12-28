@@ -417,6 +417,7 @@ public final class Villages {
     public static void resetForTests() {
         MADE_UP.clear();
         HOMES_FIRST.clear();                                             // [tents]
+        TIMBER_SHORT.clear();                                            // [timber78]
         OutdoorTalk.resetForTests(); OutdoorBases.resetForTests(); OutdoorWeather.resetForTests();   // [roles-d]
         Wheelwrights.resetForTests(); Carters.resetForTests(); TownPlanner.resetForTests(); PostStints.resetForTests();   // [roles-e]
         Perks.resetForTests();                                     // [perks] quiet between the tests; the wonders forgotten
@@ -1368,9 +1369,26 @@ public final class Villages {
             if (food > 3 * larder / 2 && cut.get(AssistantEntity.StationTask.FARM) >= 1.0) cut.put(AssistantEntity.StationTask.FARM, 0.85);
         }
         GLUT.put(villageId, cut);
+        if (logs < timber && (waiting || homesFirst(villageId))) TIMBER_SHORT.add(villageId); else TIMBER_SHORT.remove(villageId);   // [timber78]
         boolean ironShort = false;
         for (Need n : wants) if (n.task() == Task.IRON) ironShort = true;
         SupplyLean.weigh(level, villageId, ironShort);                     // [econ32] fuel and timber lean the shares
+    }
+
+    /** [timber78] Towns whose homes wait on logs, at the last look at their stores (weighGluts). */
+    private static final java.util.Set<UUID> TIMBER_SHORT = ConcurrentHashMap.newKeySet();
+
+    /**
+     * [timber78] Do this town's homes wait on logs? Then its woodcutters are kept at the woods: not called to the street lights,
+     * the gazebo or a lute at the bench (TownJobs.choose), which took a fifth of an awake town's woodcutters' day.
+     */
+    public static boolean timberShort(@Nullable UUID villageId) {
+        return villageId != null && TIMBER_SHORT.contains(villageId);
+    }
+
+    /** [timber78] Tests: the town's homes waiting on logs, or not. */
+    public static void timberShortForTests(UUID villageId, boolean on) {
+        if (on) TIMBER_SHORT.add(villageId); else TIMBER_SHORT.remove(villageId);
     }
 
     /** [fix4] Tests: the shares' look at the stores taken again on the next ask (stores stocked after the town was founded). */
