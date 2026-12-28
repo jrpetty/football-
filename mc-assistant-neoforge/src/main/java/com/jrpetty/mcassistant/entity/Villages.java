@@ -418,6 +418,7 @@ public final class Villages {
         MADE_UP.clear();
         HOMES_FIRST.clear();                                             // [tents]
         TIMBER_SHORT.clear();                                            // [timber78]
+        AHEAD.clear();                                                   // [ahead80]
         OutdoorTalk.resetForTests(); OutdoorBases.resetForTests(); OutdoorWeather.resetForTests();   // [roles-d]
         Wheelwrights.resetForTests(); Carters.resetForTests(); TownPlanner.resetForTests(); PostStints.resetForTests();   // [roles-e]
         Perks.resetForTests();                                     // [perks] quiet between the tests; the wonders forgotten
@@ -1369,8 +1370,37 @@ public final class Villages {
     public static List<Need> needs(net.minecraft.server.level.ServerLevel level, UUID villageId) {
         List<Need> all = wantsFor(level, villageId);
         if (all.isEmpty()) advance(level, villageId, age(villageId));
+        else aheadOfTheAge(level, villageId, all);
         weighGluts(level, villageId, all);
         return all;
+    }
+
+    /** [ahead80] The Diamond Age towns gathering for their gateway while their builders finish the age (aheadOfTheAge). */
+    private static final java.util.Set<UUID> AHEAD = ConcurrentHashMap.newKeySet();
+
+    /**
+     * [ahead80] A Diamond Age town whose age waits on nothing but its builders (beds for its folk, a chapel still going up)
+     * gets on meanwhile with what the Nether Age will ask of its stores: the obsidian and the rest of the diamonds. The age is
+     * no easier to come by and the homes are built as before; but the miners had nothing to dig for till the last bed was made
+     * up, and a town whose folk came in as fast as its houses went up never cut a block of obsidian. A younger town puts its
+     * spare hands to its homes, as ever. Added after the age's own wants, so whoever takes the first of them takes the age's;
+     * not on the age's own list (ageTrack), for the age does not wait on them.
+     */
+    private static void aheadOfTheAge(net.minecraft.server.level.ServerLevel level, UUID villageId, List<Need> all) {
+        boolean ahead = age(villageId) == Age.DIAMOND;
+        for (Need n : all) if (n.task() != Task.BUILD) { ahead = false; break; }
+        if (!ahead) { AHEAD.remove(villageId); return; }
+        AHEAD.add(villageId);
+        for (AgeWant w : ageWants(level, villageId, Age.NETHER)) {
+            if ((w.task() == Task.OBSIDIAN || w.task() == Task.DIAMOND) && !w.row().met()) all.add(w.need());
+        }
+    }
+
+    /** [ahead80] Is the town gathering for its gateway: the Nether Age till it stands, or a Diamond Age town waiting only on its builders? */
+    static boolean gatheringForTheGateway(UUID villageId) {
+        if (hasBuilt(villageId, "gateway")) return false;
+        Age at = age(villageId);
+        return at == Age.NETHER || at == Age.DIAMOND && AHEAD.contains(villageId);
     }
 
     /** How much each trade's share is cut for what its stores are drowning in (1: not at all). */
@@ -1495,7 +1525,7 @@ public final class Villages {
     /**
      * [ages7] Everything the age asks for before the next, met or not, in the age's own order: what wantsFor works from and
      * what advance waits on, and the one list the journal, the town's books and the board read (ageTrack). The unmet are
-     * the village's needs.
+     * the village's needs (and past them what a Diamond Age town gathers ahead for its gateway: aheadOfTheAge).
      *
      * <p>Everything is worked out from the mouths and hands the place has (VillageMath), and the stock an age asks for is
      * sized to a village of up to AGE_FOLK: past that, a village growing faster than it gathers chased a mark that moved
@@ -1503,11 +1533,15 @@ public final class Villages {
      * put by). The larder grows with the town past that at half the rate (VillageMath.ageFood).
      */
     public static List<AgeWant> ageWants(net.minecraft.server.level.ServerLevel level, UUID villageId) {
+        return ageWants(level, villageId, age(villageId));
+    }
+
+    /** [ahead80] What this age asks of the town, whichever it is in. */
+    private static List<AgeWant> ageWants(net.minecraft.server.level.ServerLevel level, UUID villageId, Age at) {
         Village v = get(villageId);
         List<AgeWant> out = new ArrayList<>();
         if (v == null) return out;
         int folk = headcount(villageId);
-        Age at = age(villageId);
         int ageFolk = Math.min(folk, AGE_FOLK);
         int food = com.jrpetty.mcassistant.village.VillageMath.ageFood(folk);
         switch (at) {
@@ -1630,7 +1664,7 @@ public final class Villages {
     public static int homesBuilt(UUID villageId) {
         int n = 0;
         for (String s : BUILT.getOrDefault(villageId, List.of())) {
-            if (s.equals("house") || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s)) n++;
+            if (isHome(s)) n++;
         }
         return n;
     }
@@ -2244,6 +2278,21 @@ public final class Villages {
         return housing(villageId) >= com.jrpetty.mcassistant.village.VillageMath.bedsForAge(Math.min(age(villageId).ordinal(), Age.DIAMOND.ordinal()), folk);
     }
 
+    /** [ahead80] A town grown past its first two ages: its other work goes on beside its homes. */
+    private static boolean grown(UUID villageId) { return age(villageId).ordinal() >= Age.IRON.ordinal(); }
+
+    /** What the town put up last (its colonies aside), or "". */
+    private static String lastBuilt(UUID villageId) {
+        List<String> built = BUILT.getOrDefault(villageId, List.of());
+        for (int i = built.size() - 1; i >= 0; i--) if (!"colony".equals(built.get(i))) return built.get(i);
+        return "";
+    }
+
+    /** A home: a house, a manor, a block of flats or a row of terraces. */
+    private static boolean isHome(String s) {
+        return s.equals("house") || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s);
+    }
+
     /** The buildings an age asks for before the next (Villages.needs): the wall, the smeltery and the hall;
      *  the workshop, the watchtower and the market; the lighthouse and the chapel; the gateway. */
     private static final java.util.Set<String> AGE_BUILDINGS = java.util.Set.of(
@@ -2266,9 +2315,13 @@ public final class Villages {
      * <p>[beds78] With homes first (a sixth of the town in tents) too: the next of the age's buildings, then the house, turn
      * about. The house stood ahead of the wall for as long as anybody was in a tent, and a long game's town, in tents all
      * through its growth, was thirty days in the Stone Age.
+     *
+     * <p>[ahead80] And from the Iron Age on turn about whatever the beds: a home up, the next of the age's buildings goes ahead of
+     * the one after it. A grown town that drew its folk as fast as it housed them, with one crew, had a house at the head of its
+     * list for good, and its lighthouse and chapel behind it. In the Wood and Stone Ages a town short of beds houses its folk first.
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
-        if (!ageBuildingsFirst(villageId)) return out;
+        if (!ageBuildingsFirst(villageId) && !(grown(villageId) && isHome(lastBuilt(villageId)))) return out;
         // [homes79] But the first four houses before the wall, while more than half the town is in tents: the wall's stone (four
         // hundred blocks of it) was asked for with two houses up and twenty-two of thirty folk under canvas.
         if (age(villageId) != Age.WOOD && built(villageId, "house") < 4 && 2 * tented(villageId) > headcount(villageId)) return out;
@@ -2488,23 +2541,33 @@ public final class Villages {
         // [tents] With a sixth of the town in tents the homes come first and the amenities wait (a graveyard wanted for the
         // dead excepted): every one of them drew on the timber and stone the next house waited for.
         if (homesFirst(villageId)) {
+            boolean yard = !extras.isEmpty() && "graveyard".equals(extras.get(0));
+            // [ahead80] But a grown town with fewer than a quarter in tents has one of them going too, the next the council chose:
+            // a home, then that. Such a town takes in a household for every house it raises and was never under the line for long,
+            // so its smithy, its bank and its library waited for good.
+            String next = grown(villageId) && com.jrpetty.mcassistant.village.VillageMath.tentShare(tented(villageId), folk)
+                < com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST ? nextAmenity(villageId, yard ? extras.subList(1, extras.size()) : extras) : null;
+            if (next != null && isHome(lastBuilt(villageId)) && crewsAllowed(villageId) == 1) { out.add(next); next = null; }
             housesForBeds(villageId, folk, out);
-            if (!extras.isEmpty() && "graveyard".equals(extras.get(0))) out.add("graveyard");
+            if (yard) out.add("graveyard");
+            if (next != null) out.add(next);
             return;
         }
         List<String> amenities = voted(villageId, extras);
-        String last = "";
-        List<String> built = BUILT.getOrDefault(villageId, List.of());
-        for (int i = built.size() - 1; i >= 0; i--) {
-            if (!"colony".equals(built.get(i))) { last = built.get(i); break; }
-        }
-        if (!amenities.isEmpty() && "house".equals(last)) {
+        if (!amenities.isEmpty() && "house".equals(lastBuilt(villageId))) {
             out.addAll(amenities);
             housesForBeds(villageId, folk, out);
         } else {
             housesForBeds(villageId, folk, out);
             out.addAll(amenities);
         }
+    }
+
+    /** [ahead80] The next amenity the town would put up, of these, in the council's order: the first not set aside; or null. */
+    @Nullable
+    private static String nextAmenity(UUID villageId, List<String> extras) {
+        for (String s : voted(villageId, extras)) if (open(villageId, s)) return s;
+        return null;
     }
 
     private static void housesForBeds(UUID villageId, int folk, List<String> out) {

@@ -1408,7 +1408,8 @@ public final class Annals {
         List<Villages.Need> needs = Villages.needs(level, id);
         if (!needs.isEmpty()) {
             List<String> short_ = new ArrayList<>();
-            for (int i = 0; i < Math.min(4, needs.size()); i++) short_.add(needs.get(i).what());
+            // [ahead80] What the age itself waits on: not what the town gathers ahead for the one after.
+            for (com.jrpetty.mcassistant.village.AgeTrack.Row r : Villages.ageTrack(level, id).rows()) if (!r.met() && short_.size() < 4) short_.add(r.what());
             out.add("-Short of, for the next age: " + String.join("; ", short_) + ".");
         }
         String aside = Villages.setAside(id);

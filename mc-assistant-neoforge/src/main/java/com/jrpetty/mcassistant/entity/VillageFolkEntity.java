@@ -4965,8 +4965,9 @@ public class VillageFolkEntity extends AssistantEntity {
         // One diamond pickaxe in the village, for the one who makes the obsidian — more
         // only out of diamonds beyond what the age asks for. Three apiece for twenty
         // miners would be sixty diamonds, and the gateway waits on eighteen.
-        if (at.ordinal() >= Villages.Age.NETHER.ordinal() && pickTierCarried() < 4 && deepMiner()
-                && (!anyoneCarriesADiamondPick() || diamondsToSpare())) {
+        // [ahead80] In a Diamond Age town waiting only on its builders, out of diamonds past what that age asks for.
+        if ((at.ordinal() >= Villages.Age.NETHER.ordinal() || Villages.gatheringForTheGateway(ownerId()) && diamondsPast(1))
+                && pickTierCarried() < 4 && deepMiner() && (!anyoneCarriesADiamondPick() || diamondsToSpare())) {
             int before = countCarried(st -> st.is(diamond));
             int got = before >= 3 ? 0 : drawFrom(villageCentre, st -> st.is(diamond), 3 - before, r);
             if (before + got >= 3) {
@@ -5022,11 +5023,14 @@ public class VillageFolkEntity extends AssistantEntity {
         return false;
     }
 
-    private boolean diamondsToSpare() {
+    private boolean diamondsToSpare() { return diamondsPast(2); }
+
+    /** Three diamonds in the stores, a pick's worth, past so many times what the Diamond Age asks for. */
+    private boolean diamondsPast(int times) {
         UUID village = ownerId();
         if (village == null || villageCentre == null
                 || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
-        int want = 2 * com.jrpetty.mcassistant.village.VillageMath.diamondsWanted(Villages.headcount(village));
+        int want = times * com.jrpetty.mcassistant.village.VillageMath.diamondsWanted(Villages.headcount(village));
         return Villages.stock(server, villageCentre, Villages.Task.DIAMOND, Villages.storesRadius(village)) >= want + 3;
     }
 
@@ -5046,7 +5050,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (tickCount - obsidianTick < 200) return;
         obsidianTick = tickCount;
         UUID village = ownerId();
-        if (Villages.ageOf(village) != Villages.Age.NETHER || Villages.hasBuilt(village, "gateway")) return;
+        if (!Villages.gatheringForTheGateway(village)) return;      // [ahead80] the Nether Age, or a Diamond Age waiting only on its builders
         if (pickTierCarried() < 4) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
         net.minecraft.world.item.Item obsidian = net.minecraft.world.item.Items.OBSIDIAN;
