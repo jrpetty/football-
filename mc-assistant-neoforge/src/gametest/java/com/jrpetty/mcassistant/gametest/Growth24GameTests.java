@@ -273,8 +273,7 @@ public class Growth24GameTests {
             com.jrpetty.mcassistant.entity.TownJobs.resetForTests();
             com.jrpetty.mcassistant.entity.MineHands.forgetForTests();
             Villages.ageForTests(v.id(), Villages.Age.WOOD);
-            // [0.380.0] Whatever the age, a shaft with no level reached yet has its miners first; the first level open, not.
-            boolean keptOpening = com.jrpetty.mcassistant.entity.MineHands.kept(level, v.id());
+            // [0.380.0] Its first level open: a shaft with none reached yet has its miners first, whatever the age (ms03).
             com.jrpetty.mcassistant.entity.MineWorks.sinkForTests(level, v.id(), 40, null);
             com.jrpetty.mcassistant.entity.MineHands.forgetForTests();
             boolean keptWood = com.jrpetty.mcassistant.entity.MineHands.kept(level, v.id());
@@ -286,10 +285,9 @@ public class Growth24GameTests {
             Kit.log("[VT] gw24_04 the folk " + trades + "; the Wood Age's hand " + (woodHand == null ? "none" : woodHand.stationTask()));
             com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
             Kit.log("[VT] gw24_04 " + all.size() + " folk, two farmers; Iron Age, short of iron: the age waits on the mine " + kept + ", the levelling's hand a "
-                + ironAge + "; the Wood Age: its shaft to sink, waits " + keptOpening + ", its first level open " + keptWood);
+                + ironAge + "; the Wood Age, its first level open: waits " + keptWood);
             helper.assertTrue(kept, "the Iron Age short of iron waits on the mine");
             helper.assertTrue(ironAge != null && ironAge != StationTask.MINE, "a hand to the levelling, and not a miner: " + ironAge);
-            helper.assertTrue(keptOpening, "the shaft has yet to reach a level: its miners are for that first");
             helper.assertTrue(!keptWood, "the Wood Age asks nothing of the mine, its first level open");
             helper.succeed();
         });

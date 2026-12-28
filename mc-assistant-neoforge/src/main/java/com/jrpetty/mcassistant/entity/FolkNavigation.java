@@ -411,6 +411,9 @@ public class FolkNavigation extends GroundPathNavigation {
             // [tp47] Held off the water a moment ago, from here, for the same place: the same answer.
             if (heldTo != null && targets.contains(heldTo) && this.level.getGameTime() - heldAt < 20 && this.mob.blockPosition().equals(heldFrom)) return heldPath;
             Path p = plan(targets, regionOffset, offsetUpward, accuracy);
+            if (!targets.isEmpty() && this.mob instanceof VillageFolkEntity f && (Newcomers.is(f) || Visitors.is(f))) {
+                return onTheRoad(f, p, targets, regionOffset, offsetUpward, accuracy);
+            }
             // [tp46] Water is the last resort: a folk at its work never swims where there is a dry way (round the pond, over the
             // bridge), on its errands, its deposits, the walk home at dusk. A way planned through water is planned again with
             // the water barred; if that one gets there, or as near (a far errand's way cut short), it is taken; else the way
@@ -423,14 +426,6 @@ public class FolkNavigation extends GroundPathNavigation {
                 if (dry != null && !swims(dry) && (dry.canReach() || !p.canReach() && endOff(dry, target) <= endOff(p, target) + 4.0)) {
                     DRY_WAYS++;
                     return dry.canReach() ? dry : shoreTrim(dry);              // [tp47] (cut short at a drop to a shore, as below)
-                }
-                // [0.380.0] One on the road to a town from away (settlers, visitors) has the water in its way and nothing to wait for on
-                // this side of it: no dry way there, it swims. Held on the shore, four settlers took a minute and a half over twenty
-                // blocks of lake, set down a few steps on every twenty seconds, and eight never crossed a wider one.
-                if (Newcomers.is(f) || Visitors.is(f)) {
-                    wetPath = p;
-                    wetWhy = "on the road, no dry way";
-                    return p;
                 }
                 // [tp47] Else a leg of it along the way its town opened to its mine (over the bridge), the furthest stop on it that a
                 // dry walk reaches (a walk the length of the way is beyond one search; a walk to the next stop is not).
@@ -537,12 +532,42 @@ public class FolkNavigation extends GroundPathNavigation {
         return true;
     }
 
+    /** [0.380.0] What a block of water counts for on the road, no dry way there: twice a block of ground, as slow as it is swum. */
+    private static final float ROAD_WATER = 2.0F;
+
+    /**
+     * [0.380.0] The way of one on the road to a town from away (settlers, visitors): with the water in its way it has nothing to
+     * wait for on this side, and no dry way there it swims. A block of water counts for forty of ground in a folk's reckoning, so
+     * out in a lake none of its ways went further than a few blocks: four settlers took a minute and a half over twenty blocks
+     * of water, set down a few steps on every twenty seconds, and eight never crossed a wider one.
+     */
+    @Nullable
+    private Path onTheRoad(VillageFolkEntity f, @Nullable Path p, Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
+        if (p != null && (p == wetPath || p.canReach() && !swims(p))) return p;   // (its swim under way: on with it)
+        BlockPos target = targets.iterator().next();
+        Path dry = p == null || swims(p) ? planDry(f, targets, regionOffset, offsetUpward, accuracy) : p;
+        if (dry != null && dry.canReach() && !swims(dry)) return dry;
+        Path swim = planAt(ROAD_WATER, f, targets, regionOffset, offsetUpward, accuracy);
+        if (swim == null || p != null && endOff(p, target) <= endOff(swim, target)) swim = p;
+        if (swim != null && swims(swim)) {
+            wetPath = swim;
+            wetWhy = "on the road, no dry way";
+        }
+        return swim;
+    }
+
     /** [tp46] A way planned with the water barred (the folk's own reckoning of it put back after). */
     @Nullable
     private Path planDry(VillageFolkEntity f, Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
+        return planAt(-1.0F, f, targets, regionOffset, offsetUpward, accuracy);
+    }
+
+    /** A way planned with water at this much a block (barred, under nought). */
+    @Nullable
+    private Path planAt(float malus, VillageFolkEntity f, Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
         float water = f.getPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER);
         Path keep = this.path;
-        f.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER, -1.0F);
+        f.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER, malus);
         try {
             this.path = null;                                            // (not the walk under way handed back as it is)
             return plan(targets, regionOffset, offsetUpward, accuracy);

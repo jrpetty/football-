@@ -134,6 +134,10 @@ public class MineStuckGameTests {
         MineWorksGameTests.tower(r, MineWorksGameTests.TOP - 20);
         MineWorks.tick(level, v);
         long now = level.getGameTime();
+        // Not a level open yet: its miners are for the shaft before anything (MineHands).
+        com.jrpetty.mcassistant.entity.MineHands.forgetForTests();
+        boolean first = com.jrpetty.mcassistant.entity.MineHands.kept(level, r.v());
+        com.jrpetty.mcassistant.entity.MineHands.forgetForTests();
         // Nobody at it, however long it stands: the shaft is kept (a town with its one miner busy elsewhere).
         MineWorks.atIt(r.v(), now - 90_000L);
         MineWorks.stallForTests(level, r.v(), 600L, 11_900L);
@@ -154,6 +158,7 @@ public class MineStuckGameTests {
         MineWorks.tick(level, v);
         String stood = MineSites.pending(r.v());
         Kit.log("[VT] ms03 nobody at it: " + idle + "; half a day's work: " + half + "; a day's, gone down: " + moved + "; a day's, standing: " + stood);
+        helper.assertTrue(first, "a shaft with no level open has its miners first");
         helper.assertTrue(idle == null, "a shaft nobody has worked at is kept: " + idle);
         helper.assertTrue(half == null, "half a day is not enough: " + half);
         helper.assertTrue(moved == null, "a shaft going down is kept: " + moved);
