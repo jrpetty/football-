@@ -146,6 +146,9 @@ public class TownLodGameTests {
                         TownLod.stepForTests(id, 2.0);          // two days: 2 bread and 3 coin a head a day
                         helper.assertTrue(bread(level, id) == before[1] + 48,
                             "two days' bread for twelve is in its stores: " + before[1] + " -> " + bread(level, id));
+                        // [fix78] And the status line says so, its chests loaded or not (it read "food 0" for weeks of a long run).
+                        int said = Villages.stockSaid(level, v, Villages.Task.FOOD);
+                        helper.assertTrue(said >= before[1] + 48, "its food as the status line says it, asleep: " + said);
                         helper.assertTrue(Ledger.coins(id) == before[2] + 72,
                             "two days' coin for twelve is in its treasury: " + before[2] + " -> " + Ledger.coins(id));
                         // A restart while it sleeps: what is in memory is gone, the ledger keeps the rest.

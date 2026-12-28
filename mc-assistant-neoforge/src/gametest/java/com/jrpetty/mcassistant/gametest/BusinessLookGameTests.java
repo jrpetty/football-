@@ -309,6 +309,7 @@ public class BusinessLookGameTests {
         }
         // The spoiling: in each, the first open room cells found from its middle.
         BlockPos playersDirt = null;
+        Map<BlockPos, Block> floors = new java.util.LinkedHashMap<>();                                  // [fix78] what each spoilt floor cell was
         for (Ledger.Building b : built) {
             List<BuildGoal.Placement> plan = BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13);
             java.util.Set<Long> drawn = new java.util.HashSet<>();
@@ -322,6 +323,7 @@ public class BusinessLookGameTests {
                 room.add(c);
             }
             helper.assertTrue(room.size() >= 6, b.structure() + ": room to spoil (" + room.size() + ")");
+            for (int i = 0; i < 2; i++) floors.put(room.get(i).below(), level.getBlockState(room.get(i).below()).getBlock());
             level.setBlock(room.get(0).below(), Blocks.GRASS_BLOCK.defaultBlockState(), 3);               // grass for a floor
             level.setBlock(room.get(0), Blocks.SHORT_GRASS.defaultBlockState(), 3);
             level.setBlock(room.get(1).below(), Blocks.AIR.defaultBlockState(), 3);                       // a hole in it
@@ -361,6 +363,10 @@ public class BusinessLookGameTests {
         for (String k : new String[]{ "grass", "earth_inside", "fluid_inside", "floor_hole", "earth_floor", "stray", "fixture_as_block", "scaffolding" }) {
             int left = after.count(k);                                                // (the player's own coarse dirt is not counted)
             ok.that(left <= 0, k + " left after the mend: " + after.count(k) + " " + after.examples.getOrDefault(k, List.of()));
+        }
+        for (Map.Entry<BlockPos, Block> e : floors.entrySet()) {                                          // [fix78] boards for boards, never the footing's stone
+            ok.that(level.getBlockState(e.getKey()).is(e.getValue()), "the floor made good in what it was laid in: " + e.getValue() + " at "
+                + e.getKey().toShortString() + ", now " + level.getBlockState(e.getKey()).getBlock());
         }
         ok.that(playersDirt != null && level.getBlockState(playersDirt).is(Blocks.COARSE_DIRT), "the player's block where the player set it");
         ok.that(com.jrpetty.mcassistant.village.Ledger.note(id, com.jrpetty.mcassistant.entity.BuildingMend.DONE) != null, "the town's mend noted, so it is done once");

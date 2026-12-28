@@ -187,13 +187,18 @@ public final class TownPlanner {
         PostStints.end(h, 0L);
         Ledger.note(id, DAY, Long.toString(day));
         PENDING.remove(id);
-        announce(level, v, h, day);
+        announce(level, v, h, day, next);
     }
 
-    /** The next building set out, if it is a new one: the chronicle, and a word to whoever is about. True if it was. */
-    static boolean announce(ServerLevel level, Villages.Village v, VillageFolkEntity h, long day) {
+    /**
+     * The next building set out, if it is a new one: the chronicle, and a word to whoever is about. True if it was.
+     * [fix78] The one drawn up at the table while the town still wants it: set aside in the meantime till its timber and stone
+     * come in (the storehouse in a young town, and nothing else offered till it goes up), there was no next project at all by
+     * the time the planner got up from the table, and a morning's drawing was put away without a word.
+     */
+    static boolean announce(ServerLevel level, Villages.Village v, VillageFolkEntity h, long day, @Nullable String drawn) {
         UUID id = v.id();
-        String next = Villages.nextProject(id);
+        String next = drawn != null && Villages.projectsWanted(id).contains(drawn) ? drawn : Villages.nextProject(id);
         String noted = Ledger.note(id, NOTED);
         if (next == null || next.equals(noted)) return false;
         Ledger.note(id, NOTED, next);
@@ -289,7 +294,7 @@ public final class TownPlanner {
 
     public static boolean announceForTests(ServerLevel level, Villages.Village v) {
         VillageFolkEntity h = holder(v.id());
-        return h != null && announce(level, v, h, level.getDayTime() / 24000L);
+        return h != null && announce(level, v, h, level.getDayTime() / 24000L, null);
     }
 
     public static void morningForTests(ServerLevel level, Villages.Village v) {

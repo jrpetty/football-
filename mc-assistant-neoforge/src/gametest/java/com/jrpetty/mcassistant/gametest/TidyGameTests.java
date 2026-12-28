@@ -166,6 +166,8 @@ public class TidyGameTests {
             return null;
         });
         Ledger.built(village, "house", at, Direction.NORTH);
+        // [fix78] The town's once-over of its buildings (BuildingMend) long done: this is the tidy crew's own round.
+        Ledger.note(village, com.jrpetty.mcassistant.entity.BuildingMend.DONE, "mended long ago");
         // Back as it was before: half the floor's boards the meadow's grass, grass and a poppy on it.
         int turned = 0;
         for (BuildGoal.Placement p : BuildGoal.plan("house", at, Direction.NORTH, 13)) {
@@ -200,17 +202,18 @@ public class TidyGameTests {
             List<Floors.Fix> left = Floors.inside(level, village, Ledger.buildings(village).get(0));
             if (left.isEmpty()) {
                 int spruce = 0, grass = 0;
+                List<String> other = new java.util.ArrayList<>();
                 for (BuildGoal.Placement p : BuildGoal.plan("house", at, Direction.NORTH, 13)) {
                     if (p.part() != BuildGoal.Part.BLOCK || p.style() != Blueprints.Style.FLOOR) continue;
                     BlockState st = level.getBlockState(p.pos());
-                    if (st.is(Blocks.SPRUCE_PLANKS)) spruce++;
+                    if (st.is(Blocks.SPRUCE_PLANKS)) spruce++; else other.add(st + " at " + p.pos().toShortString());
                     if (BuildGoal.bareEarth(st)) grass++;
                 }
                 int[] done = Tidy.floorsForTests(level, village);
                 Kit.log("tdy02 floored by tick " + t + ": " + done[0] + " cells floored, " + done[1] + " plants up; the floor " + spruce
-                    + " spruce boards, " + grass + " earth");
+                    + " spruce boards, " + grass + " earth, other " + other);
                 helper.assertTrue(grass == 0 && done[0] >= turnedUp, "every grass cell floored: " + done[0] + " of " + turnedUp);
-                helper.assertTrue(spruce >= turnedUp * 2 - 2, "in spruce boards, as the rest of the floor: " + spruce);
+                helper.assertTrue(other.isEmpty() && spruce >= turnedUp, "in spruce boards, as the rest of the floor: " + spruce + ", other " + other);
                 helper.succeed();
             } else if (t >= 2200) {
                 helper.fail("the old house still has grass inside: " + fixes(left) + "; done " + java.util.Arrays.toString(Tidy.floorsForTests(level, village)));

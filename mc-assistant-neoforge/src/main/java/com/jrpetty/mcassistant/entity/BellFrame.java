@@ -500,7 +500,7 @@ public final class BellFrame {
 
     /**
      * A wooden stair or slab of the village's wood: one put by in the stores, else a batch cut from its
-     * planks (any planks if it has none of its own wood: oak's), the rest of the batch into the stores.
+     * planks (any planks if it has not enough of its own wood, and of theirs), the rest of the batch into the stores.
      */
     @Nullable
     private static Block cut(ServerLevel level, Villages.Village v, String wood, String suffix, int planks, int yield) {
@@ -512,7 +512,8 @@ public final class BellFrame {
             if (!Crafts.take(level, v, s -> s.is(plank), planks)) return null;
         } else {
             if (!Crafts.usePlanks(level, v, planks)) return null;
-            made = Masonry.woodBlock("oak", suffix);
+            // [fix78] In the wood of the planks just used: "oak" here gave a birch town's bell two oak stairs, and its stores six.
+            made = TownWood.local(level, v, Masonry.woodBlock("oak", suffix).defaultBlockState()).getBlock();
         }
         Crafts.giveBack(level, v, made.asItem(), yield - 1);
         return made;

@@ -317,7 +317,10 @@ public class StorehouseGameTests {
         helper.assertTrue(courier != null && village.equals(courier.ownerId()), "a courier for the village");
         courier.setJob(StationTask.HAUL);
         helper.assertTrue(Couriers.employed(courier), "the courier is the storehouse's");
-        helper.assertTrue(atWorkFor(level, courier, 4000), "a time of day the courier is at work");
+        // [fix78] A hard worker, well clear of its break: an easygoing one's break (up to three thousand ticks and more, once
+        // the leader is known) began a moment in, and the farmer had brought the harvest in itself before it was over.
+        courier.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);
+        helper.assertTrue(atWorkFor(level, courier, 4000, true), "a time of day the courier is at work");
         List<String> runs = Couriers.refreshForTests(level, village);
         Kit.log("st03 the run list: " + runs);
         String at = chest.toShortString();
