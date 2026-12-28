@@ -173,6 +173,8 @@ public final class Archery {
     // ------------------------------------------------------------------ a guard at the butts
 
     static final int TO_LINE = 0, SHOOTING = 1, JUDGING = 2, FETCHING = 3;
+    /** How long an archer waits in all for a lane somebody keeps standing in. */
+    static final long LANE_WAIT = 900L;
 
     static final class Session {
         final UUID guard, village;
@@ -374,6 +376,7 @@ public final class Archery {
                 }
                 f.getNavigation().stop();
                 s.stage = SHOOTING;
+                s.since = now;
                 s.nextShot = now + 30;
             }
             case SHOOTING -> {
@@ -382,8 +385,18 @@ public final class Archery {
                 f.getLookControl().setLookAt(target.x, target.y, target.z);
                 if (now >= s.nextShot && s.shot < s.toShoot) {
                     if (!clear(level, f, l)) {
+                        // [health380] Nobody stood in its way moved for it, and a turn with no shot in it ran on with the arrows out:
+                        // whoever is there is asked out of the lane, and a lane never clear ends the turn, its arrows given back.
+                        if (now - s.since > LANE_WAIT) {
+                            stop(level, s, "the lane was never clear");
+                            return;
+                        }
                         s.nextShot = now + 20;
                         if (f.getRandom().nextInt(4) == 0) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Clear the range!", "Out of the way, please!"));
+                        AABB lane = lane(l);
+                        for (VillageFolkEntity o : level.getEntitiesOfClass(VillageFolkEntity.class, lane, e -> e != f && e.isAlive())) {
+                            ClearOfWalls.stepAside(level, o, lane);
+                        }
                     } else {
                         loose(level, f, s, l);
                         s.nextShot = now + 30 + f.getRandom().nextInt(12);
@@ -409,6 +422,7 @@ public final class Archery {
                 f.getNavigation().stop();
                 f.swing(InteractionHand.MAIN_HAND);
                 finish(level, f, s);
+                ClearOfWalls.stepAside(level, f, lane(l));             // [health380] not left stood before the butt in the next one's way
             }
             default -> { }
         }
@@ -416,8 +430,11 @@ public final class Archery {
 
     /** Nobody but the archer between the line and the butt. */
     static boolean clear(ServerLevel level, VillageFolkEntity f, Lane l) {
-        AABB lane = new AABB(Vec3.atCenterOf(l.stand()), Vec3.atCenterOf(l.target())).inflate(1.2, 1.5, 1.2);
-        return level.getEntitiesOfClass(LivingEntity.class, lane, e -> e != f && e.isAlive()).isEmpty();
+        return level.getEntitiesOfClass(LivingEntity.class, lane(l), e -> e != f && e.isAlive()).isEmpty();
+    }
+
+    private static AABB lane(Lane l) {
+        return new AABB(Vec3.atCenterOf(l.stand()), Vec3.atCenterOf(l.target())).inflate(1.2, 1.5, 1.2);
     }
 
     /**
@@ -507,6 +524,12 @@ public final class Archery {
         AABB lot = new AABB(s.range.anchor()).inflate(7, 6, 7);
         for (Arrow a : level.getEntitiesOfClass(Arrow.class, lot, a -> a.isAlive() && a.getOwner() == f)) { a.discard(); n++; }
         return Math.min(n, s.shot);
+    }
+
+    /** [health380] The fletcher has waited long enough for this guard's turn: over, its arrows back in the stores. */
+    static void callTime(ServerLevel level, UUID guard) {
+        Session s = SESSIONS.get(guard);
+        if (s != null) stop(level, s, "out of time");
     }
 
     /** Stopped before it was done (a fight, the bell): what can be had back goes back. */
