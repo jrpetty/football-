@@ -8120,8 +8120,7 @@ public class VillageFolkEntity extends AssistantEntity {
             buildNote("build: cannot afford the " + project + ": " + affordLast);
             // Something cheaper further down the list may be affordable now: the smeltery
             // need not wait while the stone for the wall piles up.
-            Villages.saveFor(village, project, affordHave, affordLeast);   // [0.380.0] (looked at again the sooner)
-            Villages.defer(village, project, now + (Villages.isSaving(village, project) ? 800L : 2400L), "cannot afford it yet");
+            Villages.defer(village, project, now + 2400L, "cannot afford it yet");
             Villages.retrySoon(village, now);
             return;
         }
@@ -8215,9 +8214,7 @@ public class VillageFolkEntity extends AssistantEntity {
             if (project == null) return false;
             Villages.Site site = Villages.siteFor(server, village, project);
             if (site != null && affordsTimberFor(project, site)) return true;
-            if (site != null) Villages.saveFor(village, project, affordHave, affordLeast);   // [0.380.0]
-            Villages.defer(village, project, now + (site == null ? 6000L : Villages.isSaving(village, project) ? 800L : 2400L),
-                site == null ? "no lot: " + Villages.lotReport(village) : "cannot afford it yet");
+            Villages.defer(village, project, now + (site == null ? 6000L : 2400L), site == null ? "no lot: " + Villages.lotReport(village) : "cannot afford it yet");
         }
         return false;
     }
@@ -8283,8 +8280,6 @@ public class VillageFolkEntity extends AssistantEntity {
         int least = blocks * beginShare(project) / 4;
         if (carried >= least) return true;
         int stores = storesHold(heart, buildStoresRadius(), BUILT_OF) + sawnExtra(project, heart);
-        affordHave = carried + stores;
-        affordLeast = least;
         affordLast = carried + stores + " of " + least + " (carried " + carried + ", in the stores " + stores + ")";   // [soak6] for its note
         return carried + stores >= least;
     }
@@ -8335,7 +8330,6 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** [soak6] The last look at a building's timber and stone that came up short: what it had of what it wanted. */
     private String affordLast = "";
-    private int affordHave, affordLeast;
 
     /**
      * The blocks a building still wants: the cells of its drawing not yet laid, a tenth more for

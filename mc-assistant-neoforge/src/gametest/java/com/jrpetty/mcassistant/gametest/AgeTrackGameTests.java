@@ -434,60 +434,6 @@ public class AgeTrackGameTests {
     }
 
     /**
-     * [0.380.0] A Stone Age town of forty, all in beds, its hall thirteen blocks short: no house is begun out of what it has put
-     * by, for a day; then a house, and it saves again. With a sixth of it in tents, half a day. Nothing is held for a hall it has
-     * not half the blocks for, nor from a well that is wanted before it.
-     */
-    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at10_saves_for_the_hall")
-    public static void at10_saves_for_the_hall(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Kit.reset(level);
-        final int x = 159200, z = 40000;
-        Kit.hold(level, x, z, 8);
-        Kit.prepare(level, x, z, 8);
-        BlockPos heart = Kit.surface(level, x, z);
-        UUID builder = UUID.randomUUID();
-        long now = level.getGameTime();
-        List<String> built = new java.util.ArrayList<>(List.of("storage", "storehouse", "shelter", "well", "house", "house", "house", "house", "house", "fortify", "smeltery"));
-        for (int tents : new int[]{ 0, 10 }) {
-            UUID id = UUID.randomUUID();
-            Villages.restore(level, id, heart, Villages.Age.STONE, built, 40);
-            Villages.storehouseFirstDoneForTests(id);
-            Villages.bedsForTests(id, now, 40);
-            Villages.tentedForTests(id, tents);
-            Villages.projectDue(id, now);
-            List<String> wanted = Villages.projectsWanted(id);
-            helper.assertTrue("hall".equals(Villages.projectFor(id, builder)), "the hall is next: " + wanted);
-            Villages.saveForTests(id, "hall", 200, 533);
-            String poor = Villages.projectFor(id, builder);
-            helper.assertTrue(poor != null && !poor.equals("hall"), "not half of it there: something else meanwhile: " + poor);
-            Villages.saveForTests(id, "hall", 520, 533);
-            String held = Villages.projectFor(id, builder);
-            long most = tents > 0 ? 12000L : 24000L;
-            Villages.projectDue(id, now += most - 400L);
-            Villages.saveForTests(id, "hall", 525, 533);
-            String late = Villages.projectFor(id, builder);
-            Villages.projectDue(id, now += 500L);
-            String after = Villages.projectFor(id, builder);
-            Villages.saveForTests(id, "hall", 525, 533);
-            String still = Villages.projectFor(id, builder);
-            Villages.upForTests(id, "house");
-            Villages.saveForTests(id, "hall", 300, 533);
-            String again = Villages.projectFor(id, builder);
-            Villages.projectDue(id, now += 900L);
-            String looked = Villages.projectFor(id, builder);
-            Kit.log("at10 " + tents + " in tents, wants " + wanted + ": short of it " + poor + "; saving " + held + ", " + late + "; its time up " + after + ", " + still
-                + "; a house up " + again + "; looked at again " + looked);
-            helper.assertTrue(held == null && late == null, "nothing begun out of the hall's blocks: " + held + ", " + late);
-            helper.assertTrue(after != null && !after.equals("hall") && after.equals(still), "its time up, something else: " + after + ", " + still);
-            helper.assertTrue(again == null, "that up, it saves again: " + again);
-            helper.assertTrue("hall".equals(looked), "and the hall is looked at again: " + looked);
-            Villages.tentedForTests(id, 0);
-        }
-        helper.succeed();
-    }
-
-    /**
      * [beds78] The founders' camp comes off a grown town's square though not everybody has a bed in a house: the beds nobody
      * calls their own into the stores, the ones that are somebody's out to the tents at the edge and still theirs, and the
      * leader's beds out of the stores never laid on the square again. The bed a player set down there is left alone. In the
