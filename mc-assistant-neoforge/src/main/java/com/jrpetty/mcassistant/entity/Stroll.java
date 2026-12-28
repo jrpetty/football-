@@ -90,6 +90,10 @@ public final class Stroll {
         if (!f.level().noCollision(f, f.getBoundingBox().move(at.subtract(from)).deflate(0.01))) {
             Vec3 rug = at.add(0, 0.0635, 0), up = at.add(0, 0.6, 0), step = at.add(0, 1.0, 0);   // a carpet; onto a bed or a slab; up a step
             if (f.level().noCollision(f, f.getBoundingBox().move(rug.subtract(from)).deflate(0.01))) at = rug;
+            // [folk80] Down off something: level to its edge first, then down. (Straight for the floor, the first step was into the
+            // barrel it stood on, with boards too low over it to go higher: a bedless folk stood all night on top of it.)
+            else if (at.y < from.y && at.subtract(from).horizontalDistanceSqr() > 1.0E-4
+                && f.level().noCollision(f, f.getBoundingBox().move(at.x - from.x, 0, at.z - from.z).deflate(0.01))) at = new Vec3(at.x, from.y, at.z);
             else if (f.level().noCollision(f, f.getBoundingBox().move(up.subtract(from)).deflate(0.01))) at = up;
             else if (f.level().noCollision(f, f.getBoundingBox().move(step.subtract(from)).deflate(0.01))) at = step;
             else { WALKS.remove(f.getUUID()); return false; }              // a wall: no further, and never through it
