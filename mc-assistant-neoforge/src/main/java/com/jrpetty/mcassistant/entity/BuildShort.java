@@ -66,7 +66,9 @@ public final class BuildShort {
     static java.util.Map<Blueprints.Style, Integer> stillStyles(ServerLevel level, String project, Villages.Site site) {
         java.util.Map<Blueprints.Style, Integer> left = new java.util.EnumMap<>(Blueprints.Style.class);
         boolean begun = false;
-        for (BuildGoal.Placement p : BuildGoal.plan(project, site.anchor(), site.facing(), site.radius())) {
+        java.util.List<BuildGoal.Placement> plan = BuildGoal.plan(project, site.anchor(), site.facing(), site.radius());
+        if (project.equals("fortify")) plan = BuildGoal.onTheGround(level, plan, site.anchor());       // [wall79] where it is laid
+        for (BuildGoal.Placement p : plan) {
             if (p.part() != BuildGoal.Part.BLOCK) continue;
             if (!level.isLoaded(p.pos())) return null;
             BlockState st = level.getBlockState(p.pos());

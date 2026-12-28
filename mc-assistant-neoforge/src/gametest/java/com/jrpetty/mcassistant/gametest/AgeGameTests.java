@@ -119,8 +119,8 @@ public class AgeGameTests {
      * A Stone Age village with the stone, the coal and the food the age asks for, its wall, its
      * smeltery and four houses, and a house's worth short of the five homes it keeps spare: the
      * meeting hall is its next project, not the spare house (which goes up meanwhile only if the
-     * hall is set aside). A town of that size with every bed but one taken raises its hall and then a house;
-     * with five folk who have no bed at all, a house first.
+     * hall is set aside). A town of that size with every bed but one taken, or five over, raises its hall and then a house;
+     * with fewer in a bed than the Iron Age asks for, a house first.
      * When the hall stands (room for six more besides), nothing is left on the Stone Age's list
      * and the village comes into the Iron Age.
      */
@@ -179,12 +179,18 @@ public class AgeGameTests {
         Kit.log("ag01 " + (room - 1) + " folk in room for " + room + ": next " + crowded + " of " + crowdedList);
         helper.assertTrue("hall".equals(crowded) && crowdedList.indexOf("house") == crowdedList.indexOf("hall") + 1,
             "a town of " + (room - 1) + " with every bed but one taken raises its hall, then a house: " + crowdedList);
-        // Five with nowhere to sleep: a house first, whatever the age wants.
+        // [beds78] Five with nowhere to sleep, but more in a bed than the two in five the Iron Age asks for: the hall, and the house
+        // straight after it. Fewer in a bed than that: a house first, whatever the age wants.
         UUID homeless = UUID.randomUUID();
         Villages.restore(level, homeless, heart.offset(800, 0, 0), Villages.Age.STONE, built, room + 5);
         String roof = Villages.nextProject(homeless);
         Kit.log("ag01 " + (room + 5) + " folk in room for " + room + ": next " + roof);
-        helper.assertTrue("house".equals(roof), "five folk with no bed: a house first, got " + roof);
+        List<String> roofList = Villages.projectsWanted(homeless);
+        helper.assertTrue("hall".equals(roof) && roofList.indexOf("house") == roofList.indexOf("hall") + 1, "five folk with no bed: the hall, then a house: " + roofList);
+        UUID camped = UUID.randomUUID();
+        Villages.restore(level, camped, heart.offset(1200, 0, 0), Villages.Age.STONE, built, room * 3);
+        String first = Villages.nextProject(camped);
+        helper.assertTrue("house".equals(first), "two in three with no bed: a house first, got " + first);
 
         // The hall goes up: room for six more, nothing left on the list, and the Iron Age.
         Villages.noteProject(id, "hall", now);
@@ -405,6 +411,46 @@ public class AgeGameTests {
                 helper.fail("no iron smelted on wood: coal held " + seen[0] + ", ingots " + ingots + " — "
                     + f.smeltStateForTests() + " — " + f.debugLine());
             }
+        });
+    }
+
+    /**
+     * [wall79] ag04: the town's wall taken up again costs what is left of it, on ground two blocks higher along one side: nothing
+     * laid, all its blocks; every side but one laid, that side's; the whole of it laid, nothing. (It was asked for its whole
+     * three hundred every time its builders came back to it, and the timber for the next house went with them.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ag04_wall_costs_what_is_left")
+    public static void ag04_wall_costs_what_is_left(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(6000);
+        final int x = 151400, z = 40000, r = 13;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity lead = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(lead != null, "a village");
+        helper.runAtTickTime(10, () -> {
+            for (int dx = -r - 3; dx <= r + 3; dx++) for (int dz = -r - 3; dz <= r + 3; dz++) {
+                boolean bank = dx >= r - 2;                                         // the east side stands two up
+                BlockPos c = heart.offset(dx, 0, dz);
+                level.setBlock(c.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+                for (int dy = 0; dy < 10; dy++) level.setBlock(c.above(dy), dy < 2 && bank ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+            Villages.Site site = new Villages.Site(heart, Direction.NORTH, r);
+            List<BuildGoal.Placement> wall = BuildGoal.onTheGround(level, BuildGoal.plan("fortify", heart, Direction.NORTH, r), heart);
+            int all = 0, east = 0;
+            for (BuildGoal.Placement p : wall) if (p.part() == BuildGoal.Part.BLOCK) { all++; if (p.pos().getX() == heart.getX() + r) east++; }
+            int fresh = lead.blocksToLayForTests("fortify", site);
+            for (BuildGoal.Placement p : wall) if (p.part() == BuildGoal.Part.BLOCK && p.pos().getX() != heart.getX() + r) level.setBlock(p.pos(), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16);
+            int side = lead.blocksToLayForTests("fortify", site);
+            for (BuildGoal.Placement p : wall) if (p.part() == BuildGoal.Part.BLOCK) level.setBlock(p.pos(), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16);
+            int done = lead.blocksToLayForTests("fortify", site);
+            Kit.log("ag04 the wall: " + all + " blocks, " + east + " along the east; asked for " + fresh + " fresh, " + side + " with the east side to do, " + done + " laid");
+            helper.assertTrue(all > 200 && fresh == all + all / 10 + 2, "a fresh wall costs all of it: " + fresh + " for " + all);
+            helper.assertTrue(east > 40 && side == east + east / 10 + 2, "three sides up, the fourth's: " + side + " for " + east);
+            helper.assertTrue(done == 0, "the whole of it up, nothing: " + done);
+            helper.succeed();
         });
     }
 }

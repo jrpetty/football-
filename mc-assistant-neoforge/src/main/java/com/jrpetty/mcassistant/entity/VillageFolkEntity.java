@@ -8217,17 +8217,21 @@ public class VillageFolkEntity extends AssistantEntity {
      * of done (BuildGoal stops when the pack runs out, and the next run picks up where it left
      * off) used to be asked for its whole drawing again before the builder would go back to it —
      * a meeting hall with its walls and its terrace up would still have wanted its six hundred
-     * blocks, and the terrace again, before it was taken up. The wall is the exception: it
-     * follows the ground as it is laid (BuildGoal), so its drawing is what it costs.
+     * blocks, and the terrace again, before it was taken up.
+     *
+     * <p>[wall79] The wall too, counted on the ground it follows (BuildGoal.onTheGround). It was asked for its whole drawing
+     * every time it was taken up again, which is once or twice a day for four days: a town's wall two parts in three laid took
+     * its three hundred blocks out of the stores once more on the seventh morning, two hundred and sixty-five logs down to
+     * fourteen blocks of anything, with the ground for the next house just levelled and eighteen of its thirty in tents.
      */
     private int blocksToLay(String project, Villages.Site site, @Nullable java.util.Map<BuildGoal.Part, Integer> still) {
-        int drawn = still != null && !project.equals("fortify")
+        int drawn = still != null
             ? still.getOrDefault(BuildGoal.Part.BLOCK, 0)
             : BuildGoal.partCounts(project, site.radius()).getOrDefault(BuildGoal.Part.BLOCK, 0);
         // [health] Taken up again with every block of it laid: what is left is its windows, doors, lamps and flowers, and no
         // stone or timber is wanted for them, nor the ground under a building already standing (the flats waited for ever,
         // "stores hold 0, need 96", for the ground's ninety-six, with only their panes and lanterns to put in).
-        if (still != null && !project.equals("fortify") && drawn == 0) return 0;
+        if (still != null && drawn == 0) return 0;
         int blocks = drawn + drawn / 10 + 2;                    // a margin for the cells that are lost
         if (!project.equals("fortify")) {                       // and the ground to build up
             blocks += BuildGoal.fillCells(level(), site.anchor(), BuildGoal.box(project, site.anchor(), site.facing(), false)).size();   // [house34b] its own ground, not one past an even drawing's end
@@ -8249,7 +8253,9 @@ public class VillageFolkEntity extends AssistantEntity {
         int reach = Math.max(Math.max(8, site.radius()), Math.max(spread[0], spread[1]) + 1);
         if (!Land.areaLoaded(server, site.anchor(), reach)) return null;
         java.util.Map<BuildGoal.Part, Integer> still = new java.util.EnumMap<>(BuildGoal.Part.class);
-        for (BuildGoal.Placement p : BuildGoal.plan(project, site.anchor(), site.facing(), site.radius())) {
+        java.util.List<BuildGoal.Placement> plan = BuildGoal.plan(project, site.anchor(), site.facing(), site.radius());
+        if (project.equals("fortify")) plan = BuildGoal.onTheGround(server, plan, site.anchor());      // [wall79]
+        for (BuildGoal.Placement p : plan) {
             net.minecraft.world.level.block.state.BlockState there = server.getBlockState(p.pos());
             // [long6] A foreign block the builder will take out wants its part too (BuildGoal.wrongInCell).
             if (BuildGoal.soft(there) || BuildGoal.wrongInCell(there, p)) still.merge(p.part(), 1, Integer::sum);

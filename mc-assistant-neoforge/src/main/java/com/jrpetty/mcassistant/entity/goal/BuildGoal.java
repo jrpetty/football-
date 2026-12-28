@@ -736,6 +736,13 @@ public class BuildGoal extends Goal {
      * column is lifted or dropped to stand on the ground it is at.
      */
     private void followTheGround(BlockPos base) {
+        List<Placement> moved = onTheGround(assistant.level(), plan, base);
+        plan.clear();
+        plan.addAll(moved);
+    }
+
+    /** [wall79] A wall's drawing as it is laid on this ground, column by column: what its builder follows, and what its cost is counted from. */
+    public static List<Placement> onTheGround(net.minecraft.world.level.Level level, List<Placement> plan, BlockPos base) {
         List<Placement> moved = new ArrayList<>(plan.size());
         Map<Long, Integer> ground = new java.util.HashMap<>();
         Map<Long, Boolean> fits = new java.util.HashMap<>();
@@ -747,15 +754,15 @@ public class BuildGoal extends Goal {
             long key = BlockPos.asLong(x, 0, z);
             // [build5] Its ground under its own courses already laid, never on top of them (SiteWork.wallGround).
             int g = ground.computeIfAbsent(key,
-                k -> assistant.level().hasChunk(x >> 4, z >> 4) ? com.jrpetty.mcassistant.entity.SiteWork.wallGround(assistant.level(), x, z) : base.getY());
+                k -> level.hasChunk(x >> 4, z >> 4) ? com.jrpetty.mcassistant.entity.SiteWork.wallGround(level, x, z) : base.getY());
             // The ring is laid out before anybody looks at what stands on it. Thirteen
             // blocks out from the heart it crosses houses, fields and ponds: a wall through
             // a house fills its rooms, across a field it buries the crop. It goes round them.
-            if (!fits.computeIfAbsent(key, k -> com.jrpetty.mcassistant.entity.SiteWork.wallFits(assistant.level(), x, z, g))) {   // [build5]
+            if (!fits.computeIfAbsent(key, k -> com.jrpetty.mcassistant.entity.SiteWork.wallFits(level, x, z, g))) {   // [build5]
                 // Except water: a pond or a river on the line gets a footing of stone up from
                 // its bed, and the wall stands on it. The long game's wall had two whole sides
                 // missing where the ring ran into a lake, and no gate or post on either.
-                int bed = beds.computeIfAbsent(key, k -> wetBed(assistant.level(), x, z, g));
+                int bed = beds.computeIfAbsent(key, k -> wetBed(level, x, z, g));
                 if (bed == Integer.MIN_VALUE) continue;
                 if (footed.add(key)) {
                     for (int y = bed; y < g; y++) {
@@ -765,8 +772,7 @@ public class BuildGoal extends Goal {
             }
             moved.add(p.at(new BlockPos(x, g + (p.pos().getY() - base.getY()), z)));
         }
-        plan.clear();
-        plan.addAll(moved);
+        return moved;
     }
 
     /**
