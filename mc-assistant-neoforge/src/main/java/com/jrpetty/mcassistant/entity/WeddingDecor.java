@@ -246,6 +246,24 @@ public final class WeddingDecor {
         return f[r.nextInt(f.length)].defaultBlockState();
     }
 
+    /** [organic] A flower pot with a flower of the stores' in it, or a wild one picked for it; with neither, an empty one. */
+    private static BlockState inPot(ServerLevel level, Villages.Village v) {
+        ItemStack flower = Crafts.takeOne(level, v, s -> s.is(ItemTags.SMALL_FLOWERS) && Interiors.potted(s.getItem()) != null);
+        Block p = flower.isEmpty() ? null : Interiors.potted(flower.getItem());
+        if (p != null) return p.defaultBlockState();
+        BlockPos wild = Crafts.wildFlower(level, v.centre(), 40, v.id());
+        p = wild == null ? null : Interiors.potted(level.getBlockState(wild).getBlock().asItem());
+        if (p == null) return Blocks.FLOWER_POT.defaultBlockState();
+        level.removeBlock(wild, false);
+        return p.defaultBlockState();
+    }
+
+    /** [organic] A pot taken up: the pot and what grew in it back into the stores. */
+    private static void unpot(ServerLevel level, Villages.Village v, net.minecraft.world.level.block.FlowerPotBlock pot) {
+        Crafts.store(level, v, new ItemStack(Items.FLOWER_POT));
+        if (pot.getPotted() != Blocks.AIR) Crafts.store(level, v, new ItemStack(pot.getPotted().asItem()));
+    }
+
     static final String GLASS = "coloured glass";
 
     /** One side of the arch up to its top. */
@@ -359,7 +377,11 @@ public final class WeddingDecor {
                 // The stores have none: a plain wedding has wildflowers instead (picked, free); a finer one goes without.
                 if (p.tier != Tier.PLAIN) return;
                 next = new Piece(next.at(), wildflower(level.random), null, false, "wildflowers");
-            } else if (got.getItem() instanceof net.minecraft.world.item.BlockItem bi && !(next.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock)
+            } else if (next.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock) {
+                // [organic] The pot came out of the stores and the flower in it out of nowhere: one of the stores' own in it, else
+                // one picked round the town, else the pot stands empty.
+                next = new Piece(next.at(), inPot(level, v), next.from(), next.returns(), next.what());
+            } else if (got.getItem() instanceof net.minecraft.world.item.BlockItem bi
                     && bi.getBlock() != next.state().getBlock()) {
                 // [organic] What came out of the stores is what goes down (and back): plain glass stays plain, oak leaves oak.
                 next = new Piece(next.at(), like(next.state(), bi.getBlock().defaultBlockState()), next.from(), next.returns(), next.what());
@@ -443,9 +465,8 @@ public final class WeddingDecor {
         level.setBlock(last.at(), Blocks.AIR.defaultBlockState(), 3);
         if (d != null) d.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         if (last.returns()) {
-            ItemStack back = last.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock
-                ? new ItemStack(Items.FLOWER_POT) : new ItemStack(last.state().getBlock().asItem());
-            if (!back.isEmpty()) Crafts.store(level, v, back);
+            if (last.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock pot) unpot(level, v, pot);
+            else if (last.state().getBlock().asItem() != Items.AIR) Crafts.store(level, v, new ItemStack(last.state().getBlock().asItem()));
         }
     }
 
@@ -570,8 +591,9 @@ public final class WeddingDecor {
         while (!p.placed.isEmpty()) {
             Piece last = p.placed.remove(p.placed.size() - 1);
             if (level.getBlockState(last.at()).getBlock() == last.state().getBlock()) level.setBlock(last.at(), Blocks.AIR.defaultBlockState(), 3);
-            if (last.returns()) Crafts.store(level, v, new ItemStack(last.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock
-                ? Items.FLOWER_POT : last.state().getBlock().asItem()));
+            if (!last.returns()) continue;
+            if (last.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock pot) unpot(level, v, pot);
+            else Crafts.store(level, v, new ItemStack(last.state().getBlock().asItem()));
         }
         PLANS.remove(v.id());
         com.jrpetty.mcassistant.village.Ledger.forget(v.id(), LEFT);

@@ -454,10 +454,18 @@ public class TidyGameTests {
         for (Eyesores.Spot sp : w.spots) {
             helper.assertTrue(!sp.pos().equals(players.above(3)) && !sp.pos().equals(lotPillar.above(3)), "not a player's or a lot's: " + sp);
         }
+        int[] timber = { 0, 0 }, most = { 0 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (t % 10 != 0) return;
+            int woodWas = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.LOGS)), planksWas = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.PLANKS));
             Tidy.tickForTests(level, v);
+            int woodIs = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.LOGS)), planksAre = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.PLANKS));
+            if (woodIs != timber[0] || planksAre != timber[1]) Kit.log("tdy03 tick " + t + ": logs " + timber[0] + " -> " + woodWas + " -> (the crew) " + woodIs
+                + ", planks " + timber[1] + " -> " + planksWas + " -> " + planksAre);
+            most[0] = Math.max(most[0], woodIs);
+            timber[0] = woodIs;
+            timber[1] = planksAre;
             Eyesores.Walk now = Eyesores.walkNow(level, v);
             int left = 0;
             for (Eyesores.Kind k : want) left += now.count(k);
@@ -479,7 +487,8 @@ public class TidyGameTests {
                     "the player's pillar and the lot's left standing");
                 // (The town's other works draw on the same stores, cobble and torches for its streets: the trunk's logs are
                 // what only the crew puts in.)
-                helper.assertTrue(logs >= 3, "the felled trunk's logs went into the stores: " + logs);
+                // [fix78] The most there were of them: the town saws them soon after (a house's floor is made good in boards now).
+                helper.assertTrue(most[0] >= 3, "the felled trunk's logs went into the stores: " + most[0] + ", " + logs + " left");
                 helper.succeed();
             } else if (t >= 2200) {
                 StringBuilder sb = new StringBuilder();

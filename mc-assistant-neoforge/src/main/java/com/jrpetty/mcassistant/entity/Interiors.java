@@ -505,6 +505,24 @@ public final class Interiors {
         return way;
     }
 
+    /** [attic78] Tests: what the plan sees round this cell of a building: the drawing's blocks at its level and the one under, and whether it finds a way in. */
+    public static String wayInForTests(Ledger.Building b, String drawing, BlockPos cell) {
+        Map<BlockPos, BuildGoal.Placement> at = new HashMap<>();
+        for (BuildGoal.Placement p : BuildGoal.plan(drawing, b.anchor(), b.facing(), 13)) if (p.part() != BuildGoal.Part.CLEAR) at.put(p.pos(), p);
+        Map<BlockPos, Boolean> known = new HashMap<>();
+        boolean way = wayIn(at, cell, known);
+        StringBuilder s = new StringBuilder(way ? "a way in" : "no way in").append(", ").append(known.size()).append(" cells:");
+        for (BlockPos c : known.keySet()) for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos n = c.relative(d);
+            if (known.containsKey(n)) continue;
+            BuildGoal.Placement here = at.get(n), under = at.get(n.below());
+            if (here != null && here.part() == BuildGoal.Part.BLOCK && !stairs(here)) continue;
+            s.append(' ').append(n.subtract(b.anchor()).toShortString()).append('=').append(here == null ? "-" : here.part() + "/" + here.style())
+                .append('/').append(under == null ? "-" : under.part() + "/" + under.style());
+        }
+        return s.toString();
+    }
+
     /** A step one walks up (not one hung upside down). */
     private static boolean stairs(@Nullable BuildGoal.Placement p) {
         return p != null && p.part() == BuildGoal.Part.BLOCK && switch (p.style()) {

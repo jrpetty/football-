@@ -133,6 +133,9 @@ public final class Ledger extends SavedData {
         if (all == null) return;
         if (all.removeIf(b -> b.anchor().equals(anchor) && b.structure().equals(structure))) {
             l.setDirty();
+            // [attic78] The storey put on it came down with it: what goes up here next was furnished as though it had one, its upstairs
+            // barrel and rug shut up under a roof nobody could get to. (Larger premises are marked again as they go on the register.)
+            forget(village, "tall/" + anchor.asLong());
             com.jrpetty.mcassistant.entity.TownBlocks.ledgerChanged(village);
         }
     }

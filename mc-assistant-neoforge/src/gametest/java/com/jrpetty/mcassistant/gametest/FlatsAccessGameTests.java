@@ -469,6 +469,7 @@ public class FlatsAccessGameTests {
             cleared[0] = r;
             if (i % 8 == 0) stock(level, v);
             Ledger.forget(v.id());
+            Ledger.forget(v.id(), "tall/" + lot.asLong());                      // [attic78] the last one's second storey came down with it
             Interiors.resetForTests();
             Ages.resetForTests();
             try {
@@ -642,6 +643,7 @@ public class FlatsAccessGameTests {
                 note(seen, name, turn, t.kind(), anchor, facing, t.about(), "no way to it from the street (" + (last == null ? "no path at all"
                     : "the nearest the way gets is " + last.getEndNode() + ", " + Math.round(Math.sqrt(last.getEndNode() == null ? 0
                     : last.getEndNode().asBlockPos().distSqr(t.stands().get(0)))) + " off") + ")");
+                if (t.kind().equals("BARREL")) Kit.log("fa22 why " + name + " " + facing + ": " + Interiors.wayInForTests(new Ledger.Building(name, anchor, facing), name, t.about()));
                 continue;
             }
             tally.merge("reached", 1, Integer::sum);

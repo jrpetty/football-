@@ -7718,6 +7718,37 @@ public class VillageFolkEntity extends AssistantEntity {
         return true;
     }
 
+    /** [timber78] Tests: every rule that keeps a woodcutter's plot off this spot, by name (none: it would do). */
+    public String whyNoWoodForTests(int x, int z) {
+        BlockPos heart = villageCentre != null ? villageCentre : blockPosition();
+        UUID town = ownerId();
+        int r = radiusFor(StationTask.WOOD);
+        BlockPos p = surfaceAt(x, z);
+        if (p == null) return "no surface";
+        StringBuilder s = new StringBuilder("y" + p.getY());
+        avoidHere = workZone();
+        if (taken(p, r)) {
+            WorkZone mine = WorkZone.around(p, r + 2, WorkZone.DEFAULT_DEPTH);
+            s.append(" taken by");
+            if (avoidHere != null && mine.overlaps(avoidHere)) s.append(" its own plot now ").append(avoidHere);
+            if (stationTask() == StationTask.FARM && onDeadField(mine)) s.append(" a dead field");
+            if (VanillaVillages.within(level(), p.getX(), p.getZ(), r + VanillaVillages.MARGIN)) s.append(" the villagers");
+            for (AssistantEntity mate : Villages.folkOf(town)) {
+                if (mate != this && mate.workZone() != null && mine.overlaps(mate.workZone())) s.append(' ').append(mate.stationTask()).append(' ').append(mate.workZone());
+            }
+        }
+        avoidHere = null;
+        if (!Villages.outsideTown(town, heart, p, r)) s.append(" in the town (reach ").append(Villages.townReach(town)).append(", plot ").append(r).append(')');
+        if (Villages.onFarmland(town, heart, p, r)) s.append(" farmland");
+        if (Bonds.overBorder(town, heart, p, r)) s.append(" over the border");
+        if (MineGround.anyMeets(p.getX() - r, p.getZ() - r, p.getX() + r, p.getZ() + r)) s.append(" mine ground");
+        if (!canopy(p)) s.append(" no canopy");
+        if (!woodland(p)) s.append(" too few logs");
+        Reach walk = Reach.last(town);
+        if (walk != null && !walk.reaches(p, 4)) s.append(" not walked to");
+        return s.toString();
+    }
+
     /** How many times it has stood aside for somebody better at the trade wanted. */
     private int tradeWaits;
 

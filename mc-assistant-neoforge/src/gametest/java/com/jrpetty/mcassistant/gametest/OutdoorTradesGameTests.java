@@ -31,7 +31,7 @@ import com.jrpetty.mcassistant.entity.TalkTopic;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.WorkStock;
-import com.jrpetty.mcassistant.entity.WorkZone;
+import WorkZone;
 import com.jrpetty.mcassistant.entity.ZoneChests;
 import com.jrpetty.mcassistant.entity.goal.BuildGoal;
 import com.jrpetty.mcassistant.village.Ledger;
@@ -127,10 +127,15 @@ public class OutdoorTradesGameTests {
         UUID id = folk.get(0).ownerId();
         helper.runAfterDelay(640, () -> {                                    // (its map of the ground made at the founding, when little of it was in)
             jobs(folk, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
+            // (While they waited they staked the woods themselves, as a new town's hands should: each back on a small field by the heart.)
+            for (int i = 0; i < folk.size(); i++) folk.get(i).assignPlot(WorkZone.around(new BlockPos(x - 25 + 10 * i, y, Z + 24), 3,
+                WorkZone.DEFAULT_DEPTH), "field");
             VillageFolkEntity cutter = folk.get(1);
             boolean took = cutter.takeUpTrade(StationTask.WOOD);
             BlockPos wood = took && cutter.workZone() != null ? cutter.workZone().center() : null;
             Kit.Expect ok = new Kit.Expect();
+            Kit.log("[VT] od09 took it up: " + took + "; the woods: east " + cutter.whyNoWoodForTests(x + 66, Z) + " | west " + cutter.whyNoWoodForTests(x - 66, Z)
+                + " | north " + cutter.whyNoWoodForTests(x, Z - 66) + " | far " + cutter.whyNoWoodForTests(x - 108, Z - 108) + " | cliff " + cutter.whyNoWoodForTests(x, Z + 62));
             ok.that(wood != null && Math.max(Math.abs(wood.getX() - x), Math.abs(wood.getZ() - Z)) <= 90 && wood.getY() <= y + 2,
                 "the wood on the level, near by: " + (wood == null ? "none" : (wood.getX() - x) + "," + (wood.getZ() - Z)) + "; ground walked "
                     + (com.jrpetty.mcassistant.entity.Reach.last(id) == null ? "unknown" : com.jrpetty.mcassistant.entity.Reach.last(id).count() + ", to the woods "
