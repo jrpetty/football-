@@ -479,7 +479,7 @@ public final class MayorPath {
         return out;
     }
 
-    private static void warm(VillageFolkEntity f, UUID player, String name, int to) {
+    static void warm(VillageFolkEntity f, UUID player, String name, int to) {
         for (int i = 0; i < 6 && f.persona().affinity(player) < to; i++) f.persona().feelFor(player, name, to - f.persona().affinity(player));
     }
 
