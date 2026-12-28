@@ -788,12 +788,13 @@ public class DetectiveGameTests {
         level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
         com.jrpetty.mcassistant.entity.ZoneChests.mark(level, chest);
         if (level.getBlockEntity(chest) instanceof Container c) {
-            c.setItem(0, new ItemStack(Items.OAK_PLANKS, 8));
+            c.setItem(0, new ItemStack(Items.OAK_PLANKS, 8));                // (a hand with no tool may have three for a wooden one: [fix4])
             c.setItem(1, new ItemStack(Items.PAPER, 4));
             c.setItem(2, new ItemStack(Items.RED_DYE, 1));                   // [organic] the board's whole recipe
             c.setItem(3, new ItemStack(Items.STRING, 1));
         }
         helper.runAtTickTime(20, () -> {
+            int had = level.getBlockEntity(chest) instanceof Container c ? c.countItem(Items.OAK_PLANKS) : 0;
             Detective.hangBoardForTests(level, village);
             BlockPos board = null;
             for (BlockPos q : BlockPos.betweenClosed(wh.offset(-3, 0, -3), wh.offset(3, 4, 3))) {
@@ -810,7 +811,9 @@ public class DetectiveGameTests {
                 if (c.getItem(i).is(Items.OAK_PLANKS)) planks += c.getItem(i).getCount();
                 if (c.getItem(i).is(Items.PAPER)) paper += c.getItem(i).getCount();
             }
-            helper.assertTrue(paper == 2 && planks == 2, "billed to the stores, its whole recipe ([organic]): " + planks + " planks, " + paper + " paper left");
+            // [health380] Five planks, as the recipe has them (it was billed six); two of the four papers.
+            helper.assertTrue(paper == 2 && had - planks == 5, "billed to the stores, its whole recipe ([organic]): planks " + had + " -> " + planks + ", " + paper
+                + " paper left");
             Detective.hangBoardForTests(level, village);
             int boards = 0;
             for (BlockPos q : BlockPos.betweenClosed(wh.offset(-3, 0, -3), wh.offset(3, 4, 3))) if (level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.CrimeBoardBlock) boards++;
