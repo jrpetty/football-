@@ -7786,6 +7786,44 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         return true;
     }
 
+    /** [0.380.0] How deep under the open ground a cell may lie for a builder to work at it from the top (BuildGoal's reach down). */
+    private static final int WORKED_FROM_THE_TOP = 6;
+
+    /**
+     * [0.380.0] A builder with no way to its lot, and the cell it is to begin at still under the hill, is set down on the
+     * ground over it and digs down. {@link #putBeside} looks a block up and two down from the cell: a house's floor cut into a
+     * bank lies three to six under the grass, no place to stand was found, and three cells on the lot was given up ("I can't get
+     * to the ground for it"), a hill town's builder half a day the poorer each time.
+     */
+    public boolean putOver(BlockPos target) {
+        if (tickCount - putBesideTick < 400) return false;
+        String why = Blink.on() ? "put over (" + Blink.caller() + ")" : "put over";
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int x = target.getX() + dx, z = target.getZ() + dz;
+                if (level().getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
+                int y = level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                if (y < target.getY() || y > target.getY() + WORKED_FROM_THE_TOP) continue;
+                BlockPos feet = new BlockPos(x, y, z);
+                if (!level().getFluidState(feet).isEmpty() || !level().getFluidState(feet.below()).isEmpty()) continue;
+                if (!level().getBlockState(feet.below()).isFaceSturdy(level(), feet.below(), net.minecraft.core.Direction.UP)) continue;
+                if (!level().getBlockState(feet).getCollisionShape(level(), feet).isEmpty()
+                    || !level().getBlockState(feet.above()).getCollisionShape(level(), feet.above()).isEmpty()) continue;
+                double d = feet.distSqr(target);
+                if (d < bestDist) { bestDist = d; best = feet; }
+            }
+        }
+        if (best == null) return false;
+        if (this instanceof VillageFolkEntity && !Blink.mayJumpTo(this, best.getX() + 0.5, best.getZ() + 0.5, why)) return false;
+        putBesideTick = tickCount;
+        moveTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, getYRot(), getXRot());
+        getNavigation().stop();
+        brain("no way to the lot — set down on top of it");
+        return true;
+    }
+
     /** Which way the last shaft was cut, so the next one goes another way. */
     private int lastMineFacing = -1;
     private int shaftHeadTries;

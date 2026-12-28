@@ -113,7 +113,7 @@ public class PetsGameTests {
     }
 
     /** A village's first folk on clean flat ground at x, z: settled, and the chance events held off. */
-    private static VillageFolkEntity founder(GameTestHelper helper, int x, long time, int hold) {
+    static VillageFolkEntity founder(GameTestHelper helper, int x, long time, int hold) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
         level.setDayTime(time);

@@ -559,4 +559,31 @@ public class GrowthBoostGameTests {
         helper.assertTrue(next && !housedNext, "the next house's lot comes after one look, for folk in tents alone");
         helper.succeed();
     }
+
+    /** [0.380.0] A lot cut into a bank, its floor under the hill: the builder with no way to it is set down on top, in reach. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "gb07_a_lot_in_the_bank")
+    public static void gb07_a_lot_in_the_bank(GameTestHelper helper) {
+        VillageFolkEntity one = PetsGameTests.founder(helper, 990000, 24000L * 4 + 3000, 56);
+        ServerLevel level = helper.getLevel();
+        BlockPos foot = one.blockPosition();
+        // A bank five high, twenty-odd blocks off, sheer all round; the lot's floor at its foot, in the middle of it.
+        BlockPos cell = Kit.surface(level, foot.getX() + 24, foot.getZ());
+        for (BlockPos p : BlockPos.betweenClosed(cell.offset(-6, 0, -6), cell.offset(6, 4, 6))) {
+            level.setBlock(p, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        }
+        helper.runAtTickTime(2, () -> {
+            one.tickCount += 1000;                                   // (long since it was last set down anywhere)
+            boolean beside = one.putBeside(cell);
+            boolean over = one.putOver(cell);
+            BlockPos at = one.blockPosition().subtract(cell);
+            // And a shaft's depth down is no lot: it is left where it is.
+            one.tickCount += 1000;
+            boolean deep = one.putOver(cell.below(6));
+            Kit.log("[VT] gb07 beside " + beside + ", over " + over + " at " + at.toShortString() + "; eleven down " + deep);
+            helper.assertTrue(!beside, "nowhere to stand beside it, under the hill");
+            helper.assertTrue(over && at.getY() == 5 && Math.abs(at.getX()) <= 2 && Math.abs(at.getZ()) <= 2, "on the ground over it: " + at.toShortString());
+            helper.assertTrue(!deep, "eleven under the grass is no lot");
+            helper.succeed();
+        });
+    }
 }

@@ -1151,7 +1151,8 @@ public class BuildGoal extends Goal {
                 // A settler with no way to the ground it was given — a river between, a cliff —
                 // is set down beside it, as a hand that cannot reach its plot is. Only when that
                 // too is impossible is the cell given up.
-                if (assistant.isSettler() && assistant.putBeside(pos)) {
+                // [0.380.0] Or on the ground over it, a lot cut into a bank.
+                if (assistant.isSettler() && (assistant.putBeside(pos) || assistant.putOver(pos))) {
                     if (gstat != null) gstat[5]++;                                    // [growth22] set down beside it
                     stuckTicks = 0;
                     nearest = Double.MAX_VALUE;
