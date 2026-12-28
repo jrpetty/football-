@@ -303,6 +303,7 @@ public final class Interiors {
         int[] half = BuildGoal.footprint(drawing);
         int r = Math.max(half[0], half[1]);
         List<BlockPos> floor = new ArrayList<>();
+        Map<BlockPos, Boolean> ways = new HashMap<>();                  // [attic78]
         // [access-3] The cells kept clear of furniture to walk by (the way in past the doorstep, the way into a bed, the
         // floor before a chest, a ladder or a stove's mouth) may still have the rug down: a rug is walked on, and the
         // middle of a cottage is all ways to somewhere. Never the doorstep, nor under a bed's head.
@@ -323,6 +324,9 @@ public final class Interiors {
             // A room: walls round it, a roof over it (not the attic). Looked for right across the building:
             // a cell by one wall of a great room is the whole width of it from the other.
             if (!enclosed(at, cell, 2 * r + 2)) continue;
+            // [attic78] And a way in: a space boarded off under the roof, walls all round it and no stair, ladder or door to
+            // it, was given a barrel and a lamp that nobody could ever get to.
+            if (door != null && cell.getY() > door.getY() + 1 && !wayIn(at, cell, ways)) continue;
             // Not where something stands already (a bed bought since, a folk's own chest), unless it is
             // one of the furnishing's own pieces: a building looked at again after a restart keeps its plan.
             BlockState there = level.getBlockState(cell);
@@ -462,6 +466,51 @@ public final class Interiors {
         int n = 0;
         for (Direction d : Direction.Plane.HORIZONTAL) if (at.containsKey(c.relative(d))) n++;
         return n;
+    }
+
+    /**
+     * [attic78] Can this floor be got onto: anywhere on the stretch of it this cell is part of (furniture looked past), a door, a
+     * gate, a ladder, the head or the foot of a flight of stairs, or a floor a step down beside it? {@code known}: what was found
+     * for the cells looked at already.
+     */
+    private static boolean wayIn(Map<BlockPos, BuildGoal.Placement> at, BlockPos cell, Map<BlockPos, Boolean> known) {
+        Boolean before = known.get(cell);
+        if (before != null) return before;
+        Set<BlockPos> seen = new HashSet<>(Set.of(cell));
+        java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>(seen);
+        boolean way = false;
+        while (!todo.isEmpty() && seen.size() < 4096) {
+            BlockPos c = todo.poll();
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = c.relative(d);
+                BuildGoal.Placement here = at.get(n), under = at.get(n.below());
+                if (here != null) {
+                    if (here.part() == BuildGoal.Part.DOOR || here.part() == BuildGoal.Part.GATE || here.part() == BuildGoal.Part.LADDER) way = true;
+                    else if (here.part() == BuildGoal.Part.BLOCK || here.part() == BuildGoal.Part.WINDOW) {
+                        if (stairs(here) && stairs(at.get(n.relative(d).above()))) way = true;      // the foot of a flight going up
+                        continue;
+                    }
+                } else if (under == null) {
+                    if (at.get(n.below(2)) != null && at.get(n.below(2)).part() == BuildGoal.Part.BLOCK) way = true;   // a step down
+                    continue;
+                } else if (stairs(under) || under.part() == BuildGoal.Part.LADDER) {                // the head of one coming up
+                    way = true;
+                    continue;
+                }
+                if (seen.add(n)) todo.add(n);
+            }
+        }
+        way |= !todo.isEmpty();                                          // (more floor than any room: open somewhere)
+        for (BlockPos c : seen) known.put(c, way);
+        return way;
+    }
+
+    /** A step one walks up (not one hung upside down). */
+    private static boolean stairs(@Nullable BuildGoal.Placement p) {
+        return p != null && p.part() == BuildGoal.Part.BLOCK && switch (p.style()) {
+            case ROOF_STAIR, STONE_STAIR, ROOF_SLAB, STONE_SLAB -> true;
+            default -> false;
+        };
     }
 
     /**

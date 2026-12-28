@@ -558,7 +558,10 @@ public class FlatsAccessGameTests {
                 cz /= room.size();
                 BlockPos mid = room.get(0);
                 for (BlockPos q : room) if (sq(q, cx, cz) < sq(mid, cx, cz) || sq(q, cx, cz) == sq(mid, cx, cz) && q.asLong() < mid.asLong()) mid = q;
-                targets.add(new Target("ROOM", mid, List.of(mid)));
+                // [attic78] Its middle, or a step off it (the gap between two lit stoves is no place anybody stands).
+                List<BlockPos> stands = new ArrayList<>(List.of(mid));
+                for (BlockPos q : room) if (!q.equals(mid) && q.distManhattan(mid) <= 2 && stands.size() < 5) stands.add(q);
+                targets.add(new Target("ROOM", mid, stands));
             }
         }
         // Beside every bed; at every thing a folk works at; both sides of every door.
@@ -623,6 +626,15 @@ public class FlatsAccessGameTests {
                 walker.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5, 0, 0);
                 walker.setOnGround(true);
                 Path p = wayTo(walker, s);
+                // [attic78] A long way (the top floor of the grand inn) is walked as a folk walks it: as far as the way found goes, and
+                // on from there, while each leg brings it nearer.
+                for (int leg = 0; leg < 3 && p != null && !p.canReach() && p.getEndNode() != null; leg++) {
+                    BlockPos end = p.getEndNode().asBlockPos();
+                    if (end.distSqr(walker.blockPosition()) < 9 || !standable(level, end)) break;
+                    walker.moveTo(end.getX() + 0.5, end.getY(), end.getZ() + 0.5, 0, 0);
+                    walker.setOnGround(true);
+                    p = wayTo(walker, s);
+                }
                 last = p;
                 if (p != null && p.canReach()) { got = s; break; }
             }
