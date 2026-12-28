@@ -2,9 +2,18 @@
 // Group made by the modeling kit; the terrain instances them in bulk.
 import * as THREE from 'three'
 import { Builder, seeded } from './kit.js'
+import { fbm3 } from './body.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const TAU = Math.PI * 2
+const smoothS = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const nrm3 = (v) => {
+  const l = Math.hypot(...v) || 1
+  return v.map((x) => x / l)
+}
 const pick = (r, a) => a[Math.floor(r() * a.length)]
 // A generator of its own for one part, seeded from the model's: the part may
 // draw as many numbers as it likes (fewer in a far-off copy) without moving
@@ -24,44 +33,6 @@ export function lowDetail(fn) {
   }
 }
 
-// A cone with its vertices jittered so foliage layers look ragged.
-function raggedCone(b, r, h, o, outer) {
-  const rnd = branch(outer)
-  const seg = LOW ? Math.min(o.seg ?? 12, 8) : o.seg ?? 12
-  const g = new THREE.CylinderGeometry(0.02, r, h, seg, LOW ? 1 : 3, true)
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i)
-    const y = p.getY(i)
-    const z = p.getZ(i)
-    const k = (y + h / 2) / h
-    const a = Math.atan2(z, x)
-    // lobed silhouette with drooping branch tips along the lower rim
-    const lobe = 1 + Math.sin(a * 5 + (o.ry || 0) * 3) * 0.12 + (rnd() - 0.5) * 0.18 * (1 - k)
-    const droop = k < 0.05 ? -h * (0.12 + rnd() * 0.12) : 0
-    p.setXYZ(i, x * lobe, y + droop, z * lobe)
-  }
-  g.computeVertexNormals()
-  // normals point more upward/outward for softer shading
-  const nrm = g.attributes.normal
-  for (let i = 0; i < nrm.count; i++) {
-    const nx = nrm.getX(i)
-    const ny = nrm.getY(i) + 0.6
-    const nz = nrm.getZ(i)
-    const l = Math.hypot(nx, ny, nz)
-    nrm.setXYZ(i, nx / l, ny / l, nz / l)
-  }
-  b.add(g, { ...o, ry: o.ry || 0 })
-  // underside skirt so the cone isn't hollow from low angles
-  const sk = new THREE.CircleGeometry(r * 0.95, seg)
-  sk.rotateX(Math.PI / 2)
-  b.add(sk, { ...o, y: (o.y || 0) - h / 2 - 0.02, color: shadeLeaf(o.color) })
-}
-function shadeLeaf(hex) {
-  const c = new THREE.Color(hex)
-  c.multiplyScalar(0.6)
-  return '#' + c.getHexString()
-}
 // Smooth lumpy sphere: weld the icosphere first so displacement can't crack it.
 export function smoothBlob(r, detail, noise, squash, rnd) {
   let g = new THREE.IcosahedronGeometry(r, detail)
@@ -145,32 +116,121 @@ export function card(b, w, h, o) {
   g.computeVertexNormals()
   b.add(g, { ao: 0, ...o })
 }
-// A clump of leaf cards round a point, plus a dark inner core that fills the
-// gaps so the crown reads as solid from a distance.
+// Leaf cards gathered into one geometry, lit as the crown they belong to:
+// every card takes the crown's outward normal, so light rolls round the whole
+// mass instead of flickering card by card.
+class Leaves {
+  constructor() {
+    this.p = []
+    this.n = []
+    this.uv = []
+    this.c = []
+    this.i = []
+  }
+  // centre, the way it faces, its roll, its size, colour, and the light normal
+  add(x, y, z, f, roll, w, h, col, nx, ny, nz, bend = 0.12) {
+    const F = f
+    const l = Math.hypot(F[0], F[1], F[2]) || 1
+    const fx = F[0] / l, fy = F[1] / l, fz = F[2] / l
+    let rx = fz, rz = -fx
+    const rl = Math.hypot(rx, rz)
+    if (rl < 1e-3) (rx = 1), (rz = 0)
+    else (rx /= rl), (rz /= rl)
+    const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx
+    const c = Math.cos(roll), s = Math.sin(roll)
+    const X = [rx * c + ux * s, uy * s, rz * c + uz * s]
+    const Y = [ux * c - rx * s, uy * c, uz * c - rz * s]
+    const seg = LOW ? 1 : 2
+    const b0 = this.p.length / 3
+    for (let j = 0; j <= seg; j++) for (let i = 0; i <= seg; i++) {
+      const u = (i / seg) * 2 - 1, v = (j / seg) * 2 - 1
+      const d = -(u * u + v * v) * bend * Math.min(w, h)
+      const a = (u * w) / 2, e = (v * h) / 2
+      this.p.push(x + X[0] * a + Y[0] * e + fx * d, y + X[1] * a + Y[1] * e + fy * d, z + X[2] * a + Y[2] * e + fz * d)
+      this.n.push(nx, ny, nz)
+      this.uv.push((u + 1) / 2, (v + 1) / 2)
+      this.c.push(col.r, col.g, col.b)
+    }
+    const k = seg + 1
+    for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) {
+      const a = b0 + j * k + i
+      this.i.push(a, a + 1, a + k + 1, a, a + k + 1, a + k)
+    }
+  }
+  // a bough running outward from the trunk along (dx, dz): middle at r, y;
+  // slope is its fall, roll its turn about its own length
+  along(dx, dz, r, y, len, w, slope, roll, col, n) {
+    const l = Math.hypot(1, slope)
+    const X = [dx / l, slope / l, dz / l]
+    const S = [-dz, 0, dx]
+    const U = [-(slope / l) * dx, 1 / l, -(slope / l) * dz]
+    const c = Math.cos(roll), s = Math.sin(roll)
+    const Y = [S[0] * c + U[0] * s, U[1] * s, S[2] * c + U[2] * s]
+    const seg = LOW ? 1 : 3
+    const b0 = this.p.length / 3
+    for (let i = 0; i <= seg; i++) for (let j = 0; j <= 1; j++) {
+      const u = (i / seg) * 2 - 1, v = j * 2 - 1
+      // the tip bends down
+      const d = -(Math.max(0, u) ** 2) * len * 0.07
+      const a = (u * len) / 2, e = (v * w) / 2
+      this.p.push(dx * r + X[0] * a + Y[0] * e, y + X[1] * a + Y[1] * e + d, dz * r + X[2] * a + Y[2] * e)
+      this.n.push(n[0], n[1], n[2])
+      this.uv.push((u + 1) / 2, j)
+      const k = 0.55 + 0.45 * ((u + 1) / 2)
+      this.c.push(col.r * k, col.g * k, col.b * k)
+    }
+    for (let i = 0; i < seg; i++) {
+      const a = b0 + i * 2
+      this.i.push(a, a + 2, a + 3, a, a + 3, a + 1)
+    }
+  }
+  build(b, mat) {
+    if (!this.i.length) return
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3))
+    g.setIndex(this.i)
+    b.add(g, { mat, keepColor: true, ao: 0 })
+  }
+}
+// A clump of leaves round a point: dim leaves inside, bright ones over them.
+// o.crown: the middle of the whole crown, for the light.
 export function leafClump(b, x, y, z, r, outer, o = {}) {
   const rnd = branch(outer)
-  const coreRnd = branch(rnd)
-  const key = o.mat ?? 'leafCard'
-  // fewer, larger cards from afar (the first of the same cards)
+  const L = o.into ?? new Leaves()
   const n = LOW ? Math.ceil((o.n ?? 9) * 0.6) : o.n ?? 9
-  const greens = o.colors ?? ['#ffffff', '#f0f4e8', '#e0e8d0', '#f8fff0']
-  b.add(smoothBlob(r * (LOW ? 0.58 : 0.5), LOW ? 0 : 1, 0.35, 0.8, coreRnd), { mat: o.coreMat ?? 'leaf', color: o.core ?? '#4a6a30', x, y, z })
-  for (let i = 0; i < n; i++) {
-    // spread cards over the sphere, facing outwards, tilted up a little
-    const u = rnd() * 2 - 1
-    const a = rnd() * TAU
-    const sx = Math.sqrt(1 - u * u) * Math.cos(a)
-    const sz = Math.sqrt(1 - u * u) * Math.sin(a)
-    const sy = u * 0.7 + 0.2
-    const d = r * (0.35 + rnd() * 0.35)
-    const size = r * (1.25 + rnd() * 0.5) * (LOW ? 1.3 : 1)
-    card(b, size, size, { mat: key, color: pick(rnd, greens), x: x + sx * d, y: y + sy * d, z: z + sz * d, ry: Math.atan2(sx, sz), rx: -Math.asin(Math.max(-0.9, Math.min(0.9, sy))) * 0.8 + (rnd() - 0.5) * 0.4, rz: rnd() * TAU, order: 'YXZ', jitter: 0.12 })
+  const greens = (o.colors ?? ['#ffffff', '#eef4e4', '#dde8cc', '#f8fff0']).map((c) => new THREE.Color(c))
+  const C = o.crown ?? [x, y - r * 0.5, z]
+  const inner = LOW ? 2 : 4
+  for (let i = 0; i < n + inner; i++) {
+    const deep = i < inner
+    // spread evenly over the ball, a little more on top
+    const u = 1 - ((i + 0.5) / (n + inner)) * 1.75
+    const a = i * 2.39996 + rnd() * 0.9
+    const q = Math.sqrt(Math.max(0, 1 - u * u))
+    const sx = q * Math.cos(a), sy = u, sz = q * Math.sin(a)
+    const d = deep ? r * 0.12 : r * (0.42 + rnd() * 0.33)
+    const size = r * (deep ? 1.5 : 1.15 + rnd() * 0.45) * (LOW ? 1.3 : 1)
+    const px = x + sx * d, py = y + sy * d * 0.85, pz = z + sz * d
+    let nx = px - C[0], ny = (py - C[1]) * 1.1 + r * 0.35, nz = pz - C[2]
+    const l = Math.hypot(nx, ny, nz) || 1
+    nx /= l
+    ny /= l
+    nz /= l
+    // darker inside and underneath, lighter at the crown's rim
+    const k = deep ? 0.42 : 0.72 + 0.3 * Math.max(0, ny) + rnd() * 0.12
+    const col = pick(rnd, greens).clone().multiplyScalar(k)
+    const f = deep ? [rnd() - 0.5, rnd() * 0.6 + 0.1, rnd() - 0.5] : [sx + (rnd() - 0.5) * 0.7, sy * 0.7 + 0.25 + (rnd() - 0.5) * 0.5, sz + (rnd() - 0.5) * 0.7]
+    L.add(px, py, pz, f, rnd() * TAU, size, size, col, nx, ny, nz)
   }
+  if (!o.into) L.build(b, o.mat ?? 'leafCard')
 }
 
 // ---------------------------------------------------------------- trees
-// Conifer: a tapered trunk with whorls of drooping needle sprays and a slim
-// dark core so the tree has body from every angle.
+// Conifer: a tapered trunk with whorls of drooping boughs, dim twigs filling
+// the middle.
 export function pineModel(seed = 1, o = {}) {
   const rnd = seeded(seed)
   const b = new Builder()
@@ -183,36 +243,36 @@ export function pineModel(seed = 1, o = {}) {
     if (!LOW) limb(b, [[0, 0.35, 0], [Math.cos(a) * 0.3, 0.06, Math.sin(a) * 0.3], [Math.cos(a) * 0.55, -0.05, Math.sin(a) * 0.55]], tr * 0.55, 0.04, { color: '#c8bcb0', radial: 5 })
   }
   const dead = !!o.dead
-  const core = dead ? '#5a4a32' : pick(rnd, ['#1a2a16', '#1e3018', '#182614'])
-  // the core: two stacked ragged cones
-  for (let i = 0; i < 3; i++) {
-    const t = i / 3
-    const y = h * (0.32 + t * 0.34)
-    raggedCone(b, (1 - t) * h * 0.11 + 0.22, h * 0.36, { mat: 'needle', color: core, y, ry: rnd() * TAU }, rnd)
-  }
-  const whorls = 9 + Math.floor(rnd() * 3)
-  const tints = dead ? ['#a88a58', '#b8986a'] : ['#ffffff', '#e8f0e0', '#f0f8e8', '#d8e8d0', '#f8fff0']
+  const tints = (dead ? ['#a88a58', '#b8986a'] : ['#ffffff', '#e4eedc', '#eef6e6', '#d4e4cc', '#f8fff0']).map((c) => new THREE.Color(c))
+  const L = new Leaves()
+  const cl = Math.cos, sl = Math.sin
+  const whorls = LOW ? 10 : 15
+  const low = 0.16 + rnd() * 0.06
   for (let i = 0; i < whorls; i++) {
     const t = i / (whorls - 1)
-    const y = h * (0.2 + t * 0.76)
-    const reach = (1 - t) * h * 0.3 + 0.35
-    const n = Math.max(4, Math.round(7 - t * 3))
-    const a0 = rnd() * TAU
+    const y = h * (low + t * (0.985 - low))
+    // full skirts below, a slim leader above
+    const reach = Math.pow(1 - t, 0.85) * h * 0.29 + 0.16
+    const n = Math.max(LOW ? 3 : 4, Math.round((LOW ? 5 : 8) - t * 4))
+    const a0 = i * 1.1 + rnd() * 0.5
+    const droop = 0.42 - t * 0.75
     for (let k = 0; k < n; k++) {
-      const a = a0 + (k / n) * TAU + (rnd() - 0.5) * 0.4
-      const len = reach * (0.85 + rnd() * 0.3)
-      // a spray card running outward from the trunk, drooping
-      b.at({ x: Math.cos(a) * len * 0.5, y: y - len * 0.12, z: Math.sin(a) * len * 0.5, ry: -a, order: 'YXZ', rz: -0.28 - rnd() * 0.15 }, () => {
-        // from afar the cards are flat (two triangles each) and a little bigger
-        card(b, len * 1.3 * (LOW ? 1.15 : 1), len * 0.95 * (LOW ? 1.1 : 1), { mat: 'needleCard', color: pick(rnd, tints), rx: -Math.PI / 2 + 0.3, bend: 0.18, jitter: 0.1 })
-        card(b, len * 1.1 * (LOW ? 1.15 : 1), len * 0.7 * (LOW ? 1.1 : 1), { mat: 'needleCard', color: pick(rnd, tints), rx: -0.9, y: -0.08, bend: 0.12, jitter: 0.1 })
-      })
+      const a = a0 + (k / n) * TAU + (rnd() - 0.5) * 0.35
+      const len = reach * (0.82 + rnd() * 0.34)
+      const dx = cl(a), dz = sl(a)
+      const cy = y - (len * droop) / 2
+      const lit = 0.62 + 0.38 * t + rnd() * 0.12
+      const c = pick(rnd, tints)
+      // the bough seen from above, the same bough hanging, and dim twigs by the trunk
+      const nn = nrm3([dx * 0.8, 0.75, dz * 0.8])
+      const W = len * (LOW ? 0.95 : 0.8)
+      L.along(dx, dz, len * 0.54, cy, len * 1.12, W, -droop, 0.25, c.clone().multiplyScalar(lit), nn)
+      L.along(dx, dz, len * 0.5, cy - 0.1, len * 0.98, W * 0.75, -droop - 0.12, 1.15, c.clone().multiplyScalar(lit * 0.72), nn)
+      if (!LOW && k % 2 === 0) L.along(dx, dz, len * 0.26, y - 0.12, len * 0.62, W * 0.9, -0.2, -0.9, c.clone().multiplyScalar(0.34), nn)
     }
   }
-  // the leader
-  b.at({ y: h * 0.96 }, () => {
-    for (let k = 0; k < 3; k++) card(b, 0.5, 1.1, { mat: 'needleCard', color: '#f0f8e8', ry: (k / 3) * Math.PI, rz: Math.PI / 2, bend: 0.05 })
-  })
+  for (let k = 0; k < 3; k++) L.add(0, h * 1.0, 0, [cl((k / 3) * Math.PI), 0, sl((k / 3) * Math.PI)], Math.PI / 2, 0.9, 0.42, tints[0], 0, 1, 0, 0.02)
+  L.build(b, 'needleCard')
   return b.build()
 }
 // Broadleaf: a flared trunk that forks into curving limbs; each limb ends in
@@ -223,7 +283,6 @@ export function broadleafModel(seed = 1, o = {}) {
   const h = o.h ?? 5.5 + rnd() * 2.5
   const autumn = !!o.autumn
   const key = autumn ? 'leafCardAutumn' : 'leafCard'
-  const core = autumn ? '#8a5a26' : '#4a6a30'
   const lean = [(rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4]
   const fork = [lean[0], h * 0.45, lean[1]]
   const trunkR = 0.2 + rnd() * 0.06
@@ -250,12 +309,17 @@ export function broadleafModel(seed = 1, o = {}) {
     ends.push(end2)
   }
   ends.push([fork[0], fork[1] + h * 0.55, fork[2]])
-  for (const e of ends) leafClump(b, e[0], e[1] + 0.2, e[2], 0.95 + rnd() * 0.5, rnd, { mat: key, core, n: 9 })
-  // fill the middle of the crown
-  for (let i = 0; i < 3; i++) {
-    const a = rnd() * TAU
-    leafClump(b, fork[0] + Math.cos(a) * 0.7, fork[1] + h * 0.33 + rnd() * 0.6, fork[2] + Math.sin(a) * 0.7, 1.1 + rnd() * 0.3, rnd, { mat: key, core, n: 7 })
+  // one crown: clumps at the limb ends and round the middle, lit together
+  const crown = [fork[0], fork[1] + h * 0.2, fork[2]]
+  const L = new Leaves()
+  const clump = (x, y, z, r, n) => leafClump(b, x, y, z, r, rnd, { into: L, crown, n })
+  for (const e of ends) clump(e[0], e[1] + 0.2, e[2], 1.0 + rnd() * 0.45, 12)
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + rnd() * 0.5
+    const d = 0.75 + rnd() * 0.55
+    clump(fork[0] + Math.cos(a) * d, fork[1] + h * (0.2 + rnd() * 0.3), fork[2] + Math.sin(a) * d, 1.05 + rnd() * 0.35, 10)
   }
+  L.build(b, key)
   return b.build()
 }
 export function deadTreeModel(seed = 1) {
@@ -289,7 +353,7 @@ export function bushModel(seed = 1, o = {}) {
   for (let i = 0; i < n; i++) {
     const a = rnd() * TAU
     const d = rnd() * 0.4 * s
-    leafClump(b, Math.cos(a) * d, (0.4 + rnd() * 0.2) * s, Math.sin(a) * d, (0.45 + rnd() * 0.25) * s, rnd, { colors: tints, core: '#2e4420', n: 6 })
+    leafClump(b, Math.cos(a) * d, (0.4 + rnd() * 0.2) * s, Math.sin(a) * d, (0.45 + rnd() * 0.25) * s, rnd, { colors: tints, n: 9 })
   }
   if (o.berries) for (let i = 0; i < 14; i++) b.sphere(0.035, { mat: 'gloss', color: o.berries, x: (rnd() - 0.5) * 0.9 * s, y: (0.35 + rnd() * 0.45) * s, z: (rnd() - 0.5) * 0.9 * s, ws: 6, hs: 4 })
   return b.build()
@@ -299,24 +363,58 @@ export function boulderModel(seed = 1, o = {}) {
   const b = new Builder()
   const s = o.s ?? 1
   const tone = pick(rnd, ['#9a948a', '#8a8478', '#a39c90', '#7e786e'])
-  let g = new THREE.DodecahedronGeometry(s, 1)
-  g.deleteAttribute('normal')
-  g.deleteAttribute('uv')
-  g = mergeVertices(g, 1e-4)
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const k = 1 + (rnd() - 0.5) * 0.25
-    p.setXYZ(i, p.getX(i) * k * (1 + rnd() * 0.1), Math.max(-s * 0.25, p.getY(i) * k * 0.62), p.getZ(i) * k)
+  const M = new THREE.Color(tone)
+  const moss = new THREE.Color('#5a6e34')
+  const dark = M.clone().multiplyScalar(0.62)
+  const stone = (r, x, y, z, sq) => {
+    let g = new THREE.IcosahedronGeometry(1, LOW ? 2 : r > s * 0.6 ? 6 : 4)
+    g.deleteAttribute('normal')
+    g.deleteAttribute('uv')
+    g = mergeVertices(g, 1e-4)
+    const p = g.attributes.position
+    const sd = rnd() * 50
+    // a few flat faces split off by frost, then weather over the lot
+    const cuts = []
+    for (let i = 0; i < 9; i++) {
+      const u = rnd() * 1.7 - 0.7, a = rnd() * TAU, q = Math.sqrt(Math.max(0, 1 - u * u))
+      cuts.push([q * Math.cos(a), u, q * Math.sin(a), 0.66 + rnd() * 0.24])
+    }
+    const col = new Float32Array(p.count * 3)
+    const rough = new Float32Array(p.count)
+    for (let i = 0; i < p.count; i++) {
+      let px = p.getX(i), py = p.getY(i), pz = p.getZ(i)
+      let k = 1
+      for (const c of cuts) {
+        const d = px * c[0] + py * c[1] + pz * c[2]
+        if (d > c[3]) k = Math.min(k, c[3] / d)
+      }
+      const n1 = fbm3(px * 1.7 + sd, py * 1.7, pz * 1.7) - 0.5
+      const n2 = fbm3(px * 5 + sd, py * 6.5, pz * 5) - 0.5
+      rough[i] = n2
+      k *= 1 + n1 * 0.34 + n2 * 0.13
+      px *= k * r
+      py = Math.max(-0.3 * r, py * k * r * sq)
+      pz *= k * r * (0.86 + 0.2 * Math.sin(sd))
+      p.setXYZ(i, px, py, pz)
+    }
+    g.computeVertexNormals()
+    const N = g.attributes.normal
+    const uv = new Float32Array(p.count * 2)
+    for (let i = 0; i < p.count; i++) {
+      const up = N.getY(i)
+      const w = o.moss === false ? 0 : smoothS(0.55, 0.9, up + rough[i] * 0.9) * 0.8
+      const c = M.clone().lerp(dark, smoothS(0.05, -0.2, rough[i]) * 0.8 + smoothS(0.1 * r, -0.25 * r, p.getY(i)) * 0.4).lerp(moss, w)
+      col.set([c.r, c.g, c.b], i * 3)
+      uv[i * 2] = (p.getX(i) + p.getY(i) * 0.4) * 0.7
+      uv[i * 2 + 1] = (p.getZ(i) + p.getY(i) * 0.7) * 0.7
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    b.add(g, { mat: 'concrete', keepColor: true, ao: 0, x, y, z, ry: rnd() * TAU })
   }
-  g = g.toNonIndexed()
-  g.computeVertexNormals()
-  b.add(g, { mat: 'concrete', color: tone, y: s * 0.2, ry: rnd() * TAU })
-  // moss on top
-  if (o.moss !== false) blob(b, s * 0.55, { mat: 'leaf', color: '#5a6e34', y: s * 0.48, squash: 0.25, noise: 0.5 }, rnd)
-  if (rnd() < 0.6) {
-    const g2 = new THREE.DodecahedronGeometry(s * 0.45, 0)
-    b.add(g2, { mat: 'concrete', color: tone, x: s * 0.9, y: s * 0.12, z: s * 0.3, sy: 0.6, ry: rnd() * 3 })
-  }
+  stone(s, 0, s * 0.2, 0, 0.66)
+  if (rnd() < 0.7) stone(s * 0.42, s * 0.95, s * 0.1, s * 0.3, 0.7)
+  if (rnd() < 0.5) stone(s * 0.24, s * 0.5, s * 0.05, s * 0.95, 0.75)
   return b.build()
 }
 export function stumpModel(seed = 1) {

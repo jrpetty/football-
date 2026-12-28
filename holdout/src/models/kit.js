@@ -176,6 +176,7 @@ export class Builder {
       if (!this.batches.has(key)) this.batches.set(key, { material, geos: [], shadow })
       this.batches.get(key).geos.push(g)
       this.last = g
+      this.afterAdd?.(g, o)
       return this
     }
     // vertex colours with a gentle ground-contact darkening

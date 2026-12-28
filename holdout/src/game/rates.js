@@ -26,7 +26,8 @@
 import { STATIONS, SEC_PER_DAY, RECIPES, RES } from './data.js'
 import { S, capOf } from './state.js'
 import { stationRate, power, powerInfo, activeSingle, activeRecipe, recipeUnlocked, seasonMult, passiveMult, stationFlow, linkPower } from './economy.js'
-import { isDepot, isNode, nodeKind, splits, firstOut, linkPerDay, beltBonus } from './belts.js'
+import { lineBonus } from './output.js'
+import { isDepot, isNode, nodeKind, splits, firstOut, linkPerDay } from './belts.js'
 import { bus } from '../core/util.js'
 
 const EPS = 0.01
@@ -73,7 +74,7 @@ function profile(st, pinfo) {
   if (!R) return null
   const time = Array.isArray(R.time) ? R.time[st.level - 1] : R.time
   const rate = stationRate(st, pinfo)
-  const maxB = time > 0 ? (SEC_PER_DAY * rate * beltBonus(st, R) * seasonMult(st)) / time : 0
+  const maxB = time > 0 ? (SEC_PER_DAY * rate * lineBonus(st, R) * seasonMult(st)) / time : 0
   return { maxB, ins: R.in || {}, outs: R.out || {}, R }
 }
 

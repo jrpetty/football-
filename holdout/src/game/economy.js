@@ -17,7 +17,8 @@ import {
 import { deed, dailyDeeds } from './deeds.js'
 import { isLooted } from './state.js'
 import { bus, pick, rint, rand, chance, clamp, weighted } from '../core/util.js'
-import { tickLinks, beltBonus, belted, pulled, outCap } from './belts.js'
+import { tickLinks, belted, pulled, outCap } from './belts.js'
+import { tally, tickStride, closeDay, lineBonus } from './output.js'
 import { tickStory } from './story.js'
 import { afterVote } from './events.js'
 import { tickRecon } from './recon.js'
@@ -430,13 +431,13 @@ export function stationFlow(st, pinfo = power()) {
   if (d.recipe && rate > 0) {
     const R = activeSingle(st)
     const tm = Array.isArray(R.time) ? R.time[st.level - 1] : R.time
-    const cyc = (rate * beltBonus(st, R) * seasonMult(st) * SEC_PER_DAY) / tm
+    const cyc = (rate * lineBonus(st, R) * seasonMult(st) * SEC_PER_DAY) / tm
     for (const [k, v] of Object.entries(R.out)) add(k, v * cyc)
     for (const [k, v] of Object.entries(R.in)) add(k, -v * cyc)
   }
   if (d.recipes && rate > 0 && st.curMode && d.recipes[st.curMode] && st.active) {
     const m = activeRecipe(st, st.curMode)
-    const cyc = (rate * beltBonus(st, m) * SEC_PER_DAY) / m.time[st.level - 1]
+    const cyc = (rate * lineBonus(st, m) * SEC_PER_DAY) / m.time[st.level - 1]
     for (const [k, v] of Object.entries(m.out)) add(k, v * cyc)
     for (const [k, v] of Object.entries(m.in)) add(k, -v * cyc)
   }
@@ -657,6 +658,7 @@ export function econTick(dt, opts = {}) {
         const v = (arr[st.level - 1] * mult / SEC_PER_DAY) * dt
         if (belted(st, k)) st.buf.out[k] = Math.min(outCap(k), (st.buf.out[k] || 0) + v)
         else gain({ [k]: v })
+        tally(st, { [k]: v })
       }
       st.active = true
     }
@@ -671,6 +673,7 @@ export function econTick(dt, opts = {}) {
     else if (st.type === 'infirmary') tickInfirmary(st, rate, dt)
     else if (st.type === 'research') tickResearch(st, rate, dt)
     else if (d.queue) tickBench(st, rate, dt)
+    if (d.recipe || (d.recipes && st.type !== 'recycler')) tickStride(st, dt)
     if (st.type === 'training') tickTraining(st, dt)
     if (st.type === 'mast') {
       feedSignal(st)
@@ -779,6 +782,7 @@ export function econTick(dt, opts = {}) {
     tickOutposts()
     S.stats.peak = Math.max(S.stats.peak || 0, S.survivors.length)
     reinfest()
+    closeDay()
     bus.emit('newDay', day())
   }
   if (Math.floor(prevHour) !== Math.floor(hour())) {
@@ -856,7 +860,7 @@ function tickProcessor(st, R, rate, dt) {
     return
   }
   st.active = true
-  st.progress += (dt * rate * beltBonus(st, R) * seasonMult(st)) / tm
+  st.progress += (dt * rate * lineBonus(st, R) * seasonMult(st)) / tm
   let guard = 0
   while (st.progress >= 1 && guard++ < 20) {
     if (!hasInputs(st, R.in)) {
@@ -875,6 +879,7 @@ function tickProcessor(st, R, rate, dt) {
     }
     takeInputs(st, R.in)
     giveOutputs(st, R.out)
+    tally(st, R.out)
     if (R.bonus) for (const [k, p] of Object.entries(R.bonus)) if (chance(p)) gain({ [k]: 1 })
     st.progress -= 1
     bus.emit('produced', st, R.out)
@@ -941,7 +946,7 @@ function tickMulti(st, D, rate, dt) {
   }
   const R = activeRecipe(st, id)
   st.active = true
-  st.progress += (dt * rate * beltBonus(st, R)) / R.time[st.level - 1]
+  st.progress += (dt * rate * lineBonus(st, R)) / R.time[st.level - 1]
   if (st.progress >= 1) {
     if (!hasInputs(st, R.in)) {
       const short = Object.keys(R.in).filter((k) => stockFor(st, k) < R.in[k])
@@ -959,6 +964,7 @@ function tickMulti(st, D, rate, dt) {
     }
     takeInputs(st, R.in)
     giveOutputs(st, R.out)
+    tally(st, R.out)
     st.progress -= 1
     bus.emit('produced', st, R.out)
   }
@@ -1184,6 +1190,7 @@ function completeOrder(st, o) {
         } else rest[k] = v
       }
       gain(rest)
+      tally(st, r.out)
       bus.emit('crafted', st, r)
     }
     S.stats.crafted++

@@ -8,6 +8,7 @@ import { Builder } from './kit.js'
 import { lerp, clamp } from '../core/util.js'
 import { BONES, BONE, NB, BIND } from './body.js'
 import { dress } from './dress.js'
+import { POSES } from './viewmodel.js'
 
 export { BONE }
 
@@ -72,6 +73,8 @@ function skinnedMesh(geometry, mats) {
     return b
   })
   BONES.forEach(([, p], i) => p >= 0 && bones[p].add(bones[i]))
+  const eye = geometry.userData.eyes
+  if (eye) bones[BONE.lids].position.set(0, eye[1] - 1.64, eye[2] - 0.005)
   const mesh = new THREE.SkinnedMesh(geometry, mats)
   mesh.add(bones[0])
   mesh.bind(new THREE.Skeleton(bones))
@@ -161,8 +164,11 @@ export function zombieOutfit(theme, r) {
 export function buildCharacterGeometry(spec) {
   const b = new SkinBuilder()
   const r = rngFrom(spec.seed || 1)
-  dress(b, { ...spec, outfit: spec.outfit || OUTFITS.drifter }, r)
-  return b.buildSkinned()
+  const info = dress(b, { ...spec, outfit: spec.outfit || OUTFITS.drifter }, r)
+  const out = b.buildSkinned()
+  // the lids turn about the line through this face's eyes
+  out.geometry.userData.eyes = info.eyes[0]
+  return out
 }
 export function buildCharacterMesh(spec) {
   const { geometry, mats } = buildCharacterGeometry(spec)
@@ -321,6 +327,45 @@ function locomote(ch, t, o = {}, minAmp) {
   ch.hipsY = -0.015 - a * 0.03 + Math.abs(c) * lerp(0.03, 0.075, a)
 }
 
+// ---- hands that go to places. A pose may name, for either hand, a point in
+// the body's space for the middle of the palm, the way the closed fist's hole
+// runs (thumb side), the way the fingers point, and how far they curl. The
+// arms are then solved to reach (Character.reach).
+const IK = { L: { on: false, p: [0, 0, 0], a: [0, 0, 0], d: [0, 0, 0], curl: 1 }, R: { on: false, p: [0, 0, 0], a: [0, 0, 0], d: [0, 0, 0], curl: 1 } }
+function hand(side, p, a, d, curl = 1) {
+  const h = IK[side]
+  h.on = true
+  h.p = p
+  h.a = a
+  h.d = d
+  h.curl = curl
+}
+const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
+const along3 = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k]
+const neg = (d) => [-d[0], -d[1], -d[2]]
+const nrm = (d) => {
+  const l = Math.hypot(d[0], d[1], d[2]) || 1
+  return [d[0] / l, d[1] / l, d[2] / l]
+}
+const READY = [[-0.17, 1.13, 0.3], nrm([0.12, 0.9, 0.3])]
+// feet planted: the left forward by l, the right back by r, knees soft
+function stance(l, r) {
+  legsStraight()
+  set('thighL', -l, 0, 0.05)
+  set('shinL', l * 0.7 + 0.04)
+  set('footL', l * 0.3 - 0.04)
+  set('thighR', r * 0.8, 0, -0.06)
+  set('shinR', r * 0.35 + 0.04)
+  set('footR', -r * 1.1 - 0.04)
+}
+// two hands over a keyboard or small work, the fingers busy
+function keysAt(ch, t, y, z) {
+  const q = Math.floor(t * 1.7 + ch.seed)
+  const mv = (hash1(q, ch.seed) - 0.5) * 0.05
+  hand('R', [-0.1 + mv, y + Math.sin(t * 13) * 0.005, z], [1, 0.1, 0], [0.12, -0.2, 1], 0.35 + Math.max(0, Math.sin(t * 13)) * 0.25)
+  hand('L', [0.1 + mv * 0.6, y + Math.sin(t * 11 + 1) * 0.005, z], [-1, 0.1, 0], [-0.12, -0.2, 1], 0.35 + Math.max(0, Math.sin(t * 11 + 1)) * 0.25)
+}
+
 export const ANIMS = {
   // Standing: breathing, the weight on one leg then the other every few
   // seconds, and the head glancing about in looks that hold, not a sway.
@@ -360,19 +405,25 @@ export const ANIMS = {
   },
   // holding a long gun in the low ready
   rifleReady(ch) {
-    set('upperArmR', -0.45, 0.2, -0.15)
-    set('foreArmR', -1.15, 0, 0)
-    set('upperArmL', -0.85, -0.3, -0.25)
-    set('foreArmL', -1.0, 0, 0)
-    set('chest', get('chest', 0), get('chest', 1) * 0.3 + 0.12, 0)
+    set('chest', get('chest', 0), get('chest', 1) * 0.3 - 0.16, 0)
+    ch.follow()
+    const b = Math.sin(ch.phase * 2) * 0.012 * Math.min(1, ch.moving)
+    const r = ch.anim === 'run' ? 1 : 0
+    hand('R', [-0.17 + r * 0.02, 1.13 + b + r * 0.06, 0.2], nrm([0.12 + r * 0.3, 0.85, 0.45]), nrm([0.42 + r * 0.3, -0.5 + r * 0.55, 0.8]))
+    ch.offHand = 1
   },
   pistolReady(ch) {
-    set('upperArmR', -0.35, 0, -0.1)
-    set('foreArmR', -0.75, 0, 0)
+    if (ch.anim === 'run') return
+    ch.follow()
+    const b = Math.sin(ch.phase * 2) * 0.01 * Math.min(1, ch.moving)
+    hand('R', [-0.06, 1.13 + b, 0.33], [0, 0.75, 0.65], [0.08, -0.65, 0.75])
+    ch.offHand = 1
   },
   meleeReady(ch) {
-    set('upperArmR', -0.35, 0, -0.18)
-    set('foreArmR', -1.1, 0, 0)
+    ch.follow()
+    const b = Math.sin(ch.phase * 2) * 0.014 * Math.min(1, ch.moving)
+    hand('R', [READY[0][0], READY[0][1] + b, READY[0][2]], READY[1], [0.2, -0.3, 1])
+    if (ch.grip?.two) ch.offHand = 1
   },
   // crouched (k: 0..1): knees bent deep, hips dropped, back rounded over
   // them, head up to see; the gait still swings the legs beneath
@@ -392,91 +443,65 @@ export const ANIMS = {
   // swapping a magazine or thumbing in shells: weapon tipped in towards the
   // chest, off hand working at the receiver
   reloadOver(ch, t) {
-    const jig = Math.sin(t * 9) * 0.05
-    if (ch.hold === 'rifle') {
-      set('upperArmR', -0.6, 0.25, -0.18)
-      set('foreArmR', -1.35, 0, 0)
-      set('handR', 0.5, 0, 0.35)
-      set('upperArmL', -0.75 + jig, -0.2, 0.32)
-      set('foreArmL', -1.75 - jig, 0, 0)
-    } else {
-      set('upperArmR', -0.55, 0.15, -0.05)
-      set('foreArmR', -1.35, 0, 0)
-      set('handR', 0.3, 0, 0.3)
-      set('upperArmL', -0.7 + jig, -0.25, 0.28)
-      set('foreArmL', -1.7 - jig, 0, 0)
-    }
+    const long = ch.hold === 'rifle'
+    ch.follow()
+    const k = (t * 1.25) % 1
+    // down to the belt for a round, up to the breech, home
+    const get1 = smoothstep(0, 0.3, k) * (1 - smoothstep(0.42, 0.72, k))
+    const p = long ? [-0.14, 1.2, 0.22] : [-0.08, 1.22, 0.32]
+    const up = nrm([0.45, 0.85, 0.1])
+    const d = nrm([0.35, 0.25, 0.85])
+    hand('R', p, up, d)
+    const breech = along3(p, d, long ? 0.12 : 0.02)
+    hand('L', mix3([breech[0], breech[1] - 0.07, breech[2]], [0.17, 1.0, 0.13], get1), [-0.5, 0.2, 0.8], [-0.7, 0.5 - get1, 0.4], 0.75)
+    ch.offHand = 0
     set('chest', get('chest', 0) + 0.06, get('chest', 1) * 0.5, 0)
-    set('neck', 0.2)
-    set('head', 0.35, 0.05, 0)
+    set('neck', 0.15)
+    set('head', 0.28, 0.05, 0)
   },
   aim(ch, t, o) {
-    legsStraight()
-    set('thighL', -0.12)
-    set('thighR', 0.12)
-    set('spine', 0.04)
+    stance(0.14, 0.12)
+    const br = Math.sin(t * 1.4 + ch.seed) * 0.004
+    ch.follow()
+    const rc = ch.recoil
     if (ch.hold === 'rifle') {
-      set('chest', 0.0, 0.32, 0)
-      set('upperArmR', -1.25, 0.25, -0.25)
-      set('foreArmR', -0.95, 0, 0)
-      set('upperArmL', -1.45, -0.55, -0.1)
-      set('foreArmL', -0.35, 0, 0)
-      // the wrist turned so the barrel lies level from the shoulder
-      set('handR', 0.6, 0, 0)
-      set('head', 0.08, -0.3, 0)
+      set('spine', 0.06)
+      set('chest', 0.04, -0.42, 0)
+      set('neck', 0.06, 0.2, -0.1)
+      set('head', 0.06, 0.2, -0.12)
+      hand('R', [-0.115, 1.375 + br + rc * 0.012, 0.27 - rc * 0.05], [0, 1, 0.02], [0, 0.02 + rc * 0.09, 1])
+      ch.offHand = 1
     } else {
-      set('chest', 0, 0.08, 0)
-      set('upperArmR', -1.52, 0.1, -0.05)
-      set('foreArmR', -0.05)
-      set('upperArmL', -1.4, -0.45, 0.05)
-      set('foreArmL', -0.3)
-      set('head', 0.05, -0.08, 0)
+      set('spine', 0.05)
+      set('chest', 0.03, -0.08, 0)
+      set('head', 0.03, 0.06, 0)
+      hand('R', [-0.035, 1.43 + br + rc * 0.03, 0.52 - rc * 0.05], [0, 1, 0.02 + rc * 0.2], [0, 0.02 + rc * 0.25, 1])
+      ch.offHand = 1
     }
     ch.hipsY = -0.02
   },
+  // A two-handed blow (one-handed for a short weapon): wound up over the
+  // shoulder, through the target, and on past it, hips and shoulders leading.
   swing(ch, t, o) {
     const s = o.swing ?? 0
-    legsStraight()
-    set('thighL', -0.3)
-    set('thighR', 0.25)
-    set('shinR', 0.2)
-    let ua
-    let fa
-    let sp
-    let cx
-    if (s < 0.38) {
-      const k = s / 0.38
-      ua = lerp(-0.5, -2.7, k)
-      fa = lerp(-1.0, -1.25, k)
-      sp = lerp(0.1, 0.55, k)
-      cx = lerp(0.05, -0.12, k)
-    } else if (s < 0.58) {
-      const k = (s - 0.38) / 0.2
-      ua = lerp(-2.7, -0.35, k)
-      fa = lerp(-1.25, -0.15, k)
-      sp = lerp(0.55, -0.55, k)
-      cx = lerp(-0.12, 0.38, k)
-    } else {
-      const k = (s - 0.58) / 0.42
-      ua = lerp(-0.35, -0.5, k)
-      fa = lerp(-0.15, -1.0, k)
-      sp = lerp(-0.55, 0.1, k)
-      cx = lerp(0.38, 0.05, k)
-    }
-    set('upperArmR', ua, 0.2, -0.3)
-    set('foreArmR', fa)
-    set('upperArmL', ua * 0.85, -0.2, 0.2)
-    set('foreArmL', fa)
-    // the hips lead the blow and the weight goes onto the front foot
-    const strike = s < 0.38 ? 0 : s < 0.58 ? (s - 0.38) / 0.2 : 1 - (s - 0.58) / 0.42
-    set('hips', 0, sp * 0.35, 0)
-    set('thighL', -0.3 - strike * 0.22)
-    set('shinL', 0.12 + strike * 0.18)
-    set('thighR', 0.25 + strike * 0.12)
-    set('spine', 0.08 + strike * 0.12, sp * 0.4, 0)
-    set('chest', cx, sp * 0.6, 0)
-    set('head', 0.08 + strike * 0.1, -sp * 0.35, 0)
-    ch.hipsY = -0.05 - strike * 0.05
+    const wind = s < 0.36 ? smoothstep(0, 0.34, s) : 1 - smoothstep(0.36, 0.5, s)
+    const thru = smoothstep(0.38, 0.6, s) * (1 - smoothstep(0.74, 1, s))
+    stance(0.32 + thru * 0.2, 0.26)
+    set('hips', 0, -wind * 0.25 + thru * 0.3, 0)
+    set('spine', 0.08 + thru * 0.2 - wind * 0.06, -wind * 0.3 + thru * 0.25, 0)
+    set('chest', 0.05 + thru * 0.16 - wind * 0.1, -wind * 0.42 + thru * 0.4, 0)
+    set('neck', 0, wind * 0.3 - thru * 0.25, 0)
+    set('head', 0.05, wind * 0.4 - thru * 0.3, 0)
+    const pk = [[0, READY], [0.34, [[-0.27, 1.56, 0.0], [0.05, 0.55, -0.8]]], [0.42, [[-0.24, 1.55, 0.3], [0.05, 0.85, 0.35]]], [0.5, [[-0.06, 1.28, 0.55], [0.12, 0.05, 1]]], [0.62, [[0.16, 0.98, 0.42], [0.55, -0.6, 0.55]]], [0.76, [[0.14, 0.98, 0.38], [0.5, -0.35, 0.7]]], [1, READY]]
+    let i = 1
+    while (i < pk.length - 1 && pk[i][0] < s) i++
+    const k = smoothstep(pk[i - 1][0], pk[i][0], s)
+    const p = mix3(pk[i - 1][1][0], pk[i][1][0], k)
+    const d = nrm(mix3(pk[i - 1][1][1], pk[i][1][1], k))
+    ch.follow()
+    hand('R', p, d, [0.2, -0.2, 1])
+    if (ch.grip?.two) ch.offHand = 1
+    ch.hipsY = -0.05 - thru * 0.06
   },
   throw(ch, t, o) {
     const s = o.swing ?? 0
@@ -506,16 +531,20 @@ export const ANIMS = {
     set('head', 0.35, Math.sin(t * 1.3) * 0.2, 0)
     ch.hipsY = -0.36
   },
+  // A real blow: a slow lift, a hang at the top, a fast fall, a bounce. The
+  // other hand holds the work steady.
   hammer(ch, t) {
-    legsStraight()
-    const a = Math.pow(Math.max(0, Math.sin(t * 6.5)), 0.6)
-    set('spine', 0.18)
-    set('chest', 0.1, 0.1, 0)
-    set('upperArmR', -0.6 - a * 1.4, 0, -0.2)
-    set('foreArmR', -1.3 + a * 0.6)
-    set('upperArmL', -0.8, 0.2, 0.1)
-    set('foreArmL', -0.9)
-    set('head', 0.4)
+    const k = (t * 1.15 + ch.seed) % 1
+    const up = k < 0.55 ? smoothstep(0, 0.5, k) : k < 0.68 ? 1 - ((k - 0.55) / 0.13) ** 2 : 0.16 * Math.sin(((k - 0.68) / 0.16) * Math.PI) * (k < 0.84 ? 1 : 0)
+    ch.beat(k, 0.68)
+    stance(0.12, 0.1)
+    set('spine', 0.2 - up * 0.08, -up * 0.12)
+    set('chest', 0.12 - up * 0.06, -up * 0.14)
+    set('neck', 0.12)
+    set('head', 0.3 + up * 0.05, up * 0.15)
+    hand('R', mix3([-0.05, 1.03, 0.42], [-0.24, 1.36, 0.2], up), mix3([0.1, -0.12, 1], [0.05, 0.95, 0.25], up), [0.1, -0.4, 0.7])
+    hand('L', [0.15, 1.0, 0.4], [-1, 0, 0.25], [-0.35, -0.15, 1], 0.35)
+    ch.hipsY = -0.03 - (1 - up) * 0.015
   },
   // shoulder to a wardrobe: legs braced, arms out, heaving in time
   push(ch, t) {
@@ -527,80 +556,88 @@ export const ANIMS = {
     set('footL', 0.1)
     set('spine', 0.45 + a * 0.05)
     set('chest', 0.12)
-    set('upperArmL', -1.35 + a * 0.08, 0, 0.12)
-    set('upperArmR', -1.35 + a * 0.08, 0, -0.12)
-    set('foreArmL', -0.35)
-    set('foreArmR', -0.35)
     set('head', -0.15)
+    hand('R', [-0.2, 1.2, 0.58 + a * 0.02], [1, 0, 0], [0, 1, 0.25], 0)
+    hand('L', [0.2, 1.2, 0.58 + a * 0.02], [-1, 0, 0], [0, 1, 0.25], 0)
     ch.hipsY = -0.08
   },
+  // The whole arm and shoulder drive the saw: a long pull, a longer push.
   saw(ch, t) {
-    legsStraight()
-    set('thighL', -0.2)
-    const a = Math.sin(t * 5)
-    set('spine', 0.3)
-    set('chest', 0.12, 0.25, 0)
-    set('upperArmR', -0.7 + a * 0.35, 0, -0.1)
-    set('foreArmR', -0.9 - a * 0.4)
-    set('upperArmL', -0.9, -0.3, 0.2)
-    set('foreArmL', -0.6)
-    set('head', 0.45)
-  },
-  hoe(ch, t) {
-    legsStraight()
-    set('thighL', -0.25)
-    set('thighR', 0.15)
-    const a = Math.sin(t * 2.8)
-    set('spine', 0.45 + a * 0.12)
-    set('chest', 0.15)
-    set('upperArmR', -1.2 - a * 0.7, 0, -0.1)
-    set('upperArmL', -1.0 - a * 0.7, 0, 0.1)
-    set('foreArmR', -0.4)
-    set('foreArmL', -0.5)
-    set('head', 0.4)
+    const a = Math.sin(t * 5.4 + Math.sin(t * 5.4) * 0.35)
+    ch.beat((t * 5.4) / TAU % 1, 0.25)
+    stance(0.2, 0.05)
+    set('spine', 0.3 + a * 0.05, -0.1 - a * 0.05)
+    set('chest', 0.14, -0.12 + a * 0.12)
+    set('neck', 0.1)
+    set('head', 0.32, 0.12)
+    hand('R', [-0.12, 1.06 - a * 0.03, 0.24 + a * 0.13], [0.04, -0.24, 1], [0.1, -0.9, 0.5])
+    hand('L', [0.14, 1.0, 0.42], [-1, 0, 0.2], [-0.3, -0.2, 1], 0.3)
     ch.hipsY = -0.05
   },
+  // Reach out, bite, drag back.
+  hoe(ch, t) {
+    const k = (t * 0.55 + ch.seed) % 1
+    const out = smoothstep(0, 0.35, k) * (1 - smoothstep(0.5, 0.95, k))
+    const lift = Math.sin(Math.min(1, k / 0.42) * Math.PI) * (k < 0.42 ? 1 : 0)
+    ch.beat(k, 0.44)
+    stance(0.32, 0.18)
+    set('spine', 0.32 + out * 0.16)
+    set('chest', 0.14 + out * 0.06, -0.08)
+    set('neck', 0.05)
+    set('head', 0.25)
+    const p = [-0.12, 1.12 + lift * 0.1, 0.12 + out * 0.2]
+    const d = nrm([0.12, -0.78 + lift * 0.42, 0.62 + out * 0.2])
+    hand('R', p, neg(d), [0.3, -0.5, 0.8])
+    hand('L', along3(p, d, 0.42), neg(d), [-0.7, -0.4, 0.6])
+    ch.hipsY = -0.06 - out * 0.03
+  },
+  // Leaning on the pump's bar and hauling it back up.
   pump(ch, t) {
-    legsStraight()
     const a = Math.sin(t * 4)
-    set('spine', 0.25 + a * 0.08)
-    set('upperArmR', -1.0 - a * 0.4, 0, -0.1)
-    set('upperArmL', -1.0 - a * 0.4, 0, 0.1)
-    set('foreArmR', -0.6)
-    set('foreArmL', -0.6)
-    set('head', 0.3)
+    ch.beat((t * 4) / TAU % 1, 0.25)
+    stance(0.2, 0.12)
+    set('spine', 0.24 + a * 0.1)
+    set('chest', 0.12 + a * 0.05)
+    set('head', 0.15)
+    const y = 1.06 - a * 0.13
+    hand('R', [-0.13, y, 0.42], [1, 0, 0], [0.1, -0.35, 1])
+    hand('L', [0.13, y, 0.42], [-1, 0, 0], [-0.1, -0.35, 1])
+    ch.hipsY = -0.05 - Math.max(0, a) * 0.04
   },
   stir(ch, t) {
-    legsStraight()
-    const a = t * 4
-    set('spine', 0.15)
-    set('upperArmR', -0.9 + Math.sin(a) * 0.15, Math.cos(a) * 0.2, -0.15)
-    set('foreArmR', -0.9)
-    set('upperArmL', -0.5, 0, 0.15)
-    set('foreArmL', -1.2)
-    set('head', 0.4)
+    const a = t * 3.6 + ch.seed
+    stance(0.08, 0.05)
+    set('spine', 0.14, 0, Math.sin(a) * 0.02)
+    set('chest', 0.1, Math.cos(a) * 0.05)
+    set('neck', 0.1)
+    set('head', 0.3, Math.sin(t * 0.4) * 0.12)
+    hand('R', [-0.08 + Math.cos(a) * 0.075, 1.27, 0.38 + Math.sin(a) * 0.065], nrm([-Math.cos(a) * 0.22, 1, -0.12 - Math.sin(a) * 0.2]), [0.35, -0.25, 0.9])
+    hand('L', [0.21, 1.02, 0.3], [-1, 0, 0.3], [-0.2, -0.3, 1], 0.3)
   },
   type(ch, t) {
-    legsStraight()
+    stance(0.04, 0.04)
     set('spine', 0.12)
-    set('upperArmR', -0.55, 0, -0.08)
-    set('upperArmL', -0.55, 0, 0.08)
-    set('foreArmR', -1.05 + Math.sin(t * 13) * 0.05)
-    set('foreArmL', -1.05 + Math.sin(t * 11 + 1) * 0.05)
-    set('head', 0.3 + Math.sin(t * 0.5) * 0.05, Math.sin(t * 0.3) * 0.2, 0)
+    set('chest', 0.08)
+    set('head', 0.24 + Math.sin(t * 0.5) * 0.06, Math.sin(t * 0.3) * 0.2, 0)
+    keysAt(ch, t, 1.05, 0.4)
   },
+  // Dig (a foot's worth of weight), lever, lift, throw to the side.
   shovel(ch, t) {
-    legsStraight()
-    set('thighL', -0.35)
-    set('shinL', 0.3)
-    const a = Math.sin(t * 3)
-    set('spine', 0.5 + a * 0.25)
-    set('chest', 0.1, a * 0.3, 0)
-    set('upperArmR', -0.9 - a * 0.5, 0, -0.1)
-    set('upperArmL', -1.2 - a * 0.5, 0, 0.2)
-    set('foreArmR', -0.5)
-    set('foreArmL', -0.4)
-    ch.hipsY = -0.06
+    const k = (t * 0.42 + ch.seed) % 1
+    const dig = smoothstep(0, 0.2, k) * (1 - smoothstep(0.32, 0.45, k))
+    const lift = smoothstep(0.36, 0.56, k) * (1 - smoothstep(0.74, 0.95, k))
+    const toss = smoothstep(0.54, 0.68, k) * (1 - smoothstep(0.76, 0.96, k))
+    ch.beat(k, 0.17)
+    stance(0.38 + dig * 0.12, 0.2)
+    set('hips', 0, toss * 0.3)
+    set('spine', 0.42 + dig * 0.18 - lift * 0.2, toss * 0.3)
+    set('chest', 0.14, toss * 0.35)
+    set('head', 0.2, toss * 0.1)
+    const p = [-0.14 + toss * 0.1, 1.08 - dig * 0.13 + lift * 0.02, 0.14 + dig * 0.05]
+    const d = nrm([0.14 + toss * 0.7, -0.86 + lift * 0.72, 0.52 + lift * 0.35 - toss * 0.2])
+    hand('R', p, neg(d), [0.3, -0.7, 0.6])
+    hand('L', along3(p, d, 0.46), neg(d), [-0.6, -0.5, 0.6])
+    ch.hipsY = -0.07 - dig * 0.06
   },
   lookout(ch, t) {
     legsStraight()
@@ -613,10 +650,11 @@ export const ANIMS = {
   },
   carry(ch, t, o) {
     ANIMS.walk(ch, t, o)
-    set('upperArmR', -0.8, 0, -0.1)
-    set('upperArmL', -0.8, 0, 0.1)
-    set('foreArmR', -1.1)
-    set('foreArmL', -1.1)
+    set('chest', -0.04, get('chest', 1) * 0.3)
+    set('spine', -0.04)
+    const y = 1.0 + ch.hipsY
+    hand('R', [-0.19, y, 0.32], [0.25, 0, 1], [0.35, -0.7, 0.35], 0.35)
+    hand('L', [0.19, y, 0.32], [-0.25, 0, 1], [-0.35, -0.7, 0.35], 0.35)
   },
   sit(ch, t) {
     set('thighL', -1.5, 0, 0.12)
@@ -657,27 +695,23 @@ export const ANIMS = {
     ANIMS.sit(ch, t)
     set('spine', 0.28)
     set('chest', 0.12)
-    set('upperArmR', -0.62, 0, -0.08)
-    set('upperArmL', -0.62, 0, 0.08)
-    set('foreArmR', -1.0 + Math.sin(t * 12) * 0.06)
-    set('foreArmL', -1.0 + Math.sin(t * 10 + 1) * 0.06)
-    set('head', 0.42 + Math.sin(t * 0.6) * 0.04, Math.sin(t * 0.4) * 0.12, 0)
+    keysAt(ch, t, 0.8, 0.44)
+    set('head', 0.34 + Math.sin(t * 0.6) * 0.04, Math.sin(t * 0.4) * 0.12, 0)
   },
+  // The axe goes up over the shoulder, hangs, and comes down with the back.
   chop(ch, t) {
-    legsStraight()
-    set('thighL', -0.3)
-    set('thighR', 0.22)
-    const k = (t * 1.1) % 1
-    const s = k < 0.55 ? k / 0.55 : 1 - (k - 0.55) / 0.45
-    const e = s * s * (3 - 2 * s)
-    set('upperArmR', -0.4 - e * 2.3, 0.1, -0.25)
-    set('upperArmL', -0.5 - e * 2.1, -0.1, 0.25)
-    set('foreArmR', -0.4 - e * 0.6)
-    set('foreArmL', -0.4 - e * 0.6)
-    set('spine', 0.25 - e * 0.3)
-    set('chest', 0.15 - e * 0.25)
-    set('head', 0.35)
-    ch.hipsY = -0.04
+    const k = (t * 0.72 + ch.seed) % 1
+    const up = k < 0.6 ? smoothstep(0.05, 0.52, k) : Math.max(0, 1 - ((k - 0.6) / 0.12) ** 2)
+    ch.beat(k, 0.72)
+    stance(0.3 - up * 0.08, 0.2)
+    set('spine', 0.4 - up * 0.42, -up * 0.12)
+    set('chest', 0.2 - up * 0.3, -up * 0.16)
+    set('head', 0.14 + up * 0.12, up * 0.15)
+    const p = mix3([-0.03, 1.0, 0.44], [-0.16, 1.62, 0.12], up)
+    const d = nrm(mix3([0.03, -0.22, 1], [0.05, 0.55, -0.75], up))
+    hand('R', p, d, [0.1, 0.2 - (1 - up) * 0.4, 1])
+    hand('L', along3(p, d, -0.17), d, [-0.2, 0.2 - (1 - up) * 0.4, 1])
+    ch.hipsY = -0.04 - (1 - up) * 0.06
   },
   chat(ch, t) {
     ANIMS.idle(ch, t)
@@ -768,8 +802,8 @@ export const ANIMS = {
     set('spine', 0.25 + Z.hunch * 0.15)
     set('chest', 0.18, sw * 0.05, -sw * 0.06)
     set('shoulderL', 0, 0, Z.droop * 0.1)
-    set('neck', 0.35)
-    set('head', 0.1 + Math.sin(t * 2.7 + ch.seed) * 0.05 + tw * 0.25, Math.sin(t * 0.6) * 0.3, Z.tilt * 0.4 + Math.sin(t * 1.3) * 0.1)
+    set('neck', -0.12, 0, Z.tilt * 0.35)
+    set('head', -0.2 + Math.sin(t * 2.7 + ch.seed) * 0.05 + tw * 0.25, Math.sin(t * 0.6) * 0.3, Z.tilt * 0.6 + Math.sin(t * 1.3) * 0.08)
     set('upperArmL', -0.7 + Z.armL * 0.5 + Math.sin(t * 1.2) * 0.1, 0, 0.2)
     set('upperArmR', -0.4 + Z.armR * 0.5 + Math.sin(t * 1.0 + 1) * 0.1 - tw * 0.3, 0, -0.15)
     set('foreArmL', -0.3)
@@ -789,8 +823,8 @@ export const ANIMS = {
     set('chest', 0.18, -s * 0.08, -lurch * 0.6)
     set('shoulderL', 0, 0, Z.droop * 0.1 + Math.abs(c) * 0.04)
     set('shoulderR', 0, 0, -Math.abs(c) * 0.04)
-    set('neck', 0.3)
-    set('head', 0.1 + Math.abs(s) * 0.06, s * 0.15, Z.tilt * 0.4 + lurch * 1.5)
+    set('neck', -0.15, 0, Z.tilt * 0.3)
+    set('head', -0.2 + Math.abs(s) * 0.08, s * 0.15, Z.tilt * 0.5 + lurch * 1.5)
     const bob = Math.abs(c) * 0.12
     set('upperArmL', -1.25 + Z.armL * 0.45 + s * 0.15 + bob, 0, 0.12)
     set('upperArmR', -1.15 + Z.armR * 0.45 - s * 0.15 + bob, 0, -0.12)
@@ -808,8 +842,8 @@ export const ANIMS = {
     set('hips', 0, s * 0.15, s * 0.06)
     set('spine', 0.45 + Z.hunch * 0.1)
     set('chest', 0.25, -s * 0.22, fl * 0.06)
-    set('neck', 0.1)
-    set('head', -0.2 + Math.abs(c) * 0.08, fl * 0.1, Z.tilt * 0.3)
+    set('neck', -0.2)
+    set('head', -0.3 + Math.abs(c) * 0.08, fl * 0.1, Z.tilt * 0.3)
     set('upperArmL', -0.9 + s * 0.9 + fl * 0.3, 0, 0.3 + Math.max(0, fl) * 0.3)
     set('upperArmR', -0.9 - s * 0.9 - fl * 0.25, 0, -0.3 - Math.max(0, -fl) * 0.3)
     set('foreArmL', -0.3 - Math.max(0, fl) * 0.4)
@@ -827,8 +861,9 @@ export const ANIMS = {
     set('thighR', 0.3 + reach * 0.1)
     set('spine', 0.3 + reach * 0.3)
     set('chest', 0.15 + reach * 0.2, Math.sin(s * 6) * 0.08, 0)
-    set('neck', 0.1 + bite * 0.35)
-    set('head', 0.1 - reach * 0.2 + bite * 0.15, 0, 0.1)
+    set('neck', -0.2 + bite * 0.35)
+    set('head', -0.15 - reach * 0.25 + bite * 0.3, 0, 0.1)
+    ch.jaw = 0.15 + reach * 0.5 - bite * 0.55
     set('upperArmL', -1.5 - reach * 0.6, 0, 0.35 - reach * 0.35)
     set('upperArmR', -1.5 - reach * 0.6, 0, -0.35 + reach * 0.35)
     set('foreArmL', -0.5 + reach * 0.35 - bite * 0.4)
@@ -863,12 +898,40 @@ for (const [name, k, z] of [
   ['hips', 260, 1], ['spine', 200, 1], ['chest', 170, 0.9], ['neck', 130, 0.85], ['head', 110, 0.8],
   ['shoulderL', 150, 0.9], ['shoulderR', 150, 0.9], ['upperArmL', 120, 0.78], ['upperArmR', 120, 0.78],
   ['foreArmL', 105, 0.75], ['foreArmR', 105, 0.75], ['handL', 120, 0.8], ['handR', 120, 0.8],
+  ['fingersL', 260, 0.9], ['fingersR', 260, 0.9], ['tipsL', 260, 0.9], ['tipsR', 260, 0.9], ['thumbL', 260, 0.9], ['thumbR', 260, 0.9], ['jaw', 240, 0.8], ['lids', 2600, 1],
   ['thighL', 420, 1], ['thighR', 420, 1], ['shinL', 420, 1], ['shinR', 420, 1], ['footL', 380, 1], ['footR', 380, 1],
 ]) {
   STIFF[BONE[name]] = k
   DAMP[BONE[name]] = 2 * z * Math.sqrt(k)
 }
 const BI = (n) => BONE[n] * 3
+// The middle of a closed fist in the hand's space.
+const PALM = { R: new THREE.Vector3(0.03, -0.088, 0.002), L: new THREE.Vector3(-0.03, -0.088, 0.002) }
+// How a weapon or tool is held: the point in the right fist, where the left
+// goes (two), and whether it hangs from the fist (flip) or stands up from it.
+// Edges face -z on the model, so blades are turned to lead the swing.
+const TOOLS = { hammer: { p: [0, 0, 0] }, saw: { p: [0, 0, 0] }, hoe: { p: [0, 0, 0], flip: true }, shovel: { p: [0, 0, 0], flip: true }, axe: { p: [0, 0.1, 0] }, ladle: { p: [0, 0, 0], flip: true }, wrench: { p: [0, 0, 0] } }
+const TURN = { axe: Math.PI, machete: Math.PI, katana: Math.PI }
+function gripOf(obj) {
+  const { id, tool } = obj.userData || {}
+  if (tool) return TOOLS[tool] || TOOLS.hammer
+  const P = POSES[id]
+  if (!P?.grip) return { p: [0, 0, 0] }
+  const S = P.support
+  if (P.kind === 'gun') return { p: P.grip.p, two: S && { p: S.p, kind: S.fore ? 'fore' : S.cup ? 'cup' : 'under' } }
+  // clubs swung with the left hand under the right
+  const up = S ? Math.max(P.grip.p[1], S.p[1] + 0.1) : P.grip.p[1]
+  return { p: [0, up, 0], two: S && { p: id === 'spear' ? S.p : [0, up - 0.1, 0], kind: 'club' }, turn: TURN[id] || 0 }
+}
+// scratch for the arm solver
+const V3 = () => new THREE.Vector3()
+const M4 = () => new THREE.Matrix4()
+const Tm = { chest: M4(), sh: M4(), a: M4(), b: M4(), hr: M4() }
+const Tv = { S: V3(), T: V3(), W: V3(), E: V3(), a: V3(), d: V3(), x: V3(), y: V3(), z: V3(), u: V3(), f: V3(), n: V3(), k: V3() }
+const Tq = { p: new THREE.Quaternion(), u: new THREE.Quaternion(), f: new THREE.Quaternion(), h: new THREE.Quaternion(), l: new THREE.Quaternion() }
+const LID = 0.62
+const LA = 0.28
+const LB = 0.255
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 
 export class Character {
@@ -906,6 +969,12 @@ export class Character {
     this.fall = null
     this.fallDir = 1
     this.primed = false
+    this.grip = null
+    this.ikW = { L: 0, R: 0 }
+    this.lastIK = { L: null, R: null }
+    this.chestOff = new THREE.Vector3()
+    this.blinkT = Math.random() * 4
+    this.moving = 0
     // the dead's own way of moving
     const r = rngFrom(Math.floor(this.seed * 1000) + 7)
     this.zt = { armL: r() - 0.5, armR: r() - 0.5, tilt: r() - 0.5, drag: r() < 0.55 ? 0.3 + r() * 0.7 : 0, hunch: r(), droop: r() - 0.3 }
@@ -915,9 +984,169 @@ export class Character {
     this.weapon = obj || null
     this.hold = obj ? hold : 'none'
     if (obj) {
-      obj.rotation.set(Math.PI / 2, 0, 0)
-      obj.position.set(0, -0.06, 0.012)
+      // the grip goes to the middle of the palm, the handle through the fist
+      const g = gripOf(obj)
+      this.grip = g
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(g.flip ? -Math.PI / 2 : Math.PI / 2, 0, 0))
+      if (g.turn) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), g.turn))
+      if (g.lean) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), g.lean))
+      obj.quaternion.copy(q)
+      obj.position.set(...g.p).applyQuaternion(q).multiplyScalar(-1).add(PALM.R)
       this.bones[BONE.handR].add(obj)
+    } else this.grip = null
+  }
+  // Pose helpers. follow: hand targets given for a standing chest move with
+  // the real one. beat: counts a job's strokes, so the scene can answer each
+  // with a sound and a puff exactly when the tool lands.
+  follow() {
+    this.followW = true
+  }
+  beat(k, at) {
+    const past = k >= at
+    if (past && this.beatOn === false) this.beats = (this.beats || 0) + 1
+    this.beatOn = past
+  }
+  // Solve one arm (two bones and a hand) to a target; w blends from the pose.
+  reach(side, h, w) {
+    const B = this.bones
+    const s = side === 'L' ? 1 : -1
+    const sh = B[BONE['shoulder' + side]]
+    const up = B[BONE['upperArm' + side]]
+    const lo = B[BONE['foreArm' + side]]
+    const hd = B[BONE['hand' + side]]
+    sh.updateMatrix()
+    Tm.sh.multiplyMatrices(Tm.chest, sh.matrix)
+    Tv.S.copy(up.position).applyMatrix4(Tm.sh)
+    Tv.T.fromArray(h.p)
+    if (this.followW) Tv.T.add(this.chestOff)
+    // the hand's axes: z through the fist, -y along the fingers
+    Tv.z.fromArray(h.a).normalize()
+    Tv.y.fromArray(h.d).addScaledVector(Tv.z, -Tv.z.dot(Tv.y.fromArray(h.d))).normalize().negate()
+    Tv.x.crossVectors(Tv.y, Tv.z)
+    Tm.hr.makeBasis(Tv.x, Tv.y, Tv.z)
+    Tq.h.setFromRotationMatrix(Tm.hr)
+    Tv.W.copy(PALM[side]).applyQuaternion(Tq.h).negate().add(Tv.T)
+    // the elbow: down, out and back from the line of the arm
+    Tv.n.subVectors(Tv.W, Tv.S)
+    let D = Tv.n.length()
+    const max = LA + LB - 0.006
+    if (D > max) {
+      Tv.W.copy(Tv.S).addScaledVector(Tv.n, max / D)
+      D = max
+    }
+    D = Math.max(D, 0.09)
+    Tv.n.normalize()
+    const ca = clamp((LA * LA + D * D - LB * LB) / (2 * LA * D), -1, 1)
+    Tv.k.set(s * 0.55, -1, -0.35)
+    Tv.k.addScaledVector(Tv.n, -Tv.k.dot(Tv.n)).normalize()
+    Tv.E.copy(Tv.S).addScaledVector(Tv.n, LA * ca).addScaledVector(Tv.k, LA * Math.sqrt(1 - ca * ca))
+    // the elbow's hinge is each arm bone's x
+    Tv.u.subVectors(Tv.E, Tv.S).normalize()
+    Tv.f.subVectors(Tv.W, Tv.E).normalize()
+    Tv.a.crossVectors(Tv.f, Tv.u)
+    if (Tv.a.lengthSq() < 1e-6) Tv.a.set(1, 0, 0)
+    Tv.a.normalize()
+    const basis = (q, dir, hinge) => {
+      Tv.y.copy(dir).negate()
+      Tv.x.copy(hinge).addScaledVector(Tv.y, -hinge.dot(Tv.y)).normalize()
+      Tv.d.crossVectors(Tv.x, Tv.y)
+      q.setFromRotationMatrix(Tm.hr.makeBasis(Tv.x, Tv.y, Tv.d))
+    }
+    basis(Tq.u, Tv.u, Tv.a)
+    // the forearm takes part of the wrist's twist
+    Tv.k.set(1, 0, 0).applyQuaternion(Tq.h)
+    Tv.k.addScaledVector(Tv.f, -Tv.k.dot(Tv.f)).normalize()
+    Tv.k.lerp(Tv.a, Tv.k.dot(Tv.a) > -0.2 ? 0.5 : 0.75).normalize()
+    basis(Tq.f, Tv.f, Tv.k)
+    // into each bone's own frame, blended from the pose
+    Tq.p.setFromRotationMatrix(Tm.sh)
+    up.quaternion.slerp(Tq.l.copy(Tq.p).invert().multiply(Tq.u), w)
+    lo.quaternion.slerp(Tq.l.copy(Tq.u).invert().multiply(Tq.f), w)
+    hd.quaternion.slerp(Tq.l.copy(Tq.f).invert().multiply(Tq.h), w)
+    if (side === 'R') {
+      // where the hand really ended up, for the other one to find the handle
+      up.updateMatrix()
+      lo.updateMatrix()
+      hd.updateMatrix()
+      Tm.a.multiplyMatrices(Tm.sh, up.matrix).multiply(lo.matrix).multiply(hd.matrix)
+    }
+  }
+  // Both arms to their targets; the left finds the weapon's second grip.
+  solveArms(dt) {
+    const k = 1 - Math.exp(-dt * 14)
+    const W = this.ikW
+    W.R += ((IK.R.on ? 1 : 0) - W.R) * k
+    const offOn = this.offHand && this.grip?.two && this.weapon?.visible !== false
+    W.L += ((IK.L.on || offOn ? 1 : 0) - W.L) * k
+    if (this.snapped) {
+      W.R = IK.R.on ? 1 : 0
+      W.L = IK.L.on || offOn ? 1 : 0
+    }
+    if (W.R < 0.01 && W.L < 0.01) return
+    const B = this.bones
+    Tm.chest.identity()
+    for (const n of ['hips', 'spine', 'chest']) {
+      const b = B[BONE[n]]
+      b.updateMatrix()
+      Tm.chest.multiply(b.matrix)
+    }
+    this.chestOff.setFromMatrixPosition(Tm.chest)
+    this.chestOff.y -= 1.28
+    if (IK.R.on) this.lastIK.R = { ...IK.R }
+    if (IK.L.on) this.lastIK.L = { ...IK.L }
+    const R = this.lastIK.R
+    if (W.R > 0.01 && R) this.reach('R', R, W.R)
+    if (W.L < 0.01) return
+    if (offOn && !IK.L.on) {
+      if (!(W.R > 0.01 && R)) return
+      // the second grip in the body's space
+      const w = this.weapon
+      const g = this.grip.two
+      w.updateMatrix()
+      Tm.b.multiplyMatrices(Tm.a, w.matrix)
+      const p = V3().fromArray(g.p).applyMatrix4(Tm.b)
+      const fwd = V3().set(0, 0, 1).transformDirection(Tm.b)
+      const upw = V3().set(0, 1, 0).transformDirection(Tm.b)
+      const L = { curl: 1 }
+      if (g.kind === 'fore') {
+        L.a = fwd.toArray()
+        L.d = V3().set(-1, 0, 0).transformDirection(Tm.b).multiplyScalar(0.9).addScaledVector(upw, 0.45).toArray()
+        L.curl = 0.72
+        p.addScaledVector(upw, -0.012)
+      } else if (g.kind === 'club') {
+        L.a = upw.toArray()
+        L.d = [-0.3, -0.1, 1]
+      } else {
+        L.a = upw.toArray()
+        L.d = fwd.clone().multiplyScalar(0.9).add(V3().set(-0.55, 0, 0).transformDirection(Tm.b)).toArray()
+        L.curl = 0.85
+        if (g.kind === 'cup') p.add(V3().set(0.016, -0.004, 0.012).transformDirection(Tm.b).multiplyScalar(0.02))
+      }
+      L.p = p.sub(this.followW ? this.chestOff : Tv.k.set(0, 0, 0)).toArray()
+      this.lastIK.L = L
+    }
+    const L = this.lastIK.L
+    if (L) this.reach('L', L, W.L)
+  }
+  // Faces and fingers: blinks, a jaw that works, hands that close.
+  details(dt, o) {
+    // a blink every few seconds, sometimes two together
+    this.blinkT -= dt
+    if (this.blinkT < -0.14) this.blinkT = hash1(Math.floor(this.t * 10), this.seed) < 0.18 ? 0.12 : 1.6 + hash1(Math.floor(this.t * 10), this.seed + 2) * 4
+    const shut = this.anim === 'dead' ? (this.zombie ? 0 : 0.8) : this.anim === 'lie' ? 1 : this.blinkT < 0 ? 1 : 0
+    set('lids', shut * LID)
+    let jaw = this.jaw
+    if (jaw == null) jaw = this.zombie ? 0.16 + Math.max(0, Math.sin(this.t * 2.1 + this.seed)) ** 3 * 0.22 : this.anim === 'chat' ? Math.max(0, Math.sin(this.t * 9 + Math.sin(this.t * 3.1) * 2)) * 0.1 : 0
+    set('jaw', jaw)
+    // fingers: a loose hang, a fist round a handle, the claws of the dead
+    for (const s of ['L', 'R']) {
+      const m = s === 'L' ? -1 : 1
+      const held = s === 'R' && this.weapon && this.weapon.visible !== false && this.hold !== 'none'
+      let c = held ? 1 : IK[s].on ? IK[s].curl : s === 'L' && this.offHand && this.grip?.two ? (this.grip.two.kind === 'fore' ? 0.72 : 1) : this.anim === 'run' ? 0.75 : this.anim === 'punch' ? 1.15 : 0.24
+      if (this.zombie) c = 0.32 + 0.12 * Math.sin(this.t * 1.7 + this.seed + (s === 'L' ? 2 : 0))
+      set('fingers' + s, 0, 0, m * c * (this.zombie ? 0.5 : 1.28))
+      set('tips' + s, 0, 0, m * c * (this.zombie ? 2.6 : 1.55))
+      set('thumb' + s, c * 0.25, 0, m * c * 0.75)
     }
   }
   showWeapon(v) {
@@ -965,6 +1194,11 @@ export class Character {
     this.lastYaw = yaw
     P.set(ZERO)
     this.hipsY = 0
+    this.moving = speed
+    IK.L.on = IK.R.on = false
+    this.offHand = 0
+    this.followW = false
+    this.jaw = null
     const fn = ANIMS[this.anim] || ANIMS.idle
     fn(this, this.t, o)
     // weapon-holding overlays on locomotion; aiming on the move keeps the
@@ -1013,6 +1247,8 @@ export class Character {
       add('head', -this.flinchT * 0.2)
       this.flinchT = Math.max(0, this.flinchT - dt * 4)
     }
+    this.details(dt, o)
+    this.snapped = o.snap || !this.primed
     // the springs (sub-stepped so a long frame stays stable)
     const cur = this.cur
     const vel = this.vel
@@ -1042,6 +1278,7 @@ export class Character {
       this.bones[i].rotation.set(cur[j], cur[j + 1], cur[j + 2])
     }
     this.bones[BONE.hips].position.y = 0.98 + this.curHipsY
+    this.solveArms(dt)
     this.updateFall(dt)
   }
   // The upper body of the aim pose over whatever the legs are doing.

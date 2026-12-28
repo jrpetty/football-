@@ -1,0 +1,116 @@
+// Dev harness: a photo studio. One boot, any number of shots: the driver
+// calls __stage(specs, camera) for each picture.
+//   spec: { t: 'char', x, z, ry, zombie, theme, occ, anim, time, speed, ... }
+//         { t: 'van' | 'car' | 'station' | 'furn' | 'decor' | 'tree' | 'weapon' | ..., a, b }
+//   cam:  { pos, look, fov, hour, ground, fp }
+import * as THREE from 'three'
+import { Pipeline } from '../render/pipeline.js'
+import { Atmosphere, nightFactor } from '../render/sky.js'
+import { initView, view } from '../render/view.js'
+import { Builder } from '../models/kit.js'
+import { pregenerate } from '../render/texgen.js'
+import { setNightGlow } from '../render/materials.js'
+import { stationModel } from '../models/stations.js'
+import { vanModel, carModel, pickupModel, busModel, containerModel, forkliftModel } from '../models/vehicles.js'
+import { containerModel as furnModel, decorModel, openPivots } from '../models/furniture.js'
+import { pineModel, broadleafModel, deadTreeModel, bushModel, boulderModel } from '../models/nature.js'
+import { weaponModel, holdStyle, toolModel } from '../models/weapons.js'
+import { Character, OUTFITS, SKIN_TONES, HAIR_COLORS, zombieOutfit, rngFrom } from '../models/character.js'
+
+const canvas = document.getElementById('c')
+const q = new URLSearchParams(location.search)
+const pipe = new Pipeline(canvas)
+initView(canvas)
+pipe.setQuality(q.get('q') || 'high')
+pipe.resize(window.innerWidth, window.innerHeight)
+await pregenerate()
+const GUNS = ['pistol', 'rifle', 'ar', 'shotgun', 'smg', 'revolver', 'crossbow']
+const TREES = { pine: pineModel, broad: broadleafModel, dead: deadTreeModel, bush: bushModel, rock: boulderModel }
+function charOf(s) {
+  const i = s.seed ?? 4
+  const kind = s.zombie === true ? 'walker' : s.zombie
+  const spec = kind
+    ? { skin: ['#8f9a80', '#7d8a74', '#9a9e8a', '#76826e'][i % 4], hair: { style: s.hair || ['short', 'long', 'bald', 'buzz'][i % 4], color: '#3a3028' }, build: kind === 'brute' ? 1.35 : kind === 'runner' ? 0.88 : 1, female: !!s.female, outfit: zombieOutfit(s.theme || null, rngFrom(i + 11)), seed: i + 20, zombie: { kind } }
+    : { skin: SKIN_TONES[(s.tone ?? i) % 7], hair: { style: s.hair || 'short', color: HAIR_COLORS[(s.hc ?? i) % 9] }, face: { beard: s.beard || null }, build: s.build || 1, height: s.height || 1, female: !!s.female, outfit: OUTFITS[s.occ || 'drifter'], seed: i, age: s.age || 30, armor: s.armor || null, gear: s.gear || null }
+  const ch = new Character(spec)
+  ch.seed = 3.3
+  if (s.zt) ch.zt = s.zt
+  if (kind === 'brute') ch.root.scale.setScalar(1.25)
+  if (s.w) ch.setWeapon(weaponModel(s.w, s.mods || []), holdStyle(s.w, GUNS.includes(s.w) ? 'gun' : 'melee'))
+  if (s.tool) ch.setWeapon(toolModel(s.tool), 'melee')
+  const pre = s.pre || (kind ? 'zidle' : 'idle')
+  for (let k = 0; k < 40; k++) ch.update(1 / 40, pre, { speed: 0, snap: k === 0 })
+  const time = s.time ?? 0.5
+  const dur = s.dur || 0.6
+  const n = Math.round(time * 60)
+  for (let k = 0; k <= n; k++) ch.update(1 / 60, s.anim || pre, { speed: s.speed || 0, swing: Math.min(1, k / 60 / dur), aim: !!s.aim, crouch: !!s.crouch })
+  return ch.root
+}
+const MAKE = {
+  char: charOf,
+  van: () => vanModel({}),
+  car: (s) => carModel({ kind: s.a, seed: s.b || 3, wreck: s.wreck }),
+  pickup: () => pickupModel({}),
+  bus: () => busModel({}),
+  container: () => containerModel({}),
+  forklift: () => forkliftModel(),
+  station: (s) => stationModel(s.a, s.b || 1),
+  furn: (s) => furnModel(s.a, s.b || 1),
+  decor: (s) => decorModel(s.a, s.b || 1),
+  tree: (s) => TREES[s.a](s.b || 1),
+  weapon: (s) => {
+    const g = new THREE.Group()
+    const w = weaponModel(s.a, s.mods || [])
+    w.rotation.y = Math.PI / 2
+    g.add(w)
+    return g
+  },
+  tool: (s) => {
+    const g = new THREE.Group()
+    g.add(toolModel(s.a))
+    return g
+  },
+}
+let scene = null
+let atmo = null
+const cam = view.camera
+window.__stage = (specs, C) => {
+  if (scene) {
+    pipe.forget?.(scene)
+    atmo.dispose?.()
+  }
+  scene = new THREE.Scene()
+  atmo = new Atmosphere(scene, pipe.renderer)
+  const g = new Builder()
+  g.box(60, 0.1, 60, { mat: C.ground || 'concrete', color: C.gcolor || '#a8a49c', y: -0.05, ao: 0 })
+  scene.add(g.build())
+  const stats = []
+  for (const s of specs) {
+    const o = MAKE[s.t](s)
+    o.position.set(s.x || 0, s.y || 0, s.z || 0)
+    if (s.ry != null) o.rotation.y = s.ry
+    if (s.open) openPivots(o, 1)
+    scene.add(o)
+    let tris = 0
+    o.traverse((m) => m.isMesh && (tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3))
+    stats.push(Math.round(tris))
+  }
+  cam.fov = C.fov || 40
+  cam.near = 0.03
+  cam.position.set(...C.pos)
+  cam.lookAt(...C.look)
+  cam.aspect = window.innerWidth / window.innerHeight
+  cam.updateProjectionMatrix()
+  cam.updateMatrixWorld()
+  pipe.firstPerson = true
+  const hour = C.hour ?? 10
+  setNightGlow(nightFactor(hour))
+  const look = new THREE.Vector3(...C.look)
+  for (let k = 0; k < 2; k++) {
+    const a = atmo.update(hour, look, Math.max(4, cam.position.distanceTo(look)), 0.016)
+    pipe.exposure = a.exposure
+    pipe.render(scene, cam, 0.016)
+  }
+  return stats
+}
+window.__ready = true

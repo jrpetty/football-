@@ -51,7 +51,7 @@ export class GradeEffect extends Effect {
         ['saturation', new THREE.Uniform(1.1)],
         ['contrast', new THREE.Uniform(1.22)],
         ['warmth', new THREE.Uniform(0.45)],
-        ['coolShadows', new THREE.Uniform(0.5)],
+        ['coolShadows', new THREE.Uniform(0.3)],
         ['tint', new THREE.Uniform(new THREE.Vector3(1, 1, 1))],
       ]),
     })

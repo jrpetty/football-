@@ -1,6 +1,7 @@
 // Vehicles and big props: cars (intact and wrecked), the camp's van, a bus,
 // a pickup, shipping containers and a forklift. Cars face +z.
 import * as THREE from 'three'
+import { carBody } from './carbody.js'
 import { Builder, seeded } from './kit.js'
 import { tire, shadeHex, blob } from './parts.js'
 
@@ -63,60 +64,12 @@ export function carModel(o = {}) {
   const kind = o.kind ?? pick(rnd, ['sedan', 'sedan', 'hatch', 'wagon', 'suv'])
   const S = CAR_SPEC[kind] || CAR_SPEC.sedan
   const W = S.W
-  const body = { mat: 'paint', color: c }
-  const trim = { mat: 'plastic', color: '#1c1d1e' }
-  const chrome = { mat: 'chrome', color: '#a8acb0' }
-  // wheel arches cut into the lower profile
-  const Ra = S.r + 0.07
-  const ay = S.r + 0.02
-  const cut = (pts) => {
-    const out = []
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i]
-      out.push(p)
-      const q = pts[i + 1]
-      if (!q || p[1] > 0.45 || q[1] > 0.45 || q[0] <= p[0]) continue
-      // bottom edge running forward: insert arches for axles inside it
-      for (const az of S.ax) {
-        if (az - Ra > p[0] && az + Ra < q[0]) {
-          const y0 = p[1]
-          const a0 = Math.asin(Math.min(1, Math.max(-1, (y0 - ay) / Ra)))
-          for (let k = 0; k <= 12; k++) {
-            const a = Math.PI - a0 - (k / 12) * (Math.PI - 2 * a0)
-            out.push([az + Math.cos(a) * Ra, ay + Math.sin(a) * Ra])
-          }
-        }
-      }
-    }
-    return out
-  }
-  b.profile(cut(S.lower), W, { ...body, bevel: 0.05, bevelSeg: 2 })
+  const body = { mat: 'carPaint', color: c }
+  const B = carBody(b, S, kind, c, { rnd, wreck })
+  const Ra = B.Ra
   const broken = wreck > 0.3
-  b.profile(S.glass, W - 0.16, { mat: broken && rnd() < 0.5 ? 'plain' : 'carGlass', color: broken ? '#1e1e1c' : '#141a1e', y: -0.005, bevel: 0.03 })
-  // roof skin and pillars
   const [rz0, rz1, ry] = S.roof
-  b.box(W - 0.2, 0.045, rz1 - rz0, { ...body, y: ry + 0.005, z: (rz0 + rz1) / 2, r: 0.02 })
   const g = S.glass
-  for (const sx of [-1, 1]) {
-    const x = sx * (W / 2 - 0.1)
-    b.beam([x, g[0][1], g[0][0]], [x, g[1][1], g[1][0]], 0.07, 0.06, body)
-    if (!S.bed) b.beam([x, S.belt, (rz0 + rz1) / 2 - 0.05], [x, ry, (rz0 + rz1) / 2 - 0.05], 0.06, 0.1, { mat: 'paint', color: '#1e1e20' })
-    const last = g.length - 1
-    b.beam([x, g[last][1], g[last][0]], [x, g[last - 1][1], g[last - 1][0]], 0.07, kind === 'sedan' ? 0.12 : 0.08, body)
-    if (kind === 'wagon' || kind === 'suv') b.beam([x, S.belt, rz0 + 0.55], [x, ry, rz0 + 0.55], 0.06, 0.1, body)
-    // belt trim, door seams, handles, mirror
-    b.box(0.012, 0.03, (g[0][0] - g[last][0]) * 0.96, { mat: 'chrome', color: '#8a8e92', x: sx * (W / 2 - 0.045), y: S.belt - 0.005, z: (g[0][0] + g[last][0]) / 2 })
-    for (const z of S.seams || [g[0][0] - 0.02, (rz0 + rz1) / 2 - 0.05, kind === 'hatch' ? null : (rz0 + rz1) / 2 - 1.0]) {
-      if (z == null) continue
-      b.box(0.006, S.belt - 0.36, 0.01, { mat: 'plain', color: '#151515', x: sx * (W / 2 + 0.002), y: (S.belt + 0.36) / 2, z, ao: 0 })
-    }
-    b.box(0.03, 0.03, 0.14, { ...chrome, x: sx * (W / 2 + 0.012), y: S.belt - 0.1, z: (rz0 + rz1) / 2 - 0.25 })
-    if (!S.bed) b.box(0.03, 0.03, 0.14, { ...chrome, x: sx * (W / 2 + 0.012), y: S.belt - 0.1, z: (rz0 + rz1) / 2 + 0.55 })
-    b.box(0.1, 0.1, 0.16, { ...body, x: sx * (W / 2 + 0.06), y: S.belt + 0.06, z: g[0][0] - 0.12, r: 0.02 })
-    b.box(0.006, 0.08, 0.13, { mat: 'chrome', color: '#c8ccd0', x: sx * (W / 2 + 0.06), y: S.belt + 0.06, z: g[0][0] - 0.205 })
-    // side skirt and arch lips
-    b.box(0.03, 0.08, Math.abs(S.ax[1] - S.ax[0]) - Ra * 2 - 0.05, { ...trim, x: sx * (W / 2 - 0.02), y: 0.33, z: (S.ax[0] + S.ax[1]) / 2 })
-  }
   if (S.bed) {
     // the load bed: walls, tailgate, ribbed liner, wheel tubs, rails
     const z0 = S.back + 0.02
@@ -137,31 +90,11 @@ export function carModel(o = {}) {
       b.cloth(1.1, 0.9, { mat: 'canvas', color: '#5a6646', y: 1.18, z: -2.0, corners: [0.0, 0.1, -0.2, -0.3], sag: 0.05, seed: 3 })
     }
   }
-  if (S.rails) for (const sx of [-0.62, 0.62]) b.box(0.04, 0.05, rz1 - rz0 - 0.2, { mat: 'metal', color: '#3a3c3e', x: sx, y: ry + 0.05, z: (rz0 + rz1) / 2 })
-  // nose: lamps, grille, bumper, plate
-  const zf = S.front + 0.04
-  const lampY = S.lower.find((p) => p[0] > 2 && p[1] > 0.6)?.[1] ?? 0.66
-  for (const sx of [-1, 1]) {
-    b.box(0.34, 0.11, 0.06, { mat: broken && rnd() < 0.5 ? 'plain' : 'glass', color: '#e8e6dc', x: sx * (W / 2 - 0.26), y: lampY - 0.04, z: zf - 0.04, ry: sx * -0.12 })
-    b.box(0.36, 0.13, 0.04, { ...chrome, x: sx * (W / 2 - 0.26), y: lampY - 0.04, z: zf - 0.07, ry: sx * -0.12 })
-    b.box(0.14, 0.05, 0.03, { mat: 'glowAmber', color: '#8a6420', x: sx * (W / 2 - 0.16), y: lampY - 0.16, z: zf - 0.03 })
-  }
-  b.box(W * 0.42, 0.13, 0.04, { mat: 'plain', color: '#101112', y: lampY - 0.04, z: zf - 0.03 })
-  for (let i = 0; i < 3; i++) b.box(W * 0.4, 0.012, 0.03, { mat: 'chrome', color: '#8a8e92', y: lampY - 0.09 + i * 0.045, z: zf - 0.01 })
-  b.box(W + 0.04, 0.16, 0.14, { ...(rnd() < 0.5 ? chrome : trim), y: 0.38, z: zf, r: 0.04 })
-  b.box(0.42, 0.1, 0.01, { mat: 'paint', color: '#e8e4d0', y: 0.4, z: zf + 0.075 })
-  // tail: lamps, bumper, plate, exhaust
+  if (S.rails) for (const sx of [-0.62, 0.62]) b.box(0.035, 0.035, rz1 - rz0 - 0.3, { mat: 'metal', color: '#3a3c3e', x: sx, y: ry + 0.075, z: (rz0 + rz1) / 2 })
   const zb = S.back - 0.04
-  if (!S.bed)
-    for (const sx of [-1, 1]) {
-      b.box(0.32, 0.12, 0.04, { mat: 'glowRed', color: '#5a1410', x: sx * (W / 2 - 0.22), y: 0.74, z: zb + 0.02 })
-      b.box(0.1, 0.12, 0.042, { mat: 'glowAmber', color: '#7a5212', x: sx * (W / 2 - 0.44), y: 0.74, z: zb + 0.02 })
-    }
-  b.box(W + 0.04, 0.16, 0.14, { ...trim, y: 0.38, z: zb, r: 0.04 })
-  b.box(0.42, 0.1, 0.01, { mat: 'paint', color: '#e8e4d0', y: S.bed ? 0.88 : 0.6, z: zb - 0.005 })
   b.cyl(0.035, 0.035, 0.2, { mat: 'metal', color: '#3a3836', x: -W / 2 + 0.4, y: 0.24, z: zb + 0.02, rx: Math.PI / 2, seg: 8 })
   // underbody shadow and wheels
-  b.box(W - 0.2, 0.12, S.front - S.back - 0.6, { mat: 'metal', color: '#1a1a1a', y: 0.26, z: (S.front + S.back) / 2 })
+  b.box(W - 0.34, 0.12, S.front - S.back - 0.5, { mat: 'metal', color: '#121212', y: B.sill + 0.03, z: (S.front + S.back) / 2 })
   for (const sx of [-1, 1]) for (const az of S.ax) {
     const miss = wreck > 0.5 && rnd() < wreck * 0.7
     wheel(b, sx * (W / 2 - 0.13), S.r, az, rnd, miss, { r: S.r, w: kind === 'suv' ? 0.26 : 0.21, rim: kind === 'suv' ? '#5a5e60' : '#a8acb0' })
@@ -169,14 +102,6 @@ export function carModel(o = {}) {
   }
   // wear: dust, rust, broken glass, a door hanging open
   if (wreck > 0) {
-    const n = Math.floor(2 + wreck * 6)
-    for (let i = 0; i < n; i++) {
-      const sx = rnd() < 0.5 ? -1 : 1
-      // rust eats along the sills and the arch edges
-      const z = pick(rnd, [...S.ax.map((a) => a + (rnd() < 0.5 ? -1 : 1) * (Ra + 0.1)), (rnd() - 0.5) * (S.front - S.back - 1.4)])
-      blob(b, 0.12 + rnd() * 0.3, 0.06 + rnd() * 0.12, { rnd, x: sx * (W / 2 + 0.002), y: 0.42 + rnd() * 0.14, z, ry: (sx * Math.PI) / 2, color: shadeHex('#7e6656', (rnd() - 0.5) * 0.2) })
-    }
-    if (rnd() < wreck) blob(b, 0.5 + rnd() * 0.4, 0.3 + rnd() * 0.3, { rnd, x: (rnd() - 0.5) * 0.5, y: (S.lower.find((p) => p[0] > 1.5 && p[0] < 1.7)?.[1] ?? 0.86) + 0.012, z: S.front - 0.7, rx: -Math.PI / 2 + 0.07 })
     if (broken) {
       // glass crumbs on the ground
       for (let i = 0; i < 10; i++) b.box(0.05 + rnd() * 0.06, 0.006, 0.04 + rnd() * 0.05, { mat: 'glass', color: '#a8c0c8', x: (rnd() < 0.5 ? -1 : 1) * (W / 2 + 0.1 + rnd() * 0.6), y: 0.005, z: (rnd() - 0.5) * 2.5, ry: rnd() * 3, shadow: false })
@@ -185,7 +110,7 @@ export function carModel(o = {}) {
       const sx = rnd() < 0.5 ? -1 : 1
       const hz = g[0][0] - 0.05
       b.at({ x: sx * (W / 2), y: 0.62, z: hz, ry: sx * 0.95 }, () => {
-        b.box(0.07, 0.56, 1.0, { ...body, x: sx * 0.035, z: -0.5, r: 0.02 })
+        b.box(0.07, 0.56, 1.0, { ...body, x: sx * 0.035, z: -0.5, r: 0.03 })
         b.box(0.03, 0.42, 0.8, { mat: 'plain', color: '#3a3632', x: -sx * 0.01, y: 0.02, z: -0.5 })
       })
     }

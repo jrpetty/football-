@@ -11,7 +11,7 @@ import { mat } from '../render/materials.js'
 import { view, pickAt, groundAt } from '../render/view.js'
 import { BELTS, RES, STATIONS, SEC_PER_DAY } from '../game/data.js'
 import { S, stationSize, canAfford } from '../game/state.js'
-import { BELT_Y, BELT_DY, planLink, addLink, linkProblem, linkState, linkPerDay, isDepot, isNode, nodeKind, nodeRes, NODE_RULES, firstOut, rerouteLinks, beltSpeed, ensurePorts, portsOf, portAt, linkAt, freePods, inputsOf, outputsOf, beltBlocked } from '../game/belts.js'
+import { BELT_Y, BELT_DY, planLink, addLink, linkProblem, linkState, linkPerDay, isDepot, isNode, nodeKind, nodeRes, NODE_RULES, firstOut, rerouteLinks, beltSpeed, stackOf, ensurePorts, portsOf, portAt, linkAt, freePods, inputsOf, outputsOf, beltBlocked } from '../game/belts.js'
 import { flowsNow, limitText } from '../game/rates.js'
 import { power, linkPower } from '../game/economy.js'
 import { plateMat } from '../models/detail.js'
@@ -525,6 +525,12 @@ const _p = new THREE.Vector3()
 const _s = new THREE.Vector3(1, 1, 1)
 const _c = new THREE.Color()
 const _up = new THREE.Vector3(0, 1, 0)
+const _side = new THREE.Vector3(1, 0, 0)
+const _q2 = new THREE.Quaternion()
+const hash1 = (n) => {
+  const x = Math.sin(n * 127.1 + 11.7) * 43758.5453
+  return x - Math.floor(x)
+}
 const lerpAngle = (a, b, t) => {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI
   if (d < -Math.PI) d += Math.PI * 2
@@ -701,10 +707,33 @@ export const BeltMixin = {
         v.state = st
         v.lamp.emissive.set(STATE_LAMP[st])
       }
-      if (!l.items.length) continue
+      // the lamps answer each hand-over with a blink
+      if (v.lamp && v.flash > 0) {
+        v.flash = Math.max(0, v.flash - dt * 4)
+        v.lamp.emissiveIntensity = st === 'off' ? 0.4 : 2.2 + v.flash * 6
+      }
+      // goods counted out of the near end since the belt was laid: a guest's
+      // copy has no tally, so it reads the far item leaving instead
+      const n0 = l.items.length
+      const step = stackOf(l.res)
+      const gone = Math.round((l.moved || 0) / step)
+      const lead = n0 ? l.items[0] : 0
+      if (v.gone != null && simDt > 0) {
+        if (gone > v.gone || (gone === v.gone && v.n > 0 && v.lead > l.len - 0.6 && (n0 === 0 || lead < v.lead - 0.2))) this.beltGave(v)
+        if (n0 && l.items[n0 - 1] < 0.35 && !(v.tail < 0.35)) this.beltTook(v)
+      }
+      v.gone = gone
+      v.n = n0
+      v.lead = lead
+      v.tail = n0 ? l.items[n0 - 1] : 9
+      if (!n0) continue
+      const near = view.rig.dist < 45 || this.fpOn
+      const Tv = beltSpeed(l.tier)
+      const lag = (v.lag ??= new Map())
+      if (lag.size > n0 + 8) for (const k of lag.keys()) if (k < gone) lag.delete(k)
+      let j = 0
       const shape = SHAPE[l.res] || 'crate'
       const mesh = grow(shape, counts[shape] + l.items.length)
-      _c.set(RES[l.res].color).multiplyScalar(0.82)
       const { Q, cum, yaw } = v.path
       const total = cum[cum.length - 1]
       const scale = total / Math.max(0.01, l.len)
@@ -725,13 +754,54 @@ export const BeltMixin = {
         _q.setFromAxisAngle(_up, y)
         // goods grow out of the outtake hatch and shrink into the intake
         const k = Math.min(1, s / 0.45, (total - s) / 0.45)
-        _s.setScalar(0.3 + 0.7 * Math.max(0, k))
+        const size = 0.3 + 0.7 * Math.max(0, k)
+        _s.setScalar(size)
+        // each one its own: a little askew, a little lighter or darker
+        const id = gone + j++
+        const h1 = hash1(id)
+        _c.set(RES[l.res].color).multiplyScalar(0.72 + 0.2 * h1)
+        if (near) {
+          _q.setFromAxisAngle(_up, y + (h1 - 0.5) * 0.24)
+          // it drops onto the belt, squashes, and rocks when the belt stops
+          // or starts under it: goods with weight
+          let g = lag.get(id)
+          if (!g) lag.set(id, (g = { d, v: Tv, a: 0, w: 0 }))
+          if (simDt > 0) {
+            const h = Math.min(simDt, 0.05)
+            const vel = Math.max(0, Math.min(Tv * 1.5, (d - g.d) / simDt))
+            g.w += (((g.v - vel) / Tv) * 14 - g.a * 190 - g.w * 9) * h
+            g.a = Math.max(-0.3, Math.min(0.3, g.a + g.w * h))
+            g.v += (vel - g.v) * Math.min(1, h * 14)
+            g.d = d
+          }
+          if (Math.abs(g.a) > 0.002) _q.multiply(_q2.setFromAxisAngle(_side, g.a))
+          const fall = s / 0.32
+          if (fall < 1) _p.y += (1 - fall * fall) * 0.3
+          else if (fall < 3.4) {
+            const q = Math.exp(-(fall - 1) * 2.2) * Math.cos((fall - 1) * 5.2)
+            _s.set(size * (1 + 0.13 * q), size * (1 - 0.2 * q), size * (1 + 0.13 * q))
+          }
+          // the belt's rattle carries through
+          if (g.v > Tv * 0.4) _p.y += Math.abs(Math.sin((d + h1) * 21)) * 0.006
+        }
         _m.compose(_p, _q, _s)
         const i = counts[shape]++
         mesh.setMatrixAt(i, _m)
         mesh.setColorAt(i, _c)
       }
     }
+    // finished goods in the air and on the ground beside their machines
+    if (this.flyers?.length)
+      this.updateFlyers(simDt, (res, x, y, z, yaw, tilt, sx, sy) => {
+        const shape = SHAPE[res] || 'crate'
+        const mesh = grow(shape, counts[shape] + 1)
+        _q.setFromAxisAngle(_up, yaw)
+        if (tilt) _q.multiply(_q2.setFromAxisAngle(_side, tilt))
+        _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sx))
+        const i = counts[shape]++
+        mesh.setMatrixAt(i, _m)
+        mesh.setColorAt(i, _c.set(RES[res].color).multiplyScalar(0.82))
+      })
     _s.set(1, 1, 1)
     for (const k of SHAPES) {
       const mesh = this.cargo[k]

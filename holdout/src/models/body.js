@@ -5,6 +5,7 @@
 // as one figure instead of a jointed mannequin.
 import * as THREE from 'three'
 import { mat, texScale } from '../render/materials.js'
+import { human, sections } from './human.js'
 
 const TAU = Math.PI * 2
 
@@ -15,8 +16,8 @@ export const BONES = [
   ['hips', 0, [0, 0.98, 0]],
   ['spine', 1, [0, 0.1, 0]],
   ['chest', 2, [0, 0.2, 0]],
-  ['neck', 3, [0, 0.2, 0]],
-  ['head', 4, [0, 0.08, 0]],
+  ['neck', 3, [0, 0.25, -0.025]],
+  ['head', 4, [0, 0.11, 0.03]],
   ['shoulderL', 3, [0.07, 0.15, 0]],
   ['upperArmL', 6, [0.12, 0, 0]],
   ['foreArmL', 7, [0, -0.28, 0]],
@@ -31,6 +32,16 @@ export const BONES = [
   ['thighR', 1, [-0.095, -0.05, 0]],
   ['shinR', 17, [0, -0.44, 0]],
   ['footR', 18, [0, -0.43, 0]],
+  // the face and the fingers: a jaw that opens, lids that blink, hands that
+  // close round what they hold (curl is a turn about z)
+  ['jaw', 5, [0, 0.01, 0.015]],
+  ['fingersL', 9, [0.003, -0.11, -0.005]],
+  ['tipsL', 21, [-0.011, -0.033, 0]],
+  ['thumbL', 9, [0, -0.042, 0.026]],
+  ['fingersR', 13, [-0.003, -0.11, -0.005]],
+  ['tipsR', 24, [0.011, -0.033, 0]],
+  ['thumbR', 13, [0, -0.042, 0.026]],
+  ['lids', 5, [0, 0.0525, 0.09]],
 ]
 export const BONE = Object.fromEntries(BONES.map((b, i) => [b[0], i]))
 export const NB = BONES.length
@@ -345,7 +356,8 @@ export function lay(sink, part, L, res = 1) {
   const zax = part.axis === 'z'
   // ---- base surface
   for (let r = 0; r < nr; r++) {
-    const t = r / (nr - 1)
+    let t = r / (nr - 1)
+    if (L.ease) t = Math.sin((t * Math.PI) / 2) * L.ease + t * (1 - L.ease)
     for (let c = 0; c < nc; c++) {
       const i = r * nc + c
       const y = Y0[c] + (Y1[c] - Y0[c]) * t
@@ -355,10 +367,17 @@ export function lay(sink, part, L, res = 1) {
       const sn = Math.sin(th)
       const fr = sn >= 0
       const e = 2 / (fr ? R.n : R.nb)
-      const ax = Math.sign(cs) * Math.pow(Math.abs(cs), e)
-      const az = Math.sign(sn) * Math.pow(Math.abs(sn), e)
-      const a = R.x + R.w * ax
-      const b = R.z + (fr ? R.f : R.k) * az
+      let ax = Math.sign(cs) * Math.pow(Math.abs(cs), e)
+      let az = Math.sign(sn) * Math.pow(Math.abs(sn), e)
+      let a = R.x + R.w * ax
+      let b = R.z + (fr ? R.f : R.k) * az
+      if (part.tab) {
+        const rd = part.radius(y, th)
+        a = R.x + rd * cs
+        b = R.z + rd * sn
+        ax = (rd * cs) / R.w
+        az = sn
+      }
       if (zax) {
         B0[i * 3] = a
         B0[i * 3 + 1] = b
@@ -427,6 +446,7 @@ export function lay(sink, part, L, res = 1) {
     COL[i * 3 + 2] = ctx.c.b
     _acc.fill(0)
     if (L.wfn) L.wfn(YY[i], LX[i], LZ[i], _acc, P[i * 3], P[i * 3 + 1], P[i * 3 + 2])
+    else if (part.tab) part.weigh(YY[i], TH[c], _acc)
     else {
       const ri = RI[i]
       const rt = RT[i]
@@ -526,9 +546,10 @@ export function lay(sink, part, L, res = 1) {
     cz /= nc
     const n = zax ? [0, 0, dir] : [0, dir, 0]
     const i0 = r * nc
+    if (L.dome) cy = L.dome
     const ctr = pushV(cx, cy, cz, n[0], n[1], n[2], i0, 0)
     const rim = []
-    for (let c = 0; c < nc; c++) rim.push(pushV(P[(i0 + c) * 3], P[(i0 + c) * 3 + 1], P[(i0 + c) * 3 + 2], n[0], n[1], n[2], i0 + c, 0))
+    for (let c = 0; c < nc; c++) rim.push(L.dome ? vid(r, c) : pushV(P[(i0 + c) * 3], P[(i0 + c) * 3 + 1], P[(i0 + c) * 3 + 2], n[0], n[1], n[2], i0 + c, 0))
     for (let c = 0; c < nc; c++) tri(rim[c], rim[(c + 1) % nc], ctr)
   }
   if (closed && L.capLo) cap(0, -1)
@@ -629,211 +650,165 @@ export function lerpC(out, a, b, t) {
   return out
 }
 
+// ---------------------------------------------------------------- measured parts
+// A Part whose cross-sections are measured from the real figure (radius by
+// height and angle), with the same at / surf / shells interface.
+export class TabPart extends Part {
+  constructor(H, tab, o = {}) {
+    super([{ y: tab.lo, w: 1, f: 1, k: 1 }, { y: tab.hi, w: 1, f: 1, k: 1 }], {})
+    this.mir = o.mir || 1
+    this.H = H
+    this.set(tab)
+  }
+  set(tab) {
+    this.tab = tab
+    this.y0 = tab.lo
+    this.y1 = tab.hi
+    const { ny, nt, R } = tab
+    const w = (this.sw = new Float32Array(ny))
+    const f = (this.sf = new Float32Array(ny))
+    const k = (this.sk = new Float32Array(ny))
+    for (let r = 0; r < ny; r++) for (let j = 0; j < nt; j++) {
+      const a = (j / nt) * TAU
+      const x = Math.abs(Math.cos(a) * R[r * nt + j]), z = Math.sin(a) * R[r * nt + j]
+      if (x > w[r]) w[r] = x
+      if (z > f[r]) f[r] = z
+      if (-z > k[r]) k[r] = -z
+    }
+    this.keys = [{ x: tab.cx[Math.round((tab.lo - tab.y0) / tab.dy)] }]
+    return this
+  }
+  row(y) {
+    const T = this.tab
+    const u = Math.min(T.ny - 1.001, Math.max(0, (Math.min(T.hi, Math.max(T.lo, y)) - T.y0) / T.dy))
+    return u
+  }
+  at(y, R = {}) {
+    const T = this.tab
+    const u = this.row(y)
+    const i = Math.floor(u)
+    const t = u - i
+    const l = (a) => a[i] + (a[i + 1] - a[i]) * t
+    R.x = l(T.cx)
+    R.z = l(T.cz)
+    R.w = Math.max(1e-4, l(this.sw))
+    R.f = Math.max(1e-4, l(this.sf))
+    R.k = Math.max(1e-4, l(this.sk))
+    R.n = 2.3
+    R.nb = 2.4
+    R.i = i
+    R.t = t
+    return R
+  }
+  radius(y, th) {
+    const { nt, R } = this.tab
+    const u = this.row(y)
+    const i = Math.floor(u)
+    const t = u - i
+    let v = (th / TAU) * nt
+    v = ((v % nt) + nt) % nt
+    const j = Math.floor(v) % nt
+    const s = v - Math.floor(v)
+    const k = (j + 1) % nt
+    const a = i * nt
+    const b = a + nt
+    return (R[a + j] * (1 - s) + R[a + k] * s) * (1 - t) + (R[b + j] * (1 - s) + R[b + k] * s) * t
+  }
+  weigh(y, th, acc) {
+    const { nt, V } = this.tab
+    const D = this.H.D
+    const n = D.nv + D.nt
+    const u = this.row(y)
+    const i = Math.floor(u)
+    const t = u - i
+    let v = (th / TAU) * nt
+    v = ((v % nt) + nt) % nt
+    const j = Math.floor(v) % nt
+    const s = v - Math.floor(v)
+    const k = (j + 1) % nt
+    for (const [q, w] of [[i * nt + j, (1 - s) * (1 - t)], [i * nt + k, s * (1 - t)], [(i + 1) * nt + j, (1 - s) * t], [(i + 1) * nt + k, s * t]]) {
+      const p = V[q]
+      for (let e = 0; e < 4; e++) acc[D.get.wi[e * n + p]] += D.W[p * 4 + e] * w
+    }
+    // kit never hangs off a jaw or an eyelid
+    acc[BONE.head] += acc[BONE.lids]
+    acc[BONE.lids] = 0
+  }
+  _pt(y, lx, side) {
+    const R = this.at(y, {})
+    const want = Math.max(-R.w, Math.min(R.w, lx * this.mir))
+    let a = 0
+    let b = Math.PI
+    for (let k = 0; k < 18; k++) {
+      const m = (a + b) / 2
+      const th = side > 0 ? m : -m
+      if (this.radius(y, th) * Math.cos(th) > want) a = m
+      else b = m
+    }
+    const th = ((a + b) / 2) * (side > 0 ? 1 : -1)
+    const r = this.radius(y, th)
+    return [R.x + r * Math.cos(th), y, R.z + r * Math.sin(th)]
+  }
+}
+
 // ---------------------------------------------------------------- anatomy
-// Proportions in metres for a ~1.77 m figure (the mesh is scaled by height).
-// B = build (0.85 thin .. 1.35 brute). Female figures get a narrower waist
-// and shoulders, wider hips and a bust; heavy builds get a belly.
-export function anatomy(spec) {
-  const B = spec.build || 1
-  const fem = !!spec.female
-  const Z = spec.zombie
-  const LS = 1 + (B - 1) * 0.7 // limb thickness
-  const sh = fem ? 0.9 : 1 // shoulders / chest width
-  const ws = fem ? 0.86 : 1 // waist
-  const hp = fem ? 1.09 : 1 // hips
-  const fat = Math.max(0, B - 1.05)
-  const T = (y, w, f, k, wt, o = {}) => ({ y, w, f, k, wt, ...o })
-  const W = (w, s = 1) => w * B * s
-  const D = (d, s = 1) => d * (1 + (B - 1) * 0.85) * s
-  // ---- torso: crotch to the base of the skull
-  const tw = {
-    hips: { hips: 1 },
-    lowS: { hips: 0.55, spine: 0.45 },
-    spine: { spine: 1 },
-    midC: { spine: 0.45, chest: 0.55 },
-    chest: { chest: 1 },
-    nk0: { chest: 0.55, neck: 0.45 },
-    neck: { neck: 1 },
-    nk1: { neck: 0.45, head: 0.55 },
-    head: { head: 1 },
+// The figure for a spec, measured into parts (metres, for the mesh before
+// it is scaled by height).
+const region = (H) => {
+  const r = H.D.reg
+  const all = (t, k) => (a, b, c) => t[a] + t[b] + t[c] > k * 3
+  const ear = H.D.get.ear
+  return {
+    torso: (a, b, c) => !(r.arm[a] + r.arm[b] + r.arm[c] > 1.5) && !(r.leg[a] + r.leg[b] + r.leg[c] > 1.5) && !(r.head[a] + r.head[b] + r.head[c] > 1.8),
+    hip: (a, b, c) => !(r.arm[a] + r.arm[b] + r.arm[c] > 0.6),
+    arm: (s) => (a, b, c) => all(r.arm, 0.5)(a, b, c) && r.hand[a] + r.hand[b] + r.hand[c] < 2 && H.P[a * 3] * s > 0,
+    leg: (s) => (a, b, c) => all(r.leg, 0.5)(a, b, c) && r.foot[a] + r.foot[b] + r.foot[c] < 1.5 && H.P[a * 3] * s > 0,
+    head: (a, b, c) => r.head[a] + r.neck[a] + r.head[b] + r.neck[b] + r.head[c] + r.neck[c] > 2.4 && ear[a] + ear[b] + ear[c] < 90,
   }
-  const torso = new Part([
-    T(0.795, W(0.04, hp), 0.035, 0.04, tw.hips, { z: -0.008 }),
-    T(0.812, W(0.098, hp), D(0.07), D(0.078), tw.hips, { z: -0.006 }),
-    T(0.842, W(0.142, hp), D(0.087), D(0.097), tw.hips, { n: 2.2, nb: 2.3 }),
-    T(0.885, W(0.161, hp), D(0.094), D(0.108), tw.hips, { n: 2.3, nb: 2.4 }),
-    T(0.935, W(0.166, hp), D(0.097), D(0.106), tw.hips, { n: 2.4, nb: 2.4 }),
-    T(0.985, W(0.16, (hp + ws) / 2), D(0.098, 1 + fat * 0.4), D(0.098), tw.hips, { n: 2.4, nb: 2.4 }),
-    T(1.035, W(0.15, ws), D(0.098, 1 + fat * 0.9), D(0.089), tw.lowS, { n: 2.3, nb: 2.4 }),
-    T(1.085, W(0.143, ws), D(0.096, 1 + fat * 1.1), D(0.084), tw.spine, { n: 2.25, nb: 2.4 }),
-    T(1.145, W(0.148, (ws + sh) / 2), D(0.099, 1 + fat * 0.8), D(0.086), tw.spine, { n: 2.3, nb: 2.5 }),
-    T(1.205, W(0.157, sh), D(0.104, 1 + fat * 0.4), D(0.091), tw.midC, { n: 2.4, nb: 2.6 }),
-    T(1.265, W(0.166, sh), D(0.112), D(0.096), tw.chest, { n: 2.5, nb: 2.7 }),
-    T(1.325, W(0.172, sh), D(0.116), D(0.1), tw.chest, { n: 2.6, nb: 2.8 }),
-    T(1.375, W(0.177, sh), D(0.113), D(0.1), tw.chest, { n: 2.7, nb: 2.9 }),
-    T(1.415, W(0.181, sh), D(0.104), D(0.096), tw.chest, { n: 2.8, nb: 2.9 }),
-    T(1.44, W(0.173, sh), D(0.091), D(0.09), tw.chest, { n: 2.9, nb: 2.9, z: -0.004 }),
-    T(1.458, W(0.156, sh), D(0.078), D(0.085), tw.chest, { n: 2.7, nb: 2.8, z: -0.007 }),
-    T(1.474, W(0.13, sh), D(0.067), D(0.078), tw.nk0, { n: 2.5, nb: 2.6, z: -0.008 }),
-    T(1.49, W(0.1, sh), D(0.058), D(0.071), tw.nk0, { n: 2.3, nb: 2.4, z: -0.008 }),
-    T(1.506, (fem ? 0.066 : 0.074) * (1 + (B - 1) * 0.6), 0.052, 0.063, tw.nk0, { z: -0.005 }),
-    T(1.524, (fem ? 0.053 : 0.06) * (1 + (B - 1) * 0.6), 0.048, 0.056, tw.neck, { z: 0.0 }),
-    T(1.555, (fem ? 0.049 : 0.055) * (1 + (B - 1) * 0.6), 0.046, 0.053, tw.neck, { z: 0.005 }),
-    T(1.585, (fem ? 0.045 : 0.05) * (1 + (B - 1) * 0.6), 0.044, 0.05, tw.nk1, { z: 0.008 }),
-    T(1.63, 0.046, 0.04, 0.046, tw.head, { z: 0.008 }),
-  ], {
-    bumps: [
-      // bust
-      ...(fem ? [{ y: 1.302, x: 0.074, sy: 0.042, sx: 0.045, a: 0.034 * (0.85 + B * 0.15), s: 1, sym: true }, { y: 1.27, x: 0.07, sy: 0.022, sx: 0.04, a: 0.01, s: 1, sym: true }] : [{ y: 1.335, x: 0.075, sy: 0.035, sx: 0.05, a: 0.007, s: 1, sym: true }]),
-      // glutes
-      { y: 0.9, x: 0.07, sy: 0.05, sx: 0.06, a: fem ? 0.02 : 0.012, s: -1, sym: true },
-      // shoulder blades and spine groove
-      { y: 1.36, x: 0.075, sy: 0.05, sx: 0.04, a: 0.006, s: -1, sym: true },
-      { y: 1.2, x: 0, sy: 0.15, sx: 0.016, a: -0.006, s: -1 },
-      // collarbones and the pit of the throat
-      { y: 1.466, x: 0.06, sy: 0.009, sx: 0.04, a: 0.004, s: 1, sym: true },
-      { y: 1.488, x: 0, sy: 0.012, sx: 0.014, a: -0.006, s: 1 },
-      // belly for heavier builds
-      ...(fat > 0 ? [{ y: 1.08, x: 0, sy: 0.08, sx: 0.1, a: fat * 0.16, s: 1 }] : []),
-      // Adam's apple
-      ...(!fem ? [{ y: 1.54, x: 0, sy: 0.01, sx: 0.01, a: 0.005, s: 1 }] : []),
-      // brute hump
-      ...(Z?.kind === 'brute' ? [{ y: 1.42, x: 0, sy: 0.08, sx: 0.11, a: 0.07, s: -1 }] : []),
-    ],
-  })
-
-  // ---- arms (left keys; the right arm mirrors them)
-  const ax = 0.19 + Math.max(0, (B - 1) * 0.15) - (fem ? 0.006 : 0)
-  const aw = (w) => w * LS * (fem ? 0.9 : 1)
-  const uA = { upperArm: 1 }
-  const armKeys = [
-    T(0.885, aw(0.017), aw(0.022), aw(0.02), { hand: 1 }, { x: ax + 0.002 }),
-    T(0.905, aw(0.021), aw(0.027), aw(0.025), { foreArm: 0.45, hand: 0.55 }, { x: ax + 0.003 }),
-    T(0.93, aw(0.024), aw(0.029), aw(0.027), { foreArm: 0.85, hand: 0.15 }, { x: ax + 0.004 }),
-    T(0.975, aw(0.03), aw(0.031), aw(0.029), { foreArm: 1 }, { x: ax + 0.006 }),
-    T(1.04, aw(0.037), aw(0.037), aw(0.034), { foreArm: 1 }, { x: ax + 0.008 }),
-    T(1.105, aw(0.042), aw(0.042), aw(0.039), { foreArm: 0.92, upperArm: 0.08 }, { x: ax + 0.009 }),
-    T(1.135, aw(0.04), aw(0.04), aw(0.04), { foreArm: 0.7, upperArm: 0.3 }, { x: ax + 0.009 }),
-    T(1.16, aw(0.038), aw(0.038), aw(0.043), { foreArm: 0.45, upperArm: 0.55 }, { x: ax + 0.009, z: -0.003 }),
-    T(1.19, aw(0.04), aw(0.042), aw(0.042), { foreArm: 0.15, upperArm: 0.85 }, { x: ax + 0.009 }),
-    T(1.24, aw(0.044), aw(0.048), aw(0.043), uA, { x: ax + 0.008 }),
-    T(1.3, aw(0.047), aw(0.05), aw(0.047), uA, { x: ax + 0.007 }),
-    T(1.35, aw(0.05), aw(0.051), aw(0.05), uA, { x: ax + 0.004 }),
-    T(1.395, aw(0.052), aw(0.052), aw(0.052), uA, { x: ax + 0.002 }),
-    T(1.425, aw(0.049), aw(0.048), aw(0.049), uA, { x: ax }),
-    T(1.444, aw(0.042), aw(0.041), aw(0.043), uA, { x: ax - 0.004 }),
-    T(1.456, aw(0.03), aw(0.03), aw(0.032), uA, { x: ax - 0.009 }),
-    T(1.462, aw(0.008), aw(0.008), aw(0.009), uA, { x: ax - 0.012 }),
-  ]
-  const armBumps = [
-    { y: 1.27, x: 0, sy: 0.05, sx: 0.025, a: 0.004 * LS, s: 1 }, // biceps
-    { y: 1.3, x: 0, sy: 0.06, sx: 0.03, a: 0.003 * LS, s: -1 }, // triceps
-    { y: 1.07, x: 0.012, sy: 0.05, sx: 0.025, a: 0.003 * LS }, // forearm
-  ]
-  const armL = new Part(armKeys, { bumps: armBumps })
-  const armR = new Part(armKeys, { mir: -1, bumps: armBumps })
-
-  // ---- legs
-  const lx0 = 0.093 + Math.max(0, (B - 1) * 0.06) + (fem ? 0.004 : 0)
-  const lw = (w) => w * LS * (fem ? 0.95 : 1)
-  const thighW = (fem ? 1.06 : 1)
-  const legKeys = [
-    T(0.07, lw(0.024), lw(0.03), lw(0.026), { foot: 1 }, { x: lx0 + 0.002 }),
-    T(0.095, lw(0.03), lw(0.032), lw(0.031), { foot: 0.5, shin: 0.5 }, { x: lx0 + 0.002 }),
-    T(0.125, lw(0.031), lw(0.032), lw(0.033), { shin: 0.9, foot: 0.1 }, { x: lx0 + 0.002 }),
-    T(0.17, lw(0.034), lw(0.034), lw(0.036), { shin: 1 }, { x: lx0 + 0.003 }),
-    T(0.24, lw(0.04), lw(0.038), lw(0.045), { shin: 1 }, { x: lx0 + 0.004 }),
-    T(0.315, lw(0.047), lw(0.042), lw(0.058), { shin: 1 }, { x: lx0 + 0.005 }),
-    T(0.385, lw(0.052), lw(0.045), lw(0.063), { shin: 1 }, { x: lx0 + 0.005 }),
-    T(0.445, lw(0.05), lw(0.048), lw(0.054), { shin: 0.88, thigh: 0.12 }, { x: lx0 + 0.005 }),
-    T(0.49, lw(0.052), lw(0.056), lw(0.05), { shin: 0.5, thigh: 0.5 }, { x: lx0 + 0.005 }),
-    T(0.535, lw(0.056), lw(0.058), lw(0.054), { shin: 0.12, thigh: 0.88 }, { x: lx0 + 0.005 }),
-    T(0.6, lw(0.064 * thighW), lw(0.066), lw(0.064), { thigh: 1 }, { x: lx0 + 0.004 }),
-    T(0.7, lw(0.075 * thighW), lw(0.077), lw(0.076), { thigh: 1 }, { x: lx0 + 0.003 }),
-    T(0.8, lw(0.083 * thighW), lw(0.084), lw(0.085), { thigh: 1 }, { x: lx0 + 0.001 }),
-    T(0.87, lw(0.084 * thighW), lw(0.085), lw(0.088), { thigh: 0.85, hips: 0.15 }, { x: lx0 - 0.001 }),
-    T(0.93, lw(0.075 * thighW), lw(0.078), lw(0.082), { thigh: 0.6, hips: 0.4 }, { x: lx0 - 0.004 }),
-    T(0.975, lw(0.055), lw(0.058), lw(0.06), { thigh: 0.5, hips: 0.5 }, { x: lx0 - 0.007 }),
-    T(1.0, lw(0.022), lw(0.024), lw(0.025), { thigh: 0.5, hips: 0.5 }, { x: lx0 - 0.01 }),
-  ]
-  const legBumps = [
-    { y: 0.505, x: 0, sy: 0.022, sx: 0.022, a: 0.006, s: 1 }, // kneecap
-    { y: 0.36, x: -0.01, sy: 0.06, sx: 0.025, a: 0.005 * LS, s: -1 }, // calf
-    { y: 0.7, x: 0.03, sy: 0.12, sx: 0.04, a: 0.004 * LS, s: 1 }, // quads
-  ]
-  const legL = new Part(legKeys, { bumps: legBumps })
-  const legR = new Part(legKeys, { mir: -1, bumps: legBumps })
-  return { torso, armL, armR, legL, legR, head: headPart(spec), B, fem, LS }
 }
-
-// ---------------------------------------------------------------- head
-// The skull and face as one loft from under the chin to the crown, with the
-// brow, cheekbones, eye sockets and chin modelled as bumps.
-export function headPart(spec) {
-  const fem = !!spec.female
-  const Z = spec.zombie
-  const jw = fem ? 0.93 : 1
-  const hs = fem ? 1.01 : 1.045
-  const wt = { head: 1 }
-  const T = (y, z, w, f, k, o = {}) => ({ y: 1.56 + (y - 1.56) * hs, z: z * hs, w: w * hs, f: f * hs, k: k * hs, wt, ...o })
-  const keys = [
-    T(1.547, 0.07, 0.012 * jw, 0.008, 0.008),
-    T(1.553, 0.066, 0.03 * jw, 0.018, 0.02),
-    T(1.562, 0.056, 0.048 * jw, 0.028, 0.042, { n: 2.2 }),
-    T(1.576, 0.042, 0.066 * jw, 0.04, 0.066, { n: 2.4 }),
-    T(1.594, 0.03, 0.078 * jw, 0.054, 0.084, { n: 2.6 }),
-    T(1.614, 0.022, 0.084 * jw, 0.066, 0.096, { n: 2.7 }),
-    T(1.64, 0.014, 0.089, 0.075, 0.102, { n: 2.8, nb: 2.1 }),
-    T(1.668, 0.009, 0.093, 0.08, 0.105, { n: 2.8, nb: 2.1 }),
-    T(1.695, 0.006, 0.094, 0.081, 0.106, { n: 2.7, nb: 2.1 }),
-    T(1.72, 0.002, 0.09, 0.073, 0.104, { n: 2.5, nb: 2.1 }),
-    T(1.742, -0.002, 0.08, 0.06, 0.094, { n: 2.3 }),
-    T(1.758, -0.005, 0.064, 0.046, 0.077),
-    T(1.769, -0.008, 0.043, 0.03, 0.053),
-    T(1.776, -0.01, 0.012, 0.008, 0.015),
-  ]
-  const Y = (y) => 1.56 + (y - 1.56) * hs
-  const sock = Z ? -0.013 : -0.0085
-  const bumps = [
-    { y: Y(1.563), x: 0, sy: 0.009, sx: 0.016, a: 0.005, s: 1 }, // chin
-    { y: Y(1.611), x: 0, sy: 0.013, sx: 0.024, a: 0.005, s: 1 }, // muzzle (lips sit on it)
-    { y: Y(1.646), x: 0.057, sy: 0.013, sx: 0.02, a: Z ? -0.004 : 0.005, s: 1, sym: true }, // cheekbones
-    { y: Y(1.622), x: 0.055, sy: 0.016, sx: 0.022, a: Z ? -0.008 : -0.001, s: 1, sym: true }, // cheeks
-    { y: Y(1.671), x: 0.036, sy: 0.0105, sx: 0.017, a: sock, s: 1, sym: true }, // eye sockets
-    { y: Y(1.692), x: 0.034, sy: 0.007, sx: 0.028, a: fem ? 0.003 : Z ? 0.008 : 0.006, s: 1, sym: true }, // brow ridge
-    { y: Y(1.684), x: 0, sy: 0.01, sx: 0.011, a: 0.004, s: 1 }, // glabella
-    { y: Y(1.7), x: 0.086, sy: 0.02, sx: 0.014, a: -0.003, s: 1, sym: true }, // temples
-    { y: Y(1.69), x: 0, sy: 0.04, sx: 0.06, a: 0.007, s: -1 }, // occiput
-    { y: Y(1.588), x: 0.066, sy: 0.012, sx: 0.016, a: fem ? 0.001 : 0.004, sym: true }, // jaw angle
-  ]
-  for (const bp of bumps) {
-    bp.x *= hs
-    bp.sx *= hs
+export function anatomy(spec, level) {
+  const H = human(spec, level)
+  const reg = region(H)
+  const P = H.P
+  const torso = new TabPart(H, sections(H, P, { y0: 0.8, y1: 1.6, dy: 0.0125, pick: reg.torso, mid: true }))
+  const armL = new TabPart(H, sections(H, P, { y0: 0.87, y1: 1.47, dy: 0.0125, pick: reg.arm(1) }))
+  const armR = new TabPart(H, sections(H, P, { y0: 0.87, y1: 1.47, dy: 0.0125, pick: reg.arm(-1) }), { mir: -1 })
+  const legL = new TabPart(H, sections(H, P, { y0: 0.05, y1: 0.99, dy: 0.0156, pick: reg.leg(1) }))
+  const legR = new TabPart(H, sections(H, P, { y0: 0.05, y1: 0.99, dy: 0.0156, pick: reg.leg(-1) }), { mir: -1 })
+  const [ex, ey, ez] = H.eyes[0]
+  const head = new TabPart(H, sections(H, P, { y0: 1.55, y1: 1.86, dy: 0.006, pick: reg.head, mid: true, cz: ez - 0.082 }))
+  // heights named on the old drawing of the head, moved to this face
+  let crown = head.y1
+  for (let i = 0; i < H.nv; i++) if (P[i * 3 + 1] > crown) crown = P[i * 3 + 1]
+  head.crown = crown
+  const lm = H.lm.map((p) => p[1])
+  const map = [[1.5, 1.5], [1.553, lm[5]], [1.566, lm[4]], [1.6062, lm[3]], [1.6112, lm[2]], [1.6165, lm[1]], [1.6225, lm[0] - 0.009], [1.635, lm[0]], [1.671, ey], [1.6955, lm[6] + 0.0005], [1.776, crown], [1.876, crown + 0.1]]
+  head.Y = (y) => {
+    for (let i = 1; i < map.length; i++) if (y <= map[i][0] || i === map.length - 1) {
+      const [a, A] = map[i - 1]
+      const [b, B] = map[i]
+      return A + ((y - a) / (b - a)) * (B - A)
+    }
+    return y
   }
-  const p = new Part(keys, { bumps })
-  p.hs = hs
-  p.Y = Y
-  return p
+  head.hs = Math.abs(ex) / 0.0335
+  head.lm = H.lm
+  head.eyes = H.eyes
+  const A = { H, torso, armL, armR, legL, legR, head, B: spec.build || 1, fem: !!spec.female }
+  H.A = A
+  return A
 }
-
-// The nose: a small loft from the bridge down to the tip and nostrils.
-export function nosePart(spec, head) {
-  const Y = head.Y
-  const hs = head.hs
-  const fem = !!spec.female
-  const s = (fem ? 0.9 : 1) * hs
-  const wt = { head: 1 }
-  const T = (y, z, w, f, k) => ({ y: Y(y), z: z * hs, w: w * s, f: f * s, k: k * s, wt })
-  return new Part([
-    T(1.62, 0.091, 0.004, 0.003, 0.003),
-    T(1.623, 0.092, 0.011, 0.007, 0.008),
-    T(1.628, 0.093, 0.0155, 0.012, 0.01),
-    T(1.635, 0.094, 0.0145, 0.0165, 0.011),
-    T(1.645, 0.093, 0.0115, 0.0135, 0.01),
-    T(1.66, 0.091, 0.009, 0.009, 0.008),
-    T(1.675, 0.088, 0.008, 0.006, 0.007),
-    T(1.69, 0.084, 0.006, 0.004, 0.006),
-  ])
+// Measure again over the clothes, so kit sits on the cloth.
+export function remeasure(A) {
+  const { H } = A
+  const reg = region(H)
+  const O = H.O
+  A.torso.set(sections(H, O, { y0: 0.8, y1: 1.6, dy: 0.0125, pick: reg.torso, mid: true, blur: 2 }))
+  A.armL.set(sections(H, O, { y0: 0.87, y1: 1.47, dy: 0.0125, pick: reg.arm(1), blur: 1 }))
+  A.armR.set(sections(H, O, { y0: 0.87, y1: 1.47, dy: 0.0125, pick: reg.arm(-1), blur: 1 }))
+  A.legL.set(sections(H, O, { y0: 0.05, y1: 0.99, dy: 0.0156, pick: reg.leg(1), blur: 1 }))
+  A.legR.set(sections(H, O, { y0: 0.05, y1: 0.99, dy: 0.0156, pick: reg.leg(-1), blur: 1 }))
+  A.hip = new TabPart(H, sections(H, O, { y0: 0.7, y1: 1.24, dy: 0.0125, pick: reg.hip, mid: true, cz: -0.015, blur: 1 }))
 }
 
 // Hairline height around the head for a hair style (theta: 0 = left side,
@@ -842,12 +817,12 @@ export function hairline(style, fem, head) {
   const Y = head.Y
   return (th) => {
     // angle away from the face, 0 (front) .. pi (back)
-    let a = Math.abs(Math.atan2(Math.cos(th), Math.sin(th)))
+    const a = Math.abs(Math.atan2(Math.cos(th), Math.sin(th)))
     const pts = style === 'long' || style === 'ponytail' || style === 'bun'
-      ? [[0, 1.726], [0.55, 1.722], [0.95, 1.7], [1.25, 1.64], [1.6, 1.618], [2.1, 1.6], [Math.PI, 1.585]]
+      ? [[0, 1.73], [0.55, 1.727], [0.95, 1.71], [1.25, 1.668], [1.6, 1.655], [2.1, 1.625], [Math.PI, 1.6]]
       : style === 'buzz' || style === 'mohawk'
-        ? [[0, 1.73], [0.5, 1.725], [0.95, 1.706], [1.2, 1.67], [1.32, 1.645], [1.45, 1.66], [1.6, 1.675], [1.95, 1.64], [Math.PI, 1.6]]
-        : [[0, fem ? 1.725 : 1.73], [0.5, 1.726], [0.95, 1.705], [1.2, 1.668], [1.32, 1.643], [1.45, 1.66], [1.62, 1.672], [1.95, 1.635], [2.4, 1.6], [Math.PI, 1.588]]
+        ? [[0, 1.734], [0.5, 1.73], [0.95, 1.712], [1.2, 1.682], [1.35, 1.655], [1.52, 1.672], [1.75, 1.665], [2.0, 1.63], [Math.PI, 1.602]]
+        : [[0, fem ? 1.73 : 1.734], [0.5, 1.73], [0.95, 1.71], [1.2, 1.68], [1.35, 1.65], [1.52, 1.668], [1.75, 1.66], [2.0, 1.625], [2.4, 1.605], [Math.PI, 1.6]]
     for (let i = 1; i < pts.length; i++) {
       if (a <= pts[i][0]) {
         const t = smooth(0, 1, (a - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]))

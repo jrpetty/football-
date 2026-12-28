@@ -18,6 +18,19 @@ const EMPTY = { lights: [], emitters: [], flames: [], spots: [], beds: [], seats
 export const BLUEPRINT = new THREE.MeshStandardMaterial({ color: '#9ad0ff', emissive: '#4aa0ff', emissiveIntensity: 0.6, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.4 })
 const _v = new THREE.Vector3()
 
+// A ram's stroke over one cycle: 0 up, 1 down on the work.
+const SLAM = 0.74
+function stroke(c) {
+  if (c < 0.5) {
+    const u = 1 - c / 0.5
+    return u * u * (3 - 2 * u)
+  }
+  if (c < 0.66) return 0
+  if (c < SLAM) return ((c - 0.66) / (SLAM - 0.66)) ** 2.4
+  const s = (c - SLAM) / (1 - SLAM)
+  return 1 - 0.1 * Math.abs(Math.sin(s * Math.PI * 2)) * (1 - s) ** 2
+}
+
 export class StationView {
   constructor(base, st) {
     this.base = base
@@ -251,6 +264,11 @@ export class StationView {
       warn = this.pace
       cls = cls || 'paced'
     }
+    // running without a stop: a mark that it works a tenth faster
+    if (!warn && !st.building && st.strideOn && st.active && (this.base.fpOn || view.rig.dist < 60)) {
+      warn = 'In stride'
+      cls = cls || 'stride'
+    }
     if ((hovered || selected) && !name) name = `${D.name}${st.level ? ` · L${st.level}` : ''}`
     if (this.lName.textContent !== name) this.lName.textContent = name
     this.lBar.style.display = bar == null ? 'none' : ''
@@ -331,7 +349,12 @@ export class StationView {
         } else if (A.kind === 'yaw') {
           if (on) p.rotation.y = base.r.y + Math.sin(ph * (A.speed || 0.3)) * (A.swing || 1)
         } else if (A.kind === 'press') {
-          p.position[ax] = base.p[ax] - Math.pow(Math.abs(Math.sin(ph * (A.speed || 1) * Math.PI)), 3) * (A.amp || 0.3) * k
+          // a slow lift, a held breath, a slam, a shudder, and a moment's rest
+          const c = (ph * (A.speed || 1)) % 1
+          const was = this.strokeC?.[A.name] ?? c
+          ;(this.strokeC ??= {})[A.name] = c
+          p.position[ax] = base.p[ax] - stroke(c) * (A.amp || 0.3) * Math.min(1, k * 1.6)
+          if (k > 0.4 && ((was < SLAM && c >= SLAM) || (c < was && was < SLAM))) this.base.workStrike?.(this, A.name)
         } else if (A.kind === 'pump') {
           p.rotation[ax] = base.r[ax] + Math.sin(ph * (A.speed || 3)) * (A.amp || 0.3) * k
         } else if (A.kind === 'conveyor') {

@@ -156,6 +156,11 @@ class Worker {
     }
     this.ch.update(dt, anim === 'run' || anim === 'walk' || anim === 'carry' ? anim : anim, { speed: this.path ? speed : 0 })
     if (this.lying) this.ch.update(0, 'lie', {})
+    // a tool landed: the camp hears it (baseworks.js)
+    if (this.ch.beats !== this.beatN) {
+      if (this.beatN != null || this.ch.beats === 1) this.base.workBeat?.(this)
+      this.beatN = this.ch.beats
+    }
     this.root.position.set(this.pos.x, this.pos.y, this.pos.z)
     this.root.rotation.y = this.heading
     // label text

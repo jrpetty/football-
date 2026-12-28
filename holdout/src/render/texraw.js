@@ -1241,6 +1241,63 @@ export const GEN = {
     }
     return finish(t, { normalStrength: 1.1 })
   },
+  plaid(n) {
+    // woven check: dark bands both ways with a pale thread between (tinted)
+    const t = new Tex(n)
+    const F = 136
+    const band = (u) => {
+      const f = ((u * 4) % 1 + 1) % 1
+      const d = Math.abs(f - 0.5)
+      return [d < 0.2 ? 1 : d < 0.23 ? 0.5 : 0, Math.abs(d - 0.36) < 0.018 ? 1 : 0]
+    }
+    for (let y = 0; y < n; y++) {
+      const [by, ly] = band(y / n)
+      for (let x = 0; x < n; x++) {
+        const u = x / n
+        const v = y / n
+        const i = y * n + x
+        const [bx, lx] = band(u)
+        const over = (Math.floor(u * F) + Math.floor(v * F)) % 2 === 0
+        const h = over ? 0.25 + Math.sin(((u * F) % 1) * Math.PI) * 0.75 : 0.25 + Math.sin(((v * F) % 1) * Math.PI) * 0.75
+        // twill: each thread shows its own colour where it lies on top
+        const k = over ? bx * 0.75 + by * 0.35 : by * 0.75 + bx * 0.35
+        const l = over ? lx : ly
+        const c = (232 + h * 10 - fbm(u, v, 4, 3, 471) * 14) * (1 - Math.min(0.86, k * 0.78)) + l * 36
+        C[0] = c
+        C[1] = c * 0.98
+        C[2] = c * 0.96
+        t.set(i, C, h * 0.6, 0.92)
+      }
+    }
+    return finish(t, { normalStrength: 1.1 })
+  },
+  camoTex(n) {
+    // four-tone disruptive pattern (tinted by the cloth's own colour)
+    const t = new Tex(n)
+    const F = 160
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const u = x / n
+        const v = y / n
+        const i = y * n + x
+        const a = fbm(u, v, 5, 4, 481)
+        const b = fbm(u, v, 6, 4, 482)
+        const d = fbm(u, v, 7, 4, 483)
+        let q = [214, 214, 206]
+        if (a > 0.53) q = [138, 142, 122]
+        if (b > 0.56) q = [196, 172, 138]
+        if (d > 0.59) q = [72, 68, 60]
+        const over = (Math.floor(u * F) + Math.floor(v * F)) % 2 === 0
+        const h = over ? Math.sin(((u * F) % 1) * Math.PI) : Math.sin(((v * F) % 1) * Math.PI)
+        const s = 0.94 + h * 0.08
+        C[0] = q[0] * s
+        C[1] = q[1] * s
+        C[2] = q[2] * s
+        t.set(i, C, h * 0.5, 0.92)
+      }
+    }
+    return finish(t, { normalStrength: 1.1 })
+  },
   denim(n) {
     // 3/1 twill: diagonal ribs of indigo warp with white weft flecks (tinted by vertex colour)
     const t = new Tex(n)

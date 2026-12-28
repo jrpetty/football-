@@ -19,6 +19,7 @@ import { RaidNetMixin } from './raidnet.js'
 import { netMarkers } from '../ui/netui.js'
 import { BeltMixin, nearestPod } from './basebelts.js'
 import { BaseFPMixin } from './basefp.js'
+import { WorksMixin } from './baseworks.js'
 import { stationModel } from '../models/stations.js'
 import { makeSurvivorCharacter } from '../world/agents.js'
 import { STATIONS, RES, EXPANSIONS } from '../game/data.js'
@@ -102,11 +103,14 @@ export class BaseScene {
       this.people.sync()
     })
     on('produced', (st, out) => this.showProduce(st, out))
+    on('stride', (st) => st && this.strideFx(st))
+    on('medal', () => this.world.buildPennants?.(true))
     on('expanded', () => this.onExpanded())
     on('expansions', () => this.world.refresh(true))
     on('links', () => this.syncBelts())
     on('vehicles', () => this.world.buildVehicles())
     this.syncStations()
+    this.initWorks()
     this.initBelts()
     this.fence.refresh()
     this.repaint()
@@ -204,8 +208,10 @@ export class BaseScene {
   }
   showProduce(st, out) {
     if (!this.active || view.rig.dist > 48) return
+    if (!out || !Object.keys(out).length) return
     const v = this.stationViews.get(st.id)
     if (!v) return
+    this.workMade(st, v, out)
     const [k, n] = Object.entries(out)[0]
     view.labels.float(this.scene, new THREE.Vector3(v.cx, 2.4, v.cz), `<i class="ri" style="--c:${RES[k].color}">${icon(k === 'pammo' || k === 'rammo' || k === 'shells' ? 'ammo' : k) || ''}</i>+${n} ${RES[k].short || RES[k].name}`, 'res')
   }
@@ -691,6 +697,7 @@ export class BaseScene {
     }
     this.updateLights(dt, night)
     this.updateBelts(dt, simDt)
+    this.updateWorks(dt, simDt)
     // a guest's camp mirrors the host's: raids arrive as a stream, and the
     // stragglers at the wall belong to the host's simulation
     const captain = this.game.net?.captain
@@ -723,4 +730,4 @@ export class BaseScene {
     }
   }
 }
-Object.assign(BaseScene.prototype, RaidMixin, RaidNetMixin, BeltMixin, BaseFPMixin)
+Object.assign(BaseScene.prototype, RaidMixin, RaidNetMixin, BeltMixin, BaseFPMixin, WorksMixin)

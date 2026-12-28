@@ -260,6 +260,64 @@ const SFX = {
     tone(1100, 0.8, { type: 'sawtooth', gain: 0.04, freqEnd: 1500, delay: 0.05 })
     noise(0.9, { type: 'bandpass', freq: 2200, q: 2, gain: 0.08, attack: 0.05 })
   },
+  // ---- the camp at work (scenes/baseworks.js). Metal rings (two partials
+  // that don't quite agree), wood knocks, soft goods land without an edge.
+  clank: () => {
+    noise(0.03, { type: 'highpass', freq: 2600, gain: 0.16 })
+    tone(1240, 0.2, { type: 'triangle', gain: 0.07 })
+    tone(2110, 0.12, { type: 'sine', gain: 0.045 })
+    tone(330, 0.06, { type: 'triangle', gain: 0.1, freqEnd: 200 })
+  },
+  knock: () => {
+    noise(0.05, { type: 'bandpass', freq: 850, freqEnd: 420, q: 2.5, gain: 0.3 })
+    tone(210, 0.08, { type: 'triangle', gain: 0.16, freqEnd: 120 })
+  },
+  chop: () => {
+    noise(0.04, { type: 'highpass', freq: 1500, gain: 0.18 })
+    noise(0.12, { type: 'bandpass', freq: 620, freqEnd: 260, q: 1.6, gain: 0.36 })
+    tone(150, 0.12, { type: 'triangle', gain: 0.2, freqEnd: 75 })
+  },
+  rasp: () => noise(0.22, { type: 'bandpass', freq: 2200, freqEnd: 3400, q: 1.8, gain: 0.12, attack: 0.06 }),
+  dig: () => {
+    noise(0.16, { type: 'bandpass', freq: 1500, freqEnd: 500, q: 0.8, gain: 0.16, attack: 0.012 })
+    tone(120, 0.08, { type: 'sine', gain: 0.12, freqEnd: 70 })
+  },
+  scrape: () => noise(0.3, { type: 'bandpass', freq: 1300, freqEnd: 1700, q: 5, gain: 0.07, attack: 0.1 }),
+  slam: () => {
+    tone(92, 0.22, { type: 'sine', gain: 0.42, freqEnd: 44 })
+    noise(0.07, { type: 'lowpass', freq: 1600, freqEnd: 240, gain: 0.42 })
+    tone(760, 0.26, { type: 'triangle', gain: 0.05 })
+    tone(1180, 0.18, { type: 'sine', gain: 0.03 })
+    noise(0.4, { type: 'highpass', freq: 3800, gain: 0.03, attack: 0.09 })
+  },
+  flump: () => {
+    noise(0.14, { type: 'lowpass', freq: 520, freqEnd: 130, gain: 0.34, attack: 0.006 })
+    tone(105, 0.1, { type: 'sine', gain: 0.16, freqEnd: 60 })
+  },
+  drumLand: () => {
+    tone(175, 0.24, { type: 'sine', gain: 0.24, freqEnd: 128 })
+    tone(410, 0.14, { type: 'triangle', gain: 0.06, freqEnd: 330 })
+    noise(0.04, { type: 'bandpass', freq: 900, q: 1.2, gain: 0.16 })
+  },
+  clack: () => {
+    noise(0.025, { type: 'bandpass', freq: 1800, q: 2, gain: 0.26 })
+    tone(420, 0.04, { type: 'triangle', gain: 0.08, freqEnd: 260 })
+  },
+  pop: () => {
+    tone(260, 0.1, { type: 'sine', gain: 0.18, freqEnd: 620 })
+    noise(0.05, { type: 'highpass', freq: 2400, gain: 0.05 })
+  },
+  // a struck bar: the note a station rings when it is in its stride
+  note: () => {
+    tone(523.25, 0.9, { type: 'sine', gain: 0.1, attack: 0.003 })
+    tone(2093, 0.22, { type: 'sine', gain: 0.025, attack: 0.002 })
+    tone(1318, 0.12, { type: 'triangle', gain: 0.012, attack: 0.002 })
+  },
+  medal: () => {
+    ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.9 - i * 0.05, { type: 'triangle', gain: 0.085, delay: i * 0.085, attack: 0.004 }))
+    tone(130.8, 1.2, { type: 'sine', gain: 0.16, delay: 0.02 })
+    noise(0.7, { type: 'highpass', freq: 5200, gain: 0.02, attack: 0.3 })
+  },
   burst: () => {
     noise(0.5, { freq: 600, freqEnd: 120, gain: 0.45 })
     tone(90, 0.4, { type: 'sine', gain: 0.12, freqEnd: 40 })
@@ -334,4 +392,89 @@ function startAmbience() {
 }
 export function setAmbience(level) {
   if (ambience) ambience.g.gain.setTargetAtTime(level, ctx.currentTime, 0.5)
+}
+
+// ---- machines: one running voice for each kind, louder with every machine
+// of that kind near the camera, so a busy corner hums and an idle one is
+// quiet. `mix` is { kind: { gain, pan } }; what isn't in it fades away.
+const VOICES = {
+  // [oscillators: [type, Hz, level]], [noise: filter, Hz, Q, level], [throb Hz, depth], level
+  engine: { osc: [['sawtooth', 46, 0.5], ['sawtooth', 69.5, 0.22]], lp: 260, noise: ['lowpass', 320, 0.7, 0.5], throb: [11, 0.4], level: 0.12 },
+  saw: { osc: [['sawtooth', 171, 0.16], ['sawtooth', 173.5, 0.14]], lp: 2400, noise: ['bandpass', 2700, 1.2, 0.5], throb: [0.9, 0.35], level: 0.055 },
+  furnace: { osc: [['sine', 52, 0.3]], lp: 200, noise: ['lowpass', 240, 0.8, 1.4], throb: [2.3, 0.22], level: 0.14 },
+  boil: { osc: [], lp: 900, noise: ['bandpass', 620, 3, 1], throb: [6.5, 0.6], level: 0.055 },
+  grind: { osc: [['square', 58, 0.2]], lp: 600, noise: ['bandpass', 900, 0.8, 0.9], throb: [7.5, 0.55], level: 0.07 },
+  mill: { osc: [['triangle', 98, 0.5], ['triangle', 147.4, 0.22]], lp: 700, noise: ['bandpass', 1500, 1.4, 0.35], throb: [8.2, 0.5], level: 0.07 },
+  hum: { osc: [['sine', 100, 0.6], ['sine', 200, 0.25]], lp: 500, noise: null, throb: [0.4, 0.15], level: 0.045 },
+  water: { osc: [], lp: 900, noise: ['bandpass', 1100, 0.9, 1], throb: [3.1, 0.4], level: 0.04 },
+  wind: { osc: [], lp: 900, noise: ['bandpass', 420, 1.4, 1], throb: [1.1, 0.7], level: 0.06 },
+  belt: { osc: [['triangle', 74, 0.3]], lp: 420, noise: ['bandpass', 520, 1.6, 0.9], throb: [9.4, 0.65], level: 0.045 },
+}
+const voices = {}
+function makeVoice(kind) {
+  const V = VOICES[kind]
+  const sum = ctx.createGain()
+  sum.gain.value = 1 - V.throb[1] * 0.5
+  const f = ctx.createBiquadFilter()
+  f.type = 'lowpass'
+  f.frequency.value = V.lp
+  const src = []
+  for (const [type, hz, lv] of V.osc) {
+    const o = ctx.createOscillator()
+    o.type = type
+    o.frequency.value = hz
+    const g = ctx.createGain()
+    g.gain.value = lv
+    o.connect(g).connect(f)
+    src.push(o)
+  }
+  f.connect(sum)
+  if (V.noise) {
+    const n = ctx.createBufferSource()
+    n.buffer = noiseBuf
+    n.loop = true
+    const nf = ctx.createBiquadFilter()
+    nf.type = V.noise[0]
+    nf.frequency.value = V.noise[1]
+    nf.Q.value = V.noise[2]
+    const g = ctx.createGain()
+    g.gain.value = V.noise[3]
+    n.connect(nf).connect(g).connect(sum)
+    src.push(n)
+  }
+  const lfo = ctx.createOscillator()
+  lfo.frequency.value = V.throb[0]
+  const lg = ctx.createGain()
+  lg.gain.value = V.throb[1] * 0.5
+  lfo.connect(lg).connect(sum.gain)
+  src.push(lfo)
+  const g = ctx.createGain()
+  g.gain.value = 0
+  const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null
+  sum.connect(g)
+  if (p) g.connect(p).connect(master)
+  else g.connect(master)
+  for (const o of src) o.start()
+  return { g, p, src, quiet: 0 }
+}
+export function machineMix(mix) {
+  if (!ctx || !enabled || volume <= 0) mix = {}
+  if (!ctx) return
+  const t = ctx.currentTime
+  for (const kind in mix) if (VOICES[kind] && !voices[kind]) voices[kind] = makeVoice(kind)
+  for (const kind in voices) {
+    const v = voices[kind]
+    const m = mix[kind]
+    // four machines are louder than one, not four times as loud
+    const goal = m ? VOICES[kind].level * Math.min(1.6, Math.sqrt(m.gain)) : 0
+    v.g.gain.setTargetAtTime(goal, t, goal ? 0.25 : 0.4)
+    if (v.p && m) v.p.pan.setTargetAtTime(m.pan / Math.max(0.01, m.gain), t, 0.3)
+    v.quiet = m ? 0 : v.quiet + 1
+    if (v.quiet > 40) {
+      for (const o of v.src) o.stop()
+      v.g.disconnect()
+      v.p?.disconnect()
+      delete voices[kind]
+    }
+  }
 }

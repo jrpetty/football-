@@ -180,6 +180,14 @@ export class Atmosphere {
     u.mieDirectionalG.value = 0.82
     // our directional light is the sun; a baked-in disc would flood rough surfaces
     if (u.showSunDisc) u.showSunDisc.value = 0
+    // Sky light as the ground really gets it: a clear sky's blue is far
+    // purer in the model than what falls in the shade, and it turned every
+    // tyre and gun navy. Below the horizon it is earth, not more sky.
+    this.sky.material.fragmentShader = this.sky.material.fragmentShader.replace(/gl_FragColor = vec4\( ([a-zA-Z]+), 1\.0 \);/, (_, c) => `
+      vec3 envGrey = vec3( dot( ${c}, vec3( 0.25, 0.6, 0.15 ) ) );
+      vec3 envC = mix( envGrey, ${c}, 0.42 ) * vec3( 1.04, 1.0, 0.95 );
+      envC = mix( envC, envGrey * vec3( 0.46, 0.38, 0.29 ), smoothstep( 0.03, -0.12, direction.y ) );
+      gl_FragColor = vec4( envC, 1.0 );`)
     this.skyScene = new THREE.Scene()
     this.skyScene.add(this.sky)
     this.pmrem = new THREE.PMREMGenerator(renderer)

@@ -14,6 +14,8 @@ export const MAT_DEFS = {
   skin: { tex: 'skinTex', scale: 0.4, rough: 0.68, clean: true },
   cloth: { tex: 'cloth2', scale: 0.32, rough: 0.92, normalScale: 0.55 },
   clothDS: { tex: 'cloth2', scale: 0.32, rough: 0.92, normalScale: 0.55, side: THREE.DoubleSide },
+  plaid: { tex: 'plaid', scale: 0.27, rough: 0.92, normalScale: 0.55, side: THREE.DoubleSide },
+  camo: { tex: 'camoTex', scale: 0.5, rough: 0.92, normalScale: 0.55, side: THREE.DoubleSide },
   denim: { tex: 'denim', scale: 0.26, rough: 0.9, normalScale: 0.6 },
   leather: { tex: 'leather', scale: 0.3, rough: 0.62, normalScale: 0.7 },
   knit: { tex: 'knit', scale: 0.09, rough: 0.96, normalScale: 0.8 },
@@ -23,7 +25,14 @@ export const MAT_DEFS = {
   planks: { tex: 'planks', scale: 2.4, rough: 0.7 },
   metal: { tex: 'metal', scale: 1, rough: 0.5, metal: 0.55 },
   paint: { tex: 'paint', scale: 1.6, rough: 0.55, metal: 0.12 },
+  carPaint: { tex: 'paint', scale: 1.6, rough: 0.34, metal: 0.18, normalScale: 0.35 },
+  headLens: { rough: 0.08, metal: 0.55 },
   steel: { rough: 0.32, metal: 0.85 },
+  // guns and tools, seen close: finer grain than walls and cars
+  gunmetal: { tex: 'metal', scale: 0.3, rough: 0.46, metal: 0.62, normalScale: 0.3 },
+  polymer: { tex: 'leather', scale: 0.05, rough: 0.74, normalScale: 0.12 },
+  stockwood: { tex: 'wood', scale: 0.5, rough: 0.5, normalScale: 0.4, grain: true },
+  castiron: { tex: 'concrete', scale: 0.4, rough: 0.7, metal: 0.35, normalScale: 0.5 },
   chrome: { rough: 0.15, metal: 1, clean: true },
   rust: { tex: 'rust', scale: 1, rough: 0.92, metal: 0.25 },
   corrugated: { tex: 'corrugated', scale: 2, rough: 0.66, metal: 0.4, normalScale: 0.7, side: THREE.DoubleSide },
@@ -248,8 +257,28 @@ export function weatherShader(sh, late = false, lite = false) {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vWW;\nvarying vec3 vWN;\nuniform sampler2D tWNoise;\nuniform float uWeather;\nuniform float uSnow;\nuniform vec4 uSnowHole;\nuniform float uIndoorK;\nuniform float uFpSpec;\nuniform int uIndoorN;\nuniform vec4 uIndoorR[8];\nuniform float uIndoorTop[8];')
     .replace(late ? '#include <alphatest_fragment>' : '#include <color_fragment>', (late ? '#include <alphatest_fragment>\n' : '#include <color_fragment>\n') + (lite ? WEATHER_FRAG_LITE : WEATHER_FRAG))
-    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + INDOOR_FRAG)
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + INDOOR_FRAG + (lite ? LEAF_LIGHT : ''))
+  // leaves carry their crown's normal: both faces of a card are lit by it
+  if (lite) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'))
 }
+// Light through leaves: hardly any sheen (it is all sky, and turns trees
+// blue), a yellow-green glow on the side away from the sun.
+const LEAF_LIGHT = /* glsl */ `
+reflectedLight.indirectSpecular *= 0.12;
+reflectedLight.directSpecular *= 0.4;
+reflectedLight.indirectDiffuse *= vec3(1.1, 1.06, 0.74);
+#if NUM_DIR_LIGHTS > 0
+{
+  float thru = max(0.0, -dot(normal, directionalLights[0].direction)) * 0.35 + 0.1;
+  reflectedLight.directDiffuse += directionalLights[0].color * diffuseColor.rgb * vec3(0.9, 1.0, 0.35) * thru * 0.3183;
+}
+#endif
+// foliage is never as pure a green as its texture under a bright sun
+float leafD = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1));
+float leafI = dot(reflectedLight.indirectDiffuse, vec3(0.3, 0.6, 0.1));
+reflectedLight.directDiffuse = mix(vec3(leafD), reflectedLight.directDiffuse, 0.66) * vec3(0.95, 0.88, 0.8);
+reflectedLight.indirectDiffuse = mix(vec3(leafI), reflectedLight.indirectDiffuse, 0.66) * vec3(0.95, 0.9, 0.84);
+`
 // Skin: light scatters under it, so its edges glow a little warm where they
 // turn away from the eye, in step with the light around (a soft sheen at
 // noon, nothing at all in the dark). Plain plastic otherwise.
@@ -264,10 +293,12 @@ function skinShader(m) {
   vec3 skinWarm = vec3(1.0, 0.58, 0.42);
   reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * skinWarm * (0.18 + skinRim * 0.7);
   reflectedLight.directDiffuse += reflectedLight.directDiffuse * skinWarm * skinRim * 0.35;
+  // a sky's worth of sheen makes skin look like wet clay
+  reflectedLight.indirectSpecular *= 0.4;
 }`
     )
   }
-  m.customProgramCacheKey = () => 'skin-v1'
+  m.customProgramCacheKey = () => 'skin-v2'
 }
 // Give a material the weathering layer; extra patches run after it.
 export function withWeather(m, key, extra = null, cacheKey = '') {
@@ -279,7 +310,7 @@ export function withWeather(m, key, extra = null, cacheKey = '') {
   // per kind (three's own key still splits by maps, flags and alpha test).
   // A material with an extra patch keeps a key of its own.
   const lite = FOLIAGE_KEYS.has(key)
-  m.customProgramCacheKey = extra ? () => 'wx3-' + key + cacheKey : () => 'wx3-' + (lite ? 'f' : 'n') + (m.alphaTest > 0 ? 'a' : '')
+  m.customProgramCacheKey = extra ? () => 'wx5-' + key + cacheKey : () => 'wx5-' + (lite ? 'f' : 'n') + (m.alphaTest > 0 ? 'a' : '')
   m.userData.weather = true
   return m
 }
