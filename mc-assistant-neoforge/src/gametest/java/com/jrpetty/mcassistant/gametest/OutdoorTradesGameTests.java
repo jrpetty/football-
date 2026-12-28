@@ -474,8 +474,7 @@ public class OutdoorTradesGameTests {
         List<VillageFolkEntity> folk = town(helper, x, DAY + 2000, StationTask.NONE, StationTask.NONE);
         UUID id = folk.get(0).ownerId();
         VillageFolkEntity man = folk.get(1);
-        BlockPos heart = Kit.surface(level, x, Z);
-        int y = heart.getY(), x0 = x + 24;
+        int x0 = x + 24, y = Kit.surface(level, x0, Z).getY();   // [fix78] (off the ground, not off what the town set at its heart)
         for (int dx = 0; dx < 10; dx++) {
             for (int dz = -12; dz <= 12; dz++) {
                 level.setBlock(new BlockPos(x0 + dx, y - 1, Z + dz), Blocks.WATER.defaultBlockState(), 2);
@@ -492,6 +491,13 @@ public class OutdoorTradesGameTests {
         Boat boat = Ferries.boatForTests(level, id);
         helper.assertTrue(c.state() == Ferries.State.RUNNING && boat != null && man.stationTask() == StationTask.FERRY, "the ferry running: " + c.state()
             + ", its boat " + (boat == null ? "missing" : boat.blockPosition().toShortString()) + ", its ferryman " + man.stationTask());
+        // [fix78] Both landings walked onto from the bank and off again, never a jump.
+        BlockPos jettyA = c.bankA().relative(c.way()).above(), jettyB = c.bankB().relative(c.way().getOpposite()).above();
+        ServerPlayer foot = MineStairWalkGameTests.walker(helper);
+        String near = WalkCheck.between(level, foot, c.bankA().relative(c.way(), -6).above(), jettyA);
+        String far = WalkCheck.between(level, foot, jettyB, c.bankB().relative(c.way(), 6).above());
+        MineStairWalkGameTests.letGo(level, foot);
+        helper.assertTrue(near.isEmpty() && far.isEmpty(), "the landings walked onto and off: " + near + " / " + far);
         BlockPos stand = c.bankA().relative(c.way(), 3).above();
         man.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0.0F, 0.0F);
         ServerPlayer pl = player(helper, stand.west(), 5);

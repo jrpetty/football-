@@ -381,6 +381,7 @@ public class MineStairWalkGameTests {
         MineWorksGameTests.tower(r, TOP - 30);
         MineWorks.sinkForTests(level, r.v(), steps, null);
         String wood = "spruce";
+        timber(r);
         for (int i = 0; i < steps; i++) {
             Direction up = ShaftStair.upForTests(i);
             List<BlockPos> cells = MineWorks.stepForTests(level, r.v(), i);
@@ -458,6 +459,7 @@ public class MineStairWalkGameTests {
         int steps = 33;
         MineWorksGameTests.tower(r, TOP - 30);
         VillageFolkEntity m = dresser(r);
+        timber(r);
         MineWorks.sinkForTests(level, v, steps, m);
         MineWorks.roomForTests(level, v, MineWorks.COAL);
         ShaftStair.keepAllForTests(level, v);
@@ -575,6 +577,15 @@ public class MineStairWalkGameTests {
             }
             Kit.log("[VT] dump " + tag + " " + (y - TOP) + "|" + sb);
         }
+    }
+
+    /**
+     * [fix78] Logs in the stores for a timber set at every side of the stair (a dozen each, eight of them, [organic3]: paid
+     * for out of the stores now) over what the headframe takes: the rig's own sixty-four did three.
+     */
+    private static void timber(MineWorksGameTests.Rig r) {
+        for (int i = 0; i < 2; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(r.level(), Villages.get(r.v()), new ItemStack(Items.SPRUCE_LOG, 64));
+        Villages.forgetStock();
     }
 
     /** The works' own things in and round the stair: torches, lanterns, timbers. */

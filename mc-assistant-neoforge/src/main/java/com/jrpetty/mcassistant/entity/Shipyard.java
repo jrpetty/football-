@@ -230,7 +230,7 @@ public final class Shipyard {
             return true;
         }
         if (s.yard < s.booked && HarbourBooks.count(HarbourBooks.draw(v.id(), acct, what, 1)) >= 1) return true;   // [harbour5] paid for asleep
-        if (TownWork.take(level, v, what, 1)) return true;
+        if (TownWork.take(level, v, what, 1) || Fleets.sawn(level, v, what, 1)) return true;   // [fix78] or a plank sawn of the stores' logs
         if (STAGED || fastForStage > 0) {
             Mint.make(Mint.Reason.TEST, new ItemStack(Items.OAK_PLANKS));
             return true;

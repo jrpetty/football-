@@ -780,6 +780,11 @@ public final class RoadWorks {
 
     // ------------------------------------------------------------------ tests, the admin and the stage
 
+    /** Tests: what the gang's half of the road to that town waits on, or "". */
+    public static String waitingForTests(UUID a, UUID b) {
+        return half(a, b).waiting;
+    }
+
     /** Tests: this town's half of the road to that one: {grade, laid, traffic}. */
     public static int[] halfForTests(UUID me, UUID other) {
         Half h = half(me, other);

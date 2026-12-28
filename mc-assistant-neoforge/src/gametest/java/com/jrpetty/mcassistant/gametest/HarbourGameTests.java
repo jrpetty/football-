@@ -145,6 +145,7 @@ public class HarbourGameTests {
         Ships.resetForTests(level);
         Docks.resetForTests();
         com.jrpetty.mcassistant.entity.Voyages.resetForTests();
+        com.jrpetty.mcassistant.entity.Wagons.registerCarrier();     // [fix78] the server's own carrier, as at its start: the market's tests end with none
         com.jrpetty.mcassistant.entity.Voyages.FITS_FOR_TESTS = (a, b) -> true;   // the ways by sea sounded fit unless a test says otherwise
         HarbourConfig.movementForTests(false);
         HarbourConfig.wreckForTests(0);
@@ -306,6 +307,8 @@ public class HarbourGameTests {
             helper.assertTrue(no.contains("36"), "the deep-water port wants a bigger town: " + no);
             Port.buildNowForTests(level, v, Port.Tier.PORT);
             helper.assertTrue(Port.tier(id) == Port.Tier.PORT, "a deep-water port");
+            String walked = quayWalk(helper, x, y, id);                           // [fix78]
+            helper.assertTrue(walked.isEmpty(), "the port walked onto and into its houses, never a jump: " + walked);
             List<Port.Berth> berths = Port.berths(level, id);
             helper.assertTrue(berths.size() == 2 && berths.get(0).biggest() == ShipClass.MERCHANTMAN, "two berths, the first a merchantman's: " + berths);
             Harbours.Shore s = Harbours.shore(id);
@@ -1250,6 +1253,20 @@ public class HarbourGameTests {
         });
     }
 
+    /** [fix78] A stand-in player walks from the ground behind the port out onto its wharf, into its warehouse and its houses, and back: "" or what stopped it. */
+    private static String quayWalk(GameTestHelper helper, int x, int y, UUID town) {
+        ServerLevel level = helper.getLevel();
+        BlockPos wharf = Port.landing(level, town);
+        List<BlockPos> to = new ArrayList<>(List.of(wharf, Port.warehouseDoor(level, town)));
+        to.addAll(Port.doorsForTests(level, town));
+        net.minecraft.server.level.ServerPlayer foot = MineStairWalkGameTests.walker(helper);
+        String out = "";
+        for (BlockPos p : to) out += WalkCheck.between(level, foot, new BlockPos(x + 8, y, wharf.getZ()), p);
+        MineStairWalkGameTests.letGo(level, foot);
+        Kit.log("the port of " + Villages.name(town) + " (" + Port.tier(town) + ") walked to " + to.size() + " places: " + (out.isEmpty() ? "all of them" : out));
+        return out;
+    }
+
     /** The town builds its quay, and orders and builds a ship, of its own accord and out of real makings. */
     @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "hb20_council")
     public static void hb20_council(GameTestHelper helper) {
@@ -1271,6 +1288,9 @@ public class HarbourGameTests {
             for (int i = 0; i < 80 && Port.tier(c) != Port.Tier.QUAY; i++) Port.works(level, vc, Port.Tier.QUAY, 200);
             Kit.log("hb20 quay: tier " + Port.tier(c) + "; treasury " + coinsC + " -> " + Ledger.coins(c) + "; " + Ledger.note(c, "hb.done"));
             helper.assertTrue(Port.tier(c) == Port.Tier.QUAY, "the quay built: " + Port.tier(c) + " (" + Ledger.note(c, "hb.done") + ")");
+            // [fix78] Walked onto from the ground behind it, out to where the crane sets its loads down, and into the warehouse.
+            String walked = quayWalk(helper, x3, yc, c);
+            helper.assertTrue(walked.isEmpty(), "the quay walked onto, never a jump: " + walked);
             // The ship: the council orders the biggest its water and its trade take, and the yard builds her of real makings.
             int ya = Kit.surface(level, x - 20, Z).getY(), yb = Kit.surface(level, x2 - 20, Z).getY();
             ItemStack pl = new ItemStack(Items.SPRUCE_PLANKS, 64);

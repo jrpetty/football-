@@ -386,6 +386,7 @@ public final class ShaftStair {
                 if (s.hasBlockEntity() || s.getDestroySpeed(level, p) < 0) continue;
                 if (s.is(BlockTags.LOGS) && !com.jrpetty.mcassistant.entity.goal.BuildGoal.isTreeLog(level, p)) {
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);   // an older timber set's cap, a block too low
+                    if (cx.v != null) Crafts.giveBack(level, cx.v, s.getBlock().asItem(), 1);   // [fix78] its log the stores' again (it was lost)
                     reframe = true;
                     continue;
                 }
@@ -410,8 +411,10 @@ public final class ShaftStair {
         // A miner's lights and a timber set: a lantern at the landing, a torch and a set at a side's middle step.
         if (i % 4 == 0) landingLight(cx, i, cells);
         if (i % 4 == 2) {
-            if (reframe || !level.getBlockState(cells.get(0).above(HEAD)).is(BlockTags.LOGS)) {
-                MineWorks.frame(level, w, cells.get(0), MineWorks.walk(side(i)), HEAD);
+            // [fix78] And one a cave broke into (its posts gone, the hole stopped with rubble) made whole.
+            Direction along = MineWorks.walk(side(i));
+            if (reframe || !level.getBlockState(cells.get(0).above(HEAD)).is(BlockTags.LOGS) || MineWorks.frameBroken(level, cells.get(0), along, HEAD)) {
+                MineWorks.frame(level, w, cells.get(0), along, HEAD, true);
             }
             sideLight(cx, cells);
         }
@@ -573,11 +576,16 @@ public final class ShaftStair {
         boolean hang = (ls.isAir() || MineStairs.ground(ls) && !ls.hasBlockEntity() && ls.getDestroySpeed(level, lamp) >= 0)
             && cx.mayPlace(lamp) && Block.canSupportCenter(level, hook, Direction.DOWN);
         if (hang) {
+            boolean had = false;
             for (BlockPos c : cells) {                                         // one hung in the headroom before: taken down
                 BlockPos low = c.above(HEAD - 1);
-                if (level.getBlockState(low).getBlock() instanceof LanternBlock) level.setBlock(low, Blocks.AIR.defaultBlockState(), 3);
+                BlockState was = level.getBlockState(low);
+                if (!(was.getBlock() instanceof LanternBlock)) continue;
+                level.setBlock(low, Blocks.AIR.defaultBlockState(), 3);
+                if (had && cx.v != null) Crafts.giveBack(level, cx.v, was.getBlock().asItem(), 1);
+                had = true;                                                    // [fix78] and hung in the niche: it was lost, and another asked for
             }
-            if (cx.pay(LANTERN)) {                                             // [organic3] the pack's or the stores', or a torch
+            if (had || cx.pay(LANTERN)) {                                      // [organic3] the pack's or the stores', or a torch
                 level.setBlock(lamp, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
                 lit++;
                 return;

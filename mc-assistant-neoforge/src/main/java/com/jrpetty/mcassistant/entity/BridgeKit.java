@@ -718,6 +718,82 @@ public final class BridgeKit {
         return null;
     }
 
+    // ------------------------------------------------------------------ the makings gathered first
+
+    /** [fix78] Days a bridge waits for the whole of its makings; after them it is begun with half, so it is never put off for good. */
+    static final int GATHER_DAYS = 7;
+    /** The note of the day a bridge was first held for its makings. */
+    private static final String WAIT = "b18.wait/";
+
+    /** [fix78] Has a block of this bridge's piers or its deck been laid (this run or before a restart)? */
+    private static boolean begun(ServerLevel level, Plan plan) {
+        if (plan.cursor > 0) return true;
+        for (Piece p : plan.pieces) {
+            if (p.kind() != 'P' && p.kind() != 'D' || level.isOutsideBuildHeight(p.pos()) || !level.isLoaded(p.pos())) continue;
+            if (done(level.getBlockState(p.pos()), p)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * [fix78] What a bridge not begun yet still waits on, or null when it may be laid: its first block goes down once the
+     * stores hold the makings of all of it (their logs counted as the planks they saw into). Begun on whatever there was, the
+     * laying stopped where the planks did, and a deck with no way down off the far end stood out over the river till more came
+     * in. What is short is wanted of the town's makers, the whole of it. A bridge begun already is never held up here.
+     */
+    @Nullable
+    static String gathering(ServerLevel level, Villages.Village v, UUID owner, Plan plan) {
+        String key = WAIT + plan.key;
+        if (begun(level, plan)) return null;
+        Family f = plan.family;
+        int want = 0, have;
+        String what;
+        Item ask;
+        if (f.wood()) {
+            int beams = 0, rails = 0;
+            for (Piece p : plan.pieces) {
+                Block b = p.state().getBlock();
+                if (b != f.rail() && !(f.logs() && (b == f.beam() || b == f.post())) || standing(level, p)) continue;
+                if (b == f.rail()) rails++;
+                else beams++;
+            }
+            int logs = Crafts.stock(level, v, s -> s.is(ItemTags.LOGS)), fences = Crafts.stock(level, v, s -> s.is(ItemTags.WOODEN_FENCES));
+            if (logs < beams) {
+                want = beams;
+                have = logs;
+                what = "logs for the bridge's beams";
+                ask = Items.SPRUCE_LOG;
+            } else {
+                want = planksWanted(level, plan);
+                have = Crafts.stock(level, v, s -> s.is(ItemTags.PLANKS)) + 2 * Math.min(fences, rails) + 4 * (logs - beams);
+                what = "planks for the bridge";
+                ask = Items.SPRUCE_PLANKS;
+            }
+        } else {
+            for (Piece p : plan.pieces) if (!p.state().isAir() && p.kind() != 'Q' && p.kind() != 'W' && !standing(level, p)) want++;
+            have = Crafts.stock(level, v, s -> s.is(f.item()) || s.is(f.stairs().asItem()) || s.is(f.rail().asItem()));
+            what = f.name() + " for the bridge";
+            ask = f.item();
+        }
+        long day = level.getDayTime() / 24000L;
+        if (have < want) {
+            String since = Ledger.note(owner, key);
+            if (since == null || since.isEmpty()) Ledger.note(owner, key, Long.toString(day));
+            else if (day - Long.parseLong(since) >= GATHER_DAYS && have * 2 >= want) want = have;
+        }
+        if (have >= want) return null;
+        InputWants.want(v.id(), ask, want - have);
+        return what + " (" + have + " of the " + want + " it takes put by)";
+    }
+
+    /** [fix78] A piece that wants nothing more: there already, or somebody else's block in its place. */
+    private static boolean standing(ServerLevel level, Piece p) {
+        if (level.isOutsideBuildHeight(p.pos())) return true;
+        if (!level.isLoaded(p.pos())) return false;
+        BlockState st = level.getBlockState(p.pos());
+        return done(st, p) || theirs(st);
+    }
+
     // ------------------------------------------------------------------ on a road
 
     /** The note a road's crossings are kept in: "a:b:shape" for each, ";" between. */
@@ -999,6 +1075,7 @@ public final class BridgeKit {
     /** [bridgefix] A bridge laid to its last block: so noted (the road's step goes on past it) and in the book (kept up after). */
     static void finished(UUID owner, Plan plan) {
         Ledger.note(owner, "b18.done/" + plan.key, "1");
+        Ledger.forget(owner, WAIT + plan.key);                            // [fix78]
         BridgeBook.done(owner, plan.key, true);
     }
 
@@ -1070,6 +1147,8 @@ public final class BridgeKit {
         Plan plan = plan(level, v, owner, road, r.line(), s, grade >= 3, true);
         String done = "b18.done/" + plan.key;
         if ("1".equals(Ledger.note(owner, done))) return null;
+        String wait = gathering(level, v, owner, plan);                 // [fix78]
+        if (wait != null) return wait;
         String out = lay(level, v, plan, PER_STEP, false);
         if (out == null) {
             finished(owner, plan);
@@ -1091,6 +1170,7 @@ public final class BridgeKit {
         Plan plan = plan(level, mother, colony, road, line, s, false, false);
         String done = "b18.done/" + plan.key;
         if ("1".equals(Ledger.note(colony, done))) return null;
+        if (gathering(level, mother, colony, plan) != null) return "short";   // [fix78]
         String out = lay(level, mother, plan, PER_STEP, false);
         if (out == null) finished(colony, plan);
         return out;
@@ -1125,7 +1205,7 @@ public final class BridgeKit {
                 if (s == null) continue;
                 Plan plan = plan(level, v, r.a(), road, r.line(), s, grade >= 3, true);
                 String done = "b18.done/" + plan.key;
-                if (!"1".equals(Ledger.note(r.a(), done))) {
+                if (!"1".equals(Ledger.note(r.a(), done)) && gathering(level, v, r.a(), plan) == null) {   // [fix78] (else the next crossing)
                     // By a hand of the road gang at the bridge, as any road work.
                     BlockPos head = stand(level, plan.shape, v.centre());           // [bridgefix] on the bank, not over the water
                     if (!TownJobs.atWork(level, v, "road/bridge/" + r.other(v.id()), head, "making over the bridge on the road to "

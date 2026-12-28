@@ -21,6 +21,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -636,7 +638,20 @@ public class MineSiteGameTests {
         long key = MineStairs.plotKey(head);
         cutStairs(level, head, 4, key);
         MineStairs.own(level, key, v);
+        // [fix78] The portal is the stores' timber ([organic4]): none in them, none put up; nine logs, and it is, its lantern
+        // when there is one to hang.
+        int unpaid = TownDigs.portals(level, vil);
+        boolean bare = level.getBlockState(head.north()).getBlock() != Blocks.STRIPPED_SPRUCE_LOG && !level.getBlockState(head.above(3)).is(net.minecraft.tags.BlockTags.LOGS);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, vil, new ItemStack(Items.SPRUCE_LOG, 12));
+        Villages.forgetStock();
         int portals = TownDigs.portals(level, vil);
+        int logsLeft = com.jrpetty.mcassistant.entity.Market.stock(level, v, s -> s.is(Items.SPRUCE_LOG));
+        boolean darkYet = !level.getBlockState(head.above(2)).is(Blocks.LANTERN);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, vil, new ItemStack(Items.LANTERN, 2));
+        Villages.forgetStock();
+        int lit = TownDigs.portals(level, vil);
+        Villages.forgetStock();
+        int lampsLeft = com.jrpetty.mcassistant.entity.Market.stock(level, v, s -> s.is(Items.LANTERN));
         boolean posts = level.getBlockState(head.north()).is(Blocks.STRIPPED_SPRUCE_LOG) && level.getBlockState(head.south()).is(Blocks.STRIPPED_SPRUCE_LOG);
         boolean lamp = level.getBlockState(head.above(2)).is(Blocks.LANTERN);
         boolean clear = level.getBlockState(head).isAir() && level.getBlockState(head.above()).isAir();
@@ -653,8 +668,12 @@ public class MineSiteGameTests {
                 if (level.getBlockState(g.offset(dx, 0, dz)).is(Blocks.DIRT_PATH)) { pathBlocks++; dx = 2; break; }
         }
         Kit.log("[VT] ms05 portal " + portals + " (posts " + posts + ", lantern " + lamp + ", the way down clear " + clear + "), again " + again
-            + "; path trodden " + trod + ", found along the way " + pathBlocks);
+            + "; path trodden " + trod + ", found along the way " + pathBlocks + "; with empty stores " + unpaid + " (bare " + bare + "); of 12 logs "
+            + logsLeft + " left, no lantern yet " + darkYet + "; of 2 lanterns " + lampsLeft + " left");
+        helper.assertTrue(unpaid == 0 && bare, "no portal out of nothing: " + unpaid);
         helper.assertTrue(portals == 1 && posts && lamp && clear, "a timber portal with a lantern over the stair head");
+        helper.assertTrue(logsLeft == 3, "its nine logs out of the stores: " + logsLeft + " of 12 left");
+        helper.assertTrue(darkYet && lit == 0 && lampsLeft == 1, "its lantern hung once the stores had one, and theirs: " + darkYet + ", " + lampsLeft + " of 2 left");
         helper.assertTrue(again == 0, "put up once");
         helper.assertTrue(trod > 40 && pathBlocks >= 8, "a path from the town to the mine: " + trod + ", " + pathBlocks);
         helper.succeed();

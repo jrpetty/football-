@@ -616,6 +616,16 @@ public final class Engineers {
         return m.plan;
     }
 
+    /** [fix78] The columns (ChunkPos.asLong of x and z) the town's machines stand in, built or going up: the square's
+     *  dressing leaves them be (SquareDress). It laid the wall again over the piston gate, and there was no gate after. */
+    static it.unimi.dsi.fastutil.longs.LongSet columns(ServerLevel level, Villages.Village v) {
+        it.unimi.dsi.fastutil.longs.LongSet out = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        for (Machine m : works(v.id()).machines) {
+            for (Machines.Placement p : plan(level, v, m)) out.add(net.minecraft.world.level.ChunkPos.asLong(p.pos().getX(), p.pos().getZ()));
+        }
+        return out;
+    }
+
     /** The engineer's own materials for a machine: its stone and what is cut from it, the wall's own block for the gate,
      *  and a stand-in of its stone for a block that is there for its looks when the stores have none. */
     static Function<String, BlockState> materials(ServerLevel level, Villages.Village v, Machine m) {

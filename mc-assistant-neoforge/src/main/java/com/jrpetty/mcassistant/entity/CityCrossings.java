@@ -163,6 +163,7 @@ public final class CityCrossings {
                 return;
             }
         }
+        if (BridgeKit.gathering(level, v, id, going) != null) return;      // [fix78] its makings put by first: never half a deck
         BridgeKit.Shape sh = going.shape();
         BlockPos head = BridgeKit.stand(level, sh, v.centre());
         // Its own hand ("bridge/streets": the streets' allowance, but not the doors' ways' crew, whose every call moved the

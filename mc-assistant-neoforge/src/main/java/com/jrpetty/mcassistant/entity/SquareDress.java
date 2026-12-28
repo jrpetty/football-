@@ -228,6 +228,16 @@ public final class SquareDress {
         return Math.abs(Math.abs(dx) - 8) <= 2 && Math.abs(Math.abs(dz) - 8) <= 2;
     }
 
+    /**
+     * [fix78] Is this column of the wall's line left as it stands: one of the town's machines set in the wall (the piston
+     * gate, its pistons, its lever), or a block a player put there? The rest of the wall is laid again round it.
+     */
+    static boolean kept(ServerLevel level, it.unimi.dsi.fastutil.longs.LongSet machines, int x, int z, int lv) {
+        if (machines.contains(net.minecraft.world.level.ChunkPos.asLong(x, z))) return true;
+        for (int y = lv - 3; y <= lv + 12; y++) if (PlayerBlocks.placed(level, new BlockPos(x, y, z))) return true;
+        return false;
+    }
+
     /** The square dressed whole now, at its level {@code lv} (the top of its ground). What was done, by count. */
     static Map<String, Integer> dress(ServerLevel level, Villages.Village v, int lv) {
         Map<String, Integer> did = new LinkedHashMap<>();
@@ -245,11 +255,13 @@ public final class SquareDress {
         // [organic] The wall first: its stones out of the stores' brick, and what came down of the old wall kept to pave the floor.
         if (Villages.hasBuilt(v.id(), "fortify") || Villages.sitesOf(v.id()).containsKey("fortify")) did.put("wall", wall(level, v, lv, pay));
         // The floor and what stands loose on it.
+        it.unimi.dsi.fastutil.longs.LongSet machines = Engineers.columns(level, v);
         for (int dx = -INSIDE; dx <= INSIDE; dx++) {
             for (int dz = -INSIDE; dz <= INSIDE; dz++) {
                 int x = heart.getX() + dx, z = heart.getZ() + dz;
                 if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
                 BlockPos ground = new BlockPos(x, lv, z);
+                if (machines.contains(net.minecraft.world.level.ChunkPos.asLong(x, z))) continue;   // [fix78] a machine's (its wiring under the floor too)
                 if (TownBlocks.buildingAt(level, v, ground.above()) != null || TownBlocks.buildingAt(level, v, ground) != null) continue;
                 boolean stallHere = stall(dx, dz);                                   // a market stall: left standing, paved under
                 // [life28] Looked over first: anything on the column that is somebody's work (a room's wall, a counter, a
@@ -328,11 +340,13 @@ public final class SquareDress {
 
     static int wall(ServerLevel level, Villages.Village v, int lv, Pay pay) {
         BlockPos heart = v.centre();
+        it.unimi.dsi.fastutil.longs.LongSet machines = Engineers.columns(level, v), kept = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         for (int dx = -WALL; dx <= WALL; dx++) {
             for (int dz = -WALL; dz <= WALL; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != WALL) continue;
                 int x = heart.getX() + dx, z = heart.getZ() + dz;
                 if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
+                if (kept(level, machines, x, z, lv)) { kept.add(net.minecraft.world.level.ChunkPos.asLong(x, z)); continue; }   // [fix78]
                 BlockPos foot = new BlockPos(x, lv, z);
                 com.jrpetty.mcassistant.village.Ledger.Building b = TownBlocks.buildingAt(level, v, foot.above());
                 if (b != null && !b.structure().equals("fortify")) continue;                   // somebody's building on the line
@@ -361,10 +375,11 @@ public final class SquareDress {
         // [organic] Each of the drawing's stones paid for (what came down first, then the stores); one not paid for is left out.
         int laid = BuildGoal.stamp(level, "fortify", new BlockPos(heart.getX(), lv + 1, heart.getZ()), Direction.NORTH, TownPlan.PLAZA,
             q -> {
+                if (kept.contains(net.minecraft.world.level.ChunkPos.asLong(q.pos().getX(), q.pos().getZ()))) return null;   // [fix78] left as it stands
                 BlockState st = paint(q);
                 return st == null ? null : pay.lay(level, v, st);
             });
-        laid += terrace(level, v, heart, lv, pay);
+        laid += terrace(level, v, heart, lv, pay, machines);
         // A wall still going up is up now: its builders' plan (laid to the broken ground) put away, the wall the town's built.
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             Job j = a.peekJob();
@@ -386,12 +401,13 @@ public final class SquareDress {
      * A hillside square: where the ground outside the wall stands over the square, the wall is the terrace's face, built
      * up solid to it (and its courses on top), and each gate climbs to the street in stone stairs. Blocks laid.
      */
-    static int terrace(ServerLevel level, Villages.Village v, BlockPos heart, int lv, Pay pay) {
+    static int terrace(ServerLevel level, Villages.Village v, BlockPos heart, int lv, Pay pay, it.unimi.dsi.fastutil.longs.LongSet machines) {
         int laid = 0;
         for (Direction out : Direction.Plane.HORIZONTAL) {
             Direction along = out.getClockWise();
             for (int a = -WALL; a <= WALL; a++) {
                 BlockPos col = heart.relative(out, WALL).relative(along, a);
+                if (kept(level, machines, col.getX(), col.getZ(), lv)) continue;   // [fix78]
                 BlockPos beyond = col.relative(out);
                 int outside = SquareMend.top(level, beyond.getX(), beyond.getZ());
                 if (outside == Integer.MIN_VALUE || outside <= lv + 1) continue;

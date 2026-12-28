@@ -451,7 +451,15 @@ public final class TownDigs {
         if (down == null) return false;
         Direction side = down.getClockWise();
         BlockPos left = head.relative(side), right = head.relative(side.getOpposite());
-        if (stripped(level.getBlockState(left)) && stripped(level.getBlockState(right))) return false;
+        if (stripped(level.getBlockState(left)) && stripped(level.getBlockState(right))) {
+            // [fix78] Up already. Its lantern, if the stores had none the day it was raised, once they have: it went without for good.
+            BlockPos lamp = head.above(2);
+            if (v != null && level.getBlockState(lamp).isAir() && stripped(level.getBlockState(head.above(3)))
+                    && TownBlocks.allows(level, v, lamp, TownBlocks.Why.MINE)) {
+                TownWood.lay(level, v, lamp, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), "a mine portal");
+            }
+            return false;
+        }
         // Both posts on firm ground, open to the sky, and the head's own room clear over it.
         for (BlockPos post : List.of(left, right)) {
             if (!level.getBlockState(post.below()).isSolid()) return false;

@@ -8582,7 +8582,8 @@ of six folk or more keeps a ferry.
   three to thirty-two blocks wide (a real river or lake, not a pond). It crosses at the narrowest place it can go
   straight over, with a low bank to land on each side.
 * **The landings.** A short plank jetty on posts goes out from each bank, with a lantern on a post beside it and a
-  **Ferry Bell**. The town's boat comes out of the stores (or is made from five of its planks).
+  **Ferry Bell**. Where the bank stands over the jetty (or under it), wooden steps are cut up into it (or laid down onto
+  it), so you walk on and off without a jump; a step knocked out is laid again [fix78]. The town's boat comes out of the stores (or is made from five of its planks).
 * **The ferryman.** Ferryman is a trade of its own. A fisher or a hand with nothing to do takes it up. By day it sits
   in the boat at one landing. A folk who needs to cross (a farmer whose field is over the water, of a morning, and home
   again in the evening) walks to the landing, rings the bell if the boat is on the far side, gets in behind the
@@ -11539,7 +11540,9 @@ made, on what day, when it was last looked at, and what it waits for.
   pistons in the gate's posts push four blocks of the wall's own stone into a doorway two wide and two high, worked by a
   lever on the inside of the wall; the redstone runs up the post and along the top of the gate under a capping course of
   stone. When the watch shuts the gates at dusk (or the bell rings), the nearest guard walks to the lever and throws it,
-  and the gate is shut tight; in the morning a guard throws it back.
+  and the gate is shut tight; in the morning a guard throws it back. The square's dressing (its wall, its paving, its
+  terraces) leaves an engineer's machine and anything a player put down where they are [fix78]: it laid the wall again
+  through the gate's posts.
 
 **What it makes, and where it goes.** Everything a machine makes lands in its own chest; the couriers carry it in from a
 chest out on the plots, as they do a worker's. It is counted to the engineer's trade on the Production page as it comes,
@@ -13032,6 +13035,11 @@ on foot, unless somebody talks them round.
 - **The pier.** Then a hand at the town's works lays a stone pier straight out from the office's door: posts down to the
   bottom every third block, a deck three wide (stone bricks, else cobblestone, else planks), stone bollards along the side
   the ships tie up at, lamp posts at its end and casks on the bank, all out of the stores. A pier you break is mended.
+- **The stone quay is walked onto** [fix78]. Its deck stands two over the water, and the ground behind it as the shore has
+  it: steps in the quay's stone go down (or up) from its back edge to the ground, from the shipwright's shed, the second
+  wharf's root and the chandlery's door, and the customs house's floor is paved level to the quay. All out of the stores,
+  looked over again every minute or so, and laid again where one is gone. The quay's rails are the stores' own fences
+  before new ones are cut, and the works and the yard saw their planks from the stores' logs before they buy any in.
 - **The lighthouse** (a banded stone tower with a railed gallery and a glass lamp room) goes up beside the office once the
   pier is out and the town is sixteen strong. Its beacon is a fire the harbourmaster lights at dusk with a coal or charcoal
   from the stores (two logs if there is none) and puts out at dawn. With nothing to burn it stands dark, and the chronicle
@@ -14454,7 +14462,7 @@ What a town does now (entity/TownDigs, marked `[mine7]`):
   face of the mine.
 - **The mine looks like a mine**: each staircase of the town's mine gets a timber portal over its head (two posts of
   stripped spruce either side of the first step, a beam across, a lantern hung under it, the way down clear), once, on
-  open ground only; and a path two blocks wide is trodden from the town's edge out to the mine's first face (grass and
+  open ground only (all out of the stores: with no lantern to spare it hangs when there is one [fix78]); and a path two blocks wide is trodden from the town's edge out to the mine's first face (grass and
   earth to path; never a field, water or anything somebody put down).
 - **Measured** (MineSiteGameTests ms01: a town of fourteen founded on the test world with four miners and a smelter,
   its stores kept full, two days on; counted in the town's ground as it will grow): before, 7 openings dug (13 columns,
@@ -14493,7 +14501,8 @@ What a town does now (entity/MineWorks, entity/MineDemand, entity/goal/WorksGoal
 - **The main shaft.** A broad stair two blocks wide winding down round a pillar of rock three across (seven blocks square
   in all): each side drops three steps and turns on a flat corner landing, twelve blocks down a turn, three blocks of
   headroom all the way, walkable up and down by a folk or a player. Each step is laid as a stair of the rock it is cut in
-  (stone, or cobbled deepslate below), a torch on each landing, a timber set across the middle of each side. Only its
+  (stone, or cobbled deepslate below), a torch on each landing, a timber set across the middle of each side (made whole
+  again in the town's timber where a cave broke into it and rubble stopped the hole [fix78]). Only its
   first side is open to the sky, a cutting two and three deep; below that it is a covered stair. One miner sinks it at a
   time, a side at a go.
 - **The levels.** Off a corner landing at the depths where the ores lie, as near as the ground allows and twelve blocks
@@ -15367,6 +15376,11 @@ rivers have banks far higher or lower than the deck, ravines, sandbars, swamps, 
   whatever of its finished bridges should stand and does not (the lights its stores had none of when it was laid, a
   railing knocked out), a couple of dozen blocks a day by a hand standing on the bank. What a bridge waits on is asked
   of the town's makers; a great work's bridge waits a week for its own stone before it goes on in another.
+- **Begun only with its makings put by** [fix78]. No bridge is started on a few planks to stand half built over the river
+  till more come: a road's, a colony's or a street's bridge waits (the road's page says "planks for the bridge (120 of the
+  230 it takes put by)") while the stores gather what the whole of it takes, its deck, beams, piers and rails together,
+  and what is short is on the town's wants for its makers and buyers. A town that has gathered for a week and still
+  falls short begins once it has half. Where two towns' roads meet at a river, the side with the makings lays it.
 - **Checked** by entity/BridgeStairAudit.bridge: besides the walk's faults, the pieces or deck cells not standing, an
   end that does not meet the ground (a step of two, a hole, water), a full block to climb at an end, and a bank from
   which the deck cannot be walked onto. Operators: /village region bridges audit (every town's bridges, audited),

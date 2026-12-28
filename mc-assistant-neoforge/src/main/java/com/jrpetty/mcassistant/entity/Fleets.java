@@ -106,11 +106,18 @@ public final class Fleets {
 
     /**
      * So many of a thing for the works: out of the town's stores, else bought out of another town's (the nearest that can
-     * spare it over its own reserve), paid out of the fund. False (and the town's want said) if neither.
+     * spare it over its own reserve), paid out of the fund. False (and the town's want said) if neither. [fix78] Planks they
+     * are short of are sawn from their logs first: a quay stood "waiting on the stores for plank" beside two thousand logs.
      */
     static boolean makings(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, Item shown, int n, IntSupplier fund, IntConsumer setFund) {
         if (TownWork.take(level, v, what, n)) return true;
+        if (sawn(level, v, what, n)) return true;
         return buy(level, v, shown, n, fund, setFund);
+    }
+
+    /** [fix78] So many planks of the stores' logs, sawn and taken (Crafts.planks); false if it is not planks that are wanted. */
+    static boolean sawn(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n) {
+        return what.test(new ItemStack(net.minecraft.world.item.Items.OAK_PLANKS)) && Crafts.planks(level, v, n) && TownWork.take(level, v, what, n);
     }
 
     /**

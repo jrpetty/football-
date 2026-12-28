@@ -197,6 +197,7 @@ public class SiegeGameTests {
         int[] shots = { 0 };
         boolean[] crackedSeen = { false };
         int[] gaveAt = { -1 };
+        int[] stands = new int[5];
         int[] before = { SiegeEngines.lastImpacts().size() };
         shotAt(level, wx, Ammo.STONE, Engine.TREBUCHET, owner);
         shots[0] = 1;
@@ -208,6 +209,15 @@ public class SiegeGameTests {
             Kit.log("sg02 after shot " + shots[0] + ": " + st.getBlock() + ", taken " + SiegeDamage.taken(level, face));
             if (st.isAir()) {
                 gaveAt[0] = shots[0];
+                // [fix78] As it stands the moment the stone gave, before what fell comes to rest against it (or on it).
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int h = 0; h < 4; h++) {
+                        BlockState at = level.getBlockState(new BlockPos(wx, Y + h, Z + dz));
+                        if (at.is(Blocks.STONE_BRICKS) || at.is(Blocks.CRACKED_STONE_BRICKS)) stands[dz + 2]++;
+                    }
+                }
+                Kit.log("sg02 the wall after shot " + shots[0] + ": " + java.util.Arrays.toString(stands) + " of 4 stones standing in each column, worn "
+                    + WallSections.wearAt(level, new BlockPos(wx, Y, Z + 2), new Vec3(-1, 0, 0)) + "%, breaches " + WallSections.lastBreaches().size());
                 return;
             }
             if (shots[0] < 8) {
@@ -219,8 +229,12 @@ public class SiegeGameTests {
             helper.assertTrue(gaveAt[0] > 0 || shots[0] >= 8 && impactsSince(before[0]) >= 1, "still shooting: " + shots[0]);
             helper.assertTrue(crackedSeen[0], "the stone cracked before it gave");
             helper.assertTrue(gaveAt[0] >= 2 && gaveAt[0] <= 5, "the wall's stone gave at shot " + gaveAt[0]);
-            helper.assertTrue(level.getBlockState(new BlockPos(wx, Y + 3, Z + 2)).is(Blocks.STONE_BRICKS)
-                || level.getBlockState(new BlockPos(wx, Y + 3, Z + 2)).is(Blocks.CRACKED_STONE_BRICKS), "the wall's corner still stands");
+            // [siege] The hole is as wide as the stone's own blow (a block each side of where it struck). The stretch it struck
+            // (three along, WallSections: Z to Z + 2) wears as a whole, and past half worn a chip is knocked out of its face; the
+            // wall past both has lost nothing, and nothing has given way as a whole.
+            helper.assertTrue(WallSections.lastBreaches().isEmpty(), "the wall has not given way: " + WallSections.lastBreaches());
+            helper.assertTrue(stands[0] == 4, "the wall beside the stretch struck still stands whole: " + stands[0] + " of 4");
+            helper.assertTrue(stands[4] >= 3, "a chip out of the stretch struck, no more: " + stands[4] + " of 4");
         });
     }
 

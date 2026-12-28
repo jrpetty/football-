@@ -3,6 +3,7 @@ package com.jrpetty.mcassistant.gametest;
 import com.jrpetty.mcassistant.Showcase;
 import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
 import com.jrpetty.mcassistant.entity.Annals;
+import com.jrpetty.mcassistant.entity.BigPremises;
 import com.jrpetty.mcassistant.entity.BucketChain;
 import com.jrpetty.mcassistant.entity.Disasters;
 import com.jrpetty.mcassistant.entity.Droughts;
@@ -171,9 +172,21 @@ public class DisastersGameTests {
         folk.add(another(helper, Kit.surface(level, x + 2, Z + 2), id));
         folk.add(another(helper, Kit.surface(level, x - 2, Z + 2), id));
         // The smithy, its furnace lit (coal and iron in it), its timber walls beside it; a pond, and a bell at the heart.
-        BlockPos smithy = new BlockPos(x + 14, gy + 1, Z + 4);
-        BuildGoal.stamp(level, "smithy", smithy, Direction.NORTH, 13, Showcase.painter(Showcase.OAK));
+        // [fix78] A smithy of the first drawing, as a town raised before the new one keeps (BigPremises.keepOldBases): the
+        // smithy as drawn now is stone all round its forges, and no spark of theirs has anything to catch on.
+        BlockPos smithy = new BlockPos(x + 14, gy + 1, Z + 4), now = new BlockPos(x - 18, gy + 1, Z + 10);
+        BuildGoal.stamp(level, "smithy", now, Direction.NORTH, 13, Showcase.painter(Showcase.OAK));
+        int forges = 0, beside = 0;
+        for (BuildGoal.Placement p : BuildGoal.plan("smithy", now, Direction.NORTH, 13)) {
+            if (p.part() != BuildGoal.Part.FURNACE) continue;
+            forges++;
+            beside += FireSafety.burnablesForTests(level, p.pos());
+        }
+        helper.assertTrue(forges > 0 && beside == 0, "the smithy as drawn now has stone round its " + forges + " forges: " + beside + " burnables beside them");
+        String drawn = BigPremises.oldOf("smithy");
+        BuildGoal.stamp(level, drawn, smithy, Direction.NORTH, 13, Showcase.painter(Showcase.OAK));
         Ledger.built(id, "smithy", smithy, Direction.NORTH);
+        BigPremises.standForTests(level, v, "smithy", drawn, smithy, Direction.NORTH, false, "");
         BlockPos furnace = null;
         for (BuildGoal.Placement p : BuildGoal.plan("smithy", smithy, Direction.NORTH, 13)) {
             if (p.part() == BuildGoal.Part.FURNACE && level.getBlockEntity(p.pos()) instanceof AbstractFurnaceBlockEntity fb) {
