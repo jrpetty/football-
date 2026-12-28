@@ -93,7 +93,7 @@ public final class AfterWar {
             worldDay = day;
             Outlaws.eases(level, day);
         }
-        if (level.getGameTime() % 1200 == 11) Ruins.spoil(level, RNG);
+        if (Turns.now(level.getGameTime(), 1200, 20)) Ruins.spoil(level, RNG);
     }
 
     /** A town's day: its ransoms sent when it has the coin; a town standing empty given up. */

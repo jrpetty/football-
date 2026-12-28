@@ -698,4 +698,46 @@ public class HomeBuildersGameTests {
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }
+
+    /**
+     * [0.382.0] The end of a shift: what a hand made goes to its relief on the same plot; the load it drew for a building stays with
+     * it, and so does the building.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "hbd18_load_stays")
+    public static void hbd18_load_stays(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3000);
+        int x = 598000, z = 60000;
+        Kit.hold(level, x, z, 32);
+        Kit.prepare(level, x, z, 32);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, z), 0.0F);
+        VillageFolkEntity relief = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x + 2, z), 0.0F);
+        com.jrpetty.mcassistant.entity.WorkZone plot = com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, x, z), 6, 8);
+        for (VillageFolkEntity a : List.of(f, relief)) {
+            a.setJob(AssistantEntity.StationTask.FLETCHER);
+            a.assignPlot(plot, "the bench");
+            a.clearQueue();
+            a.getInventoryItems().clear();
+        }
+        f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 60));
+        f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_STAIRS, 40));
+        f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER, 5));
+        f.drewForBuildForTests();
+        f.enqueue(com.jrpetty.mcassistant.entity.Job.buildAt("house", Kit.surface(level, x + 20, z), net.minecraft.core.Direction.NORTH, 0));
+        f.handOverForTests();
+        Kit.Expect ok = new Kit.Expect();
+        ok.that(held(f, net.minecraft.world.item.Items.OAK_PLANKS) == 60 && held(f, net.minecraft.world.item.Items.OAK_STAIRS) == 40,
+            "the house's planks and stairs kept: " + held(f, net.minecraft.world.item.Items.OAK_PLANKS) + ", " + held(f, net.minecraft.world.item.Items.OAK_STAIRS));
+        ok.that(held(relief, net.minecraft.world.item.Items.LEATHER) == 5, "its own goods handed over: " + held(relief, net.minecraft.world.item.Items.LEATHER));
+        ok.that(f.peekJob() != null && f.peekJob().type() == com.jrpetty.mcassistant.entity.Job.Type.BUILD && relief.peekJob() == null, "the building kept too");
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    private static int held(VillageFolkEntity f, net.minecraft.world.item.Item what) {
+        int n = 0;
+        for (net.minecraft.world.item.ItemStack s : f.getInventoryItems()) if (s.is(what)) n += s.getCount();
+        return n;
+    }
 }

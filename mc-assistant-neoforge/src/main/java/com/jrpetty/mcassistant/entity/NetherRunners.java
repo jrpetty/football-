@@ -74,6 +74,8 @@ public final class NetherRunners {
     /** The morning hours the team sets out in. */
     static final long MORNING_FROM = 1000, MORNING_TO = 4500;
 
+    /** [0.382.0] When a runner healing by the gateway last had something to eat. */
+    private static final Map<UUID, Long> ATE = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> TICKED = new ConcurrentHashMap<>(), WAITED = new ConcurrentHashMap<>();
     private static volatile boolean demanded;
 
@@ -694,7 +696,10 @@ public final class NetherRunners {
             if (gate != null) f.getLookControl().setLookAt(gate.getX() + 0.5, gate.getY() + 1.0, gate.getZ() + 0.5);
             if (f.getHealth() < f.getMaxHealth()) {
                 f.hobbyNow = "resting by the gateway, healing after the last run";
-                if (level.getGameTime() % 200 == 0) f.eatFromPack();
+                if (Math.abs(level.getGameTime() - ATE.getOrDefault(f.getUUID(), -200L)) >= 200L) {   // [0.382.0] its own time, not one tick of the world's
+                    ATE.put(f.getUUID(), level.getGameTime());
+                    f.eatFromPack();
+                }
             } else {
                 f.hobbyNow = FolkTalk.pick(f.getRandom(), "by the gateway, going over the runners' chart", "by the gateway, keeping an eye on the portal");
             }

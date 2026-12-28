@@ -816,6 +816,7 @@ public class RedstoneGameTests {
         Kit.log("rs10 the stores can spare " + Engineers.spareForTests(level, t.v()) + "; a lamp affordable " + Engineers.affordableForTests(level, t.v(), Engineers.Kind.LAMP));
         int[] tick = { 0 };
         helper.onEachTick(() -> {
+            if (e.breakNowForTests()) level.setDayTime(level.getDayTime() + 200);      // [0.382.0] its own break is no part of this
             if (++tick[0] % 100 == 0) {
                 Engineers.Machine c = Engineers.currentForTests(t.id());
                 Kit.log("rs10 t" + tick[0] + " the engineer at " + e.blockPosition().toShortString() + ": " + (c == null ? "nothing in hand"

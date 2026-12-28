@@ -1577,7 +1577,7 @@ public final class Outings {
     static void round(ServerLevel level, Villages.Village v) {
         for (Map.Entry<UUID, Plan> e : new ArrayList<>(PLANS.entrySet())) {
             if (!(level.getEntity(e.getKey()) instanceof VillageFolkEntity f)) {
-                if (level.getGameTime() % 1200 == 0) PLANS.remove(e.getKey());
+                if (Turns.now(level.getGameTime(), 1200, 20)) PLANS.remove(e.getKey());
                 continue;
             }
             if (!v.id().equals(f.ownerId())) continue;

@@ -66,6 +66,8 @@ public final class Church {
     private static final Map<UUID, Long> CONGREGATION_DAY = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> PREACHED = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_LINE = new ConcurrentHashMap<>();
+    /** [0.382.0] When a church's organ last played a note. */
+    private static final Map<UUID, Long> NOTE_AT = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
         WENT.clear();
@@ -73,6 +75,7 @@ public final class Church {
         CONGREGATION_DAY.clear();
         PREACHED.clear();
         LAST_LINE.clear();
+        NOTE_AT.clear();
         CHRISTENINGS.clear();
         FUNERALS.clear();
         WAKED.clear();
@@ -161,10 +164,11 @@ public final class Church {
             if (i < SERMON.length) FolkTalk.speak(f, SERMON[i]);
             else if (i % 2 == 0) FolkTalk.speak(f, RestDay.sermon(village, day, f.getRandom()));
         }
-        if (now % 10 == 0) {
+        if (Math.abs(now - NOTE_AT.getOrDefault(village, -10L)) >= 10L) {   // [0.382.0]
+            NOTE_AT.put(village, now);
             int n = HYMN[(int) ((now / 10) % HYMN.length)];
             level.playSound(null, altar, SoundEvents.NOTE_BLOCK_HARP.value(), SoundSource.RECORDS, 1.2F, (float) Math.pow(2.0, (n - 12) / 12.0));
-            if (now % 40 == 0) level.sendParticles(ParticleTypes.NOTE, altar.getX() + 0.5, altar.getY() + 1.6, altar.getZ() + 0.5, 1, 0.3, 0.2, 0.3, n / 24.0);
+            if ((now / 10) % 4 == 0) level.sendParticles(ParticleTypes.NOTE, altar.getX() + 0.5, altar.getY() + 1.6, altar.getZ() + 0.5, 1, 0.3, 0.2, 0.3, n / 24.0);
         }
         return true;
     }

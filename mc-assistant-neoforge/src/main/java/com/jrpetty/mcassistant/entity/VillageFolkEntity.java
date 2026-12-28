@@ -8203,6 +8203,14 @@ public class VillageFolkEntity extends AssistantEntity {
             return;
         }
         toTheStoresTries = 0;
+        // [0.382.0] But not after dark for ground still to be made ready: nobody digs till morning (TownJobs), and by then the lead had
+        // lapsed and the load gone back. A night hand drew a house's load each evening for a lot with twelve blocks to level.
+        long hour = level().getDayTime() % 24000L;
+        if (!loaded && hour >= 12500L && hour < 23500L && !GroundCrew.lotReady(server, Villages.get(village), project, site)) {
+            buildNote("build: the ground for the " + project + " wants making ready first, by daylight");
+            Villages.retrySoon(village, now);
+            return;
+        }
         // Load up FIRST. The builder places real items out of its own pack —
         // no cheating — and nothing was putting them there, so every volunteer
         // walked to the site empty-handed, read out a list of what it still

@@ -451,7 +451,9 @@ public final class GroundCrew {
     public static void onServerTick(ServerTickEvent.Post event) {
         if (JOBS.isEmpty()) return;
         MinecraftServer server = event.getServer();
-        if (server.getTickCount() % 2 != 0) return;
+        // [0.382.0] By the world's age, as the swings are (Turns): by the server's own ticks the two never met in a world loaded on an
+        // odd tick, and no ground was dug in it till it was loaded again. A real town built no house for three days.
+        if (server.overworld().getGameTime() % 2 != 0) return;
         com.jrpetty.mcassistant.Guard.run("groundworks", () -> {
             for (Job j : new ArrayList<>(JOBS.values())) {
                 if (j.done) continue;

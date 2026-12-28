@@ -83,6 +83,15 @@ public final class WeddingDecor {
         @Nullable UUID decorator;
         boolean down;
         int music;
+        /** [0.382.0] The last step of the dressing or the tidying: one every half a second, whenever the town's round comes by. */
+        long stepAt = -100L;
+
+        boolean turn(long now) {
+            if (Math.abs(now - stepAt) < 10L) return false;
+            stepAt = now;
+            return true;
+        }
+
         /** The tops of the arch's two sides: its coloured glass goes across only when both stand (never hung in the air). */
         @Nullable BlockPos archL, archR;
 
@@ -348,7 +357,7 @@ public final class WeddingDecor {
         Gatherings.Wedding w = Gatherings.wedding(id);
         if (w == null) return;
         if (p == null || p.day != day) p = plan(level, v, w);
-        if (p != null && level.getGameTime() % 10 == 0) dress(level, v, p, t >= 12100L);
+        if (p != null && p.turn(level.getGameTime())) dress(level, v, p, t >= 12100L);
     }
 
     /** One step of the dressing: the decorator to the next spot, and the thing put down when it is there. */
@@ -445,7 +454,7 @@ public final class WeddingDecor {
             p.down = true;
             p.decorator = null;
         }
-        if (level.getGameTime() % 10 != 0) return;
+        if (!p.turn(level.getGameTime())) return;
         if (p.placed.isEmpty()) {
             PLANS.remove(v.id(), p);
             com.jrpetty.mcassistant.village.Ledger.forget(v.id(), LEFT);

@@ -350,7 +350,7 @@ public final class TradeDeals {
     /** Every few seconds (Caravans' round): trips kept, each town's morning, and the deals' caravans due. */
     public static void tick(ServerLevel level) {
         TradeTrips.keep(level);
-        Shipments.tick(level);                                   // [market] the road's own loads come in (once in five seconds)
+        Shipments.tick(level);                                   // [market] the road's own loads come in (each round)
         long dayTime = level.getDayTime(), t = dayTime % 24000L, day = dayTime / 24000L;
         if (t < 1000L || t > 11000L) return;
         for (Villages.Village v : Villages.every()) {

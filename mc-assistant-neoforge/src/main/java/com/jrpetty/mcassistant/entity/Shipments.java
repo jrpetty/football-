@@ -262,9 +262,8 @@ public final class Shipments {
         if (l != null) l.lost(level, s, why);
     }
 
-    /** The road's own carrying, once a few seconds (TownLife's server tick): what has arrived arrives. */
+    /** The road's own carrying, once in ten seconds (Caravans' round): what has arrived arrives. */
     public static void tick(ServerLevel level) {
-        if (level.getGameTime() % 100 != 0) return;
         long now = level.getGameTime(), day = level.getDayTime() / 24000L;
         for (Map.Entry<UUID, long[]> e : new ArrayList<>(ROAD.entrySet())) {
             if (now < e.getValue()[0]) continue;

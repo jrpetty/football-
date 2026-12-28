@@ -1439,7 +1439,7 @@ public final class Engineers {
         }
         if (g == null) return;
         if (g.distanceToSqr(lever.getX() + 0.5, lever.getY(), lever.getZ() + 0.5) > 3.5 * 3.5) {
-            if (g.getNavigation().isDone() || now % 100 == 0) g.walkTo(lever, 1.1D);
+            if (g.getNavigation().isDone() || Turns.now(now, 100, 20)) g.walkTo(lever, 1.1D);
             return;
         }
         throwLever(level, v, g, lever, shut);

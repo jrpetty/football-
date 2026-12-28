@@ -367,7 +367,7 @@ public final class Music {
         }
         if (there.size() < 2) return;
         // A chord under the line every second, in three voices.
-        if (now % 20 == 1) {
+        if (Turns.now(now, 20, 5)) {                               // [0.382.0] (a beat every five ticks)
             int[] chord = c.line % 2 == 0 ? new int[]{ 6, 10, 13 } : new int[]{ 8, 11, 15 };
             for (int i = 0; i < there.size(); i++) {
                 VillageFolkEntity f = there.get(i);

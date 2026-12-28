@@ -882,7 +882,7 @@ public final class Beliefs {
     /** The town's faith, each second (TownWays): the dead's markers (each minute), the shrine (each minute). */
     static void tick(ServerLevel level, Villages.Village v, long day, long t) {
         if (of(v.id()) == null || !TownWays.settled(level, v.id())) return;
-        if (level.getGameTime() % 1200L == 77L) {
+        if (Turns.now(level.getGameTime(), 1200, 20)) {               // [0.382.0]
             tend(level, v, false);
             shrine(level, v, false);
         }

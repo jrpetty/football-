@@ -334,6 +334,7 @@ TRANSFER|com/jrpetty/mcassistant/entity/Market.java|hands.get(i).paid(got);|out 
 TRANSFER|com/jrpetty/mcassistant/entity/Market.java|if (back > 0) Ledger.addCoins(id, back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 PLAYER|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(id, price);|paid out of a player's coin items
 TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|Businesses.toTreasury(village, p);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|if (got > 0) Businesses.toTreasury(village, got);|out of the market's own cash (cashOut) a line above: a department's purchase handed back
 TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|b.till += p;|reviewed: from a counted holder
 TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|if (live(village)) cashIn(village, p); else Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|firm.till += got;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above

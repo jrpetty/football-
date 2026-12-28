@@ -282,7 +282,7 @@ public final class TownFeast {
             INVITED.put(id, day);
             invite(level, v, f);
         }
-        if (t >= 8000L && t < 12000L && level.getGameTime() % 100L == 13L) setOut(level, v, f, due);
+        if (t >= 8000L && t < 12000L && Turns.now(level.getGameTime(), 100, 20)) setOut(level, v, f, due);
     }
 
     /** The decorations set out round the square, one a turn by a hand at the town's works, out of the stores. */
@@ -508,7 +508,7 @@ public final class TownFeast {
                 f.heal(2.0F);
             }
         }
-        if (me.equals(a.host) && now % 40L == 0L) {
+        if (me.equals(a.host) && Turns.now(now, 40, 4)) {               // [0.382.0] (looked at every four ticks)
             int beat = (int) ((now / 40L) % TUNE.length);
             level.playSound(null, a.focus, instrument(feast), SoundSource.RECORDS, 1.1F, TUNE[beat]);
             level.sendParticles(ParticleTypes.NOTE, a.focus.getX() + 0.5, a.focus.getY() + 2.0, a.focus.getZ() + 0.5, 0, beat / 24.0, 0, 0, 1);

@@ -1594,7 +1594,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             int passed = 0;
             for (int i = 0; i < inventory.size(); i++) {
                 ItemStack st = inventory.get(i);
-                if (st.isEmpty() || isKit(st)) continue;
+                // [0.382.0] Nor the load it drew for a building: that goes where the builder goes. (A fletcher set to building gave its
+                // relief at the bench a house's planks, stairs and beds at the end of every shift; the relief banked them as its own
+                // making, and the builder bought them all again, a hundred and twenty coins a time. No house went up, and the town was
+                // two thousand coins in debt.)
+                if (st.isEmpty() || isKit(st) || buildReserve(st) > 0) continue;
                 ItemStack left = relief.insertItem(st);
                 passed += st.getCount() - left.getCount();
                 inventory.set(i, left);
@@ -1604,7 +1608,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             // being started three times. The relief only takes it if its own
             // hands are empty, so nothing it was already doing is lost.
             int jobsPassed = 0;
-            if (relief.jobs.isEmpty() && !jobs.isEmpty()) {
+            if (relief.jobs.isEmpty() && !jobs.isEmpty() && jobs.stream().noneMatch(j -> j.type() == Job.Type.BUILD)) {   // [0.382.0]
                 jobsPassed = jobs.size();
                 relief.jobs.addAll(jobs);
                 jobs.clear();
@@ -1622,6 +1626,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             return;
         }
     }
+
+    /** [0.382.0] Tests: the end of its shift. */
+    public void handOverForTests() { handoverTick = -1000; handOver(); }
 
     /** Things a specialist keeps through a handover: its tools and its upkeep. */
     private boolean isKit(ItemStack s) {
