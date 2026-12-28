@@ -129,12 +129,17 @@ public final class HomeBuilders {
             if (a.peekJob() == null || a.peekJob().type() != Job.Type.BUILD) Villages.leaveTheLead(village, a.getUUID());
         }
         int want = Villages.crewsAllowed(village);
+        boolean hungry = Market.hungry(village);
         while (mine.size() < want) {
             VillageFolkEntity best = null;
             double bestScore = -Double.MAX_VALUE;
             for (AssistantEntity a : folk) {
                 if (!(a instanceof VillageFolkEntity f) || mine.containsKey(f.getUUID()) || !may(level, village, f)) continue;
                 if (PASSED_OVER.containsKey(f.getUUID()) || f.offWorkNow()) continue;             // [0.381.0]
+                // [0.382.0] Nor one that feeds a hungry town: those stay at the food, and the homes are for the rest (or whoever has a
+                // moment). A builder off at its dinner gives up its place, and a new town with five farmers had a dozen of them called
+                // from their fields one after another: six homes by its fourth morning, nothing in the stores, and the Wood Age still.
+                if (hungry && TownJobs.feeds(f.stationTask()) && !Villages.holdsTheLead(village, f.getUUID(), now)) continue;
                 double s = score(village, f, now);
                 if (s > bestScore) { bestScore = s; best = f; }
             }

@@ -77,6 +77,23 @@ public class HomeBuildersGameTests {
         Villages.tentedForTests(v, 0);
         HomeBuilders.lookForTests(level, v);
         helper.assertTrue(!HomeBuilders.is(builder), "everyone housed: back to its trade");
+
+        // [0.382.0] A hungry town: those that feed it stay at it. Nobody set to the homes out of the fields; its smelter is.
+        com.jrpetty.mcassistant.entity.Market.hungryForTests(v, true);
+        Villages.tentedForTests(v, 8);
+        HomeBuilders.lookForTests(level, v);
+        List<VillageFolkEntity> none = folk.stream().filter(HomeBuilders::is).toList();
+        VillageFolkEntity smelter = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
+        smelter.setJob(AssistantEntity.StationTask.SMELT);
+        HomeBuilders.lookForTests(level, v);
+        boolean its = HomeBuilders.is(smelter);
+        long fed = folk.stream().filter(HomeBuilders::is).count();
+        com.jrpetty.mcassistant.entity.Market.hungryForTests(v, false);
+        HomeBuilders.lookForTests(level, v);
+        long after = folk.stream().filter(HomeBuilders::is).count() + (HomeBuilders.is(smelter) ? 1 : 0);
+        Kit.log("hbd01 hungry: set from the fields " + none.size() + ", then the smelter " + its + " and " + fed + "; fed again, " + after + " of " + Villages.crewsAllowed(v));
+        helper.assertTrue(none.isEmpty() && its && fed == 0, "a hungry town's farmers kept at the food, its smelter at the homes: " + none.size() + ", " + its + ", " + fed);
+        helper.assertTrue(after == Villages.crewsAllowed(v), "with food put by, a hand for every crew again: " + after);
         helper.succeed();
     }
 
