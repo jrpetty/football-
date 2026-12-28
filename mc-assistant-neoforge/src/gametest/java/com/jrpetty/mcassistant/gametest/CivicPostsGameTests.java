@@ -239,16 +239,34 @@ public class CivicPostsGameTests {
                 int lift = Healers.mood(mother, level.getDayTime() / 24000L, 0, why);
                 helper.assertTrue(told(id, healer.displayNameCap() + " the healer saw") && lift > 0, "the healer at the birth: " + history(id) + "; mood +" + lift);
 
-                // A hurt player, seen to for a coin with the stores' golden carrot.
+                // A hurt player with twenty coins, and nothing in the stores but a golden carrot. A bar of gold is fifty coins
+                // (econ7, 0.36x), so the carrot is past its purse: it is not sent away hurt, but seen to with a rest for the
+                // rest's fee, and told what the carrot would be. With honey in the stores too, it has the honey.
                 chestAt(level, heart.offset(-3, 0, -3), new ItemStack(Items.GOLDEN_CARROT));
                 ServerPlayer pl = helper.makeMockServerPlayerInLevel();
                 pl.teleportTo(healer.getX() + 1, healer.getY(), healer.getZ());
                 pl.getInventory().add(new ItemStack(McAssistantMod.VILLAGE_COIN.get(), 20));
-                pl.setHealth(8.0F);
+                pl.setHealth(4.0F);
                 int coins = Market.coinsHeld(pl), carrots = stock(level, id, s -> s.is(Items.GOLDEN_CARROT));
                 String said = Healers.seeTo(healer, pl);
-                Kit.log("cp01 the player: '" + said + "'; health " + pl.getHealth() + ", coins " + coins + " -> " + Market.coinsHeld(pl));
-                helper.assertTrue(pl.getHealth() > 8.0F && Market.coinsHeld(pl) < coins, "the player seen to, and paid for it");
+                Kit.log("cp01 the player with twenty coins: '" + said + "'; health " + pl.getHealth() + ", coins " + coins + " -> " + Market.coinsHeld(pl));
+                helper.assertTrue(pl.getHealth() == 6.0F && Market.coinsHeld(pl) == coins - Healers.REST_FEE,
+                    "a rest for the coin it has: health " + pl.getHealth() + ", coins " + coins + " -> " + Market.coinsHeld(pl));
+                helper.assertTrue(said.contains("olden carrot") && stock(level, id, s -> s.is(Items.GOLDEN_CARROT)) == carrots, "and told of the carrot, left in the stores: " + said);
+                chestAt(level, heart.offset(-3, 0, -5), new ItemStack(Items.HONEY_BOTTLE));
+                coins = Market.coinsHeld(pl);
+                int pots = stock(level, id, s -> s.is(Items.HONEY_BOTTLE));
+                said = Healers.seeTo(healer, pl);
+                Kit.log("cp01 honey in the stores too: '" + said + "'; health " + pl.getHealth() + ", coins " + coins + " -> " + Market.coinsHeld(pl));
+                helper.assertTrue(pl.getHealth() == 9.0F && Market.coinsHeld(pl) < coins && stock(level, id, s -> s.is(Items.HONEY_BOTTLE)) == pots - 1,
+                    "the best remedy it can pay for, out of the stores: " + said);
+                // And one with the price of it: the stores' golden carrot, paid for.
+                pl.getInventory().add(new ItemStack(McAssistantMod.VILLAGE_COIN.get(), 64));
+                coins = Market.coinsHeld(pl);
+                float hurt = pl.getHealth();
+                said = Healers.seeTo(healer, pl);
+                Kit.log("cp01 the player with its price: '" + said + "'; health " + hurt + " -> " + pl.getHealth() + ", coins " + coins + " -> " + Market.coinsHeld(pl));
+                helper.assertTrue(pl.getHealth() == hurt + 6.0F && Market.coinsHeld(pl) < coins, "the player seen to, and paid for it");
                 helper.assertTrue(stock(level, id, s -> s.is(Items.GOLDEN_CARROT)) == carrots - 1, "the carrot out of the stores");
                 Kit.noLeftoverPlayers(level);
 

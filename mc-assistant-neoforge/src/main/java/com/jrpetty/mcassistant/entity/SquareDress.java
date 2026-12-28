@@ -63,6 +63,8 @@ public final class SquareDress {
 
         /** A block of building stuff taken down, kept to lay again. */
         void down(BlockState s) {
+            if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock      // [health380] a door is one door, not one a half
+                && s.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) return;
             net.minecraft.world.item.Item it = s.getBlock().asItem();
             if (it != net.minecraft.world.item.Items.AIR) up.merge(it, 1, Integer::sum);
         }
@@ -341,6 +343,10 @@ public final class SquareDress {
     static int wall(ServerLevel level, Villages.Village v, int lv, Pay pay) {
         BlockPos heart = v.centre();
         it.unimi.dsi.fastutil.longs.LongSet machines = Engineers.columns(level, v), kept = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        // [health380] The gates the watch hung in its gaps are lifted off whole and hung again on the level: laid without them
+        // the town's wall stood open to the night, its doors in the stores.
+        it.unimi.dsi.fastutil.longs.Long2IntMap gates = Watch.gateColumns(level, heart, lv);
+        Map<Long, java.util.List<BlockState>> hung = new LinkedHashMap<>();
         for (int dx = -WALL; dx <= WALL; dx++) {
             for (int dz = -WALL; dz <= WALL; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != WALL) continue;
@@ -350,6 +356,16 @@ public final class SquareDress {
                 BlockPos foot = new BlockPos(x, lv, z);
                 com.jrpetty.mcassistant.village.Ledger.Building b = TownBlocks.buildingAt(level, v, foot.above());
                 if (b != null && !b.structure().equals("fortify")) continue;                   // somebody's building on the line
+                long column = net.minecraft.world.level.ChunkPos.asLong(x, z);
+                if (gates.containsKey(column)) {
+                    java.util.List<BlockState> gate = new java.util.ArrayList<>();
+                    for (int h = 0; h < Watch.GATE_HIGH; h++) {
+                        BlockPos p = new BlockPos(x, gates.get(column) + h, z);
+                        gate.add(level.getBlockState(p));
+                        level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                    }
+                    hung.put(column, gate);
+                }
                 // Whatever stood on the line, down: the old courses, the spires, a stray brick, a foothold.
                 for (int y = lv + 1; y <= lv + 12; y++) {
                     BlockPos p = new BlockPos(x, y, z);
@@ -380,6 +396,19 @@ public final class SquareDress {
                 return st == null ? null : pay.lay(level, v, st);
             });
         laid += terrace(level, v, heart, lv, pay, machines);
+        // The gates back in their gaps; where the terrace's steps go up through one, there is no hanging it: to the stores.
+        for (Map.Entry<Long, java.util.List<BlockState>> e : hung.entrySet()) {
+            BlockPos foot = new BlockPos(net.minecraft.world.level.ChunkPos.getX(e.getKey()), lv + 1, net.minecraft.world.level.ChunkPos.getZ(e.getKey()));
+            boolean room = true;
+            for (int h = 0; h < Watch.GATE_HIGH; h++) room &= e.getValue().get(h).isAir() || level.getBlockState(foot.above(h)).canBeReplaced();
+            for (int h = 0; h < Watch.GATE_HIGH; h++) {
+                BlockState s = e.getValue().get(h);
+                if (s.isAir()) continue;
+                if (room) level.setBlock(foot.above(h), s, 2 | 16);
+                else pay.down(s);
+            }
+        }
+        if (!hung.isEmpty()) Watch.keep(level, v, false);                        // where its doors hang now
         // A wall still going up is up now: its builders' plan (laid to the broken ground) put away, the wall the town's built.
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             Job j = a.peekJob();

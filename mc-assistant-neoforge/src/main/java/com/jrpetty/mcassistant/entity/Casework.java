@@ -237,14 +237,14 @@ final class Casework {
      * The watch hangs a Crime Board in its watch house if there's none: on an inside wall at head height, nothing in front
      * of it, out of the stores' planks and paper. Once a day a town at most.
      */
-    /** [organic] A crime board put together of its recipe's makings out of the stores (six planks, two paper, a red dye, a
-     *  string), all or none. */
+    /** [organic] A crime board put together of its recipe's makings out of the stores (five planks, two paper, a red dye, a
+     *  string), all or none. ([health380] Six planks were asked and taken: the recipe has five.) */
     private static boolean boardOfMakings(ServerLevel level, Villages.Village v) {
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> planks = s -> s.is(net.minecraft.tags.ItemTags.PLANKS);
-        if (Market.stock(level, v.id(), planks) < 6 || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.PAPER)) < 2
+        if (Market.stock(level, v.id(), planks) < 5 || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.PAPER)) < 2
             || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.RED_DYE)) < 1
             || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.STRING)) < 1) return false;
-        return TownWork.take(level, v, planks, 6) && TownWork.take(level, v, s -> s.is(net.minecraft.world.item.Items.PAPER), 2)
+        return TownWork.take(level, v, planks, 5) && TownWork.take(level, v, s -> s.is(net.minecraft.world.item.Items.PAPER), 2)
             && TownWork.take(level, v, s -> s.is(net.minecraft.world.item.Items.RED_DYE), 1)
             && TownWork.take(level, v, s -> s.is(net.minecraft.world.item.Items.STRING), 1);
     }

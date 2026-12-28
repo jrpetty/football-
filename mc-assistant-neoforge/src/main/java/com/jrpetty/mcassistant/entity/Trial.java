@@ -64,6 +64,8 @@ final class Trial {
     static final double GUILTY = 4.5;
     /** Where the town keeps its stocks (Ledger note): "x,y,z,facing". */
     static final String STOCKS = "crime.stocks";
+    /** [health380] The timber for the stocks, taken out of the stores and kept by till they are put up. */
+    static final String TIMBER = "crime.stockstimber";
 
     /** A sitting of the court on one case. */
     static final class Sitting {
@@ -432,6 +434,7 @@ final class Trial {
                 done += (done.isEmpty() ? "" : "; ") + "fined " + fine + (fine - took > 0 ? " (" + (fine - took) + " owed)" : "");
             }
             case STOCKS -> {
+                if (stocksAt(level, v) == null) setAside(level, v);
                 r.putString("sentence", "stocks");
                 r.putLong("until", until(now));
                 r.putInt("sentenceCase", c.id);
@@ -817,6 +820,11 @@ final class Trial {
                 if (!canMake(level, v)) {
                     // Nothing to make them of: the town sets it to work instead.
                     r.putString("sentence", "work");
+                    Case c = Crime.get(r.getInt("sentenceCase"));
+                    if (c != null && c.sentence != null && c.sentence.contains("the stocks")) {   // [health380] and its record says so
+                        c.sentence = c.sentence.replace("the stocks", "community work");
+                        c.note(level.getDayTime() / 24000L, "No timber for the stocks: set to community work instead.");
+                    }
                     Crime.changed();
                     return work(f, level, v, r);
                 }
@@ -935,9 +943,29 @@ final class Trial {
 
     /** Can the stores run to the stocks: a pair put by, or three planks and two logs (the recipe's)? */
     static boolean canMake(ServerLevel level, Villages.Village v) {
-        if (Crafts.stock(level, v, s -> s.is(McAssistantMod.STOCKS_ITEM.get())) > 0) return true;
+        if (Ledger.note(v.id(), TIMBER) != null || Crafts.stock(level, v, s -> s.is(McAssistantMod.STOCKS_ITEM.get())) > 0) return true;
         int logs = Crafts.stock(level, v, s -> s.is(ItemTags.LOGS)), planks = Crafts.stock(level, v, s -> s.is(ItemTags.PLANKS));
         return logs >= 2 && (planks >= 3 || logs >= 3);
+    }
+
+    /**
+     * [health380] Somebody sentenced to the stocks and the town with none: their timber out of the stores there and then, and
+     * kept by for them (TIMBER) till a hand puts them up. Left in the stores it went to a crafting table or a bench before
+     * anybody got to them, and the one sentenced to the stocks swept the streets instead.
+     */
+    private static void setAside(ServerLevel level, Villages.Village v) {
+        if (Ledger.note(v.id(), TIMBER) != null || Crafts.stock(level, v, s -> s.is(McAssistantMod.STOCKS_ITEM.get())) > 0) return;
+        if (timber(level, v)) Ledger.note(v.id(), TIMBER, "set aside");
+    }
+
+    /** Three planks and two logs out of the stores, both or neither. */
+    private static boolean timber(ServerLevel level, Villages.Village v) {
+        boolean both = false;
+        if (Crafts.usePlanks(level, v, 3)) {
+            if (Crafts.take(level, v, s -> s.is(ItemTags.LOGS), 2)) both = true;
+            else Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 3));
+        }
+        return both;
     }
 
     /**
@@ -952,10 +980,8 @@ final class Trial {
         boolean paid = Crafts.take(level, v, s -> s.is(McAssistantMod.STOCKS_ITEM.get()), 1);
         String how = "a pair put by";
         if (!paid) {
-            if (Crafts.usePlanks(level, v, 3)) {
-                if (Crafts.take(level, v, s -> s.is(ItemTags.LOGS), 2)) paid = true;
-                else Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 3));
-            }
+            paid = Ledger.note(v.id(), TIMBER) != null || timber(level, v);
+            if (paid) Ledger.forget(v.id(), TIMBER);
             how = "three planks and two logs";
         }
         if (!paid) return false;

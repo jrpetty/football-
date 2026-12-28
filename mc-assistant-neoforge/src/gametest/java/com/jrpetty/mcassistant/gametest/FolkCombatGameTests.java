@@ -372,7 +372,10 @@ public class FolkCombatGameTests {
             VillageFolkEntity[] p = pair.get();
             if (p == null) return;
             for (int i = 0; i < 2; i++) {
-                if (p[i].getHealth() < 6.0F) p[i].setHealth(p[i].getMaxHealth());   // a bout, not a death
+                // A bout, not a death. [health380] Not at three hearts: with an axe out for the other's shield, a crit through iron
+                // takes near fourteen, and one of the two was felled mid-duel, its sword and iron on the ground, and fought on bare-handed.
+                if (p[i].getHealth() < 16.0F) p[i].setHealth(p[i].getMaxHealth());
+                if (p[i].getMainHandItem().isEmpty()) helper.fail("fc08 " + (i == 0 ? "the veteran" : "the recruit") + " felled in the bout, at tick " + helper.getTick());
                 if (p[i].getTarget() != p[1 - i]) p[i].setTarget(p[1 - i]);
             }
         });

@@ -1292,6 +1292,13 @@ public final class Divers {
         return level.getFluidState(BlockPos.containing(f.getX(), f.getY() - 0.6, f.getZ())).is(FluidTags.WATER);
     }
 
+    /** [health380] Is a diver on its way out to this folk, and the folk not so hurt that it can't wait for it? */
+    static boolean comingFor(VillageFolkEntity f) {
+        if (DIVES.isEmpty() || f.getHealth() < f.getMaxHealth() / 2.0F) return false;
+        for (Dive d : DIVES.values()) if (d.job == Job.RESCUE && f.getUUID().equals(d.other)) return true;
+        return false;
+    }
+
     /** A rescue: out to it, whatever the dive in hand was (that is dropped). */
     @Nullable
     static Dive rescue(ServerLevel level, VillageFolkEntity diver, VillageFolkEntity who, @Nullable Dive was) {

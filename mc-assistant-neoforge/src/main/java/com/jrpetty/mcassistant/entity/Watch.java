@@ -350,6 +350,28 @@ public final class Watch {
         return null;
     }
 
+    /** How high a hung gate stands: the doors and the posts, the lintel, and the caps on them. */
+    static final int GATE_HIGH = 4;
+
+    /** [health380] The columns of the gates hung in the wall round this heart (doors and posts), each with the height of its foot. */
+    static it.unimi.dsi.fastutil.longs.Long2IntMap gateColumns(ServerLevel level, BlockPos heart, int aroundY) {
+        it.unimi.dsi.fastutil.longs.Long2IntMap out = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+        for (Direction side : SIDES) {
+            for (int along = -1; along <= 1; along++) {
+                BlockPos c = cell(heart, side, along);
+                BlockPos d = level.isLoaded(c) ? doorIn(level, c, aroundY) : null;
+                if (d == null) continue;
+                out.put(net.minecraft.world.level.ChunkPos.asLong(c.getX(), c.getZ()), d.getY());
+                if (along == 0) continue;
+                BlockPos post = cell(heart, side, along * 2);
+                if (level.isLoaded(post) && masonry(level.getBlockState(post.atY(d.getY())))) {
+                    out.put(net.minecraft.world.level.ChunkPos.asLong(post.getX(), post.getZ()), d.getY());
+                }
+            }
+        }
+        return out;
+    }
+
     @Nullable
     private static Gate gate(ServerLevel level, Villages.Village v, BlockPos a, Direction side, boolean free) {
         for (int along = -2; along <= 2; along++) if (!level.isLoaded(cell(a, side, along))) return null;

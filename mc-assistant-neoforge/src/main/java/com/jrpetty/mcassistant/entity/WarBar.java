@@ -53,6 +53,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = McAssistantMod.MODID)
 public final class WarBar {
 
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
     private WarBar() {}
 
     /** Ticks a ceasefire lasts; a truce for the dead; an ultimatum's timer; between rallies; an offer stands. */
@@ -467,6 +469,7 @@ public final class WarBar {
             return false;
         }
         Treaties.Treaty t = TALKS.terms(level, u.from(), u.to(), false);
+        fieldLost(level, u.to(), u.from());
         TALKS.peace(level, t, day, "under " + fn + "'s ultimatum");
         gaveIn(level, u.to(), u.from(), "yielded to " + fn + "'s ultimatum");
         return true;
@@ -488,9 +491,22 @@ public final class WarBar {
     static String surrenderWar(ServerLevel level, UUID town, UUID enemy, String by) {
         long day = day(level);
         Treaties.Treaty t = TALKS.terms(level, enemy, town, false);
+        fieldLost(level, town, enemy);
         String w = TALKS.peace(level, t, day, "on " + by + "'s surrender");
         gaveIn(level, town, enemy, "surrendered the war");
         return "We surrender to " + Villages.name(enemy) + ": " + w + ".";
+    }
+
+    /**
+     * [health380] The war yielded with a battle still going on: the field is the other side's, and the battle goes into both
+     * towns' books as won and lost before the treaty does. It used to be given up with nothing said of it: half an army beaten
+     * down and no battle in the chronicle, no veterans, and nobody the winner.
+     */
+    static void fieldLost(ServerLevel level, UUID loser, UUID winner) {
+        Campaigns.Campaign c = Campaigns.of(loser, winner);
+        if (c == null || c.battle == null) return;
+        c.battle.concede(level, loser);
+        if (c.battle.over()) Campaigns.fighting(level, c);
     }
 
     /** A town that gave in: its leader's approval down, its folk sore, every other town marks it down a little; chronicled. */
@@ -529,8 +545,9 @@ public final class WarBar {
             }
             case SURRENDER, TERMS -> {
                 Treaties.Treaty t = o.treaty() != null ? o.treaty() : TALKS.terms(level, town, o.from(), false);
-                String w = TALKS.peace(level, t, day, "on terms accepted by " + by);
                 UUID loser = t.loser();
+                if (!t.drawn()) fieldLost(level, loser, t.winner());
+                String w = TALKS.peace(level, t, day, "on terms accepted by " + by);
                 if (!t.drawn()) gaveIn(level, loser, t.winner(), o.kind() == Talk.SURRENDER ? "yielded the war" : "accepted the victor's terms");
                 yield "Peace: " + w + ".";
             }
@@ -580,13 +597,15 @@ public final class WarBar {
         boolean breached = s != null && (!s.breaches().isEmpty() || s.breachPercent > 0) && mine * 2 < other;
         double need = WarAndPeace.great(us) ? 5 : 3;
         // Only once it has been beaten in earnest: on the field, at the wall, or in the war's tally; never before a blow.
-        boolean fighting = c.battle != null && !c.battle.over() && mine * need <= other;
+        boolean fighting = c.battle != null && !c.battle.over() && c.battle.joined() && mine * need <= other;
         boolean losing = Campaigns.score(us, them) <= -2 && mine * 2 < other;
         if (c.stage == Campaigns.Stage.ASSAULT) return false;                    // the storm going in: no herald crosses it; it ends at the gate
         if (!(fighting || routed || breached || losing)) return false;
         Ledger.note(us, "war.offered/" + them, Long.toString(day));
         Treaties.Treaty t = TALKS.terms(level, them, us, false);
         String un = Villages.name(us);
+        LOG.info("[MCA-WAR] {} offers to yield to {}: strength {} against {}{}{}{}{}", un, Villages.name(them), mine, other, fighting ? ", on the field" : "", routed ? ", routed" : "",
+            breached ? ", its wall breached" : "", losing ? ", losing the war" : "");
         WarCommand.note(us, "talks", "we offered to yield the war to " + Villages.name(them));
         if (playerLed(them)) {
             OFFERS.put(them, new Offer(us, them, Talk.SURRENDER, un + " offers to yield: " + t.words(), now + OFFER_STANDS, t));
@@ -599,6 +618,7 @@ public final class WarBar {
             WarBooks.course(us, them, day, Villages.name(them) + " would not take our surrender");
             return true;
         }
+        fieldLost(level, us, them);
         TALKS.peace(level, t, day, "yielded when beaten");
         gaveIn(level, us, them, "yielded the war");
         return true;

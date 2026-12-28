@@ -1126,8 +1126,9 @@ public final class Fletchers {
         }
         if (p.current != null) {
             VillageFolkEntity g = Football.live(level, p.current);
+            Archery.callTime(level, p.current);                            // [health380] (still at it: its arrows went astray with the turn)
             int[] last = Archery.lastForTests(p.current);
-            if (g != null && last != null) {
+            if (g != null && last != null && last[0] > 0) {
                 p.results.put(g.displayNameCap(), new int[]{ last[0], last[1] });
                 if (f.getRandom().nextInt(2) == 0) FolkTalk.speak(f, last[1] >= last[0] * 7 / 10 ? g.displayNameCap() + ": " + last[1] + " of " + last[0] + ". Well shot!"
                     : g.displayNameCap() + ": " + last[1] + " of " + last[0] + ". We'll make an archer of you yet.");
@@ -1162,6 +1163,7 @@ public final class Fletchers {
     /** The practice over: the range swept of strays (arrows of the watch's lying about it), and what came of it. */
     static void endPractice(ServerLevel level, Villages.Village v, Practice p, @Nullable VillageFolkEntity f) {
         PRACTICE.remove(v.id(), p);
+        if (p.current != null) Archery.callTime(level, p.current);        // [health380]
         int swept = sweep(level, v);
         Town t = town(v.id());
         t.practices++;

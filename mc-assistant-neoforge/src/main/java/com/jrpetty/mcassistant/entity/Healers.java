@@ -370,21 +370,21 @@ public final class Healers {
 
     // ------------------------------------------------------------------ the player
 
-    /** What the healer has for a player, by need: the wound's first, then the cold's. */
+    /** What the healer has for a player, the best first; the bandages last (they are the watch's before anybody's). */
     private record Cure(String word, Predicate<ItemStack> what, float heals, boolean bottle) {}
 
     private static final List<Cure> CURES = List.of(
-        new Cure("a bandage", Kitchen.BANDAGE, 2.0F, false),
         new Cure("a healing potion", Links::healing, 0.0F, true),
         new Cure("a golden carrot", s -> s.is(Items.GOLDEN_CARROT), 6.0F, false),
         new Cure("a honey bottle", s -> s.is(Items.HONEY_BOTTLE), 3.0F, true),
-        new Cure("sweet berries", s -> s.is(Items.SWEET_BERRIES), 2.0F, false));
+        new Cure("sweet berries", s -> s.is(Items.SWEET_BERRIES), 2.0F, false),
+        new Cure("a bandage", Kitchen.BANDAGE, 2.0F, false));
 
     /**
      * "I'm hurt, could you see to me?" — the healer (else it points the player to one): a bandage the player holds bound
-     * on for the fee; else the best remedy the stores have, at the market's price and the fee; else a rest and a kind
-     * word for a coin. Nothing made from nothing: the remedy leaves the stores (its bottle goes back), the coin goes to
-     * the town's purse.
+     * on for the fee; else the best remedy the stores have that the player can pay for, at the market's price and the fee;
+     * else a rest and a kind word for a coin, and what the remedy would have cost. Nothing made from nothing: the remedy
+     * leaves the stores (its bottle goes back), the coin goes to the town's purse.
      */
     public static String seeTo(VillageFolkEntity f, Player p) {
         UUID village = f.ownerId();
@@ -404,25 +404,30 @@ public final class Healers {
         ItemStack held = p.getMainHandItem();
         Cure use = null;
         boolean own = Kitchen.BANDAGE.test(held);
-        double each = 0;
+        boolean free = !EconomyEra.coin(village);                            // [eras] no coin here: care by need, the remedy out of the common stores
+        int purse = Market.coinsHeld(p), price = free ? 0 : Dealings.haggled(village, p.getUUID(), day, own ? FEE : REST_FEE);
+        // [health380] The best of the stores' remedies the player can pay for. The best of them all was the only one offered: since
+        // a bar of gold was struck into fifty coins (econ7) a golden carrot is fifty-odd, and a hurt player with twenty was sent
+        // away with nothing, honey and berries in the stores or no.
+        Cure dear = null;
+        int dearAt = 0;
         if (!own) {
             for (Cure c : CURES) {
-                if (c.what() == Kitchen.BANDAGE || Market.stock(level, village, c.what()) <= 0) continue;
-                use = c;
-                break;
-            }
-            if (use == null && Market.stock(level, village, Kitchen.BANDAGE) > 0) use = CURES.get(0);
-            if (use != null) {
-                ItemStack sample = sampleOf(level, village, use.what());
-                each = sample.isEmpty() ? 0 : PlayerServices.marketPrice(level, village, sample);
+                if (Market.stock(level, village, c.what()) <= 0) continue;
+                ItemStack sample = sampleOf(level, village, c.what());
+                double each = sample.isEmpty() ? 0 : PlayerServices.marketPrice(level, village, sample);
+                int asks = free ? 0 : Dealings.haggled(village, p.getUUID(), day, FEE + (int) Math.ceil(each - 1.0e-9));
+                if (purse >= asks) {
+                    use = c;
+                    price = asks;
+                    break;
+                }
+                if (dear == null || asks < dearAt) { dear = c; dearAt = asks; }
             }
         }
-        int base = own || use != null ? FEE + (int) Math.ceil(each - 1.0e-9) : REST_FEE;
-        int price = Dealings.haggled(village, p.getUUID(), day, base);
-        if (!EconomyEra.coin(village)) price = 0;                            // [eras] no coin here: care by need, the remedy out of the common stores
-        if (Market.coinsHeld(p) < price) {
-            return (use == null && !own ? "A rest and a warm word cost " : "Seeing to you would be ") + Dealings.coins(price)
-                + (use != null ? " (" + use.word() + " from the stores, and my time)" : "") + ". You've " + Market.coinsHeld(p) + ".";
+        if (purse < price) {
+            return (own ? "Binding that on would be " : "A rest and a warm word cost ") + Dealings.coins(price) + ". You've " + purse + "."
+                + (dear == null ? "" : " And " + dear.word() + " from the stores would be " + dearAt + ".");
         }
         String what;
         if (own) {
@@ -443,6 +448,8 @@ public final class Healers {
             p.heal(2.0F);
             what = "a rest and a kind word";
         }
+        String dearer = use == null && dear != null ? " (" + Mischief.capital(dear.word()) + " from the stores would be " + Dealings.coins(dearAt) + "; you've "
+            + purse + ".)" : "";
         if (poisoned && (own || use != null)) p.removeEffect(MobEffects.POISON);
         if (price > 0) Market.payOut(p, price);
         Ledger.addCoins(village, price);
@@ -457,7 +464,7 @@ public final class Healers {
         f.schoolXp(StationTask.HEAL, 20);
         LOG.info("[MCA-HEALERS] {} saw to the player {} with {} for {}", f.displayNameCap(), p.getName().getString(), what, price);
         return FolkTalk.pick(r, "Hold still. There — " + what + ". " + Dealings.coins(price) + ", and mind how you go.",
-            "There: you're seen to, with " + what + ". " + Dealings.coins(price) + ", please; and rest it a while.");
+            "There: you're seen to, with " + what + ". " + Dealings.coins(price) + ", please; and rest it a while.") + dearer;
     }
 
     private static ItemStack sampleOf(ServerLevel level, UUID village, Predicate<ItemStack> what) {

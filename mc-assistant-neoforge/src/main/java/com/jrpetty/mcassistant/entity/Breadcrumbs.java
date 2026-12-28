@@ -101,7 +101,12 @@ public final class Breadcrumbs {
         }
         findable(level, m, chosen, victim, f);
         // A violent crime leaves blood whether or not it is a clue the plan chose.
-        if (m.kind.violent()) trace(level, m, m.where, ClueBlock.Trace.BLOOD, Direction.NORTH, -1);
+        // [health380] Beside the spot where something dropped or a footprint already lies on it: there was none at all then.
+        if (m.kind.violent()) {
+            for (int[] o : new int[][]{ { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) {
+                if (trace(level, m, m.where.offset(o[0], 0, o[1]), ClueBlock.Trace.BLOOD, Direction.NORTH, -1)) break;
+            }
+        }
         Detective.changed();
     }
 

@@ -134,11 +134,29 @@ public final class Routes {
     /**
      * [Campaigns.route] An army's way from its town to its camp: out along the road toward the enemy as far as the road
      * goes nearest the camp, then across to it. Null where no road leads that way (the army goes as the crow flies).
+     * [health380] Or out along another laid road of its own that brings it there sooner, if it leaves it before the town at
+     * its other end: the road to the enemy goes wide round a neighbour between them, and from whichever end it was surveyed
+     * it might run the length of the march through the fields beside the neighbour's road, past the inn on it.
      */
     @Nullable
     public static List<BlockPos> march(@Nullable Villages.Village v, @Nullable Villages.Village enemy, BlockPos from, BlockPos to) {
         if (v == null || enemy == null) return null;
-        RoadWorks.Road r = RoadWorks.road(v, enemy);
+        List<BlockPos> best = marchBy(RoadWorks.road(v, enemy), v, from, to);
+        if (best == null) return null;
+        for (RoadWorks.Road r : RoadWorks.roads(v.id())) {
+            Villages.Village o = Villages.get(r.other(v.id()));
+            if (o == null || o == enemy || RoadWorks.grade(v.id(), o.id()) < 1 || Wars.atWar(v.id(), o.id())) continue;
+            List<BlockPos> way = marchBy(r, v, from, to);
+            if (way == null || Campaigns.length(way) + 8 > Campaigns.length(best)) continue;
+            int clear = Villages.townReach(o.id()) + 8;
+            if (Campaigns.flat(way.get(way.size() - 2), o.centre()) > (double) clear * clear) best = way;
+        }
+        return best;
+    }
+
+    /** Along this road from the town to where it goes nearest the camp, then across. Null if it is no help on the way. */
+    @Nullable
+    private static List<BlockPos> marchBy(@Nullable RoadWorks.Road r, Villages.Village v, BlockPos from, BlockPos to) {
         if (r == null) return null;
         List<int[]> line = new ArrayList<>(r.line());
         if (!r.a().equals(v.id())) java.util.Collections.reverse(line);
