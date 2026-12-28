@@ -145,6 +145,13 @@ public final class StuckSpots {
         }
     }
 
+    /** [0.382.0] A pickaxe in its hand or its pack. */
+    private static boolean hasPick(AssistantEntity a) {
+        if (a.getMainHandItem().getItem() instanceof net.minecraft.world.item.PickaxeItem) return true;
+        for (net.minecraft.world.item.ItemStack s : a.getInventoryItems()) if (s.getItem() instanceof net.minecraft.world.item.PickaxeItem) return true;
+        return false;
+    }
+
     /**
      * [0.381.0] In a pocket under the ground with no way out (FolkLod.sealed): up through the turf over its head, and on with its day.
      * A miner far down is left to its pick. True if it was brought up.
@@ -154,8 +161,12 @@ public final class StuckSpots {
         if (!a.onGround() || !FolkLod.sealed(level, here)) return false;
         int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, here.getX(), here.getZ());
         BlockPos up = new BlockPos(here.getX(), top, here.getZ());
+        // [0.382.0] A way out being cut is left to be cut, however deep; and so is anybody far down with a pick, whatever its trade. (It
+        // went by the trade alone: a lost farmer with a pick in its pack was set down in the street, and no stairs were left behind it.)
+        Job j = a.peekJob();
+        if (j != null && j.type() == Job.Type.MINE && MineStairs.OUT.equals(j.arg()) && hasPick(a)) return false;
         if (top - here.getY() > 8 || !FolkLod.standable(level, up)) {
-            if (a.stationTask() == AssistantEntity.StationTask.MINE && top - here.getY() > 8) return false;
+            if (top - here.getY() > 8 && (a.stationTask() == AssistantEntity.StationTask.MINE || hasPick(a))) return false;
             Villages.Village v = a.ownerId() == null ? null : Villages.get(a.ownerId());
             up = v == null || !v.dim().equals(level.dimension()) ? null : nearestStreet(level, v, here);
             if (up == null) return false;

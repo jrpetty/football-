@@ -564,6 +564,9 @@ public final class Petitions {
         return 1;
     }
 
+    /** Tests: would a hand be sent to dig a well? */
+    public static boolean wellForTests(ServerLevel level, Villages.Village v) { return afford(level, v, Kind.WELL); }
+
     /** Can the stores run to it (before anybody is sent)? */
     static boolean afford(ServerLevel level, Villages.Village v, Kind k) {
         UUID id = v.id();
@@ -572,6 +575,7 @@ public final class Petitions {
             case LIGHT -> (Market.stock(level, id, s -> s.is(Items.TORCH)) > 0 || Market.stock(level, id, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL)) > 0)
                 && Market.stock(level, id, s -> s.is(ItemTags.PLANKS) || s.is(ItemTags.WOODEN_FENCES)) >= 2;
             case WELL -> Market.stock(level, id, s -> s.is(Items.COBBLESTONE)) >= 8
+                && TownBudget.mayTake(level, id, new ItemStack(Items.COBBLESTONE), 8) >= 8               // [0.382.0] and the day's money
                 && (Market.stock(level, id, s -> s.is(Items.WATER_BUCKET)) > 0 || Market.stock(level, id, s -> s.is(Items.BUCKET)) > 0);
             case ROAD -> true;
         };
@@ -626,12 +630,11 @@ public final class Petitions {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {                              // [integrity]
             if (!TownBlocks.mayPlace(level, v, mid.offset(dx, dz == 0 && dx == 0 ? -1 : 0, dz), TownBlocks.Why.CIVIC)) return false;
         }
-        boolean full = TownWork.take(level, v, s -> s.is(Items.WATER_BUCKET), 1);
-        if (!full) {
-            if (pond(level, v.centre()) == null || !TownWork.take(level, v, s -> s.is(Items.BUCKET), 1)) return false;
-        }
-        if (!TownWork.take(level, v, s -> s.is(Items.COBBLESTONE), 8)) {
-            TownWork.give(level, v, new ItemStack(full ? Items.WATER_BUCKET : Items.BUCKET));
+        // [0.382.0] Its stone first: that waits for the day's money, and a bucket (a tool, never held back) does not.
+        if (!TownWork.take(level, v, s -> s.is(Items.COBBLESTONE), 8)) return false;
+        if (!TownWork.take(level, v, s -> s.is(Items.WATER_BUCKET), 1)
+                && (pond(level, v.centre()) == null || !TownWork.take(level, v, s -> s.is(Items.BUCKET), 1))) {
+            TownWork.give(level, v, new ItemStack(Items.COBBLESTONE, 8));
             return false;
         }
         BlockPos ground = mid.below();

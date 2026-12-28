@@ -501,7 +501,10 @@ public final class MarketMaker {
             t.qty -= k;
             done += k;
             long p = Math.round(t.each * k);
-            if (p > 0 && !t.account.market()) {
+            if (p > 0 && t.account.kind() == Kind.DEPT) {
+                refundDept(village, t.account, p);
+                refunded += p;
+            } else if (p > 0 && !t.account.market()) {
                 long got = cashOut(village, p);
                 Accounts.credit(level, village, t.account, got, what);
                 if (got < p) owe(village, t.account, p - got);
@@ -515,6 +518,21 @@ public final class MarketMaker {
             tally(village, "handed back", done);
         }
         return done;
+    }
+
+    /**
+     * [0.382.0] A department's purchase undone. What it had on an IOU is set against the town's IOUs, no coin moving; only the rest
+     * is paid back in coin; and it is off what the department has spent today. (The IOU stood, the refund came in coin out of the
+     * market's cash, and the day's spending was never put right: a hand that took a bucket for a well, found no money for the
+     * well's stone and put the bucket back, every two seconds, cost its town six hundred coins of its works' money in a morning.
+     * It owed its market two and a half thousand, and not a house went up.)
+     */
+    private static void refundDept(UUID village, Account a, long p) {
+        long off = Accounts.netDebts(village, p, "goods handed back");
+        long got = p > off ? cashOut(village, p - off) : 0;
+        if (got > 0) Businesses.toTreasury(village, got);
+        if (off + got < p) owe(village, a, p - off - got);
+        Accounts.unspent(village, a.deptOf() == null ? Accounts.Dept.HALL : a.deptOf(), p);
     }
 
     /** A refund in a business's books: its purchase undone. */
@@ -1027,6 +1045,14 @@ public final class MarketMaker {
     static void payCredit(ServerLevel level, UUID village) {
         CompoundTag c = Accounts.sub(market(village), "credit");
         if (c.isEmpty()) return;
+        // [0.382.0] What it owes a department of the town's, against what the town owes it: no coin wanted for that.
+        for (String k : new ArrayList<>(c.getAllKeys())) {
+            if (!k.startsWith("dept:")) continue;
+            long owed = c.getLong(k), off = Accounts.netDebts(village, owed, "what the market owed the town");
+            if (off <= 0) continue;
+            if (off >= owed) c.remove(k); else c.putLong(k, owed - off);
+            Accounts.dirty();
+        }
         long spare = cash(village) - Math.max(1000, week(village)[0] / 7);
         for (String k : new ArrayList<>(c.getAllKeys())) {
             if (spare <= 0) break;
@@ -1389,6 +1415,12 @@ public final class MarketMaker {
             Accounts.leave(d);
         }
     }
+
+    /** Tests: the market owing this account so much. */
+    public static void oweForTests(UUID village, Account a, long p) { owe(village, a, p); }
+
+    /** Tests: its morning's paying of what it owes. */
+    public static void payCreditForTests(ServerLevel level, UUID village) { payCredit(level, village); }
 
     /** Tests: a give into the stores (TownWork.give), as takeForTests. */
     public static void giveForTests(ServerLevel level, Villages.Village v, @Nullable VillageFolkEntity as, @Nullable Account acc, Purpose p, ItemStack stack) {

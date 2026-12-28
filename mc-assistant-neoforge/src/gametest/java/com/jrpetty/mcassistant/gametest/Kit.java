@@ -163,6 +163,14 @@ final class Kit {
                 level.getChunk(x, z);
             }
         }
+        // [0.382.0] And live, where the test holds it: a folk raised this tick is seen this tick. (The game used to stop and wait for
+        // unmade ground, which finished this by accident; it no longer does, and the tests that looked at once found nobody.)
+        for (int x = (cx - radius) >> 4; x <= (cx + radius) >> 4; x++) {
+            for (int z = (cz - radius) >> 4; z <= (cz + radius) >> 4; z++) {
+                if (!level.getForcedChunks().contains(net.minecraft.world.level.ChunkPos.asLong(x, z))) return;
+            }
+        }
+        live(level, cx, cz, radius);
     }
 
     /**

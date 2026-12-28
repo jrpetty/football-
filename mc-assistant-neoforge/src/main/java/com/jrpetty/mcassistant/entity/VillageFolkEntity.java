@@ -8134,6 +8134,12 @@ public class VillageFolkEntity extends AssistantEntity {
             buildNote("build: too far from the heart");
             return;
         }
+        // [0.382.0] The town's engineer is one hand, and nobody else lays its machines: with no builder at hand it spent its day on a
+        // storehouse, and not a lamp or a hopper line was laid.
+        if (!builder && stationTask() == StationTask.REDSTONE && level().isDay() && !Villages.holdsTheLead(village, getUUID(), now)) {
+            buildNote("build: at its machines");
+            return;
+        }
         // [homes79] By day the town's builders have the crews: a hand that happened by took one, and its builder had none.
         if (!builder && HomeBuilders.atHand(village, now) && level().isDay() && !Villages.holdsTheLead(village, getUUID(), now)) {
             buildNote("build: the town's builders have it");
@@ -8485,11 +8491,11 @@ public class VillageFolkEntity extends AssistantEntity {
         BlockPos heart = villageCentre;
         UUID village = ownerId();
         if (heart == null || village == null) return false;
-        if (TownBudget.worksWait(village, project)) {                    // [econ-1d] the day's money for the works spent: tomorrow; [econ-1e] not a home's
-            buildNote("build: the town has spent what it can on its works today");
-            return false;
-        }
         long now = level().getGameTime();
+        // [econ-1d] The day's money for the works spent: tomorrow; [econ-1e] not a home's. [0.382.0] But only for what has yet to be bought:
+        // the lead with ninety-nine planks and seventy-two stairs for a house in its pack, paid for that morning, stood all day beside
+        // the stores with them. And one home at a time goes up on credit while a sixth of the town is in tents (Villages.homeOnCredit).
+        boolean waits = TownBudget.worksWait(village, project) && !(Villages.isHome(project) && Villages.homeOnCredit(village, getUUID(), now));
         java.util.Map<BuildGoal.Part, Integer> need =
             BuildGoal.partCounts(project, site.radius());
         // A building taken up again (the last run ran out of blocks) needs only the fixtures
@@ -8505,6 +8511,10 @@ public class VillageFolkEntity extends AssistantEntity {
         // Timber and stone: only worth a trip if the village has enough. (The roof's stairs and
         // slabs in the pack count: they are laid in place of blocks.)
         int carried = countCarried(BUILT_OF) + roofPiecesCarried();
+        if (waits && carried < Math.max(1, least)) {
+            buildNote("build: the town has spent what it can on its works today");
+            return false;
+        }
         if (carried < least) {
             int inStores = storesHold(heart, buildStoresRadius(), BUILT_OF) + sawnExtra(project, heart);
             if (carried + inStores < least) { buildNote("build: stores hold " + inStores + ", need " + (least - carried)); return false; }      // not yet

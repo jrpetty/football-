@@ -8885,7 +8885,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
                 // [econ51] A town in debt lets its works have only what the day's allowance buys (TownBudget.mayTake).
                 // [0.381.0] But for whoever is raising the building its next age waits on (TownBudget.worksWait).
                 if (isSettler() && level() instanceof net.minecraft.server.level.ServerLevel budget
-                        && !(ownerId() != null && Villages.raisingForTheAge(ownerId(), getUUID(), budget.getGameTime()))) take = TownBudget.mayTake(budget, ownerId(), st, take);
+                        && !(ownerId() != null && Villages.raisingOnCredit(ownerId(), getUUID(), budget.getGameTime()))) take = TownBudget.mayTake(budget, ownerId(), st, take);
                 if (take <= 0) continue;
                 ItemStack leftover = insertItem(st.copyWithCount(take));
                 int taken = take - leftover.getCount();

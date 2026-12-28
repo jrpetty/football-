@@ -99,7 +99,11 @@ public final class CityGrowth {
         for (String s : Villages.builtList(id)) if (!"colony".equals(s)) built++;
         // [econ32] The age's own building waits on no count, for one ring past the first three (what stands in its way past
         // that is not the room).
-        if (built < LEAST_BUILT && (have > TownPlan.RINGS || !forTheAge(level, id, project))) return;
+        // [0.382.0] Nor a home, for two rings past them, while a sixth of its folk sleep in tents: a town of a hundred and thirty-six,
+        // forty-five of them in tents, had twenty-three buildings and not a lot left on its three rings for the next row of homes.
+        boolean home = project != null && (project.startsWith("house") || project.startsWith("terrace") || project.equals(Flats.BLOCK));
+        if (built < LEAST_BUILT && (have > TownPlan.RINGS || !forTheAge(level, id, project))
+            && !(home && have <= TownPlan.RINGS + 1 && Villages.homesFirst(id))) return;
         int misses = MISSES.merge(id, 1, Integer::sum);
         if (misses < FULL_AFTER) return;
         long now = level.getGameTime();

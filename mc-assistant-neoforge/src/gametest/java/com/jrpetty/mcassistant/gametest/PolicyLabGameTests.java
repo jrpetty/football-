@@ -221,6 +221,20 @@ public class PolicyLabGameTests {
         Policies.setForTests(id, "holidays", 4);
         for (long d = day; d < day + 28; d++) if (RestDay.today(id, d)) restAfter++;
         helper.assertTrue(restAfter >= restBefore + 3, "holidays added to the month's rest days: " + restBefore + " to " + restAfter);
+        // [0.382.0] For any town there is, whatever day of the week its holidays fall on: none dropped for falling on market day, and
+        // market day never one. (One town in seven had none at all.)
+        for (long k = 0; k < 14; k++) {
+            UUID other = new UUID(0L, k);
+            Policies.setForTests(other, "holidays", 4);
+            int kept = 0;
+            for (long d = day; d < day + 28; d++) {
+                if (!Policies.holiday(other, d)) continue;
+                kept++;
+                helper.assertTrue(!com.jrpetty.mcassistant.entity.Calendar.isMarketDay(d), "no holiday on market day: day " + d);
+            }
+            helper.assertTrue(kept == 4, "four holidays in the month for every town: town " + k + " has " + kept);
+            Policies.clearForTests(other, "holidays");
+        }
 
         // the rent cap
         Policies.setForTests(id, "rentcap", 80);

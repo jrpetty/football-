@@ -694,6 +694,68 @@ public class EconomyFoundationGameTests {
         helper.succeed();
     }
 
+    // ============================================================ acc16 there and back
+
+    /**
+     * [0.382.0] The town's works take a bucket on an IOU, the treasury empty, and put it back, twenty times over: nothing owed at
+     * the end of it, nothing spent of the day's money, no coin moved. (Each time wrote another IOU for sixteen coins, the refund
+     * came out of the market's cash, and a town was two and a half thousand coins in debt for one bucket.) What the market has come
+     * to owe the town's own works is set against the town's IOUs, in a world where it had. And with the day's money gone the stone
+     * for a petition's well is not to be had, so nobody is sent to dig it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "acc16_there_and_back")
+    public static void acc16_there_and_back(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 2590000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 5, StationTask.GUARD, StationTask.FARM, StationTask.MINE);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        stores(level, id, x, join(lots(Items.BUCKET, 1), lots(Items.COBBLESTONE, 1)));
+        Ledger.addCoins(id, 100);
+        MarketMaker.openForTests(level, v);
+        Ledger.takeCoins(id, Ledger.coins(id));
+        Businesses.fromTreasuryForTests(id, Businesses.treasuryPence(id));
+        MarketMaker.midForTests(new ItemStack(Items.BUCKET), 15.0);
+        Accounts.Account works = Accounts.Account.dept(Accounts.Dept.WORKS);
+        long cash0 = MarketMaker.cash(id), census0 = CoinCensus.count(id), spent0 = Accounts.deptBook(id, Accounts.Dept.WORKS)[0];
+        Kit.Expect ok = new Kit.Expect();
+        long most = 0;
+        for (int k = 0; k < 20; k++) {
+            ok.that(MarketMaker.takeForTests(level, v, null, works, Accounts.Purpose.WORK, s -> s.is(Items.BUCKET), 1), "the bucket out, time " + k);
+            most = Math.max(most, Accounts.debts(id));
+            MarketMaker.giveForTests(level, v, null, works, Accounts.Purpose.WORK, new ItemStack(Items.BUCKET));
+        }
+        ok.that(most > 0, "out on an IOU: " + most);
+        ok.that(Accounts.debts(id) == 0, "nothing owed once it is back: " + Accounts.debtLines(id));
+        ok.that(MarketMaker.storeCredit(id) == 0, "nor by the market: " + MarketMaker.storeCredit(id));
+        ok.that(Accounts.deptBook(id, Accounts.Dept.WORKS)[0] == spent0, "nothing spent of the day's money: " + spent0 + " -> " + Accounts.deptBook(id, Accounts.Dept.WORKS)[0]);
+        ok.that(MarketMaker.cash(id) == cash0 && CoinCensus.count(id) == census0, "no coin moved");
+        // A world where it had: the market owing the works, and the works the market.
+        MarketMaker.takeForTests(level, v, null, works, Accounts.Purpose.WORK, s -> s.is(Items.BUCKET), 1);
+        long owed = Accounts.debts(id);
+        MarketMaker.oweForTests(id, works, owed / 2);
+        MarketMaker.payCreditForTests(level, id);
+        ok.that(owed > 0 && Accounts.debts(id) == owed - owed / 2 && MarketMaker.storeCredit(id) == 0, "the one set against the other: " + owed + " -> " + Accounts.debts(id)
+            + ", the market owing " + MarketMaker.storeCredit(id));
+        // The day's money gone: nobody sent to dig a well there is no stone for.
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, 0L);
+        boolean broke, flush;
+        try (Accounts.Scope s = Accounts.as(works, Accounts.Purpose.WORK)) {
+            MarketMaker.giveForTests(level, v, null, works, Accounts.Purpose.WORK, new ItemStack(Items.BUCKET));
+            broke = com.jrpetty.mcassistant.entity.Petitions.wellForTests(level, v);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, null);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, 0);
+            flush = com.jrpetty.mcassistant.entity.Petitions.wellForTests(level, v);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, null);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, null);
+        }
+        ok.that(!broke && flush, "a well sent for with the money for its stone and not without: " + flush + ", " + broke);
+        Kit.log("acc16 a bucket out and back twenty times: at most " + most + "p owed, " + Accounts.debts(id) + "p at the end");
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     // ============================================================ acc11 ten days
 
     /**

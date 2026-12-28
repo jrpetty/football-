@@ -2292,7 +2292,7 @@ public final class Villages {
     }
 
     /** A home: a house, a manor, a block of flats or a row of terraces. */
-    private static boolean isHome(String s) {
+    static boolean isHome(String s) {
         return s.equals("house") || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s);
     }
 
@@ -2312,6 +2312,44 @@ public final class Villages {
         Crew c = m == null ? null : m.get(me);
         return c != null && now - c.since < LEAD_TERM && agesOwn(villageId, c.project);
     }
+
+    /**
+     * [0.382.0] While a sixth of a town's folk sleep in tents, one home at a time goes up on credit, as the hall its next age asks for
+     * does: booked, owed and paid down like the rest. One, so that the debt it makes is bounded: any other waits on the day's money.
+     * (Held to that alone, a town of a hundred and thirty-four with forty in tents and a thousand logs in its stores had forty-six
+     * coins a day for everything it built, and no house went up in three days.) True for the hand that has that home, or that would
+     * have it if it took one up now.
+     */
+    static boolean homeOnCredit(UUID villageId, UUID me, long now) {
+        if (!homesFirst(villageId)) return false;
+        Map<UUID, Crew> m = CREWS.get(villageId);
+        if (m == null) return true;
+        Crew mine = m.get(me);
+        if (mine != null && (now - mine.since >= LEAD_TERM || mine.project == null || !isHome(mine.project))) mine = null;
+        for (Crew c : m.values()) {
+            if (c.folk.equals(me) || c.project == null || now - c.since >= LEAD_TERM || !isHome(c.project)) continue;
+            if (mine == null || c.started < mine.started || c.started == mine.started && c.folk.compareTo(me) < 0) return false;
+        }
+        return true;
+    }
+
+    /** [0.382.0] Is this hand leading the town's one home on credit just now? */
+    static boolean raisingOnCredit(UUID villageId, UUID me, long now) {
+        if (raisingForTheAge(villageId, me, now)) return true;
+        Map<UUID, Crew> m = CREWS.get(villageId);
+        Crew c = m == null ? null : m.get(me);
+        return c != null && c.project != null && now - c.since < LEAD_TERM && isHome(c.project) && homeOnCredit(villageId, me, now);
+    }
+
+    /** [0.382.0] Tests: this hand leading this project, begun then. */
+    public static void crewForTests(UUID villageId, UUID folk, String project, long started) {
+        Crew c = new Crew(folk, started);
+        c.project = project;
+        CREWS.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).put(folk, c);
+    }
+
+    /** [0.382.0] Tests: is this hand's building on credit? */
+    public static boolean onCreditForTests(UUID villageId, UUID me, long now) { return raisingOnCredit(villageId, me, now); }
 
     /** [0.381.0] Tests: this building stands. */
     public static void upForTests(UUID villageId, String structure) {

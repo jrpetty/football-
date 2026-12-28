@@ -666,4 +666,36 @@ public class HomeBuildersGameTests {
         helper.assertTrue(third.sharedWoodForTests() == null, "and no third on it");
         helper.succeed();
     }
+
+    /**
+     * [0.382.0] While a sixth of a town's folk sleep in tents, one home at a time goes up on credit: the crew that began first has
+     * it, a second home's crew and a tavern's wait on the day's money, and with nobody in tents nobody has it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "hbd17_one_on_credit")
+    public static void hbd17_one_on_credit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3000);
+        int x = 594000, z = 60000;
+        Kit.hold(level, x, z, 32);
+        Kit.prepare(level, x, z, 32);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        for (int i = 0; i < 6; i++) folk.add(VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x + i * 2, z), 0.0F));
+        UUID v = folk.get(0).ownerId(), a = folk.get(0).getUUID(), b = folk.get(1).getUUID(), c = folk.get(2).getUUID();
+        long now = level.getGameTime();
+        Villages.crewForTests(v, a, "house", now - 40);
+        Villages.crewForTests(v, b, "terrace4", now - 20);
+        Villages.crewForTests(v, c, "tavern", now - 60);
+        Kit.Expect ok = new Kit.Expect();
+        Villages.tentedForTests(v, 2);
+        ok.that(Villages.onCreditForTests(v, a, now), "the home begun first is on credit");
+        ok.that(!Villages.onCreditForTests(v, b, now), "the second is not");
+        ok.that(!Villages.onCreditForTests(v, c, now), "nor a tavern, though it was begun before either");
+        Villages.leaveTheLead(v, a);
+        ok.that(Villages.onCreditForTests(v, b, now), "the first one up, the second has it");
+        Villages.tentedForTests(v, 0);
+        ok.that(!Villages.onCreditForTests(v, b, now), "nobody in tents: nobody has it");
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
 }

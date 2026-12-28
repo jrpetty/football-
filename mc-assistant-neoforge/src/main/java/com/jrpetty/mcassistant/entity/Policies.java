@@ -326,8 +326,14 @@ public final class Policies {
         if (village == null) return false;
         int n = v(village, "holidays");
         if (n <= 0) return false;
+        // [0.382.0] One that falls on market day is kept the day after. (It was dropped, and four a month is one a week: a town in seven
+        // had every holiday fall on market day, and never a day off for all its council had voted them.)
+        return Calendar.isMarketDay(day - 1) && holidayFalls(village, day - 1, n) || !Calendar.isMarketDay(day) && holidayFalls(village, day, n);
+    }
+
+    private static boolean holidayFalls(UUID village, long day, int n) {
         int every = Math.max(2, 28 / n);
-        return Math.floorMod(day + village.hashCode(), every) == every - 1 && !Calendar.isMarketDay(day);
+        return Math.floorMod(day + village.hashCode(), every) == every - 1;
     }
 
     /** The hour a day's work ends under the longest working day (WorkHours.endsAt): its start and so many hours. */

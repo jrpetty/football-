@@ -619,6 +619,16 @@ public final class Accounts {
         TownBudget.spent(village, d, spent, in);                             // [econ-1d] the town's spending booked as it goes
     }
 
+    /** [0.382.0] A department's purchase handed back: so much less spent, today's and all told. */
+    static void unspent(UUID village, Dept d, long p) {
+        if (p <= 0) return;
+        CompoundTag b = sub(sub(town(village), "depts"), d.name());
+        if (b.getLong("day") == dayNow()) b.putLong("spentToday", Math.max(0, b.getLong("spentToday") - p));
+        b.putLong("spent", Math.max(0, b.getLong("spent") - p));
+        dirty();
+        TownBudget.spent(village, d, -p, 0);
+    }
+
     /** A department's spending today and all told, and its receipts: {spentToday, inToday, spent, in}. */
     public static long[] deptBook(UUID village, Dept d) {
         CompoundTag b = sub(sub(town(village), "depts"), d.name());

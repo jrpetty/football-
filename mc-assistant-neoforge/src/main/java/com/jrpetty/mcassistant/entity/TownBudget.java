@@ -268,9 +268,14 @@ public final class TownBudget {
         if (village == null || n <= 0 || st.isEmpty() || !MarketMaker.live(village)) return n;
         long room = worksRoom(village);
         if (room == Long.MAX_VALUE) return n;
-        Accounts.Account a = Accounts.resolve(village, st).account();
+        Accounts.Resolved r = Accounts.resolve(village, st);
+        Accounts.Account a = r.account();
         if (a.kind() != Accounts.Kind.DEPT || a.deptOf() != Accounts.Dept.WORKS) return n;
         if (Capital.durable(st)) return n;
+        // [0.382.0] The second half of the day's money is its buildings' (worksWait: its homes and its food), and not for the street
+        // lamps, the signs and the paintings: they had it all, some mornings, before a builder came to the stores.
+        long day = allowanceToday(village);
+        if (day != Long.MAX_VALUE && r.purpose() != Accounts.Purpose.BUILD) room -= day / 2;
         if (room <= 0) return 0;
         double each = Math.max(1.0, MarketMaker.ask(level, village, st.copyWithCount(1)) * 100.0);
         return com.jrpetty.mcassistant.village.DebtBrake.fits(room, each, n);

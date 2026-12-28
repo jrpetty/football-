@@ -195,6 +195,51 @@ public class CityGrowGameTests {
         return out;
     }
 
+    // ============================================================ cg06: more streets for folk in tents
+
+    /**
+     * [0.382.0] A young town, few buildings, with folk in tents and no lot left for the next row of homes: after three looks the
+     * next ring of streets is laid out, and one more a day later, and no more than that. Nobody in tents, it waits for its
+     * forty-five buildings as it did; and so does a tavern, tents or no tents.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cg06_streets_for_tents")
+    public static void cg06_streets_for_tents(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        CityGrowth.resetForTests();
+        int x = 5860000, z = Z;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity f = null;
+        for (int k = 0; k < 6; k++) f = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raise(level, heart.offset(k * 2, 0, 0), 0.0F);
+        UUID id = f.ownerId();
+        Villages.Village v = Villages.get(id);
+        Kit.Expect ok = new Kit.Expect();
+        Villages.tentedForTests(id, 0);
+        look(level, v, "terrace4");
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS, "nobody in tents: three rings, " + CityGrowth.rings(id));
+        Villages.tentedForTests(id, 2);
+        look(level, v, "tavern");
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS, "none for a tavern: " + CityGrowth.rings(id));
+        look(level, v, "terrace4");
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 1, "a fourth for homes: " + CityGrowth.rings(id));
+        look(level, v, "house");
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 1, "one a day: " + CityGrowth.rings(id));
+        for (int day = 0; day < 3; day++) {
+            CityGrowth.sinceForTests(id);
+            look(level, v, "house");
+        }
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 2, "two rings more and no further: " + CityGrowth.rings(id));
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    /** Three looks for a lot for this, with none found. */
+    private static void look(ServerLevel level, Villages.Village v, String project) {
+        for (int k = 0; k < 3; k++) CityGrowth.looked(level, v, project, false, false);
+    }
+
     // ============================================================ cg02: a hill town on one plain
 
     @GameTest(template = EMPTY, timeoutTicks = 24000, batch = "cg02_terraces")
