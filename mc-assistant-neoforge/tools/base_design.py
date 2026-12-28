@@ -344,7 +344,7 @@ def restaurant():
         "pass is a counter of casks with a gap for the waiters (the service counter goes in beside it), under a lantern.",
         "The dining room has six tables with white cloths, each with its own chair, in pairs along the windows like",
         "booths, lanterns hung low over them.",
-        "Footprint: 11 x 11 (walls 9 x 9, the step, the boxes and the eaves round them); one storey and the roof, 13",
+        "Footprint: 11 x 11 (walls 9 x 9, the step, the boxes and the eaves round them); one storey and the roof, 11",
         "layers.",
         "Needs: rough stone (the plinth), brick (the stack), logs and planks, glass, wool (the canopy, the cloths).",
     ]
@@ -399,7 +399,7 @@ def restaurant():
     """, x0=-4, z1=4)
     b.floor(4, -4, 4, -4, 4)
     b.roof([("hip", -4, 4, -4, 4, 4, 1), ("z", -1, 1, -4, 0, 5, 1, 4)], windows={(0, 6, -4), (0, 7, -4)})
-    b.chimney(0, 0, 4, 4, 4, 11)
+    b.chimney(0, 0, 4, 4, 4, 9)                                   # [life28] three over the roof it comes out of, no more
     # the canopy along the front windows, either side of the gable
     awning(b, 4, -5, (-4, -3, -2, 2, 3, 4))
     auto_lamps(b)
@@ -495,12 +495,12 @@ def tavern():
     b = Building("tavern", 5, 5)
     b.header = [
         "The tavern: a broad timber house on a stone plinth under a half-hipped roof (its gables clipped back), the",
-        "great stone stack of its hearth rising up the back wall and out over the ridge. A bench either side of the door",
+        "great stone stack of its hearth rising up the back wall and out of the roof. A bench either side of the door",
         "for the evening and the tavern's lantern on a bracket over the step; tall windows down the sides. Inside, the",
         "big stone hearth at the back with its fire, a bar of casks down one side with the barrels behind it, tables",
         "with cloths and benches for the evening, a corner for the music with its note blocks, lanterns hung low, and",
         "a lamp either side of the door.",
-        "Footprint: 11 x 11 (walls 9 x 9, the step, the benches and the eaves round them); one storey and the roof, 12",
+        "Footprint: 11 x 11 (walls 9 x 9, the step, the benches and the eaves round them); one storey and the roof, 11",
         "layers.",
         "Needs: rough and dressed stone (the plinth, the hearth and its stack), logs and planks, glass, wool (the cloths).",
     ]
@@ -554,9 +554,9 @@ def tavern():
     """, x0=-4, z1=4)
     b.floor(4, -4, 4, -4, 4)
     jerkin(b, -4, 4, -4, 4, 4, 1, 3, windows={(-4, 6, 0), (4, 6, 0)})
-    for y in range(4, 11):
+    for y in range(4, 10):                                        # [life28] three over the roof it comes out of, no more
         for x in (-1, 0, 1):
-            if y <= 9 or x == 0:
+            if y <= 8 or x == 0:
                 b.set(x, y, 4, "S")
     b.set(0, 3, -5, "|")
     b.set(0, 2, -5, "j")
@@ -687,21 +687,22 @@ def inn():
 
 @design
 def bakery():
-    """A brick bakehouse on a stone plinth with its gable to the street and the ovens' stack up the outside of the
-    side wall; big windows on the street and a lantern over the door."""
+    """A brick bakehouse on a stone plinth with its gable to the street and the ovens' stack up in the side wall and
+    out of the roof; big windows on the street and a lantern over the door."""
     b = Building("bakery", 4, 4)
     b.header = [
         "The bakery: a brick bakehouse on a dressed stone plinth with its gable to the street, the gable timber-framed",
-        "over the brick with a loft window; the ovens' brick stack up the outside of the side wall from the back of the",
-        "ovens and out past the eaves. At the back, two ovens (furnaces), the baker's table, a",
+        "over the brick with a loft window; the ovens' brick stack up in the side wall from the back of the ovens and a",
+        "little way out of the roof, a cask of meal by the wall there. At the back, two ovens (furnaces), the baker's table, a",
         "barrel of flour and a chest; across the middle a counter of casks with a gap to come through; at the front the",
         "shop, big windows on the street, lanterns overhead and one over the door. What it bakes, and from what, is the",
         "baker's business (entity/Bakery): bread, cookies, pumpkin pie and cake, by the game's own recipes.",
-        "Footprint: 9 x 9 (walls 7 x 7, the stack and the eaves round them); one storey and the roof, 11 layers.",
+        "Footprint: 9 x 9 (walls 7 x 7, the cask by the wall and the eaves round them); one storey and the roof, 11 layers.",
         "Needs: brick in quantity, dressed stone, logs and planks, glass.",
     ]
     b.footing(-3, 3, -3, 3)
     b.set(4, -1, 2, "F")
+    b.set(4, 0, 2, "Q")
     b.plan(0, """
         SSSSSSS
         SCQTUUS
@@ -745,8 +746,9 @@ def bakery():
             for x in range(-3, 4):
                 if b.get(x, y, z) == "W" and x in (-2, 2):
                     b.set(x, y, z, "L")
-    for y in range(0, 10):
-        b.set(4, y, 2, "Z" if y < 9 else "S")
+    # [life28] A chimney is a short stack out of the roof, in its walls: not a post of brick stood off the eaves.
+    for y in range(4, 10):
+        b.set(3, y, 2, "Z" if y < 9 else "S")
     b.set(0, 3, -4, "|")
     b.set(0, 2, -4, "j")
     auto_lamps(b)
