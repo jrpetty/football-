@@ -398,8 +398,10 @@ public final class TownJobs {
             AssistantEntity.StationTask trade = f.stationTask();
             // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
             if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, v.id()) && !MINEWAY.equals(works)) continue;
-            if (trade == AssistantEntity.StationTask.WOOD && !essential(works) && !paid(works) && !MINEWAY.equals(works)
-                && Villages.timberShort(v.id()) && !(idleHand && f.workedOut())) continue;   // [timber78] the homes wait on its logs
+            // [timber78] The homes wait on its logs: a town of eight or more has other hands for its levelling and its benches too.
+            // (A new town's three woodcutters spent a quarter of their first day at those, and one part in sixteen felling.)
+            if (trade == AssistantEntity.StationTask.WOOD && (adults >= 8 || !essential(works) && !paid(works)) && !MINEWAY.equals(works)
+                && Villages.timberShort(v.id()) && !(idleHand && f.workedOut())) continue;
             if (SmelterFuel.kept(level, f)) continue;                    // [econ32] the age's iron raw at the smelters
             // [biz30d] A firm's hand whose firm's shelf is short is at its bench (Enterprise.benchFirst), not the town's works:
             // a bakery's two hands were called out to washing lines, rain barrels and the green on the square eight times in a
