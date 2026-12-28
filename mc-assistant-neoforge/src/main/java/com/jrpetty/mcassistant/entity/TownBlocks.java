@@ -306,6 +306,21 @@ public final class TownBlocks {
         }
     }
 
+    /** [fix78] Is this a doorway of one of the town's buildings, or the way in before it (nothing to be set down there)? */
+    public static boolean atADoor(Level level, BlockPos pos) {
+        Zone z = zone(level, townAt(level, pos), pos);
+        return z == Zone.DOORWAY || z == Zone.APPROACH || z == Zone.STAIRS;
+    }
+
+    /** [fix78] Is this under the footing of the building being worked on: the fill it stands on, down to the ground? */
+    private static boolean underOwn(Level level, Villages.Village v, BlockPos pos, Why why, @Nullable BlockPos ownAnchor) {
+        if (!why.own() || ownAnchor == null) return false;
+        for (Owner o : index(level, v).owners) {
+            if (o.building.anchor().equals(ownAnchor) && !o.design.equals("fortify") && pos.getY() < o.y0 && o.inGround(pos.getX(), pos.getZ())) return true;
+        }
+        return false;
+    }
+
     private static boolean allowed(Level level, Villages.Village v, BlockPos pos, Why why, Here h, @Nullable BlockPos ownAnchor) {
         // A building's own work, on its own building: any of its cells, its doorways and stairs included.
         if (why.own() && ownAnchor != null && h.owner != null && h.owner.building.anchor().equals(ownAnchor)) return !("pen".equals(h.owner.building.structure()) && CastleWall.onWall(v.id(), v.centre(), pos));   // [defence] a pen's fence never back into the wall's line
@@ -332,12 +347,12 @@ public final class TownBlocks {
             case DOORWAY, STAIRS -> { return false; }
             case APPROACH -> { return why.touches(Zone.APPROACH); }
             case ROAD -> {
-                if (!why.touches(Zone.ROAD)) return false;
+                if (!why.touches(Zone.ROAD)) return underOwn(level, v, pos, why, ownAnchor);
                 // A lamp or a sign at the road's edge only: the middle of it is for walking.
                 if (why == Why.LAMP || why == Why.SIGN) return roadEdge(v, pos);
                 return true;
             }
-            case SQUARE -> { return why.touches(Zone.SQUARE); }
+            case SQUARE -> { return why.touches(Zone.SQUARE) || underOwn(level, v, pos, why, ownAnchor); }   // [fix78] (a well on the square stood in the air over a dip)
             default -> { return true; }
         }
     }

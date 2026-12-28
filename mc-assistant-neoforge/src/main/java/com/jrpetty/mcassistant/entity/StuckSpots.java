@@ -82,7 +82,7 @@ public final class StuckSpots {
         int since;
         int wanting;
         int seconds;
-        boolean counted, rescued;
+        boolean counted;
     }
 
     private static final Map<UUID, Going> GOING = new ConcurrentHashMap<>();
@@ -119,14 +119,14 @@ public final class StuckSpots {
             g.wanting = 0;
             g.seconds = 0;
             g.counted = false;
-            g.rescued = false;
             return;
         }
         g.seconds++;
         Path p = a.getNavigation().getPath();
         if (wantsToMove && p != null && p.getTarget().distSqr(a.blockPosition()) > 4.0) g.wanting++;
-        if (!g.rescued && a.tickCount - g.since >= RESCUE && g.wanting * 2 >= g.seconds && a.ownerId() != null) {
-            g.rescued = true;
+        // [fix78] Tried again every few seconds till it is moved: one try, made while it was too soon after the last (putBeside's own
+        // pace) or in a player's sight, left it standing there till it was counted stuck.
+        if (a.tickCount - g.since >= RESCUE && g.seconds % 3 == 0 && g.wanting * 2 >= g.seconds && a.ownerId() != null) {
             if (rescue((ServerLevel) a.level(), a, p)) return;      // moved: the count starts again from where it is
         }
         if (!g.counted && a.tickCount - g.since >= LONG && g.wanting * 2 >= g.seconds) {
@@ -138,7 +138,7 @@ public final class StuckSpots {
             List<String> l = LONG_STUCK.computeIfAbsent(village, k -> java.util.Collections.synchronizedList(new ArrayList<>()));
             if (l.size() >= 200) l.remove(0);
             l.add(a.getAssistantName() + " at " + b.toShortString() + " for " + (a.tickCount - g.since) / 20 + "s, going to " + to
-                + " (" + why(a.level(), b, p) + ")");
+                + " (" + why(a.level(), b, p) + "; " + a.brainNoteForBooks() + ")");
             Ledger.note(village, "paths.longstuck", Integer.toString(count(village, "paths.longstuck") + 1));
             a.brain("stuck going nowhere for half a minute");
         }
@@ -157,9 +157,9 @@ public final class StuckSpots {
         int reach = Villages.townReach(v.id());
         if (Math.max(Math.abs(here.getX() - v.centre().getX()), Math.abs(here.getZ() - v.centre().getZ())) > reach) return false;
         BlockPos goal = p == null ? null : p.getTarget();
-        boolean moved;
-        if (goal != null && goal.distManhattan(here) <= NEAR_GOAL) moved = a.putBeside(goal);
-        else {
+        // [fix78] Beside its goal where there is room to stand by it, else (a goal up on a roof, inside a wall) out on the street.
+        boolean moved = goal != null && goal.distManhattan(here) <= NEAR_GOAL && a.putBeside(goal);
+        if (!moved) {
             BlockPos street = nearestStreet(level, v, here);
             moved = street != null && a.putBeside(street);
         }
@@ -169,10 +169,10 @@ public final class StuckSpots {
         return true;
     }
 
-    /** The nearest place on a street (or the square) within STREET_LOOK of here where a folk could stand. */
+    /** The nearest place on a street (or the square) within STREET_LOOK of here where a folk could stand, a couple of steps off. */
     @Nullable
     static BlockPos nearestStreet(ServerLevel level, Villages.Village v, BlockPos here) {
-        for (int r = 1; r <= STREET_LOOK; r++) {
+        for (int r = 2; r <= STREET_LOOK; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;

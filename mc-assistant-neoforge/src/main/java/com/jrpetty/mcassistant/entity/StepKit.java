@@ -1,5 +1,6 @@
 package com.jrpetty.mcassistant.entity;
 
+import com.jrpetty.mcassistant.village.TownPlan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -109,7 +110,7 @@ public final class StepKit {
         List<Direction> ups = new ArrayList<>();
         for (int k = 1; k <= DoorWays.MOST_STEPS + 1; k++) {
             BlockPos col = door.relative(out, k);
-            if (!level.hasChunk(col.getX() >> 4, col.getZ() >> 4)) break;
+            if (!level.hasChunk(col.getX() >> 4, col.getZ() >> 4) || onTheWall(v, door, col)) break;   // [fix78]
             int f = feet(level, col, prev);
             if (f == Integer.MIN_VALUE || Math.abs(f - prev) > 1) break;
             feet.add(f);
@@ -128,6 +129,19 @@ public final class StepKit {
         }
         if (!feet.isEmpty()) support(level, v, door, out, feet, ups, stair);
         return made;
+    }
+
+    /**
+     * [fix78] Has the way out of this door come to the square's wall (its line, and the square inside it) or the town's? It ends
+     * before it. The wall's first course, just laid across the front of the storehouse, was taken for a step up and cut into a
+     * stair; its builders, back the next morning, took the stair for somebody's and stood the whole wall on top of what was
+     * up, twelve high.
+     */
+    private static boolean onTheWall(Villages.Village v, BlockPos door, BlockPos col) {
+        BlockPos heart = v.centre();
+        if (Math.max(Math.abs(door.getX() - heart.getX()), Math.abs(door.getZ() - heart.getZ())) > TownPlan.PLAZA
+            && Math.max(Math.abs(col.getX() - heart.getX()), Math.abs(col.getZ() - heart.getZ())) <= TownPlan.PLAZA) return true;
+        return CastleWall.onWall(v.id(), heart, col);
     }
 
     /** The stair a door's flight is built of: the house's own stone where it is stone (its wall by the door, else its

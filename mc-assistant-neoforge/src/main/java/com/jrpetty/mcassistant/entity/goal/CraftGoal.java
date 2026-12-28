@@ -303,6 +303,7 @@ public class CraftGoal extends Goal {
                     if (!assistant.level().getBlockState(pos.below()).isSolid()) continue;
                     if (assistant.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))) continue;
                     if (com.jrpetty.mcassistant.entity.TownGround.open(assistant.level(), pos)) continue;   // [life28] never on the square or a street
+                    if (com.jrpetty.mcassistant.entity.TownBlocks.atADoor(assistant.level(), pos)) continue;   // [fix78] nor before a door (the storehouse's was shut by one)
                     double score = pos.distSqr(feet) + Math.abs(dy) * 3.0;
                     if (score < bestScore) { bestScore = score; best = pos; }
                 }

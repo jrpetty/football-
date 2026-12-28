@@ -265,6 +265,10 @@ public final class DoorWays {
     static Fix clear(Level level, BlockPos cell, boolean roofed) {
         if (passable(level, cell)) return null;
         if (!roofed && diggable(level, cell, level.getBlockState(cell))) return new Fix(cell, true);
+        // [fix78] A crafting table a hand set down there to work at (the storehouse's door was shut by one): back to the
+        // stores. A player's own stays where it is.
+        if (!roofed && level.getBlockState(cell).is(Blocks.CRAFTING_TABLE)
+            && level instanceof ServerLevel sl && !PlayerBlocks.placed(sl, cell)) return new Fix(cell, true);
         return BLOCKED;
     }
 

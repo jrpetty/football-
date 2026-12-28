@@ -166,7 +166,8 @@ public final class SiteWork {
             || st.is(Blocks.STONE_BRICK_SLAB) || st.is(Blocks.COBBLESTONE_SLAB) || st.is(Blocks.MOSSY_STONE_BRICK_SLAB)
             || st.is(Blocks.SMOOTH_STONE_SLAB) || st.is(Blocks.STONE_SLAB) || st.is(Blocks.DEEPSLATE_BRICKS)
             || st.is(Blocks.DEEPSLATE_TILES) || st.is(Blocks.POLISHED_DEEPSLATE) || st.is(Blocks.COBBLED_DEEPSLATE)
-            || st.is(Blocks.LANTERN) || st.is(Blocks.TORCH) || st.is(Blocks.WALL_TORCH) || st.is(Blocks.BRICKS);
+            || st.is(Blocks.LANTERN) || st.is(Blocks.TORCH) || st.is(Blocks.WALL_TORCH) || st.is(Blocks.BRICKS)
+            || st.is(BlockTags.STAIRS) && !st.is(BlockTags.WOODEN_STAIRS);   // [fix78] a course of it once cut into a step (StepKit.door)
     }
 
     /**
