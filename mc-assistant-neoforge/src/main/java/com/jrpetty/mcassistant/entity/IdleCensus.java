@@ -92,7 +92,10 @@ public final class IdleCensus {
             if (Busywork.spare(f) && f.offWorkWhy().isEmpty() && TownJobs.callable(level, f)) spareIdle++;
             if (idle(f)) {
                 idle++;
-                long since = STILL_SINCE.computeIfAbsent(f.getUUID(), k -> now);
+                // [folk80] From its last stroke of work, if it has done any since: a smelter taking a stone out of its furnace every
+                // eight seconds, caught waiting on the next at four counts in a row, was put down as stood still for eighty.
+                long since = Math.max(STILL_SINCE.getOrDefault(f.getUUID(), now), now - f.ticksSinceWork());
+                STILL_SINCE.put(f.getUUID(), since);
                 if (now - since > longest) { longest = now - since; who = f.clientName() + " " + f.stationTask(); }
                 String w = f.offWorkWhy();
                 why.merge(w.isEmpty() ? "at work" : w, 1, Integer::sum);
