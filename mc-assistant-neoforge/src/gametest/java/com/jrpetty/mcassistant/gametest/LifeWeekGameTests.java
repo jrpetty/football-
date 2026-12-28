@@ -168,7 +168,7 @@ public class LifeWeekGameTests {
 
     // ============================================================ lf02: employers' hours
 
-    /** On a Saturday the farmer (the town's works) is off and the shopkeeper works; owners choose hours by character; the page shows them. */
+    /** On a Saturday the farmer (the town's works) is off (an ambitious one takes the morning's work) and the shopkeeper works; owners choose hours by character; the page shows them. */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf02_hours")
     public static void lf02_hours(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -184,11 +184,21 @@ public class LifeWeekGameTests {
             helper.assertTrue(shop != null && Businesses.employer(id, keeper) == shop, "the shop employs its keeper");
             long sat = next(founded(id) + 7, Calendar.Day.SATURDAY);
             level.setDayTime(sat * 24000L + 3000L);
+            // [fix78] A steady hand: an ambitious one takes the Saturday morning's extra work (tried below), and who the folk
+            // raised here turn out to be is drawn afresh every run.
+            LifeWeights.setForTests(farmer);
             Boolean f = WorkHours.shift(farmer), k = WorkHours.shift(keeper);
             Kit.log("[VT] lf02 saturday: farmer " + f + " dayOff " + WorkHours.dayOff(farmer) + ", keeper " + k + " dayOff " + WorkHours.dayOff(keeper)
                 + "; farmer onShift " + farmer.onShift());
             helper.assertTrue(Boolean.FALSE.equals(f) && WorkHours.dayOff(farmer) && !farmer.onShift(), "the farmer is off on a Saturday");
             helper.assertTrue(k == null && !WorkHours.dayOff(keeper), "the shopkeeper works its shop's Saturday");
+            LifeWeights.setForTests(farmer, LifeWeights.Mark.AMBITIOUS);
+            Boolean extra = WorkHours.shift(farmer);
+            level.setDayTime(sat * 24000L + 7000L);
+            Boolean after = WorkHours.shift(farmer);
+            helper.assertTrue(extra == null && WorkHours.overtimeToday(farmer) && Boolean.FALSE.equals(after),
+                "an ambitious farmer works the Saturday morning and has the afternoon off: " + extra + ", " + after);
+            LifeWeights.setForTests(farmer);
             level.setDayTime((sat + 2) * 24000L + 3000L);
             helper.assertTrue(WorkHours.shift(farmer) == null && !WorkHours.dayOff(farmer), "Monday, the farmer at work");
             // Owners by character.

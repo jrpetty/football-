@@ -535,14 +535,16 @@ public class FixesGameTests {
         UUID id = builders.get(0).ownerId();
         Villages.Village v = Villages.get(id);
         Kit.stockForGrowth(level, v);
+        // [fix78] The flat one on a lot of the plan (its middle at 22, 72): two blocks nearer the heart its eaves hung over the
+        // streets at 16 and 66, and nothing of a building goes up over a street (TownBlocks), so seventeen cells were refused.
         BlockPos[] at = {
-            BuildAuditGameTests.siteOn(level, "house", cx + 20, cz + 70, Direction.NORTH),
+            BuildAuditGameTests.siteOn(level, "house", cx + 22, cz + 72, Direction.NORTH),
             BuildAuditGameTests.siteOn(level, "house", hx + 18, hz, Direction.NORTH),
             BuildAuditGameTests.siteOn(level, "house", hx - 18, hz, Direction.SOUTH) };
         Direction[] facing = { Direction.NORTH, Direction.NORTH, Direction.SOUTH };
         String[] name = { "flat", "hill, door uphill", "hill, door downhill" };
         long[] took = { -1, -1, -1 };
-        int[] idle = new int[3];
+        int[] idle = new int[3], laid = new int[3];
         boolean[] begun = new boolean[3];
         for (int i = 0; i < 3; i++) {
             VillageFolkEntity b = builders.get(i);
@@ -575,6 +577,7 @@ public class FixesGameTests {
                 idle[i] = building || !begun[i] ? 0 : idle[i] + 1;
                 if (miss <= 3 || idle[i] >= 5 || !begun[i] && tick[0] > 6000) {
                     took[i] = tick[0];
+                    laid[i] = b.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.BLOCKS_BUILT);
                     Kit.log("[VT] fx04 " + name[i] + " over at " + tick[0] + " (" + miss + " missing): " + b.debugLine());
                 }
             }
@@ -586,12 +589,18 @@ public class FixesGameTests {
                 out.add(name[i] + " at " + at[i].toShortString() + ": " + (took[i] < 0 ? "not done" : took[i] + " ticks") + ", " + missing[i] + " cells missing");
             }
             Kit.log("[VT] fx04 " + String.join("; ", out));
+            for (int i = 0; i < 3; i++) if (missing[i] > 0) Kit.log("[VT] fx04 " + name[i] + " wants " + missingCells(level, at[i], facing[i]));
             BuildGoal.stockAtPaceForTests(null);
             MineSiteGameTests.standDown(level);
             Kit.Expect expect = new Kit.Expect();
             for (int i = 0; i < 3; i++) expect.that(took[i] > 0 && missing[i] <= 3, name[i] + " built: " + took[i] + " ticks, " + missing[i] + " missing");
-            expect.that(took[1] <= Math.max(took[0] * 3 / 2, took[0] + 1200) && took[2] <= Math.max(took[0] * 3 / 2, took[0] + 1200),
-                "the hill houses about as quick as the flat one: " + took[0] + ", " + took[1] + ", " + took[2]);
+            // [fix78] By the part laid: the footing carried down the hillside is half as many parts again as the flat house has
+            // (420 and 452 to 287), so the whole of it takes half as long again at the very same pace.
+            double[] pace = new double[3];
+            for (int i = 0; i < 3; i++) pace[i] = took[i] / (double) Math.max(1, laid[i]);
+            Kit.log("[VT] fx04 parts laid " + java.util.Arrays.toString(laid) + ", ticks a part " + java.util.Arrays.toString(pace));
+            expect.that(laid[0] > 200 && pace[1] <= pace[0] * 1.25 && pace[2] <= pace[0] * 1.25,
+                "the hill houses about as quick a part as the flat one: " + java.util.Arrays.toString(pace) + " ticks (" + took[0] + ", " + took[1] + ", " + took[2] + " in all)");
             helper.runAfterDelay(1, () -> { if (expect.clean()) helper.succeed(); else helper.fail(expect.summary()); });
             return true;
         });
@@ -605,6 +614,17 @@ public class FixesGameTests {
             if (com.jrpetty.mcassistant.entity.Restore.judge(level.getBlockState(p.pos()), p) == com.jrpetty.mcassistant.entity.Restore.Kind.MISSING) n++;
         }
         return n;
+    }
+
+    /** Those cells, for the log: what goes there and what is there now. */
+    static List<String> missingCells(ServerLevel level, BlockPos anchor, Direction facing) {
+        List<String> out = new ArrayList<>();
+        for (BuildGoal.Placement p : BuildGoal.plan("house", anchor, facing, 13)) {
+            if (p.part() == BuildGoal.Part.CLEAR || p.part() == BuildGoal.Part.BED) continue;
+            if (com.jrpetty.mcassistant.entity.Restore.judge(level.getBlockState(p.pos()), p) != com.jrpetty.mcassistant.entity.Restore.Kind.MISSING) continue;
+            out.add(p.part() + "/" + p.style() + " at " + p.pos().subtract(anchor).toShortString() + " (" + level.getBlockState(p.pos()) + ")");
+        }
+        return out;
     }
 
     /** The builder's pack filled with what the drawing is made of (a stack of each, as many as it wants of what does not

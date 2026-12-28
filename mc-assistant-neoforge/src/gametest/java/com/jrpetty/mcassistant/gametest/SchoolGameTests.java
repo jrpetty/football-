@@ -100,7 +100,7 @@ public class SchoolGameTests {
     /**
      * A Stone Age village of twelve with no children wants no school; with three children it does, and the
      * plan finds it a lot facing the square. Then it is raised the way the village raises anything: asked for
-     * (as a player asks the elder), it is the next project; a hand at the stores looks at the village's work
+     * (as a player asks the elder), it is the next project once the town has its storehouse; a hand at the stores looks at the village's work
      * (Villages.nextProject, the lot, whether the stores can pay, stocking up out of them) and sets off with a
      * pack drawn from the stores, and raises it: the lectern, the benches (stairs) and the desks (slabs) are
      * in it. Then the teacher's work before a lesson, out of the stores: the blackboard of six black wool, and
@@ -140,6 +140,14 @@ public class SchoolGameTests {
             helper.assertTrue(site[0] != null, "the plan finds the school a lot");
             Kit.log("sc01 the school's lot: " + site[0]);
             // Asked for, as a player asks the elder: the next thing the village builds.
+            // ([ages7], [fix78]) Behind the storehouse while there is none: a town with nowhere to keep its goods builds that
+            // first, whatever it is asked for. Once the storehouse shed and its units stand, the school is next.
+            Villages.request(id, "school");
+            List<String> bare = Villages.projectsWanted(id);
+            helper.assertTrue(bare.size() > 1 && "storage".equals(bare.get(0)) && "school".equals(bare.get(1)),
+                "asked for with no storehouse yet: the storehouse, then the school: " + bare);
+            Villages.noteProject(id, "storage", level.getGameTime());
+            Villages.noteProject(id, "storehouse", level.getGameTime());
             Villages.request(id, "school");
             String next = Villages.nextProject(id);
             Kit.log("sc01 asked for: next project " + next + " of " + Villages.projectsWanted(id));
