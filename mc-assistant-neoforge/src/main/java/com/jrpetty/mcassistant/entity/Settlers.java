@@ -101,6 +101,11 @@ public final class Settlers {
         return liveInTests || !(level.getServer() instanceof net.minecraft.gametest.framework.GameTestServer);
     }
 
+    /** [timber78] Do towns here draw settlers (the game's own towns do; a test's only when it asks, {@link #liveForTests})? */
+    static boolean live() {
+        return liveInTests || !(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() instanceof net.minecraft.gametest.framework.GameTestServer);
+    }
+
     private static long every() {
         return everyForTests > 0 ? everyForTests : EVERY;
     }

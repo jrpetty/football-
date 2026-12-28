@@ -701,12 +701,21 @@ public final class VillageSpawner {
     /** The heads of the beds still standing at a village's camp, nearest the heart first. */
     public static List<BlockPos> campBeds(Level level, BlockPos heart) {
         List<BlockPos> out = new java.util.ArrayList<>();
-        for (BlockPos p : BlockPos.betweenClosed(heart.offset(-CAMP_REACH, -3, -CAMP_REACH), heart.offset(CAMP_REACH, 3, CAMP_REACH))) {
-            net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
-            if (st.getBlock() instanceof net.minecraft.world.level.block.BedBlock
-                    && st.getValue(net.minecraft.world.level.block.BedBlock.PART)
-                        == net.minecraft.world.level.block.state.properties.BedPart.HEAD) {
-                out.add(p.immutable());
+        // [heart78] Every bed standing in the open about the heart, whatever the lie of the ground: only three blocks up and down
+        // from the heart were looked at, and a camp pitched on a slope, or a square since cut or raised, had beds nobody knew of
+        // (two of twenty-four counted on a first evening), never taken up when the houses stood.
+        for (int cx = heart.getX() - CAMP_REACH >> 4; cx <= heart.getX() + CAMP_REACH >> 4; cx++) {
+            for (int cz = heart.getZ() - CAMP_REACH >> 4; cz <= heart.getZ() + CAMP_REACH >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) continue;
+                for (BlockPos p : level.getChunk(cx, cz).getBlockEntitiesPos()) {
+                    if (Math.max(Math.abs(p.getX() - heart.getX()), Math.abs(p.getZ() - heart.getZ())) > CAMP_REACH || Math.abs(p.getY() - heart.getY()) > 24) continue;
+                    net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+                    if (!(st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) || st.getValue(net.minecraft.world.level.block.BedBlock.PART)
+                        != net.minecraft.world.level.block.state.properties.BedPart.HEAD) continue;
+                    if (Math.abs(p.getY() - heart.getY()) > 3
+                        && p.getY() + 1 < level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ())) continue;   // under a floor or the ground
+                    out.add(p.immutable());
+                }
             }
         }
         out.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(heart)));

@@ -25,6 +25,7 @@ import com.jrpetty.mcassistant.entity.OutdoorWeather;
 import com.jrpetty.mcassistant.entity.Raids;
 import com.jrpetty.mcassistant.entity.Seasons;
 import com.jrpetty.mcassistant.entity.ShiftRole;
+import com.jrpetty.mcassistant.entity.Settlers;
 import com.jrpetty.mcassistant.entity.Shifts;
 import com.jrpetty.mcassistant.entity.TalkTopic;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
@@ -141,6 +142,73 @@ public class OutdoorTradesGameTests {
             helper.assertTrue(ok.clean(), ok.summary());
             helper.succeed();
         });
+    }
+
+    /**
+     * [timber78] A new town's hands go to the trees until its storehouse and its shelter stand, empty larder or not: twenty newcomers
+     * asking in turn what the town needs give four woodcutters or more, and no more farmers than that by much. The two up, the
+     * farms have their share again. And every camp bed is known, those the square was cut away from under or raised over too.
+     */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "od10_first_roofs")
+    public static void od10_first_roofs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 2039000;
+        Kit.reset(level);
+        level.setDayTime(DAY + 2000);
+        Kit.hold(level, x, Z, 48);
+        Kit.prepare(level, x, Z, 48);
+        BlockPos heart = flat(level, x, Z, 40);
+        int stood = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raiseParty(level, heart, 0F, 20);
+        Villages.Village v = Villages.nearest(level, heart, 64);
+        helper.assertTrue(v != null && stood == 20, "a town of twenty: " + stood);
+        UUID id = v.id();
+        Settlers.liveForTests(true, -1);
+        Kit.Expect ok = new Kit.Expect();
+        try {
+            Villages.ageForTests(id, Villages.Age.WOOD);
+            int[] first = census(id);
+            ok.that(first[0] >= 4 && first[1] <= first[0] + 3, "the trees first: " + first[0] + " woodcutters, " + first[1] + " farmers of twenty");
+            Villages.noteProject(id, "storage", level.getGameTime());
+            Villages.noteProject(id, "shelter", level.getGameTime());
+            int[] then = census(id);
+            ok.that(then[1] > first[1] && then[0] < first[0], "the roofs up, the farms' share again: " + then[0] + " woodcutters, " + then[1] + " farmers");
+            // Beds in the open seven under the heart and six over it, and one under a floor.
+            int before = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, v.centre()).size();
+            for (int dy = 1; dy <= 9; dy++) for (int dx = 5; dx <= 8; dx++) for (int dz = 5; dz <= 8; dz++) level.setBlock(v.centre().offset(dx, -dy, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            bed(level, v.centre().offset(6, -9, 6));
+            level.setBlock(v.centre().offset(-7, 5, 6), Blocks.STONE.defaultBlockState(), 2 | 16);
+            bed(level, v.centre().offset(-7, 6, 6));
+            for (int dx = -9; dx <= -6; dx++) for (int dz = -9; dz <= -6; dz++) level.setBlock(v.centre().offset(dx, -5, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            bed(level, v.centre().offset(-8, -5, -8));
+            int after = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, v.centre()).size();
+            ok.that(after == before + 2, "the two in the open known, the one under the ground not: " + before + " -> " + after);
+        } finally {
+            Settlers.liveForTests(false, -1);
+        }
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    /** The woodcutters and farmers of a town whose every hand asks afresh, one after another, what it needs. */
+    private static int[] census(UUID id) {
+        List<com.jrpetty.mcassistant.entity.AssistantEntity> all = Villages.folkOf(id);
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : all) a.setJob(StationTask.NONE);
+        int wood = 0, farm = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : all) {
+            StationTask t = Villages.needed(id);
+            a.setJob(t);
+            if (t == StationTask.WOOD) wood++;
+            if (t == StationTask.FARM) farm++;
+        }
+        return new int[]{ wood, farm };
+    }
+
+    /** A bed, its foot here and its head a block north. */
+    private static void bed(ServerLevel level, BlockPos p) {
+        net.minecraft.world.level.block.state.BlockState foot = Blocks.WHITE_BED.defaultBlockState();
+        level.setBlock(p, foot, 2 | 16);
+        level.setBlock(p.relative(foot.getValue(net.minecraft.world.level.block.BedBlock.FACING)), foot.setValue(net.minecraft.world.level.block.BedBlock.PART,
+            net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
     }
 
     private static final String EMPTY = "empty";

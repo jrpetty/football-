@@ -1122,12 +1122,28 @@ public final class Villages {
         return sooner > 0 && total >= sooner && at.ordinal() >= slot.age().ordinal();
     }
 
+    /**
+     * [timber78] A new town of five or more with its storehouse or its shelter still to go up: its hands go to the trees first,
+     * as any party's do on its first day. Its larder (empty: there are no stores yet) used to call them to the fields instead,
+     * and an awake town of thirty stood four days with fifteen farmers, two woodcutters, seven logs and nothing built, waiting
+     * for wheat that had days to grow. Not in a famine, and never past the Wood Age.
+     */
+    static boolean settingUp(@Nullable UUID villageId) {
+        if (villageId == null || !Settlers.live() || ageOf(villageId) != Age.WOOD || headcount(villageId) < 5) return false;
+        if (built(villageId, "storage") >= 1 && built(villageId, "shelter") + built(villageId, "house") >= 1) return false;
+        return Leader.plan(villageId) != Leader.Plan.FAMINE;
+    }
+
     static double target(@Nullable UUID villageId, Slot slot, int total) {
         int boost = Orders.boost(villageId, slot.trade());
         // The land leans the village to the trades it lives by (Homeland): more fishers on the
         // coast, more woodcutters and hunters in the forest, more miners in the hills.
+        boolean start = settingUp(villageId);                            // [timber78] the first roofs still to go up
+        double glut = glut(villageId, slot.trade());
+        if (start && slot.trade() == AssistantEntity.StationTask.WOOD) glut = Math.max(glut, 3.0);
+        if (start && slot.trade() == AssistantEntity.StationTask.FARM) glut *= 0.6;
         double t = (slot.weight() + boost) * total / (double) VILLAGE_SIZE * Orders.scale(villageId)
-            * glut(villageId, slot.trade()) * Homeland.lean(villageId, slot.trade());
+            * glut * Homeland.lean(villageId, slot.trade());
         if (slot.trade() == AssistantEntity.StationTask.CAVE) t = CaveDwellers.team(total);   // [caves] two, three at sixty, four at a hundred
         if (slot.trade() == AssistantEntity.StationTask.NETHER) t = NetherRunners.team(total);   // [nether] one, two at sixty, three at a hundred
         if (slot.trade() == AssistantEntity.StationTask.FERRY) t = Ferries.wanted(villageId) ? 1.0 : 0.0;  // [transport] one ferryman
@@ -1153,7 +1169,8 @@ public final class Villages {
         // And the leader, reading its books, wants more again in a famine (Leader.foodFactor).
         double leader = Leader.foodFactor(villageId, slot.trade());
         if ((slot.trade() == AssistantEntity.StationTask.FARM || slot.trade() == AssistantEntity.StationTask.FISH)
-                && villageId != null && Market.hungry(villageId)) leader = Math.max(leader, 1.5);
+                && villageId != null && Market.hungry(villageId)
+                && !(start && slot.trade() == AssistantEntity.StationTask.FARM)) leader = Math.max(leader, 1.5);   // [timber78] its settlers eat what they brought
         t *= leader;
         // [econ-trade] A standing trade deal leans the shares (TradeDeals.lean): fewer farmers where the bread comes in
         // reliably from a partner, more miners where stone is promised to one; back at once if the deliveries stop.
