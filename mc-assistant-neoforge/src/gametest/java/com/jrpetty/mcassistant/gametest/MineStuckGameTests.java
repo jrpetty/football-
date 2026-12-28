@@ -82,7 +82,7 @@ public class MineStuckGameTests {
             Kit.log("[VT] ms01 sunk " + sunk + " steps in " + tick[0] + " ticks, broken " + c[0] + ", put on the way when stuck " + c[3] + ", gave up "
                 + WorksGoal.GAVE_UP + " | " + String.join(" | ", MineWorks.eventsForTests()));
             helper.assertTrue(sunk >= 8, "the shaft sunk from the top of the bank: " + sunk + " steps");
-            helper.assertTrue(c[3] == 0, "walked all the way, never put there: " + c[3]);
+            helper.assertTrue(c[3] == 0, "walked all the way, never put there: " + c[3] + " " + WorksGoal.hopsForTests());
             MineWorksGameTests.done(helper);
             return true;
         });
