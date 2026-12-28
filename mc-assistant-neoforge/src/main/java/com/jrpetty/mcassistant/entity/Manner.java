@@ -117,10 +117,22 @@ public final class Manner {
         long tod = f.level().getDayTime() % 24000L;
         if (f.health().ill() || f.meals().missedInRow() >= 2 || tod >= 11000L && tod < 14000L && heavyTrade(f)) return TIRED;
         Social.Life life = f.life();
-        if (f.isElder() || Wealth.tier(f) == Wealth.Tier.WEALTHY || life.has(Social.Trait.HARDWORKING) && life.has(Social.Trait.CHEERFUL)) return PROUD;
+        if (f.isElder() || wealthy(f) || life.has(Social.Trait.HARDWORKING) && life.has(Social.Trait.CHEERFUL)) return PROUD;
         if (life.has(Social.Trait.SHY)) return SHY;
         return WALK;
     }
+
+    /** [lag78] Is it wealthy, for the way it walks: its worth added up every ten seconds, not twice a second for a whole town. */
+    private static boolean wealthy(VillageFolkEntity f) {
+        long now = f.level().getGameTime();
+        long[] had = WEALTHY.get(f.getUUID());
+        if (had != null && now >= had[0] && now - had[0] < 200L) return had[1] != 0;
+        boolean on = Wealth.tier(f) == Wealth.Tier.WEALTHY;
+        WEALTHY.put(f.getUUID(), new long[]{ now, on ? 1 : 0 });
+        return on;
+    }
+
+    private static final java.util.Map<UUID, long[]> WEALTHY = new ConcurrentHashMap<>();
 
     private static boolean heavyTrade(VillageFolkEntity f) {
         var t = f.stationTask();

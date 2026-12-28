@@ -56,6 +56,23 @@ public final class FieldEdge {
         return n;
     }
 
+    private static java.util.UUID countedFor;
+    private static long countedAt = Long.MIN_VALUE;
+    private static final int[] COUNTED = { -1, -1 };
+
+    /** [lag78] The stores' fences (or gates), counted once for all the posts of a tick's round, not again at every post. */
+    private static int inStores(ServerLevel level, Villages.Village v, boolean gate) {
+        long now = level.getGameTime();
+        if (!v.id().equals(countedFor) || countedAt != now) {
+            countedFor = v.id();
+            countedAt = now;
+            COUNTED[0] = COUNTED[1] = -1;
+        }
+        int i = gate ? 1 : 0;
+        if (COUNTED[i] < 0) COUNTED[i] = Market.stock(level, v.id(), s -> gate ? s.is(ItemTags.FENCE_GATES) : s.is(ItemTags.WOODEN_FENCES));
+        return COUNTED[i];
+    }
+
     /** One post (or the gate) on the ground here, if it may stand. */
     static int post(ServerLevel level, Villages.Village v, VillageFolkEntity f, int x, int z, boolean gate, Direction facing) {
         if (!level.hasChunk(x >> 4, z >> 4)) return 0;
@@ -77,7 +94,7 @@ public final class FieldEdge {
         if (!TownBlocks.allows(level, v, at, TownBlocks.Why.FIELD)) return 0;   // [growth22] asked round the whole edge every round: no refusal booked
         ItemStack[] got = new ItemStack[1];
         // The stores' own fences too only past what a building's railings and pens want.
-        boolean spare = Market.stock(level, v.id(), s -> gate ? s.is(ItemTags.FENCE_GATES) : s.is(ItemTags.WOODEN_FENCES)) > (gate ? 2 : FENCES_KEPT);
+        boolean spare = inStores(level, v, gate) > (gate ? 2 : FENCES_KEPT);
         boolean have = spare && Crafts.take(level, v, s -> {
             boolean ok = (gate ? s.is(ItemTags.FENCE_GATES) : s.is(ItemTags.WOODEN_FENCES)) && s.getItem() instanceof BlockItem;
             if (ok && got[0] == null) got[0] = s.copyWithCount(1);

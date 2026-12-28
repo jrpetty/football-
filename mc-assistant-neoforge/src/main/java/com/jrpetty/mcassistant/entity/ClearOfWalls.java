@@ -127,6 +127,8 @@ public final class ClearOfWalls {
 
     /** Set clear of the block its body is a hair into, if it is; true if it was moved. */
     static boolean clear(VillageFolkEntity f) {
+        // [lag78] Stood where it was found clear a moment ago: looked at again only now and then (a block set against it).
+        if (f.tickCount < f.clearUntil && f.getX() == f.clearX && f.getY() == f.clearY && f.getZ() == f.clearZ) return false;
         AABB bb = f.getBoundingBox();
         Iterable<VoxelShape> in = f.level().getBlockCollisions(f, bb);
         boolean any = false;
@@ -142,7 +144,13 @@ public final class ClearOfWalls {
                 up = Math.max(up, a.maxY - bb.minY);
             }
         }
-        if (!any) return false;
+        if (!any) {
+            f.clearX = f.getX();
+            f.clearY = f.getY();
+            f.clearZ = f.getZ();
+            f.clearUntil = f.tickCount + 10;
+            return false;
+        }
         // Every shift that might clear it, the least first: up off a floor a hair, then aside, then aside both ways.
         double[][] tries = new double[9][];
         int n = 0;

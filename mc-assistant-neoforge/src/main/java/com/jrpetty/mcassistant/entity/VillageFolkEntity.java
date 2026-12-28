@@ -349,6 +349,9 @@ public class VillageFolkEntity extends AssistantEntity {
     int blinkShiftTick = -100;
     @javax.annotation.Nullable double[] blinkLast;
     boolean blinkRode;
+    /** [lag78] Where it was last found clear of the blocks about it, and till when that holds while it stands (ClearOfWalls). */
+    double clearX, clearY, clearZ;
+    int clearUntil;
     /** [minersdry] Its head in a block at the last look (Blink.wallLook). */
     boolean blinkInWall;
     private int blinkDepth;
