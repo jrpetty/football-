@@ -472,6 +472,7 @@ public final class TownPlain extends SavedData {
                     ServerLevel at = server.getLevel(p.dim);
                     if (at != null && at.isLoaded(new BlockPos(p.hx, p.level, p.hz)) && recheck(at, p) > 0) t.setDirty();
                 }
+                if (p.want.length > 0 && Math.floorMod(server.getTickCount() / SWING + p.village.hashCode(), 200 / SWING) == 0) heart(p);   // [heart78]
                 if (p.finished || p.want.length == 0) continue;
                 ServerLevel level = server.getLevel(p.dim);
                 if (level == null || !level.isLoaded(new BlockPos(p.hx, p.level, p.hz))) continue;
@@ -964,8 +965,20 @@ public final class TownPlain extends SavedData {
 
     // ------------------------------------------------------------------ the camp, and the end
 
+    /** [heart78] The square level, or the plain done: the town's heart at the plain's height (Villages.heartAt). */
+    private static void heart(Plan p) {
+        if (!p.finished && p.campLeft > 0) return;
+        Villages.Village v = Villages.get(p.village);
+        if (v == null || v.centre().getX() != p.hx || v.centre().getZ() != p.hz) return;
+        int was = v.centre().getY();
+        if (Villages.heartAt(p.village, p.level + 1)) {
+            LOG.info("[MCA-PLAIN] {}: the heart stands at {} now, on the level square (it was {})", Villages.name(p.village), p.level + 1, was);
+        }
+    }
+
     /** The camp's ground is level: the founders lay out their bedding, set their stores down and put their board up on it. */
     private static void pitchCamp(ServerLevel level, Plan p) {
+        heart(p);
         if (p.struck != null) {                                               // a standing town's camp, pitched again on the level
             CompoundTag c = p.struck;
             p.struck = null;

@@ -67,6 +67,27 @@ public final class LandUse {
         return TownPlan.reach(Math.min(TownPlan.MAX_RINGS, builtRings(town) + BELT_RINGS)) + 2;
     }
 
+    /** [near78] Buildings from which a young town's fields begin to make way for its second ring (that wants its first at fifteen). */
+    static final int MAKE_WAY_FROM = 9;
+
+    /**
+     * [near78] The line fields, pens, hives and hunting grounds keep past. A hamlet of a few buildings farms at its own edge
+     * and is bought out as it grows ({@link #tick}); it kept to the line of the town it might be, and on the first day of an
+     * awake town a dozen farmers of twenty-four folk had their fields eighty to a hundred and twenty blocks out, and spent a
+     * fifth to a half of the day walking to them and back.
+     */
+    public static int fieldLine(@Nullable UUID town) {
+        if (town == null || BUILT_RINGS_FOR_TESTS.get(town) != null) return growthReach(town);
+        int b = 0;
+        for (String s : Villages.builtList(town)) if (!"colony".equals(s)) b++;
+        return b < MAKE_WAY_FROM ? TownPlan.reach(1) + 2 : growthReach(town);
+    }
+
+    /** [near78] Is this plot of one of the outdoor trades ({@link #outdoor}) inside the line it keeps past ({@link #fieldLine})? */
+    static boolean inFieldRoom(@Nullable UUID town, BlockPos heart, BlockPos spot, int radius) {
+        return town != null && distance(heart, spot) - radius <= fieldLine(town);
+    }
+
     /** Is a plot this big round this spot inside the town's growth line (no place for a field, pen, wood or hive)? */
     public static boolean inGrowthRoom(@Nullable UUID town, BlockPos heart, BlockPos spot, int radius) {
         if (town == null) return false;
@@ -101,7 +122,7 @@ public final class LandUse {
         WorkZone z = f.workZone();
         if (z == null || !outdoor(f.stationTask())) return false;
         if (TownMine.inMine(town, z.center())) return false;
-        if (!inGrowthRoom(town, heart, z.center(), z.radius())) return false;
+        if (!inFieldRoom(town, heart, z.center(), z.radius())) return false;
         int dx = z.center().getX() - heart.getX(), dz = z.center().getZ() - heart.getZ();
         // A field on the farmland's own squares, not yet given over to the town, stays where it is planned to be.
         return !(f.stationTask() == StationTask.FARM && Villages.onFarmland(town, dx, dz, 0, 0));
@@ -118,7 +139,7 @@ public final class LandUse {
         String was = Ledger.note(id, "land.day");
         if (Long.toString(day).equals(was)) return 0;
         Ledger.note(id, "land.day", Long.toString(day));
-        return buyOut(level, v, day, MOVES_A_DAY);
+        return buyOut(level, v, day, builtRings(id) <= 1 ? 1 : MOVES_A_DAY);   // [near78] a young town's farms one at a time: it eats off them
     }
 
     /** Up to so many farms in the town's way bought out now. */

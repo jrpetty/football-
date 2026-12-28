@@ -176,6 +176,13 @@ public class VillageFolkEntity extends AssistantEntity {
         setAutonomous(true);
     }
 
+    /** [heart78] The town's heart as it stands now (Villages.heartAt). */
+    void heartAt(BlockPos centre) {
+        if (villageCentre == null || villageCentre.equals(centre)) return;
+        villageCentre = centre;
+        setHome(centre);
+    }
+
     /** Only a building that actually went up counts as built. */
     @Override
     public void noteBuilt(String structure) {
@@ -5712,12 +5719,13 @@ public class VillageFolkEntity extends AssistantEntity {
         // fisher may cast from its banks: water is not a field).
         UUID town = ownerId();
         int keep = trade == StationTask.FARM ? FIELD_MOST : radius;
-        if (outdoor && town != null) reach = Math.max(reach, LandUse.growthReach(town) + keep + 8);   // [econ51] past the growth line
+        boolean near78 = LandUse.outdoor(trade);                              // [near78] a hamlet farms at its own edge
+        if (outdoor && town != null) reach = Math.max(reach, (near78 ? LandUse.fieldLine(town) : LandUse.growthReach(town)) + keep + 8);   // [econ51] past the growth line
         java.util.function.Predicate<BlockPos> clear = p -> !outdoor || town == null
             || Villages.outsideTown(town, heart, p, keep)
                // [econ51] the town's room to grow kept clear; [fix4] but not of its woodcutters: wild wood felled inside the line
                // is ground cleared for the town, and a young town's nearest timber was all inside it (t10: no log cut in a day)
-               && (trade == StationTask.WOOD || !LandUse.inGrowthRoom(town, heart, p, keep))
+               && (trade == StationTask.WOOD || !(near78 ? LandUse.inFieldRoom(town, heart, p, keep) : LandUse.inGrowthRoom(town, heart, p, keep)))
                && (trade == StationTask.FARM || trade == StationTask.FISH || !Villages.onFarmland(town, heart, p, radius))
                && !Bonds.overBorder(town, heart, p, keep)                  // never over the line toward a neighbour
                && !VanillaVillages.within(level(), p.getX(), p.getZ(), keep + VanillaVillages.MARGIN)   // [emerald] nor the villagers' ground
@@ -5747,7 +5755,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 if (plot != null) yield plot;
                 // Nowhere on the farmland (the ground not in yet, or no soil on it): the nearest water
                 // outside the town, or the nearest good soil.
-                int out = outdoor && town != null ? LandUse.growthReach(town) + keep + 2 : 8;   // [econ51] past the growth line
+                int out = outdoor && town != null ? LandUse.fieldLine(town) + keep + 2 : 8;   // [econ51] past the growth line
                 BlockPos wet = nearestWaterField(heart, out, keep, near);
                 if (wet == null) wet = scan(from, SCAN, 6, keep, p -> near.test(p) && farmable(p));
                 if (wet == null) wet = scan(from, SCAN, 6, keep, p -> near.test(p) && soilField(p));

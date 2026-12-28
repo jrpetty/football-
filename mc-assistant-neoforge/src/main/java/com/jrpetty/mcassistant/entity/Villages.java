@@ -607,6 +607,22 @@ public final class Villages {
 
 
 
+    /**
+     * [heart78] The town's heart stands on its square: once the plain is level there, its height is the plain's. It was kept
+     * at the height of the ground the founders set down on, and a town that raised or cut its square by more than three or
+     * four blocks went on looking for its square's things where the ground used to be: the camp's beds were never taken up
+     * (forty-eight on the square at day ten, and the count said none), and the greens, the stalls and the court under the
+     * sky found no ground. Its folk are told too, for they carry it with them. True if it moved.
+     */
+    public static boolean heartAt(UUID villageId, int y) {
+        Village v = ALL.get(villageId);
+        if (v == null) return false;
+        boolean moved = v.centre().getY() != y;
+        if (moved) ALL.put(villageId, v = new Village(villageId, v.centre().atY(y), v.dim()));
+        for (AssistantEntity a : folkOf(villageId)) if (a instanceof VillageFolkEntity f) f.heartAt(v.centre());
+        return moved;
+    }
+
     public static Village found(Level level, BlockPos centre) {
         Village v = new Village(UUID.randomUUID(), centre.immutable(), level.dimension());
         ALL.put(v.id(), v);

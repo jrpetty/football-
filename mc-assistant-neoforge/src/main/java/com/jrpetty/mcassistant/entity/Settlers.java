@@ -297,6 +297,7 @@ public final class Settlers {
      * it. A real run's eight on a hill took in twenty-two settlers and laid not one bed for them.
      */
     static boolean layBed(ServerLevel level, BlockPos heart, Block bed) {
+        if (VillageSpawner.campBeds(level, heart).size() >= CAMP_HOLDS) return false;   // [square78] the founders' camp, not the whole town's
         if (VillageSpawner.campBed(level, heart, bed)) return true;
         // The camp's ground: clear of the lots and streets, and [square78] in a town that levels its ground, only what is level.
         Villages.Village v = Villages.nearest(level, heart, 8);
@@ -464,6 +465,12 @@ public final class Settlers {
         if (at != null) tent(v.id(), at);
         return at;
     }
+
+    /**
+     * [square78] The most beds laid on the square for folk who came after the founders: past it they pitch at the edge of
+     * town, in tents. The square of an awake town was bedding from wall to wall by its fifth day, forty-eight beds on it.
+     */
+    static final int CAMP_HOLDS = 12;
 
     /** [beds78] The most of the camp's beds taken up at one look (once a minute). */
     static final int CLEAR_MOST = 4;
