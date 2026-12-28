@@ -332,13 +332,17 @@ public final class HomeStores {
     // ------------------------------------------------------------------ the morning's tools
 
     /**
-     * In the morning, before its shift: the tool of its trade out of the household chest, when it has none on it and
+     * In the morning, before its shift: the tool of its trade out of the household chest, when it has none on it as good and
      * one of its own is at home (one it bought or was given: never somebody else's). True if it took one.
+     * [folk80] As good: a farmer the town had found a wooden hoe left its own stone one in the chest from then on.
      */
     static boolean toolsOut(ServerLevel level, VillageFolkEntity f) {
         UUID village = f.ownerId();
         Predicate<ItemStack> tool = Cafe.toolFor(f.stationTask());
-        if (village == null || tool == null || f.countCarried(tool) > 0) return false;
+        if (village == null || tool == null) return false;
+        boolean has = f.countCarried(tool) > 0;
+        int best = tool.test(f.getMainHandItem()) ? VillageFolkEntity.toolScore(f.getMainHandItem()) : 0;
+        for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && tool.test(s)) best = Math.max(best, VillageFolkEntity.toolScore(s));
         Homes.Home h = Homes.homeOf(village, f.getUUID());
         if (h == null || f.blockPosition().distSqr(h.anchor) > 12 * 12) return false;
         for (Box b : of(level, village, h)) {
@@ -346,6 +350,7 @@ public final class HomeStores {
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack s = c.getItem(i);
                 if (s.isEmpty() || !tool.test(s) || !Homes.ownedBy(s, f)) continue;
+                if (has && (VillageFolkEntity.toolScore(s) <= best || !f.mayUseTier(s))) continue;
                 ItemStack left = f.insertItem(s.copy());
                 if (!left.isEmpty()) return false;
                 c.setItem(i, ItemStack.EMPTY);

@@ -5151,7 +5151,7 @@ public class VillageFolkEntity extends AssistantEntity {
     private int toolSwapTick = -100000;
 
     /** How good a tool is: its metal, then its enchantments (Efficiency, Sharpness, Unbreaking...). */
-    private static int toolScore(net.minecraft.world.item.ItemStack s) {
+    static int toolScore(net.minecraft.world.item.ItemStack s) {
         String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
         int metal = path.startsWith("netherite_") ? 5 : path.startsWith("diamond_") ? 4 : path.startsWith("iron_") ? 3
             : path.startsWith("stone_") ? 2 : path.startsWith("golden_") ? 1 : 0;
