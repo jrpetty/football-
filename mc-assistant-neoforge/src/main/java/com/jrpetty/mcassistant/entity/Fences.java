@@ -138,7 +138,7 @@ public final class Fences {
     /** What the fence sells on: to folk of easy conscience, at three fifths of the market, more when the thing is scarce. */
     static void sellOn(ServerLevel level, UUID village, VillageFolkEntity fence, long day) {
         boolean war = Wars.footing(village) == Wars.Footing.WAR;
-        Random rnd = new Random(fence.getUUID().hashCode() * 31L + day);
+        Random rnd = new Random(Campaigns.seed(fence.getUUID(), day));   // [health380] (hash and day added, the first toss came up the same for years: one fence never sold)
         int sold = 0;
         for (ItemStack s : List.copyOf(fence.getInventoryItems())) {
             int caseId = Crime.stolenCase(s);
