@@ -969,6 +969,9 @@ public final class Newcomers {
             if (trade != null && trade != StationTask.NONE) {
                 f.setStation(f.blockPosition(), trade);
                 f.setAutonomous(true);
+                // [0.380.0] A fisher by trade comes with its rod, as a miner does with a pick: six of a young town's thirty
+                // stood by the water without one till there was string to spare (the pedlar sells a town one, once).
+                if (trade == StationTask.FISH && f.tradeLevel(trade) > 0) Mint.kit(f, new ItemStack(Items.FISHING_ROD));
             }
             Neighbourly.arrived(level, v.id(), f, "taken in, " + p.getString("causeWords"));
             f.persona().remember(day, Villages.name(v.id()) + " took us in, " + p.getString("causeWords"), 9);

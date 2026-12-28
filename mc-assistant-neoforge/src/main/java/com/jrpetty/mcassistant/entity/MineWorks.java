@@ -1774,6 +1774,9 @@ public final class MineWorks {
                     // outside of the shaft and on the edge of the pillar only.
                     int ring = Math.max(Math.abs(ox + dx - w.sx), Math.abs(oz + dz - w.sz));
                     if (ring == 2 || ring == 3) continue;
+                    // [0.380.0] Nor where the headframe's posts stand: railed at two steps down and framed at four, a post
+                    // found a fence in its place and the frame went up a block off the ground.
+                    if (ring == 1 && ox + dx != w.sx && oz + dz != w.sz) continue;
                     BlockPos p = new BlockPos(ox + dx, w.top, oz + dz);
                     if (!level.getBlockState(p).canBeReplaced() || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) continue;
                     put(level, v, p, Block.updateFromNeighbourShapes(fence.defaultBlockState(), level, p));

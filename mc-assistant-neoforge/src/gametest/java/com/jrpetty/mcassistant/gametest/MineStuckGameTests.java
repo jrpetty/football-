@@ -105,13 +105,16 @@ public class MineStuckGameTests {
         m.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(new BlockPos(r.sx(), top, r.sz()), 8, 16), "Mine");
         m.teleportTo(r.sx() - 6.5, top, r.sz() - 1.5);
         MineWorksGameTests.fast(level);
-        final int[] tick = { 0 };
+        final int[] tick = { 0 }, last = { -1 };
         MineSiteGameTests.each(helper, () -> {
             tick[0]++;
-            // Its pack emptied of anything to stop water with whenever it comes up (as the stores' run would).
-            if (!MineWorks.below(m) && m.peekJob() == null) m.removeMatching(s -> s.getItem() instanceof net.minecraft.world.item.BlockItem && !s.is(Items.TORCH), 999);
             MineWorksGameTests.keepAtIt(r, m);
             int sunk = MineWorks.shaftForTests(level, r.v())[0];
+            // Its pack emptied of anything to stop water with at every piece (a shift taken on with what the stores left it).
+            if (sunk != last[0]) {
+                last[0] = sunk;
+                m.removeMatching(s -> s.getItem() instanceof net.minecraft.world.item.BlockItem && !s.is(Items.TORCH), 999);
+            }
             if (sunk < 12 && tick[0] < 13500) return false;
             int[] c = WorksGoal.countsForTests();
             Kit.log("[VT] ms02 sunk " + sunk + " steps in " + tick[0] + " ticks, broken " + c[0] + ", sealed " + c[1] + ", taken out of the wall " + WorksGoal.PLUGS
