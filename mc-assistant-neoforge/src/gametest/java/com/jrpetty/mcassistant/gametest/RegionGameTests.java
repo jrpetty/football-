@@ -115,6 +115,17 @@ public class RegionGameTests {
         Villages.forgetStock();
     }
 
+    /** [fix78] The blocks of timber (a bridge's: planks, logs, fences, steps) in this box. */
+    private static int made(ServerLevel level, int x0, int x1, int y0, int y1, int z0, int z1) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
+            BlockState st = level.getBlockState(p);
+            if (st.is(net.minecraft.tags.BlockTags.PLANKS) || st.is(net.minecraft.tags.BlockTags.LOGS) || st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES)
+                || st.is(net.minecraft.tags.BlockTags.WOODEN_STAIRS)) n++;
+        }
+        return n;
+    }
+
     private static boolean heard(UUID town, String words) {
         for (String s : Region.news(town)) if (s.contains(words)) return true;
         return false;
@@ -179,6 +190,7 @@ public class RegionGameTests {
             helper.assertTrue(heard(a, "surveyed") && heard(b, "surveyed"), "both towns hear of the survey: " + Region.news(a));
             // Both gangs lay their halves to a path, the bridge with it, out of their own stores.
             UUID first = RoadWorks.firstForTests(a, b), other = first.equals(a) ? b : a;
+            int held = 0;
             for (UUID me : new UUID[]{ first, other }) {
                 Villages.Village v = Villages.get(me);
                 chest(level, new BlockPos(v.centre().getX() - 3, y, Z + 30), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
@@ -186,10 +198,35 @@ public class RegionGameTests {
                 UUID o = me.equals(first) ? other : first;
                 RoadWorks.setHalfForTests(me, o, 0, 0, 3);
                 int laid = RoadWorks.workForTests(level, v, o, 2000);
+                if (RoadWorks.halfForTests(me, o)[0] == 0) {
+                    // [fix78] Two stacks of planks are not the whole bridge: nothing of it is begun, and the gang says what it waits on.
+                    held++;
+                    String waits = RoadWorks.waitingForTests(me, o);
+                    int begun = made(level, x + 150, x + 176, y - 3, y + 6, Z - 60, Z + 60);
+                    Kit.log("[VT] rg01 " + Villages.name(me) + " laid " + laid + " steps to the river and waits on " + waits + "; " + begun + " blocks of a bridge laid");
+                    helper.assertTrue(waits.startsWith("planks for the bridge") && waits.contains("put by"), "the gang waits on the bridge's makings: " + waits);
+                    helper.assertTrue(begun == 0, "no half bridge over the river while they are gathered: " + begun + " blocks of one");
+                    Container box = (Container) level.getBlockEntity(new BlockPos(v.centre().getX() - 3, y, Z + 30));
+                    for (int i = 3; i < 6; i++) box.setItem(i, new ItemStack(Items.OAK_PLANKS, 64));
+                    box.setChanged();
+                    Villages.forgetStock();
+                    laid += RoadWorks.workForTests(level, v, o, 2000);
+                }
                 Kit.log("[VT] rg01 " + Villages.name(me) + " laid " + laid + " steps; half " + java.util.Arrays.toString(RoadWorks.halfForTests(me, o)));
                 helper.assertTrue(RoadWorks.halfForTests(me, o)[0] == 1, "its half a path: " + java.util.Arrays.toString(RoadWorks.halfForTests(me, o))
-                    + " " + RoadWorks.wantsForTests(level, v, o));
+                    + " " + RoadWorks.wantsForTests(level, v, o) + " " + RoadWorks.waitingForTests(me, o));
             }
+            helper.assertTrue(held == 1, "the river's half held till its bridge's makings were in: " + held);
+            // [fix78] Walked end to end, up the steps at one end and down them at the other, never a jump.
+            int[] west = line.get(0), east = line.get(0);
+            for (int[] p : line) {
+                if (Math.abs(p[0] - (x + 146)) < Math.abs(west[0] - (x + 146))) west = p;
+                if (Math.abs(p[0] - (x + 180)) < Math.abs(east[0] - (x + 180))) east = p;
+            }
+            net.minecraft.server.level.ServerPlayer foot = MineStairWalkGameTests.walker(helper);
+            String walked = WalkCheck.between(level, foot, Kit.surface(level, west[0], west[1]), Kit.surface(level, east[0], east[1]));
+            MineStairWalkGameTests.letGo(level, foot);
+            helper.assertTrue(walked.isEmpty(), "the bridge walked end to end: " + walked);
             int path = 0, land = 0, deck = 0;
             for (int[] p : line) {
                 int dx = p[0] - x;
