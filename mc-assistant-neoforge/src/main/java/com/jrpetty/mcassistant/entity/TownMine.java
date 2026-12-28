@@ -76,7 +76,7 @@ public final class TownMine {
                 double a = b * Math.PI / 8.0;
                 int x = heart.getX() + (int) Math.round(Math.cos(a) * d);
                 int z = heart.getZ() + (int) Math.round(Math.sin(a) * d);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
                 if (!fit(level, village, heart, top)) continue;
                 places.add(new Place(top, placeScore(level, village, heart, top, stony.test(top), d, near)));   // [ground3]
@@ -133,7 +133,7 @@ public final class TownMine {
             for (int dx = -k; dx <= k; dx++) for (int dz = -k; dz <= k; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != k) continue;
                 all++;
-                if (level.hasChunk(cx + dx, cz + dz)) continue;
+                if (Arrived.here(level, cx + dx, cz + dz)) continue;
                 missing++;
                 net.minecraft.world.level.ChunkPos c = new net.minecraft.world.level.ChunkPos(cx + dx, cz + dz);
                 if (l.chunks.contains(c.toLong())) coming++;
@@ -243,7 +243,7 @@ public final class TownMine {
     /** One column of the ground read for {@link #ways}: the height of its top, and whether that is water (or lava, or not seen). */
     private static void read(ServerLevel level, BlockPos heart, int r, int side, int n, int[] top, boolean[] wet) {
         int x = heart.getX() - r + n / side, z = heart.getZ() - r + n % side;
-        if (!level.hasChunk(x >> 4, z >> 4)) {
+        if (!Arrived.here(level, x >> 4, z >> 4)) {
             top[n] = 0;
             wet[n] = true;
             return;
@@ -275,7 +275,7 @@ public final class TownMine {
         boolean rock = false;
         for (int s = PITCH / 2 + 2; s <= PITCH / 2 + 16; s += 4) {
             int x = top.getX() + (int) Math.round(ux * s), z = top.getZ() + (int) Math.round(uz * s);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
             if (y > behind) behind = y;
             BlockState under = level.getBlockState(new BlockPos(x, y - 2, z));
@@ -406,7 +406,7 @@ public final class TownMine {
             if (spent.contains(key(c)) || taken.contains(key(c))) continue;
             if (!MineGround.faceReserved(village, c[0], c[1])) continue;   // [mine7] only the mine's own ground, however the town grows
             BlockPos mid = centre(site, c);
-            if (!level.hasChunk(mid.getX() >> 4, mid.getZ() >> 4)) continue;
+            if (!Arrived.here(level, mid.getX() >> 4, mid.getZ() >> 4)) continue;
             BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mid);
             if (!level.getFluidState(top.below()).isEmpty() || !level.getFluidState(top).isEmpty()) continue;
             if (underTheTown(built, top, PITCH / 2)) continue;       // something the town built there before its ground was set aside
@@ -504,7 +504,7 @@ public final class TownMine {
             if (c == null || spent.contains(key(c)) || taken.contains(key(c))) continue;
             if (!MineGround.faceReserved(village, c[0], c[1])) continue;   // [mine7] only the mine's own ground
             BlockPos mid = centre(site, c);
-            if (!level.hasChunk(mid.getX() >> 4, mid.getZ() >> 4)) continue;
+            if (!Arrived.here(level, mid.getX() >> 4, mid.getZ() >> 4)) continue;
             BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mid);
             if (underTheTown(built, top, PITCH / 2)) continue;
             int depth = Math.max(floor, Math.min(top.getY() - 8, r.vein().at().getY()));

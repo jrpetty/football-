@@ -201,11 +201,11 @@ public final class MineWay {
     /** [tp47] Is the straight walk from here to there over dry ground, never more than a few blocks up or down a step? */
     private static boolean dryStraight(ServerLevel level, int x0, int z0, int y0, int x1, int z1) {
         int n = (int) Math.ceil(Math.sqrt(sq(x1 - x0, z1 - z0)));
-        int own = level.hasChunk(x0 >> 4, z0 >> 4) ? Visitors.surface(level, new BlockPos(x0, 0, z0)).getY() : y0;
+        int own = Arrived.here(level, x0 >> 4, z0 >> 4) ? Visitors.surface(level, new BlockPos(x0, 0, z0)).getY() : y0;
         int last = Math.abs(own - y0) <= 3 ? y0 : own;                    // (down in the works: from the ground over it)
         for (int k = 1; k <= n; k++) {
             int x = x0 + Math.round((x1 - x0) * k / (float) n), z = z0 + Math.round((z1 - z0) * k / (float) n);
-            if (!level.hasChunk(x >> 4, z >> 4)) return false;
+            if (!Arrived.here(level, x >> 4, z >> 4)) return false;
             BlockPos top = Visitors.surface(level, new BlockPos(x, 0, z));
             if (wet(level, top)) return false;
             if (Math.abs(top.getY() - last) > 3) return false;            // a cliff or a deck high over the ground: no step
@@ -540,7 +540,7 @@ public final class MineWay {
         while (w.paved < line.size() && laid < most) {
             int[] q = line.get(w.paved);
             if (Math.max(Math.abs(q[0] - w.site.getX()), Math.abs(q[1] - w.site.getZ())) <= 3) { w.paved = line.size(); break; }
-            if (TownPlain.coreAt(id, q[0], q[1]) || !level.hasChunk(q[0] >> 4, q[1] >> 4)) { w.paved++; continue; }
+            if (TownPlain.coreAt(id, q[0], q[1]) || !Arrived.here(level, q[0] >> 4, q[1] >> 4)) { w.paved++; continue; }
             BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(q[0], 0, q[1])).below();
             BlockState st = level.getBlockState(top);
             boolean earth = st.is(Blocks.GRASS_BLOCK) || st.is(Blocks.DIRT) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.PODZOL);
@@ -844,7 +844,7 @@ public final class MineWay {
         int run = 0, first = -1;
         for (int i = 0; i < line.size(); i++) {
             int[] p = line.get(i);
-            BridgeKit.Column c = level.hasChunk(p[0] >> 4, p[1] >> 4) ? BridgeKit.column(level, p[0], p[1]) : null;
+            BridgeKit.Column c = Arrived.here(level, p[0] >> 4, p[1] >> 4) ? BridgeKit.column(level, p[0], p[1]) : null;
             if (c != null && c.water()) {
                 if (run == 0) first = i;
                 run++;
@@ -874,7 +874,7 @@ public final class MineWay {
         int z0 = Math.min(from.getZ(), to.getZ()) - MARGIN, z1 = Math.max(from.getZ(), to.getZ()) + MARGIN;
         int w = x1 - x0 + 1, h = z1 - z0 + 1;
         if ((long) w * h > 400L * 400L) return null;
-        for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) if (!level.hasChunk(cx, cz)) return null;
+        for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) if (!Arrived.here(level, cx, cz)) return null;
         int[] top = new int[w * h];
         boolean[] ok = new boolean[w * h];
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
@@ -968,7 +968,7 @@ public final class MineWay {
         int z0 = Math.min(from.getZ(), to.getZ()) - MARGIN, z1 = Math.max(from.getZ(), to.getZ()) + MARGIN;
         int w = x1 - x0 + 1, h = z1 - z0 + 1;
         if ((long) w * h > 400L * 400L) return null;
-        for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) if (!level.hasChunk(cx, cz)) return null;
+        for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) if (!Arrived.here(level, cx, cz)) return null;
         int n = w * h;
         int[] top = new int[n];
         byte[] kind = new byte[n];                                       // 0 land, 1 water, 2 neither (lava, a fence, a wall), 3 kept off

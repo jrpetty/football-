@@ -130,7 +130,7 @@ public final class Lamplighter {
 
     /** The fence of the post at this lamp spot, if a lit torch stands on it; or null. */
     static BlockPos litPost(ServerLevel level, int x, int z) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return null;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         BlockPos fence = new BlockPos(x, y - 1, z);
         return level.getBlockState(fence).is(BlockTags.FENCES) && level.getBlockState(fence.above()).is(Blocks.TORCH) ? fence : null;

@@ -653,7 +653,7 @@ public final class StreetAmenities {
                 }
                 if (to == null) continue;
                 int x = centre.getX() + dx, z = centre.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 if (Math.abs(y - centre.getY()) > 10) continue;
                 out.add(new Spot(new BlockPos(x, y, z), to));
@@ -729,7 +729,7 @@ public final class StreetAmenities {
 
     @Nullable
     private static Spot edge(ServerLevel level, int x, int z, Direction facing) {
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return null;
         return new Spot(new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z), facing);
     }
 
@@ -871,7 +871,7 @@ public final class StreetAmenities {
         for (int dx = -56; dx <= 56; dx += 4) {
             for (int dz = -56; dz <= 56; dz += 4) {
                 int x = centre.getX() + dx, z = centre.getZ() + dz;
-                if (!level.hasChunk(x >> 4, z >> 4) || TownPlan.isSquare(dx, dz)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4) || TownPlan.isSquare(dx, dz)) continue;
                 int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
                 BlockPos w = new BlockPos(x, y, z);
                 if (!level.getFluidState(w).is(FluidTags.WATER) || Math.abs(y - centre.getY()) > 8) continue;
@@ -901,12 +901,12 @@ public final class StreetAmenities {
             int[] fp = Footways.footprint(b, true);
             int x = b.anchor().getX() >= centre.getX() ? fp[1] + 2 : fp[0] - 2;
             int z = b.anchor().getZ();
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
         }
         int u = TownPlan.RING + TownPlan.STREET + 1;
         int x = centre.getX() + u, z = centre.getZ() + u;
-        if (!level.hasChunk(x >> 4, z >> 4)) return null;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return null;
         return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
 

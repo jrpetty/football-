@@ -316,6 +316,7 @@ public final class Quarry {
         for (int x = x0 - DRY; x <= x1 + DRY; x++) {
             for (int z = z0 - DRY; z <= z1 + DRY; z++) {
                 if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) return true;     // [0.380.0] on its way: not dug beside till it is seen
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
                 if (top >= rim - 3 && !level.getFluidState(p.set(x, top, z)).isEmpty()) return true;
                 for (int y = rim - 3; y <= Math.min(top, rim + 1); y++) if (!level.getFluidState(p.set(x, y, z)).isEmpty()) return true;

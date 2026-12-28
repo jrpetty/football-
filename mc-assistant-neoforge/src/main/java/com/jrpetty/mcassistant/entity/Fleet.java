@@ -590,7 +590,7 @@ public final class Fleet {
         for (int k = 0; k < ch.size; k++) {
             for (int i = 0; i < ch.size; i++) {
                 p.set(ch.x0 + i, ch.y, ch.z0 + k);
-                if (!level.hasChunkAt(p)) continue;
+                if (!Arrived.here(level, p)) continue;
                 if (!level.getBlockState(p).is(Blocks.WATER)) continue;
                 p.move(Direction.UP);
                 boolean air = level.getBlockState(p).isAir();

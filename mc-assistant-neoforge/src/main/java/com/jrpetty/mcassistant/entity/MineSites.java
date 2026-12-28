@@ -156,7 +156,7 @@ public final class MineSites {
                 double a = b * Math.PI / 12.0;
                 int x = heart.getX() + (int) Math.round(Math.cos(a) * d);
                 int z = heart.getZ() + (int) Math.round(Math.sin(a) * d);
-                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 // Clear of the old mines by a ring of faces: the new drifts never run into the old.
                 int m = r + TownMine.PITCH;
                 if (meetsOld(village, x - m, z - m, x + m, z + m) || MineGround.meets(village, x - m, z - m, x + m, z + m)) continue;
