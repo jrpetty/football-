@@ -3833,9 +3833,9 @@ public class VillageGameTests {
     }
 
     /**
-     * The town called together at the board (its meeting: the morning's word goes up on the board with no crowd, [square6]):
-     * the bell, everybody walks to the board and takes a place in the rows before it — not in a heap — the elder says how
-     * things stand, and they go back to what they were at.
+     * The town called together for a new building's opening (the morning's word goes up on the board with no crowd now,
+     * [square6]): the bell, everybody walks to its door and takes a place in the rows before it — not in a heap, nor round
+     * the back — the elder says what it is for, and they go about their business.
      */
     @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "t50_assembly")
     public static void t50_assembly(GameTestHelper helper) {
@@ -3843,20 +3843,26 @@ public class VillageGameTests {
         Kit.reset(level);
         Kit.hold(level, 32000, 12000, 40);
         Kit.prepare(level, 32000, 12000, 40);
-        level.setDayTime(5000);
+        level.setDayTime(12100);                // [folk80] the evening, when a new building is opened
         BlockPos heart = Kit.surface(level, 32000, 12000);
         int stood = VillageFolkSpawnerBlock.raiseParty(level, heart, 0.0F, 6);
         Villages.Village v = Villages.nearest(level, heart, Villages.VILLAGE_RANGE);
         helper.assertTrue(v != null && stood >= 4, "a village of a few: " + stood);
         int[] best = { 0, 0, 0 };   // most in their places, furthest line, furthest phase
+        int[] before = { 0 };       // most on the door's side of it as it was opened
+        BlockPos shed = Kit.surface(level, 32000 - 12, 12000 + 4);
         java.util.List<String> trail = new java.util.ArrayList<>();
         helper.runAtTickTime(20, () -> {
-            // [folk80] The morning's word is on the board now, and nobody walks over for it ([square6]); the town still gathers there
-            // for its meeting, its votes and its feasts.
+            // [folk80] The morning's word is on the board now, and nobody walks over for it ([square6]); the town still gathers for
+            // what it has built.
             com.jrpetty.mcassistant.entity.Assemblies.morningForTests(level, v);
             helper.assertTrue(com.jrpetty.mcassistant.entity.Assemblies.progress(v.id()) == null, "no crowd called out for the morning's word");
-            helper.assertTrue(com.jrpetty.mcassistant.entity.Assemblies.startNow(level, v,
-                com.jrpetty.mcassistant.entity.Assemblies.Kind.MEETING), "the bell is rung");
+            BuildGoal.stamp(level, "storage", shed, Direction.NORTH, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            com.jrpetty.mcassistant.village.Ledger.built(v.id(), "storage", shed, Direction.NORTH);
+            com.jrpetty.mcassistant.entity.Assemblies.opening(v.id(), "storage", shed, Direction.NORTH, level.getGameTime());
+            com.jrpetty.mcassistant.entity.Assemblies.tick(level, v);
+            String now = com.jrpetty.mcassistant.entity.Assemblies.now(v.id());
+            helper.assertTrue(now != null && now.contains("opening"), "the bell is rung: " + now);
         });
         for (int t = 40; t <= 1500; t += 20) {
             final int at = t;
@@ -3871,13 +3877,17 @@ public class VillageGameTests {
                 }
                 best[0] = Math.max(best[0], p[1]);
                 best[1] = Math.max(best[1], p[3]);
+                if (p[0] == 2) before[0] = Math.max(before[0], (int) com.jrpetty.mcassistant.entity.Villages.folkOf(v.id()).stream()
+                    .filter(f -> f.blockPosition().distSqr(shed) < 20 * 20 && f.getZ() > shed.getZ() + 4).count());
+                if (p[0] >= 4 && best[2] < 4) trail.add(at + ": closing");
                 best[2] = Math.max(best[2], p[0]);
                 if (at % 100 == 0) trail.add(at + ": " + com.jrpetty.mcassistant.entity.Assemblies.debug(v.id()));
             });
         }
         helper.runAtTickTime(1520, () -> {
-            Kit.log("t50 the town meeting: " + String.join(" | ", trail) + " — most in place " + best[0] + ", lines " + best[1]);
+            Kit.log("t50 the opening: " + String.join(" | ", trail) + " — most in place " + best[0] + ", before its door " + before[0] + ", lines " + best[1]);
             helper.assertTrue(best[0] >= 3, "they came and took their places: " + best[0]);
+            helper.assertTrue(before[0] >= 3, "before its door, not behind it: " + before[0]);
             helper.assertTrue(best[1] >= 3, "the elder spoke: " + best[1] + " lines");
             helper.assertTrue(best[2] >= 4, "and it closed and they went to work: " + best[2]);
             helper.succeed();
