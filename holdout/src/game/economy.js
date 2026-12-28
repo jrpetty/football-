@@ -10,7 +10,7 @@ const SIGNAL_PHASES = SIGNAL.length
 import {
   S, day, hour, bounds, log, gain, pay, canAfford, capOf, stationSize, workersOf, workEff, gainXP, completeGoal,
   survivorStats, itemOf, addItem, repairCost, orderSpec, rollQuality, rebuildFence, fenceMax, makeSurvivor, killSurvivor,
-  bedCount, countType, maxLevelOf, addMoraleEvent, itemName, moraleMult, available, getS, isUnlocked, hasFlag, feedSignal,
+  bedCount, legacyAdd, countType, maxLevelOf, addMoraleEvent, itemName, moraleMult, available, getS, isUnlocked, hasFlag, feedSignal,
   researchDone, finishResearch, coreBoost, treatInfection, season, seasonIdx, campTier, perkOf,
   outpostYield, abandonOutpost, addVehicle, outpostAt, ownerOf, removeItem, itemValue, ageGroup, AGE_EAT, siteFx, siteStation, siteForage,
 } from './state.js'
@@ -420,7 +420,7 @@ export function constructSpeed() {
     if (s.status !== 'ok' || s.job) continue
     sp += 0.3 * (0.62 + 0.08 * s.skills.build) * (1 + (OCCUPATIONS[s.occ].fx.construct || 0) + (s.perks || []).reduce((a, p) => a + (perkOf(p)?.fx.construct || 0), 0))
   }
-  return Math.min(3.2, sp * moraleMult())
+  return Math.min(3.2, sp * moraleMult()) * (1 + legacyAdd('build'))
 }
 
 // ---------------------------------------------------------------- production rates (for UI)
@@ -1335,6 +1335,7 @@ function finishExpansion() {
 export function moraleFactors() {
   const f = []
   f.push({ text: 'Baseline', v: 45 })
+  if (legacyAdd('morale')) f.push({ text: 'Songs by the Fire', v: legacyAdd('morale') })
   if (foodStock() <= 0.01) f.push({ text: 'No food', v: -25 })
   if (S.res.water <= 0.01) f.push({ text: 'No water', v: -25 })
   if (S.cold) f.push({ text: 'Freezing', v: -15 })
@@ -1423,7 +1424,7 @@ export function scheduleRecruit() {
   if (hasFlag('beacon')) mult *= 0.75
   // a quarter of the city cleared: word gets around
   if (S.libDone?.includes(0.25)) mult *= 0.75
-  S.recruit.next = S.time + rand(9, 15) * 60 * mult
+  S.recruit.next = S.time + rand(9, 15) * 60 * mult * (1 - legacyAdd('recruit'))
 }
 function recruitQuality() {
   return Math.min(5, Math.floor(day() / 6) + maxLevelOf('radio') + (hasFlag('beacon') ? 1 : 0))

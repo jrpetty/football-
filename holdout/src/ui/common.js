@@ -46,6 +46,7 @@ export function itemCard(it, { onclick = null, owner = true, price = null, selec
     h('div.ic-top', h('b', itemName(it)), qualityTag(it.q), h('span.rar', R.name)),
     h('div.ic-stat', itemStatLine(it.id, it.q ?? 1, it.mods || [])),
     it.mods?.length ? h('div.ic-mods', it.mods.map((m) => h('span.mod', MODS[m].name))) : null,
+    it.heir ? h('div.ic-heir', `Kept from ${it.heir.camp}`) : null,
     condBar(it),
     h('div.ic-foot', who ? h('span.who', who.first) : h('span.who.free', I.slot), price != null ? h('span.price', resChip('cash', price)) : null, actions),
   )

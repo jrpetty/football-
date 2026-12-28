@@ -572,6 +572,27 @@ unless a teammate helps them up.
   down to a handful of places; leads show violet on the city map.
 - People in camp ask you to find relatives. Those trails go cold in a week.
 
+## Legacy
+
+What a camp leaves for the next one. When a camp ends it pays embers, which
+buy lessons that every later camp starts with.
+
+- `src/game/legacyrules.js`: the rules as plain data and pure functions.
+  Lessons, hardships, what embers are paid for, ranks and flags.
+- `src/game/legacy.js`: the player's book, in `localStorage` under
+  `holdout.legacy`: embers, lessons, past camps, and what comes along to the
+  next one. `bank()` ends a camp, `startCamp()` lays out the next. The ledger
+  in it holds what each camp has paid, by camp id, so an old save or a shared
+  camp never pays twice.
+- `S.legacy` is a camp's own copy of the lessons and hardships it started
+  with. The simulation reads only that, so shared camps play the same for
+  everybody and on the server. The weekly challenge has none.
+- `src/ui/legacy.js`: the Legacy page, moving on, the last card of a fallen
+  camp, and the new-camp screen.
+
+Shared camps pay at dawn, by the days each player was part of them. An
+exported save carries the book with it.
+
 ## The weekly challenge
 
 One camp a week, the same for everybody, new each Monday at 00:00 UTC. The

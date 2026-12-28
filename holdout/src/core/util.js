@@ -136,3 +136,19 @@ export const store = {
     } catch {}
   },
 }
+
+// A note for the page after a reload: what to open first. In localStorage,
+// because a browser can lose sessionStorage over a reload; good for two
+// minutes, and read once.
+export const leaveNote = (k, v) => store.set('holdout.note.' + k, JSON.stringify({ at: Date.now(), v }))
+export function takeNote(k) {
+  const raw = store.get('holdout.note.' + k)
+  if (!raw) return null
+  store.del('holdout.note.' + k)
+  try {
+    const n = JSON.parse(raw)
+    return Math.abs(Date.now() - n.at) < 120e3 ? n.v : null
+  } catch {
+    return null
+  }
+}

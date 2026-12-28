@@ -38,6 +38,8 @@ import { medalBanner, tierBanner, hordeBanner } from './medal.js'
 import { renderRivals } from './rivalpanel.js'
 import { photoModal } from './share.js'
 import { feedbackModal } from './feedback.js'
+import { legacyView, legacyTab, campPage, moveOnCard, whyStay } from './legacy.js'
+import { MIN_DAYS } from '../game/legacyrules.js'
 import { cityVictoryModal, victoryModal, renderMarket, renderFence, renderExpansion, renderProduction, renderPower, renderMorale, renderSettings, recruitModal, happeningModal, raidReportModal, missionReportModal, gameOverModal, menuModal, hordeInfo } from './camppanels.js'
 import { watchTrades } from './lockerui.js'
 import { weekChip, updateWeekChip, renderWeekly } from './weekly.js'
@@ -588,6 +590,20 @@ export class UI {
   openPhoto({ line, keep = false } = {}) {
     if (!keep) this.closeModal()
     return photoModal(this, { line })
+  }
+  // what this camp is worth, and what the ones before it taught
+  openLegacy() {
+    this.closeModal()
+    legacyTab('camp')
+    this.modal(legacyView({ camp: () => campPage(this) }), {})
+  }
+  openMoveOn() {
+    const no = whyStay(this.game)
+    if (no) return this.toast(no, 'bad')
+    this.closeModal()
+    let close
+    const v = moveOnCard(this.game, { back: () => close() })
+    close = this.modal(h('div.lgmodal', v.head, v.body), { small: day() < MIN_DAYS, actions: v.foot })
   }
   openFeedback() {
     this.closeModal()

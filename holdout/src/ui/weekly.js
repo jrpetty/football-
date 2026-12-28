@@ -240,6 +240,7 @@ export function weeklyEnd(ui, got, sent) {
     }
     if (got.better) note.prepend(h('b.good', got.was ? `A new best, ${fmt(got.score - got.was)} up. ` : 'Your first score this week. '))
     else note.prepend(h('span', `Your best is ${fmt(got.was)}. `))
+    if (got.embers) note.append(h('span', ` ${got.embers} embers for your legacy.`))
     counted()
   })()
 }

@@ -6,7 +6,7 @@ import { initView, view, groundAt } from './render/view.js'
 import { pregenerate } from './render/texgen.js'
 import { initAudio, sfx, setSound, setVolume } from './core/audio.js'
 import { initMusic, setMood, setMusicVolume } from './core/music.js'
-import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, costTo, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, MODES, killSurvivor, getS, setSite } from './game/state.js'
+import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, costTo, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, killSurvivor, getS, setSite, setState } from './game/state.js'
 import { Session, readIntent, writeIntent, me, initMp, noteCamp, recentCamps } from './net/mp.js'
 import { Coop } from './net/coop.js'
 import { newCode, onServer, carrierKind, serverCall } from './net/transport.js'
@@ -28,12 +28,15 @@ import * as econMod from './game/economy.js'
 import * as storyMod from './game/story.js'
 import * as reconMod from './game/recon.js'
 import { WEATHER as WX } from './render/materials.js'
-import { STATIONS, GAME_MIN_PER_SEC, SEC_PER_DAY, RES, DAY_MIN, SITES } from './game/data.js'
+import { STATIONS, GAME_MIN_PER_SEC, SEC_PER_DAY, RES, DAY_MIN } from './game/data.js'
 import { icon } from './ui/icons.js'
 import { weeklyCard, weeklyEnd } from './ui/weekly.js'
+import { startCamp, bank, used, hasLegacy, payShare, payFeat, payWeekly, arrival, justLeft } from './game/legacy.js'
+import { MIN_DAYS } from './game/legacyrules.js'
+import { legacyCard, legacyButton, legacyTab, moveOnTitle, newCampCard } from './ui/legacy.js'
 import { initPulse, booted, campOpened, reached } from './net/pulse.js'
 import { startWeekly, weeklyFell, weeklyBook, weeklySave, bookRun, weeklyScore } from './game/weeklyrun.js'
-import { weekly, weekNo } from './game/weekly.js'
+import { weekly, weekNo, tierOf } from './game/weekly.js'
 import { sendPending, ticketFor, handIn } from './net/board.js'
 
 const SKIP_SPEED = 12
@@ -50,7 +53,7 @@ import { portrait } from './ui/portrait.js'
 import { initFps, fpsFrame, fpsNow } from './ui/fps.js'
 import { paceFrame } from './render/pacer.js'
 import { FirstPerson } from './render/firstperson.js'
-import { bus, h } from './core/util.js'
+import { bus, h, leaveNote, takeNote } from './core/util.js'
 
 const GRASS = { low: 0, medium: 18000, high: 40000, ultra: 75000 }
 
@@ -264,6 +267,13 @@ class Game {
   }
   // ---------------------------------------------------------------- title
   title(saved) {
+    // the camp that was just left goes now that its embers are safely stored
+    if (saved && justLeft()) {
+      wipeSave()
+      saved = null
+    }
+    const legacy = hasLegacy()
+    this.savedCamp = saved
     const el = h(
       'div.title',
       h(
@@ -282,8 +292,9 @@ class Game {
           // a first camp starts straight away (the lumber yard, places restock);
           // where to camp and what is left of the city are for those who ask
           this.rejoinButton(saved),
-          saved ? h('button.btn.big' + (this.lastShared(saved) ? '' : '.go'), { onclick: () => this.start(false) }, `${this.lastShared(saved) ? 'Solo camp' : 'Continue'} · Day ${day()}`) : h('button.btn.go.big', { onclick: () => ((S.mode = 'restock'), this.pickSite('lumber'), this.start(false)) }, 'Start'),
-          saved ? h('button.btn.big.ghost', { onclick: (e) => this.confirmNew(e.currentTarget) }, 'New camp') : h('button.btn.big.ghost', { onclick: () => this.chooseMode() }, 'Custom camp'),
+          saved ? h('button.btn.big' + (this.lastShared(saved) ? '' : '.go'), { onclick: () => this.start(false) }, `${this.lastShared(saved) ? 'Solo camp' : 'Continue'} · Day ${day()}`) : legacy ? h('button.btn.go.big', { onclick: () => this.chooseMode() }, 'New camp') : h('button.btn.go.big', { onclick: () => ((S.mode = 'restock'), this.pickSite('lumber'), this.start(false)) }, 'Start'),
+          saved ? h('button.btn.big.ghost', { onclick: (e) => this.confirmNew(e.currentTarget) }, 'New camp') : legacy ? null : h('button.btn.big.ghost', { onclick: () => this.chooseMode() }, 'Custom camp'),
+          legacy ? legacyButton(this) : null,
           this.weeklyButton(),
           h('button.btn.big.ghost', { onclick: () => this.showLobby() }, 'Play with friends'),
           h('button.btn.big.ghost', { onclick: () => this.ui?.openSettings() ?? this.quickSettings() }, 'Settings'),
@@ -298,74 +309,64 @@ class Game {
     document.body.classList.add('at-title')
     view.rig.jump(56, 58, 54)
     sendPending()
-    let again = null
-    try {
-      again = JSON.parse(sessionStorage.getItem('holdout.again') || 'null')
-      sessionStorage.removeItem('holdout.again')
-    } catch {}
+    const again = takeNote('again')
+    const next = takeNote('next')
+    const from = saved || this.linkCode() || location.hash === '#weekly' ? null : arrival()
+    if (from) return void this.showLegacy(from)
+    if (next && !saved) return void this.chooseMode()
     if (again?.week === weekNo()) return void this.playWeekly(again)
     if (location.hash === '#weekly') this.showWeekly()
     if (this.joinFailed) this.showLobby(this.joinFailed)
     else if (this.linkCode()) this.showInvite(this.linkCode())
   }
-  // A new camp: which kind of city is it?
+  // A new camp: where, what is left of the city and, once a camp has ended,
+  // what the ones before it left (ui/legacy.js).
   chooseMode() {
     sfx('click')
+    const legacy = hasLegacy()
+    this.swapCard((back) =>
+      newCampCard(this, {
+        back,
+        legacy,
+        start: (o) => {
+          if (!legacy) return (S.mode = o.mode), this.pickSite(o.site), this.start(false)
+          this.enterCamp(() => startCamp(o), 'Lighting the fire…').then(() => {
+            used()
+            reached('camp2')
+          })
+        },
+      }),
+    )
+  }
+  // Another card in place of the title card, until `back`.
+  swapCard(make) {
     const card = this.titleEl.querySelector('.tcard')
+    for (const el of [...this.titleEl.querySelectorAll('.tcard')]) if (el !== card) el.remove()
     card.hidden = true
-    let pick = 'restock'
-    const opts = Object.entries(MODES).map(([k, m]) =>
-      h(
-        'button.modeopt' + (k === pick ? '.on' : ''),
-        {
-          onclick: (e) => {
-            pick = k
-            sfx('select')
-            for (const b of box.querySelectorAll('.modeopt')) b.classList.toggle('on', b === e.currentTarget)
-          },
-        },
-        h('b', m.name),
-        h('small', m.short),
-        h('p', m.desc),
-      ),
-    )
-    let site = 'lumber'
-    const sites = Object.entries(SITES).map(([k, x]) =>
-      h(
-        'button.siteopt' + (k === site ? '.on' : ''),
-        {
-          onclick: (e) => {
-            site = k
-            sfx('select')
-            for (const b of box.querySelectorAll('.siteopt')) b.classList.toggle('on', b === e.currentTarget)
-          },
-        },
-        h('b', h('i', { html: icon(x.icon) }), x.name),
-        h('p', x.desc),
-        h('ul.pros', x.pros.map((t) => h('li', t))),
-        h('ul.cons', x.cons.map((t) => h('li', t))),
-      ),
-    )
-    // the choices scroll inside the card; Start stays on screen below them
-    const box = h(
-      'div.tcard.modecard',
-      h(
-        'div.mc-body',
-        h('div.logo.big', 'HOLDOUT'),
-        h('h2', 'What is left of the city?'),
-        h('p.tag', 'Both play the whole story: the Signal, the hordes, the city to take back. The difference is what the city still holds.'),
-        h('div.modeopts', opts),
-        // where the camp stands: each site plays a little differently
-        h('h3.sitehd', 'Where do you make camp?'),
-        h('div.siteopts', sites),
-      ),
-      h(
-        'div.tbtns.mc-foot',
-        h('button.btn.go.big', { onclick: () => ((S.mode = pick), this.pickSite(site), box.remove(), this.start(false)) }, 'Start'),
-        h('button.btn.big.ghost', { onclick: () => (box.remove(), (card.hidden = false)) }, 'Back'),
-      ),
-    )
-    this.titleEl.append(box)
+    const el = make(() => (el.remove(), (card.hidden = false)))
+    this.titleEl.append(el)
+  }
+  showLegacy(o = {}) {
+    sfx('click')
+    legacyTab('lessons')
+    this.swapCard((back) => legacyCard(this, { back, ...o }))
+  }
+  // The camp is done with: back to the title screen for the next one.
+  // One that paid its embers is only wiped there (title), so a browser that
+  // loses what was stored last never loses both.
+  nextCamp() {
+    this.running = false
+    if (!justLeft()) wipeSave()
+    writeIntent(null)
+    leaveNote('next', 1)
+    this.reloadSoon()
+  }
+  // What was just stored gets a moment to land first, with nothing being
+  // drawn: a browser busy drawing can lose it.
+  reloadSoon() {
+    this.leaving = true
+    document.body.append(h('div.leaving'))
+    setTimeout(() => location.reload(), 500)
   }
   // The multiplayer card, in place of the title card.
   showLobby(error = null, code = '') {
@@ -456,8 +457,19 @@ class Game {
   }
   // A camp on the server: a new one, or `state`, one that lived elsewhere.
   async openShared({ state = null, code, name, mode, site }) {
+    // a new one starts with your lessons, and with whoever is coming along
+    const mine = !state && hasLegacy()
+    if (mine) {
+      const was = S
+      try {
+        state = startCamp({ mode, site })
+      } finally {
+        setState(was)
+      }
+    }
     const r = await this.sendCamp({ state: state && JSON.stringify(state), code, name, mode, site })
     if (r.why) return r.why
+    if (mine) used()
     const why = await this.joinCamp(r.code)
     if (!why) setTimeout(() => this.ui.openInvite(), 900)
     return why
@@ -481,6 +493,9 @@ class Game {
         if (old) {
           load(old)
           this.catchUp()
+        } else if (hasLegacy()) {
+          startCamp({ mode, site })
+          used()
         } else {
           newGame()
           initSchedules()
@@ -690,8 +705,9 @@ class Game {
   }
   // Asked in the page: some hosts never show the browser's own dialogs.
   confirmNew(btn) {
+    if (day() >= MIN_DAYS) return btn ? (sfx('click'), this.swapCard((back) => moveOnTitle(this, { back }))) : this.ui?.openMoveOn()
     if (!btn) return this.ui?.confirm('Start a new camp?', 'Your current camp will be lost.', 'Start over', () => this.newGame(), { danger: true })
-    if (btn.dataset.sure) return this.newGame()
+    if (btn.dataset.sure) return this.nextCamp()
     btn.dataset.sure = '1'
     btn.classList.add('danger')
     btn.textContent = `Lose this camp (day ${day()})?`
@@ -728,7 +744,9 @@ class Game {
     if (this.weekDone) return
     this.stopSkip('')
     reached('weekend')
-    this.weekDone = { got: bookRun(), sent: handIn({ ticket: S.weekly.ticket, n: weeklyScore().n }) }
+    const got = bookRun()
+    got.embers = payWeekly(S.weekly.week, tierOf(got.score)?.id)
+    this.weekDone = { got, sent: handIn({ ticket: S.weekly.ticket, n: weeklyScore().n }) }
     wipeSave()
     if (this.scene !== this.base) (this.mission?.toast || this.ui.toast).call(this.mission?.toast ? this.mission : this.ui, 'The week is up: your score is in. Come home to see it.', 'good')
   }
@@ -745,11 +763,11 @@ class Game {
     if (again) {
       const n = weekNo()
       try {
-        sessionStorage.setItem('holdout.again', JSON.stringify({ week: n, ticket: await ticketFor(n) }))
+        leaveNote('again', { week: n, ticket: await ticketFor(n) })
       } catch {}
     } else if (this.running) save()
     this.running = false
-    location.reload()
+    this.reloadSoon()
   }
   // From the title screen into another camp, without loading the page again:
   // `setup` puts the camp in place, the scene is rebuilt round it.
@@ -822,7 +840,7 @@ class Game {
   newGame() {
     wipeSave()
     writeIntent(null)
-    location.reload()
+    this.reloadSoon()
   }
   // While the game is closed the crew keeps working, at a fraction of the
   // pace: two hours away is a day's production, up to three days. The camp
@@ -900,20 +918,30 @@ class Game {
         return this.weeklyCounted()
       }
       this.running = false
+      // a camp of your own leaves its embers now; a shared one the last of them
+      if (NET.role === 'solo') this.fallen = bank('fell')
+      else payShare()
       this.ui.gameOver()
     })
     bus.on('weeklyDone', () => this.weeklyCounted())
-    bus.on('victory', () => reached('victory'))
+    bus.on('victory', () => {
+      reached('victory')
+      payShare()
+    })
     bus.on('death', (s) => this.ui.toast(`${s.first} is dead.`, 'bad'))
     bus.on('achievement', (a) => {
       sfx('levelup')
-      this.ui.toast(`Achievement: ${a.name}. ${a.desc}`, 'good')
+      const n = payFeat(a.id)
+      this.ui.toast(`Achievement: ${a.name}. ${a.desc}${n ? ` ${n} embers.` : ''}`, 'good')
     })
     bus.on('birthday', (s) => this.ui.toast(`It's ${s.first}'s birthday: ${s.age} today.`, 'good'))
     bus.on('happening', (e) => this.ui.toast(e.kind === 'feast' ? 'A big haul came home: throw a feast? (see the brief)' : `${e.name} is gone. Hold a funeral? (see the brief)`, e.kind === 'feast' ? 'good' : ''))
     bus.on('newDay', () => {
       save()
       backupSave()
+      const n = payShare()
+      if (n) this.ui.toast(`Dawn. ${n} ember${n === 1 ? '' : 's'} for your legacy.`, 'good')
+      else if (NET.role === 'solo' && !S.weekly && day() === MIN_DAYS && !hasLegacy()) this.ui.toast('This camp will leave something behind now, whatever happens to it. See Legacy in the menu.', 'story')
     })
   }
   // First person on or off, in the scene in play (a run, the camp).
@@ -1256,6 +1284,7 @@ class Game {
     }
   }
   frame(t, hidden = false) {
+    if (this.leaving) return
     const dt = Math.max(0, Math.min(hidden ? 1 : 0.1, (t - this.last) / 1000))
     if (!hidden) fpsFrame(t - this.last)
     this.last = t

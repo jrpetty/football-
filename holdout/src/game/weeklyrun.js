@@ -54,7 +54,7 @@ function layOut(W, n, ticket) {
   initSchedules()
 }
 // A free spot for a station that comes with the week.
-function roomFor(type) {
+export function roomFor(type) {
   const b = bounds()
   const [w, d] = stationSize({ type, rot: 0 })
   let best = null

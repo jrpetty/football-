@@ -14,14 +14,57 @@ import { S, BASE, bounds, stationSize, gateTiles, campTier } from '../game/state
 import { EXPANSIONS, STATIONS, RES } from '../game/data.js'
 import { BLOCK } from '../core/grid.js'
 import { wind } from '../render/terrain.js'
+import { rock } from '../models/parts.js'
+import { flagOf } from '../game/legacyrules.js'
 
 // what the camp flies at each tier
 const FLAGS = ['#8a5a3a', '#a8433a', '#3f6fa8', '#4a7a44', '#c08a2a', '#6a4a8a', '#b8542a', '#2a2a30']
 let pennantM = null
 function pennantMat() {
   if (pennantM) return pennantM
-  pennantM = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 })
-  pennantM.onBeforeCompile = (sh) => {
+  pennantM = waving(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }))
+  return pennantM
+}
+// A flag earned by the camps before this one, painted from the same shapes
+// the menus show (game/legacyrules.js).
+const flagM = new Map()
+function flagMat(id) {
+  if (flagM.has(id)) return flagM.get(id)
+  const f = flagOf(id)
+  const c = document.createElement('canvas')
+  c.width = 384
+  c.height = 240
+  const g = c.getContext('2d')
+  g.fillStyle = f.base
+  g.fillRect(0, 0, 384, 240)
+  g.fillStyle = g.strokeStyle = f.mark
+  for (const t of f.emblem) {
+    g.beginPath()
+    for (const [x, y] of t) g.lineTo(192 + x * 88, 120 + y * 88)
+    g.closePath()
+    g.fill()
+    g.stroke()
+  }
+  if (f.hole) {
+    g.fillStyle = f.base
+    g.beginPath()
+    g.arc(192, 120, f.hole * 88, 0, 7)
+    g.fill()
+  }
+  // a hem down the pole side and a weave, so it reads as cloth
+  g.fillStyle = 'rgba(255, 245, 220, 0.5)'
+  g.fillRect(0, 0, 12, 240)
+  g.fillStyle = 'rgba(0, 0, 0, 0.05)'
+  for (let y = 0; y < 240; y += 4) g.fillRect(0, y, 384, 1.5)
+  const map = new THREE.CanvasTexture(c)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 4
+  const m = waving(new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.9 }))
+  flagM.set(id, m)
+  return m
+}
+function waving(m) {
+  m.onBeforeCompile = (sh) => {
     sh.uniforms.uWT = wind.time
     sh.uniforms.uWS = wind.strength
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSwing;\nuniform float uWT;\nuniform float uWS;').replace(
@@ -33,7 +76,7 @@ function pennantMat() {
       transformed.y += sin(pw * 1.3) * 0.02 * aSwing * uWS;`,
     )
   }
-  return pennantM
+  return m
 }
 const pick = (r, a) => a[Math.floor(r() * a.length)]
 export const MAXB = { x0: 20, z0: 20, x1: 92, z1: 92 }
@@ -575,7 +618,9 @@ export class BaseWorld {
     const tier = campTier()
     const list = []
     for (const [k, n] of Object.entries(S.output?.medal || {})) if (RES[k]) for (let i = 1; i <= n; i++) list.push([k, i])
-    const key = fire ? `${fire.x},${fire.z}|${tier}|${list.join(';')}` : ''
+    const own = S.legacy && !flagOf(S.legacy.flag).band ? S.legacy.flag : null
+    const past = Math.min(24, S.legacy?.camps || 0)
+    const key = fire ? `${fire.x},${fire.z}|${tier}|${list.join(';')}|${own}|${past}` : ''
     if (key === this.pennantKey) return
     this.pennantKey = key
     if (this.pennants) {
@@ -583,7 +628,7 @@ export class BaseWorld {
       this.pennants.traverse((o) => o.isMesh && o.geometry.dispose())
       this.pennants = null
     }
-    if (!fire || (!list.length && !tier)) return
+    if (!fire || (!list.length && !tier && !own && !past)) return
     const g = new THREE.Group()
     const B = new Builder()
     const R = 1.85
@@ -641,7 +686,8 @@ export class BaseWorld {
     }
     if (list.length) for (let i = 0; i < 4; i++) B.rope([[P[i][0], top, P[i][1]], [P[(i + 1) % 4][0], top, P[(i + 1) % 4][1]]], 0.006, { mat: 'rubber', color: '#3a342c', sag: 0.16, steps: 10 })
     // the camp flag, higher with every tier
-    if (tier) {
+    let flown = null
+    if (tier || own) {
       const H = 4.2 + tier * 0.28
       const [x, z] = [-R - 0.16, -R - 0.16]
       B.cyl(0.03, 0.05, H, { mat: 'wood', color: '#c8b088', x, y: H / 2, z, seg: 10 })
@@ -650,9 +696,28 @@ export class BaseWorld {
       const HH = 0.78
       const nx = 12
       const at = (u, v) => [x + 0.04 + u * W, H - 0.06 - v * HH, z]
-      const base = new THREE.Color(FLAGS[Math.min(FLAGS.length, tier) - 1])
+      if (own) {
+        const q = { p: [], n: [], uv: [], s: [], i: [] }
+        for (let j = 0; j <= 4; j++)
+          for (let i = 0; i <= nx; i++) {
+            q.p.push(...at(i / nx, j / 4))
+            q.n.push(0, 0, 1)
+            q.uv.push(i / nx, 1 - j / 4)
+            q.s.push((i / nx) * 2)
+            const a = j * (nx + 1) + i
+            if (i < nx && j < 4) q.i.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2)
+          }
+        const fg = new THREE.BufferGeometry()
+        fg.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3))
+        fg.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3))
+        fg.setAttribute('uv', new THREE.Float32BufferAttribute(q.uv, 2))
+        fg.setAttribute('aSwing', new THREE.Float32BufferAttribute(q.s, 1))
+        fg.setIndex(q.i)
+        flown = new THREE.Mesh(fg, flagMat(own))
+      }
+      const base = new THREE.Color(FLAGS[Math.max(0, Math.min(FLAGS.length, tier) - 1)])
       const band = new THREE.Color('#efe6d0')
-      for (let i = 0; i < nx; i++)
+      if (!own) for (let i = 0; i < nx; i++)
         for (const [v0, v1, cc] of [[0, 0.38, base], [0.38, 0.62, band], [0.62, 1, base]]) {
           const u0 = i / nx
           const u1 = (i + 1) / nx
@@ -660,7 +725,9 @@ export class BaseWorld {
           tri(at(u1, v0), at(u0, v1), at(u1, v1), [0, 0, 1], cc, [u1 * 2, u0 * 2, u1 * 2])
         }
     }
+    if (past) this.cairn(B, R + 0.05, R + 0.05, past)
     g.add(B.build())
+    if (flown) g.add(flown)
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
@@ -676,6 +743,22 @@ export class BaseWorld {
     })
     this.pennants = g
     this.scene.add(g)
+  }
+  // A cairn by the fire: a stone for every camp that came before this one.
+  cairn(B, x, z, n) {
+    const rnd = seeded(77)
+    let k = 0
+    let y = 0
+    for (let ring = 0; k < n; ring++) {
+      const room = [7, 6, 5, 3, 2, 1][Math.min(5, ring)]
+      const r = [0.34, 0.27, 0.19, 0.11, 0.06, 0][Math.min(5, ring)]
+      const s = 0.15 - ring * 0.012
+      for (let i = 0; i < room && k < n; i++, k++) {
+        const a = (i / room) * Math.PI * 2 + ring * 0.5
+        rock(B, { x: x + Math.cos(a) * r, y: y + s * 0.5, z: z + Math.sin(a) * r, s: s * (0.9 + rnd() * 0.25), seed: 300 + k, color: ['#9a948a', '#87837b', '#a69c8c', '#7c7a75'][k % 4] })
+      }
+      y += s * 1.05
+    }
   }
   buildDecor() {
     this.buildPennants()

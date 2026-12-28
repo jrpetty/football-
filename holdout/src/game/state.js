@@ -10,6 +10,7 @@ import { bus, uid, pick, rint, rand, chance, clamp, store, weighted } from '../c
 import { SKIN_TONES, HAIR_COLORS } from '../models/character.js'
 import { signalLock, signalDiscount } from './story.js'
 import { twistFx, twistSeason } from './weekly.js'
+import { legacyFx, legacySum, legacySeason } from './legacyrules.js'
 
 export const SAVE_KEY = 'holdout.save.v2'
 export const MP_SAVE_KEY = 'holdout.mpsave.v1'
@@ -91,15 +92,16 @@ export const gameDur = (mins) => {
 }
 
 // ---------------------------------------------------------------- seasons
-export const seasonIdx = (d = day()) => (S?.weekly ? twistSeason(S.weekly.week) : null) ?? Math.floor((d - 1) / SEASON_DAYS) % SEASONS.length
+// A challenge week or a hardship can be one season from end to end.
+const oneSeason = () => (S?.weekly ? twistSeason(S.weekly.week) : legacySeason(S?.legacy))
+export const seasonIdx = (d = day()) => oneSeason() ?? Math.floor((d - 1) / SEASON_DAYS) % SEASONS.length
 export const season = (d = day()) => SEASONS[seasonIdx(d)]
 export const seasonDay = (d = day()) => ((d - 1) % SEASON_DAYS) + 1
 export const year = (d = day()) => Math.floor((d - 1) / (SEASON_DAYS * SEASONS.length)) + 1
 // How far the leaves have turned: they start in the last days of summer,
 // peak through autumn and go brown in winter.
 export function leafTurn(t = S.time) {
-  // a challenge week can be one season from end to end
-  const d = S.weekly && twistSeason(S.weekly.week) != null ? (seasonIdx() + 0.5) * SEASON_DAYS : t / DAY_MIN
+  const d = oneSeason() != null ? (seasonIdx() + 0.5) * SEASON_DAYS : t / DAY_MIN
   const y = d % (SEASON_DAYS * 4)
   const sd = SEASON_DAYS
   if (y < sd) return 0 // spring: fresh green
@@ -193,7 +195,9 @@ export const perkOf = (id) => PERK_BY_ID[id]
 // Where the camp stands (data.js SITES): an old camp is the lumber yard.
 export const siteOf = () => SITES[S?.site] || SITES.lumber
 // A run at the weekly challenge multiplies its twists in (weekly.js).
-const twist = (group, k) => (S?.weekly ? twistFx(S.weekly.week, group, k) : 1)
+// Any other camp has what the ones before it taught (legacyrules.js).
+const twist = (group, k) => (S?.weekly ? twistFx(S.weekly.week, group, k) : legacyFx(S?.legacy, group, k))
+export const legacyAdd = (k) => legacySum(S?.legacy, k)
 export const siteFx = (k) => (siteOf().fx?.[k] ?? 1) * twist(null, k)
 export const siteStation = (type) => (siteOf().fx?.station?.[type] ?? 1) * twist('station', type)
 export const siteForage = (k) => {
@@ -228,7 +232,7 @@ export function canWorkAt(s, type) {
 // Experience bonus for working beside one of the old.
 export const taughtAt = (st) => (st ? S.survivors.some((x) => x.job === st.id && ageGroup(x) === 'elder' && x.status === 'ok') : false)
 function fxSum(s, key) {
-  let v = (OCCUPATIONS[s.occ].fx[key] || 0) + (AGE_FX[ageGroup(s)]?.[key] || 0)
+  let v = (OCCUPATIONS[s.occ].fx[key] || 0) + (AGE_FX[ageGroup(s)]?.[key] || 0) + legacyAdd(key)
   for (const t of s.traits) v += TRAITS[t].fx[key] || 0
   for (const p of s.perks || []) {
     const f = PERK_BY_ID[p]?.fx[key]
@@ -1462,9 +1466,9 @@ export function restoreBackup(i) {
   const b = readBackups()[i]
   return !!b && store.set(saveKey(), b.data)
 }
-export function exportSave() {
+export function exportSave(extra = {}) {
   S.saved = Date.now()
-  return JSON.stringify({ game: 'holdout', exported: new Date().toISOString(), save: S })
+  return JSON.stringify({ game: 'holdout', exported: new Date().toISOString(), ...extra, save: S })
 }
 // Returns null on success, or what is wrong with the file.
 export function importSave(text) {

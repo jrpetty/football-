@@ -19,6 +19,7 @@ import { bus, h, fmt, clamp } from '../core/util.js'
 import { icon } from './icons.js'
 import { costList, resChip, bar, qualityTag, itemCard, skillRows, traitTags, seg, plural, resIcon } from './common.js'
 import { savesHost } from './files.js'
+import { exportBook, adoptBook, embersFor } from '../game/legacy.js'
 import { canFeedback } from './feedback.js'
 import { pulseOn, setPulse, asksNot } from '../net/pulse.js'
 import { campVote, FEAST, FUNERAL, holdFeast, holdFuneral } from '../game/events.js'
@@ -407,7 +408,7 @@ function saveSection(ui) {
   const download = async () => {
     sfx('click')
     const name = `holdout-day-${day()}.json`
-    const data = exportSave()
+    const data = exportSave({ legacy: exportBook() })
     // Inside the claude.ai viewer a page cannot download by itself: the
     // viewer offers the file instead. A standalone copy uses a plain link.
     const dl = await savesHost()
@@ -432,8 +433,12 @@ function saveSection(ui) {
   file.addEventListener('change', async () => {
     const f = file.files?.[0]
     if (!f) return
-    const err = importSave(await f.text())
+    const text = await f.text()
+    const err = importSave(text)
     if (err) return ui.toast(err, 'bad'), sfx('error')
+    try {
+      adoptBook(JSON.parse(text).legacy)
+    } catch {}
     ui.confirm('Load this camp?', 'Your current camp is replaced by the one in the file.', 'Load', () => location.reload())
   })
   return h(
@@ -461,6 +466,7 @@ export function menuModal(ui) {
     NET.role === 'client' ? null : h('button.btn', { onclick: () => (save(), ui.toast('Saved', 'good'), ui.closeModal()) }, 'Save now'),
     S.weekly ? null : h('button.btn', { onclick: () => ui.openInvite() }, NET.role === 'solo' ? 'Play with friends' : 'Invite friends'),
     NET.role === 'solo' ? null : h('button.btn', { onclick: () => (ui.closeModal(), ui.openPlayers()) }, 'Players and chat'),
+    S.weekly ? null : h('button.btn', { onclick: () => ui.openLegacy() }, 'Legacy'),
     h('button.btn', { onclick: () => ui.openPhoto() }, 'Take a picture'),
     h('button.btn', { onclick: () => (ui.closeModal(), ui.openManual()) }, 'Field manual'),
     h('button.btn', { onclick: () => (ui.closeModal(), ui.openSettings()) }, 'Settings'),
@@ -469,7 +475,7 @@ export function menuModal(ui) {
     S.weekly
       ? h('button.btn.ghost', { onclick: () => g.leaveWeekly() }, 'Save and go to the title screen')
       : NET.role === 'solo'
-      ? h('button.btn.ghost.danger', { onclick: () => ui.confirm('Start over?', 'This camp will be lost for good.', 'Start over', () => g.newGame(), { danger: true }) }, 'New camp')
+      ? h('button.btn.ghost', { onclick: () => ui.openMoveOn() }, 'Leave for a new camp')
       : h('button.btn.ghost.danger', { onclick: () => ui.confirm(NET.role === 'host' ? 'Close the camp?' : 'Leave the camp?', NET.role === 'host' ? 'Everyone is disconnected. The camp is saved; host it again from the title screen.' : 'Back to the title screen. Join again any time with the code.', NET.role === 'host' ? 'Close camp' : 'Leave', () => g.leaveNet(), { danger: true }) }, NET.role === 'host' ? 'Close the camp' : 'Leave the camp'),
   )
 }
@@ -559,8 +565,8 @@ export function victoryModal(ui, held, close) {
     h('p', held ? `Dawn on day ${day()}. Headlights on the north road, then a column of armoured trucks from the coast. You held the last night, and the Signal brought them.` : `Dawn on day ${day()}. The camp is in ruins, but the trucks from the coast made it through. Everyone still standing is going home.`),
     h('div.statgrid', h('div.stat', h('span', 'Days'), h('b', day())), h('div.stat', h('span', 'Survivors'), h('b', alive)), h('div.stat', h('span', 'Zombies killed'), h('b', S.stats.kills)), h('div.stat', h('span', 'Supply runs'), h('b', S.stats.runs)), h('div.stat', h('span', 'Hordes held'), h('b', S.stats.raids)), h('div.stat', h('span', 'Recruited'), h('b', S.stats.recruited))),
     S.stats.memorial.length ? h('section.card', h('h3', 'They did not see it'), S.stats.memorial.slice(0, 10).map((m) => h('div.kv', h('span', `${m.name}, ${m.occ}`), h('small', `Day ${m.day} · ${m.cause}`)))) : null,
-    h('p.note', 'You can stay: the camp keeps going, the dead keep coming, and there is always more to build.'),
-    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big', { onclick: () => ui.openPhoto({ keep: true }) }, 'Take a picture'), h('button.btn.big.ghost', { onclick: () => ui.game.confirmNew() }, 'Start a new camp')),
+    h('p.note', S.mp ? null : `This camp is worth ${embersFor().total.toLocaleString('en')} embers to the next one, whenever you move on. `, 'You can stay: the camp keeps going, the dead keep coming, and there is always more to build.'),
+    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big', { onclick: () => ui.openPhoto({ keep: true }) }, 'Take a picture'), S.mp ? null : h('button.btn.big.ghost', { onclick: () => (close(), ui.openMoveOn()) }, 'Move on to a new camp')),
   )
 }
 // Every place in the city cleared: the other way the story can end.
@@ -572,8 +578,8 @@ export function cityVictoryModal(ui, close) {
     h('p', `Day ${day()}. There is nothing left alive in the city that you have not put down. The streets are quiet. People come out of cellars and attics and walk in the open for the first time since it began.`),
     h('div.statgrid', h('div.stat', h('span', 'Days'), h('b', day())), h('div.stat', h('span', 'Survivors'), h('b', alive)), h('div.stat', h('span', 'Zombies killed'), h('b', S.stats.kills)), h('div.stat', h('span', 'Places searched'), h('b', (S.stats.places || []).length)), h('div.stat', h('span', 'Hordes held'), h('b', S.stats.raids)), h('div.stat', h('span', 'Recruited'), h('b', S.stats.recruited))),
     S.stats.memorial.length ? h('section.card', h('h3', 'They did not see it'), S.stats.memorial.slice(0, 10).map((m) => h('div.kv', h('span', `${m.name}, ${m.occ}`), h('small', `Day ${m.day} · ${m.cause}`)))) : null,
-    h('p.note', 'You can stay: the camp keeps going, and the dead still drift in from beyond the city.'),
-    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big', { onclick: () => ui.openPhoto({ keep: true }) }, 'Take a picture'), h('button.btn.big.ghost', { onclick: () => ui.game.confirmNew() }, 'Start a new camp')),
+    h('p.note', S.mp ? null : `This camp is worth ${embersFor().total.toLocaleString('en')} embers to the next one, whenever you move on. `, 'You can stay: the camp keeps going, and the dead still drift in from beyond the city.'),
+    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big', { onclick: () => ui.openPhoto({ keep: true }) }, 'Take a picture'), S.mp ? null : h('button.btn.big.ghost', { onclick: () => (close(), ui.openMoveOn()) }, 'Move on to a new camp')),
   )
 }
 export function gameOverModal(ui) {

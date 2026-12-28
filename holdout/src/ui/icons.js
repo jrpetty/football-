@@ -2,6 +2,7 @@
 const svg = (body, vb = 24) => `<svg viewBox="0 0 ${vb} ${vb}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
 
 export const ICON = {
+  ember: svg('<path d="M12 2.5c.6 3.4 5.8 5.6 5.8 11.2A5.9 5.9 0 0 1 12 20a5.9 5.9 0 0 1-5.8-6.3c0-2.6 1.4-4 2.4-5.6.5 1.5 1.1 2.2 1.9 2.7C10.300 7.600 10.800 4.800 12 2.500z"/><path d="M12 20c-1.700-.7-2.300-2-2-3.500.3-1.200 1.300-1.800 2-3.200.7 1.400 1.700 2 2 3.200.3 1.500-.3 2.800-2 3.500z"/>'),
   scrap: svg('<path d="M4 18l4-9 4 4 3-6 5 11z"/><path d="M8 9l2-4"/>'),
   electronics: svg('<rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"/><rect x="9" y="9" width="6" height="6"/>'),
   chemicals: svg('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>'),

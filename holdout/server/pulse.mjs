@@ -31,6 +31,7 @@ const OTHER = [
   ['join', "Joined a friend's camp"],
   ['weekly', 'Started a weekly challenge'],
   ['weekend', 'Finished a weekly challenge'],
+  ['camp2', 'Started another camp with a legacy'],
   ['photo', 'Made a picture to share'],
   ['fell', 'Lost a camp'],
   ['victory', 'Reached an ending'],

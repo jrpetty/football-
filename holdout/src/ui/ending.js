@@ -4,6 +4,7 @@
 // time: how it ended, how long it held, what it did, who stood out, and the
 // names of everyone it lost.
 import { S, day } from '../game/state.js'
+import { fallenEmbers } from './legacy.js'
 import { h, fmt } from '../core/util.js'
 import { sfx, setAmbience } from '../core/audio.js'
 
@@ -121,10 +122,11 @@ export async function playEnding(ui) {
     )
     rec.append(list)
   }
+  if (game.fallen) rec.append(fallenEmbers(game.fallen))
   rec.append(
     h(
       'div.end-acts',
-      h('button.btn.go.big', { onclick: () => (cleanup(), game.newGame()) }, 'Start a new camp'),
+      h('button.btn.go.big', { onclick: () => (cleanup(), game.fallen ? game.nextCamp() : game.newGame()) }, game.fallen?.got ? 'Carry the embers on' : 'Start a new camp'),
       h('button.btn.big', { onclick: () => ui.openPhoto({ line: `Held out for ${day()} day${day() === 1 ? '' : 's'}`, keep: true }) }, 'Take a picture'),
       h('button.btn.big.ghost', { onclick: () => (cleanup(), location.reload()) }, 'Back to the title'),
     ),

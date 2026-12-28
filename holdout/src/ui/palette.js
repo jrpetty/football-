@@ -56,6 +56,7 @@ function entries(ui) {
   P('Morale', 'How the camp feels and why', 'heart', () => ui.openMorale(), 'mood')
   P('Records', 'Stats, kills by weapon, all-time bests and achievements', 'star', () => ui.openRecords(), 'stats achievements kills')
   P('Invite friends', 'Open this camp to friends, or copy the link to it', 'people', () => ui.openInvite(), 'multiplayer coop share link join host friends')
+  if (!S.weekly) P('Legacy', 'Embers, lessons and past camps', 'ember', () => ui.openLegacy(), 'prestige perks new game plus rank flag move on')
   P('Take a picture', 'Your camp with its name and numbers, ready to send', 'eye', () => ui.openPhoto(), 'photo screenshot share image card')
   if (canFeedback()) P('Send feedback', 'Tell the maker what works and what doesn’t', 'bell', () => ui.openFeedback(), 'bug report contact idea')
   P('Rival camps', 'Trade with, ally with or raid the other camps on the server', 'people', () => ui.openRivals(), 'pvp raid trade alliance')
