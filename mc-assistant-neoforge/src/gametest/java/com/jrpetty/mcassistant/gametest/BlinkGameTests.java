@@ -320,6 +320,12 @@ public class BlinkGameTests {
                         + " " + (int) Math.sqrt(bed.distSqr(a.blockPosition())) + " off") + " path " + pathLine(a) + " shift " + a.onShift() + " gave up " + a.bedsGivenUp()
                         + " goals " + running(a) + " job " + (a.peekJob() == null ? "-" : a.peekJob().type()) + " | " + a.brainNoteForBooks());
                 }
+                if (ran >= 16000) {                                            // [folk80] and those with no bed: the floors they tried
+                    for (com.jrpetty.mcassistant.entity.AssistantEntity a : com.jrpetty.mcassistant.entity.Villages.folkOf(id[0])) {
+                        if (a.isSleeping() || a.bedPos() != null || a.onShift()) continue;
+                        Kit.log("[VT] " + tag + " no bed: " + a.getAssistantName() + " at " + a.blockPosition().toShortString() + " " + com.jrpetty.mcassistant.entity.Bedside.spotForTests(a));
+                    }
+                }
                 if (ran == 19000) {                                            // [tp46] the room round the first two awake at their bedside
                     int shown = 0;
                     for (com.jrpetty.mcassistant.entity.AssistantEntity a : com.jrpetty.mcassistant.entity.Villages.folkOf(id[0])) {
