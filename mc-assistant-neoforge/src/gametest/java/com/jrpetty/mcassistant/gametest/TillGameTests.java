@@ -521,7 +521,16 @@ public class TillGameTests {
             com.jrpetty.mcassistant.entity.PlayerShops.Shop shop = com.jrpetty.mcassistant.entity.PlayerShops.registerForTests(level, counter, owner, "general");
             helper.assertTrue(shop != null, "the shop is registered");
             com.jrpetty.mcassistant.entity.PlayerShops.priceForTests(shop, new ItemStack(Items.BREAD), 2);
+            // [fix78] The town makes the till out of its stores: with no iron or redstone in them there is none that day, and the
+            // morning it has them (the iron and the planks over what the Iron Age,
+            // its smith and its builders want put by) the till is set.
+            boolean unpaid = level.getBlockEntity(counter.above()) instanceof TillBlockEntity;
+            for (ItemStack s : new ItemStack[]{ new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.REDSTONE), new ItemStack(Items.GOLD_NUGGET),
+                    new ItemStack(Items.CHEST), new ItemStack(Items.OAK_PLANKS, 64) }) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, t.v(), s);
+            Villages.forgetStock();                                                   // the age's count of the iron, made this very tick
+            com.jrpetty.mcassistant.entity.PlayerShops.morning(level, t.v(), level.getDayTime() / 24000L + 1);
             boolean fitted = level.getBlockEntity(counter.above()) instanceof TillBlockEntity;
+            int iron = Market.stock(level, t.id(), s -> s.is(Items.IRON_INGOT));
             if (!fitted) {
                 level.setBlock(counter.above(), TillItems.TILL.get().defaultBlockState().setValue(TillBlock.FACING, Direction.WEST), 3);
                 Tills.bindForTests(level, counter.above(), t.id(), Tills.keyOfShopForTests(shop), owner.getUUID(), true);
@@ -541,7 +550,8 @@ public class TillGameTests {
                 + before.getBoolean("offerSelf") + "); 3 bread for " + ready.getCompound("quote").getInt("total") + ": coins " + coins0 + " -> " + coins1
                 + ", shelf " + shelf0 + " -> " + shelf1 + ", its till " + till0 + " -> " + till1 + ", pack " + had + "; said " + Tills.messageForTests(buyer));
             Kit.noLeftoverPlayers(level);
-            helper.assertTrue(fitted, "the shop's till set on its counter when it was registered");
+            helper.assertTrue(!unpaid, "no till out of nothing");
+            helper.assertTrue(fitted && iron == 126, "the shop's till made of the stores' things and set on its counter: " + fitted + ", iron left " + iron);
             helper.assertTrue(before.getBoolean("offerSelf") && !before.getBoolean("staffed"), "nobody in, self-service offered");
             helper.assertTrue(shelf0 - shelf1 == 3 && had == 3, "three loaves off its shelf into the buyer's pack");
             helper.assertTrue(coins0 - coins1 == ready.getCompound("quote").getInt("total") && till1 > till0, "the coin into the shop's till: " + till0 + " -> " + till1);
