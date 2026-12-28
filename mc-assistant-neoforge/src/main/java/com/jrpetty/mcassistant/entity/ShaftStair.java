@@ -759,7 +759,7 @@ public final class ShaftStair {
             }
         }
         // Up to the ground beyond, or down to it.
-        for (int j = 1; j <= 4; j++) {
+        for (int j = 1; j <= Math.max(4, w.ramp); j++) {            // [0.380.0] as far as the ground beyond
             int x = w.sx - 4 - j;
             boolean any = false;
             for (int z : lanes) {
@@ -795,7 +795,6 @@ public final class ShaftStair {
             }
             if (!any) break;
         }
-        w.approachY = top;
     }
 
     private static boolean isStair(BlockState s, Direction facing) {

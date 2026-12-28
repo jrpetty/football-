@@ -161,7 +161,8 @@ public final class MineWorks {
         boolean head;
         final List<Drift> drifts = new ArrayList<>();
         String raw;
-        int approachY = Integer.MIN_VALUE;   // the ground at the way in, read when the works are read
+        int ramp;                   // [0.380.0] steps from the way in up to the ground beyond it (0: level with it), read when the works are read
+        int mouthY;                 // and the ground's height there, where the ramp comes out
 
         Works(UUID village) { this.village = village; }
     }
@@ -206,10 +207,157 @@ public final class MineWorks {
 
     /** The way in stands on the ground there (a slope may stand over the first landing). */
     private static void groundAtTheWayIn(ServerLevel level, Works w) {
-        if (level.hasChunk((w.sx - 4) >> 4, (w.sz - 2) >> 4)) {
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, w.sx - 4, w.sz - 2);
-            w.approachY = y <= w.top + 3 ? y : w.top;      // never on something built up there
+        // [0.380.0] How far off the open ground is, a step up a block out. The way in was taken for the ground beside the
+        // landing when that was within three of it, and else for the landing's own height: on a bank five high (a taiga town's
+        // mine at the lip of a ravine) that was a spot four blocks inside the hill. Every miner walked to it, found no way, and
+        // went home, and the shaft never had a block cut.
+        int j = rampAt(level, w.sx, w.sz, w.top);
+        w.ramp = j > RAMP ? 0 : j;
+        w.mouthY = w.ramp == 0 ? w.top : groundAt(level, w.sx - 4 - w.ramp, w.sz - 2);
+    }
+
+    /** [0.380.0] The most steps a way in is cut up a bank to the ground beyond it. */
+    static final int RAMP = 14;
+
+    /** [0.380.0] The first open block over the ground in this column: under its trees, not on a trunk. */
+    static int groundAt(ServerLevel level, int x, int z) {
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (; y > level.getMinBuildHeight() + 1; y--) {
+            BlockState s = level.getBlockState(p.set(x, y - 1, z));
+            if (!(s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES) || s.canBeReplaced() && s.getFluidState().isEmpty())) break;
         }
+        return y;
+    }
+
+    /** [0.380.0] Steps from the way in of a shaft there, its landing at this height, up to open ground; over RAMP if there is none. */
+    static int rampAt(ServerLevel level, int sx, int sz, int top) {
+        for (int j = 0; j <= RAMP; j++) {
+            int x = sx - 4 - j;
+            if (!level.hasChunk(x >> 4, (sz - 2) >> 4) || !level.hasChunk(x >> 4, (sz - 3) >> 4)) return 0;
+            if (Math.max(groundAt(level, x, sz - 2), groundAt(level, x, sz - 3)) <= top + j) return j;
+        }
+        return RAMP + 1;
+    }
+
+    /** [0.380.0] How much water stands round a shaft there: columns of sixteen round it with water on top. */
+    static int wetRound(ServerLevel level, int sx, int sz) {
+        int n = 0;
+        for (int r : new int[]{ 5, 8 }) {
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                int x = sx + dx * r, z = sz + dz * r;
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                if (!level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) n++;
+            }
+        }
+        return n;
+    }
+
+    /** [0.380.0] Where the way in comes out on the ground: the miners walk to it, and come up by it. */
+    static BlockPos mouth(Works w) {
+        return w.ramp == 0 ? approach(w) : new BlockPos(w.sx - 4 - w.ramp, w.mouthY, w.sz - 2);
+    }
+
+    /** [0.380.0] In the way in's ramp: over its steps, no higher than what falls into it. */
+    private static boolean inRamp(Works w, BlockPos p) {
+        int j = w.sx - 4 - p.getX();
+        return j >= 0 && j < w.ramp && (p.getZ() == w.sz - 2 || p.getZ() == w.sz - 3) && p.getY() >= w.top + j && p.getY() < w.top + j + ShaftStair.HEAD + 6;
+    }
+
+    /** [0.380.0] The way in to be cut, from the ground down to the landing, where rock or earth still fills it; null if it is open. */
+    @Nullable
+    private static Task rampTask(ServerLevel level, Works w) {
+        if (w.ramp == 0) return null;
+        Task t = new Task(Kind.SHAFT, -1, 0, 0, 0, ShaftStair.HEAD, "shaft");
+        t.ramp = true;
+        for (int j = w.ramp - 1; j >= 0; j--) {
+            BlockPos from = j == w.ramp - 1 ? mouth(w) : new BlockPos(w.sx - 5 - j, w.top + j + 1, w.sz - 2);
+            for (int lane = 2; lane <= 3; lane++) {
+                BlockPos c = new BlockPos(w.sx - 4 - j, w.top + j, w.sz - lane);
+                boolean shut = false;
+                for (int h = 0; h < ShaftStair.HEAD && !shut; h++) {
+                    BlockPos p = c.above(h);
+                    BlockState s = level.getBlockState(p);
+                    shut = !s.getCollisionShape(level, p).isEmpty() && ShaftStair.natural(level, p, s) && mayCut(level, w.village, p, s);
+                }
+                if (!shut) continue;
+                t.cells.add(c);
+                t.stand.add(from);
+            }
+        }
+        if (t.cells.isEmpty()) return null;
+        t.route = new ArrayList<>(List.of(mouth(w)));
+        return t;
+    }
+
+    /**
+     * [0.380.0] A block of the shaft's wall a miner can take to stop water with, its pack empty of anything to do it with:
+     * out past the steps, within reach of where it stands, bare on one side, with no water behind it. Null if there is none.
+     */
+    @Nullable
+    public static BlockPos plugFrom(ServerLevel level, AssistantEntity a, double reach) {
+        Works w = works(level, villageOf(a));
+        if (w == null) return null;
+        BlockPos feet = a.blockPosition(), best = null;
+        double bestD = reach * reach;
+        for (BlockPos q : BlockPos.betweenClosed(feet.offset(-4, 0, -4), feet.offset(4, 2, 4))) {
+            if (Math.max(Math.abs(q.getX() - w.sx), Math.abs(q.getZ() - w.sz)) <= RING) continue;
+            BlockState s = level.getBlockState(q);
+            if (s.isAir() || !s.getFluidState().isEmpty() || !s.isCollisionShapeFullBlock(level, q) || !ShaftStair.natural(level, q, s)) continue;
+            if (s.getDestroySpeed(level, q) < 0 || s.hasBlockEntity() || com.jrpetty.mcassistant.entity.OreSight.isOre(s)) continue;
+            double d = a.getEyePosition().distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(q));
+            if (d >= bestD) continue;
+            boolean bare = false, wet = false;
+            for (Direction dir : Direction.values()) {
+                BlockPos n = q.relative(dir);
+                if (!level.getFluidState(n).isEmpty()) { wet = true; break; }
+                if (level.getBlockState(n).getCollisionShape(level, n).isEmpty()) bare = true;
+            }
+            if (wet || !bare) continue;
+            bestD = d;
+            best = q.immutable();
+        }
+        return best;
+    }
+
+    /** [0.380.0] When each town's shaft last went down a step, and how far down it was then (only while no level is open). */
+    private static final Map<UUID, long[]> SUNK = new ConcurrentHashMap<>();
+    /** How long a shaft may stand before the town looks for other ground: two days. */
+    static final long STALLED = 48_000L;
+
+    /**
+     * [0.380.0] A shaft that has not gone down a step in two days, with miners to sink it and no level open yet, is left, and a
+     * new mine opened on other ground (MineSites). A town's shaft stood seven steps down beside a lake from its first day to its
+     * fifty-first, forty-five miners finding "nothing free to cut", and with no stone and no iron the whole town stood with it.
+     */
+    private static void stalled(ServerLevel level, Villages.Village v, Works w) {
+        List<Lvl> plan = plan(level, w);
+        long now = level.getGameTime();
+        long[] at = SUNK.get(w.village);
+        boolean miners = false;
+        for (AssistantEntity a : Villages.folkOf(w.village)) if (a.stationTask() == AssistantEntity.StationTask.MINE) { miners = true; break; }
+        if (plan.isEmpty() || w.sunk > plan.get(0).corner() || !miners || at == null || at[0] != w.sunk || now < at[1]) {
+            SUNK.put(w.village, new long[]{ w.sunk, now });
+            return;
+        }
+        if (now - at[1] < STALLED) return;
+        at[1] = now;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: the shaft at {}, {} has stood at {} steps for two days", Villages.name(w.village), w.sx, w.sz, w.sunk);
+        MineSites.stuck(level, w);
+    }
+
+    /** Tests: the shaft last moved this long ago. */
+    public static void stallForTests(ServerLevel level, UUID village, long ago) {
+        Works w = works(level, village);
+        if (w != null) SUNK.put(village, new long[]{ w.sunk, level.getGameTime() - ago });
+    }
+
+    /** Tests: steps of ramp up to the ground, and where it comes out. */
+    public static BlockPos mouthForTests(ServerLevel level, UUID village) {
+        Works w = works(level, village);
+        return w == null ? null : mouth(w);
     }
 
     static void save(Works w) {
@@ -363,11 +511,12 @@ public final class MineWorks {
     @Nullable
     public static BlockPos topFor(ServerLevel level, AssistantEntity a) {
         Works w = works(level, villageOf(a));
-        return w == null ? null : approach(w);
+        return w == null ? null : mouth(w);
     }
 
+    /** Beside the first landing, level with it; the ground beyond is reached from it by the ramp (mouth). */
     static BlockPos approach(Works w) {
-        return new BlockPos(w.sx - 4, Math.max(w.top, w.approachY), w.sz - 2);
+        return new BlockPos(w.sx - 4, w.top, w.sz - 2);
     }
 
     // ------------------------------------------------------------------ the levels
@@ -410,7 +559,12 @@ public final class MineWorks {
     public static int worksTop(ServerLevel level, int sx, int sz) {
         int top = Integer.MAX_VALUE;
         for (int dx = 2; dx <= 3; dx++) for (int dz = 2; dz <= 3; dz++)
-            top = Math.min(top, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx - dx, sz - dz));
+            top = Math.min(top, groundAt(level, sx - dx, sz - dz));
+        // [0.380.0] Nor over the ground at the way in, where that is a few blocks lower (the first landing is cut into the slope).
+        if (level.hasChunk((sx - 4) >> 4, (sz - 2) >> 4) && level.hasChunk((sx - 4) >> 4, (sz - 3) >> 4)) {
+            int way = Math.min(groundAt(level, sx - 4, sz - 2), groundAt(level, sx - 4, sz - 3));
+            if (way < top) top = Math.max(way, top - 4);
+        }
         return top;
     }
 
@@ -502,8 +656,11 @@ public final class MineWorks {
     /** May a miner of the works break this block (a vein it follows, a cell of its task): the world's own, in the mine's ground. */
     public static boolean mayCut(ServerLevel level, @Nullable UUID village, BlockPos pos, BlockState s) {
         Works w = village == null ? null : works(level, village);
-        if (w == null || pos.getY() >= w.top - 1 && !inShaftTop(w, pos)) return false;
+        if (w == null) return false;
+        boolean ramp = inRamp(w, pos);                       // [0.380.0] the way in, up through the bank
+        if (pos.getY() >= w.top - 1 && !inShaftTop(w, pos) && !ramp) return false;
         if (s.getDestroySpeed(level, pos) < 0 || s.hasBlockEntity()) return false;
+        if (ramp) return ShaftStair.natural(level, pos, s);
         // In the works' own ground anything the rock holds is cut through (a cave's tuff and calcite, an old mineshaft's
         // timbers, its own cobblestone seals); what holds something (a chest, a spawner) never.
         // The shaft and its landings (the works' own core, on the mine's first face) always; the drifts in the mine's ground.
@@ -531,6 +688,8 @@ public final class MineWorks {
         final String claim;
         /** Filled in as it is worked: cells cut, ore taken, blocks broken, and why it stopped short ("" when it did not). */
         public int cut, ore, broke;
+        /** [0.380.0] The way in, cut down to the first landing: none of the shaft's steps. */
+        boolean ramp;
         public String why = "";
 
         Task(Kind kind, int level, int drift, int anchor, int side, int height, String claim) {
@@ -545,7 +704,7 @@ public final class MineWorks {
 
         public String words() {
             return switch (kind) {
-                case SHAFT -> "sinking the main shaft";
+                case SHAFT -> ramp ? "cutting the way in to the shaft" : "sinking the main shaft";
                 case ROOM -> "cutting the landing of " + MineLevels.name(level);   // [growth24] further levels named too
                 case FACE -> "driving a drift on " + MineLevels.name(level);
                 case BRANCH -> "cutting a branch on " + MineLevels.name(level);
@@ -621,7 +780,8 @@ public final class MineWorks {
         if (w.sunk <= want.corner()) {
             // The shaft is not down to it yet: sink it (one miner at a time), or work the deepest level open above it.
             if (claim(w, "shaft", f, now, -1, "sinking the main shaft")) {
-                Task t = shaftTask(w, plan);
+                Task t = rampTask(level, w);
+                if (t == null) t = shaftTask(w, plan);
                 if (t != null) return t;
                 release(w.village, new Task(Kind.SHAFT, -1, 0, 0, 0, 3, "shaft"), f.getUUID());
             }
@@ -955,6 +1115,8 @@ public final class MineWorks {
         List<BlockPos> out = new ArrayList<>();
         for (int k = i; k >= 0; k--) out.add(stepPoint(w, k));
         out.add(approach(w));
+        for (int j = 1; j < w.ramp; j++) out.add(new BlockPos(w.sx - 4 - j, w.top + j, w.sz - 2));     // [0.380.0] and up the ramp
+        if (w.ramp > 0) out.add(mouth(w));
         return out;
     }
 
@@ -1168,6 +1330,7 @@ public final class MineWorks {
         List<Lvl> plan = plan(level, w);
         switch (t.kind) {
             case SHAFT -> {
+                if (t.ramp) break;
                 int steps = 0, k = 0;
                 for (int i = t.anchor; k < t.cells.size(); i++) {
                     int n = stepCells(w, i).size();
@@ -1495,6 +1658,7 @@ public final class MineWorks {
             return;
         }
         boolean changed = false;
+        stalled(level, v, w);
         int felled = clearing(level, w, 96);
         if (felled > 0) com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: {} blocks of the trees over the pithead cleared", Villages.name(v.id()), felled);
         if (w.sunk >= 4) {
@@ -1690,7 +1854,7 @@ public final class MineWorks {
             f.brain("waiting at the pithead: nothing free to cut in the works just now");
             return false;
         }
-        BlockPos at = approach(w);
+        BlockPos at = mouth(w);
         if (!below(f) && f.blockPosition().distSqr(at) > 16) {
             int tries = f.getNavigation().isDone() ? WALKS.merge(f.getUUID(), 1, Integer::sum) : WALKS.getOrDefault(f.getUUID(), 0);
             if (tries <= 30) {

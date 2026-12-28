@@ -12,9 +12,14 @@ counts LONG_RATE of one. (Capped at CAP, as these were till 0.314.0, the soaks w
 ent10, ent12 and ent15 went on one shard with lod02 and took 68 minutes, and the next shard ran to its two-hour limit.)
 The rate is as measured on CI for 0.314.0: a short test about 550 weight a second, the soaks 0.0006 to 0.0012 seconds a
 tick of their timeout (ent15 24 minutes of 1,900,000, lod02 19 of 1,200,000, ent10 10 of 900,000, tdy10 8 of 400,000).
+[0.380.0] A test CI has run is weighed by the time it took there (measured_seconds.json beside this, every test of twenty
+seconds and more, off 0.379.0's logs); the timeout only speaks for one it has not. And a test of ALONE seconds or more is
+dealt out by itself, not with its class: the two thirty-day eras of one class, 69 and 60 minutes, went to one shard with
+the timeouts' word for it that they were short, and three shards of ten were cut off with tests never run.
 A test outside the shard keeps its method; only its @GameTest annotation goes, its lines kept so stack traces still
 point at the right line.
 """
+import json
 import os
 import re
 import sys
@@ -24,6 +29,10 @@ TIMEOUT = re.compile(r"timeoutTicks\s*=\s*([0-9_]+)")
 CAP, SETUP = 6000, 200
 # A long test's ticks past CAP, each, of a short test's tick; and weight a second (for the estimate printed).
 LONG_RATE, PER_SECOND = 0.45, 550
+# Seconds each long test took on CI, by its method; and from how many a test is dealt out on its own.
+MEASURED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "measured_seconds.json"), encoding="utf-8"))
+ALONE = 900
+NAME = re.compile(r"\bvoid\s+(\w+)\s*\(")
 
 
 def annotations(text):
@@ -55,13 +64,35 @@ def annotations(text):
     return out
 
 
+def name(text, span):
+    """The method this @GameTest is on."""
+    m = NAME.search(text, span[1])
+    return m.group(1) if m else ""
+
+
 def weight(text, spans):
     total = 0
     for s, e in spans:
+        took = MEASURED.get(name(text, (s, e)))
+        if took is not None:
+            total += SETUP + took * PER_SECOND
+            continue
         t = TIMEOUT.search(text[s:e])
         ticks = int(t.group(1).replace("_", "")) if t else 100
         total += SETUP + min(CAP, ticks) + LONG_RATE * max(0, ticks - CAP)
     return int(total)
+
+
+def units(files):
+    """What is dealt out: (file, its spans) for each class, and for each very long test of one by itself."""
+    out = []
+    for p, (text, spans) in files.items():
+        alone = [s for s in spans if MEASURED.get(name(text, s), 0) >= ALONE]
+        rest = [s for s in spans if s not in alone]
+        out += [(p, (s,)) for s in alone]
+        if rest:
+            out.append((p, tuple(rest)))
+    return sorted(out, key=lambda u: (-weight(files[u[0]][0], u[1]), u[0], u[1]))
 
 
 def main():
@@ -77,19 +108,23 @@ def main():
                 if spans:
                     files[p] = (text, spans)
     load = [0] * shards
-    mine = set()
-    for p in sorted(files, key=lambda p: (-weight(*files[p]), p)):
+    mine = {}
+    for p, spans in units(files):
+        w = weight(files[p][0], spans)
         i = min(range(shards), key=lambda k: (load[k], k))
-        load[i] += weight(*files[p])
+        load[i] += w
         if i == shard:
-            mine.add(p)
+            mine.setdefault(p, set()).update(spans)
     kept = 0
     for p, (text, spans) in files.items():
-        if p in mine:
-            kept += len(spans)
+        here = mine.get(p, ())
+        kept += len(here)
+        if len(here) == len(spans):
             continue
         out, at = [], 0
         for s, e in spans:
+            if (s, e) in here:
+                continue
             out.append(text[at:s])
             out.append(" " + "\n" * text[s:e].count("\n"))
             at = e

@@ -85,6 +85,17 @@ public final class MineSites {
         com.mojang.logging.LogUtils.getLogger().info("[MCA-MINE] {}: the mine worked out for {}; a new mine wanted", Villages.name(w.village), what);
     }
 
+    /** [0.380.0] What a mine whose shaft would not go down is left for (the town's note, as "iron" is for one worked out). */
+    static final String STUCK = "a shaft that goes down";
+
+    /** [0.380.0] The shaft has stood for days with no level open (MineWorks.stalled): a new mine is wanted on other ground. */
+    static void stuck(ServerLevel level, MineWorks.Works w) {
+        if (pending(w.village) != null || oldMines(w.village) + 1 >= MOST) return;
+        Ledger.note(w.village, "mine.next", STUCK);
+        LOOKED.remove(w.village);
+        Villages.tell(w.village, level.getDayTime() / 24000L, "the miners gave up on the town's shaft, which had not gone down a step in two days: they are to sink one elsewhere");
+    }
+
     /** The old mines' ground, as rects {x0, z0, x1, z1}. */
     static int[][] old(UUID village) {
         int[][] g = OLD.get(village);
@@ -204,7 +215,7 @@ public final class MineSites {
         BlockPos head = MineWorks.pithead(level, village, site);
         int moved = 0;
         if (head != null) for (VillageFolkEntity f : miners) if (f.toNewPithead(head)) moved++;
-        Villages.tell(village, day, "the town's old mine at " + oldSite.getX() + ", " + oldSite.getZ() + " was left, worked out for " + what
+        Villages.tell(village, day, "the town's old mine at " + oldSite.getX() + ", " + oldSite.getZ() + " was left, " + (STUCK.equals(what) ? "its shaft stuck fast" : "worked out for " + what)
             + ", and a new mine opened at " + site.getX() + ", " + site.getZ() + "; " + moved + " miners went out to sink its shaft");
         com.mojang.logging.LogUtils.getLogger().info("[MCA-MINE] {}: a new mine at {}, {} (the old at {}, {} worked out for {}); {} miners moved",
             Villages.name(village), site.getX(), site.getZ(), oldSite.getX(), oldSite.getZ(), what, moved);

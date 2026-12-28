@@ -116,7 +116,13 @@ public final class TownMine {
         int lv = TownPlain.has(village) ? TownPlain.level(village) : heart.getY() - 1;
         score -= Math.max(0, Math.abs(top.getY() - 1 - lv) - 3) * 6.0;
         // [glue5] Ground too shallow for a landing under its skin (a flat world's few blocks over bedrock) only if nowhere else.
-        if (!MineWorks.deepEnough(level, MineWorks.worksTop(level, top.getX(), top.getZ()))) score -= 1000.0;   // as the works will sit there
+        int sits = MineWorks.worksTop(level, top.getX(), top.getZ());                    // as the works will sit there
+        if (!MineWorks.deepEnough(level, sits)) score -= 1000.0;
+        // [0.380.0] Off the water's edge (a shaft beside a lake fills as it is cut), and where its way in is a short one: not
+        // under a cliff.
+        score -= MineWorks.wetRound(level, top.getX(), top.getZ()) * 25.0;
+        int ramp = MineWorks.rampAt(level, top.getX(), top.getZ(), sits);
+        score -= ramp > MineWorks.RAMP ? 400.0 : ramp * 6.0;
         return score;
     }
 

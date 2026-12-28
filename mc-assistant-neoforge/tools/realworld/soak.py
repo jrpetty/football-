@@ -315,6 +315,13 @@ def village(r, biome, count=12, compact=False, days=3, label=None, raided=True):
     m = re.search(r"Village at (-?\d+), (-?\d+)", status)
     with open("village-spot.txt", "w") as fh:
         fh.write("%s %s" % ((m.group(1), m.group(2)) if m else (x, z)))
+    # [0.380.0] A town whose shaft has not had its first step cut by the end is stuck, however well the server ran.
+    mine = r.cmd("execute positioned %d 64 %d run village mine" % (x, z))
+    say("MINE at the end: " + mine.replace("\n", " | "))
+    at = mine_state(mine)
+    if days >= 3 and at and at[0] == 0:
+        say("FAIL the server ran %d game days on %s, and the town's mine has not had a step cut" % (days, label or biome))
+        return
     say("PASS the server ran %d game days on %s" % (days, label or biome))
 
 
@@ -616,6 +623,39 @@ def frozen_replay(path, first=1):
     return None
 
 
+def mine_state(text):
+    """[0.380.0] The town's shaft, off its mine's report: (steps cut, levels open, levels planned), or None with no works."""
+    m = re.search(r"sunk \d+ blocks to Y-?\d+ \((\d+) steps\); (\d+) of (\d+) levels open", text)
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+class StuckWatch:
+    """[0.380.0] The sixty-day run on 0.379.0 passed with its town's shaft at seven steps from the first day to the
+    fifty-first, no stone, no iron, and not a building more from day twenty-eight on: its folk still came, so nothing here
+    called it frozen. A shaft with no level open that has not gone down in MINE_DAYS days, or no new building in BUILD_DAYS,
+    fails the run by name."""
+    MINE_DAYS, BUILD_DAYS = 5, 12
+
+    def __init__(self):
+        self.steps, self.steps_day, self.built, self.built_day, self.failed = None, 1, -1, 1, []
+
+    def day(self, day, mine, metrics):
+        out = []
+        if mine:
+            if mine[0] != self.steps or mine[1] > 0:
+                self.steps, self.steps_day = mine[0], day
+            elif day - self.steps_day == self.MINE_DAYS:
+                out.append("the mine's shaft has stood at %d steps since day %d, no level open" % (mine[0], self.steps_day))
+        b = FrozenWatch.num(metrics or {}, "buildings")
+        if b is not None:
+            if b > self.built:
+                self.built, self.built_day = b, day
+            elif day - self.built_day == self.BUILD_DAYS:
+                out.append("no new building since day %d (%d standing)" % (self.built_day, b))
+        self.failed += out
+        return out
+
+
 # [long6] HUNDRED_HOLD=0: the heart is not force-loaded, and the town has to keep itself going with nobody near (its
 # own chunk keeping while it is young, then asleep with a day of its own in full every few days).
 HOLD = os.environ.get("HUNDRED_HOLD", "1") != "0"
@@ -642,13 +682,20 @@ def epic(r, days, minutes, biome="plains"):
     say("spawn: " + r.cmd("village spawnat %d %d 8" % (x, z)))
     began = time.time()
     last_age = None
+    watch = StuckWatch()
     for day in range(1, days + 1):
         last_age = epic_day(r, x, z, day, began, last_age)
+        try:
+            mine = mine_state(r.cmd("execute positioned %d 64 %d run village mine" % (x, z)))
+        except Exception:  # noqa: BLE001
+            mine = None
+        for why in watch.day(day, mine, LAST_METRICS[0]):
+            say("FAIL STUCK on day %d: %s" % (day, why))
         if time.time() - began > minutes * 60:
             say("STOP the time this run had is spent, after %d game days" % day)
             break
     say("village list at the end: " + r.cmd("village list").replace("\n", " | "))
-    say("PASS the long game ran")
+    say("PASS the long game ran" if not watch.failed else "FAIL the long game ran, and the town stood still: " + "; ".join(watch.failed))
 
 
 def hundred(r, first, last, minutes, biome="plains"):

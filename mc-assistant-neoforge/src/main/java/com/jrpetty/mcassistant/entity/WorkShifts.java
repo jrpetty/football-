@@ -140,7 +140,7 @@ public final class WorkShifts {
                 MineWorks.Lvl l = plan.get(i);
                 BlockPos mid = MineWorks.roomMiddle(w, l);
                 if (!level.isLoaded(mid) || !level.getBlockState(mid).isAir()) continue;
-                return new Face(mid, MineWorks.approach(w), "the " + l.name() + " level", i + 1, MineLift.has(v.id()) ? "the cage" : "the stair");
+                return new Face(mid, MineWorks.mouth(w), "the " + l.name() + " level", i + 1, MineLift.has(v.id()) ? "the cage" : "the stair");
             }
         }
         for (Ledger.Building b : Ledger.buildings(v.id())) {

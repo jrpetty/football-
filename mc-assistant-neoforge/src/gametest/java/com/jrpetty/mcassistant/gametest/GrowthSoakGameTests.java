@@ -49,8 +49,9 @@ public class GrowthSoakGameTests {
         ticking.set(3, level.getServer());
         int cx = 14_900_000, folk = 20;
         int outer = FoundingPlan.coreRadius(folk) + FoundingPlan.BAND_MAX + 16;
-        Kit.hold(level, cx, Z, Math.max(outer, 140));
-        Kit.prepare(level, cx, Z, Math.max(outer, 140));
+        int out = com.jrpetty.mcassistant.entity.TownDigs.PLAN_REACH + com.jrpetty.mcassistant.entity.TownDigs.MARGIN + 34;   // the rock hills
+        Kit.hold(level, cx, Z, Math.max(outer, out + 28));
+        Kit.prepare(level, cx, Z, Math.max(outer, out + 28));
         Kit.generousTerrain(level, cx, Z);
         // Ground a real town would have round it: woods, water and game on every side, out past the plan's first rings.
         for (int i = 0; i < 12; i++) {
@@ -72,6 +73,16 @@ public class GrowthSoakGameTests {
             double a = i * Math.PI / 3.0 + 0.52;
             Kit.hill(level, cx + (int) Math.round(Math.cos(a) * 96), Z + (int) Math.round(Math.sin(a) * 96), 13, 12, 900 + i);
         }
+        // [0.380.0] And rock past the town's own ground (its whole plan and a margin, where no mine is dug), on four sides, for
+        // its mine: under the flat world's turf there are three blocks of earth, and the hills above are inside the plan. The
+        // town had no stone after its first morning's and stood in the Stone Age for want of it (t10 has the same hill laid).
+        for (int i = 0; i < 4; i++) {
+            double a = i * Math.PI / 2.0;
+            Kit.hill(level, cx + (int) Math.round(Math.cos(a) * out), Z + (int) Math.round(Math.sin(a) * out), 24, 26, 77 + i);
+        }
+        // [0.380.0] Its trees alive, as the world grows them: the test's own are made with leaves that never fall, so not one
+        // dropped a sapling, a hundred and forty were felled by the third morning, and there was never another log.
+        living(level, cx, Z, 140);
         Kit.cows(level, cx - 60, Z - 60, 6);
         Kit.cows(level, cx + 60, Z + 60, 6);
         BlockPos heart = Kit.surface(level, cx, Z);
@@ -141,6 +152,13 @@ public class GrowthSoakGameTests {
                             + (f.workZone() == null ? "none" : f.workZone().center().toShortString()) + ": " + f.brainNoteForBooks()
                             + " | goal " + f.goalNow());
                     }
+                    for (AssistantEntity a : Villages.folkOf(v)) {              // [0.380.0] and the woodcutters and the miners
+                        if (!(a instanceof VillageFolkEntity f) || f.isBaby()) continue;
+                        if (f.stationTask() != AssistantEntity.StationTask.WOOD && f.stationTask() != AssistantEntity.StationTask.MINE) continue;
+                        Kit.log("[GS]   " + f.stationTask() + " " + f.getAssistantName() + " at " + f.blockPosition().toShortString() + " plot "
+                            + (f.workZone() == null ? "none" : f.workZone().center().toShortString()) + ": " + f.brainNoteForBooks() + " | goal " + f.goalNow());
+                    }
+                    Kit.log("[GS]   the mine: " + String.join(" | ", com.jrpetty.mcassistant.entity.MineWorks.report(level, v)));
                 }
                 if (t >= 1000 && day != lastDay[0]) {
                     lastDay[0] = day;
@@ -193,6 +211,20 @@ public class GrowthSoakGameTests {
                 end(helper, level, "threw " + ex);
             }
         });
+    }
+
+    /** [0.380.0] Every tree's leaves within this reach let go as the world's are (they fall when the trunk is felled, and drop saplings). */
+    private static void living(ServerLevel level, int cx, int cz, int r) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) {
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z);
+            for (int y = top - 1; y >= top - 4; y--) {
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p.set(x, y, z));
+                if (!(st.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) || !st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) continue;
+                level.setBlock(p, st.setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false).setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 2);
+                level.scheduleTick(p.immutable(), st.getBlock(), 1);
+            }
+        }
     }
 
     /** The town's fields as they stand: farmland (wet of it), and each crop planted and ripe. */

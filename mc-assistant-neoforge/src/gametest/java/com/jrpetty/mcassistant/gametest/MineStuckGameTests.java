@@ -1,0 +1,150 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
+import com.jrpetty.mcassistant.village.Ledger;
+import com.jrpetty.mcassistant.entity.MineDemand;
+import com.jrpetty.mcassistant.entity.MineGround;
+import com.jrpetty.mcassistant.entity.MineSites;
+import com.jrpetty.mcassistant.entity.MineWorks;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.entity.goal.WorksGoal;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * [0.380.0] A town's shaft that never got down. A taiga town's stood at nothing for good, its way in four blocks inside a bank;
+ * a sixty-day town's at seven steps for fifty days, beside a lake, one miner at its foot with water in the cell before it and
+ * nothing to stop it with. No shaft, no stone, no iron: both towns stood still with it. x band 3,930,000 to 3,960,000, z 90000.
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class MineStuckGameTests {
+
+    private static void fill(ServerLevel level, int x0, int y0, int z0, int x1, int y1, int z1, Block b) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) for (int y = y0; y <= y1; y++) level.setBlock(p.set(x, y, z), b.defaultBlockState(), 2);
+    }
+
+    /** A miner's town, its mine to sit on ground the test lays round the site (from this height down), the works as the town lays them out. */
+    private static MineWorksGameTests.Rig ground(GameTestHelper helper, int x, int top, java.util.function.BiConsumer<ServerLevel, int[]> lay) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> miners = MineSiteGameTests.town(level, x, 190, 1, StationTask.MINE);
+        VillageFolkEntity m = miners.get(0);
+        UUID v = m.ownerId();
+        BlockPos heart = m.villageCentre();
+        MineWorks.forgetForTests(v);
+        int sx = heart.getX() + 136, sz = heart.getZ();
+        MineWorksGameTests.stone(level, sx - 26, top - 24, sz - 14, sx + 10, top - 1, sz + 14);
+        lay.accept(level, new int[]{ sx, sz });
+        Ledger.note(v, "mine.site", sx + "," + sz);
+        MineGround.reserve(level, v, heart, new BlockPos(sx, 0, sz), false);
+        MineDemand.stockForTests(v, MineWorksGameTests.plenty());
+        level.setDayTime(1000);
+        WorksGoal.resetCountsForTests();
+        return new MineWorksGameTests.Rig(level, miners, v, heart, sx, sz);
+    }
+
+    /** The way in under a bank five high: the miner cuts it down from the top of the bank, walks in by it, and sinks the shaft. */
+    @GameTest(template = "empty", timeoutTicks = 9000, batch = "ms01_way_in_under_a_bank")
+    public static void ms01_way_in_under_a_bank(GameTestHelper helper) {
+        final int top = 100;
+        MineWorksGameTests.Rig r = ground(helper, 3930000, top, (level, s) -> fill(level, s[0] - 26, top, s[1] - 14, s[0] - 4, top + 4, s[1] + 14, Blocks.DIRT));
+        ServerLevel level = r.level();
+        VillageFolkEntity m = r.miners().get(0);
+        MineWorksGameTests.kit(m, Items.STONE_PICKAXE);
+        m.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(new BlockPos(r.sx(), top, r.sz()), 8, 16), "Mine");
+        m.teleportTo(r.sx() - 15.5, top + 5, r.sz() + 4.5);
+        BlockPos mouth = MineWorks.mouthForTests(level, r.v());
+        Kit.log("[VT] ms01 the shaft at " + r.sx() + ", " + r.sz() + "; the way in comes out at " + mouth);
+        helper.assertTrue(mouth != null && mouth.getY() == top + 5 && level.getBlockState(mouth).isAir() && !level.getBlockState(mouth.below()).isAir(),
+            "the way in comes out on the ground on top of the bank: " + mouth);
+        MineWorksGameTests.fast(level);
+        final int[] tick = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            MineWorksGameTests.keepAtIt(r, m);
+            int sunk = MineWorks.shaftForTests(level, r.v())[0];
+            if (sunk < 8 && tick[0] < 8500) return false;
+            int[] c = WorksGoal.countsForTests();
+            Kit.log("[VT] ms01 sunk " + sunk + " steps in " + tick[0] + " ticks, broken " + c[0] + ", put on the way when stuck " + c[3] + ", gave up "
+                + WorksGoal.GAVE_UP + " | " + String.join(" | ", MineWorks.eventsForTests()));
+            helper.assertTrue(sunk >= 8, "the shaft sunk from the top of the bank: " + sunk + " steps");
+            helper.assertTrue(c[3] == 0, "walked all the way, never put there: " + c[3]);
+            MineWorksGameTests.done(helper);
+            return true;
+        });
+    }
+
+    /** A shaft beside a lake, in gravel, the miner with nothing in its pack: the water stopped with what the shaft is cut in. */
+    @GameTest(template = "empty", timeoutTicks = 14000, batch = "ms02_beside_a_lake")
+    public static void ms02_beside_a_lake(GameTestHelper helper) {
+        final int top = 100;
+        MineWorksGameTests.Rig r = ground(helper, 3940000, top, (level, s) -> {
+            fill(level, s[0] - 3, top - 12, s[1] - 3, s[0] + 6, top - 3, s[1] + 8, Blocks.GRAVEL);
+            fill(level, s[0] + 4, top - 10, s[1] - 4, s[0] + 9, top - 3, s[1] + 12, Blocks.WATER);
+            fill(level, s[0] - 3, top - 5, s[1] + 2, s[0] + 3, top - 4, s[1] + 9, Blocks.WATER);         // and in under the second flight
+            fill(level, s[0] + 4, top - 2, s[1] - 4, s[0] + 9, top - 1, s[1] + 12, Blocks.AIR);
+        });
+        ServerLevel level = r.level();
+        VillageFolkEntity m = r.miners().get(0);
+        MineWorksGameTests.kit(m, Items.STONE_PICKAXE);
+        m.removeMatching(s -> s.is(Items.COBBLESTONE), 999);
+        m.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(new BlockPos(r.sx(), top, r.sz()), 8, 16), "Mine");
+        m.teleportTo(r.sx() - 6.5, top, r.sz() - 1.5);
+        MineWorksGameTests.fast(level);
+        final int[] tick = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            // Its pack emptied of anything to stop water with whenever it comes up (as the stores' run would).
+            if (!MineWorks.below(m) && m.peekJob() == null) m.removeMatching(s -> s.getItem() instanceof net.minecraft.world.item.BlockItem && !s.is(Items.TORCH), 999);
+            MineWorksGameTests.keepAtIt(r, m);
+            int sunk = MineWorks.shaftForTests(level, r.v())[0];
+            if (sunk < 12 && tick[0] < 13500) return false;
+            int[] c = WorksGoal.countsForTests();
+            Kit.log("[VT] ms02 sunk " + sunk + " steps in " + tick[0] + " ticks, broken " + c[0] + ", sealed " + c[1] + ", taken out of the wall " + WorksGoal.PLUGS
+                + ", gave up " + WorksGoal.GAVE_UP + ", hops " + c[3] + " | " + String.join(" | ", MineWorks.eventsForTests()));
+            helper.assertTrue(sunk >= 12, "the shaft sunk past the water: " + sunk + " steps");
+            MineWorksGameTests.done(helper);
+            return true;
+        });
+    }
+
+    /** A shaft that has not gone down in two days, no level open, is given up for other ground; one that goes down is not. */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ms03_stood_still")
+    public static void ms03_stood_still(GameTestHelper helper) {
+        MineWorksGameTests.Rig r = MineWorksGameTests.rig(helper, 3950000, 1);
+        ServerLevel level = r.level();
+        Villages.Village v = Villages.get(r.v());
+        MineWorksGameTests.tower(r, MineWorksGameTests.TOP - 20);
+        MineWorks.tick(level, v);
+        MineWorks.stallForTests(level, r.v(), 30_000L);
+        MineWorks.tick(level, v);
+        String day = MineSites.pending(r.v());
+        MineWorks.stallForTests(level, r.v(), 49_000L);
+        MineWorks.sinkForTests(level, r.v(), 4, r.miners().get(0));
+        MineWorks.tick(level, v);
+        String moved = MineSites.pending(r.v());
+        MineWorks.stallForTests(level, r.v(), 49_000L);
+        MineWorks.tick(level, v);
+        String stood = MineSites.pending(r.v());
+        Kit.log("[VT] ms03 after a day and a bit: " + day + "; two days but gone down: " + moved + "; two days standing: " + stood);
+        helper.assertTrue(day == null, "a day is not enough: " + day);
+        helper.assertTrue(moved == null, "a shaft going down is kept: " + moved);
+        helper.assertTrue(stood != null, "two days standing: a new mine wanted");
+        MineSiteGameTests.standDown(level);
+        helper.succeed();
+    }
+}

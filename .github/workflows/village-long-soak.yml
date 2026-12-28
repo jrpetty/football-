@@ -171,3 +171,11 @@ jobs:
             mc-assistant-neoforge/real-epic.txt
             mc-assistant-neoforge/server-epic.log.gz
           overwrite_files: true
+
+      # 0.380.0: red when the run says FAIL (a town whose shaft or whose building stood still), or never got to a verdict.
+      - name: Did the town get on?
+        if: always()
+        working-directory: mc-assistant-neoforge
+        run: |
+          grep -a "^\[REAL\] \(PASS\|FAIL\|SKIP\)" real-epic.txt
+          ! grep -qa "^\[REAL\] FAIL" real-epic.txt

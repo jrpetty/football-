@@ -125,6 +125,8 @@ jobs:
     # Some 850 game tests: one server ran out of 2h30m (0.302.0), so (0.313.0: shard 2 ran out of 2h too) six servers each run a sixth, the classes
     # dealt out by weight (tools/ci/shard_gametests.py). Since 0.314.0 a long soak weighs its days (the economy's ten- and
     # twenty-day towns had weighed as a two-minute test: one shard took 68 minutes): the heaviest shard some 50 minutes.
+    # 0.380.0: dealt out by the time each test took on CI (tools/ci/measured_seconds.json), the longest each by itself: by the
+    # timeouts' word two thirty-day eras went to one shard, and three of the ten were cut off.
     # 0.377.0: three of the six ran into the two hours and were cut off with nothing said; ten now, and each stops itself
     # ten minutes short of its limit, so what it found is always published.
     needs: reports
@@ -173,6 +175,12 @@ jobs:
             mc-assistant-neoforge/vt-report-${{ matrix.shard }}.txt
             mc-assistant-neoforge/gametest-${{ matrix.shard }}.log.gz
           overwrite_files: true
+
+      # 0.380.0: the step that runs the tests never fails (what it found is published either way), so ten jobs stood green over
+      # thirty-one failed tests. Red now when a required test failed or the shard never finished; the jar does not wait on it.
+      - name: Did they pass?
+        if: always()
+        run: python3 mc-assistant-neoforge/tools/ci/verdict.py mc-assistant-neoforge/gametest-${{ matrix.shard }}.log
 
   # -------------------------------------------------------------------------
   # The same village on REAL terrain. The game tests build their own ground, so
@@ -362,6 +370,14 @@ jobs:
             mc-assistant-neoforge/server-${{ matrix.scenario }}.log.gz
             mc-assistant-neoforge/pictures-plains.zip
           overwrite_files: true
+
+      # 0.380.0: red when the run says FAIL, or never got to a verdict (the run's own step never fails, so what it saw is published).
+      - name: Did the town get on?
+        if: always()
+        working-directory: mc-assistant-neoforge
+        run: |
+          grep -a "^\[REAL\] \(PASS\|FAIL\|SKIP\)" real-${{ matrix.scenario }}.txt
+          ! grep -qa "^\[REAL\] FAIL" real-${{ matrix.scenario }}.txt
 
 
   # -------------------------------------------------------------------------

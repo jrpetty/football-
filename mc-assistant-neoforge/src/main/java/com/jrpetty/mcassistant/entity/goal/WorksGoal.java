@@ -191,6 +191,10 @@ public class WorksGoal extends Goal {
             + " digging " + (digging == null ? "-" : digging.toShortString()) + " route " + ri + "/" + route.size());
         if (shiftTicks % 1200 == 0) com.jrpetty.mcassistant.entity.MineWhy.note(a, "on a shift: " + STATE.get(a.getUUID())
             + " stuck " + stuck + " out " + outTicks + " tasks " + tasks + " broke " + broke);   // [econ32b] minewhy only
+        if (phase == Phase.WALK || phase == Phase.CUT) {
+            if (broke != gainBroke || tasks != gainTasks) { gainBroke = broke; gainTasks = tasks; idle = 0; }
+            else if (++idle > NO_GAIN) { giveUp(level); return; }
+        } else idle = 0;
         switch (phase) {
             case NEXT -> next(level);
             case WALK -> {
@@ -227,6 +231,56 @@ public class WorksGoal extends Goal {
             }
         }
     }
+
+    /**
+     * [0.380.0] Ticks on one piece of work with not a block of it cut (three minutes: the longest walk to a face and more). A
+     * shift ends between its pieces only, so one that could not be done was never put down: a miner stood at the foot of a
+     * town's shaft from one day to the next, water in the cell before it and nothing to stop it with, and held the shaft, which
+     * is one miner's at a time, from forty-four others.
+     */
+    private static final int NO_GAIN = 3600;
+    private int idle, gainBroke, gainTasks;
+    /** Pieces given up so (the tests). */
+    public static volatile int GAVE_UP;
+
+    /** The piece in hand put down, and the miner up and out for a minute: another may have it, or it comes at it afresh. */
+    private void giveUp(ServerLevel level) {
+        GAVE_UP++;
+        idle = 0;
+        com.jrpetty.mcassistant.entity.MineWorks.event(a, "gave up a piece it got nowhere with: " + STATE.get(a.getUUID()));
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {} got nowhere for three minutes and put it down: {} at {}", a.displayNameCap(),
+            STATE.get(a.getUUID()), a.blockPosition().toShortString());
+        letGo();
+        task = null;
+        blocks.clear();
+        vein.clear();
+        digging = null;
+        MineWorks.rest(a, level.getGameTime());
+        if (MineWorks.below(a)) beginOut("Getting nowhere down there. Somebody else can have a look.");
+        else finish("Getting nowhere with that. Somebody else can have a look.");
+    }
+
+    /**
+     * [0.380.0] Water where it is to cut and nothing in its pack to stop it with: a block taken out of the shaft's wall for it,
+     * and if there is none to take, up for a few loads of dirt. True while it is seen to (or the shift is ending).
+     */
+    private void plug(ServerLevel level) {
+        if (++plugTicks < 20) return;
+        plugTicks = 0;
+        BlockPos from = MineWorks.plugFrom(level, a, REACH + 0.6);
+        if (from != null) {
+            a.getLookControl().setLookAt(from.getX() + 0.5, from.getY() + 0.5, from.getZ() + 0.5);
+            a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            if (level.destroyBlock(from, true, a)) { sweep(from); PLUGS++; return; }
+        }
+        MineWorks.rest(a, level.getGameTime());
+        if (a.queuedJobs().size() < 3) a.enqueue(Job.gather(GatherGoal.Kind.DIRT, 12));
+        beginOut("Water coming in and nothing to stop it with. Up for some dirt.");
+    }
+
+    private int plugTicks;
+    /** Blocks taken out of the wall to stop water with (the tests). */
+    public static volatile int PLUGS;
 
     // ------------------------------------------------------------------ the shift
 
@@ -791,7 +845,10 @@ public class WorksGoal extends Goal {
             BlockPos p = blocks.peek();
             BlockState s = level.getBlockState(p);
             if (s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty()) { blocks.poll(); continue; }
-            if (!s.getFluidState().isEmpty() && s.canBeReplaced()) { seal(p, s.getFluidState().is(FluidTags.LAVA)); return; }
+            if (!s.getFluidState().isEmpty() && s.canBeReplaced()) {
+                if (!seal(p, s.getFluidState().is(FluidTags.LAVA))) plug(level);
+                return;
+            }
             UVillage v = village();
             if (!MineWorks.mayCut(level, v.id, p, s)) { blocks.clear(); report("made"); return; }
             // [tp47] Water behind this block (a lake's bed over the drift, a flooded cave in its wall) and nothing in the pack to
@@ -1040,11 +1097,13 @@ public class WorksGoal extends Goal {
         int bestI = -1, bestRank = Integer.MAX_VALUE;
         for (int i = 0; i < inv.size(); i++) {
             ItemStack s = inv.get(i);
-            if (!BuildGoal.isBuildingBlock(s)) continue;
+            if (!BuildGoal.isBuildingBlock(s) && !s.is(Items.GRAVEL) && !s.is(net.minecraft.tags.ItemTags.SAND)) continue;
             BlockState st = ((net.minecraft.world.item.BlockItem) s.getItem()).getBlock().defaultBlockState();
-            if (st.getBlock() instanceof FallingBlock) continue;
+            // [0.380.0] Gravel and sand last, and only on something they lie on: beside a lake they are all a shaft is cut in.
+            boolean loose = st.getBlock() instanceof FallingBlock;
+            if (loose && FallingBlock.isFree(a.level().getBlockState(pos.below()))) continue;
             if (lava && st.ignitedByLava()) continue;
-            int rank = s.is(Items.COBBLESTONE) ? 0 : s.is(Items.COBBLED_DEEPSLATE) ? 1 : 2;
+            int rank = s.is(Items.COBBLESTONE) ? 0 : s.is(Items.COBBLED_DEEPSLATE) ? 1 : loose ? 3 : 2;
             if (rank < bestRank) { bestRank = rank; bestI = i; }
         }
         if (bestI < 0) return false;
