@@ -231,9 +231,9 @@ public final class Showcase {
                 n++;
             }
         }
-        // The founders' camp, still about the heart, and the stores.
+        // The founders' first chest. [0.380.0] Not their camp: a town come this far took its beds up off the square long ago
+        // (Settlers.clearCamp), and its picture had eight of them on the paving.
         level.setBlock(heart, Blocks.CHEST.defaultBlockState(), 3);
-        VillageSpawner.pitchCamp(level, heart, 8);
         // Lamps along the avenues and the ring street.
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
