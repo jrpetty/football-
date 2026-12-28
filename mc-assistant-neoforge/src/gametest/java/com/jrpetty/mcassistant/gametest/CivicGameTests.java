@@ -182,7 +182,7 @@ public class CivicGameTests {
         BlockPos heart = v.centre();
         Container stores = chestAt(level, heart.offset(3, 0, -3), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
             new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
-            new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.LANTERN, 8), new ItemStack(Items.STRING, 2), new ItemStack(Items.RED_DYE, 1));
+            new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.LANTERN, 8));
         int bricksBefore = Market.stock(level, id, s -> s.is(Items.STONE_BRICKS));
         Kit.noLeftoverPlayers(level);
         Player you = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -275,10 +275,12 @@ public class CivicGameTests {
             Kit.log("civ01 the stores paid " + paid + " stone bricks (" + bricksBefore + " -> " + bricksAfter + "); lanterns left "
                 + Market.stock(level, id, s -> s.is(Items.LANTERN)));
             helper.assertTrue(paid >= 100 && paid < bricksBefore, "the stores paid for it: " + paid);
+            // (The ribbon's makings in now: there from the first morning, the string went to a fisher among the ten, for its rod.)
+            chestAt(level, heart.offset(3, 0, -5), new ItemStack(Items.STRING, 2), new ItemStack(Items.RED_DYE, 1));
             String opened = BigWorks.finishAndOpenForTests(level, v);
             String story = chronicle(id);
             Kit.log("civ01 opened: " + opened + "; chronicle: " + story);
-            helper.assertTrue(opened.contains("strung"), "a ribbon strung, of the stores' string and dye: " + opened);
+            helper.assertTrue(opened.endsWith(" strung"), "a ribbon strung, of the stores' string and dye: " + opened);
             helper.assertTrue(Market.stock(level, id, s -> s.is(Items.RED_DYE)) == 0, "the dye went into the ribbon");
             helper.assertTrue(story.contains("was opened"), "the opening in the chronicle: " + story);
             helper.assertTrue(BigWorks.doneForTests(id).contains("BRIDGE"), "the bridge among the town's works");

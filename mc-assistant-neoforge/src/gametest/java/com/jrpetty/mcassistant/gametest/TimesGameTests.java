@@ -350,8 +350,12 @@ public class TimesGameTests {
         level.setDayTime((day(level) + 1) * 24000L + 7000L);
         SeasonalTrade.dayOfYearForTests(id, 11);                           // summer's fifth: the harvest on
         LabourMarket.morningNow(level, v);
-        int farmOn = farmOpenings(id);
-        Kit.log("[VT] et04 farm openings before " + farmBefore + ", on " + farmOn);
+        // [fix80] The places it offered that morning: those still open, and those the hands out of work had taken by the end of it
+        // (posted, applied for and given in the one morning now there is ground to set them on).
+        int taken = 0;
+        for (int i = 5; i < 8; i++) if (folk.get(i).stationTask() == StationTask.FARM) taken++;
+        int farmOn = farmOpenings(id) + taken;
+        Kit.log("[VT] et04 farm openings before " + farmBefore + ", on " + farmOn + " (" + taken + " taken the same morning)");
         // The hands out of work apply (the harness's ground has no field to set them on, so they are taken on as the morning's
         // decision would: on the town's terms at the fields).
         for (int i = 5; i < 8; i++) {

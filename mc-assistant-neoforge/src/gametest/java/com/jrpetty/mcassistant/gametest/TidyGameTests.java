@@ -458,6 +458,11 @@ public class TidyGameTests {
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (t % 10 != 0) return;
+            // [fix80] A fence always there for the torch's post: the street lights and a floor to make good drew on the same boards,
+            // and some runs had the last of them, the trunk's logs too, before the crew came to the torch.
+            if (stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.WOODEN_FENCES)) == 0) {
+                com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(Items.OAK_FENCE, 4));
+            }
             int woodWas = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.LOGS)), planksWas = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.PLANKS));
             Tidy.tickForTests(level, v);
             int woodIs = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.LOGS)), planksAre = stock.applyAsInt(it -> it.is(net.minecraft.tags.ItemTags.PLANKS));
