@@ -1037,6 +1037,28 @@ public final class Battles {
             for (ServerBossEvent b : bars) if (b != null) b.removeAllPlayers();
         }
 
+        /** [health380] Has a blow been struck: past the parley and the speeches? */
+        boolean joined() {
+            return phase.ordinal() > BattleModel.Phase.SPEECH.ordinal();
+        }
+
+        /** [health380] Joined, and its town yields the war: the field is the other side's, and the battle is over here and now. */
+        void concede(ServerLevel level, UUID town) {
+            if (over || !joined() || side[0] == null || side[1] == null) return;
+            if (outcome == null) {
+                int loser = side[0].town.equals(town) ? 0 : 1;
+                winner = 1 - loser;
+                outcome = BattleModel.Outcome.SURRENDER;
+                story.add(name(loser) + " " + outcome.words + "; " + name(winner) + " held the field.");
+                cheer(level, winner, true);
+                Raids.tellNear(level, centre, ANNOUNCE, Component.literal("[War] " + capital(c.name) + ": " + story.get(story.size() - 1)).withStyle(ChatFormatting.GOLD), false);
+            }
+            for (int i = 0; i < 2; i++) bannerHome(level, i);
+            gather();
+            close();
+            over = true;
+        }
+
         /** The battle given up (peace made in the middle of it): the bars down, the banners back. */
         void abandon(ServerLevel level) {
             for (int i = 0; i < 2; i++) if (side[i] != null) bannerHome(level, i);

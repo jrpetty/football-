@@ -15,6 +15,7 @@ import com.jrpetty.mcassistant.entity.Values;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.WarAndPeace;
+import com.jrpetty.mcassistant.entity.WarBar;
 import com.jrpetty.mcassistant.entity.Wars;
 import com.jrpetty.mcassistant.village.BattleModel;
 import com.jrpetty.mcassistant.village.Chronicle;
@@ -244,6 +245,9 @@ public class BattleGameTests {
     public static void bt02_in_full(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         start(level);
+        // Fought to its end on the field: since [warcommand] (27b903eb3) a side beaten down to a third of the other's strength
+        // yields the war in the middle of it, by the luck of the fight (that is wcm12b's and wcm13's to test).
+        WarBar.aiForTests(false);
         int x = 1822000;
         Villages.Village a = town(level, x, 9), b = town(level, x + APART, 9);
         helper.assertTrue(a != null && b != null && !a.id().equals(b.id()), "two towns");

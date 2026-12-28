@@ -23,6 +23,7 @@ import com.jrpetty.mcassistant.entity.WarOrders;
 import com.jrpetty.mcassistant.entity.WarSafety;
 import com.jrpetty.mcassistant.entity.Wars;
 import com.jrpetty.mcassistant.village.BattleModel;
+import com.jrpetty.mcassistant.village.Chronicle;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -760,6 +761,57 @@ public class WarCommandGameTests {
             helper.assertTrue(rep > 0 && a0 - a1 >= rep && b1 - b0 >= rep, "the reparations paid over: " + rep + " (" + (a0 - a1) + " / " + (b1 - b0) + ")");
             helper.assertTrue(Ledger.note(a.id(), "war.yielded") != null, "the loser marked as having yielded");
             helper.assertTrue(PastWars.countForTests(a.id()) >= 1 && PastWars.countForTests(b.id()) >= 1, "the war closed in both records");
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ wcm12b
+
+    /**
+     * [health380] The war given up with the lines still at each other: the battle ends there with the field the other side's,
+     * and it is in both towns' chronicles and records as lost and won, not dropped as if it had never been fought.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 4200, batch = "wcm12b_yielded_midfight")
+    public static void wcm12b_yielded_midfight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        WarBar.aiForTests(false);
+        Campaigns.watchForTests(true);
+        int x = 13776000;
+        Villages.Village a = town(level, x, 12), b = town(level, x + APART, 12);
+        Campaigns.Campaign[] camp = { null };
+        helper.runAtTickTime(20, () -> {
+            for (int dx = 48; dx <= APART - 48; dx += 48) { Kit.hold(level, x + dx, Z, 48); Kit.prepare(level, x + dx, Z, 48); }
+            guards(a.id(), 6, true);
+            guards(b.id(), 6, true);
+            treasury(a.id(), 800);
+            treasury(b.id(), 800);
+            Campaigns.Campaign c = mustered(level, a, b, false);
+            Campaigns.holdForTests(c, false);
+            for (int k = 0; k < 6 && c.battle() == null && c.stage() != Campaigns.Stage.AFTER; k++) {
+                if (c.stage() == Campaigns.Stage.MARCH) Campaigns.arriveForTests(c);
+                Campaigns.nextForTests(level, c);
+            }
+            helper.assertTrue(c.battle() != null && c.battle().detailed(), "the battle fought in full: " + c.stage());
+            camp[0] = c;
+        });
+        helper.onEachTick(() -> {
+            Campaigns.Campaign c = camp[0];
+            if (c == null) return;
+            helper.assertTrue(c.battle() != null && c.battle().outcome() == null, "the battle still undecided when the war is given up");
+            if (c.battle().phase() != BattleModel.Phase.CLASH) return;
+            camp[0] = null;
+            String said = WarBar.act(level, a.id(), "surrender_war", "", "the test");
+            CompoundTag war = PastWars.recordForTests(a.id(), 0);
+            Kit.log("wcm12b " + said + "; battle " + c.battle() + ", won " + c.won() + "; the record " + war);
+            helper.assertTrue(!Wars.atWar(a.id(), b.id()), "the war over");
+            helper.assertTrue(c.battle() == null && c.won() == 1, "the battle over, the field theirs: " + c.won());
+            for (UUID t : new UUID[]{ a.id(), b.id() }) {
+                String told = "";
+                for (Chronicle.Entry e : Chronicle.of(t)) if (e.text().contains("Battle of")) told = e.text();
+                helper.assertTrue(told.contains(t.equals(a.id()) ? "we laid down our arms" : "we held the field"), "the battle in " + Villages.name(t) + "'s chronicle: " + told);
+            }
+            helper.assertTrue(war != null && war.toString().contains("result:\"lost\""), "and in the war's own record, as lost: " + war);
             helper.succeed();
         });
     }
