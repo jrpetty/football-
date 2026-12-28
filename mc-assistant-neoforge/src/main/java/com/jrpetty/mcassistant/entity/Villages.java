@@ -2319,10 +2319,14 @@ public final class Villages {
      *
      * <p>[ahead80] And from the Iron Age on turn about whatever the beds: a home up, the next of the age's buildings goes ahead of
      * the one after it. A grown town that drew its folk as fast as it housed them, with one crew, had a house at the head of its
-     * list for good, and its lighthouse and chapel behind it. In the Wood and Stone Ages a town short of beds houses its folk first.
+     * list for good, and its lighthouse and chapel behind it. And with homes first the turn is a strict one: anything but a home
+     * up last, the house is next, though there is a bed (in a tent) for everybody. In the Wood and Stone Ages a town short of
+     * beds houses its folk first.
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
-        if (!ageBuildingsFirst(villageId) && !(grown(villageId) && isHome(lastBuilt(villageId)))) return out;
+        boolean homeLast = isHome(lastBuilt(villageId));
+        if (!ageBuildingsFirst(villageId) && !(grown(villageId) && homeLast)) return out;
+        if (grown(villageId) && !homeLast && homesFirst(villageId)) return out;             // [ahead80] the homes' turn
         // [homes79] But the first four houses before the wall, while more than half the town is in tents: the wall's stone (four
         // hundred blocks of it) was asked for with two houses up and twenty-two of thirty folk under canvas.
         if (age(villageId) != Age.WOOD && built(villageId, "house") < 4 && 2 * tented(villageId) > headcount(villageId)) return out;
