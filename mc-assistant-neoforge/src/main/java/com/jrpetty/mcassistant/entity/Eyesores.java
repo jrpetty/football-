@@ -283,7 +283,7 @@ public final class Eyesores {
     private static void column(ServerLevel level, Villages.Village v, Survey s, int dx, int dz, Walk w) {
         BlockPos c = v.centre();
         int x = c.getX() + dx, z = c.getZ() + dz;
-        if (!level.hasChunk(x >> 4, z >> 4)) return;
+        if (!Arrived.here(level, x >> 4, z >> 4)) return;       // [0.380.0] (asked for and not made yet: next time round)
         boolean kept = keptOff(s, dx, dz);
         int y = top(level, x, z);
         if (Math.abs(y - c.getY()) > 16) return;                  // up a mountain or down a ravine: not the town's ground
