@@ -8,6 +8,16 @@ import path from 'node:path'
 const here = path.dirname(fileURLToPath(import.meta.url))
 mkdirSync(path.join(here, 'public'), { recursive: true })
 execFileSync(process.execPath, [path.join(here, '..', 'build.mjs'), '--out', path.join(here, 'public', 'index.html')], { stdio: 'inherit' })
+// the weekly challenge's rules, so the server works scores out for itself
+await build({
+  entryPoints: [path.join(here, 'weekly.mjs')],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: path.join(here, 'dist', 'weekly.mjs'),
+  logLevel: 'warning',
+})
 await build({
   entryPoints: [path.join(here, 'camp.mjs')],
   bundle: true,
@@ -18,4 +28,4 @@ await build({
   alias: { peerjs: path.join(here, 'peer-stub.mjs') },
   logLevel: 'warning',
 })
-console.log('Built server/dist/camp.mjs')
+console.log('Built server/dist/camp.mjs and weekly.mjs')

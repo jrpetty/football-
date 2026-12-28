@@ -231,6 +231,17 @@ export class BaseScene {
   }
 
   // ---------------------------------------------------------------- placement
+  // Where the player points in camp, for friends to see: x, z, and what they
+  // are about to put down there. Null when the pointer is off the ground.
+  pointer() {
+    if (!this.active || this.game.scene !== this || this.game.fp?.active) return null
+    const P = this.placing
+    if (P?.type && P.tx != null) return [P.tx + STATIONS[P.type].size[P.rot & 1] / 2, P.tz + STATIONS[P.type].size[1 - (P.rot & 1)] / 2, P.type, P.rot]
+    const M = view.input.mouse
+    if (!M.inside) return null
+    const p = groundAt(M.x, M.y)
+    return p && Math.abs(p.x) < 400 && Math.abs(p.z) < 400 ? [Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10] : null
+  }
   makeCursor() {
     const g = new THREE.Group()
     const tiles = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#7cc36a', transparent: true, opacity: 0.28, depthWrite: false }))

@@ -15,6 +15,7 @@ import {
   outpostYield, abandonOutpost, addVehicle, outpostAt, ownerOf, removeItem, itemValue, ageGroup, AGE_EAT, siteFx, siteStation, siteForage,
 } from './state.js'
 import { deed, dailyDeeds } from './deeds.js'
+import { weeklyRaid, tickWeekly } from './weeklyrun.js'
 import { isLooted } from './state.js'
 import { bus, pick, rint, rand, chance, clamp, weighted } from '../core/util.js'
 import { armed, defenseValue, drainDefenses, tickMender } from './defense.js'
@@ -372,7 +373,8 @@ export function dailyNeeds() {
     food += (s.traits.includes('glutton') ? 3 : 2) * k
     water += 2.4 * (k < 1 ? 0.8 : 1)
   }
-  return { food: food * (1 - kitchenSaving()) * (hasFlag('rations') ? 0.85 : 1), water: water * season().water }
+  const eat = siteFx('eat')
+  return { food: food * eat * (1 - kitchenSaving()) * (hasFlag('rations') ? 0.85 : 1), water: water * eat * season().water }
 }
 
 // Winter heat: wood per survivor a day, or coal or fuel at a third of that.
@@ -767,6 +769,8 @@ export function econTick(dt, opts = {}) {
     }
     if (S.time >= R.at) bus.emit('raidStart', R)
   }
+
+  if (S.weekly) tickWeekly()
 
   // ---- the small hours: the infected sniff round the animals
   if (prevHour < 2 && hour() >= 2) penNight(pinfo)
@@ -1460,6 +1464,15 @@ bus.on('signalPhase', (p) => {
   }
 })
 export function scheduleRaid(first = false) {
+  // the weekly challenge sends everyone the same seven hordes
+  if (S.weekly) {
+    const { at, H, ...far } = weeklyRaid()
+    if (!H) return void (S.nextRaid = { at, ...far })
+    const count = Math.max(3, Math.round(H.count * siteFx('horde')))
+    const size = Math.max(0, HORDES.findLastIndex((x) => count >= x.min))
+    S.nextRaid = { at, size, count, warned: false, blood: H.blood, lvl: H.lvl }
+    return
+  }
   const T = threatLevel()
   if (S.finale && !S.won) {
     S.nextRaid = { at: Math.max(S.finale.at, S.time + 60), size: 3, count: 120 + Math.floor(T * 2), warned: false, blood: true, lvl: 5, finale: true }
@@ -1648,5 +1661,5 @@ export function initSchedules() {
   S.nextEvent = S.time + 14 * 60
   S.weather = { type: 'clear', until: S.time + 10 * 60 }
   restockMarket()
-  log('Day 1. The four of you made it to the old lumber yard. It will have to do.', 'story')
+  if (!S.weekly) log('Day 1. The four of you made it to the old lumber yard. It will have to do.', 'story')
 }

@@ -51,14 +51,13 @@ on a first visit the game picks Medium by itself when the browser reports
 built-in (integrated) graphics.
 Press `F1` in the game for the field manual.
 
-**Play together:** press **Multiplayer** on the title screen. A multiplayer
-camp is saved apart from your single-player camp. One player hosts; friends
-join with the five-letter code, or pick the camp from the list. Each of you
+**Play together:** press **Play with friends**, in the menu or on the title screen. Your
+solo camp opens to friends while you keep playing it, or you start a new one
+together. Send the invite link and they walk straight in. Each of you
 leads your own survivors, and you can head out on **supply runs together**:
 one street, everyone giving orders to their own people. On the Holdout
-website (the server in `server/`, ready for fly.io) you can also start an
-**always-on camp** that lives on the server, so nobody has to host and friends
-come and go as they like. Inside Claude, friends open the same artifact and
+website (the server in `server/`, ready for fly.io) shared camps **live on
+the server**, so nobody has to host and friends come and go as they like. Inside Claude, friends open the same artifact and
 pick your camp from the list (invite them from the share menu). With the
 standalone file, the browsers connect directly over WebRTC through the free
 PeerJS broker; most home connections work, a few strict office or mobile
@@ -490,8 +489,8 @@ loot table that fits it.
 
 ## The city
 
-- **Where you make camp**, chosen when a camp starts (and for a multiplayer or
-  always-on camp), with the land drawn round it:
+- **Where you make camp**, chosen when a camp starts (solo or
+  shared), with the land drawn round it:
   - **The Lumber Yard**: the woods at your back. Half as much foraged wood
     again, the Lumber Yard 15% faster, a middling drive to town.
   - **Hollis Farm**: a barn, a silo and fields past the city limits. Farms,
@@ -572,6 +571,31 @@ unless a teammate helps them up.
 - Notes turn up in desks, cabinets, lockers and shelves. Clues narrow a thread
   down to a handful of places; leads show violet on the city map.
 - People in camp ask you to find relatives. Those trails go cold in a week.
+
+## The weekly challenge
+
+One camp a week, the same for everybody, new each Monday at 00:00 UTC. The
+week's number decides all of it (`src/game/weekly.js`): the site, one
+hardship, one advantage, the goal that counts double, the city, the people you
+start with and seven hordes, one a night. A run is seven camp days, about 55
+minutes at normal speed, in a save of its own: your camp is not touched, and
+the clock stops while the game is closed. You can play as often as you like;
+the best run counts.
+
+Points come from days and hordes held, infected put down, people alive at the
+end, the worth of what your stations made and places searched, less a penalty
+for people lost. Bronze is 8,000, silver 12,000 and gold 17,000. A camp that
+falls still scores what it did.
+
+The leaderboard (`server/weekly.mjs`) is on the game server, one file a week
+under `DATA_DIR/weekly/`. Players are known by the hash of a random secret
+kept in their browser; the board shows a chosen name, score and days. The
+server works the points out itself from the run's counts, signs a ticket when
+a run begins, takes each ticket once, and turns away runs that finished faster
+than the clock can run. The game itself runs in the player's browser, so a
+determined cheat could still invent counts within those limits. Without the
+server (the single file, the artifact) your bests stay in the browser. The
+address ending `#weekly` opens the challenge.
 
 ## Survival
 
@@ -697,8 +721,15 @@ unless a teammate helps them up.
 
 ## Multiplayer
 
-- The **host** runs the camp: the simulation, the save (separate from their
-  single-player camp) and the final say on every change. **Guests** get the
+- **Any camp can be shared.** *Play with friends* in the menu opens the solo
+  camp you are in, on the spot: on the website the server takes over running
+  it (elsewhere your browser starts hosting it), the scene stays up, and you
+  get a link. The solo save stays behind as a copy.
+- **Invite links** (`/#joinCODE`) go straight into the camp; someone new is
+  asked for a name first. The title screen offers the last camp you shared.
+- The **host** runs the camp: the simulation, the save and the final say on
+  every change. On the website that is the server; inside Claude and in the
+  single file it is a player's browser. **Guests** get the
   whole camp when they join, then compact diffs a few times a second.
 - Whatever a guest does changes their screen at once. The difference goes to
   the host, which checks it (do they lead that survivor? is there enough in
@@ -729,7 +760,16 @@ unless a teammate helps them up.
   and nobody else can take or sell them. Give items to a friend, or offer a
   trade (Players panel, *Trade*): they accept or turn it down, and nothing
   moves until they accept. A forgotten player's locker goes back to camp.
-- Chat with `Enter`. Coloured rings show where each friend is looking; `Q` or
+- **Dropped lines** resume by themselves. The host keeps the player's place,
+  and a squad out on a run, for 45 seconds; what a guest does meanwhile is
+  numbered, sent again in order when the line is back, and counted once, also across a
+  server restart (the numbers are saved in the same write as the camp).
+- **Who is who:** each browser keeps a random secret and shows a camp a hash
+  of it made for that camp (`net/key.js`); the first one seen for a player is
+  theirs from then on. In a claude.ai room everyone in the room can see it.
+- Newcomers each bring a survivor of their own, up to four in one camp.
+- Chat with `Enter`. Coloured pointers show where each friend is pointing and
+  the outline of what they are about to build; `Q` or
   Alt+click pings a spot for everyone. Coming back after a while, you get a
   summary of what happened since you were last in camp.
 - **Connections:** inside Claude, the artifact's live room (friends open the
@@ -738,11 +778,12 @@ unless a teammate helps them up.
   PeerJS. `?net=tabs` connects tabs of one browser for testing, and
   `?as=Name` plays as someone else in the same browser.
 
-### Always-on camps
+### Camps on the server
 
-On the website, *Always-on camp* under Multiplayer makes a camp that lives on
-the server. The server runs the real game code for it in a worker thread, and
-whoever made it is its admin (hands out survivors, sets the pace, can kick).
+On the website shared camps live on the server. It runs the real game code for
+each in a worker thread, and whoever opened the camp is its admin (hands out
+survivors, sets the pace, can kick, renames it and may list it for everyone;
+camps are unlisted at first). While the admin is away anyone may set the pace.
 
 - It wakes when someone joins and goes back to disk two minutes after the last
   player leaves.
@@ -753,7 +794,7 @@ whoever made it is its admin (hands out survivors, sets the pace, can kick).
   admin first), whose game fights it live and streams it to everyone. If they
   drop out mid-fight, or nobody is in camp, the fight is worked out by the
   numbers.
-- **Rival camps.** Every other always-on camp on the server is a neighbour
+- **Rival camps.** Every other listed camp on the server is a neighbour
   (the Players panel, or `Ctrl+K` → Rival camps). Offer a trade (what you
   give is held back until they answer, and comes home if they say no), send a
   gift, propose or end an alliance, or send a raiding party of up to six. A
@@ -768,8 +809,8 @@ whoever made it is its admin (hands out survivors, sets the pace, can kick).
 ### The server and fly.io
 
 `server/server.mjs` is a small Node server: it serves the game page (gzip and
-brotli), relays hosted camps between browsers over WebSockets, runs always-on
-camps in worker threads and saves them to `DATA_DIR/camps/`.
+brotli), relays hosted camps between browsers over WebSockets, runs shared
+camps in worker threads and saves them, gzipped, to `DATA_DIR/camps/`.
 
 ```bash
 npm run server:build   # builds server/public/index.html and server/dist/camp.mjs
@@ -794,10 +835,11 @@ fly deploy --ha=false                              # one machine: the camps live
 ```
 
 The machine sleeps when nobody is connected and wakes on the next visit (camps
-are saved on shutdown and catch up when loaded). `MAX_CAMPS` (200),
-`MAX_LOADED` (12) and `UNLOAD_AFTER_MS` (120000) tune the limits; anyone may
-start up to six camps an hour. `GET /healthz` answers for fly's checks and
-`GET /api/camps` lists the public camps.
+are saved on shutdown and catch up when loaded). `MAX_CAMPS` (1000),
+`MAX_LOADED` (10; about 27 MB of memory each) and `UNLOAD_AFTER_MS` (120000) tune the limits; anyone may
+start up to twelve camps an hour. `GET /healthz` answers for fly's checks and
+`GET /api/camps` lists the public camps; `GET /api/camp?code=` says what an
+invite leads to.
 
 ## Development
 
@@ -893,7 +935,7 @@ src/
                      motor pool, lobby, Players panel and pings
 server/
   server.mjs         the website: page, WebSocket relay, camp list, limits
-  camp.mjs           one always-on camp in a worker thread
+  camp.mjs           one shared camp in a worker thread
   build.mjs          bundles the page and the camp worker
 Dockerfile, fly.toml the fly.io deployment
   core/              audio, the procedural soundtrack (music.js), A* grid,

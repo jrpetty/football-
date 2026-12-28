@@ -7,10 +7,10 @@ import { pregenerate } from './render/texgen.js'
 import { initAudio, sfx, setSound, setVolume } from './core/audio.js'
 import { initMusic, setMood, setMusicVolume } from './core/music.js'
 import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, costTo, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, MODES, killSurvivor, getS, setSite } from './game/state.js'
-import { Session, readIntent, writeIntent, me, initMp } from './net/mp.js'
+import { Session, readIntent, writeIntent, me, initMp, noteCamp, recentCamps } from './net/mp.js'
 import { Coop } from './net/coop.js'
-import { newCode } from './net/transport.js'
-import { lobbyCard, joinError } from './ui/lobby.js'
+import { newCode, carrierKind, serverCall } from './net/transport.js'
+import { lobbyCard, joinError, inviteCard } from './ui/lobby.js'
 import { Pings } from './ui/pings.js'
 import { toggleFullscreen } from './ui/fullscreen.js'
 import { warmUp, compileFor, preRender } from './render/warmup.js'
@@ -30,6 +30,10 @@ import * as reconMod from './game/recon.js'
 import { WEATHER as WX } from './render/materials.js'
 import { STATIONS, GAME_MIN_PER_SEC, SEC_PER_DAY, RES, DAY_MIN, SITES } from './game/data.js'
 import { icon } from './ui/icons.js'
+import { weeklyCard, weeklyEnd } from './ui/weekly.js'
+import { startWeekly, weeklyFell, weeklyBook, weeklySave, bookRun, weeklyScore } from './game/weeklyrun.js'
+import { weekly, weekNo } from './game/weekly.js'
+import { sendPending, ticketFor, handIn } from './net/board.js'
 
 const SKIP_SPEED = 12
 const UNDO_MS = 10000
@@ -93,10 +97,16 @@ class Game {
     fill.style.width = '80%'
     await new Promise((r) => setTimeout(r, 30))
     // multiplayer: the title screen asked to host or join (kept across reloads)
+    // an invite link goes straight in when we know what to call them
+    const link = this.linkCode()
+    if (link && me().name) {
+      writeIntent({ mode: 'join', code: link })
+      this.clearLink()
+    } else if (link) writeIntent(null)
     const intent = readIntent()
     let saved = null
     if (intent?.mode === 'join') {
-      note.textContent = `Joining camp ${intent.code}…`
+      note.textContent = `Joining ${recentCamps().find((c) => c.code === intent.code)?.name || `camp ${intent.code}`}…`
       try {
         const who = me()
         this.net = new Session(this, 'client', intent.code, who)
@@ -106,6 +116,7 @@ class Game {
         this.net = null
         NET.role = 'solo'
         writeIntent(null)
+        if (e.message === 'version' && this.freshPage(intent.code)) return
         this.joinFailed = joinError(e.message)
       }
     }
@@ -181,8 +192,18 @@ class Game {
     window.addEventListener('keydown', unlock)
     window.addEventListener('beforeunload', (e) => {
       if (this.running) save()
+      this.noteCamp()
       // Ctrl crouches in first person: a stray Ctrl+W asks before it closes
       if (this.fp?.active && this.fp.crouch) e.preventDefault()
+    })
+    // friends hear at once that this player has gone
+    window.addEventListener('pagehide', () => this.net?.leaving())
+    // an invite link opened in a tab that already has the game
+    window.addEventListener('hashchange', () => {
+      if (!this.linkCode()) return
+      if (this.running) save()
+      if (me().name || this.running) location.reload()
+      else this.showInvite(this.linkCode())
     })
     document.addEventListener('visibilitychange', () => document.hidden && this.running && save())
   }
@@ -258,9 +279,11 @@ class Game {
           'div.tbtns',
           // a first camp starts straight away (the lumber yard, places restock);
           // where to camp and what is left of the city are for those who ask
-          saved ? h('button.btn.go.big', { onclick: () => this.start(false) }, `Continue · Day ${day()}`) : h('button.btn.go.big', { onclick: () => ((S.mode = 'restock'), this.pickSite('lumber'), this.start(false)) }, 'Start'),
-          saved ? h('button.btn.big.ghost', { onclick: () => this.confirmNew() }, 'New camp') : h('button.btn.big.ghost', { onclick: () => this.chooseMode() }, 'Custom camp'),
-          h('button.btn.big.ghost', { onclick: () => this.showLobby() }, 'Multiplayer'),
+          this.rejoinButton(saved),
+          saved ? h('button.btn.big' + (this.lastShared(saved) ? '' : '.go'), { onclick: () => this.start(false) }, `${this.lastShared(saved) ? 'Solo camp' : 'Continue'} · Day ${day()}`) : h('button.btn.go.big', { onclick: () => ((S.mode = 'restock'), this.pickSite('lumber'), this.start(false)) }, 'Start'),
+          saved ? h('button.btn.big.ghost', { onclick: (e) => this.confirmNew(e.currentTarget) }, 'New camp') : h('button.btn.big.ghost', { onclick: () => this.chooseMode() }, 'Custom camp'),
+          this.weeklyButton(),
+          h('button.btn.big.ghost', { onclick: () => this.showLobby() }, 'Play with friends'),
           h('button.btn.big.ghost', { onclick: () => this.ui?.openSettings() ?? this.quickSettings() }, 'Settings'),
         ),
         h('p.fine', 'Best on a PC with a mouse. Progress saves in this browser.'),
@@ -271,8 +294,16 @@ class Game {
     // the camp behind the title is a backdrop: no name tags over it
     document.body.classList.add('at-title')
     view.rig.jump(56, 58, 54)
+    sendPending()
+    let again = null
+    try {
+      again = JSON.parse(sessionStorage.getItem('holdout.again') || 'null')
+      sessionStorage.removeItem('holdout.again')
+    } catch {}
+    if (again?.week === weekNo()) return void this.playWeekly(again)
+    if (location.hash === '#weekly') this.showWeekly()
     if (this.joinFailed) this.showLobby(this.joinFailed)
-    else if (/^#join[A-Za-z0-9]{5}$/.test(location.hash)) this.showLobby(null, location.hash.slice(5).toUpperCase())
+    else if (this.linkCode()) this.showInvite(this.linkCode())
   }
   // A new camp: which kind of city is it?
   chooseMode() {
@@ -337,22 +368,206 @@ class Game {
   showLobby(error = null, code = '') {
     const card = this.titleEl.querySelector('.tcard')
     card.hidden = true
-    const lob = lobbyCard(this, { error, code, back: () => (lob.remove(), (card.hidden = false)) })
+    const lob = lobbyCard(this, { error, code, saved: !!hasSave(), back: () => (lob.remove(), (card.hidden = false)) })
     this.titleEl.append(lob)
   }
+  // Opened from an invite link by someone new: a name, and in they go.
+  async showInvite(code) {
+    this.clearLink()
+    if ((await carrierKind()) !== 'ws') return this.showLobby(null, code)
+    const card = this.titleEl.querySelector('.tcard')
+    card.hidden = true
+    const inv = inviteCard(this, code, () => (inv.remove(), (card.hidden = false)))
+    this.titleEl.append(inv)
+  }
+  linkCode() {
+    return /^#join([A-Za-z0-9]{5})$/.exec(location.hash)?.[1].toUpperCase() || null
+  }
+  clearLink() {
+    try {
+      history.replaceState(null, '', location.pathname + location.search)
+    } catch {
+      location.hash = ''
+    }
+  }
+  // Was the camp with friends the last thing played here?
+  lastShared(saved) {
+    const c = recentCamps()[0]
+    return c && c.at > (saved?.saved || 0) ? c : null
+  }
+  rejoinButton(saved) {
+    const c = this.lastShared(saved)
+    if (!c) return null
+    return h('button.btn.go.big', {
+      onclick: async (e) => {
+        const b = e.currentTarget
+        b.disabled = true
+        const why = await this.joinCamp(c.code)
+        b.disabled = false
+        if (why) this.showLobby(joinError(why), c.code)
+      },
+    }, `Rejoin ${c.name || c.code}`)
+  }
+  // The camp runs a newer build than this page: fetch it, once.
+  freshPage(code) {
+    try {
+      if (+sessionStorage.getItem('holdout.fresh') > Date.now() - 60e3) return false
+      sessionStorage.setItem('holdout.fresh', Date.now())
+    } catch {
+      return false
+    }
+    writeIntent({ mode: 'join', code })
+    location.reload()
+    return true
+  }
+  // ---------------------------------------------------------------- with friends
+  // Each of these resolves with nothing when it worked, or with the reason.
+  // Into a friend's camp from the title screen, without a reload.
+  async joinCamp(code) {
+    const known = recentCamps().find((c) => c.code === code)?.name
+    const card = this.cover(`Joining ${known || `camp ${code}`}…`)
+    const was = this.scene
+    this.scene = null
+    const net = new Session(this, 'client', code, me())
+    try {
+      await net.join()
+    } catch (e) {
+      net.close()
+      NET.role = 'solo'
+      NET.pid = null
+      this.scene = was
+      card.remove()
+      if (e.message === 'version' && this.freshPage(code)) return null
+      return e.message || 'offline'
+    }
+    this.net = net
+    // that was about the solo camp
+    this.awayReport = null
+    try {
+      this.rebuild()
+      this.startNet({ mode: 'join' })
+    } finally {
+      card.remove()
+    }
+    return null
+  }
+  // A camp on the server: a new one, or `state`, one that lived elsewhere.
+  async openShared({ state = null, code, name, mode, site }) {
+    const r = await this.sendCamp({ state: state && JSON.stringify(state), code, name, mode, site })
+    if (r.why) return r.why
+    const why = await this.joinCamp(r.code)
+    if (!why) setTimeout(() => this.ui.openInvite(), 900)
+    return why
+  }
+  async sendCamp(o) {
+    const p = me()
+    try {
+      const r = await serverCall({ op: 'create', pid: p.pid, pname: p.name, public: false, ...o })
+      return r.op === 'created' ? { code: r.code } : { why: r.why || 'busy' }
+    } catch {
+      return { why: 'offline' }
+    }
+  }
+  // Host in this browser (inside Claude, the single file, or by choice).
+  async hostCamp({ fresh, mode, site, name }) {
+    const old = fresh ? null : hasSave(MP_SAVE_KEY)
+    await this.enterCamp(
+      () => {
+        NET.role = 'host'
+        NET.pid = me().pid
+        if (old) {
+          load(old)
+          this.catchUp()
+        } else {
+          newGame()
+          initSchedules()
+          S.mode = mode === 'once' ? 'once' : 'restock'
+          setSite(site || 'lumber')
+        }
+        if (!S.mp) initMp(newCode(), me())
+        if (name) S.mp.name = name
+      },
+      old ? 'Opening your camp…' : undefined,
+      () => this.startNet({ mode: 'host' }),
+    )
+    return null
+  }
+  // Why this camp can't be opened to friends this minute, if it can't.
+  shareWhyNot() {
+    if (S.weekly) return 'The weekly challenge is played alone.'
+    if (S.over) return 'This camp has fallen.'
+    if (S.raid) return 'Not while the camp is under attack.'
+    if (!this.titleEl && (this.scene !== this.base || this.mission || this.starting)) return 'Come back to camp first.'
+    return null
+  }
+  // The camp being played right now opens its gates. It moves to the server
+  // (or this browser starts hosting it) while it stays on screen: nothing
+  // reloads, nothing is rebuilt. The solo save stays behind as a copy.
+  async shareCamp({ name } = {}) {
+    const no = this.shareWhyNot()
+    if (no) return no
+    const p = me()
+    save()
+    if ((await carrierKind()) !== 'ws') {
+      if (this.titleEl) this.start()
+      NET.role = 'host'
+      NET.pid = p.pid
+      initMp(newCode(), p)
+      if (name) S.mp.name = name
+      this.startNet({ mode: 'host' }, true)
+      save()
+      setTimeout(() => this.ui.openInvite(), 600)
+      return null
+    }
+    const wasRunning = this.running
+    this.running = false
+    const back = (why) => {
+      this.net?.close()
+      this.net = null
+      NET.role = 'solo'
+      NET.pid = null
+      this.running = wasRunning
+      return why
+    }
+    const r = await this.sendCamp({ state: JSON.stringify(S), name: name || `${p.name}'s camp` })
+    if (r.why) return back(r.why)
+    if (this.titleEl) {
+      this.start()
+      this.running = false
+    }
+    this.net = new Session(this, 'client', r.code, p)
+    this.net.adopt = true
+    try {
+      await this.net.join()
+    } catch (e) {
+      back(e.message)
+      this.running = true
+      return e.message
+    }
+    this.running = true
+    this.startNet({ mode: 'join' }, true)
+    setTimeout(() => this.ui.openInvite(), 500)
+    return null
+  }
+  noteCamp() {
+    if (NET.role === 'client' && this.net?.H && S?.mp) noteCamp({ code: this.net.code, name: S.mp.name || `${S.mp.players[S.mp.host]?.name || 'A friend'}'s camp`, day: day(), kind: S.mp.server ? 'server' : 'hosted' })
+  }
   // Hosting or joining: straight into the camp, then open the connection.
-  startNet(intent) {
-    this.start()
+  startNet(intent, playing = false) {
+    if (!playing) this.start()
     this.coop = new Coop(this)
+    // a reload of this tab comes straight back
+    writeIntent(NET.role === 'host' ? { mode: 'host' } : { mode: 'join', code: this.net.code })
     if (NET.role === 'host') {
       this.net = new Session(this, 'host', S.mp.code, { ...me(), name: S.mp.players[me().pid]?.name || intent.name || me().name })
       if (!S.mp.players[NET.pid]) initMp(S.mp.code, me())
       this.net.host().then(
-        () => this.ui.toast(`Hosting camp ${S.mp.code}. Friends join with this code.`, 'good'),
+        () => !playing && this.ui.toast(`Hosting camp ${S.mp.code}. Friends join with this code.`, 'good'),
         (e) => this.ui.netProblem(e.message),
       )
     } else {
-      this.ui.toast(S.mp.server ? `Welcome to ${S.mp.name || 'the camp'}` : `Joined ${S.mp.players[S.mp.host]?.name || 'the host'}'s camp`, 'good')
+      this.noteCamp()
+      if (!playing) this.ui.toast(S.mp.server ? `Welcome to ${S.mp.name || 'the camp'}` : `Joined ${S.mp.players[S.mp.host]?.name || 'the host'}'s camp`, 'good')
       // back after a while: what happened since
       const left = S.mp.players[NET.pid]?.left
       if (left != null && S.time - left >= 6 * 60) setTimeout(() => this.ui.sinceModal(left), 900)
@@ -362,6 +577,7 @@ class Game {
   // Leave a multiplayer camp for the title screen (the host saves first).
   leaveNet() {
     if (NET.role === 'host') save()
+    this.noteCamp()
     this.net?.close()
     writeIntent(null)
     setTimeout(() => location.reload(), 250)
@@ -458,6 +674,7 @@ class Game {
   }
   netGone(why) {
     if (this.goneShown) return
+    if (why === 'version' && this.freshPage(this.net.code)) return
     this.goneShown = true
     this.running = false
     this.ui?.netGone(why)
@@ -467,8 +684,98 @@ class Game {
     this.ui.showCamp(false)
     this.ui.openSettings()
   }
-  confirmNew() {
-    if (confirm('Start a new camp? Your current camp will be lost.')) this.newGame()
+  // Asked in the page: some hosts never show the browser's own dialogs.
+  confirmNew(btn) {
+    if (!btn) return this.ui?.confirm('Start a new camp?', 'Your current camp will be lost.', 'Start over', () => this.newGame(), { danger: true })
+    if (btn.dataset.sure) return this.newGame()
+    btn.dataset.sure = '1'
+    btn.classList.add('danger')
+    btn.textContent = `Lose this camp (day ${day()})?`
+    sfx('select')
+    setTimeout(() => {
+      delete btn.dataset.sure
+      btn.classList.remove('danger')
+      btn.textContent = 'New camp'
+    }, 5000)
+  }
+  // ---------------------------------------------------------------- the weekly challenge
+  weeklyButton() {
+    const n = weekNo()
+    const b = weeklyBook()[n]
+    const run = weeklySave()
+    const sub = run ? 'Run in progress' : b?.rank ? `Place ${b.rank} of ${b.of}` : b?.best ? `Best ${b.best.toLocaleString('en')}` : weekly(n).name
+    return h('button.btn.big.ghost.weekbtn', { onclick: () => this.showWeekly() }, h('i', { html: icon('star') }), h('span', 'Weekly challenge', h('small', sub)))
+  }
+  showWeekly() {
+    sfx('click')
+    const card = this.titleEl.querySelector('.tcard')
+    card.hidden = true
+    const w = weeklyCard(this, { back: () => (w.remove(), (card.hidden = false)) })
+    this.titleEl.append(w)
+  }
+  playWeekly({ week, ticket, resume }) {
+    return this.enterCamp(() => (resume ? load(resume) : startWeekly(week, ticket)), resume ? 'Back to the challenge…' : 'Setting up the week…').then(() => {
+      if (!resume) this.ui.toast(`${weekly(week).name}: seven days. Your score is in the top bar.`, 'good')
+    })
+  }
+  // The week is up, or the camp fell: the score is booked and handed in at
+  // once, whatever is still going on, and the save is done with.
+  weeklyCounted() {
+    if (this.weekDone) return
+    this.stopSkip('')
+    this.weekDone = { got: bookRun(), sent: handIn({ ticket: S.weekly.ticket, n: weeklyScore().n }) }
+    wipeSave()
+    if (this.scene !== this.base) (this.mission?.toast || this.ui.toast).call(this.mission?.toast ? this.mission : this.ui, 'The week is up: your score is in. Come home to see it.', 'good')
+  }
+  // Back in camp with nothing going on: the results.
+  weeklyOver() {
+    this.weekShown = true
+    this.running = false
+    this.base.cancelPlacing?.()
+    this.ui.toggleBuild(false)
+    weeklyEnd(this.ui, this.weekDone.got, this.weekDone.sent)
+  }
+  // Back to the title screen, or straight into another go.
+  async leaveWeekly(again = false) {
+    if (again) {
+      const n = weekNo()
+      try {
+        sessionStorage.setItem('holdout.again', JSON.stringify({ week: n, ticket: await ticketFor(n) }))
+      } catch {}
+    } else if (this.running) save()
+    this.running = false
+    location.reload()
+  }
+  // From the title screen into another camp, without loading the page again:
+  // `setup` puts the camp in place, the scene is rebuilt round it.
+  async enterCamp(setup, text = 'Building the camp…', go = () => this.start()) {
+    const card = this.cover(text)
+    await new Promise((r) => setTimeout(r, 60))
+    const mine = S.settings
+    this.awayReport = null
+    try {
+      setup()
+      S.settings = { ...S.settings, ...mine }
+      this.rebuild()
+      go()
+    } finally {
+      card.remove()
+    }
+  }
+  cover(text) {
+    const card = h('div.loading', h('div.ld-card', h('div.logo.big', 'HOLDOUT'), h('span', text)))
+    document.getElementById('hud').append(card)
+    return card
+  }
+  // The scene for the camp now in S, in place of the one before.
+  rebuild() {
+    this.makeCity()
+    this.map = null
+    this.base.dispose()
+    this.base = new BaseScene(this)
+    this.scene = this.base
+    this.applySettings(true)
+    this.base.enter()
   }
   // A new camp's site: its stores, and the land drawn round it.
   pickSite(id) {
@@ -492,7 +799,7 @@ class Game {
     this.running = true
     this.bindEvents()
     save()
-    if (S.time < 9 * 60 && day() === 1) setTimeout(() => this.ui.toast('Click a station to see its workers, or press B to build.'), 1200)
+    if (S.time < 9 * 60 && day() === 1 && !S.weekly) setTimeout(() => this.ui.toast('Click a station to see its workers, or press B to build.'), 1200)
     if (this.awayReport) {
       const r = this.awayReport
       this.awayReport = null
@@ -574,9 +881,14 @@ class Game {
       else this.ui.toast(`The Signal: phase ${p} complete`, 'good')
     })
     bus.on('gameover', () => {
+      if (S.weekly) {
+        weeklyFell()
+        return this.weeklyCounted()
+      }
       this.running = false
       this.ui.gameOver()
     })
+    bus.on('weeklyDone', () => this.weeklyCounted())
     bus.on('death', (s) => this.ui.toast(`${s.first} is dead.`, 'bad'))
     bus.on('achievement', (a) => {
       sfx('levelup')
@@ -648,7 +960,7 @@ class Game {
   setSpeed(v) {
     this.skip = null
     if (NET.role === 'client') {
-      if (!this.net?.isAdmin()) return this.ui?.toast('The camp’s admin sets the pace.', '')
+      if (!this.net?.canPace()) return this.ui?.toast('The camp’s admin sets the pace while they are here.', '')
       this.net.setSpeed(v)
       sfx('click')
       return
@@ -966,7 +1278,12 @@ class Game {
       }
     }
     this.net?.update(dt)
+    if (NET.role === 'client' && (this.noteT = (this.noteT ?? 60) - dt) <= 0) {
+      this.noteT = 60
+      this.noteCamp()
+    }
     if (this.skip) this.checkSkip(dt)
+    if (this.weekDone && !this.weekShown && inBase && !S.raid && !this.starting) this.weeklyOver()
     if (hidden) {
       // a horde fight still plays out (and streams to friends) unseen, and
       // so does a run this player leads for friends

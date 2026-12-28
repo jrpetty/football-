@@ -33,12 +33,14 @@ export function clone(v) {
 const kind = (v) => (v === null || v === undefined ? 'u' : Array.isArray(v) ? 'a' : typeof v === 'object' ? 'o' : typeof v)
 
 // Numbers that drift every tick are only worth sending once they have moved.
-function numEq(a, b, k, exact) {
+// Something bought or paid is never drift: an additive number always goes.
+function numEq(a, b, k, exact, pol) {
   if (a === b) return true
   if (exact) return false
+  if (pol?.add) return Math.abs(a - b) < 0.002
   if (k === 'time') return Math.abs(a - b) < 1.5
   if (Number.isInteger(a) && Number.isInteger(b)) return false
-  return Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.002)
+  return Math.abs(a - b) <= Math.min(pol?.within ?? Infinity, Math.max(0.01, Math.abs(b) * 0.002))
 }
 
 // The key records in an array are known by, or null for a plain array.
@@ -64,7 +66,7 @@ export function diff(a, b, pol = null, k = '', exact = false) {
   if (tb === 'u') return ta === 'u' ? undefined : [1]
   if (ta !== tb) return [0, clone(b)]
   if (tb === 'number') {
-    if (numEq(a, b, k, exact)) return undefined
+    if (numEq(a, b, k, exact, pol)) return undefined
     return pol?.add ? [4, r3(b - a)] : [0, r3(b)]
   }
   if (tb !== 'o' && tb !== 'a') return a === b ? undefined : [0, b]

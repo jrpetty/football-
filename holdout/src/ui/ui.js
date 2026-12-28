@@ -28,7 +28,7 @@ import { motorPool } from './motorpool.js'
 import { renderJournal, setJournalTab, journalTab } from './journal.js'
 import { storyBadge } from '../game/story.js'
 import { renderBrief } from './brief.js'
-import { renderPlayers, feedChat, netChip, updateNetChip } from './netui.js'
+import { renderPlayers, feedChat, netChip, updateNetChip, inviteModal, shareModal, netBanner } from './netui.js'
 import { volumeControl } from './volume.js'
 import { callName, fullName } from '../game/deeds.js'
 import { fullscreenButton } from './fullscreen.js'
@@ -38,6 +38,7 @@ import { medalBanner, tierBanner, hordeBanner } from './medal.js'
 import { renderRivals } from './rivalpanel.js'
 import { cityVictoryModal, victoryModal, renderMarket, renderFence, renderExpansion, renderProduction, renderPower, renderMorale, renderSettings, recruitModal, happeningModal, raidReportModal, missionReportModal, gameOverModal, menuModal, hordeInfo } from './camppanels.js'
 import { watchTrades } from './lockerui.js'
+import { weekChip, updateWeekChip, renderWeekly } from './weekly.js'
 
 const NAV = [
   { id: 'build', label: 'Build', key: 'B', icon: 'build', primary: true },
@@ -308,7 +309,7 @@ export class UI {
       [4, '4×', 'Fastest <kbd>3</kbd>'],
     ]
     this.speedEl = h(
-      'div.speed' + (NET.role === 'client' && !this.game.net?.isAdmin() ? '.locked' : ''),
+      'div.speed' + (NET.role === 'client' && !this.game.net?.canPace() ? '.locked' : ''),
       speeds.map(([v, label, tip]) => h('button', { 'data-v': v, 'data-tip': tip, html: label, onclick: () => this.game.setSpeed(v) })),
       NET.role !== 'client' ? h('button.skip', { 'data-v': 'skip', 'data-tip': '<b>Skip ahead</b> <kbd>4</kbd>Runs the camp fast until the build is done, or to dawn (or dusk). Stops early for anything that needs you.', html: icon('speed') + icon('speed'), onclick: () => this.game.skipAhead() }) : null,
     )
@@ -316,7 +317,7 @@ export class UI {
       h('div.brand', h('div.logo', 'HOLDOUT'), h('div.clock', h('i.ic', { html: icon(wIcon), 'data-tip': WEATHER[w]?.name || w }), this.dayEl, this.seasonEl, this.clockEl)),
       this.hordeBtn,
       chips,
-      h('div.meters', this.pwEl, this.morEl, this.popEl, NET.role !== 'solo' ? (this.netEl ??= netChip(this)) : null),
+      h('div.meters', this.pwEl, this.morEl, this.popEl, NET.role !== 'solo' ? (this.netEl ??= netChip(this)) : null, S.weekly ? (this.weekEl ??= weekChip(this)) : null),
       volumeControl(this.game),
       this.speedEl,
     )
@@ -327,6 +328,7 @@ export class UI {
     if (!S) return
     if ((S.weather?.type || 'clear') !== this.weatherShown) return this.renderTop()
     this.dayEl.textContent = `Day ${day()}`
+    if (S.weekly) updateWeekChip(this.weekEl)
     const Z = season()
     if (this.seasonEl.textContent !== Z.name) {
       this.seasonEl.textContent = Z.name
@@ -573,11 +575,23 @@ export class UI {
   openRecords() {
     this.openPanel('records', () => renderRecords(this), { live: true })
   }
+  openWeekly() {
+    this.openPanel('weekly', () => renderWeekly(this), { live: true })
+  }
   openSettings() {
     this.modal(renderSettings(this), { small: true })
   }
   // ---------------------------------------------------------------- multiplayer
+  // solo: open the gates; with friends: the link to send
+  openInvite() {
+    this.closeModal()
+    if (NET.role !== 'solo') return this.modal(inviteModal(this), { small: true })
+    const no = this.game.shareWhyNot()
+    if (no) return this.toast(no, 'bad')
+    this.modal(shareModal(this), { small: true })
+  }
   netReady() {
+    this.renderTop()
     if (this.nav.querySelector('[data-nav=players]')) return
     const b = h('button.navbtn', { 'data-nav': 'players', 'data-tip': 'Players <kbd>O</kbd>', onclick: () => this.navClick('players') }, h('i', { html: icon('people') }), h('span', 'Players'))
     this.nav.querySelector('.navsep').before(b)
@@ -680,7 +694,7 @@ export class UI {
   openPlayers() {
     this.openPanel('players', () => renderPlayers(this), { live: true, wide: true })
   }
-  // the other always-on camps on the server (ui/rivalpanel.js)
+  // the other listed camps on the server (ui/rivalpanel.js)
   openRivals() {
     this.openPanel('rivals', () => renderRivals(this), { live: true, wide: true })
   }
@@ -694,10 +708,15 @@ export class UI {
   }
   netGone(why) {
     this.closePanel()
-    this.modal(h('div', h('h2', 'Disconnected'), h('p', why), h('p.note', 'Nothing is lost: the host keeps the camp. Join again when they are back.')), {
+    this.closeModal()
+    this.netBan?.remove()
+    this.netBan = null
+    const moved = why === 'moved'
+    if (why === 'version') why = 'The camp runs a newer version of Holdout than this page.'
+    this.modal(h('div', h('h2', moved ? 'Playing in another tab' : 'Disconnected'), h('p', moved ? 'You opened this camp somewhere else, and it carries on there.' : why), moved ? null : h('p.note', S.mp?.server ? 'Nothing is lost: the camp is safe on the server.' : 'Nothing is lost: the host keeps the camp. Join again when they are back.')), {
       small: true,
       locked: true,
-      actions: [h('button.btn.ghost', { onclick: () => this.game.leaveNet() }, 'Title screen'), h('button.btn.go', { onclick: () => location.reload() }, 'Rejoin')],
+      actions: [h('button.btn.ghost', { onclick: () => this.game.leaveNet() }, 'Title screen'), h('button.btn.go', { onclick: () => location.reload() }, moved ? 'Play here instead' : 'Rejoin')],
     })
   }
   openJournal() {
@@ -1163,6 +1182,7 @@ export class UI {
       }
       this.briefEl.classList.toggle('off', !!S.raid)
       if (this.netEl) updateNetChip(this.netEl, this.game.net)
+      netBanner(this)
       watchTrades(this)
     }
     if (this.panelLive && this.panelFn) {

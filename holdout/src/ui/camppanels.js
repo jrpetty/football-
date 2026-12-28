@@ -394,7 +394,7 @@ export function renderSettings(ui) {
     S && ui.game.running && !S.mp ? row(h('span', { 'data-tip': 'The four-step first day in the camp brief, top right.' }, 'First-day guide'), seg([[true, 'On'], [false, 'Off']], !S.guideOff, (v) => ((S.guideOff = !v), (ui.briefSig = null), ui.closeModal(), ui.openSettings()))) : null,
     h('p.note', 'Controls: drag or WASD to move, scroll to zoom, right-drag or Q/E to rotate. Space pauses, 1–3 set the speed, 4 skips ahead.'),
     S && ui.game.running ? row(h('span', { 'data-tip': MODES[modeOf()].desc }, 'Game mode'), h('b', `${MODES[modeOf()].name} · ${MODES[modeOf()].short.toLowerCase()}`)) : null,
-    S && !S.over && ui.game.running ? saveSection(ui) : null,
+    S && !S.over && !S.weekly && ui.game.running ? saveSection(ui) : null,
   )
 }
 // The viewer's download service when the game runs as a claude.ai artifact,
@@ -459,10 +459,14 @@ export function menuModal(ui) {
     h('p.note', `Day ${day()} · ${plural(S.survivors.length, 'survivor')}`),
     h('button.btn.big', { onclick: () => ui.closeModal() }, 'Resume'),
     NET.role === 'client' ? null : h('button.btn', { onclick: () => (save(), ui.toast('Saved', 'good'), ui.closeModal()) }, 'Save now'),
+    S.weekly ? null : h('button.btn', { onclick: () => ui.openInvite() }, NET.role === 'solo' ? 'Play with friends' : 'Invite friends'),
     NET.role === 'solo' ? null : h('button.btn', { onclick: () => (ui.closeModal(), ui.openPlayers()) }, 'Players and chat'),
     h('button.btn', { onclick: () => (ui.closeModal(), ui.openManual()) }, 'Field manual'),
     h('button.btn', { onclick: () => (ui.closeModal(), ui.openSettings()) }, 'Settings'),
-    NET.role === 'solo'
+    S.weekly ? h('button.btn', { onclick: () => (ui.closeModal(), ui.openWeekly()) }, 'Challenge and leaderboard') : null,
+    S.weekly
+      ? h('button.btn.ghost', { onclick: () => g.leaveWeekly() }, 'Save and go to the title screen')
+      : NET.role === 'solo'
       ? h('button.btn.ghost.danger', { onclick: () => ui.confirm('Start over?', 'This camp will be lost for good.', 'Start over', () => g.newGame(), { danger: true }) }, 'New camp')
       : h('button.btn.ghost.danger', { onclick: () => ui.confirm(NET.role === 'host' ? 'Close the camp?' : 'Leave the camp?', NET.role === 'host' ? 'Everyone is disconnected. The camp is saved; host it again from the title screen.' : 'Back to the title screen. Join again any time with the code.', NET.role === 'host' ? 'Close camp' : 'Leave', () => g.leaveNet(), { danger: true }) }, NET.role === 'host' ? 'Close the camp' : 'Leave the camp'),
   )

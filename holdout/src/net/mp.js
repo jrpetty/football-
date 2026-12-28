@@ -7,40 +7,47 @@
 // says so in its next diff. A guest's own runs play out on their machine and
 // what they bring home arrives the same way.
 import { rivalSend } from '../game/rivals.js'
-import { S, setState, NET, getS, day } from '../game/state.js'
-import { RES, GAME_MIN_PER_SEC, BELTS } from '../game/data.js'
+import { S, setState, NET, getS, day, makeSurvivor } from '../game/state.js'
+import { RES, GAME_MIN_PER_SEC, BELTS, STATIONS, OCCUPATIONS } from '../game/data.js'
 import { beltSpeed, stackOf } from '../game/belts.js'
 import { bus, uid } from '../core/util.js'
 import { diff, applyFields, clone } from './delta.js'
 import { openCarrier, newId } from './transport.js'
+import { campKey } from './key.js'
 import { view } from '../render/view.js'
 import { applyLockerOp, tidyLockers } from './lockers.js'
 
 // bumped whenever two builds could misread each other's diffs
-export const PROTO = 3
+export const PROTO = 4
 export const COLORS = ['#e8b54a', '#5fb2ea', '#e3685b', '#7bc66a', '#c58be6', '#ec9347', '#4fd3c1', '#ea70aa']
 
 const ADD = { add: true }
 const set = (...k) => new Set(k)
 // What the host shares. Belt items and history travel on their own.
-const HOST_POL = { skip: set('settings', 'saved', 'hist'), kids: { links: { each: { skip: set('items', 'moved') } } } }
+// `netHost` is the host's own notes on who is who (keys, what it has
+// confirmed): saved with the camp, never sent to anyone.
+const HOST_POL = { skip: set('settings', 'saved', 'hist', 'netHost'), kids: { res: { all: { within: 0.4 } }, links: { each: { skip: set('items', 'moved') } } } }
 // Keys only the host's simulation changes.
-const HOST_ONLY = set('settings', 'saved', 'hist', 'time', 'weather', 'raid', 'nextRaid', 'speed', 'mp', 'over', 'seed', 'version', 'created', 'cityLocs', 'mode', 'site', 'rivals')
+const HOST_ONLY = set('settings', 'saved', 'hist', 'netHost', 'time', 'weather', 'raid', 'nextRaid', 'speed', 'mp', 'over', 'seed', 'version', 'created', 'cityLocs', 'mode', 'site', 'rivals')
 const GUEST_POL = { skip: HOST_ONLY, kids: { res: { all: ADD }, stats: { all: ADD }, signal: { kids: { paid: { all: ADD } } }, links: { each: { skip: set('items', 'moved', 'flow', 'jam') } } } }
 // Bringing a guest's copy in line with the host's (exact, no sums).
-const FIX_POL = { skip: set('settings', 'saved', 'hist', 'time'), kids: { links: { each: { skip: set('items') } } } }
+const FIX_POL = { skip: set('settings', 'saved', 'hist', 'netHost', 'time'), kids: { links: { each: { skip: set('items') } } } }
 const LOCAL = set('settings', 'time')
 // A guest fighting a horde for the camp (the raid captain) owns the raid.
 const CAPT_SKIP = new Set([...HOST_ONLY].filter((k) => k !== 'raid'))
 const GUEST_POL_CAPT = { ...GUEST_POL, skip: CAPT_SKIP }
-const FIX_POL_CAPT = { ...FIX_POL, skip: set('settings', 'saved', 'hist', 'time', 'raid') }
+const FIX_POL_CAPT = { ...FIX_POL, skip: set('settings', 'saved', 'hist', 'netHost', 'time', 'raid') }
 const LOCAL_CAPT = set('settings', 'time', 'raid')
 
 // Host events that guests hear too (their listeners only draw and toast).
 const FORWARD = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'raidResolved', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'signalPhase', 'raidStart', 'medal', 'stride', 'dayMade', 'mended', 'lineDone')
 const GUEST_EV = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'medal', 'stride', 'dayMade', 'mended', 'lineDone')
 
-const DELTA_EVERY = 0.35
+const DELTA_EVERY = 0.25
+// A line that drops is given this long to come back before anyone notices.
+export const GRACE = 45
+// How many people newcomers may bring along to one camp, all told.
+const BRING_MAX = 4
 const now = () => performance.now() / 1000
 
 // ---------------------------------------------------------------- identity
@@ -55,6 +62,20 @@ export function me() {
   const as = new URLSearchParams(location.search).get('as')
   if (as) p = { pid: 'p-' + as.toLowerCase().replace(/[^a-z0-9]/g, ''), name: as }
   return p
+}
+// The secret half of who you are: it never leaves for other players. The
+// server and a camp's host use it to know you from someone who only read
+// your player id off the list.
+const KEY_KEY = 'holdout.key'
+let keyNow = null
+export function myKey() {
+  const as = new URLSearchParams(location.search).get('as')
+  if (as) return 'as-player-' + as.toLowerCase().padEnd(12, '-')
+  try {
+    keyNow ??= localStorage.getItem(KEY_KEY)
+    if (!keyNow) localStorage.setItem(KEY_KEY, (keyNow = newId(32)))
+  } catch {}
+  return (keyNow ??= newId(32))
 }
 export function saveMe(p) {
   try {
@@ -74,6 +95,26 @@ export function writeIntent(i) {
   try {
     if (i) sessionStorage.setItem(INTENT_KEY, JSON.stringify(i))
     else sessionStorage.removeItem(INTENT_KEY)
+  } catch {}
+}
+
+// Camps this browser played in lately, newest first (the title screen).
+const RECENT = 'holdout.camps'
+export function recentCamps() {
+  try {
+    return (JSON.parse(localStorage.getItem(RECENT) || '[]') || []).filter((c) => /^[A-Z0-9]{5}$/.test(c?.code))
+  } catch {
+    return []
+  }
+}
+export function noteCamp(c) {
+  try {
+    localStorage.setItem(RECENT, JSON.stringify([{ ...c, at: Date.now() }, ...recentCamps().filter((x) => x.code !== c.code)].slice(0, 6)))
+  } catch {}
+}
+export function forgetCamp(code) {
+  try {
+    localStorage.setItem(RECENT, JSON.stringify(recentCamps().filter((x) => x.code !== code)))
   } catch {}
 }
 
@@ -143,14 +184,19 @@ export class Session {
     this.server = !!who.server
     this.online = new Set(this.server ? [] : [who.pid])
     this.status = 'connecting'
-    this.t = { delta: 0, belts: 0, hist: 0, cam: 0, flush: 0, beat: 0, owners: 0 }
+    this.t = { delta: 0, belts: 0, hist: 0, cam: 0, flush: 0, beat: 0, owners: 0, cur: 0 }
     this.lastHist = ''
     NET.role = role
     NET.pid = who.pid
     // host
     this.peers = new Map() // peer -> {pid, seen}
     this.acks = {}
+    this.limbo = new Map() // pid -> when their dropped line stops being held
     this.coopRuns = {} // run leader -> survivors they answer for while out
+    this.built = new Map() // pid -> what they put down in the last few seconds
+    this.theirs = new Set() // stations guests put down
+    this.curs = {} // pid -> {x, z, k, r, at}: where friends are pointing
+    this.sid = newId(8) // this page: a reload is a new one, a dropped line is not
     this.n = 0
     this.shadow = null
     this.outEv = []
@@ -165,6 +211,7 @@ export class Session {
 
   // ---------------------------------------------------------------- start
   async host(carrier = null) {
+    this.notes()
     this.shadow = clone(this.view())
     this.hookBus()
     this.c = carrier
@@ -185,7 +232,7 @@ export class Session {
     }
     this.status = 'live'
     this.c.on('msg', (m, from) => this.onHost(m, from))
-    this.c.on('left', (peer) => this.dropPeer(peer, 'left'))
+    this.c.on('left', (peer) => this.loseLine(peer))
     this.c.on('status', (ok, code) => {
       if (code === 'not_permitted' && this.status !== 'offline') {
         this.status = 'offline'
@@ -200,17 +247,30 @@ export class Session {
   async join() {
     this.c = await openCarrier(this.code, false)
     this.c.on('msg', (m, from) => this.onGuest(m, from))
-    this.c.on('status', (ok) => (this.status = ok ? 'live' : 'reconnecting'))
+    this.c.on('status', (ok, code) => {
+      if (this.status === 'gone') return
+      if (code === 'no-camp') {
+        this.status = 'gone'
+        return this.game.netGone?.('The host has not come back.')
+      }
+      if (!ok) return (this.status = 'reconnecting')
+      this.heard = now()
+      if (!this.H) return (this.status = 'live')
+      // back on a new line: say who we are and pick up where we left off
+      if (this.c.hostId) this.hostPeer = this.c.hostId
+      this.hello()
+    })
     this.c.on('left', (peer) => peer === this.hostPeer && this.hostLost())
     this.c.on('host', (id) => {
       // the host's browser came back on a new line: same camp, new address
       this.hostPeer = id
       this.heard = now()
-      this.askResync()
+      this.hello()
     })
+    if (typeof window !== 'undefined') window.addEventListener?.('online', (this.onOnline = () => this.status !== 'gone' && this.c.redial?.()))
     return new Promise((resolve, reject) => {
       this.joined = resolve
-      const hello = () => this.c.send({ t: 'hello', pid: this.pid, name: this.name, v: PROTO })
+      const hello = () => this.hello()
       hello()
       const iv = setInterval(() => (this.H ? clearInterval(iv) : hello()), 4000)
       setTimeout(() => {
@@ -223,6 +283,25 @@ export class Session {
         reject(new Error(why))
       }
     })
+  }
+  // Who is calling: `sid` tells a dropped line from a fresh start, `key` a
+  // player from someone who only read their id (net/key.js).
+  hello() {
+    this.wantSnap = now()
+    // a host that reloaded has a new address: with no line of our own to dial
+    // again (a shared room), call out to everyone and it answers
+    const to = this.status === 'live' || this.c.redial ? this.hostPeer : null
+    this.c.send({ t: 'hello', pid: this.pid, key: (this.key ??= campKey(myKey(), this.code)), sid: this.sid, name: this.name, v: PROTO }, to)
+  }
+  // The host's notes: who holds which key, the last change confirmed to each
+  // page, who is out with whom. They are saved in the same breath as the
+  // camp, so after a restart nothing a guest sent is lost or done twice.
+  notes() {
+    const n = (S.netHost ||= {})
+    n.keys ||= {}
+    n.sess ||= {}
+    n.out ||= {}
+    return n
   }
   // The camp as shared: no settings, no save stamp.
   view() {
@@ -238,6 +317,16 @@ export class Session {
     } catch {}
     setTimeout(() => this.c?.close(), 150)
     this.unhook?.()
+    if (this.onOnline) window.removeEventListener('online', this.onOnline)
+  }
+
+  // The page is closing: a last word straight onto the wire.
+  leaving() {
+    if (this.role === 'client' && this.hostPeer && this.status !== 'gone') {
+      try {
+        this.c.raw({ to: this.hostPeer, j: '{"t":"bye"}' })
+      } catch {}
+    }
   }
 
   // ---------------------------------------------------------------- host
@@ -253,7 +342,7 @@ export class Session {
   advertise() {
     if (!this.c?.advertise) return
     const players = Object.keys(S.mp.players).length
-    this.c.advertise({ code: this.code, name: S.mp.name || (S.mp.players[this.pid]?.name || 'A') + "'s camp", day: day(), pop: S.survivors.length, on: this.online.size, players, v: PROTO, kind: this.server ? 'server' : 'hosted', public: S.mp.public !== false })
+    this.c.advertise({ code: this.code, name: S.mp.name || (S.mp.players[this.pid]?.name || 'A') + "'s camp", day: day(), pop: S.survivors.length, on: this.online.size, players, v: PROTO, kind: this.server ? 'server' : 'hosted', public: S.mp.public === true })
   }
   onHost(m, from) {
     if (!m || typeof m !== 'object') return
@@ -269,6 +358,10 @@ export class Session {
         this.cams[pid] = { x: +m.x || 0, z: +m.z || 0, w: String(m.w || '').slice(0, 60) }
         this.camsDirty = true
         return
+      case 'cur':
+        return this.takeCursor(pid, m.c)
+      case 'name':
+        return this.nameIs(pid, m.name)
       case 'chat':
         return this.say(pid, String(m.text || '').slice(0, 240))
       case 'resync':
@@ -309,7 +402,8 @@ export class Session {
       case 'relay':
         return this.routeRelay(pid, m.to, m.d)
       case 'bye':
-        return this.dropPeer(from, 'bye')
+        this.peers.delete(from)
+        return this.dropPlayer(pid, 'bye')
     }
   }
   // ---- messages between players (co-op runs), always through the host,
@@ -349,8 +443,23 @@ export class Session {
   isAdmin(pid = this.pid) {
     return (this.role === 'host' && pid === this.pid) || (!!S.mp?.admin && S.mp.admin === pid)
   }
+  // The admin sets the pace; with no admin in camp, anyone may.
+  canPace(pid = this.pid) {
+    return this.isAdmin(pid) || (!!S.mp?.server && !this.online.has(S.mp.admin))
+  }
   adminOp(pid, m) {
-    if (!this.isAdmin(pid)) return
+    if (m.op === 'speed' ? !this.canPace(pid) : !this.isAdmin(pid)) return
+    if (m.op === 'list') {
+      S.mp.public = !!m.v
+      this.t.delta = 0
+      return this.advertise()
+    }
+    if (m.op === 'title') {
+      const v = String(m.v || '').trim().slice(0, 40)
+      if (v) S.mp.name = v
+      this.t.delta = 0
+      return this.advertise()
+    }
     if (m.op === 'assign') return this.assign(String(m.sid), m.pid ? String(m.pid) : null)
     if (m.op === 'kick') return this.kick(String(m.pid))
     if (m.op === 'forget') return this.forget(String(m.pid))
@@ -386,42 +495,95 @@ export class Session {
     const pid = String(m.pid || '').slice(0, 24)
     if (!pid || pid === this.pid) return this.c.send({ t: 'full', why: 'self' }, from)
     if ((this.kicked?.[pid] || 0) > now()) return this.c.send({ t: 'full', why: 'refused' }, from)
-    // a reload or a second tab replaces the old connection
-    for (const [peer, P] of this.peers) if (P.pid === pid && peer !== from) this.peers.delete(peer)
-    const fresh = !this.peers.has(from)
+    // the first key a player shows is theirs from then on
+    const N = this.notes()
+    const key = String(m.key || '').slice(0, 64)
+    if (N.keys[pid] ? N.keys[pid] !== key : !key) return this.c.send({ t: 'full', why: 'notyou' }, from)
+    const sid = String(m.sid || '').slice(0, 16)
+    if (this.moved?.has(sid)) return this.c.send({ t: 'moved' }, from)
+    N.keys[pid] = key
+    // a second tab takes over from the first; a dropped line just resumes
+    for (const [peer, P] of this.peers) {
+      if (P.pid !== pid || peer === from) continue
+      this.peers.delete(peer)
+      if (P.sid === sid) continue
+      ;(this.moved ||= new Set()).add(P.sid)
+      this.c.send({ t: 'moved' }, peer)
+    }
     // a hello repeated while the camp is still on its way gets no second copy
     const old = this.peers.get(from)
-    if (old && now() - (old.snapAt || 0) < 8) return
-    this.peers.set(from, { pid, seen: now() })
+    if (old && now() - (old.snapAt || 0) < 3) return
+    this.peers.set(from, { pid, sid, seen: now() })
     const players = S.mp.players
+    const first = !players[pid]
     const used = new Set(Object.values(players).map((p) => p.color))
-    if (!players[pid]) players[pid] = { name: '', color: COLORS.find((c) => !used.has(c)) || COLORS[Object.keys(players).length % COLORS.length], since: day() }
+    if (first) players[pid] = { name: '', color: COLORS.find((c) => !used.has(c)) || COLORS[Object.keys(players).length % COLORS.length], since: day() }
     players[pid].name = String(m.name || 'Survivor').slice(0, 20)
-    this.acks[pid] = 0
+    if (N.sess[pid]?.sid !== sid) N.sess[pid] = { sid, ack: 0, met: N.sess[pid]?.met }
+    this.acks[pid] = N.sess[pid].ack
+    const here = this.online.has(pid) || (!first && !N.sess[pid].met && pid === S.mp.admin)
+    N.sess[pid].met = true
+    this.limbo.delete(pid)
+    if (this.cams[pid]) this.cams[pid].w = 'In camp'
+    this.camsDirty = true
     this.online.add(pid)
+    const came = first ? this.bringSomeone(pid) : null
     this.sendSnap(from, pid)
-    if (fresh) {
-      this.say(null, `${players[pid].name} joined the camp.`)
+    if (!here) {
+      this.say(null, came ? `${players[pid].name} joined the camp and brought ${came.name}, ${OCCUPATIONS[came.occ].name.toLowerCase()}.` : first ? `${players[pid].name} joined the camp.` : `${players[pid].name} is back.`)
       this.game.ui?.toast(`${players[pid].name} joined`, 'good')
     }
     this.advertise()
   }
+  // Nobody arrives empty-handed: a new player's first survivor walks in with
+  // them, so they have someone of their own to lead from the first minute.
+  bringSomeone(pid) {
+    const n = S.mp.brought || 0
+    if (n >= BRING_MAX || S.over) return null
+    S.mp.brought = n + 1
+    const s = makeSurvivor()
+    s.joined = day()
+    S.survivors.push(s)
+    S.mp.owner[s.id] = pid
+    bus.emit('change')
+    bus.emit('recruitJoined', s)
+    return s
+  }
+  nameIs(pid, name) {
+    name = String(name || '').trim().slice(0, 20)
+    if (!name || !S.mp.players[pid]) return
+    S.mp.players[pid].name = name
+    this.t.delta = 0
+  }
   sendSnap(peer, pid) {
     const P = this.peers.get(peer)
     if (P) {
-      if (now() - (P.snapAt || 0) < 4) return
+      if (now() - (P.snapAt || 0) < 2) return
       P.snapAt = now()
     }
     this.tickDelta(true)
-    this.c.send({ t: 'snap', n: this.n, s: this.shadow, hist: S.hist || null, belts: this.beltFrame(), you: pid, chat: this.chat.slice(-20) }, peer)
+    this.c.send({ t: 'snap', n: this.n, s: this.shadow, hist: S.hist || null, belts: this.beltFrame(), you: pid, chat: this.chat.slice(-20), ack: this.acks[pid] || 0, on: [...this.online], cams: this.cams }, peer)
   }
-  dropPeer(peer, why) {
+  // A line dropped or went silent. Most come back within seconds, so the
+  // player keeps their place (and their squad keeps running) for a while.
+  loseLine(peer) {
     const P = this.peers.get(peer)
     if (!P) return
     this.peers.delete(peer)
     if ([...this.peers.values()].some((x) => x.pid === P.pid)) return
-    this.online.delete(P.pid)
-    delete this.cams[P.pid]
+    this.limbo.set(P.pid, now() + GRACE)
+    this.cams[P.pid] = { ...(this.cams[P.pid] || { x: 56, z: 56 }), w: 'Reconnecting…' }
+    this.t.delta = 0
+    delete this.curs[P.pid]
+    this.camsDirty = true
+  }
+  // Gone for good (they left, or the wait ran out).
+  dropPlayer(pid, why) {
+    const P = { pid }
+    this.limbo.delete(pid)
+    if (!this.online.delete(pid)) return
+    delete this.cams[pid]
+    delete this.curs[pid]
     this.camsDirty = true
     // when they come back they hear what happened since
     if (S.mp.players[P.pid]) S.mp.players[P.pid].left = Math.round(S.time)
@@ -433,7 +595,8 @@ export class Session {
     // (unless a friend still out leads the run they are on)
     const away = new Set()
     for (const [p, set] of Object.entries(this.coopRuns)) if (this.online.has(p)) for (const id of set) away.add(id)
-    const back = S.survivors.filter((s) => s.status === 'mission' && !away.has(s.id) && (S.mp.owner[s.id] === P.pid || run?.has(s.id)))
+    const out = this.notes().out
+    const back = S.survivors.filter((s) => s.status === 'mission' && !away.has(s.id) && (out[s.id] ? out[s.id] === P.pid : S.mp.owner[s.id] === P.pid || run?.has(s.id)))
     for (const s of back) s.status = 'ok'
     for (const v of S.vehicles || []) if (v.out === P.pid) v.out = false
     if (back.length) bus.emit('change')
@@ -444,7 +607,10 @@ export class Session {
   // A guest's change: check it, apply it, acknowledge it.
   takePatch(pid, peer, m) {
     const seq = +m.seq || 0
-    if (seq <= (this.acks[pid] || 0)) return
+    const ack = this.acks[pid] || 0
+    if (seq <= ack) return
+    // `b` is the oldest change they still wait on: one in between went missing
+    if (seq > Math.max(ack + 1, +m.b || 0)) return this.c.send({ t: 'again', ack }, peer)
     const node = m.d
     let why = null
     try {
@@ -460,6 +626,7 @@ export class Session {
       why = 'error'
     }
     this.acks[pid] = seq
+    this.notes().sess[pid] = { sid: this.peers.get(peer)?.sid || '', ack: seq, met: true }
     if (why) this.c.send({ t: 'rej', seq, why }, peer)
     this.t.delta = Math.min(this.t.delta, 0.05)
   }
@@ -514,6 +681,41 @@ export class Session {
   afterPatch(pid, node) {
     const P = node[1].survivors?.[2]
     for (const [, s] of P?.a || []) if (s?.id && !S.mp.owner[s.id]) S.mp.owner[s.id] = pid
+    // who took whom out on a run: whoever drops out sends exactly those home
+    const out = this.notes().out
+    for (const [id, n] of Object.entries(P?.m || {})) {
+      const st = n[0] === 2 && n[1].status
+      if (!st) continue
+      if (getS(id)?.status === 'mission') out[id] = pid
+      else delete out[id]
+    }
+    for (const [, st] of node[1].stations?.[2]?.a || []) {
+      if (!st?.id) continue
+      this.theirs.add(st.id)
+      this.noteBuild(pid, st.type)
+    }
+  }
+  // "Ben is building a Forge and 3 Conveyors": one line for a few seconds' work.
+  noteBuild(pid, type) {
+    if (!STATIONS[type] || !S.mp.players[pid]) return
+    const B = this.built.get(pid) || { n: {}, at: 0 }
+    B.n[type] = (B.n[type] || 0) + 1
+    B.at = now() + 4
+    this.built.set(pid, B)
+  }
+  sayBuilt() {
+    for (const [pid, B] of this.built) {
+      if (now() < B.at) continue
+      this.built.delete(pid)
+      const l = Object.entries(B.n).map(([t, n]) => (n > 1 ? `${n} × ${STATIONS[t].name}` : /^[aeiou]/i.test(STATIONS[t].name) ? `an ${STATIONS[t].name}` : `a ${STATIONS[t].name}`))
+      const many = l.length > 3 ? `${Object.values(B.n).reduce((a, b) => a + b, 0)} stations` : l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]
+      this.say(null, `${S.mp.players[pid]?.name || 'Someone'} is building ${many}.`)
+    }
+  }
+  // Where a player is pointing, and what they are about to put down there.
+  takeCursor(pid, c) {
+    this.curs[pid] = Array.isArray(c) && Number.isFinite(+c[0]) && Number.isFinite(+c[1]) ? { x: +c[0], z: +c[1], k: STATIONS[c[2]] ? c[2] : null, r: +c[3] & 3, at: now() } : null
+    this.cursDirty = true
   }
   // The diff since the last one went out, to everyone.
   tickDelta(force = false, beat = false) {
@@ -523,6 +725,7 @@ export class Session {
     const on = [...this.online].sort().join()
     if (!node && !ev.length && !this.camsDirty && on === this.lastOn && !this.acksDirty() && !beat) return
     if (node) applyFields(this.shadow, node[1])
+    if (node && !this.server) for (const [, st] of node[1].stations?.[2]?.a || []) if (st?.id && !this.theirs.has(st.id)) this.noteBuild(this.pid, st.type)
     this.n++
     this.outEv = []
     const msg = { t: 'd', n: this.n, ack: { ...this.acks } }
@@ -571,13 +774,31 @@ export class Session {
       this.hostPeer = from
       return this.takeSnap(m)
     }
-    if (m.t === 'full') return this.refuse?.(m.why === 'version' ? 'version' : m.why === 'self' ? 'self' : 'refused')
+    if (m.t === 'full') {
+      if (!this.H) return this.refuse?.(['version', 'self', 'notyou'].includes(m.why) ? m.why : 'refused')
+      this.status = 'gone'
+      this.c.close()
+      return this.game.netGone?.(m.why === 'version' ? 'version' : 'The host did not let you back in.')
+    }
     if (from !== this.hostPeer || this.status === 'gone') return
     this.heard = now()
     if (this.status === 'lost') this.status = 'live'
     switch (m.t) {
       case 'd':
         return this.takeDelta(m)
+      case 'again':
+        if (!this.wantSnap && now() - (this.againAt || 0) > 0.2) {
+          this.againAt = now()
+          this.resend(m.ack)
+        }
+        return
+      case 'curs':
+        for (const [p, c] of Object.entries(m.c || {})) this.curs[p] = c ? { ...c, at: now() } : null
+        return
+      case 'moved':
+        this.status = 'gone'
+        this.c.close()
+        return this.game.netGone?.('moved')
       case 'b':
         return this.takeBelts(m.l)
       case 'h':
@@ -597,7 +818,7 @@ export class Session {
       case 'rcmd':
         return this.captain && this.game.base?.raidCommand?.(m.pid, m)
       case 'who':
-        return this.c.send({ t: 'hello', pid: this.pid, name: this.name, v: PROTO })
+        return this.hello()
       case 'bye':
         return this.hostLost(true)
       case 'kick':
@@ -610,6 +831,23 @@ export class Session {
     this.H = m.s
     this.lastN = m.n
     this.heard = now()
+    this.wantSnap = 0
+    this.status = 'live'
+    if (m.on) this.online = new Set(m.on)
+    if (m.cams) this.cams = m.cams
+    this.hostTime = m.s.time
+    this.hostAt = now()
+    if (this.joined && this.adopt) {
+      // our own camp, now on the server: it stays where it is on screen and
+      // only takes on what changed on the way
+      this.adopt = false
+      for (const c of m.chat || []) this.chat.push(c)
+      this.reconcile(null)
+      raiseFor([2, { survivors: [0] }])
+      const r = this.joined
+      this.joined = null
+      return r(S)
+    }
     if (this.joined) {
       // first contact: this is the camp
       const st = clone(m.s)
@@ -625,7 +863,11 @@ export class Session {
       return r(st)
     }
     if (m.hist) S.hist = m.hist
+    // what the host already has is settled; the rest goes out again, once
+    this.pending = this.pending.filter((p) => p.seq > (m.ack || 0))
+    this.resend()
     this.reconcile(null)
+    if (Math.abs(S.time - m.s.time) > 5) S.time = m.s.time
     raiseFor([2, { stations: [0], links: [0], survivors: [0], fence: [0], expansions: [0], vehicles: [0] }])
   }
   // A guest's own settings: from their last multiplayer game, or from their
@@ -642,7 +884,7 @@ export class Session {
     }
   }
   takeDelta(m) {
-    if (m.n <= this.lastN) return
+    if (!this.H || m.n <= this.lastN) return
     if (m.n !== this.lastN + 1) return this.askResync()
     this.lastN = m.n
     if (m.d) applyFields(this.H, m.d[1])
@@ -689,8 +931,16 @@ export class Session {
     if (!node) return
     applyFields(this.shadow, node[1])
     const seq = ++this.seq
+    if (!this.pending.length) this.sentAt = now()
     this.pending.push({ seq, d: node })
-    this.c.send({ t: 'patch', seq, d: node }, this.hostPeer)
+    // while the line is coming back changes wait their turn: the host's
+    // answer to our hello sends them off, oldest first
+    if (!this.wantSnap && this.status === 'live') this.c.send({ t: 'patch', seq, b: this.pending[0].seq, d: node }, this.hostPeer)
+  }
+  resend(ack = 0) {
+    this.pending = this.pending.filter((p) => p.seq > ack)
+    this.sentAt = now()
+    for (const p of this.pending) this.c.send({ t: 'patch', seq: p.seq, b: this.pending[0].seq, d: p.d }, this.hostPeer)
   }
   takeBelts(l) {
     if (!l) return
@@ -709,7 +959,7 @@ export class Session {
   }
   hostLost(bye = false) {
     if (this.status === 'gone') return
-    this.status = bye ? 'gone' : 'lost'
+    this.status = bye ? 'gone' : 'reconnecting'
     if (bye) this.game.netGone?.('The host closed the camp.')
   }
   // Guests run a light clock between diffs; belts glide along on their own.
@@ -758,7 +1008,13 @@ export class Session {
       if (this.heard) this.heard += frozen
       for (const P of this.peers.values()) P.seen += frozen
     }
+    if (t.cur <= 0) {
+      t.cur = this.c.kind === 'room' ? 1 : 0.15
+      this.shareCursor()
+    }
     if (this.role === 'host') {
+      for (const [pid, until] of this.limbo) if (at > until) this.dropPlayer(pid, 'timeout')
+      if (this.built.size) this.sayBuilt()
       if (t.delta <= 0) {
         t.delta = DELTA_EVERY
         this.tickDelta()
@@ -784,7 +1040,7 @@ export class Session {
         // a silent line is dropped; through the server a closed socket says
         // so itself, so only a long silence counts there
         const quiet = this.c?.kind === 'ws' || this.c?.kind === 'server' ? 90 : 40
-        for (const [peer, P] of this.peers) if (now() - P.seen > quiet) this.dropPeer(peer, 'timeout')
+        for (const [peer, P] of this.peers) if (now() - P.seen > quiet) this.loseLine(peer)
         this.advertise()
       }
       if (t.cam <= 0 && !this.server) {
@@ -813,10 +1069,48 @@ export class Session {
         this.c.send({ t: 'cam', ...c }, this.hostPeer)
       }
     }
+    // a change nobody has confirmed for a while goes out again
+    if (this.pending.length && this.status === 'live' && !this.wantSnap && at - (this.sentAt || 0) > 3) this.resend()
     const quiet = now() - this.heard
-    if (quiet > 10 && this.status === 'live') this.status = 'lost'
-    if (quiet > 10 && quiet % 5 < dt) this.askResync()
-    if (quiet > 60) this.game.netGone?.('Lost the connection to the host.')
+    // the host speaks at least every three seconds
+    if (quiet > 9 && this.status === 'live') this.status = 'lost'
+    if (quiet > 9 && this.c.up !== false && at - (this.dialAt || 0) > 12) {
+      this.dialAt = at
+      if (this.c.redial) this.c.redial()
+      else this.hello()
+    }
+    if (this.wantSnap && this.c.up !== false && at - this.wantSnap > 4) this.hello()
+    if (quiet > 900) {
+      this.status = 'gone'
+      this.c.close()
+      this.game.netGone?.('The connection has been down for a quarter of an hour.')
+    }
+  }
+  // Every few hundred milliseconds, and only when it moved: where this
+  // player points, and (from the host) where everyone else does.
+  shareCursor() {
+    const g = this.game
+    const alone = this.role === 'host' ? !this.peers.size : this.online.size < (this.server ? 1 : 2)
+    if (!this.server && !alone && this.hostOk()) {
+      const c = g.base?.pointer?.() || null
+      const j = JSON.stringify(c)
+      if (j !== this.lastCur) {
+        this.lastCur = j
+        if (this.role === 'host') this.takeCursor(this.pid, c)
+        else this.c.send({ t: 'cur', c }, this.hostPeer)
+      }
+    }
+    if (this.role === 'host' && this.cursDirty) {
+      this.cursDirty = false
+      if (this.peers.size < (this.server ? 2 : 1)) return
+      const out = {}
+      for (const [p, c] of Object.entries(this.curs)) if (this.curSent?.[p] !== c) out[p] = c && { x: c.x, z: c.z, k: c.k, r: c.r }
+      this.curSent = { ...this.curs }
+      this.c.send({ t: 'curs', c: out })
+    }
+  }
+  hostOk() {
+    return this.role === 'host' || (this.hostPeer && this.status === 'live')
   }
   // Where this player is looking, and what they are doing.
   myCam() {
@@ -871,8 +1165,9 @@ export class Session {
     ;(this.kicked ||= {})[pid] = now() + 60
     for (const [peer, P] of this.peers) if (P.pid === pid) {
       this.c.send({ t: 'kick' }, peer)
-      this.dropPeer(peer, 'bye')
+      this.peers.delete(peer)
     }
+    this.dropPlayer(pid, 'bye')
   }
   forget(pid) {
     if (this.role !== 'host') return this.isAdmin() && this.c.send({ t: 'admin', op: 'forget', pid }, this.hostPeer)
@@ -883,12 +1178,17 @@ export class Session {
   }
   rename(name) {
     this.name = name
-    if (this.role === 'host') S.mp.players[this.pid].name = name
-    else this.c?.send({ t: 'hello', pid: this.pid, name, v: PROTO }, this.hostPeer)
+    if (this.role === 'host') this.nameIs(this.pid, name)
+    else this.c?.send({ t: 'name', name }, this.hostPeer)
   }
   setSpeed(v) {
     if (this.role === 'host') S.speed = v
-    else if (this.isAdmin()) this.c.send({ t: 'admin', op: 'speed', v }, this.hostPeer)
+    else if (this.canPace()) this.c.send({ t: 'admin', op: 'speed', v }, this.hostPeer)
+  }
+  // the camp's name, and whether strangers can see it in the list
+  admin(op, v) {
+    if (this.role === 'host') this.adminOp(this.pid, { op, v })
+    else this.c.send({ t: 'admin', op, v }, this.hostPeer)
   }
   raidOrder(sid, x, z) {
     this.c?.send({ t: 'rcmd', sid, x, z }, this.hostPeer)

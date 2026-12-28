@@ -31,6 +31,12 @@ function unb64(str) {
   return b
 }
 
+// Text from other players ends up in tooltips, which are drawn as markup:
+// nothing that could open a tag gets in.
+export function parseSafe(j) {
+  if (!j.includes('<') && !/\\u003c/i.test(j)) return JSON.parse(j)
+  return JSON.parse(j, (k, v) => (typeof v === 'string' ? v.replace(/</g, '‹') : v))
+}
 // ---------------------------------------------------------------- base
 export class Carrier {
   constructor(max, rate) {
@@ -120,7 +126,7 @@ export class Carrier {
           this.parts.delete(key)
           j = await inflate(unb64(P.z.join('')))
         }
-        if (j != null) this.fire('msg', JSON.parse(j), from)
+        if (j != null) this.fire('msg', parseSafe(j), from)
       } catch (e) {
         console.warn('holdout net: bad frame', e)
       }
@@ -188,16 +194,28 @@ class PeerCarrier extends Carrier {
           this.fire('status', true)
           return resolve()
         }
-        const c = peer.connect(hostId, { reliable: true, serialization: 'json' })
-        c.on('open', () => {
-          this.ready = true
-          clearTimeout(t)
-          this.fire('status', true)
-          resolve()
-        })
-        this.attach(c)
+        this.dial = () => {
+          const c = peer.connect(hostId, { reliable: true, serialization: 'json' })
+          c.on('open', () => {
+            this.ready = true
+            this.hostConn = c
+            clearTimeout(t)
+            clearInterval(this.redialT)
+            this.fire('status', true)
+            resolve()
+          })
+          this.attach(c)
+        }
+        this.dial()
       })
     })
+  }
+  // A guest whose line to the host closed keeps dialling.
+  redial() {
+    if (this.closed || !this.dial || this.hostConn?.open) return
+    clearInterval(this.redialT)
+    this.redialT = setInterval(() => !this.closed && !this.hostConn?.open && this.dial(), 4000)
+    this.dial()
   }
   attach(c) {
     this.conns.set(c.peer, c)
@@ -205,7 +223,9 @@ class PeerCarrier extends Carrier {
     c.on('close', () => {
       this.conns.delete(c.peer)
       this.fire('left', c.peer)
-      if (!this.conns.size && this.hostConn === c) this.fire('status', false)
+      if (this.hostConn !== c) return
+      this.fire('status', false)
+      this.redial()
     })
     if (!this.hostConn) this.hostConn = c
   }
@@ -215,6 +235,8 @@ class PeerCarrier extends Carrier {
   }
   close() {
     super.close()
+    this.closed = true
+    clearInterval(this.redialT)
     try {
       this.peer?.destroy()
     } catch {}
@@ -327,12 +349,21 @@ class WsCarrier extends Carrier {
     super(250000, Infinity)
     this.kind = 'ws'
     this.waits = []
+    this.up = false // in the room, frames flowing
   }
   connect() {
     return new Promise((resolve, reject) => {
       const ws = (this.ws = new WebSocket(serverUrl()))
-      const t = setTimeout(() => reject(new Error('offline')), 10000)
+      const fail = () => {
+        clearTimeout(t)
+        reject(new Error('offline'))
+      }
+      const t = setTimeout(() => {
+        fail()
+        ws.close()
+      }, 10000)
       ws.onmessage = (e) => {
+        if (this.ws !== ws) return
         let m
         try {
           m = JSON.parse(e.data)
@@ -348,16 +379,35 @@ class WsCarrier extends Carrier {
         else if (m.op === 'host') this.fire('host', m.id)
         else this.waits.shift()?.(m)
       }
-      ws.onerror = () => reject(new Error('offline'))
+      ws.onerror = fail
       ws.onclose = () => {
-        if (this.closed) return
-        this.fire('status', false)
-        this.retry()
+        fail()
+        if (this.ws === ws) this.lost()
       }
     })
   }
+  // The socket is gone: answer whoever waits on it, then start coming back.
+  lost() {
+    this.ws = null
+    for (const w of this.waits.splice(0)) w({ op: 'err', why: 'offline' })
+    if (this.closed || !this.up) return
+    this.up = false
+    this.fire('status', false)
+    this.retry()
+  }
+  // A line that has gone silent is often dead long before the browser says
+  // so: let go of it and dial again.
+  redial() {
+    const ws = this.ws
+    if (!this.up || !ws) return this.poke?.()
+    this.lost()
+    try {
+      ws.close()
+    } catch {}
+  }
   ask(msg) {
     return new Promise((resolve) => {
+      if (this.ws?.readyState !== 1) return resolve({ op: 'err', why: 'offline' })
       this.waits.push(resolve)
       this.ws.send(JSON.stringify(msg))
     })
@@ -367,6 +417,7 @@ class WsCarrier extends Carrier {
     this.asHost = asHost
     await this.connect()
     await this.claim()
+    this.up = true
     this.fire('status', true)
   }
   async claim() {
@@ -375,16 +426,30 @@ class WsCarrier extends Carrier {
     if (r.token) this.token = r.token
     this.hostId = r.host
   }
-  // the line dropped: come back with the same code (a host keeps its room)
+  // Come back with the same code (a host keeps its room). One loop at a
+  // time; the network coming back or a click on "Try now" cuts the wait short.
   async retry() {
+    const since = Date.now()
     for (let i = 0; !this.closed; i++) {
-      await new Promise((r) => setTimeout(r, Math.min(8000, 800 * 2 ** i)))
+      await new Promise((r) => {
+        const t = setTimeout(r, Math.min(3500, 400 * 1.6 ** i) * (0.8 + Math.random() * 0.4))
+        this.poke = () => (clearTimeout(t), r())
+      })
+      if (this.closed) return
       try {
         await this.connect()
         await this.claim()
-        this.fire('status', true)
-        return
-      } catch {}
+        if (this.closed) return this.ws?.close()
+        this.up = true
+        this.poke = null
+        return this.fire('status', true)
+      } catch (e) {
+        const ws = this.ws
+        this.ws = null
+        ws?.close()
+        // the server answers and the camp is not there: its host is gone
+        if (e.message === 'no-camp' && Date.now() - since > 100e3) return this.fire('status', false, 'no-camp')
+      }
     }
   }
   raw(f) {
@@ -396,6 +461,7 @@ class WsCarrier extends Carrier {
   close() {
     super.close()
     this.closed = true
+    this.poke?.()
     try {
       this.ws?.close()
     } catch {}
@@ -404,11 +470,16 @@ class WsCarrier extends Carrier {
 // Talk to the server outside a camp: the camp list, creating server camps.
 export async function serverCall(msg) {
   const c = new WsCarrier()
-  await c.connect()
-  const r = await c.ask(msg)
-  c.close()
-  return r
+  try {
+    await c.connect()
+    return await c.ask(msg)
+  } finally {
+    c.close()
+  }
 }
+// The link that brings a friend straight into a camp; null where a link
+// can't carry a code (inside Claude, or the game opened as a file).
+export const inviteLink = (code) => (/^https?:$/.test(location.protocol) && !window.claude?.use ? `${location.origin}/#join${code}` : null)
 let serverCheck
 // Is this page served by a Holdout server?
 export function onServer() {

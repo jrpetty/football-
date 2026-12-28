@@ -11,7 +11,7 @@ import { bus } from '../src/core/util.js'
 import { genCity } from '../src/world/city.js'
 import * as RV from '../src/game/rivals.js'
 import { wireDiaries } from '../src/game/diary.js'
-import { Session, COLORS, PROTO } from '../src/net/mp.js'
+import { Session, COLORS, PROTO, GRACE } from '../src/net/mp.js'
 import { Carrier } from '../src/net/transport.js'
 
 const { code, create, state } = workerData
@@ -41,15 +41,36 @@ const S = () => ST.S
 ST.NET.role = 'host'
 ST.NET.pid = 'server'
 let away = null
-if (create) {
+// Who was here, and what was under way, when this camp was last saved: after
+// a restart everyone comes straight back to where they were.
+let resume = null
+if (create?.state) {
+  // a camp someone has been playing alone (or hosting in their browser)
+  // moves in: the same camp, with its owner as admin
+  const st = JSON.parse(create.state)
+  const was = st.mp || {}
+  delete st.netHost
+  delete st.weekly
+  ST.load(st)
+  const same = was.code === code
+  ST.S.mp = {
+    ...(was.owner ? { owner: was.owner, lockers: was.lockers, trades: was.trades, brought: was.brought } : { owner: {} }),
+    code, host: 'server', admin: create.pid, server: true, name: create.name, public: !!create.public,
+    players: { ...(was.players || {}), [create.pid]: { color: COLORS[0], since: 1, ...(was.players?.[create.pid] || {}), name: create.pname } },
+  }
+  if (!same) ST.log(`${create.pname} opened the gates: friends can join ${create.name} now.`, 'story')
+} else if (create) {
   ST.newGame()
   EC.initSchedules()
   ST.S.mode = create.mode === 'once' ? 'once' : 'restock'
   ST.setSite(create.site || 'lumber')
-  ST.S.mp = { code, host: 'server', admin: create.pid, server: true, name: create.name, public: create.public !== false, players: { [create.pid]: { name: create.pname, color: COLORS[0], since: 1 } }, owner: {} }
+  ST.S.mp = { code, host: 'server', admin: create.pid, server: true, name: create.name, public: !!create.public, players: { [create.pid]: { name: create.pname, color: COLORS[0], since: 1 } }, owner: {} }
   ST.log(`${create.name}: ${create.pname} and three others made it to the old lumber yard.`, 'story')
 } else {
-  ST.load(JSON.parse(state))
+  const st = JSON.parse(state)
+  const N = st.netHost || {}
+  if (Date.now() - (st.saved || 0) < 3 * 60e3 && N.on?.length) resume = { on: N.on, raid: st.raid, R: N.raidR, runs: N.runs || {}, out: N.out || {}, van: (st.vehicles || []).filter((v) => v.out).map((v) => [v.id, v.out]), speed: st.speed }
+  ST.load(st)
   away = catchUp()
 }
 const city = genCity(S().seed)
@@ -93,13 +114,37 @@ const game = {
 }
 const net = new Session(game, 'host', code, { pid: 'server', name: S().mp.name || 'Camp', server: true })
 await net.host(new WorkerCarrier())
+if (resume) {
+  // (load() sends everyone home and calls off the raid, as it should after a
+  // real absence; this was only a restart)
+  const s = ST.S
+  for (const pid of resume.on) if (s.mp.players[pid]) {
+    net.online.add(pid)
+    net.limbo.set(pid, performance.now() / 1000 + GRACE + 15)
+    net.cams[pid] = { x: 56, z: 56, w: 'Reconnecting…' }
+  }
+  for (const [pid, ids] of Object.entries(resume.runs)) net.coopRuns[pid] = new Set(ids)
+  for (const x of s.survivors) if (resume.out[x.id] && net.online.has(resume.out[x.id])) x.status = 'mission'
+  for (const [id, pid] of resume.van) for (const v of s.vehicles) if (v.id === id && net.online.has(pid)) v.out = pid
+  const cap = resume.raid?.captain
+  if (cap && resume.R && net.online.has(cap)) {
+    s.raid = resume.raid
+    net.raidR = resume.R
+    net.lastCaptain = cap
+  }
+  s.speed = resume.speed ?? 1
+}
 bus.on('raidStart', (R) => {
   if (!net.raidTo(R)) game.raidAuto(R)
 })
 bus.on('gameover', () => log('the camp fell'))
 
 // ---- frames from players, commands from the main thread
+// Once the last save is made nothing more is taken in: what a player sends
+// now goes unconfirmed, so their game sends it again when the camp is back.
+let closing = false
 parentPort.on('message', (m) => {
+  if (closing) return
   if (m.f) net.c.take(m.f, m.from)
   else if (m.c2c) {
     // a rival camp's message, or its answer to ours
@@ -115,8 +160,9 @@ parentPort.on('message', (m) => {
     RV.rivalBounce(m.c2cBounce)
     net.t.delta = 0
   }
-  else if (m.left) net.dropPeer(m.left, 'left')
+  else if (m.left) net.loseLine(m.left)
   else if (m.cmd === 'stop') {
+    closing = true
     save()
     setTimeout(() => process.exit(0), 50)
   } else if (m.cmd === 'save') save()
@@ -133,11 +179,12 @@ parentPort.on('message', (m) => {
 
 function save() {
   S().saved = Date.now()
+  Object.assign(net.notes(), { on: [...net.online], runs: Object.fromEntries(Object.entries(net.coopRuns).map(([p, ids]) => [p, [...ids]])), raidR: S().raid ? net.raidR : null })
   post({ save: JSON.stringify(S()), meta: meta() })
 }
 function meta() {
   const s = S()
-  return { code, name: s.mp.name || 'A camp', day: ST.day(), pop: s.survivors.length, players: Object.keys(s.mp.players).length, on: net.online.size, public: s.mp.public !== false, over: !!s.over, v: PROTO, kind: 'server' }
+  return { code, name: s.mp.name || 'A camp', day: ST.day(), pop: s.survivors.length, players: Object.keys(s.mp.players).length, on: net.online.size, public: s.mp.public === true, over: !!s.over, v: PROTO, kind: 'server' }
 }
 
 // ---- the clock: real time while someone is here, slow and waiting when not
@@ -146,6 +193,7 @@ let saveT = 30
 let infoT = 0
 let idle = 0
 setInterval(() => {
+  if (closing) return
   const now = performance.now()
   const dt = Math.min(0.5, (now - last) / 1000)
   last = now

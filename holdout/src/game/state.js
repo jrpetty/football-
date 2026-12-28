@@ -9,16 +9,18 @@ import {
 import { bus, uid, pick, rint, rand, chance, clamp, store, weighted } from '../core/util.js'
 import { SKIN_TONES, HAIR_COLORS } from '../models/character.js'
 import { signalLock, signalDiscount } from './story.js'
+import { twistFx, twistSeason } from './weekly.js'
 
 export const SAVE_KEY = 'holdout.save.v2'
 export const MP_SAVE_KEY = 'holdout.mpsave.v1'
+export const WEEKLY_KEY = 'holdout.weeklysave.v1'
 export let S = null
 export const setState = (s) => (S = s)
 
 // ---------------------------------------------------------------- multiplayer
 // solo, host (runs the camp, saves it) or client (mirrors the host's camp).
 export const NET = { role: 'solo', pid: null }
-const saveKey = () => (NET.role === 'host' ? MP_SAVE_KEY : SAVE_KEY)
+const saveKey = () => (NET.role === 'host' ? MP_SAVE_KEY : S?.weekly ? WEEKLY_KEY : SAVE_KEY)
 export const leaderOf = (sid) => (NET.role === 'solo' ? null : S.mp?.owner?.[sid] || null)
 // Whether this player may give orders to a survivor: their own, or nobody's.
 export function canControl(s) {
@@ -89,14 +91,15 @@ export const gameDur = (mins) => {
 }
 
 // ---------------------------------------------------------------- seasons
-export const seasonIdx = (d = day()) => Math.floor((d - 1) / SEASON_DAYS) % SEASONS.length
+export const seasonIdx = (d = day()) => (S?.weekly ? twistSeason(S.weekly.week) : null) ?? Math.floor((d - 1) / SEASON_DAYS) % SEASONS.length
 export const season = (d = day()) => SEASONS[seasonIdx(d)]
 export const seasonDay = (d = day()) => ((d - 1) % SEASON_DAYS) + 1
 export const year = (d = day()) => Math.floor((d - 1) / (SEASON_DAYS * SEASONS.length)) + 1
 // How far the leaves have turned: they start in the last days of summer,
 // peak through autumn and go brown in winter.
 export function leafTurn(t = S.time) {
-  const d = t / DAY_MIN
+  // a challenge week can be one season from end to end
+  const d = S.weekly && twistSeason(S.weekly.week) != null ? (seasonIdx() + 0.5) * SEASON_DAYS : t / DAY_MIN
   const y = d % (SEASON_DAYS * 4)
   const sd = SEASON_DAYS
   if (y < sd) return 0 // spring: fresh green
@@ -189,9 +192,16 @@ export const perkOf = (id) => PERK_BY_ID[id]
 // ---------------------------------------------------------------- the site
 // Where the camp stands (data.js SITES): an old camp is the lumber yard.
 export const siteOf = () => SITES[S?.site] || SITES.lumber
-export const siteFx = (k) => siteOf().fx?.[k] ?? 1
-export const siteStation = (type) => siteOf().fx?.station?.[type] ?? 1
-export const siteForage = (k) => siteOf().fx?.forage?.[k]
+// A run at the weekly challenge multiplies its twists in (weekly.js).
+const twist = (group, k) => (S?.weekly ? twistFx(S.weekly.week, group, k) : 1)
+export const siteFx = (k) => (siteOf().fx?.[k] ?? 1) * twist(null, k)
+export const siteStation = (type) => (siteOf().fx?.station?.[type] ?? 1) * twist('station', type)
+export const siteForage = (k) => {
+  const v = siteOf().fx?.forage?.[k]
+  const t = twist('forage', k)
+  // metal and food only turn up in yards that have them
+  return v == null ? (t !== 1 && k !== 'metal' && k !== 'food' ? t : undefined) : v * t
+}
 // A new camp's site: its stores adjusted.
 export function setSite(id) {
   if (!SITES[id]) return
@@ -1332,7 +1342,7 @@ export function newGame() {
 
 // ---------------------------------------------------------------- save/load
 export function save() {
-  if (!S || S.over || NET.role === 'client') return false
+  if (!S || S.over || S.weekly?.final || NET.role === 'client') return false
   S.saved = Date.now()
   return store.set(saveKey(), JSON.stringify(S))
 }
@@ -1440,7 +1450,7 @@ function readBackups() {
   }
 }
 export function backupSave() {
-  if (!S || S.over || NET.role === 'client') return false
+  if (!S || S.over || NET.role === 'client' || S.weekly) return false
   let list = readBackups().filter((b) => b.day !== day())
   list.unshift({ day: day(), at: Date.now(), pop: S.survivors.length, data: JSON.stringify(S) })
   list = list.slice(0, 3)

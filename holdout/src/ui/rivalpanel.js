@@ -1,4 +1,4 @@
-// Rival camps: the other always-on camps on this server. Trade with them,
+// Rival camps: the other listed camps on this server. Trade with them,
 // send a gift, make (or break) an alliance, or send a raiding party. The
 // rules are in game/rivals.js; this camp's game on the server settles them.
 import { S, NET, day, canFight, survivorStats } from '../game/state.js'
@@ -112,8 +112,8 @@ function raidModal(ui, c) {
 export function renderRivals(ui) {
   const body = []
   if (!S.mp?.server) {
-    body.push(h('section.card', h('h3', 'Other camps'), h('p', 'Rival camps live on the Holdout server: start or join an always-on camp from the multiplayer lobby, and every other always-on camp there is a neighbour to trade with, ally with, or raid.')))
-    return ui.frame('Rival camps', 'Only in always-on camps', body, { icon: 'people' })
+    body.push(h('section.card', h('h3', 'Other camps'), h('p', 'Rival camps live on the Holdout server: open your camp to friends or join one, and every other camp listed there is a neighbour to trade with, ally with, or raid.')))
+    return ui.frame('Rival camps', 'Only in camps on the server', body, { icon: 'people' })
   }
   if (!camps || performance.now() - fetchedAt > 30000) loadCamps(ui)
   const R = rivals()
@@ -136,7 +136,7 @@ export function renderRivals(ui) {
     h(
       'section.card',
       h('h3', 'Neighbours', h('button.mini', { onclick: () => loadCamps(ui) }, loading ? '…' : 'Refresh')),
-      !camps ? h('p.note', 'Looking for other camps…') : !camps.length ? h('p.note', 'No other always-on camps on this server yet.') : null,
+      !camps ? h('p.note', 'Looking for other camps…') : !camps.length ? h('p.note', 'No listed camps on this server yet. A camp shows up here when its admin lists it (Players panel).') : null,
       ...(camps || []).map((c) => {
         const ally = R.allies[c.code]
         const why = raidable(c.code) || (day() < RIVAL.safeDays ? `Your camp is too new (day ${RIVAL.safeDays})` : (c.day || 0) < RIVAL.safeDays ? 'They’re too new to raid' : null)
