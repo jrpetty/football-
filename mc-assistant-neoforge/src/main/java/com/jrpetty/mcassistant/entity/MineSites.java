@@ -150,8 +150,7 @@ public final class MineSites {
             TownDigs.PLAN_REACH + TownDigs.MARGIN + TownMine.PITCH / 2 + 2);
         int far = Math.max(TownMine.FARTHEST, near + 60) + 120;              // further out than the first: the old ground lies near
         int r = TownMine.PITCH / 2 + MineGround.MARGIN;
-        BlockPos best = null;
-        double bestScore = Double.NEGATIVE_INFINITY;
+        List<TownMine.Place> places = new ArrayList<>();
         for (int d = near; d <= far; d += 8) {
             for (int b = 0; b < 24; b++) {
                 double a = b * Math.PI / 12.0;
@@ -165,14 +164,10 @@ public final class MineSites {
                 if (!TownMine.fit(level, village, heart, top)) continue;
                 boolean stony = level.getBlockState(top.below()).is(BlockTags.BASE_STONE_OVERWORLD)
                     || level.getBlockState(top.below(4)).is(BlockTags.BASE_STONE_OVERWORLD);
-                double score = TownMine.placeScore(level, village, heart, top, stony, d, near);   // [ground3]
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = top;
-                }
+                places.add(new TownMine.Place(top, TownMine.placeScore(level, village, heart, top, stony, d, near)));   // [ground3]
             }
         }
-        return best;
+        return TownMine.pick(level, heart, places);
     }
 
     /** Open the new mine now, if nobody is down the old works and a site is found. Whether it did. */

@@ -161,4 +161,30 @@ public class MineStuckGameTests {
         MineSiteGameTests.standDown(level);
         helper.succeed();
     }
+
+    /**
+     * [0.380.0] ms04: a rocky bank across a river against plain ground on the town's own side. The mine goes where it can be walked
+     * to, unless the bank is so much the better that it is worth the bridges; and with no river, to the bank.
+     */
+    @GameTest(template = "empty", timeoutTicks = 200, batch = "ms04_this_side_of_the_river")
+    public static void ms04_this_side_of_the_river(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 3_960_000, z = 90000;
+        Kit.hold(level, x, z, 120);
+        Kit.prepare(level, x, z, 120);
+        BlockPos heart = Kit.surface(level, x, z), bank = Kit.surface(level, x + 60, z), plain = Kit.surface(level, x - 60, z);
+        List<BlockPos> both = List.of(bank, plain);
+        BlockPos dry = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, both, 200.0, 0.0);
+        for (int dz = -96; dz <= 96; dz++) for (int dx = 28; dx <= 34; dx++) {
+            level.setBlock(Kit.surface(level, x + dx, z + dz).below(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        }
+        BlockPos river = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, both, 200.0, 0.0);
+        BlockPos rich = com.jrpetty.mcassistant.entity.TownMine.pickForTests(level, heart, both, 400.0, 0.0);
+        Kit.log("[VT] ms04 no river " + dry + "; a river " + river + "; the far bank richer still " + rich);
+        helper.assertTrue(bank.equals(dry), "no river: the better ground, " + dry);
+        helper.assertTrue(plain.equals(river), "a river: the ground that can be walked to, " + river);
+        helper.assertTrue(bank.equals(rich), "much the better ground is worth a bridge, " + rich);
+        helper.succeed();
+    }
 }

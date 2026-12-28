@@ -67,8 +67,7 @@ public final class TownMine {
         // opened just past the town of the day, and the town grew over its stairs.
         int near = Math.max(Math.max(NEAREST, Villages.townReach(village) + PITCH / 2 + 8), TownDigs.PLAN_REACH + TownDigs.MARGIN + PITCH / 2 + 2);
         int far = Math.max(FARTHEST, near + 60);
-        BlockPos best = null;
-        double bestScore = Double.NEGATIVE_INFINITY;
+        List<Place> places = new ArrayList<>();
         for (int d = near; d <= far; d += 8) {
             for (int b = 0; b < 16; b++) {
                 double a = b * Math.PI / 8.0;
@@ -77,18 +76,56 @@ public final class TownMine {
                 if (!level.hasChunk(x >> 4, z >> 4)) continue;
                 BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
                 if (!fit(level, village, heart, top)) continue;
-                double score = placeScore(level, village, heart, top, stony.test(top), d, near);   // [ground3]
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = top;
-                }
+                places.add(new Place(top, placeScore(level, village, heart, top, stony.test(top), d, near)));   // [ground3]
             }
         }
+        BlockPos best = pick(level, heart, places);
         if (best == null) return null;                              // [mine7] nowhere fit loaded yet: the miners wait
         Ledger.note(village, "mine.site", best.getX() + "," + best.getZ());
         Villages.tell(village, level.getDayTime() / 24000L, "the town's mine was opened, out at " + best.getX() + ", " + best.getZ());
         MineGround.reserve(level, village, heart, best, false);   // [mine7] its whole ground set aside for it, for good
         return best;
+    }
+
+    /** A place the mine might go, and how well it would sit there (placeScore). */
+    record Place(BlockPos top, double score) {}
+
+    /**
+     * [0.380.0] What it takes off a place that nobody can walk to: the bridges and the stairs out to it are a new town's first
+     * days and its first logs. A town had its mine put across two rivers for the sake of a rocky bank, and its miners stood at
+     * the water till the third evening while four hundred and forty planks went into the bridges and not into its houses.
+     */
+    static final double CUT_OFF = 250.0;
+    /** The most places looked into for a way there. */
+    private static final int WAYS_MOST = 24;
+
+    /** The best of these places: the best to dig, unless there is one near as good that can be walked to as the ground lies. */
+    @Nullable
+    static BlockPos pick(ServerLevel level, BlockPos heart, List<Place> places) {
+        places.sort((p, q) -> Double.compare(q.score(), p.score()));
+        BlockPos best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        int looked = 0;
+        for (Place p : places) {
+            if (p.score() <= bestScore || looked++ >= WAYS_MOST) break;     // (the rest are no better, however they are come by)
+            // (Some of the ground round about not loaded yet, a new town's first morning: by the water on the straight way there.)
+            Boolean walked = MineWay.walkable(level, heart, p.top());
+            boolean cut = walked == null ? MineWay.waterOnTheWay(level, heart, p.top()) > 0 : !walked;
+            double score = p.score() - (cut ? CUT_OFF : 0.0);
+            if (score > bestScore) {
+                bestScore = score;
+                best = p.top();
+            }
+        }
+        return best;
+    }
+
+    /** Tests: which of these places the mine goes to, this well as each would sit there. */
+    @Nullable
+    public static BlockPos pickForTests(ServerLevel level, BlockPos heart, List<BlockPos> tops, double... scores) {
+        List<Place> places = new ArrayList<>();
+        for (int i = 0; i < scores.length; i++) places.add(new Place(tops.get(i), scores[i]));
+        return pick(level, heart, places);
     }
 
     /**
