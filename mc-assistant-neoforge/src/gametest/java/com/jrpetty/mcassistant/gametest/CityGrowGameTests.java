@@ -219,7 +219,7 @@ public class CityGrowGameTests {
         Villages.tentedForTests(id, 0);
         look(level, v, "terrace4");
         ok.that(CityGrowth.rings(id) == TownPlan.RINGS, "nobody in tents: three rings, " + CityGrowth.rings(id));
-        Villages.tentedForTests(id, 2);
+        Villages.tentedForTests(id, 4);                                 // (four tents at the least: VillageMath.homesFirst)
         look(level, v, "tavern");
         ok.that(CityGrowth.rings(id) == TownPlan.RINGS, "none for a tavern: " + CityGrowth.rings(id));
         look(level, v, "terrace4");

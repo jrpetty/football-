@@ -687,7 +687,7 @@ public class HomeBuildersGameTests {
         Villages.crewForTests(v, b, "terrace4", now - 20);
         Villages.crewForTests(v, c, "tavern", now - 60);
         Kit.Expect ok = new Kit.Expect();
-        Villages.tentedForTests(v, 2);
+        Villages.tentedForTests(v, 4);                                  // (four tents at the least: VillageMath.homesFirst)
         ok.that(Villages.onCreditForTests(v, a, now), "the home begun first is on credit");
         ok.that(!Villages.onCreditForTests(v, b, now), "the second is not");
         ok.that(!Villages.onCreditForTests(v, c, now), "nor a tavern, though it was begun before either");
