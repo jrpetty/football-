@@ -1369,8 +1369,11 @@ public final class MineWorks {
 
     /** A timber set across the way here: a post in each wall, a cap over them, of the town's wood; in the rock only. */
     static void frame(ServerLevel level, Works w, BlockPos c, Direction along, int high) {
-        String wood = wood(level, w);
-        Block post = log(wood, true), cap = log(wood, false);
+        frame(level, w, c, along, high, false);
+    }
+
+    /** [fix78] The places of a set across the way here: its posts, {@code high} a side, then its cap from post to post. */
+    private static List<BlockPos> framePlaces(ServerLevel level, BlockPos c, Direction along, int high) {
         Direction side = along.getClockWise();
         // A post in each wall: the shaft's two-wide steps have theirs a lane further out.
         BlockPos left = c.relative(side.getOpposite()), right = c.relative(side);
@@ -1380,23 +1383,37 @@ public final class MineWorks {
             if (two) right = other.relative(side);
             else { left = c.relative(side.getOpposite(), 2); }
         }
-        for (int h = 0; h < high; h++) {
-            setInRock(level, w, left.above(h), post.defaultBlockState());
-            setInRock(level, w, right.above(h), post.defaultBlockState());
-        }
-        Direction.Axis axis = side.getAxis();
+        List<BlockPos> out = new ArrayList<>();
+        for (int h = 0; h < high; h++) { out.add(left.above(h)); out.add(right.above(h)); }
         int span = (int) Math.round(Math.sqrt(left.distSqr(right)));
-        for (int s = 0; s <= span; s++) {
-            BlockPos p = left.relative(side, s).above(high);
-            BlockState st = cap.defaultBlockState();
-            if (st.hasProperty(RotatedPillarBlock.AXIS)) st = st.setValue(RotatedPillarBlock.AXIS, axis);
-            setInRock(level, w, p, st);
-        }
+        for (int s = 0; s <= span; s++) out.add(left.relative(side, s).above(high));
+        return out;
     }
 
-    private static void setInRock(ServerLevel level, Works w, BlockPos p, BlockState st) {
+    /** [fix78] Rubble the works stopped a break in the rock with (ShaftStair.seal), not a player's. */
+    private static boolean rubble(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return (s.is(Blocks.COBBLESTONE) || s.is(Blocks.COBBLED_DEEPSLATE)) && !PlayerBlocks.placed(level, p);
+    }
+
+    /** [fix78] Has a cave or a fall taken some of the set here, and rubble been put in its place (ShaftStair.keep mends it)? */
+    static boolean frameBroken(ServerLevel level, BlockPos c, Direction along, int high) {
+        for (BlockPos p : framePlaces(level, c, along, high)) if (rubble(level, p)) return true;
+        return false;
+    }
+
+    /** As {@link #frame}; with {@code mend}, a post or a cap put back where rubble stopped the hole it left. */
+    static void frame(ServerLevel level, Works w, BlockPos c, Direction along, int high, boolean mend) {
+        String wood = wood(level, w);
+        BlockState post = log(wood, true).defaultBlockState(), cap = log(wood, false).defaultBlockState();
+        if (cap.hasProperty(RotatedPillarBlock.AXIS)) cap = cap.setValue(RotatedPillarBlock.AXIS, along.getClockWise().getAxis());
+        int k = 0;
+        for (BlockPos p : framePlaces(level, c, along, high)) setInRock(level, w, p, k++ < 2 * high ? post : cap, mend);
+    }
+
+    private static void setInRock(ServerLevel level, Works w, BlockPos p, BlockState st, boolean mend) {
         BlockState was = level.getBlockState(p);
-        if (!was.isAir() && was.getFluidState().isEmpty() && !com.jrpetty.mcassistant.entity.goal.MineGoal.wild(level, p, was)) return;
+        if (!(mend && rubble(level, p)) && !was.isAir() && was.getFluidState().isEmpty() && !com.jrpetty.mcassistant.entity.goal.MineGoal.wild(level, p, was)) return;
         if (was.isAir() || !was.getFluidState().isEmpty()) return;     // into the rock, never hung in the open
         if (com.jrpetty.mcassistant.entity.OreSight.isOre(was)) return; // an ore left for the miner
         // [organic3] The set's timber out of the stores, in the town's own wood (a stripped log paid as its log); the rock cut
