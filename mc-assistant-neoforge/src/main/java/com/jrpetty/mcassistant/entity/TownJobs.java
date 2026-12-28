@@ -330,6 +330,9 @@ public final class TownJobs {
     /** [0.381.0] Hands at the ground of the building they lead themselves ({@link #takeUp}): the works each is at. */
     private static final Map<UUID, String> OWN = new ConcurrentHashMap<>();
 
+    /** [0.381.0] A hand called to a building's ground has this long, from the call or its last piece of the work, before the builder takes it over. */
+    private static final long ON_WITH_IT = 400L;
+
     /**
      * [0.381.0] The hand raising a building does the ground for it itself, when nobody is at it: it stood by with its load in its
      * pack while the works called some other hand over from its own trade, half the town away. False where somebody is there
@@ -344,8 +347,10 @@ public final class TownJobs {
         Crew c = CREW.get(key);
         VillageFolkEntity other = c == null ? null : live(level, c.folk);
         if (other != null && other != f && fit(other, works)) {
-            // (Somebody there, or nearer to it: theirs.)
-            if (near(other, at, REACH * 2) || other.blockPosition().distSqr(at) <= f.blockPosition().distSqr(at)) return false;
+            // (Somebody there, or nearer to it: theirs, as long as they get on with it. One called and stuck twenty blocks short, on the
+            // roof of a shed, had a builder stand two minutes with a house's load in its pack.)
+            if (now - Math.max(c.since, c.workedAt) < ON_WITH_IT
+                && (near(other, at, REACH * 2) || other.blockPosition().distSqr(at) <= f.blockPosition().distSqr(at))) return false;
         }
         String was = OWN.put(f.getUUID(), works);
         if (!fit(f, works)) {
