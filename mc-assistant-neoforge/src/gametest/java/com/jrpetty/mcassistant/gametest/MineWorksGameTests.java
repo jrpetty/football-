@@ -502,11 +502,24 @@ public class MineWorksGameTests {
             }
             int[] o = { -1, -1 };
             BlockPos chest = new BlockPos(r.sx + 8 * o[0], y, r.sz + 8 * o[1]);
-            boolean furnished = level.getBlockState(chest).is(Blocks.CHEST) && level.getBlockState(new BlockPos(r.sx - 6, y + 2, r.sz - 6)).is(Blocks.LANTERN);
-            Kit.log("[VT] mw08 after " + tick[0] + " ticks: the landing cut " + room + ", furnished " + furnished + ", drifts " + drifts.size()
+            BlockState chestIs = level.getBlockState(chest), lampIs = level.getBlockState(new BlockPos(r.sx - 6, y + 2, r.sz - 6));
+            boolean furnished = chestIs.is(Blocks.CHEST) && lampIs.is(Blocks.LANTERN);
+            Kit.log("[VT] mw08 after " + tick[0] + " ticks: the landing cut " + room + ", furnished " + furnished + " (" + chestIs.getBlock() + ", " + lampIs.getBlock()
+                + "; lanterns left " + com.jrpetty.mcassistant.entity.Market.stock(level, r.v, st -> st.is(Items.LANTERN)) + ", planks "
+                + com.jrpetty.mcassistant.entity.Market.stock(level, r.v, st -> st.is(net.minecraft.tags.ItemTags.PLANKS)) + "), drifts " + drifts.size()
                 + " | " + String.join(" | ", MineWorks.eventsForTests()));
             helper.assertTrue(room && furnished, "the landing cut and furnished");
             helper.assertTrue(!drifts.isEmpty() && drifts.get(0)[3] >= 2, "a drift begun from it");
+            // [fix80] The lantern gone and a miner's torch where the chest goes: made good at the works' next round, the torch
+            // back in the stores (a torch stood in the last cell cut left the landing with no chest for good).
+            BlockPos lamp = new BlockPos(r.sx - 6, y + 2, r.sz - 6);
+            level.setBlock(chest, Blocks.TORCH.defaultBlockState(), 3);
+            level.setBlock(lamp, Blocks.AIR.defaultBlockState(), 3);
+            int torches = com.jrpetty.mcassistant.entity.Market.stock(level, r.v, st -> st.is(Items.TORCH));
+            MineWorks.tick(level, Villages.get(r.v));
+            int torchesAfter = com.jrpetty.mcassistant.entity.Market.stock(level, r.v, st -> st.is(Items.TORCH));
+            Kit.log("[VT] mw08 the next round: " + level.getBlockState(chest).getBlock() + ", " + level.getBlockState(lamp).getBlock() + "; torches " + torches + " -> " + torchesAfter);
+            helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST) && level.getBlockState(lamp).is(Blocks.LANTERN), "its chest and lantern made good");
             done(helper);
             return true;
         });
