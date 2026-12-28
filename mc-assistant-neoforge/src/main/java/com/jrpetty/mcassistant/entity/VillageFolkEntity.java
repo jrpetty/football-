@@ -8108,7 +8108,9 @@ public class VillageFolkEntity extends AssistantEntity {
         if (site == null) {
             buildNote("build: no lot for the " + project + " (" + Villages.lotReport(village) + ")");
             // Set aside, so the next thing on the list goes up meanwhile (Villages.defer).
-            Villages.defer(village, project, now + 6000L, "no lot: " + Villages.lotReport(village));
+            // [0.380.0] A home wanted for folk in tents is looked for again in a minute, not a quarter of a day on.
+            boolean tentsWait = Villages.tented(village) > 0 && (project.startsWith("house") || project.equals("flats") || TerraceRows.isRow(project));
+            Villages.defer(village, project, now + (tentsWait ? 1200L : 6000L), "no lot: " + Villages.lotReport(village));
             Villages.retryShortly(village, now);
             return;
         }

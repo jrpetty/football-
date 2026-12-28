@@ -529,4 +529,34 @@ public class GrowthBoostGameTests {
         for (AssistantEntity a : Villages.folkOf(v)) if (!a.isBaby()) m.merge(a.stationTask().name(), 1, Integer::sum);
         return m;
     }
+
+    /** [0.380.0] Folk in tents: a town cuts steps to a lot after three looks, and is a look short of the next one's after it. */
+    @GameTest(template = EMPTY, timeoutTicks = 40, batch = "gb06_steps_to_a_lot")
+    public static void gb06_steps_to_a_lot(GameTestHelper helper) {
+        java.util.UUID housed = java.util.UUID.randomUUID(), tented = java.util.UUID.randomUUID();
+        int forHoused = 0, forTented = 0;
+        while (!com.jrpetty.mcassistant.entity.CityPlan.hungry(housed) && forHoused < 40) {
+            com.jrpetty.mcassistant.entity.CityPlan.looked(housed, false, true, false);
+            forHoused++;
+        }
+        while (!com.jrpetty.mcassistant.entity.CityPlan.hungry(tented) && forTented < 40) {
+            com.jrpetty.mcassistant.entity.CityPlan.looked(tented, false, true, true);
+            forTented++;
+        }
+        com.jrpetty.mcassistant.entity.CityPlan.looked(housed, true, false, false);
+        com.jrpetty.mcassistant.entity.CityPlan.looked(tented, true, false, true);
+        boolean particular = !com.jrpetty.mcassistant.entity.CityPlan.hungry(tented);
+        com.jrpetty.mcassistant.entity.CityPlan.looked(housed, false, true, false);
+        com.jrpetty.mcassistant.entity.CityPlan.looked(tented, false, true, true);
+        boolean next = com.jrpetty.mcassistant.entity.CityPlan.hungry(tented), housedNext = com.jrpetty.mcassistant.entity.CityPlan.hungry(housed);
+        com.jrpetty.mcassistant.entity.CityPlan.looked(housed, true, false, false);
+        com.jrpetty.mcassistant.entity.CityPlan.looked(tented, true, false, false);
+        Kit.log("[VT] gb06 looks before the steps are cut: housed " + forHoused + ", in tents " + forTented + "; particular again " + particular
+            + "; the next house after one look " + next + ", a housed town's " + housedNext);
+        helper.assertTrue(forHoused == 12, "a town with everybody housed is particular for a dozen looks: " + forHoused);
+        helper.assertTrue(forTented == 3, "folk in tents: three: " + forTented);
+        helper.assertTrue(particular, "the streets it has are looked over first, each time");
+        helper.assertTrue(next && !housedNext, "the next house's lot comes after one look, for folk in tents alone");
+        helper.succeed();
+    }
 }

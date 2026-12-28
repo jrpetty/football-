@@ -78,6 +78,13 @@ public final class CityPlan {
     /** Looks in a row that found nothing but lots off the streets, by town: twelve, and the next look takes one of them. */
     private static final Map<UUID, Integer> HUNGRY = new ConcurrentHashMap<>();
     static final int PATIENCE = 12;
+    /**
+     * [0.380.0] What a look that found nothing counts for while there are folk in tents: three of them, and the steps are cut.
+     * And a lot taken so leaves the town one look short of the next, not back at none. A town of thirty on a mountain's
+     * shoulder, most of its streets up or down a bank, stood four days with twenty-two in tents and a day's timber in the
+     * store, a dozen looks between one house's lot and the next's.
+     */
+    static final int TENT_LOOK = 4;
 
     /** Has this town gone so many looks with nothing on its streets that it may take a lot off them (an island)? */
     public static boolean hungry(UUID village) {
@@ -86,8 +93,15 @@ public final class CityPlan {
 
     /** A look for a lot is over: found one (the count starts again), or found none with some passed over for their street. */
     public static void looked(UUID village, boolean found, boolean passedOver) {
-        if (found) HUNGRY.remove(village);
-        else if (passedOver) HUNGRY.merge(village, 1, Integer::sum);
+        looked(village, found, passedOver, Villages.tented(village) > 0);
+    }
+
+    /** The count itself, {@code tents} with folk of the town still in tents. */
+    public static void looked(UUID village, boolean found, boolean passedOver, boolean tents) {
+        if (found) {
+            if (tents && hungry(village)) HUNGRY.put(village, PATIENCE - TENT_LOOK);
+            else HUNGRY.remove(village);
+        } else if (passedOver) HUNGRY.merge(village, tents ? TENT_LOOK : 1, Integer::sum);
     }
 
     /** Is this offset one the walk goes over: the square, or a street of the plan? */
