@@ -643,6 +643,7 @@ public final class Newcomers {
                 if (town == null) { lost(level, f, p); return true; }
                 if (f.isSleeping()) f.stopSleeping();
                 keepAwake(level, f);
+                if (p.getBoolean(Settlers.FLAG) && head(p, f)) Settlers.goRound(level, town, p, pid);   // [0.380.0] no way in from there
                 BlockPos camp = spot(p, f);
                 if (Visitors.walk(f, level, camp, 3.0, 0.75D, walk(f))) {
                     arrived(level, town, pid, day);                       // the first of them there asks for them all

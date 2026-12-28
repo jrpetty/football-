@@ -810,7 +810,10 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         boolean drowning = getAirSupply() < getMaxAirSupply() / 3;
         // [tp46] A village's folk at its work is out within a couple of seconds (it swims only where there is no dry way, and
         // then it is left to its swim: FolkNavigation.mustSwim); others as before.
-        boolean keepDry = this instanceof VillageFolkEntity && !(getNavigation() instanceof FolkNavigation fn && fn.mustSwim())
+        // [0.380.0] Not one on the road to a town (settlers, visitors): kept dry it was put back on the bank it came from every two
+        // seconds, and eight settlers were still in the lake outside a town on its third day, the town eight short for good.
+        boolean travels = this instanceof VillageFolkEntity rt && (Newcomers.is(rt) || Visitors.is(rt));
+        boolean keepDry = !travels && this instanceof VillageFolkEntity && !(getNavigation() instanceof FolkNavigation fn && fn.mustSwim())
             && !wades(level(), blockPosition());                        // [tp47] wading a field's channel is no swim
         if (wetFor < (keepDry ? 2 : 10) && !drowning) return;
         if (!keepDry && position().distanceToSqr(wetFrom) > 36.0 && !drowning) { wetFor = 0; return; }   // making way

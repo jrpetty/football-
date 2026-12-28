@@ -207,9 +207,63 @@ public final class Settlers {
         return UUID.nameUUIDFromBytes(("mca-settlers-" + village).getBytes());
     }
 
-    /** The nearest unseen, loaded spot out past the town; the first unseen spot not loaded into {@code far}. */
+    /** [0.380.0] How long a party is on the road before it comes round by another way: half a day. */
+    static final long ROUND_AFTER = 12_000L;
+
+    /**
+     * [0.380.0] A party half a day on the road and not in yet (a lake, a cliff, a ravine in its way): it goes round, and comes
+     * in from another side, by a dry way if there is one. Out of every player's sight at both ends, as it was set down; a
+     * party in somebody's sight walks on.
+     */
+    static void goRound(ServerLevel level, Villages.Village v, CompoundTag p, String pid) {
+        long now = level.getGameTime();
+        if (!p.contains("setOut") || now < p.getLong("setOut")) {
+            p.putLong("setOut", now);
+            CivicRecord.changed();
+            return;
+        }
+        if (now - p.getLong("setOut") < ROUND_AFTER) return;
+        p.putLong("setOut", now - ROUND_AFTER + 600L);                         // looked at again in half a minute, if not now
+        java.util.List<VillageFolkEntity> all = Newcomers.members(level, p);
+        for (VillageFolkEntity f : all) if (Blink.seen(f)) return;
+        BlockPos to = look(level, v, null);
+        if (to == null) return;
+        BlockPos was = all.isEmpty() ? v.centre() : all.get(0).blockPosition();
+        for (VillageFolkEntity f : all) {
+            Blink.note(f, "settlers: come round by another way");
+            f.getNavigation().stop();
+            f.moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, f.getYRot(), 0.0F);
+        }
+        p.putLong("setOut", now);
+        CivicRecord.changed();
+        LOG.info("[MCA-SETTLERS] {}: party {} of {} got nowhere from {} and comes round by {}", Villages.name(v.id()), pid, all.size(),
+            was.toShortString(), to.toShortString());
+    }
+
+    /** [0.380.0] Water on the straight way in from here to the town's heart, in columns of those loaded, one in two looked at. */
+    static int wetWay(ServerLevel level, BlockPos from, BlockPos heart) {
+        int n = 0, steps = (int) Math.sqrt(Visitors.flat(from, heart)) / 2;
+        for (int i = 1; i < steps; i++) {
+            int x = from.getX() + (heart.getX() - from.getX()) * i / steps, z = from.getZ() + (heart.getZ() - from.getZ()) * i / steps;
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            if (!level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) n++;
+        }
+        return n;
+    }
+
+    /** A way in with no more water than a stream or two to cross. */
+    static final int WET_MOST = 4;
+
+    /** The nearest unseen, loaded spot out past the town, by a dry way in if there is one; the first unseen spot not loaded into {@code far}. */
     @Nullable
     private static BlockPos look(ServerLevel level, Villages.Village v, @Nullable BlockPos[] far) {
+        BlockPos dry = look(level, v, far, WET_MOST);
+        return dry != null ? dry : look(level, v, far, Integer.MAX_VALUE);
+    }
+
+    @Nullable
+    private static BlockPos look(ServerLevel level, Villages.Village v, @Nullable BlockPos[] far, int wet) {
         BlockPos c = v.centre();
         int from = Math.max(48, Villages.townReach(v.id()) + 40);           // a good walk in from the road, past the edge camp
         int bearing = level.getRandom().nextInt(16);
@@ -223,7 +277,7 @@ public final class Settlers {
                     continue;
                 }
                 BlockPos g = ground(level, x, z);
-                if (g != null) return g;
+                if (g != null && (wet == Integer.MAX_VALUE || wetWay(level, g, c) <= wet)) return g;
             }
         }
         return null;
@@ -810,6 +864,17 @@ public final class Settlers {
     /** [growth5] Tests: the town's turn for a household drawn by the work, as its round would take it (gate and gap). */
     public static void drawTickForTests(ServerLevel level, Villages.Village v) {
         draw(level, v, CivicRecord.town(v.id()));
+    }
+
+    /** [0.380.0] Tests: a party of {@code n} sent for by this town sets out from here; its number. */
+    @Nullable
+    public static String fromForTests(ServerLevel level, Villages.Village v, int n, BlockPos start) {
+        return Newcomers.outside(level, v, level.getDayTime() / 24000L, n, start, true);
+    }
+
+    /** [0.380.0] Tests: this party set out so many ticks ago. */
+    public static void setOutForTests(ServerLevel level, String pid, long ago) {
+        Newcomers.party(pid).putLong("setOut", level.getGameTime() - ago);
     }
 
     /** Tests: every party of settlers sent to this town (on the road, or taken in), as their records stand (copies). */

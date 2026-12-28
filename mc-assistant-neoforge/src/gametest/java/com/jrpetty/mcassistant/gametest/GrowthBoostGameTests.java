@@ -412,6 +412,78 @@ public class GrowthBoostGameTests {
         helper.succeed();
     }
 
+    // ============================================================ gb05: a lake in the way
+
+    /**
+     * [0.380.0] Settlers sent for by a town with a lake all round it, its bank two blocks over the water, swim it and are taken in
+     * (they were put back on the bank they came from every two seconds, and a town was eight short for good); and a party that has
+     * got nowhere in half a day (in a pit, here) comes round by another way.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gb05_a_lake_in_the_way")
+    public static void gb05_a_lake_in_the_way(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Blink.unwatchAll();
+        level.setDayTime(1000);
+        int cx = 12_745_000;
+        Kit.hold(level, cx, Z, 150);
+        Kit.prepare(level, cx, Z, 150);
+        BlockPos heart = Kit.surface(level, cx, Z);
+        // A ring of water twenty across, a block down from the bank, three deep.
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        for (int dx = -72; dx <= 72; dx++) {
+            for (int dz = -72; dz <= 72; dz++) {
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d < 50 || d > 70) continue;
+                for (int dy = -1; dy >= -4; dy--) {
+                    level.setBlock(q.set(cx + dx, heart.getY() + dy, Z + dz), dy == -1 ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()
+                        : net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+                }
+            }
+        }
+        int stood = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raiseParty(level, heart, 0F, 10);
+        Villages.Village v = Villages.nearest(level, heart, 64);
+        helper.assertTrue(v != null && stood == 10, "a town of ten: " + stood);
+        UUID id = v.id();
+        String swim = Settlers.fromForTests(level, v, 4, Kit.surface(level, cx + 88, Z));
+        // The second party in a pit three deep, half a day gone by.
+        BlockPos pit = Kit.surface(level, cx - 90, Z);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 1; dy <= 4; dy++) {
+            level.setBlock(pit.offset(dx, -dy, dz), dy == 4 ? net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState()
+                : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        }
+        String stuck = Settlers.fromForTests(level, v, 2, pit.below(3));
+        helper.assertTrue(swim != null && stuck != null, "both parties set out");
+        List<Vec3> from = new ArrayList<>();
+        for (VillageFolkEntity f : Newcomers.membersForTests(level, stuck)) {
+            f.moveTo(pit.getX() + 0.5, pit.getY() - 3, pit.getZ() + 0.5);
+            from.add(f.position());
+        }
+        Settlers.setOutForTests(level, stuck, 11_000L);
+        final int[] round = { -1 }, in = { -1 };
+        helper.onEachTick(() -> {
+            int t = (int) helper.getTick();
+            if (round[0] < 0) {
+                for (VillageFolkEntity f : Newcomers.membersForTests(level, stuck)) {
+                    if (f.position().distanceTo(from.get(0)) > 8.0) round[0] = t;
+                }
+            }
+            if (in[0] < 0 && Newcomers.stageForTests(swim).startsWith("in")) in[0] = t;
+            if (t % 400 == 0) {
+                List<VillageFolkEntity> them = Newcomers.membersForTests(level, swim);
+                Kit.log("[VT] gb05 @" + t + ": the swimmers " + Newcomers.stageForTests(swim) + " at " + (them.isEmpty() ? "?" : them.get(0).blockPosition().subtract(heart).toShortString())
+                    + "; the others came round at " + round[0]);
+            }
+            if (in[0] >= 0 && round[0] >= 0) {
+                Kit.log("[VT] gb05 taken in at " + in[0] + ", the party in the pit round by another way at " + round[0] + "; the town " + Villages.headcount(id));
+                helper.assertTrue(round[0] >= 900, "it gives the first way its half a day: " + round[0]);
+                helper.succeed();
+            } else if (t == 5900) {
+                helper.fail("a lake is swum and a pit left: taken in at " + in[0] + ", round at " + round[0]);
+            }
+        });
+    }
+
     // ============================================================ helpers
 
     private static void fail(GameTestHelper helper, String why) {
