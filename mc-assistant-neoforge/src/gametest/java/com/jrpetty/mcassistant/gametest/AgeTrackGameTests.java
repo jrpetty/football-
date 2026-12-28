@@ -390,7 +390,8 @@ public class AgeTrackGameTests {
 
     /**
      * [ahead80] A Diamond Age town of sixty with ten in tents: its homes come first still, but not alone. A house up last, the
-     * lighthouse its age asks for goes ahead of the next house; the lighthouse up last, the house. And one amenity is on its
+     * lighthouse its age asks for goes ahead of the next house; the lighthouse up last, the house: so with beds for a third of
+     * them (the house stood first for good) and with a bed or a tent each (the age's buildings did). And one amenity is on its
      * list with them, where a young town's has none (at07); with twenty in tents none, the homes and the age's own only.
      */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at09_grown_town_keeps_building")
@@ -403,14 +404,14 @@ public class AgeTrackGameTests {
         BlockPos heart = Kit.surface(level, x, z);
         long now = level.getGameTime();
         List<String> past = List.of("storage", "storehouse", "shelter", "house", "well", "fortify", "smeltery", "hall", "workshop", "watchtower", "market");
-        for (String last : new String[]{ "house", "lighthouse" }) {
+        for (int beds : new int[]{ 20, 60 }) for (String last : new String[]{ "house", "lighthouse" }) {
             List<String> built = new java.util.ArrayList<>(past);
             for (int i = 0; i < 6; i++) built.add("house");
             if (!built.get(built.size() - 1).equals(last)) built.add(last);
             UUID id = UUID.randomUUID();
             Villages.restore(level, id, heart, Villages.Age.DIAMOND, built, 60);
             Villages.storehouseFirstDoneForTests(id);
-            Villages.bedsForTests(id, now, 60);
+            Villages.bedsForTests(id, now, beds);
             Villages.tentedForTests(id, 0);
             List<String> easy = Villages.projectsWanted(id);
             java.util.function.Predicate<String> own = s -> s.equals("house") || s.equals("manor") || s.equals("lighthouse") || s.equals("chapel") || s.equals("graveyard")
@@ -420,10 +421,10 @@ public class AgeTrackGameTests {
             boolean first = Villages.homesFirst(id);
             Villages.tentedForTests(id, 20);
             List<String> many = Villages.projectsWanted(id);
-            Kit.log("at09 " + last + " up last: nobody in tents " + easy + "; ten of sixty (homes first " + first + ") " + some + "; twenty " + many);
+            Kit.log("at09 " + beds + " beds, " + last + " up last: nobody in tents " + easy + "; ten of sixty (homes first " + first + ") " + some + "; twenty " + many);
             String next = last.equals("house") ? "lighthouse" : "house";
             helper.assertTrue(first && some.contains("house") && some.contains("chapel"), "homes first, and the age's own on the list: " + some);
-            helper.assertTrue(some.indexOf(next) < some.indexOf(last.equals("house") ? "house" : "chapel"), "turn about: " + last + " up last, " + next + " next: " + some);
+            helper.assertTrue(some.indexOf(next) < some.indexOf(last.equals("house") ? "house" : "chapel"), "turn about: " + beds + " beds, " + last + " up last, " + next + " next: " + some);
             helper.assertTrue(easy.stream().filter(own.negate()).count() > 1 && some.stream().filter(own.negate()).count() == 1,
                 "one amenity beside the homes: " + some);
             helper.assertTrue(many.contains("house") && many.stream().allMatch(own), "a third in tents: no amenity: " + many);
