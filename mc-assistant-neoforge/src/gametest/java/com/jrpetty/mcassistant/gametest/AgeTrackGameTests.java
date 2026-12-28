@@ -389,6 +389,50 @@ public class AgeTrackGameTests {
     }
 
     /**
+     * [ahead80] A Diamond Age town of sixty with ten in tents: its homes come first still, but not alone. A house up last, the
+     * lighthouse its age asks for goes ahead of the next house; the lighthouse up last, the house. And one amenity is on its
+     * list with them, where a young town's has none (at07); with twenty in tents none, the homes and the age's own only.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at09_grown_town_keeps_building")
+    public static void at09_grown_town_keeps_building(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 158400, z = 40000;
+        Kit.hold(level, x, z, 8);
+        Kit.prepare(level, x, z, 8);
+        BlockPos heart = Kit.surface(level, x, z);
+        long now = level.getGameTime();
+        List<String> past = List.of("storage", "storehouse", "shelter", "house", "well", "fortify", "smeltery", "hall", "workshop", "watchtower", "market");
+        for (String last : new String[]{ "house", "lighthouse" }) {
+            List<String> built = new java.util.ArrayList<>(past);
+            for (int i = 0; i < 6; i++) built.add("house");
+            if (!built.get(built.size() - 1).equals(last)) built.add(last);
+            UUID id = UUID.randomUUID();
+            Villages.restore(level, id, heart, Villages.Age.DIAMOND, built, 60);
+            Villages.storehouseFirstDoneForTests(id);
+            Villages.bedsForTests(id, now, 60);
+            Villages.tentedForTests(id, 0);
+            List<String> easy = Villages.projectsWanted(id);
+            java.util.function.Predicate<String> own = s -> s.equals("house") || s.equals("manor") || s.equals("lighthouse") || s.equals("chapel") || s.equals("graveyard")
+                || s.equals("pen") || s.startsWith("flats") || s.startsWith("terrace");
+            Villages.tentedForTests(id, 10);
+            List<String> some = Villages.projectsWanted(id);
+            boolean first = Villages.homesFirst(id);
+            Villages.tentedForTests(id, 20);
+            List<String> many = Villages.projectsWanted(id);
+            Kit.log("at09 " + last + " up last: nobody in tents " + easy + "; ten of sixty (homes first " + first + ") " + some + "; twenty " + many);
+            String next = last.equals("house") ? "lighthouse" : "house";
+            helper.assertTrue(first && some.contains("house") && some.contains("chapel"), "homes first, and the age's own on the list: " + some);
+            helper.assertTrue(some.indexOf(next) < some.indexOf(last.equals("house") ? "house" : "chapel"), "turn about: " + last + " up last, " + next + " next: " + some);
+            helper.assertTrue(easy.stream().filter(own.negate()).count() > 1 && some.stream().filter(own.negate()).count() == 1,
+                "one amenity beside the homes: " + some);
+            helper.assertTrue(many.contains("house") && many.stream().allMatch(own), "a third in tents: no amenity: " + many);
+            Villages.tentedForTests(id, 0);
+        }
+        helper.succeed();
+    }
+
+    /**
      * [beds78] The founders' camp comes off a grown town's square though not everybody has a bed in a house: the beds nobody
      * calls their own into the stores, the ones that are somebody's out to the tents at the edge and still theirs, and the
      * leader's beds out of the stores never laid on the square again. The bed a player set down there is left alone. In the

@@ -18,6 +18,7 @@ import net.minecraft.world.item.Items;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -267,9 +268,13 @@ public final class Bard {
         near.sort(Comparator.comparingDouble(o -> o.centre().distSqr(town.centre())));
         if (near.size() > 3) near = new ArrayList<>(near.subList(0, 3));
         java.util.Collections.shuffle(near, new java.util.Random(r.nextLong()));
+        Set<String> known = new HashSet<>();
+        for (Chronicle.Entry x : Chronicle.of(town.id())) known.add(x.text());
         for (Villages.Village o : near) {
             // Its latest news, the last six lines (its founding is old news, unless that is all there is).
             List<Chronicle.Entry> past = new ArrayList<>(Chronicle.of(o.id()));
+            // [fix80] Nor what this town has in its own chronicle, word for word (the road surveyed between the two): no news here.
+            past.removeIf(x -> known.contains(x.text()));
             if (past.size() > 1) past.removeIf(x -> x.text().endsWith(" was founded"));
             if (past.isEmpty()) continue;
             int from = Math.max(0, past.size() - 6);

@@ -1878,6 +1878,10 @@ public final class EmeraldTrader {
      * best thing it suits (Mending on the best pick or blade or armour, Efficiency on the best pick, Protection on the best
      * chestplate), as an anvil lays one: only a thing the enchantment can go on, with nothing on it that will not sit with
      * it, and only where it makes the thing better. The book is used up. One a day. Returns what was done, or null.
+     *
+     * <p>[fix80] The town's best thing, on its shelves or in the pack of one of its folk, who hands it over the bench when it is by: a
+     * miner takes the best pick out of the stores the hour it is there (VillageFolkEntity.betterToolFromTheStores), and the
+     * Mending bought for it lay in the stores for good.
      */
     @Nullable
     public static String layBook(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
@@ -1908,7 +1912,19 @@ public final class EmeraldTrader {
                         if (worth > best) { best = worth; target = s; in = tc; }
                     }
                 }
-                if (target == null) continue;
+                VillageFolkEntity whose = null;
+                for (AssistantEntity a : Villages.folkOf(id)) {
+                    if (!(a instanceof VillageFolkEntity o) || !o.isAlive() || o.level() != level) continue;
+                    List<ItemStack> has = new ArrayList<>(o.getInventoryItems());
+                    for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) has.add(o.getItemBySlot(slot));
+                    for (ItemStack s : has) {
+                        if (s.isEmpty() || s.getCount() != 1 || s.is(Items.ENCHANTED_BOOK) || s.is(Items.BOOK) || !betters(s, spells)) continue;
+                        double worth = Prices.each(s.getItem()) + (s.isEnchanted() ? 1 : 0);
+                        if (worth > best) { best = worth; target = s; in = null; whose = o; }
+                    }
+                }
+                // The best is out at the mine with whoever carries it: the book waits, rather than go on a passer-by's stone pick.
+                if (target == null || whose != null && whose.distanceToSqr(f) > BY_THE_BENCH * BY_THE_BENCH) continue;
                 String was = target.getHoverName().getString().toLowerCase(Locale.ROOT);
                 for (var en : spells.entrySet()) {
                     Holder<Enchantment> h = en.getKey();
@@ -1919,7 +1935,7 @@ public final class EmeraldTrader {
                     int then = have == lvl ? Math.min(h.value().getMaxLevel(), lvl + 1) : Math.max(have, lvl);
                     if (then > have) target.enchant(h, then);
                 }
-                in.setChanged();
+                if (in != null) in.setChanged();
                 String spell = label(book);
                 c.removeItem(i, 1);
                 c.setChanged();
@@ -1927,13 +1943,17 @@ public final class EmeraldTrader {
                 level.playSound(null, f.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.6F, 1.0F);
                 f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 String done = spell + " laid on the " + was;
-                Villages.tell(id, day, f.displayNameCap() + " laid the " + spell + " book the trader bought on the town's " + was);
+                Villages.tell(id, day, f.displayNameCap() + " laid the " + spell + " book the trader bought on "
+                    + (whose == null ? "the town's " : whose == f ? "its own " : whose.displayNameCap() + "'s ") + was);
                 LOG.info("[MCA-EMERALD] {} of {}: {}", f.displayNameCap(), Villages.name(id), done);
                 return done;
             }
         }
         return null;
     }
+
+    /** How near the bench a folk is to be called over with the thing it carries. */
+    private static final double BY_THE_BENCH = 40.0;
 
     private static Set<Holder<Enchantment>> otherThan(ItemEnchantments on, Holder<Enchantment> h) {
         Set<Holder<Enchantment>> out = new HashSet<>(on.keySet());

@@ -1630,6 +1630,18 @@ public final class MineWorks {
         return planks > 0 && Crafts.usePlanks(level, v, planks);
     }
 
+    /** [fix80] Is this spot on a landing's floor open for its fitting: bare, or with a torch a miner stood there as it cut? */
+    private static boolean free(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return s.isAir() || s.is(Blocks.TORCH) && !PlayerBlocks.placed(level, p);
+    }
+
+    /** One of a landing's fittings set down, the torch that stood there taken up into the stores. */
+    private static void fit(ServerLevel level, Villages.Village v, BlockPos p, BlockState fitting) {
+        if (level.getBlockState(p).is(Blocks.TORCH)) Crafts.giveBack(level, v, net.minecraft.world.item.Items.TORCH, 1);
+        level.setBlock(p, fitting, 3);
+    }
+
     /** The landing furnished: a chest, a crafting table and a bench, a lantern hung in the middle, a timber set at the mouth.
      *  [organic] Each out of the town's stores (the thing, or the planks it is made of), or left out. */
     static void furnish(ServerLevel level, Works w, Lvl l) {
@@ -1640,14 +1652,14 @@ public final class MineWorks {
         BlockPos table = new BlockPos(w.sx + 8 * o[0], y, w.sz + 4 * o[1]);
         BlockPos bench = new BlockPos(w.sx + 4 * o[0], y, w.sz + 8 * o[1]);
         BlockPos lamp = roomMiddle(w, l).above(2);
-        if (level.getBlockState(chest).isAir() && paid(level, v, s -> s.is(net.minecraft.world.item.Items.CHEST), 8)) level.setBlock(chest, Blocks.CHEST.defaultBlockState()
-            .setValue(net.minecraft.world.level.block.ChestBlock.FACING, o[0] < 0 ? Direction.EAST : Direction.WEST), 3);
-        if (level.getBlockState(table).isAir() && paid(level, v, s -> s.is(net.minecraft.world.item.Items.CRAFTING_TABLE), 4)) level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+        if (free(level, chest) && paid(level, v, s -> s.is(net.minecraft.world.item.Items.CHEST), 8)) fit(level, v, chest, Blocks.CHEST.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.ChestBlock.FACING, o[0] < 0 ? Direction.EAST : Direction.WEST));
+        if (free(level, table) && paid(level, v, s -> s.is(net.minecraft.world.item.Items.CRAFTING_TABLE), 4)) fit(level, v, table, Blocks.CRAFTING_TABLE.defaultBlockState());
         String wood = wood(level, w);
         Block stairs = BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(wood + "_stairs"));
         if (stairs == Blocks.AIR) stairs = Blocks.SPRUCE_STAIRS;
-        if (level.getBlockState(bench).isAir() && paid(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_STAIRS), 6)) level.setBlock(bench, stairs.defaultBlockState()
-            .setValue(StairBlock.FACING, o[1] < 0 ? Direction.NORTH : Direction.SOUTH), 3);
+        if (free(level, bench) && paid(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_STAIRS), 6)) fit(level, v, bench, stairs.defaultBlockState()
+            .setValue(StairBlock.FACING, o[1] < 0 ? Direction.NORTH : Direction.SOUTH));
         if (level.getBlockState(lamp).isAir() && level.getBlockState(lamp.above()).isFaceSturdy(level, lamp.above(), Direction.DOWN)
                 && paid(level, v, s -> s.is(net.minecraft.world.item.Items.LANTERN), 0)) {
             level.setBlock(lamp, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
@@ -1661,6 +1673,21 @@ public final class MineWorks {
                 level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, o[1] < 0 ? Direction.NORTH : Direction.SOUTH), 3);
             }
         }
+    }
+
+    /**
+     * [fix80] A landing's chest and lantern still wanting, one landing a round: they were seen to once, the moment the landing
+     * was cut, and a town with no lantern in its stores that minute left it dark for good.
+     */
+    private static void fittings(ServerLevel level, Works w) {
+        if (w.rooms == 0) return;
+        List<Lvl> cut = new ArrayList<>();
+        for (Lvl l : plan(level, w)) if ((w.rooms & (1 << l.id())) != 0) cut.add(l);
+        if (cut.isEmpty()) return;
+        Lvl l = cut.get((int) Math.floorMod(level.getGameTime() / 600L, (long) cut.size()));
+        int[] o = diag(l.side());
+        BlockPos chest = new BlockPos(w.sx + 8 * o[0], l.y(), w.sz + 8 * o[1]), lamp = roomMiddle(w, l).above(2);
+        if (free(level, chest) || level.getBlockState(lamp).isAir()) furnish(level, w, l);
     }
 
     // ------------------------------------------------------------------ the pithead
@@ -1691,6 +1718,7 @@ public final class MineWorks {
         ShaftStair.drain(level, w);                          // [tp47] and the drifts kept dry
         if (spoil > 0) { w.dug += spoil; changed = true; }
         MineLift.upkeep(level, w);                           // [econ32c] the cage, once the works are deep enough
+        fittings(level, w);                                  // [fix80] what a landing went without the day it was cut
         IronPace.tick(level, w);                             // [econ32d] poor iron levels left for the next, while the age waits on iron
         int want = Math.min(60, w.dug / 96);
         for (int n = 0; w.heap < want && n < 8; n++) {

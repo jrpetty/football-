@@ -314,6 +314,10 @@ public class BordersMapGameTests {
             Kit.log("bm03 the town's table: " + (at == null ? "none" : at.toShortString()) + "; compasses left " + Market.stock(level, us.id(), s -> s.is(Items.COMPASS)));
             helper.assertTrue(made && at != null && level.getBlockState(at).getBlock() instanceof MapTableBlock, "the town made its table and set it down");
             helper.assertTrue(Market.stock(level, us.id(), s -> s.is(Items.COMPASS)) == 0, "out of its stores: the compass went into it");
+            int ox = Math.abs(at.getX() - us.centre().getX()), oz = Math.abs(at.getZ() - us.centre().getZ());
+            helper.assertTrue(Math.min(ox, oz) > com.jrpetty.mcassistant.village.TownPlan.AVENUE && com.jrpetty.mcassistant.village.TownPlan.isSquare(ox, oz)
+                && at.distManhattan(com.jrpetty.mcassistant.entity.VillageBoards.boardOf(us.id())) <= 12,
+                "by its board, off the avenue and inside the square's wall: " + at.toShortString());
             helper.assertTrue(level.getBlockEntity(at) instanceof MapTableBlockEntity be && us.id().equals(be.town()), "drawn for the town");
             CompoundTag drawn = WarRoom.overlay(level, null, at, -1);
             helper.assertTrue(drawn.getString("title").contains(Villages.name(us.id())), "its title: " + drawn.getString("title"));

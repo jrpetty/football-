@@ -354,6 +354,9 @@ public class WageEconomyGameTests {
         ServerLevel level = helper.getLevel();
         Town t = town(helper, 1_428_000, StationTask.FARM, StationTask.FARM, StationTask.WOOD, StationTask.MINE);
         UUID id = t.village();
+        // [fix80] In the commons from its first tick: put there only at the tenth, it was a town with coin till then, and its
+        // farmers had bought their buckets already.
+        Kit.era(id, Stage.COMMONS, null);
         helper.runAtTickTime(10, () -> {
             Kit.Expect ok = new Kit.Expect();
             EconomyEra.liveForTests(true);

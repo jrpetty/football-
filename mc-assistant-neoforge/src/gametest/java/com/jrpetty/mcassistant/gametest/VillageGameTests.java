@@ -488,7 +488,7 @@ public class VillageGameTests {
     }
 
     /** The later ages' buildings and a great work, raised for real: the market's fence
-     *  posts and roof, the gateway's obsidian frame, the monument's pillar. */
+     *  posts, its roof and the cupola on its four fence posts, the gateway's obsidian frame, the monument's pillar. */
     @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "t14_great_works")
     public static void t14_great_works(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -512,6 +512,7 @@ public class VillageGameTests {
         builder.insertItem(new ItemStack(Items.CRAFTING_TABLE, 2));
         builder.insertItem(new ItemStack(Items.FURNACE, 1));
         builder.insertItem(new ItemStack(Items.TORCH, 8));
+        builder.insertItem(new ItemStack(Items.OAK_FENCE, 4));                  // the cupola's posts (a town's lead makes its fixtures first)
         builder.insertItem(new ItemStack(Items.OBSIDIAN, 10));
         builder.enqueue(Job.buildAt("market", marketAt, market.facing(), 0));
         builder.enqueue(Job.buildAt("gateway", gateAt, gate.facing(), 0));
@@ -525,11 +526,13 @@ public class VillageGameTests {
                 int posts = count(level, marketAt, 4, 0, 3, st -> st.is(net.minecraft.tags.BlockTags.LOGS));
                 int obsidian = count(level, gateAt, 4, 0, 5, st -> st.is(Blocks.OBSIDIAN));
                 boolean marketRoof = !level.getBlockState(marketAt.above(4)).isAir();
+                int cupola = count(level, marketAt, 6, 5, 14, st -> st.is(net.minecraft.tags.BlockTags.FENCES));
                 boolean pillar = !level.getBlockState(monumentAt.above(4)).isAir();
                 Kit.log("t14 stand at tick " + t + ": market posts " + posts + ", roof " + marketRoof
-                    + "; gateway obsidian " + obsidian + "; monument pillar " + pillar);
+                    + ", cupola posts " + cupola + "; gateway obsidian " + obsidian + "; monument pillar " + pillar);
                 helper.assertTrue(posts >= 24, "the market stands on log posts four high, found " + posts + " log");
                 helper.assertTrue(marketRoof, "the market's raised roof should be up");
+                helper.assertTrue(cupola == 4, "the cupola stands on its four fence posts, found " + cupola);
                 helper.assertTrue(obsidian == 10, "the gateway is a frame of ten obsidian, found " + obsidian);
                 helper.assertTrue(pillar, "the monument's pillar should be up");
                 helper.succeed();

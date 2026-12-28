@@ -672,16 +672,38 @@ public class TerraceGameTests {
             ok.that(wt > 0, "the slate it wants for its roof: " + wt);
             int shortBricks = com.jrpetty.mcassistant.entity.Masonry.shortOfForTests(level, t.v(), net.minecraft.world.item.Items.BRICKS);
             ok.that(shortBricks >= Math.min(256, wb), "the mason asked for it (Masonry.keep): short of " + shortBricks + " blocks of brick");
-            // nothing in the stores to fire or dress: the traders sell it the makings in the morning
+            // nothing in the stores to fire or dress: bought in the morning out of another town's stores [organic], and with no
+            // town to sell, nothing comes
             Ledger.addCoins(id, 2000);
             int clay0 = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.CLAY_BALL));
             int deep0 = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE));
+            TerraceRows.buyForFinishing(level, t.v(), level.getDayTime() / 24000L);
+            ok.that(com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.CLAY_BALL)) == clay0
+                && com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)) == deep0
+                && Ledger.coins(id) >= 2000, "no town to sell it, nothing bought");
+            int sx = x + 800;
+            Kit.hold(level, sx, Z, 16);
+            Kit.prepare(level, sx, Z, 16);
+            VillageFolkEntity seller = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, sx, Z), 0.0F);
+            helper.assertTrue(seller != null && seller.ownerId() != null && !seller.ownerId().equals(id), "test setup: a town to sell");
+            Villages.Village sv = Villages.get(seller.ownerId());
+            for (int i = 0; i < 2; i++) Homes.storeForTests(level, sv, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CLAY_BALL, 64));
+            for (int i = 0; i < 4; i++) Homes.storeForTests(level, sv, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLED_DEEPSLATE, 64));
+            int theirClay = com.jrpetty.mcassistant.entity.Market.stock(level, sv.id(), s -> s.is(net.minecraft.world.item.Items.CLAY_BALL));
+            int theirDeep = com.jrpetty.mcassistant.entity.Market.stock(level, sv.id(), s -> s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE));
+            int ours = Ledger.coins(id), theirs = Ledger.coins(sv.id());
             TerraceRows.buyForFinishing(level, t.v(), level.getDayTime() / 24000L);
             int clay = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.CLAY_BALL));
             int deep = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE));
             Kit.log("th09 bought: clay " + clay0 + " -> " + clay + ", cobbled deepslate " + deep0 + " -> " + deep + "; treasury " + Ledger.coins(id));
             ok.that(clay > clay0, "clay bought for the kiln: " + clay0 + " -> " + clay);
             ok.that(deep > deep0, "cobbled deepslate bought for the slate: " + deep0 + " -> " + deep);
+            int clayLeft = com.jrpetty.mcassistant.entity.Market.stock(level, sv.id(), s -> s.is(net.minecraft.world.item.Items.CLAY_BALL));
+            int deepLeft = com.jrpetty.mcassistant.entity.Market.stock(level, sv.id(), s -> s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE));
+            ok.that(theirClay - clayLeft == clay - clay0 && theirDeep - deepLeft == deep - deep0, "out of the other town's stores, ball for ball: clay "
+                + theirClay + " -> " + clayLeft + ", deepslate " + theirDeep + " -> " + deepLeft);
+            ok.that(ours > Ledger.coins(id) && ours - Ledger.coins(id) == Ledger.coins(sv.id()) - theirs, "and paid for into its treasury: ours " + ours + " -> "
+                + Ledger.coins(id) + ", theirs " + theirs + " -> " + Ledger.coins(sv.id()));
             if (!ok.clean()) helper.fail(ok.summary());
             helper.succeed();
         });

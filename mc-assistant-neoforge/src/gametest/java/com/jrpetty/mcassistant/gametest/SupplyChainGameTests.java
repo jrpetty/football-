@@ -1041,6 +1041,9 @@ public class SupplyChainGameTests {
      * and its lighthouse and chapel built comes into the Nether Age, which asks for the gateway: ten obsidian, twice the
      * Diamond Age's diamonds (the pick that cuts the obsidian comes out of them), the gateway itself and food. The works
      * share their miners out to the age's ore first (AgeOres): in the Diamond Age short of iron, the iron goes first.
+     * [beds78] The age asks for a bed for seven in ten besides. [ahead80] With nothing else to wait on, the town does not
+     * stand at its forge till the last bed is made up: it is still the Diamond Age, and its miners are sent for the obsidian
+     * and the diamonds the gateway will ask for (Villages.aheadOfTheAge).
      */
     @GameTest(template = "empty", timeoutTicks = 200, batch = "sc15_past_diamond")
     public static void sc15_past_diamond(GameTestHelper helper) {
@@ -1080,8 +1083,22 @@ public class SupplyChainGameTests {
         Market.intoStoresForTests(level, v, new ItemStack(Items.IRON_INGOT, 64));
         Market.intoStoresForTests(level, v, new ItemStack(Items.IRON_INGOT, Math.max(1, iron - 74 + 4)));
         Villages.forgetStock();
+        Villages.bedsForTests(v, level.getGameTime(), 0);
+        List<Villages.Need> bedless = Villages.needs(level, v);
+        Kit.log("sc15 with the iron in and nobody in a bed: age " + Villages.ageOf(v) + "; wants " + bedless);
+        ok.that(Villages.ageOf(v) == Villages.Age.DIAMOND, "still the Diamond Age while its folk have no beds");
+        ok.that(!bedless.isEmpty() && bedless.get(0).task() == Villages.Task.BUILD && bedless.get(0).what().contains("houses"), "the houses first: " + bedless);
+        ok.that(bedless.stream().anyMatch(n -> n.task() == Villages.Task.OBSIDIAN && n.amount() == com.jrpetty.mcassistant.village.VillageMath.obsidianWanted(6))
+            && bedless.stream().anyMatch(n -> n.task() == Villages.Task.DIAMOND && n.amount() == diamonds),
+            "and meanwhile the gateway's obsidian and diamonds: " + bedless);
+        ok.that(Villages.ageTrack(level, v).rows().stream().noneMatch(r -> r.what().contains("obsidian")), "the age's own list asks for no obsidian");
+        com.jrpetty.mcassistant.entity.MineDemand.reshare(v);
+        com.jrpetty.mcassistant.entity.MineDemand.Want wd = com.jrpetty.mcassistant.entity.MineDemand.wants(level, v)
+            .get(com.jrpetty.mcassistant.entity.MineDemand.Ore.DIAMOND);
+        ok.that(wd.short_() && wd.need() >= 2 * diamonds, "the works dig for them: " + wd);
+        Villages.bedsForTests(v, level.getGameTime(), 6);
         List<Villages.Need> done = Villages.needs(level, v);
-        Kit.log("sc15 with the iron in: age " + Villages.ageOf(v) + "; wants " + done);
+        Kit.log("sc15 with the iron in and a bed each: age " + Villages.ageOf(v) + "; wants " + done);
         ok.that(Villages.ageOf(v) == Villages.Age.NETHER, "into the Nether Age: " + Villages.ageOf(v));
         Villages.forgetStock();
         List<Villages.Need> nether = Villages.needs(level, v);
