@@ -345,7 +345,7 @@ public class FolkNavigation extends GroundPathNavigation {
      * [lag79] A folk that cannot get to a place asks for the way to it again the moment its walk ends, and every tick from then
      * on: each time the whole search (a hundred and twelve blocks about, the dearest there is: it looks everywhere before it
      * gives up). A town's hands stood below a bank they could not climb were a tenth of the server's time, in a town of
-     * forty-seven. The search that got it no nearer than where it stands is made again after half a second, then one, two and
+     * forty. The search that got it no nearer than where it stands is made again after half a second, then one, two and
      * three, while it stands there and asks for the same place: a block moved out of its way meanwhile is found within three
      * seconds. Never in a fight, and never where a way was found.
      */

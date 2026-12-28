@@ -549,9 +549,20 @@ public final class WatchClears {
         int r = Math.min(24, z.workRadius() + 4);
         BlockPos zc = z.center();
         for (Creeper cr : level.getEntitiesOfClass(Creeper.class, new AABB(zc).inflate(r, 8, r), Creeper::isAlive)) {
+            // [homes79] One it has braved already is no reason to run again: looked for without asking, it hid afresh half a second
+            // after it had gone back to work, for as long as a creeper stood in its wood, a quarter of a woodcutter's day.
+            Long until = braved == null ? null : braved.get(cr.getUUID());
+            if (until != null && now < until) continue;
             if (z.containsColumn(cr.blockPosition())) return cr;
         }
         return null;
+    }
+
+    /** [homes79] Tests: does this folk see a monster to get away from; and, {@code brave}, once it has braved this one. */
+    public static boolean dangerForTests(VillageFolkEntity f, ServerLevel level, @Nullable Mob brave) {
+        long now = level.getGameTime();
+        if (brave != null) BRAVED.computeIfAbsent(f.getUUID(), k -> new ConcurrentHashMap<>()).put(brave.getUUID(), now + BRAVED_FOR);
+        return danger(f, level, now, false) != null;
     }
 
     /** Where to go: home if that is the nearer way and not past the monster, else the nearest of the town's

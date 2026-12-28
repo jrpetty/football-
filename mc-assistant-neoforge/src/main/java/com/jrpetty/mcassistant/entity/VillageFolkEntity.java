@@ -5811,7 +5811,8 @@ public class VillageFolkEntity extends AssistantEntity {
                     wood = scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius,
                         p -> clear.test(p) && canopy(p) && now.reaches(p, 4) && woodland(p));
                 }
-                yield wood != null ? wood : scan(from, SCAN, 6, radius, p -> clear.test(p) && woodland(p));
+                if (wood == null) wood = scan(from, SCAN, 6, radius, p -> clear.test(p) && woodland(p));
+                yield wood != null || !Villages.timberShort(town) ? wood : sharedWood(town, heart);
             }
             // A village's miners work the town's mine, side by side, out beyond the town (TownMine); a
             // look round for a plot of its own only while the town has no mine to give.
@@ -6072,6 +6073,44 @@ public class VillageFolkEntity extends AssistantEntity {
             }
         }
         return false;
+    }
+
+    /**
+     * [homes79] No wood of its own to be had while the homes wait on logs: a mate's, two to a wood, where there is timber left
+     * standing (a little to one side of the mate where there is some there). A new town's best woodcutter stood without a plot
+     * its whole first day, every wood near the town being somebody's, and was put to the plough on the second.
+     */
+    @Nullable
+    private BlockPos sharedWood(@Nullable UUID town, BlockPos heart) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        java.util.List<AssistantEntity> mates = Villages.folkOf(town);
+        for (AssistantEntity m : mates) {
+            if (m == this || !m.isAlive() || m.stationTask() != StationTask.WOOD || m.workZone() == null) continue;
+            BlockPos c = m.workZone().center();
+            double d = c.distSqr(heart);
+            if (d >= bestD) continue;
+            int on = 0;
+            for (AssistantEntity o : mates) {
+                if (o != this && o.stationTask() == StationTask.WOOD && o.workZone() != null
+                    && Math.abs(o.workZone().center().getX() - c.getX()) <= 10 && Math.abs(o.workZone().center().getZ() - c.getZ()) <= 10) on++;
+            }
+            if (on >= 2) continue;
+            for (int[] o : new int[][]{ { 8, 0 }, { -8, 0 }, { 0, 8 }, { 0, -8 }, { 0, 0 } }) {
+                BlockPos p = surfaceAt(c.getX() + o[0], c.getZ() + o[1]);
+                if (p == null || !woodland(p)) continue;
+                best = p;
+                bestD = d;
+                break;
+            }
+        }
+        return best;
+    }
+
+    /** [homes79] Tests: the wood this one would share with a mate, or null. */
+    @Nullable
+    public BlockPos sharedWoodForTests() {
+        return ownerId() == null || villageCentre == null ? null : sharedWood(ownerId(), villageCentre);
     }
 
     /** Standing timber, and enough of it to be worth walking to. */
@@ -9255,6 +9294,12 @@ public class VillageFolkEntity extends AssistantEntity {
      * the village already farms. (The b159 long game: twelve folk, four farmers, stone
      * eleven hundred, food eight, for sixteen game days.)
      */
+    /** [homes79] Tests: the look a miner or a woodcutter takes at the larder, now; true if it took up farming. */
+    public boolean turnedToTheFieldsForTests() {
+        fieldsCheckTick = -100000;
+        return turnedToTheFields();
+    }
+
     private boolean turnedToTheFields() {
         StationTask mine = stationTask();
         if (mine != StationTask.MINE && mine != StationTask.WOOD) return false;
@@ -9283,7 +9328,10 @@ public class VillageFolkEntity extends AssistantEntity {
             if (a.stationTask() == StationTask.FARM) farmers++;
             if (a.stationTask() == mine) same++;
         }
-        if (same <= 1 || farmers * 2 >= folk) return false;
+        // [homes79] Homes waiting on logs: one woodcutter in seven folk stays at the trees, however short the larder. Fields take
+        // days to come in, and a hungry town of thirty was left two axes on its second morning, with nineteen of it in tents.
+        int kept = mine == StationTask.WOOD && Villages.timberForHomes(village) ? Math.max(2, folk / 7) : 1;
+        if (same <= kept || farmers * 2 >= folk) return false;
         avoidHere = workZone();
         BlockPos site = findSite(StationTask.FARM, radiusFor(StationTask.FARM));
         avoidHere = null;
