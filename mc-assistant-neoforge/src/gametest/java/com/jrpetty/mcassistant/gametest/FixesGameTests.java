@@ -104,6 +104,7 @@ public class FixesGameTests {
             if (tick[0] % 24000 == 0) Kit.stockForGrowth(level, v);
             if (tick[0] % 100 == 0) {
                 for (VillageFolkEntity m : miners) {
+                    if (m.stationTask() != com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.MINE) continue;   // (turned to the town's farm: no pick wanted)
                     samples[0]++;
                     if (m.countMatching(st -> st.is(net.minecraft.tags.ItemTags.PICKAXES) && st.isCorrectToolForDrops(Blocks.STONE.defaultBlockState())) == 0
                         && !m.getMainHandItem().isCorrectToolForDrops(Blocks.STONE.defaultBlockState())) without[0]++;
