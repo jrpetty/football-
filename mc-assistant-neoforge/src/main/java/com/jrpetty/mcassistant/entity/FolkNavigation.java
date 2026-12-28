@@ -325,10 +325,61 @@ public class FolkNavigation extends GroundPathNavigation {
         super.stop();
     }
 
+    // ------------------------------------------------------------ [lag79] a walk that ended short is not looked for again at once
+
+    /** Where the last search that got it no nearer was for and from, till when it is not made again, and how many there have been running. */
+    @Nullable private BlockPos shortTo, shortFrom;
+    private long shortUntil;
+    private int shortRun;
+    /** The longest a folk stands before it looks again for a way that was not there: three seconds. */
+    private static final long LONGEST_WAIT = 60L;
+    private boolean searched;
+    /** Searches not made again, since the start (the tests and the log). */
+    private static volatile long sparedInAll;
+
+    public static long sparedInAll() {
+        return sparedInAll;
+    }
+
+    /**
+     * [lag79] A folk that cannot get to a place asks for the way to it again the moment its walk ends, and every tick from then
+     * on: each time the whole search (a hundred and twelve blocks about, the dearest there is: it looks everywhere before it
+     * gives up). A town's hands stood below a bank they could not climb were a tenth of the server's time, in a town of
+     * forty-seven. The search that got it no nearer than where it stands is made again after half a second, then one, two and
+     * three, while it stands there and asks for the same place: a block moved out of its way meanwhile is found within three
+     * seconds. Never in a fight, and never where a way was found.
+     */
     @Nullable
     @Override
     protected Path createPath(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
+        BlockPos to = targets.size() == 1 && this.mob instanceof VillageFolkEntity f && f.getTarget() == null ? targets.iterator().next() : null;
+        long now = this.level.getGameTime();
+        boolean same = to != null && shortTo != null && to.distSqr(shortTo) <= 4.0 && this.mob.blockPosition().distSqr(shortFrom) <= 2.0;
+        if (same && now < shortUntil && shortUntil - now <= LONGEST_WAIT) {
+            sparedInAll++;
+            return null;
+        }
+        searched = false;
+        Path was = this.path;
+        Path p = search(targets, regionOffset, offsetUpward, accuracy);
+        if (to == null || !searched || p != null && p == was) return p;
+        net.minecraft.world.level.pathfinder.Node end = p == null ? null : p.getEndNode();
+        boolean noNearer = p == null || !p.canReach() && (end == null || end.asBlockPos().distSqr(this.mob.blockPosition()) <= 4.0);
+        if (!noNearer) {
+            if (p.canReach()) { shortTo = null; shortRun = 0; }
+            return p;
+        }
+        shortRun = same ? Math.min(shortRun + 1, 4) : 0;
+        shortTo = to.immutable();
+        shortFrom = this.mob.blockPosition().immutable();
+        shortUntil = now + Math.min(LONGEST_WAIT, 10L << shortRun);
+        return p;
+    }
+
+    @Nullable
+    private Path search(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
         if (this.level.isClientSide || !mayPlan(targets)) return null;
+        searched = true;
         long t0 = System.nanoTime();
         planning = true;
         try {

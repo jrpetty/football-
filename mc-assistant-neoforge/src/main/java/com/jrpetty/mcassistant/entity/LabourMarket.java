@@ -970,6 +970,9 @@ public final class LabourMarket {
         if (!onTerms(emp)) return false;
         if (Enterprise.keepsTrade(f) && !emp.startsWith("firm:")) return false;
         if (Hospitality.keepsTrade(f)) return false;
+        // [homes79] While the homes wait on logs its woodcutters stay at the woods: a town's best axe (six levels at it) went to the
+        // fields on its third day for a farmer's wage, and two who had never felled a tree took its place.
+        if (f.stationTask() == StationTask.WOOD && Villages.timberShort(village)) return false;
         return !lastAtEssential(village, f);
     }
 

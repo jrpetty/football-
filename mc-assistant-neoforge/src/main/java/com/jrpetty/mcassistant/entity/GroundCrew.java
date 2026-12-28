@@ -104,6 +104,8 @@ public final class GroundCrew {
         /** [organic] Earth cut and not yet laid again (the plot's spoil heap), and plants cleared that may be let back. */
         int spoil, plantsCleared;
         public boolean done;
+        /** [homes79] Which of the town's ground crews has it (its hand's works key): a plot to a hand, three plots at once at most. */
+        int lane;
         @Nullable Runnable then;
 
         Job(@Nullable UUID village, String key, String what, List<Op> ops, BlockPos centre, Set<Long> pad, int top, long now) {
@@ -179,6 +181,7 @@ public final class GroundCrew {
         }
         Job j = plan(level, v, key, what, pad, top, ring);
         j.then = then;
+        j.lane = lane(v == null ? null : v.id());
         JOBS.put(key, j);
         if (j.ops.isEmpty()) {
             finish(level, j);
@@ -192,6 +195,23 @@ public final class GroundCrew {
                 j.ops.size(), what, j.centre.toShortString());
         }
         return j;
+    }
+
+    /** [homes79] How many plots a town digs at once, a hand to each. */
+    static final int LANES = 3;
+
+    /** The least busy of the town's ground crews: one hand did every plot in turn, walking between a house's and a hall's a block at a time. */
+    private static int lane(@Nullable UUID village) {
+        int[] n = new int[LANES];
+        for (Job j : JOBS.values()) if (!j.done && java.util.Objects.equals(j.village, village)) n[j.lane]++;
+        int best = 0;
+        for (int i = 1; i < LANES; i++) if (n[i] < n[best]) best = i;
+        return best;
+    }
+
+    /** A plot's works key (TownJobs). */
+    static String works(Job j) {
+        return j.lane == 0 ? WORKS : WORKS + "/" + j.lane;
     }
 
     /** The work planned for a pad, not yet begun (see {@link #start}). */
@@ -455,8 +475,9 @@ public final class GroundCrew {
         while (j.next < j.ops.size() && !wanted(level, j.ops.get(j.next))) j.next++;
         if (j.next >= j.ops.size()) { finish(level, j); return; }
         Op op = j.ops.get(j.next);
-        if (!TownJobs.atWork(level, v, WORKS, op.pos(), "making the ground ready for " + j.what)) return;
-        VillageFolkEntity hand = TownJobs.handAt(level, v.id(), WORKS);
+        if (!TownJobs.atWork(level, v, works(j), op.pos(), "making the ground ready for " + j.what)) return;
+        VillageFolkEntity hand = TownJobs.handAt(level, v.id(), works(j));
+        if (hand != null && HomeBuilders.is(hand)) Villages.leadProgress(v.id(), hand.getUUID(), now);   // [homes79] its building begun
         if (apply(level, v, j, op, true)) {
             j.byFolk++;
             byHand++;

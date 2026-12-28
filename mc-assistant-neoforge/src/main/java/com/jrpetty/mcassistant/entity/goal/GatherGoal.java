@@ -205,6 +205,10 @@ public class GatherGoal extends Goal {
         assistant.setMidTree(false);
         replantStumps();
         assistant.say(message);
+        // [homes79] A woodcutter on its own plot that brought down nothing: the plot is felled out (movedOnFromSpentGround).
+        if (request != null && request.kind() == Kind.LOGS && assistant.stationTask() == AssistantEntity.StationTask.WOOD && assistant.inZoneColumn(assistant.blockPosition())) {
+            assistant.barrenCuts = collected > 0 ? 0 : assistant.barrenCuts + 1;
+        }
         assistant.noteJobOutcome(collected > 0); // idle initiative backs off when the area is dry
         assistant.pollJob();
         this.request = null;

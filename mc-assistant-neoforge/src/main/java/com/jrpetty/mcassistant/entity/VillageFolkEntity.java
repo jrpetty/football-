@@ -3864,6 +3864,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (turnedToTheFields()) return;               // a hungry village needs farmers (busy or not)
         if (movedOnFromDeadField()) return;            // [biz30c] a field that never took is given up (busy or not)
         PutAway.look(this);                            // [economy] midday (and the watch at dusk): the work put away, busy or not
+        if (buildsForTheTown()) return;                // [homes79] one of the town's builders: the homes before its own trade
         if (peekJob() != null) return;                 // already busy
         if (onShift() && Strays.tend(this)) return;    // [economy] the builders' stock it carries, back to the stores
         if (PackedLunch.take(this)) return;            // [economy] a day's meals before it sets out for a far plot
@@ -4291,6 +4292,9 @@ public class VillageFolkEntity extends AssistantEntity {
         com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind second = first == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS
             ? com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE : com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS;
         for (var kind : java.util.List.of(first, second)) {
+            // [homes79] A woodcutter is never lent out for stone: it cut its way down into the hill under its own plot after the
+            // nearest rock, wore its pick out, and two of a town's seven were a day at the bottom of a hole of their own digging.
+            if (trade == StationTask.WOOD && kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE) continue;
             // Stone wants a pickaxe: one from the stores, or timber instead. A farmer sent to the
             // quarry with a hoe stood there saying it couldn't cut stone without one, day after day.
             if (kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE && countCarried(AssistantEntity::isPickaxe) == 0
@@ -7413,7 +7417,10 @@ public class VillageFolkEntity extends AssistantEntity {
         // Three empty galleries in a row say it plainly. The clock below never saw them:
         // a miner whose runs came home empty lent a hand to the woodpile in between,
         // which counted as work, and it went back to the same spent hole all game.
-        boolean barren = trade == StationTask.MINE && barrenMineRuns >= 3 && onShift() && !onBreak();
+        // [homes79] And a woodcutter's plot with no tree left on it it can get at: two looks that brought down not a log. It stood
+        // out the clock below (and an errand in between set the clock back): a town's seven woodcutters spent one part in ten of
+        // their day felling, on plots felled out the day before, with the stores bare of logs and twenty-two folk in tents.
+        boolean barren = (trade == StationTask.MINE && barrenMineRuns >= 3 || trade == StationTask.WOOD && barrenCuts >= 2) && onShift() && !onBreak();
         if (!barren) {
             if (!onShift() || onBreak() || !workedOut()) { spentSince = 0; return false; }
             if (spentSince == 0) { spentSince = tickCount; return false; }
@@ -7424,6 +7431,7 @@ public class VillageFolkEntity extends AssistantEntity {
         }
         spentSince = 0;
         barrenMineRuns = 0;
+        barrenCuts = 0;
         // The face of the town's mine it worked is worked out: nobody is sent to it again (TownMine).
         if (trade == StationTask.MINE && ownerId() != null && workZone() != null) TownMine.spent(ownerId(), workZone().center());
         // Look somewhere ELSE. findSite is deterministic and a mined-out patch
@@ -7440,7 +7448,8 @@ public class VillageFolkEntity extends AssistantEntity {
             // empty runs before it so much as looked, a good part of a working day, and on
             // ground as scarce as a hill or two the first look often finds nothing: one of t10's
             // miners went the best part of five thousand ticks before it found its first plot.
-            if (barren) barrenMineRuns = 2;
+            if (barren && trade == StationTask.MINE) barrenMineRuns = 2;
+            if (barren && trade == StationTask.WOOD) barrenCuts = 1;
             return false;
         }
         WorkZone zone = WorkZone.around(site, radiusFor(trade), depthFor(trade, site));
@@ -8014,7 +8023,18 @@ public class VillageFolkEntity extends AssistantEntity {
         if (project == null) { buildNote("build: nothing wanted"); return; }
         // Only a folk standing near the village heart takes the job on — the
         // buildings go up where people live, not wherever the volunteer was.
-        if (villageCentre.distSqr(blockPosition()) > 40.0 * 40.0) { buildNote("build: too far from the heart"); return; }
+        // [homes79] Not the town's own builders, nor a hand going back to the building it leads: the houses stand sixty and
+        // seventy out, and a lead that put its tools down for a meal at one was "too far from the heart" to pick them up again.
+        boolean builder = HomeBuilders.is(this);
+        if (!builder && !Villages.holdsTheLead(village, getUUID(), now) && villageCentre.distSqr(blockPosition()) > 40.0 * 40.0) {
+            buildNote("build: too far from the heart");
+            return;
+        }
+        // [homes79] By day the town's builders have the crews: a hand that happened by took one, and its builder had none.
+        if (!builder && HomeBuilders.any(village) && level().isDay() && !Villages.holdsTheLead(village, getUUID(), now)) {
+            buildNote("build: the town's builders have it");
+            return;
+        }
         // The hand raising the village's building is the one that judges it. Every passer-by by
         // the heart used to look at the stores for itself, with an empty pack, after the lead had
         // drawn its load out of them: it found them short by that load, set the building aside
@@ -8090,12 +8110,54 @@ public class VillageFolkEntity extends AssistantEntity {
         // hand of the town where anybody could see (GroundCrew). The builder waits for it with its load.
         if (!GroundCrew.lotReady(server, Villages.get(village), project, site)) {
             buildNote("build: the ground being made ready for the " + project);
+            if (builder) Villages.leadProgress(village, getUUID(), now);   // [homes79] its post kept while the ground is dug (by itself, as often as not)
             Villages.retryIn(village, now, 200L);
             return;
         }
         Villages.noteAttempt(village, now);
         buildNote("build: raising the " + project);
         enqueue(Job.buildAt(project, site.anchor(), site.facing(), site.radius()));
+    }
+
+    /**
+     * [homes79] One of the town's builders (HomeBuilders): its building before its own trade, whatever it has in hand and wherever
+     * it stands. True while it is at it; false when it is no builder, is on its break, or there is nothing it could raise just
+     * now, and then its own trade goes on.
+     */
+    private boolean buildsForTheTown() {
+        UUID village = ownerId();
+        if (village == null || villageCentre == null || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        HomeBuilders.look(server, village);
+        if (!HomeBuilders.is(this) || breakNow()) return false;
+        Job j = peekJob();
+        if (j != null && !HomeBuilders.ownTrade(j, queued(Job.Type.CRAFT))) return j.type() == Job.Type.BUILD;
+        if (j != null) {
+            if (tickCount - builderLook < 200) return false;
+            builderLook = tickCount;
+            if (!somethingToRaise(server, village)) return false;
+            brain("its own work put down for the town's building");
+            clearQueue();
+        }
+        considerVillageWork();
+        return peekJob() != null || !getNavigation().isDone();
+    }
+
+    /** [homes79] When this builder, at its own trade, last looked whether there was a building to go to. */
+    private int builderLook = -1000;
+
+    /** [homes79] Is there a building this hand could go to now: due, its lot found, and the stores up to it? (What they are short of is set aside, as ever.) */
+    private boolean somethingToRaise(net.minecraft.server.level.ServerLevel server, UUID village) {
+        long now = level().getGameTime();
+        if (!Villages.projectDue(village, now) && !Villages.resuming(village, getUUID(), now)) return false;
+        if (Villages.ledByAnother(village, getUUID(), now)) return false;
+        for (int i = 0; i < 4; i++) {
+            String project = Villages.projectFor(village, getUUID());
+            if (project == null) return false;
+            Villages.Site site = Villages.siteFor(server, village, project);
+            if (site != null && affordsTimberFor(project, site)) return true;
+            Villages.defer(village, project, now + (site == null ? 6000L : 2400L), site == null ? "no lot: " + Villages.lotReport(village) : "cannot afford it yet");
+        }
+        return false;
     }
 
     private int toTheStoresTries;
@@ -8122,6 +8184,7 @@ public class VillageFolkEntity extends AssistantEntity {
      *  whenever the answer changes. A village that builds one house a game day
      *  has a reason, and it is different every time. */
     private void buildNote(String note) {
+        lastBuildNote = note;
         brain(note);
         UUID village = ownerId();
         if (village == null) return;
@@ -8523,6 +8586,15 @@ public class VillageFolkEntity extends AssistantEntity {
         Job j = peekJob();
         return j != null && j.type() == Job.Type.BUILD;
     }
+
+    /** [homes79] Tests: what it last had to say of the village's building work. */
+    @Nullable
+    public String buildNoteForTests() {
+        return lastBuildNote;
+    }
+
+    @Nullable
+    private String lastBuildNote;
 
     /** Tests: the blocks this building still wants laid on this ground (blocksToLay). */
     public int blocksToLayForTests(String project, Villages.Site site) {

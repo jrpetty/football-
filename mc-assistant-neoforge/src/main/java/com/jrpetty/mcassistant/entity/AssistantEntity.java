@@ -7839,6 +7839,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     public int mineRuns;
     /** Runs in a row that came home with next to nothing: the patch is spent. */
     public int barrenMineRuns;
+    /** [homes79] And a woodcutter's looks round its plot that brought down not one log, in a row. */
+    public int barrenCuts;
 
     private boolean decideStation() {
         chosenFacing = null;
@@ -9701,6 +9703,12 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         return jobs.size();
     }
 
+    /** [homes79] Is a job of this kind among those it has to do? */
+    public boolean queued(Job.Type type) {
+        for (Job j : jobs) if (j.type() == type) return true;
+        return false;
+    }
+
     public List<String> jobLabels() {
         List<String> out = new ArrayList<>();
         for (Job j : jobs) out.add(j.label());
@@ -9717,7 +9725,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
 
     public void clearQueue() {
         // [growth22] Tests measuring builds: who took a builder off its building.
-        if (com.jrpetty.mcassistant.entity.goal.BuildGoal.measuring() && !jobs.isEmpty() && jobs.peek().type() == Job.Type.BUILD) {
+        // [homes79] And in a real town, for its log's "taken off it" line.
+        if ((isSettler() || com.jrpetty.mcassistant.entity.goal.BuildGoal.measuring()) && !jobs.isEmpty() && jobs.peek().type() == Job.Type.BUILD) {
             com.jrpetty.mcassistant.entity.goal.BuildGoal.takenOffBy(getUUID(), StackWalker.getInstance().walk(f -> f.skip(1).limit(4)
                 .map(x -> x.getClassName().substring(x.getClassName().lastIndexOf('.') + 1) + "." + x.getMethodName())
                 .collect(java.util.stream.Collectors.joining(" < "))));

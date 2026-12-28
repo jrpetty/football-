@@ -310,6 +310,7 @@ public class BusinessLookGameTests {
         // The spoiling: in each, the first open room cells found from its middle.
         BlockPos playersDirt = null;
         Map<BlockPos, Block> floors = new java.util.LinkedHashMap<>();                                  // [fix78] what each spoilt floor cell was
+        java.util.Set<net.minecraft.world.item.Item> walls = new java.util.LinkedHashSet<>();           // [homes79] and each wall's block
         for (Ledger.Building b : built) {
             List<BuildGoal.Placement> plan = BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13);
             java.util.Set<Long> drawn = new java.util.HashSet<>();
@@ -340,6 +341,7 @@ public class BusinessLookGameTests {
             // A crafting table laid as a block of its wall.
             for (BuildGoal.Placement p : plan) {
                 if (p.part() == BuildGoal.Part.BLOCK && p.style() == Blueprints.Style.WALL && p.pos().getY() == minY + 2) {
+                    walls.add(level.getBlockState(p.pos()).getBlock().asItem());
                     level.setBlock(p.pos(), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
                     break;
                 }
@@ -353,7 +355,32 @@ public class BusinessLookGameTests {
         }
         BuildingAudit.Report before = new BuildingAudit.Report();
         for (Ledger.Building b : built) BuildingAudit.building(level, v, b.structure(), b.structure(), b.anchor(), b.facing(), before);
+        // [homes79] With nothing in the stores nothing is laid: the holes stay holes. Then with the blocks in them, each is paid for.
+        BlockPos storeAt = heart.east(3);
+        level.setBlockAndUpdate(storeAt, Blocks.CHEST.defaultBlockState());
+        com.jrpetty.mcassistant.entity.ZoneChests.mark(level, storeAt);
+        Villages.forgetStores(id);
+        Villages.forgetStock();
+        Map<String, Integer> bare = com.jrpetty.mcassistant.entity.BuildingMend.nowForTests(level, v);
+        helper.assertTrue(!bare.containsKey("floor_hole") && !bare.containsKey("floor_relaid") && !bare.containsKey("fixture_out_of_wall"),
+            "nothing laid out of empty stores: " + bare);
+        net.minecraft.world.Container stores = (net.minecraft.world.Container) level.getBlockEntity(storeAt);
+        java.util.Set<net.minecraft.world.item.Item> kinds = new java.util.LinkedHashSet<>();
+        for (Block k : floors.values()) kinds.add(k.asItem());
+        kinds.addAll(walls);
+        int slot = 0;
+        for (int i = 0; i < stores.getContainerSize(); i++) if (stores.getItem(i).isEmpty() && slot == 0) slot = i;
+        for (net.minecraft.world.item.Item k : kinds) stores.setItem(slot++, new ItemStack(k, 32));
+        Villages.forgetStock();
+        int had = 0;
+        for (net.minecraft.world.item.Item k : kinds) had += stores.countItem(k);
         Map<String, Integer> fixed = com.jrpetty.mcassistant.entity.BuildingMend.nowForTests(level, v);
+        int left0 = 0;
+        for (net.minecraft.world.item.Item k : kinds) left0 += stores.countItem(k);
+        int laid = fixed.getOrDefault("floor_hole", 0) + fixed.getOrDefault("floor_relaid", 0) + fixed.getOrDefault("fixture_out_of_wall", 0)
+            + fixed.getOrDefault("footing_underpinned", 0);
+        Kit.log("[VT] bl04 bare " + bare + "; paid " + (had - left0) + " for " + laid + " laid");
+        helper.assertTrue(laid > 0 && had - left0 == laid, "every block laid came out of the stores: " + (had - left0) + " for " + laid);
         BuildingAudit.Report after = new BuildingAudit.Report();
         for (Ledger.Building b : built) BuildingAudit.building(level, v, b.structure(), b.structure(), b.anchor(), b.facing(), after);
         Kit.log("[VT] bl04 before " + before.line() + "; mended " + fixed + "; after " + after.line());

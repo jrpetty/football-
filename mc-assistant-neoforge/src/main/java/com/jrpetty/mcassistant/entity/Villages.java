@@ -479,6 +479,7 @@ public final class Villages {
         Diplomacy.resetForTests();
         Envoys.resetForTests();
         TownJobs.resetForTests();
+        HomeBuilders.resetForTests();                                    // [homes79]
         JobMarket.resetForTests();
         Interviews.resetForTests();         // [interviews] the interviews, set and held
         Market.resetForTests();
@@ -1401,6 +1402,13 @@ public final class Villages {
         // Never while the larder is short: food first, as ever (a town's first night, everybody without a bed, is no call for axes).
         // Only for a home the builders have set aside for want of them: a town with no building under way (a harness's camp of
         // eight with nowhere yet to build) keeps its shares as they were.
+        // [homes79] And the axes sooner than that, once homes come first and the leader's books call the larder steady: the birth
+        // larder (what a family wants put by) was asked for before one hand more went to the woods.
+        Leader.Plan plan = Leader.plan(villageId);
+        boolean fed = plan == Leader.Plan.STEADY || plan == Leader.Plan.PLENTY;
+        if (logs < timber && food < larder && fed && homesFirst(villageId) && !Market.hungry(villageId)) {
+            cut.put(AssistantEntity.StationTask.WOOD, Math.max(2.5, cut.get(AssistantEntity.StationTask.WOOD)));
+        }
         if (waiting && food >= larder && !Market.hungry(villageId)) {
             double more = 1.0 + Math.min(1.0, Math.max(unbedded, 6) / 8.0);
             if (logs <= 2 * timber) cut.put(AssistantEntity.StationTask.WOOD, Math.min(2.5, cut.get(AssistantEntity.StationTask.WOOD) * more));
@@ -1426,6 +1434,11 @@ public final class Villages {
     }
 
     /** [timber78] Tests: the town's homes waiting on logs, or not. */
+    /** [homes79] Do the homes come first, and wait on logs? Then nothing that is only for show is made of the town's timber. */
+    static boolean timberForHomes(@Nullable UUID villageId) {
+        return villageId != null && TIMBER_SHORT.contains(villageId) && homesFirst(villageId);
+    }
+
     public static void timberShortForTests(UUID villageId, boolean on) {
         if (on) TIMBER_SHORT.add(villageId); else TIMBER_SHORT.remove(villageId);
     }
@@ -2236,6 +2249,9 @@ public final class Villages {
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
         if (!ageBuildingsFirst(villageId)) return out;
+        // [homes79] But the first four houses before the wall, while more than half the town is in tents: the wall's stone (four
+        // hundred blocks of it) was asked for with two houses up and twenty-two of thirty folk under canvas.
+        if (age(villageId) != Age.WOOD && built(villageId, "house") < 4 && 2 * tented(villageId) > headcount(villageId)) return out;
         java.util.Set<String> own = age(villageId) == Age.WOOD ? new java.util.HashSet<>(WOOD_BUILDINGS) : AGE_BUILDINGS;
         int house = out.indexOf("house");
         if (house < 0) return out;

@@ -331,6 +331,7 @@ public final class Divers {
         if (village == null || !ready(village)) return 0;
         int n = Villages.headcount(village);
         if (n < FROM) return 0;
+        if (Villages.homesFirst(village)) return divers(village).isEmpty() ? 0 : 1;   // [homes79] no new diver while a sixth of the town is in tents
         return n >= SECOND_AT ? MOST : 1;
     }
 

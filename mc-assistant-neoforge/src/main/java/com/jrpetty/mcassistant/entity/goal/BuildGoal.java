@@ -253,9 +253,12 @@ public class BuildGoal extends Goal {
 
     /** Who cleared each builder's jobs while it had a building in hand (tests measuring builds). */
     private static final Map<java.util.UUID, String> TAKEN_BY = new java.util.concurrent.ConcurrentHashMap<>();
+    /** [homes79] Who last cleared a builder's jobs while it was building, until its goal has logged it. */
+    private static final Map<java.util.UUID, String> LAST_TAKEN_BY = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static void takenOffBy(java.util.UUID builder, String who) {
-        TAKEN_BY.merge(builder, who, (a, b) -> a.length() > 300 ? a : a + " ;; " + b);
+        LAST_TAKEN_BY.put(builder, who);
+        if (statsForTests) TAKEN_BY.merge(builder, who, (a, b) -> a.length() > 300 ? a : a + " ;; " + b);
     }
 
     public static String takenOffByForTests(java.util.UUID builder) {
@@ -992,9 +995,11 @@ public class BuildGoal extends Goal {
         if (job != null) {
             // [growth22] Taken off it before it was done (a monster, another job put before it, its trade changed): booked.
             if (statsForTests) STATS.computeIfAbsent(assistant.getUUID(), k -> new long[8])[7]++;
+            String by = LAST_TAKEN_BY.remove(assistant.getUUID());
             if (assistant.isSettler() && placed > 0) LOG.info("[MCA-BUILD] tick {}: the {} (builder at {}, {} placed): taken off it ({})",
                 assistant.level().getGameTime(), building, assistant.blockPosition().toShortString(), placed,
-                assistant.getTarget() != null ? "a fight" : assistant.peekJob() == null ? "its jobs cleared" : "another job: " + assistant.peekJob().type());
+                assistant.getTarget() != null ? "a fight" : assistant.peekJob() == null ? "its jobs cleared" + (by == null ? "" : " by " + by)
+                    : "another job: " + assistant.peekJob().type() + (by == null ? "" : ", by " + by));
         }
         this.job = null;
         assistant.getNavigation().stop();

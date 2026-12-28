@@ -400,6 +400,19 @@ public final class MineStairs extends SavedData {
                 return;
             }
         }
+        // [homes79] Home further off than one search goes (a woodcutter's plot a hundred and sixty out): under a ledge or in a gully
+        // there it can walk out of, it is not lost, though no way home was found. The open ground a dozen blocks round it, then.
+        if (home == null || Math.max(Math.abs(home.getX() - feet.getX()), Math.abs(home.getZ() - feet.getZ())) > 72) {
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos out = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.relative(d, 12));
+                if (Math.abs(out.getY() - feet.getY()) > 10) continue;
+                Path way = f.getNavigation().createPath(out, 2);
+                if (way != null && way.canReach()) {
+                    BELOW.put(id, -6);
+                    return;
+                }
+            }
+        }
         int sent = SENT.merge(id, 1, Integer::sum);
         if (sent > 4 && sent % 12 != 0) return;           // tried and failed: once a minute after that
         MineWhy.note(f, "lost underground (sent " + sent + ")");   // [econ32b]

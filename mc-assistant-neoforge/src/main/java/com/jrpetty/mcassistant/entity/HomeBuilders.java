@@ -1,0 +1,141 @@
+package com.jrpetty.mcassistant.entity;
+
+import net.minecraft.server.level.ServerLevel;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * [homes79] The town's builders. While a sixth of a town or more sleeps in tents (Villages.homesFirst) it sets a hand to
+ * building for each crew it may have, and that is their work until everybody is housed: the homes and the age's buildings
+ * first, their own trade only while there is nothing they can raise.
+ *
+ * <p>A building used to be taken up by whoever stood idle within forty blocks of the heart. In the working day that is nobody
+ * (they are at their fields and in the woods), so a town of thirty-one with sixteen in tents built at dawn and at dusk, and
+ * its houses, seventy blocks out, were not gone back to by the hand that had left them until it happened by the heart again:
+ * four houses in eleven days, with four hundred and sixty-nine logs and seven hundred and eighteen stone lying in the stores.
+ */
+public final class HomeBuilders {
+    private HomeBuilders() {}
+
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
+    /** Town -> its builders just now, and the tick each was set to it. */
+    private static final Map<UUID, Map<UUID, Long>> ON = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LOOKED = new ConcurrentHashMap<>();
+    /** How often a town looks to its builders. */
+    static final long LOOK = 100L;
+    /** A town smaller than this has no hand to set aside: whoever is free builds, as ever. */
+    static final int LEAST_FOLK = 12;
+
+    public static void resetForTests() {
+        ON.clear();
+        LOOKED.clear();
+    }
+
+    /** Tests: the town looks to its builders now, whenever it last did. */
+    public static void lookForTests(ServerLevel level, UUID village) {
+        LOOKED.remove(village);
+        look(level, village);
+    }
+
+    /** Is this folk one of its town's builders just now? */
+    public static boolean is(AssistantEntity f) {
+        UUID id = f.ownerId();
+        Map<UUID, Long> m = id == null ? null : ON.get(id);
+        return m != null && m.containsKey(f.getUUID());
+    }
+
+    /** Has this town builders set to it just now? */
+    public static boolean any(UUID village) {
+        Map<UUID, Long> m = ON.get(village);
+        return m != null && !m.isEmpty();
+    }
+
+    /** Does the town want builders of its own: homes first, and folk enough to spare them. */
+    static boolean wanted(UUID village) {
+        return Villages.headcount(village) >= LEAST_FOLK && Villages.homesFirst(village) && !Raids.underAlarm(village);
+    }
+
+    /** The town's builders seen to: a hand for every crew it may have, let go when the homes are up. Asked by its folk as they work. */
+    static void look(ServerLevel level, UUID village) {
+        long now = level.getGameTime();
+        Long last = LOOKED.get(village);
+        if (last != null && now - last < LOOK && now >= last) return;
+        LOOKED.put(village, now);
+        if (!wanted(village)) {
+            if (ON.remove(village) != null && !Raids.underAlarm(village)) {
+                LOG.info("[MCA-BUILDERS] {}: its builders back to their own trades", Villages.name(village));
+            }
+            return;
+        }
+        long t = level.getDayTime() % 24000L;
+        if (t >= 11000L && t < 23500L) return;                               // set to it in the working day; kept on overnight
+        Map<UUID, Long> mine = ON.computeIfAbsent(village, k -> new ConcurrentHashMap<>());
+        List<AssistantEntity> folk = Villages.folkOf(village);
+        mine.keySet().removeIf(u -> {
+            for (AssistantEntity a : folk) if (a.getUUID().equals(u)) return !(a instanceof VillageFolkEntity f) || !may(level, village, f);
+            return true;
+        });
+        // Somebody else's crew that is not at a building (a watchman who took it up in the night): its post to the builders.
+        for (AssistantEntity a : folk) {
+            if (mine.isEmpty() || mine.containsKey(a.getUUID()) || !Villages.holdsTheLead(village, a.getUUID(), now)) continue;
+            if (a.peekJob() == null || a.peekJob().type() != Job.Type.BUILD) Villages.leaveTheLead(village, a.getUUID());
+        }
+        int want = Villages.crewsAllowed(village);
+        while (mine.size() < want) {
+            VillageFolkEntity best = null;
+            double bestScore = -Double.MAX_VALUE;
+            for (AssistantEntity a : folk) {
+                if (!(a instanceof VillageFolkEntity f) || mine.containsKey(f.getUUID()) || !may(level, village, f)) continue;
+                double s = score(village, f, now);
+                if (s > bestScore) { bestScore = s; best = f; }
+            }
+            if (best == null) return;
+            mine.put(best.getUUID(), now);
+            LOG.info("[MCA-BUILDERS] {}: {} ({}) set to building till the town is housed ({} of {})", Villages.name(village),
+                best.displayNameCap(), best.stationTask().label, mine.size(), want);
+            Villages.tell(village, level.getDayTime() / 24000L, best.displayNameCap() + " was set to building until everyone is out of the tents");
+        }
+    }
+
+    /** May this folk be one of them: a grown hand of the town's own, whose trade can do without it. */
+    private static boolean may(ServerLevel level, UUID village, VillageFolkEntity f) {
+        if (!f.isAlive() || f.isBaby() || f.isHired() || Visitors.is(f) || Health.laidUp(f)) return false;
+        if (f.trip() != null || f.expedition() != null || Nether.away(f) || Fleet.out(f)) return false;
+        if (Enterprise.employerOf(village, f) != null || School.teaching(f)) return false;
+        AssistantEntity.StationTask trade = f.stationTask();
+        switch (trade) {
+            // Posts of one or two hands the town leans on, and the watch.
+            case GUARD, STORE, HAUL, HEAL, SCOUT, CAVE, NETHER, FERRY, EMERALD, DIVER, REDSTONE, BANK, SHOP, COOK, SMITH -> { return false; }
+            // The hands that bring in what the houses are made of.
+            case WOOD, MINE -> { return false; }
+            default -> { }
+        }
+        if (SmelterFuel.kept(level, f)) return false;
+        Leader.Plan plan = Leader.plan(village);
+        return !(plan == Leader.Plan.FAMINE && TownJobs.feeds(trade));
+    }
+
+    /** Who first: a hand already at a building, then the trade with the most hands over its share. */
+    private static double score(UUID village, VillageFolkEntity f, long now) {
+        double s = 0;
+        if (Villages.holdsTheLead(village, f.getUUID(), now)) s += 100;
+        s += 12 * Math.max(-3, Math.min(3, Villages.share(village, f.stationTask())));
+        if (TownJobs.feeds(f.stationTask()) && Market.hungry(village)) s -= 40;
+        if (f.workedOut()) s += 10;
+        if (f.workZone() == null) s += 10;
+        return s;
+    }
+
+    /** Is this a job of its own trade (put down for a building), and not part of one: the load, what a chest or a furnace is made of, a meal? */
+    static boolean ownTrade(Job j, boolean making) {
+        return switch (j.type()) {
+            case FARM, MINE, HUNT, SHEAR, BREED, HERD, FISH, CLEANUP, SMELT, SORT -> true;
+            case GATHER -> !making;
+            default -> false;
+        };
+    }
+}

@@ -58,6 +58,10 @@ public final class BuildingMend {
     private static final class Job {
         final List<Ledger.Building> todo;
         int cursor;
+        /** [homes79] Buildings with something the stores could not pay for yet: gone back to, a few times, before the round is over. */
+        final List<Ledger.Building> wanting = new ArrayList<>();
+        int again;
+        long notBefore;
         final Map<String, Integer> fixed = new java.util.TreeMap<>();
 
         Job(List<Ledger.Building> todo) {
@@ -75,16 +79,24 @@ public final class BuildingMend {
     public static void tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         String done = Ledger.note(id, DONE);
-        if (done != null && !done.isEmpty()) return;
+        if (done != null && !done.isEmpty() && !JOBS.containsKey(id)) return;
         if (Founding.near(level, v.centre(), 64) || Founding.settling(level, v.centre(), 64)) return;
         Job job = JOBS.computeIfAbsent(id, k -> new Job(new ArrayList<>(Ledger.buildings(id))));
+        if (level.getGameTime() < job.notBefore) return;
         int n = 0;
         while (job.cursor < job.todo.size() && n < PER_ROUND) {
             Ledger.Building b = job.todo.get(job.cursor);
             if (!Land.areaLoaded(level, b.anchor(), 12)) return;             // come back to it when its ground is here
             job.cursor++;
             n++;
-            if (mayMend(v, b)) mend(level, v, b, job.fixed);
+            if (mayMend(v, b) && !mend(level, v, b, job.fixed)) job.wanting.add(b);
+        }
+        if (job.cursor >= job.todo.size() && !job.wanting.isEmpty() && job.again < 8) {
+            job.again++;
+            job.notBefore = level.getGameTime() + 6000L;
+            job.todo.addAll(job.wanting);
+            job.wanting.clear();
+            return;
         }
         if (job.cursor >= job.todo.size()) {
             String line = "mended " + job.todo.size() + " buildings: " + job.fixed;
@@ -101,7 +113,11 @@ public final class BuildingMend {
         if (v == null || structure.equals("fortify")) return fixed;
         Ledger.Building b = new Ledger.Building(structure, anchor, facing);
         if (!mayMend(v, b, false)) return fixed;
-        mend(level, v, b, fixed);
+        if (!mend(level, v, b, fixed)) {                                 // [homes79] what the stores could not pay for: gone back to
+            String done = Ledger.note(village, DONE);
+            JOBS.computeIfAbsent(village, k -> new Job(done != null && !done.isEmpty() ? new ArrayList<>() : new ArrayList<>(Ledger.buildings(k))))
+                .wanting.add(b);
+        }
         if (!fixed.isEmpty()) LOG.info("[MCA-BUILD] [biz30] {}: the {} at {} made good as it was finished: {}", Villages.name(village), structure,
             anchor.toShortString(), fixed);
         return fixed;
@@ -143,8 +159,9 @@ public final class BuildingMend {
     }
 
     /** One building made good inside. Adds what it did to {@code fixed}. */
-    static void mend(ServerLevel level, Villages.Village v, Ledger.Building b, Map<String, Integer> fixed) {
-        if (!mayMend(v, b, false)) return;
+    static boolean mend(ServerLevel level, Villages.Village v, Ledger.Building b, Map<String, Integer> fixed) {
+        boolean paid = true;                                             // [homes79] false: something left for want of the blocks
+        if (!mayMend(v, b, false)) return true;
         String design = TownBlocks.designOf(v.id(), b);
         List<BuildGoal.Placement> plan = BuildGoal.plan(design, b.anchor(), b.facing(), 13);
         Map<Long, BuildGoal.Placement> mine = new HashMap<>();
@@ -155,7 +172,7 @@ public final class BuildingMend {
             minY = Math.min(minY, p.pos().getY());
             maxY = Math.max(maxY, p.pos().getY());
         }
-        if (mine.isEmpty()) return;
+        if (mine.isEmpty()) return true;
         boolean open = BuildingAudit.OPEN.contains(b.structure()) || BuildingAudit.OPEN.contains(design);
         // Its floor: what most of its laid floor cells are.
         Map<Block, Integer> floors = new HashMap<>();
@@ -200,11 +217,15 @@ public final class BuildingMend {
                         // floor was made good in cobblestone.
                         Block own = drawnFloor ? most(byStyle.getOrDefault(fp.style(), Map.of())) : null;
                         BlockState laid = (own != null ? own : floor).defaultBlockState();
-                        if (grassy && TownBlocks.mayBuild(level, v, f, b.anchor(), TownBlocks.Why.REPAIR)) {
+                        if (!TownBlocks.mayBuild(level, v, f, b.anchor(), TownBlocks.Why.REPAIR)) {
+                            // not its to lay
+                        } else if (!pays(level, v, laid.getBlock())) {
+                            paid = false;
+                        } else if (grassy) {
                             Crafts.store(level, v, new ItemStack(fs.getBlock().asItem()));
                             level.setBlock(f, laid, 3);
                             fixed.merge("floor_relaid", 1, Integer::sum);
-                        } else if (hole && TownBlocks.mayBuild(level, v, f, b.anchor(), TownBlocks.Why.REPAIR)) {
+                        } else {
                             level.setBlock(f, laid, 3);
                             fixed.merge("floor_hole", 1, Integer::sum);
                         }
@@ -245,6 +266,7 @@ public final class BuildingMend {
             Block own = most(byStyle.getOrDefault(p.style(), Map.of()));
             if (own == null) own = floor;
             if (own == null) continue;
+            if (!pays(level, v, own)) { paid = false; continue; }
             Crafts.store(level, v, new ItemStack(st.getBlock().asItem()));
             level.setBlock(p.pos(), BuildGoal.orient(own.defaultBlockState(), p, b.facing(), level, p.pos()), 3);
             fixed.merge("fixture_out_of_wall", 1, Integer::sum);
@@ -264,8 +286,12 @@ public final class BuildingMend {
             boolean mayAll = true;
             for (int d = 1; d < depth && mayAll; d++) mayAll = !PlayerBlocks.placed(level, f.below(d)) && underpinnable(TownBlocks.zone(level, v, f.below(d)));
             if (!mayAll) continue;
-            for (int d = 1; d < depth; d++) level.setBlock(f.below(d), foot.defaultBlockState(), 2 | 16);
-            fixed.merge("footing_underpinned", depth - 1, Integer::sum);
+            for (int d = depth - 1; d >= 1; d--) {                       // from the ground up, a block of the stores' at a time
+                Block laid = rubble(level, v, foot);
+                if (laid == null) { paid = false; break; }
+                level.setBlock(f.below(d), laid.defaultBlockState(), 2 | 16);
+                fixed.merge("footing_underpinned", 1, Integer::sum);
+            }
         }
         // Scaffolding left round it.
         for (BlockPos q : BlockPos.betweenClosed(x0 - 3, minY - 1, z0 - 3, x1 + 3, maxY + 2, z1 + 3)) {
@@ -273,6 +299,25 @@ public final class BuildingMend {
             level.setBlock(q.immutable(), Blocks.AIR.defaultBlockState(), 2 | 16);
             fixed.merge("scaffolding", 1, Integer::sum);
         }
+        return paid;
+    }
+
+    /** [homes79] One of these out of the stores (a plank sawn from a log if need be). Nothing is laid that the town has not got. */
+    private static boolean pays(ServerLevel level, Villages.Village v, Block b) {
+        net.minecraft.world.item.Item it = b.asItem();
+        if (Crafts.take(level, v, s -> s.is(it), 1)) return true;
+        return b.defaultBlockState().is(net.minecraft.tags.BlockTags.PLANKS) && Crafts.usePlanks(level, v, 1);
+    }
+
+    /** [homes79] A block for a pier under a footing: the footing's own stone, or whatever rough stone the stores hold; null if none. */
+    @Nullable
+    private static Block rubble(ServerLevel level, Villages.Village v, Block own) {
+        for (Block b : new Block[]{ own, Blocks.COBBLESTONE, Blocks.COBBLED_DEEPSLATE, Blocks.STONE, Blocks.ANDESITE, Blocks.DIORITE,
+            Blocks.GRANITE, Blocks.STONE_BRICKS }) {
+            net.minecraft.world.item.Item it = b.asItem();
+            if (Crafts.take(level, v, s -> s.is(it), 1)) return b;
+        }
+        return null;
     }
 
     /** Under a building's footing: its own ground, under its eaves or open ground; never a road, the square, a doorway or the

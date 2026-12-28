@@ -551,6 +551,9 @@ public final class Assemblies {
         step(level, a, now);
         if (a.phase == Phase.CALL) return false;
         UUID me = f.getUUID();
+        // [homes79] The town's builders at a building stay at it: a house stood half up while its builder heard the morning's news.
+        if (HomeBuilders.is(f) && f.peekJob() != null && f.peekJob().type() == Job.Type.BUILD && !me.equals(a.host) && !a.principals.contains(me)
+            && !a.called.contains(me)) return false;
         if (a.phase == Phase.DISPERSE) return linger(f, level, a, now);
         if (!invited(a, f)) return false;
         // [econ32b] Down the works it climbs out first (the bell cleared its climb, and it walked for the hall through the

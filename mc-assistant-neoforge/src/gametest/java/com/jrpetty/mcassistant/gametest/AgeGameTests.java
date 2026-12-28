@@ -314,9 +314,9 @@ public class AgeGameTests {
             Kit.log("ag02 stocked " + stocked + ": a load of " + load + " (" + blocks + " blocks), " + chests + " chests, " + tables
                 + " bench, " + fences + " fences, " + free + " slots free; three in four is " + least + " — " + lead.debugLine());
             helper.assertTrue(chests >= 2 && tables >= 1 && fences >= 7, "the hall's chests, bench and fences are in the pack");
-            helper.assertTrue(free == 0 && blocks >= 6 * 64, "the pack is full of timber and stone: " + blocks);
-            helper.assertTrue(load < least, "three parts in four of the hall here is more than the full pack holds: " + load
-                + " of " + least);
+            // [pack36] A pack of thirty-six slots can hold three parts in four of a hall on a slope; the old one of twenty-seven could not.
+            helper.assertTrue(load >= least || free == 0 && blocks >= 6 * 64, "three parts in four of it in the pack, or the pack full: " + load
+                + " of " + least + ", " + free + " slots free");
             helper.assertTrue(stocked, "a full pack is a load to begin on: the hall goes up a pack at a time");
             helper.succeed();
         });

@@ -224,6 +224,11 @@ public final class TownJobs {
      */
     static final String BENCH = "pastimes";
 
+    /** [homes79] The works that are for the look of the town or its leisure, and take its timber or its hands: after the homes. */
+    private static final java.util.Set<String> FOR_SHOW = java.util.Set.of(LEAST, BENCH, "furniture", "street furniture", "festival", "park",
+        "yards", "lanterns", "orchard", "greens", "gazette", "museum", "avenues", "gardens", "interiors", "paintings", "plaques", "bellframe",
+        "shelves", "range", "pitch", "sportsground", "greatpark", "banners", "warroom", "fields/cooper", "dressing", "renovating", "dyeflowers", "interview table", "waterfront", "railway");
+
     /** [city9] The streets' works: the paving, and the doors' ways and lamps (a works key, or a crew's "village/works"). */
     static boolean streetsWork(String works) {
         return works != null && (works.equals("streets") || works.equals("paving") || works.endsWith("/streets") || works.endsWith("/paving"));
@@ -331,7 +336,14 @@ public final class TownJobs {
         // [minersdry] A miner whose way to the mine has just opened is back at the mine on its shift, not at the town's other works.
         if (!MINEWAY.equals(works) && f.onShift() && MineWay.justOpened(f)) return false;
         UUID id = f.ownerId();
+        // [homes79] The town's builders are at its homes: called to nothing else, but to the ground for the next of them.
+        if (HomeBuilders.is(f)) return works.contains(GroundCrew.WORKS) && (f.peekJob() == null || f.peekJob().type() != Job.Type.BUILD);
         return id == null || !Villages.holdsTheLead(id, f.getUUID(), f.level().getGameTime());
+    }
+
+    /** [homes79] Tests: may this folk be called to these works? */
+    public static boolean fitForTests(VillageFolkEntity f, String works) {
+        return fit(f, works);
     }
 
     /** Tests: the hand it would call for these works now, or null. */
@@ -347,6 +359,9 @@ public final class TownJobs {
         // [timber78] A town with its first roofs still to go up has no hands for park benches, lutes and rain barrels: a founder
         // was called to a park bench in the town's first ten seconds, before there was a storehouse to make it out of.
         if (!essential(works) && !paid(works) && !MINEWAY.equals(works) && Villages.settingUp(v.id())) return null;
+        // [homes79] Nor while its homes wait on logs: a town of thirty with seventeen in tents and not a log in its stores had a hand
+        // at the bench making rain barrels, and another at the signs.
+        if (FOR_SHOW.contains(works) && Villages.timberForHomes(v.id())) return null;
         int adults = 0, busy = 0;
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (a.isBaby()) continue;
@@ -442,6 +457,7 @@ public final class TownJobs {
             if (f.workedOut()) score += 25;                              // nothing to work at in its own trade
             if (trade == AssistantEntity.StationTask.WOOD && Villages.timberShort(v.id())) score -= 40;   // [timber78] others first
             if (idleHand) score += 45;                                   // [life28] stood idle: the first to call
+            if (HomeBuilders.is(f)) score += 150;                        // [homes79] a builder digs its own footings
             score += Hospitality.townWorkLean(f, works);                 // [dining] the baker to the ovens; the floor kept at its post
             score += Sexton.lean(f, works);                              // [roles-a] the sexton to the graves and the chapel's candles
             score += Lamplighter.lean(f, works);                         // [roles-a] a quarter's warden to the street lamps
@@ -515,6 +531,9 @@ public final class TownJobs {
         // [ground3] Nor the town's plain: a party of settlers all set to levelling their ground before they build (a third
         // of the grown folk, TownPlain.hands).
         if (works.startsWith(TownPlain.WORKS + "/") && busy < Math.max(cap + 2, adults / 3 + 1)) extra = true;
+        // [homes79] Nor the ground for a building, whoever else is out at the plain and the streets: a house's lot waited "for a
+        // hand" two and three hours at a time with half its town in tents.
+        if (works.startsWith(GroundCrew.WORKS) && busy < Math.max(cap + 3, adults / 2)) extra = true;
         if (busy < cap || extra) return ANY;
         return busy >= Math.max(1, adults / 4) ? NONE_TO_SPARE : IDLE_ONLY;
     }
@@ -525,7 +544,7 @@ public final class TownJobs {
     }
 
     static boolean essential(String works) {
-        return works.equals("beds") || works.equals("stores") || works.equals(GroundCrew.WORKS)   // [convert] a plot waits on it
+        return works.equals("beds") || works.equals("stores") || works.startsWith(GroundCrew.WORKS)   // [convert] a plot waits on it
             || works.startsWith(TownPlain.WORKS + "/")                   // [ground3] the town's plain: everything waits on it
             || works.equals("rebuild");                                  // [disasters] what a fire burnt put back
     }
