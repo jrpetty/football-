@@ -479,7 +479,8 @@ export async function serverCall(msg) {
 }
 // The link that brings a friend straight into a camp; null where a link
 // can't carry a code (inside Claude, or the game opened as a file).
-export const inviteLink = (code) => (/^https?:$/.test(location.protocol) && !window.claude?.use ? `${location.origin}/#join${code}` : null)
+export const inviteLink = (code) => (/^https?:$/.test(location.protocol) && !window.claude?.use ? `${location.origin}/${served ? 'j/' : '#join'}${code}` : null)
+let served = false
 let serverCheck
 // Is this page served by a Holdout server?
 export function onServer() {
@@ -487,7 +488,7 @@ export function onServer() {
   if (!/^https?:$/.test(location.protocol) || window.claude?.use) return (serverCheck = Promise.resolve(false))
   return (serverCheck = fetch('/api/hello', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
-    .then((j) => !!j?.holdout)
+    .then((j) => (served = !!j?.holdout))
     .catch(() => false))
 }
 

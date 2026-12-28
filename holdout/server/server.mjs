@@ -16,13 +16,16 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { WebSocketServer } from 'ws'
-import { Weekly } from './dist/weekly.mjs'
+import { Weekly, weekly as weekOf } from './dist/weekly.mjs'
+import { tags, landing, siteOf, isPreview } from './share.mjs'
+import { Pulse, statsPage } from './pulse.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const PORT = +(process.env.PORT || 8080)
 const DATA = path.resolve(process.env.DATA_DIR || path.join(here, 'data'))
 const CAMPS = path.join(DATA, 'camps')
 const PUBLIC = path.join(here, 'public')
+const OG = path.join(PUBLIC, 'og.jpg')
 const WORKER = path.join(here, 'dist', 'camp.mjs')
 const PROTO = 2
 const UNLOAD_AFTER = +(process.env.UNLOAD_AFTER_MS || 120e3) // an empty always-on camp goes back to disk
@@ -43,7 +46,8 @@ let page = null
 function loadPage() {
   const file = path.join(PUBLIC, 'index.html')
   if (!fs.existsSync(file)) return (page = null)
-  const raw = fs.readFileSync(file)
+  // what the link looks like in a chat goes in the head
+  const raw = Buffer.from(fs.readFileSync(file, 'utf8').replace('<title>', () => tags(siteOf()) + '\n<title>'))
   page = {
     raw,
     gz: zlib.gzipSync(raw, { level: 9 }),
@@ -84,6 +88,7 @@ function saveCamp(code, json, meta) {
 
 // ---------------------------------------------------------------- the weekly challenge
 const weekly = new Weekly(path.join(DATA, 'weekly'), log)
+const pulse = new Pulse(path.join(DATA, 'pulse'), log)
 // A small JSON body, or null.
 function readBody(req, max = 4096) {
   return new Promise((resolve) => {
@@ -240,6 +245,46 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(obj))
   }
   if (url.pathname === '/healthz') return res.writeHead(200, { 'content-type': 'text/plain' }), res.end('ok')
+  const ip = req.headers['fly-client-ip'] || req.socket.remoteAddress
+  const html = (body) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' })
+    res.end(body)
+  }
+  // an invite, and a week's board: what a chat shows, and the way on
+  const inv = /^\/j\/([A-Za-z0-9]{5})\/?$/.exec(url.pathname)
+  if (inv) {
+    const code = inv[1].toUpperCase()
+    const m = tooMany('c' + ip) ? null : rooms.get(code)?.info || index[code]
+    const people = m ? `Day ${+m.day || 1}, ${+m.pop || 0} survivor${m.pop === 1 ? '' : 's'}.` : ''
+    return html(landing(siteOf(req), { title: m ? `Join ${clean(m.name, 40)} in Holdout` : 'Join my camp in Holdout', desc: `${people} Build, scavenge and hold the wall together. Runs in your browser, nothing to install.`.trim(), path: `/j/${code}`, to: `/#join${code}`, button: 'Join the camp' }))
+  }
+  const wk = /^\/w\/(\d{1,6})\/?$/.exec(url.pathname)
+  if (wk) {
+    const n = +wk[1]
+    let W = null
+    let top = null
+    try {
+      const b = weekly.board(null, n, Date.now())
+      if (!b.err) (W = weekOf(n)), (top = b.top?.[0])
+    } catch {}
+    return html(landing(siteOf(req), { title: W ? `Holdout weekly challenge: ${W.name}` : 'The Holdout weekly challenge', desc: `Seven days in the same camp as everyone else.${top ? ` The score to beat is ${top.score.toLocaleString('en')}.` : ''} Runs in your browser, nothing to install.`, path: `/w/${n}`, to: '/#weekly', button: 'Play the week' }))
+  }
+  if (url.pathname === '/og.jpg' && fs.existsSync(OG)) {
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' })
+    return fs.createReadStream(OG).pipe(res)
+  }
+  if (url.pathname === '/stats') return html(statsPage(!!pulse.key))
+  if (req.method === 'POST' && ['/api/pulse', '/api/feedback', '/api/stats'].includes(url.pathname)) {
+    const what = url.pathname.slice(5)
+    if (tooMany(what + ip, { pulse: 30, feedback: 5, stats: 10 }[what])) return json(429, { err: 'slow-down' })
+    return void readBody(req, 8192).then((m) => {
+      if (!m || typeof m !== 'object') return json(400, { err: 'bad' })
+      if (what === 'pulse') return json(200, pulse.count(m))
+      if (what === 'feedback') return json(200, pulse.note(m))
+      if (!pulse.opens(m.key)) return json(200, { err: 'wrong' })
+      json(200, pulse.report([7, 30, 0].includes(m.span) ? m.span : 30))
+    })
+  }
   if (url.pathname === '/api/hello') return json(200, { holdout: true, v: PROTO })
   if (url.pathname === '/api/camps') return json(200, { camps: campList() })
   if (url.pathname === '/api/camp') {
@@ -265,6 +310,7 @@ const server = http.createServer((req, res) => {
     })
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {
+    if (isPreview(req)) return html(landing(siteOf(req)))
     if (!page) return res.writeHead(503), res.end('The game has not been built yet: run node server/build.mjs')
     if (req.headers['if-none-match'] === page.etag) return res.writeHead(304, { etag: page.etag }), res.end()
     const ae = String(req.headers['accept-encoding'] || '')
@@ -470,6 +516,7 @@ function shutdown() {
   if (stopping) return
   stopping = true
   log('shutting down: saving camps')
+  pulse.save()
   const live = [...rooms.values()].filter((r) => r.kind === 'server')
   server.close()
   for (const r of live) {

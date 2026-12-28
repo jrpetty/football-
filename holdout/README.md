@@ -841,6 +841,27 @@ start up to twelve camps an hour. `GET /healthz` answers for fly's checks and
 `GET /api/camps` lists the public camps; `GET /api/camp?code=` says what an
 invite leads to.
 
+### Sharing, feedback and counts
+
+- **Links look like something.** The page carries a title, words and a picture
+  for chat apps (`server/share.mjs`, `server/og.jpg`). Invites are `/j/CODE`
+  and name the camp; `/w/WEEK` shows a week's score to beat. Both are small
+  pages that hand the player on to the game. `PUBLIC_URL` sets the address in
+  them; on fly.io it is worked out from the app name.
+- **Pictures** (`src/ui/share.js`): *Take a picture* in the menu, after a held
+  horde and at an ending; *Share score* after a weekly run. They are drawn in
+  the browser and never uploaded.
+- **Feedback** (*Send feedback* in the menu, on the website) lands in
+  `DATA_DIR/pulse/notes.json`, the last 500 notes.
+- **Anonymous counts** (`src/net/pulse.js`, `server/pulse.mjs`): how many new
+  players reach each step, session lengths, frame rates, loading times and
+  script errors, as plain numbers per day. Each step is sent once per browser;
+  no id, name or address is sent or stored with it. Settings turns it off, and
+  it stays off when the browser asks not to be tracked.
+- **`/stats`** shows all of that behind a password: the `STATS_KEY` setting,
+  8 characters or more. For fly.io, add a repository secret named `STATS_KEY`
+  and the deploy passes it on. Without it the page stays shut.
+
 ## Development
 
 ```bash

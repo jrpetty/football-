@@ -9,6 +9,8 @@ name: Deploy Holdout to fly.io
 # token is not enough the first time, because the app does not exist yet.
 # Optional repository variable FLY_ORG picks the fly organization (default
 # "personal"). The app name and region come from holdout/fly.toml.
+# Optional secret STATS_KEY (8 characters or more) is the password of the
+# /stats page; without it that page stays shut.
 
 on:
   push:
@@ -59,6 +61,17 @@ jobs:
           if ! flyctl volumes list --app "$APP" --json | jq -e 'map(select((.name // .Name) == "holdout_data")) | length > 0' > /dev/null; then
             echo "Creating the holdout_data volume in $REGION"
             flyctl volumes create holdout_data --app "$APP" --region "$REGION" --size 1 --yes
+          fi
+
+      - name: The password of the stats page
+        if: env.FLY_API_TOKEN != ''
+        env:
+          STATS_KEY: ${{ secrets.STATS_KEY }}
+        run: |
+          if [ -n "$STATS_KEY" ]; then
+            printf 'STATS_KEY=%s\n' "$STATS_KEY" | flyctl secrets import --app "$APP" --stage
+          else
+            echo "::notice::No STATS_KEY secret: the /stats page stays shut."
           fi
 
       - name: Deploy

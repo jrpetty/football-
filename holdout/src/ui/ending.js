@@ -125,6 +125,7 @@ export async function playEnding(ui) {
     h(
       'div.end-acts',
       h('button.btn.go.big', { onclick: () => (cleanup(), game.newGame()) }, 'Start a new camp'),
+      h('button.btn.big', { onclick: () => ui.openPhoto({ line: `Held out for ${day()} day${day() === 1 ? '' : 's'}`, keep: true }) }, 'Take a picture'),
       h('button.btn.big.ghost', { onclick: () => (cleanup(), location.reload()) }, 'Back to the title'),
     ),
   )

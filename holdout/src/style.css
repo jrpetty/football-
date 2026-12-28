@@ -2078,3 +2078,16 @@ body.fprun .mhud .haul { transform: scale(0.85); transform-origin: top left; }
 .nav:has([data-nav=players]) { gap: 4px; }
 .nav:has([data-nav=players]) .navbtn { padding-top: 5px; padding-bottom: 4px; }
 .nav:has([data-nav=players]) .navsep { height: 2px; }
+
+/* ---- pictures and feedback */
+.sharepic { display: flex; flex-direction: column; gap: 12px; width: min(820px, 100%); }
+.sharepic h2, .feedback p { margin: 0; }
+.sh-pic { display: block; width: 100%; height: auto; max-height: 56vh; object-fit: contain; border-radius: 8px; background: #0c0e0b; }
+.sh-opts { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; } .sh-opts .lb-field { width: 260px; } .sh-opts .lb-check { padding-bottom: 9px; }
+.sh-acts { display: flex; gap: 8px; flex-wrap: wrap; } .sh-acts .btn i { width: 16px; height: 16px; } .sh-acts .ghost { margin-left: auto; }
+.feedback textarea { width: 100%; resize: vertical; min-height: 96px; font: inherit; line-height: 1.5; }
+.fb-mood { display: flex; } .fb-mood button { flex: 1; padding: 9px 8px; }
+/* the picture window over the closing screen: only it, not the rest */
+body.ending-on #hud:has(.mwrap) { z-index: 41; opacity: 1; transition: none; }
+body.ending-on #hud:has(.mwrap) > :not(:has(.mwrap)) { visibility: hidden; }
+.menu .btn { flex: none; }

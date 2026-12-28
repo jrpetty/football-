@@ -9,7 +9,7 @@ import { initMusic, setMood, setMusicVolume } from './core/music.js'
 import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, costTo, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, MODES, killSurvivor, getS, setSite } from './game/state.js'
 import { Session, readIntent, writeIntent, me, initMp, noteCamp, recentCamps } from './net/mp.js'
 import { Coop } from './net/coop.js'
-import { newCode, carrierKind, serverCall } from './net/transport.js'
+import { newCode, onServer, carrierKind, serverCall } from './net/transport.js'
 import { lobbyCard, joinError, inviteCard } from './ui/lobby.js'
 import { Pings } from './ui/pings.js'
 import { toggleFullscreen } from './ui/fullscreen.js'
@@ -31,6 +31,7 @@ import { WEATHER as WX } from './render/materials.js'
 import { STATIONS, GAME_MIN_PER_SEC, SEC_PER_DAY, RES, DAY_MIN, SITES } from './game/data.js'
 import { icon } from './ui/icons.js'
 import { weeklyCard, weeklyEnd } from './ui/weekly.js'
+import { initPulse, booted, campOpened, reached } from './net/pulse.js'
 import { startWeekly, weeklyFell, weeklyBook, weeklySave, bookRun, weeklyScore } from './game/weeklyrun.js'
 import { weekly, weekNo } from './game/weekly.js'
 import { sendPending, ticketFor, handIn } from './net/board.js'
@@ -46,7 +47,7 @@ import { Mission } from './scenes/mission.js'
 import { UI } from './ui/ui.js'
 import { genCity } from './world/city.js'
 import { portrait } from './ui/portrait.js'
-import { initFps, fpsFrame } from './ui/fps.js'
+import { initFps, fpsFrame, fpsNow } from './ui/fps.js'
 import { paceFrame } from './render/pacer.js'
 import { FirstPerson } from './render/firstperson.js'
 import { bus, h } from './core/util.js'
@@ -67,6 +68,7 @@ class Game {
     this.running = false
     this.saveT = 20
     this.last = performance.now()
+    initPulse(fpsNow)
   }
   grassCount() {
     return GRASS[S?.settings?.quality || 'high'] ?? 40000
@@ -286,11 +288,12 @@ class Game {
           h('button.btn.big.ghost', { onclick: () => this.showLobby() }, 'Play with friends'),
           h('button.btn.big.ghost', { onclick: () => this.ui?.openSettings() ?? this.quickSettings() }, 'Settings'),
         ),
-        h('p.fine', 'Best on a PC with a mouse. Progress saves in this browser.'),
+        h('p.fine', 'Best on a PC with a mouse. Progress saves in this browser.', this.countsNote()),
       ),
     )
     document.getElementById('hud').append(el)
     this.titleEl = el
+    booted()
     // the camp behind the title is a backdrop: no name tags over it
     document.body.classList.add('at-title')
     view.rig.jump(56, 58, 54)
@@ -573,6 +576,7 @@ class Game {
       if (left != null && S.time - left >= 6 * 60) setTimeout(() => this.ui.sinceModal(left), 900)
     }
     this.ui.netReady()
+    reached(NET.role === 'host' || S.mp.admin === NET.pid ? 'invite' : 'join')
   }
   // Leave a multiplayer camp for the title screen (the host saves first).
   leaveNet() {
@@ -723,6 +727,7 @@ class Game {
   weeklyCounted() {
     if (this.weekDone) return
     this.stopSkip('')
+    reached('weekend')
     this.weekDone = { got: bookRun(), sent: handIn({ ticket: S.weekly.ticket, n: weeklyScore().n }) }
     wipeSave()
     if (this.scene !== this.base) (this.mission?.toast || this.ui.toast).call(this.mission?.toast ? this.mission : this.ui, 'The week is up: your score is in. Come home to see it.', 'good')
@@ -786,6 +791,12 @@ class Game {
     this.scene = this.base
     this.base.enter()
   }
+  // On the website, say what is counted and where to turn it off.
+  countsNote() {
+    const el = h('span')
+    onServer().then((yes) => yes && (el.textContent = ' Anonymous play counts help improve it; Settings turns them off.'))
+    return el
+  }
   start() {
     initAudio()
     initMusic()
@@ -799,6 +810,8 @@ class Game {
     this.running = true
     this.bindEvents()
     save()
+    if (S.weekly) reached('weekly')
+    else campOpened()
     if (S.time < 9 * 60 && day() === 1 && !S.weekly) setTimeout(() => this.ui.toast('Click a station to see its workers, or press B to build.'), 1200)
     if (this.awayReport) {
       const r = this.awayReport
@@ -881,6 +894,7 @@ class Game {
       else this.ui.toast(`The Signal: phase ${p} complete`, 'good')
     })
     bus.on('gameover', () => {
+      if (!S.weekly) reached('fell')
       if (S.weekly) {
         weeklyFell()
         return this.weeklyCounted()
@@ -889,6 +903,7 @@ class Game {
       this.ui.gameOver()
     })
     bus.on('weeklyDone', () => this.weeklyCounted())
+    bus.on('victory', () => reached('victory'))
     bus.on('death', (s) => this.ui.toast(`${s.first} is dead.`, 'bad'))
     bus.on('achievement', (a) => {
       sfx('levelup')

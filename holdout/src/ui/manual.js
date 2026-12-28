@@ -453,6 +453,8 @@ const CHAPTERS = [
         h('li', 'There is no pausing on a run with friends. The leader calls the extraction; what anyone carries home lands in the camp stores.'),
         h('li', 'You can still run alone: just set out without inviting anyone, while friends are elsewhere.'),
       ),
+      h('h4', 'Show it off'),
+      P('Take a picture, in the menu, turns what is on screen into a card with your camp\'s name and numbers, to copy, save or send. Frame it with the camera first. A weekly run ends with a score card of its own.'),
       h('h4', 'Where the camp lives'),
       h(
         'ul',

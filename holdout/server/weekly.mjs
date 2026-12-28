@@ -11,6 +11,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { weekNo, weekEnd, scoreOf, tierOf, minSeconds, GRACE_MS, SCORES } from '../src/game/weekly.js'
 
+export { weekly } from '../src/game/weekly.js'
 const MAX = 20000 // players a week
 const clean = (t, n) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff<>]/g, '').trim().slice(0, n)
 

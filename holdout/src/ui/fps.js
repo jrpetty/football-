@@ -11,6 +11,8 @@ let frames = 0
 let span = 0
 let worst = 0
 let shownAt = 0
+let run = 0 // a slow average, whether the readout shows or not
+export const fpsNow = () => run
 
 try {
   on = localStorage.getItem(KEY) !== '0'
@@ -40,6 +42,7 @@ export function initFps() {
 
 // Call once per drawn frame with how long it took since the last, in ms.
 export function fpsFrame(ms) {
+  if (ms > 0 && ms < 1000) run = run ? run + (1000 / ms - run) * 0.01 : 1000 / ms
   if (!el || !on || !(ms > 0) || ms > 1000) return
   frames++
   span += ms

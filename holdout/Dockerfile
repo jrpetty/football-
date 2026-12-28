@@ -11,7 +11,7 @@ RUN node server/build.mjs
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
-COPY --from=build /app/server/server.mjs ./server/server.mjs
+COPY --from=build /app/server/server.mjs /app/server/share.mjs /app/server/pulse.mjs ./server/
 COPY --from=build /app/server/public ./server/public
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/node_modules/ws ./node_modules/ws

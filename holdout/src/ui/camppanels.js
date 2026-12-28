@@ -18,6 +18,9 @@ import { canNotify, askNotify } from './notify.js'
 import { bus, h, fmt, clamp } from '../core/util.js'
 import { icon } from './icons.js'
 import { costList, resChip, bar, qualityTag, itemCard, skillRows, traitTags, seg, plural, resIcon } from './common.js'
+import { savesHost } from './files.js'
+import { canFeedback } from './feedback.js'
+import { pulseOn, setPulse, asksNot } from '../net/pulse.js'
 import { campVote, FEAST, FUNERAL, holdFeast, holdFuneral } from '../game/events.js'
 
 // ---------------------------------------------------------------- trade
@@ -392,15 +395,12 @@ export function renderSettings(ui) {
     row(h('span', { 'data-tip': 'Make the menus, panels and buttons bigger or smaller.' }, 'Interface size'), seg([[0.9, '90%'], [1, '100%'], [1.15, '115%'], [1.3, '130%']], st.uiScale || 1, (v) => ((st.uiScale = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
     canNotify() ? row(h('span', { 'data-tip': 'A desktop notification when the horde is coming, the horde is here or someone is at the gate, while the game is in a background tab.' }, 'Background alerts'), seg([[true, 'On'], [false, 'Off']], !!st.notify && Notification.permission === 'granted', async (v) => ((st.notify = v && (await askNotify())), v && !st.notify && ui.toast('The browser blocked notifications for this page.', 'bad'), ui.closeModal(), ui.openSettings()))) : null,
     S && ui.game.running && !S.mp ? row(h('span', { 'data-tip': 'The four-step first day in the camp brief, top right.' }, 'First-day guide'), seg([[true, 'On'], [false, 'Off']], !S.guideOff, (v) => ((S.guideOff = !v), (ui.briefSig = null), ui.closeModal(), ui.openSettings()))) : null,
+    canFeedback() ? row(h('span', { 'data-tip': 'How far players get, how long they play and script errors, as plain counts. Never who you are or anything about your camp.' }, 'Anonymous play counts'), asksNot() ? h('b', 'Off (your browser asks not to be tracked)') : seg([[true, 'On'], [false, 'Off']], pulseOn(), (v) => (setPulse(v), ui.closeModal(), ui.openSettings()))) : null,
     h('p.note', 'Controls: drag or WASD to move, scroll to zoom, right-drag or Q/E to rotate. Space pauses, 1–3 set the speed, 4 skips ahead.'),
     S && ui.game.running ? row(h('span', { 'data-tip': MODES[modeOf()].desc }, 'Game mode'), h('b', `${MODES[modeOf()].name} · ${MODES[modeOf()].short.toLowerCase()}`)) : null,
     S && !S.over && !S.weekly && ui.game.running ? saveSection(ui) : null,
   )
 }
-// The viewer's download service when the game runs as a claude.ai artifact,
-// else null. Asked once; a standalone file has no window.claude at all.
-let dlHost = null
-const savesHost = () => (dlHost ??= window.claude?.use ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null))
 // Export, import and the rolling daily backups.
 function saveSection(ui) {
   const backups = listBackups()
@@ -461,8 +461,10 @@ export function menuModal(ui) {
     NET.role === 'client' ? null : h('button.btn', { onclick: () => (save(), ui.toast('Saved', 'good'), ui.closeModal()) }, 'Save now'),
     S.weekly ? null : h('button.btn', { onclick: () => ui.openInvite() }, NET.role === 'solo' ? 'Play with friends' : 'Invite friends'),
     NET.role === 'solo' ? null : h('button.btn', { onclick: () => (ui.closeModal(), ui.openPlayers()) }, 'Players and chat'),
+    h('button.btn', { onclick: () => ui.openPhoto() }, 'Take a picture'),
     h('button.btn', { onclick: () => (ui.closeModal(), ui.openManual()) }, 'Field manual'),
     h('button.btn', { onclick: () => (ui.closeModal(), ui.openSettings()) }, 'Settings'),
+    canFeedback() ? h('button.btn', { onclick: () => ui.openFeedback() }, 'Send feedback') : null,
     S.weekly ? h('button.btn', { onclick: () => (ui.closeModal(), ui.openWeekly()) }, 'Challenge and leaderboard') : null,
     S.weekly
       ? h('button.btn.ghost', { onclick: () => g.leaveWeekly() }, 'Save and go to the title screen')
@@ -532,7 +534,7 @@ export function raidReportModal(ui, r) {
     r.injured.length ? h('p.bad', `Injured: ${r.injured.join(', ')}`) : h('p.good', 'Nobody was badly hurt.'),
     r.dead.length ? h('p.bad', `Lost: ${r.dead.join(', ')}`) : null,
     Object.keys(r.lost || {}).length ? h('p', 'Stolen: ', costList(r.lost, { have: false })) : null,
-    h('div.mactions', h('button.btn.go', { onclick: () => ui.closeModal() }, 'Continue')),
+    h('div.mactions', r.won ? h('button.btn.ghost', { onclick: () => ui.openPhoto({ line: `Day ${day()} · ${r.killed ?? r.count} put down, the wall held` }) }, 'Take a picture') : null, h('button.btn.go', { onclick: () => ui.closeModal() }, 'Continue')),
   )
 }
 export function missionReportModal(ui, r) {
@@ -558,7 +560,7 @@ export function victoryModal(ui, held, close) {
     h('div.statgrid', h('div.stat', h('span', 'Days'), h('b', day())), h('div.stat', h('span', 'Survivors'), h('b', alive)), h('div.stat', h('span', 'Zombies killed'), h('b', S.stats.kills)), h('div.stat', h('span', 'Supply runs'), h('b', S.stats.runs)), h('div.stat', h('span', 'Hordes held'), h('b', S.stats.raids)), h('div.stat', h('span', 'Recruited'), h('b', S.stats.recruited))),
     S.stats.memorial.length ? h('section.card', h('h3', 'They did not see it'), S.stats.memorial.slice(0, 10).map((m) => h('div.kv', h('span', `${m.name}, ${m.occ}`), h('small', `Day ${m.day} · ${m.cause}`)))) : null,
     h('p.note', 'You can stay: the camp keeps going, the dead keep coming, and there is always more to build.'),
-    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big.ghost', { onclick: () => ui.game.confirmNew() }, 'Start a new camp')),
+    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big', { onclick: () => ui.openPhoto({ keep: true }) }, 'Take a picture'), h('button.btn.big.ghost', { onclick: () => ui.game.confirmNew() }, 'Start a new camp')),
   )
 }
 // Every place in the city cleared: the other way the story can end.
@@ -571,7 +573,7 @@ export function cityVictoryModal(ui, close) {
     h('div.statgrid', h('div.stat', h('span', 'Days'), h('b', day())), h('div.stat', h('span', 'Survivors'), h('b', alive)), h('div.stat', h('span', 'Zombies killed'), h('b', S.stats.kills)), h('div.stat', h('span', 'Places searched'), h('b', (S.stats.places || []).length)), h('div.stat', h('span', 'Hordes held'), h('b', S.stats.raids)), h('div.stat', h('span', 'Recruited'), h('b', S.stats.recruited))),
     S.stats.memorial.length ? h('section.card', h('h3', 'They did not see it'), S.stats.memorial.slice(0, 10).map((m) => h('div.kv', h('span', `${m.name}, ${m.occ}`), h('small', `Day ${m.day} · ${m.cause}`)))) : null,
     h('p.note', 'You can stay: the camp keeps going, and the dead still drift in from beyond the city.'),
-    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big.ghost', { onclick: () => ui.game.confirmNew() }, 'Start a new camp')),
+    h('div.mactions', h('button.btn.go.big', { onclick: () => close() }, 'Stay with the camp'), h('button.btn.big', { onclick: () => ui.openPhoto({ keep: true }) }, 'Take a picture'), h('button.btn.big.ghost', { onclick: () => ui.game.confirmNew() }, 'Start a new camp')),
   )
 }
 export function gameOverModal(ui) {

@@ -36,6 +36,8 @@ import { playEnding } from './ending.js'
 import { renderRecords } from './records.js'
 import { medalBanner, tierBanner, hordeBanner } from './medal.js'
 import { renderRivals } from './rivalpanel.js'
+import { photoModal } from './share.js'
+import { feedbackModal } from './feedback.js'
 import { cityVictoryModal, victoryModal, renderMarket, renderFence, renderExpansion, renderProduction, renderPower, renderMorale, renderSettings, recruitModal, happeningModal, raidReportModal, missionReportModal, gameOverModal, menuModal, hordeInfo } from './camppanels.js'
 import { watchTrades } from './lockerui.js'
 import { weekChip, updateWeekChip, renderWeekly } from './weekly.js'
@@ -582,6 +584,15 @@ export class UI {
     this.modal(renderSettings(this), { small: true })
   }
   // ---------------------------------------------------------------- multiplayer
+  // a picture of the camp to show people (ui/share.js)
+  openPhoto({ line, keep = false } = {}) {
+    if (!keep) this.closeModal()
+    return photoModal(this, { line })
+  }
+  openFeedback() {
+    this.closeModal()
+    this.modal(feedbackModal(this), { small: true })
+  }
   // solo: open the gates; with friends: the link to send
   openInvite() {
     this.closeModal()

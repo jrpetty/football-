@@ -10,6 +10,7 @@ import { sfx } from '../core/audio.js'
 import { h } from '../core/util.js'
 import { icon } from './icons.js'
 import { bar, plural } from './common.js'
+import { weekShare } from './share.js'
 
 // scores are worth reading to the last digit
 const fmt = (n) => Math.floor(n).toLocaleString('en')
@@ -186,6 +187,7 @@ export function weeklyEnd(ui, got, sent) {
   const lines = scoreRows(sc)
   for (const l of lines) l.classList.add('off')
   const note = h('p.wnote')
+  let board = null // the server's answer, for the card
   const B = boardEl(w.week, { rows: 8 })
   const g = ui.game
   ui.closePanel()
@@ -198,7 +200,7 @@ export function weeklyEnd(ui, got, sent) {
     ),
     {
       locked: true,
-      actions: [h('button.btn.big.ghost', { onclick: () => g.leaveWeekly() }, 'Title screen'), h('button.btn.go.big', { onclick: () => g.leaveWeekly(true) }, 'Try again')],
+      actions: [h('button.btn.big.ghost', { onclick: () => g.leaveWeekly() }, 'Title screen'), h('button.btn.big', { onclick: () => weekShare(ui, { week: w.week, score: sc.total, rows: sc.rows, held: w.held, you: board?.you, count: board?.count }) }, 'Share score'), h('button.btn.go.big', { onclick: () => g.leaveWeekly(true) }, 'Try again')],
     },
   )
   // the place on the board waits until the count is done
@@ -206,6 +208,7 @@ export function weeklyEnd(ui, got, sent) {
   const done = new Promise((r) => (counted = r))
   sent.then(async (r) => {
     await done
+    board = r
     B.draw(r.err && r.err !== 'none' ? { err: r.err === 'offline' ? 'offline' : 'x' } : r)
     const why = { ticket: 'The server did not recognise this run, so it is not on the board.', noticket: 'This run began without a connection, so it can’t go on the shared board. Your best is kept here.', closed: 'That week’s board has closed.', fast: 'The server says this run finished faster than the clock allows.', offline: 'No connection: the score is kept and sent the next time you open the game.' }[r.err]
     if (why) note.append(h('span', why))

@@ -105,7 +105,7 @@ export function lobbyCard(game, { error, code = '', back, saved = null }) {
   }
   codeIn.addEventListener('input', () => {
     // a whole invite link pasted in works too
-    const m = codeIn.value.match(/#join([A-Za-z0-9]{5})/)
+    const m = codeIn.value.match(/(?:#join|\/j\/)([A-Za-z0-9]{5})/)
     codeIn.value = (m ? m[1] : codeIn.value).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)
   })
   codeIn.removeAttribute('maxlength')
