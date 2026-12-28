@@ -873,4 +873,27 @@ public class PetsGameTests {
             helper.succeed();
         });
     }
+
+    // ------------------------------------------------------------------ 11: not smothered in a wall
+
+    /** [0.380.0] A town's dog walled in stone steps out of it, unhurt. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "pe11_out_of_the_wall")
+    public static void pe11_out_of_the_wall(GameTestHelper helper) {
+        int x = 984400;
+        VillageFolkEntity one = founder(helper, x, DAY + 3000, 56);
+        ServerLevel level = helper.getLevel();
+        BlockPos at = Kit.surface(level, x + 14, Z + 6);
+        TamableAnimal dog = Pets.strayForTests(level, one.ownerId(), false, at);
+        helper.assertTrue(dog != null, "a dog of the town's");
+        float whole = dog.getHealth();
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 1, 1))) level.setBlock(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        dog.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        helper.assertTrue(dog.isInWall(), "its head in the stone");
+        helper.runAtTickTime(60, () -> {
+            Kit.log("[VT] pe11 the dog at " + dog.blockPosition().subtract(at).toShortString() + ", health " + dog.getHealth() + " of " + whole);
+            helper.assertTrue(dog.isAlive() && !dog.isInWall() && dog.getHealth() >= whole, "out of the wall, unhurt: " + dog.blockPosition().subtract(at).toShortString()
+                + ", " + dog.getHealth() + " of " + whole);
+            helper.succeed();
+        });
+    }
 }

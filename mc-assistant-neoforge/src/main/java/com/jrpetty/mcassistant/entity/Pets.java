@@ -2413,6 +2413,44 @@ public final class Pets {
         }
     }
 
+    /**
+     * [0.380.0] One of the town's dogs or cats with its head in a block (put by its folk's side against a wall, a house raised
+     * over it): out to the nearest clear spot, as a folk steps out, and not hurt for it. Two dogs of a sixty-day town were
+     * smothered so. A player's own pet is left to the game.
+     */
+    @SubscribeEvent
+    public static void onSmothered(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (!event.getSource().is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) return;
+        if (!(event.getEntity() instanceof TamableAnimal a) || !(a.level() instanceof ServerLevel level) || !(a instanceof Wolf) && !(a instanceof Cat)) return;
+        if (!towns(a.getUUID())) return;
+        BlockPos to = roomNear(level, a);
+        if (to == null) return;
+        event.setCanceled(true);
+        a.getNavigation().stop();
+        a.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+    }
+
+    /** Is this animal a town's: a household's pet, one waiting for a home, or a dog of the watch? */
+    private static boolean towns(UUID animal) {
+        for (Villages.Village v : Villages.every()) {
+            if (others(v.id()).containsKey(animal) || homeOfPet(v.id(), animal) != null) return true;
+            for (WatchDogs.Dog d : WatchDogs.dogs(v.id())) if (d.wolf().equals(animal)) return true;
+        }
+        return false;
+    }
+
+    /** The nearest place within four blocks with floor under it and room for this animal; null if none. */
+    @Nullable
+    private static BlockPos roomNear(ServerLevel level, TamableAnimal a) {
+        BlockPos here = a.blockPosition();
+        for (BlockPos p : BlockPos.withinManhattan(here, 4, 4, 4)) {
+            if (!level.getFluidState(p).isEmpty() || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)) continue;
+            AABB box = a.getType().getDimensions().makeBoundingBox(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            if (level.noCollision(a, box)) return p.immutable();
+        }
+        return null;
+    }
+
     private static String how(DamageSource src) {
         Entity by = src.getEntity();
         if (by != null) return "fighting " + a(nameOf(by));
