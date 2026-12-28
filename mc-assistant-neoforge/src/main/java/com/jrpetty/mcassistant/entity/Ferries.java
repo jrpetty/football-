@@ -312,7 +312,8 @@ public final class Ferries {
                     retire(level, v, c, false);
                     return;
                 }
-                if (c.landings != 3) build(level, v, c, false);           // a landing knocked about: put right
+                // A landing knocked about, [fix78] or one its bank stands over with no steps to it: put right.
+                if (c.landings != 3 || !stepped(level, c, 0) || !stepped(level, c, 1)) build(level, v, c, false);
                 if (boat(level, c) == null) moor(level, v, c, false);
                 if (ferrymanOf(level, c) == null) appoint(level, v, c);
             }
@@ -524,6 +525,20 @@ public final class Ferries {
         }
     }
 
+    /** [fix78] The steps a landing still wants between its jetty and the ground (LandSteps): none where it can be walked. */
+    @Nullable
+    private static List<LandSteps.Piece> steps(ServerLevel level, Crossing c, int end) {
+        return LandSteps.flight(level, c.root(end).above(), end == 0 ? c.way.getOpposite() : c.way,
+            Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_PLANKS);
+    }
+
+    /** [fix78] Can the jetty be walked onto from its bank (or nothing be done about it)? Its ground asleep: not looked at. */
+    private static boolean stepped(ServerLevel level, Crossing c, int end) {
+        if (!level.isLoaded(c.root(end))) return true;
+        List<LandSteps.Piece> steps = steps(level, c, end);
+        return steps == null || steps.isEmpty();
+    }
+
     /** One landing built (or put right): true once it all stands. */
     private static boolean landing(ServerLevel level, Villages.Village v, Crossing c, int end, boolean free) {
         Direction out = end == 0 ? c.way : c.way.getOpposite();
@@ -535,7 +550,7 @@ public final class Ferries {
         BlockPos lampPost = c.lamp(end), bellAt = c.bell(end);
         boolean lampUp = level.getBlockState(lampPost.above()).getBlock() instanceof net.minecraft.world.level.block.LanternBlock;
         boolean bellUp = level.getBlockState(bellAt).is(McAssistantMod.FERRY_BELL.get());
-        if (!missing && lampUp && bellUp) return true;
+        if (!missing && lampUp && bellUp && stepped(level, c, end)) return true;
         if (!free && Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.PLANKS) || s.is(net.minecraft.tags.ItemTags.LOGS)) == 0) return false;
         if (!free && !TownJobs.atWork(level, v, "ferry", c.root(end), "building the ferry landing", AssistantEntity.StationTask.FISH)) return false;
         for (int k = 0; k < planks.size(); k++) {
@@ -560,6 +575,16 @@ public final class Ferries {
                 }
             }
         }
+        // [fix78] The steps between the jetty and its bank, where the one stands over the other: cut, filled and laid in planks.
+        List<LandSteps.Piece> steps = steps(level, c, end);
+        if (steps != null) {
+            for (LandSteps.Piece p : steps) {
+                BlockState was = level.getBlockState(p.pos());
+                if (!p.state().isAir() && !free && !Crafts.usePlanks(level, v, 1)) return false;
+                if (!free) Crafts.giveBack(level, v, BridgeKit.back(was), 1);
+                level.setBlock(p.pos(), TownWood.local(level, v, p.state()), 3);
+            }
+        }
         // The lantern on its post, on the bank.
         if (!lampUp && level.getBlockState(lampPost).isAir() && level.getBlockState(lampPost.above()).isAir()
                 && level.getBlockState(lampPost.below()).isFaceSturdy(level, lampPost.below(), Direction.UP)) {
@@ -580,6 +605,7 @@ public final class Ferries {
             }
         }
         for (BlockPos p : planks) if (!level.getBlockState(p).is(net.minecraft.tags.BlockTags.PLANKS)) return false;
+        if (!stepped(level, c, end)) return false;                        // [fix78]
         // The lamp and the bell come when the stores have them; the landing serves without.
         return true;
     }
@@ -1319,6 +1345,11 @@ public final class Ferries {
         if (c.players > 0) sb.append(", ").append(c.players).append(" travellers from away");
         out.add(sb.append('.').toString());
         return out;
+    }
+
+    /** Tests: the ferry's few seconds' round now. */
+    public static void workForTests(ServerLevel level, Villages.Village v) {
+        work(level, v);
     }
 
     /** Tests: look for the crossing now. */

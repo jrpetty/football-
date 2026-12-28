@@ -819,10 +819,14 @@ public final class Port {
         };
         int k = p.cost() == Cost.CRANE ? n * 8 : p.cost() == Cost.LAMP ? n * 4 : n;      // a crane's iron, a lamp's
         UUID id = v.id();
+        // [fix78] A rail out of the fences put by first, and only then out of planks (whichever lay nearer went before: the
+        // planks for the deck went into its rails with the fences lying by them).
+        Predicate<ItemStack> fences = st -> st.is(ItemTags.WOODEN_FENCES);
         if (books) {
             // [harbour5] Asleep: paid for as awake (the stores, else bought of another town's with the fund), and kept on the works'
             // account by what it was, till the piece is laid when the ground is back.
-            Item got = Fleets.makingsKind(level, v, what, shown, k, () -> fund(id), f -> Ledger.note(id, FUND, Integer.toString(Math.max(0, f))));
+            Item got = p.cost() == Cost.FENCE ? HarbourBooks.takeKind(level, v, fences, k) : null;
+            if (got == null) got = Fleets.makingsKind(level, v, what, shown, k, () -> fund(id), f -> Ledger.note(id, FUND, Integer.toString(Math.max(0, f))));
             if (got == null) return false;
             HarbourBooks.add(id, HarbourBooks.PORT, got, k);
             return true;
@@ -831,6 +835,7 @@ public final class Port {
         Map<Item, Integer> drawn = HarbourBooks.draw(id, HarbourBooks.PORT, what, k);
         int had = HarbourBooks.count(drawn);
         if (had >= k) return true;
+        if (p.cost() == Cost.FENCE && TownWork.take(level, v, fences, k - had)) return true;
         if (Fleets.makings(level, v, what, shown, k - had, () -> fund(id), f -> Ledger.note(id, FUND, Integer.toString(Math.max(0, f))))) return true;
         HarbourBooks.giveBack(id, HarbourBooks.PORT, drawn);
         return false;
@@ -948,6 +953,8 @@ public final class Port {
         }
         if (catchUp(level, v, s)) return;                                   // [harbour5] what was built while it slept, put up first
         if (now.ordinal() >= Tier.QUAY.ordinal() && b == null) Fleets.council(level, v);     // [harbour] the council's ships
+        // [fix78] The steps up onto it kept up (and laid, for a quay put up before it had any), a look a minute.
+        if (now.ordinal() >= Tier.QUAY.ordinal() && level.getGameTime() % 1200L < 200L) landWays(level, v, now, STEPS);
         if (b == null) {
             Tier n = next(now);
             if (n != null && (n == Tier.QUAY || n == Tier.PORT) && level.getGameTime() % 2400L < 200L
@@ -988,13 +995,98 @@ public final class Port {
             laid++;
         }
         if (!left || !waiting && laid < budget && !anyLeft(level, plan)) {
-            open(level, v, b);
+            String ways = landWays(level, v, b, budget);                 // [fix78] not opened till it can be walked onto
+            if (ways == null) open(level, v, b);
+            else Ledger.note(id, DONE, ways);
         } else if (waiting) {
             Ledger.note(id, DONE, "waiting on the stores for " + short_);
         } else {
             Ledger.note(id, DONE, "");
         }
         return laid;
+    }
+
+    // ================================================================== [fix78] the ways onto it
+
+    /** Two abreast, across the lane past the first wharf's near edge, where the quay's steps may go: clear of the wharf, the nets and the houses first. */
+    private static final int[] QUAY_STEPS = { 13, 11, 9, 7, 5, 3, 1, -1 };
+
+    /**
+     * [fix78] What still wants laying for the port to be walked onto and about: a flight of stone steps from the quay's back
+     * edge down (or up) to the ground behind it, one from the second wharf's root, the shipwright's shed and the chandlery's
+     * door, and the customs house's floor carried across to the quay (LandSteps). The quay stands two over the water, and with
+     * nothing up to it from the bank it was a wall two high that neither a docker nor a player could walk up. Read off the
+     * ground each time: nothing where it can be walked already.
+     */
+    static List<Piece> ways(ServerLevel level, UUID village, Tier t) {
+        List<Piece> out = new ArrayList<>();
+        Harbours.Shore s = Harbours.shore(village);
+        Layout l = layout(level, village);
+        Villages.Village v = Villages.get(village);
+        if (s == null || l == null || v == null || t.ordinal() < Tier.QUAY.ordinal()) return out;
+        int q = s.surface + DECK;
+        Direction in = s.out.getOpposite();
+        for (int d : QUAY_STEPS) if (flight(level, v, s, q, -3, l.lat(d), l.lat(d + 1), in, out)) break;
+        if (l.slip) {
+            for (int i = -2; i <= 1; i++) if (flight(level, v, s, q, -9, l.slipMid() + l.sg * i, l.slipMid() + l.sg * (i + 1), in, out)) break;
+        }
+        if (t != Tier.PORT) return out;
+        flight(level, v, s, q, 0, l.wharfB(0), l.wharfB(1), in, out);
+        flight(level, v, s, q, -6, l.lat(-8), l.lat(-8), s.out, out);
+        for (int k = -5; k <= -4; k++) {
+            for (int d = 8; d <= 10; d++) {
+                Piece p = new Piece(s.at(k, l.lat(d), 0).atY(q), st(Blocks.STONE_BRICKS), Cost.STONE, true);
+                BlockState now = level.getBlockState(p.pos());
+                if ((now.getCollisionShape(level, p.pos()).isEmpty()) && free(level, p)) out.add(p);
+            }
+        }
+        return out;
+    }
+
+    /** A flight two abreast (or one) off the made floor at k, going this way: true if there is one, or it is drawn now. */
+    private static boolean flight(ServerLevel level, Villages.Village v, Harbours.Shore s, int q, int k, int latA, int latB, Direction way, List<Piece> out) {
+        List<LandSteps.Piece> both = new ArrayList<>();
+        for (int lat : latA == latB ? new int[]{ latA } : new int[]{ latA, latB }) {
+            BlockPos edge = s.at(k, lat, 0).atY(q + 1);
+            if (!level.hasChunk(edge.getX() >> 4, edge.getZ() >> 4) || TownPlanStreet.on(v, edge.relative(way))) return false;
+            if (level.getBlockState(edge.below()).getCollisionShape(level, edge.below()).isEmpty()
+                || !level.getBlockState(edge).getCollisionShape(level, edge).isEmpty()) return false;
+            List<LandSteps.Piece> one = LandSteps.flight(level, edge, way, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICKS);
+            if (one == null) return false;
+            both.addAll(one);
+        }
+        for (LandSteps.Piece p : both) out.add(new Piece(p.pos(), p.state(), p.state().isAir() ? Cost.NONE : Cost.STONE, false));
+        return true;
+    }
+
+    /** Lay up to so many blocks of the ways onto the port, a hand there first; null when it can all be walked, else what it waits on. */
+    @Nullable
+    static String landWays(ServerLevel level, Villages.Village v, Tier t, int budget) {
+        int laid = 0;
+        for (Piece p : ways(level, v.id(), t)) {
+            if (laid >= budget) return "laying the steps up onto it";
+            if (!scaffold && !TownJobs.atWork(level, v, WORKS, p.pos(), "laying the steps up onto the harbour's quay", AssistantEntity.StationTask.FISH)) {
+                return "waiting on a hand for the steps up onto it";
+            }
+            BlockState was = level.getBlockState(p.pos());
+            if (!lay(level, v, p)) return "waiting on the stores for stone";
+            if (!scaffold && LandSteps.dug(was)) Crafts.giveBack(level, v, BridgeKit.back(was), 1);
+            laid++;
+        }
+        return null;
+    }
+
+    /** Tests: the doorways of the port's houses (the customs house's, the chandlery's), once it is a deep-water port. */
+    public static List<BlockPos> doorsForTests(ServerLevel level, UUID village) {
+        Harbours.Shore s = Harbours.shore(village);
+        Layout l = layout(level, village);
+        if (s == null || l == null || tier(village) != Tier.PORT) return List.of();
+        return List.of(s.at(-6, l.lat(9), 0).atY(s.surface + DECK + 1), s.at(-6, l.lat(-8), 0).atY(s.surface + DECK + 1));
+    }
+
+    /** Tests: the ways onto the port still to lay. */
+    public static int waysLeftForTests(ServerLevel level, UUID village) {
+        return ways(level, village, tier(village)).size();
     }
 
     // ================================================================== [harbour5] the works asleep, and caught up
@@ -1244,6 +1336,7 @@ public final class Port {
                 if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) || !missing(level, p) || !free(level, p)) continue;
                 lay(level, v, p);
             }
+            landWays(level, v, t, Integer.MAX_VALUE);                       // [fix78]
         } finally {
             scaffold = false;
         }

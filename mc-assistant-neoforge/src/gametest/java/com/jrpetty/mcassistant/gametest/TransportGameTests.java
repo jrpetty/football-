@@ -406,6 +406,58 @@ public class TransportGameTests {
         });
     }
 
+    // ================================================================== tr06: a landing under a high bank
+
+    /**
+     * [fix78] The same river, the town's bank a block over the water's and the far one two: the landings built out of the
+     * stores have steps cut up into both, so a passenger set down on either jetty walks up off it (it stood at the foot of a
+     * wall two high), and one coming to the ferry walks down onto it, with never a jump; and a step knocked out is laid again.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "tr06_high_banks")
+    public static void tr06_high_banks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 1170000;
+        Town t = town(helper, x, 100, Villages.Age.STONE, StationTask.NONE, StationTask.NONE);
+        UUID id = t.village();
+        int bank = river(level, t.heart(), 50), y = t.heart().getY();
+        for (int dz = -30; dz <= 30; dz++) {
+            for (int dx = -14; dx <= 30; dx++) {
+                if (dx > 0 && dx <= 10) continue;
+                for (int h = 0; h < (dx <= 0 ? 1 : 2); h++) {
+                    level.setBlock(new BlockPos(bank + dx, y + h, Z + dz), (dx <= 0 || h == 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+                }
+            }
+        }
+        fieldOver(t.folk().get(1), Kit.surface(level, x + 75, Z));
+        fill(t, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.STICK, 16),
+            new ItemStack(Items.COPPER_INGOT, 8), new ItemStack(Items.LANTERN, 4), new ItemStack(Items.OAK_BOAT), new ItemStack(Items.CRAFTING_TABLE));
+        Ferries.weatherForTests(false);
+        com.jrpetty.mcassistant.entity.Weather.stormForTests(false);
+        Ferries.Crossing c = Ferries.surveyForTests(level, t.v());
+        helper.assertTrue(c != null && c.bankA().getY() == y && c.bankB().getY() == y + 1 && c.surface() == y - 1,
+            "a crossing between the raised banks: " + (c == null ? "none" : c.bankA().toShortString() + " to " + c.bankB().toShortString() + " over " + c.surface()));
+        Ferries.appointForTests(level, t.v(), t.folk().get(0));
+        Ferries.buildForTests(level, t.v());
+        helper.assertTrue(c.state() == Ferries.State.RUNNING, "the ferry running: " + c.state());
+        BlockPos jettyA = c.bankA().relative(c.way()).atY(c.surface() + 1), jettyB = c.bankB().relative(c.way().getOpposite()).atY(c.surface() + 1);
+        BlockPos inA = c.bankA().relative(c.way(), -8).above(), inB = c.bankB().relative(c.way(), 8).above();
+        net.minecraft.server.level.ServerPlayer foot = MineStairWalkGameTests.walker(helper);
+        String near = WalkCheck.between(level, foot, inA, jettyA), far = WalkCheck.between(level, foot, jettyB, inB);
+        Kit.log("tr06 the town's bank: " + (near.isEmpty() ? "walked" : near) + "; the far bank: " + (far.isEmpty() ? "walked" : far)
+            + "; planks left " + stock(level, id, Items.OAK_PLANKS));
+        // A step gone from the far landing, the ferry running: laid again.
+        level.setBlock(c.bankB().relative(c.way()), Blocks.AIR.defaultBlockState(), 3);
+        String broken = WalkCheck.between(level, foot, jettyB, inB);
+        Ferries.workForTests(level, t.v());
+        String mended = WalkCheck.between(level, foot, jettyB, inB);
+        MineStairWalkGameTests.letGo(level, foot);
+        Ferries.weatherForTests(null);
+        helper.assertTrue(near.isEmpty(), "down onto the town's landing and up off it: " + near);
+        helper.assertTrue(far.isEmpty(), "up off the far landing and down onto it: " + far);
+        helper.assertTrue(!broken.isEmpty() && mended.isEmpty(), "a step knocked out is laid again: '" + broken + "', then '" + mended + "'");
+        helper.succeed();
+    }
+
     // ================================================================== tr04: the stone bridge
 
     /**
