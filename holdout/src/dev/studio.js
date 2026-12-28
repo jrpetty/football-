@@ -46,7 +46,19 @@ function charOf(s) {
   for (let k = 0; k <= n; k++) ch.update(1 / 60, s.anim || pre, { speed: s.speed || 0, swing: Math.min(1, k / 60 / dur), aim: !!s.aim, crouch: !!s.crouch })
   return ch.root
 }
+import { bossCharacter, tickBoss, trophyModel } from '../models/boss.js'
 const MAKE = {
+  trophy: (s) => trophyModel(s.a, s.b || 1),
+  boss: (s) => {
+    const ch = bossCharacter(s.a)
+    const an = s.anim || s.a + '_idle'
+    for (let i = 0; i < 90; i++) {
+      ch.update(1 / 60, an, { k: s.k ?? 1, speed: s.speed || 0, swing: s.swing ?? 0.5, snap: i === 0 })
+      tickBoss(ch, 1 / 60, { anim: an, k: s.k ?? 1, open: s.open || 0, speed: s.speed || 0 })
+    }
+    ch.root.scale.setScalar(s.scale || 1.5)
+    return ch.root
+  },
   char: charOf,
   van: () => vanModel({}),
   car: (s) => carModel({ kind: s.a, seed: s.b || 3, wreck: s.wreck }),

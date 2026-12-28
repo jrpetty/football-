@@ -114,6 +114,7 @@ export function campCount() {
   return {
     days: day(),
     hordes: Math.max(0, (st.raids || 0) - (st.raidsLost || 0)),
+    bosses: st.bosses || 0,
     kills: st.kills || 0,
     goods: Math.round(worth(S.output?.made)),
     milestones: Object.keys(S.milestones || {}).filter((k) => S.milestones[k] && !given.includes(k)).length,

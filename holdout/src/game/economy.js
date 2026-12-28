@@ -8,11 +8,11 @@ import {
 } from './data.js'
 const SIGNAL_PHASES = SIGNAL.length
 import {
-  S, day, hour, bounds, log, gain, pay, canAfford, capOf, stationSize, workersOf, workEff, gainXP, completeGoal,
+  S, NET, day, hour, bounds, log, gain, pay, canAfford, capOf, stationSize, workersOf, workEff, gainXP, completeGoal,
   survivorStats, itemOf, addItem, repairCost, orderSpec, rollQuality, rebuildFence, fenceMax, makeSurvivor, killSurvivor,
   bedCount, legacyAdd, countType, maxLevelOf, addMoraleEvent, itemName, moraleMult, available, getS, isUnlocked, hasFlag, feedSignal,
   researchDone, finishResearch, coreBoost, treatInfection, season, seasonIdx, campTier, perkOf,
-  outpostYield, abandonOutpost, addVehicle, outpostAt, ownerOf, removeItem, itemValue, ageGroup, AGE_EAT, siteFx, siteStation, siteForage,
+  outpostYield, abandonOutpost, addVehicle, outpostAt, ownerOf, removeItem, itemValue, ageGroup, AGE_EAT, trophyMorale, siteFx, siteStation, siteForage,
 } from './state.js'
 import { deed, dailyDeeds } from './deeds.js'
 import { weeklyRaid, tickWeekly } from './weeklyrun.js'
@@ -25,6 +25,9 @@ import { tally, tickStride, closeDay, lineBonus } from './output.js'
 import { tickStory } from './story.js'
 import { afterVote } from './events.js'
 import { tickRecon } from './recon.js'
+import { tickBoss, bossNow, bossNight, bossWeight, bossUnseen, setBloodMoon } from './bosses.js'
+import { BOSSES } from './bossdata.js'
+import { tickEvents } from './worldevents.js'
 
 // ---------------------------------------------------------------- power
 // One grid for the whole camp. Sources: steam engines (wood, or coal at a
@@ -241,7 +244,7 @@ function tickLamp(st, d, dt) {
 }
 
 export function stationRate(st, pinfo) {
-  if (st.building || st.level < 1 || st.halt) return 0
+  if (st.building || st.level < 1 || st.halt || st.fire || st.scorch > S.time) return 0
   const d = STATIONS[st.type]
   let r = 0
   for (const s of workersOf(st)) if (s.status === 'ok') r += workEff(s, st.type)
@@ -776,6 +779,9 @@ export function econTick(dt, opts = {}) {
   if (prevHour < 2 && hour() >= 2) penNight(pinfo)
   // ---- the city: the horde wanders, scouts come home, counts drift
   tickRecon(dt * GAME_MIN_PER_SEC, day() !== prevDay)
+  // ---- the great infected, and whatever else is happening to the camp
+  tickBoss(threatLevel(), day() !== prevDay)
+  tickEvents()
 
   // ---- day rollover
   if (day() !== prevDay) {
@@ -1336,6 +1342,7 @@ export function moraleFactors() {
   const f = []
   f.push({ text: 'Baseline', v: 45 })
   if (legacyAdd('morale')) f.push({ text: 'Songs by the Fire', v: legacyAdd('morale') })
+  if (trophyMorale()) f.push({ text: 'Three Masks by the gate', v: trophyMorale() })
   if (foodStock() <= 0.01) f.push({ text: 'No food', v: -25 })
   if (S.res.water <= 0.01) f.push({ text: 'No water', v: -25 })
   if (S.cold) f.push({ text: 'Freezing', v: -15 })
@@ -1456,6 +1463,7 @@ export function threatLevel() {
 export const BLOOD_MOON_EVERY = 7
 // Days on which the night horde is a Blood Moon.
 export const isBloodMoonDay = (d) => d >= 21 && d % BLOOD_MOON_EVERY === 0
+setBloodMoon(isBloodMoonDay)
 // When the Signal's last phase is done, the broadcast draws every dead thing
 // in the city: one last Blood Moon horde before the evacuation convoy comes.
 bus.on('signalPhase', (p) => {
@@ -1488,6 +1496,12 @@ export function scheduleRaid(first = false) {
   let at = first ? 22 * 60 : S.time + rand(20, 32) * 60
   // after a breach the dead drift off sated: a day and a half to patch up
   if (!first && S.lastBreach != null && S.time - S.lastBreach < 6 * 60) at = Math.max(at, S.lastBreach + 36 * 60)
+  // one of the great infected brings its own, on the night it comes
+  let boss = first ? null : bossNight(at)
+  if (boss) {
+    at = boss
+    sizeIdx = Math.min(2, sizeIdx)
+  }
   // a Blood Moon night comes whatever else is on its way
   let blood = false
   if (!first) {
@@ -1496,24 +1510,41 @@ export function scheduleRaid(first = false) {
     while (!isBloodMoonDay(d)) d++
     const bm = (d - 1) * DAY_MIN + 22 * 60
     // it replaces any horde due up to 20 h before it, so the two never stack
-    if (bm <= at + 20 * 60) {
+    if (bm <= at + 20 * 60 && !(boss && boss < bm)) {
       at = bm
       blood = true
+      boss = null
       sizeIdx = Math.min(3, sizeIdx + 1)
     }
   }
   const H = HORDES[sizeIdx]
   // animals draw them: each coop or pen adds a few to the horde
   const pens = S.stations.filter((x) => STATIONS[x.type].livestock && x.level > 0 && flockOf(x) > 0).length
-  const count = Math.round((rint(H.min, H.max) + Math.floor(T * 1.2)) * (blood ? 1.5 : 1) * (1 + 0.08 * pens) * siteFx('horde'))
+  const count = Math.round((rint(H.min, H.max) + Math.floor(T * 1.2)) * (blood ? 1.5 : boss ? 0.75 : 1) * (1 + 0.08 * pens) * siteFx('horde'))
   const lvl = clamp(1 + Math.floor(T / 4) + (blood ? 1 : 0), 1, 5)
   S.nextRaid = { at, size: sizeIdx, count, warned: false, blood, lvl }
+  if (boss) S.nextRaid.boss = bossNow().kind
 }
+// A sighting, a death or a retreat changes who comes next.
+bus.on('bossPlanned', () => {
+  if (!S || S.weekly || S.raid || S.finale || NET.role === 'client') return
+  const R = S.nextRaid
+  const b = bossNow()
+  if (!R || R.finale || R.at <= S.time) return
+  if (!b) {
+    if (!R.boss) return
+    // with nothing at its head the horde comes apart
+    delete R.boss
+    R.count = Math.max(3, Math.round(R.count * 0.6))
+    log('Without it the horde on the road is coming apart. Fewer will come.', 'good')
+  } else if (R.boss || (!R.blood && R.at >= b.at - 14 * 60)) scheduleRaid()
+})
 export function raidIntel() {
   const r = S.nextRaid
   if (!r) return null
   const towers = countType('watchtower')
   const H = HORDES[r.size]
+  if (r.boss) return { in: r.at - S.time, name: BOSSES[r.boss].name, count: towers ? r.count : null, size: r.size, known: true, blood: false, boss: r.boss, threat: threatLevel() }
   if (r.finale) return { in: r.at - S.time, name: 'The last night', count: r.count, size: 3, known: true, blood: true, finale: true, threat: threatLevel() }
   return { in: r.at - S.time, name: r.blood ? `Blood Moon: ${towers ? H.name.toLowerCase() : 'a horde'}` : towers ? H.name : 'Unknown horde', count: towers ? r.count : null, size: r.size, known: !!towers, blood: !!r.blood, threat: threatLevel() }
 }
@@ -1538,9 +1569,10 @@ export function autoResolveRaid(R, offline = false) {
   def += mach.def
   const fence = FENCE[S.fence.level].hp * 0.08 + mach.wall
   // a zombie's weight in the fight follows its level (set by threat), not the day
-  const horde = R.count * (12 + (R.lvl || clamp(1 + Math.floor(day() / 4), 1, 5)) * 6) * (R.blood ? 1.1 : 1)
+  const horde = R.count * (12 + (R.lvl || clamp(1 + Math.floor(day() / 4), 1, 5)) * 6) * (R.blood ? 1.1 : 1) + (R.boss ? bossWeight() : 0)
   const ratio = (def * 3 + fence) / Math.max(1, horde)
   const report = { count: R.count, injured: [], dead: [], lost: {}, ratio }
+  if (R.boss) report.boss = bossUnseen(ratio)
   drainDefenses(R.count, pinfo)
   for (const k of ['pammo', 'rammo', 'shells']) S.res[k] = Math.max(0, S.res[k] - Math.min(S.res[k], R.count))
   const dmgFrac = clamp(1.3 - ratio, 0.05, 1)

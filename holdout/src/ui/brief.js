@@ -16,6 +16,7 @@ import { pendingHappenings, happeningLabel } from '../game/events.js'
 import { showProgressTab } from './progresspanel.js'
 import { alertRules } from './alerts.js'
 import { icon } from './icons.js'
+import { eventRow, bossRow } from './bossui.js'
 
 // ---------------------------------------------------------------- the first day
 // Four steps, each one a starter task, each pointing at what to press. (The
@@ -124,6 +125,7 @@ export function alerts(ui) {
     const loc = S.cityLocs?.find((l) => l.id === ev.locId)
     out.push({ sev: 'info', key: 'ev', text: ev.kind === 'distress' ? `Distress call at ${loc?.name || 'a place in the city'}` : `Supply drop at ${loc?.name || 'a place in the city'}`, sub: `Fades in ${gameDur(ev.expires - S.time)}`, act: 'Map', fn: () => g.openMap?.() })
   }
+  for (const r of [eventRow(ui), bossRow(ui)]) if (r) out.push(r)
   const order = { bad: 0, warn: 1, good: 2, info: 3 }
   return out.sort((a, b) => order[a.sev] - order[b.sev])
 }

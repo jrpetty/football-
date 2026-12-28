@@ -385,6 +385,7 @@ export class SurvivorAgent extends Agent {
     this.endClimb()
     this.hp = 0
     this.downed = true
+    this.dodge = this.shove = null
     this.bleed = this.world.mode === 'mission' ? 40 : 1e9
     this.order = null
     this.work = null
@@ -545,6 +546,26 @@ export class SurvivorAgent extends Agent {
       this.finish(dt, mode)
       return
     }
+    // stepping out from under something big (world/boss.js)
+    if (this.shove) this.thrown(dt)
+    if (this.dodge) {
+      const d = this.dodge
+      d.t -= dt
+      if (d.wait > 0) d.wait -= dt
+      else {
+        if (!d.on) {
+          d.on = true
+          if (!this.moveTo(d.x, d.z)) this.dodge = null
+        }
+        if (this.path && d.t > 0) {
+          this.step(dt, 1.35)
+          this.finish(dt, 'run')
+          return
+        }
+        this.dodge = null
+      }
+    }
+    if (this.hushT > 0) this.hushT -= dt
     const threat = this.findThreat()
     const busyWork = o && WORK_ORDERS.has(o.type) && this.work
     const underAttack = this.hurtT > 0
@@ -599,6 +620,20 @@ export class SurvivorAgent extends Agent {
     if (!this.target && this.st.magCap && !(this.reloadT > 0) && magOf(this).n < magOf(this).cap * 0.5) this.startReload()
     this.finish(dt, mode)
   }
+  // knocked back: slides a little way, not through anything
+  thrown(dt) {
+    const s = this.shove
+    const k = Math.min(1, dt / s.t)
+    const nx = this.pos.x + s.x * k
+    const nz = this.pos.z + s.z * k
+    if (this.world.grid.open(Math.floor(nx), Math.floor(nz))) {
+      this.pos.x = nx
+      this.pos.z = nz
+      s.x -= s.x * k
+      s.z -= s.z * k
+    }
+    if ((s.t -= dt) <= 0) this.shove = null
+  }
   // First person (render/firstperson.js): the player walks and aims this
   // body, so none of the AI runs; only its own upkeep does: cooldowns,
   // bleeding out, the stairs and the lift (taken on a path), a medic's aura,
@@ -608,6 +643,8 @@ export class SurvivorAgent extends Agent {
     this.cool -= dt
     this.hurtT -= dt
     this.swing = Math.max(0, this.swing - dt * 2.2)
+    if (this.shove && !this.climb) this.thrown(dt)
+    if (this.hushT > 0) this.hushT -= dt
     // the player reloads by hand (R); a swap the AI had started is dropped
     this.reloadT = 0
     if (this.climb) {
@@ -691,7 +728,7 @@ export class SurvivorAgent extends Agent {
     const fwd = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading))
     const muzzle = this.chestPos(1.38).addScaledVector(fwd, st.weapon.pistol ? 0.55 : 0.85)
     const night = W.isNight?.() ? W.nightAcc?.(this) ?? 0.8 : 1
-    const hitP = st.acc * night * (1 - clamp((d / st.range) * 0.25, 0, 0.25)) * (z.def?.crawl ? 0.9 : 1)
+    const hitP = st.acc * night * (W.aimK?.() ?? 1) * (1 - clamp((d / st.range) * 0.25, 0, 0.25)) * (z.def?.crawl ? 0.9 : 1)
     const endP = z.chestPos(z.def?.crawl ? 0.3 : 1.2)
     const hit = chance(hitP)
     if (!hit) endP.add(new THREE.Vector3(rand(-0.9, 0.9), rand(-0.3, 0.4), rand(-0.9, 0.9)))
@@ -779,14 +816,15 @@ export class SurvivorAgent extends Agent {
 
 // ---------------------------------------------------------------- zombies
 export class ZombieAgent extends Agent {
-  constructor(world, type, x, z, level = 1, theme = null) {
+  // body: a character made elsewhere (the great ones: world/boss.js)
+  constructor(world, type, x, z, level = 1, theme = null, body = null) {
     const def = ZOMBIES[type]
     // a handful of looks per type and theme, sharing geometry between zombies
     const vs = Math.floor(Math.random() * ZVARIANTS)
     const seed = (hashStr(type + '|' + (theme || '')) + vs * 7919) % 1000003
     const r = rngFrom(seed)
     const outfit = type === 'armored' ? zombieOutfit('riot', r) : def.stalk || def.scream || def.burst ? zombieOutfit(type, r) : zombieOutfit(theme, r)
-    const ch = new Character({
+    const ch = body || new Character({
       skin: def.skin || ZSKIN[Math.floor(r() * ZSKIN.length)],
       hair: { style: ['short', 'long', 'bald', 'buzz', 'side', 'curly'][Math.floor(r() * 6)], color: ['#3a3028', '#2a2420', '#5a4a3a', '#6a6a62'][Math.floor(r() * 4)] },
       build: def.build || 1,
@@ -885,9 +923,10 @@ export class ZombieAgent extends Agent {
     if (this.dead) {
       this.deadT += dt
       this.ch.update(dt, 'dead', {})
-      if (this.deadT > 4) this.pos.y = -(this.deadT - 4) * 0.35
+      const lie = this.def.boss ? 6.5 : 4
+      if (this.deadT > lie) this.pos.y = -(this.deadT - lie) * 0.35
       this.sync()
-      return this.deadT > 7
+      return this.deadT > lie + 3
     }
     if (this.burn > 0) {
       this.burn -= dt
@@ -980,7 +1019,7 @@ export class ZombieAgent extends Agent {
         this.state = 'idle'
       } else {
         const d = this.dist(t)
-        if (d <= 1.05 + t.radius && Math.abs((t.pos.y || 0) - (this.pos.y || 0)) < 1) {
+        if (d <= (this.reach || 1.05) + t.radius && Math.abs((t.pos.y || 0) - (this.pos.y || 0)) < 1) {
           this.path = null
           this.face(t.pos.x, t.pos.z, dt)
           if (this.cool <= 0) {
@@ -989,7 +1028,7 @@ export class ZombieAgent extends Agent {
             const k = this.lunge > 0 ? 1.6 : 1
             this.lunge = 0
             setTimeout(() => {
-              if (!this.dead && !t.dead && this.dist(t) < 1.7) t.hurt(this.dmg * k * rand(0.8, 1.2), this)
+              if (!this.dead && !t.dead && this.dist(t) < (this.reach || 1.05) + 0.65) t.hurt(this.dmg * k * rand(0.8, 1.2), this)
             }, 280)
           }
           anim = this.def.crawl ? 'zcrawl' : 'zattack'

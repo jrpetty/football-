@@ -6,6 +6,7 @@ import './globals.mjs'
 import { parentPort, workerData } from 'node:worker_threads'
 import * as ST from '../src/game/state.js'
 import * as EC from '../src/game/economy.js'
+import * as BO from '../src/game/bosses.js'
 import { RES, SEC_PER_DAY, LOCATIONS } from '../src/game/data.js'
 import { bus } from '../src/core/util.js'
 import { genCity } from '../src/world/city.js'
@@ -102,9 +103,10 @@ const game = {
   },
   // a captain finished the fight
   raidOver(report, finale) {
+    BO.bossRaidEnd(report)
     EC.scheduleRaid()
     if (finale) EC.finishGame(!!report.won)
-    bus.emit('raidResolved', { count: report.count || 0, killed: report.killed || 0, injured: report.injured || [], dead: report.dead || [], lost: report.lost || {}, ratio: report.won ? 1 : 0.4, won: !!report.won })
+    bus.emit('raidResolved', { count: report.count || 0, killed: report.killed || 0, injured: report.injured || [], dead: report.dead || [], lost: report.lost || {}, ratio: report.won ? 1 : 0.4, won: !!report.won, boss: report.boss || null })
   },
   // nobody to fight it live: the camp holds or it doesn't
   raidAuto(R) {

@@ -593,6 +593,25 @@ buy lessons that every later camp starts with.
 Shared camps pay at dawn, by the days each player was part of them. An
 exported save carries the book with it.
 
+## The great infected, and events
+
+One great infected is about at a time. It has a lair on the city map, a night
+it comes to the wall, and one health total that every fight takes from.
+
+- `src/game/bossdata.js`: the five as plain data: moves, trophies, rules.
+- `src/game/bosses.js`: sighting, scouting, scaling, loot. A fight only ever
+  changes `S.boss.hp`, `down` and `by`; whoever runs the clock settles the rest.
+- `src/world/boss.js`: the fight. Each move is tell, go, weak. Damage lands by
+  the shape on the ground (`src/render/telegraph.js`), and doubles while open.
+- `src/models/boss.js`: bodies, movement, trophies.
+- `src/game/worldevents.js`: nine events. A decision is only ever
+  `S.ev.cur.pick`; what still hangs over the camp is in `S.ev.fx`.
+- `src/scenes/baseevents.js`: what an event looks like in the camp, and the
+  trophies by the gate. `src/ui/bossui.js` and `src/ui/evart.js` are the windows.
+
+In the browser console, `__dbg.boss('choir')` sights one and
+`__dbg.event('storm')` starts an event.
+
 ## The weekly challenge
 
 One camp a week, the same for everybody, new each Monday at 00:00 UTC. The

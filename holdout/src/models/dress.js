@@ -496,6 +496,8 @@ export function dress(b, spec, rnd) {
   if (spec.armorMods?.length) armorMods(ctx, spec.armorMods)
   if (spec.gear) gearLook(ctx, spec.gear)
   if (spec.pack) backpack(ctx, spec.pack === 'large')
+  // what grew on it (models/boss.js)
+  spec.finish?.(ctx)
   flushSink(sink, b)
   return { eyes: H.eyes }
 }
@@ -508,14 +510,14 @@ function colAt(fn, part, y, lz = 1) {
 }
 // Place a rigid piece on a part's outer surface with local +z along the
 // surface normal (local x across, local y up the surface).
-function onSurf(b, part, y, lx, side, extra, fn) {
+export function onSurf(b, part, y, lx, side, extra, fn) {
   const s = part.surf(y, lx, side, extra)
   const [nx, ny, nz] = s.n
   b.at({ x: s.p[0], y: s.p[1], z: s.p[2], rx: -Math.asin(Math.max(-1, Math.min(1, ny))), ry: Math.atan2(nx, nz), order: 'YXZ' }, fn)
   return s
 }
 // a surface point (array) carrying its outward normal as .n
-const sp = (part, y, lx, side, extra = 0) => {
+export const sp = (part, y, lx, side, extra = 0) => {
   const s = part.surf(y, lx, side, extra)
   const p = s.p
   p.n = s.n

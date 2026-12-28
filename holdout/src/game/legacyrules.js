@@ -112,6 +112,7 @@ export const legacySeason = (L) => (L ? sums(L).season : null)
 export const EMBERS = [
   { id: 'days', name: 'Days held', pts: (n) => 2 * Math.min(30, n) + Math.max(0, n - 30) },
   { id: 'hordes', name: 'Hordes held', pts: (n) => 3 * Math.min(40, n) + Math.max(0, n - 40) },
+  { id: 'bosses', name: 'Great infected brought down', pts: (n) => 12 * Math.min(10, n) + 6 * Math.max(0, n - 10) },
   { id: 'kills', name: 'Infected put down', pts: (n) => 1.5 * Math.sqrt(n) },
   { id: 'goods', name: 'Goods made', pts: (n) => Math.sqrt(n) / 4, cash: true },
   { id: 'milestones', name: 'Milestones reached', pts: (n) => 4 * n },

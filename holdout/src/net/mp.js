@@ -28,7 +28,7 @@ const set = (...k) => new Set(k)
 // confirmed): saved with the camp, never sent to anyone.
 const HOST_POL = { skip: set('settings', 'saved', 'hist', 'netHost'), kids: { res: { all: { within: 0.4 } }, links: { each: { skip: set('items', 'moved') } } } }
 // Keys only the host's simulation changes.
-const HOST_ONLY = set('settings', 'saved', 'hist', 'netHost', 'time', 'weather', 'raid', 'nextRaid', 'speed', 'mp', 'over', 'seed', 'version', 'created', 'cityLocs', 'mode', 'site', 'rivals')
+const HOST_ONLY = set('settings', 'saved', 'hist', 'netHost', 'time', 'weather', 'raid', 'nextRaid', 'speed', 'mp', 'over', 'seed', 'version', 'created', 'cityLocs', 'mode', 'site', 'rivals', 'bossNext', 'lastBoss', 'trophies')
 const GUEST_POL = { skip: HOST_ONLY, kids: { res: { all: ADD }, stats: { all: ADD }, signal: { kids: { paid: { all: ADD } } }, links: { each: { skip: set('items', 'moved', 'flow', 'jam') } } } }
 // Bringing a guest's copy in line with the host's (exact, no sums).
 const FIX_POL = { skip: set('settings', 'saved', 'hist', 'netHost', 'time'), kids: { links: { each: { skip: set('items') } } } }
@@ -40,8 +40,8 @@ const FIX_POL_CAPT = { ...FIX_POL, skip: set('settings', 'saved', 'hist', 'netHo
 const LOCAL_CAPT = set('settings', 'time', 'raid')
 
 // Host events that guests hear too (their listeners only draw and toast).
-const FORWARD = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'raidResolved', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'signalPhase', 'raidStart', 'medal', 'stride', 'dayMade', 'mended', 'lineDone')
-const GUEST_EV = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'medal', 'stride', 'dayMade', 'mended', 'lineDone')
+const FORWARD = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'raidResolved', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'signalPhase', 'raidStart', 'medal', 'stride', 'dayMade', 'mended', 'lineDone', 'bossSeen', 'bossGone', 'bossDown', 'evStart', 'evHit', 'evPick', 'evEnd', 'evBack')
+const GUEST_EV = set('goal', 'levelup', 'perkReady', 'infected', 'turned', 'season', 'crafted', 'broken', 'event', 'weather', 'newDay', 'recruit', 'raidWarn', 'victory', 'gameover', 'death', 'built', 'produced', 'expanded', 'recruitJoined', 'recruitGone', 'log', 'medal', 'stride', 'dayMade', 'mended', 'lineDone', 'bossSeen', 'bossGone', 'bossDown', 'evStart', 'evHit', 'evPick', 'evEnd', 'evBack')
 
 const DELTA_EVERY = 0.25
 // A line that drops is given this long to come back before anyone notices.
@@ -634,6 +634,19 @@ export class Session {
     const f = node[1]
     const captain = !!S.raid && S.raid.captain === pid
     for (const k of Object.keys(f)) if (HOST_ONLY.has(k) && !(captain && k === 'raid')) delete f[k]
+    // a fight may hurt the great one; a friend may answer whoever is at the
+    // gate: nothing else about either
+    for (const [k, may] of [['boss', ['hp', 'down', 'by']], ['ev', ['cur']]]) {
+      if (!f[k]) continue
+      if (f[k][0] !== 2 || !S[k]) delete f[k]
+      else for (const q of Object.keys(f[k][1])) if (!may.includes(q)) delete f[k][1][q]
+    }
+    if (f.boss?.[1]?.by?.[1]) f.boss[1].by[1] = String(f.boss[1].by[1]).slice(0, 24)
+    const cur = f.ev?.[1]?.cur
+    if (cur) {
+      if (cur[0] !== 2) delete f.ev
+      else for (const q of Object.keys(cur[1])) if (q !== 'pick') delete cur[1][q]
+    }
     if (f.res) {
       if (f.res[0] !== 2) delete f.res
       else
@@ -1130,7 +1143,7 @@ export class Session {
     this.flush()
     this.captain = false
     this.captainReported = true
-    this.c.send({ t: 'raidDone', report: { count: report.count, killed: report.killed, injured: report.injured, dead: report.dead, lost: report.lost, won: report.won }, finale }, this.hostPeer)
+    this.c.send({ t: 'raidDone', report: { count: report.count, killed: report.killed, injured: report.injured, dead: report.dead, lost: report.lost, won: report.won, boss: report.boss }, finale }, this.hostPeer)
   }
   // A locker op: the host carries it out, for itself or for a guest.
   // rival camps (game/rivals.js): only an always-on camp's game sends them

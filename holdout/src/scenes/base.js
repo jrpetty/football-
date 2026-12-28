@@ -2,6 +2,7 @@
 // station, the people living here, building placement, expansion plots,
 // day/night lighting with a pool of real lights, weather, and horde attacks
 // (raid logic lives in baseraid.js).
+import { CampEvents } from './baseevents.js'
 import * as THREE from 'three'
 import { Atmosphere, nightFactor, isNight } from '../render/sky.js'
 import { FX, tickFlames } from '../render/fx.js'
@@ -132,9 +133,11 @@ export class BaseScene {
     this.world.rebuildGrass()
     this.world.buildDecor()
     this.people.sync()
+    this.events = new CampEvents(this)
   }
   dispose() {
     for (const off of this.offs) off()
+    this.events?.dispose()
     this.disposeBelts()
     view.labels.clearScene(this.scene)
     this.atmo.dispose()
@@ -461,6 +464,7 @@ export class BaseScene {
     list.push(...this.podGroups())
     for (const w of this.people.workers) list.push(w.root)
     if (this.visitor) list.push(this.visitor.ch.root)
+    if (this.events) list.push(...this.events.picks())
     if (this.world.vehGroup) list.push(...this.world.vehGroup.children)
     return list
   }
@@ -500,6 +504,12 @@ export class BaseScene {
     const pk = hit?.pick
     if (pk?.type === 'visitor') {
       this.game.ui?.showRecruit()
+      sfx('click')
+    } else if (pk?.type === 'event') {
+      this.game.ui?.openEvent()
+      sfx('click')
+    } else if (pk?.type === 'trophy') {
+      this.game.ui?.openHorde()
       sfx('click')
     } else if (pk?.type === 'station') {
       // Shift-click: build a selection to work on all at once
@@ -600,6 +610,7 @@ export class BaseScene {
       const s = pk.s
       tip = `<b>${s.name}</b><span>${s.status === 'injured' ? 'Injured' : s.job ? STATIONS[S.stations.find((x) => x.id === s.job)?.type]?.name || '' : 'No job'}</span>`
     } else if (pk?.type === 'visitor') tip = '<b>Someone at the gate</b><span>Click to talk</span>'
+    else if (pk?.type === 'event' || pk?.type === 'trophy') tip = this.events.tip(pk)
     else if (pk?.type === 'belt') tip = this.beltTip(pk.link)
     else if (pk?.type === 'pods') {
       const p = nearestPod(pk.st, hit.point.x, hit.point.z)
@@ -642,6 +653,7 @@ export class BaseScene {
     const anchors = []
     for (const v of this.stationViews.values()) v.lightAnchors(night, anchors)
     if (night > 0.25) for (const p of this.world.decorLights || []) anchors.push({ x: p.x + 0.44, y: 1.95, z: p.z, color: '#ffb060', intensity: 2 * night, dist: 7 })
+    this.events?.lights(night, anchors)
     const f = view.rig.target
     for (const a of anchors) a.score = a.intensity / (1 + ((a.x - f.x) ** 2 + (a.z - f.z) ** 2) / 300)
     anchors.sort((a, b) => b.score - a.score)
@@ -769,6 +781,7 @@ export class BaseScene {
     }
     if (NET.role !== 'solo') netMarkers(this, dt)
     this.updateVisitor(dt)
+    this.events?.update(dt, simDt, night)
     this.updatePlots()
     // batched station parts catch up with everything that moved them
     for (const v of this.stationViews.values()) v.syncBatch()

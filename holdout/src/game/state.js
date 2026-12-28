@@ -10,6 +10,7 @@ import { bus, uid, pick, rint, rand, chance, clamp, store, weighted } from '../c
 import { SKIN_TONES, HAIR_COLORS } from '../models/character.js'
 import { signalLock, signalDiscount } from './story.js'
 import { twistFx, twistSeason } from './weekly.js'
+import { trophyFx, trophyAdd } from './bossdata.js'
 import { legacyFx, legacySum, legacySeason } from './legacyrules.js'
 
 export const SAVE_KEY = 'holdout.save.v2'
@@ -198,8 +199,18 @@ export const siteOf = () => SITES[S?.site] || SITES.lumber
 // Any other camp has what the ones before it taught (legacyrules.js).
 const twist = (group, k) => (S?.weekly ? twistFx(S.weekly.week, group, k) : legacyFx(S?.legacy, group, k))
 export const legacyAdd = (k) => legacySum(S?.legacy, k)
-export const siteFx = (k) => (siteOf().fx?.[k] ?? 1) * twist(null, k)
-export const siteStation = (type) => (siteOf().fx?.station?.[type] ?? 1) * twist('station', type)
+// What hangs over the camp for a while (worldevents.js), and what the heads
+// of the great infected by the gate are worth for good (bosses.js).
+export function eventFx(k) {
+  const F = S?.ev?.fx
+  if (!F?.length) return 1
+  let v = 1
+  for (const f of F) if (f.k === k && f.until > S.time) v *= f.v
+  return v
+}
+export const trophyMorale = () => trophyAdd(S?.trophies, 'morale')
+export const siteFx = (k) => (siteOf().fx?.[k] ?? 1) * twist(null, k) * trophyFx(S?.trophies, k) * eventFx(k)
+export const siteStation = (type) => (siteOf().fx?.station?.[type] ?? 1) * twist('station', type) * eventFx('work')
 export const siteForage = (k) => {
   const v = siteOf().fx?.forage?.[k]
   const t = twist('forage', k)

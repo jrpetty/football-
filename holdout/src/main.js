@@ -7,6 +7,9 @@ import { pregenerate } from './render/texgen.js'
 import { initAudio, sfx, setSound, setVolume } from './core/audio.js'
 import { initMusic, setMood, setMusicVolume } from './core/music.js'
 import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, costTo, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, killSurvivor, getS, setSite, setState } from './game/state.js'
+import { sightBoss, bossNow } from './game/bosses.js'
+import { startEvent, choose, eventNow, EVENTS } from './game/worldevents.js'
+import { bossBanner } from './ui/bossui.js'
 import { Session, readIntent, writeIntent, me, initMp, noteCamp, recentCamps } from './net/mp.js'
 import { Coop } from './net/coop.js'
 import { newCode, onServer, carrierKind, serverCall } from './net/transport.js'
@@ -1034,6 +1037,8 @@ class Game {
       prev: S.speed || 1,
       bad: alerts(this.ui).filter((a) => a.sev === 'bad').map((a) => a.key),
       evs: this.liveEvents(),
+      wev: eventNow()?.id,
+      boss: bossNow()?.kind,
       gate: !!S.recruit?.pending,
       cap: S.time + DAY_MIN,
       t: 0,
@@ -1068,6 +1073,8 @@ class Game {
     if (I && I.in < 60) return this.stopSkip(`Stopped: ${I.known ? I.name : 'the horde'} is an hour out.`, 'bad')
     if (S.recruit?.pending && !k.gate) return this.stopSkip('Stopped: someone is at the gate.', 'good')
     if (this.liveEvents().some((e) => !k.evs.includes(e))) return this.stopSkip('Stopped: a call came in from the city.', '')
+    if (eventNow() && eventNow().id !== k.wev) return this.stopSkip(`Stopped: ${EVENTS[eventNow().kind].name}`, '')
+    if (bossNow() && bossNow().kind !== k.boss) return this.stopSkip('')
     const fresh = alerts(this.ui).find((a) => a.sev === 'bad' && !k.bad.includes(a.key))
     if (fresh) return this.stopSkip(`Stopped: ${fresh.text}.`, 'bad')
     if (k.building && !this.isBuilding()) return this.stopSkip('Skipped ahead: the build is done.', 'good')
@@ -1264,6 +1271,10 @@ class Game {
         this.ui.raidReport(this.pendingRaidReport)
         this.pendingRaidReport = null
       }
+      if (this.ui.bossLater) {
+        bossBanner(this.ui, this.ui.bossLater)
+        this.ui.bossLater = null
+      }
       bus.emit('change')
       save()
     }, report.result === 'extracted' ? 400 : 1600)
@@ -1389,7 +1400,7 @@ const game = new Game()
 window.__holdout = game
 window.__view = view
 // handles for tests and profiling
-window.__dbg = { compileFor, soundLog, killSurvivor }
+window.__dbg = { compileFor, soundLog, killSurvivor, boss: sightBoss, event: startEvent, choose }
 Object.defineProperty(window, '__S', { get: () => S })
 window.__belts = belts
 window.__state = stateMod

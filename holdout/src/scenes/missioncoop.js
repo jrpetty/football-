@@ -6,7 +6,8 @@
 // survivors; a friend's orders travel to the leader, whose game carries
 // them out. Sight is shared: everyone sees what any survivor sees.
 import * as THREE from 'three'
-import { SurvivorAgent, ZombieAgent } from '../world/agents.js'
+import { SurvivorAgent } from '../world/agents.js'
+import { makeInfected } from '../world/boss.js'
 import { view } from '../render/view.js'
 import { throwableModel } from '../models/weapons.js'
 import { NET, playerOf } from '../game/state.js'
@@ -162,7 +163,9 @@ export const CoopMixin = {
     f.z = this.zombies.map((z) => {
       z.nid ??= ++this.znid
       const moving = !!z.path && !z.stun
-      return [z.nid, z.type, r2(z.pos.x), r2(z.pos.z), r2(z.heading), r2(Math.max(0, z.hp / z.maxHp)), z.dead ? 1 : 0, moving ? 1 : 0, z.swing > 0.05 || (z.state === 'fence' && !moving) ? 1 : 0, z.stun > 0 ? 1 : 0, z.burn > 0 ? 1 : 0, r2(z.pos.y || 0)]
+      const row = [z.nid, z.type, r2(z.pos.x), r2(z.pos.z), r2(z.heading), r2(Math.max(0, z.hp / z.maxHp)), z.dead ? 1 : 0, moving ? 1 : 0, z.swing > 0.05 || (z.state === 'fence' && !moving) ? 1 : 0, z.stun > 0 ? 1 : 0, z.burn > 0 ? 1 : 0, r2(z.pos.y || 0)]
+      if (z.netBoss) row.push(z.netBoss())
+      return row
     })
     // containers and traps that changed
     const cs = []
@@ -393,19 +396,20 @@ export const CoopMixin = {
     }
     // zombies
     const zs = new Set()
-    for (const [nid, type, x, z, hd, hp, dead, mv, atk, stun, burn, y] of f.z || []) {
+    for (const [nid, type, x, z, hd, hp, dead, mv, atk, stun, burn, y, b] of f.z || []) {
       zs.add(nid)
       let p = this.zmap.get(nid)
       if (!p) {
         if (dead || !ZOMBIES[type]) continue
-        p = new ZombieAgent(this, type, x, z, this.level, this.def.zombieTheme)
+        p = makeInfected(this, type, x, z, this.level, this.def.zombieTheme)
         p.nid = nid
         p.heading = hd
         this.zmap.set(nid, p)
         this.zombies.push(p)
       }
-      p.tgt = { x, z, hd, hp, mv, atk, stun, burn, y }
+      p.tgt = { x, z, hd, hp, mv, atk, stun, burn, y, b }
       if (dead && !p.dead) {
+        p.fell?.()
         p.dead = true
         p.deadT = 0
         p.label.remove()
@@ -550,6 +554,7 @@ export const CoopMixin = {
       }
       if (z.dead) {
         z.deadT += dt
+        z.tickBits?.(dt)
         z.ch.update(dt, 'dead', {})
         if (z.deadT > 4) z.pos.y = -(z.deadT - 4) * 0.35
         z.sync()
@@ -561,6 +566,10 @@ export const CoopMixin = {
       z.pos.y = this.floorY(z.pos.x, z.pos.z)
       z.heading = angleLerp(z.heading, t.hd, k)
       z.path = t.mv ? true : null
+      if (z.tickPuppet) {
+        z.tickPuppet(dt, t)
+        continue
+      }
       const d = z.def
       const anim = t.stun ? 'downed' : t.atk ? (d.crawl ? 'zcrawl' : 'zattack') : t.mv ? (d.crawl ? 'zcrawl' : d.speed > 2 ? 'zrun' : 'zwalk') : d.crawl ? 'zcrawl' : 'zidle'
       z.swing = t.atk ? (z.swing + dt * 1.6) % 1 : 0

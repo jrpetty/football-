@@ -5,6 +5,8 @@ import { LOCATIONS, ROOMS, CONTAINERS, RES, ITEMS, ZOMBIES, zombieMix, LEVEL_COL
 import { COOP_MAX } from '../net/coop.js'
 import { playerOf, S, day, clockStr, gameDur, survivorStats, getS, hasFlag, outpostAt, outpostProblem, claimOutpost, outpostYield, outpostUpgradeCost, upgradeOutpost, abandonOutpost, canAfford, travelCost, vehicleOf, vehicleProblem, usableVehicles, pay, canControl, NET, isLooted, lootedUntil, waitText, modeOf, isCleared, placeLeft, isEmptied, liberation, DISTRICTS, canFight } from '../game/state.js'
 import { raidIntel } from '../game/economy.js'
+import { bossNow, bossAt } from '../game/bosses.js'
+import { bossCard } from './bossui.js'
 import { reconOf, lastSeen, sendScout, canScout, scoutTime, scoutRisk, stealthOf, scoutOf, locById, HORDE, popOf, basePop } from '../game/recon.js'
 import { leadsAt } from '../game/story.js'
 import { sfx } from '../core/audio.js'
@@ -119,6 +121,7 @@ export class MapPanel {
         'div.pbody',
         h('p.note', 'Level 1 places are near camp and hold food, water and cloth. Level 5 holds guns, armor and radios, and far more of the dead. Every run takes survivors away from their jobs and the wall.'),
         this.sameAgain(locs),
+        this.bossCard(locs),
         this.hordeCard(),
         evs.length
           ? h(
@@ -155,6 +158,11 @@ export class MapPanel {
   }
   // The roaming horde: where it was last seen (only a scout can tell), and
   // a way to send someone after it.
+  bossCard(locs) {
+    const b = bossNow()
+    const l = b && locs.find((x) => x.id === b.locId)
+    return bossCard(this.game.ui, { map: true, onclick: () => l && this.map.select(l) })
+  }
   hordeCard() {
     const seen = lastSeen()
     const out = S.scouts?.find((x) => x.target === 'horde')
@@ -354,6 +362,7 @@ export class MapPanel {
         'div.pbody',
         h('p.blurb', L.blurb),
         ev ? h('div.card.evbig.' + ev.kind, h('b', ev.kind === 'distress' ? `Distress call: ${ev.npc?.name || 'a survivor'} is trapped inside.` : 'A supply drop came down in the yard.'), h('small', ev.kind === 'distress' ? 'Reach them and get them out: they will join the camp.' : 'Military crates: ammo, meds and gear.'), h('span', `Signal fades in ${gameDur(ev.expires - S.time)}`)) : null,
+        bossAt(loc.id) ? bossCard(this.game.ui, { map: true }) : null,
         leads.length ? h('div.card.leadcard', h('b', h('i', { html: icon('book') }), 'Story lead'), h('span', `${leads.join(' · ')} might be here.`), h('small', 'See the journal for what you know.')) : null,
         placeCard(loc, looted, wait, leads.length > 0),
         isCleared(loc.id) ? null : this.scoutCard(loc),

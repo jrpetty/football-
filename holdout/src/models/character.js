@@ -888,6 +888,9 @@ export const ANIMS = {
   },
 }
 
+// for poses kept elsewhere (models/boss.js)
+export const pose = { set, add, get, gait, smoothstep }
+
 // ---------------------------------------------------------------- Character
 // Each bone eases to its target as a damped spring: the legs stiff (feet
 // must not slide), the trunk firm, arms and head softer, so a turn carries

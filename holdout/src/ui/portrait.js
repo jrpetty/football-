@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { makeSurvivorCharacter, survivorLookKey } from '../world/agents.js'
 import { compileFor } from '../render/warmup.js'
+import { bossCharacter, tickBoss, disposeBoss, trophyModel } from '../models/boss.js'
 
 const cache = new Map()
 let P = null
@@ -63,7 +64,7 @@ const silhouette = typeof Blob !== 'undefined' ? new Blob([SIL], { type: 'image/
 const pending = new Map() // look key -> { key, s, url }
 const queue = []
 let busy = false
-const keyOf = (s) => survivorLookKey(s) + '|' + (s.look.hair?.style || '') + (s.look.hair?.color || '')
+const keyOf = (s) => (s.make ? s.key : survivorLookKey(s) + '|' + (s.look.hair?.style || '') + (s.look.hair?.color || ''))
 
 export function portrait(s, renderer) {
   if (!renderer) return ''
@@ -79,6 +80,31 @@ export function portrait(s, renderer) {
     if (!busy) later(() => pump(renderer))
   }
   return p.url
+}
+// The great infected, from the waist up, and what is left of them.
+const BOSS_CAM = { foreman: [[-1.1, 1.75, 3.1], [-0.12, 1.22, 0]], bullbar: [[0.9, 1.45, 2.9], [0, 1.25, 0.1]], matron: [[0.8, 1.6, 3.2], [0, 1.18, 0]], choir: [[0.5, 1.75, 3.3], [0, 1.3, 0]], cinder: [[-0.8, 1.6, 2.8], [0, 1.3, 0]] }
+export function bossPicture(kind, renderer) {
+  const [eye, at] = BOSS_CAM[kind]
+  return portrait(
+    {
+      key: 'boss|' + kind,
+      eye,
+      at,
+      size: 384,
+      make: () => {
+        const ch = bossCharacter(kind)
+        for (let i = 0; i < 24; i++) {
+          ch.update(0.08, kind + '_idle', { k: 0, speed: 0.6 })
+          tickBoss(ch, 0.08, { anim: kind + '_idle', k: 0, speed: 0, snap: true, open: 0 })
+        }
+        return { root: ch.root, dispose: () => (disposeBoss(ch), ch.dispose()) }
+      },
+    },
+    renderer,
+  )
+}
+export function trophyPicture(kind, renderer) {
+  return portrait({ key: 'trophy|' + kind, eye: [0.9, 1.5, 3.4], at: [0, 0.86, 0], make: () => ({ root: trophyModel(kind, 1), dispose: () => {} }) }, renderer)
 }
 // when the browser has a moment to spare
 const later = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 16))
@@ -105,15 +131,24 @@ function pump(renderer) {
 }
 async function draw(s, renderer) {
   if (!P) setup(renderer)
+  if (s.make) return shoot(renderer, s.make(), s)
   const ch = makeSurvivorCharacter(s)
   for (let i = 0; i < 6; i++) ch.update(0.2, 'idle', { snap: true })
   ch.root.rotation.y = -0.35
+  return shoot(renderer, { root: ch.root, dispose: () => ch.dispose() }, { hgt: s.look.height || 1 })
+}
+// Put it in front of the camera, take the picture, take it away again.
+async function shoot(renderer, ch, { hgt = 1, eye = null, at = null, size = 192 }) {
   P.scene.add(ch.root)
   // a face can wear materials not drawn yet: compile them first, off the frame
   await compileFor(renderer, ch.root, P.cam, P.scene)
-  const hgt = s.look.height || 1
-  P.cam.position.set(0.32, 1.69 * hgt, 1.13)
-  P.cam.lookAt(0, 1.585 * hgt, 0)
+  if (eye) {
+    P.cam.position.set(...eye)
+    P.cam.lookAt(...at)
+  } else {
+    P.cam.position.set(0.32, 1.69 * hgt, 1.13)
+    P.cam.lookAt(0, 1.585 * hgt, 0)
+  }
   P.cam.updateMatrixWorld()
   const r = renderer
   const prevRT = r.getRenderTarget()
@@ -146,10 +181,11 @@ async function draw(s, renderer) {
   }
   for (let y = 0; y < 384; y++) img.data.set(px.subarray((383 - y) * 384 * 4, (384 - y) * 384 * 4), y * 384 * 4)
   g.putImageData(img, 0, 0)
+  if (P.out.width !== size) P.out.width = P.out.height = size
   const o = P.out.getContext('2d')
-  o.clearRect(0, 0, 192, 192)
+  o.clearRect(0, 0, size, size)
   o.imageSmoothingQuality = 'high'
-  o.drawImage(P.canvas, 0, 0, 192, 192)
+  o.drawImage(P.canvas, 0, 0, size, size)
   const blob = await new Promise((res) => P.out.toBlob(res, 'image/png'))
   if (!blob) throw new Error('no portrait')
   return URL.createObjectURL(blob)

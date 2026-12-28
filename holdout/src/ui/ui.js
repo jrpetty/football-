@@ -5,6 +5,8 @@ import { revealNav } from './firstday.js'
 import { RES, TOP_BAR, STATIONS, STATION_CATS, AMMO_KEYS, FENCE, EXPANSIONS, HORDES, OCCUPATIONS, SEC_PER_HOUR, GAME_MIN_PER_SEC, MILESTONES, SEASON_DAYS, BELTS } from '../game/data.js'
 import { campTier, NET, S, day, hour, clockStr, gameDur, capOf, bedCount, buildCost, reqMet, canAfford, countType, maxLevelOf, expansionAvailable, expansionCost, fenceUpgradeCost, getS, survivorStats, unlockedBy, msDone, isUnlocked, season, seasonDay, year } from '../game/state.js'
 import { raidIntel, campFlow, power, moraleFactors } from '../game/economy.js'
+import { bossModal, eventModal, bindBossUi } from './bossui.js'
+import { eventNow } from '../game/worldevents.js'
 import { WEATHER } from '../render/sky.js'
 import { sfx } from '../core/audio.js'
 import { bus, h, fmt, fmtTime, clamp } from '../core/util.js'
@@ -119,6 +121,7 @@ export class UI {
     on('event', (ev) => this.toast(ev.kind === 'distress' ? 'Radio: a distress call. Check the map.' : 'A supply drop came down. Check the map.', 'story'))
     on('weather', () => (this.topT = 0))
     on('newDay', (d) => this.toast(`Day ${d}`, 'story'))
+    bindBossUi(this, on)
     on('medal', (m) => medalBanner(this, m))
     on('dayMade', (d) => {
       if (d.record) this.toast(`Best day yet: the camp made $${fmt(d.total)} of goods (was $${fmt(d.was)})`, 'good', { label: 'Records', fn: () => this.openRecords() })
@@ -412,6 +415,18 @@ export class UI {
     el.className = 'horde' + (mins < 60 ? ' urgent imminent' : mins < 180 ? ' urgent' : '') + (I.blood ? ' blood' : '')
     el.querySelector('small').textContent = I.known ? `${I.name} · ${I.count}` : I.blood ? 'Blood Moon rising' : 'Horde incoming'
     el.querySelector('b').textContent = gameDur(mins)
+  }
+  openBoss() {
+    const close = this.modal(bossModal(this), {})
+    return close
+  }
+  openEvent() {
+    const e = eventNow()
+    if (!e || document.querySelector('.evm')) return
+    let box = null
+    let close = null
+    box = eventModal(this, e, () => close?.())
+    close = this.modal(box, { onClose: () => box._stop() })
   }
   openHorde() {
     this.openPanel('horde', () => hordeInfo(this), { live: true })

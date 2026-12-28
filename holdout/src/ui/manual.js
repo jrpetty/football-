@@ -1,6 +1,7 @@
 // The field manual: one modal, a chapter list on the left and the page on
 // the right. Numbers come from the game data so the manual stays true when
 // the balance moves.
+import { BOSSES } from '../game/bossdata.js'
 import { BELTS, BELT_BONUS, SEASONS, SEASON_DAYS, INFECTION, PERK_LEVELS, SKILL_MAX, OUTPOST, SIGNAL, TIERS, CORE_SLOTS, CORE_BOOST, SEC_PER_DAY, STATIONS, UPKEEP, VEHICLES, VAN_REPAIR, RES, PEN_FENCE, PEN_RAID } from '../game/data.js'
 import { HORDE, SCOUT } from '../game/recon.js'
 import { BARRICADE_HP } from '../scenes/missionbarricade.js'
@@ -487,6 +488,34 @@ const CHAPTERS = [
       h('h4', 'Ranks, flags and the cairn'),
       P('Every ember you ever earn counts towards your rank, spent or not. Each rank brings a flag to fly over the camp. By the fire stands a cairn with a stone for every camp that came before.'),
       P('The weekly challenge starts everyone the same, so nothing from your legacy counts there. Save files include your legacy: loading one on another computer brings it along, unless the one there has earned more.'),
+    ],
+  },
+  {
+    id: 'bosses',
+    name: 'The great infected, and events',
+    body: () => [
+      P('From about day 9 the radio starts naming things. There are five great infected, one about at a time. Each has gone to ground somewhere in the city, and three nights after the first sighting it comes to your wall with a horde of its own.'),
+      h('h4', 'Before it comes'),
+      h(
+        'ul',
+        h('li', 'It is marked on the city map. A squad can go in and find it first. Whatever they do to it stays done: it comes to the wall that much weaker, or not at all.'),
+        h('li', 'It mends a little each dawn. If the wall holds but it is still standing, it goes off hurt and comes back after three nights.'),
+        h('li', 'The horde page shows what it does and what works on it.'),
+      ),
+      h('h4', 'Fighting one'),
+      h(
+        'ul',
+        h('li', 'The ground lights up where its next blow will land. Get everyone out of the shape before it fills.'),
+        h('li', 'When it glows gold it is open, and everything that hits it does double. Save your best shots for then.'),
+        h('li', 'With a third of its health left it stops being careful: faster, and angrier.'),
+      ),
+      h('ul', ...Object.values(BOSSES).map((B) => h('li', h('b', B.name), '. ' + B.desc))),
+      h('h4', 'What is left of them'),
+      P('Each one you kill leaves cash, parts, samples, a good weapon, and a trophy that goes up by the gate and helps the camp for good. Killing the same one again makes its trophy stronger, up to three times. They come back tougher too.'),
+      h('h4', 'Events'),
+      P('Every couple of days something happens that nobody planned: a storm, dead fog, a fire, a fever, traders, a family at the wall, men who want paying, deer on the road, and now and then a night when the sky falls. It shows in the camp and in the camp brief. Click it to decide what to do.'),
+      P('Every choice costs something or comes back later, and most of them run out: say nothing and the camp gets on with it without you. In a shared camp anyone can make the call, and the first word counts.'),
+      P('The weekly challenge has no great infected and no events, so everyone plays the same week.'),
     ],
   },
   {

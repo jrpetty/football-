@@ -246,11 +246,11 @@ void main() {
     float fk = float(k);
     float off = (fk - 1.0) * 0.34 + sin(t * 1.3 + fk * 2.1 + seed * 6.0) * 0.07;
     float top = 0.62 + 0.3 * (0.5 + 0.5 * sin(t * 3.1 + fk * 1.9 + seed * 3.0)) - abs(fk - 1.0) * 0.12;
-    float w = max(0.0, 1.0 - uv.y / top) * 0.46 + 0.03;
+    float w = (max(0.0, 1.0 - uv.y / top) * 0.46 + 0.03) * smoothstep(-0.12, 0.2, uv.y);
     float d = abs(x - off * (1.0 - uv.y * 0.8) + (n - 0.5) * 0.7 * uv.y);
     tongues = max(tongues, 1.0 - smoothstep(w * 0.35, w, d));
   }
-  float shape = tongues * smoothstep(0.0, 0.1, uv.y);
+  float shape = tongues * smoothstep(0.0, 0.16 + 0.12 * n, uv.y);
   float heat = shape * (1.05 - uv.y) * (0.55 + 0.75 * n);
   if (heat < 0.02) discard;
   vec3 col = vec3(1.0, 0.16, 0.03) * smoothstep(0.0, 0.25, heat)
@@ -260,14 +260,15 @@ void main() {
   gl_FragColor = vec4(col * intensity, a);
 }`
 const flameMats = []
-export function makeFlame(w = 0.6, h = 1, intensity = 3) {
+// solid: hides what is behind it, so a big fire keeps its colour by day.
+export function makeFlame(w = 0.6, h = 1, intensity = 3, solid = false) {
   const m = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, seed: { value: Math.random() }, intensity: { value: intensity } },
     vertexShader: FVERT,
     fragmentShader: FFRAG,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending,
   })
   flameMats.push(m)
   const g = new THREE.PlaneGeometry(1, 1)
@@ -278,6 +279,13 @@ export function makeFlame(w = 0.6, h = 1, intensity = 3) {
   mesh.frustumCulled = false
   mesh.userData.flame = true
   return mesh
+}
+// a flame that is done with
+export function dropFlame(mesh) {
+  const i = flameMats.indexOf(mesh.material)
+  if (i >= 0) flameMats.splice(i, 1)
+  mesh.geometry.dispose()
+  mesh.material.dispose()
 }
 export function tickFlames(t) {
   for (const m of flameMats) m.uniforms.time.value = t

@@ -151,6 +151,7 @@ export const WEATHER = {
   snow: { name: 'Snow', sun: 0.5, fog: 0.6, sat: 0.74, cloud: 0.85 },
 }
 
+const FLASH = new THREE.Color('#d4e0ff')
 export class Atmosphere {
   constructor(scene, renderer, { shadowSize = 2048, shadowRange = [16, 60], sunDist = 70, shadowFar = 160 } = {}) {
     this.scene = scene
@@ -233,7 +234,13 @@ export class Atmosphere {
     }
     this.hemi.color.copy(k.hs)
     this.hemi.groundColor.copy(k.hg)
+    // `flash`: lightning, 0 to 1
     this.hemi.intensity = k.hi * (1 + wm.cloud * 0.25)
+    if (this.flash > 0) {
+      this.hemi.color.lerp(FLASH, this.flash * 0.85)
+      this.hemi.groundColor.lerp(FLASH, this.flash * 0.4)
+      this.hemi.intensity += this.flash * 5
+    }
     this.sun.color.copy(k.sun)
     this.sun.intensity = k.sunI * wm.sun
     // sun arcs east→west by day; the moon takes over at night

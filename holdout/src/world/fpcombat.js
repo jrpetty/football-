@@ -217,7 +217,7 @@ export function fpMelee(a, W, origin, dir, o = {}) {
 }
 
 // A silent takedown: crouched, close behind a zombie that hasn't noticed
-// you, and looking at it. Brutes are too big to get an arm round and a
+// you, and looking at it. Brutes (and worse) are too big to get an arm round and a
 // bloater would burst over you.
 const NO_TAKEDOWN = new Set(['brute', 'bloater'])
 const AWARE = new Set(['chase', 'stalk', 'bash', 'fence'])
@@ -227,7 +227,7 @@ export function takedownTarget(a, W, dir) {
   let best = null
   let bd = 1.75
   for (const z of W.zombies) {
-    if (z.dead || NO_TAKEDOWN.has(z.type) || z.takenDown) continue
+    if (z.dead || NO_TAKEDOWN.has(z.type) || z.def.boss || z.takenDown) continue
     if (AWARE.has(z.state)) continue
     const dx = z.rpos.x - a.rpos.x
     const dz = z.rpos.z - a.rpos.z

@@ -23,6 +23,7 @@ import { LEVEL_COLORS } from '../game/data.js'
 import { MapPanel } from '../ui/mappanel.js'
 import { lastSeen, reconOf, HORDE } from '../game/recon.js'
 import { gameDur } from '../game/state.js'
+import { bossAt, bossDef } from '../game/bosses.js'
 import { clamp, smooth } from '../core/util.js'
 
 const TAU = Math.PI * 2
@@ -1103,13 +1104,15 @@ export class CityMap {
       const clear = isCleared(L.loc.id)
       const ev = evs.get(L.loc.id)
       const lead = leadsAt(L.loc.id).length > 0
-      const col = post ? '#5ad07a' : lead ? '#c08aff' : clear ? '#8ae0c0' : looted ? '#6a6e6a' : m.col
+      const boss = !!bossAt(L.loc.id)
+      const col = boss ? '#ff4a2a' : post ? '#5ad07a' : lead ? '#c08aff' : clear ? '#8ae0c0' : looted ? '#6a6e6a' : m.col
       m.head.material.color.set(col)
       m.head.material.emissive.set(col)
       m.beam.material.uniforms.color.value.set(col)
       m.ring.material.color.set(col).multiplyScalar(1.4)
       m.el.classList.toggle('looted', looted)
       m.el.classList.toggle('event', !!ev)
+      m.el.classList.toggle('boss', boss)
       m.el.classList.toggle('outpost', post)
       m.el.classList.toggle('lead', lead)
       m.el.classList.toggle('clear', clear)
@@ -1117,7 +1120,7 @@ export class CityMap {
       const scouting = (S.scouts || []).some((x) => x.target === L.loc.id)
       m.el.classList.toggle('scouted', !!R?.fresh && !clear)
       m.el.classList.toggle('scouting', scouting)
-      m.el.querySelector('i').textContent = ev ? (ev.kind === 'distress' ? 'SOS' : 'DROP') : lead ? 'lead' : post ? 'outpost' : clear ? 'clear' : scouting ? 'scout out' : R?.fresh ? `${R.count} inside` : looted ? (isEmptied(L.loc.id) ? 'empty' : 'looted') : ''
+      m.el.querySelector('i').textContent = boss ? bossDef().name : ev ? (ev.kind === 'distress' ? 'SOS' : 'DROP') : lead ? 'lead' : post ? 'outpost' : clear ? 'clear' : scouting ? 'scout out' : R?.fresh ? `${R.count} inside` : looted ? (isEmptied(L.loc.id) ? 'empty' : 'looted') : ''
       m.el.classList.toggle('sel', this.sel === L.loc)
       m.el.classList.toggle('hov', this.hover === L.loc)
     }

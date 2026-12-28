@@ -86,6 +86,25 @@ function tone(freq, dur, { type = 'sine', gain = 0.2, attack = 0.005, freqEnd = 
   o.stop(t + dur + 0.05)
 }
 
+// a big chest: two rough voices a little apart, and the air through them
+function roar(f, dur, k = 1, air = 400, drop = 0.6) {
+  tone(f, dur, { type: 'sawtooth', gain: 0.2 * k, attack: 0.14, freqEnd: f * drop })
+  tone(f * 1.51, dur * 0.9, { type: 'sawtooth', gain: 0.1 * k, attack: 0.2, freqEnd: f * 1.4 * drop })
+  tone(f * 2.03, dur * 0.7, { type: 'square', gain: 0.04 * k, attack: 0.1, freqEnd: f * 1.7 * drop })
+  noise(dur, { type: 'bandpass', freq: air, q: 1.6, gain: 0.3 * k, attack: 0.16, freqEnd: air * 0.5 })
+}
+// the weight of it landing
+function thud(k = 1) {
+  tone(82, 0.6, { gain: 0.55 * k, freqEnd: 30 })
+  noise(0.5, { freq: 900, freqEnd: 110, gain: 0.6 * k })
+  noise(0.9, { type: 'bandpass', freq: 1700, q: 0.7, gain: 0.12 * k, freqEnd: 500 })
+}
+// something is coming
+function tellHum(a, b, dur) {
+  tone(a, dur, { type: 'sawtooth', gain: 0.09, attack: dur * 0.7, freqEnd: b })
+  tone(b * 4, 0.09, { type: 'triangle', gain: 0.08 })
+}
+
 // Throttle each sound id so twenty zombies don't groan in the same frame.
 function gate(id, ms) {
   const now = performance.now()
@@ -179,6 +198,101 @@ const SFX = {
   zdie: () => {
     noise(0.35, { freq: 400, freqEnd: 120, gain: 0.3 })
     tone(90, 0.4, { type: 'sawtooth', gain: 0.05, freqEnd: 45 })
+  },
+  // ---- the great infected (world/boss.js)
+  bossRoar_foreman: () => roar(52, 1.9, 0.9, 340),
+  bossRoar_bullbar: () => {
+    roar(62, 1.3, 0.7, 520)
+    // and the horn, still wired up
+    for (const f of [311, 392]) tone(f, 1.1, { type: 'sawtooth', gain: 0.05, attack: 0.04, delay: 0.35 })
+  },
+  bossRoar_matron: () => {
+    roar(88, 1.8, 0.8, 700)
+    noise(1.4, { type: 'bandpass', freq: 900, q: 6, gain: 0.12, attack: 0.3, freqEnd: 300 })
+  },
+  bossRoar_choir: () => [220, 262, 311].forEach((f, i) => (tone(f, 2, { type: 'sawtooth', gain: 0.035, attack: 0.25, freqEnd: f * 0.92, delay: i * 0.12 }), tone(f * 2.01, 1.8, { type: 'triangle', gain: 0.03, attack: 0.3, delay: i * 0.12 }))),
+  bossRoar_cinder: () => {
+    roar(58, 1.6, 0.75, 420)
+    noise(1.8, { freq: 700, freqEnd: 2400, gain: 0.22, attack: 0.5 })
+  },
+  bossTell_slam: () => tellHum(70, 110, 1.2),
+  bossTell_hurl: () => (noise(0.5, { freq: 700, freqEnd: 240, gain: 0.25 }), tellHum(80, 130, 1.2)),
+  bossTell_charge: () => {
+    // an engine that has been dead for months, turning over
+    for (let i = 0; i < 3; i++) tone(44 + i * 8, 0.3, { type: 'sawtooth', gain: 0.13, delay: i * 0.36, freqEnd: 92 + i * 30 })
+    noise(1.2, { type: 'bandpass', freq: 220, q: 2, gain: 0.18, attack: 0.2, freqEnd: 600 })
+  },
+  bossTell_horn: () => tellHum(120, 180, 0.7),
+  bossTell_litter: () => {
+    noise(2.1, { type: 'bandpass', freq: 260, q: 5, gain: 0.3, attack: 0.6, freqEnd: 620 })
+    for (let i = 0; i < 4; i++) tone(92, 0.16, { gain: 0.16, delay: i * (0.52 - i * 0.07), freqEnd: 56 })
+  },
+  bossTell_spew: () => noise(1.1, { type: 'bandpass', freq: 200, q: 7, gain: 0.35, attack: 0.5, freqEnd: 900 }),
+  bossTell_hymn: () => {
+    // one long breath in, three voices looking for the note
+    noise(2.6, { type: 'bandpass', freq: 500, q: 2, gain: 0.18, attack: 2, freqEnd: 2600 })
+    ;[110, 131, 165].forEach((f, i) => tone(f, 2.7, { type: 'triangle', gain: 0.05, attack: 1.6, freqEnd: f * 2, delay: i * 0.08 }))
+  },
+  bossTell_lash: () => tellHum(160, 240, 0.7),
+  bossTell_pitch: () => noise(1, { freq: 300, freqEnd: 1600, gain: 0.24, attack: 0.6 }),
+  bossTell_flare: () => {
+    noise(1.6, { freq: 200, freqEnd: 3800, gain: 0.32, attack: 1.3 })
+    tone(60, 1.6, { type: 'sawtooth', gain: 0.08, attack: 1.2, freqEnd: 190 })
+  },
+  bossGo_slam: () => noise(0.2, { freq: 900, freqEnd: 200, gain: 0.3 }),
+  bossGo_hurl: () => noise(0.35, { type: 'bandpass', freq: 600, freqEnd: 1300, q: 1, gain: 0.25 }),
+  bossGo_charge: () => {
+    tone(70, 1.1, { type: 'sawtooth', gain: 0.2, freqEnd: 150 })
+    tone(105, 1.1, { type: 'square', gain: 0.06, freqEnd: 226 })
+    noise(1.1, { freq: 500, freqEnd: 1300, gain: 0.25 })
+  },
+  bossGo_horn: () => noise(0.2, { freq: 900, gain: 0.25 }),
+  bossGo_litter: () => (noise(0.5, { freq: 1200, freqEnd: 180, gain: 0.45 }), tone(120, 0.4, { type: 'sawtooth', gain: 0.08, freqEnd: 40 })),
+  bossGo_spew: () => noise(0.6, { type: 'bandpass', freq: 1100, freqEnd: 320, q: 1.4, gain: 0.45 }),
+  bossGo_hymn: () => {
+    for (const f of [220, 277.2, 329.6, 440, 554.4]) {
+      tone(f, 1.7, { type: 'sawtooth', gain: 0.05, attack: 0.02, freqEnd: f * 1.01 })
+      tone(f * 1.014, 1.7, { type: 'triangle', gain: 0.06, attack: 0.05 })
+    }
+    tone(55, 1.4, { gain: 0.35, freqEnd: 40 })
+  },
+  bossGo_lash: () => noise(0.25, { type: 'bandpass', freq: 2200, freqEnd: 700, q: 1, gain: 0.28 }),
+  bossGo_pitch: () => noise(0.5, { freq: 900, freqEnd: 2200, gain: 0.25 }),
+  bossGo_flare: () => noise(0.2, { freq: 3000, gain: 0.3 }),
+  bossHit_slam: () => thud(1),
+  bossHit_hurl: () => thud(0.7),
+  bossHit_horn: () => {
+    thud(0.5)
+    tone(210, 0.3, { type: 'square', gain: 0.07, freqEnd: 140 })
+  },
+  bossHit_lash: () => noise(0.18, { freq: 2400, freqEnd: 400, gain: 0.4 }),
+  bossHit_pitch: () => noise(0.7, { freq: 1500, freqEnd: 260, gain: 0.45 }),
+  bossHit_flare: () => {
+    thud(0.9)
+    noise(1.4, { freq: 2600, freqEnd: 180, gain: 0.55 })
+  },
+  bossCrash: () => {
+    thud(1)
+    for (const f of [163, 247, 381, 522]) tone(f, 0.5, { type: 'square', gain: 0.05, freqEnd: f * 0.8 })
+    noise(0.7, { type: 'highpass', freq: 2500, gain: 0.25, decay: 0.6 })
+  },
+  // gold: it is open
+  bossOpen: () => {
+    tone(784, 0.16, { type: 'triangle', gain: 0.14 })
+    tone(1175, 0.34, { type: 'triangle', gain: 0.13, delay: 0.09 })
+  },
+  bossCrit: () => {
+    tone(1480 + Math.random() * 220, 0.09, { type: 'triangle', gain: 0.09 })
+    noise(0.06, { freq: 3400, gain: 0.16 })
+  },
+  bossChoke: () => {
+    for (let i = 0; i < 4; i++) noise(0.14, { type: 'bandpass', freq: 700 - i * 90, q: 3, gain: 0.34 })
+    ;[330, 294, 233].forEach((f, i) => tone(f, 0.5, { type: 'sawtooth', gain: 0.05, delay: i * 0.09, freqEnd: f * 0.45 }))
+  },
+  bossDie: () => {
+    roar(60, 2.4, 0.9, 420, 0.4)
+    tone(48, 1.6, { gain: 0.4, delay: 1.0, freqEnd: 26 })
+    ;[392, 523, 659, 784].forEach((f, i) => tone(f, 1.2, { type: 'triangle', gain: 0.07, delay: 1.5 + i * 0.11 }))
   },
   search: () => noise(0.25, { type: 'bandpass', freq: 1400, q: 1.5, gain: 0.08, attack: 0.05 }),
   dismantle: () => {
@@ -321,6 +435,27 @@ const SFX = {
     ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.9 - i * 0.05, { type: 'triangle', gain: 0.085, delay: i * 0.085, attack: 0.004 }))
     tone(130.8, 1.2, { type: 'sine', gain: 0.16, delay: 0.02 })
     noise(0.7, { type: 'highpass', freq: 5200, gain: 0.02, attack: 0.3 })
+  },
+  // one of the great infected is dead: low bells and a held breath
+  bossTrophy: () => {
+    ;[98, 146.8, 196, 246.9, 293.7, 392].forEach((f, i) => (tone(f, 2.4 - i * 0.18, { type: 'triangle', gain: 0.1, delay: i * 0.13, attack: 0.006 }), tone(f * 2.76, 0.8, { type: 'sine', gain: 0.02, delay: i * 0.13, attack: 0.003 })))
+    tone(49, 2.6, { type: 'sine', gain: 0.24, attack: 0.02 })
+    noise(1.8, { type: 'highpass', freq: 4200, gain: 0.03, attack: 0.6 })
+  },
+  // an air horn at the gate: two notes, a lorry being polite
+  evHorn: () => {
+    for (const [d, l] of [[0, 0.22], [0.32, 0.6]]) for (const f of [233, 294, 349]) tone(f, l, { type: 'sawtooth', gain: 0.05, delay: d, attack: 0.02 })
+  },
+  // a bucket on a fire
+  splash: () => {
+    noise(0.35, { freq: 1400, freqEnd: 500, gain: 0.3 })
+    noise(1.8, { type: 'highpass', freq: 3200, gain: 0.12, attack: 0.12 })
+  },
+  // thunder: the crack, then the roll going away
+  thunder: () => {
+    noise(0.16, { type: 'highpass', freq: 1500, gain: 0.16 })
+    noise(2.8, { freq: 420, freqEnd: 60, gain: 0.5, attack: 0.03 })
+    noise(1.9, { freq: 190, freqEnd: 45, gain: 0.45, attack: 0.5 })
   },
   burst: () => {
     noise(0.5, { freq: 600, freqEnd: 120, gain: 0.45 })

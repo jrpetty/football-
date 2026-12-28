@@ -3,7 +3,8 @@
 // watch the same fight with puppets that glide between those frames, and
 // can order the defenders they lead (the host carries the orders out).
 import * as THREE from 'three'
-import { SurvivorAgent, ZombieAgent } from '../world/agents.js'
+import { SurvivorAgent } from '../world/agents.js'
+import { makeInfected } from '../world/boss.js'
 import { pickAt, groundAt } from '../render/view.js'
 import { S, NET, getS, canControl } from '../game/state.js'
 import { ZOMBIES } from '../game/data.js'
@@ -26,7 +27,9 @@ export const RaidNetMixin = {
     const z = (this.zombies || []).map((a) => {
       a.nid ??= ++zid
       const moving = !!a.path && a.curSpeed > 0.05 && !a.stun
-      return [a.nid, a.type, r1(a.pos.x), r1(a.pos.z), r2(a.heading), r2(Math.max(0, a.hp / a.maxHp)), a.dead ? 1 : 0, moving ? 1 : 0, a.swing > 0.05 || (a.state === 'fence' && !moving) ? 1 : 0]
+      const row = [a.nid, a.type, r1(a.pos.x), r1(a.pos.z), r2(a.heading), r2(Math.max(0, a.hp / a.maxHp)), a.dead ? 1 : 0, moving ? 1 : 0, a.swing > 0.05 || (a.state === 'fence' && !moving) ? 1 : 0]
+      if (a.netBoss) row.push(a.netBoss())
+      return row
     })
     const s = (this.squad || []).map((a) => [a.data.id, r1(a.pos.x), r1(a.pos.z), r2(a.heading), a.lastMode || 'idle', r2(Math.max(0, a.hp / a.maxHp)), a.downed ? 1 : 0, a.shots || 0, a.tower ? 1 : 0, r1(a.pos.y || 0)])
     // what the machines on the wall did since the last frame
@@ -60,19 +63,20 @@ export const RaidNetMixin = {
     if (!this.mirror) this.startMirror()
     const M = this.mirror
     const seen = new Set()
-    for (const [id, type, x, z, hd, hp, dead, mv, atk] of m.z || []) {
+    for (const [id, type, x, z, hd, hp, dead, mv, atk, b] of m.z || []) {
       seen.add(id)
       let p = M.z.get(id)
       if (!p) {
         if (dead || !ZOMBIES[type]) continue
-        p = new ZombieAgent(this, type, x, z, S.raid?.lvl || 1)
+        p = makeInfected(this, type, x, z, S.raid?.lvl || 1)
         p.heading = hd
         const zz = p
         p.root.traverse((o) => o.isMesh && (o.userData.pick = { type: 'zombie', z: zz }))
         M.z.set(id, p)
       }
-      p.tgt = { x, z, hd, hp, mv, atk }
+      p.tgt = { x, z, hd, hp, mv, atk, b }
       if (dead && !p.dead) {
+        p.fell?.()
         p.dead = true
         p.deadT = 0
         p.label.remove()
@@ -148,6 +152,7 @@ export const RaidNetMixin = {
       if (!t) continue
       if (p.dead) {
         p.deadT += dt
+        p.tickBits?.(dt)
         p.ch.update(dt, 'dead', {})
         if (p.deadT > 4) p.pos.y = -(p.deadT - 4) * 0.35
         p.sync()
@@ -156,6 +161,10 @@ export const RaidNetMixin = {
       p.pos.x += (t.x - p.pos.x) * k
       p.pos.z += (t.z - p.pos.z) * k
       p.heading = angleLerp(p.heading, t.hd, k)
+      if (p.tickPuppet) {
+        p.tickPuppet(dt, t)
+        continue
+      }
       const d = p.def
       const anim = t.atk ? (d.crawl ? 'zcrawl' : 'zattack') : t.mv ? (d.crawl ? 'zcrawl' : d.speed > 2 ? 'zrun' : 'zwalk') : d.crawl ? 'zcrawl' : 'zidle'
       p.swing = t.atk ? (p.swing + dt * 1.6) % 1 : 0

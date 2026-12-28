@@ -47,6 +47,8 @@ import { TrapsMixin } from './missiontraps.js'
 import { BarricadeMixin, BARRICADE_HP } from './missionbarricade.js'
 import { MissionFPMixin } from './missionfp.js'
 import { DoorsMixin } from './missiondoors.js'
+import { MissionBossMixin } from './missionboss.js'
+import { makeInfected } from '../world/boss.js'
 import { offerFeast } from '../game/events.js'
 import { volumeControl } from '../ui/volume.js'
 import { fullscreenButton } from '../ui/fullscreen.js'
@@ -211,6 +213,7 @@ export class Mission {
     } else {
       this.takeUtilities()
       this.spawnInitial()
+      this.spawnBoss()
       this.placeTraps()
       this.setupEvent()
       this.setupCars()
@@ -1296,7 +1299,7 @@ export class Mission {
   }
   spawnZombie(kind, i, j, theme = this.def.zombieTheme) {
     const c = this.center(i, j)
-    const z = new ZombieAgent(this, kind, c.x, c.z, this.level, theme)
+    const z = makeInfected(this, kind, c.x, c.z, this.level, theme)
     z.nid = this.znid = (this.znid || 0) + 1
     this.zombies.push(z)
     return z
@@ -2453,7 +2456,7 @@ export class Mission {
       this.updateBarricades(dt)
       this.updateDoors(dt)
       this.zombies = this.zombies.filter((z) => {
-        if (z.dead && z.deadT > 6) {
+        if (z.dead && z.deadT > (z.def.boss ? 9 : 6)) {
           z.remove()
           return false
         }
@@ -2736,7 +2739,7 @@ export class Mission {
       h('div.mbottom', (this.squadEl = h('div.squad')), this.utilEl, h('div.mact', h('button.btn.ghost', { onclick: () => this.selectAll(), 'data-tip': 'Select everyone <kbd>Tab</kbd>' }, 'All'), this.extractBtn)),
       // the whole idea, once, on a first run; after that a line of the keys
       // that matter right now (see updateHint)
-      (this.helpEl = (S.stats?.runs || 0) === 0 ? h('div.mhelp', h('b', 'Supply run'), ' You only see what your people see: rooms reveal as you walk in, and ripples mark what they hear. Click a survivor (or drag a box), then right-click to move, attack or search. Watch for traps. Bring finds to the van, then everyone into the green circle to leave.') : null),
+      (this.helpEl = (S.stats?.runs || 0) === 0 ? h('div.mhelp', h('b', 'Supply run'), ' You only see what your people see: rooms reveal as you walk in, and ripples mark what they hear. Click a survivor (or drag a box), then right-click to move, attack or search. Watch for traps. Bring finds to the van, then everyone into the green circle to leave.') : ''),
       (this.hintEl = h('div.mhint')),
       this.toastEl,
       this.menu,
@@ -2745,7 +2748,7 @@ export class Mission {
       (this.pauseEl = h('div.pausebanner', { hidden: true }, 'PAUSED · Space to resume')),
     )
     document.getElementById('hud').appendChild(this.root)
-    setTimeout(() => this.helpEl?.remove(), 40000)
+    setTimeout(() => this.helpEl && this.helpEl.remove(), 40000)
     this.aimRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTex(), color: new THREE.Color('#ff9a40').multiplyScalar(1.6), transparent: true, depthWrite: false }))
     this.aimRing.rotation.x = -Math.PI / 2
     this.aimRing.visible = false
@@ -2926,7 +2929,7 @@ export class Mission {
       const got = Object.values(report.loot).reduce((a, b) => a + b, 0)
       const came = this.stashCap ? `The ${this.vehicle.name.replace(/^The /, '').toLowerCase()} came back` : report.vehicle ? 'The squad drove home in a car they got running,' : this.vehicle === VEHICLES.bikes ? 'The squad cycled home' : 'The squad walked home'
       report.title = `Back from ${this.loc.name}`
-      report.text = `${got ? `${came} with ${got} supplies` : `${came} nearly empty`}${report.items.length ? ` and ${report.items.length} item${report.items.length === 1 ? '' : 's'}` : ''}.${this.kills ? ` ${this.kills} infected put down.` : ''}${report.rescued ? ` ${report.rescued} came home with you.` : ''}${report.vehicle && this.stashCap ? ' They drove home a car that still runs, too.' : ''}`
+      report.text = `${got ? `${came} with ${got} supplies` : `${came} nearly empty`}${report.items.length ? ` and ${report.items.length} item${report.items.length === 1 ? '' : 's'}` : ''}.${this.kills ? ` ${this.kills} infected put down.` : ''}${this.bossLine()}${report.rescued ? ` ${report.rescued} came home with you.` : ''}${report.vehicle && this.stashCap ? ' They drove home a car that still runs, too.' : ''}`
       log(`The squad returned from ${this.loc.name}.`, 'good')
     } else {
       for (const a of this.squad) {
@@ -2985,7 +2988,7 @@ export class Mission {
     this.disposeVision()
   }
 }
-Object.assign(Mission.prototype, VisionMixin, TrapsMixin, CoopMixin, BarricadeMixin, MissionFPMixin, DoorsMixin)
+Object.assign(Mission.prototype, VisionMixin, TrapsMixin, CoopMixin, BarricadeMixin, MissionFPMixin, DoorsMixin, MissionBossMixin)
 
 // A rectangle with a hole taken out of it, as up to four rectangles.
 function rectMinus(r, h) {

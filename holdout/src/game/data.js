@@ -1,6 +1,7 @@
 // Every static definition in the game: time, resources, skills, jobs, traits,
 // items (quality, durability, mods), workstations and their recipes,
 // expansions, city locations, containers, zombies, hordes and goals.
+import { bossZombies } from './bossdata.js'
 
 // ---------------------------------------------------------------- time
 // One real second = 3 in-game minutes: an hour is 20 s, a day is 8 minutes.
@@ -1133,6 +1134,9 @@ export const ZOMBIES = {
   stalker: { name: 'Stalker', hp: 70, speed: 2.4, dmg: 13, rate: 0.85, scale: 0.97, sight: 13, xp: 12, build: 0.82, stalk: true, skin: '#5d6656', desc: 'Keeps to the dark, creeps closer while nobody is looking and lunges from close range.' },
   screamer: { name: 'Screamer', hp: 44, speed: 1.5, dmg: 5, rate: 1.2, scale: 0.95, sight: 11, xp: 11, build: 0.86, scream: true, skin: '#c9c6b2', desc: 'When it sees you it shrieks: every infected nearby comes running, and more arrive from the street.' },
   bloater: { name: 'Bloater', hp: 130, speed: 0.85, dmg: 10, rate: 1.6, scale: 1.12, sight: 5, xp: 13, build: 1.65, burst: true, skin: '#9aa274', desc: 'Swollen with gas. Bursts when it dies, leaving a cloud that burns and infects.' },
+  // what drops off the Matron (game/bossdata.js)
+  brood: { name: 'Broodling', hp: 22, speed: 1.7, dmg: 6, rate: 0.9, scale: 0.62, sight: 9, xp: 3, crawl: true, skin: '#b8b48a' },
+  ...bossZombies(),
 }
 export function zombieMix(level, theme = null) {
   const m = [
