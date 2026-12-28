@@ -564,7 +564,10 @@ public class CrimeGameTests {
         Kit.prepare(level, x, Z, 40);
         BlockPos heart = flat(level, x, Z, 30);
         morning(level, 2500L);
-        BlockPos chest = stores(level, heart, new ItemStack(Items.OAK_LOG, 4), new ItemStack(Items.OAK_PLANKS, 4));
+        // (Sticks and cobble for the hands' own tools: a hand short of one took a log for its handle the moment the council rose,
+        // or before it, and the stores were a log short of the stocks.)
+        BlockPos chest = stores(level, heart, new ItemStack(Items.STICK, 16), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.OAK_LOG, 8),
+            new ItemStack(Items.OAK_PLANKS, 8));
         VillageFolkEntity victim = folk(helper, level, heart, "the victim");
         VillageFolkEntity culprit = folk(helper, level, heart.offset(-2, 0, 0), "the culprit");
         VillageFolkEntity seer = folk(helper, level, heart.offset(6, 0, 0), "the witness");
@@ -588,11 +591,25 @@ public class CrimeGameTests {
             helper.assertTrue(Crime.trialNowForTests(level, Villages.get(village)), "the council sits");
             id[0] = c.id;
         });
+        // [health380] The stores' timber as it was a tick ago, and what went out of it as the sentence was passed: it is taken then
+        // and kept by for them (Trial.setAside).
+        int[] was = { 0, 0 }, went = { -1, -1 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (id[0] < 0) return;
             Crime.Case c = Crime.caseForTests(id[0]);
             if (c == null) { helper.fail("cr08 the case is gone"); return; }
+            if (went[0] < 0) {
+                Villages.Village v = Villages.get(village);
+                int logs = Crime.storesForTests(level, v, Items.OAK_LOG), planks = Crime.storesForTests(level, v, Items.OAK_PLANKS);
+                if (c.stage() == Crime.Stage.CONVICTED) {
+                    went[0] = was[0] - logs;
+                    went[1] = was[1] - planks;
+                    Kit.log("cr08 sentenced at tick " + t + " (" + c.sentence() + "): the stores' logs " + was[0] + " -> " + logs + ", planks " + was[1] + " -> " + planks);
+                }
+                was[0] = logs;
+                was[1] = planks;
+            }
             if (c.stage() != Crime.Stage.CONVICTED) {
                 if (!c.stage().open()) { logCase("cr08", c); helper.fail("cr08 the case ended " + c.stage()); }
                 if (t > 2300) helper.fail("cr08 still " + c.stage());
@@ -608,13 +625,9 @@ public class CrimeGameTests {
                     + Crime.storesForTests(level, v, Items.OAK_LOG) + " logs and " + Crime.storesForTests(level, v, Items.OAK_PLANKS) + " planks");
                 helper.assertTrue(level.getBlockState(stocks).getBlock() instanceof StocksBlock, "the stocks stand on the square");
                 helper.assertTrue("stocks".equals(Crime.sentenceForTests(culprit)), "a second offence: the stocks");
-                // The planks come out of whichever of the stores' chests the town reaches first (a founding chest has plenty);
-                // the town's only logs are the two in ours, so it is ours that is two logs the lighter.
                 helper.assertTrue("three planks and two logs".equals(Crime.stocksPaidForTests(v)), "made out of the stores: " + Crime.stocksPaidForTests(v));
-                // [pack36] The stores' four logs two the lighter, wherever the rest now lie: a hand crafting its kit may have
-                // moved one from our chest to the founding chest along the way.
-                helper.assertTrue(Crime.storesForTests(level, v, Items.OAK_LOG) == 2, "two of the stores' logs went into them: "
-                    + Crime.storesForTests(level, v, Items.OAK_LOG) + " left (" + count(level, chest, Items.OAK_LOG) + " in ours)");
+                helper.assertTrue(went[0] == 2 && went[1] == 3, "two of the stores' logs and three of their planks went into them: " + went[0] + " logs, "
+                    + went[1] + " planks");
                 helper.succeed();
                 return;
             }
