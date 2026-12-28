@@ -5105,6 +5105,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         java.util.Map<net.minecraft.world.item.Item, Integer> n = new java.util.HashMap<>();
         for (ItemStack x : getInventoryItems()) {
             if (x.isEmpty() || x.get(DataComponents.FOOD) == null || Homes.isKeepsake(x)) continue;
+            // [folk80] Not its trade's stock, as at its meals: a farmer's sixteen seed carrots were counted its dinner, being
+            // the most of what it carried, and its bread all went into the stores before its day in the field.
+            if (isWorkingStock(x)) continue;
             n.merge(x.getItem(), x.getCount(), Integer::sum);
         }
         java.util.List<java.util.Map.Entry<net.minecraft.world.item.Item, Integer>> kinds = new java.util.ArrayList<>(n.entrySet());
