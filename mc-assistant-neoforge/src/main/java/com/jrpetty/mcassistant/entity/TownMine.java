@@ -69,6 +69,7 @@ public final class TownMine {
         // opened just past the town of the day, and the town grew over its stairs.
         int near = Math.max(Math.max(NEAREST, Villages.townReach(village) + PITCH / 2 + 8), TownDigs.PLAN_REACH + TownDigs.MARGIN + PITCH / 2 + 2);
         int far = Math.max(FARTHEST, near + 60);
+        if (Settlers.live() && !lookedRound(level, village, heart, near + 16)) return null;   // [0.380.0] the ground seen first
         List<Place> places = new ArrayList<>();
         for (int d = near; d <= far; d += 8) {
             for (int b = 0; b < 16; b++) {
@@ -83,10 +84,69 @@ public final class TownMine {
         }
         BlockPos best = pick(level, heart, places);
         if (best == null) return null;                              // [mine7] nowhere fit loaded yet: the miners wait
+        LOOKING.remove(village);
         Ledger.note(village, "mine.site", best.getX() + "," + best.getZ());
         Villages.tell(village, level.getDayTime() / 24000L, "the town's mine was opened, out at " + best.getX() + ", " + best.getZ());
         MineGround.reserve(level, village, heart, best, false);   // [mine7] its whole ground set aside for it, for good
         return best;
+    }
+
+    // ------------------------------------------------------------------ [0.380.0] the ground seen before the mine is chosen
+
+    /** A new town's look round for its mine: since when, when it last asked for ground, and the chunks it has asked for. */
+    private static final class Looking {
+        final long since;
+        long asked = Long.MIN_VALUE;
+        final it.unimi.dsi.fastutil.longs.LongOpenHashSet chunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
+        Looking(long since) { this.since = since; }
+    }
+
+    private static final java.util.Map<UUID, Looking> LOOKING = new java.util.concurrent.ConcurrentHashMap<>();
+    /** How long a town looks round before it makes do with what it has seen, and how long the ground asked for is kept. */
+    private static final int LOOK_MOST = 3600, KEPT = 4800;
+    /** How many chunks of it may be on their way at once. */
+    private static final int LOOK_AT_ONCE = 24;
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> LOOK = net.minecraft.server.level.TicketType.create(
+        "mc_assistant:mine_look", Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), KEPT);
+
+    public static void resetForTests() {
+        LOOKING.clear();
+    }
+
+    /**
+     * Has the ground this far round the heart been seen? What of it is not loaded is asked for, nearest first, a few chunks at a
+     * time (they come on the world's own threads, and go again by themselves). A mine is for good, and it was put on the best of
+     * whatever had loaded ten seconds after the founding: six places out of a hundred and twenty-eight, every one of them over
+     * two rivers.
+     */
+    private static boolean lookedRound(ServerLevel level, UUID village, BlockPos heart, int round) {
+        long now = level.getGameTime();
+        Looking l = LOOKING.computeIfAbsent(village, k -> new Looking(now));
+        if (now - l.since > LOOK_MOST || !com.jrpetty.mcassistant.AssistantConfig.chunkLoading()) return true;
+        if (now - l.asked < 20 && now >= l.asked) return false;
+        l.asked = now;
+        int cx = heart.getX() >> 4, cz = heart.getZ() >> 4, r = (round >> 4) + 1;
+        int all = 0, missing = 0, coming = 0;
+        List<net.minecraft.world.level.ChunkPos> want = new ArrayList<>();
+        for (int k = 0; k <= r; k++) {
+            for (int dx = -k; dx <= k; dx++) for (int dz = -k; dz <= k; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != k) continue;
+                all++;
+                if (level.hasChunk(cx + dx, cz + dz)) continue;
+                missing++;
+                net.minecraft.world.level.ChunkPos c = new net.minecraft.world.level.ChunkPos(cx + dx, cz + dz);
+                if (l.chunks.contains(c.toLong())) coming++;
+                else want.add(c);
+            }
+        }
+        if (missing * 20 <= all) return true;                       // (nineteen in twenty of it)
+        for (net.minecraft.world.level.ChunkPos c : want) {
+            if (coming++ >= LOOK_AT_ONCE) break;
+            l.chunks.add(c.toLong());
+            level.getChunkSource().addRegionTicket(LOOK, c, 0, c);
+        }
+        return false;
     }
 
     /** A place the mine might go, and how well it would sit there (placeScore). */
@@ -99,8 +159,8 @@ public final class TownMine {
      * hundred and forty planks went into the bridges and not into its houses.
      */
     static final int CROSSING = 200, ACROSS = 5, BANK = 40;
-    /** The most the way there takes off a place, and what a block of ground not loaded yet counts for. */
-    private static final int WAY_MOST = 900, UNKNOWN = 1;
+    /** The most the way there takes off a place. */
+    private static final int WAY_MOST = 900;
 
     /** The best of these places: how well the mine would sit there, less what the way out to it wants laid and cut. */
     @Nullable
@@ -120,29 +180,31 @@ public final class TownMine {
 
     /**
      * What the cheapest way on foot from the heart to each of these places wants laid and cut ({@link #CROSSING}), all of them in
-     * one walk out over the top of the ground: nothing where it can be walked as it lies. (Each place walked to by itself, the
-     * best two dozen, was not enough: a rocky far bank had that many places on it, and the near side was never looked at.)
+     * one walk out over the top of the ground: nothing where it can be walked as it lies, and one for every two blocks it goes
+     * round. Ground not loaded is taken for water. (Each place walked to by itself, the best two dozen, was not enough: a rocky
+     * far bank had that many places on it, and the near side was never looked at.)
      */
     static int[] ways(ServerLevel level, BlockPos heart, List<Place> places) {
         int r = 24;
         for (Place p : places) r = Math.max(r, Math.max(Math.abs(p.top().getX() - heart.getX()), Math.abs(p.top().getZ() - heart.getZ())) + 24);
         final int side = 2 * r + 1;
-        final int far = Integer.MAX_VALUE, unread = Integer.MIN_VALUE, unloaded = Integer.MIN_VALUE + 1;
+        final int far = Integer.MAX_VALUE, unread = Integer.MIN_VALUE;
+        final int most = 2 * WAY_MOST + 2 * r;                       // (counted in halves: a step is one)
         int[] top = new int[side * side], cost = new int[side * side];
         boolean[] wet = new boolean[side * side];
         java.util.Arrays.fill(top, unread);
         java.util.Arrays.fill(cost, far);
-        it.unimi.dsi.fastutil.ints.IntArrayList[] at = new it.unimi.dsi.fastutil.ints.IntArrayList[WAY_MOST + 1];
+        it.unimi.dsi.fastutil.ints.IntArrayList[] at = new it.unimi.dsi.fastutil.ints.IntArrayList[most + 1];
         int start = r * side + r;
         cost[start] = 0;
-        read(level, heart, r, side, start, top, wet, unloaded);
+        read(level, heart, r, side, start, top, wet);
         wet[start] = false;
         at[0] = new it.unimi.dsi.fastutil.ints.IntArrayList();
         at[0].add(start);
         int[][] steps = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
-        for (int c = 0; c <= WAY_MOST; c++) {
+        for (int c = 0; c <= most; c++) {
             if (at[c] == null) continue;
-            while (!at[c].isEmpty()) {                               // (cells at the same cost are added to as it is walked)
+            while (!at[c].isEmpty()) {
                 int from = at[c].removeInt(at[c].size() - 1);
                 if (cost[from] != c) continue;
                 int fi = from / side, fk = from % side;
@@ -151,13 +213,12 @@ public final class TownMine {
                     if (ni < 0 || nk < 0 || ni >= side || nk >= side) continue;
                     int n = ni * side + nk;
                     if (cost[n] <= c) continue;
-                    if (top[n] == unread) read(level, heart, r, side, n, top, wet, unloaded);
+                    if (top[n] == unread) read(level, heart, r, side, n, top, wet);
                     int step;
-                    if (top[n] == unloaded || top[from] == unloaded) step = UNKNOWN;
-                    else if (wet[n]) step = wet[from] ? ACROSS : CROSSING;
+                    if (wet[n]) step = wet[from] ? ACROSS : CROSSING;
                     else step = wet[from] || Math.abs(top[n] - top[from]) <= 1 ? 0 : BANK;
-                    int whole = c + step;
-                    if (whole > WAY_MOST || whole >= cost[n]) continue;
+                    int whole = c + 1 + 2 * step;
+                    if (whole > most || whole >= cost[n]) continue;
                     cost[n] = whole;
                     if (at[whole] == null) at[whole] = new it.unimi.dsi.fastutil.ints.IntArrayList();
                     at[whole].add(n);
@@ -171,18 +232,20 @@ public final class TownMine {
             int least = WAY_MOST;
             // (To within a few blocks of it: the shaft's own way in is its ramp's business, placeScore.)
             for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
-                least = Math.min(least, cost[(p.getX() - heart.getX() + dx + r) * side + p.getZ() - heart.getZ() + dz + r]);
+                int x = p.getX() - heart.getX() + dx, z = p.getZ() - heart.getZ() + dz, c = cost[(x + r) * side + z + r];
+                if (c != far) least = Math.min(least, (c - Math.abs(x) - Math.abs(z)) / 2);   // (less the straight walk there)
             }
             out[i] = least;
         }
         return out;
     }
 
-    /** One column of the ground read for {@link #ways}: the height of its top, and whether that is water (or lava). */
-    private static void read(ServerLevel level, BlockPos heart, int r, int side, int n, int[] top, boolean[] wet, int unloaded) {
+    /** One column of the ground read for {@link #ways}: the height of its top, and whether that is water (or lava, or not seen). */
+    private static void read(ServerLevel level, BlockPos heart, int r, int side, int n, int[] top, boolean[] wet) {
         int x = heart.getX() - r + n / side, z = heart.getZ() - r + n % side;
         if (!level.hasChunk(x >> 4, z >> 4)) {
-            top[n] = unloaded;
+            top[n] = 0;
+            wet[n] = true;
             return;
         }
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);

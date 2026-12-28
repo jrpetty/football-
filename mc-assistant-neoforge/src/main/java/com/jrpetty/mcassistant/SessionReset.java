@@ -88,6 +88,7 @@ public final class SessionReset {
     /** Wipe every piece of in-memory village and crew state. */
     public static void resetAll() {
         Villages.resetForTests();
+        com.jrpetty.mcassistant.entity.TownMine.resetForTests();
         VillagerTakeover.resetForTests();
         VillageSpawner.resetForTests();
         com.jrpetty.mcassistant.net.ProfileNetwork.reset();       // [folk-ui] when each player was last sent a profile
