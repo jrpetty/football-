@@ -20,6 +20,9 @@ public class CleanupGoal extends Goal {
     @Nullable private ItemEntity target;
     private int pickedUp;
     private int stuckTicks;
+    /** [timber78] What it could not get to this time (over a cliff, in deep water): not tried again. The nearest was, for as long
+     *  as it lay there, and a woodcutter spent a third of its day on six leaves' worth of saplings. */
+    private final java.util.Set<Integer> beyond = new java.util.HashSet<>();
     private int myGen;
 
     public CleanupGoal(AssistantEntity assistant) {
@@ -46,6 +49,7 @@ public class CleanupGoal extends Goal {
         this.pickedUp = 0;
         this.stuckTicks = 0;
         this.target = null;
+        this.beyond.clear();
     }
 
     @Override
@@ -84,6 +88,7 @@ public class CleanupGoal extends Goal {
                 assistant.getNavigation().moveTo(target, 1.2D);
             }
             if (++stuckTicks > 160) {
+                beyond.add(target.getId());
                 target = null; // unreachable — try another
             }
             return;
@@ -112,6 +117,7 @@ public class CleanupGoal extends Goal {
             // A player's throw is the player's: a village's folk leave it be (Sweepers).
             if (assistant instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity
                 && com.jrpetty.mcassistant.entity.Sweepers.playersOwn(item)) continue;
+            if (beyond.contains(item.getId())) continue;
             double d = item.distanceToSqr(assistant);
             if (d < bestDist) { bestDist = d; best = item; }
         }

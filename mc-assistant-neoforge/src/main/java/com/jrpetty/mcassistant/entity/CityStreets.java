@@ -95,7 +95,7 @@ public final class CityStreets {
             STOCK.merge(it, -1, Integer::sum);
         }
         if (!above.isAir()) level.removeBlock(top.above(), false);       // the grass and flowers in the way
-        if (flower) TownWork.give(level, v, new ItemStack(above.getBlock()));   // [square78]
+        if (flower) TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(above.getBlock())));   // [square78] picked, and put by
         Item up = have >= 2 ? PAID[have] : null;
         level.setBlockAndUpdate(top, SURFACE[lay].defaultBlockState());
         if (up != null) TownWork.give(level, v, new ItemStack(up));        // what came up, back into the stores

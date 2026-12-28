@@ -101,9 +101,9 @@ public class OutdoorTradesGameTests {
     // ============================================================ [timber78] od09 the nearest wood it can walk to
 
     /**
-     * [timber78] od09: three woods about a town: one near, up a cliff nobody can climb; one a little further on the level; one
-     * twice as far. A new woodcutter takes the level one near by, and while the town's homes wait on logs it is not called to
-     * the town's street lights (a farmer is), but still to the ground a house waits on.
+     * [timber78] od09: woods about a town: one near, up a cliff nobody can climb; some a little further on the level; one twice
+     * as far. A new woodcutter takes a level one near by, and while the town's homes wait on logs it is not called to the
+     * town's works; the logs in, it is.
      */
     @GameTest(template = "empty", timeoutTicks = 600, batch = "od09_nearest_wood")
     public static void od09_nearest_wood(GameTestHelper helper) {
@@ -119,8 +119,10 @@ public class OutdoorTradesGameTests {
         for (int i = 0; i < 16; i++) {
             int dx = -9 + 6 * (i % 4), dz = -9 + 6 * (i / 4);
             Kit.wildTree(level, x + dx, Z + 62 + dz);
-            Kit.wildTree(level, x + 68 + dx, Z + dz);
-            Kit.wildTree(level, x - 108 + dx, Z + dz);
+            Kit.wildTree(level, x + 68 + dx, Z + dz);                      // near by on the level, on the other three sides (the town keeps
+            Kit.wildTree(level, x - 68 + dx, Z + dz);                      // one for its mine and one for its fields)
+            Kit.wildTree(level, x + dx, Z - 68 + dz);
+            Kit.wildTree(level, x - 108 + dx, Z - 108 + dz);
         }
         UUID id = folk.get(0).ownerId();
         helper.runAfterDelay(40, () -> {
@@ -129,7 +131,7 @@ public class OutdoorTradesGameTests {
             boolean took = cutter.takeUpTrade(StationTask.WOOD);
             BlockPos wood = took && cutter.workZone() != null ? cutter.workZone().center() : null;
             Kit.Expect ok = new Kit.Expect();
-            ok.that(wood != null && Math.abs(wood.getX() - (x + 68)) <= 22 && Math.abs(wood.getZ() - Z) <= 22,
+            ok.that(wood != null && Math.max(Math.abs(wood.getX() - x), Math.abs(wood.getZ() - Z)) <= 90 && wood.getY() <= y + 2,
                 "the wood on the level, near by: " + (wood == null ? "none" : (wood.getX() - x) + "," + (wood.getZ() - Z)));
             Villages.timberShortForTests(id, true);
             Villages.Village v = Villages.get(id);
@@ -172,14 +174,14 @@ public class OutdoorTradesGameTests {
             Villages.noteProject(id, "shelter", level.getGameTime());
             int[] then = census(id);
             ok.that(then[1] > first[1] && then[0] < first[0], "the roofs up, the farms' share again: " + then[0] + " woodcutters, " + then[1] + " farmers");
-            // Beds in the open seven under the heart and six over it, and one under a floor.
+            // Beds in the open four under the heart (the test's world goes no deeper) and six over it, and one buried.
             int before = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, v.centre()).size();
-            for (int dy = 1; dy <= 9; dy++) for (int dx = 5; dx <= 8; dx++) for (int dz = 5; dz <= 8; dz++) level.setBlock(v.centre().offset(dx, -dy, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
-            bed(level, v.centre().offset(6, -9, 6));
+            for (int dy = 1; dy <= 4; dy++) for (int dx = 5; dx <= 8; dx++) for (int dz = 5; dz <= 8; dz++) level.setBlock(v.centre().offset(dx, -dy, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            bed(level, v.centre().offset(6, -4, 6));
             level.setBlock(v.centre().offset(-7, 5, 6), Blocks.STONE.defaultBlockState(), 2 | 16);
             bed(level, v.centre().offset(-7, 6, 6));
-            for (int dx = -9; dx <= -6; dx++) for (int dz = -9; dz <= -6; dz++) level.setBlock(v.centre().offset(dx, -5, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
-            bed(level, v.centre().offset(-8, -5, -8));
+            for (int dx = -9; dx <= -6; dx++) for (int dz = -9; dz <= -6; dz++) level.setBlock(v.centre().offset(dx, -4, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            bed(level, v.centre().offset(-8, -4, -8));
             int after = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, v.centre()).size();
             ok.that(after == before + 2, "the two in the open known, the one under the ground not: " + before + " -> " + after);
         } finally {
@@ -187,6 +189,36 @@ public class OutdoorTradesGameTests {
         }
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
+    }
+
+    /**
+     * [timber78] Tidying up, an item out of reach (up a pillar) is given up on once, not gone back to for as long as it lies there:
+     * the one on the ground beyond it is picked up and the job is done.
+     */
+    @GameTest(template = "empty", timeoutTicks = 900, batch = "od11_tidy_ends")
+    public static void od11_tidy_ends(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 2041000;
+        VillageFolkEntity f = town(helper, x, DAY + 2000, StationTask.WOOD).get(0);
+        BlockPos at = flat(level, x, Z, 24);
+        f.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        BlockPos up = at.offset(5, 7, 0), down = at.offset(-10, 0, 0);
+        for (int dy = 0; dy < 7; dy++) level.setBlock(at.offset(5, dy, 0), Blocks.STONE.defaultBlockState(), 2 | 16);
+        net.minecraft.world.entity.item.ItemEntity high = item(level, up, Items.OAK_SAPLING), low = item(level, down, Items.APPLE);
+        com.jrpetty.mcassistant.entity.Job tidy = com.jrpetty.mcassistant.entity.Job.cleanup();
+        f.enqueueFront(tidy);
+        long since = level.getGameTime();
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!low.isAlive(), "the one on the ground picked up");
+            helper.assertTrue(high.isAlive(), "the one up the pillar left");
+            helper.assertTrue(f.peekJob() != tidy, "and the job done with after " + (level.getGameTime() - since));
+        });
+    }
+
+    private static net.minecraft.world.entity.item.ItemEntity item(ServerLevel level, BlockPos p, net.minecraft.world.item.Item what) {
+        net.minecraft.world.entity.item.ItemEntity e = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY() + 0.1, p.getZ() + 0.5, new ItemStack(what), 0, 0, 0);
+        level.addFreshEntity(e);
+        return e;
     }
 
     /** The woodcutters and farmers of a town whose every hand asks afresh, one after another, what it needs. */
