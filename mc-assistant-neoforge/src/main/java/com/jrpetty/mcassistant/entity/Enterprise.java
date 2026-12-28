@@ -1402,16 +1402,23 @@ public final class Enterprise {
         if (r != null) r.putInt("outs", r.getInt("outs") + 1);
     }
 
-    /** What it holds over five days' sales (and a few) sold to the market at the bid: a firm does not sit on its stock. */
+    /**
+     * What it holds over five days' sales (and a few) sold to the market at the bid: a firm does not sit on its stock.
+     * [fix78] Its sales are all that went to its buyers. What it had made was taken off them, and a bakery sells about what it
+     * bakes: it seemed to sell nothing, kept four loaves of its shelf each morning and sold the rest to the market for less
+     * than it had them for, and then had its own loaves on the town's counter to undercut.
+     */
     static void sellOver(ServerLevel level, UUID village, Business b, long day) {
         if (!MarketMaker.live(village)) return;
         if (day - b.opened < 7) return;                                    // [econ-1d] a new firm's shelf given its first week to sell
+        CompoundTag r = rec(village, b.id);
+        if (r == null) return;
         Business.Day w = b.last(day - 1, 7);
         for (Map.Entry<String, Lot> e : new ArrayList<>(b.stock.entrySet())) {
             Lot lot = e.getValue();
             if (lot.qty <= 0) continue;
             Business.Line l = w.lines.get(e.getKey());
-            long sold = l == null ? 0 : Math.max(0, l.units - l.made);
+            long sold = l == null ? 0 : Math.max(0, l.units - soldOver7(r, e.getKey(), day));
             long keep = Math.max(4, sold * 5 / 7);
             long over = lot.qty - keep;
             if (over < 4) continue;
@@ -1429,9 +1436,28 @@ public final class Enterprise {
             Business.Line al = b.allTime.line(e.getKey());
             al.cogs += cost;
             al.made -= over;
+            if (price > 0) noteSoldOver(r, e.getKey(), day, over);
             if (price > 0) b.note(day, "sold " + over + " " + Stockroom.plural(e.getKey()).toLowerCase(Locale.ROOT) + " over to the market for "
                 + Businesses.pence(price) + " (they had cost " + Businesses.pence(cost) + ")");
         }
+    }
+
+    /** [fix78] How many of a ware it sold over to the market in the week before today: in its books as sales, but nobody's call for it. */
+    static long soldOver7(CompoundTag r, String key, long day) {
+        long[] a = r.getCompound("soldOver").getLongArray(key);             // {day, how many, day, how many...}
+        long n = 0;
+        for (int i = 0; i + 1 < a.length; i += 2) if (a[i] < day && day - a[i] <= 7) n += a[i + 1];
+        return n;
+    }
+
+    /** [fix78] So many sold over today, the week's others kept with it. */
+    static void noteSoldOver(CompoundTag r, String key, long day, long n) {
+        CompoundTag so = Accounts.sub(r, "soldOver");
+        long[] was = so.getLongArray(key);
+        java.util.stream.LongStream.Builder now = java.util.stream.LongStream.builder();
+        for (int i = 0; i + 1 < was.length; i += 2) if (was[i] < day && day - was[i] <= 7) now.add(was[i]).add(was[i + 1]);
+        so.putLongArray(key, now.add(day).add(n).build().toArray());
+        Accounts.dirty();
     }
 
     // ------------------------------------------------------------------ fortunes
@@ -2320,6 +2346,18 @@ public final class Enterprise {
         b.loan += bank;
         if (bank > 0) b.lender = "bank";
         Businesses.dirty();
+    }
+
+    /** [fix78] Tests: a day's trade in a ware of its own: so many made at its bench, and so many sold to the folk at so many pennies each. */
+    public static void tradeForTests(ServerLevel level, UUID village, Business b, ItemStack one, long made, long sold, long each) {
+        String key = Stockroom.key(one);
+        if (made > 0) Businesses.made(level, village, b, Map.of(), Map.of(key, made), new HashMap<>(Map.of(key, one)));
+        if (sold > 0) Businesses.sale(level, village, b, one, key, sold, sold * each, false);
+    }
+
+    /** [fix78] Tests: what it holds over its sales sold to the market now. */
+    public static void sellOverForTests(ServerLevel level, UUID village, Business b) {
+        sellOver(level, village, b, Businesses.today(level));
     }
 
     /** Tests: so many of a ware in the firm's stock, at so many pennies each (the goods themselves the caller's to put in the stores). */

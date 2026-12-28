@@ -625,6 +625,53 @@ public class EntrepreneurGameTests {
         helper.succeed();
     }
 
+    // ============================================================ [fix78] ent20 a baker's shelf is its own to sell
+
+    /**
+     * [fix78] A bakery that sells thirty loaves of its own baking a day keeps the thirty on its shelf for the morning's
+     * buyers: none go to the market at the bid. (What it made was taken off what it sold, so any maker seemed to sell nothing,
+     * and all but four of its shelf went to the market every morning.) When the trade falls to two a day, what it holds over
+     * five days of that goes to the market; and what went to the market is not taken for sales the week after.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ent20_own_shelf")
+    public static void ent20_own_shelf(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 1708000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 40, StationTask.COOK, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        bold(folk.get(0), StationTask.COOK);
+        Business b = Enterprise.foundForTests(level, v, "baker", folk.get(0));
+        helper.assertTrue(b != null, "a bakery");
+        ItemStack bread = new ItemStack(Items.BREAD);
+        stores(level, id, x, new ItemStack(Items.BREAD, 64));
+        Kit.Expect ok = new Kit.Expect();
+        Enterprise.stockForTests(b, bread, 30, 90);
+        for (int d = 0; d < 7; d++) {
+            Enterprise.tradeForTests(level, id, b, bread, 30, 30, 110);
+            nextDay(level);
+        }
+        Enterprise.sellOverForTests(level, id, b);
+        long busy = b.stock.get("minecraft:bread").qty;
+        ok.that(busy == 30, "thirty baked and thirty sold a day: its shelf of thirty kept to sell, " + busy);
+        for (int d = 0; d < 7; d++) {
+            Enterprise.tradeForTests(level, id, b, bread, 2, 2, 110);
+            nextDay(level);
+        }
+        long till = b.till;
+        Enterprise.sellOverForTests(level, id, b);
+        long quiet = b.stock.get("minecraft:bread").qty;
+        ok.that(quiet == 10, "two a day: five days' sales kept, the rest to the market, " + quiet);
+        ok.that(b.till > till, "paid for at the bid: " + till + " -> " + b.till);
+        for (int d = 0; d < 7; d++) nextDay(level);
+        Enterprise.sellOverForTests(level, id, b);
+        long none = b.stock.get("minecraft:bread").qty;
+        ok.that(none == 4, "nobody buying for a week: what went to the market is not its sales, four kept, " + none);
+        Kit.log("ent20 shelf 30 -> " + busy + " -> " + quiet + " -> " + none + "; notes " + String.join(" | ", b.notes));
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     // ============================================================ ent06 expansion
 
     /** A thriving toolshop takes on a hand, then larger premises (its rent up), then opens a second branch of the same owner. */

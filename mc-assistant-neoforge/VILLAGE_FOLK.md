@@ -13461,7 +13461,8 @@ the producers' pay and the town's budget.
   good work (its hands' skill, its age, how often it ran out), worth up to fifteen in the hundred of the going price. A
   firm's price is its full cost a piece and its markup, never more than three fifths over the going price nor under four
   tenths of it. Its sale goes into its own till. A firm the folk pass by, under a tenth of its market for a week, cuts its
-  markup. What it holds over five days' sales it sells to the market at the bid: a firm does not sit on its stock.
+  markup. What it holds over five days' sales (all it sold to its buyers, its own baking with the rest, but not what went to
+  the market this way) it sells to the market at the bid: a firm does not sit on its stock.
 - **Thriving.** Over a quarter of its capital in profit a week for a fortnight, with the want still unmet: it takes on a
   hand; then larger premises; then a second branch of the same owner.
 - **Failing.** Its cash gone for a week with no credit left, or worth less than it owes for three days, or the books' own
@@ -13844,7 +13845,8 @@ debt that had stopped building houses. Measured again (EntrepreneurGameTests ent
 
 Tests (EntrepreneurGameTests): ent17 a folk out of the world and back, the town's coin the same; ent18 two bakeries in one
 trade, the well-run one thriving and the dear one closed by its creditors; ent19 every kind of maker's wares fetching their
-makings and their maker's time at the going price, the bread dearer with the wheat. The long tests log every firm each day
+makings and their maker's time at the going price, the bread dearer with the wheat; ent20 a bakery that sells what it bakes
+keeps its shelf to sell, and only what it holds over five days' sales goes to the market. The long tests log every firm each day
 (its turns at the bench, what it made and sold, its price against the going price, its makings at the market, its hands)
 and the staples' prices; a farm opened in the last three days is not yet counted among the farms that should be selling.
 
