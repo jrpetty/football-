@@ -172,8 +172,10 @@ public final class Assemblies {
         long day = -1;                                  // the next evening there is
         int[] half = com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(structure);
         int depth = facing.getAxis() == Direction.Axis.X ? half[0] : half[1];
-        BlockPos focus = anchor.relative(facing, Math.max(3, depth + 2));
-        Assembly a = new Assembly(village, Kind.OPENING, structure, day, focus, facing, Layout.ARC);
+        // [folk80] Before its door: a building's facing is the way its back looks, and the town had gathered behind every one it opened.
+        Direction front = facing.getOpposite();
+        BlockPos focus = anchor.relative(front, Math.max(3, depth + 2));
+        Assembly a = new Assembly(village, Kind.OPENING, structure, day, focus, front, Layout.ARC);
         String who = BUILDERS.remove(village + "/" + structure);
         a.invited = null;
         a.principals.clear();
