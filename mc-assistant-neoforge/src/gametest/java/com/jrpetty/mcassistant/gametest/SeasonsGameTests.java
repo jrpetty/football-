@@ -389,10 +389,12 @@ public class SeasonsGameTests {
         List<VillageFolkEntity> folk = town(helper, level, heart, 6);
         UUID id = folk.get(0).ownerId();
         Villages.Village v = Villages.get(id);
-        chestAt(level, heart.offset(3, 0, -3), new ItemStack(Items.OAK_LOG, 20), new ItemStack(Items.COAL, 6), new ItemStack(Items.STICK, 4),
-            new ItemStack(Items.OAK_PLANKS, 8));
+        // [fix78] More than the fires want: the town lights its streets, sets up its board and its sign out of the same chest.
+        chestAt(level, heart.offset(3, 0, -3), new ItemStack(Items.OAK_LOG, 40), new ItemStack(Items.COAL, 16), new ItemStack(Items.STICK, 4),
+            new ItemStack(Items.OAK_PLANKS, 48));
         helper.runAtTickTime(10, () -> {
-            // Sticks, and planks at two sticks each, before (the founding stores have planks of their own).
+            int logsBefore = stock(level, id, s -> s.is(ItemTags.LOGS)), coalBefore = stock(level, id, s -> s.is(Items.COAL));
+            // Sticks, and planks at two sticks each, before.
             int sticksBefore = stock(level, id, s -> s.is(Items.STICK)) + stock(level, id, s -> s.is(ItemTags.PLANKS)) * 2;
             String why = Festivals.setUpForTests(level, v, Festivals.Feast.BONFIRE);
             List<int[]> fires = Festivals.placedForTests(id, Festivals.Feast.BONFIRE);
@@ -405,7 +407,8 @@ public class SeasonsGameTests {
             Kit.log("sf24 the bonfire: " + (why == null ? "lit" : why) + ", " + fires.size() + " campfires, " + lit + " lit; stores: logs " + logs
                 + ", coal " + coal + ", sticks " + stock(level, id, s -> s.is(Items.STICK)) + ", planks " + stock(level, id, s -> s.is(ItemTags.PLANKS)));
             helper.assertTrue(why == null && fires.size() == 5 && lit == 5, "five campfires, lit: " + fires.size() + ", " + lit);
-            helper.assertTrue(logs == 5 && coal == 1, "three logs and a coal a fire, out of the stores: logs " + logs + ", coal " + coal);
+            helper.assertTrue(logsBefore - logs == 15 && coalBefore - coal == 5, "three logs and a coal a fire, out of the stores: logs "
+                + logsBefore + " -> " + logs + ", coal " + coalBefore + " -> " + coal);
             helper.assertTrue(sticksBefore - stock(level, id, s -> s.is(Items.STICK)) - stock(level, id, s -> s.is(ItemTags.PLANKS)) * 2 == 15,
                 "three sticks a fire, the stores' sticks and then their planks sawn: "
                     + stock(level, id, s -> s.is(Items.STICK)) + " sticks, " + stock(level, id, s -> s.is(ItemTags.PLANKS)) + " planks");
@@ -514,7 +517,8 @@ public class SeasonsGameTests {
         UUID id = folk.get(0).ownerId();
         Villages.Village v = Villages.get(id);
         VillageFolkEntity a = folk.get(1), b = folk.get(2), c = folk.get(3);
-        chestAt(level, heart.offset(3, 0, -3), new ItemStack(Items.OAK_PLANKS, 12));
+        // [fix78] More than the tables want: the town makes its board and its sign out of the same planks.
+        chestAt(level, heart.offset(3, 0, -3), new ItemStack(Items.OAK_PLANKS, 48));
         helper.runAtTickTime(10, () -> {
             long today = level.getDayTime() / 24000L;
             Festivals.turnTo(id, today, Festivals.HARVEST_DAY);

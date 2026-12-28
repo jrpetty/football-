@@ -444,8 +444,10 @@ public class PlayerLifeGameTests {
             Ledger.addCoins(village, 50);
             long day = level.getDayTime() / 24000L;
             int id = PlayerJobs.openingForTests(village, "town:farm", "The town's fields", "FARM", 6, day);
+            // [fix78] A town with no field at all: its founders mark one out in their first minute now, and a field is a place to work.
+            for (VillageFolkEntity f : folk) f.setJob(AssistantEntity.StationTask.NONE);
             String no = PlayerJobs.applyForTests(level, p, village, id);
-            Kit.log("[VT] pl07 with no ripe fields: " + no);
+            Kit.log("[VT] pl07 with no fields: " + no);
             helper.assertTrue(no.startsWith("!") && no.contains("needs"), "work the town has no place for is refused, with why: " + no);
             PlayerJobs.ANY_WORK_FOR_TESTS = true;
             String said;

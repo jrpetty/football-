@@ -7811,7 +7811,9 @@ latest reasons ("+2 made a friend of Bree", "-3 insulted Tom in front of Ada"):
   ten at most. One close friend is not a town.
 * *Manners*: what you say, typed or from the talk menu's Chat → More lines (*You're good at your work*, *Good to see you*,
   *Thank you for all you do*; *Get out of my way*, *You're useless*). A compliment, thanks, a kind word, a folk's name
-  remembered on a second meeting, what it loves remembered once it told you, a friend made (warmth 40): up. Rudeness, an
+  remembered on a second meeting, what it loves remembered once it told you, a friend made (warmth 40): up. Asking
+  nicely gets you what you asked for: "a pint, please" and "could I have a room, thank you?" pour the pint and let the
+  room, and the manners count as well. Rudeness, an
   insult, a threat, an errand taken on and let lapse: down, half again for every folk who saw (to twice), more to a
   friend. Witnesses remember it as their own and tell others, a witness's word only: hearsay is never passed on.
 * *Not farmable*: the second kind word to the same folk in a day is worth half, the third a quarter, the fourth nothing
@@ -8208,7 +8210,7 @@ good.
   *The mine reopens*, where you choose a feast for the miners that night (paid by the treasury) or a plaque at
   the mine head. The miners go back to work and you become the town's Curse-lifter.
 * **The Stolen Heirloom.** A family's ring or locket, struck by the smith from the stores' gold and paid for
-  from the family's purses into the treasury, is really taken from the family's chest by one of three: a jealous
+  from the family's purses into the treasury (what it has promised the finder is kept back first), is really taken from the family's chest by one of three: a jealous
   neighbour (into its own pack or chest), the family's own grown child (pawned at the store, so it is in the
   stores and the treasury paid the child), or a pedlar who sold it on in the next town (so it is in that town's
   stores). The chapters: *The chest* (the latch forced from outside, not forced at all, or a pedlar's ribbon);
@@ -12705,7 +12707,9 @@ RealmPolishGameTests (rp05, rp06).
   likes who urged it. A lord's word counts three times; the town's knights, a player given a council seat and a player
   who leads cast their own votes. The motion, the count and who voted how go into the chronicle and the books.
 - **Tax day.** Once a week a folk is given the job for the day: the collector (a shopkeeper, a storekeeper or the banker
-  if it can). It walks round the town to every hand at its work and takes the head tax and the levy into the treasury.
+  if it can; one of the watch where every other hand is angry over the taxes, whatever it thinks of them itself). It
+  pays its own first, then walks round the town to every hand at its work and takes the head tax and the levy into the
+  treasury.
   A poor folk is let off while the treasury can bear it, otherwise it pays what it can and owes the rest (arrears, taken
   first next time). Whoever it could not find pays at the hall at the end of the day.
 - **Players.** A citizen owes the head tax and the levy as the folk do, and is told in chat. Pay any folk ("I'd like to
@@ -13122,8 +13126,10 @@ gone struck off and settled lost).
 
 ### Roadside inns (Roadside)
 - Halfway along a long road (three hundred blocks or more, a path at least, the towns at peace), the richer of the two
-  towns puts up an inn by the road, set back with its door to it. Its timber and stone are paid for at once out of that
-  town's stores; its road crew lays it a dozen blocks a visit; its beds and casks go in last. Both chronicles tell it.
+  towns puts up an inn by the road, set back with its door to it: a stone ground storey with timber above. Its timber and
+  stone are paid for at once out of that town's stores, in the best the stores can pay for all together and the plainest
+  (cobblestone, bare planks and logs) if that is what they have; a town short of even that waits, and puts it up when it
+  can. Its road crew lays it a dozen blocks a visit; its beds and casks go in last. Both chronicles tell it.
 - An innkeeper (a visitor of no village) takes the lease and keeps the bar. The larder (the inn's chest) is stocked from
   the building town's stores, and kept stocked by its road crew. Half of what the keeper takes is the town's rent, handed
   to the town's next caravan to stop there and carried home.
@@ -15472,7 +15478,8 @@ done. **Everything you can do** lists every way in (below).
   wall. One shop a town. Its screen opens at its **Setup**: a name, what kind (general store, grocer's, bakery,
   butcher's, tool shop, clothier's, home goods, apothecary, tavern), its hours, and whether to be told of sales.
   Registering costs a licence of a week's business rates (three coins at least), into the treasury; then the rates come
-  out of its till every week.
+  out of its till every week. The town sets a till on its counter, made of its stores' things (iron, redstone,
+  a gold nugget, a chest, planks); if it has not got them that day it comes the morning it has.
 * **What it needs** (the checklist, on its screen and in its setup, a tick or a cross each with where to get it): a
   counter (customers pay there), walls and a roof (the room is filled out from the counter: a gap or an open doorway
   shows), a door, the door reached from a street or the square, a chest, barrel, shelf or pot for stock that is not

@@ -304,7 +304,10 @@ public final class FolkTalk {
             case CHARTER -> Commerce.charter(f, p, text);
             case PRICES -> Commerce.prices(f, p, text);
             case PET -> Pets.talk(f, p, text);                                 // [pets]
-            default -> puzzled(f);
+            default -> {
+                String nice = typed ? Manners.unanswered(f, p) : null;         // [fix78] good manners, and nothing asked anybody made out
+                yield nice != null ? nice : puzzled(f);
+            }
         };
         said = KeptGifts.mention(f, p, topic, said);          // [batchG] "I keep the diamond you gave me by my bed"
         said = Individual.mention(f, p, topic, said);         // [individual] "Not this feather — it was my mother's"

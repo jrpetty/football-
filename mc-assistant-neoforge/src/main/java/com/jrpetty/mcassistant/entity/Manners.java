@@ -46,6 +46,8 @@ public final class Manners {
         long day = -1;
         int kind, hollow;
         final Deque<String> gists = new ArrayDeque<>();
+        /** [fix78] What it would say to the manners of the last words, had there been nothing else in them. */
+        @Nullable String line;
     }
 
     private static final Map<String, Talk> TALKS = new ConcurrentHashMap<>();
@@ -222,6 +224,10 @@ public final class Manners {
      * Something said to a folk (FolkTalk.answer): its tone felt, the folk's warmth and the player's manners moved, witnesses
      * remembering a nasty word; what the folk says back when the words were only manners (a compliment, an insult), or null to
      * let the talk go on as it would (a question asked politely, thanks: their answers are their own).
+     *
+     * <p>[fix78] A thing asked for nicely is still asked for: "a pint, please" and "you're a star: a room for the night?" go on to
+     * whoever answers them, and what it would have said to the manners alone is kept for when nobody does ({@link #unanswered}).
+     * "Nice to be asked nicely" used to be all a player got for a pint, a room, or anything else with a please in it.
      */
     @Nullable
     public static String heard(VillageFolkEntity f, Player p, TalkTopic topic, String text, boolean typed) {
@@ -246,6 +252,7 @@ public final class Manners {
             if (taught.add(sid(f.getUUID()))) { set(book, "t", taught); save(village, me, book); }
         }
         Talk talk = talk(me, f.getUUID(), day);
+        talk.line = null;
         int before = f.persona().affinity(me);
         String reply = null;
         // The menu's "Well done": the folk's own thanks (FolkTalk.praise) warm it; the town hears of the kind word.
@@ -311,6 +318,9 @@ public final class Manners {
             }
         }
         boolean pure = topic == TalkTopic.SAY || topic == TalkTopic.OPEN;   // "thank you" is the folk's own to answer (FolkTalk.praise)
+        // [fix78] Something asked for along with it: that is what gets the answer, and the name remembered is remarked on after.
+        boolean asked = topic == TalkTopic.SAY ? MannersMath.asks(text) : topic != TalkTopic.OPEN && topic != TalkTopic.PRAISE;
+        if (asked && reply != null) { f.sayLater(reply, 60); reply = null; }
         if (read.tone() == MannersMath.Tone.KIND) {
             String gist = MannersMath.gist(text, first);
             boolean hollow = !gist.isEmpty() && talk.gists.contains(gist) || recentGist(me, f.getUUID(), gist);
@@ -322,7 +332,7 @@ public final class Manners {
                     add(village, me, -0.3, "laid it on thick with " + name);
                 }
                 remember(me, f.getUUID(), gist);
-                return pure ? MindLines.say(level.getRandom(), MindLines.Kind.KIND_HOLLOW, who, "", "", "") : reply;
+                return pure ? back(talk, asked, MindLines.say(level.getRandom(), MindLines.Kind.KIND_HOLLOW, who, "", "", "")) : reply;
             }
             talk.kind++;
             remember(me, f.getUUID(), gist);
@@ -336,9 +346,10 @@ public final class Manners {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, f.getX(), f.getY() + 2.1, f.getZ(), 3, 0.3, 0.2, 0.3, 0.02);
             friendCheck(level, f, p, before, book);
             if (!pure) return reply;
-            if (talk.kind > 3) return MindLines.say(level.getRandom(), MindLines.Kind.KIND_ENOUGH, who, "", "", "");
-            if (credited) return reply;
-            return MindLines.say(level.getRandom(), shy ? MindLines.Kind.KIND_SHY : grumpy ? MindLines.Kind.KIND_GRUMPY : MindLines.Kind.KIND_WARM, who, "", "", "");
+            if (talk.kind > 3) return back(talk, asked, MindLines.say(level.getRandom(), MindLines.Kind.KIND_ENOUGH, who, "", "", ""));
+            if (credited && !asked) return reply;
+            return back(talk, asked, MindLines.say(level.getRandom(), shy ? MindLines.Kind.KIND_SHY : grumpy ? MindLines.Kind.KIND_GRUMPY : MindLines.Kind.KIND_WARM,
+                who, "", "", ""));
         }
         if (read.tone() == MannersMath.Tone.POLITE) {
             talk.kind++;
@@ -347,10 +358,28 @@ public final class Manners {
             if (talk.kind == 1) f.persona().feelFor(me, who, 1);
             HEARD.add(name + "|POLITE|" + worth);
             friendCheck(level, f, p, before, book);
-            return topic == TalkTopic.SAY && reply == null ? MindLines.say(level.getRandom(), MindLines.Kind.POLITE_REPLY, who, "", "", "") : reply;
+            if (topic != TalkTopic.SAY) return reply;
+            return back(talk, true, reply != null ? reply : MindLines.say(level.getRandom(), MindLines.Kind.POLITE_REPLY, who, "", "", ""));
         }
         friendCheck(level, f, p, before, book);
-        return credited && topic == TalkTopic.SAY ? reply : null;
+        return reply != null && topic == TalkTopic.SAY ? back(talk, true, reply) : null;
+    }
+
+    /** [fix78] What it says to the manners: at once, or kept for when nothing else in the words has an answer. */
+    @Nullable
+    private static String back(Talk talk, boolean more, String line) {
+        if (!more) return line;
+        talk.line = line;
+        return null;
+    }
+
+    /** [fix78] The words had good manners and nothing else anybody made out: what it says to those, or null. */
+    @Nullable
+    static String unanswered(VillageFolkEntity f, Player p) {
+        Talk t = TALKS.get(p.getUUID() + ">" + f.getUUID());
+        String line = t == null ? null : t.line;
+        if (t != null) t.line = null;
+        return line;
     }
 
     /** The last phrases said to each folk across the days ("said that yesterday" is still hollow): player>folk to gists. */

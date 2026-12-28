@@ -81,6 +81,11 @@ public final class MannersMath {
     static final String[] POLITE = { "please", "excuse me", "pardon me", "if you would", "would you kindly", "good morning", "good afternoon",
         "good evening", "good day", "morning", "evening", "hello", "how do you do", "cheers", "ta " };
 
+    /** [fix78] Words that ask for something, whatever kind or polite ones come with them. */
+    static final String[] ASKS = { " please ", " could i ", " can i ", " may i ", " might i ", " could you ", " can you ", " would you ", " will you ",
+        " could we ", " can we ", " i'd like ", " id like ", " i would like ", " i'll take ", " ill take ", " i'll have ", " ill have ", " i want ",
+        " i need ", " sell me ", " give me ", " let me have ", " have you got ", " do you have ", " is there ", " are there " };
+
     // ------------------------------------------------------------------ reading it
 
     /** The words, lowercased, without punctuation (apostrophes kept), padded with spaces either end. */
@@ -132,6 +137,15 @@ public final class MannersMath {
             if (x.equals("not") || x.equals("never") || x.equals("no") || x.endsWith("n't") || x.equals("isnt") || x.equals("arent")
                 || x.equals("wasnt") || x.equals("dont") || x.equals("aint") || x.equals("hardly")) return true;
         }
+        return false;
+    }
+
+    /** [fix78] Is something asked for in these words ("a pint, please"; "you're a star: is there a room?"), or are they only manners? */
+    public static boolean asks(String text) {
+        if (text == null) return false;
+        if (text.indexOf('?') >= 0) return true;
+        String t = norm(text);
+        for (String p : ASKS) if (t.contains(p)) return true;
         return false;
     }
 

@@ -802,6 +802,8 @@ public final class PlayerShops {
             s.rep += (0.5 - s.rep) * 0.03;
             if (day % WEEK == 0) { s.fair = 0; s.dearN = 0; s.bare = 0; s.greeted = 0; }
             save(s);
+            // [fix78] Its till, if the town had neither one nor the makings of one the day it was registered: the morning it has.
+            if (s.setUp && level.isLoaded(s.anchor)) com.jrpetty.mcassistant.Guard.run("shop till", () -> Tills.fitShop(level, s));
         }
     }
 

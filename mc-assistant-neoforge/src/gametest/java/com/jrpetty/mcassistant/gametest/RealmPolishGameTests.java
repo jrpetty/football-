@@ -192,7 +192,10 @@ public class RealmPolishGameTests {
         int cx = v.centre().getX();
         chestAt(level, new BlockPos(cx - 3, y, Z - 5), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64),
             new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
-            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.STONE_BRICKS, 64),
+            // [fix78] The inn's ground storey is stone since its drawing was done afresh (77 blocks of it and 54 of footing), on top of
+            // what a town of the Stone Age keeps back for the age (sixteen a folk: 224 for fourteen).
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
             new ItemStack(Items.GLASS, 32), new ItemStack(Items.GLASS_PANE, 32), new ItemStack(Items.TORCH, 32),
             new ItemStack(Items.WHITE_WOOL, 16), new ItemStack(Items.CHEST, 4));
         chestAt(level, new BlockPos(cx - 5, y, Z - 5), new ItemStack(Items.BREAD, 64), new ItemStack(Items.BREAD, 32), new ItemStack(Items.OAK_PLANKS, 64),
@@ -257,7 +260,7 @@ public class RealmPolishGameTests {
         Villages.Village va = Villages.get(a), vb = Villages.get(b);
         AtomicReference<Campaigns.Campaign> camp = new AtomicReference<>();
         long[] at = new long[4];
-        int[] phase = { 0 }, carried = { 0 };
+        int[] phase = { 0 }, carried = { 0 }, brought = { 0, 0 };
         helper.runAtTickTime(5, () -> {
             BlockPos inn = buildInn(helper, x, x + far, a, b);
             guards(a, 6);
@@ -326,7 +329,10 @@ public class RealmPolishGameTests {
                 at[2] = now;
                 return;
             }
+            int before = brought[1];
+            brought[1] = Ledger.coins(a);
             ArmyInns.secondForTests(level, c);
+            if (c.stage() == Campaigns.Stage.DONE && brought[0] == 0) brought[0] = Ledger.coins(a) - before;   // [fix78] what its coming home paid in
             if (phase[0] == 2) {
                 if (!ArmyInns.haltForTests(c, 0).isEmpty()) {
                     helper.assertTrue(now - at[2] < 200, "marched on at dawn");
@@ -345,9 +351,10 @@ public class RealmPolishGameTests {
                 return;
             }
             int coins = Ledger.coins(a);
-            Kit.log("rp01 home: treasury " + at[0] + " -> " + coins + " (rent " + carried[0] + ")");
+            Kit.log("rp01 home: treasury " + at[0] + " -> " + coins + " (rent " + carried[0] + ", brought in " + brought[0] + ")");
             helper.assertTrue(told(a, "the army brought home"), "the rent paid in at home: " + history(a));
-            helper.assertTrue(coins >= at[0] + carried[0], "the rent in the treasury: " + at[0] + " -> " + coins);
+            // [fix78] As the army comes in: the town spends out of the treasury on its own business from the dawn on.
+            helper.assertTrue(brought[0] == carried[0], "the rent in the treasury: " + brought[0] + " of " + carried[0]);
             helper.succeed();
         });
     }

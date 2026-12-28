@@ -235,9 +235,14 @@ public class LifeWeekGameTests {
             day[0] = next(founded(id) + 7, Calendar.Day.SATURDAY);
             level.setDayTime(day[0] * 24000L + 2000L);
             VillageFolkEntity seller = folk.get(0), buyer = folk.get(1), shopper = folk.get(2);
+            // [fix78] The stall is lent out of the town's stores, which a town begins with nothing in: planks for its barrel (seven),
+            // its posts (eight) and its roof of boards (two).
+            Homes.storeForTests(level, v, new ItemStack(Items.OAK_PLANKS, 20));
             BlockPos stall = Stalls.raiseForTests(level, v, seller, List.of(new ItemStack(Items.POPPY, 3)));
-            Kit.log("[VT] lf03 stall at " + stall + ": " + Stalls.lines(id));
+            int planks = Market.stock(level, id, s -> s.is(Items.OAK_PLANKS));
+            Kit.log("[VT] lf03 stall at " + stall + ": " + Stalls.lines(id) + "; planks left " + planks);
             helper.assertTrue(stall != null && level.getBlockState(stall).is(Blocks.BARREL), "a stall in the square");
+            helper.assertTrue(planks == 3, "the stall made of the stores' planks, seventeen of the twenty: " + planks + " left");
             int sellerBefore = seller.purse(), buyerBefore = buyer.purse();
             String got = com.jrpetty.mcassistant.entity.WeekendLifeTestHooks.buyAtStalls(level, v, buyer, day[0]);
             Kit.log("[VT] lf03 bought " + got + "; seller " + sellerBefore + "->" + seller.purse() + ", buyer " + buyerBefore + "->" + buyer.purse());
@@ -279,7 +284,12 @@ public class LifeWeekGameTests {
             level.setDayTime(fair * 24000L + 1000L);
             helper.assertTrue(Fairground.on(id, fair), "the fair is on");
             Ledger.addCoins(id, 300);
+            // [fix78] The lamps are lent out of the stores (two lengths of fence a post, and its light), which a town begins with nothing in.
+            Homes.storeForTests(level, v, new ItemStack(Items.OAK_FENCE, 24));
+            Homes.storeForTests(level, v, new ItemStack(Items.LANTERN, 12));
             Fairground.roundForTests(level, v);
+            int lent = 24 - Market.stock(level, id, s -> s.is(Items.OAK_FENCE));
+            helper.assertTrue(lent == 2 * Fairground.lampsUp(id), "their posts out of the stores: " + lent + " lengths for " + Fairground.lampsUp(id));
             helper.assertTrue(Fairground.lampsUp(id) > 0, "lanterns round the square, the town can afford them: " + Fairground.lampsUp(id));
             Kit.prepare(level, x, Z, 150);
             Blink.watch(level, heart.getX(), heart.getZ());

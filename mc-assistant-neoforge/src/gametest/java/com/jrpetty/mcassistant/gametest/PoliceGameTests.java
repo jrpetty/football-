@@ -438,18 +438,24 @@ public class PoliceGameTests {
         }
         int[] round = { 0 };
         int[] before = new int[3];
-        int[] start = new int[2];
         helper.runAtTickTime(20, () -> {
-            start[0] = a.purse();
-            start[1] = b.purse();
             Police.fightForTests(level, a, b);
             Kit.log("pl04 the fight: " + Police.taskForTests(a) + "/" + Police.taskForTests(b) + "; the guard " + Police.taskForTests(g));
             helper.assertTrue("BRAWL".equals(Police.taskForTests(a)) && "BRAWL".equals(Police.taskForTests(b)), "the two come to blows");
             helper.assertTrue("SEPARATE".equals(Police.taskForTests(g)), "the guard is called to it");
             round[0] = 1;
         });
+        // [fix78] The purses and the treasury as each tick began: the fine is what leaves them the moment the guard deals with it, not
+        // what a folk with coin spent that day besides (a better hoe ordered from the smith, a keepsake).
+        int[] last = new int[3];
         helper.onEachTick(() -> {
             long t = helper.getTick();
+            before[0] = last[0];
+            before[1] = last[1];
+            before[2] = last[2];
+            last[0] = a.purse();
+            last[1] = b.purse();
+            last[2] = Ledger.coins(village);
             if (round[0] == 0) return;
             CompoundTag rec = Police.guardRecordForTests(g);
             if (t % 100 == 0) Kit.log("pl04 tick " + t + ": round " + round[0] + ", the guard " + Police.doingForTests(g) + ", fights " + rec.getInt("fights"));
@@ -457,8 +463,8 @@ public class PoliceGameTests {
                 CompoundTag ra = Police.folkRecordForTests(a), rb = Police.folkRecordForTests(b);
                 Kit.log("pl04 broken up at tick " + t + ": " + Police.taskForTests(a) + "/" + Police.taskForTests(b) + "; warnings " + rec.getInt("warnings"));
                 helper.assertTrue(ra.getInt("brawls") == 1 && rb.getInt("brawls") == 1, "both names taken");
-                helper.assertTrue(rec.getInt("warnings") == 2 && a.purse() >= start[0] && b.purse() >= start[1],
-                    "a warning each, the first time, and no fine: purses " + start[0] + " -> " + a.purse() + ", " + start[1] + " -> " + b.purse());
+                helper.assertTrue(rec.getInt("warnings") == 2 && a.purse() >= before[0] && b.purse() >= before[1],
+                    "a warning each, the first time, and no fine: purses " + before[0] + " -> " + a.purse() + ", " + before[1] + " -> " + b.purse());
                 helper.assertTrue("WALKED".equals(Police.taskForTests(a)) && "WALKED".equals(Police.taskForTests(b)), "and each sent home");
                 // The second time.
                 Police.endTaskForTests(a);
@@ -466,9 +472,6 @@ public class PoliceGameTests {
                 at(g, street.offset(0, 0, -16), Direction.SOUTH);
                 at(a, street, Direction.EAST);
                 at(b, street.offset(2, 0, 0), Direction.WEST);
-                before[0] = a.purse();
-                before[1] = b.purse();
-                before[2] = Ledger.coins(village);
                 Police.fightForTests(level, a, b);
                 round[0] = 2;
                 return;

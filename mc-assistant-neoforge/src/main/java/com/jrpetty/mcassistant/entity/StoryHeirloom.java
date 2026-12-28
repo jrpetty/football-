@@ -146,7 +146,12 @@ final class StoryHeirloom implements QuestStories.Story {
         int worth = Math.max(4, (int) Math.round(Prices.each(kind)));
         int purses = 0;
         for (VillageFolkEntity f : family) purses += f.purse();
-        if (purses < worth / 2 && !forced) {
+        // [fix78] What the family can promise whoever finds it, kept back when the heirloom is paid for: with gold at fifty coins a
+        // bar the heirloom took all they had, and the reward they had promised came to nothing.
+        int coins = 0;
+        for (VillageFolkEntity f : family) coins += QuestRewards.afford(f, 8);
+        coins = Math.min(20, coins);
+        if (purses - coins < worth / 2 && !forced) {
             QuestStories.why(id, "the family could never have afforded an heirloom");
             return null;
         }
@@ -177,9 +182,7 @@ final class StoryHeirloom implements QuestStories.Story {
         for (VillageFolkEntity f : family) if (f != giver) payers.add(f.getStringUUID());
         q.flags.put("payers", String.join(",", payers));
         q.payer = "purse";
-        int coins = 0;
-        for (VillageFolkEntity f : family) coins += QuestRewards.afford(f, 8);
-        q.coins = Math.min(20, coins);
+        q.coins = coins;
         BlockPos chest = home == null ? null : Homes.chestOf(level, id, home);
         BlockPos spot = chest != null ? chest : home != null ? home.anchor : giver.blockPosition();
         QuestStories.place(q, "chest", spot);
@@ -195,9 +198,11 @@ final class StoryHeirloom implements QuestStories.Story {
             QuestStories.why(id, gn + " is asking about something else");
             return null;
         }
-        int paid = 0;
+        int paid = 0, keep = coins;
         for (VillageFolkEntity f : family) {
-            int k = Math.min(f.purse(), Math.max(0, worth - paid));
+            int kept = Math.min(keep, f.purse());                    // [fix78] the reward, first (the giver's purse first, as it is paid)
+            keep -= kept;
+            int k = Math.min(f.purse() - kept, Math.max(0, worth - paid));
             if (k > 0 && f.spend(k)) paid += k;
         }
         if (paid > 0) Ledger.addCoins(id, paid);

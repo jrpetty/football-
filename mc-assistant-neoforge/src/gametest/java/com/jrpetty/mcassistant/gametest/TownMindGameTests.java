@@ -730,6 +730,8 @@ public class TownMindGameTests {
             for (VillageFolkEntity f : fs) f.refreshMood();
             fs.sort((x, y) -> Integer.compare(x.persona().mood(), y.persona().mood()));   // the glummest five down the mine: a cheerful lot never strike
             for (int i = 0; i < 5; i++) { fs.get(i).setJob(StationTask.MINE); miners.add(fs.get(i)); }
+            // [fix78] Hands of some years, on three coins a day: a fifth off a green hand's two comes to two again, in whole coins.
+            for (VillageFolkEntity f : miners) f.awardXp(com.jrpetty.mcassistant.entity.AssistantEntity.xpForLevel(12));
             ServerPlayer p = player(helper, v);
             TownMind.installForTests(level, v, p);
             Ledger.addCoins(id, 1000);

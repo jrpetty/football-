@@ -42,8 +42,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * [trade-world] The roadside inn: halfway along a long road between two towns (three hundred blocks or more, a path at
- * least, the towns at peace), the richer of the two puts up an inn by the road, the same timber inn a town keeps inside its
- * gate (inn.txt), set back off the road with its door to it.
+ * least, the towns at peace), the richer of the two puts up an inn by the road, the same inn a town keeps inside its
+ * gate (inn.txt: a stone ground storey, timber above), set back off the road with its door to it.
  *
  * <ul>
  * <li><b>Built.</b> Its timber, stone and glass are paid for at once out of the building town's stores (Masonry.buildIn:

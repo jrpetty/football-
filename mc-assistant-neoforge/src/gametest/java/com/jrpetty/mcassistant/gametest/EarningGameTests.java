@@ -555,18 +555,19 @@ public class EarningGameTests {
             ServerPlayer pl = player(helper, t.heart(), 0);
             pl.getInventory().add(new ItemStack(Items.GOLD_INGOT, 3));
             ServicePoints.Visit vis = new ServicePoints.Visit(level, t.v(), ServiceRole.BANK, null, pl, null, new CompoundTag());
-            int worth0 = Ledger.coins(t.id()) + Market.coinsHeld(pl) + 9 * (carried(pl, s -> s.is(Items.GOLD_INGOT))
+            // [fix78] Fifty coins to the bar (Market.COINS_PER_GOLD: it was nine).
+            int worth0 = Ledger.coins(t.id()) + Market.coinsHeld(pl) + 50 * (carried(pl, s -> s.is(Items.GOLD_INGOT))
                 + Market.stock(level, t.id(), s -> s.is(Items.GOLD_INGOT)));
             ServicePoints.Result in = Buyers.changeForTests(vis, Items.GOLD_INGOT, 3, true);
             int coins = Market.coinsHeld(pl);
             ServicePoints.Result out = Buyers.changeForTests(vis, Items.GOLD_INGOT, 2, false);
-            int worth1 = Ledger.coins(t.id()) + Market.coinsHeld(pl) + 9 * (carried(pl, s -> s.is(Items.GOLD_INGOT))
+            int worth1 = Ledger.coins(t.id()) + Market.coinsHeld(pl) + 50 * (carried(pl, s -> s.is(Items.GOLD_INGOT))
                 + Market.stock(level, t.id(), s -> s.is(Items.GOLD_INGOT)));
             Kit.log("er09 '" + in.message() + "' (" + coins + "c), '" + out.message() + "'; gold back " + carried(pl, s -> s.is(Items.GOLD_INGOT))
                 + "; worth " + worth0 + " -> " + worth1);
             Kit.noLeftoverPlayers(level);
-            helper.assertTrue(in.ok() && coins == 27, "three bars for twenty-seven coins: " + coins);
-            helper.assertTrue(out.ok() && carried(pl, s -> s.is(Items.GOLD_INGOT)) == 2 && Market.coinsHeld(pl) == 9, "two back for eighteen");
+            helper.assertTrue(in.ok() && coins == 150, "three bars for a hundred and fifty coins: " + coins);
+            helper.assertTrue(out.ok() && carried(pl, s -> s.is(Items.GOLD_INGOT)) == 2 && Market.coinsHeld(pl) == 50, "two back for a hundred");
             helper.assertTrue(worth0 == worth1, "nothing made or lost changing: " + worth0 + " -> " + worth1);
             helper.succeed();
         });
