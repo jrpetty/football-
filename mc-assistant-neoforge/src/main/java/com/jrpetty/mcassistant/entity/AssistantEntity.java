@@ -822,6 +822,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         net.minecraft.world.level.pathfinder.Path path = getNavigation().getPath();
         BlockPos goal = path != null ? path.getTarget() : (workZone != null ? workZone.center() : null);
         BlockPos here = blockPosition();
+        // [0.380.0] On the road to a town, only a bank further on: ten seconds into a lake the nearest was the one it had just
+        // left, and settlers were set back on it again and again, half a minute of every crossing and more.
+        BlockPos onward = travels && !drowning ? Newcomers.boundFor((VillageFolkEntity) this) : null;
         BlockPos best = null;
         double bestScore = Double.MAX_VALUE;
         // [tp47] A folk kept dry with no bank within five blocks (out in a lake beside an old bridge's piers) looks further, to
@@ -839,6 +842,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
                         if (!level().getBlockState(feet).getCollisionShape(level(), feet).isEmpty()) continue;
                         if (!level().getBlockState(feet.above()).getCollisionShape(level(), feet.above()).isEmpty()) continue;
                         if (!level().getBlockState(feet.below()).isFaceSturdy(level(), feet.below(), net.minecraft.core.Direction.UP)) continue;
+                        if (onward != null && Visitors.flat(feet, onward) >= Visitors.flat(here, onward)) continue;
                         // [tp46] Kept dry, the bank on its own side (where it went in), not the far one across.
                         double score = feet.distSqr(here) + (keepDry ? Math.sqrt(feet.distToCenterSqr(wetFrom)) * 0.8
                             : goal != null ? Math.sqrt(feet.distSqr(goal)) * 0.5 : 0)

@@ -688,6 +688,15 @@ public final class Newcomers {
         return true;
     }
 
+    /** [0.380.0] Where this one is walking to, on the road to a town; null when it is not. */
+    @Nullable
+    static BlockPos boundFor(VillageFolkEntity f) {
+        String pid = is(f) ? partyOf(f) : null;
+        if (pid == null) return null;
+        CompoundTag p = party(pid);
+        return "road".equals(p.getString("stage")) && p.contains("camp") ? BlockPos.of(p.getLong("camp")) : null;
+    }
+
     /** Its own place at the camp: a step apart from the others. */
     private static BlockPos spot(CompoundTag p, VillageFolkEntity f) {
         BlockPos c = BlockPos.of(p.getLong("camp"));
