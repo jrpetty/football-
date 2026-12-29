@@ -582,6 +582,8 @@ public final class Market {
         int sold;
         try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) { sold = trade(level, v); }
         if (CoinCensus.probing()) CoinCensus.probe("the morning, after trade");   // [econ-1a] the drift hunt (tests)
+        Pedlars.morning(level, v, day);                  // [coin96] a town flush with coin: its folk spend a little of it on things from away
+        if (CoinCensus.probing()) CoinCensus.probe("the morning, after the pedlars");
         takings(level, v, sold);                         // what the village made yesterday is its revenue
         if (CoinCensus.probing()) CoinCensus.probe("the morning, after takings");   // [econ-1a] the drift hunt (tests)
         try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) { buyWool(level, v, day); }   // the beds, out of half of it at most
@@ -639,7 +641,10 @@ public final class Market {
         int foodKeep = WarStores.foodKeep(id, Math.max(256, 3 * Villages.larderForBirth(id)));   // [war-prep] and a siege's food
         List<String> sold = new ArrayList<>();
         int coins = 0;
+        boolean open = MarketMaker.live(id);
+        long room = open ? TownMint.room(id) : Long.MAX_VALUE;              // [coin96] flush with coin already: the glut stays in the stores
         for (Good g : GOODS) {
+            if (coins >= room) break;
             int keep = switch (g.need()) {
                 case LOGS -> g.name().equals("Logs") ? Math.max(256, 8 * head) : -1;
                 case STONE -> g.name().equals("Cobblestone") ? Math.max(384, 12 * head) : -1;
@@ -653,7 +658,7 @@ public final class Market {
             int n = Math.min(192, have - keep);
             if (g.need() == Villages.Task.FOOD) n = Math.min(n, foodStock - foodKeep);
             if (n < 32) continue;
-            int paid = (int) Math.floor(n * PriceIndex.each(level, id, g) * 0.5 * CityTree.takingsPercent(id) / 100.0   // the Market Charter
+            int paid = (int) Math.floor(n * abroad(level, id, g, open) * 0.5 * CityTree.takingsPercent(id) / 100.0   // the Market Charter
                 * Fame.traderPremium(id, g)                           // [identity] a quarter more for what the town is famous for
                 * (MarketMaker.live(id) ? MarketMaker.priceLevel(id) : 1.0));   // [econ-1a] at the town's price level, as its market buys
             if (paid < 1 || !TownWork.take(level, v, g.what(), n)) continue;
@@ -668,6 +673,32 @@ public final class Market {
         Economy.sold(id, coins);
         Villages.tell(id, day, "Traders came for market day and bought " + String.join(", ", sold) + " for " + coins + " coin");
         return coins;
+    }
+
+    /**
+     * [coin96] What a trader from away gives for one of a good, before its cut: this town's price for it, but never more than it
+     * is worth anywhere else. They paid Foxford's own prices, five times the usual by its sixty-eighth day, and the dearer it got
+     * the more coin they left there. A dear town sells little abroad: that is what brings its prices down.
+     */
+    static double abroad(ServerLevel level, UUID village, Good g, boolean open) {
+        double here = PriceIndex.each(level, village, g);
+        return open ? Math.min(here, g.value()) : here;
+    }
+
+    /** [coin96] What the town keeps back of a good for itself before any of it goes to the traders, over {@code plenty}. */
+    static int keptBack(ServerLevel level, UUID id, Good g, int plenty, int head) {
+        int keep = plenty;
+        // Its own building comes first: as on market day. (They carried off 512 cobblestone and two hundred stone bricks every
+        // morning from a town whose masons were waiting on stone.)
+        if (g.need() == Villages.Task.STONE) keep = Math.max(keep, 12 * head);
+        else if (g.need() == Villages.Task.LOGS) keep = Math.max(keep, 8 * head);
+        for (MineDemand.Ore o : MineDemand.Ore.values()) {
+            String n = g.name().toLowerCase(java.util.Locale.ROOT);
+            if (!n.equals(o.word) && !n.equals("raw " + o.word) && !(o == MineDemand.Ore.COAL && n.equals("charcoal"))) continue;
+            MineDemand.Want w = MineDemand.wants(level, id).get(o);
+            if (w != null) keep = Math.max(keep, w.need());                  // what its own smiths and trades want of it
+        }
+        return keep;
     }
 
     // ------------------------------------------------------------------ [market] the upkeep
@@ -763,6 +794,13 @@ public final class Market {
         // empty every morning, and nothing it had to buy (a hive, the drover's pair) was ever bought.
         int need = wageBill(id) + saved(id, now) - Ledger.coins(id);
         if (need <= 0) return 0;
+        // [coin96] Once the market is open what the traders pay goes into its till, not the treasury, so the treasury never had
+        // enough and they came every morning for as much as they could carry. Only till the town has the coin it has use for.
+        boolean open = MarketMaker.live(id);
+        if (open) {
+            need = (int) Math.min(need, TownMint.room(id));
+            if (need <= 0) return 0;
+        }
         // The traders buy what the town makes: never more in a day than its output was worth
         // (yesterday's, or the week's average if that is more). A busy town meets its wages; an
         // idle one sells what it can and pays short.
@@ -785,6 +823,7 @@ public final class Market {
         for (Good g : GOODS) {
             if (in >= want) break;
             if (g.need() == Villages.Task.NONE && g.value() < 0.3) continue;
+            if (open && g.name().equals("Gold")) continue;                    // [coin96] the mint's metal: eight bars a morning went, at twice the mint's price
             if (g.need() != Villages.Task.NONE && short_.contains(g.need())) continue;
             if (bedsWait && g.name().equals("Wool")) continue;
             boolean food = g.need() == Villages.Task.FOOD;
@@ -797,14 +836,15 @@ public final class Market {
             // [econ32d] Counted as the age counts them (Villages.need): the market's count took in chests the age's did not, sold
             // six diamonds down to its own mark, and the age was four short again.
             if (g.need() == Villages.Task.DIAMOND && AgeOres.diamondsKept(id) > 0) have = Math.min(have, Villages.stock(level, v.centre(), Villages.Task.DIAMOND, Villages.storesRadius(id)));
+            if (open) plenty = keptBack(level, id, g, plenty, head);          // [coin96]
             if (have < plenty + g.bundle()) continue;
             // As much as is wanted, from what it has to spare: up to eight lots of a thing.
-            int lotWorth = Math.max(1, (int) Math.floor(g.bundle() * PriceIndex.each(level, id, g) * 0.8));   // [econ-prices]
+            int lotWorth = Math.max(1, (int) Math.floor(g.bundle() * abroad(level, id, g, open) * 0.8));   // [econ-prices]
             int lots = Math.min(Math.min(8, (have - plenty) / g.bundle()), Math.max(1, (want - in + lotWorth - 1) / lotWorth));
             if (food) lots = Math.min(lots, foodSpare / g.bundle());
             if (lots <= 0) continue;
             int n = lots * g.bundle();
-            int paid = (int) Math.floor(n * PriceIndex.each(level, id, g) * 0.8 * Fame.traderPremium(id, g)   // [identity] fame, rank
+            int paid = (int) Math.floor(n * abroad(level, id, g, open) * 0.8 * Fame.traderPremium(id, g)   // [identity] fame, rank
                 * (MarketMaker.live(id) ? MarketMaker.priceLevel(id) : 1.0));   // [econ-1a] at the town's price level, as its market buys
             if (paid < 1 || !TownWork.take(level, v, g.what(), n)) continue;
             in += paid;

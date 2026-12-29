@@ -27,6 +27,22 @@ public final class IronPace {
 
     /** Fewer ore than this from the iron levels in seven days, while the age asks for iron: poor. */
     static final int POOR = 40;
+
+    /**
+     * [iron96] Poor for this town: the forty above, or one ore a week to every two folk in a bigger one. Foxford at sixty-eight
+     * days had 226 folk, fourteen guards wanting iron, none in its stores, and 54 ore a week off its iron levels, which was no
+     * poor week by a hamlet's measure.
+     */
+    static int poor(UUID village) {
+        return Math.max(POOR, Villages.headcount(village) / 2);
+    }
+
+    /** [iron96] Out of iron, whatever the age asks for: less in the stores than one piece to every four folk (sixteen at the least). */
+    static boolean out(ServerLevel level, UUID village) {
+        return Villages.ageOf(village).ordinal() >= Villages.Age.IRON.ordinal()
+            && MineDemand.stock(level, village, MineDemand.Ore.IRON) < Math.max(16, Villages.headcount(village) / 4);
+    }
+
     /** Days after moving on before the iron levels are judged again. */
     static final int REST = 5;
 
@@ -69,7 +85,8 @@ public final class IronPace {
         long today = level.getDayTime() / 24000L;
         if (Long.toString(today).equals(Ledger.note(v, "mine.iron.looked"))) return false;
         Ledger.note(v, "mine.iron.looked", Long.toString(today));
-        if (!Fuel.ageWants(level, v, Villages.Task.IRON)) return false;
+        boolean waits = Fuel.ageWants(level, v, Villages.Task.IRON);
+        if (!waits && !out(level, v)) return false;                         // [iron96] past the iron ages a town out of iron sat on a poor level for weeks
         String last = Ledger.note(v, LAST);
         long since = Long.MAX_VALUE;
         try { if (last != null) since = today - Long.parseLong(last); } catch (NumberFormatException ignored) { }
@@ -104,8 +121,9 @@ public final class IronPace {
         if (known < 2) return false;
         int got = 0;
         for (long[] e : days(v)) if (e[0] >= start && today - e[0] < 7 && e[0] <= today) got += (int) e[1];
-        if (got * 7L / known >= POOR) return false;
-        String why = "the iron levels gave " + got + " ore in " + known + " days (under " + POOR + " a week) while the age waits on iron: "
+        int poor = poor(v);
+        if (got * 7L / known >= poor) return false;
+        String why = "the iron levels gave " + got + " ore in " + known + " days (under " + poor + " a week) while " + (waits ? "the age waits on iron: " : "the stores are out of iron: ")
             + front.name() + " (Y" + front.y() + ") left for the next iron level, day " + today;
         Ledger.note(v, WHY, why);
         Ledger.note(v, LAST, Long.toString(today));
@@ -119,7 +137,7 @@ public final class IronPace {
     static String report(ServerLevel level, UUID village) {
         if (days(village).isEmpty() && Ledger.note(village, WHY) == null) return null;
         String why = Ledger.note(village, WHY);
-        return "Iron from the iron levels in the last seven days: " + week(village, level.getDayTime() / 24000L) + " (poor under " + POOR + ")"
+        return "Iron from the iron levels in the last seven days: " + week(village, level.getDayTime() / 24000L) + " (poor under " + poor(village) + ")"
             + (why == null ? "." : "; " + why + ".");
     }
 

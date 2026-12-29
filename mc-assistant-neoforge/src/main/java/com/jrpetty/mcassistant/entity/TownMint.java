@@ -226,21 +226,42 @@ public final class TownMint {
     }
 
     /**
+     * [coin96] The coin the town has use for at a step of the lever: so many a head at a hamlet's rates, and in proportion where
+     * wages and prices are higher (Wealth.standing: two and a half times in a city). A city was held to a hamlet's dozen a head,
+     * and everything it earned over that pushed its prices up.
+     */
+    static long measure(UUID village, int step) {
+        return Math.round(perHead(step) * (Wealth.standing(village) / 10.0) * Math.max(1, Villages.headcount(village)));
+    }
+
+    /** [coin96] Over this much of what it has use for, more coin only makes things dearer. */
+    static final double FLUSH = 1.25;
+
+    /** [coin96] How much more coin the town has use for (nought in a town flush with it: nobody from away need bring it any). */
+    public static long room(UUID village) {
+        return Math.max(0, Math.round(FLUSH * measure(village, AS_NEEDED)) - circulating(village));
+    }
+
+    /** [coin96] Coin about the town past what it has use for: what the pedlars come for (Pedlars). */
+    public static long excess(UUID village) {
+        return Math.max(0, circulating(village) - Math.round(FLUSH * measure(village, AS_NEEDED)));
+    }
+
+    /**
      * The estimate for a step of the lever, in words: coin struck a day, gold used, and what it does to prices.
      * "as the town needs: about 100 coins a day (2 bars; the stores hold 5) while the town's coin is under 1,440 (380 now); prices steady".
      */
     public static String estimate(ServerLevel level, UUID village, int step) {
         int s = Math.max(0, Math.min(LEVELS.length - 1, step));
         if (s == 0) return LEVELS[0] + ": no coin struck; the stores' gold is kept for the smiths";
-        int head = Math.max(1, Villages.headcount(village));
         long have = circulating(village);
-        long want = (long) PER_HEAD[s] * head;
+        long want = measure(village, s), needs = Math.max(1, measure(village, AS_NEEDED));
         int gold = EconomyEra.gold(level, village);
         long shortBy = want - have;
         int bars = shortBy <= 0 ? 0 : (int) Math.min(Math.min(BARS_MOST[s], gold), (shortBy + Market.COINS_PER_GOLD - 1) / Market.COINS_PER_GOLD);
-        double over = want / (double) (PER_HEAD[AS_NEEDED] * head);
-        String risk = over <= 1.25 ? "prices steady" : String.format(Locale.ROOT, "prices up about %.0f%% a day once the town's coin passes %d",
-            Math.min(4.0, 2.0 * (over - 1.25)), (int) Math.round(PER_HEAD[AS_NEEDED] * head * 1.25));
+        double over = want / (double) needs;
+        String risk = over <= FLUSH ? "prices steady" : String.format(Locale.ROOT, "prices up about %.0f%% a day once the town's coin passes %d",
+            Math.min(4.0, 2.0 * (over - 1.25)), (int) Math.round(needs * FLUSH));
         return LEVELS[s] + ": about " + bars * Market.COINS_PER_GOLD + " coins a day (" + bars + (bars == 1 ? " bar" : " bars") + " of gold; the stores hold "
             + gold + ") while the town's coin is under " + want + " (" + have + " now); " + risk;
     }
@@ -256,18 +277,23 @@ public final class TownMint {
         if (village == null || !EconomyEra.tracked(village) || !EconomyEra.market(village)) return 1.0;
         String n = Ledger.note(village, PRESSURE);
         if (n == null || n.isEmpty()) return 1.0;
-        try { return Math.max(1.0, Math.min(3.0, Double.parseDouble(n))); } catch (NumberFormatException e) { return 1.0; }
+        try { return Math.max(1.0, Math.min(DEAREST_COIN, Double.parseDouble(n))); } catch (NumberFormatException e) { return 1.0; }
     }
 
-    /** The morning's look at the coin about the town against what it needs, the price factor moved. */
+    /** [coin96] The most that coin past need does to prices. */
+    static final double DEAREST_COIN = 2.0;
+
+    /**
+     * The morning's look at the coin about the town against what it needs, the price factor moved. [coin96] Toward what that
+     * much coin makes of prices, and no further: it used to climb every morning while there was any over at all, to three times
+     * in every town that ever had a good season, and stayed there.
+     */
     static void pressure(UUID village) {
         if (!EconomyEra.market(village)) return;
-        double need = PER_HEAD[AS_NEEDED] * (double) Math.max(1, Villages.headcount(village));
-        double r = circulating(village) / need;
-        double f = priceFactor(village);
-        if (r > 1.25) f *= 1.0 + Math.min(0.04, 0.02 * (r - 1.25));
-        else if (r < 1.0) f = Math.max(1.0, f * 0.99);
-        f = Math.min(3.0, f);
+        double r = circulating(village) / (double) Math.max(1, measure(village, AS_NEEDED));
+        double f = priceFactor(village), to = Math.max(1.0, Math.min(DEAREST_COIN, r / FLUSH));
+        if (f < to) f = Math.min(to, f * (1.0 + Math.min(0.04, 0.02 * (r - FLUSH))));
+        else f = Math.max(to, f * (r < 1.0 ? 0.97 : 0.98));
         if (f <= 1.0001) Ledger.forget(village, PRESSURE);
         else Ledger.note(village, PRESSURE, String.format(Locale.ROOT, "%.4f", f));
     }
@@ -854,7 +880,7 @@ public final class TownMint {
         }
         int s = level(village);
         if (s <= 0) return 0;
-        long shortBy = (long) PER_HEAD[s] * head - circulating(village);
+        long shortBy = measure(village, s) - circulating(village);
         return shortBy <= 0 ? 0 : (int) Math.min(Math.min(gold, BARS_MOST[s]), (shortBy + per - 1) / per);
     }
 

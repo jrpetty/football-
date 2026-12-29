@@ -747,6 +747,8 @@ public final class Accounts {
             // Very many small ones: the oldest folded into the next.
             CompoundTag a = l.getCompound(0), b = l.getCompound(1);
             b.putLong("p", b.getLong("p") + a.getLong("p"));
+            b.putString("who", "the town");                                  // [coin96] thousands of coins stood under "32 stone"
+            b.putString("what", "its older IOUs");
             l.remove(0);
         }
         dirty();

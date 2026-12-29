@@ -682,7 +682,7 @@ public final class EconomyEra {
         if (!coin(village)) return 0;
         int head = Math.max(1, Villages.headcount(village));
         long want = collective(village) ? (long) TownMint.COLLECTIVE_A_HEAD * head - Ledger.coins(village)
-            : (long) TownMint.perHead(TownMint.level(village)) * head - TownMint.circulating(village);
+            : TownMint.measure(village, TownMint.level(village)) - TownMint.circulating(village);
         return want <= 0 ? 0 : (int) Math.min(24, (want + per - 1) / per + 1);
     }
 

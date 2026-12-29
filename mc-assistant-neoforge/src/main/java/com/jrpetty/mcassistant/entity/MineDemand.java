@@ -215,6 +215,7 @@ public final class MineDemand {
         Map<UUID, Integer> out = new HashMap<>();
         Map<UUID, Ore> why = new HashMap<>();
         Map<Ore, Integer> sent = new EnumMap<>(Ore.class);
+        Map<Integer, Integer> on = new HashMap<>();                   // [mine96] how many each level has had
         for (VillageFolkEntity f : miners) {
             int tier = f.pickTierCarried();
             MineWorks.Lvl best = null;
@@ -230,9 +231,12 @@ public final class MineDemand {
                     score += s;
                     if (s > top) { top = s; most = o; }
                 }
+                // [mine96] A level with its fill of miners is worth less to the next: of two iron levels, the emptier.
+                score *= Math.min(1.0, MineLevels.CROWD / (double) (on.getOrDefault(l.id(), 0) + 1));
                 if (score > bestScore) { bestScore = score; best = l; bestOre = most; }
             }
-            if (best == null) best = byDepth(plan, f);
+            if (best == null) best = roomy(w, plan, byDepth(plan, f), on, tier);
+            on.merge(best.id(), 1, Integer::sum);
             out.put(f.getUUID(), best.id());
             if (bestOre != null) {
                 why.put(f.getUUID(), bestOre);
@@ -246,6 +250,21 @@ public final class MineDemand {
         FOR.put(v, why);
         chronicle(level, v, wants, sent);
         return out;
+    }
+
+    /**
+     * [mine96] Where the age sends a miner nothing is short enough to call for, if that level has room and isn't worked out; else
+     * the emptiest it may work (the nearest in depth of those as empty). A town of seventy-three miners sent fifty to one level.
+     */
+    private static MineWorks.Lvl roomy(MineWorks.Works w, List<MineWorks.Lvl> plan, MineWorks.Lvl aged, Map<Integer, Integer> on, int tier) {
+        if (!MineLevels.spent(w, aged.id()) && on.getOrDefault(aged.id(), 0) < MineLevels.CROWD) return aged;
+        MineWorks.Lvl best = null;
+        for (MineWorks.Lvl l : plan) {
+            if (!mayWork(plan, l, tier) || MineLevels.spent(w, l.id())) continue;
+            int n = on.getOrDefault(l.id(), 0), m = best == null ? 0 : on.getOrDefault(best.id(), 0);
+            if (best == null || n < m || n == m && Math.abs(l.y() - aged.y()) < Math.abs(best.y() - aged.y())) best = l;
+        }
+        return best == null ? aged : best;
     }
 
     /** The town's news: miners turned to an ore for want of it, once in three days an ore. */

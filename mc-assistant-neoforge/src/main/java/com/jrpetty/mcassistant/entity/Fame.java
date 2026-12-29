@@ -286,6 +286,7 @@ public final class Fame {
             if (!one.isEmpty()) break;
         }
         double each = one.isEmpty() ? 1.0 : Math.max(0.1, PriceIndex.each(level, id, one));
+        if (MarketMaker.live(id) && !one.isEmpty()) each = Math.min(each, Math.max(0.1, PriceIndex.usual(one)));   // [coin96] what it's worth to them, not what it costs here
         if (!TownWork.take(level, v, what, n)) return 0;
         int paid = Math.max(1, (int) Math.round(n * each * 1.5));
         Ledger.addCoins(id, paid);

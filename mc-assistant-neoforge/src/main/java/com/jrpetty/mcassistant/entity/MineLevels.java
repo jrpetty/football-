@@ -116,7 +116,8 @@ public final class MineLevels {
 
     /** The plan's further levels: for each level worked out, the next of its ore (and so on while those are worked out). */
     static void extend(ServerLevel level, MineWorks.Works w, List<MineWorks.Lvl> plan, int floor) {
-        if (w.spent == 0 && w.rooms < (1 << BASES)) return;
+        boolean many = hands(level, w.village) > CROWD * (plan.size() - Integer.bitCount(w.spent & ((1 << BASES) - 1)));   // [mine96]
+        if (w.spent == 0 && w.rooms < (1 << BASES) && !many) return;
         List<MineWorks.Lvl> firsts = new ArrayList<>(plan);
         boolean mountain = MineWorks.mountain(level, w), badlands = MineWorks.badlands(level, w);
         for (MineWorks.Lvl first : firsts) {
@@ -131,7 +132,71 @@ public final class MineLevels {
                 plan.add(new MineWorks.Lvl(id, name(id), sides, w.top - 3 * sides));
             }
         }
+        crowded(level, w, plan, firsts, floor, mountain, badlands);
         plan.sort(Comparator.comparingInt(MineWorks.Lvl::sides));
+    }
+
+    // ------------------------------------------------------------------ [mine96] more miners than faces
+
+    /** Miners a level has room for: its landing's three walls, and the branches and cross-cuts behind them. */
+    static final int CROWD = 8;
+    /** Whose further levels are opened first for want of room. */
+    private static final int[] FIRST = { MineWorks.IRON, MineWorks.COAL, MineWorks.DEEP, MineWorks.COPPER, MineWorks.GOLD };
+
+    /**
+     * [mine96] More miners than the levels in hand have room for: the next level of an ore opened beside the one being worked,
+     * not only after it. Foxford at sixty-eight days had seventy-three miners and one iron level open at a time; sixteen of them
+     * were below, the stores had no iron and five stone, and every price in the town had gone up fivefold. One further level of
+     * each ore at a time, each once the one before it has its landing.
+     */
+    private static void crowded(ServerLevel level, MineWorks.Works w, List<MineWorks.Lvl> plan, List<MineWorks.Lvl> firsts, int floor, boolean mountain, boolean badlands) {
+        int live = 0;
+        for (MineWorks.Lvl l : plan) if (!spent(w, l.id())) live++;
+        int hands = hands(level, w.village);
+        for (int base : FIRST) {
+            if (hands <= CROWD * live) return;
+            MineWorks.Lvl first = MineWorks.lvl(firsts, base);
+            if (first == null) continue;
+            List<Integer> at = places(w, firsts, first, floor, mountain, badlands);
+            for (int k = 1; k <= at.size(); k++) {
+                int id = id(base, k);
+                if (MineWorks.lvl(plan, id) != null) continue;
+                if ((w.rooms & (1 << id(base, k - 1))) == 0) break;
+                plan.add(new MineWorks.Lvl(id, name(id), at.get(k - 1), w.top - 3 * at.get(k - 1)));
+                live++;
+                break;
+            }
+        }
+    }
+
+    private static final java.util.Map<java.util.UUID, long[]> HANDS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<java.util.UUID, Integer> HANDS_FOR_TESTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The town's miners, counted once in half a minute. */
+    static int hands(ServerLevel level, java.util.UUID village) {
+        Integer forced = HANDS_FOR_TESTS.get(village);
+        if (forced != null) return forced;
+        long now = level.getGameTime();
+        long[] c = HANDS.get(village);
+        if (c != null && now >= c[0] && now - c[0] < 600) return (int) c[1];
+        int n = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity f && f.stationTask() == AssistantEntity.StationTask.MINE) n++;
+        HANDS.put(village, new long[]{ now, n });
+        return n;
+    }
+
+    /** Tests: the town as though it had so many miners (null: as it has). */
+    public static void handsForTests(java.util.UUID village, @javax.annotation.Nullable Integer n) {
+        if (n == null) HANDS_FOR_TESTS.remove(village); else HANDS_FOR_TESTS.put(village, n);
+        HANDS.remove(village);
+    }
+
+    /** Tests: the levels in the plan now, "id@Y", those worked out left out. */
+    public static List<String> liveForTests(ServerLevel level, java.util.UUID village) {
+        List<String> out = new ArrayList<>();
+        MineWorks.Works w = MineWorks.works(level, village);
+        if (w != null) for (MineWorks.Lvl l : MineWorks.plan(level, w)) if (!spent(w, l.id())) out.add(l.id() + "@" + l.y());
+        return out;
     }
 
     // ------------------------------------------------------------------ [econ32] a level gone barren
