@@ -24,6 +24,7 @@ public class CleanupGoal extends Goal {
      *  as it lay there, and a woodcutter spent a third of its day on six leaves' worth of saplings. */
     private final java.util.Set<Integer> beyond = new java.util.HashSet<>();
     private int myGen;
+    private int askAgain;
 
     public CleanupGoal(AssistantEntity assistant) {
         this.assistant = assistant;
@@ -84,8 +85,12 @@ public class CleanupGoal extends Goal {
 
         assistant.getLookControl().setLookAt(target, 30.0F, 30.0F);
         if (assistant.distanceToSqr(target) > 4.0) {
-            if (assistant.getNavigation().isDone()) {
-                assistant.getNavigation().moveTo(target, 1.2D);
+            if (assistant.getNavigation().isDone() && (assistant.tickCount >= askAgain || askAgain - assistant.tickCount > 10)) {
+                askAgain = assistant.tickCount + 10;
+                boolean off = assistant.getNavigation().moveTo(target, 1.2D);
+                var way = assistant.getNavigation().getPath();
+                // [open98] No way right up to it (up a pillar, over a wall): eight asks, and not half a minute of pacing about at its foot.
+                if (!off || way == null || !way.canReach()) stuckTicks += 20;
             }
             if (!assistant.gaining(target, assistant.distanceToSqr(target)) && ++stuckTicks > 160) {
                 beyond.add(target.getId());
