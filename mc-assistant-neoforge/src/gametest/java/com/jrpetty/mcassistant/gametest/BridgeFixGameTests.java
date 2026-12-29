@@ -5,6 +5,8 @@ import com.jrpetty.mcassistant.entity.BridgeStage;
 import com.jrpetty.mcassistant.entity.BridgeStairAudit;
 import com.jrpetty.mcassistant.entity.BridgeSurvey;
 import com.jrpetty.mcassistant.entity.MineWay;
+import com.jrpetty.mcassistant.entity.TownBlocks;
+import com.jrpetty.mcassistant.entity.Footways;
 import com.jrpetty.mcassistant.entity.RoadWorks;
 import com.jrpetty.mcassistant.entity.TownJobs;
 import com.jrpetty.mcassistant.entity.TradeWorld;
@@ -22,6 +24,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -605,6 +608,74 @@ public class BridgeFixGameTests {
             helper.assertTrue(Boolean.TRUE.equals(across), "the stair across it is refused: " + across);
             helper.assertTrue(Boolean.FALSE.equals(along), "one well along is cut: " + along);
             helper.succeed();
+        });
+    }
+
+    // ============================================================ bf17: something stood in the way to the mine
+
+    /**
+     * [open98] A town's bridge to its mine is down and open, and a post is stood across its deck (a lamp in the middle of the one
+     * lane shut Foxford's miners off for weeks, "no way on foot to the mine" at every start). The town finds the way it could
+     * walk but for that, sends a hand, takes the post out and nothing else, and the mine is reached on foot again. Nor may a lamp
+     * be stood there in the first place.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "bf17_post_in_the_way")
+    public static void bf17_post_in_the_way(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 4858500;
+        fresh(helper);
+        hold(level, x - 130, x + 110, Z - 70, Z + 70);
+        int y = Kit.surface(level, x - 50, Z).getY();
+        helper.runAtTickTime(5, () -> {
+            BridgeStage.flat(level, x - 130, x + 110, Z - 70, Z + 70, y);
+            BridgeStage.river(level, x, x + 8, Z - 70, Z + 70, y);
+            Villages.Village v = BridgeStage.town(level, x - 70, Z, y, 7);
+            helper.assertTrue(v != null, "a town");
+            UUID id = v.id();
+            if (level.getBlockEntity(new BlockPos(x - 73, y, Z - 5)) instanceof Container box) {
+                for (int i = 0; i < 20; i++) box.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+                box.setChanged();
+            }
+            Villages.forgetStock();
+            com.jrpetty.mcassistant.village.Ledger.note(id, "mine.site", (x + 60) + "," + Z);
+            boolean was = TownJobs.instantNow();
+            TownJobs.instantForTests(true);
+            try {
+                int visits = 0;
+                do { MineWay.lookAgainForTests(id); MineWay.tick(level, v); } while (++visits < 900 && (MineWay.cutOff(id) || MineWay.plansForTests(id) != 0));
+                String before = MineWay.status(id);
+                // The deck over the middle of the river: every place on it a folk can stand.
+                List<BlockPos> lane = new ArrayList<>();
+                for (int dz = -60; dz <= 60; dz++) for (int dy = 0; dy <= 6; dy++) {
+                    BlockPos p = new BlockPos(x + 4, y + dy, Z + dz);
+                    if (Footways.passable(level, p) && Footways.passable(level, p.above()) && Footways.floor(level, p.below())
+                        && level.getFluidState(p.below()).isEmpty() && level.getFluidState(p).isEmpty()) { lane.add(p); break; }
+                }
+                helper.assertTrue(!lane.isEmpty(), "a deck over the river: " + before);
+                boolean lamp = false;
+                for (BlockPos p : lane) lamp |= TownBlocks.allows(level, v, p, TownBlocks.Why.LAMP);
+                for (BlockPos p : lane) level.setBlock(p, Blocks.OAK_FENCE.defaultBlockState(), 3);
+                MineWay.lookAgainForTests(id);
+                int[] found = null;
+                int looks = 0;
+                while (looks++ < 200) {
+                    MineWay.lookAgainForTests(id);
+                    MineWay.tick(level, v);
+                    found = MineWay.clearingForTests(id);
+                    if (found != null && found[1] == 0) break;
+                }
+                int left = 0;
+                for (BlockPos p : lane) if (level.getBlockState(p).is(Blocks.OAK_FENCE)) left++;
+                Kit.log("[VT] bf17 the bridge after " + visits + " visits: " + before + "; " + lane.size() + " across the deck, " + left + " posts left after " + looks + " looks: "
+                    + java.util.Arrays.toString(found) + ", " + MineWay.status(id));
+                helper.assertFalse(lamp, "no lamp is stood in the way over a bridge");
+                helper.assertTrue(found != null && found[2] == 1, "one post out of the way, and nothing else: " + java.util.Arrays.toString(found));
+                helper.assertTrue(left == lane.size() - 1, "one of the " + lane.size() + " posts gone: " + left);
+                helper.assertTrue(MineWay.onFoot(id) && !MineWay.cutOff(id), "the mine is reached on foot: " + MineWay.status(id));
+                helper.succeed();
+            } finally {
+                TownJobs.instantForTests(was);
+            }
         });
     }
 

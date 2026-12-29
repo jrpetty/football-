@@ -90,6 +90,7 @@ public final class GroundWork {
             if (b.is(Blocks.BEDROCK) || !Terraform.natural(b)) break;
             if (!hollow(b, surface, d)) continue;
             if (d >= Terraform.SOLID_DEPTH && builtBeside(chunk, level, n, x, y, z)) break;
+            if (BridgeBook.lane(level, m)) break;                             // [open98] a stair of the town's runs under here
             if (look) return 1;
             if (felling != null && (b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || b.is(Blocks.VINE))) felling.note(m.immutable());
             // [organic] Sand or gravel made firm in place is the same block worked; a hollow filled is a block laid, paid for

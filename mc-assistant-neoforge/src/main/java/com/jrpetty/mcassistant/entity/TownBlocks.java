@@ -428,6 +428,7 @@ public final class TownBlocks {
             return new Here(special, o == null ? null : ix.owners.get(o), cellOwner != null);
         }
         if (registered != null) return new Here(registered, null, false);
+        if (cellOwner == null && BridgeBook.lane(level, pos)) return new Here(Zone.APPROACH, null, false);   // [open98] the way over a bridge, up a stair
         if (cellOwner != null) {
             Owner o = ix.owners.get(cellOwner);
             return new Here(o.inGround(pos.getX(), pos.getZ()) ? Zone.BUILDING : Zone.EAVES, o, true);

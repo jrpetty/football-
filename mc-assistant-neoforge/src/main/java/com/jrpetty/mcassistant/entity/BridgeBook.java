@@ -38,6 +38,12 @@ public final class BridgeBook extends SavedData {
     private CompoundTag plans = new CompoundTag();
     @Nullable private static BridgeBook loose;
 
+    /** [open98] The room a folk walks in over every deck and stair in the book (feet, head, and the hop up a stair), the cells
+     *  that are the bridges' own, and the columns a bridge or a stair stands in with its height there; worked out once, then
+     *  added to as plans are written down. Null: to be worked out afresh. */
+    @Nullable private it.unimi.dsi.fastutil.longs.LongOpenHashSet lane, solid;
+    private final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap decks = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
+
     public BridgeBook() {}
 
     static BridgeBook of() {
@@ -59,6 +65,52 @@ public final class BridgeBook extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put("plans", plans.copy());
         return tag;
+    }
+
+    private void lanes() {
+        if (lane != null) return;
+        lane = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        solid = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        decks.clear();
+        for (String k : plans.getAllKeys()) {
+            BridgeKit.Plan p = read(plans.getCompound(k));
+            if (p != null) lanes(p);
+        }
+    }
+
+    private void lanes(BridgeKit.Plan p) {
+        for (BridgeKit.Piece pc : p.pieces) {
+            if (pc.state().isAir()) continue;
+            solid.add(pc.pos().asLong());
+            if ("DSL".indexOf(pc.kind()) < 0) continue;
+            for (int up = 1; up <= (pc.kind() == 'S' ? 3 : 2); up++) lane.add(pc.pos().above(up).asLong());
+            decks.put(net.minecraft.world.level.ChunkPos.asLong(pc.pos().getX(), pc.pos().getZ()), pc.pos().getY());
+        }
+    }
+
+    /**
+     * [open98] Is this the room somebody walks in over a bridge's deck or up a stair of the town's? Nothing is stood in it: no
+     * lamp post, no bench, no earth tipped in to level the ground (a post in the middle of a deck one lane wide shut a mine off).
+     */
+    static boolean lane(net.minecraft.world.level.Level level, BlockPos pos) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel) || !level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) return false;
+        BridgeBook b = of();
+        if (b.plans.isEmpty()) return false;
+        b.lanes();
+        return b.lane.contains(pos.asLong()) && !b.solid.contains(pos.asLong());
+    }
+
+    /** [open98] Is this on a bridge or a stair in the book, or within a block of one, at about its height? */
+    static boolean byBridge(net.minecraft.world.level.Level level, BlockPos pos) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel) || !level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) return false;
+        BridgeBook b = of();
+        if (b.plans.isEmpty()) return false;
+        b.lanes();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            long k = net.minecraft.world.level.ChunkPos.asLong(pos.getX() + dx, pos.getZ() + dz);
+            if (b.decks.containsKey(k) && Math.abs(b.decks.get(k) - pos.getY()) <= 5) return true;
+        }
+        return false;
     }
 
     static String id(UUID owner, String key) {
@@ -97,6 +149,7 @@ public final class BridgeBook extends SavedData {
         CompoundTag was = b.plans.getCompound(id(owner, p.key));
         if (was.getBoolean("done")) t.putBoolean("done", true);
         b.plans.put(id(owner, p.key), t);
+        if (!was.isEmpty()) b.lane = null; else if (b.lane != null) b.lanes(p);
         b.setDirty();
     }
 
@@ -159,11 +212,13 @@ public final class BridgeBook extends SavedData {
     static void forget(UUID owner, String key) {
         BridgeBook b = of();
         b.plans.remove(id(owner, key));
+        b.lane = null;
         b.setDirty();
     }
 
     public static void resetForTests() {
         of().plans = new CompoundTag();
+        of().lane = null;
     }
 
     /** Tests: the book written out and read back, as a restart does. */
@@ -171,5 +226,6 @@ public final class BridgeBook extends SavedData {
         BridgeBook b = of();
         CompoundTag saved = b.save(new CompoundTag(), null);
         b.plans = load(saved, null).plans;
+        b.lane = null;
     }
 }

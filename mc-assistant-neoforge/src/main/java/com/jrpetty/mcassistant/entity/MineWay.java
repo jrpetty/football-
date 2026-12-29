@@ -79,7 +79,19 @@ public final class MineWay {
         /** [organic4] How far along the paved path from the plain to the pithead is laid (cells of its line), and when last. */
         int paved;
         long pavedAt = -100000L;
+        /** [open98] The way gone over block by block (WayThrough): the search on its way, the way it found, what is still to be
+         *  taken out of it (and how much there was), and when it was last looked for. */
+        @Nullable WayThrough.Search search;
+        @Nullable List<BlockPos> path;
+        final List<WayThrough.Edit> clearing = new ArrayList<>();
+        int toClear;
+        long deepAt = -1000000L;
     }
+
+    /** [open98] Ticks before a way is gone over block by block again, one found or none. */
+    static final long DEEP_EVERY = 12000L;
+    /** [open98] Stairs in the book for one way: past so many the bank is a warren, and one more would not open it. */
+    static final int MOST_STAIRS = 10;
 
     /** [tp46] A water run with no more land than this between it and the next is one crossing over both (a lake's islands). */
     static final int ISLAND = 8;
@@ -223,7 +235,8 @@ public final class MineWay {
         for (int k = 0; k <= 8; k++) {
             for (int j : new int[]{ i + dir * k, i - dir * k }) {
                 if (j < 0 || j >= line.size()) continue;
-                BlockPos at = Visitors.surface(level, new BlockPos(line.get(j)[0], 0, line.get(j)[1]));
+                int[] c = line.get(j);                                        // [open98] (its own height, where the way was walked block by block)
+                BlockPos at = c.length > 2 ? new BlockPos(c[0], c[2], c[1]) : Visitors.surface(level, new BlockPos(c[0], 0, c[1]));
                 if (!wet(level, at) && !shore(level, at)) return at;
             }
         }
@@ -400,7 +413,9 @@ public final class MineWay {
     public static String status(@Nullable UUID village) {
         Way w = village == null ? null : WAYS.get(village);
         if (w == null || !w.known) return "the way to the mine not looked at yet";
+        if (!w.clearing.isEmpty()) return "the way to the mine is being cleared (" + (w.toClear - w.clearing.size()) + " of " + w.toClear + " done" + (w.status.isEmpty() ? "" : "; " + w.status) + ")";
         if (w.walkable) return "the mine is reached on foot" + (w.wasCut ? " (over the town's new bridge" + (w.plans.isEmpty() ? ")" : ", its railings going on)") : "");
+        if (w.search != null) return "the way to the mine is being gone over block by block";
         if (w.gaveUp) return "no way on foot to the mine, and none the town can bridge";
         int laid = 0, all = 0;                                              // [way86] how far on it is, whatever it waits on
         for (BridgeKit.Plan p : w.plans) { laid += Math.min(p.cursor, p.pieces.size()); all += p.pieces.size(); }
@@ -451,7 +466,12 @@ public final class MineWay {
         Way w = WAYS.get(id);
         if (w == null || !w.site.equals(site)) { w = new Way(site); WAYS.put(id, w); resume(level, v, w); }
         long now = level.getGameTime();
+        if (w.search != null && WayThrough.go(level, v, w.search, WayThrough.A_GO)) answered(level, v, w);      // [open98]
         if (w.looked < 0 || now - w.looked >= LOOK_EVERY || now < w.looked) look(level, v, w);
+        if (w.plans.isEmpty() && !w.clearing.isEmpty() && (w.built < 0 || now - w.built >= BUILD_EVERY || now < w.built)) {
+            w.built = now;
+            clear(level, v, w);
+        }
         // [tp47] A ferry over the water the town is to bridge on the way to its mine, at the same crossing (both put where it is
         // narrowest), gives way to the bridge as soon as it is planned, whenever the ferry was found: its landing would be a
         // pocket under the deck, walled off from the bank by the abutment, and nobody is rowed to the mine meanwhile anyway.
@@ -672,6 +692,11 @@ public final class MineWay {
         UUID id = v.id();
         Boolean ok = walkable(level, v.centre(), w.site);
         if (ok == null) return;                                         // its ground not all loaded: another time
+        if (!ok && w.path != null && w.clearing.isEmpty()) {              // [open98] known to go under the square, or through a gate
+            Boolean still = WayThrough.open(level, w.path);
+            if (still == null) return;
+            if (still) ok = true; else w.path = null;
+        }
         w.looked = level.getGameTime();
         w.known = true;
         boolean was = w.walkable;
@@ -704,6 +729,7 @@ public final class MineWay {
             }
             return;
         }
+        if (deeper(level, v, w)) return;                                 // [open98]
         if (w.gaveUp) return;
         // [way85] No water left to bridge, only a stair to cut up a bank: its folk wait a day for it at the most, and not at all if
         // there are folk of the town at the mine already: they walked there. (The flood goes a block up or down at a time; a walker
@@ -745,7 +771,7 @@ public final class MineWay {
             // up it in cobblestone, the cut stone back into the stores.
             List<BridgeKit.Plan> stairs = new ArrayList<>();
             java.util.Set<Long> cut = new java.util.HashSet<>();               // the ground a stair already climbs
-            if (routed) {
+            if (routed && BridgeBook.of(id, ROAD + "/stair/", true).size() < MOST_STAIRS) {
                 for (int i = 0; i + 1 < line.size(); i++) {
                     int[] a = line.get(i), b = line.get(i + 1);
                     if (cut.contains(BlockPos.asLong(a[0], 0, a[1])) || cut.contains(BlockPos.asLong(b[0], 0, b[1]))) continue;
@@ -797,6 +823,112 @@ public final class MineWay {
             if (!w.open) { w.open = true; w.openedAt = level.getGameTime(); BRIDGED.merge(id, 1, Integer::sum); }
             LOG.info("[MCA-MINEWAY] {}: the bridge is down (the flood finds no way still, stopping at {}: left to the miners)", Villages.name(id), floodEnd);
         }
+    }
+
+    // ------------------------------------------------------------------ the way built, and still shut
+
+    /**
+     * [open98] No way over the tops of the ground, though all the town meant to build there stands (or it could build none):
+     * the ground gone over block by block (WayThrough) for the way a folk could walk were a post, a bench, a bit of bank out
+     * of it, and those taken out. True while that is being looked for or done (its miners go as they always did meanwhile).
+     */
+    private static boolean deeper(ServerLevel level, Villages.Village v, Way w) {
+        if (w.search != null || !w.clearing.isEmpty()) return true;
+        UUID id = v.id();
+        boolean built = spot(w.site).equals(com.jrpetty.mcassistant.village.Ledger.note(id, FOR));
+        if (!w.gaveUp && !(built && (w.plans.isEmpty() || allDown(level, w)))) return false;
+        long now = level.getGameTime();
+        if (now - w.deepAt < DEEP_EVERY && now >= w.deepAt) return false;
+        w.deepAt = now;
+        w.search = WayThrough.begin(level, v, v.centre(), w.site, MARGIN, AT_PITHEAD);
+        if (w.search == null) return false;
+        w.walkable = true;
+        if (built) opened(id, level, w);
+        return true;
+    }
+
+    private static void opened(UUID id, ServerLevel level, Way w) {
+        w.wasCut = true;
+        if (w.open) return;
+        w.open = true;
+        w.openedAt = level.getGameTime();
+        BRIDGED.merge(id, 1, Integer::sum);
+    }
+
+    /** [open98] The search is over. */
+    private static void answered(ServerLevel level, Villages.Village v, Way w) {
+        WayThrough.Search s = w.search;
+        w.search = null;
+        w.deepAt = level.getGameTime();
+        w.looked = -1;
+        if (s.path == null) {
+            LOG.info("[MCA-MINEWAY] {}: gone over block by block, no way on foot to the mine at {} either ({} places looked at)", Villages.name(v.id()), w.site.toShortString(), s.looked);
+            return;
+        }
+        w.path = s.path;
+        w.clearing.clear();
+        for (WayThrough.Edit e : s.edits) if (WayThrough.wanted(level, e)) w.clearing.add(e);
+        w.toClear = w.clearing.size();
+        LOG.info("[MCA-MINEWAY] {}: a way on foot to the mine, {} steps, {} to do in it{} ({} places looked at)", Villages.name(v.id()), s.path.size(), w.toClear,
+            w.toClear == 0 ? "" : " from " + w.clearing.get(0).pos().toShortString(), s.looked);
+        if (w.toClear == 0) follow(w);
+        else Villages.tell(v.id(), level.getDayTime() / 24000L, "the way to the mine is blocked at " + w.clearing.get(0).pos().getX() + ", " + w.clearing.get(0).pos().getZ()
+            + ": a hand is sent out to clear it");
+    }
+
+    /** [open98] The way as it was walked is the way its folk are led by. */
+    private static void follow(Way w) {
+        List<int[]> line = new ArrayList<>();
+        for (BlockPos p : w.path) line.add(new int[]{ p.getX(), p.getZ(), p.getY() });
+        w.line = line;
+        w.lined = w.relined = true;
+        w.gaveUp = false;
+        w.walkable = true;
+    }
+
+    /** [open98] A visit to clear the way: a hand at what stands in it, and a dozen blocks of it shifted into the stores. */
+    private static void clear(ServerLevel level, Villages.Village v, Way w) {
+        while (!w.clearing.isEmpty() && !WayThrough.wanted(level, w.clearing.get(0))) w.clearing.remove(0);
+        if (!w.clearing.isEmpty() && w.path != null) {
+            BlockPos first = w.clearing.get(0).pos();
+            int at = 0;
+            while (at < w.path.size() - 1 && w.path.get(at).distManhattan(first) > 2) at++;
+            BlockPos stand = w.path.get(Math.max(0, at - 1));
+            if (!TownJobs.atWork(level, v, "mineway", stand, "clearing the way to the mine", AssistantEntity.StationTask.HAUL)) {
+                w.status = "waiting for a hand to clear it";
+                return;
+            }
+            int n = 0;
+            while (n < PER_VISIT && !w.clearing.isEmpty() && w.clearing.get(0).pos().distManhattan(first) <= 8) {
+                WayThrough.Edit e = w.clearing.get(0);
+                if (WayThrough.wanted(level, e)) {
+                    if (!WayThrough.done(level, v, e) && e.lay()) { w.status = "waiting for a block to lay in it"; if (n == 0) w.clearing.remove(0); return; }
+                    n++;
+                }
+                w.clearing.remove(0);
+            }
+            w.status = "clearing";
+            if (!w.clearing.isEmpty()) return;
+        }
+        w.clearing.clear();
+        w.status = "";
+        w.looked = -1;
+        if (w.path == null) return;
+        if (Boolean.FALSE.equals(WayThrough.open(level, w.path))) {
+            w.path = null;
+            LOG.info("[MCA-MINEWAY] {}: the way to the mine gone over, and still shut", Villages.name(v.id()));
+            return;
+        }
+        follow(w);
+        Villages.tell(v.id(), level.getDayTime() / 24000L, "the way to the mine is clear again on foot");
+        LOG.info("[MCA-MINEWAY] {}: the way to the mine is clear: {} thing(s) seen to in it", Villages.name(v.id()), w.toClear);
+    }
+
+    /** [open98] Tests: how the way found block by block stands: steps, and what is still to do in it; null if none is known. */
+    @Nullable
+    public static int[] clearingForTests(UUID village) {
+        Way w = WAYS.get(village);
+        return w == null || w.path == null ? null : new int[]{ w.path.size(), w.clearing.size(), w.toClear };
     }
 
     /** Is any of what is still to be laid a bridge (or its railings), not only a stair up a bank? */
