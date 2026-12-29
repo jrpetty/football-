@@ -13,7 +13,7 @@ import { hideBody } from './missionfp.js'
 import { magOf, reserveOf, loadRounds } from '../world/mag.js'
 import { S, NET, survivorStats, bounds, gateTiles, getS, stationSize, hour, visitMemorial } from '../game/state.js'
 import { nightFactor } from '../render/sky.js'
-import { ITEMS, RES, STATIONS } from '../game/data.js'
+import { ITEMS, RES, STATIONS, POWERS } from '../game/data.js'
 import { sfx } from '../core/audio.js'
 import { clamp } from '../core/util.js'
 
@@ -584,10 +584,15 @@ export const BaseFPMixin = {
       sfx('click')
       return true
     }
+    // on a horde night the four powers land where you look
+    const pw = S.raid && !e.ctrlKey && !e.metaKey && Object.keys(POWERS).find((q) => POWERS[q].key === k)
+    if (pw) return this.pressPower(pw), true
     return false
   },
   // the buttons a touch screen shows for those keys
   fpTouchKeys() {
-    return [{ key: 'f', icon: 'sun', label: 'Torch', on: this.fpTorchOn() }]
+    const keys = [{ key: 'f', icon: 'sun', label: 'Torch', on: this.fpTorchOn() }]
+    if (S.raid) for (const [k, P] of Object.entries(POWERS)) keys.push({ key: P.key, icon: k, label: this.powerLeft(k) > 0 ? `${Math.ceil(this.powerLeft(k))} s` : P.name, on: this.powerOn(k) })
+    return keys
   },
 }

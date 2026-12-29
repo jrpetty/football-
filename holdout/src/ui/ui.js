@@ -45,6 +45,7 @@ import { legacyView, legacyTab, campPage, moveOnCard, whyStay } from './legacy.j
 import { MIN_DAYS } from '../game/legacyrules.js'
 import { moreButton, shiftView, handsOn, TABS } from './phone.js'
 import { cityVictoryModal, victoryModal, renderMarket, renderFence, renderExpansion, renderProduction, renderPower, renderMorale, renderSettings, recruitModal, happeningModal, raidReportModal, missionReportModal, gameOverModal, menuModal, hordeInfo } from './camppanels.js'
+import { hordeRow, hordeHead, updateHorde, streakPop } from './hordeui.js'
 import { watchTrades } from './lockerui.js'
 import { weekChip, updateWeekChip, renderWeekly } from './weekly.js'
 
@@ -114,7 +115,7 @@ export class UI {
     const on = (ev, fn) => this.offs.push(bus.on(ev, fn))
     on('log', (e) => this.feedPush(e))
     on('goal', (g) => this.toast(`Goal complete: ${g.text}`, 'good'))
-    on('levelup', (s, sk) => this.toast(`${s.first} reached level ${s.skills[sk]}`, 'good'))
+    on('levelup', (s, sk) => S.raid || this.toast(`${s.first} reached level ${s.skills[sk]}`, 'good'))
     on('perkReady', (s) => this.toast(`${s.first} can choose a perk`, 'good'))
     on('infected', (s) => this.toast(`${s.first} is infected`, 'bad'))
     on('turned', (s) => this.toast(`${s.first} turned. The others had to put them down.`, 'bad'))
@@ -1209,13 +1210,17 @@ export class UI {
   // ---------------------------------------------------------------- raid HUD
   // A big line across the middle of the screen for the moments that matter:
   // the horde arriving, the wall holding or falling.
-  banner(title, sub = '', kind = '') {
+  // slim: a line at the top, clear of the fight
+  banner(title, sub = '', kind = '', slim = false) {
     this.bannerEl?.remove()
-    const el = h('div.bigbanner' + (kind ? '.' + kind : ''), h('b', title), sub ? h('span', sub) : null)
+    const el = h('div.bigbanner' + (kind ? '.' + kind : '') + (slim ? '.slim' : ''), h('b', title), sub ? h('span', sub) : null)
     this.root.append(el)
     this.bannerEl = el
     setTimeout(() => el.classList.add('out'), 2600)
     setTimeout(() => el.remove(), 3300)
+  }
+  streak(n) {
+    streakPop(this, n)
   }
   raidHud(on) {
     this.raidbar.hidden = !on
@@ -1235,17 +1240,19 @@ export class UI {
       // a big crew gets small cards in one row, so the fight stays in view
       R.classList.toggle('tight', base.squad.length > 6)
       R.append(
-        h('div.rb-head', h('i', { html: icon('horde') }), h('b.rb-left'), h('span.rb-ammo')),
+        h('div.rb-top', h('div.rb-head', h('i', { html: icon('horde') }), h('b.rb-left'), h('span.rb-ammo')), hordeHead()),
+        hordeRow(base),
         h(
           'div.rb-squad',
           base.squad.map((a, i) =>
             h('button.rb-def', { onclick: () => base.selectDefender(a), 'data-tip': `${fullName(a.data)}<br><em>${a.st.weapon.name}</em>` }, h('img', { src: this.game.portrait(a.data) }), h('span', h('kbd', i + 1), callName(a.data)), h('div.bar.hp', h('i'))),
           ),
         ),
-        (this.raidHints = (this.raidHints || 0) + (rebuild ? 1 : 0)) > 3 ? null : h('div.rb-hint', byHand('Select a defender, then right-click to move or attack. Click a downed friend with someone selected to revive them.', 'Tap a defender, then where to stand or who to shoot. Tap a downed friend to revive them.')),
+        (this.raidHints = (this.raidHints || 0) + (rebuild ? 1 : 0)) > 3 ? null : h('div.rb-hint', byHand('Select a defender, then right-click to move or attack. Between waves everyone patches the wall by themselves; click a bag outside to send someone for it.', 'Tap a defender, then where to stand or who to shoot. Between waves, tap a bag outside to send someone for it.')),
       )
     }
-    R.querySelector('.rb-left').textContent = `Horde · ${Math.max(0, S.raid.count - S.raid.killed)} left`
+    updateHorde(this, base, R)
+    R.querySelector('.rb-left').textContent = `${Math.max(0, S.raid.count - S.raid.killed)} left`
     R.querySelector('.rb-ammo').innerHTML = AMMO_KEYS.map((k) => `<span style="--c:${RES[k].color}">${RES[k].short} ${fmt(S.res[k])}</span>`).join('')
     base.squad.forEach((a, i) => {
       const el = R.querySelector('.rb-squad').children[i]

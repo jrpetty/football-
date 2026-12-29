@@ -872,6 +872,28 @@ export const ANIMS = {
     set('handR', 0.5 * bite, 0, 0)
     ch.hipsY = -0.06 - reach * 0.05
   },
+  // Up and over a wall, hand over hand. o.k: 0 at the foot, 1 on the far side
+  // (the dead and the living do it alike, the dead with less grace)
+  climb(ch, t, o) {
+    const k = o.k ?? 0
+    const s = Math.sin(t * 9 + ch.seed)
+    // up the near side, belly over the top, down feet first
+    const up = 1 - smoothstep(0.42, 0.6, k)
+    const top = Math.exp(-(((k - 0.52) / 0.13) ** 2))
+    set('spine', 0.15 + top * 0.7)
+    set('chest', 0.1 + top * 0.4, s * 0.12 * up, 0)
+    set('neck', -0.3)
+    set('head', -0.45 * up - top * 0.2, s * 0.1, 0)
+    set('upperArmL', -2.7 * up - 1.1 * (1 - up) + s * 0.45 * up, 0, 0.18)
+    set('upperArmR', -2.7 * up - 1.1 * (1 - up) - s * 0.45 * up, 0, -0.18)
+    set('foreArmL', -0.35 - Math.max(0, s) * 0.8 * up)
+    set('foreArmR', -0.35 - Math.max(0, -s) * 0.8 * up)
+    set('thighL', -0.5 - Math.max(0, -s) * 0.9 * up - top * 0.5)
+    set('thighR', -0.5 - Math.max(0, s) * 0.9 * up + top * 0.4)
+    set('shinL', 0.9 + Math.max(0, -s) * 0.5)
+    set('shinR', 0.9 + Math.max(0, s) * 0.5 - top * 0.6)
+    ch.hipsY = 0
+  },
   zcrawl(ch, t) {
     const s = Math.sin(ch.phase)
     set('spine', 0.1)

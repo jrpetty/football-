@@ -33,7 +33,7 @@ const LOOK = [
 ]
 const STATE_LAMP = { moving: '#46ff7a', idle: '#ffb020', backed: '#ff3a30', ready: '#46ff7a', off: '#1c2433' }
 // Which shape a resource rides in.
-const SHAPE = { water: 'drum', fuel: 'drum', chemicals: 'drum', gunpowder: 'keg', rubber: 'roll', food: 'sack', cloth: 'sack', wood: 'log', metal: 'bar', steel: 'bar', wiring: 'spool' }
+const SHAPE = { water: 'drum', fuel: 'drum', chemicals: 'drum', gunpowder: 'keg', rubber: 'roll', food: 'sack', cloth: 'sack', wood: 'log', metal: 'bar', steel: 'bar', wiring: 'spool', flare: 'crate', mortar: 'crate' }
 const SHAPES = ['crate', 'drum', 'keg', 'sack', 'log', 'bar', 'spool', 'roll']
 
 // ---------------------------------------------------------------- shared resources

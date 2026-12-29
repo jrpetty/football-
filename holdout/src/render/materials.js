@@ -246,6 +246,16 @@ if (uWeather > 0.0 || uSnow > 0.0) {
 // late: for alpha-tested materials (leaf and needle cards) the weathering runs
 // after the alpha test, so the half of a card that is cut away is thrown out
 // before its seven noise reads, not after.
+// While a horde is at the wall the crowns of the trees around it thin out, so
+// what comes between them can be seen from above. uThin: how much, 0 to 1;
+// uThinBox: where (x0, z0, x1, z1).
+export const THIN = { uThin: { value: 0 }, uThinBox: { value: new THREE.Vector4() } }
+export const THIN_FRAG = /* glsl */ `
+if (uThin > 0.0 && vWW.y > 0.6 && vWW.x > uThinBox.x && vWW.z > uThinBox.y && vWW.x < uThinBox.z && vWW.z < uThinBox.w) {
+  float thinN = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+  if (thinN < uThin * smoothstep(0.6, 1.5, vWW.y) * 0.9) discard;
+}
+`
 export function weatherShader(sh, late = false, lite = false) {
   if (!WEATHER.tNoise.value) WEATHER.tNoise.value = texSet('noise').map
   sh.uniforms.tWNoise = WEATHER.tNoise
@@ -253,13 +263,15 @@ export function weatherShader(sh, late = false, lite = false) {
   sh.uniforms.uSnow = WEATHER.uSnow
   sh.uniforms.uSnowHole = WEATHER.uSnowHole
   Object.assign(sh.uniforms, INDOOR)
+  if (lite) Object.assign(sh.uniforms, THIN)
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;\nvarying vec3 vWN;').replace('#include <project_vertex>', WEATHER_VERT + '#include <project_vertex>')
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vWW;\nvarying vec3 vWN;\nuniform sampler2D tWNoise;\nuniform float uWeather;\nuniform float uSnow;\nuniform vec4 uSnowHole;\nuniform float uIndoorK;\nuniform float uFpSpec;\nuniform int uIndoorN;\nuniform vec4 uIndoorR[8];\nuniform float uIndoorTop[8];')
     .replace(late ? '#include <alphatest_fragment>' : '#include <color_fragment>', (late ? '#include <alphatest_fragment>\n' : '#include <color_fragment>\n') + (lite ? WEATHER_FRAG_LITE : WEATHER_FRAG))
+    .replace('#include <clipping_planes_fragment>', (lite ? THIN_FRAG : '') + '#include <clipping_planes_fragment>')
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + INDOOR_FRAG + (lite ? LEAF_LIGHT : ''))
   // leaves carry their crown's normal: both faces of a card are lit by it
-  if (lite) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'))
+  if (lite) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uThin;\nuniform vec4 uThinBox;').replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, 'float faceDirection = 1.0;'))
 }
 // Light through leaves: hardly any sheen (it is all sky, and turns trees
 // blue), a yellow-green glow on the side away from the sun.

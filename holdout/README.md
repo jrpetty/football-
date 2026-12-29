@@ -83,6 +83,8 @@ networks don't.
 | | Shift-click or Ctrl-click stations | Select several for mass actions |
 | | Click a resource in the top bar | Its flow chart |
 | | Click a station's output, then a station | Lay a belt between them |
+| Horde | `Z` `X` `C` `V` | Flare, mortar, overcharge, rally |
+| | `Enter`, `Esc` | Call the next wave early, cancel aiming |
 | Supply run | Left-click, drag a box, `1`–`4`, `Tab` | Select survivors (double-tap a number to jump to them) |
 | | Right-click | Move, attack a zombie, or do the default action on a container |
 | | Left-click a container | Menu: search it (quiet) or break it down for materials (loud) |
@@ -232,6 +234,14 @@ the camp. Survive it and the convoy comes.
 - **Threat** sets horde size and toughness. It comes from what the camp has
   achieved: tier, Signal phase, population and expansions, plus a little for
   days survived (capped at day 100).
+- **Horde nights:** a horde comes in waves with about 20 seconds between them
+  to patch the wall, help up the fallen and send someone over it for the bags
+  the dead drop. Bodies pile up, and a pile against a low wall is a way over it.
+  Four powers help: flares (made at the Chemistry Lab), mortar bombs (Ammo
+  Press, level 2), an overcharge for every machine on the wall (fuel) and a
+  rally horn. Kill streaks make them ready sooner. The clock runs slower during
+  a horde, the music follows the danger, and how many of the dead are on the
+  field at once depends on the device.
 - **Blood Moons:** from day 21, every seventh night brings a horde half again
   as big, with tougher and faster dead and a red sky.
 - **Offline progress:** close the game and the crew keeps working at one

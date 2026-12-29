@@ -34,6 +34,11 @@ function shotModels() {
     wood: make((b) => b.box(0.24, 0.05, 1.5, { mat: 'wood', color: '#c09a68' })),
     metal: make((b) => b.box(0.12, 0.1, 0.9, { mat: 'metal', color: '#a4acb4' })),
     plates: make((b) => b.box(0.8, 0.04, 0.9, { mat: 'metal', color: '#9aa6ae' })),
+    mortar: make((b) => {
+      b.cyl(0.11, 0.08, 0.5, { mat: 'metal', color: '#5a6048', seg: 10 })
+      b.cyl(0.02, 0.11, 0.18, { mat: 'metal', color: '#8a3a2a', y: 0.34, seg: 10 })
+      for (let i = 0; i < 4; i++) b.box(0.2, 0.14, 0.02, { mat: 'metal', color: '#4a4e40', y: -0.3, ry: (i * Math.PI) / 4 })
+    }),
   }
   return shots
 }
@@ -57,6 +62,9 @@ export const DefenseMixin = {
   // Every frame in the camp, horde or not: turn, reload, let fly.
   updateDefenses(dt, targets) {
     const pinfo = power()
+    // overcharged: twice the pace, and nothing out of the magazines
+    this.charged = !!S.raid && this.powerOn('overcharge')
+    if (this.charged) dt *= 2
     for (const t of this.defViews()) {
       const kind = defOf(t.st).kind
       if (kind === 'mend') continue
@@ -129,8 +137,8 @@ export const DefenseMixin = {
     const k = defOf(st).feeds.find((x) => canLoad(st, x) && near.d <= D.range[L] + ROUNDS[x].range)
     if (!this.aimAt(t, near.z.pos.x, near.z.pos.z) || !k || t.cool > 0) return
     const R = ROUNDS[k]
-    const how = spend(st, k)
-    this.spent(t, k, 1)
+    const how = this.charged ? 'belt' : spend(st, k)
+    if (!this.charged) this.spent(t, k, 1)
     t.cool = (D.rate[L] * R.every) / (how === 'belt' ? BELT_FED : 1)
     const from = this.muzzleAt(t)
     this.gunFx(t, k)
@@ -176,9 +184,9 @@ export const DefenseMixin = {
     }
     if (!best) return
     if (!this.aimAt(t, best.pos.x, best.pos.z) || t.cool > 0 || t.arm < 0.98) return
-    const how = spend(st, 'scrap', defOf(st).use)
+    const how = this.charged ? 'belt' : spend(st, 'scrap', defOf(st).use)
     if (!how) return
-    this.spent(t, 'scrap', defOf(st).use)
+    if (!this.charged) this.spent(t, 'scrap', defOf(st).use)
     t.cool = D.rate[L] / (how === 'belt' ? BELT_FED : 1)
     t.arm = 0
     const from = new THREE.Vector3(t.view.cx, 2.7, t.view.cz)
@@ -205,9 +213,9 @@ export const DefenseMixin = {
     if (!this.aimAt(t, near.z.pos.x, near.z.pos.z)) return
     // fuel goes a sip at a time
     if ((t.lit = (t.lit || 0) - dt) <= 0) {
-      const how = spend(st, 'fuel', defOf(st).use)
+      const how = this.charged ? 'belt' : spend(st, 'fuel', defOf(st).use)
       if (!how) return
-      this.spent(t, 'fuel', defOf(st).use)
+      if (!this.charged) this.spent(t, 'fuel', defOf(st).use)
       t.fed = how === 'belt' ? BELT_FED : 1
       t.lit += defOf(st).use / defOf(st).burn
     }

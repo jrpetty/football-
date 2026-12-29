@@ -8,7 +8,7 @@ import { Atmosphere, nightFactor, isNight } from '../render/sky.js'
 import { FX, tickFlames } from '../render/fx.js'
 import { view, pickAt, groundAt, toScreen, isFinger } from '../render/view.js'
 import { screenIs, buzz } from '../core/touch.js'
-import { setNightGlow, WEATHER } from '../render/materials.js'
+import { setNightGlow, WEATHER, THIN } from '../render/materials.js'
 import { wind } from '../render/terrain.js'
 import { Grid, BLOCK } from '../core/grid.js'
 import { BaseWorld } from './baseworld.js'
@@ -729,7 +729,7 @@ export class BaseScene {
     const now = performance.now()
     if (now - (this.hoverT || 0) < 60) return
     this.hoverT = now
-    if (S.raid) return this.mode === 'raid' ? this.onRaidHover?.(x, y) : null
+    if (S.raid) return this.mode === 'raid' || this.aiming ? this.onRaidHover?.(x, y) : null
     const hit = pickAt(x, y, this.pickables())
     const pk = hit?.pick
     this.hovered = pk?.type === 'station' ? pk.st.id : null
@@ -789,6 +789,7 @@ export class BaseScene {
     for (const v of this.stationViews.values()) v.lightAnchors(night, anchors)
     if (night > 0.25) for (const p of this.world.decorLights || []) anchors.push({ x: p.x + 0.44, y: 1.95, z: p.z, color: '#ffb060', intensity: 2 * night, dist: 7 })
     this.events?.lights(night, anchors)
+    this.nightLights(anchors)
     const f = view.rig.target
     for (const a of anchors) a.score = a.intensity / (1 + ((a.x - f.x) ** 2 + (a.z - f.z) ** 2) / 300)
     anchors.sort((a, b) => b.score - a.score)
@@ -914,6 +915,10 @@ export class BaseScene {
       this.people.update(dt, simDt)
       this.updateWanderers?.(simDt, night)
     }
+    if (S.raid) this.tickNightViews(dt)
+    else if (THIN.uThin.value) this.thinTrees(dt)
+    this.tickFallen(simDt)
+    this.warmHorde(dt)
     if (NET.role !== 'solo') netMarkers(this, dt)
     this.updateVisitor(dt)
     this.events?.update(dt, simDt, night)
@@ -921,6 +926,8 @@ export class BaseScene {
     // batched station parts catch up with everything that moved them
     for (const v of this.stationViews.values()) v.syncBatch()
     this.fx.setViewport(window.innerHeight, view.camera.fov)
+    // the horde is drawn as one crowd
+    this.drawCrowd(this.mirror ? [...this.mirror.z.values()] : S.raid ? this.zombies : this.fallen)
     // smoke, sparks and dust hang still while the camp is paused
     this.fx.update(simDt > 0 || S.raid ? dt : 0)
     // the wind bed, only when its level changes (each call schedules audio)

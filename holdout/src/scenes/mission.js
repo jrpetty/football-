@@ -56,7 +56,7 @@ import { fullscreenButton } from '../ui/fullscreen.js'
 
 const TAU = Math.PI * 2
 // How much room things take in a pack.
-const LOAD = { coal: 1, plates: 1, bolts: 0.05, beams: 3, carBattery: 3, tyres: 2, food: 1, water: 1, wood: 1, scrap: 1, metal: 1.5, cloth: 0.5, parts: 0.5, electronics: 0.5, chemicals: 1, gunpowder: 0.5, fuel: 1, pammo: 0.02, rammo: 0.03, shells: 0.05, meds: 0.3, medkit: 1, molotov: 1, pipebomb: 1, noisemaker: 0.5, module: 2, cash: 0, steel: 1.5, wiring: 0.5, rubber: 0.8, circuits: 0.4, motors: 2, coils: 1, cells: 1, amps: 2, schematic: 0.2, specimen: 0.3, core: 1, antiviral: 0.3 }
+const LOAD = { coal: 1, plates: 1, bolts: 0.05, beams: 3, carBattery: 3, tyres: 2, food: 1, water: 1, wood: 1, scrap: 1, metal: 1.5, cloth: 0.5, parts: 0.5, electronics: 0.5, chemicals: 1, gunpowder: 0.5, fuel: 1, pammo: 0.02, rammo: 0.03, shells: 0.05, meds: 0.3, medkit: 1, molotov: 1, pipebomb: 1, noisemaker: 0.5, flare: 0.5, mortar: 1.5, module: 2, cash: 0, steel: 1.5, wiring: 0.5, rubber: 0.8, circuits: 0.4, motors: 2, coils: 1, cells: 1, amps: 2, schematic: 0.2, specimen: 0.3, core: 1, antiviral: 0.3 }
 const ITEM_LOAD = 4
 // How likely a run turns up a car that still runs, by location type.
 const CAR_FIND = { house: 0.35, garage: 0.6, gas: 0.45, hardware: 0.3, apartment: 0.25, warehouse: 0.3, police: 0.3, firestation: 0.3 }

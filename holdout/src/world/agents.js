@@ -73,6 +73,14 @@ function makeRing(color = '#f0c060') {
 
 // path options for people: they ride a running lift
 const LIFT = { lift: true }
+// Orders at the wall (scenes/hordenight.js): mend it, fetch what fell
+// outside it, or climb back in.
+const YARD_ORDERS = new Set(['mend', 'grab', 'go'])
+// The rank and file of a big horde: many more of them, each easier to put
+// down (S.raid.mob). The rare and the big ones come as they always did.
+const PLAIN = new Set(['walker', 'runner', 'crawler'])
+// no bar over each of a hundred heads
+const NO_LABEL = () => ({ hidden: true, remove() {}, wrap: { style: {} } })
 
 // ---------------------------------------------------------------- base agent
 // Orders that walk to a container and work at it for a while.
@@ -338,6 +346,9 @@ export class SurvivorAgent extends Agent {
       order.spot = spot
       this.moveTo(spot.x, spot.z)
       this.anchor = { x: spot.x, z: spot.z }
+    } else if (YARD_ORDERS.has(order.type)) {
+      this.path = null
+      this.showProg(null)
     } else if (order.type === 'attack') {
       this.target = order.z
     } else if (order.type === 'revive') {
@@ -566,6 +577,17 @@ export class SurvivorAgent extends Agent {
       }
     }
     if (this.hushT > 0) this.hushT -= dt
+    const yard = o && YARD_ORDERS.has(o.type) && W.yardWork
+    // busy at the wall, or halfway over it: only a fight close by stops that
+    if (this.over || (yard && this.hurtT <= 0)) {
+      const near = !this.over && this.findThreat()
+      if (!near || this.dist(near) > 2.4 || o?.type !== 'mend') {
+        this.target = null
+        mode = W.yardWork(this, o, dt)
+        this.finish(dt, mode)
+        return
+      }
+    }
     const threat = this.findThreat()
     const busyWork = o && WORK_ORDERS.has(o.type) && this.work
     const underAttack = this.hurtT > 0
@@ -798,6 +820,8 @@ export class SurvivorAgent extends Agent {
     } else if (mode === 'aimIdle') anim = 'aim'
     else if (mode === 'throw') {
       o.swing = this.throwT
+    } else if (mode === 'climb') {
+      o.k = this.over?.k ?? 1
     } else if (mode === 'run' || mode === 'walk') {
       anim = this.curSpeed > 3.1 ? 'run' : 'walk'
     }
@@ -815,25 +839,30 @@ export class SurvivorAgent extends Agent {
 }
 
 // ---------------------------------------------------------------- zombies
+// One of the handful of looks a type of zombie has (they share geometry).
+export const ZOMBIE_LOOKS = ZVARIANTS
+export function zombieSpec(type, theme, vs) {
+  const def = ZOMBIES[type]
+  const seed = (hashStr(type + '|' + (theme || '')) + vs * 7919) % 1000003
+  const r = rngFrom(seed)
+  const outfit = type === 'armored' ? zombieOutfit('riot', r) : def.stalk || def.scream || def.burst ? zombieOutfit(type, r) : zombieOutfit(theme, r)
+  return {
+    skin: def.skin || ZSKIN[Math.floor(r() * ZSKIN.length)],
+    hair: { style: ['short', 'long', 'bald', 'buzz', 'side', 'curly'][Math.floor(r() * 6)], color: ['#3a3028', '#2a2420', '#5a4a3a', '#6a6a62'][Math.floor(r() * 4)] },
+    build: def.build || 1,
+    female: r() < 0.4,
+    outfit,
+    seed,
+    zombie: { kind: type },
+    cacheKey: `z|${type}|${def.stalk || def.scream || def.burst ? '' : theme || ''}|${vs}`,
+  }
+}
 export class ZombieAgent extends Agent {
   // body: a character made elsewhere (the great ones: world/boss.js)
   constructor(world, type, x, z, level = 1, theme = null, body = null) {
     const def = ZOMBIES[type]
-    // a handful of looks per type and theme, sharing geometry between zombies
-    const vs = Math.floor(Math.random() * ZVARIANTS)
-    const seed = (hashStr(type + '|' + (theme || '')) + vs * 7919) % 1000003
-    const r = rngFrom(seed)
-    const outfit = type === 'armored' ? zombieOutfit('riot', r) : def.stalk || def.scream || def.burst ? zombieOutfit(type, r) : zombieOutfit(theme, r)
-    const ch = body || new Character({
-      skin: def.skin || ZSKIN[Math.floor(r() * ZSKIN.length)],
-      hair: { style: ['short', 'long', 'bald', 'buzz', 'side', 'curly'][Math.floor(r() * 6)], color: ['#3a3028', '#2a2420', '#5a4a3a', '#6a6a62'][Math.floor(r() * 4)] },
-      build: def.build || 1,
-      female: r() < 0.4,
-      outfit,
-      seed,
-      zombie: { kind: type },
-      cacheKey: `z|${type}|${def.stalk || def.scream || def.burst ? '' : theme || ''}|${vs}`,
-    })
+    const vs = Math.floor(Math.random() * Math.min(ZVARIANTS, world.looks?.(type) ?? ZVARIANTS))
+    const ch = body || new Character(zombieSpec(type, theme, vs))
     super(world, ch, x, z)
     if (def.scale !== 1) this.root.scale.setScalar(def.scale)
     if (def.crawl) {
@@ -844,9 +873,14 @@ export class ZombieAgent extends Agent {
     this.def = def
     this.faction = 'zombie'
     this.maxHp = def.hp * (1 + 0.18 * (level - 1))
+    // one of many: thinner, and worth less
+    const mob = PLAIN.has(type) && world.mode === 'raid' ? world.mob || 1 : 1
+    this.many = mob > 1
+    this.xpK = 1 / mob
+    if (mob > 1) this.maxHp *= Math.pow(mob, -0.8)
     this.hp = this.maxHp
     this.speed = def.speed * rand(0.9, 1.1)
-    this.dmg = def.dmg * (1 + 0.12 * (level - 1))
+    this.dmg = def.dmg * (1 + 0.12 * (level - 1)) * Math.pow(mob, -0.6)
     this.state = 'idle'
     this.target = null
     this.think = rand(0, 0.3)
@@ -862,9 +896,14 @@ export class ZombieAgent extends Agent {
     this.lured = null
     this.screamCool = 0
     this.lunge = 0
-    const bar = h('div.hpbar.z', h('i'))
-    this.label = view.labels.add(h('div.alabel.zl', bar), () => this.rpos, { offsetY: 1.95 * def.scale, scene: world.scene })
-    this.labelBar = bar.firstChild
+    if (this.many) {
+      this.label = NO_LABEL()
+      this.labelBar = { style: {} }
+    } else {
+      const bar = h('div.hpbar.z', h('i'))
+      this.label = view.labels.add(h('div.alabel.zl', bar), () => this.rpos, { offsetY: 1.95 * def.scale, scene: world.scene })
+      this.labelBar = bar.firstChild
+    }
     this.label.hidden = true
   }
   hurt(dmg, from, o = {}) {
@@ -872,11 +911,12 @@ export class ZombieAgent extends Agent {
     const armor = this.def.armor || 0
     let real = dmg * (1 - (from?.st?.gun ? armor : armor * 0.4))
     if (from?.faction === 'survivor' && (this.def.stalk || this.def.scream || this.def.burst) && researchDone('biology')) real *= 1.25
+    real *= this.world.hitK?.(this) ?? 1
     this.hp -= real
     this.world.fx.blood(this.chestPos(this.def.crawl ? 0.3 : 1.2))
     this.ch.flinch()
     // a number off the hit, seen from above (first person has its own marks)
-    if (from?.faction === 'survivor' && real >= 1 && !from.fp && this.world.scene) {
+    if (from?.faction === 'survivor' && real >= 1 && !from.fp && !this.many && this.world.scene) {
       const now = performance.now()
       if (now - (this.numT || 0) > 140) {
         this.numT = now
@@ -891,12 +931,46 @@ export class ZombieAgent extends Agent {
       this.state = 'chase'
       this.target = from
     }
-    if (this.hp <= 0) this.die(from)
+    // halfway over the wall, a good hit puts it back where it came from
+    if (this.over && (o.knock || o.blast || real >= this.maxHp * 0.3)) this.world.offWall?.(this)
+    if (this.hp <= 0) this.die(from, o, real)
+  }
+  // slowed (blinded by a flare)
+  step(dt, speedMult = 1) {
+    return super.step(dt, this.slow > 0 ? speedMult * 0.55 : speedMult)
+  }
+  // Thrown by the blow that killed it: off its feet, once round, and down.
+  throwBody(vx, vy, vz) {
+    const g = 15
+    this.fly = { vx, vy, vz, t: 0, T: Math.max(0.2, (vy + Math.sqrt(vy * vy + 2 * g * Math.max(0, this.pos.y))) / g), turn: vy > 2.6 ? (Math.random() < 0.5 ? 1 : -1) * Math.PI * 2 : 0 }
+  }
+  flyOn(dt) {
+    const f = this.fly
+    f.t += dt
+    const nx = this.pos.x + f.vx * dt
+    const nz = this.pos.z + f.vz * dt
+    // not through a wall or a shed
+    if (this.world.grid.open(Math.floor(nx), Math.floor(nz)) || this.pos.y > 2.4) {
+      this.pos.x = nx
+      this.pos.z = nz
+    }
+    this.pos.y += f.vy * dt
+    f.vy -= 15 * dt
+    this.root.rotation.x = f.turn * Math.min(1, f.t / f.T)
+    if (this.pos.y <= (this.lieY || 0) && f.vy < 0) {
+      this.pos.y = this.lieY || 0
+      this.root.rotation.x = 0
+      if (f.t > 0.35) {
+        this.world.fx.dust(this.pos, 2)
+        this.play('flump', 60, { pitch: 0.9 })
+      }
+      this.fly = null
+    }
   }
   ignite(sec) {
     this.burn = Math.max(this.burn, sec)
   }
-  die(from) {
+  die(from, o = null, real = 0) {
     this.endClimb()
     this.dead = true
     this.deadT = 0
@@ -908,10 +982,22 @@ export class ZombieAgent extends Agent {
     this.world.fx.blood(this.chestPos(0.6), true)
     if (from?.data) {
       from.data.kills++
-      gainXP(from.data, from.st.gun ? 'ranged' : 'melee', this.def.xp)
+      gainXP(from.data, from.st.gun ? 'ranged' : 'melee', this.def.xp * this.xpK)
       if (!from.npc) creditKill(from.data, this, from.st.weaponId, this.world.mode !== 'mission')
     }
-    this.world.onKill?.(this, from)
+    if (this.world.mode === 'raid' && !this.def.boss) {
+      // blown away, or knocked back by the shot or the swing
+      const at = o?.blast || from?.pos
+      if (at) {
+        const dx = this.pos.x - at.x
+        const dz = this.pos.z - at.z
+        const d = Math.hypot(dx, dz) || 1
+        const big = this.def.scale > 1.05 ? 0.5 : 1
+        const p = big * (o?.blast ? at.p * clamp(1.3 - d / (at.r * 1.4), 0.35, 1.2) : Math.min(4.2, 1.1 + (o?.knock >= 1 ? 2.4 : 0) + clamp(real / this.maxHp - 1, 0, 2) * 0.9))
+        this.throwBody((dx / d) * p, o?.blast ? p * rand(0.75, 1.1) : Math.min(2.4, p * 0.55), (dz / d) * p)
+      }
+    }
+    this.world.onKill?.(this, from, o)
   }
   alertTo(x, z) {
     if (this.dead || this.state === 'chase' || this.state === 'fence' || this.state === 'bash') return
@@ -922,9 +1008,14 @@ export class ZombieAgent extends Agent {
     const W = this.world
     if (this.dead) {
       this.deadT += dt
+      // lying still, with nothing left to move
+      this.still = this.deadT > 2.4 && !this.fly && this.keep
+      if (this.still) return false
       this.ch.update(dt, 'dead', {})
       const lie = this.def.boss ? 6.5 : 4
-      if (this.deadT > lie) this.pos.y = -(this.deadT - lie) * 0.35
+      if (this.fly) this.flyOn(dt)
+      else if (this.keep) this.deadT = Math.min(this.deadT, lie)
+      else if (this.deadT > lie) this.pos.y = (this.lieY || 0) - (this.deadT - lie) * (this.lieY ? 0.6 : 0.35)
       this.sync()
       return this.deadT > lie + 3
     }
@@ -940,6 +1031,7 @@ export class ZombieAgent extends Agent {
     this.think -= dt
     this.groanT -= dt
     this.screamCool -= dt
+    if (this.slow > 0) this.slow -= dt
     this.lunge = Math.max(0, this.lunge - dt)
     if (this.groanT <= 0) {
       // closer to their prey, they are louder and more often
@@ -959,6 +1051,13 @@ export class ZombieAgent extends Agent {
       this.stun -= dt
       // held from behind it stays on its feet until it drops
       this.ch.update(dt, this.takenDown ? 'zidle' : 'downed', {})
+      this.sync()
+      return false
+    }
+    if (this.over) {
+      // hand over hand (scenes/hordenight.js)
+      this.world.overWall(this, dt)
+      this.ch.update(dt, 'climb', { k: this.over?.k ?? 1 })
       this.sync()
       return false
     }

@@ -340,3 +340,47 @@ body.touch { -webkit-touch-callout: none; }
 .upright .pastebar > .btn { order: 3; margin-left: auto; }
 .upright .pastebar .pb-chips { flex: 1 1 0; max-width: none; margin: 0; padding: 0; }
 .side.fprun .fp-note { top: calc(112px + var(--sat)); left: calc(210px + var(--sal)); }
+
+/* horde nights: four square buttons in a row, the names underneath */
+.phone .rb-powers { gap: 6px; align-self: stretch; }
+.phone .pw { flex: 1 1 0; min-width: 0; max-width: 96px; height: 54px; padding: 4px 2px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.phone .pw > b { font-size: 11px; }
+.phone .pw .gl svg { width: 24px; height: 24px; }
+.phone .pw .cd { width: 100%; top: 6px; }
+.phone .rb-top { gap: 8px; flex-wrap: wrap; row-gap: 2px; }
+.phone .rb-ammo { display: none; }
+.phone .rb-wave .callw { min-height: 44px; padding: 0 14px; }
+.phone .alabel.drop { min-height: 34px; padding: 4px 11px 4px 7px; }
+.phone .bigbanner.slim { top: 100px; padding: 6px 10px 8px; }
+.phone .bigbanner.slim b { font-size: 24px; }
+.phone .bigbanner.slim span { font-size: 12px; }
+.phone .streakpop { top: 22%; right: 16px; }
+.phone .streakpop b { font-size: 60px; }
+.phone .streakpop span { font-size: 16px; }
+.side .rb-powers { align-self: center; }
+.side .pw { width: 62px; flex: none; }
+.side .bigbanner.slim { top: 58px; }
+.side .raidbar { padding-top: 5px; padding-bottom: calc(5px + var(--sab)); }
+.side .rb-top { flex: none; align-self: center; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 3px; min-width: 118px; }
+.side .rb-head { flex-direction: row; align-items: center; gap: 6px; }
+.side .rb-wave { flex-direction: column; align-items: flex-start; gap: 3px; min-height: 0; font-size: 12px; line-height: 1.15; }
+.side .rb-wave .ph { max-width: 150px; }
+.side .rb-wave .streak { display: none; }
+.side .rb-wave .callw { min-height: 38px; padding: 0 12px; }
+.side .rb-def, .side .raidbar.tight .rb-def { width: 54px; }
+.side .rb-def img, .side .raidbar.tight .rb-def img { width: 32px; height: 32px; }
+/* walking in someone's boots: the powers are round buttons by the thumb, so
+   the bar is just the wave line, out of the way at the top */
+body.fptouch .raidbar, body.fptouch.side .raidbar { bottom: auto; top: calc(56px + var(--sat, 0px)); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 62vw; border-radius: 12px; border-width: 1px; padding: 5px 10px; background: rgba(30, 12, 10, 0.72); pointer-events: none; }
+body.fptouch .raidbar .rb-powers, body.fptouch .raidbar .rb-squad, body.fptouch .raidbar .hint, body.fptouch .raidbar .rb-hint { display: none; }
+body.fptouch .raidbar .callw { pointer-events: auto; }
+body.fptouch .rb-top, body.fptouch.side .rb-top { flex-direction: row; align-items: center; min-width: 0; gap: 10px; }
+body.fptouch .rb-wave, body.fptouch.side .rb-wave { flex-direction: row; align-items: center; }
+body.fptouch .bigbanner.slim { top: 268px; }
+body.fptouch.side .bigbanner.slim { top: 108px; right: 232px; }
+body.fptouch .streakpop { top: 56%; left: 16px; right: auto; align-items: flex-start; }
+/* clear of the round buttons: under them upright, beside them sideways */
+body.fptouch .raidbar { top: calc(212px + var(--sat, 0px)); max-width: calc(100vw - 16px); }
+body.fptouch .rb-head, body.fptouch .rb-wave .streak { display: none; }
+body.fptouch .callw { white-space: nowrap; }
+body.fptouch.side .raidbar { top: calc(56px + var(--sat, 0px)); left: calc(8px + var(--sal, 0px)); transform: none; max-width: calc(100vw - 244px); }

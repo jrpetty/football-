@@ -8,13 +8,14 @@ import { bossNow, bossRaidEnd } from '../game/bosses.js'
 import { BOSSES } from '../game/bossdata.js'
 import { view, pickAt, groundAt } from '../render/view.js'
 import { isNight } from '../render/sky.js'
-import { STATIONS, zombieMix, ITEMS } from '../game/data.js'
+import { STATIONS, zombieMix, POWERS } from '../game/data.js'
 import { NET, S, day, bounds, workersOf, survivorStats, fenceMax, completeGoal, log, killSurvivor, getS, gateTiles, addMoraleEvent, canFight, siteFx, eventFx } from '../game/state.js'
 import { scheduleRaid, power, finishGame } from '../game/economy.js'
 import { sfx, setAmbience } from '../core/audio.js'
 import { deed } from '../game/deeds.js'
 import { rand, pick, chance, weighted, clamp, angleLerp } from '../core/util.js'
 import { soundAt } from '../world/sound.js'
+import { HordeMixin } from './hordenight.js'
 
 // Chevrons on the ground outside the wall where the dead are coming in.
 let ARROW_TEX = null
@@ -38,12 +39,12 @@ function arrowTex() {
   ARROW_TEX = new THREE.CanvasTexture(c)
   return ARROW_TEX
 }
-const SIDE_NAME = { n: 'north', s: 'south', e: 'east', w: 'west' }
 const SIDE_YAW = { n: Math.PI, s: 0, w: -Math.PI / 2, e: Math.PI / 2 }
 
 const _v = new THREE.Vector3()
 
 export const RaidMixin = {
+  ...HordeMixin,
   // ---------------------------------------------------------------- world interface for agents
   ammoLeft(type) {
     return S.res[type] || 0
@@ -55,7 +56,8 @@ export const RaidMixin = {
     return isNight(((S.time % 1440) / 60))
   },
   nightAcc(a) {
-    if (a.st?.nightSight >= 1) return 1
+    // by the light of a flare anyone can shoot
+    if (a.st?.nightSight >= 1 || S.raid?.lit?.length) return 1
     const pinfo = power()
     const lit = S.stations.some((st) => (st.type === 'floodlight' && pinfo.powered.has(st.id) && Math.hypot(st.x + 0.5 - a.pos.x, st.z + 0.5 - a.pos.z) < 14) || (st.lit && STATIONS[st.type].lamp && Math.hypot(st.x + 0.5 - a.pos.x, st.z + 0.5 - a.pos.z) < STATIONS[st.type].lamp.reach))
     return lit ? 1 : 0.72 + (a.st?.nightSight || 0) * 0.28
@@ -65,8 +67,9 @@ export const RaidMixin = {
     return eventFx('aim')
   },
   dmgBonus(a) {
-    if (!a.tower) return 1
-    return 1 + STATIONS.watchtower.towerDmg[a.tower.level - 1] + (a.data.occ === 'guard' ? 0.3 : 0)
+    const k = this.rallied ? 1.35 : 1
+    if (!a.tower) return k
+    return k * (1 + STATIONS.watchtower.towerDmg[a.tower.level - 1] + (a.data.occ === 'guard' ? 0.3 : 0))
   },
   // a horde fight is heard from where the camera looks, left or right
   sound(id, pos, opts = {}) {
@@ -88,12 +91,13 @@ export const RaidMixin = {
   fenceBetween(a, z) {
     return z.state === 'fence' && !z.path
   },
-  onKill(z) {
+  onKill(z, from, o) {
     S.stats.kills++
+    this.nightKill(z, from, o)
     if (S.raid && !z.extra) {
       if (!z.def.boss) S.raid.killed++
       // the last of them falls in slow motion
-      if (S.raid.spawned >= S.raid.count && !this.zombies.some((x) => !x.dead && x !== z)) this.game.slowmo = Math.max(this.game.slowmo || 0, 1.4)
+      if (S.raid.spawned >= S.raid.count && (!S.raid.boss || S.raid.bossIn) && !this.zombies.some((x) => !x.dead && x !== z)) this.game.slowmo = Math.max(this.game.slowmo || 0, 1.4)
     }
   },
   onDowned(a) {
@@ -105,12 +109,12 @@ export const RaidMixin = {
 
   // ---------------------------------------------------------------- start
   startRaid(R) {
-    const sides = ['n', 'e', 'w', 's']
-    S.raid = { count: R.count, killed: 0, spawned: 0, t: 0, side: pick(sides), side2: chance(R.size >= 2 || R.blood ? 0.7 : 0.25) ? pick(sides) : null, acc: 0, blood: !!R.blood, lvl: R.lvl, finale: !!R.finale }
+    S.raid = { count: R.count, killed: 0, spawned: 0, t: 0, acc: 0, blood: !!R.blood, lvl: R.lvl, finale: !!R.finale }
     // one of the great ones at the head of it (game/bosses.js)
     // (unless a squad has it cornered in the city as we speak)
     const B = R.boss && bossNow()?.kind === R.boss && !(this.game.mission && this.game.mission.loc?.id === bossNow().locId) ? BOSSES[R.boss] : null
     if (B) S.raid.boss = R.boss
+    this.startNight(R)
     this.bossZ = null
     this.hazards?.clear()
     this.hazards = new Hazards(this)
@@ -139,6 +143,7 @@ export const RaidMixin = {
         a.leash = 0
       } else {
         const spot = this.defendSpot(S.raid.side, this.squad.length - 1)
+        a.post = spot
         a.command({ type: 'move', x: spot.x, z: spot.z })
       }
     }
@@ -155,8 +160,16 @@ export const RaidMixin = {
     setAmbience(0.06)
     this.game.ui?.raidHud(true)
     // where they are coming from: chevrons on the ground, and the news
-    this.raidArrows = []
-    for (const side of [...new Set([S.raid.side, S.raid.side2].filter(Boolean))]) {
+    this.showSides()
+    this.mortarSpot()
+    const where = this.sidesText()
+    const waves = `${S.raid.plan.length} waves`
+    this.game.ui?.banner?.(R.blood ? 'Blood Moon' : R.finale ? 'The last night' : B ? B.name : 'The horde', `${B ? `leads ${R.count} infected` : `${R.count} infected`}, in ${waves}. The first is at the ${where} wall`, 'bad')
+    log(B ? `${B.name} is at the fence with ${R.count} behind it!` : `A horde of ${R.count} is at the fence!`, 'bad')
+  },
+  showSides(sides = S.raid.sides) {
+    this.clearRaidArrows()
+    for (const side of sides) {
       const c = this.sideCenter(side, -3.5)
       // drawn over the clutter outside the wall (parked cars cut it to pieces)
       const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: arrowTex(), color: new THREE.Color('#ff3a2a').multiplyScalar(2.2), transparent: true, opacity: 0.9, depthWrite: false, depthTest: false }))
@@ -169,9 +182,6 @@ export const RaidMixin = {
       this.scene.add(grp)
       this.raidArrows.push(grp)
     }
-    const where = [...new Set([S.raid.side, S.raid.side2].filter(Boolean))].map((x) => SIDE_NAME[x]).join(' and ')
-    this.game.ui?.banner?.(R.blood ? 'Blood Moon' : R.finale ? 'The last night' : B ? B.name : 'The horde', `${B ? `leads ${R.count} infected to` : `${R.count} infected at`} the ${where} wall`, 'bad')
-    log(B ? `${B.name} is at the fence with ${R.count} behind it!` : `A horde of ${R.count} is at the fence!`, 'bad')
   },
   clearRaidArrows() {
     for (const g of this.raidArrows || []) {
@@ -190,7 +200,8 @@ export const RaidMixin = {
     return { x: b.x1 + 1 - inset, z: cz }
   },
   defendSpot(side, i) {
-    const c = this.sideCenter(side, 3)
+    // eight to a row, a second row behind the first
+    const c = this.sideCenter(side, 3 + Math.floor((i % 24) / 8) * 1.7)
     const off = ((i % 8) - 3.5) * 2.4
     let p = side === 'n' || side === 's' ? { x: c.x + off, z: c.z } : { x: c.x, z: c.z + off }
     const n = this.grid.nearestOpen(p.x, p.z, 5)
@@ -198,13 +209,15 @@ export const RaidMixin = {
   },
   spawnRaidZombie(kind = null) {
     const R = S.raid
-    const side = R.side2 && !kind && chance(0.4) ? R.side2 : R.side
+    const side = kind || R.sides.length < 2 || chance(0.55) ? R.side : pick(R.sides.slice(1))
     const b = bounds()
-    const out = rand(9, 13)
+    // they come on together, as a crowd: the more, the wider and the deeper
+    const n0 = R.plan[R.wave].n / R.sides.length
+    const out = kind ? rand(9, 12) : rand(9, 11 + Math.min(5, n0 * 0.1))
     let x
     let z
     // the great one comes up the middle
-    const mid = kind ? 0.36 : 0
+    const mid = kind ? 0.36 : clamp(0.5 - (4 + n0 * 0.2) / (b.x1 - b.x0), 0, 0.36)
     if (side === 'n' || side === 's') {
       x = rand(b.x0 + 2 + (b.x1 - b.x0) * mid, b.x1 - 2 - (b.x1 - b.x0) * mid)
       z = side === 'n' ? b.z0 - out : b.z1 + out
@@ -218,13 +231,18 @@ export const RaidMixin = {
       z = n.z + 0.5
     }
     const lvl = R.lvl || clamp(1 + Math.floor(day() / 4), 1, 5)
-    const zz = makeInfected(this, kind || weighted(zombieMix(lvl)).t, x, z, lvl)
+    const zz = makeInfected(this, kind || weighted(this.hordeMix(lvl)).t, x, z, lvl)
     zz.state = 'fence'
     zz.root.traverse((o) => o.isMesh && (o.userData.pick = { type: 'zombie', z: zz }))
     this.zombies.push(zz)
     if (kind) this.bossZ = zz
     else R.spawned++
     return zz
+  },
+  // A bigger horde is more of the ordinary dead, not more of the terrible ones.
+  hordeMix(lvl) {
+    const mob = S.raid.mob || 1
+    return zombieMix(lvl).map((m) => (['walker', 'runner', 'crawler'].includes(m.t) ? { t: m.t, w: m.w * mob } : m))
   },
   // ---------------------------------------------------------------- what a great one asks of the camp
   // the stretch of wall it is walking to
@@ -284,6 +302,17 @@ export const RaidMixin = {
   // Outside the wall: walk up to it and batter it down.
   fenceTick(z, dt) {
     const tiles = this.fence.tiles || []
+    // someone on this side of the wall is a better thought than the wall
+    if (!z.wanderer && !z.def.boss && (z.look = (z.look ?? rand(0, 0.5)) - dt) <= 0) {
+      z.look = 0.5
+      const out = this.squad.find((a) => !a.downed && !a.tower && !a.over && !this.inYard(a.pos) && z.dist(a) < 6.5)
+      if (out) {
+        z.state = 'chase'
+        z.target = out
+        z.fenceIdx = null
+        return 'walk'
+      }
+    }
     if (z.fenceIdx == null) {
       let best = -1
       let bd = 1e9
@@ -313,14 +342,7 @@ export const RaidMixin = {
         return 'walk'
       }
       // breach: go for the defenders
-      z.state = 'chase'
-      z.target = null
-      z.perceive()
-      if (!z.target) {
-        const alive = this.squad.filter((a) => !a.downed && !a.tower)
-        if (alive.length) z.target = alive.reduce((a, b) => (z.dist(a) < z.dist(b) ? a : b))
-      }
-      if (!z.target) z.state = 'idle'
+      this.sentIn(z)
       return 'walk'
     }
     if (z.path) {
@@ -329,8 +351,18 @@ export const RaidMixin = {
     }
     const [fx, fz] = tiles[i]
     z.face(fx + 0.5, fz + 0.5, dt)
+    // crowded back out of arm's reach: it pushes in again
+    if (!z.wanderer && !z.def.boss && Math.hypot(fx + 0.5 - z.pos.x, fz + 0.5 - z.pos.z) > 1.75) {
+      if (z.cool <= 0) {
+        z.cool = rand(0.8, 1.6)
+        if (this.canClimb(z)) this.startOver(z, i)
+        else z.moveTo(z.fenceSpot.x, z.fenceSpot.z)
+      }
+      return 'walk'
+    }
     if (z.cool <= 0) {
       z.cool = z.def.rate
+      if (this.canClimb(z)) return this.startOver(z, i), 'walk'
       z.swing = 1
       // a river at the camp's back takes some of the weight off the wall
       this.hitWall(i, z.dmg * (z.boss?.wall || 1) * siteFx('wall'), chance(0.35), z.wanderer ? fenceMax() * 0.25 : 0)
@@ -350,7 +382,8 @@ export const RaidMixin = {
       this.fx.burst(new THREE.Vector3(fx + 0.5, 1, fz + 0.5), '#8a6a48', 22, 3, 1, 3)
       this.fx.dust(new THREE.Vector3(fx + 0.5, 0.3, fz + 0.5), 8)
       view.rig.shake = Math.max(view.rig.shake || 0, 0.6)
-      this.game.ui?.toast('The wall is breached!', 'bad')
+      if (this.t - (this.breachT ?? -99) > 12) this.game.ui?.toast('The wall is breached!', 'bad')
+      this.breachT = this.t
     } else if (S.fence.hp[i] < mx * 0.5 && was >= mx * 0.5) this.fence.refresh()
   },
 
@@ -362,6 +395,7 @@ export const RaidMixin = {
     this.game.ui?.raidHud(true)
   },
   onRaidTap(x, y, e) {
+    if (this.aiming) return this.aimTap(x, y, e)
     const hit = pickAt(x, y, [...this.squad.map((a) => a.root), ...this.zombies.filter((z) => !z.dead).map((z) => z.root)])
     const pk = hit?.pick
     const command = e.button === 2 || !!this.selectedDef
@@ -372,27 +406,45 @@ export const RaidMixin = {
       sfx('select')
       return
     }
+    const p = groundAt(x, y)
+    if (pk?.type !== 'zombie' && p && this.nightTap(p)) return
     if (!this.selectedDef) return
     if (pk?.type === 'zombie' && command) {
       this.selectedDef.command({ type: 'attack', z: pk.z })
       sfx('move')
       return
     }
-    const p = groundAt(x, y)
-    if (p && !this.selectedDef.tower && (e.button === 2 || e.button === 0)) {
-      this.selectedDef.command({ type: 'move', x: p.x, z: p.z })
+    if (p && !this.selectedDef.tower && !this.selectedDef.over && (e.button === 2 || e.button === 0)) {
+      const a = this.selectedDef
+      // placed by hand: this one stays there whatever side they come from
+      a.held = true
+      a.post = { x: p.x, z: p.z }
+      a.command({ type: this.inYard(a.pos) ? 'move' : 'go', x: p.x, z: p.z })
       this.fx.ring(p)
       sfx('move')
     }
   },
   onRaidHover(x, y) {
+    if (this.aiming) {
+      const p = groundAt(x, y)
+      if (p) this.moveAim(p.x, p.z)
+      document.body.style.cursor = 'crosshair'
+      return
+    }
     const hit = pickAt(x, y, [...this.squad.map((a) => a.root), ...this.zombies.filter((z) => !z.dead).map((z) => z.root)])
     document.body.style.cursor = hit?.pick?.type === 'zombie' && this.selectedDef ? 'crosshair' : hit ? 'pointer' : ''
   },
   onRaidKey(e) {
     const n = parseInt(e.key, 10)
     if (n >= 1 && n <= this.squad.length) this.selectDefender(this.squad[n - 1])
-    if (e.key === 'Escape') this.selectDefender(null)
+    const k = e.key.toLowerCase()
+    const pw = !e.ctrlKey && !e.metaKey && Object.keys(POWERS).find((q) => POWERS[q].key === k)
+    if (pw && !e.repeat) return this.pressPower(pw)
+    if (e.key === 'Enter' && this.hordeState()?.p === 'rest') return this.callWave()
+    if (e.key === 'Escape') {
+      if (this.aiming) return this.cancelPower()
+      this.selectDefender(null)
+    }
   },
 
   // ---------------------------------------------------------------- tick
@@ -402,21 +454,17 @@ export const RaidMixin = {
     // the chevrons pulse while the dead are still coming, then fade
     for (const g of this.raidArrows || []) {
       const m = g.children[0].material
-      m.opacity = R.spawned < R.count ? 0.55 + 0.4 * Math.sin(R.t * 4) : Math.max(0, m.opacity - dt * 0.6)
+      m.opacity = R.phase === 'rest' || R.wt < 5 ? 0.55 + 0.4 * Math.sin(R.t * 4) : Math.max(0, m.opacity - dt * 0.6)
     }
-    const rate = R.count / 42
-    R.acc += dt * rate
-    while (R.acc >= 1 && R.spawned < R.count) {
-      R.acc -= 1
-      this.spawnRaidZombie()
-    }
-    if (R.boss && !R.bossIn && R.t > 5) {
-      R.bossIn = 1
+    this.tickNight(dt)
+    // the great one comes with the last wave
+    if (R.boss && !R.bossIn && R.phase === 'wave' && R.wave === R.plan.length - 1 && R.wt > 4) {
+      R.bossIn = R.t
       this.spawnRaidZombie(R.boss)
     }
     this.hazards?.update(dt)
     for (const a of this.squad) {
-      if (a.tower && !a.downed) {
+      if (a.tower && !a.downed && !a.over) {
         const v = this.stationViews.get(a.tower.id)
         a.pos.y = v?.info.platformY || 3
       }
@@ -424,12 +472,12 @@ export const RaidMixin = {
       else a.update(dt)
     }
     for (const z of this.zombies) z.update(dt)
-    const ground = [...this.squad.filter((a) => !a.tower), ...this.zombies.filter((z) => !z.dead)]
+    const ground = [...this.squad.filter((a) => !a.tower), ...this.zombies.filter((z) => !z.dead)].filter((a) => !a.over)
     for (const a of ground) a.separate(dt, ground)
     this.updateDefenses(dt, this.zombies)
     this.zombies = this.zombies.filter((z) => {
-      if (z.dead && z.deadT > 7) {
-        z.remove()
+      if (z.dead && z.deadT > 7 && !z.keep) {
+        this.dropZombie(z)
         return false
       }
       return true
@@ -438,15 +486,15 @@ export const RaidMixin = {
     const bz = this.bossZ
     // daylight, near enough: it goes home. Its horde goes first or, if it
     // has been soaking up all the fire, along with it
-    if (bz && !bz.dead && !this.bossLeft && R.spawned >= R.count && (R.t > 330 || (R.t > 260 && this.zombies.every((z) => z.dead || z === bz || z.extra)))) {
+    if (bz && !bz.dead && !this.bossLeft && R.spawned >= R.count && (R.t - R.bossIn > 330 || (R.t - R.bossIn > 260 && this.zombies.every((z) => z.dead || z === bz || z.extra)))) {
       this.bossLeft = true
       this.game.ui?.toast(`${bz.boss.name} has had enough for one night.`, 'warn')
-      for (const z of this.zombies) if (!z.dead) z.remove()
+      for (const z of this.zombies) if (!z.dead) this.dropZombie(z)
       this.zombies = this.zombies.filter((z) => z.dead)
     }
     const done = R.spawned >= R.count && (!R.boss || R.bossIn) && this.zombies.every((z) => z.dead && !(z.def.boss && z.deadT < 3.4))
     const lost = this.squad.length === 0 || this.squad.every((a) => a.downed)
-    if (done || (lost && R.spawned >= R.count && R.t > 20) || (lost && R.t > 75)) this.endRaid(!lost)
+    if (done || (lost && R.spawned >= R.count && R.t > 20) || (lost && R.phase !== 'rest' && (this.lostT = (this.lostT || 0) + dt) > 12)) this.endRaid(!lost)
   },
   // The horde never forgets why it came: one that has lost its prey is set on
   // the nearest defender again. And if nothing at all happens for a long
@@ -492,14 +540,14 @@ export const RaidMixin = {
       this.quietT = 0
       const left = this.zombies.filter((z) => !z.dead)
       if (!left.length) return
-      for (const z of left) z.remove()
+      for (const z of left) this.dropZombie(z)
       this.zombies = this.zombies.filter((z) => z.dead)
       log(left.length > 1 ? `The last ${left.length} of the horde lost the scent and wandered off.` : 'The last of the horde lost the scent and wandered off.')
     }
   },
   endRaid(won) {
     const R = S.raid
-    const report = { count: R.count, killed: R.killed, injured: [], dead: [], lost: {}, won, guns: this.defReport() }
+    const report = { count: R.count, waves: R.plan.length, wave: Math.min(R.plan.length, R.wave + 1), streak: R.best || 0, boom: R.boom || 0, got: R.got || null, patched: Math.round(R.mended || 0), killed: R.killed, injured: [], dead: [], lost: {}, won, guns: this.defReport() }
     for (const a of this.squad) {
       const s = a.data
       deed(s, 'raids')
@@ -557,7 +605,17 @@ export const RaidMixin = {
       const hp = z ? Math.max(0, z.hp) : b?.hp ?? 0
       report.boss = { kind: R.boss, dead: !!z?.dead, hp: hp / (z?.maxHp || b?.max || 1), by: z?.by || null }
     }
-    for (const z of this.zombies) z.remove()
+    this.lostT = 0
+    // the dead lie where they fell a little longer, then sink away
+    this.zombies.forEach((z, i) => {
+      if (!z.dead || z.def.boss) return void this.dropZombie(z)
+      this.sinkBody(z)
+      z.keep = false
+      z.still = false
+      z.deadT = 3.9 - (i % 40) * 0.05
+    })
+    this.fallen = this.zombies.filter((z) => z.dead && !z.def.boss)
+    this.endNight()
     this.zombies = []
     this.squad = []
     this.selectedDef = null
@@ -598,6 +656,16 @@ export const RaidMixin = {
   removeWanderers() {
     for (const z of this.wanderers || []) z.remove()
     this.wanderers = []
+  },
+  // What is left of a horde once it is over.
+  tickFallen(dt) {
+    if (!this.fallen?.length) return
+    this.fallen = this.fallen.filter((z) => {
+      z.update(dt)
+      if (z.deadT <= 7) return true
+      this.dropZombie(z)
+      return false
+    })
   },
   updateWanderers(dt, night) {
     this.wanderers ||= []

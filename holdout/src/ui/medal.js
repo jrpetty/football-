@@ -47,7 +47,7 @@ export function stepBanner(ui, n, of, title, nextUp) {
 }
 export function hordeBanner(ui, r) {
   const guns = (r.guns || []).reduce((a, g) => a + g.kills, 0)
-  const text = [`${r.killed} of the dead put down`, guns ? `${guns} by the machines` : null, r.dead.length ? `${r.dead.length} lost` : r.injured.length ? `${r.injured.length} hurt` : 'nobody hurt'].filter(Boolean).join(' · ')
+  const text = [`${r.killed} of the dead put down${r.waves ? ` in ${r.waves} waves` : ''}`, guns ? `${guns} by the machines` : null, r.dead.length ? `${r.dead.length} lost` : r.injured.length ? `${r.injured.length} hurt` : 'nobody hurt'].filter(Boolean).join(' · ')
   banner(ui, { big: true, over: `Horde ${S.stats.raids} beaten`, title: 'The wall held', text, color: '#8fd06a', icon: icon('shield') })
 }
 export function tierBanner(ui, t) {

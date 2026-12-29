@@ -35,6 +35,8 @@ export const RES = {
   medkit: { name: 'First Aid Kit', cat: 'supplies', color: '#e8606e', sell: 30, capMul: 0.15, desc: 'Utility item: heals a survivor by half their health on a run.' },
   molotov: { name: 'Molotov', cat: 'supplies', color: '#ff8a3a', sell: 20, capMul: 0.15, desc: 'Utility item: sets an area ablaze for several seconds.' },
   pipebomb: { name: 'Pipe Bomb', cat: 'supplies', color: '#c8c8c8', sell: 45, capMul: 0.15, desc: 'Utility item: a loud blast that shreds everything close by.' },
+  flare: { name: 'Flares', short: 'Flares', cat: 'supplies', color: '#ff7a5c', sell: 12, capMul: 0.12, desc: 'Fired over a horde at the wall: the dead under it are blinded, and easier to hit. Made at the Chemistry Lab.' },
+  mortar: { name: 'Mortar Bombs', short: 'Bombs', cat: 'supplies', color: '#a8b070', sell: 40, capMul: 0.12, desc: 'Three to a strike, called down on a horde at the wall. Made at the Ammo Press (level 2).' },
   noisemaker: { name: 'Noise Maker', cat: 'supplies', color: '#58d0ff', sell: 25, capMul: 0.15, desc: 'Utility item: beeps for 15 s and lures nearby zombies to it.' },
   antiviral: { name: 'Antiviral', cat: 'supplies', color: '#8ae0c4', sell: 45, capMul: 0.15, desc: 'Cures an infection if it is given before the infection takes hold. Made at the Infirmary once researched.' },
   module: { name: 'Automation Module', cat: 'supplies', color: '#7ad0ff', sell: 90, capMul: 0.1, desc: 'Lets a station run on generator power with nobody assigned.' },
@@ -547,18 +549,19 @@ export const STATIONS = {
   },
   chemlab: {
     name: 'Chemistry Lab', cat: 'crafting', size: [5, 4], levels: 3, machine: 1, skill: 'tech',
-    desc: 'Refines chemicals from fuel and scrap, mixes gunpowder for the Ammo Press, cures rubber, fills molotovs and pipe bombs, and seals power cells. Keeps each product topped up to its target.',
+    desc: 'Refines chemicals from fuel and scrap, mixes gunpowder for the Ammo Press, rolls flares for horde nights, cures rubber, fills molotovs and pipe bombs, and seals power cells. Keeps each product topped up to its target.',
     cost: [{ wood: 30, metal: 20, chemicals: 6 }, { plates: 20, bolts: 40, parts: 10, chemicals: 10 }, { plates: 40, beams: 4, bolts: 80, electronics: 6 }],
     time: [35, 65, 100], workers: [1, 1, 2], auto: 2, autoPower: 2, autoRate: 1,
     recipes: {
       chemicals: { lvl: 1, in: { fuel: 1, scrap: 2 }, out: { chemicals: 1 }, time: [40, 32, 26] },
       gunpowder: { lvl: 1, in: { chemicals: 2, wood: 1 }, out: { gunpowder: 3 }, time: [30, 24, 19] },
       molotov: { lvl: 1, in: { fuel: 2, cloth: 1 }, out: { molotov: 1 }, time: [20, 16, 13] },
+      flare: { lvl: 1, in: { gunpowder: 2, cloth: 1 }, out: { flare: 1 }, time: [24, 19, 15] },
       rubber: { lvl: 2, in: { fuel: 2, chemicals: 1 }, out: { rubber: 2 }, time: [34, 34, 27] },
       pipebomb: { lvl: 2, in: { metal: 2, gunpowder: 4, electronics: 1 }, out: { pipebomb: 1 }, time: [45, 45, 36] },
       cells: { lvl: 3, in: { chemicals: 3, metal: 1, electronics: 2 }, out: { cells: 1 }, time: [55, 55, 55] },
     },
-    targets: { chemicals: 20, gunpowder: 60, molotov: 4, rubber: 20, pipebomb: 2, cells: 0 },
+    targets: { chemicals: 20, gunpowder: 60, molotov: 4, flare: 6, rubber: 20, pipebomb: 2, cells: 0 },
   },
 
   recycler: {
@@ -590,15 +593,16 @@ export const STATIONS = {
   },
   ammo: {
     name: 'Ammo Press', cat: 'crafting', size: [4, 3], levels: 3, machine: 1, skill: 'craft', req: { chemlab: 1 },
-    desc: 'Presses metal and gunpowder into rounds. Choose a calibre, or let it keep the lowest one topped up.',
+    desc: 'Presses metal and gunpowder into rounds. Choose a calibre, or let it keep the lowest one topped up. At level 2 it also fills mortar bombs for horde nights.',
     cost: [{ metal: 35, parts: 8 }, { plates: 20, bolts: 50, parts: 15 }, { plates: 40, beams: 4, bolts: 80, parts: 25, electronics: 4 }],
     time: [35, 65, 95], workers: [1, 1, 2], auto: 2, autoPower: 2, autoRate: 1.2,
     recipes: {
       pammo: { lvl: 1, in: { metal: 1, gunpowder: 1 }, out: { pammo: 12 }, time: [18, 14, 11] },
       rammo: { lvl: 1, in: { metal: 1, gunpowder: 2 }, out: { rammo: 8 }, time: [22, 17, 13] },
       shells: { lvl: 1, in: { metal: 1, gunpowder: 1, scrap: 1 }, out: { shells: 6 }, time: [20, 15, 12] },
+      mortar: { lvl: 2, in: { metal: 3, gunpowder: 5 }, out: { mortar: 1 }, time: [48, 48, 36] },
     },
-    targets: { pammo: 300, rammo: 160, shells: 90 },
+    targets: { pammo: 300, rammo: 160, shells: 90, mortar: 5 },
   },
   fabricator: {
     name: 'Fabricator', cat: 'crafting', size: [4, 4], levels: 3, machine: 2, skill: 'craft', req: { workbench: 1 },
@@ -986,7 +990,7 @@ const P = {
   gunlocker: [{ r: 'pammo', n: [20, 50], w: 4 }, { r: 'rammo', n: [10, 30], w: 2 }, { r: 'shells', n: [8, 20], w: 2 }, { i: 'pistol', w: 1 }, { i: 'revolver', w: 0.6 }, { i: 'shotgun', w: 0.5 }, { i: 'rifle', w: 0.3 }, { i: 'smg', w: 0.2 }, { i: 'ar', w: 0.07 }, { i: 'vest', w: 0.3 }],
   safe: [{ r: 'cash', n: [80, 220], w: 5 }, { r: 'meds', n: [2, 5], w: 1 }, { r: 'electronics', n: [2, 4], w: 1 }, { r: 'schematic', n: [1, 1], w: 0.6 }, { r: 'core', n: [1, 1], w: 0.2 }, { i: 'revolver', w: 0.4 }, { i: 'walkie', w: 0.2 }, { i: 'katana', w: 0.04 }],
   crate: [{ r: 'wood', n: [5, 12], w: 3 }, { r: 'scrap', n: [5, 12], w: 3 }, { r: 'metal', n: [3, 8], w: 2 }, { r: 'bolts', n: [8, 24], w: 1.5 }, { r: 'coal', n: [3, 8], w: 0.8 }, { r: 'plates', n: [2, 5], w: 0.6 }, { r: 'parts', n: [2, 5], w: 2 }, { r: 'cloth', n: [4, 9], w: 2 }, { r: 'fuel', n: [2, 5], w: 1 }, { r: 'electronics', n: [1, 3], w: 0.8 }],
-  milcrate: [{ r: 'rammo', n: [20, 60], w: 4 }, { r: 'pammo', n: [20, 60], w: 3 }, { r: 'shells', n: [10, 24], w: 2 }, { r: 'parts', n: [4, 9], w: 2 }, { r: 'meds', n: [2, 5], w: 1 }, { r: 'electronics', n: [2, 5], w: 1 }, { r: 'pipebomb', n: [1, 2], w: 0.6 }, { r: 'schematic', n: [1, 1], w: 0.5 }, { r: 'core', n: [1, 1], w: 0.22 }, { i: 'rifle', w: 0.4 }, { i: 'smg', w: 0.35 }, { i: 'ar', w: 0.2 }, { i: 'military', w: 0.12 }, { i: 'riot', w: 0.2 }, { i: 'walkie', w: 0.3 }, { i: 'nvg', w: 0.06 }, { i: 'binoculars', w: 0.25 }, { i: 'thermal', w: 0.04 }],
+  milcrate: [{ r: 'rammo', n: [20, 60], w: 4 }, { r: 'pammo', n: [20, 60], w: 3 }, { r: 'shells', n: [10, 24], w: 2 }, { r: 'parts', n: [4, 9], w: 2 }, { r: 'meds', n: [2, 5], w: 1 }, { r: 'electronics', n: [2, 5], w: 1 }, { r: 'pipebomb', n: [1, 2], w: 0.6 }, { r: 'mortar', n: [1, 3], w: 0.9 }, { r: 'flare', n: [2, 4], w: 0.9 }, { r: 'schematic', n: [1, 1], w: 0.5 }, { r: 'core', n: [1, 1], w: 0.22 }, { i: 'rifle', w: 0.4 }, { i: 'smg', w: 0.35 }, { i: 'ar', w: 0.2 }, { i: 'military', w: 0.12 }, { i: 'riot', w: 0.2 }, { i: 'walkie', w: 0.3 }, { i: 'nvg', w: 0.06 }, { i: 'binoculars', w: 0.25 }, { i: 'thermal', w: 0.04 }],
   car: [{ r: 'fuel', n: [2, 6], w: 4 }, { r: 'carBattery', n: [1, 1], w: 0.6 }, { r: 'parts', n: [1, 3], w: 2 }, { r: 'electronics', n: [1, 2], w: 1 }, { r: 'cash', n: [5, 20], w: 1 }, { r: 'water', n: [1, 3], w: 1 }],
   pump: [{ r: 'fuel', n: [4, 10], w: 1 }],
   heli: [{ r: 'meds', n: [3, 8], w: 4 }, { r: 'medkit', n: [1, 2], w: 2 }, { r: 'antiviral', n: [1, 1], w: 0.5 }, { r: 'fuel', n: [4, 10], w: 2 }, { r: 'rammo', n: [20, 50], w: 1.5 }, { r: 'electronics', n: [3, 6], w: 1.5 }, { r: 'core', n: [1, 1], w: 0.25 }, { i: 'rifle', w: 0.3 }, { i: 'walkie', w: 0.4 }, { i: 'nvg', w: 0.08 }, { i: 'military', w: 0.1 }],
@@ -1160,6 +1164,16 @@ export const TRAPS = {
   beartrap: { name: 'Bear trap', minLevel: 1, w: 2.5, disarm: 3, dmg: 32, hold: 4, yield: { metal: 2, parts: 1 }, desc: 'Steel jaws. Bites deep and holds whoever steps in it.' },
   shotgun: { name: 'Shotgun trap', minLevel: 3, w: 1.6, disarm: 4, dmg: 58, radius: 2.4, yield: { shells: 4, parts: 2, metal: 1 }, desc: 'A sawn-off rigged to a door. One shell, close range.' },
   mine: { name: 'Pipe-bomb trap', minLevel: 4, w: 1.2, disarm: 5, dmg: 95, radius: 4, yield: { gunpowder: 3, parts: 2 }, desc: 'A pressure plate wired to a pipe bomb.' },
+}
+
+// What the player can do from above while a horde is on (scenes/hordenight.js).
+// cost: goods the factory makes. cd: seconds before it can be used again.
+// aim: it is pointed at a spot, r metres across from its middle.
+export const POWERS = {
+  flare: { name: 'Flare', key: 'z', cost: { flare: 1 }, cd: 20, aim: true, r: 9, dur: 18, desc: 'Lights up the ground for 18 seconds. The dead under it are blinded: half as fast, and every hit does 30% more.' },
+  mortar: { name: 'Mortar', key: 'x', cost: { mortar: 1 }, cd: 26, aim: true, r: 4, desc: 'Three bombs on one spot. Clears a crowd, and the pile of bodies they climb on.' },
+  overcharge: { name: 'Overcharge', key: 'c', cost: { fuel: 6 }, cd: 60, dur: 12, desc: 'For 12 seconds every machine on the wall works twice as fast and uses nothing.' },
+  rally: { name: 'Rally', key: 'v', cost: {}, cd: 75, dur: 10, desc: 'Sound the horn. Everyone who is down gets up and all run to the wall under attack, hitting harder for 10 seconds. Any of the dead inside or on the wall are thrown back.' },
 }
 
 export const HORDES = [

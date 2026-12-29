@@ -35,6 +35,13 @@ const MOODS = {
 let M = null
 let volume = 0.5
 let mood = null
+// How hard the danger music plays, 0 (a pulse in the dark) to 1 (the whole
+// band): the fight says (scenes/hordenight.js).
+let force = 0.6
+export function setIntensity(v) {
+  force = Math.max(0, Math.min(1, +v || 0))
+}
+export const musicIntensity = () => force
 
 export function initMusic() {
   const ctx = audioContext()
@@ -117,7 +124,7 @@ function tick() {
   if (M.next < M.ctx.currentTime - 0.5) M.next = M.ctx.currentTime + 0.05
   while (M.next < ahead) {
     const D = MOODS[M.cur]
-    const s16 = 60 / D.bpm / 4
+    const s16 = 60 / (D.bpm + (M.cur === 'danger' ? Math.round((force - 0.4) * 5) * 4 : 0)) / 4
     play(M.cur, M.step, M.next, s16)
     M.step++
     M.next += s16
@@ -149,11 +156,29 @@ function play(m, step, t, s16) {
   } else if (m === 'danger') {
     // a taiko figure, a string ostinato in sixteenths, brass swells
     const pat = [1, 0, 0, 0.5, 0, 0, 1, 0, 0.7, 0, 0.5, 0, 1, 0, 0.6, 0.4]
-    const k = pat[step % 16]
-    if (k) drum(t, g, 0.5 * k, k > 0.9 ? 52 : 74)
+    const at = step % 16
+    const k = pat[at]
     const root = notes[0] + 12
-    strings(midi(step % 4 === 2 ? root + 12 : root), t, s16 * 0.9, g, step % 4 === 0 ? 0.09 : 0.055)
-    if (inChord === 0) swell(notes.slice(1, 4), t, D.bars * barSteps * s16, g, 0.05)
+    const f = force
+    if (f < 0.2) {
+      // a breather: the heart, and one held note
+      if (at === 0) drum(t, g, 0.34, 54)
+      if (at === 3) drum(t, g, 0.18, 50)
+      if (inChord === 0) pad([notes[1], notes[3]], t, D.bars * barSteps * s16, g, 0.5, 0.045)
+      return
+    }
+    // the drums come in first, then the strings under them, then the brass
+    if (k && (f > 0.34 || k > 0.6)) drum(t, g, (0.34 + 0.28 * f) * k, k > 0.9 ? 52 : 74)
+    if (f > 0.3 && (f > 0.5 || step % 2 === 0)) strings(midi(step % 4 === 2 ? root + 12 : root), t, s16 * 0.9, g, (step % 4 === 0 ? 0.09 : 0.055) * (0.55 + 0.6 * f))
+    if (inChord === 0) swell(notes.slice(1, 4), t, D.bars * barSteps * s16, g, 0.02 + 0.045 * f)
+    // it is going badly: a second line climbing over the first
+    if (f > 0.66 && step % 2 === 1) strings(midi(root + [24, 27, 31, 27][Math.floor(step / 2) % 4]), t, s16 * 0.8, g, 0.045 * f)
+    if (f > 0.66 && (at === 4 || at === 12)) snare(t, g, 0.2 * f)
+    // the very worst of it: rolls, and the brass an octave up
+    if (f > 0.84) {
+      if (at >= 12) drum(t, g, 0.12 + (at - 12) * 0.07, 96)
+      if (inChord === 0) swell(notes.slice(2, 5).map((n) => n + 12), t, D.bars * barSteps * s16, g, 0.035)
+    }
   }
 }
 
@@ -272,6 +297,21 @@ function drum(t, dest, gain, pitch = 60) {
   n.connect(f).connect(ng).connect(dest)
   n.start(t)
   n.stop(t + 0.3)
+}
+// The crack on the back beat: noise with a little body.
+function snare(t, dest, gain) {
+  const { ctx } = M
+  const n = ctx.createBufferSource()
+  n.buffer = M.noise
+  const f = ctx.createBiquadFilter()
+  f.type = 'bandpass'
+  f.frequency.value = 1900
+  f.Q.value = 0.6
+  const g = ctx.createGain()
+  env(g, t, 0.002, gain, 0.01, 0.14)
+  n.connect(f).connect(g).connect(dest)
+  n.start(t)
+  n.stop(t + 0.25)
 }
 // A short bowed string for the ostinato.
 function strings(freq, t, dur, dest, gain) {

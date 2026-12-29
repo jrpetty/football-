@@ -7,7 +7,7 @@
 // says so in its next diff. A guest's own runs play out on their machine and
 // what they bring home arrives the same way.
 import { rivalSend } from '../game/rivals.js'
-import { S, setState, NET, getS, day, makeSurvivor } from '../game/state.js'
+import { S, setState, NET, getS, day, makeSurvivor, nightPace } from '../game/state.js'
 import { RES, GAME_MIN_PER_SEC, BELTS, STATIONS, OCCUPATIONS } from '../game/data.js'
 import { beltSpeed, stackOf } from '../game/belts.js'
 import { bus, uid } from '../core/util.js'
@@ -474,7 +474,7 @@ export class Session {
     const inCamp = [...this.online].filter((p) => p !== this.pid && this.peerOf(p) && /^In camp/.test(this.cams[p]?.w || ''))
     const pick = inCamp.find((p) => p === S.mp.admin) || inCamp[0]
     if (!pick) return false
-    S.raid = { count: R.count, killed: 0, spawned: 0, t: 0, acc: 0, captain: pick, lvl: R.lvl, blood: !!R.blood, finale: !!R.finale, size: R.size, side: 's' }
+    S.raid = { count: R.count, killed: 0, spawned: 0, t: 0, acc: 0, captain: pick, lvl: R.lvl, mob: R.mob || 1, blood: !!R.blood, finale: !!R.finale, size: R.size, side: 's' }
     this.raidR = R
     this.lastCaptain = pick
     this.c.send({ t: 'captain', R }, this.peerOf(pick))
@@ -979,7 +979,7 @@ export class Session {
   guestTick(simDt) {
     // follow the host's clock: never more than a few seconds ahead of the
     // last time it spoke, and catch up quickly when far behind
-    const rate = GAME_MIN_PER_SEC
+    const rate = GAME_MIN_PER_SEC * nightPace()
     if (this.hostTime == null) S.time += simDt * rate
     else {
       const want = this.hostTime + Math.min(now() - this.hostAt, 3) * (S.raid ? 1 : S.speed ?? 1) * rate

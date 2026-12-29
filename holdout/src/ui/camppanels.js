@@ -539,7 +539,9 @@ export function raidReportModal(ui, r) {
   return h(
     'div',
     h('h2', r.won ? 'The wall held' : 'The horde broke through'),
-    h('p', `${r.killed ?? r.count} zombies put down.`),
+    h('p', `${r.killed ?? r.count} zombies put down${r.waves ? r.won ? ` in ${r.waves} waves` : `, ${r.wave} of ${r.waves} waves in` : ''}.`),
+    r.streak >= 5 || r.boom || r.patched ? h('div.statgrid.night', r.streak >= 5 ? h('div.stat', h('span', 'Best streak'), h('b', r.streak)) : null, r.boom ? h('div.stat', h('span', 'By mortar'), h('b', r.boom)) : null, r.patched ? h('div.stat', h('span', 'Wall patched'), h('b', fmt(r.patched))) : null) : null,
+    r.got ? h('p', 'Picked up outside: ', costList(r.got, { have: false })) : null,
     bossReport(ui, r.boss),
     r.guns?.length ? h('section.card.guns', h('h3', 'The machines'), r.guns.map((g) => h('div.kv', h('span', `${g.n > 1 ? `${g.n} × ` : ''}${STATIONS[g.type].name}`), h('span.gunrow', h('b', g.mended ? `${fmt(g.mended)} mended` : `${g.kills} put down`), costList(g.used, { have: false }))))) : null,
     r.injured.length ? h('p.bad', `Injured: ${r.injured.join(', ')}`) : h('p.good', 'Nobody was badly hurt.'),

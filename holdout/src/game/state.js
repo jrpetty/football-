@@ -33,6 +33,9 @@ export function canControl(s) {
 export const playerOf = (pid) => S.mp?.players?.[pid] || null
 export const myCrew = () => S.survivors.filter((s) => canControl(s))
 
+// A horde at the wall is a long night: the clock runs slower until it is over.
+export const nightPace = () => (S.raid ? 0.4 : 1)
+
 // ---------------------------------------------------------------- camp geometry
 export const BASE = { W: 112, H: 112, START: [40, 72] }
 // Current fence rectangle (fence tiles on the boundary, inclusive).
@@ -1327,7 +1330,7 @@ export function newGame() {
     saved: Date.now(),
     settings: { sound: true, volume: 0.8, quality: 'high', tilt: true, edgePan: true },
   }
-  Object.assign(S.res, { food: 55, water: 60, meds: 4, wood: 110, scrap: 60, metal: 30, plates: 4, bolts: 24, cloth: 25, parts: 8, electronics: 4, chemicals: 4, gunpowder: 0, fuel: 14, pammo: 70, rammo: 0, shells: 12, medkit: 2, molotov: 1, cash: 150 })
+  Object.assign(S.res, { food: 55, water: 60, meds: 4, wood: 110, scrap: 60, metal: 30, plates: 4, bolts: 24, cloth: 25, parts: 8, electronics: 4, chemicals: 4, gunpowder: 0, fuel: 14, pammo: 70, rammo: 0, shells: 12, medkit: 2, molotov: 1, flare: 3, mortar: 2, cash: 150 })
   const founders = [pick(['soldier', 'police', 'firefighter', 'guard']), pick(['farmer', 'chef', 'plumber']), pick(['carpenter', 'builder', 'mechanic']), pick(['nurse', 'doctor', 'paramedic'])]
   for (const occ of founders) S.survivors.push(makeSurvivor({ occ }))
   const sv = S.survivors
@@ -1377,6 +1380,9 @@ export function load(data) {
   // Missions don't survive a reload. Unfinished expansions keep building.
   S.raid = null
   S.speed = 1
+  // a camp from before horde nights finds a crate the army left behind
+  if (S.res.flare == null) S.res.flare = 4
+  if (S.res.mortar == null) S.res.mortar = 3
   for (const k of RES_KEYS) if (S.res[k] == null) S.res[k] = 0
   migrate()
   return S

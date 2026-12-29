@@ -2,7 +2,7 @@
 // the right. Numbers come from the game data so the manual stays true when
 // the balance moves.
 import { BOSSES } from '../game/bossdata.js'
-import { BELTS, BELT_BONUS, SEASONS, SEASON_DAYS, INFECTION, PERK_LEVELS, SKILL_MAX, OUTPOST, SIGNAL, TIERS, CORE_SLOTS, CORE_BOOST, SEC_PER_DAY, STATIONS, UPKEEP, VEHICLES, VAN_REPAIR, RES, PEN_FENCE, PEN_RAID } from '../game/data.js'
+import { BELTS, BELT_BONUS, SEASONS, SEASON_DAYS, INFECTION, PERK_LEVELS, SKILL_MAX, OUTPOST, SIGNAL, TIERS, CORE_SLOTS, CORE_BOOST, SEC_PER_DAY, STATIONS, UPKEEP, VEHICLES, VAN_REPAIR, RES, PEN_FENCE, PEN_RAID, POWERS } from '../game/data.js'
 import { HORDE, SCOUT } from '../game/recon.js'
 import { BARRICADE_HP } from '../scenes/missionbarricade.js'
 import { S, travelCost } from '../game/state.js'
@@ -199,6 +199,12 @@ const CHAPTERS = [
     icon: 'horde',
     body: () => [
       P('Every few nights a horde comes for the wall. Its size follows the camp\'s threat level, and threat grows with what you have achieved: milestone tiers, Signal phases, how many people live here and how far the walls reach. Time survived adds a little.'),
+      h('h4', 'Waves'),
+      P('A horde comes in waves, each from the side the red arrows show, with about twenty seconds to breathe between them. In the breather your people patch the wall and help up the fallen on their own. Click a bag the dead dropped outside the wall and somebody climbs out for it: they need to be back before the next wave. Ready early? Bring them on calls it.'),
+      P('The dead pile up where they fall. A big enough pile against a low wall is a way over it, so clear piles with a mortar and build the wall higher. Any that get in go for your people: beat them back and the yard is clear again.'),
+      h('h4', 'Powers'),
+      h('ul', ...Object.values(POWERS).map((p) => h('li', h('b', `${p.name} (${p.key.toUpperCase()}). `), `${p.desc} Ready again after ${p.cd} seconds.`))),
+      P(`The Chemistry Lab makes flares and the Ammo Press makes mortar bombs from level 2, so a belt feeds the night as well as the day. Overcharge burns ${POWERS.overcharge.cost.fuel} fuel. Kills close together build a streak, and every step of it makes the powers ready sooner.`),
       h('h4', 'Blood Moons'),
       P('From day 21, every seventh night is a Blood Moon. The sky goes red, the horde is half again as big, and the dead are tougher and faster. The Horde panel shows the date of the next one. Plan supply runs around it.'),
       h('h4', 'Holding the line'),
@@ -587,7 +593,7 @@ const CHAPTERS = [
       h('h4', 'Sheets'),
       P('Pull a sheet up by its handle for the whole screen, and down to put it away.'),
       h('h4', 'Supply runs and hordes'),
-      P('The whole squad starts chosen. Tap the ground to send them, one of the dead to attack it, and a shelf, door or car for what can be done with it. Tap a survivor or their card to order just that one, hold to add another, and All takes everyone. When the horde comes, tap a defender and then where to stand or who to shoot.'),
+      P('The whole squad starts chosen. Tap the ground to send them, one of the dead to attack it, and a shelf, door or car for what can be done with it. Tap a survivor or their card to order just that one, hold to add another, and All takes everyone. When the horde comes, tap a defender and then where to stand or who to shoot. For a flare or a mortar, tap the power and then the ground. Between waves, tap a bag outside to send someone for it.'),
       h('h4', 'Smoother, or longer on a charge'),
       P('Settings has the graphics level. Low is easiest on the battery. If the picture stays slow the game turns effects down by itself. The screen stays on while a camp is running.'),
     ],
@@ -619,6 +625,8 @@ const CHAPTERS = [
         ['Q / Alt+click', 'Ping a spot for friends (multiplayer)'],
         ['F', 'Wall'],
         ['H', 'Horde intel'],
+        ['Z X C V', 'During a horde: flare, mortar, overcharge, rally'],
+        ['Enter', 'Between waves: call the next one'],
         ['R', 'Rotate while placing (four ways)'],
         ['Ctrl K or /', 'Command palette: find anything'],
         ['N / Shift N', 'Next / previous problem'],

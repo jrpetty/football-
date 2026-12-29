@@ -12,7 +12,7 @@ import {
   survivorStats, itemOf, addItem, repairCost, orderSpec, rollQuality, rebuildFence, fenceMax, makeSurvivor, killSurvivor,
   bedCount, legacyAdd, countType, maxLevelOf, addMoraleEvent, itemName, moraleMult, available, getS, isUnlocked, hasFlag, feedSignal,
   researchDone, finishResearch, coreBoost, treatInfection, season, seasonIdx, campTier, perkOf,
-  outpostYield, abandonOutpost, addVehicle, outpostAt, ownerOf, removeItem, itemValue, ageGroup, AGE_EAT, trophyMorale, siteFx, siteStation, siteForage,
+  outpostYield, abandonOutpost, addVehicle, outpostAt, ownerOf, removeItem, itemValue, ageGroup, AGE_EAT, trophyMorale, siteFx, siteStation, siteForage, nightPace,
 } from './state.js'
 import { deed, dailyDeeds } from './deeds.js'
 import { weeklyRaid, tickWeekly } from './weeklyrun.js'
@@ -545,7 +545,7 @@ export function econTick(dt, opts = {}) {
   if (!S || S.over) return
   const prevDay = day()
   const prevHour = hour()
-  S.time += dt * GAME_MIN_PER_SEC
+  S.time += dt * GAME_MIN_PER_SEC * nightPace()
   const pinfo = (pinfoCache = powerInfo())
 
   // ---- weather changes at dawn and sometimes midday
@@ -1484,7 +1484,7 @@ export function scheduleRaid(first = false) {
   }
   const T = threatLevel()
   if (S.finale && !S.won) {
-    S.nextRaid = { at: Math.max(S.finale.at, S.time + 60), size: 3, count: 120 + Math.floor(T * 2), warned: false, blood: true, lvl: 5, finale: true }
+    S.nextRaid = { at: Math.max(S.finale.at, S.time + 60), size: 3, count: 360 + Math.floor(T * 6), mob: 3, warned: false, blood: true, lvl: 5, finale: true }
     return
   }
   let sizeIdx
@@ -1520,9 +1520,12 @@ export function scheduleRaid(first = false) {
   const H = HORDES[sizeIdx]
   // animals draw them: each coop or pen adds a few to the horde
   const pens = S.stations.filter((x) => STATIONS[x.type].livestock && x.level > 0 && flockOf(x) > 0).length
-  const count = Math.round((rint(H.min, H.max) + Math.floor(T * 1.2)) * (blood ? 1.5 : boss ? 0.75 : 1) * (1 + 0.08 * pens) * siteFx('horde'))
+  // the more a camp can take, the more of them there are for each one there
+  // used to be; each is that much easier to put down (S.raid.mob)
+  const mob = first ? 1.8 : clamp(2 + T * 0.2, 2, 5)
+  const count = Math.round(mob * (rint(H.min, H.max) + Math.floor(T * 1.2)) * (blood ? 1.5 : boss ? 0.75 : 1) * (1 + 0.08 * pens) * siteFx('horde'))
   const lvl = clamp(1 + Math.floor(T / 4) + (blood ? 1 : 0), 1, 5)
-  S.nextRaid = { at, size: sizeIdx, count, warned: false, blood, lvl }
+  S.nextRaid = { at, size: sizeIdx, count, mob, warned: false, blood, lvl }
   if (boss) S.nextRaid.boss = bossNow().kind
 }
 // A sighting, a death or a retreat changes who comes next.
@@ -1569,12 +1572,14 @@ export function autoResolveRaid(R, offline = false) {
   def += mach.def
   const fence = FENCE[S.fence.level].hp * 0.08 + mach.wall
   // a zombie's weight in the fight follows its level (set by threat), not the day
-  const horde = R.count * (12 + (R.lvl || clamp(1 + Math.floor(day() / 4), 1, 5)) * 6) * (R.blood ? 1.1 : 1) + (R.boss ? bossWeight() : 0)
+  // (many thin ones weigh what a few stout ones did)
+  const heads = R.count / (R.mob || 1)
+  const horde = heads * (12 + (R.lvl || clamp(1 + Math.floor(day() / 4), 1, 5)) * 6) * (R.blood ? 1.1 : 1) + (R.boss ? bossWeight() : 0)
   const ratio = (def * 3 + fence) / Math.max(1, horde)
   const report = { count: R.count, injured: [], dead: [], lost: {}, ratio }
   if (R.boss) report.boss = bossUnseen(ratio)
-  drainDefenses(R.count, pinfo)
-  for (const k of ['pammo', 'rammo', 'shells']) S.res[k] = Math.max(0, S.res[k] - Math.min(S.res[k], R.count))
+  drainDefenses(heads, pinfo)
+  for (const k of ['pammo', 'rammo', 'shells']) S.res[k] = Math.max(0, S.res[k] - Math.min(S.res[k], Math.round(heads)))
   const dmgFrac = clamp(1.3 - ratio, 0.05, 1)
   S.fence.hp = S.fence.hp.map((h) => Math.max(0, h - fenceMax() * dmgFrac * rand(0.2, 0.9)))
   if (ratio < 1.1) {
@@ -1635,7 +1640,7 @@ export function restockMarket() {
     const base = ITEMS[e.id].value * QUALITY[q].value
     stock.push({ kind: 'item', id: e.id, q, price: Math.round(base * rand(1.05, 1.35)) })
   }
-  const bundles = [['food', 30], ['water', 30], ['wood', 40], ['scrap', 40], ['metal', 25], ['coal', 20], ['plates', 12], ['bolts', 80], ['cloth', 25], ['parts', 6], ['electronics', 4], ['chemicals', 6], ['gunpowder', 10], ['fuel', 15], ['pammo', 60], ['rammo', 30], ['shells', 20], ['meds', 4], ['medkit', 1], ['molotov', 2], ['module', 1]]
+  const bundles = [['food', 30], ['water', 30], ['wood', 40], ['scrap', 40], ['metal', 25], ['coal', 20], ['plates', 12], ['bolts', 80], ['cloth', 25], ['parts', 6], ['electronics', 4], ['chemicals', 6], ['gunpowder', 10], ['fuel', 15], ['pammo', 60], ['rammo', 30], ['shells', 20], ['meds', 4], ['medkit', 1], ['molotov', 2], ['flare', 3], ['mortar', 2], ['module', 1]]
   for (const [r, qty] of bundles) {
     if (r === 'module' && radio < 2) continue
     stock.push({ kind: 'res', res: r, qty, price: Math.round(RES[r].sell * qty * rand(2.2, 2.8)) })

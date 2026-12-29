@@ -323,6 +323,31 @@ const SFX = {
       tone(440, 0.28, { type: 'square', gain: 0.06, delay: i * 0.4, freqEnd: 660 })
     }
   },
+  // the horn on the gate: everyone to the wall
+  horn: () => {
+    for (const [f, d, t] of [[196, 0.5, 0], [294, 1.3, 0.42]]) {
+      tone(f, d, { type: 'sawtooth', gain: 0.1, attack: 0.05, delay: t })
+      tone(f * 1.005, d, { type: 'sawtooth', gain: 0.08, attack: 0.05, delay: t })
+      tone(f / 2, d, { type: 'triangle', gain: 0.16, attack: 0.05, delay: t })
+    }
+  },
+  // theirs: something far off, and low
+  horn2: () => {
+    tone(58, 1.9, { type: 'sawtooth', gain: 0.14, attack: 0.5, freqEnd: 73 })
+    tone(87, 1.7, { type: 'sawtooth', gain: 0.07, attack: 0.6, freqEnd: 104, delay: 0.1 })
+    noise(1.6, { type: 'bandpass', freq: 380, q: 1.4, gain: 0.09, attack: 0.6 })
+  },
+  // a bomb leaving the tube
+  thump: () => {
+    tone(130, 0.16, { type: 'sine', gain: 0.4, freqEnd: 52 })
+    noise(0.12, { type: 'lowpass', freq: 900, freqEnd: 200, gain: 0.34 })
+    noise(0.5, { type: 'bandpass', freq: 2400, q: 1.2, gain: 0.05, attack: 0.05 })
+  },
+  climb: () => {
+    noise(0.1, { type: 'bandpass', freq: 1100, q: 1.1, gain: 0.14 })
+    tone(150, 0.08, { type: 'triangle', gain: 0.12, freqEnd: 90 })
+    noise(0.1, { type: 'bandpass', freq: 800, q: 1.1, gain: 0.12, attack: 0.02 })
+  },
   radio: () => {
     noise(0.5, { type: 'bandpass', freq: 1800, q: 3, gain: 0.08 })
     tone(1200, 0.08, { type: 'sine', gain: 0.05, delay: 0.5 })

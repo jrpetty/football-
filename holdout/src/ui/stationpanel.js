@@ -210,7 +210,7 @@ function stationIO(type) {
   for (const M of Object.values(MODS)) if (M.bench === type) take(M.cost)
   return (ioCache[type] = { ins: [...ins], outs: [...outs] })
 }
-const ALSO_USED = { food: 'everyone eats', water: 'everyone drinks', meds: 'healing', pammo: 'pistols, SMGs', rammo: 'rifles', shells: 'shotguns', fuel: 'the van', medkit: 'squads on runs', molotov: 'squads on runs', pipebomb: 'squads on runs', noisemaker: 'squads on runs', module: 'automating a station' }
+const ALSO_USED = { food: 'everyone eats', water: 'everyone drinks', meds: 'healing', pammo: 'pistols, SMGs', rammo: 'rifles', shells: 'shotguns', fuel: 'the van', medkit: 'squads on runs', molotov: 'squads on runs', pipebomb: 'squads on runs', noisemaker: 'squads on runs', flare: 'horde nights', mortar: 'horde nights', module: 'automating a station' }
 function resTag(k) {
   return h('span.ci', { style: { '--c': RES[k].color } }, h('i.ic', { html: resIcon(k) }), RES[k].short || RES[k].name)
 }
@@ -643,7 +643,7 @@ function powerToggle(ui, st, pinfo) {
   return h('div.kv', h('span', pinfo.powered.has(st.id) ? h('em.good', 'Powered') : on ? h('em.bad', 'No power') : h('em', 'Switched off')), h('button.mini', { onclick: () => ((st.autoOn = !on), ui.refreshPanel()) }, on ? 'Switch off' : 'Switch on'))
 }
 // Multi-recipe production: Auto keeps every product near its target.
-const TSTEP = { pammo: 20, rammo: 20, shells: 10, metal: 20, gunpowder: 10, chemicals: 5, parts: 5, wiring: 5, steel: 5, rubber: 5, cells: 2, circuits: 2, motors: 1, coils: 1, amps: 1, molotov: 1, pipebomb: 1 }
+const TSTEP = { pammo: 20, rammo: 20, shells: 10, metal: 20, gunpowder: 10, chemicals: 5, parts: 5, wiring: 5, steel: 5, rubber: 5, cells: 2, circuits: 2, motors: 1, coils: 1, amps: 1, molotov: 1, pipebomb: 1, flare: 1, mortar: 1 }
 function recipesBlock(ui, st, flow) {
   const D = STATIONS[st.type]
   const mode = st.mode || 'auto'
@@ -1026,7 +1026,7 @@ function itemStatLineSafe(id) {
 }
 function defaultKeep(r) {
   const k = Object.keys(r.out)[0]
-  return { parts: 30, gunpowder: 40, chemicals: 20, meds: 10, medkit: 3, molotov: 4, pipebomb: 2, noisemaker: 3, module: 1 }[k] ?? 20
+  return { parts: 30, gunpowder: 40, chemicals: 20, meds: 10, medkit: 3, molotov: 4, pipebomb: 2, noisemaker: 3, flare: 5, mortar: 5, module: 1 }[k] ?? 20
 }
 function modsTab(ui, st) {
   const mods = modsFor(st.type)

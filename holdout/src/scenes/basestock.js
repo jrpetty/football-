@@ -21,7 +21,7 @@ export const STOCK_GROUPS = [
   { id: 'coal', name: 'Coal', res: ['coal'], pile: 'coal' },
   { id: 'cloth', name: 'Cloth', res: ['cloth', 'wool'], pile: 'cloth' },
   { id: 'parts', name: 'Parts and components', res: ['parts', 'bolts', 'electronics', 'wiring', 'rubber', 'circuits', 'motors'], pile: 'crates' },
-  { id: 'ammo', name: 'Ammunition', res: ['pammo', 'rammo', 'shells', 'gunpowder'], pile: 'ammo' },
+  { id: 'ammo', name: 'Ammunition', res: ['pammo', 'rammo', 'shells', 'gunpowder', 'flare', 'mortar'], pile: 'ammo' },
   { id: 'meds', name: 'Medicine', res: ['meds', 'medkit', 'antiviral'], pile: 'meds' },
 ]
 // How full a group is, 0..1, against what the stores can hold.

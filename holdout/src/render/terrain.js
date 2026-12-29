@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { CulledSet } from './instcull.js'
 import { texSet } from './texgen.js'
-import { mat, cloneMat, FOLIAGE_KEYS, WEATHER } from './materials.js'
+import { mat, cloneMat, FOLIAGE_KEYS, WEATHER, THIN, THIN_FRAG } from './materials.js'
 import { grassTuftGeometry } from '../models/nature.js'
 
 export const wind = { time: { value: 0 }, strength: { value: 1 } }
@@ -398,8 +398,24 @@ function foliagePrepass(material, windy) {
   let m = prepassMats.get(material.uuid)
   if (m) return m
   m = new THREE.MeshBasicMaterial({ map: material.map, alphaTest: material.alphaTest, side: material.side, colorWrite: false })
-  if (windy) m.onBeforeCompile = foliageWind
-  m.customProgramCacheKey = () => 'fol-pre' + (windy ? '-w' : '')
+  m.onBeforeCompile = (sh) => {
+    if (windy) foliageWind(sh)
+    // crowns that thin out (see THIN) must do so here too, pixel for pixel
+    Object.assign(sh.uniforms, THIN)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;').replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+{
+  vec4 thinP = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  thinP = instanceMatrix * thinP;
+#endif
+  vWW = (modelMatrix * thinP).xyz;
+}`,
+    )
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;\nuniform float uThin;\nuniform vec4 uThinBox;').replace('#include <clipping_planes_fragment>', THIN_FRAG + '#include <clipping_planes_fragment>')
+  }
+  m.customProgramCacheKey = () => 'fol-pre2' + (windy ? '-w' : '')
   prepassMats.set(material.uuid, m)
   return m
 }
