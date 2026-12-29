@@ -34,6 +34,25 @@ class VillageMathTest {
     }
 
     @Test
+    @DisplayName("[homes97] houses side by side: as many as the stores and the tents call for, never in a village")
+    void housesSideBySide() {
+        assertEquals(1, VillageMath.homesAtOnce(39, 30, 100_000), "a village under forty: one at a time");
+        assertEquals(1, VillageMath.homesAtOnce(226, 91, 0), "nothing in the stores: one, as the blocks come in");
+        assertEquals(1, VillageMath.homesAtOnce(226, 0, 40_000), "nobody in a tent: one");
+        assertEquals(1, VillageMath.homesAtOnce(226, 4, 40_000), "four in tents: one house does it");
+        assertEquals(2, VillageMath.homesAtOnce(226, 5, 40_000), "five: two");
+        assertEquals(2, VillageMath.homesAtOnce(226, 91, 1600), "four houses' worth past the first: two");
+        assertEquals(VillageMath.HOMES_AT_ONCE, VillageMath.homesAtOnce(226, 91, 36_800), "Foxford's stores: all four");
+        for (long blocks = 0; blocks < 20_000; blocks += 100)
+            for (int tents = 0; tents < 60; tents += 3) {
+                int n = VillageMath.homesAtOnce(120, tents, blocks);
+                assertTrue(n >= 1 && n <= VillageMath.HOMES_AT_ONCE, n + " at once");
+                assertTrue(n == 1 || (long) (n - 1) * VillageMath.HOUSE_BLOCKS <= blocks, n + " houses on " + blocks + " blocks: not made of anything");
+                assertTrue(n == 1 || (n - 1) * VillageMath.BEDS_PER_HOUSE < tents, n + " houses for " + tents + " in tents");
+            }
+    }
+
+    @Test
     @DisplayName("a settlement small enough to be watched over entirely, is")
     void smallVillagesRunUnattended() {
         // Up to the point where a place outgrows the ring, every plot must sit

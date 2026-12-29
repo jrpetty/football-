@@ -593,6 +593,7 @@ public class BuildGoal extends Goal {
         }
         this.building = structure;
         this.standing = null;
+        structure = com.jrpetty.mcassistant.entity.HomeSites.drawing(structure);   // [homes97] a second house beside the first: a house
         if (structure == null || !STRUCTURES.contains(structure)) {
             finish("I can build: " + String.join(", ", STRUCTURES) + ".");
             return;
@@ -651,7 +652,7 @@ public class BuildGoal extends Goal {
         if (totalPending == 0) {
             // Every cell is already filled: the last run finished the work and
             // was cut off before it could say so. It counts.
-            if (structure != null) assistant.noteBuilt(structure);
+            if (building != null) assistant.noteBuilt(building);
             finish("Looks already built.");
             return;
         }

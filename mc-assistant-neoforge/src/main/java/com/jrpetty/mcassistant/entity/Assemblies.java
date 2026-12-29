@@ -1084,7 +1084,7 @@ public final class Assemblies {
                 String building = null;
                 for (AssistantEntity x : Villages.folkOf(id)) {
                     Job j = x.peekJob();
-                    if (j != null && j.type() == Job.Type.BUILD && j.arg() != null) { building = j.arg().split("\\|", 2)[0]; break; }
+                    if (j != null && j.type() == Job.Type.BUILD && j.arg() != null) { building = HomeSites.drawing(j.arg().split("\\|", 2)[0]); break; }
                 }
                 String next = Villages.nextProject(id);
                 String shortOf = null;

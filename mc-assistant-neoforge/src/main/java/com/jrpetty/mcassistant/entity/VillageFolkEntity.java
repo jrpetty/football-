@@ -194,7 +194,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public void noteBuilt(String structure) {
         UUID village = ownerId();
-        if (village != null) Assemblies.builder(village, structure, displayNameCap());
+        if (village != null) Assemblies.builder(village, HomeSites.drawing(structure), displayNameCap());
         if (village != null) Villages.noteProject(village, structure, level().getGameTime());
         drewForBuild = false;                     // what is left over is cargo again
         // ...and goes back to the storehouse, not to the builder's own field seventy blocks out.
@@ -8789,7 +8789,7 @@ public class VillageFolkEntity extends AssistantEntity {
     }
 
     /** [integrity] What a building's load is counted in: building blocks, not earth (a pack of dirt is no load). */
-    private static final java.util.function.Predicate<net.minecraft.world.item.ItemStack> BUILT_OF =
+    static final java.util.function.Predicate<net.minecraft.world.item.ItemStack> BUILT_OF =
         st -> BuildGoal.isBuildingBlock(st) && !Restore.earthyItem(st);
 
     /** The least of timber and stone a full pack must hold to count as a load to begin on (six

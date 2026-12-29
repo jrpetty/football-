@@ -148,7 +148,7 @@ public final class Homes {
 
     /** What the village builds for living in. */
     public static boolean isHome(String structure) {
-        return structure.equals("house") || structure.equals("manor") || structure.equals("townhall")
+        return HomeSites.isHouse(structure) || structure.equals("manor") || structure.equals("townhall")
             || structure.equals("villa");                // [econ-housing] a folk's own villa (HousingMarket)
     }
 

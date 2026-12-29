@@ -128,6 +128,7 @@ public final class HomeBuilders {
             if (mine.isEmpty() || mine.containsKey(a.getUUID()) || !Villages.holdsTheLead(village, a.getUUID(), now)) continue;
             if (a.peekJob() == null || a.peekJob().type() != Job.Type.BUILD) Villages.leaveTheLead(village, a.getUUID());
         }
+        HomeSites.count(level, village);                                     // [homes97] what its stores could put up
         int want = Villages.crewsAllowed(village);
         boolean hungry = Market.hungry(village);
         while (mine.size() < want) {
@@ -162,7 +163,9 @@ public final class HomeBuilders {
             // Posts of one or two hands the town leans on, and the watch.
             case GUARD, STORE, HAUL, HEAL, SCOUT, CAVE, NETHER, FERRY, EMERALD, DIVER, REDSTONE, BANK, SHOP, COOK, SMITH -> { return false; }
             // The hands that bring in what the houses are made of.
-            case WOOD, MINE -> { return false; }
+            // [homes97] Not while the stores hold a street of houses waiting for hands: a city of thirty-six woodcutters and seventy
+            // miners had two builders and four thousand logs.
+            case WOOD, MINE -> { if (HomeSites.atOnce(village) < 3) return false; }
             default -> { }
         }
         if (SmelterFuel.kept(level, f)) return false;

@@ -1024,7 +1024,7 @@ public final class TownLife {
 
     /** A building's name over its door. */
     static String title(String structure) {
-        structure = Blueprints.baseOf(structure);                        // [bigdesign] the larger premises go by their trade's name
+        structure = Blueprints.baseOf(HomeSites.drawing(structure));     // [homes97] [bigdesign] the larger premises go by their trade's name
         return switch (structure) {
             case "storage" -> "The Storehouse";
             case "hall" -> "The Meeting Hall";

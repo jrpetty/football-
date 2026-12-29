@@ -177,6 +177,8 @@ public final class Blueprints {
     public static List<Cell> cells(String name) {
         List<Cell> got = DRAWINGS.get(name);
         if (got != null) return got;
+        String drawing = com.jrpetty.mcassistant.entity.HomeSites.drawing(name);   // [homes97] "house+2", a second house going up: a house
+        if (!drawing.equals(name)) return cells(drawing);
         got = name.endsWith(TALL) ? raised(name.substring(0, name.length() - TALL.length())) : read(name);
         // [styles] A theme's own drawing ("alien/house", blueprints/alien/house.txt), or the usual one where it has none.
         int slash = name.indexOf('/');

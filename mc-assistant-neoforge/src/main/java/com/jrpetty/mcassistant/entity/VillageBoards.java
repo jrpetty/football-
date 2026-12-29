@@ -627,7 +627,7 @@ public final class VillageBoards {
             else trades.merge(a.stationTask(), 1, Integer::sum);
             Job j = a.peekJob();
             if (j != null && j.type() == Job.Type.BUILD && j.arg() != null) {
-                String what = j.arg().split("\\|", 2)[0];
+                String what = HomeSites.drawing(j.arg().split("\\|", 2)[0]);
                 building.computeIfAbsent(what, k -> new ArrayList<>()).add(a.displayNameCap());
             }
             if ("Working".equals(a.clientStatus())) working++;

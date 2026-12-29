@@ -358,6 +358,7 @@ public final class Villages {
 
     /** "the meeting hall", "a new house": a building as folk would speak of it. */
     public static String spoken(String structure) {
+        structure = HomeSites.drawing(structure);                 // [homes97]
         Wonders.Wonder wonder = Wonders.byStructure(structure);    // [perks] "the Great Forge"
         if (wonder != null) return wonder.name;
         String invented = InventionWorks.spoken(structure);       // [tech-tree] "the academy", "the watermill"
@@ -485,6 +486,7 @@ public final class Villages {
         Envoys.resetForTests();
         TownJobs.resetForTests();
         HomeBuilders.resetForTests();                                    // [homes79]
+        HomeSites.resetForTests();                                       // [homes97]
         JobMarket.resetForTests();
         Interviews.resetForTests();         // [interviews] the interviews, set and held
         Market.resetForTests();
@@ -667,6 +669,7 @@ public final class Villages {
         LAST_BIRTH.remove(villageId);
         SITES.remove(villageId);
         LOT_TAKEN.remove(villageId);
+        HomeSites.forget(villageId);                                                  // [homes97]
         BAD_LOTS.remove(villageId);
         WHY_NOT.remove(villageId);
         LAPS.remove(villageId);
@@ -2016,11 +2019,12 @@ public final class Villages {
         int folk = headcount(villageId);
         // [econ-1d] a town short of money: one building at a time. [0.381.0] Two in a town of forty with folk in tents: its homes
         // go up out of what it has cut and dug, and the hall its next age waits on is not kept behind them.
-        if (TownBudget.oneCrew(villageId)) return folk >= 40 && homesFirst(villageId) ? 2 : 1;
+        // [homes97] And one for each house it has the timber and stone to put up beside the first (HomeSites.atOnce).
+        if (TownBudget.oneCrew(villageId)) return folk >= 40 && homesFirst(villageId) ? 1 + HomeSites.atOnce(villageId) : 1;
         if (folk < 12 || !buildsFast(villageId)) return 1;
         // [growth5] And a crew more for every thirty past forty, six at most: a town of a hundred and twenty growing by
         // a family a day kept three crews at its houses and fell further behind every week.
-        return folk >= 40 ? Math.min(6, 3 + (folk - 40) / 30) : 2;
+        return folk >= 40 ? Math.max(1 + HomeSites.atOnce(villageId), Math.min(6, 3 + (folk - 40) / 30)) : 2;
     }
 
     public static boolean projectDue(UUID villageId, long gameTime) {
@@ -2067,7 +2071,9 @@ public final class Villages {
     /** Something actually went up. Only finished buildings count toward the
      *  village's ages — a village that could not find the timber has not got
      *  a storehouse, however many times it tried. */
-    public static void noteProject(UUID villageId, String structure, long gameTime) {
+    public static void noteProject(UUID villageId, String project, long gameTime) {
+        String structure = HomeSites.drawing(project);                // [homes97] a second house beside the first: a house, on its own lot
+        HomeSites.letGo(villageId, project);
         REQUESTED.remove(villageId, structure);                       // what was asked for is up
         if (!"colony".equals(structure) && !"guesthouse".equals(structure)) tell(villageId, gameTime / 24000L, spoken(structure) + " went up");
         LAST_PROJECT.put(villageId, gameTime);
@@ -2075,7 +2081,7 @@ public final class Villages {
         AgeSites.forget(villageId, structure);                        // [econ32c] up: its ground's note let go
         Council.built(villageId, structure);
         Map<String, Site> pending = SITES.get(villageId);
-        Site raised = pending == null ? null : pending.get(structure);
+        Site raised = pending == null ? null : pending.get(project);
         if (raised != null) {
             BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).putIfAbsent(structure, raised.anchor());
             // And into the register of the town's buildings, kept with the world (TownLife hangs on it).
@@ -2102,8 +2108,8 @@ public final class Villages {
                 tell(villageId, gameTime / 24000L, g.name + "'s house went up");
             }
         }
-        if (pending != null) pending.remove(structure);      // its ground is spoken for now
-        crewDone(villageId, structure);                      // and its crew starts fresh on the next
+        if (pending != null) pending.remove(project);        // its ground is spoken for now
+        crewDone(villageId, project);                        // and its crew starts fresh on the next
     }
 
     private static int built(UUID villageId, String structure) {
@@ -2336,7 +2342,7 @@ public final class Villages {
 
     /** A home: a house, a manor, a block of flats or a row of terraces. */
     static boolean isHome(String s) {
-        return s.equals("house") || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s);
+        return HomeSites.isHouse(s) || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s);
     }
 
     /** The buildings an age asks for before the next (Villages.needs): the wall, the smeltery and the hall;
@@ -2361,7 +2367,8 @@ public final class Villages {
      * does: booked, owed and paid down like the rest. One, so that the debt it makes is bounded: any other waits on the day's money.
      * (Held to that alone, a town of a hundred and thirty-four with forty in tents and a thousand logs in its stores had forty-six
      * coins a day for everything it built, and no house went up in three days.) True for the hand that has that home, or that would
-     * have it if it took one up now.
+     * have it if it took one up now. [homes97] As many as it has the timber and stone lying in its stores for (HomeSites.atOnce):
+     * they are let from the day they stand, and what they are made of was earning nothing.
      */
     static boolean homeOnCredit(UUID villageId, UUID me, long now) {
         if (!homesFirst(villageId)) return false;
@@ -2369,11 +2376,12 @@ public final class Villages {
         if (m == null) return true;
         Crew mine = m.get(me);
         if (mine != null && (now - mine.since >= LEAD_TERM || mine.project == null || !isHome(mine.project))) mine = null;
+        int before = 0;
         for (Crew c : m.values()) {
             if (c.folk.equals(me) || c.project == null || now - c.since >= LEAD_TERM || !isHome(c.project)) continue;
-            if (mine == null || c.started < mine.started || c.started == mine.started && c.folk.compareTo(me) < 0) return false;
+            if (mine == null || c.started < mine.started || c.started == mine.started && c.folk.compareTo(me) < 0) before++;
         }
-        return true;
+        return before < HomeSites.atOnce(villageId);
     }
 
     /** [0.382.0] Is this hand leading the town's one home on credit just now? */
@@ -3159,7 +3167,7 @@ public final class Villages {
     public static String projectFor(UUID villageId, UUID me) {
         Map<UUID, Crew> m = CREWS.get(villageId);
         Crew mine = m == null ? null : m.get(me);
-        List<String> wanted = projectsWanted(villageId);
+        List<String> wanted = HomeSites.beside(villageId, projectsWanted(villageId));   // [homes97] the houses beside the first
         if (mine != null && mine.project != null && wanted.contains(mine.project) && open(villageId, mine.project)) return mine.project;
         java.util.Set<String> taken = new java.util.HashSet<>();
         if (m != null) for (Crew c : m.values()) if (!c.folk.equals(me) && c.project != null) taken.add(c.project);
@@ -3745,6 +3753,12 @@ public final class Villages {
             pending.put(project, row);
             return row;
         }
+        Site begun = HomeSites.kept(level, villageId, project);                    // [homes97] and a house
+        if (begun != null) {
+            holdPrivateSite(villageId, project, begun);
+            return begun;
+        }
+        if (HomeSites.waits(villageId, project, level.getGameTime())) return null;
         // [city26] No lot is chosen while the founding is still making the town's ground: a site claimed then stood on the
         // ground as it was (its floor measured from it), and the way in to its door kept the levelling off that street.
         if (Founding.shaping(level, v.centre(), 16)) return null;
@@ -3784,7 +3798,7 @@ public final class Villages {
             int heartGround = heartGround(level, v.centre());
             int laps = LAPS.getOrDefault(villageId, 0);
             int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(project);
-            boolean great = "great".equals(com.jrpetty.mcassistant.village.TownPlan.placeFor(project));
+            boolean great = "great".equals(com.jrpetty.mcassistant.village.TownPlan.placeFor(HomeSites.drawing(project)));
             // The town plan's places for this kind of building, best first; of the first few
             // that will do, the one that costs least to build on — a flat lot a little further
             // down the list beats a slope that wants fifty blocks of stone under its floor.
@@ -3798,7 +3812,7 @@ public final class Villages {
             com.jrpetty.mcassistant.village.TownPlan.Lot seat = built(villageId, "townhall") < 1 ? seatLot(villageId) : null;
             // The plan's lots for it, its own quarter's first (Quarters: the market round the square,
             // the crafts on their side, the homes on theirs).
-            List<com.jrpetty.mcassistant.village.TownPlan.Lot> places = new ArrayList<>(Quarters.candidates(villageId, project));
+            List<com.jrpetty.mcassistant.village.TownPlan.Lot> places = new ArrayList<>(Quarters.candidates(villageId, HomeSites.drawing(project)));
             if (seat != null) {
                 places.remove(seat);
                 if (project.equals("townhall")) places.add(0, seat);
@@ -3897,7 +3911,7 @@ public final class Villages {
                 valid++;
                 int score = com.jrpetty.mcassistant.entity.goal.BuildGoal.fillCells(level, ground,
                         com.jrpetty.mcassistant.entity.goal.BuildGoal.box(project, ground, back, false)).size()   // [house34b] its own ground, not one past an even drawing's end
-                    + 6 * index + Quarters.misfit(villageId, project, lot)      // out of its own quarter: the worse
+                    + 6 * index + Quarters.misfit(villageId, HomeSites.drawing(project), lot)      // out of its own quarter: the worse
                     + ParkGround.roughness(level, project, ground)              // [districts] a park: earth to cut, a drop's edge
                     - AgeSites.shore(level, project, x, z);                     // [econ32b] the lighthouse by the water where there is any
                 if (score < bestScore) {
@@ -3953,6 +3967,7 @@ public final class Villages {
         }
         if (site != null) pending.put(project, site);
         if (site != null) TerraceRows.chosen(villageId, project, site);   // [house34] a row's steps kept with its lot
+        if (site != null) HomeSites.keep(villageId, project, site);       // [homes97]
         if (site != null) AgeSites.keep(villageId, project, site);   // [econ32c] kept over a restart
         return site;
     }
@@ -4127,9 +4142,10 @@ public final class Villages {
         Map<String, Site> pending = SITES.get(villageId);
         Site gone = pending == null ? null : pending.remove(project);
         AgeSites.forget(villageId, project);                          // [econ32c] its ground given up
+        HomeSites.letGo(villageId, project);                          // [homes97]
         GroundCrew.callOff(villageId, project);                       // [0.381.0] (a plot nobody got to kept its lane's hand from every other)
         if (gone != null) {
-            Restore.abandoned(villageId, new com.jrpetty.mcassistant.village.Ledger.Building(project, gone.anchor(), gone.facing()), gameTime);   // [integrity] what was laid of it comes down
+            Restore.abandoned(villageId, new com.jrpetty.mcassistant.village.Ledger.Building(HomeSites.drawing(project), gone.anchor(), gone.facing()), gameTime);   // [integrity] what was laid of it comes down
             why(whyNot(villageId), TAKEN);
             BAD_LOTS.computeIfAbsent(villageId, k -> ConcurrentHashMap.newKeySet())
                 .add(BlockPos.asLong(gone.anchor().getX(), 0, gone.anchor().getZ()));

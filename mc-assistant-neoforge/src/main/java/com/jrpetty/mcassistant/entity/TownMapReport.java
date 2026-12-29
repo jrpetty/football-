@@ -239,7 +239,7 @@ public final class TownMapReport {
             Villages.Site s = e.getValue();
             CompoundTag c = box(heart, s.anchor(), e.getKey().equals("fortify") ? "" : e.getKey(), TownLife.title(e.getKey()).replaceFirst("^The ", "").replaceAll("\\d+$", ""));
             if (e.getKey().equals("fortify")) { c.putInt("hx", s.radius()); c.putInt("hz", s.radius()); c.putBoolean("ring", true); }
-            c.putString("kind", e.getKey());
+            c.putString("kind", HomeSites.drawing(e.getKey()));               // [homes97]
             c.putInt("pct", progress(level, e.getKey(), s));
             out.add(c);
         }

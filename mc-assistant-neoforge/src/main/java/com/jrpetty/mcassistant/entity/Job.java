@@ -211,7 +211,7 @@ public record Job(Type type, @Nullable GatherGoal.Kind kind, int amount,
             case WITHDRAW -> "withdraw " + amount + " " + arg;
             case FARM -> "tend the farm";
             case BUILD -> {
-                String s = arg == null ? "?" : arg.split("\\|", 2)[0];
+                String s = arg == null ? "?" : HomeSites.drawing(arg.split("\\|", 2)[0]);
                 yield "fortify".equals(s) ? "fortify the base" : "build a " + s;
             }
             case SMELT -> "smelt " + amount + " " + arg;

@@ -279,6 +279,24 @@ public final class VillageMath {
     /** [tents] Once homes are first, they stay first till the tents are down to this share (Villages.homesFirst). */
     public static final double HOMES_FIRST_OFF = 0.10;
 
+    /** [homes97] From this many folk a town may have more than one house going up at once. */
+    public static final int HOMES_BESIDE_FOLK = 40;
+    /** [homes97] The most houses a town has going up at once. */
+    public static final int HOMES_AT_ONCE = 4;
+    /** [homes97] What a house comes to in blocks of timber and stone, near enough, and how many houses' worth past the last calls for another. */
+    public static final int HOUSE_BLOCKS = 400, HOUSES_A_CREW = 4;
+
+    /**
+     * [homes97] How many houses a town puts up side by side: one, and another for every four houses' worth of blocks in its
+     * stores; never more than four, nor than it takes to empty its tents (four beds a house). One in a town under forty.
+     */
+    public static int homesAtOnce(int folk, int tents, long blocks) {
+        if (folk < HOMES_BESIDE_FOLK) return 1;
+        long byStores = 1 + Math.max(0, blocks) / ((long) HOUSE_BLOCKS * HOUSES_A_CREW);
+        int byTents = (Math.max(0, tents) + BEDS_PER_HOUSE - 1) / BEDS_PER_HOUSE;
+        return (int) Math.max(1, Math.min(HOMES_AT_ONCE, Math.min(byStores, byTents)));
+    }
+
     /** [tents] Do the builders put homes ahead of everything but the age's own buildings: a sixth or more of the town in tents. */
     public static boolean homesFirst(int tents, int folk) {
         return tents >= HOMES_FIRST_TENTS && tentShare(tents, folk) >= HOMES_FIRST_SHARE;

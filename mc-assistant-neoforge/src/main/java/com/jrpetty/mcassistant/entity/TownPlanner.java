@@ -235,7 +235,7 @@ public final class TownPlanner {
     static String buildingNow(UUID id) {
         for (AssistantEntity x : Villages.folkOf(id)) {
             Job j = x.peekJob();
-            if (j != null && j.type() == Job.Type.BUILD && j.arg() != null) return j.arg().split("\\|", 2)[0];
+            if (j != null && j.type() == Job.Type.BUILD && j.arg() != null) return HomeSites.drawing(j.arg().split("\\|", 2)[0]);
         }
         return null;
     }
