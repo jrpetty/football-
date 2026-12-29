@@ -38,6 +38,8 @@ public final class CityCrossings {
 
     private CityCrossings() {}
 
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
     /** The most water a crossing spans (a river's width, not a lake's). */
     static final int SPAN = 9;
     /** Deck laid at a visit. */
@@ -73,6 +75,17 @@ public final class CityCrossings {
         return p.crossings();
     }
 
+    /** Tests: the floors out along the town's east avenue (WET for water, "-" for none), and which of them it walks. */
+    public static String eastForTests(ServerLevel level, Villages.Village v, int to) {
+        CityPlan.Net n = CityPlan.net(level, v);
+        StringBuilder b = new StringBuilder("heart " + v.centre().toShortString() + " r " + n.r() + ":");
+        for (int x = 8; x <= to; x++) {
+            int f = CityPlan.floorNear(level, v.centre().getX() + x, v.centre().getZ(), v.centre().getY() - 1, 3, 4);
+            b.append(' ').append(f == CityPlan.WET ? "~" : f == CityPlan.NONE ? "-" : Integer.toString(f)).append(CityPlan.walkway(x, 0) ? "s" : "").append(Math.abs(x) <= n.r() && n.has(x, 0) ? "w" : "");
+        }
+        return b.toString();
+    }
+
     /** Tests: the crossings the town would lay now, as "from: n cells at y". */
     public static List<String> planForTests(ServerLevel level, Villages.Village v) {
         PLANS.remove(v.id());
@@ -106,7 +119,7 @@ public final class CityCrossings {
                         if (Math.abs(x) > r || Math.abs(z) > r || !CityPlan.walkway(x, z) || n.has(x, z)) break;
                         int f = CityPlan.floorNear(level, heart.getX() + x, heart.getZ() + z, h, 2, 3);
                         if (f == CityPlan.WET) { wet.add(new long[]{ x, z }); continue; }
-                        landed = f != CityPlan.NONE && !wet.isEmpty();
+                        landed = f != CityPlan.NONE && !wet.isEmpty() && land(level, heart, x, z, w, f);
                         break;
                     }
                     if (!landed || wet.size() > SPAN) continue;
@@ -135,6 +148,25 @@ public final class CityCrossings {
         // The nearest the heart first: the town carries its streets out as it grows.
         out.sort(java.util.Comparator.comparingInt(c -> Math.abs(c.from().getX() - heart.getX()) + Math.abs(c.from().getZ() - heart.getZ())));
         return out;
+    }
+
+    /** [bridge85] How far on past the water there has to be land, and how much of it dry, for a street to be carried over to it. */
+    private static final int LAND = 8;
+
+    /**
+     * [bridge85] Is there land over there, not a rock in a lake? A town's avenue was carried out over nine blocks of water to an islet a
+     * block wide, and its ramp down off it on into the lake: a bridge to nowhere, fifteen wide, that took every plank the town had.
+     */
+    private static boolean land(ServerLevel level, BlockPos heart, int x, int z, int[] w, int y) {
+        int dry = 0, all = 0;
+        for (int k = 0; k < LAND; k++) {
+            for (int s = -1; s <= 1; s++) {
+                all++;
+                int f = CityPlan.floorNear(level, heart.getX() + x + w[0] * k + w[1] * s * 2, heart.getZ() + z + w[1] * k + w[0] * s * 2, y, 6, 6);
+                if (f != CityPlan.WET) dry++;
+            }
+        }
+        return dry * 4 >= all * 3;
     }
 
     /**
@@ -168,13 +200,21 @@ public final class CityCrossings {
         BlockPos head = BridgeKit.stand(level, sh, v.centre());
         // Its own hand ("bridge/streets": the streets' allowance, but not the doors' ways' crew, whose every call moved the
         // one hand on to another door before it ever reached the bank, and the bridge stood at 0 of 433 blocks two days on).
-        if (!TownJobs.atWork(level, v, WORKS, head, "laying a bridge over the water")) return;
+        if (!TownJobs.atWork(level, v, WORKS, head, BridgeKit.blocks(going.pieces) == 0 ? "taking up a bridge that led nowhere" : "laying a bridge over the water")) return;
         int before = going.cursor;
         String out = BridgeKit.lay(level, v, going, AT_A_VISIT_KIT, false);
         if (going.cursor > before) LAID.merge(id, going.cursor - before, Integer::sum);
         if (out != null) return;                                         // more next visit, or the stores short: it waits
-        BridgeKit.finished(id, going);
         LIVE.remove(id);
+        if (BridgeKit.blocks(going.pieces) == 0) {                         // [bridge85] taken up, every block of it
+            BridgeBook.forget(id, going.key);
+            PLANS.remove(id);
+            CityPlan.forget(id);
+            LOG.info("[MCA-BRIDGE] {}: the bridge to nowhere is taken up, its blocks back in the stores", Villages.name(id));
+            Villages.tell(id, level.getDayTime() / 24000L, "the town took up the bridge that led nowhere, and kept the planks");
+            return;
+        }
+        BridgeKit.finished(id, going);
         noteKit(v, going, true);
         PLANS.remove(id);
         CityPlan.forget(id);
@@ -198,6 +238,16 @@ public final class CityCrossings {
         if (p != null && !BridgeBook.done(v.id(), p.key)) return p;
         LIVE.remove(v.id());
         for (BridgeKit.Plan k : BridgeBook.of(v.id(), STREET, false)) {
+            if (BridgeKit.blocks(k.pieces) > BridgeKit.MOST_BLOCKS) {              // [bridge85] one drawn out into a lake: taken up again
+                BridgeKit.Plan up = BridgeKit.takenUp(level, k);
+                LOG.info("[MCA-BRIDGE] {}: the street's bridge {} of {} blocks is no bridge to build: {}", Villages.name(v.id()), k.shape().encode(),
+                    BridgeKit.blocks(k.pieces), up == null ? "forgotten" : up.size() + " laid of it to be taken up");
+                BridgeBook.forget(v.id(), k.key);
+                com.jrpetty.mcassistant.village.Ledger.note(v.id(), BUILT + k.key.substring(STREET.length()).split("/")[0], "");
+                if (up == null) continue;
+                BridgeBook.put(v.id(), up);
+                k = up;
+            }
             LIVE.put(v.id(), k);
             return k;
         }
@@ -237,6 +287,7 @@ public final class CityCrossings {
             boolean open = there.isAir() || there.canBeReplaced() || !there.getFluidState().isEmpty() || BridgeKit.earth(there) || BridgeKit.wild(there);
             if (open || TownBlocks.allows(level, v, p.pos(), TownBlocks.Why.ROAD)) pieces.add(p);
         }
+        if (BridgeKit.blocks(pieces) > BridgeKit.MOST_BLOCKS) return null;      // [bridge85] no bridge a town would build
         BridgeKit.Plan plan = new BridgeKit.Plan(key, sh, f, pieces);
         BridgeBook.put(v.id(), plan);
         LIVE.put(v.id(), plan);

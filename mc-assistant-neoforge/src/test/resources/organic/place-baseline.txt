@@ -261,3 +261,7 @@ EARTH|com/jrpetty/mcassistant/entity/SportVenues.java|level.setBlock(p, Blocks.G
 # [sports6] OPERATOR: entity/SportsStage.java (the creative venue kits, item/VenueKitItem: creative and operators only) lays
 # whole venues at once for nothing; as a *Stage.java staging file it is exempt above, and listed here so the reason is said.
 OPERATOR|com/jrpetty/mcassistant/entity/BigPremises.java|if (level.getBlockState(q).isAir() || !level.getBlockState(q).getFluidState().isEmpty()) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16);
+EARTH|com/jrpetty/mcassistant/entity/StreetGrades.java|if (CityStreets.grade(st) >= 0) level.setBlock(top, Blocks.DIRT.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/StreetGrades.java|level.setBlock(top.above(), Blocks.DIRT.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/StreetGrades.java|level.setBlock(at, Blocks.DIRT.defaultBlockState(), 3);
+EARTH|com/jrpetty/mcassistant/entity/StreetGrades.java|level.setBlock(top, Blocks.DIRT.defaultBlockState(), 3);

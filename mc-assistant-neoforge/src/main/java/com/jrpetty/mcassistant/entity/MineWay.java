@@ -68,7 +68,7 @@ public final class MineWay {
         final int[] purse = { 0 };
         long boughtAt = -100000L;
         /** [tp46] When the way was found cut off, and when it opened (the tests, the log). */
-        long cutAt = -1, openedAt = -1;
+        long cutAt = -1, openedAt = -1, saidAt = -100000L, shortAt = -1;
         /** [tp46] The walk the way was planned along, heart first ({x, z}), and its cells' ground; null for one never cut off. */
         @Nullable List<int[]> line;
         boolean lined, relined;
@@ -447,7 +447,7 @@ public final class MineWay {
         BlockPos site = TownMine.siteOf(id);
         if (site == null) { WAYS.remove(id); return; }
         Way w = WAYS.get(id);
-        if (w == null || !w.site.equals(site)) { w = new Way(site); WAYS.put(id, w); resume(level, id, w); }
+        if (w == null || !w.site.equals(site)) { w = new Way(site); WAYS.put(id, w); resume(level, v, w); }
         long now = level.getGameTime();
         if (w.looked < 0 || now - w.looked >= LOOK_EVERY || now < w.looked) look(level, v, w);
         // [tp47] A ferry over the water the town is to bridge on the way to its mine, at the same crossing (both put where it is
@@ -462,6 +462,11 @@ public final class MineWay {
             w.built = now;
             if (!w.ferryClear) { w.status = "waiting for the ferry's last crossing"; return; }
             build(level, v, w);
+            // [way85] What it is waiting on, in the log now and then: a mine shut off is a town standing still.
+            if (cutOff(id) && !w.status.isEmpty() && !w.status.equals("building") && now - w.saidAt >= 6000L) {
+                w.saidAt = now;
+                LOG.info("[MCA-MINEWAY] {}: the mine still cut off: {} (on foot as far as {})", Villages.name(id), w.status, floodEnd);
+            }
         }
         if (w.plans.isEmpty() && w.known && w.walkable && (now - w.pavedAt >= BUILD_EVERY * 3 || now < w.pavedAt)) {
             w.pavedAt = now;
@@ -474,8 +479,22 @@ public final class MineWay {
      * a fresh look, a half-laid way was never finished (its decks across, the flood walked over them, and the railings, the
      * lights and the stair up the far bank were forgotten), or was planned anew a block or two aside of what stood.
      */
-    static void resume(ServerLevel level, UUID id, Way w) {
-        List<BridgeKit.Plan> kept = BridgeBook.of(id, ROAD + "/", false);
+    static void resume(ServerLevel level, Villages.Village v, Way w) {
+        UUID id = v.id();
+        List<BridgeKit.Plan> kept = new ArrayList<>(BridgeBook.of(id, ROAD + "/", false));
+        // [way85] Those of the way to a mine the town has since left hold nobody up: a town that moved its mine to the other side
+        // kept half its miners at home for days, "till the bridge is built", and the bridge was the old mine's. What stands of
+        // such a one is the bridge keepers' to finish (BridgeKit.keep); what was only drawn is forgotten.
+        String drawnFor = com.jrpetty.mcassistant.village.Ledger.note(id, FOR);
+        for (java.util.Iterator<BridgeKit.Plan> it = kept.iterator(); it.hasNext(); ) {
+            BridgeKit.Plan p = it.next();
+            boolean ours = drawnFor != null && !drawnFor.isEmpty() ? drawnFor.equals(spot(w.site)) : near(p, v.centre(), w.site);
+            if (ours) continue;
+            it.remove();
+            boolean begun = BridgeKit.begun(level, p);
+            if (begun) BridgeKit.finished(id, p); else BridgeBook.forget(id, p.key);
+            LOG.info("[MCA-MINEWAY] {}: {} was on the way to a mine it has left: {}", Villages.name(id), p.key, begun ? "left to the bridge keepers" : "not built");
+        }
         if (kept.isEmpty()) return;
         List<BridgeKit.Plan> decks = new ArrayList<>(), stairs = new ArrayList<>(), finish = new ArrayList<>();
         for (BridgeKit.Plan p : kept) {
@@ -486,6 +505,17 @@ public final class MineWay {
                     w.stands.put(p.key, Visitors.surface(level, new BlockPos(Integer.parseInt(xz[0]), 0, Integer.parseInt(xz[1]))));
                 } catch (RuntimeException ignored) { }
                 continue;
+            }
+            if (p.pieces.size() > BridgeKit.MOST_BLOCKS && p.cursor == 0) {        // [bridge85] drawn with a cutting through a hill: drawn again
+                List<BridgeKit.Piece> again = BridgeKit.pieces(level, p.shape(), p.family(), List.of());
+                java.util.Set<BlockPos> mine = new java.util.HashSet<>();
+                for (BridgeKit.Piece pc : again) mine.add(pc.pos());
+                for (BridgeKit.Piece pc : p.pieces) if (pc.kind() == 'X' && !mine.contains(pc.pos())) again.add(pc);
+                LOG.info("[MCA-MINEWAY] {}: the bridge {} drawn again: {} pieces for {}", Villages.name(id), p.shape().encode(), again.size(), p.pieces.size());
+                if (again.size() < p.pieces.size()) {
+                    p = new BridgeKit.Plan(p.key, p.shape(), p.family(), again);
+                    BridgeBook.put(id, p);
+                }
             }
             split(p, w, decks, finish);
         }
@@ -499,6 +529,72 @@ public final class MineWay {
     }
 
     /** A bridge's plan in two: every deck block first (the decks across before any railings), its railings, posts and lights after. */
+    /** The note of the mine the way's bridges were drawn for. */
+    private static final String FOR = "mineway.for";
+
+    private static String spot(BlockPos site) {
+        return site.getX() + "," + site.getZ();
+    }
+
+    /** Is any of this plan near the way from the heart to the mine (for one drawn before that was noted)? */
+    private static boolean near(BridgeKit.Plan p, BlockPos heart, BlockPos site) {
+        double ax = heart.getX(), az = heart.getZ(), bx = site.getX() - ax, bz = site.getZ() - az, len = Math.max(1, bx * bx + bz * bz);
+        for (BridgeKit.Piece pc : p.pieces) {
+            double px = pc.pos().getX() - ax, pz = pc.pos().getZ() - az, t = Math.max(0, Math.min(1, (px * bx + pz * bz) / len));
+            if (Math.hypot(px - t * bx, pz - t * bz) <= 12) return true;
+        }
+        return false;
+    }
+
+    /**
+     * [way85] Has the town the stone for a bridge of so many blocks, and not the wood? A town past its woods, with a mine's worth of
+     * cobblestone in its chests, had the bridge to its mine drawn in planks as the cheapest that serves, and waited days on them.
+     */
+    private static boolean stoneSooner(ServerLevel level, Villages.Village v, int blocks) {
+        UUID id = v.id();
+        int wood = Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) + 4 * Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.LOGS));
+        int stone = Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.COBBLESTONE));
+        return wood < blocks && stone >= Math.max(32, blocks / 4) && stone > 2 * wood;        // (its paving waits for the rest: shortOf)
+    }
+
+    /** [way85] A bridge of planks not begun, waiting on them, drawn over in the stone the town has. True if it was. */
+    private static boolean inStone(ServerLevel level, Villages.Village v, Way w, BridgeKit.Plan p) {
+        if (!p.family().wood()) return false;
+        int blocks = 0, stand = 0;
+        for (BridgeKit.Plan o : w.plans) {
+            if (!o.key.equals(p.key)) continue;
+            blocks += BridgeKit.blocks(o.pieces);
+            stand += BridgeKit.up(level, o);
+        }
+        if (stand * 4 > blocks) return false;                                    // (hardly begun: what stands of it is made over with the rest)
+        if (!stoneSooner(level, v, blocks)) return false;
+        String base = p.key.substring(0, p.key.lastIndexOf('/'));
+        BridgeKit.Plan q = new BridgeKit.Plan(base + "/" + BridgeKit.COBBLE.name(), p.shape(), BridgeKit.COBBLE,
+            BridgeKit.pieces(level, p.shape(), BridgeKit.COBBLE, List.of()));
+        com.jrpetty.mcassistant.village.Ledger.note(v.id(), "b18.fam/" + base + "/w", BridgeKit.COBBLE.name());
+        BridgeBook.forget(v.id(), p.key);
+        BridgeBook.put(v.id(), q);
+        w.plans.removeIf(o -> o.key.equals(p.key));
+        List<BridgeKit.Plan> decks = new ArrayList<>(), finish = new ArrayList<>();
+        split(q, w, decks, finish);
+        w.plans.addAll(0, decks);
+        w.plans.addAll(finish);
+        boolean wood = false;
+        for (BridgeKit.Plan o : w.plans) wood |= o.family().wood();
+        if (!wood && w.purse[0] > 0) {                                           // the planks put by for it back into the stores
+            Crafts.giveBack(level, v, net.minecraft.world.item.Items.SPRUCE_PLANKS, w.purse[0]);
+            w.purse[0] = 0;
+        }
+        LOG.info("[MCA-MINEWAY] {}: no planks to be had for the bridge on the way to the mine: it is to be of cobblestone", Villages.name(v.id()));
+        return true;
+    }
+
+    /** [way85] Is the bridge to this town's mine waiting on its makings just now? The streets' paving leaves the stone for it. */
+    static boolean shortOf(UUID village, long now) {
+        Way w = WAYS.get(village);
+        return w != null && cutOff(village) && w.shortAt >= 0 && now >= w.shortAt && now - w.shortAt < 2400L;
+    }
+
     private static void split(BridgeKit.Plan p, Way w, List<BridgeKit.Plan> decks, List<BridgeKit.Plan> finish) {
         List<BridgeKit.Piece> deck = new ArrayList<>(), rest = new ArrayList<>();
         for (BridgeKit.Piece pc : p.pieces) ("REQ".indexOf(pc.kind()) >= 0 ? rest : deck).add(pc);
@@ -587,7 +683,8 @@ public final class MineWay {
         if (ok) {
             // Its decks across, but not its railings yet: still cut off (a deck a block wide between the railings' beams, and
             // six miners crowding over it, shouldered each other off into the river).
-            if (!w.plans.isEmpty() && !allDown(level, w)) { w.walkable = false; return; }
+            // [way85] (Only a stair still to cut, with a way round it walked already, keeps nobody at home.)
+            if (!w.plans.isEmpty() && !allDown(level, w) && overWater(w)) { w.walkable = false; return; }
             // [tp46] Open: the walk as it now stands (over the new deck, up the new stair) is the way its folk are led by. The way
             // it was planned along crossed the water where the river was narrowest, a cell or two beside where the deck went
             // (square across): led by that, miners walked off the bank into the river beside the bridge.
@@ -606,6 +703,11 @@ public final class MineWay {
             return;
         }
         if (w.gaveUp) return;
+        // [way85] No water left to bridge, only a stair to cut up a bank: its folk wait a day for it at the most, and not at all if
+        // there are folk of the town at the mine already: they walked there. (The flood goes a block up or down at a time; a walker
+        // drops three, and has the ways round it does not see.) The stair is cut meanwhile all the same.
+        if (!w.plans.isEmpty() && !overWater(w) && !allDown(level, w)
+                && (w.cutAt < 0 || level.getGameTime() - w.cutAt > 24000L || somebodyThere(id, w))) { w.walkable = true; return; }
         // Bridged already (by this town, on an earlier look, or its road gang): the water was what stood between, and it is
         // crossed; what else the flood finds (the pithead's own diggings) the miners know their way round.
         if (w.plans.isEmpty() && w.wasCut) {
@@ -632,7 +734,8 @@ public final class MineWay {
                 // The cheapest that serves: planks through (no log beams to wait on), unless the town drew it in timber already.
                 String fam = "b18.fam/" + ROAD + "/" + s.a() + "/w";
                 if (com.jrpetty.mcassistant.village.Ledger.note(id, fam) == null || com.jrpetty.mcassistant.village.Ledger.note(id, fam).isEmpty())
-                    com.jrpetty.mcassistant.village.Ledger.note(id, fam, BridgeKit.PLANKS.name());
+                    com.jrpetty.mcassistant.village.Ledger.note(id, fam, (stoneSooner(level, v, (s.shape().length() + 6) * (2 * s.shape().half() + 3))
+                        ? BridgeKit.COBBLE : BridgeKit.PLANKS).name());
                 BridgeKit.Plan p = BridgeKit.plan(level, v, id, ROAD, line, s, false, false);
                 if (p != null && !drawn.contains(p)) drawn.add(p);
             }
@@ -676,6 +779,7 @@ public final class MineWay {
                 return;
             }
             w.wasCut = true;
+            com.jrpetty.mcassistant.village.Ledger.note(id, FOR, spot(w.site));      // [way85]
             if (w.cutAt < 0) w.cutAt = level.getGameTime();
             Villages.tell(id, level.getDayTime() / 24000L, "the mine is cut off from the town" + (w.crossings > 0 ? " by water: the town is to bridge it" : ": the town is to cut a stair up the bank")
                 + " before its miners go out to it");
@@ -691,6 +795,17 @@ public final class MineWay {
             if (!w.open) { w.open = true; w.openedAt = level.getGameTime(); BRIDGED.merge(id, 1, Integer::sum); }
             LOG.info("[MCA-MINEWAY] {}: the bridge is down (the flood finds no way still, stopping at {}: left to the miners)", Villages.name(id), floodEnd);
         }
+    }
+
+    /** Is any of what is still to be laid a bridge (or its railings), not only a stair up a bank? */
+    private static boolean overWater(Way w) {
+        for (BridgeKit.Plan p : w.plans) if (p.cursor < p.pieces.size() && !p.key.startsWith(ROAD + "/stair/")) return true;
+        return false;
+    }
+
+    private static boolean somebodyThere(UUID id, Way w) {
+        for (AssistantEntity a : Villages.folkOf(id)) if (a.isAlive() && atTheMine(a, w)) return true;
+        return false;
     }
 
     private static boolean allDown(ServerLevel level, Way w) {
@@ -753,6 +868,7 @@ public final class MineWay {
                 return;
             }
             String out = BridgeKit.lay(level, v, p, stair ? STAIR_PER_VISIT : PER_VISIT, false);
+            if (out != null && !BridgeKit.MORE.equals(out) && !stair && inStone(level, v, w, p)) return;
             if (out == null) {
                 laid(level, v.id(), w, p);                                     // [bridgefix] noted finished, and kept up after
                 boolean deck = false;
@@ -764,7 +880,10 @@ public final class MineWay {
                     : "a " + p.family().name().toLowerCase() + " bridge's " + what + " on the way to the mine");
                 LOG.info("[MCA-MINEWAY] {}: a {} {} on the way to the mine", Villages.name(v.id()), p.family().name(), stair ? what : "bridge's " + what);
             } else {
-                w.status = BridgeKit.MORE.equals(out) ? "building" : "waiting for " + out;
+                if (BridgeKit.MORE.equals(out)) w.shortAt = -1;
+                else w.shortAt = level.getGameTime();
+                w.status = BridgeKit.MORE.equals(out) ? "building" : "waiting for " + out + ", " + p.cursor + " of " + p.pieces.size() + " laid ("
+                    + Market.stock(level, v.id(), s2 -> s2.is(net.minecraft.world.item.Items.COBBLESTONE)) + " cobblestone in the stores, " + w.purse[0] + " planks put by)";
             }
             return;
         }

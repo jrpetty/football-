@@ -531,6 +531,98 @@ public class GroundPlainGameTests {
         });
     }
 
+    // ============================================================ gp14: a town given its plain with its stores in a hollow
+
+    /**
+     * [middle85] A town already standing in a hollow five deep is given its plain, its stores chest set down again at its heart
+     * while the ground was being read, a post with a sign beside it: the square comes out level all over, the chest up on it with
+     * all that was in it. (The ground round the chest was left as somebody's, and the whole square graded down to it: the
+     * stores stood at the bottom of a hole in the middle of the paving.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp14_hollow")
+    public static void gp14_hollow(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 9890000, z = 90000;
+        Kit.reset(level);
+        level.setDayTime(1000);
+        Founding.resetForTests(level.getServer());
+        Kit.hold(level, x, z, 116);
+        Kit.prepare(level, x, z, 116);
+        int y = Kit.surface(level, x, z).getY();
+        UUID[] town = { null };
+        int[] stage = { 0 }, lv = { 0 };
+        long[] since = { 0 };
+        BlockPos heart = new BlockPos(x, y, z);
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (stage[0] == 0) {
+                if (now < 5) return;
+                com.jrpetty.mcassistant.entity.BridgeStage.flat(level, x - 100, x + 100, z - 100, z + 100, y);
+                for (int dx = -100; dx <= 100; dx++) for (int dz = -100; dz <= 100; dz++) {
+                    int up = Math.max(0, Math.min(5, Math.max(Math.abs(dx), Math.abs(dz)) - 4));
+                    for (int k = 0; k < up; k++) level.setBlock(new BlockPos(x + dx, y + k, z + dz), (k == up - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+                }
+                Villages.Village v = com.jrpetty.mcassistant.entity.BridgeStage.town(level, x, z, y, 5);
+                if (v == null) { helper.fail("a town"); return; }
+                town[0] = v.id();
+                TownJobs.instantForTests(true);
+                com.jrpetty.mcassistant.entity.Founding.levelExisting(level, v, null);
+                level.setBlock(heart, Blocks.CHEST.defaultBlockState(), 3);
+                com.jrpetty.mcassistant.entity.ZoneChests.mark(level, heart);
+                if (level.getBlockEntity(heart) instanceof net.minecraft.world.Container box) {
+                    box.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+                    box.setItem(9, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+                    for (int i = 10; i < 27; i++) box.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+                }
+                level.setBlock(heart.east(2), Blocks.OAK_FENCE.defaultBlockState(), 3);
+                level.setBlock(heart.east(2).above(), Blocks.OAK_SIGN.defaultBlockState(), 3);
+                stage[0] = 1;
+                return;
+            }
+            if (stage[0] == 1) {
+                if (!TownPlain.has(town[0]) || !TownPlain.finished(town[0])) return;
+                lv[0] = TownPlain.level(town[0]);
+                int[] off = offLevel(level, x, z, lv[0]);
+                int again = TownPlain.recheckForTests(level, town[0]);
+                Kit.log("[VT] gp14 the plain at " + lv[0] + " (the heart was at " + y + "): " + off[0] + " columns of the square off it, the worst by " + off[1] + "; taken up again: " + again);
+                stage[0] = 2;
+                since[0] = now;
+                return;
+            }
+            if (now - since[0] < 200 || !TownPlain.finished(town[0])) {
+                if (now - since[0] > 2500) { TownJobs.instantForTests(false); helper.fail("the square not done: " + TownPlain.status(town[0])); }
+                return;
+            }
+            TownJobs.instantForTests(false);
+            int[] off = offLevel(level, x, z, lv[0]);
+            BlockPos chest = new BlockPos(x, lv[0] + 1, z);
+            int diamonds = level.getBlockEntity(chest) instanceof net.minecraft.world.Container box ? box.countItem(net.minecraft.world.item.Items.DIAMOND) : -1;
+            Kit.log("[VT] gp14 after: " + off[0] + " columns off the level, the worst by " + off[1] + "; the chest on it holds " + diamonds + " diamonds; " + TownPlain.status(town[0]));
+            Kit.Expect expect = new Kit.Expect();
+            expect.that(lv[0] > y, "the plain is above the hollow: " + lv[0] + " over " + y);
+            expect.that(off[0] == 0, "the square level all over: " + off[0] + " columns off it, the worst by " + off[1]);
+            expect.that(diamonds == 7, "the stores chest up on the level with what was in it: " + diamonds);
+            if (expect.clean()) helper.succeed();
+            else helper.fail(expect.summary());
+        });
+    }
+
+    /** How many columns of the square have their ground off this level, and the worst of them. */
+    private static int[] offLevel(ServerLevel level, int x, int z, int lv) {
+        int n = 0, worst = 0;
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) {
+            int g = com.jrpetty.mcassistant.entity.Terraform.groundY(level, x + dx, z + dz);
+            if (level.getBlockState(new BlockPos(x + dx, g + 1, z + dz)).is(Blocks.COBBLESTONE)) g++;
+            if (g != lv) {
+                StringBuilder col = new StringBuilder();
+                for (int y = Math.min(g, lv) - 1; y <= Math.max(g, lv) + 2; y++) col.append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(new BlockPos(x + dx, y, z + dz)).getBlock()).getPath()).append(' ');
+                if (n < 3) Kit.log("[VT] gp14 off at " + dx + "," + dz + ": ground " + g + " for " + lv + ": " + col);
+            }
+            if (g != lv) { n++; worst = Math.max(worst, Math.abs(g - lv)); }
+        }
+        return new int[]{ n, worst };
+    }
+
     private static boolean paved(BlockState s) {
         return s.is(Blocks.COBBLESTONE) || s.is(Blocks.STONE_BRICKS) || s.is(Blocks.DIRT_PATH) || s.is(Blocks.GRAVEL) || s.is(Blocks.MOSSY_COBBLESTONE);
     }

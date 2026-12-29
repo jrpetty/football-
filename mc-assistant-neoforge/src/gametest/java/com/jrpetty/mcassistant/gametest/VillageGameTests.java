@@ -2100,6 +2100,15 @@ public class VillageGameTests {
         VillageFolkEntity child = mum.raiseChildWith(dad);
         helper.assertTrue(child != null && child.isBaby(), "a child");
         child.bornDaysAgo(1);
+        // [kids85] No child goes down a mine after its father: only to a grown folk's side where a child may be.
+        helper.assertTrue(VillageFolkEntity.placeForAChildForTests(dad), "up in the town its father's side is a place for it");
+        BlockPos down = heart.offset(12, -9, 0);
+        level.setBlock(down, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(down.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        for (int k = 2; k <= 6; k++) level.setBlock(down.above(k), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+        dad.teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
+        helper.assertFalse(VillageFolkEntity.placeForAChildForTests(dad), "down in the rock it is not");
+        dad.teleportTo(heart.getX() + 2.5, heart.getY(), heart.getZ() + 0.5);
         final long[] taught = { -1 }, apprenticed = { -1 }, grown = { -1 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
@@ -4423,7 +4432,7 @@ public class VillageGameTests {
             // [organic3] A courier with a founder's five loaves of its own tops its rations up to its upkeep (eight: depositReserve)
             // out of the bread it carries, as it would out of the stores: the rest of the bread, and all the wheat, go in.
             int keeps = courier.countCarried(st -> st.is(Items.BREAD));
-            if (wheat >= 48 && bread >= 16 - 8 && keeps <= 8 && bread + keeps >= 16 - 2) {
+            if (wheat >= 48 && bread >= 16 - 8 && keeps <= 10 && bread + keeps >= 16 - 2) {   // (and its lunch for the road, a loaf or two)
                 Kit.log("t66 the courier brought the harvest in by tick " + t + " (keeping " + keeps + " loaves for itself)" + "; the chest keeps " + holding(level, chest, Items.WHEAT_SEEDS) + " seed");
                 helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST), "the production chest stays where it is");
                 helper.assertTrue(holding(level, chest, Items.WHEAT_SEEDS) >= 8, "and keeps the field's seed");

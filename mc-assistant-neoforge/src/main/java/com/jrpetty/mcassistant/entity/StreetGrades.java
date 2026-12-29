@@ -67,7 +67,7 @@ final class StreetGrades {
 
     private static final byte OUT = 0, FREE = 1, KEPT = 2, BESIDE = 3, STEEP = 4;
 
-    /** What is to be done at a place: '=' cut or banked to its height, '/' a stair, '-' an old stair up, 'g' back to grass. */
+    /** What is to be done at a place: 'c' cut down and 'b' banked up to its height, '/' a stair, '-' an old stair up, 'g' back to grass. */
     private record Job(char what, int dx, int dz) {}
 
     private static final class Survey {
@@ -79,6 +79,9 @@ final class StreetGrades {
         int read;
         long done = -1;
         boolean worked;
+        /** The place its hand is waited for at, and since when. */
+        @Nullable Job waiting;
+        long since;
         final ArrayDeque<Job> jobs = new ArrayDeque<>();
 
         Survey(BlockPos heart, int reach, List<int[]> cells) {
@@ -128,11 +131,25 @@ final class StreetGrades {
             if (s.kind[i] == STEEP) cliff++;
             else if (s.kind[i] == FREE) off += Math.abs(s.height[i] - s.ground[i]);
         }
-        return off + " blocks to move, " + cliff + " places too steep, " + s.jobs.size() + " jobs; " + m[0] + " cut, " + m[1] + " banked, " + m[2] + " stairs";
+        return off + " blocks to move, " + cliff + " places too steep, " + s.jobs.size() + " jobs; " + m[0] + " cut, " + m[1] + " banked, " + m[2] + " stairs" + waitingOn(town, s);
     }
 
-    /** One visit (TownWork.streets, the stores and the sites read for the round): a little of the look, a little of the work. */
-    static void tick(ServerLevel level, Villages.Village v, List<int[]> cells, int reach, long now) {
+    /** What its next job is, and how far off its hand is. */
+    private static String waitingOn(UUID town, Survey s) {
+        Job j = s.jobs.peek();
+        if (j == null) return "";
+        int i = s.at(j.dx(), j.dz());
+        BlockPos at = new BlockPos(s.heart.getX() + j.dx(), s.ground[i] + 1, s.heart.getZ() + j.dz());
+        VillageFolkEntity f = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() == null ? null
+            : TownJobs.handAt(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer().overworld(), town, "paving");
+        return "; next '" + j.what() + "' at " + at.toShortString() + ", " + (f == null ? "no hand" : f.displayNameCap() + " " + Math.round(Math.sqrt(f.blockPosition().distSqr(at))) + " off");
+    }
+
+    /**
+     * One visit (TownWork.streets, the stores and the sites read for the round): a little of the look, a little of the work.
+     * True while the streets' hand is at the slopes, or on its way: its paving waits.
+     */
+    static boolean tick(ServerLevel level, Villages.Village v, List<int[]> cells, int reach, long now) {
         UUID id = v.id();
         Survey made = MADE.get(id), next = MAKING.get(id);
         if (next == null) {
@@ -146,13 +163,13 @@ final class StreetGrades {
             for (int k = 0; k < READ && next.read < next.cells.size(); k++, next.read++) look(level, v, next, next.cells.get(next.read), net, now);
             if (next.read >= next.cells.size()) {
                 MAKING.remove(id);
-                plan(next);
+                plan(next, made == null ? null : made.jobs.peek());
                 next.done = now;
                 MADE.put(id, next);
                 made = next;
             }
         }
-        if (made != null) work(level, v, made);
+        return made != null && work(level, v, made, now);
     }
 
     /** Tests: the whole look at once, and so many visits of work. */
@@ -162,10 +179,10 @@ final class StreetGrades {
         CityPlan.Net net = CityPlan.dryNet(level, v);
         CityStreets.beginRound();
         for (int[] c : cells) look(level, v, s, c, net, level.getGameTime());
-        plan(s);
+        plan(s, null);
         s.done = level.getGameTime();
         MADE.put(v.id(), s);
-        for (int k = 0; k < visits && !s.jobs.isEmpty(); k++) work(level, v, s);
+        for (int k = 0; k < visits && !s.jobs.isEmpty(); k++) work(level, v, s, level.getGameTime());
     }
 
     // ------------------------------------------------------------------ the steps it has set
@@ -256,7 +273,7 @@ final class StreetGrades {
     // ------------------------------------------------------------------ the heights
 
     /** Each place's height: the slope, then the jobs that make it so. */
-    private static void plan(Survey s) {
+    private static void plan(Survey s, @Nullable Job from) {
         short[] first = slope(s, s.ground);
         // Where the street has to be cut or banked it is made level across, not each of its lanes for itself.
         short[] even = s.ground.clone();
@@ -292,14 +309,39 @@ final class StreetGrades {
             if (s.kind[i] != FREE && s.kind[i] != BESIDE && s.kind[i] != STEEP) continue;
             int off = Math.abs(s.height[i] - s.ground[i]);
             if (s.kind[i] == BESIDE && off > 0) continue;                            // against a wall: its footing is left as it is
-            char what = s.kind[i] == STEEP ? 'g' : off > 0 ? '=' : '/';
+            char what = s.kind[i] == STEEP ? 'g' : s.ground[i] > s.height[i] ? 'c' : off > 0 ? 'b' : '/';
             if (what == '/' && climb(s, c[0], c[1]) == null) what = '-';
             patches.computeIfAbsent(((long) Math.floorDiv(c[0], 10) << 32) ^ (Math.floorDiv(c[1], 10) & 0xffffffffL), k -> new ArrayList<>())
                 .add(new Job(what, c[0], c[1]));
         }
         List<List<Job>> order = new ArrayList<>(patches.values());
         order.sort(java.util.Comparator.comparingInt(l -> Math.max(Math.abs(l.get(0).dx()), Math.abs(l.get(0).dz()))));
-        for (char kind : new char[]{ '=', 'g', '-', '/' }) for (List<Job> l : order) for (Job j : l) if (j.what() == kind) s.jobs.add(j);
+        order = inTurn(order, from);
+        List<List<Job>> earth = new ArrayList<>();
+        for (List<Job> l : order) for (Job j : l) if (j.what() == 'c' || j.what() == 'b') { earth.add(l); break; }
+        for (List<Job> l : inTurn(earth, from)) for (char kind : new char[]{ 'c', 'b' }) for (Job j : l) if (j.what() == kind) s.jobs.add(j);   // the earth cut banks the rest up
+        for (char kind : new char[]{ 'g', '-', '/' }) for (List<Job> l : order) for (Job j : l) if (j.what() == kind) s.jobs.add(j);
+    }
+
+    /** The patches in walking order: each the nearest to the one before it, from the one its hand was at (or the heart). (In rings
+     *  round the heart, the hand went from one end of the town to the other and back, a morning's walk to a morning's digging.) */
+    private static List<List<Job>> inTurn(List<List<Job>> patches, @Nullable Job from) {
+        List<List<Job>> left = new ArrayList<>(patches), out = new ArrayList<>();
+        int x = from == null ? 0 : from.dx(), z = from == null ? 0 : from.dz();
+        while (!left.isEmpty()) {
+            int best = 0;
+            long least = Long.MAX_VALUE;
+            for (int k = 0; k < left.size(); k++) {
+                Job j = left.get(k).get(0);
+                long d = (long) (j.dx() - x) * (j.dx() - x) + (long) (j.dz() - z) * (j.dz() - z);
+                if (d < least) { least = d; best = k; }
+            }
+            List<Job> l = left.remove(best);
+            x = l.get(0).dx();
+            z = l.get(0).dz();
+            out.add(l);
+        }
+        return out;
     }
 
     /**
@@ -411,32 +453,55 @@ final class StreetGrades {
 
     // ------------------------------------------------------------------ the work
 
-    private static void work(ServerLevel level, Villages.Village v, Survey s) {
+    /** So many blocks of it done, if its hand is there. True while the hand is wanted for it. */
+    private static boolean work(ServerLevel level, Villages.Village v, Survey s, long now) {
         int moved = 0;
         for (int looked = 0; looked < 60 && moved < BLOCKS && !s.jobs.isEmpty(); looked++) {
             Job j = s.jobs.peek();
             int r = switch (j.what()) {
-                case '=' -> move(level, v, s, j);
+                case 'c', 'b' -> move(level, v, s, j);
                 case 'g' -> grass(level, v, s, j);
                 case '-' -> lift(level, v, s, j);
                 default -> stair(level, v, s, j);
             };
-            if (r < 0) return;                                                       // a hand on its way, or no earth in the stores
+            if (r == HAND) {
+                if (j != s.waiting) { s.waiting = j; s.since = now; }
+                if (now - s.since < CityStreets.PATIENCE) return true;
+                // Nobody gets to it: to the back, and the next patch.
+                s.waiting = null;
+                s.jobs.addLast(s.jobs.poll());
+                return true;
+            }
+            s.waiting = null;
             s.jobs.poll();
+            if (r == EARTH) continue;                                                // none in the stores: at the next look
             if (r > 0) { moved++; s.worked = true; }
-            if (r == 2) {
+            if (r == MORE) {
                 // A layer at a time over the patch: to the back of its patch's own.
                 List<Job> patch = new ArrayList<>();
-                while (!s.jobs.isEmpty() && s.jobs.peek().what() == '=' && Math.floorDiv(s.jobs.peek().dx(), 10) == Math.floorDiv(j.dx(), 10)
-                    && Math.floorDiv(s.jobs.peek().dz(), 10) == Math.floorDiv(j.dz(), 10)) patch.add(s.jobs.poll());
+                while (!s.jobs.isEmpty() && together(s.jobs.peek(), j)) patch.add(s.jobs.poll());
                 s.jobs.addFirst(j);
                 for (int k = patch.size() - 1; k >= 0; k--) s.jobs.addFirst(patch.get(k));
             }
         }
-        if (s.jobs.isEmpty() && s.worked) LOG.info("[MCA-GRADES] {}: {}", Villages.name(v.id()), state(v.id()));
+        if (s.jobs.isEmpty() && s.worked && moved > 0) LOG.info("[MCA-GRADES] {}: {}", Villages.name(v.id()), state(v.id()));
+        return moved > 0;
     }
 
-    /** Cut or bank a place by a block. -1 waits, 0 nothing to be done there, 1 done with it, 2 a layer done and more to do. */
+    private static boolean together(Job a, Job b) {
+        return a.what() == b.what() && Math.floorDiv(a.dx(), 10) == Math.floorDiv(b.dx(), 10) && Math.floorDiv(a.dz(), 10) == Math.floorDiv(b.dz(), 10);
+    }
+
+    /** What came of a job: its hand on its way, no earth for it, nothing to be done, done, a layer done and more to do. */
+    private static final int HAND = -1, EARTH = -2, NOTHING = 0, DONE = 1, MORE = 2;
+
+    /** The streets' own hand (its paving's), there or sent for. False where nobody gets to it. */
+    private static int hand(ServerLevel level, Villages.Village v, BlockPos at, String what) {
+        if (TownJobs.outOfTheWay(v.id(), "paving", at, level.getGameTime())) return NOTHING;
+        return TownJobs.atWork(level, v, "paving", at, what) ? DONE : HAND;
+    }
+
+    /** Cut or bank a place by a block. */
     private static int move(ServerLevel level, Villages.Village v, Survey s, Job j) {
         int i = s.at(j.dx(), j.dz()), x = s.heart.getX() + j.dx(), z = s.heart.getZ() + j.dz(), want = s.height[i];
         if (!Arrived.here(level, x >> 4, z >> 4)) return 0;
@@ -453,10 +518,11 @@ final class StreetGrades {
             if (!(Terraform.natural(under) && under.isSolid()) || !TownBlocks.allows(level, v, top.below(), TownBlocks.Why.ROAD)) return 0;
             for (Direction d : Direction.Plane.HORIZONTAL) if (!level.getFluidState(top.relative(d)).isEmpty()) return 0;
         } else {
-            if (Market.stock(level, v.id(), it -> it.is(Items.DIRT)) < 2) return -1;
-            if (!level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new AABB(top.above())).isEmpty()) return 2;   // somebody stood there
+            if (Market.stock(level, v.id(), it -> it.is(Items.DIRT)) < 2) return EARTH;
+            if (!level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, new AABB(top.above()).inflate(0.2)).isEmpty()) return EARTH;   // a player stood there: at the next look
         }
-        if (!TownJobs.atWork(level, v, "grade", top.above(), cut ? "cutting the street down to a slope" : "banking the street up to a slope")) return -1;
+        int here = hand(level, v, top.above(), cut ? "cutting the street down to a slope" : "banking the street up to a slope");
+        if (here != DONE) return here;
         if (!clear(level, v, top)) return 0;
         int[] m = MOVED.computeIfAbsent(v.id(), k -> new int[3]);
         if (cut) {
@@ -468,17 +534,22 @@ final class StreetGrades {
         } else {
             int g = CityStreets.grade(st);
             if (g >= 2) {                                                            // its paving up first, and earth in its place
-                if (!Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) return -1;
+                if (!Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) return EARTH;
                 for (ItemStack d : Block.getDrops(st, level, top, null)) Crafts.store(level, v, d);
             }
-            if (!Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) return -1;
+            if (!Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) return EARTH;
+            // Whoever stands there up a hop first and the earth laid under them, as a player does it. (Its own hand sent to the
+            // place stood on it, the place waited for it to be gone, and the street waited on the two of them all morning.)
+            for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new AABB(top.above()))) {
+                if (e.getY() < y + 2) e.teleportTo(e.getX(), y + 2, e.getZ());
+            }
             if (CityStreets.grade(st) >= 0) level.setBlock(top, Blocks.DIRT.defaultBlockState(), 3);
             level.setBlock(top.above(), Blocks.DIRT.defaultBlockState(), 3);
             TownBlocks.traced(v, top.above(), TownBlocks.Why.ROAD);
             m[1]++;
             s.ground[i] = (short) (y + 1);
         }
-        return s.ground[i] == want ? 1 : 2;
+        return s.ground[i] == want ? DONE : MORE;
     }
 
     /** Bare rock at the bottom of a cut: a turf of the stores' earth laid in its place, for the street to be laid on. */
@@ -510,13 +581,13 @@ final class StreetGrades {
         return true;
     }
 
-    /** A path painted up a cliff goes back to grass. */
+    /** A path painted up a cliff goes back to bare earth (and the grass beside it grows over it). */
     private static int grass(ServerLevel level, Villages.Village v, Survey s, Job j) {
         int x = s.heart.getX() + j.dx(), z = s.heart.getZ() + j.dz();
         if (!Arrived.here(level, x >> 4, z >> 4)) return 0;
         BlockPos top = new BlockPos(x, s.ground[s.at(j.dx(), j.dz())], z);
         if (!level.getBlockState(top).is(Blocks.DIRT_PATH) || PlayerBlocks.placed(level, top)) return 0;
-        level.setBlock(top, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+        level.setBlock(top, Blocks.DIRT.defaultBlockState(), 3);
         return 0;
     }
 
@@ -527,7 +598,8 @@ final class StreetGrades {
         BlockPos at = new BlockPos(x, s.ground[s.at(j.dx(), j.dz())] + 1, z);
         BlockState st = level.getBlockState(at);
         if (!(st.getBlock() instanceof StairBlock) || !steps(v.id()).contains(at.asLong()) || PlayerBlocks.placed(level, at) || !TownBlocks.allows(level, v, at, TownBlocks.Why.ROAD)) return 0;
-        if (!TownJobs.atWork(level, v, "grade", at, "taking up an old step")) return -1;
+        int here = hand(level, v, at, "taking up an old step");
+        if (here != DONE) return here;
         for (ItemStack d : Block.getDrops(st, level, at, null)) Crafts.store(level, v, d);
         level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
         note(v.id(), at, false);
@@ -551,7 +623,8 @@ final class StreetGrades {
         if (!TownBlocks.allows(level, v, at, TownBlocks.Why.ROAD)) return 0;
         net.minecraft.world.item.Item it = stair.asItem(), from = StepKit.cutFrom(stair);
         if (Market.stock(level, v.id(), q -> q.is(it)) == 0 && Market.stock(level, v.id(), q -> q.is(from)) <= STEP_KEEP) return 0;
-        if (!TownJobs.atWork(level, v, "grade", at, "setting steps in the street")) return -1;
+        int here = hand(level, v, at, "setting steps in the street");
+        if (here != DONE) return here;
         if (!StepKit.pay(level, v, stair)) return 0;
         if (there.getBlock() instanceof StairBlock) for (ItemStack d : Block.getDrops(there, level, at, null)) Crafts.store(level, v, d);
         level.setBlock(at, BridgeKit.stair(stair, up, false), 3);

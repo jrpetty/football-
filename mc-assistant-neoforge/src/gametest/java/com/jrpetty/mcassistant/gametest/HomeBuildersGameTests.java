@@ -728,15 +728,19 @@ public class HomeBuildersGameTests {
         int x = 598000, z = 60000;
         Kit.hold(level, x, z, 32);
         Kit.prepare(level, x, z, 32);
-        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, z), 0.0F);
-        VillageFolkEntity relief = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x + 2, z), 0.0F);
+        VillageFolkEntity one = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, z), 0.0F);
+        VillageFolkEntity two = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x + 2, z), 0.0F);
         com.jrpetty.mcassistant.entity.WorkZone plot = com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, x, z), 6, 8);
-        for (VillageFolkEntity a : List.of(f, relief)) {
+        for (VillageFolkEntity a : List.of(one, two)) {
             a.setJob(AssistantEntity.StationTask.FLETCHER);
             a.assignPlot(plot, "the bench");
             a.clearQueue();
             a.getInventoryItems().clear();
         }
+        // Which of the two has the day and which the night goes by their ids: the relief is the one whose shift it is.
+        boolean swap = !two.onShift();
+        VillageFolkEntity f = swap ? two : one, relief = swap ? one : two;
+        helper.assertTrue(relief.onShift(), "one of the two is on its shift");
         f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 60));
         f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_STAIRS, 40));
         f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER, 5));

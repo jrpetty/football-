@@ -101,7 +101,8 @@ public final class TownWork {
         // A town sitting on a mountain of cobblestone paves its streets faster.
         int budget = 24;
         CityStreets.beginRound();                   // [city9] the stores counted once a round
-        StreetGrades.tick(level, v, cells, reach, now);   // [grades85] a slope to walk up first
+        if (StreetGrades.tick(level, v, cells, reach, now)) return;   // [grades85] a slope to walk up first
+        if (MineWay.shortOf(id, now)) return;          // [way85] the stone for the bridge to the mine first
         for (int looked = 0; looked < 400 && done < budget; looked++) {
             int[] c = cells.get(Math.floorMod(cursor, cells.size()));
             int r = work(level, v, c[0], c[1], age);

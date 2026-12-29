@@ -303,7 +303,7 @@ public final class BridgeStairAudit {
     }
 
     /** Most columns walked out from a deck's end looking for the bank. */
-    static final int END_PROBE = 32;
+    static final int END_PROBE = 46;
 
     /**
      * [bridgefix] One end of a bridge walked out along its middle line from the deck's last block: each column the nearest

@@ -67,6 +67,47 @@ public final class BridgeKit {
     /** The longest ramp, a landing in it every so many steps, and the deepest pier. [bridgefix] A ramp nine long stopped short
      *  of a bank lower or higher than that, its foot in the air or its head in a wall of earth; a pier twenty-four deep stood
      *  short of a deep river's bed. */
+    /** [bridge85] The most ground left over a ramp's headroom before it goes in under it; the most filled solid under a ramp. */
+    static final int ROOFED = 3, FILLED = 6;
+    /** [bridge85] The most blocks a street's or a mine way's bridge is worth: one drawn at more is no bridge a town would build. */
+    static final int MOST_BLOCKS = 1500;
+
+    /** [bridge85] How many of a bridge's own blocks stand already. */
+    static int up(ServerLevel level, Plan plan) {
+        int n = 0;
+        for (Piece p : plan.pieces) {
+            if (p.state().isAir() || level.isOutsideBuildHeight(p.pos()) || !Arrived.at(level, p.pos())) continue;
+            if (done(level.getBlockState(p.pos()), p)) n++;
+        }
+        return n;
+    }
+
+    /** [bridge85] How many blocks a bridge takes to lay (what is dug out and taken up for it aside). */
+    static int blocks(List<Piece> pieces) {
+        int n = 0;
+        for (Piece p : pieces) if (!p.state().isAir()) n++;
+        return n;
+    }
+
+    /**
+     * [bridge85] What stands of a bridge that should never have been drawn, to be taken up (its blocks back into the stores), from
+     * the top down; null if nothing of it stands.
+     */
+    @Nullable
+    static Plan takenUp(ServerLevel level, Plan p) {
+        List<Piece> up = new ArrayList<>();
+        for (Piece pc : p.pieces) {
+            if (pc.state().isAir() || level.isOutsideBuildHeight(pc.pos())) continue;
+            if (!Arrived.at(level, pc.pos())) level.getChunk(pc.pos());
+            BlockState st = level.getBlockState(pc.pos());
+            if (st.getBlock() == pc.state().getBlock() && !st.hasBlockEntity() && !PlayerBlocks.placed(level, pc.pos()))
+                up.add(new Piece(pc.pos(), Blocks.AIR.defaultBlockState(), 'X'));
+        }
+        if (up.isEmpty()) return null;
+        up.sort(java.util.Comparator.comparingInt(q -> -q.pos().getY()));
+        return new Plan(p.key, p.shape, p.family, up);
+    }
+
     static final int MOST_RAMP = 24, LANDING_EVERY = 4, MOST_DEPTH = 48;
     /** [bridgefix] A road bridge's deck at most this far over the water (the ramps take it up or down to its banks): a ravine's
      *  bridge at the height of its sides, not down by the water with a stair cut a dozen deep into each side. */
@@ -446,10 +487,11 @@ public final class BridgeKit {
      */
     private static void ramp(ServerLevel level, Shape s, Family f, int end, Direction out, List<Piece> pieces) {
         int h = s.half();
+        boolean under = false;
         int step = out == s.forward() ? 1 : -1;
         int walk = s.deckY() + 1, run = 0;
         Direction.Axis along = s.alongX() ? Direction.Axis.X : Direction.Axis.Z;
-        for (int k = 1; k <= MOST_RAMP; k++) {
+        for (int k = 1; k <= (walk > s.deckY() + 1 ? MOST_STAIR : MOST_RAMP); k++) {      // [bridge85] up through a hill, as far as a stair goes
             int m = end + step * k;
             BlockPos mid = s.at(m, 0, 0);
             Column g = column(level, mid.getX(), mid.getZ(), !f.wood());
@@ -491,26 +533,43 @@ public final class BridgeKit {
                 walk++;
                 run++;
             }
+            // [bridge85] Deep in a bank, a roofed way through it (as bankStair's is), not a cutting open to the sky: a ramp up into a
+            // hill thirty high was four thousand blocks dug, and the bridge to the mine stood behind them for good.
+            int highest = Integer.MIN_VALUE;
+            boolean loose = false;                                                  // (never under sand or gravel)
+            for (int c = -h; c <= h && !wet; c++) {
+                BlockPos at = s.at(m, c, y);
+                Column u = column(level, at.getX(), at.getZ(), !f.wood());
+                if (u != null && !u.water()) highest = Math.max(highest, u.y());
+                for (int q = y + 4; q <= y + 6; q++) loose |= level.getBlockState(at.atY(q)).getBlock() instanceof net.minecraft.world.level.block.FallingBlock;
+            }
+            under = !wet && !loose && highest - (y + 3) > (under ? 0 : ROOFED);
             for (int c = -h; c <= h; c++) {
                 boolean cheek = Math.abs(c) == h;
                 BlockPos at = s.at(m, c, y);
-                Column under = c != 0 ? column(level, at.getX(), at.getZ(), !f.wood()) : g;
-                int base = under == null ? g.y() : under.water() ? bed(level, at.atY(under.y())) - 1 : under.y();
-                for (int q = base + 1; q < y; q++) pieces.add(new Piece(at.atY(q), f.deck().defaultBlockState(), 'A'));
+                Column uc = c != 0 ? column(level, at.getX(), at.getZ(), !f.wood()) : g;
+                int base = uc == null ? g.y() : uc.water() ? bed(level, at.atY(uc.y())) - 1 : uc.y();
+                // [bridge85] Filled under where the ground is near; high over it, or over deep water, it stands on piers (a post down
+                // each side every fourth step): an avenue's ramp out over a lake was drawn as ten thousand planks, solid to the bed.
+                boolean piers = y - base > FILLED;
+                for (int q = base + 1; q < y; q++) {
+                    if (piers && q < y - 1 && !(cheek && k % 4 == 0)) continue;
+                    pieces.add(new Piece(at.atY(q), f.deck().defaultBlockState(), 'A'));
+                }
                 pieces.add(new Piece(at, cheek ? pillar(f.beam(), along) : tread, cheek ? 'A' : (level_ ? 'L' : 'S')));
                 // The railing carried down the ramp on its cheeks: nobody steps up onto the side of it.
                 if (cheek) pieces.add(new Piece(at.above(), f.rail().defaultBlockState(), 'R'));
                 if (cheek && rest) pieces.add(new Piece(at.above(2), Blocks.LANTERN.defaultBlockState(), 'Q'));
                 // Room over the tread; up into a bank, the whole cutting open to the sky (and a tree's trunk on it with it).
                 // From the top down, so nothing over a cleared block is left to fall into the cutting (a sand bank).
-                int top = under == null || under.water() ? y + 3 : Math.max(y + 3, under.y());
+                int top = under || uc == null || uc.water() ? y + 3 : Math.max(y + 3, uc.y());
                 int trunk = top;
-                while (trunk < top + 12 && level.getBlockState(at.atY(trunk + 1)).is(BlockTags.LOGS)) trunk++;
+                while (!under && trunk < top + 12 && level.getBlockState(at.atY(trunk + 1)).is(BlockTags.LOGS)) trunk++;
                 for (int q = trunk; q >= y + (cheek ? 2 : 1); q--) pieces.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
             }
             // A cutting's sides benched back: the column a block out from the cheek no more than a block over the tread's
             // headroom, a block more each block out, till it meets the bank (never into a tree's foot).
-            if (!wet && g.y() > y) {
+            if (!wet && !under && g.y() > y) {
                 for (int sgn = -1; sgn <= 1; sgn += 2) {
                     for (int j = 1; j <= TUNNEL_OVER + 3; j++) {
                         BlockPos at = s.at(m, sgn * (h + j), y);
@@ -726,7 +785,7 @@ public final class BridgeKit {
     private static final String WAIT = "b18.wait/";
 
     /** [fix78] Has a block of this bridge's piers or its deck been laid (this run or before a restart)? */
-    private static boolean begun(ServerLevel level, Plan plan) {
+    static boolean begun(ServerLevel level, Plan plan) {
         if (plan.cursor > 0) return true;
         for (Piece p : plan.pieces) {
             if (p.kind() != 'P' && p.kind() != 'D' || level.isOutsideBuildHeight(p.pos()) || !Arrived.at(level, p.pos())) continue;

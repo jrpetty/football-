@@ -137,7 +137,8 @@ public final class TownJobs {
         if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) return "its own time";   // [lifefix] sat out, out for the evening, at the market
         if (hungry && feeds(trade) && !(idleHand && f.workedOut())) return "the town's food first";   // [growth5] the fields first
         // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
-        if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, id) && !MINEWAY.equals(works)) return "mine kept";
+        if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, id) && !MINEWAY.equals(works)
+                && !(MineWay.cutOff(id) && !MineWay.farSide(f))) return "mine kept";   // [way85] (kept at home by the water: free for the town's other work)
         // [timber78] The homes wait on its logs: a town of eight or more has other hands for its levelling and its benches too.
         // (A new town's three woodcutters spent a quarter of their first day at those, and one part in sixteen felling.)
         if (trade == AssistantEntity.StationTask.WOOD && (adults >= 8 || !essential(works) && !paid(works)) && !MINEWAY.equals(works)
@@ -612,6 +613,7 @@ public final class TownJobs {
             if (MINEWAY.equals(works) && trade == AssistantEntity.StationTask.MINE) {
                 if (MineWay.farSide(f)) continue;                        // [tp43] over the water at the mine: it cannot come over
                 score += 80;                                             // [tp43] the miners build their own way out
+                if (MineWay.cutOff(v.id())) score += 100;                // [way85] before any carrier called off its round, half the town away
             }
             if (f.workZone() == null && trade != AssistantEntity.StationTask.HAUL
                 && trade != AssistantEntity.StationTask.STORE && trade != AssistantEntity.StationTask.GUARD) score += 40;   // between grounds
@@ -706,7 +708,7 @@ public final class TownJobs {
         // its one hand in eight always taken by the town's beds, signs and gardens first.
         if (paid(works) && busy < Math.max(cap + 2, adults / 2)) extra = true;
         // [tp43] Nor the bridge on the way to the mine: the mine waits on it, its miners kept off it meanwhile.
-        if (MINEWAY.equals(works) && busy < cap + 2) extra = true;
+        if (MINEWAY.equals(works) && busy < Math.max(cap + 3, adults / 2)) extra = true;   // [way85] (a dozen miners at home for want of the one)
         // [ground3] Nor the town's plain: a party of settlers all set to levelling their ground before they build (a third
         // of the grown folk, TownPlain.hands).
         if (works.startsWith(TownPlain.WORKS + "/") && busy < Math.max(cap + 2, adults / 3 + 1)) extra = true;

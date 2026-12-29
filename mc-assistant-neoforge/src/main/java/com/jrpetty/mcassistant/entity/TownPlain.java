@@ -132,6 +132,14 @@ public final class TownPlain extends SavedData {
         long noCutUntil = -1;
         final BitSet heldSet = new BitSet();
         boolean retried;
+        /** [middle85] Blocks each hand has dug at the borrow pit since it went out to it (a load, before it goes back). */
+        final int[] dug = new int[MOST_HANDS];
+        /** [middle85] Until when the stores will not part with their earth. */
+        long unsold;
+        /** When the log last had how the work stands. */
+        long saidAt;
+        /** [middle85] Said once why the middle of its square is left off the level. */
+        boolean told;
         int crewCap = MOST_HANDS;
         long capUntil = -1;
         String why = "";
@@ -491,6 +499,13 @@ public final class TownPlain extends SavedData {
                     // hands it cannot give).
                     long now = level.getGameTime();
                     int hands = Math.min(hands(v), now < p.capUntil ? p.crewCap : MOST_HANDS);
+                    // [middle85] A few columns put right are a few hands' work: a dozen were called off their trades to the one hollow,
+                    // each waiting for the next to be done with its column.
+                    if (p.mending) hands = Math.min(hands, Math.max(1, Math.min(4, (p.workable - p.doneCount) / 30 + 1)));
+                    if (now - p.saidAt >= 2400 || now < p.saidAt) {
+                        if (p.saidAt != 0) LOG.info("[MCA-PLAIN] {}: {} hands; {}", Villages.name(p.village), hands, status(p.village));
+                        p.saidAt = now;
+                    }
                     for (int k = 0; k < hands && !p.finished; k++) {
                         step(level, v, p, k, false);
                         if (k > 0 && (p.at[k] >= 0 || p.cutFor[k] >= 0) && TownJobs.handAt(level, v.id(), WORKS + "/" + k) == null) {
@@ -539,6 +554,7 @@ public final class TownPlain extends SavedData {
      */
     static int recheck(ServerLevel level, Plan p) {
         int again = 0;
+        boolean planned = level(level, p);                                    // [middle85]
         for (int dx = -TownPlan.PLAZA + 1; dx < TownPlan.PLAZA; dx++) {
             for (int dz = -TownPlan.PLAZA + 1; dz < TownPlan.PLAZA; dz++) {
                 int i = p.index(p.hx + dx, p.hz + dz);
@@ -551,12 +567,132 @@ public final class TownPlain extends SavedData {
                 again++;
             }
         }
-        if (again == 0) return 0;
+        if (again == 0 && !planned) return 0;
         if (p.finished) { p.finished = false; p.mending = true; }
         p.retried = true;                                                     // what is held was looked at just now
         p.index();
         LOG.info("[MCA-PLAIN] {}: {} columns of the square off its level, to be put right", Villages.name(p.village), again);
-        return again;
+        return Math.max(1, again);
+    }
+
+    /**
+     * [middle85] The square planned level all over. A town given its plain when it already stood had its founders' chest down on the
+     * raw hillside at its heart, read as somebody's building: the ground two blocks round it left, and the whole square graded down
+     * to it a block a step, so the town's stores stood at the bottom of a hole six deep in the middle of its paving. Every
+     * column of the square is to be at the plain's level, but one of a building, of a player's, or by water that is kept (and
+     * the grade down to those).
+     */
+    private static boolean level(ServerLevel level, Plan p) {
+        Villages.Village v = Villages.get(p.village);
+        if (v == null || v.centre().getX() != p.hx || v.centre().getZ() != p.hz) return false;
+        int r = TownPlan.PLAZA - 1;
+        java.util.List<int[]> theirs = new java.util.ArrayList<>(), off = new java.util.ArrayList<>();
+        java.util.List<String> why = new java.util.ArrayList<>();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int i = p.index(p.hx + dx, p.hz + dz);
+                if (i < 0 || p.want[i] == 0) continue;
+                if (level.getChunkSource().getChunkNow(p.x(i) >> 4, p.z(i) >> 4) == null) return false;
+                String whose = p.want[i] == NONE ? whose(level, v, p, i) : "";
+                if (!whose.isEmpty()) {
+                    theirs.add(new int[]{ dx, dz });
+                    if (why.size() < 4) why.add(p.x(i) + "," + p.z(i) + " " + whose);
+                }
+                else off.add(new int[]{ dx, dz, i });
+            }
+        }
+        int made = 0;
+        for (int[] c : off) {
+            int least = Integer.MAX_VALUE;
+            for (int[] t : theirs) least = Math.min(least, Math.max(Math.abs(t[0] - c[0]), Math.abs(t[1] - c[1])));
+            if (least <= (p.want[c[2]] == NONE ? 1 : Math.abs(p.want[c[2]]) + 1)) continue;     // the grade down to what is left
+            p.want[c[2]] = 0;
+            p.slope.clear(c[2]);
+            p.done.clear(c[2]);
+            made++;
+        }
+        if (made == 0) {
+            if (!off.isEmpty() && !p.told) LOG.info("[MCA-PLAIN] {}: {} columns of the square off the level, left for {}", Villages.name(p.village), off.size(), why);
+            p.told = true;
+            return false;
+        }
+        LOG.info("[MCA-PLAIN] {}: {} columns of the square planned off the level: the square is to be level all over", Villages.name(p.village), made);
+        return true;
+    }
+
+    /** [middle85] Whose a column the plan left alone is, in a word: "" for the town's to work (dry ground, no building on it and
+     *  nothing of a player's). */
+    private static String whose(ServerLevel level, Villages.Village v, Plan p, int i) {
+        int x = p.x(i), z = p.z(i), g = Terraform.groundY(level, x, z);
+        if (g == Integer.MIN_VALUE || Math.abs(g - p.level) > 12) return "too far off";
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = Math.min(g, p.level) - 1; y <= Math.max(g, p.level) + 4; y++) {
+            BlockState s = level.getBlockState(m.set(x, y, z));
+            if (!s.getFluidState().isEmpty()) return "water";
+            if (s.getBlock() instanceof net.minecraft.world.level.block.BedBlock) return "a bed";
+            if (PlayerBlocks.placed(level, m)) return "a player's " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath() + " at y=" + y;
+            if (TownBlocks.buildingAt(level, v, m) != null) return "a building at y=" + y;
+        }
+        return "";
+    }
+
+    /**
+     * [middle85] What stands on a column of the square off its level, out of the way first: a post, a sign, a banner or a light into
+     * the stores (their makers put them up again on the level); a chest, a furnace or a shop's shelf, with what is in it,
+     * raised (or let down) a block with the ground under it. Null if there is nothing of the kind.
+     */
+    @Nullable
+    private static Op furniture(ServerLevel level, Plan p, int i, int g, int t) {
+        if (Math.abs(p.dx(i)) >= TownPlan.PLAZA || Math.abs(p.dz(i)) >= TownPlan.PLAZA) return null;
+        Villages.Village v = Villages.get(p.village);
+        if (v == null) return null;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = g + 1; y <= Math.max(g, t) + 4; y++) {
+            BlockState s = level.getBlockState(m.set(p.x(i), y, p.z(i)));
+            if (s.isAir() || !s.getFluidState().isEmpty() || Terraform.natural(s)) continue;
+            if (PlayerBlocks.placed(level, m) || s.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                || s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES) || TownBlocks.buildingAt(level, v, m) != null) return null;
+            if (!keepsGoods(level, m, s)) {
+                if (s.getBlock().asItem() == Items.AIR) return null;
+                return new Op('T', m.immutable());
+            }
+            BlockPos top = new BlockPos(p.x(i), g, p.z(i));
+            if (g > t) return new Op('K', top);
+            return Terraform.natural(level.getBlockState(top)) ? new Op('J', top.above()) : new Op('D', top);
+        }
+        return null;
+    }
+
+    private static boolean keepsGoods(ServerLevel level, BlockPos pos, BlockState s) {
+        return s.getBlock() instanceof com.jrpetty.mcassistant.block.FittingBlock || level.getBlockEntity(pos) instanceof net.minecraft.world.Container;
+    }
+
+    /** [middle85] What stands from here up moved a block, up or down, with all that is in it. False if there is no room for it. */
+    private static boolean shift(ServerLevel level, BlockPos from, int by) {
+        int n = 0;
+        while (n < 6 && !level.getBlockState(from.above(n)).isAir()) n++;
+        if (n == 0) return true;
+        if (by > 0 && !level.getBlockState(from.above(n)).isAir()) return false;
+        for (int k = 0; k < n; k++) {
+            BlockPos a = from.above(by > 0 ? n - 1 - k : k), b = a.above(by);
+            BlockState s = level.getBlockState(a);
+            net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(a);
+            CompoundTag in = be == null ? null : be.saveWithoutMetadata(level.registryAccess());
+            if (be != null) {
+                net.minecraft.world.Clearable.tryClear(be);
+                level.removeBlockEntity(a);
+            }
+            level.setBlock(a, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            level.setBlock(b, s, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            net.minecraft.world.level.block.entity.BlockEntity now = level.getBlockEntity(b);
+            if (in != null && now != null) {
+                now.loadWithComponents(in, level.registryAccess());
+                now.setChanged();
+                level.sendBlockUpdated(b, s, s, 3);
+            }
+        }
+        Villages.forgetStock();
+        return true;
     }
 
     /** [square78] Tests: the square looked over now. */
@@ -623,20 +759,22 @@ public final class TownPlain extends SavedData {
                 any = true;
                 continue;
             }
-            if (op.kind() == 'P' && !(op.pos().getY() == p.target(i) && p.turf > 0) && !payable(level, v, p)) {
+            if ((op.kind() == 'P' && !(op.pos().getY() == p.target(i) && p.turf > 0) || op.kind() == 'J') && (p.dug[k] > 0 || !payable(level, v, p))) {
                 // No earth to lay: cut high ground elsewhere on the plain first, or dig the borrow pit.
-                if (p.cutFor[k] < 0) {
+                if (p.cutFor[k] < 0 && p.dug[k] == 0) {
                     int c = findCut(level, p, k);
                     if (c >= 0) { p.cutFor[k] = c; continue; }
                 }
                 BlockPos pit = pitCell(level, v, p);
-                if (pit == null) { p.why = "no earth to fill with, and no borrow pit"; return any; }   // nowhere left to dig: the fill waits
+                if (pit == null) { p.dug[k] = 0; p.why = "no earth to fill with, and no borrow pit"; return any; }   // nowhere left to dig: the fill waits
                 op = new Op('B', pit);
             }
             if (!instant && !TownJobs.atWork(level, v, WORKS + "/" + k, op.pos(), "levelling the town's ground")) return any;
             boolean did = apply(level, v, p, i, op, !instant);
             if (!did) p.why = "could not " + op.kind() + " at " + op.pos().toShortString() + " (" + level.getBlockState(op.pos()).getBlock() + ")";
             if (did) { if (instant) atOnce++; else byHand++; }
+            // [middle85] A load of it at a go: a hand walked the hundred and thirty blocks out to the pit for each block, and back with it.
+            if (op.kind() == 'B') p.dug[k] = did && ++p.dug[k] < LOAD ? p.dug[k] : 0;
             if (!instant) {
                 VillageFolkEntity hand = TownJobs.handAt(level, v.id(), WORKS + "/" + k);
                 if (hand != null) hand.brain(op.kind() == 'B' ? "digging the borrow pit for the town's ground" : "levelling the town's ground");
@@ -778,6 +916,10 @@ public final class TownPlain extends SavedData {
         if (chunk == null) return WAIT;
         int g = top(level, p, i);                                             // [square78] the town's paving on it too
         if (g == Integer.MIN_VALUE || Math.abs(g - t) > 40) return HELD;
+        if (g != t) {                                                         // [middle85]
+            Op o = furniture(level, p, i, g, t);
+            if (o != null) return o;
+        }
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         BlockState at = level.getBlockState(m.set(x, g, z));
         if (!at.getFluidState().isEmpty()) {
@@ -842,7 +984,7 @@ public final class TownPlain extends SavedData {
 
     /** Is there a block of earth to lay: the heap, or the stores' earth? */
     private static boolean payable(ServerLevel level, Villages.Village v, Plan p) {
-        return p.spoil > 0 || Market.stock(level, v.id(), EARTH) > 0;
+        return p.spoil > 0 || level.getGameTime() >= p.unsold && Market.stock(level, v.id(), EARTH) > 0;
     }
 
     private static final java.util.function.Predicate<ItemStack> EARTH = s -> s.isComponentsPatchEmpty()
@@ -894,13 +1036,36 @@ public final class TownPlain extends SavedData {
                     boolean sandy = p.surface == Blocks.SAND || p.surface == Blocks.RED_SAND;
                     put = (sandy && pos.getY() == p.target(i) ? p.surface : Blocks.DIRT).defaultBlockState();
                 } else {
-                    if (!TownWork.take(level, v, EARTH, 1)) return false;
+                    if (!TownWork.take(level, v, EARTH, 1)) {
+                        // [middle85] Earth in the stores the town cannot have (its works' allowance spent, a deal's load): to the pit for it.
+                        // Every hand on the plain stood by its hole asking the stores again, all day, and the town never was level.
+                        p.unsold = level.getGameTime() + 2400L;
+                        return false;
+                    }
                     put = Blocks.DIRT.defaultBlockState();
                 }
+                up(level, pos);
                 Mint.placed("TownPlain fill", true);                          // paid: the heap, the stores, or the turf lifted
                 level.setBlock(pos, put, all);
                 p.laid++;
                 if (seen) level.playSound(null, pos, put.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
+            }
+            case 'J' -> {                                                     // [middle85] a chest up a block, and earth laid under it
+                if (!payable(level, v, p) || !shift(level, pos, 1)) return false;
+                if (p.spoil > 0) p.spoil--;
+                else if (!TownWork.take(level, v, EARTH, 1)) { shift(level, pos.above(), -1); p.unsold = level.getGameTime() + 2400L; return false; }
+                up(level, pos);
+                Mint.placed("TownPlain fill", true);
+                level.setBlock(pos, Blocks.DIRT.defaultBlockState(), all);
+                p.laid++;
+                if (seen) level.playSound(null, pos, Blocks.DIRT.defaultBlockState().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
+            }
+            case 'K' -> {                                                     // [middle85] the ground out from under it, and it down a block
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                if (seen) level.levelEvent(2001, pos, Block.getId(was));
+                p.cut++;
+                spoil(level, v, p, was);
+                shift(level, pos.above(), -1);
             }
             case 'R' -> {                                                     // the turf laid back on the bare top
                 Block turf = layTurf(p, i);
@@ -917,6 +1082,13 @@ public final class TownPlain extends SavedData {
             default -> { return false; }
         }
         return true;
+    }
+
+    /** [middle85] Whoever stands where a block is going, up a hop and the block under them. (Earth laid over a folk's feet buried it, and
+     *  it dug itself out down through the new ground: a shaft in the middle of a level square.) */
+    private static void up(ServerLevel level, BlockPos pos) {
+        for (net.minecraft.world.entity.LivingEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(pos)))
+            if (e.getY() < pos.getY() + 1) e.teleportTo(e.getX(), pos.getY() + 1, e.getZ());
     }
 
     /** What a block cut gives: stone into the stores as cobble (the heap if they are full); earth onto the heap, past a few

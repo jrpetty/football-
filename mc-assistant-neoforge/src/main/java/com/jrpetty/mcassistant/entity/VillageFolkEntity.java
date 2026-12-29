@@ -2650,7 +2650,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // Otherwise near a parent.
         for (AssistantEntity a : Villages.folkOf(ownerId())) {
             if (!(a instanceof VillageFolkEntity parent) || parent == this) continue;
-            if (!life.parents().contains(parent.displayNameCap())) continue;
+            if (!life.parents().contains(parent.displayNameCap()) || !placeForAChild(parent)) continue;
             if (distanceToSqr(parent) > 4.0 * 4.0) walkTo(parent.blockPosition(), 1.0D);
             else getLookControl().setLookAt(parent, 30.0F, 30.0F);
             return;
@@ -2661,6 +2661,27 @@ public class VillageFolkEntity extends AssistantEntity {
             if (to != null) walkTo(to, 1.0D);
         }
     }
+
+    /**
+     * [kids85] May a child go to this grown folk's side where it is now? Not down a mine or a cave after it, nor out past the town's
+     * ground. (Miners' children followed them down the works and were left there when they came up: five or six at a time
+     * wandering the galleries at the bottom of the shaft, "lost underground".)
+     */
+    private static boolean placeForAChild(VillageFolkEntity grown) {
+        BlockPos at = grown.blockPosition(), heart = grown.villageCentre();
+        if (!(grown.level() instanceof net.minecraft.server.level.ServerLevel sl) || heart == null) return false;
+        int reach = Math.max(64, Villages.townReach(grown.ownerId())) + 32;
+        if (Math.abs(at.getX() - heart.getX()) > reach || Math.abs(at.getZ() - heart.getZ()) > reach) return false;
+        return !MineStairs.underground(sl, at) && !MineSafety.below(sl, grown.ownerId(), at);
+    }
+
+    /** [kids85] A trade no child is put to: its day is down a mine or a cave, under the water, or through the gateway. */
+    private static boolean noChildsTrade(StationTask t) {
+        return t == StationTask.MINE || t == StationTask.CAVE || t == StationTask.DIVER || t == StationTask.NETHER;
+    }
+
+    /** [kids85] Tests: would this child go to that folk's side now? */
+    public static boolean placeForAChildForTests(VillageFolkEntity grown) { return placeForAChild(grown); }
 
     public long bornDay() { return bornDay; }
 
@@ -2789,7 +2810,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (village == null) return false;
         VillageFolkEntity teacher = mentor == null ? null
             : server.getEntity(mentor) instanceof VillageFolkEntity m && m.isAlive() && !m.isBaby() ? m : null;
-        if (teacher == null || teacher.stationTask() == StationTask.NONE) {
+        if (teacher == null || teacher.stationTask() == StationTask.NONE || noChildsTrade(teacher.stationTask())) {
             teacher = chooseMentor(village);
             if (teacher == null) return false;
             mentor = teacher.getUUID();
@@ -2800,7 +2821,7 @@ public class VillageFolkEntity extends AssistantEntity {
         }
         mentorName = teacher.displayNameCap();
         apprenticeTo = teacher.stationTask();
-        if (!teacher.onShift() || teacher.isSleeping() || teacher.trip() != null) return false;
+        if (!teacher.onShift() || teacher.isSleeping() || teacher.trip() != null || !placeForAChild(teacher)) return false;
         hobbyNow = "learning " + apprenticeTo.title.toLowerCase(java.util.Locale.ROOT) + " from " + mentorName;
         if (distanceToSqr(teacher) > 3.0 * 3.0) {
             if (getNavigation().isDone() || tickCount % 40 == 0) walkTo(teacher.blockPosition(), 1.1D);
@@ -2820,7 +2841,7 @@ public class VillageFolkEntity extends AssistantEntity {
         int bestLevel = -1;
         for (AssistantEntity a : Villages.folkOf(village)) {
             if (!(a instanceof VillageFolkEntity f) || f == this || f.isBaby() || f.stationTask() == StationTask.NONE) continue;
-            if (f.stationTask() == StationTask.GUARD) continue;
+            if (f.stationTask() == StationTask.GUARD || noChildsTrade(f.stationTask())) continue;
             if (life.parents().contains(f.displayNameCap()) && (parent == null || !Villages.overStaffed(village, f.stationTask()))) parent = f;
             if (f.stationTask() == wanted && f.veteranLevel() > bestLevel) { bestLevel = f.veteranLevel(); best = f; }
         }
