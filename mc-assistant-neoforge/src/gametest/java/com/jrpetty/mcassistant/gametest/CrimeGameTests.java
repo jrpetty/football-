@@ -331,9 +331,10 @@ public class CrimeGameTests {
         witness(seer, Direction.WEST);
         culprit.setJob(StationTask.FARM);
         poorAndLow(culprit);
-        int[] id = { -1 }, took = { 0 };
+        int[] id = { -1 }, took = { 0 }, had = { 0 };
         helper.runAtTickTime(20, () -> {
             at(culprit, heart.offset(-1, 0, 0), Direction.EAST);
+            had[0] = victim.purse();                                        // (its breakfast bought out of the ten, some mornings)
             Crime.Case c = Crime.commitForTests(level, culprit, Crime.Kind.PICKPOCKET, victim, null);
             helper.assertTrue(c != null, "the purse is picked");
             took[0] = c.coins();
@@ -354,7 +355,7 @@ public class CrimeGameTests {
                 logCase("cr04", c);
                 Kit.log("cr04 after: the victim's purse " + victim.purse() + ", the culprit's " + culprit.purse() + "; fined " + c.fine() + ", "
                     + c.finePaid() + " of it paid, " + Crime.owesTownForTests(culprit) + " owed to the town, " + Crime.owesForTests(culprit) + " owed in all");
-                helper.assertTrue(victim.purse() == 10, "the victim has its ten coins again: " + victim.purse());
+                helper.assertTrue(victim.purse() == had[0], "the victim has its " + had[0] + " coins again: " + victim.purse());
                 helper.assertTrue(Crime.owesForTests(culprit) == Crime.owesTownForTests(culprit), "nothing still owed to the victim");
                 // Whatever else was in its purse (the poor box's coin, say) went to the fine first; what it could not pay is owed.
                 helper.assertTrue(c.fine() >= 2 && c.finePaid() + Crime.owesTownForTests(culprit) == c.fine(),

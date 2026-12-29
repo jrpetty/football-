@@ -448,6 +448,41 @@ public class SafetyGameTests {
         });
     }
 
+    /** [edge96] Toes over a drop that would kill it, a folk that hops the way of it stays on; and one that slips over catches the edge. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "sf08_edge_of_the_ravine")
+    public static void sf08_edge_of_the_ravine(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 9300);
+        final int x = 409800;
+        Kit.hold(level, x, Z, 48);
+        Kit.prepare(level, x, Z, 48);
+        final int y0 = Kit.surface(level, x, Z).getY(), high = 20;
+        for (int xx = x - 2; xx <= x + 2; xx++) for (int zz = Z - 2; zz <= Z + 2; zz++) for (int yy = y0; yy < y0 + high; yy++)
+            level.setBlock(new BlockPos(xx, yy, zz), Blocks.STONE.defaultBlockState(), 3);
+        final VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, new BlockPos(x, y0 + high, Z), 0.0F);
+        helper.assertTrue(f != null && f.ownerId() != null, "a village");
+        f.setNoAi(true);
+        final double top = y0 + high - 0.1, edge = x + 3;
+        f.moveTo(edge + 0.15, y0 + high, Z + 0.5, 0.0F, 0.0F);              // its toes out over the drop
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t >= 10 && t < 50 && f.onGround()) f.setDeltaMovement(0.4, 0.42, 0.0);
+        });
+        helper.runAtTickTime(80, () -> {
+            Kit.log("[VT] sf08 hopping at the edge: at " + String.format("%.2f, %.2f", f.getX(), f.getY()) + " (the edge at " + edge + ", the top at " + (y0 + high) + ")");
+            helper.assertTrue(f.isAlive() && f.getY() >= top, "it hops, and stays on: y " + f.getY());
+            f.setDeltaMovement(0.0, 0.0, 0.0);
+            f.moveTo(x + 0.5, y0 + high, Z + 0.5, 0.0F, 0.0F);
+        });
+        helper.runAtTickTime(100, () -> f.moveTo(edge + 1.5, y0 + high, Z + 0.5, 0.0F, 0.0F));   // over it all the same, however it came to be
+        helper.runAtTickTime(170, () -> {
+            Kit.log("[VT] sf08 over the edge: at " + String.format("%.2f, %.2f", f.getX(), f.getY()) + ", health " + f.getHealth());
+            helper.assertTrue(f.isAlive() && f.getY() >= top && f.getX() < edge + 0.3, "it catches the edge: " + f.getX() + ", " + f.getY());
+            helper.succeed();
+        });
+    }
+
     // ============================================================ sf05: lava
 
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "sf05_lava")

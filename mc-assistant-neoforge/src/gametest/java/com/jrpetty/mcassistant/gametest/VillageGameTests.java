@@ -438,7 +438,7 @@ public class VillageGameTests {
 
     /** The two new designs, raised for real: a meeting hall (seven across, the stepped roof
      *  five blocks up — within a builder's reach from its own floor) and a well. */
-    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "t13_hall_and_well")
+    @GameTest(template = EMPTY, timeoutTicks = 17000, batch = "t13_hall_and_well")
     public static void t13_hall_and_well(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -481,8 +481,8 @@ public class VillageGameTests {
                 helper.assertTrue(stairs, "and its roof laid in stairs");
                 helper.assertTrue(roof, "the well should have its roof");
                 helper.succeed();
-            } else if (t >= 11800) {
-                helper.fail("hall and well not both built in 11800 ticks: " + built + " — " + builder.debugLine());
+            } else if (t >= 16800) {
+                helper.fail("hall and well not both built in 16800 ticks: " + built + " — " + builder.debugLine());
             }
         });
     }

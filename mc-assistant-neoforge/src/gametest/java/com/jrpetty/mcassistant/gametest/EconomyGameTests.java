@@ -777,7 +777,7 @@ public class EconomyGameTests {
         helper.assertTrue(courier != null && village.equals(courier.ownerId()), "a courier for the village");
         courier.setJob(StationTask.HAUL);
         courier.getInventoryItems().clear();
-        courier.insertItem(new ItemStack(Items.BREAD, 4));
+        courier.insertItem(new ItemStack(Items.BREAD, 24));                  // (with four it was hungry by noon, and baked its lunch out of the wheat it was carrying)
         helper.assertTrue(Couriers.employed(courier), "the courier is the storehouse's");
         java.util.List<String> runs = Couriers.refreshForTests(level, village);
         Kit.log("ec08 the run list: " + runs);

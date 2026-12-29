@@ -381,15 +381,22 @@ public class WordRoadGameTests {
                             }
                         }
                     }
-                    int both = 0;
+                    // (Folk by folk it turned on which mornings each found both papers left to buy: the readers taken together.)
+                    int both = 0, near = 0;
+                    double sw = 0, sg = 0;
                     for (VillageFolkEntity f : t.folk()) {
                         double[] b0 = before.get(f.getUUID());
                         if (wrote.contains(f.getUUID())) continue;
                         double dw = Press.pull(f, Factions.Party.WATCH) - b0[0] - byLetters[0], dg = Press.pull(f, Factions.Party.GREENWOOD) - b0[1] - byLetters[1];
-                        if (dg > 0.1 && Math.abs(dw - dg) < 0.1 && Press.pull(f, Factions.Party.WATCH) < 3.0) both++;
+                        if (dg <= 0.1 || Press.pull(f, Factions.Party.WATCH) >= 3.0) continue;
+                        both++;
+                        sw += dw;
+                        sg += dg;
+                        if (Math.abs(dw - dg) < 0.1) near++;
                     }
-                    Kit.log("[VT] wd04 pulled alike " + both + ", by letters " + byLetters[0] + " to the Watch and " + byLetters[1] + " to the Greenwood");
-                    ok.that(both >= 3, "two opposite lines read alike, pulling alike: " + both);
+                    if (both > 0) { sw /= both; sg /= both; }
+                    Kit.log("[VT] wd04 " + both + " read both, pulled " + sw + " to the Watch and " + sg + " to the Greenwood on the whole, " + near + " just alike; by letters " + byLetters[0] + " to the Watch and " + byLetters[1] + " to the Greenwood");
+                    ok.that(both >= 3 && sg > 0.1 && Math.abs(sw - sg) < 0.15, "two opposite lines read alike, pulling alike: " + both + " folk, " + sw + " and " + sg);
                 }
                 Kit.log("[VT] wd04 " + ok.summary());
                 helper.assertTrue(ok.clean(), ok.summary());
