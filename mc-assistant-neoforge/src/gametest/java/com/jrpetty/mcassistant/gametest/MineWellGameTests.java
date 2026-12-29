@@ -504,6 +504,9 @@ public class MineWellGameTests {
         Foot f = foot(r);
         Kit.Expect ok = new Kit.Expect();
         com.jrpetty.mcassistant.entity.MineDemand.stockForTests(v, MineWorksGameTests.plenty());
+        // (The copper level's rock here is a few blocks wide: worked out in a minute or two, and then its miners took the shaft
+        // on down through the air under it, and the foot of the cage with it, or had not got that far when the five minutes ended.)
+        MineWorks.holdShaftForTests(v);
         for (int i = 0; i < 2; i++) {
             VillageFolkEntity m = r.miners().get(i);
             MineWorksGameTests.kit(m, Items.IRON_PICKAXE);
