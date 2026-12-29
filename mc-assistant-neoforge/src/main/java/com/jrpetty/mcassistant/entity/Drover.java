@@ -54,6 +54,9 @@ public final class Drover {
         @Nullable ItemStack lure;
         ItemStack heldBefore = ItemStack.EMPTY;
         int walked = -1000;
+        /** [work97] A roundabout leg being walked, till when; the side it bears off to, and how far off the straight way it last did. */
+        @Nullable BlockPos leg;
+        int legUntil, side = 1, turn;
         /** [work97] The nearest it has come to the animal, and the animal to the pen, and when either last got nearer. */
         double toAnimal = Double.MAX_VALUE, toPen = Double.MAX_VALUE;
         long gained;
@@ -440,6 +443,53 @@ public final class Drover {
         return true;
     }
 
+    /** How far a leg of a roundabout way is. */
+    private static final double LEG = 16.0;
+
+    /**
+     * [work97] On its way to the animal, or home with it. Out in the country the straight way often stops short, at a cliff's foot or a
+     * pond: a rancher stood there with a cow at its elbow, forty blocks from its pasture, till the cow was let go again. Where no path
+     * goes the length of it, nor much of the way, it bears off to one side or the other, a leg at a time, the way anybody leading a beast
+     * goes round, and keeps to the side it took.
+     */
+    private static void walk(VillageFolkEntity f, ServerLevel level, Drive d, BlockPos to, double speed, int every) {
+        boolean stood = f.getNavigation().isDone();
+        if (d.leg != null && f.tickCount < d.legUntil && d.leg.distSqr(f.blockPosition()) > 2.0 * 2.0 && !f.blockPosition().closerThan(to, LEG / 2)) {
+            // Part way along a leg (it stops for the animal to catch up, and goes on).
+            if (stood) f.getNavigation().moveTo(d.leg.getX() + 0.5, d.leg.getY(), d.leg.getZ() + 0.5, speed);
+            return;
+        }
+        if (!stood && f.tickCount - d.walked <= every) return;
+        d.walked = f.tickCount;
+        d.leg = null;
+        f.walkByStops(to, speed);
+        double left = Math.sqrt(to.distSqr(f.blockPosition()));
+        if (left < 12.0) return;
+        net.minecraft.world.level.pathfinder.Path p = f.getNavigation().getPath();
+        if (p != null && (p.canReach() || p.getEndNode() != null && Math.sqrt(p.getEndNode().asBlockPos().distSqr(to)) < left - 10.0)) {
+            d.turn = 0;
+            return;
+        }
+        // Along whatever is in the way: as near the straight way as it can, from the bearing it was on.
+        double dir = Math.atan2(to.getZ() - f.getZ(), to.getX() - f.getX());
+        for (int look = 0; look < 2; look++) {
+            for (int turn = look == 0 ? Math.max(0, d.turn - 35) : 35; turn <= 140; turn += 35) {
+                double a = dir + Math.toRadians(d.side * turn);
+                BlockPos at = f.surfaceAt((int) Math.round(f.getX() + Math.cos(a) * LEG), (int) Math.round(f.getZ() + Math.sin(a) * LEG));
+                if (at == null || !level.getFluidState(at.below()).isEmpty()) continue;
+                net.minecraft.world.level.pathfinder.Path leg = f.getNavigation().createPath(at, 1);
+                if (leg == null || !leg.canReach()) continue;
+                f.getNavigation().moveTo(leg, speed);
+                d.leg = at.immutable();
+                d.turn = turn;
+                d.legUntil = f.tickCount + 300;
+                return;
+            }
+            d.side = -d.side;                                             // no way on that side: the other
+            d.turn = 0;
+        }
+    }
+
     /** Walk the fetch a step: to the animal, the lead on, and home with it. Called every half-second. */
     public static void drive(VillageFolkEntity f, ServerLevel level) {
         Drive d = DRIVES.get(f.getUUID());
@@ -447,7 +497,7 @@ public final class Drover {
         Entity e = level.getEntity(d.animal);
         Animal a = e instanceof Animal an && an.isAlive() ? an : null;
         if (a != null) d.seen = a.blockPosition();
-        // [work97] Given up when neither the folk nor the animal has got any nearer for half a minute (it is over water, or up a bank
+        // [work97] Given up when neither the folk nor the animal has got any nearer for half a minute or a minute (it is over water, or up a bank
         // there is no way up), and not at three minutes whatever came of them: a long way home was let go of a few steps short, and one
         // that could not be reached had the whole three minutes, five times over, till the day was gone.
         long now = level.getGameTime();
@@ -458,7 +508,7 @@ public final class Drover {
                 d.gained = now;
             }
         }
-        boolean tooLong = now - d.gained > 600L || now - d.started > 9000L;
+        boolean tooLong = now - d.gained > (d.toPen < Double.MAX_VALUE ? 1200L : 600L) || now - d.started > 9000L;      // (longer with it in hand: the way round)
         if (a == null || tooLong || !level.isDay() || Raids.underAlarm(f.ownerId())) {
             if (a == null && d.leading) pickUpLeads(f, level, d.seen);   // it died on the lead: the lead lies there
             if (tooLong || a == null) GAVE_UP.put(d.animal, level.getDayTime() / 24000L);   // one it couldn't get home: not again today
@@ -483,10 +533,7 @@ public final class Drover {
                 f.brain("the lead on a " + kind(a) + ", walking it home");
                 return;
             }
-            if (f.getNavigation().isDone() || f.tickCount - d.walked > 60) {
-                f.walkTo(a.blockPosition(), 0.8D);
-                d.walked = f.tickCount;
-            }
+            walk(f, level, d, a.blockPosition(), 0.8D, 60);
             return;
         }
         if (!a.isLeashed()) {                                            // it slipped the lead: pick it up, after it again
@@ -505,10 +552,7 @@ public final class Drover {
             stop(f, a, d, true);
             return;
         }
-        if (f.getNavigation().isDone() || f.tickCount - d.walked > 60) {
-            f.walkTo(goal(f, d), 0.6D);
-            d.walked = f.tickCount;
-        }
+        walk(f, level, d, goal(f, d), 0.6D, 60);
     }
 
     /**
@@ -556,11 +600,8 @@ public final class Drover {
             return;
         }
         if (gap > 7.0 * 7.0) {
-            // Too far for it to smell the feed: walk up to it again.
-            if (f.getNavigation().isDone() || f.tickCount - d.walked > 40) {
-                f.walkTo(a.blockPosition(), 0.8D);
-                d.walked = f.tickCount;
-            }
+            // Too far for it to smell the feed: walk up to it again ([work97] a long way off, by the town's walk map, a stop at a time).
+            walk(f, (ServerLevel) f.level(), d, a.blockPosition(), 0.8D, 40);
             return;
         }
         // Near enough: it follows the hand.
@@ -571,10 +612,7 @@ public final class Drover {
             f.getNavigation().stop();                                    // let it catch up
             return;
         }
-        if (f.getNavigation().isDone() || f.tickCount - d.walked > 40) {
-            f.walkTo(goal(f, d), 0.5D);
-            d.walked = f.tickCount;
-        }
+        walk(f, (ServerLevel) f.level(), d, goal(f, d), 0.5D, 40);
     }
 
     /**

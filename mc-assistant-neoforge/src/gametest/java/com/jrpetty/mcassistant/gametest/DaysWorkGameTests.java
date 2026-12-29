@@ -322,4 +322,37 @@ public class DaysWorkGameTests {
             return true;
         });
     }
+
+    /** dw09: a sheep the far side of a long cliff with an elbow in it, forty blocks off, led home round the end of it. */
+    @GameTest(template = EMPTY, timeoutTicks = 5200, batch = "dw09_round_the_cliff")
+    public static void dw09_round_the_cliff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = town(helper, level, X0 + 48000, 1, StationTask.RANCH).get(0);
+        BlockPos pasture = Kit.surface(level, X0 + 48000 + 16, Z + 6);
+        noBeasts(level, pasture);
+        f.assignPlot(WorkZone.around(pasture, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        f.insertItem(new ItemStack(Items.WHEAT, 8));
+        // A cliff eight high across the way, twenty out: fifty-odd blocks long, with an elbow at each end turned toward the sheep.
+        for (int dx = -28; dx <= 24; dx++) for (int h = 0; h < 8; h++) level.setBlock(pasture.offset(dx, h, 20), Blocks.STONE.defaultBlockState(), 2);
+        for (int dz = 20; dz <= 32; dz++) for (int h = 0; h < 8; h++) {
+            level.setBlock(pasture.offset(-28, h, dz), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(pasture.offset(24, h, dz), Blocks.STONE.defaultBlockState(), 2);
+        }
+        var sheep = sheep(level, pasture.offset(0, 0, 40), false);
+        final double[] nearest = { 99 };
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            if (t < 5) return false;
+            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.consider(f, level), "off after the sheep");
+            nearest[0] = Math.min(nearest[0], Math.sqrt(f.distanceToSqr(sheep)));
+            boolean home = sheep.getTags().contains("mca_herd");
+            if (t % 400 == 0) Kit.log("[VT] dw09 t" + t + ": the folk at " + f.blockPosition().subtract(pasture).toShortString() + ", the sheep at "
+                + sheep.blockPosition().subtract(pasture).toShortString() + " from the pasture; out " + com.jrpetty.mcassistant.entity.Drover.busy(f));
+            if (!home && t < 5100) return false;
+            Kit.log("[VT] dw09 at " + t + ": home " + home + ", " + Math.round(off(sheep, pasture)) + " from the pasture; the folk came within " + Math.round(nearest[0]));
+            helper.assertTrue(home && off(sheep, pasture) < 9.0, "led home round the cliff");
+            helper.succeed();
+            return true;
+        });
+    }
 }
