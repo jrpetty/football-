@@ -150,6 +150,12 @@ public final class Enterprise {
 
     /** Does this folk own any business other than its own homestead (open)? */
     public static boolean ownsAny(UUID village, UUID folk) {
+        Look look = look(village);
+        if (look != null) return look.owns.computeIfAbsent(folk, f -> ownsAnyNow(village, f));
+        return ownsAnyNow(village, folk);
+    }
+
+    private static boolean ownsAnyNow(UUID village, UUID folk) {
         for (Business b : Businesses.all(village)) {
             if (b.type.size == Business.Size.YARD || !b.open) continue;
             if (b.ownedBy(folk)) return true;
@@ -735,6 +741,27 @@ public final class Enterprise {
 
     /** The best level at a trade among the town's grown folk other than this one (nought if nobody has done it). */
     static int bestElse(UUID village, StationTask work, @Nullable VillageFolkEntity not) {
+        Look look = look(village);
+        if (look != null) {
+            Object[] two = look.best.get(work);                             // {the best at it, its level, the best level of the others}
+            if (two == null) {
+                VillageFolkEntity first = null;
+                int top = 0, second = 0;
+                for (AssistantEntity a : Villages.folkOf(village)) {
+                    if (!(a instanceof VillageFolkEntity f) || f.isBaby() || !f.isAlive()) continue;
+                    int l = f.tradeLevel(work);
+                    if (first == null || l > top) {
+                        second = Math.max(second, top);
+                        top = l;
+                        first = f;
+                    } else {
+                        second = Math.max(second, l);
+                    }
+                }
+                look.best.put(work, two = new Object[]{ first, top, second });
+            }
+            return not != null && two[0] == not ? (Integer) two[2] : (Integer) two[1];
+        }
         int best = 0;
         for (AssistantEntity a : Villages.folkOf(village)) {
             if (!(a instanceof VillageFolkEntity f) || f == not || f.isBaby() || !f.isAlive()) continue;
@@ -749,6 +776,15 @@ public final class Enterprise {
      */
     @Nullable
     static VillageFolkEntity skilledHand(UUID village, BusinessType t, VillageFolkEntity founder) {
+        Look look = look(village);
+        if (look == null || founder == null) return skilledHandNow(village, t, founder);
+        // The town's best free hand at it is every founder's, but for the one founder who is that hand itself.
+        VillageFolkEntity best = look.hands.computeIfAbsent(t, x -> java.util.Optional.ofNullable(skilledHandNow(village, x, null))).orElse(null);
+        return best == founder ? skilledHandNow(village, t, founder) : best;
+    }
+
+    @Nullable
+    private static VillageFolkEntity skilledHandNow(UUID village, BusinessType t, @Nullable VillageFolkEntity founder) {
         index(village);
         VillageFolkEntity best = null, elder = Orders.elderOf(village);      // [lag87] asked once, not once a folk (two seconds of a morning)
         for (AssistantEntity a : Villages.folkOf(village)) {
@@ -771,6 +807,14 @@ public final class Enterprise {
     /** What it could put into a business, coins: its purse and its savings, less what it keeps by ([econ-1c] two days' keep
      *  at its own wage, four coins at the least and twelve at the most: a labourer's twelve coins were a fortnight's pay). */
     static int means(VillageFolkEntity f) {
+        Look look = f.ownerId() == null ? null : look(f.ownerId());
+        if (look == null) return meansNow(f);
+        Integer had = look.means.get(f.getUUID());
+        if (had == null) look.means.put(f.getUUID(), had = meansNow(f));
+        return had;
+    }
+
+    private static int meansNow(VillageFolkEntity f) {
         int keep = Math.max(4, Math.min(RESERVE, 2 * Wealth.wage(f)));
         return Math.max(0, f.purse() + Bank.balance(f) + FolkCredit.clubBalance(f) - keep);   // [capital] its savings at the club too
     }
@@ -825,14 +869,74 @@ public final class Enterprise {
      * nor the elder; the most to spare first. Each puts in up to half what it could.
      */
     static List<VillageFolkEntity> partnersFor(UUID village, VillageFolkEntity founder, @Nullable VillageFolkEntity hand) {
+        Look look = look(village);
+        List<VillageFolkEntity> all = look != null && look.partners != null ? look.partners : wouldPutIn(village);
+        if (look != null) look.partners = all;
         List<VillageFolkEntity> out = new ArrayList<>();
+        for (VillageFolkEntity f : all) {
+            if (out.size() >= MOST_PARTNERS) break;
+            if (f != founder && f != hand) out.add(f);
+        }
+        return out;
+    }
+
+    /** Everybody in town who would go in with a founder for a share, the most to spare first. */
+    private static List<VillageFolkEntity> wouldPutIn(UUID village) {
+        List<VillageFolkEntity> out = new ArrayList<>();
+        VillageFolkEntity elder = Orders.elderOf(village);
         for (AssistantEntity a : Villages.folkOf(village)) {
-            if (!(a instanceof VillageFolkEntity f) || f == founder || f == hand || f.isBaby() || !f.isAlive() || f.isHired() || f.isShowcase()) continue;
-            if (Orders.elderOf(village) == f || ownsAny(village, f.getUUID()) || boldness(f) < 0 || means(f) < 3) continue;
+            if (!(a instanceof VillageFolkEntity f) || f.isBaby() || !f.isAlive() || f.isHired() || f.isShowcase()) continue;
+            if (elder == f || ownsAny(village, f.getUUID()) || boldness(f) < 0 || means(f) < 3) continue;
             out.add(f);
         }
         out.sort(Comparator.comparingInt((VillageFolkEntity f) -> -means(f)).thenComparing(VillageFolkEntity::getUUID));
-        return out.size() > MOST_PARTNERS ? new ArrayList<>(out.subList(0, MOST_PARTNERS)) : out;
+        return out;
+    }
+
+    /**
+     * [lag90] One look over the town for somebody to open a business: what each has to spare, who owns one already, the best hands
+     * at each trade and who would go in with a founder, each worked out once for the whole look. Worked out afresh for every
+     * founder there might be, for every business worth opening, a town of two hundred stopped the server a second and a half of
+     * a morning. Nothing is bought, hired or paid while a look is open, so nothing in it can go stale.
+     */
+    private static final class Look {
+        final UUID village;
+        final Map<UUID, Integer> means = new HashMap<>();
+        final Map<UUID, Boolean> owns = new HashMap<>();
+        final Map<StationTask, Object[]> best = new HashMap<>();
+        final Map<BusinessType, java.util.Optional<VillageFolkEntity>> hands = new HashMap<>();
+        @Nullable List<VillageFolkEntity> partners;
+
+        Look(UUID village) {
+            this.village = village;
+        }
+    }
+
+    /** The look being taken now, on the server's thread; or null. */
+    @Nullable private static Look looking;
+
+    @Nullable
+    private static Look look(UUID village) {
+        Look l = looking;
+        return l != null && l.village.equals(village) ? l : null;
+    }
+
+    /** Tests: who would open each kind of business there is, by one look over the town or worked out afresh each time. */
+    public static Map<String, String> foundersForTests(UUID village, boolean oneLook) {
+        Map<String, String> out = new java.util.TreeMap<>();
+        looking = oneLook ? new Look(village) : null;
+        try {
+            for (BusinessType t : BusinessTypes.ALL) {
+                for (long start : new long[]{ 500, 4000, 20000 }) {
+                    VillageFolkEntity f = founderFor(village, t, start, start, 1);
+                    VillageFolkEntity h = f == null ? null : skilledHand(village, t, f);
+                    out.put(t.key() + " " + start, f == null ? "nobody" : f.getUUID() + " with " + (h == null ? "nobody" : h.getUUID()) + ", raises " + raisable(village, f, h));
+                }
+            }
+        } finally {
+            looking = null;
+        }
+        return out;
     }
 
     /** What a partner puts in, coins: half what it could. */
@@ -993,6 +1097,8 @@ public final class Enterprise {
         ListTag tag = scanTag(all);
         Opportunity pick = null;
         CompoundTag unmet = Accounts.sub(d, "unmet");                        // [econ51] mornings each want went unmet for a founder
+        looking = new Look(id);                                              // [lag90] one look over the town for all of them
+        try {
         for (Opportunity o : all) {
             if (o.profit7() <= 0.15 * o.startup() || o.profit7() <= 0) break;
             int ease = ease(unmet, o.type().key());
@@ -1001,6 +1107,9 @@ public final class Enterprise {
                 : founders(id, o) + (ease > 0 ? "; waited " + unmet.getInt(o.type().key()) + " mornings" : ""))));
             if (f != null) { pick = o; break; }
             unmet.putInt(o.type().key(), unmet.getInt(o.type().key()) + 1);
+        }
+        } finally {
+            looking = null;
         }
         d.put("scan", tag);
         Accounts.dirty();
@@ -1036,8 +1145,13 @@ public final class Enterprise {
     /** The founder says what it means to do (the morning before it does). */
     static void intend(ServerLevel level, Villages.Village v, Opportunity o, long day) {
         UUID id = v.id();
-        VillageFolkEntity f = founderFor(id, o.type(), Math.round(o.startup() * 100), Math.round(o.profit7() * 100),
-            ease(Accounts.sub(data(id), "unmet"), o.type().key()));
+        VillageFolkEntity f;
+        looking = new Look(id);                                              // [lag90]
+        try {
+            f = founderFor(id, o.type(), Math.round(o.startup() * 100), Math.round(o.profit7() * 100), ease(Accounts.sub(data(id), "unmet"), o.type().key()));
+        } finally {
+            looking = null;
+        }
         if (f == null) return;
         CompoundTag in = new CompoundTag();
         in.putString("type", o.type().key());

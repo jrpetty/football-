@@ -163,4 +163,145 @@ public class StreetGradesGameTests {
             }
         });
     }
+
+    /** [steps90] A street with its steps to set by the square and a bank to move further out: the steps do not wait for the bank, nor
+     *  the paving for either, past noon. (Foxford: nine steps in sixty days, and its streets worn earth.) */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sg90_steps_with_the_earth")
+    public static void sg90_steps_with_the_earth(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity first = CityLookGameTests.founder(helper, 9_890_000, Z);
+        UUID id = first.ownerId();
+        helper.runAtTickTime(5, () -> {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            long was = level.getDayTime();
+            try {
+                Villages.Village v = town(level, id);
+                int cx = v.centre().getX(), cz = v.centre().getZ(), y = v.centre().getY() - 1;
+                int reach = Villages.townReach(id), far = reach - 4;
+                // Up a block at 16, 18 and 20 (a slope already), and a bank of three out at the end of the avenue.
+                hill(level, cx, cz, y, 16, reach + 8, dx -> dx >= far ? 6 : Math.min(3, (dx - 16) / 2 + 1));
+                String at = TownWork.gradesForTests(level, v, 6);
+                int stairs = 0;
+                for (int dx = TownPlan.PLAZA; dx < 24; dx++) for (int dz = -TownPlan.AVENUE; dz <= TownPlan.AVENUE; dz++) {
+                    for (int k = 1; k <= 4; k++) if (level.getBlockState(new BlockPos(cx + dx, y + k, cz + dz)).getBlock() instanceof StairBlock) stairs++;
+                }
+                Kit.log("[VT] sg90 reach " + reach + ", six visits: " + at + " | " + stairs + " stairs by the square");
+                Kit.Expect expect = new Kit.Expect();
+                expect.that(stairs >= 10, "the steps by the square set before the far bank is moved: " + stairs);
+                expect.that(!at.startsWith("0 blocks"), "with earth still to move: " + at);
+                level.setDayTime(was - Math.floorMod(was, 24000L) + 24000L + 8000L);
+                for (int n = 0; n < 6; n++) TownWork.pavingForTests(level, v);
+                int gravel = 0;
+                for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
+                    BlockPos p = new BlockPos(cx + dx, y, cz + dz);
+                    if (level.getBlockState(p).is(Blocks.GRAVEL) || level.getBlockState(p).is(Blocks.COBBLESTONE)) gravel++;
+                }
+                Kit.log("[VT] sg90 the afternoon's paving: " + gravel + " laid");
+                expect.that(gravel > 0, "the paving goes on of an afternoon: " + gravel);
+                if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+            } finally {
+                level.setDayTime(was);
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            }
+        });
+    }
+
+    /** A hole beside the square, its sides bare earth, and nine hundred plain stone in the stores. */
+    private static void pit(ServerLevel level, UUID id, int cx, int cz, int y) {
+        for (int dx = 19; dx <= 29; dx++) for (int dz = -15; dz <= 15; dz++) {
+            boolean edge = dx == 19 || dx == 29 || Math.abs(dz) == 15;
+            level.setBlock(new BlockPos(cx + dx, y - 6, cz + dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            for (int k = -5; k <= 0; k++) level.setBlock(new BlockPos(cx + dx, y + k, cz + dz),
+                (!edge ? Blocks.AIR : k == 0 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2 | 16);
+            for (int k = 1; k <= 3; k++) level.setBlock(new BlockPos(cx + dx, y + k, cz + dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        Container box = (Container) level.getBlockEntity(Villages.storeChests(level, id).get(0));
+        for (int i = 4; i < 18; i++) box.setItem(i, new ItemStack(Items.STONE, 64));
+        Villages.forgetStores(id);
+    }
+
+    /** [steps90] The same in a town with nothing left to spend on its works today: two hundred of the stone lying by, and no more, and
+     *  each one owed for. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sg92_a_broke_towns_stone")
+    public static void sg92_a_broke_towns_stone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity first = CityLookGameTests.founder(helper, 9_910_000, Z);
+        UUID id = first.ownerId();
+        helper.runAtTickTime(5, () -> {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            try {
+                Villages.Village v = town(level, id);
+                int cx = v.centre().getX(), cz = v.centre().getZ(), y = v.centre().getY() - 1;
+                pit(level, id, cx, cz, y);
+                com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+                com.jrpetty.mcassistant.village.Ledger.addCoins(id, 100);
+                com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, v);
+                com.jrpetty.mcassistant.village.Ledger.takeCoins(id, com.jrpetty.mcassistant.village.Ledger.coins(id));
+                com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, 0L);
+                int stone = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.STONE));
+                long owed = com.jrpetty.mcassistant.entity.Accounts.debts(id);
+                String at;
+                try (com.jrpetty.mcassistant.entity.Accounts.Scope works = com.jrpetty.mcassistant.entity.Accounts.as(     // (as the town's round is run)
+                        com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS, com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+                    at = TownWork.faceForTests(level, v, 300);
+                }
+                Villages.forgetStores(id);
+                int used = stone - com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.STONE));
+                long owes = com.jrpetty.mcassistant.entity.Accounts.debts(id) - owed;
+                Kit.log("[VT] sg92 " + at + " | " + used + " stone, " + owes + "p owed for it");
+                Kit.Expect expect = new Kit.Expect();
+                expect.that(used == 200, "two hundred of the stone lying by, and no more: " + used);
+                expect.that(owes > 0, "owed for: " + owes);
+                if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+            } finally {
+                com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+                com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, null);
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            }
+        });
+    }
+
+    /** [face90] A square on a pad with a drop of six beside it: its bare earth faced with stone, each brick a stone out of the stores
+     *  and its earth into them, the turf on top left and nothing taken below what the builders are kept. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sg91_bank_faced")
+    public static void sg91_bank_faced(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity first = CityLookGameTests.founder(helper, 9_900_000, Z);
+        UUID id = first.ownerId();
+        helper.runAtTickTime(5, () -> {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            try {
+                Villages.Village v = town(level, id);
+                int cx = v.centre().getX(), cz = v.centre().getZ(), y = v.centre().getY() - 1;
+                pit(level, id, cx, cz, y);
+                int stone = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.STONE));
+                String at = TownWork.faceForTests(level, v, 300);
+                int bricks = 0, earth = 0, turf = 0;
+                for (int dx = 19; dx <= 29; dx++) for (int dz = -14; dz <= 14; dz++) {
+                    if (dx != 19 && dx != 29) continue;
+                    for (int k = -5; k < 0; k++) {
+                        BlockState st = level.getBlockState(new BlockPos(cx + dx, y + k, cz + dz));
+                        if (st.is(Blocks.DIRT)) earth++;
+                    }
+                    if (level.getBlockState(new BlockPos(cx + dx, y, cz + dz)).is(Blocks.GRASS_BLOCK)) turf++;
+                }
+                for (int dx = 19; dx <= 29; dx++) for (int dz = -15; dz <= 15; dz++) for (int k = -6; k <= 1; k++) {
+                    if (level.getBlockState(new BlockPos(cx + dx, y + k, cz + dz)).is(Blocks.STONE_BRICKS)) bricks++;
+                }
+                Villages.forgetStores(id);
+                int left = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.STONE));
+                Kit.log("[VT] sg91 " + at + " | " + bricks + " bricks, " + earth + " still earth, " + turf + " of 58 turfs on top; stone " + stone + " to " + left);
+                Kit.Expect expect = new Kit.Expect();
+                expect.that(earth == 0, "the pad's two long sides all faced: " + earth + " left");
+                // (The test world is a few blocks deep: the drop is as deep as there is ground for.)
+                int deep = Math.min(5, y - level.getMinBuildHeight());
+                expect.that(deep >= 3 && bricks == 76 * deep, "all four sides faced with brick, " + deep + " deep: " + bricks);
+                expect.that(turf == 58, "the turf on top as it was: " + turf);
+                expect.that(stone - left == bricks, "each brick a stone of the stores': " + (stone - left) + " for " + bricks);
+                if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+            } finally {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            }
+        });
+    }
 }

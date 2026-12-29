@@ -85,7 +85,9 @@ public final class Villages {
         // The couriers: every worker's output waits in its production chest at its plot for one of
         // them to bring it in to the storehouse, so the first comes early, and more with the plots.
         new Slot(AssistantEntity.StationTask.HAUL, 1, 6),
-        new Slot(AssistantEntity.StationTask.STORE, 1, 13),
+        // [keepers90] Three at the most: there is one counter. (One to every twenty folk was nine storekeepers in a town of a hundred and
+        // seventy, one of them at the counter and the rest about the storehouse three hours in four.)
+        new Slot(AssistantEntity.StationTask.STORE, 1, 13, Age.WOOD, 3),
         new Slot(AssistantEntity.StationTask.RANCH, 1, 14),
         // [economy] Fishers from eight (a town of fifteen had none, and no fish), and more when the larder is short (Leader).
         new Slot(AssistantEntity.StationTask.FISH, 1, 8),
@@ -531,6 +533,7 @@ public final class Villages {
         CityDress.resetForTests();                                  // [city9] the houses dressed
         CityStreets.resetForTests();                                // [city9] the paving's waits
         StreetGrades.resetForTests();                               // [grades85] the streets' slopes
+        BankFace.resetForTests();                                   // [face90] the square's bank
         Court.resetForTests();
         School.resetForTests();
         Annals.resetForTests();

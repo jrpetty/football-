@@ -778,6 +778,15 @@ public final class Couriers {
 
     // ------------------------------------------------------------------ shown
 
+    /** [keepers90] What one of the storehouse's staff is at away from it: called to the town's work, or at its firm's; else as said. (The
+     *  books had every courier out laying a street or carrying for a baker down as "waiting for a run", with ten runs waiting.) */
+    private static String elsewhere(UUID village, VillageFolkEntity f, String else_) {
+        String town = TownJobs.doing(f);
+        if (town != null) return "called to the town's work: " + town;
+        Business firm = Enterprise.employerOf(village, f);
+        return firm != null ? "at work for " + firm.name : else_;
+    }
+
     /** The storehouse's staff and its run list, into its report (Storekeeping.report). */
     static void report(ServerLevel level, Villages.Village v, CompoundTag t) {
         UUID id = v.id();
@@ -799,11 +808,11 @@ public final class Couriers {
             s.putInt("moved", day == null ? 0 : day[1]);
             String doing;
             if (f.isSleeping()) doing = "asleep";
-            else if (t0 == StationTask.STORE) doing = duty == f ? "at the counter" : f.offWorkNow() ? "off work" : "away from the counter";
+            else if (t0 == StationTask.STORE) doing = duty == f ? "at the counter" : f.offWorkNow() ? "off work" : elsewhere(id, f, "away from the counter");
             else {
                 Run r = o.taken.get(f.getUUID());
                 doing = r != null ? r.stage.words + ": " + r.what
-                    : f.offWorkNow() ? "off work" : o.doing.getOrDefault(f.getUUID(), "waiting for a run");
+                    : f.offWorkNow() ? "off work" : elsewhere(id, f, o.doing.getOrDefault(f.getUUID(), "on an errand of its own"));
                 String ride = Riding.doing(f);                                  // on horseback (Riding)
                 if (ride != null) doing = ride.substring(0, 1).toLowerCase(java.util.Locale.ROOT) + ride.substring(1) + "; " + doing;
             }

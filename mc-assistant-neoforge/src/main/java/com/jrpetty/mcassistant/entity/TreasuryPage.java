@@ -485,7 +485,10 @@ public final class TreasuryPage {
                 String said = Projects.commission(level, v, Projects.kind(args.getString("kind")), args.getInt("funding"), p.getName().getString());
                 send(p, v, tab, null, said.startsWith("!") ? said.substring(1) : said, said.startsWith("!") ? "bad" : "ok");
             }
-            case "advice" -> send(p, v, tab, null, "The treasurer advises: " + Treasurer.advice(level, v), "ok");
+            case "advice" -> {
+                String a = Treasurer.advice(level, v);
+                send(p, v, tab, null, a == null ? "The treasurer is working it out. Ask again in a minute." : "The treasurer advises: " + a, a == null ? "warn" : "ok");
+            }
             default -> { }
         }
     }

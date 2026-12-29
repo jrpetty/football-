@@ -123,6 +123,7 @@ PAID|com/jrpetty/mcassistant/entity/Archive.java|level.setBlock(p, Blocks.LECTER
 PAID|com/jrpetty/mcassistant/entity/AssistantEntity.java|level().setBlockAndUpdate(pos, Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/Bank.java|if (level.getBlockState(p).canBeReplaced()) level.setBlock(p, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, p), 3);
 PAID|com/jrpetty/mcassistant/entity/Bank.java|level.setBlock(p, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, p), 3);
+PAID|com/jrpetty/mcassistant/entity/BankFace.java|level.setBlock(at, Blocks.STONE_BRICKS.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Battlefields.java|level.setBlock(at.relative(Direction.NORTH), Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Battlefields.java|level.setBlock(at.relative(Direction.WEST), Blocks.COBBLESTONE_WALL.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Battlefields.java|level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true), 3);

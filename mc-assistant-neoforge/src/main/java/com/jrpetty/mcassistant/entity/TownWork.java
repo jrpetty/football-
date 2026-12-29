@@ -74,6 +74,12 @@ public final class TownWork {
         if (Villages.headcount(v.id()) < TownJobs.SETTLED) return;          // a young town: its trades first, its streets on the full round
         streets(level, v, now);
         CityCrossings.work(level, v, now);                                     // [fixes14] its streets carried over the water
+        if (!Founding.settling(level, v.centre(), 16)) BankFace.tick(level, v, now);   // [face90] the bank under the square faced with stone
+    }
+
+    /** Tests: the square's bank looked over now, and so many visits of its mason. */
+    public static String faceForTests(ServerLevel level, Villages.Village v, int visits) {
+        return BankFace.nowForTests(level, v, visits);
     }
 
     /** Tests: the streets' slopes looked at now, and so many visits of the work of them. */
@@ -101,19 +107,25 @@ public final class TownWork {
         // A town sitting on a mountain of cobblestone paves its streets faster.
         int budget = 24;
         CityStreets.beginRound();                   // [city9] the stores counted once a round
-        if (StreetGrades.tick(level, v, cells, reach, now)) return;   // [grades85] a slope to walk up first
+        // [grades85] A slope to walk up. [steps90] Of a morning before the paving, and after it of an afternoon: the paving waited on the
+        // slopes, a town on a hill was never done with them, and its streets stayed worn earth (Foxford, day 59: "laid 0").
+        StreetGrades.lookOver(level, v, cells, reach, now);
+        boolean slopes = Math.floorMod(level.getDayTime(), 24000L) < 6000L;
+        if (slopes && StreetGrades.work(level, v, now)) return;
         if (MineWay.shortOf(id, now)) return;          // [way85] the stone for the bridge to the mine first
+        boolean waits = false;
         for (int looked = 0; looked < 400 && done < budget; looked++) {
             int[] c = cells.get(Math.floorMod(cursor, cells.size()));
             int r = work(level, v, c[0], c[1], age);
             // [city9] A hand on its way: the work waits there, but not for ever. A cell no hand gets to (shut in, up a bank)
             // held up every street of a town of ninety for days; after a minute it is passed over till the next time round.
-            if (r < 0 && !CityStreets.givenUp(id, cursor, now)) break;
+            if (r < 0 && !CityStreets.givenUp(id, cursor, now)) { waits = true; break; }
             if (r >= 0) CityStreets.reached(id);
             cursor++;
             if (r > 0) done++;
         }
         CURSOR.put(id, cursor);
+        if (!slopes && done == 0 && !waits) StreetGrades.work(level, v, now);           // [steps90] nothing to pave just here
     }
 
     /** Every square, street and avenue cell of the plan within this reach, nearest first. */

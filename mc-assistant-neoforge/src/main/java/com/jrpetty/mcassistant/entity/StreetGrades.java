@@ -62,6 +62,8 @@ final class StreetGrades {
     /** What the stores keep of a stone besides the steps cut from it: half of what the paving leaves them, or a square being
      *  cobbled had the steps' stone for days. */
     private static final int STEP_KEEP = CityStreets.KEEP / 2;
+    /** [steps90] And while something is going up: the builders' stone first. */
+    private static final int BUILDERS_KEEP = 3 * CityStreets.KEEP;
     /** How far below the top of a column its ground is looked for (a lamp post, a stair). */
     private static final int DOWN = 5;
 
@@ -76,6 +78,8 @@ final class StreetGrades {
         final List<int[]> cells;
         final short[] ground, height;
         final byte[] kind;
+        /** [steps90] The places with a worn path on them. */
+        final java.util.BitSet path = new java.util.BitSet();
         int read;
         long done = -1;
         boolean worked;
@@ -150,6 +154,18 @@ final class StreetGrades {
      * True while the streets' hand is at the slopes, or on its way: its paving waits.
      */
     static boolean tick(ServerLevel level, Villages.Village v, List<int[]> cells, int reach, long now) {
+        lookOver(level, v, cells, reach, now);
+        return work(level, v, now);
+    }
+
+    /** A little of the work, if there is any. True while its hand is at it, or on its way. */
+    static boolean work(ServerLevel level, Villages.Village v, long now) {
+        Survey made = MADE.get(v.id());
+        return made != null && work(level, v, made, now);
+    }
+
+    /** A little of the look. */
+    static void lookOver(ServerLevel level, Villages.Village v, List<int[]> cells, int reach, long now) {
         UUID id = v.id();
         Survey made = MADE.get(id), next = MAKING.get(id);
         if (next == null) {
@@ -163,13 +179,18 @@ final class StreetGrades {
             for (int k = 0; k < READ && next.read < next.cells.size(); k++, next.read++) look(level, v, next, next.cells.get(next.read), net, now);
             if (next.read >= next.cells.size()) {
                 MAKING.remove(id);
-                plan(next, made == null ? null : made.jobs.peek());
+                plan(next, id, made == null ? null : made.jobs.peek());
                 next.done = now;
                 MADE.put(id, next);
-                made = next;
             }
         }
-        return made != null && work(level, v, made, now);
+    }
+
+    /** [face90] Is this street place still to be cut or banked to its slope? */
+    static boolean toMove(UUID town, int dx, int dz) {
+        Survey s = MADE.get(town);
+        int i = s == null ? -1 : s.at(dx, dz);
+        return i >= 0 && s.kind[i] == FREE && s.height[i] != NONE && s.height[i] != s.ground[i];
     }
 
     /** Tests: the whole look at once, and so many visits of work. */
@@ -179,7 +200,7 @@ final class StreetGrades {
         CityPlan.Net net = CityPlan.dryNet(level, v);
         CityStreets.beginRound();
         for (int[] c : cells) look(level, v, s, c, net, level.getGameTime());
-        plan(s, null);
+        plan(s, v.id(), null);
         s.done = level.getGameTime();
         MADE.put(v.id(), s);
         for (int k = 0; k < visits && !s.jobs.isEmpty(); k++) work(level, v, s, level.getGameTime());
@@ -269,12 +290,13 @@ final class StreetGrades {
         }
         s.ground[i] = (short) y;
         s.kind[i] = kind;
+        s.path.set(i, level.getBlockState(top).is(Blocks.DIRT_PATH));
     }
 
     // ------------------------------------------------------------------ the heights
 
     /** Each place's height: the slope, then the jobs that make it so. */
-    private static void plan(Survey s, @Nullable Job from) {
+    private static void plan(Survey s, UUID town, @Nullable Job from) {
         short[] first = slope(s, s.ground);
         // Where the street has to be cut or banked it is made level across, not each of its lanes for itself.
         short[] even = s.ground.clone();
@@ -312,16 +334,19 @@ final class StreetGrades {
             if (s.kind[i] == BESIDE && off > 0) continue;                            // against a wall: its footing is left as it is
             char what = s.kind[i] == STEEP ? 'g' : s.ground[i] > s.height[i] ? 'c' : off > 0 ? 'b' : '/';
             if (what == '/' && climb(s, c[0], c[1]) == null) what = '-';
+            // [steps90] Only what there is to do: a place with no old step to take up, or no path to turn over, is no job. (Every place of
+            // every street was one: Foxford's list was six thousand long, and never came to its end before the next look made it again.)
+            if (what == 'g' && !s.path.get(i)) continue;
+            if (what == '-' && !steps(town).contains(BlockPos.asLong(s.heart.getX() + c[0], s.ground[i] + 1, s.heart.getZ() + c[1]))) continue;
             patches.computeIfAbsent(((long) Math.floorDiv(c[0], 10) << 32) ^ (Math.floorDiv(c[1], 10) & 0xffffffffL), k -> new ArrayList<>())
                 .add(new Job(what, c[0], c[1]));
         }
         List<List<Job>> order = new ArrayList<>(patches.values());
         order.sort(java.util.Comparator.comparingInt(l -> Math.max(Math.abs(l.get(0).dx()), Math.abs(l.get(0).dz()))));
-        order = inTurn(order, from);
-        List<List<Job>> earth = new ArrayList<>();
-        for (List<Job> l : order) for (Job j : l) if (j.what() == 'c' || j.what() == 'b') { earth.add(l); break; }
-        for (List<Job> l : inTurn(earth, from)) for (char kind : new char[]{ 'c', 'b' }) for (Job j : l) if (j.what() == kind) s.jobs.add(j);   // the earth cut banks the rest up
-        for (char kind : new char[]{ 'g', '-', '/' }) for (List<Job> l : order) for (Job j : l) if (j.what() == kind) s.jobs.add(j);
+        // [steps90] Each patch whole before the next: its earth (what is cut banks the rest up), then its steps. (The steps of the whole town
+        // came after the earth of the whole town, and a growing town on a hill always has some more to move: Foxford set nine steps in
+        // sixty days, Kingsmouth none.)
+        for (List<Job> l : inTurn(order, from)) for (char kind : new char[]{ 'c', 'b', '-', '/', 'g' }) for (Job j : l) if (j.what() == kind) s.jobs.add(j);
     }
 
     /** The patches in walking order: each the nearest to the one before it, from the one its hand was at (or the heart). (In rings
@@ -617,16 +642,25 @@ final class StreetGrades {
         BlockState surface = level.getBlockState(top), there = level.getBlockState(at), next = level.getBlockState(at.relative(up));
         if (CityStreets.grade(surface) < 1 || CityStreets.grade(next) < 1) return 0;     // not laid yet
         Block stair = StepKit.stairFor(CityStreets.grade(next) >= 3 ? next : surface);
-        if (there.getBlock() instanceof StairBlock && there.getBlock() == stair && there.getValue(StairBlock.FACING) == up) return 0;
+        // [steps90] A cobbled step may be cut from the stores' plain stone instead, where they have plenty (Foxford: thirteen hundred of it
+        // lying by, two hundred cobbles, and a house going up): and one set of either is left as it is.
+        boolean plain = stair == Blocks.COBBLESTONE_STAIRS;
+        if (there.getBlock() instanceof StairBlock && there.getValue(StairBlock.FACING) == up
+            && (there.getBlock() == stair || plain && there.is(Blocks.STONE_STAIRS))) return 0;
+        if (plain && TownBudget.stoneToSpare(level, v.id())) stair = Blocks.STONE_STAIRS;
         if (!(there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty() || there.getBlock() instanceof StairBlock && steps(v.id()).contains(at.asLong()))) return 0;
         if (PlayerBlocks.placed(level, at) || CityStreets.bySite(v, top)) return 0;
         if (!Footways.passable(level, at.above()) || !Footways.passable(level, at.above(2))) return 0;
         if (!TownBlocks.allows(level, v, at, TownBlocks.Why.ROAD)) return 0;
         net.minecraft.world.item.Item it = stair.asItem(), from = StepKit.cutFrom(stair);
-        if (Market.stock(level, v.id(), q -> q.is(it)) == 0 && Market.stock(level, v.id(), q -> q.is(from)) <= STEP_KEEP) return 0;
+        // And only what the town may have today (a town in debt has so much a day for its works): its hand was sent to place after place, a
+        // whole morning, and had nothing to set at any of them.
+        if (stair != Blocks.STONE_STAIRS && !(Market.stock(level, v.id(), q -> q.is(it)) > 0 && TownBudget.mayTake(level, v.id(), new ItemStack(it), 1) >= 1
+            || Market.stock(level, v.id(), q -> q.is(from)) > (CityStreets.sites(v) ? BUILDERS_KEEP : STEP_KEEP)
+                && TownBudget.mayTake(level, v.id(), new ItemStack(from), 1) >= 1)) return 0;
         int here = hand(level, v, at, "setting steps in the street");
         if (here != DONE) return here;
-        if (!StepKit.pay(level, v, stair)) return 0;
+        if (!(stair == Blocks.STONE_STAIRS ? TownBudget.takeSpareStone(level, v) : StepKit.pay(level, v, stair))) return 0;
         if (there.getBlock() instanceof StairBlock) for (ItemStack d : Block.getDrops(there, level, at, null)) Crafts.store(level, v, d);
         level.setBlock(at, BridgeKit.stair(stair, up, false), 3);
         TownBlocks.traced(v, at, TownBlocks.Why.ROAD);

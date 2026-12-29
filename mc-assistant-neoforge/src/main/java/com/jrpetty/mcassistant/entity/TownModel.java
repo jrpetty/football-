@@ -1239,6 +1239,7 @@ public final class TownModel {
         int bestNet = Migration.THINK - 1;
         int homes = s.housing + (int) st.housingBuilt;
         boolean noBed = st.present() > homes;
+        boolean townShort = st.treasury < 7 * townBill(st);                     // [lag90] the one sum for them all (nobody's pay moves in here)
         for (Folk f : st.folk) {
             if (f.gone || f.child || f.newcomer && f.bornWeek >= st.weekNo) continue;
             int pts = 0;
@@ -1249,7 +1250,7 @@ public final class TownModel {
             if (st.payShare < 100 && f.employer == TOWN) pts += st.payShare < 50 ? 16 : 8;
             pts += PolicyMath.taxPush((int) Math.round(st.unrest));
             if (f.working && f.tier > 0) {                                      // the bite out of its own wage (Policies.wageBite)
-                boolean taxed = f.employer == TOWN ? st.treasury < 7 * townBill(st) : f.employer >= 0 && st.k.wageReach == 1;
+                boolean taxed = f.employer == TOWN ? townShort : f.employer >= 0 && st.k.wageReach == 1;
                 pts += PolicyMath.wageBite(st.k.wage, f.wage, f.elder, f.newcomer, taxed, f.top == V_WEALTH);
             }
             int net = (int) Math.round((pts - f.ties) * st.moveJitter);

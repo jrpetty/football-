@@ -952,32 +952,72 @@ public final class PolicyBook {
      */
     @Nullable
     public static Choice choose(ServerLevel level, Villages.Village v, TownModel.Snapshot snap, @Nullable VillageFolkEntity leader, boolean caretaker) {
-        UUID id = v.id();
-        long seed = level.getDayTime() / 24000L * 13 + id.getLeastSignificantBits();
-        int weeks = 6, runs = 3;
-        TownModel.Forecast base = TownModel.forecast(snap, snap.now, weeks, runs, seed);
-        int[] ethos = PolicyLeanings.ethos(snap.now);
-        int[] values = leader == null ? null : Values.of(leader);
-        int partyTax = leader != null && Government.of(id) == Government.Form.DEMOCRACY ? Factions.partyOf(leader).tax : 0;
-        boolean generous = leader != null && leader.life().has(Social.Trait.GENEROUS), easy = leader != null && leader.life().has(Social.Trait.EASYGOING);
-        // How this leader weighs things: a frugal mind the treasury, a populist the approval.
-        double wTreasury = 1.0, wApproval = 1.0;
-        if (values != null) {
-            wTreasury += values[TownModel.V_WEALTH] / 100.0 + values[TownModel.V_TRADITION] / 200.0;
-            wApproval += values[TownModel.V_LEISURE] / 100.0 + values[TownModel.V_HOMES] / 200.0;
+        Weighing w = new Weighing(level, v, snap, leader, caretaker);
+        while (w.step()) { }
+        return w.result();
+    }
+
+    /**
+     * [lag90] A leader's moves being weighed, one a step ({@link #choose}: all of them at once). A town of two hundred has a hundred moves
+     * to think over, twenty milliseconds each on the town's copy: all in the one tick, they stopped the server two seconds every
+     * council's day. The council takes them a move at a time instead (Treasurer.think). The copy it weighs them on is taken once,
+     * at the start, so it comes to the same answer either way.
+     */
+    static final class Weighing {
+        private static final int WEEKS = 6, RUNS = 3;
+        private final UUID id;
+        private final TownModel.Snapshot snap;
+        private final boolean caretaker, generous, easy;
+        private final long seed;
+        private final int partyTax;
+        @Nullable private final int[] values;
+        private int[] ethos;
+        private double wTreasury = 1.0, wApproval = 1.0, scale;
+        private boolean short_, angry;
+        private TownModel.Forecast base;
+        private List<Map<String, Integer>> moves;
+        private int at;
+        @Nullable private Choice best;
+
+        Weighing(ServerLevel level, Villages.Village v, TownModel.Snapshot snap, @Nullable VillageFolkEntity leader, boolean caretaker) {
+            this.id = v.id();
+            this.snap = snap;
+            this.caretaker = caretaker;
+            this.seed = level.getDayTime() / 24000L * 13 + id.getLeastSignificantBits();
+            this.values = leader == null ? null : Values.of(leader);
+            this.partyTax = leader != null && Government.of(id) == Government.Form.DEMOCRACY ? Factions.partyOf(leader).tax : 0;
+            this.generous = leader != null && leader.life().has(Social.Trait.GENEROUS);
+            this.easy = leader != null && leader.life().has(Social.Trait.EASYGOING);
         }
-        boolean short_ = base.avg("balance") < 0 && base.end("treasury") < snap.treasury;
-        boolean angry = snap.unrest >= TaxUnrest.GRUMBLE;
-        if (caretaker && !short_ && !angry) return null;
-        Choice best = null;
-        double scale = Math.max(10, Math.abs(base.avg("revenue")));
-        for (Map<String, Integer> moves : candidates(id, snap, caretaker)) {
-            TownModel.Knobs k = knobsWith(snap.now, moves);
-            if (Policies.v(id, "balanced") == 1) {
-                TownModel.Forecast f0 = TownModel.forecast(snap, k, weeks, 1, seed);
-                if (f0.avg("balance") < 0 && f0.end("treasury") < base.end("treasury")) continue;
+
+        /** One more move weighed (the first step: how the town does if nothing is changed). False once there are none left. */
+        boolean step() {
+            if (base == null) {
+                base = TownModel.forecast(snap, snap.now, WEEKS, RUNS, seed);
+                ethos = PolicyLeanings.ethos(snap.now);
+                // How this leader weighs things: a frugal mind the treasury, a populist the approval.
+                if (values != null) {
+                    wTreasury += values[TownModel.V_WEALTH] / 100.0 + values[TownModel.V_TRADITION] / 200.0;
+                    wApproval += values[TownModel.V_LEISURE] / 100.0 + values[TownModel.V_HOMES] / 200.0;
+                }
+                short_ = base.avg("balance") < 0 && base.end("treasury") < snap.treasury;
+                angry = snap.unrest >= TaxUnrest.GRUMBLE;
+                scale = Math.max(10, Math.abs(base.avg("revenue")));
+                moves = caretaker && !short_ && !angry ? List.of() : candidates(id, snap, caretaker);
+                return !moves.isEmpty();
             }
-            TownModel.Forecast f = TownModel.forecast(snap, k, weeks, runs, seed);
+            if (at >= moves.size()) return false;
+            weigh(moves.get(at++));
+            return at < moves.size();
+        }
+
+        private void weigh(Map<String, Integer> move) {
+            TownModel.Knobs k = knobsWith(snap.now, move);
+            if (Policies.v(id, "balanced") == 1) {
+                TownModel.Forecast f0 = TownModel.forecast(snap, k, WEEKS, 1, seed);
+                if (f0.avg("balance") < 0 && f0.end("treasury") < base.end("treasury")) return;
+            }
+            TownModel.Forecast f = TownModel.forecast(snap, k, WEEKS, RUNS, seed);
             double dT = (f.end("treasury") - f.end("debt")) - (base.end("treasury") - base.end("debt"));
             double dA = f.end("approval") - base.end("approval");
             double dC = f.end("contentment") - base.end("contentment");
@@ -987,11 +1027,16 @@ public final class PolicyBook {
             if (!caretaker) score += PolicyLeanings.leaderWants(ethos, values, partyTax, generous, easy, k, snap.now) * 0.5;
             score -= 1.0;                                                          // the bother of a change
             if (best == null || score > best.score()) {
-                best = new Choice(moves, score, dT / weeks, dA, describe(moves) + String.format(Locale.ROOT, ": the treasury %+.0f a week, approval %+.0f, contentment %+.0f",
-                    dT / weeks, dA, dC));
+                best = new Choice(move, score, dT / WEEKS, dA, describe(move) + String.format(Locale.ROOT, ": the treasury %+.0f a week, approval %+.0f, contentment %+.0f",
+                    dT / WEEKS, dA, dC));
             }
         }
-        return best != null && best.score() > (caretaker ? 0.5 : 1.5) ? best : null;
+
+        /** The best of them, or null if nothing beats standing still. */
+        @Nullable
+        Choice result() {
+            return best != null && best.score() > (caretaker ? 0.5 : 1.5) ? best : null;
+        }
     }
 
     /** The moves a leader considers: each lab lever (and a few of the town's own) a step either way, one at a time. */
@@ -1036,6 +1081,7 @@ public final class PolicyBook {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         int tick = event.getServer().getTickCount();
+        com.jrpetty.mcassistant.Guard.run("the council's thinking", () -> Treasurer.think(event.getServer(), tick));   // [lag90]
         if (tick % CivicLand.EVERY != 83) return;
         com.jrpetty.mcassistant.Guard.run("the policies", () -> {
             for (ServerLevel level : event.getServer().getAllLevels()) {
@@ -1062,5 +1108,6 @@ public final class PolicyBook {
     public static void resetForTests() {
         KNOBS.clear();
         CHANGED.clear();
+        Treasurer.forgetThinking();
     }
 }

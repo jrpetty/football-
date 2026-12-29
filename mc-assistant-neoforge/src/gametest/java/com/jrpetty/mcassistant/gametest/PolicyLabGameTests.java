@@ -305,4 +305,33 @@ public class PolicyLabGameTests {
         helper.assertTrue(PolicyMath.Schedule.flat(50).flat() == Policies.schedule(id).flat(), "the schedule is the lab's");
         helper.succeed();
     }
+
+    /**
+     * [lag90] The council's day: its moves weighed one at a time over the next few seconds, not all in the one tick, and what it settles
+     * on is what weighing them all at once would have come to.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "pl_pl90_council_thinks")
+    public static void pl90_council_thinks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 23790000;
+        level.setDayTime(6 * 24000L + 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, x, 8, 2);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        for (VillageFolkEntity f : folk) f.earn(12);
+        Ledger.addCoins(id, 300);
+        PolicyBook.Choice all = com.jrpetty.mcassistant.entity.Treasurer.allAtOnceForTests(level, v);
+        long t0 = System.nanoTime();
+        boolean thinking = com.jrpetty.mcassistant.entity.Treasurer.councilForTests(level, v);
+        long ms = (System.nanoTime() - t0) / 1_000_000L;
+        helper.assertTrue(thinking, "the council has it to think over (" + ms + " ms to begin)");
+        long from = level.getGameTime();
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!com.jrpetty.mcassistant.entity.Treasurer.thinkingForTests(id), "still thinking");
+            String a = com.jrpetty.mcassistant.entity.Treasurer.adviceForTests(id), want = all == null ? "Nothing worth changing" : all.why();
+            Kit.log("pl90 thought it over for " + (level.getGameTime() - from) + " ticks: " + a + " | all at once: " + want);
+            helper.assertTrue(level.getGameTime() - from > 10, "not all in one tick");
+            helper.assertTrue(a.startsWith(want), "the same either way: " + a + " / " + want);
+        });
+    }
 }

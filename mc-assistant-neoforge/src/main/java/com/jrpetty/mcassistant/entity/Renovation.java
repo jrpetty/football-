@@ -82,6 +82,8 @@ public final class Renovation {
 
     /** The ledger's key for a building's stamp, by its anchor. */
     static final String PREFIX = "reno/";
+    /** [steps90] And that one's renovation is begun, by its anchor. */
+    static final String BEGUN = "renobegun/";
     /** Buildings renovated at once in a town: a few, so the town is never all scaffolding. */
     static final int AT_ONCE = 2;
     /** Blocks a turn: about what a hand lays in the half minute between turns. */
@@ -353,7 +355,15 @@ public final class Renovation {
         if (last == null || last != day) survey(level, v, day, SURVEY_BATCH);          // a slice a turn till it is done
         List<Long> q = QUEUE.getOrDefault(id, List.of());
         if (q.isEmpty()) return 0;
-        // A few at a time: the first two, turn about.
+        // A few at a time: the first two, turn about. [steps90] And no more begun while two are half done (four, with every one of them
+        // waiting on the stores): each one short of a block went to the back and the next was begun, and half the town stood in two looks.
+        List<Long> open = new ArrayList<>();
+        boolean moving = false;
+        for (long a : q) if (begun(id, a)) {
+            open.add(a);
+            moving |= waits(BlockPos.of(a)).isEmpty();
+        }
+        if (open.size() >= (moving ? AT_ONCE : 2 * AT_ONCE)) q = open;
         int pick = (int) ((level.getGameTime() / TURN_TICKS) % Math.min(AT_ONCE, q.size()));
         long anchor = q.get(pick);
         Ledger.Building b = building(id, BlockPos.of(anchor));
@@ -390,7 +400,13 @@ public final class Renovation {
         return null;
     }
 
+    /** [steps90] Is this building's renovation begun (it stands part in the old look, part in the new)? */
+    static boolean begun(UUID village, long anchor) {
+        return Ledger.note(village, BEGUN + anchor) != null;
+    }
+
     private static void remove(UUID village, long anchor) {
+        Ledger.forget(village, BEGUN + anchor);
         List<Long> q = QUEUE.get(village);
         if (q != null) {
             List<Long> left = new ArrayList<>(q);
@@ -412,6 +428,13 @@ public final class Renovation {
             finish(level, v, b, s, now);
             return 0;
         }
+        // [steps90] A new look can wait while the town owes more than it can carry; one that is half on is finished (a save's from before it was
+        // noted: with less than half of it to do). Foxford, two coins in hand, spent the day's stone on roofs and had none for its streets.
+        if (!free && TownBudget.pressure(id) >= 2 && !begun(id, b.anchor().asLong())
+                && work.size() * 2 > BuildGoal.plan(now.drawing(), b.anchor(), b.facing(), 13).size()) {
+            WAITS.put(b.anchor().asLong(), "the town's money");
+            return 0;
+        }
         if (!free && !TownJobs.atWork(level, v, "renovating", b.anchor(), "renovating " + Villages.spoken(Themes.structure(now.drawing()))
                 + " to the town's new look")) {
             return -1;
@@ -419,7 +442,10 @@ public final class Renovation {
         String[] waits = { "" };
         int n = engine.apply(level, v, b, work, budget, free, waits);
         WAITS.put(b.anchor().asLong(), waits[0]);
-        if (n > 0) level.playSound(null, b.anchor(), SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 1.0F);
+        if (n > 0) {
+            level.playSound(null, b.anchor(), SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 1.0F);
+            if (!free) Ledger.note(id, BEGUN + b.anchor().asLong(), "1");
+        }
         if (n == 0 && waits[0].isEmpty()) finish(level, v, b, s, now);   // nothing it can do and nothing it waits on: done
         return n;
     }

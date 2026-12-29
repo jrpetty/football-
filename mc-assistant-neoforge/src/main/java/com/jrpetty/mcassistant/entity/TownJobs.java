@@ -440,7 +440,8 @@ public final class TownJobs {
     /** [homes79] The works that are for the look of the town or its leisure, and take its timber or its hands: after the homes. */
     private static final java.util.Set<String> FOR_SHOW = java.util.Set.of(LEAST, BENCH, "furniture", "street furniture", "festival", "park",
         "yards", "lanterns", "orchard", "greens", "gazette", "museum", "avenues", "gardens", "interiors", "paintings", "plaques", "bellframe",
-        "shelves", "range", "pitch", "sportsground", "greatpark", "banners", "warroom", "fields/cooper", "dressing", "renovating", "dyeflowers", "interview table", "waterfront", "railway");
+        "shelves", "range", "pitch", "sportsground", "greatpark", "banners", "warroom", "fields/cooper", "dressing", "renovating", "dyeflowers", "interview table", "waterfront", "railway",
+        BankFace.WORKS);
 
     /** [city9] The streets' works: the paving, and the doors' ways and lamps (a works key, or a crew's "village/works"). */
     static boolean streetsWork(String works) {

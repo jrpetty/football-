@@ -106,7 +106,10 @@ public final class Treasurer {
     static void morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         CompoundTag bk = book(id);
-        if (bk.getLong("day") == day + 1) return;
+        if (bk.getLong("day") == day + 1) {
+            council(level, v, day);                    // [lag90] (the server went down while the council was still thinking)
+            return;
+        }
         bk.putLong("day", day + 1);
         appoint(level, id);
         daily(level, v, day);
@@ -115,11 +118,23 @@ public final class Treasurer {
             check(level, v, day);
             forecastNow(level, v, day);
         }
-        // The council's day: the folk leader's move, on its treasurer's advice; or the steward's, minding a player's town.
-        if (Math.floorMod(day, 7L) == TaxBook.COUNCIL_DAY && bk.getLong("decided") != day + 1) {
-            bk.putLong("decided", day + 1);
-            govern(level, v, day);
+        council(level, v, day);
+        CivicLand.changed();
+    }
+
+    /** The council's day: the folk leader's move, on its treasurer's advice; or the steward's, minding a player's town. */
+    private static void council(ServerLevel level, Villages.Village v, long day) {
+        UUID id = v.id();
+        CompoundTag bk = book(id);
+        if (Math.floorMod(day, 7L) != TaxBook.COUNCIL_DAY || bk.getLong("decided") == day + 1) return;
+        Thinking now = THINKING.get(id);
+        if (now != null && now.council) return;
+        Thinking t = consider(level, v, day);
+        if (t != null) {
+            THINKING.put(id, t);
+            return;
         }
+        bk.putLong("decided", day + 1);
         CivicLand.changed();
     }
 
@@ -288,8 +303,65 @@ public final class Treasurer {
 
     /** The council's day: the folk leader's move on its treasurer's advice, or a steward mending things for an absent player. */
     static void govern(ServerLevel level, Villages.Village v, long day) {
+        Thinking t = consider(level, v, day);
+        if (t == null) return;
+        while (t.moves.step()) { }
+        decide(level, v, t);
+    }
+
+    /** [lag90] What a council is weighing, a move at a time ({@link #think}): its week's move, or the advice somebody asked for. */
+    private static final class Thinking {
+        final PolicyBook.Weighing moves;
+        final boolean council, caretaker;
+        final long day;
+        @Nullable final UUID leader;
+
+        Thinking(PolicyBook.Weighing moves, boolean council, boolean caretaker, long day, @Nullable VillageFolkEntity leader) {
+            this.moves = moves;
+            this.council = council;
+            this.caretaker = caretaker;
+            this.day = day;
+            this.leader = leader == null ? null : leader.getUUID();
+        }
+    }
+
+    private static final Map<UUID, Thinking> THINKING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void forgetThinking() {
+        THINKING.clear();
+    }
+
+    /** [lag90] Every tick: one town's council weighs one more move, and does what it settled on once it has weighed them all. */
+    static void think(net.minecraft.server.MinecraftServer server, int tick) {
+        if (THINKING.isEmpty() || tick % 2 != 0) return;
+        for (UUID id : THINKING.keySet()) {
+            Thinking t = THINKING.get(id);
+            Villages.Village v = Villages.get(id);
+            ServerLevel level = v == null ? null : server.getLevel(v.dim());
+            if (t == null || level == null) {
+                THINKING.remove(id);
+                continue;
+            }
+            if (t.moves.step()) return;
+            THINKING.remove(id);
+            if (t.council) {
+                book(id).putLong("decided", t.day + 1);
+                decide(level, v, t);
+            } else {
+                PolicyBook.Choice c = t.moves.result();
+                book(id).putString("advice", c == null ? "Nothing worth changing just now: the model finds no move that beats standing still." : c.why());
+                book(id).putLong("adviceDay", t.day);
+            }
+            CivicLand.changed();
+            return;
+        }
+    }
+
+    /** What the leader (or the steward) has to weigh today; or null if it is not theirs to decide. */
+    @Nullable
+    private static Thinking consider(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
-        if (Villages.headcount(id) < 6) return;
+        if (Villages.headcount(id) < 6) return null;
         UUID player = PlayerLeader.leaderId(id);
         boolean caretaker = false;
         VillageFolkEntity leader;
@@ -297,14 +369,22 @@ public final class Treasurer {
             String away = Ledger.note(id, "civic.awaydays");
             int days = 0;
             try { days = away == null || away.isEmpty() ? 0 : Integer.parseInt(away); } catch (NumberFormatException ignored) { }
-            if (days < 5) return;
+            if (days < 5) return null;
             caretaker = true;
             leader = PlayerLeader.steward(id);
         } else {
             leader = Orders.elderOf(id);
         }
-        TownModel.Snapshot s = TownSnapshot.take(level, v);
-        PolicyBook.Choice c = PolicyBook.choose(level, v, s, leader, caretaker);
+        return new Thinking(new PolicyBook.Weighing(level, v, TownSnapshot.take(level, v), leader, caretaker), true, caretaker, day, leader);
+    }
+
+    /** The council's move, weighed and settled on: written down, and done. */
+    private static void decide(ServerLevel level, Villages.Village v, Thinking t) {
+        UUID id = v.id();
+        long day = t.day;
+        boolean caretaker = t.caretaker;
+        VillageFolkEntity leader = t.leader != null && level.getEntity(t.leader) instanceof VillageFolkEntity f ? f : null;
+        PolicyBook.Choice c = t.moves.result();
         CompoundTag bk = book(id);
         if (c == null) {
             bk.putString("advice", caretaker ? "" : "Nothing worth changing this week: the model finds no move that beats standing still.");
@@ -319,18 +399,17 @@ public final class Treasurer {
         }
     }
 
-    /** The treasurer's advice now, in words (written on the council's day, or worked out when asked and none is written). */
+    /** The treasurer's advice now, in words (written on the council's day); or null: it has none by it, and sits down to work it out ([lag90] over the next few seconds: {@link #think}). */
+    @Nullable
     public static String advice(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         String a = book(id).getString("advice");
         if (!a.isEmpty() && book(id).getLong("adviceDay") >= level.getDayTime() / 24000L - 3) return a;
-        TownModel.Snapshot s = TownSnapshot.take(level, v);
-        VillageFolkEntity leader = Orders.elderOf(id);
-        PolicyBook.Choice c = PolicyBook.choose(level, v, s, leader, false);
-        a = c == null ? "Nothing worth changing just now: the model finds no move that beats standing still." : c.why();
-        book(id).putString("advice", a);
-        book(id).putLong("adviceDay", level.getDayTime() / 24000L);
-        return a;
+        if (!THINKING.containsKey(id)) {
+            VillageFolkEntity leader = Orders.elderOf(id);
+            THINKING.put(id, new Thinking(new PolicyBook.Weighing(level, v, TownSnapshot.take(level, v), leader, false), false, false, level.getDayTime() / 24000L, leader));
+        }
+        return null;
     }
 
     /** A player treasurer's advice to its leader, from the Lab: kept for the leader's Lab, and told to it. */
@@ -363,6 +442,11 @@ public final class Treasurer {
         }
         if (has(low, "what does the treasurer advise", "treasurer's advice", "what would the treasurer do")) {
             String a = advice(level, v);
+            if (a == null) {
+                return FolkTalk.pick(f.getRandom(), "Still adding it up. Ask me again in a minute.", "The sums are half done. Give it a minute.",
+                    "Not worked out yet. Come back when the ink is dry.", "It's being reckoned now. A minute, no more.",
+                    "There's a page of figures to get through first. Ask again shortly.", "Too soon to say. The books are open on it now.");
+            }
             String who = name(id);
             VillageFolkEntity steward = holder(id) == null && PlayerLeader.leaderId(id) != null ? PlayerLeader.steward(id) : null;
             boolean me = holder(id) != null && holder(id).id().equals(f.getUUID()) || steward != null && steward.getUUID().equals(f.getUUID());
@@ -393,6 +477,28 @@ public final class Treasurer {
 
     public static void governForTests(ServerLevel level, Villages.Village v, long day) {
         govern(level, v, day);
+    }
+
+    /** [lag90] The council's week's move, begun as its day begins it: true while it is still being weighed. */
+    public static boolean councilForTests(ServerLevel level, Villages.Village v) {
+        book(v.id()).remove("decided");
+        council(level, v, 7L + TaxBook.COUNCIL_DAY);
+        return THINKING.containsKey(v.id());
+    }
+
+    /** Its leader's moves weighed all at once, for the same answer. */
+    @Nullable
+    public static PolicyBook.Choice allAtOnceForTests(ServerLevel level, Villages.Village v) {
+        return PolicyBook.choose(level, v, TownSnapshot.take(level, v), Orders.elderOf(v.id()), false);
+    }
+
+    public static boolean thinkingForTests(UUID village) {
+        return THINKING.containsKey(village);
+    }
+
+    /** What the council was last told to do, and why (and what the treasurer last advised). */
+    public static String adviceForTests(UUID village) {
+        return book(village).getString("advice");
     }
 
     public static String lastMoveForTests(UUID village) {

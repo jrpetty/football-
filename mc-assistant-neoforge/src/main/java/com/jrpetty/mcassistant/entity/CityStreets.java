@@ -80,7 +80,9 @@ public final class CityStreets {
         for (int g = want; g > have; g--) {
             if (PAID[g] == null) { lay = g; break; }
             Item it = PAID[g];
-            if (STOCK.computeIfAbsent(it, k -> Market.stock(level, v.id(), s -> s.is(k))) > KEEP) { lay = g; break; }
+            // [steps90] What the town may not have today is as good as none: the next grade down, or its hand is sent out with nothing to lay.
+            if (STOCK.computeIfAbsent(it, k -> TownBudget.mayTake(level, v.id(), new ItemStack(k), 1) < 1 ? 0
+                : Market.stock(level, v.id(), s -> s.is(k))) > KEEP) { lay = g; break; }
         }
         if (lay < 0) return 0;
         // Its own hand ("paving"): the doors' ways and lamps keep theirs ("streets"), and the one no longer waits on the other.
@@ -165,6 +167,13 @@ public final class CityStreets {
     /** Is this cell within three blocks of a building going up? (A park's ground is cut and banked round it in steps,
      *  and a street laid there first was a built thing in the way of the spade.) */
     static boolean bySite(Villages.Village v, BlockPos at) {
+        sites(v);
+        for (int[] s : SITES) if (Math.abs(at.getX() - s[0]) <= s[2] && Math.abs(at.getZ() - s[1]) <= s[2]) return true;
+        return false;
+    }
+
+    /** [steps90] Is anything of the town's going up just now (its wall aside)? */
+    static boolean sites(Villages.Village v) {
         if (!SITES_READ) {
             SITES_READ = true;
             for (java.util.Map.Entry<String, Villages.Site> e : Villages.sitesOf(v.id()).entrySet()) {
@@ -173,8 +182,7 @@ public final class CityStreets {
                 SITES.add(new int[]{ e.getValue().anchor().getX(), e.getValue().anchor().getZ(), Math.max(g[0], g[1]) + 3 });
             }
         }
-        for (int[] s : SITES) if (Math.abs(at.getX() - s[0]) <= s[2] && Math.abs(at.getZ() - s[1]) <= s[2]) return true;
-        return false;
+        return !SITES.isEmpty();
     }
 
     /** The cells (offsets from the heart) in walking order: the avenues outward, the ring, the square, the side streets. */

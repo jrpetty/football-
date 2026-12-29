@@ -84,17 +84,46 @@ public final class Grow {
     public static void tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         long now = level.getGameTime();
+        Laps laps = new Laps();
         HousingMarket.tick(level, v);                                // [vision27] a folk's own house going up: on its own clock (eight blocks every 5 s)
+        laps.lap("own houses");
         TerraceRows.finish(level, v);                                // [house34] the terraces finished house by house, on the same clock
-        if (now - LAST.getOrDefault(id, -100000L) < Ethos.growEvery(id, 300L)) return;   // [identity] sooner in a forward-looking town
+        laps.lap("terraces");
+        if (now - LAST.getOrDefault(id, -100000L) < Ethos.growEvery(id, 300L)) { laps.end(id); return; }   // [identity] sooner in a forward-looking town
         LAST.put(id, now);
         Luxuries.candles(level, v);                                  // the households' candles, lit at dusk (Luxuries)
+        laps.lap("candles");
         ShopsHomes.tick(level, v);                                   // [shops-homes] counters, needs, homes' and workshops' stores
+        laps.lap("counters and stores");
         Dining.round(level, v);                                      // [dining] the staff, the crockery, the tables, the menu boards
+        laps.lap("dining");
         if (!furnish(level, v)) shelve(level, v);
+        laps.lap("beds and shelves");
         work(level, v, Ethos.growBudget(id, 24));                    // [identity] and more at a time; less in a traditional one
+        laps.lap("building");
         BuildOrders.tick(level, v);                                  // [orders17] the players' commissioned buildings going up
+        laps.lap("players' orders");
         com.jrpetty.mcassistant.Guard.run("commissions", () -> Commissions.tick(level, v));   // [commissions] things made to order
+        laps.lap("commissions");
+        laps.end(id);
+    }
+
+    /** [lag90] What each part of a town's houses' round took, into the log when the whole of it is long enough to be felt. */
+    private static final class Laps {
+        private final StringBuilder parts = new StringBuilder();
+        private final long start = System.nanoTime();
+        private long last = start;
+
+        void lap(String what) {
+            long t = System.nanoTime();
+            if (t - last > 4_000_000L) parts.append(parts.isEmpty() ? "" : ", ").append(what).append(' ').append((t - last) / 1_000_000L);
+            last = t;
+        }
+
+        void end(UUID village) {
+            if (last - start > 25_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: its houses' round, {} ms: {}",
+                Villages.name(village), (last - start) / 1_000_000L, parts);
+        }
     }
 
     /**

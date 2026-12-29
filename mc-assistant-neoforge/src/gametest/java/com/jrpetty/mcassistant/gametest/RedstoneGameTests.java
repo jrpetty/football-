@@ -823,7 +823,7 @@ public class RedstoneGameTests {
                 Engineers.Machine c = Engineers.currentForTests(t.id());
                 Kit.log("rs10 t" + tick[0] + " the engineer at " + e.blockPosition().toShortString() + ": " + (c == null ? "nothing in hand"
                     : c.kind + " " + c.state() + " " + c.placed() + " laid" + (c.shortOf() != null ? ", short of " + c.shortOf() : ""))
-                    + "; machines " + Engineers.machines(t.id()).size() + "; missing " + e.missingEssentials() + "; thinking: " + e.brainNoteForBooks());
+                    + "; machines " + Engineers.machines(t.id()).stream().map(m -> m.kind + " " + m.state() + " " + m.placed() + " laid, short of " + m.shortOf()).toList() + "; the stores " + Engineers.spareForTests(level, t.v()) + "; missing " + e.missingEssentials() + "; thinking: " + e.brainNoteForBooks());
             }
         });
         helper.succeedWhen(() -> {

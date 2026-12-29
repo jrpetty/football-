@@ -53,6 +53,7 @@ public final class StepKit {
         if (stair == Blocks.POLISHED_ANDESITE_STAIRS) return Items.POLISHED_ANDESITE;
         if (stair == Blocks.BRICK_STAIRS) return Items.BRICKS;
         if (stair == Blocks.COBBLED_DEEPSLATE_STAIRS) return Items.COBBLED_DEEPSLATE;
+        if (stair == Blocks.STONE_STAIRS) return Items.STONE;
         return Items.COBBLESTONE;
     }
 

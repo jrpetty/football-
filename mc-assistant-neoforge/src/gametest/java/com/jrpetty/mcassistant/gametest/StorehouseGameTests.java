@@ -342,12 +342,13 @@ public class StorehouseGameTests {
                     + count(box, Items.WHEAT) + ", seed " + count(box, Items.WHEAT_SEEDS) + "; run " + run + "; books " + java.util.Arrays.toString(books)
                     + " — " + courier.debugLine());
             }
-            if (took[0] && wheat >= 70 && books[2] >= 1 && day[0] >= 1) {
+            // [steps90] (Forty carried in on the books, and not seventy lying there: the farmer bakes its own bread out of the stores' wheat.)
+            if (took[0] && wheat > 0 && books[2] >= 1 && books[3] >= 40 && day[0] >= 1) {
                 Kit.log("st03 the courier brought the harvest in by tick " + t + ": " + wheat + " wheat in " + stacks(store, Items.WHEAT)
                     + " stacks, slot 7 " + store.getItem(7) + "; books " + java.util.Arrays.toString(books) + ", the courier's day "
                     + java.util.Arrays.toString(day));
-                helper.assertTrue(stacks(store, Items.WHEAT) == 2 && store.getItem(7).getCount() == 64,
-                    "merged onto the part stack there: seventy wheat is two stacks, the old one topped up");
+                helper.assertTrue(stacks(store, Items.WHEAT) == (wheat + 63) / 64 && store.getItem(7).is(Items.WHEAT) && store.getItem(7).getCount() == Math.min(64, wheat),
+                    "merged onto the part stack there, the old one topped up: " + wheat + " wheat in " + stacks(store, Items.WHEAT) + " stacks, " + store.getItem(7));
                 helper.assertTrue(count(store, Items.WHEAT_SEEDS) <= 6 && level.getBlockState(chest).is(Blocks.CHEST),
                     "the field's seed is not carried in (the storehouse has only the courier's own six), and the chest stays: "
                         + count(store, Items.WHEAT_SEEDS));
@@ -508,6 +509,7 @@ public class StorehouseGameTests {
             BlockPos spot = Storehouses.standingSpot(level, village);
             keeper.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0.0F, 0.0F);
             helper.assertTrue(Storekeeping.onDuty(level, village) == keeper, "the storekeeper is on duty at the counter");
+            int out0 = Storekeeping.itemForTests(level, village, new ItemStack(Items.TORCH))[1];   // (a pair of them out and in again by now, some runs)
             int got = miner.drawFrom(heart, s -> s.is(Items.TORCH), 16, 48);
             int[] books = Storekeeping.requestsForTests(level, village);
             Kit.log("st06 with the storekeeper at the counter: drew " + got + ", books " + java.util.Arrays.toString(books));
@@ -522,7 +524,7 @@ public class StorehouseGameTests {
             Kit.log("st06 with nobody at the counter: drew " + got + ", books " + java.util.Arrays.toString(books) + ", torches in/out "
                 + java.util.Arrays.toString(torches));
             helper.assertTrue(got == 8 && books[0] == 1 && books[1] == 1, "self-served, and the village did not wait");
-            helper.assertTrue(torches[1] == 24, "twenty-four torches out, in the books");
+            helper.assertTrue(torches[1] - out0 == 24, "twenty-four torches out, in the books: " + (torches[1] - out0));
             helper.succeed();
         });
     }

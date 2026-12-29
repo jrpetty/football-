@@ -488,6 +488,11 @@ public class StylesGameTests {
             // The medieval house renovated into the theme.
             List<BlockPos> q = Renovation.surveyForTests(level, v);
             helper.assertTrue(q.contains(old), "the medieval house is on the list: " + q);
+            // [steps90] Not begun while the town owes more than it can carry.
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, 2);
+            int broke = Renovation.renovate(level, v, new Ledger.Building("house", old, Direction.NORTH), 12, false);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, null);
+            helper.assertTrue(broke == 0 && Renovation.waits(old).equals("the town's money"), "a new look waits for a broke town: " + broke + ", '" + Renovation.waits(old) + "'");
             int n = Renovation.renovateNow(level, v, new Ledger.Building("house", old, Direction.NORTH));
             java.util.Map<Block, Integer> r = blocks(level, old);
             Renovation.Stamp now = Renovation.stamp(id, old);

@@ -1413,4 +1413,33 @@ public class EntrepreneurGameTests {
     static VillageFolkEntity handOf(UUID id, Business b) {
         return Privatisation.handForTests(id, b);
     }
+
+    /**
+     * [lag90] The morning's search for somebody to open a business: one look over the town finds the very founders, hands and money
+     * that working it all out afresh for every one of them does, for every kind of business there is.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ent90_one_look")
+    public static void ent90_one_look(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        StationTask[] trades = { StationTask.SMITH, StationTask.COOK, StationTask.FARM, StationTask.TAILOR, StationTask.FARM, StationTask.WOOD,
+            StationTask.MINE, StationTask.SHOP, StationTask.SMITH, StationTask.BREW, StationTask.FARM, StationTask.COOK };
+        List<VillageFolkEntity> folk = town(helper, level, 1498000, 30, trades);
+        UUID id = folk.get(0).ownerId();
+        // Some bold, of differing skill and money; two level at the one trade; one with nothing; the rest as they come.
+        bold(folk.get(0), StationTask.SMITH);
+        bold(folk.get(1), StationTask.COOK);
+        bold(folk.get(4), StationTask.FARM);
+        bold(folk.get(8), StationTask.SMITH);
+        folk.get(3).tradeXpForTests(StationTask.TAILOR, 20000);
+        for (int i = 0; i < folk.size(); i++) folk.get(i).earn(i * 7 % 40);
+        folk.get(4).spend(folk.get(4).purse());
+        Map<String, String> slow = Enterprise.foundersForTests(id, false), quick = Enterprise.foundersForTests(id, true);
+        long some = slow.values().stream().filter(s -> !s.equals("nobody")).count();
+        Kit.log("ent90 " + slow.size() + " asked after, " + some + " with a founder");
+        helper.assertTrue(some >= 6, "founders to compare: " + some + " of " + slow.size());
+        for (String k : slow.keySet()) helper.assertTrue(slow.get(k).equals(quick.get(k)), k + ": " + slow.get(k) + " / " + quick.get(k));
+        Enterprise.resetForTests();
+        MarketMaker.liveForTests(false);
+        helper.succeed();
+    }
 }

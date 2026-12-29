@@ -274,6 +274,32 @@ public final class TownBudget {
         }
     }
 
+    /** [steps90] What the stores keep of their plain stone for the builders, and how much of what is over that a town in debt may
+     *  put into its streets and its square's bank in a day, whatever its works have left to spend: it lies there bought and wanted
+     *  by nobody (Foxford: thirteen hundred of it). Paid for like any other, at the market's ask. */
+    static final int KEEP_STONE = 384, SPARE_A_DAY = 200;
+    private static final java.util.Map<UUID, long[]> SPARED = new java.util.concurrent.ConcurrentHashMap<>();   // the day, how much
+
+    /** [steps90] Is there a plain stone to spare for the town's streets, that it may have today? */
+    static boolean stoneToSpare(net.minecraft.server.level.ServerLevel level, UUID village) {
+        if (Market.stock(level, village, i -> i.is(net.minecraft.world.item.Items.STONE)) <= KEEP_STONE) return false;
+        long[] s = SPARED.get(village);
+        return s == null || s[0] != Accounts.dayNow() || s[1] < SPARE_A_DAY
+            || mayTake(level, village, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE), 1) >= 1;
+    }
+
+    /** [steps90] It, out of the stores. */
+    static boolean takeSpareStone(net.minecraft.server.level.ServerLevel level, Villages.Village v) {
+        if (!stoneToSpare(level, v.id())) return false;
+        boolean ordinary = mayTake(level, v.id(), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE), 1) >= 1;
+        java.util.function.Supplier<Boolean> take = () -> Crafts.take(level, v, i -> i.is(net.minecraft.world.item.Items.STONE), 1);
+        if (ordinary) return take.get();
+        if (!earning(take)) return false;
+        long day = Accounts.dayNow();
+        SPARED.compute(v.id(), (k, s) -> s == null || s[0] != day ? new long[]{ day, 1 } : new long[]{ day, s[1] + 1 });
+        return true;
+    }
+
     /**
      * [econ51] How many of this thing the stores may let the town's works have now (the rest waits for tomorrow's money):
      * all of them, unless the works pay for it (a builder's load, the town's small works out of the stores) while the town
