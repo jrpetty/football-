@@ -331,7 +331,6 @@ public class SupplyAtScaleGameTests {
             // (An apple or two picked up out of the wood since: down to its two loaves again, or it has enough and never asks.)
             cutter.removeMatching(s -> s.get(DataComponents.FOOD) != null, 64 * 27);
             cutter.insertItem(new ItemStack(Items.BREAD, 2));
-            last[0] = -1;
             start[0] = cutter.countCarried(ration);
             cutter.rationsAheadForTests();
             List<String> runs = Couriers.refreshForTests(level, village);

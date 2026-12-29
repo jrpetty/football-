@@ -483,6 +483,49 @@ public class SafetyGameTests {
         });
     }
 
+    /** [edge96] A ravine beside the town's path: railed along its edge out of the stores' fences, the bridge's end and the path left open. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "sf09_rails_along_the_drop")
+    public static void sf09_rails_along_the_drop(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 3000);
+        final int x = 417800;
+        Kit.hold(level, x, Z, 48);
+        Kit.prepare(level, x, Z, 48);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null && f.ownerId() != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        final int hx = v.centre().getX(), hz = v.centre().getZ(), y = heart.getY();
+        // A mound twelve high cut through by a ravine down to the plain, a bridge of planks over it, a trodden path along its near side.
+        for (int dx = 8; dx <= 30; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = 0; dy < 12; dy++) {
+            boolean cut = dx >= 17 && dx <= 23;
+            boolean deck = cut && dy == 11 && Math.abs(dz) <= 1;
+            level.setBlock(new BlockPos(hx + dx, y + dy, hz + dz), deck ? Blocks.OAK_PLANKS.defaultBlockState() : cut ? Blocks.AIR.defaultBlockState()
+                : dy < 11 ? Blocks.DIRT.defaultBlockState() : dx == 14 ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        }
+        BlockPos at = Kit.surface(level, hx - 6, hz + 6);
+        level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+        com.jrpetty.mcassistant.entity.ZoneChests.mark(level, at);
+        ((net.minecraft.world.Container) level.getBlockEntity(at)).setItem(0, new ItemStack(Items.OAK_FENCE, 64));
+        Villages.forgetStores(v.id());
+        helper.runAtTickTime(10, () -> {
+            String said = com.jrpetty.mcassistant.entity.TownWork.railsForTests(level, v, 120);
+            int near = 0, bridge = 0, path = 0;
+            for (int dz = -9; dz <= 9; dz++) {
+                boolean rail = level.getBlockState(new BlockPos(hx + 16, y + 12, hz + dz)).is(net.minecraft.tags.BlockTags.FENCES);
+                if (rail && Math.abs(dz) <= 1) bridge++;
+                else if (rail) near++;
+                if (!level.getBlockState(new BlockPos(hx + 14, y + 12, hz + dz)).isAir()) path++;
+            }
+            Kit.log("[VT] sf09 rails: " + said + "; along the near edge " + near + ", across the bridge's end " + bridge + ", on the path " + path);
+            helper.assertTrue(near >= 10, "railed along the edge: " + near);
+            helper.assertTrue(bridge == 0 && path == 0, "the bridge's end and the path left open: " + bridge + ", " + path);
+            helper.assertTrue(level.getBlockState(new BlockPos(hx + 16, y + 12, hz + 7)).getValue(net.minecraft.world.level.block.FenceBlock.NORTH), "the rails joined up");
+            helper.succeed();
+        });
+    }
+
     // ============================================================ sf05: lava
 
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "sf05_lava")

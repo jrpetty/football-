@@ -536,6 +536,7 @@ public final class Villages {
         CityStreets.resetForTests();                                // [city9] the paving's waits
         StreetGrades.resetForTests();                               // [grades85] the streets' slopes
         BankFace.resetForTests();                                   // [face90] the square's bank
+        EdgeRails.resetForTests();                                  // [edge96] the rails along its drops
         Court.resetForTests();
         School.resetForTests();
         Annals.resetForTests();
@@ -1244,7 +1245,8 @@ public final class Villages {
                 + Math.max(0, boost) + Homeland.extraMost(villageId, slot.trade()) + (int) Math.ceil(ways);
         // [econ32d] While the age waits on the mine, a fifth of the town at it (MineHands.share): never spare for another trade.
         if (slot.trade() == AssistantEntity.StationTask.MINE) {
-            double kept = MineHands.share(villageId, total);
+            t = Math.min(t, MineLevels.room(villageId));                    // [mine96] seventy sent to a mine with room for a score: the rest stood about it
+            double kept = Math.min(MineHands.share(villageId, total), MineLevels.room(villageId));
             if (kept > t) { t = kept; max = Math.max(max, (int) Math.ceil(kept)); }
         }
         // And the shop's hands at its bench (Workshop): the shop's share is its keeper and the hands it wants.

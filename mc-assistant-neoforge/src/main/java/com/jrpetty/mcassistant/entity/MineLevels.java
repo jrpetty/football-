@@ -116,7 +116,9 @@ public final class MineLevels {
 
     /** The plan's further levels: for each level worked out, the next of its ore (and so on while those are worked out). */
     static void extend(ServerLevel level, MineWorks.Works w, List<MineWorks.Lvl> plan, int floor) {
-        boolean many = hands(level, w.village) > CROWD * (plan.size() - Integer.bitCount(w.spent & ((1 << BASES) - 1)));   // [mine96]
+        int open = plan.size() - Integer.bitCount(w.spent & ((1 << BASES) - 1));
+        ROOM.put(w.village, CROWD * (open + 1));
+        boolean many = hands(level, w.village) > CROWD * open;              // [mine96]
         if (w.spent == 0 && w.rooms < (1 << BASES) && !many) return;
         List<MineWorks.Lvl> firsts = new ArrayList<>(plan);
         boolean mountain = MineWorks.mountain(level, w), badlands = MineWorks.badlands(level, w);
@@ -153,6 +155,7 @@ public final class MineLevels {
         int live = 0;
         for (MineWorks.Lvl l : plan) if (!spent(w, l.id())) live++;
         int hands = hands(level, w.village);
+        ROOM.put(w.village, CROWD * (live + 1));
         for (int base : FIRST) {
             if (hands <= CROWD * live) return;
             MineWorks.Lvl first = MineWorks.lvl(firsts, base);
@@ -167,6 +170,14 @@ public final class MineLevels {
                 break;
             }
         }
+    }
+
+    /** The miners each town's mine has room for: its levels' fill and one level's more (that much calls for the next one). */
+    private static final java.util.Map<java.util.UUID, Integer> ROOM = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** [mine96] The most miners a town has use for at the mine it has; no limit till its works are laid out. */
+    static int room(@javax.annotation.Nullable java.util.UUID village) {
+        return village == null ? Integer.MAX_VALUE : ROOM.getOrDefault(village, Integer.MAX_VALUE);
     }
 
     private static final java.util.Map<java.util.UUID, long[]> HANDS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -189,6 +200,7 @@ public final class MineLevels {
     public static void handsForTests(java.util.UUID village, @javax.annotation.Nullable Integer n) {
         if (n == null) HANDS_FOR_TESTS.remove(village); else HANDS_FOR_TESTS.put(village, n);
         HANDS.remove(village);
+        ROOM.remove(village);
     }
 
     /** Tests: the levels in the plan now, "id@Y", those worked out left out. */

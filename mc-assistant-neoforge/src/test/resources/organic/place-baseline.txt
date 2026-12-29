@@ -144,6 +144,7 @@ PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(at, Blocks.BEEHIV
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(g, Blocks.SOUL_SAND.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(p.above(), Blocks.NETHER_WART.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/DoorWays.java|level.setBlockAndUpdate(feet.above(), Blocks.TORCH.defaultBlockState());
+PAID|com/jrpetty/mcassistant/entity/EdgeRails.java|level.setBlock(at, Block.updateFromNeighbourShapes(st, level, at), 3);
 PAID|com/jrpetty/mcassistant/entity/FieldEdge.java|if (torch != null && !gate) level.setBlockAndUpdate(at.above(), Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/Fields.java|level.setBlockAndUpdate(spot, Blocks.COMPOSTER.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/Fields.java|level.setBlockAndUpdate(spot, Blocks.TORCH.defaultBlockState());

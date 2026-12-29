@@ -361,7 +361,7 @@ public final class TownLook {
         sb.append(" | the square's greens: ").append(CityGreen.trees(level, v)).append(" of 4 planted");   // [city9]
         sb.append(" | houses dressed: ").append(CityDress.line(v.id()));                                   // [city9]
         sb.append(" | streets: ").append(CityStreets.state(v.id()));
-        sb.append(" | slopes: ").append(StreetGrades.state(v.id())).append(" | the square's bank: ").append(BankFace.state(v.id()));                                         // [city9]
+        sb.append(" | slopes: ").append(StreetGrades.state(v.id())).append(" | the square's bank: ").append(BankFace.state(v.id())).append(" | rails along the drops: ").append(EdgeRails.state(v.id()));                                         // [city9]
         sb.append(" | allotments: ").append(Allotments.line(level, v));
         sb.append(" | orchard: ").append(Orchard.line(level, v));
         sb.append(" | windmill: ").append(Windmill.line(level, v));
