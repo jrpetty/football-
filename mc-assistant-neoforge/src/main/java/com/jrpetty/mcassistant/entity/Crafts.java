@@ -251,8 +251,8 @@ public final class Crafts {
         if (take(level, v, s -> s.is(Items.WHEAT_SEEDS), 4)) folk.insertItem(new ItemStack(Items.WHEAT_SEEDS, 4));
     }
 
-    /** [open98] More beds in the stores than this and the tailor unpicks the rest, so many at a sitting. */
-    static final int BEDS_ENOUGH = 48, UNPICKS = 4;
+    /** [open98] More beds in the stores than this and the tailor unpicks the rest, four at a sitting, sixteen of a roomful. */
+    static final int BEDS_ENOUGH = 48, UNPICKS = 4, UNPICKS_MOST = 16;
 
     /**
      * [open98] Beds past any use the town has for them, unpicked for their wool (three of the bed's own colour, as it was made of; the
@@ -262,16 +262,17 @@ public final class Crafts {
     @Nullable
     private static String unpick(ServerLevel level, Villages.Village v, int beds) {
         if (beds <= BEDS_ENOUGH) return null;
+        int sitting = net.minecraft.util.Mth.clamp((beds - BEDS_ENOUGH) / 20, UNPICKS, UNPICKS_MOST);   // a roomful goes quicker
         int done = 0;
         try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) {
             for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values()) {
                 Item bed = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(c.getName() + "_bed"));
                 Item wool = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(c.getName() + "_wool"));
-                int n = Math.min(Math.min(UNPICKS - done, beds - BEDS_ENOUGH - done), stock(level, v, s -> s.is(bed)));
+                int n = Math.min(Math.min(sitting - done, beds - BEDS_ENOUGH - done), stock(level, v, s -> s.is(bed)));
                 if (n <= 0 || !take(level, v, s -> s.is(bed), n)) continue;
                 store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(wool, 3 * n)));
                 done += n;
-                if (done >= UNPICKS) break;
+                if (done >= sitting) break;
             }
         }
         return done == 0 ? null : done == 1 ? "a spare bed unpicked for its wool" : done + " spare beds unpicked for their wool";
@@ -690,8 +691,6 @@ public final class Crafts {
             store(level, v, bed.copy());
             return name(bed);
         }
-        String unpicked = unpick(level, v, beds);
-        if (unpicked != null) return unpicked;
         // String for the smith's bows and the fishers' rods, spun from the wool.
         if (stock(level, v, s -> s.is(Items.STRING)) < 6 + InputWants.wanted(v.id(), Items.STRING) && have >= 4) {   // [supply] and a chandler's call
             if (!take(level, v, wool, 1)) return null;
@@ -709,6 +708,8 @@ public final class Crafts {
         if (knotted != null) return knotted;
         String satchel = NetherRunners.tailor(level, v, f);        // [nether] a runner's satchel for each Nether runner without one
         if (satchel != null) return satchel;
+        String unpicked = unpick(level, v, beds);                  // [open98] after the work somebody waits on, before the fashions
+        if (unpicked != null) return unpicked;
         if (bedsFirst) return null;
         // [fashion] The fashion's garments, at the loom: the book's orders, dyed with the stores' dyes (Tailoring).
         String garment = Tailoring.work(level, v, f, loom);
