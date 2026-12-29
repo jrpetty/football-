@@ -31,7 +31,7 @@ final class EdgeRails {
     /** The least drop railed: one more than a folk takes without harm. */
     static final int DEEP = 6;
     /** How near a building or a trodden path an edge must be; how far out from the heart it is looked for at the most. */
-    private static final int BY_HOUSE = 18, BY_PATH = 3, FAR = 128;
+    private static final int BY_HOUSE = 18, BY_PATH = 3, FAR = 160;
     /** Rows of ground looked at in a visit, rails put up in one, and how many edges wait at the most. */
     private static final int ROWS = 3, RAILS = 2, MOST = 64;
 
@@ -81,7 +81,7 @@ final class EdgeRails {
     /** A few rows more of the town's ground looked over, round and round. */
     private static void look(ServerLevel level, Villages.Village v, Look l) {
         BlockPos heart = v.centre();
-        int r = 24;
+        int r = 40;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
             if (!b.structure().equals("colony")) r = Math.max(r, Math.max(Math.abs(b.anchor().getX() - heart.getX()), Math.abs(b.anchor().getZ() - heart.getZ())) + BY_HOUSE);
         }

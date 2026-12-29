@@ -462,22 +462,30 @@ public class SafetyGameTests {
             level.setBlock(new BlockPos(xx, yy, zz), Blocks.STONE.defaultBlockState(), 3);
         final VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, new BlockPos(x, y0 + high, Z), 0.0F);
         helper.assertTrue(f != null && f.ownerId() != null, "a village");
-        f.setNoAi(true);
+        f.goalsForTests().removeAllGoals(g -> true);                        // nothing of its own to do: only its legs and the drop
         final double top = y0 + high - 0.1, edge = x + 3;
         f.moveTo(edge + 0.15, y0 + high, Z + 0.5, 0.0F, 0.0F);              // its toes out over the drop
+        final int[] hops = { 0 };
+        final double[] highest = { 0.0 }, lowest = { 1000.0 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
-            if (t >= 10 && t < 50 && f.onGround()) f.setDeltaMovement(0.4, 0.42, 0.0);
+            f.getNavigation().stop();
+            if (t >= 10 && t < 50 && f.onGround()) { f.setDeltaMovement(0.4, 0.42, 0.0); hops[0]++; }
+            highest[0] = Math.max(highest[0], f.getY());
         });
         helper.runAtTickTime(80, () -> {
-            Kit.log("[VT] sf08 hopping at the edge: at " + String.format("%.2f, %.2f", f.getX(), f.getY()) + " (the edge at " + edge + ", the top at " + (y0 + high) + ")");
+            Kit.log("[VT] sf08 hopping at the edge: at " + String.format("%.2f, %.2f", f.getX(), f.getY()) + " (the edge at " + edge + ", the top at " + (y0 + high) + "), " + hops[0] + " hops, the highest "
+                + String.format("%.2f", highest[0]));
+            helper.assertTrue(hops[0] > 1 && highest[0] > y0 + high + 0.3, "it does hop: " + hops[0] + ", to " + highest[0]);
             helper.assertTrue(f.isAlive() && f.getY() >= top, "it hops, and stays on: y " + f.getY());
             f.setDeltaMovement(0.0, 0.0, 0.0);
             f.moveTo(x + 0.5, y0 + high, Z + 0.5, 0.0F, 0.0F);
         });
         helper.runAtTickTime(100, () -> f.moveTo(edge + 1.5, y0 + high, Z + 0.5, 0.0F, 0.0F));   // over it all the same, however it came to be
+        helper.onEachTick(() -> { if (helper.getTick() > 101) lowest[0] = Math.min(lowest[0], f.getY()); });
         helper.runAtTickTime(170, () -> {
-            Kit.log("[VT] sf08 over the edge: at " + String.format("%.2f, %.2f", f.getX(), f.getY()) + ", health " + f.getHealth());
+            Kit.log("[VT] sf08 over the edge: at " + String.format("%.2f, %.2f", f.getX(), f.getY()) + ", health " + f.getHealth() + ", the lowest " + String.format("%.2f", lowest[0]));
+            helper.assertTrue(lowest[0] < top - 0.5, "it does fall: " + lowest[0]);
             helper.assertTrue(f.isAlive() && f.getY() >= top && f.getX() < edge + 0.3, "it catches the edge: " + f.getX() + ", " + f.getY());
             helper.succeed();
         });
@@ -497,12 +505,12 @@ public class SafetyGameTests {
         helper.assertTrue(f != null && f.ownerId() != null, "a village");
         Villages.Village v = Villages.get(f.ownerId());
         final int hx = v.centre().getX(), hz = v.centre().getZ(), y = heart.getY();
-        // A mound twelve high cut through by a ravine down to the plain, a bridge of planks over it, a trodden path along its near side.
-        for (int dx = 8; dx <= 30; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = 0; dy < 12; dy++) {
-            boolean cut = dx >= 17 && dx <= 23;
+        // (Clear of the ring street and the next: nothing is put up on a street.) A mound twelve high cut through by a ravine down to the plain, a bridge of planks over it, a trodden path along its near side.
+        for (int dx = 17; dx <= 38; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = 0; dy < 12; dy++) {
+            boolean cut = dx >= 25 && dx <= 31;
             boolean deck = cut && dy == 11 && Math.abs(dz) <= 1;
             level.setBlock(new BlockPos(hx + dx, y + dy, hz + dz), deck ? Blocks.OAK_PLANKS.defaultBlockState() : cut ? Blocks.AIR.defaultBlockState()
-                : dy < 11 ? Blocks.DIRT.defaultBlockState() : dx == 14 ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+                : dy < 11 ? Blocks.DIRT.defaultBlockState() : dx == 22 ? Blocks.DIRT_PATH.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState(), 2);
         }
         BlockPos at = Kit.surface(level, hx - 6, hz + 6);
         level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
@@ -513,15 +521,15 @@ public class SafetyGameTests {
             String said = com.jrpetty.mcassistant.entity.TownWork.railsForTests(level, v, 120);
             int near = 0, bridge = 0, path = 0;
             for (int dz = -9; dz <= 9; dz++) {
-                boolean rail = level.getBlockState(new BlockPos(hx + 16, y + 12, hz + dz)).is(net.minecraft.tags.BlockTags.FENCES);
+                boolean rail = level.getBlockState(new BlockPos(hx + 24, y + 12, hz + dz)).is(net.minecraft.tags.BlockTags.FENCES);
                 if (rail && Math.abs(dz) <= 1) bridge++;
                 else if (rail) near++;
-                if (!level.getBlockState(new BlockPos(hx + 14, y + 12, hz + dz)).isAir()) path++;
+                if (!level.getBlockState(new BlockPos(hx + 22, y + 12, hz + dz)).isAir()) path++;
             }
             Kit.log("[VT] sf09 rails: " + said + "; along the near edge " + near + ", across the bridge's end " + bridge + ", on the path " + path);
             helper.assertTrue(near >= 10, "railed along the edge: " + near);
             helper.assertTrue(bridge == 0 && path == 0, "the bridge's end and the path left open: " + bridge + ", " + path);
-            helper.assertTrue(level.getBlockState(new BlockPos(hx + 16, y + 12, hz + 7)).getValue(net.minecraft.world.level.block.FenceBlock.NORTH), "the rails joined up");
+            helper.assertTrue(level.getBlockState(new BlockPos(hx + 24, y + 12, hz + 7)).getValue(net.minecraft.world.level.block.FenceBlock.NORTH), "the rails joined up");
             helper.succeed();
         });
     }
