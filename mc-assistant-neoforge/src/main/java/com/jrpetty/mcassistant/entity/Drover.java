@@ -519,7 +519,10 @@ public final class Drover {
                 d.gained = now;
             }
         }
-        boolean tooLong = now - d.gained > (d.toPen < Double.MAX_VALUE ? 1800L : 600L) || now - d.started > 9000L;      // (longer with it in hand: the way round)
+        // (Longer with it in hand, for the way round; and longer the further there is to go: a walk nobody sees shows no step nearer till it ends.)
+        long patience = a == null ? 0L : d.toPen < Double.MAX_VALUE ? 1200L + (long) (Math.sqrt(a.distanceToSqr(d.pen.getCenter())) * 20.0)
+            : 600L + (long) (f.distanceTo(a) * 10.0);
+        boolean tooLong = now - d.gained > patience || now - d.started > 9000L;
         if (a == null || tooLong || !level.isDay() || Raids.underAlarm(f.ownerId())) {
             if (a == null && d.leading) pickUpLeads(f, level, d.seen);   // it died on the lead: the lead lies there
             if (tooLong || a == null) GAVE_UP.put(d.animal, level.getDayTime() / 24000L);   // one it couldn't get home: not again today

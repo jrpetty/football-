@@ -394,8 +394,7 @@ public final class MineStairs extends SavedData {
         BlockPos home = f.villageCentre();
         if (home != null) {
             BlockPos up = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, home);
-            Path way = f.getNavigation().createPath(up, 3);
-            if (way != null && way.canReach()) {
+            if (leadsUp(f, f.getNavigation().createPath(up, 3))) {
                 BELOW.put(id, -6);                       // it can walk up: left to it, and not looked at again for a while
                 return;
             }
@@ -406,8 +405,7 @@ public final class MineStairs extends SavedData {
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                 BlockPos out = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.relative(d, 12));
                 if (Math.abs(out.getY() - feet.getY()) > 10) continue;
-                Path way = f.getNavigation().createPath(out, 2);
-                if (way != null && way.canReach()) {
+                if (leadsUp(f, f.getNavigation().createPath(out, 2))) {
                     BELOW.put(id, -6);
                     return;
                 }
@@ -423,6 +421,17 @@ public final class MineStairs extends SavedData {
         MineWhy.note(f, "lost underground (sent " + sent + ")");   // [econ32b]
         f.interject(Job.mine(feet.getY(), OUT));         // [mine-safety] now: not behind whatever goal has its legs
         f.brain("lost underground: making for the surface");
+    }
+
+    /**
+     * [work97] Is this a way it can walk from where it stands? Asked for the way to where it is going already, the game hands back
+     * the walk it is on: one that was on its way home when the ground went from under it had "a way home" for as long as it stood
+     * in the hole.
+     */
+    private static boolean leadsUp(VillageFolkEntity f, Path way) {
+        if (way == null || !way.canReach()) return false;
+        if (way != f.getNavigation().getPath()) return true;
+        return !way.isDone() && way.getNextNodePos().distSqr(f.blockPosition()) <= 3 * 3;
     }
 
     /**
