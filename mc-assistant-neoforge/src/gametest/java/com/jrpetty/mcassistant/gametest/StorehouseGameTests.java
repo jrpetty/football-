@@ -50,7 +50,7 @@ public class StorehouseGameTests {
     private static final String EMPTY = "empty";
 
     /** A Village Storehouse (twenty-seven units, the door to the south) this far from the heart: its goods. */
-    private static StorehouseBlockEntity storehouse(GameTestHelper helper, ServerLevel level, BlockPos heart, int dx, int dz) {
+    static StorehouseBlockEntity storehouse(GameTestHelper helper, ServerLevel level, BlockPos heart, int dx, int dz) {
         BlockPos origin = Kit.surface(level, heart.getX() + dx, heart.getZ() + dz);
         for (BlockPos p : BlockPos.betweenClosed(origin.offset(-1, 0, -1), origin.offset(3, 4, 3))) {
             level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);

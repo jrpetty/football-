@@ -140,7 +140,8 @@ final class PaBuildGoal extends Goal {
             PaBuild.Work w = r.order.get(i);
             if (!PaBuild.wanted(level, w)) continue;
             BlockState now = level.getBlockState(w.pos());
-            boolean yours = !now.isAir() && !now.canBeReplaced() && !PaBlueprint.naturalAt(level, w.pos());
+            boolean yours = !now.isAir() && !now.canBeReplaced() && !PaBlueprint.naturalAt(level, w.pos())
+                && !a.itsOwnLight(w.pos());                                           // [bench92] a torch it stood there itself comes up
             if (yours && !r.clearMine) { r.aroundYours++; continue; }                 // never knocks down what you built, unless told
             if (!w.state().isAir()) {
                 PaBlueprint.Cost c = PaBlueprint.costOf(w.state());
@@ -218,7 +219,7 @@ final class PaBuildGoal extends Goal {
         digTotal = 0;
         level.destroyBlockProgress(a.getId(), p, -1);
         BlockEntity be = level.getBlockEntity(p);
-        boolean yours = !PaBlueprint.naturalAt(level, p);
+        boolean yours = !PaBlueprint.naturalAt(level, p) && !a.itsOwnLight(p);
         for (ItemStack drop : Block.getDrops(now, level, p, be, a, a.getMainHandItem())) {
             ItemStack left = a.insertItem(drop);
             if (!left.isEmpty()) Block.popResource(level, p, left);

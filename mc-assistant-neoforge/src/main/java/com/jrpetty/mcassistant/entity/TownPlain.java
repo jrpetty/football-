@@ -583,7 +583,8 @@ public final class TownPlain extends SavedData {
      * raw hillside at its heart, read as somebody's building: the ground two blocks round it left, and the whole square graded down
      * to it a block a step, so the town's stores stood at the bottom of a hole six deep in the middle of its paving. Every
      * column of the square is to be at the plain's level, but one of a building, of a player's, or by water that is kept (and
-     * the grade down to those).
+     * the grade down to those). [pond92] Water a few blocks deep is not kept in the square: a town by the sea had a corner of its
+     * square under two blocks of it, inside the wall, and all that half of its paving stepped down to the water's edge.
      */
     private static boolean level(ServerLevel level, Plan p) {
         Villages.Village v = Villages.get(p.village);
@@ -623,6 +624,20 @@ public final class TownPlain extends SavedData {
         return true;
     }
 
+    /** [pond92] The deepest water in the square that is filled. */
+    static final int POND = 4;
+
+    /** [pond92] Water (never lava) with its bed within a few blocks of its top. */
+    private static boolean shallow(ServerLevel level, int x, int top, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int d = 0; d <= POND; d++) {
+            net.minecraft.world.level.material.FluidState f = level.getBlockState(m.set(x, top - d, z)).getFluidState();
+            if (f.isEmpty()) return d > 0;
+            if (!f.is(net.minecraft.tags.FluidTags.WATER)) return false;
+        }
+        return false;
+    }
+
     /** [middle85] Whose a column the plan left alone is, in a word: "" for the town's to work (dry ground, no building on it and
      *  nothing of a player's). */
     private static String whose(ServerLevel level, Villages.Village v, Plan p, int i) {
@@ -631,7 +646,10 @@ public final class TownPlain extends SavedData {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int y = Math.min(g, p.level) - 1; y <= Math.max(g, p.level) + 4; y++) {
             BlockState s = level.getBlockState(m.set(x, y, z));
-            if (!s.getFluidState().isEmpty()) return "water";
+            if (!s.getFluidState().isEmpty()) {
+                if (g <= p.level && shallow(level, x, g, z)) continue;           // [pond92] filled with the rest
+                return "water";
+            }
             if (s.getBlock() instanceof net.minecraft.world.level.block.BedBlock) return "a bed";
             if (PlayerBlocks.placed(level, m)) return "a player's " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath() + " at y=" + y;
             if (TownBlocks.buildingAt(level, v, m) != null) return "a building at y=" + y;

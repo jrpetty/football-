@@ -106,6 +106,8 @@ public final class PaBuild {
         public int rot;
         public boolean mirror, clearMine;
         final List<Work> order = new ArrayList<>();
+        /** [bench92] Every spot of the building, looked up. */
+        private java.util.Set<Long> spots;
         int cursor;
         final List<Integer> retry = new ArrayList<>();
         boolean retrying;
@@ -127,6 +129,21 @@ public final class PaBuild {
     @Nullable
     public static Run run(PlayerAssistantEntity a) {
         return RUNS.get(a.getUUID());
+    }
+
+    /**
+     * [bench92] Is this one of the spots of the building it has in hand? It stood a torch at its feet to see by of a night, where
+     * the next floorboard went, took it for its player's when it came to it, and left a hole in the floor round it.
+     */
+    public static boolean aSpot(PlayerAssistantEntity a, BlockPos p) {
+        Run r = run(a);
+        if (r == null || r.done || r.stopped) return false;
+        if (r.spots == null || r.spots.size() > r.order.size()) {
+            java.util.Set<Long> s = new java.util.HashSet<>();
+            for (Work w : r.order) s.add(w.pos().asLong());
+            r.spots = s;
+        }
+        return r.spots.contains(p.asLong());
     }
 
     /** Tests: the build pace (ticks between blocks), or 0 for a player's. */

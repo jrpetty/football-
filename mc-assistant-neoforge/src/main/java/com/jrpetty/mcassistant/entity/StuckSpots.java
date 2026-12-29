@@ -171,9 +171,12 @@ public final class StuckSpots {
         // went by the trade alone: a lost farmer with a pick in its pack was set down in the street, and no stairs were left behind it.)
         Job j = a.peekJob();
         if (j != null && j.type() == Job.Type.MINE && MineStairs.OUT.equals(j.arg()) && hasPick(a)) return false;
-        if (top - here.getY() > 8 || !FolkLod.standable(level, up)) {
-            if (top - here.getY() > 8 && (a.stationTask() == AssistantEntity.StationTask.MINE || hasPick(a))) return false;
-            Villages.Village v = a.ownerId() == null ? null : Villages.get(a.ownerId());
+        Villages.Village v = a.ownerId() == null ? null : Villages.get(a.ownerId());
+        // [nook92] In a nook of a house (under its stairs), what is over it is the roof: out into the street. A miner was set up on a
+        // roof, helped down off it into the nook again, and up on the roof, four times a minute for days.
+        boolean house = v != null && v.dim().equals(level.dimension()) && TownBlocks.buildingAt(level, v, here) != null;
+        if (house || top - here.getY() > 8 || !FolkLod.standable(level, up)) {
+            if (!house && top - here.getY() > 8 && (a.stationTask() == AssistantEntity.StationTask.MINE || hasPick(a))) return false;
             up = v == null || !v.dim().equals(level.dimension()) ? null : nearestStreet(level, v, here);
             if (up == null) return false;
         }

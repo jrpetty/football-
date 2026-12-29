@@ -619,6 +619,122 @@ public class TidyGameTests {
         });
     }
 
+    /**
+     * [bench92] A hand that sets a crafting table down to make a thing takes it back into its pack when the thing is made;
+     * one left on the grass by somebody else goes into the stores by the tidy crew; a player's own stays where it is.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "tdy06_bench_taken_up")
+    public static void tdy06_bench_taken_up(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 1665000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        UUID village = f.ownerId();
+        Villages.Village v = Villages.get(village);
+        StorehouseGameTests.storehouse(helper, level, heart, 8, 8);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Storehouses.stands(village), "the town has its storehouse");
+        BlockPos spot = ground(level, heart, -24, -22).above();
+        f.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+        f.insertItem(new ItemStack(Items.OAK_PLANKS, 12));
+        f.insertItem(new ItemStack(Items.STICK, 8));
+        f.enqueueFront(Job.craft("wooden_shovel", 1));
+        BlockPos[] at = { null, null, null };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (at[1] == null) {
+                if (at[0] == null) {
+                    for (BlockPos p : BlockPos.betweenClosed(f.blockPosition().offset(-4, -2, -4), f.blockPosition().offset(4, 2, 4))) {
+                        if (level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { at[0] = p.immutable(); Kit.log("tdy06 table set down at " + at[0].toShortString() + ", tick " + t); break; }
+                    }
+                }
+                if (f.countMatching(s -> s.is(Items.WOODEN_SHOVEL)) > 0 && at[0] != null && level.getBlockState(at[0]).isAir()) {
+                    Kit.log("tdy06 made, and the table back in the pack by tick " + t);
+                    helper.assertTrue(f.countMatching(s -> s.is(Items.CRAFTING_TABLE)) == 1, "the table is in its pack");
+                    at[1] = ground(level, heart, -6, -20).above();
+                    at[2] = ground(level, heart, 12, -24).above();
+                    level.setBlockAndUpdate(at[1], Blocks.CRAFTING_TABLE.defaultBlockState());
+                    level.setBlockAndUpdate(at[2], Blocks.CRAFTING_TABLE.defaultBlockState());
+                    PlayerBlocks.markForTests(level, at[2], true);
+                    Eyesores.Walk w = Eyesores.walkNow(level, v);
+                    boolean seen = false, players = false;
+                    for (Eyesores.Spot sp : w.spots) { seen |= sp.pos().equals(at[1]); players |= sp.pos().equals(at[2]); }
+                    helper.assertTrue(seen && !players, "the stray table is an eyesore, the player's is not: " + census(w));
+                } else if (t > 1200) {
+                    helper.fail("no table taken up: set down " + at[0] + ", " + (at[0] == null ? "" : level.getBlockState(at[0])) + ", shovel "
+                        + f.countMatching(s -> s.is(Items.WOODEN_SHOVEL)) + " — " + f.debugLine());
+                }
+                return;
+            }
+            if (t % 10 == 0) Tidy.tickForTests(level, v);
+            if (level.getBlockState(at[1]).isAir()) {
+                helper.assertTrue(level.getBlockState(at[2]).is(Blocks.CRAFTING_TABLE), "the player's table stands");
+                Kit.log("tdy06 the stray table taken up by tick " + t + ", in the stores: "
+                    + com.jrpetty.mcassistant.entity.Market.stock(level, village, s -> s.is(Items.CRAFTING_TABLE)));
+                helper.succeed();
+            } else if (t >= 2300) helper.fail("the stray table still stands");
+        });
+    }
+
+    /**
+     * [foot92] A building's ground dug away from under its footing long after the town's one mend: three days on from the last
+     * round the footing is propped again, down to the ground, out of the stores' stone; not a day before.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "tdy07_footings_again")
+    public static void tdy07_footings_again(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 9 + 2000);
+        int x = 1666000;
+        Kit.hold(level, x, Z, 48);
+        Kit.prepare(level, x, Z, 48);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        UUID village = f.ownerId();
+        Villages.Village v = Villages.get(village);
+        stores(level, heart, 2, new ItemStack(Items.COBBLESTONE, 64));
+        BlockPos at = Kit.surface(level, x + 20, Z + 20);
+        BuildGoal.stamp(level, "house", at, Direction.NORTH, 13, p -> p.part() == BuildGoal.Part.BLOCK
+            ? (p.style() == Blueprints.Style.FLOOR ? Blocks.OAK_PLANKS : Blocks.COBBLESTONE).defaultBlockState() : null);
+        Ledger.built(village, "house", at, Direction.NORTH);
+        int minY = Integer.MAX_VALUE;
+        List<BuildGoal.Placement> plan = BuildGoal.plan("house", at, Direction.NORTH, 13);
+        for (BuildGoal.Placement p : plan) if (p.part() != BuildGoal.Part.CLEAR) minY = Math.min(minY, p.pos().getY());
+        java.util.List<BlockPos> dug = new java.util.ArrayList<>();
+        for (BuildGoal.Placement p : plan) {
+            if (p.part() != BuildGoal.Part.BLOCK || p.pos().getY() != minY || dug.size() >= 6) continue;
+            for (int d = 1; d <= 2; d++) {
+                level.setBlockAndUpdate(p.pos().below(d), Blocks.AIR.defaultBlockState());
+                dug.add(p.pos().below(d));
+            }
+        }
+        helper.assertTrue(dug.size() == 6, "three of its footing's cells over nothing");
+        Ledger.note(village, com.jrpetty.mcassistant.entity.BuildingMend.DONE, "mended long ago");
+        Ledger.note(village, "buildings.mended.day", "8");                                   // yesterday
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.BuildingMend.tick(level, v);
+        int open = 0;
+        for (BlockPos p : dug) if (level.getBlockState(p).isAir()) open++;
+        helper.assertTrue(open == 6, "not looked at again the day after: " + open + " open");
+        int had = com.jrpetty.mcassistant.entity.Market.stock(level, village, s -> s.is(Items.COBBLESTONE));
+        Ledger.note(village, "buildings.mended.day", "6");                                   // three days ago
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.BuildingMend.tick(level, v);
+        open = 0;
+        for (BlockPos p : dug) if (level.getBlockState(p).isAir()) open++;
+        int left = com.jrpetty.mcassistant.entity.Market.stock(level, village, s -> s.is(Items.COBBLESTONE));
+        Kit.log("tdy07 footings propped: " + open + " of 6 still open, cobble " + had + " -> " + left + ", last round on day "
+            + Ledger.note(village, "buildings.mended.day"));
+        helper.assertTrue(open == 0 && had - left == 6, "propped out of the stores' stone: " + open + " open, " + (had - left) + " paid");
+        helper.assertTrue("9".equals(Ledger.note(village, "buildings.mended.day")), "the round's day noted");
+        helper.succeed();
+    }
+
     /** Spots of the square kept clear in the tests (the well and monuments, the heart). */
     private static final class TownPlanSquare {
         static boolean near(int dx, int dz) {

@@ -126,6 +126,54 @@ public class WayOutGameTests {
         });
     }
 
+    /**
+     * [nook92] A nook in a house with no way out of it (a miner of a live town was set down in one, under the stairs, and brought
+     * out on the roof, turn about, for days): out of it into the street, not onto the roof, and nobody is set down in it to begin with.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "wo03_nook_in_a_house")
+    public static void wo03_nook_in_a_house(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, X + 8000, 64, 2, AssistantEntity.StationTask.MINE);
+        helper.assertTrue(folk.size() == 2, "the town");
+        level.setDayTime(24000L * 3 + 5000);
+        VillageFolkEntity f = folk.get(0);
+        for (VillageFolkEntity o : folk) o.goalsForTests().removeAllGoals(g -> true);
+        java.util.UUID id = f.ownerId();
+        BlockPos heart = com.jrpetty.mcassistant.entity.Villages.get(id).centre();
+        BlockPos a = new BlockPos(heart.getX() + 33, heart.getY(), heart.getZ() + 8);
+        BuildGoal.stamp(level, "house", a, Direction.NORTH, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", a, Direction.NORTH);
+        BlockPos nook = a.above();
+        for (int h = 0; h <= 1; h++) {
+            level.setBlock(nook.above(h), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            for (Direction d : Direction.Plane.HORIZONTAL) level.setBlock(nook.above(h).relative(d), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 3);
+        }
+        level.setBlock(nook.above(2), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 3);
+        level.setBlock(nook.below(), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 3);
+        int[] at = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 20) return;
+            if (at[0] == 0) {
+                boolean moved = f.putBeside(nook.above());
+                Kit.log("wo03 put beside the nook: " + moved + ", at " + f.blockPosition().subtract(nook).toShortString() + " of it");
+                helper.assertTrue(!f.blockPosition().equals(nook), "set down in the nook");
+                stand(f, nook.getX() + 0.5, nook.getY(), nook.getZ() + 0.5);
+                at[0] = (int) t;
+                return;
+            }
+            if (f.blockPosition().closerThan(nook, 1.5)) {
+                if (t - at[0] > 600) helper.fail("still in the nook");
+                return;
+            }
+            BlockPos b = f.blockPosition();
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, a.getX() + 12, b.getZ());
+            Kit.log("wo03 out of the nook after " + (t - at[0]) + " ticks, " + b.subtract(heart).toShortString() + " from the heart, the ground there at " + (top - heart.getY()));
+            helper.assertTrue(b.getY() <= heart.getY() + 1, "out in the street, not on the roof: " + (b.getY() - heart.getY()) + " up");
+            helper.succeed();
+        });
+    }
+
     /** Every place in this building a folk can get to from the street and not get back out of. */
     private static List<String> shutIn(ServerLevel level, VillageFolkEntity f, String s, BlockPos a) {
         int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = x0, z1 = x1, top = a.getY();

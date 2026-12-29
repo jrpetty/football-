@@ -74,6 +74,8 @@ public class CraftGoal extends Goal {
     private int workTicks;
     private int stuckTicks;
     @Nullable private BlockPos tablePos;
+    /** [bench92] The table this hand set down itself to work at, till it has it back in its pack. */
+    @Nullable private BlockPos ownTable;
     private int myGen;
     // Loop guard for auto-sourcing: when each thing was last sourced. One slot
     // was not enough — a plan that ends "gather logs, craft planks, craft
@@ -123,6 +125,7 @@ public class CraftGoal extends Goal {
         assistant.say(message);
         assistant.noteJobOutcome(crafted > 0); // clears backoff on success, cools off a dead-end
         assistant.pollJob();
+        takeUpOwnTable();
         this.job = null;
         this.plan = null;
         assistant.getNavigation().stop();
@@ -315,7 +318,32 @@ public class CraftGoal extends Goal {
         if (carried) assistant.removeMatching(s -> s.is(Items.CRAFTING_TABLE), 1);
         else assistant.removeMatching(PLANK, 4);
         assistant.level().setBlockAndUpdate(best, Blocks.CRAFTING_TABLE.defaultBlockState());
+        ownTable = best;
         assistant.say("Setting up a crafting table here.");
         return true;
+    }
+
+    /**
+     * [bench92] The last of the making done, a settler takes the table it set down back into its pack, as anybody would:
+     * a town of sixty days had thirty-one of them stood about on its grass. Left for the next hand while the town has no
+     * storehouse yet (the camp shares its benches), and where it has walked on from it (the tidy crew's to see to).
+     */
+    private void takeUpOwnTable() {
+        BlockPos at = ownTable;
+        if (at == null || !assistant.isSettler() || !(assistant.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        Job next = assistant.peekJob();
+        if (next != null && next.type() == Job.Type.CRAFT) return;                 // more to make at it yet
+        ownTable = null;
+        java.util.UUID town = assistant.ownerId();
+        if (town == null || !com.jrpetty.mcassistant.entity.Storehouses.stands(town)) return;
+        if (at.distSqr(assistant.feetPos()) > 25 || !level.getBlockState(at).is(Blocks.CRAFTING_TABLE)
+            || com.jrpetty.mcassistant.entity.PlayerBlocks.placed(level, at)
+            || com.jrpetty.mcassistant.entity.Eyesores.benchInUse(level, at, assistant)) return;
+        java.util.List<ItemStack> drops = net.minecraft.world.level.block.Block.getDrops(level.getBlockState(at), level, at, null);
+        level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        for (ItemStack s : drops) {
+            ItemStack over = assistant.insertItem(s);
+            if (!over.isEmpty()) assistant.spawnAtLocation(over);
+        }
     }
 }

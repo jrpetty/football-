@@ -607,6 +607,74 @@ public class GroundPlainGameTests {
         });
     }
 
+    // ============================================================ gp15: a town by the sea, a corner of its square in the water
+
+    /**
+     * [pond92] A town whose square has a corner in two blocks of the sea: the corner is filled and the square comes out level
+     * all over, and the sea past it is still the sea. (The water was kept, and half the square graded down to it.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp15_shore")
+    public static void gp15_shore(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 9892000, z = 90000;
+        Kit.reset(level);
+        level.setDayTime(1000);
+        Founding.resetForTests(level.getServer());
+        Kit.hold(level, x, z, 116);
+        Kit.prepare(level, x, z, 116);
+        int y = Kit.surface(level, x, z).getY();
+        UUID[] town = { null };
+        int[] stage = { 0 }, lv = { 0 };
+        long[] since = { 0 };
+        BlockPos heart = new BlockPos(x, y, z);
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (stage[0] == 0) {
+                if (now < 5) return;
+                com.jrpetty.mcassistant.entity.BridgeStage.flat(level, x - 100, x + 100, z - 100, z + 100, y);
+                for (int dx = 6; dx <= 90; dx++) for (int dz = -90; dz <= -4; dz++) for (int k = 1; k <= 2; k++) {
+                    level.setBlock(new BlockPos(x + dx, y - k, z + dz), Blocks.WATER.defaultBlockState(), 2);
+                }
+                Villages.Village v = com.jrpetty.mcassistant.entity.BridgeStage.town(level, x, z, y, 5);
+                if (v == null) { helper.fail("a town"); return; }
+                town[0] = v.id();
+                TownJobs.instantForTests(true);
+                level.setBlock(heart, Blocks.CHEST.defaultBlockState(), 3);
+                com.jrpetty.mcassistant.entity.ZoneChests.mark(level, heart);
+                if (level.getBlockEntity(heart) instanceof net.minecraft.world.Container box) {
+                    for (int i = 0; i < 27; i++) box.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+                }
+                com.jrpetty.mcassistant.entity.Founding.levelExisting(level, v, null);
+                stage[0] = 1;
+                return;
+            }
+            if (stage[0] == 1) {
+                if (!TownPlain.has(town[0]) || !TownPlain.finished(town[0])) return;
+                lv[0] = TownPlain.level(town[0]);
+                int[] off = offLevel(level, x, z, lv[0]);
+                int again = TownPlain.recheckForTests(level, town[0]);
+                Kit.log("[VT] gp15 the plain at " + lv[0] + ": " + off[0] + " columns of the square off it, the worst by " + off[1] + "; taken up again: " + again);
+                stage[0] = 2;
+                since[0] = now;
+                return;
+            }
+            if (now - since[0] < 200 || !TownPlain.finished(town[0])) {
+                if (now - since[0] > 2500) { TownJobs.instantForTests(false); helper.fail("the square not done: " + TownPlain.status(town[0])); }
+                return;
+            }
+            TownJobs.instantForTests(false);
+            int[] off = offLevel(level, x, z, lv[0]);
+            int wet = 0;
+            for (int dz = -60; dz <= -40; dz++) if (!level.getFluidState(new BlockPos(x + 40, y - 1, z + dz)).isEmpty()) wet++;
+            Kit.log("[VT] gp15 after: " + off[0] + " columns off the level, the worst by " + off[1] + "; sea past it " + wet + " of 21; " + TownPlain.status(town[0]));
+            Kit.Expect expect = new Kit.Expect();
+            expect.that(off[0] == 0, "the square level all over: " + off[0] + " columns off it, the worst by " + off[1]);
+            expect.that(wet == 21, "the sea still the sea: " + wet + " of 21");
+            if (expect.clean()) helper.succeed();
+            else helper.fail(expect.summary());
+        });
+    }
+
     /** How many columns of the square have their ground off this level, and the worst of them. */
     private static int[] offLevel(ServerLevel level, int x, int z, int lv) {
         int n = 0, worst = 0;

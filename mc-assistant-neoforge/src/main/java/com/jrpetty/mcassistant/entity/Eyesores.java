@@ -336,6 +336,16 @@ public final class Eyesores {
         if (spot != null) w.add(spot);
     }
 
+    /** [bench92] Is anybody (but this one) near the table with something to make? */
+    public static boolean benchInUse(ServerLevel level, BlockPos table, @Nullable AssistantEntity but) {
+        for (AssistantEntity a : level.getEntitiesOfClass(AssistantEntity.class, new net.minecraft.world.phys.AABB(table).inflate(8.0D, 3.0D, 8.0D))) {
+            if (a == but) continue;
+            Job j = a.peekJob();
+            if (j != null && j.type() == Job.Type.CRAFT) return true;
+        }
+        return false;
+    }
+
     /** Is this column's top an eyesore, and which? (The ground kept off is not asked.) */
     @Nullable
     private static Spot classify(ServerLevel level, boolean storehouse, BlockPos at, BlockState st, BlockState above, boolean street) {
@@ -425,6 +435,12 @@ public final class Eyesores {
                 for (int k = 0; k < 4; k++) if (n4[k] == y - 1) below++;
                 if (below == 4) return new Spot(Kind.STRAY, at, name(st) + " on the ground");
             }
+        }
+        // [bench92] A crafting table somebody set down to make a thing at and walked away from: on bare ground, nothing beside it.
+        if (storehouse && st.is(Blocks.CRAFTING_TABLE) && above.isAir() && max4 == y - 1 && min4 == y - 1) {
+            BlockState under = level.getBlockState(at.below());
+            if ((bare(under) || under.is(Blocks.GRASS_BLOCK) || under.is(Blocks.DIRT_PATH) || under.is(Blocks.PODZOL) || under.is(Blocks.SAND))
+                    && !benchInUse(level, at, null)) return new Spot(Kind.STRAY, at, "a crafting table left behind");
         }
         // A hole: most of the ground round it two and more higher.
         int deep = 0;

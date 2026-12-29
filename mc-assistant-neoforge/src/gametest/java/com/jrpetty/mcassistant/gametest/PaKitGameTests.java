@@ -163,6 +163,7 @@ public class PaKitGameTests {
     @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "kit01_blueprint")
     public static void kit01_blueprint(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        level.setDayTime(24000L * 3 + 14000);                            // [bench92] of a night, when it stands torches to see by
         int x = 11_400_000, y = ground(level, x);
         PaBlueprints.resetForTests();
         PaBuild.paceForTests = 2;

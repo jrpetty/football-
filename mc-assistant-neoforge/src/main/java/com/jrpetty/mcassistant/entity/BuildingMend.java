@@ -43,6 +43,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Never a block a player put there (PlayerBlocks), never a building still going up, a player's own building (its floors
  * are its owner's), a building a player keeps a shop in, a folk's own house, nor the drawing's own cells that are as drawn. Done once a town (Ledger note
  * "buildings.mended"), a few buildings a round, and what it did written in the log and the note.
+ *
+ * <p>[foot92] The footings are looked at again every few days for as long as the town stands: the once was a young town's first
+ * morning, with nothing built, and a well or a storehouse whose ground was dug away beside it later stood on air for good.
  */
 public final class BuildingMend {
 
@@ -53,6 +56,9 @@ public final class BuildingMend {
     public static final String DONE = "buildings.mended2";   // (2: this round's mend, again for towns the first one saw)
     /** Buildings a round. */
     static final int PER_ROUND = 2;
+    /** [foot92] The day the last round was over, and how many days on the footings are looked at again. */
+    static final String LAST = "buildings.mended.day";
+    static final int AGAIN_DAYS = 3;
 
     /** What has been mended so far, by kind, per town (and where the round has got to). */
     private static final class Job {
@@ -62,6 +68,8 @@ public final class BuildingMend {
         final List<Ledger.Building> wanting = new ArrayList<>();
         int again;
         long notBefore;
+        /** [foot92] A round of the footings only (the rest is the first round's, and each building's as it is finished). */
+        boolean footings;
         final Map<String, Integer> fixed = new java.util.TreeMap<>();
 
         Job(List<Ledger.Building> todo) {
@@ -79,9 +87,11 @@ public final class BuildingMend {
     public static void tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         String done = Ledger.note(id, DONE);
-        if (done != null && !done.isEmpty() && !JOBS.containsKey(id)) return;
+        boolean again = done != null && !done.isEmpty() && !JOBS.containsKey(id);
+        if (again && !dueAgain(level, id)) return;
         if (Founding.near(level, v.centre(), 64) || Founding.settling(level, v.centre(), 64)) return;
         Job job = JOBS.computeIfAbsent(id, k -> new Job(new ArrayList<>(Ledger.buildings(id))));
+        if (again) job.footings = true;
         if (level.getGameTime() < job.notBefore) return;
         int n = 0;
         while (job.cursor < job.todo.size() && n < PER_ROUND) {
@@ -89,7 +99,7 @@ public final class BuildingMend {
             if (!Land.areaLoaded(level, b.anchor(), 12)) return;             // come back to it when its ground is here
             job.cursor++;
             n++;
-            if (mayMend(v, b) && !mend(level, v, b, job.fixed)) job.wanting.add(b);
+            if (job.footings ? !footings(level, v, b, job.fixed) : mayMend(v, b) && !mend(level, v, b, job.fixed)) job.wanting.add(b);
         }
         if (job.cursor >= job.todo.size() && !job.wanting.isEmpty() && job.again < 8) {
             job.again++;
@@ -100,10 +110,52 @@ public final class BuildingMend {
         }
         if (job.cursor >= job.todo.size()) {
             String line = "mended " + job.todo.size() + " buildings: " + job.fixed;
-            Ledger.note(id, DONE, line);
+            Ledger.note(id, LAST, String.valueOf(level.getDayTime() / 24000L));
             JOBS.remove(id);
+            if (job.footings) {
+                if (!job.fixed.isEmpty()) LOG.info("[MCA-BUILD] [foot92] {}: the footings of {} buildings looked at: {}", Villages.name(id), job.todo.size(), job.fixed);
+                return;
+            }
+            Ledger.note(id, DONE, line);
             LOG.info("[MCA-BUILD] [biz30] {}: its buildings made good inside once: {}", Villages.name(id), line);
         }
+    }
+
+    /** [foot92] Some days since the last round (a town mended before the days were counted: counted from today). */
+    private static boolean dueAgain(ServerLevel level, UUID id) {
+        long day = level.getDayTime() / 24000L, last;
+        String was = Ledger.note(id, LAST);
+        try {
+            last = was == null || was.isEmpty() ? Long.MIN_VALUE : Long.parseLong(was);
+        } catch (NumberFormatException e) {
+            last = Long.MIN_VALUE;
+        }
+        if (last == Long.MIN_VALUE || last > day) {
+            Ledger.note(id, LAST, String.valueOf(day));
+            return false;
+        }
+        return day - last >= AGAIN_DAYS;
+    }
+
+    /** [foot92] One building's footing propped where the ground has gone from under it. False if the stores could not pay for it all.
+     *  A folk's own house too (it is the ground under it that has gone); never a player's own building. */
+    static boolean footings(ServerLevel level, Villages.Village v, Ledger.Building b, Map<String, Integer> fixed) {
+        UUID id = v.id();
+        if (Ledger.raising(id, b.anchor()) || b.structure().equals("fortify")) return true;
+        net.minecraft.nbt.CompoundTag prop = PropertyMarket.get(id, PropertyMarket.keyAt(b.anchor()));
+        if (prop != null && "player".equals(prop.getString("ownerKind"))) return true;
+        List<BuildGoal.Placement> plan = BuildGoal.plan(TownBlocks.designOf(id, b), b.anchor(), b.facing(), 13);
+        int minY = Integer.MAX_VALUE;
+        for (BuildGoal.Placement p : plan) if (p.part() != BuildGoal.Part.CLEAR) minY = Math.min(minY, p.pos().getY());
+        Map<Block, Integer> laid = new HashMap<>();
+        List<BuildGoal.Placement> foot = new ArrayList<>();
+        for (BuildGoal.Placement p : plan) {
+            if (p.part() != BuildGoal.Part.BLOCK || p.pos().getY() != minY) continue;
+            foot.add(p);
+            BlockState st = level.getBlockState(p.pos());
+            if (p.style() == Blueprints.Style.FOUNDATION && Restore.judge(st, p) == null && !BuildingAudit.fixture(st)) laid.merge(st.getBlock(), 1, Integer::sum);
+        }
+        return underpin(level, v, foot, minY, most(laid), fixed);
     }
 
     /** A town's building just finished by its builder (BuildGoal): made good inside at once. What it did. */
@@ -274,9 +326,22 @@ public final class BuildingMend {
         // Its footing on nothing (a house set at a terrace's edge, its front over the drop): a pier of the footing's own stone
         // built down under it to the ground, as a mason would underpin it. Only through air (never water, nor a player's block),
         // and only where the ground is found within a dozen.
-        Block foot = most(byStyle.getOrDefault(Blueprints.Style.FOUNDATION, Map.of()));
-        if (foot == null) foot = Blocks.COBBLESTONE;
-        for (BuildGoal.Placement p : mine.values()) {
+        paid &= underpin(level, v, mine.values(), minY, most(byStyle.getOrDefault(Blueprints.Style.FOUNDATION, Map.of())), fixed);
+        // Scaffolding left round it.
+        for (BlockPos q : BlockPos.betweenClosed(x0 - 3, minY - 1, z0 - 3, x1 + 3, maxY + 2, z1 + 3)) {
+            if (!level.getBlockState(q).is(Blocks.SCAFFOLDING) || PlayerBlocks.placed(level, q)) continue;
+            level.setBlock(q.immutable(), Blocks.AIR.defaultBlockState(), 2 | 16);
+            fixed.merge("scaffolding", 1, Integer::sum);
+        }
+        return paid;
+    }
+
+    /** The piers under a footing that stands on nothing, a block of the stores' at a time. False if they could not all be paid for. */
+    private static boolean underpin(ServerLevel level, Villages.Village v, java.util.Collection<BuildGoal.Placement> cells, int minY,
+                                    @Nullable Block own, Map<String, Integer> fixed) {
+        boolean paid = true;
+        Block foot = own == null ? Blocks.COBBLESTONE : own;
+        for (BuildGoal.Placement p : cells) {
             if (p.pos().getY() != minY || p.part() != BuildGoal.Part.BLOCK) continue;
             BlockPos f = p.pos();
             if (!BuildingAudit.holds(level.getBlockState(f)) || !level.getBlockState(f.below()).isAir()) continue;
@@ -284,7 +349,11 @@ public final class BuildingMend {
             while (depth <= 12 && level.getBlockState(f.below(depth)).isAir()) depth++;
             if (depth > 12 || !BuildingAudit.holds(level.getBlockState(f.below(depth)))) continue;
             boolean mayAll = true;
-            for (int d = 1; d < depth && mayAll; d++) mayAll = !PlayerBlocks.placed(level, f.below(d)) && underpinnable(TownBlocks.zone(level, v, f.below(d)));
+            for (int d = 1; d < depth && mayAll; d++) {
+                BlockPos q = f.below(d);
+                mayAll = !PlayerBlocks.placed(level, q) && underpinnable(TownBlocks.zone(level, v, q))
+                    && !TownMine.inMine(v.id(), q) && !MineWorks.aWay(level, v.id(), q);         // [foot92] nor a drift under it stopped up
+            }
             if (!mayAll) continue;
             for (int d = depth - 1; d >= 1; d--) {                       // from the ground up, a block of the stores' at a time
                 Block laid = rubble(level, v, foot);
@@ -293,13 +362,14 @@ public final class BuildingMend {
                 fixed.merge("footing_underpinned", 1, Integer::sum);
             }
         }
-        // Scaffolding left round it.
-        for (BlockPos q : BlockPos.betweenClosed(x0 - 3, minY - 1, z0 - 3, x1 + 3, maxY + 2, z1 + 3)) {
-            if (!level.getBlockState(q).is(Blocks.SCAFFOLDING) || PlayerBlocks.placed(level, q)) continue;
-            level.setBlock(q.immutable(), Blocks.AIR.defaultBlockState(), 2 | 16);
-            fixed.merge("scaffolding", 1, Integer::sum);
-        }
         return paid;
+    }
+
+    /** Tests: the footings of this one building, now; what it did. */
+    public static Map<String, Integer> footingsForTests(ServerLevel level, Villages.Village v, Ledger.Building b) {
+        Map<String, Integer> fixed = new java.util.TreeMap<>();
+        footings(level, v, b, fixed);
+        return fixed;
     }
 
     /** [homes79] One of these out of the stores (a plank sawn from a log if need be). Nothing is laid that the town has not got. */
@@ -320,10 +390,12 @@ public final class BuildingMend {
         return null;
     }
 
-    /** Under a building's footing: its own ground, under its eaves or open ground; never a road, the square, a doorway or the
-     *  way in, a stair's headroom or a fitting. */
+    /** Under a building's footing: its own ground, under its eaves, open ground, the square or a street ([foot92] nobody walks where
+     *  a footing stands over it: the well's corners hung over the square); never a doorway or the way in, a stair's headroom or a
+     *  fitting. */
     private static boolean underpinnable(TownBlocks.Zone z) {
-        return z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.EAVES || z == TownBlocks.Zone.BUILDING;
+        return z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.EAVES || z == TownBlocks.Zone.BUILDING || z == TownBlocks.Zone.SQUARE
+            || z == TownBlocks.Zone.ROAD;
     }
 
     @Nullable
