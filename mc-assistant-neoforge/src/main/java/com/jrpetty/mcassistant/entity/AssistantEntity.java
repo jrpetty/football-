@@ -593,6 +593,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      *  pay it to work — and true for a village folk taking its break. */
     protected boolean onBreak() { return false; }
 
+    /** [work97] What has it off its own work (a village folk's: its break, or the errand it is out on). */
+    protected String breakWords() { return "on a break"; }
+
     /** What of its trade's kit this hand keeps in its pack (a village folk's: Trades.keeps). */
     protected int kitReserve(ItemStack s) { return 0; }
 
@@ -8169,7 +8172,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // being planned is not a break at all — the station brain below is
         // what actually swings the hoe, and it runs from the tick whatever the
         // agenda decided, so a folk "on a break" went right on farming.
-        if (onBreak()) { brain("on a break"); return false; }
+        if (onBreak()) { brain(breakWords()); return false; }
         // Lent out to somebody else's ground: its own trade waits, and the agenda walks it
         // there and sets it to work (VillageFolkEntity.lendOut).
         if (lentZone() != null) { brain("lending a hand"); return false; }

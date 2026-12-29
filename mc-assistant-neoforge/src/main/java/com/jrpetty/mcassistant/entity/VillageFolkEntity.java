@@ -3392,7 +3392,28 @@ public class VillageFolkEntity extends AssistantEntity {
         Boolean bell = TownBell.shift(this);
         if (bell != null && !bell) return "the town bell";
         if (!onShift()) return "off shift";
-        return onBreak() ? "on a break" : "";
+        return onBreak() ? breakWords() : "";
+    }
+
+    /**
+     * [work97] Out on the work's own errand, its trade's ground waiting on it: an animal being led home, a caravan, a scout's day, the
+     * stables, the gateway, the muster. It read "on a break" for all of them, to a player asking and in its day's plan, and a town's
+     * fourteen ranchers seemed to sit idle from morning to night. "" when it is on none.
+     */
+    public String errandWords() {
+        if (trip != null) return "on the road with a caravan";
+        if (expedition != null) return "out scouting";
+        if (Drover.busy(this)) return Drover.doing(this);
+        if (Stables.busy(this)) return "seeing to the horses";
+        if (Nether.away(this)) return "through the gateway";
+        if (JobSeekers.busy(this)) return "seeing about a job";
+        return Militia.mustering(this) ? "at the muster" : "";
+    }
+
+    @Override
+    protected String breakWords() {
+        String errand = errandWords();
+        return errand.isEmpty() ? "on a break" : errand;
     }
 
     /**

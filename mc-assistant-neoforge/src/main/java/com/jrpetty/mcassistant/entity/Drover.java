@@ -40,6 +40,8 @@ public final class Drover {
     /** What a drover asks for a pair of sheep and a pair of hens. */
     static final int DROVER_PRICE = 12;
 
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
     private Drover() {}
 
     /** One animal being fetched. */
@@ -52,6 +54,9 @@ public final class Drover {
         @Nullable ItemStack lure;
         ItemStack heldBefore = ItemStack.EMPTY;
         int walked = -1000;
+        /** [work97] The nearest it has come to the animal, and the animal to the pen, and when either last got nearer. */
+        double toAnimal = Double.MAX_VALUE, toPen = Double.MAX_VALUE;
+        long gained;
         /** Where the animal was last seen, for the lead if it dies or wanders off loaded ground. */
         BlockPos seen;
 
@@ -59,6 +64,7 @@ public final class Drover {
             this.animal = animal;
             this.pen = pen;
             this.started = started;
+            this.gained = started;
             this.seen = pen;
         }
     }
@@ -76,7 +82,60 @@ public final class Drover {
         PENS.clear();
         PEN_LOOKED.clear();
         OPENED.clear();
+        KEPT.clear();
     }
+
+    // ------------------------------------------------------------------ the herd kept to its ground [work97]
+
+    /** How far from the middle of an open pasture its herd grazes. */
+    private static final double GRAZES = 5.0;
+    /** How far out one of the town's own is still fetched back to an open pasture. */
+    private static final int STRAYS = 40;
+    /** Whether each rancher's ground had a breeding pair on it when it last looked it over. */
+    private static final Map<UUID, Boolean> KEPT = new ConcurrentHashMap<>();
+
+    /**
+     * [work97] The herd keeps to its ground, as one with somebody minding it does. Only one pasture in a town has a fence round it, and
+     * whatever was led home to the others had wandered off by the evening: a city's fourteen ranchers brought animals in for sixty
+     * days and had eleven to show for it. The town's own animals about a pasture (those brought home, bought, or born to them) graze
+     * within a few steps of its middle, and one that has strayed a little way walks back.
+     */
+    static void keep(ServerLevel level, BlockPos pasture, double grazes) {
+        java.util.Set<EntityType<?>> own = new java.util.HashSet<>();
+        List<Animal> about = level.getEntitiesOfClass(Animal.class, new AABB(pasture).inflate(20, 8, 20),
+            a -> a.isAlive() && farmed(a) && !a.isLeashed());
+        for (Animal a : about) if (a.getTags().contains(HERD)) own.add(a.getType());
+        for (Animal a : about) {
+            // Its own young, born on the ground: the town's as their dams are.
+            if (a.isBaby() && !a.hasCustomName() && own.contains(a.getType()) && a.distanceToSqr(pasture.getCenter()) < 12.0 * 12.0) a.addTag(HERD);
+            if (!a.getTags().contains(HERD)) continue;
+            if (a.hasRestriction() && !a.getRestrictCenter().equals(pasture) && a.getRestrictCenter().distSqr(a.blockPosition()) < pasture.distSqr(a.blockPosition())) continue;
+            a.restrictTo(pasture, (int) grazes);
+        }
+    }
+
+    /** How its herd's ground is kept: the fenced pen's animals inside the fence, an open pasture's about its middle. */
+    private static double grazes(UUID village, BlockPos pasture) {
+        Pen p = pen(village);
+        return p != null && p.centre().equals(pasture) ? 3.0 : GRAZES;
+    }
+
+    /**
+     * [work97] The most ranchers a town has a use for: those with a herd on their ground, and two more getting one together (a rancher
+     * not seen at its ground yet counts as having one). A trade's share goes by the town's size alone, and a city whose country has few
+     * animals left had fourteen hands out looking for a pair.
+     */
+    public static int room(@Nullable UUID village) {
+        if (village == null) return 2;
+        int kept = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (a.stationTask() == StationTask.RANCH && KEPT.getOrDefault(a.getUUID(), true)) kept++;
+        }
+        return kept + 2;
+    }
+
+    /** Tests: whether this rancher's ground had a herd when it last looked. */
+    public static void keptForTests(UUID rancher, boolean herd) { KEPT.put(rancher, herd); }
 
     // ------------------------------------------------------------------ the pen
 
@@ -213,12 +272,33 @@ public final class Drover {
             double dd = a.distanceToSqr(f);
             if (dd < best) { best = dd; stray = a; }
         }
-        if (stray == null) return false;
+        return stray != null && bringBack(f, level, stray, p.centre(), "one of the herd got out: bringing it back to the pen");
+    }
+
+    /** [work97] The same for an open pasture: one of the town's own that has wandered too far to walk back by itself, and is on nobody's ground. */
+    private static boolean fetchStray(VillageFolkEntity f, ServerLevel level, BlockPos pasture) {
+        if (f.ownerId() == null || busy(f)) return false;
+        long today = level.getDayTime() / 24000L;
+        Animal stray = null;
+        double best = Double.MAX_VALUE;
+        for (Animal a : level.getEntitiesOfClass(Animal.class, new AABB(pasture).inflate(STRAYS, 12, STRAYS),
+                a -> a.isAlive() && farmed(a) && a.getTags().contains(HERD) && !a.isLeashed() && !a.hasCustomName()
+                    && GAVE_UP.getOrDefault(a.getUUID(), -1L) != today)) {
+            double dd = a.distanceToSqr(pasture.getCenter());
+            if (dd < 16.0 * 16.0 || dd >= best || penned(level, a)) continue;
+            best = dd;
+            stray = a;
+        }
+        return stray != null && bringBack(f, level, stray, pasture, "one of the herd has strayed: bringing it back");
+    }
+
+    private static boolean bringBack(VillageFolkEntity f, ServerLevel level, Animal stray, BlockPos to, String word) {
+        UUID village = f.ownerId();
         java.util.function.Predicate<ItemStack> feed = feedFor(stray);
         if (feed != null && f.countCarried(feed) < 1 && f.villageCentre() != null) {
             f.drawFrom(f.villageCentre(), feed, 2, Villages.storesRadius(village));
         }
-        Drive d = new Drive(stray.getUUID(), p.centre(), level.getGameTime());
+        Drive d = new Drive(stray.getUUID(), to, level.getGameTime());
         if (feed != null && f.countCarried(feed) > 0) {
             for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && feed.test(s)) { d.lure = s.copyWithCount(1); break; }
         } else if (f.countCarried(s -> s.is(Items.LEAD)) < 1) {
@@ -226,8 +306,18 @@ public final class Drover {
         }
         DRIVES.put(f.getUUID(), d);
         f.clearQueue();
-        f.brain("one of the herd got out: bringing it back to the pen");
+        f.brain(word);
         return true;
+    }
+
+    /** [work97] What a rancher out after an animal is doing, in a few words ("" when it is not): its day read "on a break". */
+    static String doing(VillageFolkEntity f) {
+        Drive d = DRIVES.get(f.getUUID());
+        if (d == null) return "";
+        Animal a = f.level() instanceof ServerLevel level && level.getEntity(d.animal) instanceof Animal x ? x : null;
+        if (a == null) return "off after an animal for the pens";
+        boolean leading = d.leading || d.lure != null && f.distanceToSqr(a) < 9.0 * 9.0;
+        return leading ? "leading a " + kind(a) + " home to the pens" : "off to fetch a " + kind(a) + " for the pens";
     }
 
     /** Out fetching an animal: the day's work waits. */
@@ -250,10 +340,13 @@ public final class Drover {
         BlockPos pen = f.workZone().center();
         if (!Land.areaLoaded(level, pen, RANGE)) return false;
         Pen built = pen(village);
-        if (built != null && built.centre().equals(pen) && fetchStray(f, level, built)) return true;
+        boolean fenced = built != null && built.centre().equals(pen);
+        keep(level, pen, fenced ? 3.0 : GRAZES);
+        if (fenced ? fetchStray(f, level, built) : fetchStray(f, level, pen)) return true;
         Map<EntityType<?>, Integer> herd = herd(level, pen, Math.max(8, Math.min(16, f.workZone().radius())));
         boolean pair = false;
         for (int n : herd.values()) if (n >= 2) pair = true;
+        KEPT.put(f.getUUID(), pair);
         // A pair to breed is enough — unless none of it is sheep: the wool is the village's beds.
         // [fletcher] And a pair of hens where the town keeps a fletcher: the coop's feathers are its arrows' flights.
         boolean hens = Fletchers.keeps(village) && herd.getOrDefault(EntityType.CHICKEN, 0) < 2;
@@ -342,10 +435,27 @@ public final class Drover {
         Entity e = level.getEntity(d.animal);
         Animal a = e instanceof Animal an && an.isAlive() ? an : null;
         if (a != null) d.seen = a.blockPosition();
-        boolean tooLong = level.getGameTime() - d.started > 3600L;
+        // [work97] Given up when neither the folk nor the animal has got any nearer for half a minute (it is over water, or up a bank
+        // there is no way up), and not at three minutes whatever came of them: a long way home was let go of a few steps short, and one
+        // that could not be reached had the whole three minutes, five times over, till the day was gone.
+        long now = level.getGameTime();
+        if (a != null) {
+            double near = Math.sqrt(f.distanceToSqr(a)), left = Math.sqrt(a.distanceToSqr(d.pen.getCenter()));
+            if (near > 7.0 ? near < d.toAnimal - 2.0 : left < d.toPen - 1.5) {
+                if (near > 7.0) d.toAnimal = near; else { d.toPen = left; d.toAnimal = Double.MAX_VALUE; }
+                d.gained = now;
+            }
+        }
+        boolean tooLong = now - d.gained > 600L || now - d.started > 9000L;
         if (a == null || tooLong || !level.isDay() || Raids.underAlarm(f.ownerId())) {
             if (a == null && d.leading) pickUpLeads(f, level, d.seen);   // it died on the lead: the lead lies there
-            if (tooLong) GAVE_UP.put(d.animal, level.getDayTime() / 24000L);   // one it couldn't get home: not again today
+            if (tooLong || a == null) GAVE_UP.put(d.animal, level.getDayTime() / 24000L);   // one it couldn't get home: not again today
+            LOG.info("[MCA-HERD] {}: {} let {} go after {}s: {} from it, it {} from the pasture at {}; {}", Villages.name(f.ownerId()), f.displayNameCap(),
+                a == null ? "an animal" : "a " + kind(a), (now - d.started) / 20, a == null ? "?" : Math.round(f.distanceTo(a)),
+                a == null ? "?" : Math.round(Math.sqrt(a.distanceToSqr(d.pen.getCenter()))), d.pen.toShortString(),
+                a == null ? "it is gone (last at " + d.seen.toShortString() + ")" : tooLong ? "no nearer; it stands at " + a.blockPosition().toShortString()
+                    + ", the folk at " + f.blockPosition().toShortString() : "the day over, or the alarm");
+            Links.again(f);
             stop(f, a, d, false);
             return;
         }
@@ -536,11 +646,16 @@ public final class Drover {
             // It was walking to the folk; the folk is about to walk off. It stays where it was brought
             // (the last path it had led back to wherever the folk stood, which could be the gate).
             a.getNavigation().stop();
+            boolean ours = a.getTags().contains(HERD);
             a.setPersistenceRequired();
             a.addTag(HERD);
-            f.brain("brought a wild " + kind(a) + " home to the pen");
+            a.restrictTo(d.pen, (int) grazes(f.ownerId(), d.pen));        // [work97] it grazes here now
+            f.brain(ours ? "brought the stray " + kind(a) + " back" : "brought a wild " + kind(a) + " home to the pen");
+            Links.again(f);                                               // and off for the next, without waiting its two minutes
             UUID village = f.ownerId();
-            if (village != null) {
+            LOG.info("[MCA-HERD] {}: {} brought {} {} to the pasture at {} in {}s", Villages.name(village), f.displayNameCap(), ours ? "back the" : "home a wild",
+                kind(a), d.pen.toShortString(), (f.level().getGameTime() - d.started) / 20);
+            if (village != null && !ours) {
                 Villages.tell(village, f.level().getDayTime() / 24000L,
                     f.displayNameCap() + " brought a wild " + kind(a) + " home to the pen" + (d.lure != null ? ", coaxed with "
                         + Crafts.named(d.lure) : " on a lead") + ".");

@@ -51,6 +51,9 @@ public final class Links {
 
     public static void resetForTests() { LAST.clear(); DOSED.clear(); }
 
+    /** [work97] What it was at is done: it looks round again in ten seconds, not in two minutes (a rancher with one of a pair home). */
+    static void again(VillageFolkEntity f) { LAST.put(f.getUUID(), f.tickCount - 2200); }
+
     /** The links a hand of each trade keeps up, every couple of minutes. Returns whether it is busy with one now. */
     public static boolean tend(VillageFolkEntity f, ServerLevel level) {
         int last = LAST.getOrDefault(f.getUUID(), -100000);

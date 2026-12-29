@@ -492,6 +492,8 @@ public final class FolkTalk {
         if (f.offWorkNow()) {
             // [folk-ui] Off work, and why: its break, the day of rest, or the day's work done (it said "Off work" for each).
             String why = f.offWorkWhy();
+            String errand = f.onShift() ? f.errandWords() : "";                // [work97] out on its work: not off it
+            if (!errand.isEmpty() && errand.equals(why)) return Character.toUpperCase(errand.charAt(0)) + errand.substring(1);
             String head = why.equals("on a break") ? "On their break" : why.equals("the day of rest") ? "The day of rest" : "Off work";
             return park != null ? head + ": " + park.substring(0, 1).toLowerCase(Locale.ROOT) + park.substring(1) : head;
         }
@@ -963,6 +965,8 @@ public final class FolkTalk {
         if (post != null) return cap(post) + ".";
         String hobby = f.hobbyNow();
         if (hobby != null) return pick(r, "My own time now — ", "Day's work's done, so ") + hobby + ".";
+        String errand = f.onShift() ? f.errandWords() : "";     // [work97] out on its work, and not resting
+        if (!errand.isEmpty()) return cap(errand) + ".";
         if (f.offWorkNow() && f.onShift()) return pick(r, "Taking a breather. ", "A short break. ") + "Back to work in a bit.";
         if (!f.onShift()) return pick(r, "The day's done. ", "Work's over for today. ") + "I'll be off to bed soon.";
         String place = f.patchName().isEmpty() ? "" : " at " + f.patchName();

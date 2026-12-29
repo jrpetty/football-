@@ -1238,6 +1238,7 @@ public final class Villages {
         if (slot.trade() == AssistantEntity.StationTask.FISH) t = Math.max(t, Fleet.handsWanted(villageId));
         // Houses waiting on beds want the wool: twice the ranchers (their sheep) till they are made up.
         if (slot.trade() == AssistantEntity.StationTask.RANCH && villageId != null && Market.bedsShort(villageId) >= 6) t *= 2.0;
+        if (slot.trade() == AssistantEntity.StationTask.RANCH) t = Math.min(t, Drover.room(villageId));      // [work97] no more than there are herds for
         // [economy] The watch grows with the town, and by half again when monsters have been killing its folk (Mishap.watch).
         if (slot.trade() == AssistantEntity.StationTask.GUARD) t = Mishap.watch(villageId, t, total, CLOCK);
         // [identity] The town's character, laws and history lean the shares: a martial town's watch, a reserved hunt (Ethos).
