@@ -294,6 +294,9 @@ public final class Settlers {
         return top;
     }
 
+    /** [open98] Beds in the stores past which newcomers bring none of their own for them. */
+    static final int BEDS_PUT_BY = 16;
+
     /**
      * The party's head has reached the edge of town: they are taken in, all of them, with no vote (the town sent for
      * them). Their bedding is laid at the camp first if the town has no bed spare for them, so each has a bed the first
@@ -320,6 +323,9 @@ public final class Settlers {
         boolean housed = Square.housed(town.id());
         if (housed && edge == null) edge = Square.campEdge(level, town, Newcomers.members(level, p));
         BlockPos pitched = null;
+        // [open98] A town with beds enough put by says so when it sends for them: they come without (one had seven hundred and fifty
+        // in its stores, two hundred and sixty parties' worth, that nobody would ever lie in).
+        boolean enough = Market.stock(level, town.id(), s -> s.is(net.minecraft.tags.ItemTags.BEDS)) >= BEDS_PUT_BY;
         for (int i = 0; i < Math.max(bedding, n - spare); i++) {          // a bed each, brought with them, and more if the town is short
             Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
             BlockPos at;
@@ -329,7 +335,7 @@ public final class Settlers {
             if (camp) laid++;
             else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; tent(town.id(), at); }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
-            else if (i < bedding && Villages.hasStores(level, town.id())
+            else if (i < bedding && !enough && Villages.hasStores(level, town.id())
                     && Market.intoStores(level, town.id(), new net.minecraft.world.item.ItemStack(bed.asItem())).isEmpty()) stored++;
         }
         if (laid > 0) {

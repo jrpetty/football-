@@ -1010,8 +1010,8 @@ public class VillageGameTests {
             b.moveTo(a.getX() + 1.0, a.getY(), a.getZ(), 0.0F, 0.0F);
             a.ensurePersona();
             b.ensurePersona();
-            a.life().feel(b.getUUID(), b.displayNameCap(), 90);
-            b.life().feel(a.getUUID(), a.displayNameCap(), 90);
+            a.life().feel(b.getUUID(), b.displayNameCap(), 100);
+            b.life().feel(a.getUUID(), a.displayNameCap(), 100);
             a.socialBeat();
             long day = level.getDayTime() / 24000L;
             Kit.log("t22 courtship: " + a.displayNameCap() + " & " + b.displayNameCap() + " partners "

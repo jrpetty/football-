@@ -1184,9 +1184,21 @@ public final class LabourMarket {
         String line = f.displayNameCap() + " gave notice at " + old + ": " + vac.employerName + " offered " + a.wage + " a day against " + a.now;
         note(tw, day, line);
         Villages.tell(id, day, line);
-        f.persona().remember(day, "I gave my notice at " + old + ": " + vac.employerName + " pays better", 3);
-        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I've given my notice. " + capital(vac.employerName) + " pays " + a.wage + " a day!",
-            "Tomorrow I start at " + vac.employerName + ". Better money."));
+        boolean better = a.wage > a.now;                                      // [open98] a hand at a crowded trade moves for the same pay
+        f.persona().remember(day, "I gave my notice at " + old + ": " + vac.employerName + (better ? " pays better" : " could use me"), 3);
+        String there = capital(vac.employerName);
+        if (better) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I've given my notice. " + there + " pays " + a.wage + " a day!",
+            "Tomorrow I start at " + vac.employerName + ". Better money.",
+            there + " made me an offer. I said yes before they'd finished it.",
+            "Last day for me here. " + a.wage + " a day at " + vac.employerName + ", against " + a.now + ".",
+            "Notice given. My purse and I are off to " + vac.employerName + ".",
+            "I'd have stayed for " + a.wage + ". Nobody here offered it. " + there + " did."));
+        else FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I've given my notice. " + there + " is short of hands, and here we queue for the tools.",
+            "Same pay at " + vac.employerName + ", but there's something to do there.",
+            "Tomorrow I start at " + vac.employerName + ". They looked pleased to see me. That was new.",
+            "Too many of us at this and not enough of it. " + there + " can have me.",
+            "Off to " + vac.employerName + " tomorrow. No more money, less standing about.",
+            "They won't miss me here. I counted us this morning, and I'm the spare."));
         return true;
     }
 

@@ -216,7 +216,9 @@ public class IndividualGameTests {
         Individual.born(tw1, c, d);
         Individual.born(tw2, c, d);
         Individual.twins(List.of(tw1, tw2));
-        helper.assertTrue(face(tw1.clientLook()) == face(tw2.clientLook()), "twins are alike");
+        // (At one age and one trade: a beard comes with years, a miner's shoulders with the pick, and these two were raised as they fell.)
+        helper.assertTrue(face(Looks.pack(tw1.individual().genes, 30, false, StationTask.FARM, 1))
+            == face(Looks.pack(tw2.individual().genes, 30, false, StationTask.FARM, 1)), "twins are alike");
         // A hundred founders.
         Set<Long> faces = new HashSet<>();
         for (int i = 0; i < 100; i++) {

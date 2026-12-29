@@ -50,6 +50,7 @@ public class HomeBuildersGameTests {
             folk.add(f);
         }
         UUID v = folk.get(0).ownerId();
+        com.jrpetty.mcassistant.entity.Market.hungryForTests(v, false);        // (fourteen folk with an empty larder may read as hungry by now)
         Villages.tentedForTests(v, 0);
         HomeBuilders.lookForTests(level, v);
         helper.assertTrue(!HomeBuilders.any(v), "nobody in tents: no builders set aside");

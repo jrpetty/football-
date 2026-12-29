@@ -8187,8 +8187,12 @@ public class VillageFolkEntity extends AssistantEntity {
         if (life.has(Social.Trait.EASYGOING)) length = length * 3 / 2;
         // A hard-driving leader cuts the breaks short; an easygoing one lets them run on.
         length = (long) (length * Leader.restScale(ownerId()));
-        return (long) (length * FolkSkills.breakScale(this));        // Early Riser: a shorter break
+        return Math.min(LONGEST_BREAK, (long) (length * FolkSkills.breakScale(this)));        // Early Riser: a shorter break
     }
+
+    /** [open98] However easygoing the folk and its mayor both, two minutes is a break: three of them, one and a half times over
+     *  on both counts, came to near a third of the working day, and a miner's walk out and home had the rest. */
+    static final long LONGEST_BREAK = 2400L;
 
     /** The id the break hour comes from: partners take their break together, from the lower of their two ids. */
     private long breakBits() {
