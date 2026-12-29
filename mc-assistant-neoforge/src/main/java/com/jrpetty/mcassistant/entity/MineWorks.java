@@ -769,6 +769,12 @@ public final class MineWorks {
         if (c != null && c.by().equals(by)) m.remove(t.claim);
     }
 
+    /** Tests: towns whose shaft is left as deep as it is. */
+    private static final Set<UUID> SHAFT_HELD = ConcurrentHashMap.newKeySet();
+
+    /** Tests: nobody takes this town's shaft on past where it is (its levels in a test's few layers of rock are soon worked out). */
+    public static void holdShaftForTests(UUID village) { SHAFT_HELD.add(village); }
+
     /** This miner's next piece of work in the works, claimed for it; null when nothing is free for it now. */
     @Nullable
     public static Task next(ServerLevel level, VillageFolkEntity f) {
@@ -798,10 +804,14 @@ public final class MineWorks {
     private static Task workOn(ServerLevel level, Works w, List<Lvl> plan, Lvl want, VillageFolkEntity f, long now) {
         if (w.sunk <= want.corner()) {
             // The shaft is not down to it yet: sink it (one miner at a time), or work the deepest level open above it.
-            if (claim(w, "shaft", f, now, -1, "sinking the main shaft")) {
+            if (!SHAFT_HELD.contains(w.village) && claim(w, "shaft", f, now, -1, "sinking the main shaft")) {
                 Task t = rampTask(level, w);
                 if (t == null) t = shaftTask(w, plan);
-                if (t != null) return t;
+                if (t != null) {
+                    com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: {} takes the main shaft on from step {} of {}, for {} at Y{}", Villages.name(w.village),
+                        f.displayNameCap(), w.sunk, want.corner(), want.name(), want.y());
+                    return t;
+                }
                 release(w.village, new Task(Kind.SHAFT, -1, 0, 0, 0, 3, "shaft"), f.getUUID());
             }
             return null;
