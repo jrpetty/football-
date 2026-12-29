@@ -25,6 +25,10 @@ const WEAPON_NICK = {
   shotgun: 'Boomstick',
   crossbow: 'Whisper',
   rifle: 'Deadeye',
+  daybreak: 'Sunny',
+  lastcall: 'Loudmouth',
+  thirdeye: 'Third Eye',
+  oldflame: 'Scorch',
 }
 // and a long stretch at one station
 const JOB_NICK = {
@@ -55,6 +59,8 @@ const JOB_NICK = {
 }
 const JOB_DAYS = 20
 const wName = (id) => ITEMS[id]?.name || 'bare hands'
+// 'a machete', but 'Daybreak': there is only one
+const aWeapon = (id) => (ITEMS[id]?.named ? wName(id) : `a ${wName(id)}`)
 const plural = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`
 const favourite = (map = {}) => Object.entries(map).sort((a, b) => b[1] - a[1])[0] || null
 
@@ -65,7 +71,7 @@ function candidates(s) {
   const out = []
   const add = (rank, nick, why) => out.push({ rank, ...nick, why })
   const fav = favourite(d.weapons)
-  if (fav && fav[1] >= 25 && WEAPON_NICK[fav[0]]) add(fav[1] >= 60 ? 4 : 3, { pre: WEAPON_NICK[fav[0]] }, `${fav[1]} infected put down with a ${wName(fav[0])}`)
+  if (fav && fav[1] >= 25 && WEAPON_NICK[fav[0]]) add(fav[1] >= 60 ? 4 : 3, { pre: WEAPON_NICK[fav[0]] }, `${fav[1]} infected put down with ${aWeapon(fav[0])}`)
   const kills = (d.melee || 0) + (d.ranged || 0)
   if (kills >= 200) add(7, { pre: 'Reaper' }, `${kills} infected put down`)
   if ((d.melee || 0) >= 100) add(6, { post: 'the Butcher' }, `${d.melee} infected put down up close`)
@@ -190,7 +196,7 @@ export function bio(s) {
   if (kills) {
     const fav = favourite(d.weapons)
     let t = `Has put down ${plural(kills, 'infected', 'infected')}`
-    if (fav && fav[1] >= Math.max(3, kills * 0.4)) t += `, ${fav[1]} of them with ${fav[0] === 'fists' ? 'bare hands' : `a ${wName(fav[0])}`}`
+    if (fav && fav[1] >= Math.max(3, kills * 0.4)) t += `, ${fav[1]} of them with ${fav[0] === 'fists' ? 'bare hands' : aWeapon(fav[0])}`
     if (d.brutes) t += `, and ${plural(d.brutes, 'brute')}`
     lines.push(t + '.')
   }

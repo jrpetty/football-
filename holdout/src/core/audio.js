@@ -143,6 +143,70 @@ const SFX = {
     noise(0.08, { type: 'highpass', freq: 2500, gain: 0.2 })
     tone(220, 0.1, { type: 'triangle', gain: 0.1, freqEnd: 120 })
   },
+  // ---- the four named weapons (world/named.js)
+  // a held breath of light: an arc struck, then a long hot hum falling away
+  daybreak: () => {
+    noise(0.05, { type: 'highpass', freq: 5200, gain: 0.22 })
+    tone(1480, 0.5, { type: 'sawtooth', gain: 0.055, freqEnd: 520 })
+    tone(1110, 0.62, { type: 'triangle', gain: 0.13, freqEnd: 370, delay: 0.01 })
+    tone(74, 0.5, { gain: 0.34, freqEnd: 48 })
+    noise(0.7, { type: 'bandpass', freq: 3600, freqEnd: 900, q: 1.2, gain: 0.16, attack: 0.02 })
+  },
+  // a station horn with far too much behind it, and the squeal after
+  lastcall: () => {
+    tone(58, 0.9, { gain: 0.75, freqEnd: 30 })
+    for (const f of [155.6, 233.1, 311.1]) tone(f, 0.62, { type: 'sawtooth', gain: 0.12, attack: 0.012, freqEnd: f * 0.86 })
+    noise(0.55, { freq: 1500, freqEnd: 90, gain: 0.7 })
+    tone(2350, 0.42, { type: 'sine', gain: 0.03, attack: 0.12, delay: 0.32, freqEnd: 2900 })
+  },
+  // a hushed crack, and a glass note that opens out
+  thirdeye: () => {
+    noise(0.13, { type: 'bandpass', freq: 2100, freqEnd: 500, q: 0.8, gain: 0.42 })
+    tone(150, 0.12, { gain: 0.28, freqEnd: 60 })
+    ;[659, 988, 1319].forEach((f, i) => tone(f, 0.85, { type: 'sine', gain: 0.055, attack: 0.03, delay: 0.05 + i * 0.07 }))
+  },
+  // both barrels, and the fire coming out after them
+  oldflame: () => {
+    noise(0.4, { freq: 1500, freqEnd: 120, gain: 0.72 })
+    tone(76, 0.32, { gain: 0.6, freqEnd: 30 })
+    noise(0.75, { freq: 420, freqEnd: 1500, gain: 0.34, attack: 0.07 })
+    noise(0.8, { type: 'bandpass', freq: 2400, freqEnd: 900, q: 0.8, gain: 0.1, attack: 0.1 })
+  },
+  crank: () => {
+    noise(1, { type: 'bandpass', freq: 900, freqEnd: 2600, q: 3, gain: 0.05, attack: 0.5 })
+    for (let i = 0; i < 9; i++) {
+      tone(120 + i * 22, 0.09, { type: 'sawtooth', gain: 0.022, delay: i * 0.11 })
+      tone(900 + i * 70, 0.02, { type: 'square', gain: 0.022, delay: i * 0.11 })
+    }
+  },
+  crankUp: () => {
+    tone(330, 0.24, { type: 'triangle', gain: 0.07, freqEnd: 880 })
+    tone(1760, 0.09, { type: 'triangle', gain: 0.05, delay: 0.2 })
+  },
+  breech: () => {
+    noise(0.05, { type: 'bandpass', freq: 1300, q: 3, gain: 0.2 })
+    tone(620, 0.06, { type: 'square', gain: 0.03, freqEnd: 380 })
+    for (const d of [0.16, 0.22]) tone(2100, 0.05, { type: 'triangle', gain: 0.03, delay: d, freqEnd: 1700 })
+  },
+  breechShut: () => {
+    noise(0.07, { type: 'bandpass', freq: 900, q: 2, gain: 0.3 })
+    tone(210, 0.08, { type: 'square', gain: 0.05, freqEnd: 120 })
+  },
+  // One of the four, found: a breath in, a chord that climbs, a bell on top.
+  legend: () => {
+    noise(1.0, { type: 'bandpass', freq: 500, freqEnd: 4200, q: 1.5, gain: 0.12, attack: 0.8 })
+    tone(65.4, 3.4, { gain: 0.34, attack: 0.5, delay: 0.7 })
+    ;[261.6, 392, 523.3, 659.3].forEach((f, i) => {
+      tone(f, 2.9 - i * 0.2, { type: 'triangle', gain: 0.085, attack: 0.06, delay: 0.72 + i * 0.13 })
+      tone(f * 1.004, 2.6 - i * 0.2, { type: 'sawtooth', gain: 0.016, attack: 0.2, delay: 0.72 + i * 0.13 })
+    })
+    ;[1046.5, 1318.5, 1568, 2093].forEach((f, i) => tone(f, 1.5, { type: 'sine', gain: 0.06, attack: 0.004, delay: 1.35 + i * 0.15 }))
+  },
+  // one is in here somewhere
+  legendNear: () => {
+    ;[523.3, 784, 1046.5].forEach((f, i) => tone(f, 1.3, { type: 'triangle', gain: 0.09, attack: 0.01, delay: i * 0.16 }))
+    tone(130.8, 1.8, { gain: 0.22, attack: 0.15 })
+  },
   // first person: footfalls and an empty chamber
   step: () => noise(0.07, { type: 'lowpass', freq: 520, freqEnd: 180, gain: 0.07, attack: 0.004 }),
   stepRun: () => noise(0.09, { type: 'lowpass', freq: 700, freqEnd: 200, gain: 0.11, attack: 0.003 }),

@@ -481,6 +481,14 @@ loot table that fits it.
   stash nobody had noticed), up to four in each building, marked
   through the dark, with an item of a rarity that rises with the stage. A card
   asks the question: one more room (`N`), or get out (`B`)?
+- **Four weapons have names, and there is one of each.** *Daybreak* (a beam
+  that burns through everyone in line), *Last Call* (a blast of sound that
+  throws them back onto the floor), *Third Eye* (shows them through walls and
+  marks whoever it hits) and *Old Flame* (both barrels breathe fire). One can
+  be the prize once the street is overrun, and much more often when there is
+  no way out; each time it is not there makes the next time likelier. Opened,
+  it rises into its own light and whoever found it can use it on the spot
+  (`U`). They never wear out and cannot be bought, sold or recycled.
 - Get out calls everyone back and leaves once they are all in the green
   circle. Once the horde is there a pack hears them run, and the engine takes
   4 to 8 seconds to catch (longer in a worn vehicle) while the squad holds the

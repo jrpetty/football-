@@ -264,7 +264,7 @@ export const MissionFPMixin = {
     let ammo = ''
     const m = magOf(a)
     const res = st.ammoType ? Math.floor(this.ammoLeft(st.ammoType)) : null
-    if (st.gun) ammo = `<b>${m.n}</b><i>/${m.cap}</i> ${res == null ? '∞ bolts' : `${res} ${RES[st.ammoType]?.name.toLowerCase() || ''}`}`
+    if (st.gun) ammo = `<b>${m.n}</b><i>/${m.cap}</i> ${res == null ? `∞ ${ITEMS[st.weaponId].cell || 'bolts'}` : `${res} ${RES[st.ammoType]?.name.toLowerCase() || ''}`}`
     if (it && ITEMS[st.weaponId]?.dur) ammo += `<small>${Math.round((it.cond / ITEMS[st.weaponId].dur) * 100)}% condition</small>`
     if (!this.fpLookCache || this.fpLookCache.id !== a.data.id) this.fpLookCache = { id: a.data.id, look: fpLook(a.data, OUTFITS[a.data.occ] || OUTFITS.drifter) }
     const W = this.fpWork
@@ -503,6 +503,10 @@ export const MissionFPMixin = {
       this.fpFollowT = 0
       this.toast(this.fpFollow ? 'The squad follows you. G again and they hold where they are.' : 'The squad holds here.', this.fpFollow ? 'good' : '')
       sfx('click')
+      return true
+    }
+    if (k === 'u' && this.legendEl && !e.ctrlKey) {
+      this.legendTake()
       return true
     }
     if (k === 'b' || k === 'enter') {

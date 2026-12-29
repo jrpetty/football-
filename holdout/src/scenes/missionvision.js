@@ -101,7 +101,23 @@ export const VisionMixin = {
   },
   // Can the squad see this zombie well enough to shoot at it?
   canTarget(z) {
-    return !this.vision || this.vision.seesNow(z.pos.x, z.pos.z) > 0.2
+    return !this.vision || z.revealT > 0 || this.vision.seesNow(z.pos.x, z.pos.z) > 0.2
+  },
+  // The Third Eye looks: everyone near here shows through walls for a while,
+  // and can be aimed at.
+  reveal(x, z, r, sec) {
+    let n = 0
+    const o = { x, z }
+    for (const q of this.zombies) {
+      if (q.dead || this.fdist({ pos: o }, q) > r) continue
+      q.revealT = Math.max(q.revealT || 0, sec)
+      n++
+    }
+    if (this.coop && !this.remote) this.coopEv?.push(['reveal', Math.round(x * 10) / 10, Math.round(z * 10) / 10, r, sec])
+    return n
+  },
+  onMark(z, sec) {
+    if (this.coop && !this.remote) this.coopEv?.push(['mark', z.nid, sec])
   },
   applyFog(dt) {
     const V = this.vision
@@ -113,7 +129,10 @@ export const VisionMixin = {
       const v = V.visibleAt(z.pos.x, z.pos.z)
       const sen = V.sensedAt(z.pos.x, z.pos.z)
       const shown = v > 0.14
-      const ghost = !shown && !z.dead && sen > 0.3
+      if (z.revealT > 0) z.revealT -= dt
+      if (this.remote) z.tickMark(dt)
+      const eyed = z.revealT > 0 || z.markT > 0
+      const ghost = !shown && !z.dead && (sen > 0.3 || eyed)
       if (shown !== !!z.fogShown) {
         if (!shown && !z.dead && dt > 0) this.markLastSeen(z)
         if (shown && !z.spotted && !z.dead) {
@@ -126,7 +145,8 @@ export const VisionMixin = {
       // in first person you see what is in front of your eyes (walls hide
       // the rest), not the squad's shared picture
       if (this.fpOn) {
-        this.setGhost(z, false)
+        // (what the Third Eye shows, it shows through walls here too)
+        this.setGhost(z, eyed && !z.dead && !shown)
         z.root.visible = true
         if (!shown && !z.dead) this.listen(z, dt)
         continue

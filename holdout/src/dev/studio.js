@@ -24,7 +24,7 @@ initView(canvas)
 pipe.setQuality(q.get('q') || 'high')
 pipe.resize(window.innerWidth, window.innerHeight)
 await pregenerate()
-const GUNS = ['pistol', 'rifle', 'ar', 'shotgun', 'smg', 'revolver', 'crossbow']
+const GUNS = ['pistol', 'rifle', 'ar', 'shotgun', 'smg', 'revolver', 'crossbow', 'daybreak', 'lastcall', 'thirdeye', 'oldflame']
 const TREES = { pine: pineModel, broad: broadleafModel, dead: deadTreeModel, bush: bushModel, rock: boulderModel }
 function charOf(s) {
   const i = s.seed ?? 4

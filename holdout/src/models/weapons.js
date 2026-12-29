@@ -593,6 +593,268 @@ b.push({ y: -0.1, rx: -PIv / 2 })
     for (let i = 0; i < 9; i++) b.box(0.037, 0.0022, 0.003, { ...DARK, y: -0.066 + i * 0.012, z: -0.3055 })
     gunMods(b, mods, { barrelZ: 0.615, barrelY: 0.022, railY: 0.056, railZ: 0.06, butt: -0.31, top: 0.05 })
   },
+
+  // ---- one of a kind (world/named.js)
+  // Daybreak: a theatre lamp on a rifle's bones. Brass housing, a mirror
+  // dish, copper round the throat, a hand crank and somebody's walnut stock.
+  daybreak(b) {
+    const BRASS = { mat: 'steel', color: '#c2934a' }
+    const COPPER = { mat: 'steel', color: '#b8693c' }
+    const ENAMEL = { mat: 'paint', color: '#1d2b33' }
+    // the stock: worn walnut with a brass butt plate
+    loft(b, [[0.02, 0.012, 0.0185, 0.03, 3], [-0.02, 0.006, 0.0185, 0.027, 2.6], [-0.055, -0.008, 0.0175, 0.0225, 2.4], [-0.09, -0.015, 0.0182, 0.0245, 2.4], [-0.15, -0.014, 0.0205, 0.0365, 2.6], [-0.26, -0.022, 0.0218, 0.0485, 2.7], [-0.4, -0.034, 0.0212, 0.06, 3]], { ...WOOD, color: '#7a4526', seg: 28, k: 5, tint: (c, z, y) => c.multiplyScalar(0.88 + 0.14 * Math.sin(y * 240 + z * 21 + Math.sin(z * 15) * 2)) })
+    loft(b, [[-0.4, -0.034, 0.0216, 0.0605, 3], [-0.407, -0.035, 0.0216, 0.0605, 3], [-0.411, -0.036, 0.019, 0.057, 3]], { ...BRASS, seg: 26, k: 2 })
+    for (const y of [-0.075, 0.005]) b.cyl(0.0035, 0.0035, 0.003, { ...DARK, y, z: -0.411, ...Z, seg: 10 })
+    // a leather cuff laced round the comb
+    loft(b, [[-0.2, -0.0175, 0.0235, 0.0455, 2.7], [-0.29, -0.0255, 0.0238, 0.0535, 2.8]], { mat: 'leather', color: '#4a2c1a', seg: 26, k: 3 })
+    for (let i = 0; i < 6; i++) b.beam([0.0242, -0.036 + i * 0.012, -0.236], [0.0242, -0.03 + i * 0.012, -0.254], 0.0022, 0.0022, { mat: 'leather', color: '#c8a878' })
+    // the action box: enamelled steel, a voltmeter let into its left side
+    b.profile([[-0.03, -0.014], [0.2, -0.014], [0.214, -0.002], [0.214, 0.058], [0.196, 0.07], [0.01, 0.07], [-0.03, 0.05]], 0.047, { ...ENAMEL, bevel: 0.0055, bevelSeg: 3 })
+    for (const z of [0.0, 0.19]) for (const y of [0.0, 0.054]) pin(b, 0.0242, y, z, 0.0034, BRASS)
+    b.push({ x: 0.0236, y: 0.032, z: 0.062, rz: -PIv / 2 })
+    b.lathe([[0.001, 0], [0.0205, 0], [0.0215, 0.003], [0.0205, 0.0062], [0.0176, 0.0064], [0.0174, 0.0042], [0.001, 0.0042]], { ...BRASS, seg: 28 })
+    b.cyl(0.0172, 0.0172, 0.0006, { mat: 'glowWarm', color: '#fff0c8', y: 0.0045, seg: 26 })
+    b.box(0.001, 0.0008, 0.0135, { mat: 'plain', color: '#7a1a10', y: 0.0054, x: 0.004, z: 0.004, ry: 0.7 })
+    for (let i = 0; i < 7; i++) b.box(0.0007, 0.0006, 0.003, { mat: 'plain', color: '#1a1410', y: 0.0052, x: Math.sin(-1.1 + i * 0.366) * 0.0142, z: Math.cos(-1.1 + i * 0.366) * 0.0142, ry: -1.1 + i * 0.366 })
+    b.pop()
+    // the crank on the right: a wheel, an arm and a turned knob
+    b.push({ x: -0.0235, y: 0.028, z: 0.1, rz: PIv / 2 })
+    b.lathe([[0.001, 0], [0.026, 0], [0.028, 0.002], [0.028, 0.0065], [0.024, 0.0085], [0.009, 0.0085], [0.008, 0.017], [0.001, 0.018]], { ...BRASS, seg: 28 })
+    for (let i = 0; i < 26; i++) b.box(0.0032, 0.0052, 0.0026, { ...BRASS, color: '#8a6630', x: Math.cos(i * 0.2417) * 0.0286, z: Math.sin(i * 0.2417) * 0.0286, y: 0.0038, ry: -i * 0.2417 })
+    b.beam([0, 0.0145, 0], [0.012, 0.0165, -0.046], 0.009, 0.0045, { ...BRIGHT })
+    b.lathe([[0.0035, 0], [0.0042, 0.005], [0.0085, 0.009], [0.0098, 0.02], [0.0085, 0.032], [0.001, 0.035]], { ...DWOOD, color: '#3a1f12', x: 0.012, y: 0.018, z: -0.046, seg: 18 })
+    b.pop()
+    guard(b, [[0.004, -0.015], [0.012, -0.038], [0.03, -0.047], [0.053, -0.043], [0.068, -0.027], [0.074, -0.014]], BRASS)
+    trigger(b, -0.024, 0.038, BRIGHT)
+    // two old batteries strapped under the throat, their caps lit
+    for (const s of [-1, 1]) {
+      b.cyl(0.0165, 0.0165, 0.115, { mat: 'paint', color: '#6a2a1a', x: s * 0.0175, y: -0.022, z: 0.17, ...Z, seg: 20 })
+      b.cyl(0.0168, 0.0168, 0.012, { ...BRASS, x: s * 0.0175, y: -0.022, z: 0.222, ...Z, seg: 20 })
+      b.sphere(0.0048, { mat: 'glowAmber', color: '#ffc060', x: s * 0.0175, y: -0.022, z: 0.2305, ws: 12, hs: 8 })
+    }
+    for (const z of [0.135, 0.19]) b.box(0.075, 0.006, 0.013, { ...STEEL, y: -0.0395, z, r: 0.002 })
+    // the throat: a steel tube wound in copper
+    b.cyl(0.0165, 0.0165, 0.24, { ...BLACK, y: 0.032, z: 0.33, ...Z, seg: 22 })
+    for (let i = 0; i < 24; i++) b.torus(0.0195, 0.0036, { ...COPPER, color: i % 5 ? '#b8693c' : '#8a4a28', y: 0.032, z: 0.224 + i * 0.0068, rs: 7, ts2: 22 })
+    b.tube([[0.018, 0.045, 0.21], [0.034, 0.06, 0.26], [0.034, 0.058, 0.35], [0.022, 0.05, 0.41]], 0.0036, { mat: 'rubber', color: '#1a1a1a', seg: 8, tseg: 22 })
+    b.tube([[-0.018, 0.045, 0.21], [-0.032, 0.056, 0.27], [-0.032, 0.055, 0.35], [-0.022, 0.048, 0.41]], 0.0036, { mat: 'rubber', color: '#5a1612', seg: 8, tseg: 22 })
+    // a wooden fore grip to hold it by
+    loft(b, [[0.236, 0.006, 0.013, 0.013, 2.6], [0.246, 0.003, 0.0205, 0.0185, 2.6], [0.32, 0.0015, 0.0225, 0.0205, 2.6], [0.38, 0.003, 0.0205, 0.0185, 2.6], [0.392, 0.006, 0.012, 0.012, 2.6]], { ...DWOOD, color: '#5a341e', seg: 22 })
+    // the lamp: a brass bell with cooling fins, its mirror, and the light
+    b.lathe([[0.017, 0], [0.026, 0.006], [0.03, 0.022], [0.038, 0.036], [0.056, 0.054], [0.066, 0.078], [0.069, 0.112], [0.0735, 0.114], [0.0745, 0.119], [0.0735, 0.128], [0.0675, 0.129], [0.0655, 0.118], [0.057, 0.088], [0.03, 0.06], [0.001, 0.052]], { ...BRASS, y: 0.032, z: 0.415, rx: PIv / 2, seg: 40 })
+    for (let i = 0; i < 6; i++) b.torus(0.0305 + i * 0.0052 + (i > 3 ? 0.004 : 0), 0.0024, { ...BLACK, y: 0.032, z: 0.434 + i * 0.0068, rs: 6, ts2: 34 })
+    b.lathe([[0.001, 0], [0.028, 0.006], [0.055, 0.03], [0.0645, 0.058]], { mat: 'chrome', color: '#f0e2c0', y: 0.032, z: 0.474, rx: PIv / 2, seg: 36 })
+    b.sphere(0.0165, { mat: 'glowWarm', color: '#fff2cc', y: 0.032, z: 0.495, ws: 20, hs: 14 })
+    b.torus(0.0265, 0.0032, { mat: 'glowAmber', color: '#ffb850', y: 0.032, z: 0.499, rs: 8, ts2: 30 })
+    // a wire cage and a shutter lever
+    for (let i = 0; i < 3; i++) b.beam([Math.cos(i * PIv / 3) * 0.069, 0.032 + Math.sin(i * PIv / 3) * 0.069, 0.545], [-Math.cos(i * PIv / 3) * 0.069, 0.032 - Math.sin(i * PIv / 3) * 0.069, 0.545], 0.0026, 0.0026, { ...BLACK, round: true })
+    b.torus(0.036, 0.0015, { ...BLACK, y: 0.032, z: 0.5455, rs: 6, ts2: 30 })
+    b.tube([[0.066, 0.06, 0.5], [0.084, 0.074, 0.5], [0.09, 0.09, 0.496]], 0.0026, { ...BRASS, seg: 8 })
+    b.sphere(0.006, { ...DWOOD, color: '#2a1610', x: 0.0905, y: 0.093, z: 0.495, ws: 12, hs: 10 })
+    // sights: a ring at the back, a post on the lamp's rim
+    b.box(0.007, 0.03, 0.007, { ...BRASS, y: 0.083, z: 0.02, r: 0.001 })
+    b.torus(0.0095, 0.0018, { ...BRASS, y: 0.112, z: 0.02, rs: 8, ts2: 24 })
+    b.box(0.0028, 0.013, 0.004, { ...BRASS, y: 0.1105, z: 0.535 })
+    b.sphere(0.0026, { mat: 'glowAmber', color: '#ffc060', y: 0.1175, z: 0.535, ws: 10, hs: 8 })
+  },
+  // Last Call: a platform loudspeaker with a stock on it and two amplifiers
+  // where the magazine ought to be.
+  lastcall(b) {
+    const CREAM = { mat: 'paint', color: '#c9bfa2' }
+    const RED = { mat: 'paint', color: '#a22c1e' }
+    const CHROME = { mat: 'chrome', color: '#b8bcc0' }
+    // a tube stock with a rubber pad, wrapped where the cheek goes
+    for (const [y0, y1] of [[0.036, 0.018], [-0.006, -0.066]]) b.tube([[0, y0, -0.02], [0, y0 - 0.002, -0.12], [0, (y0 + y1) / 2, -0.24], [0, y1, -0.335]], 0.0085, { ...STEEL, color: '#6a6e72', seg: 12, tseg: 24 })
+    b.box(0.032, 0.125, 0.022, { mat: 'rubber', color: '#1a1a1b', y: -0.022, z: -0.343, r: 0.008, seg: 2 })
+    for (let i = 0; i < 13; i++) b.torus(0.0108, 0.0033, { ...TAPE, color: i % 4 ? '#7a2018' : '#8e2a20', y: 0.0325 - i * 0.0006, z: -0.09 - i * 0.0088, rs: 6, ts2: 16 })
+    // the grip: moulded rubber round a steel tang
+    b.push({ y: -0.012, z: -0.006, rx: PIv / 2 + 0.24 })
+    loft(b, [[0, 0, 0.0145, 0.022, 3], [0.03, 0.001, 0.0152, 0.021, 2.8], [0.075, 0.003, 0.0155, 0.0225, 2.8], [0.1, 0.004, 0.015, 0.0235, 3]], { ...GRIP, seg: 22 })
+    b.pop()
+    for (let i = 0; i < 7; i++) b.box(0.0318, 0.0024, 0.03, { ...DARK, y: -0.028 - i * 0.0105, z: -0.012 - i * 0.0026, rx: 0.24, r: 0.001 })
+    guard(b, [[0.014, -0.014], [0.022, -0.038], [0.04, -0.046], [0.062, -0.042], [0.076, -0.016]], STEEL)
+    trigger(b, -0.022, 0.044, RED)
+    // the amplifier: cream enamel, chipped, with a cloth grille and valves
+    b.box(0.066, 0.086, 0.2, { ...CREAM, y: 0.034, z: 0.08, r: 0.007, seg: 2 })
+    b.box(0.067, 0.012, 0.201, { ...RED, y: 0.0605, z: 0.08, r: 0.001 })
+    for (const s of [-1, 1]) {
+      b.box(0.002, 0.034, 0.088, { mat: 'cloth', color: '#4a3a26', x: s * 0.0333, y: 0.024, z: 0.112 })
+      for (let i = 0; i < 8; i++) b.box(0.0026, 0.036, 0.0024, { ...CHROME, x: s * 0.0342, y: 0.024, z: 0.074 + i * 0.0108 })
+      for (const [y, z] of [[0.0, -0.01], [0.07, -0.01], [0.0, 0.17], [0.07, 0.17]]) pin(b, 0.0338, y, z, 0.0032, CHROME)
+    }
+    // three knobs and a needle in the red, on the side you see
+    for (let i = 0; i < 3; i++) {
+      b.push({ x: 0.033, y: 0.026, z: 0.002 + i * 0.022, rz: -PIv / 2 })
+      b.lathe([[0.001, 0], [0.0092, 0], [0.0092, 0.003], [0.0074, 0.004], [0.0068, 0.012], [0.001, 0.013]], { mat: 'gloss', color: '#18140f', seg: 20 })
+      b.box(0.0014, 0.0006, 0.006, { mat: 'plain', color: '#e8dcc0', y: 0.0132, z: 0.0028, ry: i })
+      b.pop()
+    }
+    b.box(0.002, 0.012, 0.05, { mat: 'glowRed', color: '#ff5a30', x: 0.0333, y: 0.0605, z: 0.115 })
+    for (let i = 0; i < 9; i++) b.box(0.0026, i % 4 ? 0.005 : 0.008, 0.0012, { ...DARK, x: 0.0336, y: 0.0605, z: 0.095 + i * 0.005 })
+    // the valves glow in a cage on top
+    for (let i = 0; i < 3; i++) {
+      const z = 0.022 + i * 0.036
+      b.cyl(0.0098, 0.0112, 0.007, { ...DARK, mat: 'gloss', color: '#1a1512', y: 0.0805, z, seg: 18 })
+      b.lathe([[0.0085, 0], [0.0095, 0.006], [0.0095, 0.024], [0.0055, 0.033], [0.001, 0.036]], { mat: 'glass', color: '#d8c8a8', y: 0.083, z, seg: 18 })
+      b.cyl(0.0034, 0.0034, 0.019, { mat: 'glowAmber', color: '#ffa848', y: 0.096, z, seg: 10 })
+    }
+    for (const x of [-0.021, 0.021]) b.tube([[x, 0.074, -0.004], [x, 0.118, 0.004], [x, 0.126, 0.03], [x, 0.126, 0.09], [x, 0.118, 0.115], [x, 0.074, 0.124]], 0.0026, { ...CHROME, seg: 8, tseg: 30 })
+    for (const z of [0.022, 0.058, 0.094]) b.beam([-0.021, 0.126, z], [0.021, 0.126, z], 0.0036, 0.0036, { ...CHROME, round: true })
+    // the driver, a chrome collar, and the horn
+    b.lathe([[0.001, 0], [0.034, 0], [0.041, 0.006], [0.043, 0.02], [0.043, 0.056], [0.037, 0.07], [0.028, 0.076], [0.024, 0.09]], { ...BLACK, color: '#2c2f33', y: 0.034, z: 0.17, rx: PIv / 2, seg: 34 })
+    for (let i = 0; i < 16; i++) b.box(0.0036, 0.007, 0.042, { ...BLACK, color: '#1e2124', x: Math.cos(i * PIv / 8) * 0.0435, y: 0.034 + Math.sin(i * PIv / 8) * 0.0435, z: 0.208, rz: i * PIv / 8 - PIv / 2 })
+    b.lathe([[0.024, 0], [0.03, 0.002], [0.03, 0.013], [0.024, 0.016]], { ...CHROME, y: 0.034, z: 0.254, rx: PIv / 2, seg: 30 })
+    const horn = []
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18
+      horn.push([0.022 + 0.112 * t ** 2.35, t * 0.27])
+    }
+    const inner = horn.slice().reverse().map(([r, z]) => [Math.max(0.001, r - 0.0035), z + 0.001])
+    b.lathe([...horn, [0.1385, 0.272], [0.1395, 0.277], [0.1365, 0.281]], { ...CREAM, y: 0.034, z: 0.268, rx: PIv / 2, seg: 48 })
+    b.lathe([[0.1365, 0.281], ...inner], { mat: 'paint', color: '#7a2418', y: 0.034, z: 0.268, rx: PIv / 2, seg: 48 })
+    b.torus(0.1385, 0.0042, { ...CHROME, y: 0.034, z: 0.546, rs: 8, ts2: 48 })
+    // the plug down its throat, lit from behind
+    b.lathe([[0.001, 0.06], [0.006, 0.055], [0.016, 0.03], [0.02, 0], [0.001, 0]], { ...CHROME, y: 0.034, z: 0.36, rx: PIv / 2, seg: 24 })
+    b.torus(0.0275, 0.0028, { mat: 'glowRed', color: '#ff6a38', y: 0.034, z: 0.385, rs: 8, ts2: 28 })
+    // two struts and a strap handle to hold it up by
+    for (const s of [-1, 1]) b.tube([[s * 0.028, -0.006, 0.17], [s * 0.05, -0.022, 0.3], [s * 0.078, -0.036, 0.46]], 0.0042, { ...STEEL, seg: 8, tseg: 18 })
+    b.push({ y: -0.034, z: 0.235, rx: PIv / 2 })
+    loft(b, [[-0.02, 0, 0.0135, 0.016, 2.6], [0.0, 0, 0.0165, 0.019, 2.6], [0.055, 0.002, 0.0155, 0.018, 2.6], [0.075, 0.003, 0.0165, 0.0195, 2.6], [0.081, 0.003, 0.013, 0.016, 2.6]], { ...DWOOD, color: '#4a2a18', seg: 20 })
+    b.pop()
+    // coiled flex from the amplifier to the driver
+    const flex = []
+    for (let i = 0; i <= 60; i++) flex.push([-0.044 + Math.cos(i * 0.9) * 0.0055, 0.045 + Math.sin(i * 0.9) * 0.0055, 0.09 + i * 0.0021])
+    b.tube(flex, 0.0019, { mat: 'rubber', color: '#17161a', seg: 6, tseg: 200 })
+    // the front sight: a paint-dipped bolt on the rim
+    b.cyl(0.0028, 0.0028, 0.018, { ...CHROME, y: 0.181, z: 0.54, seg: 10 })
+    b.sphere(0.0042, { mat: 'glowRed', color: '#ff6a38', y: 0.191, z: 0.54, ws: 12, hs: 8 })
+  },
+  // Third Eye: a slim bolt gun bound in linen, bone-white stock with an eye
+  // painted on the cheek, and three lenses where a scope would be.
+  thirdeye(b) {
+    const BONE = { mat: 'paint', color: '#cfc6b2' }
+    const INDIGO = { mat: 'paint', color: '#1c2a4a' }
+    const LINEN = { mat: 'cloth', color: '#b8a888' }
+    const grain = (c, z, y) => c.multiplyScalar(0.9 + 0.1 * Math.sin(y * 210 + z * 24))
+    loft(b, [[0.46, 0.015, 0.0115, 0.0115, 2.6], [0.44, 0.0135, 0.0155, 0.0165, 2.6], [0.3, 0.0105, 0.0175, 0.02, 2.8], [0.12, 0.007, 0.0195, 0.0265, 3], [0.02, 0.006, 0.0202, 0.028, 3], [-0.02, 0.003, 0.019, 0.0265, 2.6], [-0.055, -0.01, 0.0172, 0.022, 2.4], [-0.09, -0.015, 0.018, 0.024, 2.4]], { ...BONE, seg: 28, k: 5, tint: grain })
+    // a thumbhole butt, cut away under the comb
+    b.profile([[-0.085, -0.038], [-0.075, 0.0], [-0.1, 0.012], [-0.2, 0.026], [-0.4, 0.03], [-0.412, 0.024], [-0.408, -0.098], [-0.39, -0.104], [-0.3, -0.07], [-0.2, -0.052], [-0.13, -0.05]], 0.038, { ...BONE, bevel: 0.009, bevelSeg: 4, holes: [[[-0.115, -0.034], [-0.15, -0.036], [-0.215, -0.032], [-0.235, -0.012], [-0.215, 0.002], [-0.13, -0.006], [-0.108, -0.016]]] })
+    b.box(0.036, 0.13, 0.016, { mat: 'rubber', color: '#16161a', y: -0.037, z: -0.418, r: 0.006, seg: 2 })
+    // the painted eye, both cheeks: indigo almond, white, a blue iris that glows
+    for (const s of [-1, 1]) {
+      b.push({ x: s * 0.0192, y: 0.0035, z: -0.31, ry: s * PIv / 2 })
+      const lid = (rx, ry) => Array.from({ length: 24 }, (_, i) => {
+        const t = (i / 24) * PIv * 2
+        return [Math.cos(t) * rx, Math.sign(Math.sin(t)) * Math.abs(Math.sin(t)) ** 1.6 * ry]
+      })
+      b.extrude(lid(0.041, 0.019), 0.0014, { ...INDIGO })
+      b.extrude(lid(0.034, 0.0135), 0.0018, { mat: 'paint', color: '#f0ead8' })
+      b.cyl(0.0112, 0.0112, 0.0024, { mat: 'glowBlue', color: '#58b8ff', ...Z, seg: 28 })
+      b.cyl(0.0052, 0.0052, 0.003, { mat: 'gloss', color: '#0a0c14', ...Z, seg: 20 })
+      for (let i = 0; i < 5; i++) b.box(0.0018, 0.012 + (i === 2 ? 0.004 : 0), 0.0012, { ...INDIGO, x: (i - 2) * 0.0135, y: 0.0255 - Math.abs(i - 2) * 0.0035, rz: -(i - 2) * 0.28 })
+      b.pop()
+    }
+    // the action, the bolt, the magazine
+    b.lathe([[0.001, 0], [0.013, 0], [0.0155, 0.003], [0.0155, 0.245], [0.0135, 0.255]], { ...BLACK, color: '#2a2d33', y: 0.0405, z: -0.075, rx: PIv / 2, seg: 24 })
+    b.box(0.013, 0.013, 0.07, { ...DARK, x: -0.0085, y: 0.0475, z: 0.05 })
+    b.cyl(0.0105, 0.0105, 0.08, { ...BRIGHT, y: 0.0405, z: 0.045, ...Z, seg: 20 })
+    b.tube([[-0.012, 0.0405, -0.045], [-0.028, 0.036, -0.047], [-0.044, 0.018, -0.055], [-0.05, 0.006, -0.06]], 0.0044, { ...BRIGHT, seg: 10, tseg: 16 })
+    b.sphere(0.0105, { mat: 'glowBlue', color: '#6cc4ff', x: -0.0515, y: 0.0, z: -0.0625, ws: 18, hs: 14 })
+    b.profile([[0.052, -0.075], [0.122, -0.066], [0.118, 0.0], [0.048, 0.0]], 0.023, { ...BLACK, bevel: 0.003, bevelSeg: 2 })
+    for (let i = 0; i < 4; i++) b.box(0.0245, 0.0018, 0.05, { ...DARK, y: -0.018 - i * 0.012, z: 0.086, rx: -0.12 })
+    guard(b, [[-0.012, -0.021], [-0.005, -0.042], [0.012, -0.05], [0.034, -0.046], [0.048, -0.026]], BLACK)
+    trigger(b, -0.026, 0.018, BRIGHT)
+    // a long barrel, linen round it, and a fat quiet muzzle
+    barrel(b, 0.0128, 0.0092, 0.17, 0.62, 0.042, 0.0045)
+    for (let i = 0; i < 30; i++) b.lathe([[0.0098, 0], [0.0128, 0.0012], [0.0128, 0.0062], [0.0098, 0.0078]], { ...LINEN, color: ['#b8a888', '#aa9a7a', '#c4b594'][i % 3], y: 0.042, z: 0.47 + i * 0.0048, rx: PIv / 2 + (i % 2 ? 0.07 : -0.05), seg: 16 })
+    b.tube([[0.008, 0.034, 0.56], [0.016, 0.02, 0.558], [0.019, -0.004, 0.548], [0.016, -0.026, 0.552]], 0.0024, { ...LINEN, seg: 6 })
+    b.lathe([[0.009, 0], [0.0195, 0.003], [0.0205, 0.008], [0.0205, 0.142], [0.0185, 0.15], [0.0062, 0.15], [0.0062, 0.12]], { ...BLACK, color: '#22252b', y: 0.042, z: 0.612, rx: PIv / 2, seg: 28 })
+    for (const z of [0.632, 0.742]) b.torus(0.0206, 0.0016, { ...INDIGO, mat: 'steel', color: '#8aa0c8', y: 0.042, z, rs: 6, ts2: 28 })
+    // the three eyes, on a turned cradle: two low, one high
+    const glass = (x, y, r, z0, z1) => {
+      b.lathe([[0.001, 0], [r * 0.82, 0], [r * 0.95, 0.004], [r * 0.95, 0.03], [r * 0.7, 0.045], [r * 0.7, z1 - z0 - 0.07], [r * 1.12, z1 - z0 - 0.035], [r * 1.16, z1 - z0], [r * 1.04, z1 - z0 + 0.001], [r * 1.0, z1 - z0 - 0.008], [0.001, z1 - z0 - 0.01]], { ...BLACK, color: '#282b32', x, y, z: z0, rx: PIv / 2, seg: 26 })
+      b.sphere(r, { mat: 'glowBlue', color: '#5cbcff', x, y, z: z1 - 0.011, sz: 0.3, ws: 22, hs: 12 })
+      b.torus(r * 1.1, 0.0018, { mat: 'steel', color: '#a8b4c8', x, y, z: z1, rs: 6, ts2: 26 })
+      b.cyl(r * 0.78, r * 0.78, 0.001, { mat: 'gloss', color: '#1a2c44', x, y, z: z0 - 0.0008, ...Z, seg: 22 })
+    }
+    glass(0, 0.105, 0.0195, -0.055, 0.165)
+    glass(-0.021, 0.0745, 0.0125, 0.0, 0.18)
+    glass(0.021, 0.0745, 0.0125, 0.0, 0.18)
+    for (const z of [0.045, 0.098]) {
+      b.profile([[-0.007, 0.05], [0.007, 0.05], [0.006, 0.098], [-0.006, 0.098]], 0.013, { ...BLACK, z, bevel: 0.0015, bevelSeg: 2 })
+      b.torus(0.0165, 0.0032, { ...BLACK, y: 0.105, z, rs: 7, ts2: 24, sz: 1.8 })
+      b.beam([-0.026, 0.0745, z], [0.026, 0.0745, z], 0.01, 0.009, { ...BLACK })
+    }
+    b.lathe([[0.0125, 0], [0.0125, 0.006], [0.0095, 0.012], [0.001, 0.013]], { ...BLACK, y: 0.117, z: 0.072, seg: 20 })
+    // charms on a cord: three brothers, three beads
+    b.tube([[-0.018, 0.01, 0.26], [-0.024, -0.02, 0.262], [-0.022, -0.05, 0.258]], 0.0012, { mat: 'leather', color: '#3a2416', seg: 6 })
+    for (const [i, c] of ['#b8402a', '#e0b040', '#3a78b8'].entries()) b.sphere(0.0055, { mat: 'gloss', color: c, x: -0.0225, y: -0.03 - i * 0.0105, z: 0.2595, ws: 12, hs: 10 })
+  },
+  // Old Flame: a coach gun with a copper flask under it and pilot lights
+  // that never go out. The barrels have gone the colours steel goes.
+  oldflame(b) {
+    const COPPER = { mat: 'steel', color: '#b5623a' }
+    const BRASS = { mat: 'steel', color: '#c0913f' }
+    const CHERRY = { mat: 'stockwood', color: '#6a2418' }
+    loft(b, [[0.03, 0.016, 0.0195, 0.0275, 3.2], [-0.005, 0.01, 0.0195, 0.0265, 2.8], [-0.04, -0.003, 0.0178, 0.0225, 2.4], [-0.075, -0.015, 0.018, 0.0235, 2.4], [-0.12, -0.02, 0.0202, 0.0315, 2.5], [-0.2, -0.029, 0.0218, 0.044, 2.6], [-0.3, -0.041, 0.0218, 0.055, 2.8], [-0.385, -0.051, 0.0212, 0.0625, 3]], { ...CHERRY, seg: 28, k: 5, tint: (c, z, y) => c.multiplyScalar((0.9 + 0.12 * Math.sin(y * 250 + z * 20 + Math.sin(z * 14) * 2)) * (z < -0.3 ? 1 - Math.min(0.55, (-0.3 - z) * 6) : 1)) })
+    loft(b, [[-0.385, -0.051, 0.0216, 0.063, 3], [-0.392, -0.052, 0.0216, 0.063, 3], [-0.396, -0.0525, 0.019, 0.06, 3]], { ...BRASS, seg: 26, k: 2 })
+    // a brass heart let into the stock, cracked down the middle
+    for (const s of [-1, 1]) {
+      b.push({ x: s * 0.0214, y: -0.03, z: -0.24, ry: s * PIv / 2 })
+      const heart = Array.from({ length: 30 }, (_, i) => {
+        const t = (i / 30) * PIv * 2
+        return [16 * Math.sin(t) ** 3 * 0.00115, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.00115]
+      })
+      b.extrude(heart, 0.0022, { ...BRASS, color: '#d8a850' })
+      for (const [x, y, r] of [[0.0005, 0.006, 0.5], [-0.0008, 0.0, -0.55], [0.0008, -0.0065, 0.5], [0, -0.0125, -0.4]]) b.box(0.0012, 0.0075, 0.0026, { ...DARK, x, y, rz: r })
+      b.pop()
+    }
+    // the action: engraved, case-hardened, two hammers back
+    b.profile([[-0.018, -0.012], [0.082, -0.016], [0.098, 0.0], [0.098, 0.05], [0.03, 0.06], [-0.012, 0.05], [-0.03, 0.03]], 0.05, { mat: 'steel', color: '#6e6a72', bevel: 0.006, bevelSeg: 4 })
+    for (const s of [-1, 1]) {
+      b.push({ x: s * 0.0262, y: 0.02, z: 0.03, ry: s * PIv / 2 })
+      for (let i = 0; i < 4; i++) b.torus(0.007 + i * 0.0032, 0.0006, { mat: 'steel', color: '#c8b48a', x: (i % 2 ? 1 : -1) * 0.006, rs: 5, ts2: 22, arc: 4.4 })
+      b.pop()
+      b.tube([[s * 0.0165, 0.046, -0.012], [s * 0.0175, 0.066, -0.02], [s * 0.0175, 0.078, -0.036], [s * 0.0175, 0.076, -0.05]], 0.0042, { mat: 'steel', color: '#9a948c', seg: 10, tseg: 16 })
+      b.box(0.01, 0.004, 0.011, { ...BRASS, x: s * 0.0175, y: 0.0775, z: -0.049, rx: 0.4, r: 0.001 })
+    }
+    b.tube([[0, 0.058, -0.004], [0.006, 0.064, 0.012], [0.01, 0.0645, 0.03]], 0.004, { ...BRASS, seg: 8 })
+    guard(b, [[-0.004, -0.013], [0.004, -0.038], [0.022, -0.048], [0.05, -0.046], [0.07, -0.032], [0.078, -0.015]], BRASS)
+    for (const z of [0.026, 0.046]) trigger(b, -0.024, z, BRIGHT)
+    // two barrels, heat-coloured to the end: straw, purple, blue, soot
+    const heat = ['#54565a', '#5a5654', '#7a6238', '#8a5a34', '#6a3a4a', '#3e3a6a', '#2c4468', '#1c1c20']
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 8; i++) b.lathe([[0.0162 - i * 0.0002, 0], [0.016 - i * 0.0002, 0.0555]], { mat: 'gunmetal', color: heat[i], x: s * 0.0162, y: 0.04, z: 0.098 + i * 0.0552, rx: PIv / 2, seg: 22 })
+      b.lathe([[0.0146, 0], [0.0172, 0.001], [0.0178, 0.01], [0.0164, 0.016], [0.0108, 0.016], [0.0108, -0.05], [0.001, -0.05]], { ...BLACK, color: '#1a1818', x: s * 0.0162, y: 0.04, z: 0.532, rx: PIv / 2, seg: 24 })
+    }
+    b.box(0.0075, 0.0045, 0.42, { ...BLACK, y: 0.0535, z: 0.31 })
+    b.sphere(0.0036, { ...BRASS, y: 0.0585, z: 0.53, ws: 12, hs: 10 })
+    // straps: hammered copper, riveted
+    for (const z of [0.17, 0.37, 0.49]) {
+      b.torus(0.0215, 0.0032, { ...COPPER, y: 0.04, z, sx: 1.62, rs: 6, ts2: 34, sz: 2.6 })
+      b.sphere(0.0034, { ...BRASS, y: 0.0625, z, ws: 10, hs: 8 })
+    }
+    // the fore-end, charred where it has been too close
+    loft(b, [[0.1, 0.016, 0.0235, 0.018, 3], [0.13, 0.014, 0.0275, 0.0205, 2.8], [0.22, 0.012, 0.03, 0.0225, 2.8], [0.32, 0.015, 0.0275, 0.0195, 2.6], [0.352, 0.022, 0.0185, 0.012, 2.6]], { ...CHERRY, color: '#5a2016', seg: 24, tint: (c, z) => z > 0.27 && c.multiplyScalar(Math.max(0.22, 1 - (z - 0.27) * 11)) })
+    // the flask: spun copper with a gauge, and brass pipes to the muzzles
+    b.lathe([[0.001, 0], [0.013, 0.001], [0.0195, 0.008], [0.0215, 0.02], [0.0215, 0.086], [0.0195, 0.098], [0.011, 0.107], [0.0078, 0.112], [0.0078, 0.12]], { ...COPPER, y: 0.0015, z: 0.372, rx: PIv / 2, seg: 30 })
+    for (const z of [0.394, 0.456]) b.torus(0.0216, 0.0016, { ...BRASS, y: 0.0015, z, rs: 6, ts2: 30 })
+    b.push({ x: 0.0205, y: 0.0015, z: 0.425, rz: -PIv / 2 })
+    b.lathe([[0.001, 0], [0.0095, 0], [0.0102, 0.004], [0.0088, 0.0062], [0.001, 0.0056]], { ...BRASS, seg: 22 })
+    b.cyl(0.0082, 0.0082, 0.0006, { mat: 'glowAmber', color: '#ffb858', y: 0.0062, seg: 20 })
+    b.box(0.001, 0.0006, 0.0072, { mat: 'plain', color: '#2a0a06', y: 0.0068, z: 0.002, ry: 0.6 })
+    b.pop()
+    for (const s of [-1, 1]) {
+      b.tube([[s * 0.002, 0.0015, 0.488], [s * 0.012, -0.004, 0.502], [s * 0.026, 0.004, 0.514], [s * 0.031, 0.014, 0.532], [s * 0.028, 0.016, 0.552]], 0.0031, { ...BRASS, seg: 9, tseg: 26 })
+      // the pilot lights
+      b.lathe([[0.0022, 0], [0.0048, 0.002], [0.0052, 0.01], [0.0036, 0.013]], { ...BRASS, x: s * 0.028, y: 0.016, z: 0.55, rx: PIv / 2, seg: 14 })
+      b.lathe([[0.0024, 0], [0.0046, 0.006], [0.0036, 0.016], [0.0014, 0.026], [0.0002, 0.032]], { mat: 'glowAmber', color: '#ffa030', x: s * 0.028, y: 0.0165, z: 0.562, rx: PIv / 2 - 0.55, seg: 12 })
+      b.lathe([[0.0012, 0], [0.0024, 0.004], [0.0018, 0.01], [0.0002, 0.015]], { mat: 'glowBlue', color: '#7ac8ff', x: s * 0.028, y: 0.0165, z: 0.5605, rx: PIv / 2 - 0.55, seg: 10 })
+    }
+    // a length of burnt ribbon round the wrist of the stock
+    for (let i = 0; i < 5; i++) b.torus(0.0232, 0.0026, { mat: 'cloth', color: i % 2 ? '#7a1a22' : '#8e2430', y: -0.0085 - i * 0.0014, z: -0.045 - i * 0.0062, sx: 0.84, rx: 0.12, rs: 6, ts2: 24, sz: 1.5 })
+    b.tube([[-0.0185, -0.018, -0.052], [-0.028, -0.04, -0.058], [-0.026, -0.07, -0.05], [-0.032, -0.092, -0.058]], 0.0032, { mat: 'cloth', color: '#7a1a22', seg: 5, tseg: 16 })
+  },
 }
 // a nail driven through a club, at angle a and height y
 function nail(b, a, y, r) {

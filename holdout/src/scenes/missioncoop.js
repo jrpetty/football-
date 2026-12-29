@@ -11,14 +11,14 @@ import { makeInfected } from '../world/boss.js'
 import { view } from '../render/view.js'
 import { throwableModel } from '../models/weapons.js'
 import { NET, playerOf } from '../game/state.js'
-import { ZOMBIES, CONTAINERS } from '../game/data.js'
+import { ZOMBIES, CONTAINERS, ITEMS } from '../game/data.js'
 import { sfx, sfxTap, setAmbience } from '../core/audio.js'
 import { angleLerp, clamp, h, rand } from '../core/util.js'
 
 const FRAME = 0.12
 const SLOW = 1
 // effects worth showing everyone (ambient smoke and embers each side makes itself)
-const FWD_FX = ['blood', 'burst', 'tracer', 'muzzle', 'flash', 'sparks', 'explosion']
+const FWD_FX = ['blood', 'burst', 'tracer', 'muzzle', 'flash', 'sparks', 'explosion', 'beam', 'wave', 'eye', 'dragon']
 const FWD_SFX = new Set(['alarm', 'loot', 'rare', 'unlock', 'truck', 'snap', 'burst', 'levelup', 'trapSpot', 'throw'])
 // sounds with a place: friends hear them from the right side, through walls
 const FWD_SND = new Set(['scream', 'glass', 'fire', 'boom', 'dismantle', 'down', 'hurt', 'hit'])
@@ -272,7 +272,7 @@ export const CoopMixin = {
     if (this.coop?.role !== 'leader') return
     // what happened to everyone's survivors reaches the host first
     this.game.net?.flush?.()
-    const last = { k: 'runEnd', result, report: { result, title: report.title, text: report.text, loot: report.loot, items: (report.items || []).map((it) => ({ uid: it.uid, id: it.id, q: it.q, cond: it.cond, mods: it.mods || [] })), injured: report.injured, lost: report.lost, rescued: report.rescued, risk: report.risk, vehicle: report.vehicle } }
+    const last = { k: 'runEnd', result, report: { result, title: report.title, text: report.text, loot: report.loot, items: (report.items || []).map((it) => ({ uid: it.uid, id: it.id, q: it.q, cond: it.cond, mods: it.mods || [], ...(it.found ? { found: it.found } : {}) })), injured: report.injured, lost: report.lost, rescued: report.rescued, risk: report.risk, vehicle: report.vehicle } }
     this.coopSend(last)
     this.game.coop?.ended(this.coop.run.id, { ...last, run: this.coop.run.id })
   },
@@ -491,7 +491,7 @@ export const CoopMixin = {
   remoteShot(a) {
     a.ch.fire()
     const w = a.st.weaponId
-    this.sound(w === 'shotgun' ? 'shotgun' : w === 'rifle' ? 'rifle' : w === 'smg' || w === 'ar' ? 'smg' : w === 'crossbow' ? 'crossbow' : 'pistol', a.pos, { throttle: 40 })
+    this.sound(ITEMS[w]?.named ? w : w === 'shotgun' ? 'shotgun' : w === 'rifle' ? 'rifle' : w === 'smg' || w === 'ar' ? 'smg' : w === 'crossbow' ? 'crossbow' : 'pistol', a.pos, { throttle: 40 })
   },
   remoteEvent(e) {
     const [kind, ...r] = e
@@ -504,6 +504,11 @@ export const CoopMixin = {
       const c = this.containers.find((x) => x.id === r[0])
       if (c && !c.prize && !c.searched) this.markPrize(c, r[1], r[2])
     }
+    else if (kind === 'find') {
+      const c = this.containers.find((x) => x.id === r[0])
+      if (c && ITEMS[r[1]]?.named) this.legendShow(c, r[1], r[2])
+    } else if (kind === 'reveal') this.reveal(...r)
+    else if (kind === 'mark') this.zmap.get(r[0])?.setMark(r[1])
     else if (kind === 'sfx') sfx(r[0], 60)
     else if (kind === 'snd') this.sound(r[0], { x: r[1], z: r[2] }, { pitch: r[3], loud: r[4] })
     else if (kind === 'throw') {

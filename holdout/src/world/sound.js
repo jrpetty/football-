@@ -10,7 +10,7 @@ const _right = new THREE.Vector3()
 // for tests: the last sounds placed, with where they came from
 export const soundLog = { on: false, list: [] }
 // how far each kind of sound carries, in metres
-const RANGE = { groan: 22, zdie: 26, hit: 30, swing: 18, hurt: 30, down: 40, scream: 60, glass: 45, dismantle: 34, search: 16, pistol: 70, smg: 70, shotgun: 80, rifle: 90, crossbow: 22, boom: 120, fire: 30 }
+const RANGE = { groan: 22, zdie: 26, hit: 30, swing: 18, hurt: 30, down: 40, scream: 60, glass: 45, dismantle: 34, search: 16, pistol: 70, smg: 70, shotgun: 80, rifle: 90, crossbow: 22, daybreak: 45, lastcall: 120, thirdeye: 40, oldflame: 80, legend: 60, crank: 16, crankUp: 16, breech: 16, breechShut: 16, boom: 120, fire: 30 }
 
 // world: anything with listener(pos) -> {x, z} and, optionally,
 // wallBetween(a, b) -> bool and hearingK() (a multiplier on range)

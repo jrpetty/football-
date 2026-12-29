@@ -11,7 +11,8 @@ import { sfx } from '../core/audio.js'
 import { creditKill, deed, callName } from '../game/deeds.js'
 import { clamp, angleLerp, rand, chance, h } from '../core/util.js'
 import { view } from '../render/view.js'
-import { magOf, setMag, reserveOf, loadRounds, reloadTime } from './mag.js'
+import { magOf, setMag, reserveOf, loadRounds, reloadTime, reloadSound } from './mag.js'
+import { isNamed, namedFire } from './named.js'
 
 const _v = new THREE.Vector3()
 const ZVARIANTS = 10
@@ -269,6 +270,7 @@ export class Agent {
   remove() {
     this.world.scene.remove(this.root)
     this.label?.remove()
+    this.dropMark?.()
     this.ch.dispose()
   }
 }
@@ -430,7 +432,7 @@ export class SurvivorAgent extends Agent {
     this.reloadTac = m.n > 0
     this.reloadT = reloadTime(this.st, m.n, Math.min(m.cap - m.n, res))
     this.cool = Math.max(this.cool, this.reloadT)
-    this.play('magOut', 80)
+    this.play(reloadSound(this.st.weaponId, 'magOut'), 80)
     return true
   }
   tickReload(dt) {
@@ -439,7 +441,7 @@ export class SurvivorAgent extends Agent {
     if (this.reloadT > 0) return
     const m = magOf(this)
     loadRounds(this, this.world, m.cap + (this.reloadTac && !this.st.perShell ? 1 : 0) - m.n)
-    this.play(this.st.perShell ? 'rack' : 'magIn', 80)
+    this.play(reloadSound(this.st.weaponId, this.st.perShell ? 'rack' : 'magIn'), 80)
   }
   findThreat() {
     const W = this.world
@@ -755,6 +757,18 @@ export class SurvivorAgent extends Agent {
     const endP = z.chestPos(z.def?.crawl ? 0.3 : 1.2)
     const hit = chance(hitP)
     if (!hit) endP.add(new THREE.Vector3(rand(-0.9, 0.9), rand(-0.3, 0.4), rand(-0.9, 0.9)))
+    if (isNamed(st.weaponId)) {
+      // one of the four: what it does is its own affair (world/named.js)
+      this.ch.fire()
+      this.shots = (this.shots || 0) + 1
+      namedFire(this, W, { from: muzzle, dir: endP.clone().sub(muzzle).normalize(), z, hit, end: endP })
+      W.noise?.(this.pos.x, this.pos.z, st.noise * st.noiseMult)
+      if (this.reloadNext) {
+        this.reloadNext = false
+        this.startReload()
+      }
+      return 'aim'
+    }
     W.fx.muzzle(muzzle)
     W.fx.tracer(muzzle, endP, st.weaponId === 'crossbow' ? '#c8b080' : '#ffd890')
     this.ch.fire()
@@ -913,6 +927,8 @@ export class ZombieAgent extends Agent {
     let real = dmg * (1 - (from?.st?.gun ? armor : armor * 0.4))
     if (from?.faction === 'survivor' && (this.def.stalk || this.def.scream || this.def.burst) && researchDone('biology')) real *= 1.25
     real *= this.world.hitK?.(this) ?? 1
+    // marked by the Third Eye: everyone knows where to aim
+    if (this.markT > 0) real *= 1.5
     this.hp -= real
     this.world.fx.blood(this.chestPos(this.def.crawl ? 0.3 : 1.2))
     this.ch.flinch()
@@ -971,12 +987,48 @@ export class ZombieAgent extends Agent {
   ignite(sec) {
     this.burn = Math.max(this.burn, sec)
   }
+  // Marked: an eye over its head for a while, wherever it goes.
+  setMark(sec) {
+    this.markT = Math.max(this.markT || 0, sec)
+    if (!this.markEl && this.world.scene) this.markEl = view.labels.add(h('div.eyemark', h('i')), () => this.rpos, { offsetY: 2.3 * this.def.scale, scene: this.world.scene, anyFloor: true })
+    if (this.nid != null) this.world.onMark?.(this, sec)
+  }
+  tickMark(dt) {
+    if (!(this.markT > 0)) return
+    this.markT -= dt
+    if (this.markT <= 0) this.dropMark()
+  }
+  dropMark() {
+    this.markT = 0
+    this.markEl?.remove()
+    this.markEl = null
+  }
+  // Pushed bodily, still on its feet (or on the floor): a blast of sound.
+  shove(vx, vz) {
+    if (this.climb || this.over || this.def.boss) return
+    this.pushV = { x: vx, z: vz, t: 0.42 }
+    this.path = null
+  }
+  pushOn(dt) {
+    const p = this.pushV
+    const k = Math.max(0, p.t / 0.42)
+    const nx = this.pos.x + p.x * k * dt
+    const nz = this.pos.z + p.z * k * dt
+    // up against a wall, that is as far as it goes
+    if (this.world.grid.open(Math.floor(nx), Math.floor(nz))) {
+      this.pos.x = nx
+      this.pos.z = nz
+    } else p.t = 0
+    p.t -= dt
+    if (p.t <= 0) this.pushV = null
+  }
   die(from, o = null, real = 0) {
     this.endClimb()
     this.dead = true
     this.deadT = 0
     this.path = null
     this.label.remove()
+    this.dropMark()
     // a takedown leaves nothing to hear
     if (!this.quiet) this.play('zdie', 80, { pitch: this.voice })
     if (this.def.burst) this.world.onBurst?.(this)
@@ -1025,8 +1077,11 @@ export class ZombieAgent extends Agent {
       this.hp -= dt * 14
       if (Math.random() < dt * 12) W.fx.ember(this.chestPos(rand(0.4, 1.6)), 0.5)
       if (Math.random() < dt * 4) W.fx.smoke(this.chestPos(1.6), { size: 0.5, life: 1.2, color: '#3a3430', a: 0.3 })
-      if (this.hp <= 0) return this.die(null), false
-    }
+      // (whoever set it alight with something special gets the credit)
+      if (this.hp <= 0) return this.die(this.burnBy?.data && !this.burnBy.dead ? this.burnBy : null), false
+    } else this.burnBy = null
+    this.tickMark(dt)
+    if (this.pushV) this.pushOn(dt)
     this.cool -= dt
     this.swing = Math.max(0, this.swing - dt * 2.5)
     this.think -= dt

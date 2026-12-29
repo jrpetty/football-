@@ -13,6 +13,7 @@ import { viewModel } from '../models/viewmodel.js'
 import { clamp, lerp, h } from '../core/util.js'
 import { sfx } from '../core/audio.js'
 import { INDOOR } from './materials.js'
+import { reloadSound } from '../world/mag.js'
 import { icon } from '../ui/icons.js'
 
 const KEY = 'holdout.fp'
@@ -947,11 +948,13 @@ export class FirstPerson {
     if (r.kind === 'gun') {
       this.kick = 1
       this.recoil += r.recoil ?? 0.5
-      this.flashT = 0.055
-      this.layer.flash.intensity = 6
+      // (light and sound leave no powder flash)
+      this.flashT = r.named && r.named !== 'oldflame' ? 0 : r.named ? 0.11 : 0.055
+      this.layer.flash.color.set(r.named === 'daybreak' ? '#ffd070' : r.named === 'lastcall' ? '#ff8a58' : r.named === 'thirdeye' ? '#8fe6ff' : '#ffb060')
+      this.layer.flash.intensity = r.named ? 9 : 6
       if (!r.auto) this.trigger = false
       if (r.cycle) this.cycleT = 0
-      if (this.vm?.pose.eject && this.vm.weaponId !== 'crossbow') this.eject(this.vm.weaponId === 'shotgun')
+      if (this.vm?.pose.eject && this.vm.weaponId !== 'crossbow' && !this.vm.pose.noShell) this.eject(this.vm.weaponId === 'shotgun')
     } else {
       this.swingT = 0
       this.swingDur = clamp(r.rate * 0.85, 0.32, 0.9)
@@ -973,11 +976,11 @@ export class FirstPerson {
     this.aimHeld = false
     if (m.perShell) {
       this.rl = { t: 0, shell: true, per: m.perShell, next: 0.3, n0: m.n, tactical: m.n > 0, id: m.id }
-      sfx('magOut', 60)
+      sfx(reloadSound(m.id, 'magOut'), 60)
     } else {
       const tactical = m.n > 0
       this.rl = { t: 0, shell: false, dur: m.reload * (tactical ? 0.72 : 1), tactical, inAt: 0.48, rackAt: tactical ? 2 : 0.8, done: {}, id: m.id }
-      sfx('magOut', 60)
+      sfx(reloadSound(m.id, 'magOut'), 60)
     }
     H.fpReloading?.(true)
     return true
@@ -1016,7 +1019,7 @@ export class FirstPerson {
       R.done.in = true
       const m = H.fpMag?.()
       if (m) H.fpLoad(m.cap + (R.tactical ? 1 : 0) - m.n)
-      sfx('magIn', 60)
+      sfx(reloadSound(R.id, 'magIn'), 60)
     }
     if (u >= R.rackAt && !R.done.rack) {
       R.done.rack = true

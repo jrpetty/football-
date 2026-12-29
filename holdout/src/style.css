@@ -2391,3 +2391,32 @@ body:has(.mhud) .bigbanner.slim { top: 190px; }
 .rk-pips.prog i { flex: none; height: 6px; margin-top: -1px; width: calc(var(--k, 0) * 100%); background: #ffd98a; transition: width 0.15s linear; }
 .mhud:has(.riskcard) .mhelp { visibility: hidden; }
 .btn.go kbd { color: var(--accent-ink); border-color: rgba(40, 24, 0, 0.45); background: rgba(40, 24, 0, 0.12); }
+
+/* one of a kind: the four weapons with names */
+.findcard { position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); padding: 16px 20px 16px; border-radius: 16px; text-align: center; background: radial-gradient(120% 90% at 50% 0%, rgba(96, 66, 14, 0.96), rgba(24, 20, 13, 0.97) 70%); border: 1px solid var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 16%, transparent), 0 0 60px color-mix(in srgb, var(--c) 34%, transparent), 0 18px 50px rgba(0, 0, 0, 0.55); z-index: 26; zoom: var(--ui, 1); pointer-events: auto; animation: fcIn 0.55s 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+@keyframes fcIn { from { opacity: 0; transform: translate(-50%, 28px) scale(0.94); } }
+/* through their eyes it hangs dead ahead: the card keeps to one side */
+body.fpmode .findcard { left: 22px; bottom: 96px; width: 350px; transform: none; animation-name: fcInL; }
+@keyframes fcInL { from { opacity: 0; transform: translateX(-28px); } }
+.findcard.out { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.findcard small { display: block; font: 700 12px var(--font-display); letter-spacing: 0.08em; color: #ffe2a4; }
+.findcard b { display: block; margin: 2px 0 6px; font: 700 34px/1.05 var(--font-display); letter-spacing: 0.01em; color: #ffd880; text-shadow: 0 0 26px rgba(255, 176, 46, 0.65); }
+.findcard p { margin: 0 0 6px; font-size: 14.5px; line-height: 1.4; color: var(--fg); text-wrap: balance; }
+.findcard i { display: block; font-size: 13px; line-height: 1.4; color: #cdbd9a; text-wrap: balance; }
+.fc-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+.fc-btns .btn { min-width: 128px; justify-content: center; }
+.mhud:has(.findcard) .riskcard { display: none; }
+.mhud:has(.findcard) .mhelp, .mhud:has(.findcard) .mhint, .mhud:has(.findcard) .tip { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .findcard { animation: none; } }
+.icard.named { border-color: rgba(255, 181, 46, 0.55); background: radial-gradient(130% 120% at 0% 0%, rgba(255, 181, 46, 0.2), rgba(20, 17, 11, 0.55) 62%); box-shadow: inset 0 0 26px rgba(255, 181, 46, 0.08); }
+.icard.named .ic-top b { color: #ffd880; }
+.ic-power { margin-top: 5px; font-size: 13px; line-height: 1.38; color: var(--fg); }
+.ic-lore { margin-top: 4px; font-size: 12.5px; line-height: 1.38; font-style: italic; color: #cdbd9a; }
+.ic-lore small { display: block; margin-top: 3px; font-style: normal; color: var(--muted); font-size: 12px; }
+.ic-one { font: 700 12px var(--font-display); color: #ffd880; align-self: center; }
+/* marked by the Third Eye */
+.eyemark { width: 30px; height: 18px; margin: -9px 0 0 -15px; pointer-events: none; border: 2px solid #8fe6ff; border-radius: 100% 0 / 100% 0; transform: rotate(0deg); display: grid; place-items: center; box-shadow: 0 0 12px rgba(80, 190, 255, 0.75), inset 0 0 6px rgba(80, 190, 255, 0.5); background: rgba(6, 22, 34, 0.55); }
+.eyemark i { width: 8px; height: 8px; border-radius: 50%; background: #c8f4ff; box-shadow: 0 0 8px #6cd4ff; animation: eyeLook 1.7s ease-in-out infinite; }
+@keyframes eyeLook { 0%, 100% { transform: translateX(-5px); } 45%, 55% { transform: translateX(5px); } }
+/* nothing else asks for attention while one of the four hangs in its light */
+body.finding .wl .lootmark.prize { opacity: 0.12; }

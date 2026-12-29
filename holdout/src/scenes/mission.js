@@ -50,6 +50,7 @@ import { MissionFPMixin } from './missionfp.js'
 import { DoorsMixin } from './missiondoors.js'
 import { MissionBossMixin } from './missionboss.js'
 import { RiskMixin, STAGES, HUNTED } from './missionrisk.js'
+import { LegendMixin } from './missionlegend.js'
 import { makeInfected } from '../world/boss.js'
 import { offerFeast } from '../game/events.js'
 import { volumeControl } from '../ui/volume.js'
@@ -323,7 +324,7 @@ export class Mission {
     const B = lv.bld
     this.foot = { x0: lv.x0 + B.i0, z0: lv.z0 + B.j0, x1: lv.x0 + B.i1 + 1, z1: lv.z0 + B.j1 + 1 }
     // effects and labels placed in sim space are drawn where they belong
-    for (const name of ['burst', 'blood', 'decal', 'flash', 'muzzle', 'smoke', 'ember', 'sparks', 'dust', 'explosion', 'ring']) {
+    for (const name of ['burst', 'blood', 'decal', 'flash', 'muzzle', 'smoke', 'ember', 'sparks', 'dust', 'explosion', 'ring', 'wave', 'dragon', 'eye']) {
       const orig = this.fx[name].bind(this.fx)
       this.fx[name] = (pos, ...rest) => {
         const p = this.rmap(pos)
@@ -336,6 +337,11 @@ export class Mission {
       const p = this.rmap(a)
       if (!this.seenAt(p)) return
       return tracer(p, this.rmap(b), ...rest)
+    }
+    const bar = this.fx.beam.bind(this.fx)
+    this.fx.beam = (a, b) => {
+      const p = this.rmap(a)
+      if (this.seenAt(p)) bar(p, this.rmap(b))
     }
     this.scene.userData.mapPos = (p) => this.rmap(p)
     this.scene.userData.labelGate = (p) => this.seenAt(p)
@@ -1586,7 +1592,7 @@ export class Mission {
         c.openGoal = 1
         found = rollLoot(c.def, this.level, agent.st.loot, this.findK() - 1)
         this.countExtra(found)
-        found.unshift(...this.prizeIn(c))
+        found.unshift(...this.prizeIn(c, agent))
         deed(agent.data, 'searched')
         S.stats.searched = (S.stats.searched || 0) + 1
         gainXP(agent.data, 'scavenge', 3 + this.level)
@@ -1614,7 +1620,7 @@ export class Mission {
       if (c.kind === 'car' && agent.st.carParts) yieldRes.push({ r: 'parts', n: 2 })
       // whatever was inside spills out too
       if (!c.searched && !c.locked) for (const f of rollLoot(c.def, this.level, agent.st.loot * 0.6, this.findK() - 1)) yieldRes.push(f)
-      if (!c.searched) yieldRes.unshift(...this.prizeIn(c))
+      if (!c.searched) yieldRes.unshift(...this.prizeIn(c, agent))
       if (c.stash) yieldRes.push(...c.stash)
       const left = this.stow(agent, yieldRes, pos)
       this.fx.burst(pos.clone().setY(0.7), '#7a6a52', 18, 3, 0.9, 3, 1.4)
@@ -1650,7 +1656,7 @@ export class Mission {
         deed(agent.data, 'loot')
         agent.pack.load += ITEM_LOAD
         const it = ITEMS[f.item]
-        setTimeout(() => view.labels.float(this.scene, pos.clone().setY(pos.y + k * 0.35), `<b style="color:${RARITY[it.rarity].color}">${it.name}</b>`, 'item'), k * 160)
+        if (!this.legend) setTimeout(() => view.labels.float(this.scene, pos.clone().setY(pos.y + k * 0.35), `<b style="color:${RARITY[it.rarity].color}">${it.name}</b>`, 'item'), k * 160)
       } else {
         const w = LOAD[f.r] ?? 1
         const fit = w > 0 ? Math.min(f.n, Math.floor((cap - agent.pack.load) / w + 1e-6)) : f.n
@@ -1661,7 +1667,7 @@ export class Mission {
         agent.pack.load += fit * w
         const n = fit
         const kk = k
-        setTimeout(() => view.labels.float(this.scene, pos.clone().setY(pos.y + kk * 0.35), `+${n} ${RES[f.r].name}`, 'res res-' + f.r), kk * 160)
+        if (!this.legend) setTimeout(() => view.labels.float(this.scene, pos.clone().setY(pos.y + kk * 0.35), `+${n} ${RES[f.r].name}`, 'res res-' + f.r), kk * 160)
       }
       k++
     }
@@ -2131,6 +2137,7 @@ export class Mission {
   onKey(e) {
     if (e._handled || this.over || this.drive) return
     const k = e.key.toLowerCase()
+    if (k === 'u' && this.legendEl && !e.ctrlKey) return this.legendTake()
     if (k === ' ') {
       e.preventDefault()
       if (this.coop) return this.toast('No pausing on a run with friends.')
@@ -2541,6 +2548,8 @@ export class Mission {
     } else for (const s of this.squad) s.sync()
     if (this.F) this.updateFloors(dt)
     if (this.tracks && !this.paused) this.updateTracks(dt)
+    // (the world slows for it; the moment itself does not)
+    if (this.legend || this.legendEl) this.legendTick(this.game.slowmo > 0 ? dt / 0.3 : dt)
     this.updateLights(night)
     this.updateVision(this.paused ? 0 : dt)
     this.fx.setViewport(window.innerHeight, view.camera.fov)
@@ -2944,8 +2953,10 @@ export class Mission {
       for (const id of items) {
         const w = worth.indexOf(id)
         if (w >= 0) worth.splice(w, 1)
-        report.items.push(addItem(id, { q: w >= 0 ? Math.max(2, lootQuality(Lq)) : lootQuality(Lq), cond: w >= 0 ? rint(80, 100) : rint(35, 95) }))
+        report.items.push(addItem(id, ITEMS[id].named ? { q: 1, cond: 100 } : { q: w >= 0 ? Math.max(2, lootQuality(Lq)) : lootQuality(Lq), cond: w >= 0 ? rint(80, 100) : rint(35, 95) }))
       }
+      report.items.unshift(...this.legendHome(true))
+      this.legendBrought(report.items)
       if (!this.once && !this.emptyRun) markLooted(this.loc.id)
       S.stats.runs++
       S.stats.places ||= []
@@ -3006,9 +3017,12 @@ export class Mission {
         const before = { ...S.res }
         gain(haul)
         for (const k of Object.keys(haul)) report.loot[k] = Math.round((S.res[k] || 0) - (before[k] || 0))
-        for (const id of this.van.items) if (chance(0.5)) report.items.push(addItem(id, { q: lootQuality(L), cond: rint(35, 95) }))
+        for (const id of this.van.items) if (ITEMS[id].named || chance(0.5)) report.items.push(addItem(id, ITEMS[id].named ? { q: 1, cond: 100 } : { q: lootQuality(L), cond: rint(35, 95) }))
         if (Object.keys(haul).length || report.items.length) report.text += ` ${report.injured.join(' and ')} got the ${this.vehicle.name.replace(/^The /, '').toLowerCase()} home with half of what was in it.`
       }
+      // (and one of the four, if it was still in somebody's hands)
+      report.items.push(...this.legendHome(false))
+      this.legendBrought(report.items)
       log(`The run to ${this.loc.name} went badly wrong.`, 'bad')
     }
     for (const a of this.squad) if (a.data.status === 'mission') a.data.status = 'ok'
@@ -3053,7 +3067,7 @@ export class Mission {
     this.disposeVision()
   }
 }
-Object.assign(Mission.prototype, VisionMixin, TrapsMixin, CoopMixin, BarricadeMixin, MissionFPMixin, DoorsMixin, MissionBossMixin, RiskMixin)
+Object.assign(Mission.prototype, VisionMixin, TrapsMixin, CoopMixin, BarricadeMixin, MissionFPMixin, DoorsMixin, MissionBossMixin, RiskMixin, LegendMixin)
 
 // A rectangle with a hole taken out of it, as up to four rectangles.
 function rectMinus(r, h) {

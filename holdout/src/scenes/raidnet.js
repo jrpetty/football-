@@ -8,6 +8,7 @@ import { makeInfected } from '../world/boss.js'
 import { pickAt, groundAt } from '../render/view.js'
 import { S, NET, getS, canControl } from '../game/state.js'
 import { ZOMBIES } from '../game/data.js'
+import { isNamed, namedLook } from '../world/named.js'
 import { sfx } from '../core/audio.js'
 import { angleLerp, clamp } from '../core/util.js'
 
@@ -128,10 +129,14 @@ export const RaidNetMixin = {
         p.shots = shots
         const fwd = new THREE.Vector3(Math.sin(p.heading), 0, Math.cos(p.heading))
         const from = p.chestPos(1.38).addScaledVector(fwd, 0.8)
-        this.fx.muzzle(from)
-        this.fx.tracer(from, from.clone().addScaledVector(fwd, 9))
+        const named = isNamed(p.st.weaponId)
+        if (named) namedLook(p.st.weaponId, this, from, fwd.clone().setY(-0.08), p.st.range)
+        else {
+          this.fx.muzzle(from)
+          this.fx.tracer(from, from.clone().addScaledVector(fwd, 9))
+        }
         p.ch.fire()
-        if (this.nearCamera(from)) sfx(p.st.weaponId === 'shotgun' ? 'shotgun' : p.st.weaponId === 'rifle' ? 'rifle' : 'pistol', 40)
+        if (this.nearCamera(from)) sfx(named ? p.st.weaponId : p.st.weaponId === 'shotgun' ? 'shotgun' : p.st.weaponId === 'rifle' ? 'rifle' : 'pistol', 40)
       }
       p.tgt = { x, z, hd, mode, y }
       p.over = ok ? { k: ok } : null

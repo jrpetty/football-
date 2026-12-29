@@ -336,6 +336,9 @@ export const BaseFPMixin = {
       get fx() {
         return base.fx
       },
+      get grid() {
+        return base.grid
+      },
       fpSolid: (x, y, z) => base.fpSolid(x, y, z),
       ammoLeft: (t) => Math.floor(S.res[t] || 0),
       useAmmo: (t, n) => (S.res[t] = Math.max(0, (S.res[t] || 0) - n)),
@@ -384,7 +387,7 @@ export const BaseFPMixin = {
     let ammo = ''
     const m = magOf(B.a || this.fpShooter())
     const res = st.ammoType ? Math.floor(S.res[st.ammoType] || 0) : null
-    if (st.gun) ammo = `<b>${m.n}</b><i>/${m.cap}</i> ${res == null ? '∞ bolts' : `${res} ${RES[st.ammoType]?.name.toLowerCase() || ''}`}`
+    if (st.gun) ammo = `<b>${m.n}</b><i>/${m.cap}</i> ${res == null ? `∞ ${ITEMS[st.weaponId].cell || 'bolts'}` : `${res} ${RES[st.ammoType]?.name.toLowerCase() || ''}`}`
     if (it && ITEMS[st.weaponId]?.dur) ammo += `<small>${Math.round((it.cond / ITEMS[st.weaponId].dur) * 100)}% condition</small>`
     if (!this.fpLookCache || this.fpLookCache.id !== s.id) this.fpLookCache = { id: s.id, look: fpLook(s, OUTFITS[s.occ] || OUTFITS.drifter) }
     const hp = B.a ? B.a.hp : s.hp ?? 100

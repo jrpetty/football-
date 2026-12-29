@@ -1,6 +1,7 @@
 // Visual effects: soft particles (fire, smoke, embers, sparks, dust), debris,
 // blood decals, tracers, muzzle flashes, explosions, flames and rain.
 import * as THREE from 'three'
+import { view } from './view.js'
 
 // ---------------------------------------------------------------- shared textures
 function radialTex(stops, size = 64) {
@@ -294,6 +295,72 @@ export function tickFlames(t) {
 // ---------------------------------------------------------------- FX manager
 const _up = new THREE.Vector3(0, 1, 0)
 const C = (h) => new THREE.Color(h)
+const clamp01 = (v) => Math.max(0, Math.min(1, v))
+// A strip along +z from the start that always turns its face to the eye, so
+// it reads as a bar of light from the side and from behind the lamp alike.
+let BEAM_GEO = null
+function beamMesh() {
+  if (!BEAM_GEO) {
+    const g = new THREE.PlaneGeometry(2, 1, 1, 18)
+    g.translate(0, 0.5, 0)
+    g.rotateX(Math.PI / 2)
+    BEAM_GEO = g
+  }
+  const color = { value: new THREE.Color() }
+  const k = { value: 1 }
+  const len = { value: 1 }
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { color, k, len },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `varying float vX; varying float vT; varying float vD; uniform float k; uniform float len;
+void main() { vT = position.z; vX = position.x; vec3 p = (modelViewMatrix * vec4(0.0, 0.0, position.z, 1.0)).xyz; vec3 ax = normalize((modelViewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+vec3 sd = cross(ax, normalize(-p)); float l = length(sd); sd = l > 0.001 ? sd / l : vec3(1.0, 0.0, 0.0); float w = (0.16 + 0.2 * k) * mix(0.45, 1.0, smoothstep(0.0, 1.2 / len, vT)); vD = length(p); w *= clamp(vD * 0.2, 1.0, 2.0); gl_Position = projectionMatrix * vec4(p + sd * vX * w, 1.0); }`,
+    fragmentShader: `varying float vX; varying float vT; varying float vD; uniform vec3 color; uniform float k; uniform float len;
+void main() { float x = abs(vX); float core = exp(-x * x * 60.0); float halo = pow(1.0 - x, 2.0);
+float ends = smoothstep(0.0, 0.25 / len, vT) * smoothstep(0.0, 0.2 / len, 1.0 - vT); float fl = 0.9 + 0.1 * sin(vT * len * 3.0 - k * 40.0);
+vec3 c = color * halo * 1.5 + vec3(1.0, 0.86, 0.55) * core * 2.6; float a = pow(k, 0.8) * ends * fl * smoothstep(0.2, 0.8, vD); gl_FragColor = vec4(c * a * 1.25, a); }`,
+  })
+  const m = new THREE.Mesh(BEAM_GEO, mat)
+  m.frustumCulled = false
+  m.renderOrder = 5
+  return { m, color, k, len }
+}
+// A front of pressure: a curved sheet of air a sixth of the way round, bright
+// along its leading band and gone at its ends, that grows as it travels.
+let WAVE_GEO = null
+const WAVE_ARC = 1.3
+function waveMesh() {
+  WAVE_GEO ||= new THREE.CylinderGeometry(1, 1, 1, 40, 1, true, -WAVE_ARC / 2, WAVE_ARC)
+  const k = { value: 0 }
+  const m = new THREE.Mesh(
+    WAVE_GEO,
+    new THREE.ShaderMaterial({
+      uniforms: { k },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 vU;\nvoid main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vU; uniform float k;
+void main() { float s = smoothstep(0.0, 0.3, vU.x) * smoothstep(0.0, 0.3, 1.0 - vU.x); float y = vU.y * 2.0 - 1.0;
+float band = exp(-y * y * 22.0) + 0.5 * exp(-y * y * 3.2) * (0.72 + 0.28 * sin(vU.y * 60.0)); band *= 1.0 - smoothstep(0.75, 1.0, abs(y));
+vec3 c = mix(vec3(1.0, 0.16, 0.05), vec3(1.7, 1.25, 0.95), exp(-y * y * 60.0)); gl_FragColor = vec4(c, min(1.0, band * s * k * 1.15)); }`,
+    }),
+  )
+  m.renderOrder = 4
+  m.frustumCulled = false
+  return { m, k }
+}
+// a thin ring on the ground that passes under walls
+let EYE_GEO = null
+function eyeMesh() {
+  EYE_GEO ||= new THREE.RingGeometry(0.486, 0.5, 96).rotateX(-Math.PI / 2)
+  const m = new THREE.Mesh(EYE_GEO, new THREE.MeshBasicMaterial({ color: new THREE.Color('#7fe0ff').multiplyScalar(1.7), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))
+  m.renderOrder = 6
+  return m
+}
 const TRACER_GEO = new THREE.BoxGeometry(0.03, 0.03, 1)
 export class FX {
   constructor(scene) {
@@ -313,6 +380,12 @@ export class FX {
     this.tracers = []
     this.tracerPool = []
     this.rings = []
+    this.beams = []
+    this.beamPool = []
+    this.waves = []
+    this.wavePool = []
+    this.eyes = []
+    this.eyePool = []
     this.emitters = []
     this.lights = []
     // flashes (muzzle, explosion) share two lights: every light in a scene is
@@ -384,6 +457,92 @@ export class FX {
     m.lookAt(to)
     this.scene.add(m)
     this.tracers.push({ m, t: 0.06 })
+  }
+  // ---- the named weapons (world/named.js)
+  // Daybreak: a bar of light, hot white in the middle, that hangs a moment
+  beam(from, to, color = '#ff9d1c') {
+    const len = Math.max(0.1, from.distanceTo(to))
+    const b = this.beamPool.pop() || beamMesh()
+    b.color.value.set(color)
+    b.k.value = 1
+    b.len.value = len
+    b.m.position.copy(from)
+    b.m.lookAt(to)
+    b.m.scale.set(1, 1, len)
+    this.scene.add(b.m)
+    this.beams.push({ b, t: 0, dur: 0.42 })
+    const d = to.clone().sub(from).normalize()
+    // (in your own hands the lamp is right in front of you: no wall of glare)
+    const near = Math.min(1, view.camera.position.distanceTo(from) / 4)
+    this.glow.spawn({ x: from.x, y: from.y, z: from.z, vx: 0, vy: 0, vz: 0, life: near < 0.4 ? 0.1 : 0.2, age: 0, s0: 1.5 * near, s1: 0.5 * near, a: near < 0.4 ? 0.5 : 0.9, c0: C('#fff0c8').multiplyScalar(2.6), fadeIn: 0.01 })
+    this.glow.spawn({ x: to.x, y: to.y, z: to.z, vx: 0, vy: 0, vz: 0, life: 0.32, age: 0, s0: 1.7, s1: 0.4, a: 0.9, c0: C('#ffd890').multiplyScalar(2.6), c1: C(color), fadeIn: 0.01 })
+    // dust burning in it
+    const n = Math.min(26, Math.round(len * 2.4))
+    for (let i = 0; i < n; i++) {
+      const t = Math.random() * len
+      this.glow.spawn({ x: from.x + d.x * t, y: from.y + d.y * t, z: from.z + d.z * t, vx: (Math.random() - 0.5) * 0.9, vy: 0.2 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 0.9, g: 0.3, life: 0.5 + Math.random() * 0.7, age: 0, s0: 0.07, s1: 0.02, a: 1, c0: C('#ffe2a0').multiplyScalar(2.6), c1: C('#ff8a30'), fadeIn: 0.02 })
+    }
+    this.sparks(to, 9, '#ffd070')
+    this.flash(to.clone().addScaledVector(d, -0.4), '#ffc870', 26, 0.22, 11)
+  }
+  // Last Call: rings of pressure rolling out, and the street's dust with them
+  wave(from, dir, len = 8) {
+    for (let i = 0; i < 5; i++) {
+      const w = this.wavePool.pop() || waveMesh()
+      w.m.position.set(from.x, from.y - 0.25, from.z)
+      w.m.rotation.y = Math.atan2(dir.x, dir.z)
+      w.m.visible = false
+      this.scene.add(w.m)
+      this.waves.push({ w, len, t: -i * 0.075, dur: 0.5, k: 1 - i * 0.17 })
+    }
+    this.flash(from, '#ff8a60', 14, 0.12, 9)
+    const yaw = Math.atan2(dir.x, dir.z)
+    for (let i = 0; i < 22; i++) {
+      const a = yaw + (Math.random() - 0.5) * 1.15
+      const sp = len * (1.4 + Math.random() * 1.6)
+      const r = 0.6 + Math.random() * len * 0.45
+      this.smokeC.spawn({ x: from.x + Math.sin(a) * r, y: Math.max(0.15, from.y - 1.15 + Math.random() * 0.3), z: from.z + Math.cos(a) * r, vx: Math.sin(a) * sp, vy: 0.5 + Math.random() * 0.9, vz: Math.cos(a) * sp, drag: 3.6, life: 0.9 + Math.random() * 0.7, age: 0, s0: 0.35, s1: 1.7, a: 0.3, c0: C('#b0a690'), c1: C('#8e887a'), rot: Math.random() * 6, vr: 0.7, fadeIn: 0.06 })
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = yaw + (Math.random() - 0.5) * 1.1
+      const sp = 4 + Math.random() * 6
+      this.pool.length < this.maxDebris && this.pool.push({ x: from.x + Math.sin(a) * 1.5, y: 0.1, z: from.z + Math.cos(a) * 1.5, vx: Math.sin(a) * sp, vy: 1.5 + Math.random() * 2.5, vz: Math.cos(a) * sp, life: 0.8, age: 0, rot: Math.random() * 6, size: 0.5 + Math.random() * 0.6, color: C('#7a7264') })
+    }
+  }
+  // Third Eye: where the shot went in, an eye opens and looks around
+  eye(pos) {
+    for (let i = 0; i < 2; i++) {
+      const m = this.eyePool.pop() || eyeMesh()
+      m.position.set(pos.x, 0.06 + Math.max(0, pos.y > 2.6 ? pos.y - 1.2 : 0), pos.z)
+      this.scene.add(m)
+      this.eyes.push({ m, t: -i * 0.22, dur: 1.15, size: 30 - i * 9 })
+    }
+    this.glow.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 0, vz: 0, life: 0.3, age: 0, s0: 0.4, s1: 1.7, a: 0.9, c0: C('#9fe8ff').multiplyScalar(2.2), c1: C('#3aa0ff'), fadeIn: 0.05 })
+  }
+  // Old Flame: a rolling breath of fire from both barrels
+  dragon(from, dir, len = 7) {
+    const d = dir.clone().normalize()
+    this.flash(from.clone().addScaledVector(d, 1.2), '#ff9a40', 55, 0.3, 15)
+    // the body of it: rolling, opaque enough to read against a bright street
+    for (let i = 0; i < 52; i++) {
+      const life = 0.34 + Math.random() * 0.4
+      const sp = (len / life) * (0.3 + Math.random() * 0.9) * 1.2
+      this.smokeC.spawn({ x: from.x, y: from.y, z: from.z, vx: d.x * sp + (Math.random() - 0.5) * sp * 0.42, vy: d.y * sp + (Math.random() - 0.42) * sp * 0.24, vz: d.z * sp + (Math.random() - 0.5) * sp * 0.42, g: 1.4, drag: 1.4, life, age: 0, s0: 0.2, s1: 1.15 + Math.random() * 0.6, a: 0.9, c0: C(i % 3 ? '#ff9a22' : '#ffd060').multiplyScalar(2.1), c1: C(i % 4 ? '#c22a06' : '#3a1a10').multiplyScalar(i % 4 ? 1.3 : 0.6), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 7, fadeIn: 0.02 })
+    }
+    for (let i = 0; i < 26; i++) {
+      const life = 0.32 + Math.random() * 0.36
+      const sp = (len / life) * (0.35 + Math.random() * 0.85) * 1.25
+      const k = 0.24
+      this.glow.spawn({ x: from.x, y: from.y, z: from.z, vx: d.x * sp + (Math.random() - 0.5) * sp * k, vy: d.y * sp + (Math.random() - 0.4) * sp * k * 0.6, vz: d.z * sp + (Math.random() - 0.5) * sp * k, g: 1.6, drag: 1.5, life, age: 0, s0: 0.2, s1: 1.1, a: 0.5, c0: C('#ffb648').multiplyScalar(1.5), c1: C('#ff3408').multiplyScalar(0.7), fadeIn: 0.02 })
+    }
+    for (let i = 0; i < 18; i++) {
+      const sp = len * (1.2 + Math.random() * 1.8)
+      this.glow.spawn({ x: from.x, y: from.y, z: from.z, vx: d.x * sp + (Math.random() - 0.5) * 3.4, vy: d.y * sp + Math.random() * 3, vz: d.z * sp + (Math.random() - 0.5) * 3.4, g: -5, floor: true, life: 0.7 + Math.random() * 0.8, age: 0, s0: 0.075, s1: 0.02, a: 1, c0: C('#ffc860').multiplyScalar(3), c1: C('#ff4a10'), fadeIn: 0.01 })
+    }
+    for (let i = 0; i < 9; i++) {
+      const t = len * (0.25 + Math.random() * 0.6)
+      this.smokeC.spawn({ x: from.x + d.x * t, y: from.y + d.y * t + 0.2, z: from.z + d.z * t, vx: d.x * 1.4, vy: 1.3 + Math.random(), vz: d.z * 1.4, life: 1.5 + Math.random(), age: 0, s0: 0.6, s1: 2.2, a: 0.34, c0: C('#2a2624'), c1: C('#5a5550'), rot: Math.random() * 6, vr: 0.5, fadeIn: 0.2 })
+    }
   }
   flash(pos, color = '#ffb060', peak = 14, dur = 0.08, dist = 9) {
     const L = this.lights.reduce((a, b) => (a.t < b.t ? a : b))
@@ -591,6 +750,41 @@ export class FX {
         this.tracers.splice(i, 1)
       }
     }
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const B = this.beams[i]
+      B.t += dt
+      B.b.k.value = Math.max(0, 1 - B.t / B.dur)
+      if (B.t < B.dur) continue
+      this.scene.remove(B.b.m)
+      this.beamPool.push(B.b)
+      this.beams.splice(i, 1)
+    }
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i]
+      w.t += dt
+      const k = clamp01(w.t / w.dur)
+      w.w.m.visible = w.t > 0
+      const at = 1 - (1 - k) ** 1.8
+      const r = 0.45 + at * w.len
+      w.w.m.scale.set(r, 0.7 + at * 1.7, r)
+      w.w.k.value = (1 - k) ** 0.8 * w.k
+      if (k < 1) continue
+      this.scene.remove(w.w.m)
+      this.wavePool.push(w.w)
+      this.waves.splice(i, 1)
+    }
+    for (let i = this.eyes.length - 1; i >= 0; i--) {
+      const e = this.eyes[i]
+      e.t += dt
+      const k = clamp01(e.t / e.dur)
+      e.m.visible = e.t > 0
+      e.m.scale.setScalar(0.6 + (1 - (1 - k) ** 3) * e.size)
+      e.m.material.opacity = (1 - k) ** 1.5 * 0.85
+      if (k < 1) continue
+      this.scene.remove(e.m)
+      this.eyePool.push(e.m)
+      this.eyes.splice(i, 1)
+    }
     for (const L of this.lights) {
       if (L.t > 0) {
         L.t -= dt
@@ -633,6 +827,9 @@ export class FX {
     for (const d of this.decals) d.material.dispose()
     for (const t of this.tracers) t.m.material.dispose()
     for (const m of this.tracerPool) m.material.dispose()
+    for (const b of [...this.beams.map((x) => x.b), ...this.beamPool]) b.m.material.dispose()
+    for (const w of [...this.waves.map((x) => x.w), ...this.wavePool]) w.m.material.dispose()
+    for (const m of [...this.eyes.map((x) => x.m), ...this.eyePool]) m.material.dispose()
     for (const c of [this.glow, this.smokeC]) {
       c.points.geometry.dispose()
       c.mat.dispose()

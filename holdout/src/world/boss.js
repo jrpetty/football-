@@ -205,7 +205,7 @@ export class BossAgent extends ZombieAgent {
     this.burn -= dt
     this.hp -= dt * 14
     if (Math.random() < dt * 12) this.world.fx.ember(this.chestPos(rand(0.4, 1.6)), 0.5)
-    if (this.hp <= 0) this.die(null)
+    if (this.hp <= 0) this.die(this.burnBy?.data && !this.burnBy.dead ? this.burnBy : null)
   }
   // rain and the Cinder do not get on
   weather(dt) {

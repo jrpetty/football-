@@ -996,7 +996,7 @@ function tickMulti(st, D, rate, dt) {
 export function recycleQueue(st = null) {
   const auto = st || S.stations.find((x) => x.type === 'recycler' && x.level > 0)
   return S.items.filter((it) => {
-    if (it.locker || ownerOf(it.uid)) return false
+    if (it.locker || ownerOf(it.uid) || ITEMS[it.id].named) return false
     if (it.recycle) return true
     if (!auto) return false
     if (auto.autoBroken && ITEMS[it.id].dur && (it.cond ?? 100) <= 0) return true
@@ -1631,7 +1631,7 @@ export function finishGame(held) {
 const RRANK = { common: 0, uncommon: 1, rare: 2, epic: 3 }
 export function restockMarket() {
   const radio = maxLevelOf('radio')
-  const pool = Object.entries(ITEMS).filter(([id]) => id !== 'fists')
+  const pool = Object.entries(ITEMS).filter(([id, it]) => id !== 'fists' && !it.named)
   const stock = []
   const n = 6 + radio * 2
   for (let i = 0; i < n; i++) {

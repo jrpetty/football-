@@ -41,10 +41,12 @@ export function itemCard(it, { onclick = null, owner = true, price = null, selec
   const R = RARITY[I.rarity]
   const who = owner ? ownerOf(it.uid) : null
   return h(
-    'div.icard' + (onclick ? '.click' : '') + (selected ? '.sel' : '') + ((it.cond ?? 100) <= 0 ? '.broken' : ''),
+    'div.icard' + (onclick ? '.click' : '') + (I.named ? '.named' : '') + (selected ? '.sel' : '') + ((it.cond ?? 100) <= 0 ? '.broken' : ''),
     { onclick, style: { '--rar': R.color, '--q': QUALITY[it.q ?? 1].color } },
     h('div.ic-top', h('b', itemName(it)), qualityTag(it.q), h('span.rar', R.name)),
     h('div.ic-stat', itemStatLine(it.id, it.q ?? 1, it.mods || [])),
+    I.named ? h('div.ic-power', I.power) : null,
+    I.named ? h('div.ic-lore', I.lore, it.found ? h('small', `Out of ${it.found.place}, day ${it.found.day}`) : null) : null,
     it.mods?.length ? h('div.ic-mods', it.mods.map((m) => h('span.mod', MODS[m].name))) : null,
     it.heir ? h('div.ic-heir', `Kept from ${it.heir.camp}`) : null,
     condBar(it),

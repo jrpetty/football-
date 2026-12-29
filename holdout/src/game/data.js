@@ -237,6 +237,8 @@ export const RARITY = {
   uncommon: { name: 'Uncommon', color: '#7cc36a', rank: 1 },
   rare: { name: 'Rare', color: '#58a6e8', rank: 2 },
   epic: { name: 'Epic', color: '#b57ae8', rank: 3 },
+  // one of a kind: only ever found by staying late on a run
+  legendary: { name: 'Legendary', color: '#ffb52e', rank: 4 },
 }
 // Crafted and looted items roll a quality tier.
 export const QUALITY = [
@@ -268,6 +270,13 @@ export const ITEMS = {
   rifle: { name: 'Hunting Rifle', slot: 'weapon', kind: 'gun', mag: 5, perShell: 0.55, rarity: 'rare', dmg: 64, range: 15, rate: 1.5, noise: 16, ammo: 'rammo', dur: 700, value: 460, repair: 'weapons', mods: 'gun', rifle: true },
   ar: { name: 'Assault Rifle', slot: 'weapon', kind: 'gun', mag: 30, reload: 2.4, rarity: 'epic', dmg: 22, range: 12, rate: 0.15, noise: 15, ammo: 'rammo', dur: 600, value: 950, repair: 'weapons', mods: 'gun' },
 
+  // One of a kind (world/named.js has what they do): never made, bought,
+  // sold or stripped, and they never wear out. cell: what the magazine holds.
+  daybreak: { name: 'Daybreak', slot: 'weapon', kind: 'gun', named: true, rarity: 'legendary', mag: 8, reload: 2.6, cell: 'charges', dmg: 62, range: 14, rate: 0.95, noise: 8, ammo: null, dur: 0, value: 6000, power: 'A burning beam that goes through every one of them in line. Needs no ammo: wind the crank and it is charged again.', lore: 'A theatre lighting man built it the winter the power went. He wanted one more sunrise on demand.' },
+  lastcall: { name: 'Last Call', slot: 'weapon', kind: 'gun', named: true, rarity: 'legendary', mag: 4, reload: 2.4, cell: 'blasts', dmg: 46, range: 8, rate: 1.5, noise: 26, ammo: null, dur: 0, value: 6000, power: 'A wall of sound that throws back everything in front and leaves it on the floor. Needs no ammo. The whole street hears it.', lore: 'It hung over the platform at the bus station. It still says the last one is leaving, only louder.' },
+  thirdeye: { name: 'Third Eye', slot: 'weapon', kind: 'gun', named: true, rarity: 'legendary', mag: 6, reload: 2.2, dmg: 118, range: 19, rate: 1.35, noise: 7, ammo: 'rammo', dur: 0, value: 6000, rifle: true, power: 'Each shot shows you every one of them nearby, through walls and dark. Whoever it hits is marked: everyone hurts them half as much again.', lore: 'Three lenses, one from each of the brothers who carried it. None of them ever missed a door.' },
+  oldflame: { name: 'Old Flame', slot: 'weapon', kind: 'gun', named: true, rarity: 'legendary', mag: 2, reload: 1.7, dmg: 88, range: 7, rate: 0.7, noise: 16, ammo: 'shells', dur: 0, value: 6000, power: 'Both barrels breathe fire: it sets everything in front of it alight.', lore: 'She said she would burn the whole town down for him. The scorch marks say she got a good way through it.' },
+
   jacket: { name: 'Leather Jacket', slot: 'armor', rarity: 'common', hp: 15, dr: 0.08, dur: 120, value: 60, repair: 'tailor', mods: 'armor', look: 'jacket' },
   padded: { name: 'Padded Jacket', slot: 'armor', rarity: 'common', hp: 22, dr: 0.06, speed: -0.02, dur: 140, value: 90, repair: 'tailor', mods: 'armor', look: 'padded', desc: 'Quilted and thick: a bite has a lot of stuffing to get through. Warm in winter.' },
   vest: { name: 'Kevlar Vest', slot: 'armor', rarity: 'uncommon', hp: 30, dr: 0.18, dur: 160, value: 240, repair: 'tailor', mods: 'armor', look: 'vest' },
@@ -288,6 +297,7 @@ export const ITEMS = {
   shoes: { name: 'Running Shoes', slot: 'gear', rarity: 'common', speed: 0.15, value: 60, desc: 'Moves 15% faster.' },
   nvg: { name: 'Night Vision Goggles', slot: 'gear', rarity: 'epic', nightSight: 1, acc: 0.06, look: 'nvg', value: 650, desc: 'No accuracy or sight penalty at night.' },
 }
+export const NAMED = Object.keys(ITEMS).filter((id) => ITEMS[id].named)
 export function itemStatLine(id, q = 1, mods = []) {
   const it = ITEMS[id]
   if (!it) return ''

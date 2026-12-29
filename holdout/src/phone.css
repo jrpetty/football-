@@ -412,3 +412,22 @@ body.fptouch.side .raidbar { top: calc(56px + var(--sat, 0px)); left: calc(8px +
 .phone .mhud:has(.riskcard) .mtoasts .mt:nth-child(n + 2) { display: none; }
 .side .mhud:has(.riskcard) .mtoasts { left: calc(50% + 90px); width: 260px; }
 .upright .ubtn { width: 44px; height: 46px; }
+/* one of a kind */
+.phone .findcard { padding: 12px 14px 12px; }
+.phone .findcard b { font-size: 27px; }
+.phone .findcard p { font-size: 13.5px; }
+.phone .fc-btns .btn { min-height: 46px; }
+.upright .findcard { bottom: calc(150px + var(--sab)); }
+.side .findcard { bottom: calc(10px + var(--sab)); width: min(400px, 56vw); padding: 8px 12px 9px; }
+.side .findcard i { display: none; }
+.side .fc-btns { margin-top: 7px; }
+.side .fc-btns .btn { min-height: 42px; }
+/* with thumbs on the glass: one strip, its name and the two buttons */
+.phone.fptouch .findcard { display: flex; align-items: center; gap: 8px; bottom: auto; left: 50%; padding: 7px 8px 7px 14px; text-align: left; z-index: 40; animation-name: fcIn; transform: translateX(-50%); }
+.phone.fptouch .findcard small, .phone.fptouch .findcard p, .phone.fptouch .findcard > i { display: none; }
+.phone.fptouch .findcard b { flex: 1; margin: 0; font-size: 19px; line-height: 1.05; }
+.phone.fptouch .fc-btns { margin: 0; gap: 6px; flex-wrap: nowrap; }
+.phone.fptouch .fc-btns .btn { min-width: 0; padding: 0 13px; min-height: 44px; white-space: nowrap; }
+.upright.fptouch .findcard { top: calc(266px + var(--sat)); width: calc(100vw - 20px); }
+.side.fptouch .findcard { top: calc(60px + var(--sat)); width: min(370px, 48vw); }
+.phone.fptouch:has(.findcard) .fp-note, .phone.fptouch:has(.findcard) .mhud .mtoasts { visibility: hidden; }

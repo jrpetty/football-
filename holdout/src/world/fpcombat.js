@@ -4,6 +4,7 @@
 // what stops a bullet; damage, kills, noise, wear and experience go through
 // the same calls the AI uses (zombie.hurt, world.noise, wear, gainXP).
 import { magOf, setMag, reserveOf } from './mag.js'
+import { isNamed, namedFire, NAMED_KICK } from './named.js'
 import * as THREE from 'three'
 import { wear, gainXP } from '../game/state.js'
 import { rand, clamp } from '../core/util.js'
@@ -112,6 +113,7 @@ export function traceShot(W, o, d, maxD) {
   return null
 }
 
+// (the four with a life of their own: named.js)
 const SOUND = { shotgun: 'shotgun', rifle: 'rifle', smg: 'smg', ar: 'smg', crossbow: 'crossbow' }
 const RECOIL = { pistol: 0.6, revolver: 1.1, smg: 0.32, ar: 0.42, shotgun: 1.6, rifle: 1.4, crossbow: 0.5 }
 
@@ -126,6 +128,14 @@ export function fpShoot(a, W, origin, dir, o = {}) {
   if (m.n <= 0) return { empty: true, reload: reserveOf(a, W) > 0 }
   setMag(a, m.n - 1)
   a.cool = st.rate
+  if (isNamed(id)) {
+    const d = jitter(dir, id === 'thirdeye' || id === 'daybreak' ? (o.spread ?? 0.01) * 0.6 : 0)
+    const r = namedFire(a, W, { from: origin, muzzle: o.muzzle || origin, dir: d, hand: true, dmgMul: o.dmgMul, trace: id === 'thirdeye' ? traceShot(W, origin, d, 90) : null })
+    a.shots = (a.shots || 0) + 1
+    W.noise?.(a.pos.x, a.pos.z, st.noise * st.noiseMult)
+    if (r.any) o.onHit?.(r.kill, r.head)
+    return { kind: 'gun', rate: st.rate, auto: false, recoil: NAMED_KICK[id], cycle: id === 'thirdeye' && m.n > 1, last: m.n <= 1, named: id }
+  }
   const pellets = st.weapon.falloff ? 8 : 1
   const maxD = pellets > 1 ? 30 : 80
   // aimed fire carries further than the AI's careful range, losing punch

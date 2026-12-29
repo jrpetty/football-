@@ -74,6 +74,7 @@ const CHAPTERS = [
       h(
         'ul',
         h('li', 'At every step somebody spots one thing worth staying for, usually further in. It shows through the dark with a light on it and a tag that says how rare it is. One more room (N) sends the nearest person to open it with the rest behind them.'),
+        h('li', 'Four weapons have names, and there is only one of each. Daybreak burns through everyone in line. Last Call throws them all back onto the floor. Third Eye shows them through walls and marks the one it hits. Old Flame sets everything in front of it alight. One turns up now and then once a street is overrun, and far more often when there is no way out; every time it is not there, the next time is likelier. Look for the tall gold light. Whoever opens it can use it on the spot (U). They never wear out, and the trader does not get them.'),
         h('li', 'Some of it was hidden by whoever lived there. A hidden stash only turns up once you have stayed a while, it takes longer to open, and each building holds a few at most.'),
         h('li', 'Get out (B) calls everyone back and leaves as soon as they are all in the green circle. If the horde is already here, some of them will hear you run.'),
         h('li', 'While it is quiet the van just goes. Late on, the engine takes a few seconds to catch, longer the later it is and longer still in a worn-out vehicle: hold the circle until it does, then drive out through whatever is in the road. On foot you gather, then run.'),

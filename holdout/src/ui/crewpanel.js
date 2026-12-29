@@ -338,7 +338,7 @@ export function renderItems(ui) {
         'span.ic-acts',
         h('button.mini', { onclick: () => giveItem(ui, it) }, who ? 'Swap' : 'Equip'),
         mp && (!who || !S.mp.owner[who.id] || S.mp.owner[who.id] === NET.pid) ? h('button.mini', { 'data-tip': 'Into your locker: yours alone, and only your survivors can wear it', onclick: () => lockerOp(ui, { op: 'keepItem', item: it.uid }, `${itemName(it)} is in your locker.`) }, 'Keep') : null,
-        !who && !it.locker
+        !who && !it.locker && !ITEMS[it.id].named
           ? h(
               'button.mini' + (it.recycle ? '.on' : ''),
               {
@@ -350,7 +350,8 @@ export function renderItems(ui) {
               it.recycle ? 'Queued' : 'Recycle',
             )
           : null,
-        h(
+        // (there is no other: it is not for sale)
+        ITEMS[it.id].named ? h('span.ic-one', 'One of a kind') : h(
           'button.mini',
           {
             onclick: () =>

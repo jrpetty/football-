@@ -18,6 +18,8 @@ export function setMag(h, n) {
   if (it) it.mag = n
   else h.mag = n
 }
+// Two of the named weapons have no magazine to change: a crank is wound.
+export const reloadSound = (id, usual) => (id === 'daybreak' || id === 'lastcall' ? (usual === 'magOut' ? 'crank' : 'crankUp') : id === 'oldflame' ? (usual === 'magOut' ? 'breech' : 'breechShut') : usual)
 export function reserveOf(h, W) {
   const t = h.st.ammoType
   return t ? Math.floor(W.ammoLeft(t) || 0) : Infinity

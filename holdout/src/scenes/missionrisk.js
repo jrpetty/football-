@@ -172,10 +172,12 @@ export const RiskMixin = {
     const c = !spots.length || chance(0.35) ? this.hiddenStash(k) || spots[0]?.[1] : spots[0][1]
     if (!c) return null
     // what it is: a rank for the stage, now and then one better
-    let rank = Math.floor(PRIZE_RANK[k] + (chance(PRIZE_RANK[k] % 1) ? 1 : 0))
+    // (or, this late, one of the four there is only one of: missionlegend.js)
+    const named = this.namedPrize(k, LAST)
+    let rank = named ? RARITY.legendary.rank : Math.floor(PRIZE_RANK[k] + (chance(PRIZE_RANK[k] % 1) ? 1 : 0))
     if (rank < 3 && chance(0.04 + this.level * 0.03)) rank++
-    const pool = Object.keys(ITEMS).filter((id) => ITEMS[id].value > 0 && RARITY[ITEMS[id].rarity].rank === rank && !this.prizes.some((p) => p.id === id))
-    const id = pick(pool)
+    const pool = Object.keys(ITEMS).filter((id) => ITEMS[id].value > 0 && !ITEMS[id].named && RARITY[ITEMS[id].rarity].rank === rank && !this.prizes.some((p) => p.id === id))
+    const id = named || pick(pool)
     if (!id) return null
     const p = { c, id, rank, slot: ITEMS[id].slot, k }
     this.prizes.push(p)
@@ -184,7 +186,8 @@ export const RiskMixin = {
     if (this.coop) this.coopEv?.push(['prize', c.id, rank, p.slot])
     const who = pick(team)
     p.where = this.whereIs(c)
-    if (c.def.name === 'Hidden stash') this.toast(`${who.data.first}: “${pick(['Look at this. Somebody hid a crate', 'Wait. There is a stash', 'Hold on. Something is tucked away'])} ${p.where}.”`, 'good')
+    if (named) this.toast(`${who.data.first}: “${pick(['Do you see that light', 'That is not a lamp. Look', 'I have only heard stories. Look'])}, ${p.where}.”`, 'good')
+    else if (c.def.name === 'Hidden stash') this.toast(`${who.data.first}: “${pick(['Look at this. Somebody hid a crate', 'Wait. There is a stash', 'Hold on. Something is tucked away'])} ${p.where}.”`, 'good')
     else this.toast(`${who.data.first}: “${pick(['Hold on. There is something in the', 'I can see something good in the', 'Wait. Somebody left something in the', 'You want to see what is in the'])} ${c.def.name.toLowerCase()}, ${p.where}.”`, 'good')
     return p
   },
@@ -241,13 +244,15 @@ export const RiskMixin = {
       c.label.maxDist = 0
       c.label.anyFloor = true
     }
-    const g = new THREE.CylinderGeometry(0.42, 0.62, 5.4, 20, 1, true)
+    // (the four stand under a taller one)
+    const top = rank >= 4
+    const g = top ? new THREE.CylinderGeometry(0.6, 0.95, 12, 26, 1, true) : new THREE.CylinderGeometry(0.42, 0.62, 5.4, 20, 1, true)
     const m = new THREE.Mesh(g, beamMat(R.color))
-    m.position.set(c.x, 2.7 + this.floorY(c.x, c.z), c.z)
+    m.position.set(c.x, (top ? 6 : 2.7) + this.floorY(c.x, c.z), c.z)
     m.renderOrder = 4
     ;(this.levelRoot[this.levelOf(c.x)] || this.scene).add(m)
     c.beam = m
-    sfx('rare')
+    sfx(top ? 'legendNear' : 'rare')
   },
   clearPrize(c) {
     if (!c.prize) return
@@ -271,12 +276,13 @@ export const RiskMixin = {
     if (this.riskCard?.prize === p.c) this.foldCard()
   },
   // Somebody opened it: what was in there, ahead of the usual finds.
-  prizeIn(c) {
+  prizeIn(c, a) {
     const p = this.prizes?.find((x) => x.c === c && !x.done)
     if (!p) return []
     this.riskLog.prizes.push(ITEMS[p.id].name)
     ;(this.prizeIds ||= []).push(p.id)
-    this.toast(`${ITEMS[p.id].name}! That was worth staying for.`, 'good')
+    if (ITEMS[p.id].named) this.legendFind(c, p.id, a)
+    else this.toast(`${ITEMS[p.id].name}! That was worth staying for.`, 'good')
     this.fx.burst(_v.set(c.x, 1.3 + this.floorY(c.x, c.z), c.z).clone(), RARITY[ITEMS[p.id].rarity].color, 26, 3.4, 0.7, 2, 1.2)
     const kinds = ['meds', 'electronics', 'parts', 'pammo', 'canned', 'fuel', 'metal'].filter((r) => RES[r])
     const out = [{ item: p.id }]
@@ -633,8 +639,9 @@ export const RiskMixin = {
       if (q <= 0 || this.depart || this.drive) this.foldCard()
       else C.el.style.setProperty('--k', String(q))
     }
-    for (const c of this.containers) if (c.beam) c.beam.material.opacity = 0.34 + Math.sin(performance.now() / 420) * 0.1
+    for (const c of this.containers) if (c.beam) c.beam.material.opacity = (c.prize?.rank >= 4 ? 0.62 : 0.34) + Math.sin(performance.now() / 420) * 0.1
   },
+  prizeBeam: (color) => beamMat(color),
   nearest() {
     let d = 99
     for (const z of this.zombies) if (!z.dead && (z.state === 'chase' || this.remote)) for (const a of this.squad) if (!a.downed) d = Math.min(d, this.fdist(a, z))
@@ -713,6 +720,7 @@ export const RiskMixin = {
   riskDispose() {
     document.body.classList.remove('driving')
     this.foldCard()
+    this.legendDispose()
     if (view.rig.follow && this.drive) view.rig.follow = null
     setIntensity(0.6)
     for (const c of this.containers) if (c.beam) c.beam.material.dispose()
