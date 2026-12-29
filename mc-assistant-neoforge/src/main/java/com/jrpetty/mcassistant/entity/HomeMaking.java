@@ -2042,6 +2042,7 @@ public final class HomeMaking {
         TICKED.put(v.id(), now);
         for (Homes.Home h : List.copyOf(Homes.homes(v.id()).values())) {
             if (h.members.isEmpty() || Homes.seat(h) || !Arrived.at(level, h.anchor) || Ledger.raising(v.id(), h.anchor)) continue;
+            if (OwnHomes.isOwn(h) || PlayerFamily.familyHome(v.id(), h)) continue;   // [home95] a player furnishes their own house
             if (Homes.loadedMembers(v.id(), h).isEmpty()) continue;
             Plan p = planFor(level, v, h);
             if (now - p.looked > 1200L) {

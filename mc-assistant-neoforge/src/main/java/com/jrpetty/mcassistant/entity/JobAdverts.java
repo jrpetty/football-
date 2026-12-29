@@ -175,6 +175,10 @@ public class JobAdverts implements PlayerLife.Page {
         if (Laws.banished(a.town(), p.getUUID(), level.getDayTime() / 24000L)) return "You're banished from this town";
         if (a.citizensOnly() && !Citizens.is(a.town(), p.getUUID())) return "Citizens only: become a citizen first";
         if (a.employer().startsWith("player:") && a.employer().contains(p.getUUID().toString())) return "That's your own advert";
+        if (a.employer().startsWith("firm:")) {                             // [firm95] an owner on their own firm's wages
+            Business own = Businesses.of(a.town(), a.employer().substring(5));
+            if (own != null && own.ownedBy(p.getUUID())) return "It's your own firm: put what you make on its shelves (Stock, From my pack), and take the profit";
+        }
         // [worth93] A job with nowhere to do it: taken all the same, and lost for not turning up to it.
         Villages.Village tv = Villages.get(a.town());
         if (tv != null && !PlayerJobs.ANY_WORK_FOR_TESTS && a.where() == null && ShiftTasks.post(level, tv, a.card().shift(), p.blockPosition()) == null) {

@@ -160,7 +160,8 @@ public final class BusinessTypes {
         Villages.Age age = Villages.ageOf(village);
         int folk = Villages.headcount(village);
         List<BusinessType> out = new ArrayList<>();
-        for (BusinessType t : ALL) if (age.ordinal() >= t.from().ordinal() && folk >= t.minFolk()) out.add(t);
+        for (BusinessType t : ALL) if (age.ordinal() >= t.from().ordinal() && folk >= t.minFolk()
+            && (!t.earnsFees() || EconomyEra.capital(village))) out.add(t);           // [firm95] a paper, a coach, an insurer: their day is run from capital on
         return out;
     }
 

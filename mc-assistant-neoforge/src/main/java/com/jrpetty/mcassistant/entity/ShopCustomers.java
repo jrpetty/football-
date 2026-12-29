@@ -76,7 +76,7 @@ public final class ShopCustomers {
 
     static final class Visit {
         UUID owner, village;
-        String shop = "";
+        String shop = "", key = "";                                         // [firm95] which of its owner's shops
         long day;
         int start, legAt, walked = -1000;
         Leg leg = Leg.DOOR;
@@ -89,7 +89,7 @@ public final class ShopCustomers {
     private static final Map<UUID, Long> PLANNED = new ConcurrentHashMap<>();
     private static final Map<String, Long> TURNED_AWAY = new ConcurrentHashMap<>();
     /** Who is queueing at each shop's counter, first first. */
-    private static final Map<UUID, List<UUID>> QUEUES = new ConcurrentHashMap<>();
+    private static final Map<String, List<UUID>> QUEUES = new ConcurrentHashMap<>();
 
     static void resetForTests() {
         VISITS.clear();
@@ -128,7 +128,7 @@ public final class ShopCustomers {
             if (s.anchor.distSqr(f.blockPosition()) > 112.0 * 112.0) continue;
             if (s.visitDay != day) { s.visitDay = day; s.visitsToday = 0; }
             if (s.visitsToday >= visitsADay(s)) continue;
-            Long away = TURNED_AWAY.get(f.getUUID() + "/" + s.owner);
+            Long away = TURNED_AWAY.get(f.getUUID() + "/" + s.key());
             if (!md && away != null && day - away <= 1) continue;
             if (!hasWanted(level, f, s)) continue;
             return go(level, f, s, md);
@@ -158,6 +158,7 @@ public final class ShopCustomers {
         if (sv.outside == null) return false;
         Visit t = new Visit();
         t.owner = s.owner;
+        t.key = s.key();
         t.village = s.village;
         t.shop = s.name;
         t.day = PlayerShops.today(level);
@@ -175,7 +176,7 @@ public final class ShopCustomers {
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
         Visit t = VISITS.get(f.getUUID());
         if (t == null || t.leg == Leg.DONE) return false;
-        PlayerShops.Shop s = PlayerShops.of(t.village, t.owner);
+        PlayerShops.Shop s = PlayerShops.byKey(t.village, t.key);            // [firm95] not whichever its owner looked at last
         if (s == null || f.tickCount - t.start > VISIT || f.isSleeping() || f.getHealth() < f.getMaxHealth() * 0.4F) {
             end(f, t, s);
             return false;
@@ -200,9 +201,9 @@ public final class ShopCustomers {
                 if (f.tickCount - t.legAt >= BROWSE) next(f, t, Leg.QUEUE);
             }
             case QUEUE -> {
-                List<UUID> q = QUEUES.computeIfAbsent(s.owner, k -> new ArrayList<>());
+                List<UUID> q = QUEUES.computeIfAbsent(s.key(), k -> new ArrayList<>());
                 q.removeIf(u -> { VillageFolkEntity o = level.getEntity(u) instanceof VillageFolkEntity vf ? vf : null; Visit ov = VISITS.get(u);   // [join21] a visitor too
-                    return o == null || ov == null || ov.leg == Leg.DONE || ov.leg == Leg.OUT || !ov.owner.equals(t.owner); });
+                    return o == null || ov == null || ov.leg == Leg.DONE || ov.leg == Leg.OUT || !ov.key.equals(t.key); });
                 if (!q.contains(f.getUUID())) q.add(f.getUUID());
                 int place = q.indexOf(f.getUUID());
                 BlockPos spot = queueSpot(level, s, sv, place);
@@ -224,7 +225,7 @@ public final class ShopCustomers {
                     String bought = buy(level, f, s, t.market, true);
                     t.bought = bought != null;
                     if (bought != null) f.swing(InteractionHand.MAIN_HAND);
-                    List<UUID> q = QUEUES.get(s.owner);
+                    List<UUID> q = QUEUES.get(s.key());
                     if (q != null) q.remove(f.getUUID());
                     next(f, t, Leg.OUT);
                 }
@@ -265,9 +266,9 @@ public final class ShopCustomers {
     private static void end(VillageFolkEntity f, Visit t, @Nullable PlayerShops.Shop s) {
         t.leg = Leg.DONE;
         if (s != null) {
-            List<UUID> q = QUEUES.get(s.owner);
+            List<UUID> q = QUEUES.get(s.key());
             if (q != null) q.remove(f.getUUID());
-            if (!t.bought) TURNED_AWAY.put(f.getUUID() + "/" + s.owner, t.day);
+            if (!t.bought) TURNED_AWAY.put(f.getUUID() + "/" + s.key(), t.day);
         }
         f.hobbyNow = null;
     }

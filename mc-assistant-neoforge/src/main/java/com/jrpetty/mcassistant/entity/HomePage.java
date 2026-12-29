@@ -65,7 +65,8 @@ public final class HomePage implements PlayerLife.Page {
         if (h.landlord == null || PropertyMarket.get(village, PropertyMarket.keyAt(h.anchor)) != null) return;
         Direction facing = Direction.NORTH;
         for (Ledger.Building b : Ledger.buildings(village)) if (b.anchor().equals(h.anchor)) facing = b.facing();
-        int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(h.structure);
+        if (OwnHomes.isOwn(h) && Homes.building(village, h.anchor) != null) facing = Homes.building(village, h.anchor).facing();   // [home95]
+        int[] half = OwnHomes.isOwn(h) ? OwnHomes.half(village, h) : com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(h.structure);
         Villages.Village v = Villages.get(village);
         String name = h.landlordName + "'s house " + (v == null ? "" : PropertyMarket.where(village, h.anchor));
         PropertyMarket.register(level, village, h.landlord, h.landlordName, name, "home", h.anchor, facing, h.structure, half[0], half[1]);
@@ -114,7 +115,8 @@ public final class HomePage implements PlayerLife.Page {
                 .button("Give notice", "leave", null, t != null && t.getLong("noticeEnds") <= 0, "Notice is given already");
         }
         if (mine.isEmpty()) {
-            if (rented == null) page.text("You have no home here. Rent one on the next tab, or buy one (outright or with a mortgage).", 4);
+            if (rented == null) page.text("You have no home here. Rent one on the next tab, buy one (outright or with a mortgage), or build one yourself: walls, a roof, a door and a bed. "
+                + "Stand in it and register it, and it's yours on the town's books.", 4);
             page.buttons().button("Register a house I built", "register", null);
             return;
         }
@@ -125,9 +127,13 @@ public final class HomePage implements PlayerLife.Page {
             String who = h.members.isEmpty() ? (h.toLet ? "Empty, to let at " + h.rent + "c a day" : "Empty: yours alone") : (in.isEmpty() ? h.members.size() + " tenants" : names(in)) + " at " + h.rent + "c a day";
             Bank.Loan l = Bank.playerLoan(id, me);
             boolean mortgaged = l != null && l.anchor == h.anchor.asLong();
+            boolean family = PlayerFamily.familyHome(id, h);                 // [home95]
+            if (family) who = "Your family lives here: " + (in.isEmpty() ? h.members.size() + " of them" : names(in));
+            else if (h.owed > 0 && !h.members.isEmpty()) who += "; " + h.owed + "c rent owing";
             page.row(new ItemStack(Items.OAK_DOOR), capital(Homes.address(id, v, h)), who + ". Rates " + ratesOn(id, h) + "c a week" + (mortgaged ? "; mortgaged, " + l.owed() + " owed" : ""), "worth " + Homes.price(id, h))
                 .button("Show me", "show", LifePage.args("at", h.anchor.asLong()))
-                .button("Notice to tenants", "evict", LifePage.args("at", h.anchor.asLong()), !h.members.isEmpty(), "Nobody lives there")
+                .button(h.toLet && h.members.isEmpty() ? "Stop letting" : "Notice to tenants", h.toLet && h.members.isEmpty() ? "unlet" : "evict", LifePage.args("at", h.anchor.asLong()),
+                    !family && (h.toLet || !h.members.isEmpty()), family ? "Your family lives there" : "Nobody lives there")
                 .button("Sell", "sell", LifePage.args("at", h.anchor.asLong()));
         }
         page.choice("letrent", "Let for", new String[]{ "2", "3", "4", "5", "6", "8" }, new String[]{ "2c a day", "3c a day", "4c a day", "5c a day", "6c a day", "8c a day" }, "3");
@@ -168,12 +174,19 @@ public final class HomePage implements PlayerLife.Page {
     void buyTab(ServerLevel level, ServerPlayer p, Villages.Village v, LifePage page) {
         UUID id = v.id();
         PropertyBook.hint(p, page, "home.buy", "Buy one of the town's empty houses outright, or with the bank's mortgage, or have one built on a lot of your choosing.");
+        // [home95] Why the town may not sell to them yet, said before they have walked there and stood in it.
+        Standing.Title title = Standing.of(id, p.getUUID(), level.getGameTime()).title();
+        boolean citizen = Citizens.is(id, p.getUUID());
+        String barred = !citizen && !title.atLeast(Standing.Title.FRIEND) ? Villages.name(id) + " sells its houses to its friends, and you're " + title.words
+            + " so far. Work a few shifts and get to know folk; renting is open to you now." : LawBook.housesBarred(id, citizen);
+        if (barred != null) page.text(barred, 2);
         int shown = 0;
         for (Homes.Home h : Mortgages.forSale(id)) {
             if (shown++ >= 6) break;
             int price = Mortgages.priceFor(id, p.getUUID(), h);
             page.row(new ItemStack(Items.OAK_DOOR), capital(Homes.address(id, v, h)), Homes.bedsIn(level, id, h).size() + " beds", price + "c")
-                .button("Buy outright", "buy", LifePage.args("at", h.anchor.asLong()), Market.coinsHeld(p) >= price, "You carry " + Market.coinsHeld(p) + " of " + price + " (stand in it to buy)")
+                .button("Buy outright", "buy", LifePage.args("at", h.anchor.asLong()), barred == null && Market.coinsHeld(p) >= price, barred != null ? "The town won't sell to you yet"
+                    : "You carry " + Market.coinsHeld(p) + " of " + price + " (stand in it to buy)")
                 .button("Show me", "show", LifePage.args("at", h.anchor.asLong()));
         }
         if (shown == 0) page.text("No house of the town's is for sale just now.", 4);
@@ -208,12 +221,21 @@ public final class HomePage implements PlayerLife.Page {
             case "evict" -> {
                 if (h == null || !me.equals(h.landlord)) return "!That house isn't yours.";
                 if (h.members.isEmpty()) return "!Nobody lives there.";
+                if (PlayerFamily.familyHome(id, h)) return "!Your family lives there.";   // [home95]
                 if (!args.getBoolean("sure")) return PropertyBook.ask(c, "evict", LifePage.args("at", args.getLong("at")), "Give the household at " + Homes.address(id, v, h)
                     + " notice? They have three days to find somewhere, and the rent stops.", "Give notice");
                 CompoundTag n = PropertyBook.town(id, "evictions");
                 n.putLong(Long.toString(h.anchor.asLong()), PropertyBook.day(level) + Tenancy.NOTICE);
                 PropertyBook.dirty();
                 return "Notice given: the household moves on by day " + (PropertyBook.day(level) + Tenancy.NOTICE) + ". The house is yours again after that.";
+            }
+            case "unlet" -> {                                                // [home95] there was no way to stop letting an empty house
+                if (h == null || !me.equals(h.landlord)) return "!That house isn't yours.";
+                if (!h.members.isEmpty()) return "!Somebody lives there: give them notice.";
+                h.toLet = false;
+                h.rent = 0;
+                Homes.save(id, h);
+                return capital(Homes.address(id, v, h)) + " is off the market: yours alone.";
             }
             case "sell" -> {
                 if (h == null || !me.equals(h.landlord)) return "!That house isn't yours.";
@@ -229,9 +251,10 @@ public final class HomePage implements PlayerLife.Page {
                 if (s.startsWith("It's yours")) { onMarket(level, id, h); PropertyItems.deed(p, id, "house", Long.toString(h.anchor.asLong()), Homes.address(id, v, h)); FirstWeek.check(p); c.tab = "mine"; return s; }
                 return "!" + s;
             }
-            case "register" -> {
-                PropertyOffice.openOn(p, "property", null, "register");
-                return "#open:";
+            case "register" -> {                                             // [home95] it opened a list with no way to add to it
+                String s = OwnHomes.register(p, v);
+                if (!s.startsWith("!")) c.tab = "mine";
+                return s;
             }
             case "deeds" -> {
                 int n = 0;

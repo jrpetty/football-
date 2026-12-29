@@ -3459,7 +3459,10 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         for (Player p : level().players()) {
             if (!(p instanceof ServerPlayer sp)) continue;
             BlockPos spawn = sp.getRespawnPosition();
-            if (spawn != null && spawn.distSqr(bed) <= 4.0) return true;
+            if (spawn != null && spawn.distSqr(bed) <= 4.0) {
+                if (this instanceof VillageFolkEntity f && PlayerFamily.besideMine(f, sp, bed)) continue;   // [home95] the player's own family
+                return true;
+            }
         }
         return false;
     }

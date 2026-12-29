@@ -103,8 +103,9 @@ public final class StartBusiness implements PlayerLife.Page {
         if (planned != null) {
             page.heading("No private business here");
             page.text(planned, 3);
-            page.text("Why: " + Villages.name(v.id()) + " is a planned state. The committee owns every workshop, sets the week's quotas and pays "
-                + "every hand the same. What you can do: take a shift for the state on the jobs board, or vote for a reform if one is put.", 2);
+            page.text(Government.of(v.id()) == Government.Form.PLANNED ? "Why: " + Villages.name(v.id()) + " is a planned state. The committee owns every workshop, sets the week's quotas and pays "
+                + "every hand the same. What you can do: take a shift for the state on the jobs board, or vote for a reform if one is put."
+                : "It won't always be so: ask again as the town grows. What you can do now: take a shift on the jobs board, sell what you gather at the stores, and put coin by.", 2);   // [firm95] it said every such town was a planned state
             page.buttons().button("The jobs board", "jobsboard", null).primary().button("How the town is run", "govhall", null);
             return page;
         }
@@ -482,12 +483,12 @@ public final class StartBusiness implements PlayerLife.Page {
             if (Market.coinsHeld(p) < total) return "!The bank said: " + said;
         }
         if (Market.coinsHeld(p) < total) return "!You need " + PlayerLife.coins(total) + "; you have " + Market.coinsHeld(p) + ".";
+        Business b = Enterprise.found(level, v, t, null, p, Businesses.today(level), null);
+        if (b == null) return "!The charter could not be drawn up. Nothing was paid.";   // [firm95] the fee went to the treasury all the same
         Market.payOut(p, Enterprise.CHARTER_FEE);
         com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), Enterprise.CHARTER_FEE);
         CoinCensus.playerIn(v.id(), Enterprise.CHARTER_FEE, p, PlayerFinance.Cat.FEES, "a firm's charter");   // [join21]
         TownBudget.in(v.id(), "fees", Enterprise.CHARTER_FEE * 100L);
-        Business b = Enterprise.found(level, v, t, null, p, Businesses.today(level), null);
-        if (b == null) return "!The charter could not be drawn up (your fee is kept by the treasury).";
         c.args.putString("firm", b.id);
         String prem = c.args.getString("prem");
         PlayerShops.Shop shop = PlayerShops.of(v.id(), p.getUUID());
@@ -500,7 +501,8 @@ public final class StartBusiness implements PlayerLife.Page {
             Businesses.dirty();
         } else if (prem.equals("build") && q != null) {
             String id = BuildDesk.place(level, p, v.id(), q, "premises", b.id);
-            if (id.startsWith("!")) return "Your charter is granted, but the building wasn't: " + id.substring(1);
+            if (id.startsWith("!")) return "Your charter is granted, but the building wasn't: " + id.substring(1) + " Nothing was paid for the building. "
+                + b.name + " trades from a room the town lets it till you find it a place (its Prices page, under Growing).";
             c.args.putString("order", id);
         }
         c.args.putInt("step", 4);

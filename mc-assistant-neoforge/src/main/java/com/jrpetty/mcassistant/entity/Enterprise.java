@@ -240,6 +240,7 @@ public final class Enterprise {
         r.put("staff", l);
         STAFF.put(f.getUUID(), village + "|" + b.id);
         Accounts.dirty();
+        if (BizGuide.playerOwned(b)) FirmHands.tookOn(b, f);                // [firm95] a job, and who gave it
     }
 
     static void removeStaff(UUID village, CompoundTag r, UUID who) {
@@ -1490,7 +1491,11 @@ public final class Enterprise {
         if (day - b.opened < 2) return;
         // [econ-1d] Sold out again and again, with a good share of its market: more call for its wares than it can make, and its
         // price goes up a little (a twentieth on its markup, every third day at most), as a busy shop's would.
-        if (outs >= 3 && s >= 3 * LOW_SHARE && b.markup < Businesses.MOST_MARKUP && day - r.getLong("raised") >= 3) {
+        boolean mine = BizGuide.playerOwned(b);                             // [firm95] its owner's prices are its owner's: advised, not changed
+        if (mine && outs >= 3 && s >= 3 * LOW_SHARE && day - r.getLong("raised") >= 3) {
+            r.putLong("raised", day);
+            advise(village, b, r, day, "It sold out " + outs + " times lately with " + Businesses.pct(s) + " of its market. Folk would pay a little more, or buy more if it had it.");
+        } else if (outs >= 3 && s >= 3 * LOW_SHARE && b.markup < Businesses.MOST_MARKUP && day - r.getLong("raised") >= 3) {
             double was = b.markup;
             b.markup = Math.min(Businesses.MOST_MARKUP, b.markup + 0.05);
             r.putLong("raised", day);
@@ -1499,7 +1504,10 @@ public final class Enterprise {
         }
         if (s < LOW_SHARE) r.putInt("lowShare", r.getInt("lowShare") + 1);
         else r.putInt("lowShare", 0);
-        if (r.getInt("lowShare") >= LOW_SHARE_DAYS && b.markup > Businesses.LEAST_MARKUP) {
+        if (mine && r.getInt("lowShare") >= LOW_SHARE_DAYS) {
+            r.putInt("lowShare", 0);
+            advise(village, b, r, day, "Only " + Businesses.pct(s) + " of what the town buys of its wares comes from it. Folk are buying elsewhere: a lower markup might bring them in.");
+        } else if (r.getInt("lowShare") >= LOW_SHARE_DAYS && b.markup > Businesses.LEAST_MARKUP) {
             double was = b.markup;
             b.markup = Math.max(Businesses.LEAST_MARKUP, b.markup - 0.05);
             r.putInt("lowShare", 0);
@@ -1609,18 +1617,39 @@ public final class Enterprise {
             r.putInt("good", 0);
             BusinessType t = kindOf(id, b);
             Opportunity o = t == null ? null : weigh(level, v, t, lists(level, id));
-            if (o != null && o.gap() > 0) expand(level, v, b, r, t, day);
+            if (o != null && o.gap() > 0 && player) advise(id, b, r, day, "It's thriving, and the town wants more of what it sells than it can make. Another hand (Staff), "
+                + "bigger premises or a second branch would pay.");               // [firm95] its rent was doubled and a hand taken on without a word to its owner
+            else if (o != null && o.gap() > 0) expand(level, v, b, r, t, day);
         }
         // Giving up: its return under what the bank pays on savings, four weeks.
         double weekly = capital <= 0 ? 0 : net / (double) Math.max(capital, Math.max(1, eq));
         boolean poor = day - b.opened >= 7 && weekly < Bank.DEPOSIT_BP / 10000.0;
         r.putInt("poor", poor ? r.getInt("poor") + 1 : 0);
-        if (r.getInt("poor") >= POOR_DAYS) {
+        if (player && r.getInt("poor") >= POOR_DAYS) {                       // [firm95] its owner's to close, never the town's: told, once a month
+            if (r.getInt("poor") % POOR_DAYS == 0) advise(id, b, r, day, "It has earned less than money does in the bank for " + r.getInt("poor") / 7
+                + " weeks. Try its prices, its hours or its stock, or close it down on the Owners tab. It's your call.");
+        } else if (r.getInt("poor") >= POOR_DAYS) {
             windUp(level, id, b, day, "it paid its owner less than money earns at the bank");
             return true;
         }
         Accounts.dirty();
         return false;
+    }
+
+    /** [firm95] Advice to a player who owns a firm, on its Prices and Summary tabs till the next; told them once. */
+    static void advise(UUID village, Business b, CompoundTag r, long day, String words) {
+        if (r.getString("advice").equals(words)) return;
+        r.putString("advice", words);
+        r.putLong("adviceDay", day);
+        Accounts.dirty();
+        for (Business.Stake s : b.owners) if (s.holder() == Business.Holder.PLAYER && s.who() != null)
+            PlayerAway.tell(s.who(), b.name + ": " + words, net.minecraft.ChatFormatting.YELLOW);
+    }
+
+    /** The advice waiting for a firm's owner (a week at the most), or "". */
+    static String advice(UUID village, Business b, long day) {
+        CompoundTag r = rec(village, b.id);
+        return r == null || day - r.getLong("adviceDay") > 7 ? "" : r.getString("advice");
     }
 
     /** Thriving: another hand; then larger premises; then a second branch. */

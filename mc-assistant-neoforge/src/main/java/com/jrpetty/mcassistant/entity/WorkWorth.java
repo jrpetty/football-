@@ -58,6 +58,7 @@ public final class WorkWorth {
         if (p == null || st.isEmpty()) return;
         Shifts.Shift s = Shifts.of(p);
         if (s != null) s.tally.goods.merge(st.getItem(), st.getCount(), Integer::sum);
+        if (s != null && p instanceof ServerPlayer sp) FirmHands.forTheFirm(sp, s, st);   // [firm95] a firm's hand works for the firm
     }
 
     /** A task done: who it was for, where it went. */

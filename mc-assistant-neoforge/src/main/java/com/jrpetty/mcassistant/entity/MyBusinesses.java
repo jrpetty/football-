@@ -103,7 +103,7 @@ public final class MyBusinesses implements PlayerLife.Page {
             case "away" -> DeputyPage.build(level, p, v, b, page, c);       // [wpb] the deputy's authority, its standing orders, its record
             case "offers" -> OfferPage.incoming(level, p, v, b, page);      // [wpb] offers for it: accept, refuse, counter
             case "history" -> CoreHub.history(level, p, v, b, page);        // [wpb] its charts, best sellers, customers, staff, timeline
-            case "stock" -> stock(level, v, b, t, page);
+            case "stock" -> stock(level, p, v, b, t, page);
             case "prices" -> prices(level, v, b, t, page);
             case "money" -> money(p, v, b, page);
             case "more" -> more(level, p, v, b, page, c);
@@ -123,18 +123,22 @@ public final class MyBusinesses implements PlayerLife.Page {
         if (!warn.isEmpty()) page.text(warn, 3);
         else if (b.till < 100 && Businesses.today(level) - b.opened < BizGuide.FIRM_GRACE) page.text("Its till is empty: put coin in it (Money) to pay for its stock and wages. A new firm has "
             + BizGuide.FIRM_GRACE + " days before its creditors can take it to court.", 2);
+        String advice = Enterprise.advice(v.id(), b, Businesses.today(level));   // [firm95]
+        if (!advice.isEmpty()) page.text(advice, 2);
         page.row(new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get()), "Its till: " + Businesses.pence(b.till), "Owned by " + b.ownersWords(), "")
             .button("Open its books", "books", null);
         page.heading("Its premises");
-        PlayerShops.Shop shop = PlayerShops.of(v.id(), p.getUUID());
-        if (shop != null && b.id.equals(shop.firm)) {
+        PlayerShops.Shop shop = null;
+        for (PlayerShops.Shop o : PlayerShops.ofAll(v.id(), p.getUUID())) if (b.id.equals(o.firm)) { shop = o; break; }   // [firm95] its own, whichever was looked at last
+        if (shop != null) {
             List<ShopNeeds.Need> needs = ShopNeeds.check(level, v, PlayerShops.survey(level, shop), t == null ? ShopNeeds.Kind.GENERAL : ShopNeeds.Kind.forBusiness(t.key()), shop.back);
             page.text("Your shop, " + shop.name + ": " + (ShopNeeds.ready(needs) ? "it has everything its trade needs." : "still " + ShopNeeds.missing(needs) + "."));
             for (ShopNeeds.Need n : needs) if (!n.ok()) page.text("  " + n.line() + " — " + n.fix(), 2);
         } else if (t != null) {
             List<BuildDesk.Status> going = BuildDesk.mine(level, v.id(), p.getUUID());
             page.text(!going.isEmpty() ? "Its own building, going up (it trades from the square till it stands)."
-                : t.stall() ? "A stall on the square, its own." : "A room the town lets it.");
+                : Premises.tradesFrom(v.id(), b) ? "It trades from premises you hold: no rent to the town besides." : t.stall() ? "A stall on the square, its own."
+                : "A room the town lets it for " + Businesses.pence(Businesses.rent(v.id(), b)) + " a day. Lease or buy premises of your own (Prices, under Growing) and it pays that no more.");
         }
         for (BuildDesk.Status s : BuildDesk.mine(level, v.id(), p.getUUID())) page.bar(s.title(), s.percent() / 100.0, s.done() ? "finished" : s.percent() + "%" + (s.waitingOn().isEmpty() ? "" : ", " + s.waitingOn()));   // [biz25] not "waiting for waiting for"
         page.heading("Next");
@@ -201,11 +205,12 @@ public final class MyBusinesses implements PlayerLife.Page {
         return 3 * Math.max(1, Wealth.wage(f));
     }
 
-    private void stock(ServerLevel level, Villages.Village v, Business b, @Nullable BusinessTypes.BusinessType t, LifePage page) {
+    private void stock(ServerLevel level, ServerPlayer p, Villages.Village v, Business b, @Nullable BusinessTypes.BusinessType t, LifePage page) {
         CoreHub.suppliers(level, v, b, page);                               // [wpb] low stock, its orders and suppliers, where its stock is kept
         page.heading("Its stock, and its makings from the market");
         page.choice("qty", "Order", strings(QTY), strings(QTY), "16");
         if (t == null) return;
+        page.text("Goods you made or gathered yourself can go straight on its shelves: From my pack.", 4);
         List<String> keys = new ArrayList<>(t.wares());
         for (String k : keys) {
             ItemStack one = Stockroom.sampleOf(k);
@@ -216,13 +221,16 @@ public final class MyBusinesses implements PlayerLife.Page {
             boolean own = r != null && r.getCompound("stockTarget").contains(k);
             long have = lot == null ? 0 : lot.qty;
             page.row(one, Stockroom.plural(k) + (target > 0 && have < target / 2 ? "  (low)" : ""), "in stock: " + have + " · keeps " + target + (own ? " (your target)" : " (its own reckoning)"), "")
-                .button("Order", "order", LifePage.args("k", k)).button("-8", "target", LifePage.args("k", k, "d", -8)).button("+8", "target", LifePage.args("k", k, "d", 8))
+                .button("Order", "order", LifePage.args("k", k)).button("From my pack", "putin", LifePage.args("k", k), FirmHands.carried(p, k) > 0, "You carry none")
+                .button("-8", "target", LifePage.args("k", k, "d", -8)).button("+8", "target", LifePage.args("k", k, "d", 8))
                 .button("Auto", "target", LifePage.args("k", k, "d", 0), own, "It keeps its own reckoning already");
         }
     }
 
     private void prices(ServerLevel level, Villages.Village v, Business b, @Nullable BusinessTypes.BusinessType t, LifePage page) {
         CoreHub.decisions(level, v, b, page);                               // [wpb] hours and days, a discount day, quality, an advert, premises, credit
+        String advice = Enterprise.advice(v.id(), b, Businesses.today(level));   // [firm95]
+        if (!advice.isEmpty()) page.text(advice, 2);
         page.heading("Its markup: its costs and " + Businesses.pct(b.markup));
         page.buttons().button("-5%", "markup", LifePage.args("d", -5)).button("+5%", "markup", LifePage.args("d", 5));
         page.text("Never over three fifths above the going price, nor under two fifths of it.", 4);
@@ -243,7 +251,7 @@ public final class MyBusinesses implements PlayerLife.Page {
         page.heading("Its money");
         page.text("Its till " + Businesses.pence(b.till) + ". You carry " + Market.coinsHeld(p) + " coins.");
         page.choice("coins", "Put in", strings(AMOUNTS), strings(AMOUNTS), "20");
-        page.buttons().button("Invest", "invest", null).button("Take my drawings", "draw", null);
+        page.buttons().button("Put it in the till", "invest", null).button("Take my drawings", "draw", null);
     }
 
     private void more(ServerLevel level, ServerPlayer p, Villages.Village v, Business b, LifePage page, PlayerLife.Ctx c) {
@@ -427,6 +435,7 @@ public final class MyBusinesses implements PlayerLife.Page {
                 if (one.isEmpty()) return "!No such ware.";
                 return Businesses.playerOrder(level, v.id(), p, b, one, ShopPage.parse(f.getString("qty"), 16));
             }
+            case "putin" -> { return FirmHands.putIn(level, p, v, b, args.getString("k")); }   // [firm95]
             case "markup" -> {
                 if (!Partners.canDecide(v.id(), b, p.getUUID())) return "!" + Partners.whyNot(v.id(), b);
                 CompoundTag rr = Enterprise.rec(v.id(), b.id);

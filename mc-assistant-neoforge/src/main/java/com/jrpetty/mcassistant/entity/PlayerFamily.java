@@ -383,6 +383,12 @@ public final class PlayerFamily {
     static void moveIn(ServerLevel level, VillageFolkEntity f, @Nullable Player p) {
         UUID village = f.ownerId();
         if (village == null) return;
+        // [home95] A house of the player's on the town's books, theirs or rented: the family lives there, and is on its books too.
+        Villages.Village town = Villages.get(village);
+        if (p instanceof ServerPlayer on && town != null && homeWith(level, village, on.getUUID()) != null) {
+            roof(level, town, on);
+            return;
+        }
         BlockPos home = null;
         if (p instanceof ServerPlayer sp && sp.getRespawnPosition() != null && sp.getRespawnDimension() == level.dimension()) home = sp.getRespawnPosition();
         if (home == null || f.villageCentre() != null && home.distSqr(f.villageCentre()) > 160 * 160) home = null;
@@ -403,6 +409,182 @@ public final class PlayerFamily {
             "I've brought my pillow. Non-negotiable.", "Moving in. Where do the spoons go?", "Home. Ours. That'll take some getting used to.",
             "I'll take the side by the window."));
     }
+
+    // ------------------------------------------------------------------ [home95] under one roof
+
+    /**
+     * The player's house here that their family lives in, or would: one they own that is not let, or the one they rent. The one
+     * they sleep in first. Null if they have none on the books.
+     */
+    @Nullable
+    static Homes.Home homeWith(ServerLevel level, UUID village, UUID player) {
+        List<UUID> family = familyIds(village, player);
+        BlockPos sleeps = bedNote(village, player);
+        Homes.Home best = null;
+        for (Homes.Home h : Homes.homes(village).values()) {
+            if (h.tenure != Homes.Tenure.PLAYER || !player.equals(h.landlord) || h.toLet || Tenancy.held(h.anchor)) continue;
+            if (!h.members.isEmpty() && !family.containsAll(h.members)) continue;      // it has tenants
+            if (sleeps != null && Homes.homeAt(village, sleeps) == h) return h;
+            if (best == null || best.members.isEmpty() && !h.members.isEmpty()) best = h;
+        }
+        if (best != null) return best;
+        BlockPos rented = Tenancy.home(village, player);
+        Homes.Home r = rented == null ? null : Homes.homes(village).get(rented.asLong());
+        return r != null && (r.members.isEmpty() || family.containsAll(r.members)) ? r : null;
+    }
+
+    /** The player's spouse and children here. */
+    static List<UUID> familyIds(UUID village, UUID player) {
+        List<UUID> out = new java.util.ArrayList<>();
+        UUID s = spouse(village, player);
+        if (s != null) out.add(s);
+        for (String k : get(village, player, "children").split(",")) {
+            try { if (!k.isEmpty()) out.add(UUID.fromString(k)); } catch (IllegalArgumentException ignored) { }
+        }
+        return out;
+    }
+
+    /** Is this a house a player lives in with their family (theirs, or rented by them): nobody pays rent in it, and nobody is put up there? */
+    static boolean familyHome(UUID village, Homes.Home h) {
+        if (h.members.isEmpty() || h.tenure != Homes.Tenure.PLAYER || h.landlord == null) return false;
+        for (UUID f : familyIds(village, h.landlord)) if (h.members.contains(f)) return true;
+        return false;
+    }
+
+    /** The bed the player sleeps in, as it was last seen (their waking place), or null. */
+    @Nullable
+    private static BlockPos bedNote(UUID village, UUID player) {
+        try {
+            String s = get(village, player, "pbed");
+            return s.isEmpty() ? null : BlockPos.of(Long.parseLong(s));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** The player's own bed in this house, which is not for the family to sleep in. */
+    @Nullable
+    static BlockPos playersBed(UUID village, Homes.Home h) {
+        UUID player = h.tenure == Homes.Tenure.PLAYER ? h.landlord : Tenancy.tenant(h.anchor);
+        BlockPos b = player == null ? null : bedNote(village, player);
+        return b != null && Homes.homeAt(village, b) == h ? b : null;
+    }
+
+    /** Is this a player's spouse sleeping by the player, in a house that is on nobody's books? It wants no house of the town's. */
+    static boolean livesByPlayer(UUID village, VillageFolkEntity f) {
+        UUID player = playerSpouseOf(f);
+        return player != null && "1".equals(get(village, player, "byme"));
+    }
+
+    /**
+     * The family under the player's roof (at the wedding, and every few seconds after): the spouse and the children into the
+     * house the player lives in, on its books, whenever there is one, out of wherever they were. They used to be given a bed
+     * at the wedding and be back in their old house by the next look, and the town put up a cottage for a spouse whose
+     * player had a manor.
+     */
+    static void roof(ServerLevel level, Villages.Village v, ServerPlayer p) {
+        UUID village = v.id(), me = p.getUUID();
+        UUID sid = spouse(village, me);
+        List<VillageFolkEntity> family = new java.util.ArrayList<>();
+        VillageFolkEntity s = sid == null ? null : Homes.loaded(village, sid);
+        if (s != null) family.add(s);
+        for (VillageFolkEntity c : children(level, village, me)) if (c.isBaby() && village.equals(c.ownerId())) family.add(c);
+        if (family.isEmpty()) return;
+        BlockPos wakes = p.getRespawnPosition() != null && p.getRespawnDimension() == level.dimension() ? p.getRespawnPosition() : null;
+        if (wakes != null && Arrived.at(level, wakes)) {
+            BlockPos head = head(level, wakes);
+            put(village, me, "pbed", head == null ? "" : Long.toString(head.asLong()));
+        }
+        Homes.Home h = homeWith(level, village, me);
+        long day = level.getDayTime() / 24000L;
+        if (h == null) {                                                    // a house of the player's own on no books: a bed by theirs
+            BlockPos head = bedNote(village, me);
+            boolean by = s != null && head != null && head.distSqr(v.centre()) <= 160 * 160 && Homes.homeAt(village, head) == null;
+            put(village, me, "byme", by ? "1" : "");
+            if (!by) return;
+            for (VillageFolkEntity f : family) {
+                leaveOld(level, v, f, day);
+                BlockPos b = f.bedPos();
+                if (b != null && b.distSqr(head) <= 10 * 10 || f.isSleeping()) continue;
+                BlockPos spare = freeBedNear(level, village, head);
+                if (spare != null) f.moveIntoBed(spare);
+            }
+            return;
+        }
+        put(village, me, "byme", "");
+        List<VillageFolkEntity> moving = new java.util.ArrayList<>();
+        for (VillageFolkEntity f : family) if (!h.members.contains(f.getUUID())) moving.add(f);
+        if (moving.isEmpty()) return;
+        // The spouse's own little ones come too.
+        if (moving.contains(s)) for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(village))
+            if (a instanceof VillageFolkEntity c && c.isBaby() && !moving.contains(c) && !h.members.contains(c.getUUID()) && Homes.childOf(c, s) && Homes.homeOf(village, c.getUUID()) == Homes.homeOf(village, sid)) moving.add(c);
+        List<Homes.Home> old = new java.util.ArrayList<>();
+        for (VillageFolkEntity f : moving) {
+            Homes.Home was = Homes.homeOf(village, f.getUUID());
+            if (was != null && was != h && !old.contains(was)) old.add(was);
+        }
+        if (h.tenure == Homes.Tenure.PLAYER && me.equals(h.landlord)) { h.rent = 0; h.toLet = false; h.owed = 0; }
+        Homes.moveIn(level, v, h, moving, day, true);
+        for (Homes.Home was : old) empty(level, v, was, moving.get(0), day);
+        put(village, me, "home", Long.toString(h.anchor.asLong()));
+        String where = Homes.address(village, v, h);
+        Villages.tell(village, day, Homes.names(moving) + " moved in with " + p.getGameProfile().getName() + " at " + where);
+        if (s != null && moving.contains(s)) {
+            FolkTalk.speak(s, FolkTalk.pick(s.getRandom(), "I'll bring my things over. Don't move them.", "Your place, then. It needs a touch. Mine, apparently.",
+                "I've brought my pillow. Non-negotiable.", "Moving in. Where do the spoons go?", "Home. Ours. That'll take some getting used to.",
+                "I'll take the side by the window."));
+        }
+        int beds = Homes.bedsIn(level, village, h).size() - (playersBed(village, h) == null ? 0 : 1);
+        if (beds < h.members.size()) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("There's no bed at " + where + " for " + (h.members.size() - beds == 1 ? "one" : "" + (h.members.size() - beds))
+            + " of your family. Put one in and they'll sleep at home.").withStyle(net.minecraft.ChatFormatting.YELLOW));
+    }
+
+    /** Off the books of the house they had. */
+    private static void leaveOld(ServerLevel level, Villages.Village v, VillageFolkEntity f, long day) {
+        Homes.Home was = Homes.homeOf(v.id(), f.getUUID());
+        if (was == null) return;
+        was.members.remove(f.getUUID());
+        Homes.save(v.id(), was);
+        f.forgetBed();
+        empty(level, v, was, f, day);
+    }
+
+    /** A house nobody of them is left in: sold if it was theirs, back to its landlord if it wasn't. */
+    private static void empty(ServerLevel level, Villages.Village v, Homes.Home was, VillageFolkEntity f, long day) {
+        if (!was.members.isEmpty() || was.tenure == Homes.Tenure.PLAYER) return;
+        if (was.tenure == Homes.Tenure.OWNED && !f.isBaby()) HousingMarket.sell(level, v, was, f, day, "moving in with " + f.life().partnerName());
+        else Homes.vacate(v.id(), was, f);
+    }
+
+    /** The head of the bed at or by this spot (a waking place may be either half), or null. */
+    @Nullable
+    private static BlockPos head(ServerLevel level, BlockPos at) {
+        BlockState st = level.getBlockState(at);
+        if (!(st.getBlock() instanceof BedBlock)) return null;
+        return st.getValue(BedBlock.PART) == BedPart.HEAD ? at.immutable() : at.relative(st.getValue(BedBlock.FACING)).immutable();
+    }
+
+    /** A bed near the player's that is not theirs, nor any folk's. */
+    @Nullable
+    private static BlockPos freeBedNear(ServerLevel level, UUID village, BlockPos mine) {
+        BlockPos best = null;
+        for (BlockPos p : BlockPos.betweenClosed(mine.offset(-8, -4, -8), mine.offset(8, 4, 8))) {
+            if (p.equals(mine) || !Homes.free(level, village, p)) continue;
+            if (best == null || p.distSqr(mine) < best.distSqr(mine)) best = p.immutable();
+        }
+        return best;
+    }
+
+    /** May this one of the family sleep in a bed by the player's (one that is kept for the player from everybody else)? */
+    static boolean besideMine(VillageFolkEntity f, ServerPlayer p, BlockPos bed) {
+        UUID village = f.ownerId();
+        if (village == null || !familyIds(village, p.getUUID()).contains(f.getUUID())) return false;
+        BlockPos own = bedNote(village, p.getUUID());
+        return own != null && !own.equals(bed);
+    }
+
+    /** Tests: the family under the player's roof, now. */
+    public static void roofForTests(ServerLevel level, Villages.Village v, ServerPlayer p) { roof(level, v, p); }
 
     /** A bed within a few blocks of the player's own that is not the player's, or null. */
     @Nullable
@@ -468,6 +650,7 @@ public final class PlayerFamily {
             UUID sid = spouse(village, p.getUUID());
             if (sid == null) continue;
             if (!(level.getEntity(sid) instanceof VillageFolkEntity f) || !f.isAlive()) continue;
+            roof(level, v, p);                                              // [home95]
             long day = level.getDayTime() / 24000L;
             long t = level.getDayTime() % 24000L;
             if (trying(village, p.getUUID()) && pregnantDay(village, p.getUUID()) < 0 && level.isNight()

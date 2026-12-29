@@ -181,6 +181,7 @@ public final class Homes {
                 Ledger.Building b = built.get(key);
                 if (b == null) b = Flats.building(id, key);                     // [flats] a flat: its block's, not a building of its own
                 if (b == null) b = TerraceRows.building(id, key);               // [house34] a house of a terrace: its row's
+                if (b == null) b = OwnHomes.building(id, key);                  // [home95] a house a player built themselves
                 if (b == null) continue;
                 Home h = decode(b, e.getValue());
                 if (h != null) out.put(b.anchor().asLong(), h);
@@ -239,7 +240,9 @@ public final class Homes {
     static Ledger.Building building(UUID village, BlockPos anchor) {
         for (Ledger.Building b : Ledger.buildings(village)) if (b.anchor().equals(anchor)) return b;
         Ledger.Building flat = Flats.building(village, anchor.asLong());      // [flats] a flat in a block of flats
-        return flat != null ? flat : TerraceRows.building(village, anchor.asLong());   // [house34] a house of a terrace
+        if (flat != null) return flat;
+        Ledger.Building row = TerraceRows.building(village, anchor.asLong());   // [house34] a house of a terrace
+        return row != null ? row : OwnHomes.building(village, anchor.asLong());   // [home95] a player's own
     }
 
     @Nullable
@@ -263,6 +266,7 @@ public final class Homes {
         for (Home h : homes(village).values()) {
             if (Flats.isFlat(h)) { if (Flats.inside(village, h, p)) return h; continue; }   // [flats] its own room, not the block
             if (TerraceRows.isHouse(h)) { if (TerraceRows.inside(village, h, p)) return h; continue; }   // [house34] its own house of the row
+            if (OwnHomes.isOwn(h)) { if (OwnHomes.inside(village, h, p)) return h; continue; }           // [home95] within its walls
             int[] half = BuildGoal.footprint(drawing(village, h));
             int r = Math.max(half[0], half[1]) + 1;
             if (Math.abs(p.getX() - h.anchor.getX()) <= r && Math.abs(p.getZ() - h.anchor.getZ()) <= r
@@ -288,6 +292,7 @@ public final class Homes {
 
     /** The plan of the house as it stands: grown houses have their second storey. */
     static String drawing(UUID village, Home h) {
+        if (OwnHomes.isOwn(h)) return Themes.design(village, "house");      // [home95] no drawing of its own: reckoned as a cottage
         if (h.structure.equals("house")) return Themes.design(village, Ledger.grown(village, h.anchor) ? "house2" : "house");   // [styles]
         return Themes.design(village, h.structure);                                                                              // [styles] its theme's design
     }
@@ -298,6 +303,7 @@ public final class Homes {
     static List<BlockPos> bedsIn(ServerLevel level, UUID village, Home h) {
         if (Flats.isFlat(h)) return Flats.bedsIn(level, village, h);          // [flats] the beds in its own room
         if (TerraceRows.isHouse(h)) return TerraceRows.bedsIn(level, village, h);   // [house34] the beds of its own house of the row
+        if (OwnHomes.isOwn(h)) return OwnHomes.bedsIn(level, village, h);           // [home95]
         List<BlockPos> out = new ArrayList<>();
         Ledger.Building b = building(village, h.anchor);
         if (b == null || !Arrived.at(level, h.anchor)) return out;
@@ -338,6 +344,8 @@ public final class Homes {
         Home h = homeOf(village, f.getUUID());
         if (h == null) return null;
         List<BlockPos> beds = bedsIn(level, village, h);
+        BlockPos players = PlayerFamily.playersBed(village, h);             // [home95] a player's family: not the player's own bed
+        if (players != null) beds.removeIf(b -> b.equals(players));
         if (beds.isEmpty()) return null;
         // The beds in groups that stand together (a pair side by side).
         List<List<BlockPos>> groups = groups(beds);
@@ -394,7 +402,8 @@ public final class Homes {
     public static boolean someoneElses(UUID village, BlockPos bed, VillageFolkEntity f) {
         Home h = homeAt(village, bed);
         if (h == null) return false;
-        if (h.tenure == Tenure.PLAYER && !h.toLet) return true;
+        if (Tenancy.held(h.anchor)) return !h.members.contains(f.getUUID());   // [home95]
+        if (h.tenure == Tenure.PLAYER && !h.toLet) return !h.members.contains(f.getUUID());
         return !h.members.isEmpty() && !h.members.contains(f.getUUID());
     }
 
@@ -413,6 +422,7 @@ public final class Homes {
     public static boolean someoneElses(ServerLevel level, UUID village, BlockPos bed, VillageFolkEntity f) {
         Home h = homeAt(village, bed);
         if (h == null) return false;
+        if (Tenancy.held(h.anchor)) return !h.members.contains(f.getUUID());   // [home95] a house a player rents is theirs to live in
         if (h.tenure == Tenure.PLAYER) return !h.members.isEmpty() ? !h.members.contains(f.getUUID()) : !h.toLet;
         if (h.members.isEmpty() || h.members.contains(f.getUUID())) return false;
         return !roomForALodger(level, village, h, f);
@@ -517,7 +527,7 @@ public final class Homes {
      * asleep, and not in a player's house (its tenants find theirs at bedtime). Returns how many came home.
      */
     static int comeHome(ServerLevel level, UUID village, Home h) {
-        if (h.members.isEmpty() || h.tenure == Tenure.PLAYER || !Arrived.at(level, h.anchor)) return 0;
+        if (h.members.isEmpty() || h.tenure == Tenure.PLAYER && !PlayerFamily.familyHome(village, h) || !Arrived.at(level, h.anchor)) return 0;   // [home95]
         List<BlockPos> beds = null;
         int n = 0;
         for (VillageFolkEntity m : loadedMembers(village, h)) {
@@ -570,7 +580,7 @@ public final class Homes {
             List<BlockPos> room = null;
             int over = Integer.MAX_VALUE;
             for (Home h : homes(id).values()) {
-                if (h.members.isEmpty() || h.tenure == Tenure.PLAYER || !Arrived.at(level, h.anchor)) continue;
+                if (h.members.isEmpty() || h.tenure == Tenure.PLAYER || Tenancy.held(h.anchor) || !Arrived.at(level, h.anchor)) continue;
                 List<BlockPos> beds = bedsIn(level, id, h);
                 int spare = beds.size() - h.members.size() - lodgersIn(id, h, beds, null);
                 if (spare < party.size() || spare >= over) continue;
@@ -658,6 +668,13 @@ public final class Homes {
             Home eh = homes.get(e.house().asLong());
             if (eh != null) deliver(level, v, eh, e, null);
             else BED_ERRANDS.values().remove(e);
+        }
+        for (Home h : homes.values()) {                // [home95] a player's house the family has left (parted): nobody stays on rent-free
+            if (h.tenure != Tenure.PLAYER || h.toLet || h.rent > 0 || h.members.isEmpty() || PlayerFamily.familyHome(id, h)) continue;
+            List<UUID> out = new ArrayList<>(h.members);
+            h.members.clear();
+            save(id, h);
+            for (UUID m : out) { VillageFolkEntity f = loaded(id, m); if (f != null) f.forgetBed(); }
         }
         for (Home h : homes.values()) childBeds(level, v, h, day);
         // Anybody with a bed free at home and none there: it is theirs now (and a spare bed out is free again).
@@ -767,6 +784,7 @@ public final class Homes {
             Home h = homeOf(village, f.getUUID());
             boolean homeless = h == null;
             boolean grownAtHome = false;
+            if (homeless && PlayerFamily.livesByPlayer(village, f)) continue;   // [home95] a player's spouse, in a bed by the player's
             VillageFolkEntity p = partner(f, folk);
             if (h != null && (p == null || homeOf(village, p.getUUID()) == h)) {
                 // At its parents' still (or its partner's): a grown child of somebody else in the house.
@@ -938,6 +956,11 @@ public final class Homes {
         if (h.tenure == Tenure.PLAYER) {
             h.rent = Math.max(1, h.rent);
             how = "rented " + where + " from " + h.landlordName + " at " + h.rent + coins(h.rent) + " a day";
+            if (h.landlord != null) for (VillageFolkEntity f : household) if (!f.isBaby()) {   // [firm95]
+                Witness.remembers(f, h.landlord, h.landlordName, Witness.Kind.HOUSED, "a roof over their head");
+                f.persona().feelFor(h.landlord, h.landlordName, 4);
+            }
+            if (h.landlord != null) PlayerAway.tell(h.landlord, names + " have taken " + where + " at " + h.rent + coins(h.rent) + " a day. Collect the rent on your Home page.", net.minecraft.ChatFormatting.GREEN);
         } else if (folkLet(h)) {                                           // [wpc-let] a folk landlord's house, at its asking
             h.rent = Landlords.asking(id, h, loaded(id, h.landlord));
             h.owed = 0;
@@ -1450,6 +1473,7 @@ public final class Homes {
         enrol(id);
         for (Home h : homes(id).values()) {
             if (h.members.isEmpty() || seat(h)) continue;
+            if (Tenancy.held(h.anchor) || PlayerFamily.familyHome(id, h)) continue;   // [home95] a player's own household: the player pays, or owns it
             List<VillageFolkEntity> household = loadedMembers(id, h);
             if (household.isEmpty()) continue;
             switch (h.tenure) {
@@ -1461,12 +1485,18 @@ public final class Homes {
                 }
                 case PLAYER -> {
                     if (pay(household, h.rent)) {
+                        // [home95] And what they were short before, as much of it as they can: it was written down and never asked for.
+                        int back = Math.min(h.owed, Math.min(h.rent, purses(household)));
+                        if (back > 0 && pay(household, back)) { h.owed -= back; save(id, h); }
+                        else back = 0;
                         String key = "rentdue/" + h.landlord;
-                        int due = parse(Ledger.note(id, key)) + h.rent;
+                        int due = parse(Ledger.note(id, key)) + h.rent + back;
                         Ledger.note(id, key, Integer.toString(due));
                     } else {
                         h.owed += h.rent;
                         save(id, h);
+                        if (h.landlord != null && (h.owed == h.rent || h.owed % (7 * Math.max(1, h.rent)) == 0)) PlayerAway.tell(h.landlord, names(household) + " at " + address(id, v, h)
+                            + " couldn't find the rent: " + h.owed + coins(h.owed) + " owing now. They'll pay it back as they can, or give them notice on your Home page.", net.minecraft.ChatFormatting.YELLOW);
                     }
                 }
                 case OWNED -> moveUp(level, v, h, household, day);
@@ -2039,7 +2069,7 @@ public final class Homes {
             r.putInt("folk", h.members.size());
             r.putInt("grown", grown.size());
             r.putString("tenure", seat(h) ? "the leader's" : h.tenure.name().toLowerCase(java.util.Locale.ROOT));
-            r.putString("terms", seat(h) ? "goes with leading the village" : h.tenure == Tenure.PLAYER || folkLet(h) ? "rented from " + h.landlordName : h.tenure.word);
+            r.putString("terms", seat(h) ? "goes with leading the village" : PlayerFamily.familyHome(village, h) ? "a player's family home" : h.tenure == Tenure.PLAYER || folkLet(h) ? "rented from " + h.landlordName : h.tenure.word);
             boolean founders = h.tenure == Tenure.RENTED && rentFree(household);
             boolean paysRent = !seat(h) && !founders && (h.tenure == Tenure.RENTED || h.tenure == Tenure.PLAYER);
             r.putInt("rent", paysRent ? h.rent : 0);
@@ -2265,6 +2295,7 @@ public final class Homes {
         Villages.Village v = Villages.nearest(level, h.anchor, Villages.VILLAGE_RANGE);
         if (v == null) return "That house has no village round it.";
         UUID id = v.id();
+        if (PlayerFamily.familyHome(id, h)) return "Your family lives there.";   // [home95]
         if (rent <= 0) {
             h.toLet = false;
             List<UUID> out = new ArrayList<>(h.members);
@@ -2337,8 +2368,13 @@ public final class Homes {
         if (v == null) return null;
         Home at = homeAt(v.id(), p.blockPosition());
         if (at != null && p.getUUID().equals(at.landlord)) return at;
-        for (Home h : homes(v.id()).values()) if (p.getUUID().equals(h.landlord)) return h;
-        return null;
+        // [home95] One standing empty before one that is lived in or let.
+        Home any = null;
+        for (Home h : homes(v.id()).values()) if (p.getUUID().equals(h.landlord)) {
+            if (h.members.isEmpty() && !Tenancy.held(h.anchor)) return h;
+            if (any == null) any = h;
+        }
+        return any;
     }
 
     // ------------------------------------------------------------------ departures

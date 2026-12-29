@@ -658,6 +658,7 @@ public final class MarketMaker {
         if (r.account().kind() == Kind.FIRM) {
             Business buyer = Businesses.of(village, r.account().key());
             if (buyer != null && Enterprise.isFirm(buyer)) each *= Temperament.costFactor(village, buyer);
+            if (buyer != null) each *= Premises.costFactor(village, buyer.id) * (k >= 32 && Premises.stockFactor(village, buyer.id) > 1 ? 0.95 : 1);   // [firm95] its office; its warehouse, on a bulk buy
         }
         long price = Math.max(1, Math.round(each * 100 * k));
         String what = k + " " + Businesses.nameOf(key).toLowerCase(Locale.ROOT);

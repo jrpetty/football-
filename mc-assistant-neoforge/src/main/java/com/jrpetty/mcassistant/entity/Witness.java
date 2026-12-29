@@ -54,6 +54,9 @@ public final class Witness {
         HELPED(5, "bring {v} {d}", "brought {v} {d}"),
         CLEARED(5, "clear the monsters off for {v}", "cleared the monsters off for {v}"),
         HIRED(3, "hire {v} for {d}", "hired {v} for {d}"),
+        EMPLOYED(5, "take {v} on at {d}", "took {v} on at {d}"),                                // [firm95] a job given: steady work
+        HOUSED(4, "let {v} have {d}", "let {v} have {d}"),                                       // [firm95] a house let to them
+        UNPAID(-6, "leave {v} short of their wages at {d}", "left {v} short of their wages at {d}"),   // [firm95]
         WED(6, "marry {v} {d}", "married {v} {d}"),
         PAID_TAXES(3, "pay your taxes in full", "paid your taxes in full"),
         SERVED_WATCH(5, "take the watch's oath before {v}", "took the watch's oath before {v}"),
@@ -121,6 +124,12 @@ public final class Witness {
     public static void dealt(VillageFolkEntity f, Player p, Kind k, String detail) {
         if (!f.persona().rolled() || f.level().isClientSide) return;
         remember(f, p.getUUID(), p.getName().getString(), k, clean(detail), f.displayNameCap(), null, "", k.weight);
+    }
+
+    /** [firm95] As {@link #dealt}, for a player who need not be there (an owner whose keeper's wages came up short). */
+    static void remembers(VillageFolkEntity f, UUID player, String name, Kind k, String detail) {
+        if (!f.persona().rolled() || f.level().isClientSide) return;
+        remember(f, player, name, k, clean(detail), f.displayNameCap(), null, "", k.weight);
     }
 
     /**

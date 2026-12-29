@@ -79,7 +79,7 @@ final class CoreHub {
         page.heading("Growing");
         page.text("Its trade credit at the bank: up to " + Businesses.pence(Businesses.creditLimit(b, day)) + (b.account < 0 ? ", " + Businesses.pence(-b.account) + " of it drawn" : ", none drawn")
             + ". The bank lends against its books: good weeks raise it, losses cut it.", 4);
-        page.buttons().button("Bigger premises (the property office)", "premises", null).button("Open a branch", "tab:more", null);
+        page.buttons().button("Premises to let", "letprem", null).button("Bigger premises (the property office)", "premises", null).button("Open a branch", "tab:more", null);
     }
 
     /** What runs low, its orders and suppliers, and where its stock is kept. */
@@ -191,6 +191,7 @@ final class CoreHub {
             WorkWay.showMe(p, at, "its stock (in the stores, in its name)");
             return "The arrow points to where its stock is kept: the town's stores hold it in its name till its hands fetch it.";
         }
+        if (action.equals("letprem")) { PlayerLife.open(p, "premises", LifePage.args("firm", b.id)); return "#open:"; }   // [firm95]
         if (action.equals("premises")) { PropertyOffice.openOn(p, "market", null, "buy"); return "#open:"; }
         if (!Partners.canDecide(v.id(), b, p.getUUID())) return "!" + Partners.whyNot(v.id(), b);
         CompoundTag f = args.getCompound("f");

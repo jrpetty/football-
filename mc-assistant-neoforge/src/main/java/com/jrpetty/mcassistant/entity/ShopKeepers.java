@@ -35,7 +35,9 @@ public final class ShopKeepers {
     private ShopKeepers() {}
 
     /** Every keeper: which town and whose shop. */
-    private static final Map<UUID, UUID[]> KEEPERS = new ConcurrentHashMap<>();
+    private record Keeps(UUID village, String shop) {}                      // [firm95] which of its owner's shops
+
+    private static final Map<UUID, Keeps> KEEPERS = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> LAST_RESTOCK = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> GREETED = new ConcurrentHashMap<>();
 
@@ -77,9 +79,11 @@ public final class ShopKeepers {
         s.keeperSince = PlayerShops.today(level);
         s.kOpens = s.opens;
         s.kCloses = s.closes;
-        KEEPERS.put(f.getUUID(), new UUID[]{ s.village, s.owner });
+        KEEPERS.put(f.getUUID(), new Keeps(s.village, s.key()));
         PlayerShops.save(s);
         f.brain("taken on to keep " + s.name);
+        Witness.remembers(f, s.owner, s.ownerName, Witness.Kind.EMPLOYED, s.name);   // [firm95]
+        f.persona().feelFor(s.owner, s.ownerName, 5);
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Keep " + s.name + "? Gladly. I'll mind the counter.", "Taken on at " + s.name + ". Steady wages!"));
         Villages.tell(s.village, PlayerShops.today(level), f.displayNameCap() + " was taken on to keep " + s.name);
         return f.displayNameCap() + " will keep " + s.name + " for " + PlayerLife.coins(s.wage) + " a day out of its till.";
@@ -103,7 +107,7 @@ public final class ShopKeepers {
 
     /** Every morning: the wage out of the till; unpaid two days and more, it goes. */
     /** [biz25] Paydays running at which a shop's keeper was nowhere to be found (by its owner). */
-    private static final Map<UUID, Integer> UNSEEN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Integer> UNSEEN = new java.util.concurrent.ConcurrentHashMap<>();
 
     static void payday(ServerLevel level, Villages.Village v, PlayerShops.Shop s, long day) {
         if (s.keeper == null) return;
@@ -111,14 +115,14 @@ public final class ShopKeepers {
         // [biz25] A keeper not about at payday may only be unloaded (a restart, the town still loading): not paid, not let go.
         // Gone from the town only when it is missed at two paydays running with the town's folk about.
         if (f == null) {
-            int missed = UNSEEN.merge(s.owner, 1, Integer::sum);
+            int missed = UNSEEN.merge(s.key(), 1, Integer::sum);
             if (missed >= 2 && !Villages.folkOf(s.village).isEmpty() && Villages.folkOf(s.village).stream().noneMatch(a -> a.getUUID().equals(s.keeper))) {
-                UNSEEN.remove(s.owner);
+                UNSEEN.remove(s.key());
                 letGo(level, s, "it is gone from the town");
             }
             return;
         }
-        UNSEEN.remove(s.owner);
+        UNSEEN.remove(s.key());
         int due = s.wage + s.owed;
         int paid = Math.min(due, s.till);
         if (paid > 0 && f != null) {
@@ -131,6 +135,8 @@ public final class ShopKeepers {
             s.owed = due;
         }
         if (s.owed > 2 * s.wage) {
+            Witness.remembers(f, s.owner, s.ownerName, Witness.Kind.UNPAID, s.name);   // [firm95]
+            f.persona().feelFor(s.owner, s.ownerName, -6);
             PlayerShops.tellOwner(level, s.owner, s.keeperName + " has gone from " + s.name + ": their wages were owed " + PlayerLife.coins(s.owed) + ".");
             letGo(level, s, "unpaid");
             return;
@@ -141,15 +147,15 @@ public final class ShopKeepers {
     /** Every few seconds: who keeps what, read from the shops. */
     static void tick(ServerLevel level, Villages.Village v) {
         for (PlayerShops.Shop s : PlayerShops.all(v.id())) {
-            if (s.keeper != null) KEEPERS.put(s.keeper, new UUID[]{ s.village, s.owner });
+            if (s.keeper != null) KEEPERS.put(s.keeper, new Keeps(s.village, s.key()));
         }
     }
 
     @Nullable
     static PlayerShops.Shop shopOf(VillageFolkEntity f) {
-        UUID[] k = KEEPERS.get(f.getUUID());
+        Keeps k = KEEPERS.get(f.getUUID());
         if (k == null) return null;
-        PlayerShops.Shop s = PlayerShops.of(k[0], k[1]);
+        PlayerShops.Shop s = PlayerShops.byKey(k.village(), k.shop());
         if (s == null || !f.getUUID().equals(s.keeper)) {
             KEEPERS.remove(f.getUUID());
             return null;

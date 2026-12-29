@@ -976,7 +976,7 @@ public final class Businesses {
 
     /** [biggrow] What it may hold at most (units): its size's share of the stores, more in a bigger building (its shelves). */
     static long room(UUID village, Business b) {
-        return Math.round(ROOM.get(b.type.size) * BigPremises.stockFactor(village, b));
+        return Math.round(ROOM.get(b.type.size) * BigPremises.stockFactor(village, b) * Premises.stockFactor(village, b.id));   // [firm95] and a warehouse of its own
     }
 
     /** Stock in, at what it cost: into the lot, the day's purchases and the order book. */
@@ -1380,6 +1380,7 @@ public final class Businesses {
     /** A day's rent, in pennies: its size, at what the place is (a village half as much again as a hamlet...). */
     static long rent(UUID village, Business b) {
         if (BizGuide.ownPremises(village, b)) return 0;                    // [biz25] trading from its owner's own shop: no rent to the town
+        if (Premises.tradesFrom(village, b)) return 0;                     // [firm95] premises its owner leases or bought: that rent (or those rates) paid already
         if (Enterprise.isFirm(b)) return Enterprise.rentPence(village, b);  // [econ-1b] a stall, a room, larger premises
         if (BigPremises.owns(village, b)) return 0;                         // [biggrow] the building it paid for: no rent, kept up all the same
         return keepRent(village, b);
@@ -1530,7 +1531,12 @@ public final class Businesses {
         long net = week.net();
         if (net < 0) b.lossDays++;
         else b.lossDays = Math.max(0, b.lossDays - 2);
-        if (net < 0 && b.lossDays % 3 == 0 && b.markup < MOST_MARKUP && !Enterprise.overGoing(level, village, b)) {   // [econ-1e] (not over what the market bears)
+        boolean mine = BizGuide.playerOwned(b);                             // [firm95] a player's business: told what is wrong, its prices, wares and hands left to them
+        if (mine) {
+            net.minecraft.nbt.CompoundTag rec = Enterprise.rec(village, b.id);
+            if (rec != null && b.lossDays > 0 && b.lossDays % 5 == 0) Enterprise.advise(village, b, rec, day, "It lost " + pence(-net) + " this week: wages " + pence(week.wages)
+                + ", rent " + pence(week.rent) + ", on takings of " + pence(week.revenue) + ".");
+        } else if (net < 0 && b.lossDays % 3 == 0 && b.markup < MOST_MARKUP && !Enterprise.overGoing(level, village, b)) {   // [econ-1e] (not over what the market bears)
             double was = b.markup;
             b.markup = Math.min(MOST_MARKUP, b.markup + 0.10);
             b.note(day, "prices up: markup " + pct(was) + " -> " + pct(b.markup) + ", the week lost " + pence(-net)
@@ -1541,7 +1547,7 @@ public final class Businesses {
             b.note(day, "prices down: markup " + pct(was) + " -> " + pct(b.markup) + ", a good week (" + pence(net) + " on " + pence(week.revenue)
                 + ") and the stores' going price to compete with");
         }
-        if (b.lossDays == 7) {
+        if (b.lossDays == 7 && !mine) {
             List<VillageFolkEntity> hands = staff(village, b);
             hands.removeIf(f -> b.shortTime.contains(f.getUUID()) || b.ownedBy(f.getUUID()));
             if (!hands.isEmpty()) {
@@ -1551,7 +1557,7 @@ public final class Businesses {
                 FolkTalk.speak(f, "Short time, they say. Half pay till trade picks up.");
             }
         }
-        if (b.lossDays == 10) {
+        if (b.lossDays == 10 && !mine) {
             String worst = null;
             double worstMargin = 1e9;
             for (Map.Entry<String, Business.Line> e : week.lines.entrySet()) {
@@ -2022,9 +2028,20 @@ public final class Businesses {
     public static String invest(ServerLevel level, UUID village, Business b, net.minecraft.server.level.ServerPlayer p, int coins) {
         long day = today(level);
         if (b.type.keeping != Business.Keeping.OWN) return "That's the town's; it takes no partners.";
-        for (Stake s : b.owners) if (!p.getUUID().equals(s.who())) return BusinessOffers.instead(level, village, b, p, 1000);   // [wpb] a stake in another's: by offer
-        if (coins < 5) return "Five coins at the least, to buy into it.";
+        boolean owner = b.ownedBy(p.getUUID());
+        if (!owner) for (Stake s : b.owners) if (!p.getUUID().equals(s.who())) return BusinessOffers.instead(level, village, b, p, 1000);   // [wpb] a stake in another's: by offer
+        if (coins < (owner ? 1 : 5)) return "Five coins at the least, to buy into it.";
         if (Market.coinsHeld(p) < coins) return "You have " + Market.coinsHeld(p) + " coins.";
+        if (owner) {                                                        // [firm95] its own firm: coin into the till, nobody's share touched (with a partner it was refused)
+            Market.payOut(p, coins);
+            CoinCensus.playerIn(village, coins, p, PlayerFinance.Cat.INVESTED, "into " + b.name + "'s till");
+            b.till += coins * 100L;
+            b.today(day).capital += coins * 100L;
+            b.allTime.capital += coins * 100L;
+            b.note(day, p.getGameProfile().getName() + " put " + coins + " coins into its till");
+            dirty();
+            return "You put " + coins + (coins == 1 ? " coin" : " coins") + " into " + b.name + "'s till: it holds " + pence(b.till) + " now." + (b.owners.size() > 1 ? " Your shares stay as they are." : "");
+        }
         long worth = worth(level, village, b);
         long in = coins * 100L;
         int parts = (int) Math.max(1, Business.WHOLE * in / (worth + in));

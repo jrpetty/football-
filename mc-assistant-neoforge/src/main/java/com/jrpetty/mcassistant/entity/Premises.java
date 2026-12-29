@@ -195,11 +195,45 @@ public final class Premises implements PlayerLife.Page {
         t.putLong("paidTo", day + 7);
         book(id).put(pid, t);
         PropertyBook.dirty();
+        if (f != null) move(id, f, l.anchor());                             // [firm95] taken for the firm: it moves in
         if (buy) PropertyItems.deed(p, id, "premises", pid, l.name());
         Villages.tell(id, day, Belonging.called(p) + (buy ? " bought " : " took a lease on ") + l.name().toLowerCase(Locale.ROOT) + (f == null ? "" : " for " + f.name));
         Planner.add(p, (day + 7) * 24000L + 6000, "rent", (buy ? "Rates on " : "Rent on ") + l.name().toLowerCase(Locale.ROOT), l.anchor());
         return (buy ? "Bought: " : "Leased: ") + l.name().toLowerCase(Locale.ROOT) + (f == null ? ", in your own name" : ", held by " + f.name) + ". "
             + (buy ? "The deed is in your pack. " : "Rent comes out each week. ") + "Next: set its use, trade from it, or let it to a villager firm on the Your premises tab.";
+    }
+
+    /** [firm95] Does this firm trade from premises its owner holds (leased or bought)? */
+    static boolean tradesFrom(UUID village, Business b) {
+        if (b.at == null) return false;
+        CompoundTag bk = book(village);
+        for (String k : bk.getAllKeys()) {
+            if (bk.get(k) instanceof CompoundTag t && b.id.equals(t.getString("firm")) && t.getString("tenant").isEmpty() && BlockPos.of(t.getLong("anchor")).equals(b.at)) return true;
+        }
+        return false;
+    }
+
+    /** [firm95] A firm of the holder's moved into these premises: it trades from there, and pays the town no rent of its own. */
+    static String moveIn(ServerLevel level, ServerPlayer p, UUID village, String pid, String firm) {
+        CompoundTag t = get(village, pid);
+        if (t == null || !p.getUUID().equals(holder(village, pid))) return "!Those premises aren't yours.";
+        if (!t.getString("tenant").isEmpty()) return "!They're let to " + t.getString("tenantName") + ".";
+        Business f = Businesses.of(village, firm);
+        if (f == null || !f.open || !MyBusinesses.mine(village, p.getUUID()).contains(f)) return "!That firm isn't yours.";
+        t.putString("firm", firm);
+        move(village, f, BlockPos.of(t.getLong("anchor")));
+        PropertyBook.dirty();
+        long day = PropertyBook.day(level);
+        f.note(day, "moved to " + t.getString("name").toLowerCase(Locale.ROOT));
+        Villages.tell(village, day, f.name + " moved to " + t.getString("name").toLowerCase(Locale.ROOT));
+        return f.name + " trades from " + t.getString("name").toLowerCase(Locale.ROOT) + " now, and pays the town no rent besides.";
+    }
+
+    private static void move(UUID village, Business f, BlockPos to) {
+        f.at = to;
+        CompoundTag r = Enterprise.rec(village, f.id);
+        if (r != null) { r.putLong("at", to.asLong()); Accounts.dirty(); }
+        Businesses.dirty();
     }
 
     static int payFromFirm(UUID village, Business f, int coins) {
@@ -249,6 +283,9 @@ public final class Premises implements PlayerLife.Page {
         }
         book(village).remove(pid);
         PropertyBook.dirty();
+        Business was = t.getString("firm").isEmpty() ? null : Businesses.of(village, t.getString("firm"));
+        Villages.Village town = Villages.get(village);
+        if (was != null && town != null && BlockPos.of(t.getLong("anchor")).equals(was.at)) move(village, was, town.centre());   // [firm95] back to the square
         return title ? "Sold to the town for " + back + "." : "The lease is given up; the premises are the town's to let again.";
     }
 
@@ -478,6 +515,10 @@ public final class Premises implements PlayerLife.Page {
                 .button("Next use", "use", LifePage.args("id", k))
                 .button("Show me", "show", LifePage.args("at", t.getLong("anchor")))
                 .button(title ? "Sell to the town" : "Give up the lease", "release", LifePage.args("id", k));
+            if (t.getString("tenant").isEmpty()) for (Business b : MyBusinesses.mine(id, p.getUUID())) {   // [firm95]
+                boolean here = b.id.equals(t.getString("firm")) && BlockPos.of(t.getLong("anchor")).equals(b.at);
+                page.buttons().button(here ? b.name + " trades from here" : "Move " + b.name + " here", "movein", LifePage.args("id", k, "firm", b.id), !here, "It's here already");
+            }
             if (t.getString("tenant").isEmpty() && !villagers.isEmpty()) {
                 String[] bv = new String[villagers.size()], bl = new String[bv.length];
                 for (int i = 0; i < bv.length; i++) { bv[i] = villagers.get(i).id; bl[i] = villagers.get(i).name; }
@@ -546,6 +587,7 @@ public final class Premises implements PlayerLife.Page {
                 PropertyBook.dirty();
                 return "Now used as " + ("aeiou".indexOf(next.charAt(0)) >= 0 ? "an " : "a ") + next + ": " + effect(next) + ".";
             }
+            case "movein" -> { return moveIn(level, p, id, args.getString("id"), args.getString("firm")); }   // [firm95]
             case "letfirm" -> {
                 String k = args.getString("id");
                 return letToFirm(level, p, id, k, f.getString("tf_" + k), Mortgages.parse(f.getString("tw_" + k), 8), Mortgages.parse(f.getString("tr_" + k), 5));

@@ -378,10 +378,14 @@ public final class BusinessBooks {
         Business b = null;
         for (Business o : Businesses.all(village)) if (o.ownedBy(f.getUUID())) { b = o; break; }
         if (b == null) b = Businesses.employer(village, f);
+        if (b == null || b.ownedBy(p.getUUID())) {                          // [firm95] asked by somebody who keeps one: what this folk makes of theirs
+            String yours = FirmHands.ofYours(level, village, f, p, b);
+            if (yours != null) return yours;
+        }
         if (b == null) return how && !books ? "Business? I don't keep one. You'd want the café or the shop for that." : null;
         long day = Businesses.today(level);
         Day w = b.last(day, 7);
-        String mine = b.ownedBy(f.getUUID()) ? "my " : "the ";
+        String mine = b.ownedBy(f.getUUID()) ? "my " : b.ownedBy(p.getUUID()) ? "your " : "the ";
         String said = w.revenue <= 0 ? "Quiet so far. Nothing through " + mine + b.name.toLowerCase(Locale.ROOT) + "'s till this week yet."
             : "This week " + mine + b.name.toLowerCase(Locale.ROOT) + " took " + Businesses.pence(w.revenue) + "; after the stock, the wages and the rent, "
               + (w.net() >= 0 ? Businesses.pence(w.net()) + " to the good." : Businesses.pence(-w.net()) + " short. We'll have to do better.");

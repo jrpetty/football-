@@ -38,6 +38,12 @@ public final class Tenancy {
         return HELD.containsKey(anchor.asLong());
     }
 
+    /** [home95] The player who rents this house, or null. */
+    @Nullable
+    static UUID tenant(BlockPos anchor) {
+        return HELD.get(anchor.asLong());
+    }
+
     /** The town's tenancies into the held list once after a restart. */
     static void load(UUID village) {
         if (!LOADED.add(village)) return;
@@ -131,6 +137,16 @@ public final class Tenancy {
         ServerPlayer p = PropertyBook.online(level, player);
         if (p != null && p.getRespawnPosition() != null && p.getRespawnPosition().distSqr(BlockPos.of(t.getLong("anchor"))) < 12 * 12) {
             p.setRespawnPosition(level.dimension(), null, 0f, false, false);
+        }
+        // [home95] The family out of another player's house with them (in the town's, it stays on as the town's tenant).
+        Homes.Home h = Homes.homes(village).get(t.getLong("anchor"));
+        if (h != null && h.tenure == Homes.Tenure.PLAYER && !h.members.isEmpty()) {
+            for (UUID m : new java.util.ArrayList<>(h.members)) {
+                VillageFolkEntity f = Homes.loaded(village, m);
+                if (f != null) f.forgetBed();
+            }
+            h.members.clear();
+            Homes.save(village, h);
         }
         PropertyBook.tell(level, player, "Your tenancy has ended. The keys are back with the landlord.");
     }

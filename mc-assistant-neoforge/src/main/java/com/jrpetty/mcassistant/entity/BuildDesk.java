@@ -250,7 +250,7 @@ public final class BuildDesk {
             BlockPos c = counter.relative(facing.getOpposite()).relative(facing.getClockWise());
             if (level.getBlockState(c).isAir() && Crafts.wooden(level, v, st -> st.is(net.minecraft.world.item.Items.CHEST), 8)) level.setBlockAndUpdate(c, Blocks.CHEST.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing));
         }
-        if (PlayerShops.of(v.id(), owner.getUUID()) == null) PlayerShops.placed(level, counter, owner, true);
+        if (PlayerShops.at(level, counter) == null) PlayerShops.placed(level, counter, owner, true);   // [firm95] a second building is a second shop
         String firm = t.getString("firm");
         if (!firm.isEmpty()) {
             Business b = Businesses.of(v.id(), firm);
@@ -260,8 +260,8 @@ public final class BuildDesk {
                 if (r != null) r.putLong("at", counter.asLong());
                 Businesses.dirty();
             }
-            PlayerShops.Shop s = PlayerShops.of(v.id(), owner.getUUID());
-            if (s != null) { s.firm = firm; PlayerShops.save(s); }
+            PlayerShops.Shop s = PlayerShops.at(level, counter);
+            if (s != null && s.owner.equals(owner.getUUID())) { s.firm = firm; PlayerShops.save(s); }
         }
     }
 

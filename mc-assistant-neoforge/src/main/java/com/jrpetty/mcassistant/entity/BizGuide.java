@@ -263,8 +263,9 @@ public final class BizGuide {
         if (!"player".equals(t.getString("ownerKind"))) return 0;
         UUID owner;
         try { owner = UUID.fromString(t.getString("owner")); } catch (IllegalArgumentException e) { return 0; }
-        PlayerShops.Shop s = PlayerShops.of(village, owner);
-        if (s == null || !inside(t, s.anchor) || s.soldAll <= 0) return 0;
+        PlayerShops.Shop s = null;
+        for (PlayerShops.Shop o : PlayerShops.ofAll(village, owner)) if (inside(t, o.anchor)) { s = o; break; }   // [firm95] the one in this building
+        if (s == null || s.soldAll <= 0) return 0;
         long today = PlayerShops.today(level);
         PlayerShops.roll(s, today);
         int days = (int) Math.max(1, Math.min(PlayerShops.WEEK, today - s.since + 1));
