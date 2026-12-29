@@ -80,8 +80,13 @@ public final class Diners {
     /** The coin a folk wants in its purse to think of eating out. */
     static final int MIN_PURSE = 4;
 
+    private static final java.util.Set<java.util.UUID> STAYS_IN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Tests: this folk doesn't take it into its head to dine out (one sent for a drink sat down to supper instead, some evenings). */
+    public static void staysInForTests(VillageFolkEntity f) { STAYS_IN.add(f.getUUID()); }
+
     static void resetForTests() {
         DINERS.clear();
+        STAYS_IN.clear();
         DECIDED.clear();
         DINED.clear();
         LAST_PLACE.clear();
@@ -142,6 +147,7 @@ public final class Diners {
 
     /** Does it dine out tonight? Once an evening it weighs it up (the class comment), by a roll of its own and the day's. */
     static boolean decides(ServerLevel level, VillageFolkEntity f) {
+        if (STAYS_IN.contains(f.getUUID())) return false;
         long day = level.getDayTime() / 24000L;
         Long was = DECIDED.put(f.getUUID(), day);
         if (was != null && was == day) return false;

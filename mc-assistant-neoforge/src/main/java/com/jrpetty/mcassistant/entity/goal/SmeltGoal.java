@@ -297,6 +297,8 @@ public class SmeltGoal extends Goal {
     public void tick() {
         if (job == null || input == null || furnacePos == null) { last = "nothing to do"; return; }
         if (assistant.tickCount % 20 == 0) for (BlockPos p : furnaces) com.jrpetty.mcassistant.entity.Smelteries.hold(assistant, p);   // [fire86]
+        if (assistant.tickCount % 20 == 0 && assistant.isSettler() && assistant.stationTask() == AssistantEntity.StationTask.SMELT)
+            com.jrpetty.mcassistant.entity.Smelteries.worked(assistant.ownerId(), assistant.level().getGameTime() / 24000L, 1);   // [open98]
 
         if (!isFurnaceBlock(assistant.level().getBlockState(furnacePos))) {
             finish("The furnace is gone.");

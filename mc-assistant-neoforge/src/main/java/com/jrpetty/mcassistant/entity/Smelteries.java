@@ -50,10 +50,52 @@ public final class Smelteries {
     /** By furnace, when a hand last found it and all the others there taken. */
     private static final Map<Key, Long> TURNED = new ConcurrentHashMap<>();
 
+    /** [open98] By town: {the day being counted, its seconds of work at the furnaces so far, the day before's}; the last is
+     *  {@link #PART} while the day being counted is the one it was begun in, {@link #NONE} the day after that. */
+    private static final Map<UUID, long[]> WORKED = new ConcurrentHashMap<>();
+    private static final long PART = -2, NONE = -1;
+    /** Seconds a day at the furnaces that make one smelter's work of it: half its shift. */
+    static final int HALF_A_SHIFT = 200;
+
     public static void resetForTests() {
         HELD.clear();
         TURNED.clear();
+        WORKED.clear();
     }
+
+    /** [open98] A smelter of this town's has had so many seconds more of work at a furnace (SmeltGoal), on this day of the world's clock. */
+    public static void worked(@Nullable UUID village, long day, int seconds) {
+        if (village == null) return;
+        WORKED.compute(village, (k, c) -> {
+            if (c == null) c = new long[]{ day, 0, PART };
+            else if (day > c[0]) c = new long[]{ day, 0, day > c[0] + 1 ? 0 : c[2] == PART ? NONE : c[1] };
+            c[1] += seconds;
+            return c;
+        });
+    }
+
+    /**
+     * [open98] The most smelters a town has a use for: a hand for every half a shift's work there was at its furnaces yesterday (or
+     * has been today), and two more. A trade's share goes by the town's size and by the price of what it makes, and with iron dear
+     * for want of ore a town of two hundred and forty had twenty-nine smelters, five of them with anything to smelt. No limit till
+     * a whole day has been counted.
+     */
+    static int room(@Nullable UUID village, long day) {
+        if (village == null) return Integer.MAX_VALUE;
+        long[] c = WORKED.computeIfAbsent(village, k -> new long[]{ day, 0, PART });
+        long most;
+        if (day <= c[0]) {
+            if (c[2] < 0) return Integer.MAX_VALUE;
+            most = Math.max(c[1], c[2]);
+        } else if (day == c[0] + 1) {
+            if (c[2] == PART) return Integer.MAX_VALUE;
+            most = c[1];
+        } else most = 0;                                                       // a day gone by with nothing smelted at all
+        return (int) ((most + HALF_A_SHIFT - 1) / HALF_A_SHIFT) + 2;
+    }
+
+    /** Tests: the room for smelters on this day. */
+    public static int roomForTests(UUID village, long day) { return room(village, day); }
 
     /** This hand is at this furnace. */
     public static void hold(AssistantEntity a, BlockPos furnace) {

@@ -294,6 +294,10 @@ public final class Settlers {
         return top;
     }
 
+    /** [open98] The beds the last party taken in anywhere brought with it (for the tests). */
+    private static volatile int broughtLast;
+    public static int broughtForTests() { return broughtLast; }
+
     /** [open98] Beds in the stores past which newcomers bring none of their own. */
     static final int BEDS_PUT_BY = 16;
 
@@ -327,7 +331,9 @@ public final class Settlers {
         // Those of the town's own with none have theirs out of its stores (pitchStoredBedding). And a town with beds enough put
         // by says so when it sends for them: they come without, and pitch with one of its own.
         boolean enough = Market.stock(level, town.id(), s -> s.is(net.minecraft.tags.ItemTags.BEDS)) >= BEDS_PUT_BY;
+        broughtLast = 0;
         for (int i = 0; i < bedding; i++) {
+            if (!enough) broughtLast++;
             Block bed = enough ? bedFromTheStores(level, town) : BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
             if (bed == null) break;
             BlockPos at;

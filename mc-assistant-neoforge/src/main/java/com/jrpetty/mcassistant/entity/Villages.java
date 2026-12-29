@@ -1253,6 +1253,8 @@ public final class Villages {
             double kept = Math.min(MineHands.share(villageId, total), MineLevels.room(villageId));
             if (kept > t) { t = kept; max = Math.max(max, (int) Math.ceil(kept)); }
         }
+        if (slot.trade() == AssistantEntity.StationTask.SMELT && villageId != null)
+            t = Math.min(t, Smelteries.room(villageId, CLOCK / 24000L));       // [open98] no more than there is smelting for
         // And the shop's hands at its bench (Workshop): the shop's share is its keeper and the hands it wants.
         double hands = slot.trade() == AssistantEntity.StationTask.SHOP && villageId != null
             ? Workshop.handsWanted(villageId) + ShopRoles.staffWanted(villageId)        // [econ-store] and its assistants and stock keeper

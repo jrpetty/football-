@@ -288,6 +288,10 @@ public class SquareGameTests {
         }
         Kit.log("[VT] sq03 " + houses + " houses; the newcomers: " + them.size() + ", " + beds + " with a bed, " + inSquare + " of them by the heart");
         int fin = inSquare, bedsF = beds;
+        // [open98] A bed each of their own; never the town's shortfall besides (thirty-four folk and three houses).
+        int brought = com.jrpetty.mcassistant.entity.Settlers.broughtForTests();
+        Kit.log("[VT] sq03 beds they brought: " + brought + " for " + them.size() + "; the town has " + Villages.housing(id) + " for " + Villages.headcount(id));
+        helper.assertTrue(brought <= them.size(), "a bed each of their own and no more: " + brought + " for " + them.size());
         helper.runAtTickTime(1600, () -> {
             int standing = 0;
             for (com.jrpetty.mcassistant.entity.VillageFolkEntity f : them) {

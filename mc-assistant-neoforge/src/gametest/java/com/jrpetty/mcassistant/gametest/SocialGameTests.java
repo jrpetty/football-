@@ -392,6 +392,7 @@ public class SocialGameTests {
         for (int i = 0; i < 4; i++) drinks.add(Cafe.drink(Cafe.DRINKS.get(i % Cafe.DRINKS.size())));
         stock(t, drinks.toArray(new ItemStack[0]));
         VillageFolkEntity f = t.folk().get(1);
+        com.jrpetty.mcassistant.entity.Diners.staysInForTests(f);
         f.earn(12);
         moveTo(f, tav.anchor());
         Predicate<ItemStack> isDrink = s -> Cafe.drinkOf(s) != null;

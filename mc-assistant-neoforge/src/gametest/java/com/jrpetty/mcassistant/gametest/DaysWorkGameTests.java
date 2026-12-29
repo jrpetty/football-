@@ -432,4 +432,23 @@ public class DaysWorkGameTests {
             return true;
         });
     }
+
+    /** dw12: a town has no more smelters than there is smelting for, by yesterday's work at its furnaces, and two more. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw12_smelters_for_the_ore")
+    public static void dw12_smelters_for_the_ore(GameTestHelper helper) {
+        java.util.UUID id = new java.util.UUID(98, 12);
+        com.jrpetty.mcassistant.entity.Smelteries.worked(id, 10, 90);          // the day it was begun in: part of one
+        int part = com.jrpetty.mcassistant.entity.Smelteries.roomForTests(id, 10), after = com.jrpetty.mcassistant.entity.Smelteries.roomForTests(id, 11);
+        com.jrpetty.mcassistant.entity.Smelteries.worked(id, 11, 1500);
+        int counting = com.jrpetty.mcassistant.entity.Smelteries.roomForTests(id, 11), counted = com.jrpetty.mcassistant.entity.Smelteries.roomForTests(id, 12);
+        com.jrpetty.mcassistant.entity.Smelteries.worked(id, 12, 100);
+        int slack = com.jrpetty.mcassistant.entity.Smelteries.roomForTests(id, 12), next = com.jrpetty.mcassistant.entity.Smelteries.roomForTests(id, 13);
+        int idle = com.jrpetty.mcassistant.entity.Smelteries.roomForTests(id, 15);
+        Kit.log("[VT] dw12 room for smelters: the first day " + part + ", " + after + "; 1500 seconds' work counted " + counting + " then " + counted
+            + "; a slack day " + slack + " then " + next + "; days of nothing " + idle);
+        helper.assertTrue(part == Integer.MAX_VALUE && after == Integer.MAX_VALUE && counting == Integer.MAX_VALUE, "no limit till a whole day is counted");
+        helper.assertTrue(counted == 10 && slack == 10 && next == 3 && idle == 2, "a hand for every half a shift's work, and two: "
+            + counted + ", " + slack + ", " + next + ", " + idle);
+        helper.succeed();
+    }
 }
