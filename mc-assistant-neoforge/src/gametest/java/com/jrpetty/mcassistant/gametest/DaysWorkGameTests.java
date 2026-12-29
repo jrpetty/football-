@@ -319,7 +319,7 @@ public class DaysWorkGameTests {
             helper.assertTrue(first[0] > 0 && first[0] < 1300, "one there is no way to is given up: " + first[0]);
             helper.assertTrue(home && off(there, pasture) < 9.0, "the next one home");
             helper.assertTrue(said[0].contains("sheep") && said[1].equals("WORK"), "at its work, and not on a break: " + said[0] + ", " + said[1]);
-            helper.succeed();
+            helper.runAfterDelay(1, helper::succeed);
             return true;
         });
     }
@@ -353,7 +353,7 @@ public class DaysWorkGameTests {
             if (!home && t < 5100) return false;
             Kit.log("[VT] dw09 at " + t + ": home " + home + ", " + Math.round(off(sheep, pasture)) + " from the pasture; the folk came within " + Math.round(nearest[0]));
             helper.assertTrue(home && off(sheep, pasture) < 9.0, "led home round the cliff");
-            helper.succeed();
+            helper.runAfterDelay(1, helper::succeed);
             return true;
         });
     }
