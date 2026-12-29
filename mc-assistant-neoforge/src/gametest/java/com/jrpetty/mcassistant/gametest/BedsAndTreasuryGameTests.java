@@ -6,6 +6,7 @@ import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
 import com.jrpetty.mcassistant.entity.Economy;
 import com.jrpetty.mcassistant.entity.Homes;
 import com.jrpetty.mcassistant.entity.Market;
+import com.jrpetty.mcassistant.entity.Settlers;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.Wealth;
@@ -195,6 +196,64 @@ public class BedsAndTreasuryGameTests {
                     f.displayNameCap() + " sleeps in its own house");
                 else helper.assertTrue(Homes.lodging(f), f.displayNameCap() + " lodges till it has a house");
             }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [lodge92] One house of four beds and three households in tents at the edge: one gets the house, and the couple still
+     * under canvas is taken in by them that same morning, the two of them together, in the two beds the house can spare. The
+     * lone hands stay out till there is room; nobody is parted, nobody is put out, and both are still owed a house.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "bt01b_taken_in")
+    public static void bt01b_taken_in(GameTestHelper helper) {
+        int x = 232000, z = 53400;
+        VillageFolkEntity first = founder(helper, x, z);
+        ServerLevel level = helper.getLevel();
+        UUID id = first.ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>(List.of(first));
+        int[][] at = { { 2, 0 }, { -2, 0 }, { 0, 2 }, { 0, -2 }, { 3, 3 } };
+        for (int[] d : at) folk.add(another(helper, heart.offset(d[0], 0, d[1]), id));
+        helper.runAtTickTime(10, () -> {
+            level.setDayTime(1000);
+            for (VillageFolkEntity f : folk) f.life().widowed();
+            for (int i = 0; i < 4; i += 2) {                       // two couples and two lone hands
+                folk.get(i).life().partnerWith(folk.get(i + 1).getUUID(), folk.get(i + 1).displayNameCap());
+                folk.get(i + 1).life().partnerWith(folk.get(i).getUUID(), folk.get(i).displayNameCap());
+            }
+            List<BlockPos> tents = new ArrayList<>();
+            for (int i = 0; i < folk.size(); i++) {                // each in a tent of their own, off to the east
+                BlockPos head = Kit.surface(level, x + 44 + (i % 3) * 3, z + (i / 3) * 4);
+                net.minecraft.world.level.block.state.BlockState bed = net.minecraft.world.level.block.Blocks.WHITE_BED.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH);
+                level.setBlock(head.south(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                    net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+                level.setBlock(head, bed.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                    net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+                Settlers.tentForTests(id, head);
+                folk.get(i).takeBedForTests(head);
+                tents.add(head);
+            }
+            BlockPos one = house(level, id, heart, 0);
+            Homes.tickForTests(level, v);
+            List<BlockPos> beds = Homes.bedsForTests(level, id, one);
+            List<VillageFolkEntity> housed = new ArrayList<>(), lodging = new ArrayList<>(), canvas = new ArrayList<>();
+            for (VillageFolkEntity f : folk) {
+                if (Homes.homeOf(f) != null) housed.add(f);
+                else if (beds.contains(f.bedPos())) lodging.add(f);
+                else canvas.add(f);
+            }
+            Kit.log("bt01b housed " + who(housed) + "; taken in " + who(lodging) + "; still in tents " + who(canvas) + "; " + Homes.line(level, id));
+            helper.assertTrue(beds.size() == 4 && housed.size() == 2, "one couple gets the house: " + housed.size() + " in " + beds.size() + " beds");
+            helper.assertTrue(lodging.size() == 2 && lodging.get(0).life().partner() != null
+                && lodging.get(0).life().partner().equals(lodging.get(1).getUUID()), "the other couple is taken in, together: " + who(lodging));
+            helper.assertTrue(!lodging.get(0).bedPos().equals(lodging.get(1).bedPos()), "a bed each: " + who(lodging));
+            helper.assertTrue(canvas.size() == 2 && canvas.stream().allMatch(f -> tents.contains(f.bedPos())), "the lone hands keep their tents: " + who(canvas));
+            helper.assertTrue(lodging.stream().allMatch(Homes::lodging) && Homes.wantsAHouse(level, id), "they lodge, and a house is still wanted for them");
+            Homes.tickForTests(level, v);
+            helper.assertTrue(canvas.stream().allMatch(f -> tents.contains(f.bedPos())), "a full house takes in nobody more: " + who(canvas));
             helper.succeed();
         });
     }

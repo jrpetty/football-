@@ -121,6 +121,7 @@ public final class Homes {
         }
     }
 
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     private static final Map<UUID, Map<Long, Home>> HOMES = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> TICKED = new ConcurrentHashMap<>();
     /** Folk carrying their things from one house to another. */
@@ -532,6 +533,77 @@ public final class Homes {
         return n;
     }
 
+    /** [lodge92] The most households taken in from the tents at one look (every half minute). */
+    static final int TAKEN_IN_MOST = 3;
+
+    /**
+     * [lodge92] A household in tents taken in by a neighbour with beds to spare, by day, till it has a house of its own: all
+     * of it under the one roof or none of it, the biggest first, in the house that has the least room over for them.
+     *
+     * <p>A folk with no bed at all has long been let lodge (someoneElses), but one with a tent had a bed, and never looked
+     * again: on the eighth morning of the trial town sixteen of its thirty folk were in tents at the edge while fourteen of
+     * the twenty-eight beds in its seven houses stood empty, a couple to a house of four. They are still waiting for a
+     * house, and the builders still owe them one (waiting). Never in a player's house. Returns how many folk came in.
+     */
+    static int takeIn(ServerLevel level, Villages.Village v, List<VillageFolkEntity> folk, long day) {
+        UUID id = v.id();
+        long t = level.getDayTime() % 24000L;
+        if (t > 12000L || Settlers.tents(level, id) == 0) return 0;
+        List<List<VillageFolkEntity>> parties = new ArrayList<>();
+        for (List<VillageFolkEntity> household : waiting(id, folk, day)) {
+            List<VillageFolkEntity> out = new ArrayList<>();
+            boolean up = true;
+            for (VillageFolkEntity f : household) {
+                if (homeOf(id, f.getUUID()) != null) { up = false; break; }     // a grown child at its parents': it has a roof
+                if (f.bedPos() != null && !Settlers.isTent(id, f.bedPos())) continue;
+                if (f.isSleeping()) { up = false; break; }
+                out.add(f);
+            }
+            if (up && !out.isEmpty() && out.stream().anyMatch(f -> f.bedPos() != null)) parties.add(out);
+        }
+        if (parties.isEmpty()) return 0;
+        parties.sort((a, b) -> Integer.compare(b.size(), a.size()));
+        int in = 0, households = 0;
+        for (List<VillageFolkEntity> party : parties) {
+            if (households >= TAKEN_IN_MOST) break;
+            Home best = null;
+            List<BlockPos> room = null;
+            int over = Integer.MAX_VALUE;
+            for (Home h : homes(id).values()) {
+                if (h.members.isEmpty() || h.tenure == Tenure.PLAYER || !Arrived.at(level, h.anchor)) continue;
+                List<BlockPos> beds = bedsIn(level, id, h);
+                int spare = beds.size() - h.members.size() - lodgersIn(id, h, beds, null);
+                if (spare < party.size() || spare >= over) continue;
+                List<BlockPos> open = new ArrayList<>();
+                for (BlockPos b : beds) if (free(level, id, b)) open.add(b);
+                if (open.size() < party.size()) continue;
+                best = h;
+                over = spare;
+                room = open;
+            }
+            if (best == null) continue;
+            String at = address(id, v, best), host = names(loadedMembers(id, best));
+            for (int i = 0; i < party.size(); i++) {
+                VillageFolkEntity f = party.get(i);
+                f.takeBed(room.get(i));
+                if (!f.isBaby()) f.persona().remember(day, (host.isEmpty() ? "they" : host) + " took me in out of the tents, at " + at, 2);
+                in++;
+            }
+            households++;
+            VillageFolkEntity first = party.get(0);
+            if (!first.isBaby()) FolkTalk.speak(first, FolkTalk.pick(level.getRandom(),
+                "A spare bed at " + at + ". I'd forgotten what a wall was for.",
+                "We're lodging at " + at + " till there's a house. No more canvas.",
+                "They've a bed going at " + at + ". I didn't make them ask twice.",
+                "Out of the tent and in at " + at + ". I'll do the washing up for a month.",
+                "Lodging at " + at + " for now. A roof that isn't flapping. Luxury.",
+                "That's me in at " + at + ". The tent can keep its draught.",
+                "A neighbour's taken me in at " + at + ". I shall try not to snore."));
+            LOG.info("[MCA-HOMES] {}: {} of the tents taken in at {} ({}), {} beds over there still", Villages.name(id), party.size(), at, host, over - party.size());
+        }
+        return in;
+    }
+
     // ------------------------------------------------------------------ the households
 
     /** Every so often for each village (TownLife): homes for those without, couples together, grown children out, beds for the children. */
@@ -590,6 +662,7 @@ public final class Homes {
         for (Home h : homes.values()) childBeds(level, v, h, day);
         // Anybody with a bed free at home and none there: it is theirs now (and a spare bed out is free again).
         for (Home h : homes.values()) comeHome(level, id, h);
+        takeIn(level, v, folk, day);                   // [lodge92] folk in tents under a neighbour's roof, where there is a bed to spare
         // The rent, the saving and the buying are payday's (Market.tick, after the wages: payday).
     }
 

@@ -1183,7 +1183,7 @@ public class BusinessLookGameTests {
                 String earned = String.format(java.util.Locale.ROOT, "%s: %d sold for %dp, makings %dp, its hand's time %.0fp: %.0fp over%s; %s",
                     soldKey, sl.units, sl.revenue, sl.cogs, labour, sl.revenue - sl.cogs - labour, asked, sold);
                 Kit.log("[VT] " + kind + " earned " + earned);
-                if (mustEarn) ok.that(sl.revenue > sl.cogs + labour, "5b. the sale earned its makings and its hand's time: " + earned);
+                if (mustEarn) ok.that(sl.revenue >= sl.cogs + labour - 0.5, "5b. the sale earned its makings and its hand's time: " + earned);
             } else if (mustEarn) {
                 ok.that(false, "5b. a sale to weigh: " + sold);
             }

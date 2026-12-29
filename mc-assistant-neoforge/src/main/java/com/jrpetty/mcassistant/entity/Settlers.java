@@ -729,6 +729,10 @@ public final class Settlers {
         CivicRecord.changed();
     }
 
+    /** Tests: this bed (its head) is a tent at the edge; and the empty ones struck now. */
+    public static void tentForTests(UUID village, BlockPos head) { tent(village, head); }
+    public static int strikeForTests(ServerLevel level, UUID village) { return strikeEmptyTents(level, Villages.get(village)); }
+
     /** Is this bed (its head) one of the town's tents at the edge? */
     public static boolean isTent(UUID village, BlockPos head) {
         long l = head.asLong();
