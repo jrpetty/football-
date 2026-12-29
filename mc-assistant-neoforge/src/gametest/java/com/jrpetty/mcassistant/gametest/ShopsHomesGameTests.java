@@ -637,7 +637,8 @@ public class ShopsHomesGameTests {
                 + "; card: " + Needs.cardLine(f));
             helper.assertTrue(f.purse() < purse0, "paid out of its own purse");
             helper.assertTrue(atHome > 0, "the bread is at home: " + view.summary() + " (candles " + candles + ")");
-            helper.assertTrue(larder.equals("Larder"), "the bread in the larder it bought and set down: " + HomeStores.boxesForTests(level, t.id(), home));
+            // (Three things to a trip: with a birthday in the house the larder waits for the next one, and the bread goes in the chest.)
+            helper.assertTrue(larder.equals("Larder") || Needs.cardLine(f).contains("a larder for the house"), "the bread in the larder it bought and set down: " + HomeStores.boxesForTests(level, t.id(), home));
             helper.assertTrue(breadAll1 == breadAll0, "no bread made or lost: " + breadAll0 + " -> " + breadAll1);
             int paid = ShoppingTrips.paidForTests(f);
             helper.assertTrue(paid > 0 && took == paid, "its coin went over the counter into the shop's till: " + paid + " paid, " + took + " taken");

@@ -8205,12 +8205,63 @@ public class VillageFolkEntity extends AssistantEntity {
 
     private boolean resting() {
         if (!breakNow()) return false;
+        if (level() instanceof net.minecraft.server.level.ServerLevel out && restsOut(out)) return true;   // [work97] a long way out: it rests out there
         // [townlife] Most breaks, a sit down on a bench, a step or a chair near it first (Seats).
         if (level() instanceof net.minecraft.server.level.ServerLevel seatLevel
                 && (MarketDay.browse(this, seatLevel) || Outings.lunch(this, seatLevel) || Seating.onBreak(this, seatLevel)
                     || Seats.onBreak(this, seatLevel))) return true;   // [lifefix] market day's stalls, the café some days; [social] a bench of the town's first
         socialise();
         return true;
+    }
+
+    /** [work97] How far from the heart a folk at its work is before its break is taken out there (blocks). */
+    private static final double REST_OUT = 64.0;
+    /** [work97] The last day it said something about having its break out there. */
+    private long restOutSaid = -1;
+
+    /**
+     * [work97] A break taken where the work is, when the work is a long way out. A break is a minute or two. A rancher on its
+     * pasture two hundred blocks from the square set off for the square the moment the noon bell rang, for the company, and was
+     * most of the way there when its break was over; then it walked all the way back. Half its day went on that, and half a
+     * miner's. Now it stays by its ground, on a step or a bench if there is one, with whoever works next to it.
+     */
+    private boolean restsOut(net.minecraft.server.level.ServerLevel server) {
+        WorkZone zone = workZone();
+        if (zone == null || villageCentre == null || flat(villageCentre) < REST_OUT || flat(zone.center()) > REST_OUT) return false;
+        if (ShoppingTrips.underWay(this) || Outings.underWay(this)) return false;                     // begun before the bell: seen through
+        lastLeisureTick = tickCount;
+        if (isInWater()) {
+            if (getNavigation().isDone()) walkTo(zone.center(), 1.0D);
+            return true;
+        }
+        if (Seats.onBreak(this, server)) return true;
+        VillageFolkEntity mate = company(server);
+        boolean near = mate != null && mate.distanceToSqr(this) < 24.0 * 24.0;
+        hobbyNow = "having a break " + switch (stationTask()) {
+            case MINE -> "in the mine";
+            case RANCH -> "by the pasture";
+            case FARM -> "at the edge of the field";
+            case WOOD -> "under the trees";
+            case FISH -> "by the water";
+            default -> "by the work";
+        } + (near ? ", with " + mate.displayNameCap() : "");
+        long day = level().getDayTime() / 24000L;
+        if (restOutSaid != day && level().getNearestPlayer(this, 12.0) != null) {
+            restOutSaid = day;
+            FolkTalk.speak(this, FolkTalk.pick(getRandom(), "I have my break out here. The square's miles off.",
+                "By the time I'd walked home I'd have to turn round.", "Ten minutes, then back to it.", "Best seat in town, this. Mostly because it isn't in town.",
+                "Quiet out here. That's half the job, that.", "I've brought my dinner. I'm not walking all that way for a chair.",
+                "Sit down if you like. Pick a dry bit."));
+        }
+        if (near) return keepCompany(server);
+        getNavigation().stop();
+        return true;
+    }
+
+    /** How far off a place is, leaving out the height. */
+    private double flat(BlockPos p) {
+        double dx = p.getX() + 0.5 - getX(), dz = p.getZ() + 0.5 - getZ();
+        return Math.sqrt(dx * dx + dz * dz);
     }
 
     /** Is this its break (Seats: it gets up when the break is over)? */

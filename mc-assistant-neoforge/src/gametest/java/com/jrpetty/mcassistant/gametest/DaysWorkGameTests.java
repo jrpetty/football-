@@ -248,6 +248,7 @@ public class DaysWorkGameTests {
         herd.add(lamb);
         double[] most = { 0 };
         helper.onEachTick(() -> {
+            if (helper.getTick() % 200 == 0) com.jrpetty.mcassistant.entity.Drover.consider(f, level);      // (its look round, as it takes it at work)
             if (helper.getTick() > 1400 && helper.getTick() % 20 == 0) for (var s : herd) most[0] = Math.max(most[0], off(s, pasture));
         });
         helper.runAtTickTime(2500, () -> {
@@ -353,6 +354,43 @@ public class DaysWorkGameTests {
             if (!home && t < 5100) return false;
             Kit.log("[VT] dw09 at " + t + ": home " + home + ", " + Math.round(off(sheep, pasture)) + " from the pasture; the folk came within " + Math.round(nearest[0]));
             helper.assertTrue(home && off(sheep, pasture) < 9.0, "led home round the cliff");
+            helper.runAfterDelay(1, helper::succeed);
+            return true;
+        });
+    }
+
+    /** dw10: a rancher whose pasture is a hundred and ten blocks out, and its break: taken by the pasture, not on the road to town and back. */
+    @GameTest(template = EMPTY, timeoutTicks = 4200, batch = "dw10_break_out_there")
+    public static void dw10_break_out_there(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 56000;
+        VillageFolkEntity f = town(helper, level, x, 1, StationTask.RANCH).get(0);
+        Kit.hold(level, x + 110, Z, 40);
+        Kit.prepare(level, x + 110, Z, 40);
+        BlockPos pasture = Kit.surface(level, x + 110, Z);
+        noBeasts(level, pasture);
+        for (int i = 0; i < 2; i++) sheep(level, pasture.offset(i * 2 - 1, 0, 2), true);
+        f.assignPlot(WorkZone.around(pasture, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        f.insertItem(new ItemStack(Items.BREAD, 4));
+        f.moveTo(pasture.getX() + 0.5, pasture.getY(), pasture.getZ() + 0.5, 0.0F, 0.0F);
+        f.clearQueue();
+        long start = f.breakStart(), length = f.breakLength();
+        level.setDayTime(24000L * 8 + (start >= 24000L ? 6000L : start) + 5);
+        final double[] farthest = { 0 };
+        final int[] rested = { 0 };
+        final String[] doing = { "" };
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            farthest[0] = Math.max(farthest[0], Math.sqrt(f.distanceToSqr(pasture.getCenter())));
+            if (f.offWorkWhy().equals("on a break")) {
+                rested[0]++;
+                if (doing[0].isEmpty() && f.hobbyNow().startsWith("having a break")) doing[0] = f.hobbyNow();
+            }
+            if (t < length + 200) return false;
+            Kit.log("[VT] dw10 a break of " + length + " ticks from " + start + ", " + rested[0] + " of them on it; the farthest it went from its pasture "
+                + Math.round(farthest[0]) + "; " + doing[0] + "; its status now " + f.offWorkWhy());
+            helper.assertTrue(rested[0] > length / 2, "it had its break: " + rested[0] + " of " + length);
+            helper.assertTrue(farthest[0] < 40.0, "by its pasture: " + farthest[0]);
             helper.runAfterDelay(1, helper::succeed);
             return true;
         });
