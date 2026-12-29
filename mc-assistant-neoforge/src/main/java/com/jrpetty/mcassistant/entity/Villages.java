@@ -3148,6 +3148,15 @@ public final class Villages {
         return c != null && now - c.since < LEAD_TERM;
     }
 
+    /** [became99] What this hand leads the building of, said plainly without its article ("smithy", "Great Forge"); "" for nothing. */
+    static String buildingOf(UUID villageId, UUID me) {
+        Map<UUID, Crew> m = CREWS.get(villageId);
+        Crew c = m == null ? null : m.get(me);
+        if (c == null || c.project == null || c.project.isEmpty()) return "";
+        String s = FireBrigade.named(c.project);
+        return s.startsWith("the ") ? s.substring(4) : s;
+    }
+
     /** [minersdry] This hand gives its post as a lead up (called back to its own work): the building passes to the next hand. */
     public static void leaveTheLead(UUID villageId, UUID me) {
         Map<UUID, Crew> m = CREWS.get(villageId);

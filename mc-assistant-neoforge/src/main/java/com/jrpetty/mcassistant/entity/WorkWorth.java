@@ -58,6 +58,8 @@ public final class WorkWorth {
         if (p == null || st.isEmpty()) return;
         Shifts.Shift s = Shifts.of(p);
         if (s != null) s.tally.goods.merge(st.getItem(), st.getCount(), Integer::sum);
+        // [became99] The town follows what comes of it (a hauler's load is the town's own; a commission's goods are followed as they are handed in).
+        if (s != null && s.at() != ShiftRole.HAUL && s.at() != ShiftRole.BUILD && !(WorkLife.commissioned(p) && WorkLife.produce(s.at()))) WorkBecame.brought(p, s.village, st);
         if (s != null && p instanceof ServerPlayer sp) FirmHands.forTheFirm(sp, s, st);   // [firm95] a firm's hand works for the firm
     }
 

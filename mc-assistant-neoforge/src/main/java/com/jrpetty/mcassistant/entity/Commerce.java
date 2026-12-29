@@ -242,6 +242,7 @@ public final class Commerce {
                 return "Our contract: " + s.count() + " " + s.words() + " a week, " + price + " coins each time. Bring them when you have them.";
             }
             for (ItemStack lot : takeFrom(p, s.counts(), s.count())) {
+                WorkBecame.brought(p, village, lot);                        // [became99]
                 ItemStack left = Market.intoStores(level, village, lot);
                 if (!left.isEmpty()) Dealings.give(p, left);
             }

@@ -749,7 +749,11 @@ public final class Bench {
      * its mark: Craftsmanship), the rest as it comes. Returns what was made, or empty if nothing was.
      */
     public static ItemStack make(ServerLevel level, Villages.Village v, Plan p, @Nullable VillageFolkEntity f, Hand hand) {
-        if (p.target == null || p.made <= 0 || !take(level, v, p, f)) return ItemStack.EMPTY;
+        if (p.target == null || p.made <= 0) return ItemStack.EMPTY;
+        WorkBecame.making(v.id(), p);                                       // [became99]
+        boolean took = take(level, v, p, f);
+        WorkBecame.made(level, f, took);
+        if (!took) return ItemStack.EMPTY;
         ItemStack one = new ItemStack(p.target);
         if (one.getMaxStackSize() == 1) {
             ItemStack last = ItemStack.EMPTY;

@@ -76,9 +76,9 @@ public class WorkWorthGameTests {
     private static final String EMPTY = "empty";
     private static final int Z = 74000;
 
-    private record Town(UUID id, Villages.Village v, BlockPos heart, StorehouseBlockEntity store, List<VillageFolkEntity> folk) {}
+    record Town(UUID id, Villages.Village v, BlockPos heart, StorehouseBlockEntity store, List<VillageFolkEntity> folk) {}
 
-    private static Town town(GameTestHelper helper, int x, int n) {
+    static Town town(GameTestHelper helper, int x, int n) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
         Kit.noLeftoverPlayers(level);
@@ -131,7 +131,7 @@ public class WorkWorthGameTests {
         return (StorehouseBlockEntity) level.getBlockEntity(door);
     }
 
-    private static void fill(UUID id, StorehouseBlockEntity store, ItemStack... goods) {
+    static void fill(UUID id, StorehouseBlockEntity store, ItemStack... goods) {
         for (ItemStack g : goods) {
             ItemStack left = g.copy();
             while (!left.isEmpty()) {
@@ -147,7 +147,7 @@ public class WorkWorthGameTests {
         com.jrpetty.mcassistant.entity.Budget.forget(id);
     }
 
-    private static ServerPlayer player(GameTestHelper helper, Town t, BlockPos at, int coins) {
+    static ServerPlayer player(GameTestHelper helper, Town t, BlockPos at, int coins) {
         ServerPlayer p = helper.makeMockServerPlayerInLevel();
         p.getAbilities().instabuild = false;
         p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);

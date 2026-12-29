@@ -705,6 +705,10 @@ public class JobAdverts implements PlayerLife.Page {
         if (l.isEmpty()) return;
         page.heading("Your work in " + Villages.name(v.id()));
         for (String x : l) page.text(x, 4);
+        List<String> came = WorkBecame.lines(p.getUUID(), v.id(), 6);       // [became99]
+        if (came.isEmpty()) return;
+        page.heading("What came of it");
+        for (String x : came) page.text(x, 4);
     }
 
     /** [worth93] Wages an employer couldn't find. */

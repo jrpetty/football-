@@ -1595,6 +1595,7 @@ public final class Market {
             if (stored > 0) TownWork.take(level, v, s -> ItemStack.isSameItemSameComponents(s, lot), stored);
             return "The stores are full — they can't take any more just now.";
         }
+        WorkBecame.brought(p, id, hand.copyWithCount(g.bundle()));          // [became99]
         hand.shrink(g.bundle());
         int paid = Ledger.takeCoins(id, price);
         CoinCensus.playerOut(id, paid, p, PlayerFinance.Cat.SALES, "sold at the market");         // [business-books]

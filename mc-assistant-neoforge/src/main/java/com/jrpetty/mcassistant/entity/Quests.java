@@ -520,6 +520,7 @@ public final class Quests {
             if (s.isEmpty() || !want.test(s)) continue;
             int n = Math.min(q.count - q.done, s.getCount());
             ItemStack given = s.split(n);
+            WorkBecame.brought(p, village, given);                          // [became99]
             ItemStack left = Market.intoStores(level, village, given);
             if (!left.isEmpty()) {
                 // The stores are full: the hall takes it anyway (it goes in a pile by the board).

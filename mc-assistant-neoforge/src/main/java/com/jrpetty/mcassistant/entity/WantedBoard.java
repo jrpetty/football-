@@ -181,6 +181,7 @@ public final class WantedBoard {
             toTake -= k;
         }
         p.getInventory().setChanged();
+        WorkBecame.brought(p, v.id(), new ItemStack(o.item, in));           // [became99]
         pay = o.pay(in);
         o.filled += in;
         List<Order> all = read(v.id());

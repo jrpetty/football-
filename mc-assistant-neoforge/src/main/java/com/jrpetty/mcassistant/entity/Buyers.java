@@ -338,6 +338,7 @@ public final class Buyers {
             return ServicePoints.Result.no("The stores are full; they can't take any more just now.");
         }
         takeFrom(p, key, sold);
+        if (l.into() != Into.MAKINGS) WorkBecame.brought(p, id, one.copyWithCount(sold));   // [became99]
         Earnings.spend(id, payer(visit.role()), day, price);
         int paid = Earnings.fromTreasury(p, id, price, Earnings.Source.SELL, counter, "for " + Goods.words(one, sold));
         if (l.into() == Into.MAKINGS && visit.role() == ServiceRole.SHOP) ShopBusiness.makings(id, day, paid);

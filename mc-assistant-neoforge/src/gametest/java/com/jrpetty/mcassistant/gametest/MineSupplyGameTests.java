@@ -70,6 +70,7 @@ public final class MineSupplyGameTests {
         int made = stock(level, id, Items.TORCH), coal = stock(level, id, Items.COAL);
         ok.that(made == 64 && coal == 192 - 16, "a stack at a sitting: " + first + ", " + made + " torches, coal " + coal);
         // Coal under the floor (36 for thirty-six folk) and no torches at all: made still, down to a third.
+        for (BlockPos p : Villages.storeChests(level, id)) if (level.getBlockEntity(p) instanceof Container c) { c.clearContent(); c.setChanged(); }
         for (int i = 0; i < box.getContainerSize(); i++) box.setItem(i, ItemStack.EMPTY);
         box.setItem(0, new ItemStack(Items.COAL, 20));
         box.setItem(3, new ItemStack(Items.OAK_PLANKS, 64));
@@ -87,6 +88,17 @@ public final class MineSupplyGameTests {
         int small = Masonry.keepForTests(id, Items.TORCH);
         ok.that(small == mark - 240, "four miners ask no more than ever: " + small);
         helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    /** [logs99] A woodcutter's load is worth its walk: as ever by the town, two stacks from a wood three hundred blocks out. */
+    @GameTest(template = "empty", timeoutTicks = 40, batch = "ms02_logs_worth_the_walk")
+    public static void ms02_logs_worth_the_walk(GameTestHelper helper) {
+        int[] trips = { 0, 40, 100, 200, 300, 900 }, want = { 0, 16, 40, 80, 120, 128 };
+        for (int i = 0; i < trips.length; i++) {
+            int got = com.jrpetty.mcassistant.entity.AssistantEntity.logsWorth(trips[i]);
+            helper.assertTrue(got == want[i], trips[i] + " blocks: " + got + " logs, not " + want[i]);
+        }
         helper.succeed();
     }
 }

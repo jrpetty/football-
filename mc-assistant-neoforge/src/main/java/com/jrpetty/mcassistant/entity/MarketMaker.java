@@ -587,9 +587,11 @@ public final class MarketMaker {
      * sale, a business's own stock and the market's own staff take free; nobody's account is a straggler.
      */
     public static void taken(ServerLevel level, @Nullable UUID village, ItemStack st, int k) {
-        if (village == null || k <= 0 || st.isEmpty() || !enabled()) return;
-        freshTick(level);
+        if (village == null || k <= 0 || st.isEmpty()) return;
         Resolved r = Accounts.resolve(village, st);
+        WorkBecame.gone(level, village, st, k, r);                          // [became99] some of it may be what a player brought in
+        if (!enabled()) return;
+        freshTick(level);
         String key = Stockroom.key(st);
         if (r.account().kind() == Kind.UNATTRIBUTED) Accounts.straggler(level, village, key, k);
         else if (r.system()) Accounts.system(level, village, key, k);

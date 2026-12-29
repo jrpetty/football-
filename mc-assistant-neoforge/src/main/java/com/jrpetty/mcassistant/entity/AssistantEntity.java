@@ -9191,6 +9191,15 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         return moved;
     }
 
+    /**
+     * [logs99] The logs worth a walk of so many blocks home: two in five of them, to two stacks. A town's woods are three hundred
+     * blocks out by its sixtieth day, and forty-six woodcutters walked there and back for thirty-two logs apiece, a morning gone on
+     * it, while the builders stood waiting on timber.
+     */
+    public static int logsWorth(int trip) {
+        return Math.max(0, Math.min(128, trip * 2 / 5));
+    }
+
     /** Output piling up? Stash it at the station, setting up a chest if need be.
      *  Counts only the SURPLUS above the working reserve (seed stock, saplings) —
      *  otherwise a bot holding exactly its reserve would loop stash-nothing runs. */
@@ -9276,7 +9285,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // so waiting for a fuller load halves the trips for the same output.
         // The lingering timer still banks a trickle, and a full pack always
         // forces a run — nothing is ever left uncollectable.
-        if (!isPackFull() && surplus < Math.max(trip / 6, isSettler() ? Math.min(carryThreshold(), 24) : carryThreshold())
+        if (!isPackFull() && surplus < Math.max(stationTask == StationTask.WOOD && isSettler() ? logsWorth(trip) : trip / 6, isSettler() ? Math.min(carryThreshold(), 24) : carryThreshold())
             && !lingering) {
             return false;
         }

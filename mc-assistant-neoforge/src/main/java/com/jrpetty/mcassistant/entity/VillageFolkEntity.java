@@ -4488,7 +4488,9 @@ public class VillageFolkEntity extends AssistantEntity {
             return true;
         }
         lentSetTo = true;
-        enqueue(Job.gather(lentFor, 32));
+        enqueue(Job.gather(lentFor, lentFor == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS
+            ? Math.max(32, Math.min(stationTask() == StationTask.WOOD ? 128 : 64,
+                logsWorth(villageCentre == null ? 0 : (int) Math.sqrt(ground.center().distSqr(villageCentre))))) : 32));   // [logs99]
         enqueue(storesDeposit());
         brain("lending a hand: " + lentFor.label);
         return true;
@@ -4611,7 +4613,7 @@ public class VillageFolkEntity extends AssistantEntity {
             case LOGS -> {
                 if (!resourceNearby(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 16)) return false;
                 enqueue(Job.gather(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS,
-                    Math.min(48, Math.max(16, need.amount()))));
+                    Math.max(Math.min(48, Math.max(16, need.amount())), logsWorth(tripToStores()) - countCarried(st -> st.is(net.minecraft.tags.ItemTags.LOGS)))));   // [logs99]
                 enqueue(storesDeposit());
                 return true;
             }

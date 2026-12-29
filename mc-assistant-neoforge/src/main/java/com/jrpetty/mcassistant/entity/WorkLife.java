@@ -771,6 +771,7 @@ public final class WorkLife {
         for (int i : slots) {
             ItemStack st = Provenance.clean(p.getInventory().getItem(i));
             p.getInventory().setItem(i, ItemStack.EMPTY);
+            if (farm == null) WorkBecame.brought(p, town, st);              // [became99]
             if (farm != null) PlayerFarms.intoStock(level, farm, st);
             else if (firm == null || !Enterprise.output(level, town, firm, st)) Market.intoStores(level, town, st);
         }
