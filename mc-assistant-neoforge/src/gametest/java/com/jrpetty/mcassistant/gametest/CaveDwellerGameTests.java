@@ -605,7 +605,7 @@ public class CaveDwellerGameTests {
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cd14_own_torches")
     public static void cd14_own_torches(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        int x = 934000;
+        int x = 938000;
         Town t = town(helper, x, Villages.Age.IRON, StationTask.CAVE, StationTask.CAVE, StationTask.MINE);
         VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1);
         for (VillageFolkEntity f : List.of(a, b)) f.removeMatching(s -> s.is(Items.TORCH) || s.is(Items.COAL) || s.is(Items.CHARCOAL), 999);

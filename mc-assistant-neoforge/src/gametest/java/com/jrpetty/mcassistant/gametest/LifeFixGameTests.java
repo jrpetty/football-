@@ -80,7 +80,7 @@ import java.util.UUID;
  * <li><b>lf09</b>: a grand wedding's arch with no leaves in the stores puts no coloured glass up in the air (the pink and white
  *     box over the square); with leaves and plain glass the arch is of what the stores gave; after a restart it all comes down.</li>
  * </ul>
- * x 13,400,000 to 13,430,000 on z 52,812.
+ * x 13,400,000 to 13,430,000 on z 52,812 (lf11, the roofs sawn out of spare logs, the last).
  */
 @GameTestHolder("mc_assistant")
 @PrefixGameTestTemplate(false)
@@ -645,5 +645,55 @@ public class LifeFixGameTests {
         helper.assertTrue(p != null && p[2] > grown / 3 && p[2] < t.folk().size(), "most of the town, not all of it: " + (p == null ? -1 : p[2]) + " of " + t.folk().size());
         Assemblies.resetForTests();
         helper.succeed();
+    }
+
+    /**
+     * lf11 [work97]: a town with logs to spare and not a plank by saws them for its houses' roofs (a wood other than the house's own,
+     * four planks a log), and one with no more timber than it keeps for building leaves them as they are.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf11_roofs_sawn")
+    public static void lf11_roofs_sawn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_430_000, 3, Villages.Age.STONE, 2000);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try {
+            List<Ledger.Building> row = new ArrayList<>();
+            for (int i = 0; i < 24 && row.size() < 3; i++) {
+                BlockPos a = t.heart().offset(-44 + 12 * (i % 8), 0, i < 8 ? -40 : i < 16 ? 40 : 28);
+                if (com.jrpetty.mcassistant.entity.CityDress.roofChoice(a) != 1) continue;       // the ones roofed in a wood of their own
+                com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", a, Direction.NORTH, 13,
+                    com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+                Ledger.built(t.id(), "house", a, Direction.NORTH);
+                row.add(new Ledger.Building("house", a, Direction.NORTH));
+            }
+            helper.assertTrue(row.size() == 3, "three houses to be roofed in another wood: " + row.size());
+            // As much timber as it keeps by, and none over: nothing sawn.
+            stock(t, join(many(Items.OAK_LOG, 128), many(Items.SPRUCE_LOG, 128)));
+            int none = 0;
+            for (Ledger.Building b : row) none += Math.max(0, com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), b, false));
+            int logs0 = have(level, t, Items.SPRUCE_LOG) + have(level, t, Items.OAK_LOG);
+            stock(t, many(Items.SPRUCE_LOG, 384));
+            int done = 0;
+            for (Ledger.Building b : row) done += Math.max(0, com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), b, false));
+            int logs = have(level, t, Items.SPRUCE_LOG) + have(level, t, Items.OAK_LOG), planks = have(level, t, Items.SPRUCE_PLANKS);
+            int roofs = 0;
+            for (Ledger.Building b : row) {
+                for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement q : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", b.anchor(), b.facing(), 13)) {
+                    if (level.getBlockState(q.pos()).is(Blocks.SPRUCE_STAIRS)) { roofs++; break; }
+                }
+            }
+            Kit.log("[VT] lf11 short of timber: " + none + " dressed, " + logs0 + " logs; with it: " + done + " dressed, " + roofs + " roofs of spruce, " + logs
+                + " logs and " + planks + " spruce planks left");
+            helper.assertTrue(none == 0 && logs0 == 256, "the timber for its houses kept by: " + none + ", " + logs0);
+            helper.assertTrue(done == 3 && roofs == 3, "the roofs sawn for and laid: " + done + ", " + roofs);
+            helper.assertTrue(logs >= 256 && logs < 640 && planks < 200, "out of the spare logs, and no more than the roofs want: " + logs + ", " + planks);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        helper.succeed();
+    }
+
+    private static int have(ServerLevel level, Town t, Item it) {
+        return com.jrpetty.mcassistant.entity.Market.stock(level, t.id(), s -> s.is(it));
     }
 }
