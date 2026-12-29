@@ -731,19 +731,25 @@ Then press **Choose the game window**, play, and listen.
     shared and **Keep watching** on, the coach follows the raid by itself.
     It starts the raid timer when it sees a raid begin, logs the raid when
     it sees you get out or die (one press puts it right or undoes it), and
-    when it only sees the menus it asks how it ended. In the raid it reads
-    your health, armour, bleeding, poison, limbs, energy, ammo and healing
-    items, and says the one thing that matters most: health falling fast,
-    bleeding and nothing to dress it with, low ammo, time to eat. It adds
-    what it knows of a place when you get there (bosses, the danger, your
-    own deaths there), says when to leave for your balloon by the distance
-    and the time left, and says when what you carry finishes a quest. The
-    recap then says what it saw: how long you bled, how often you were low
-    and what was wrong when you died, and your tip uses the pattern over
-    your raids. Say out loud: everything, urgent only or nothing. All of it
+    when it only sees the menus it asks how it ended. It does not call out what
+    you can see yourself (your health, a bleed, an empty gun). It says what
+    the game does not: what a place has for your quests when you get there
+    (and the boss that can be there, and your own deaths near it), when to
+    leave for your balloon by the distance and the time left, when what you
+    carry finishes a quest, when the haul is worth getting out with, and,
+    in the Chateau, which quests your stash can now hand in. The recap then
+    says what it saw: how long you bled, how often you were low and what
+    was wrong when you died, and your tip uses the pattern over your raids. Say out loud: everything, urgent only or nothing. All of it
     waits for the end of the raid unless you chose Live (my decision).
     Watching the whole time costs AI looks; the panel shows about how much
     an hour, and an AI on your own PC is free.
+  - **With no AI at all**: get the item pictures, share your screen, and
+    your stash is counted while it is open (items and how many, on this PC,
+    free), and your health bar is followed for the **raid replay**: after a
+    raid, a line of your health with the hits and what happened, which you
+    can play back or slide along. A slot it is not sure of is left out and
+    said so. Measured on the developers' own published pre-release footage,
+    not yet on the released game.
   - **Your Claude plan** (Settings): your own Claude app, signed in with
     your Pro, Max or Ultra plan, can use Sightline as a tool. Turn on **Let
     my Claude app use Sightline**, press **Add to my Claude app** (or copy

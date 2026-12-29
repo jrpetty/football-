@@ -9,7 +9,7 @@ import type { Verbosity } from '../../core/types.ts'
 import { playEstimate } from '../../core/estimate.ts'
 import type { UsageSummary } from '../../core/usage.ts'
 import { modelPrice, MODELS } from '../../core/vision/cost.ts'
-import { DEFAULT_CAPTURE } from '../../capture/sources.ts'
+import { captureFor } from '../../capture/sources.ts'
 import { fitFor, KNOWN_LOCAL_AIS, pickModels, type LocalAiFound, type LocalAiScan } from '../../../shared/localAis.ts'
 import type { ProfileCatalog } from '../App.tsx'
 import { ClaudePlan } from '../components/ClaudePlan.tsx'
@@ -127,7 +127,9 @@ export function SettingsView({ settings, onSettings, session, info, catalog, bri
         </div>
         <dl className="kv">
           <dt>Sampling</dt>
-          <dd>{DEFAULT_CAPTURE.fps} frames per second, downscaled to {DEFAULT_CAPTURE.analysisWidth}px wide, analysed then discarded</dd>
+          <dd>
+            {captureFor(profile.id).fps} frames per second, at most {captureFor(profile.id).analysisWidth}px wide, analysed then discarded
+          </dd>
           <dt>Stop shortcut</dt>
           <dd>{info?.stopShortcut ?? 'Not available in this shell; use the Stop capture button'}</dd>
           <dt>Picker</dt>

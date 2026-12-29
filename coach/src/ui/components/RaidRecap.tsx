@@ -7,6 +7,8 @@ import { soundLine } from '../../core/sound/detector.ts'
 import { useId, useMemo, useState } from 'react'
 import { ItemIcon } from './ItemIcon.tsx'
 import { GunPicker } from './GunPicker.tsx'
+import { RaidReplay } from './RaidReplay.tsx'
+import { spotAt } from '../../core/hunger/replay.ts'
 import { itemCount, mapName, questNames, raidMinutes } from '../../core/hunger/expeditions.ts'
 import { killerChoices, raidTip } from '../../core/hunger/raidStats.ts'
 import { watchLine } from '../../core/hunger/watch.ts'
@@ -32,6 +34,8 @@ export function RaidRecap({ state, session, e, say }: Props) {
   // What the coach saw on your HUD over the raid (with how long, for the raid just ended).
   const seen = state.watch.debrief?.id === e.id ? state.watch.debrief.text : e.watch ? watchLine(e.watch, e.outcome) : ''
   const [moving, setMoving] = useState(false)
+  /** Where the replay is, in seconds (null: not moved along yet). */
+  const [t, setT] = useState<number | null>(null)
   const needSpot = died && !e.at && !e.level
   const haul = Object.entries(e.haul).filter(([, k]) => k > 0)
   const hid = useId()
@@ -57,7 +61,7 @@ export function RaidRecap({ state, session, e, say }: Props) {
       <QuickQuestions session={session} e={e} say={say} />
       {e.sounds ? <p className="small muted">Heard: {soundLine({ ...e.sounds, yours: 0 })}</p> : null}
 
-      <RecapMap session={session} e={e} pick={needSpot || moving} onPick={(p) => {
+      <RecapMap session={session} e={e} pick={needSpot || moving} here={e.replay && t !== null ? spotAt(e.replay, t) : null} onPick={(p) => {
         session.setExpeditionSpot(e.id, e.map, p)
         setMoving(false)
         const near = session.getState().expeditions.find((x) => x.id === e.id)?.place
@@ -75,6 +79,8 @@ export function RaidRecap({ state, session, e, say }: Props) {
           </button>
         </p>
       ) : null}
+
+      {e.replay ? <RaidReplay r={e.replay} outcome={e.outcome} t={t} onTime={setT} /> : null}
 
       {died ? (
         <div className="recap-row">
@@ -136,11 +142,12 @@ export function RaidRecap({ state, session, e, say }: Props) {
 }
 
 /** The map the raid was on, with where you went (a line) and where it ended (a dot); taps place the end when asked. */
-export function RecapMap({ session, e, pick, onPick }: { session: CoachSession; e: Expedition; pick: boolean; onPick: (p: { x: number; y: number }) => void }) {
+export function RecapMap({ session, e, pick, here = null, onPick }: { session: CoachSession; e: Expedition; pick: boolean; here?: number | null; onPick: (p: { x: number; y: number }) => void }) {
   const surface = e.level ? null : session.surfaceFor(e.map)
   if (!surface) return pick ? <p className="small muted">No picture of {mapName(e.map)} yet: get the map pictures on the Map tab, then tap where it ended.</p> : null
   const pts = (e.path ?? []).map((p) => session.onSurface(e.map, p, surface)).filter((p): p is { x: number; y: number } => !!p)
   const end = e.at ? session.onSurface(e.map, e.at, surface) : null
+  const now = here !== null && e.path?.[here] ? session.onSurface(e.map, e.path[here], surface) : null
   const h = 100 * surface.aspect
   return (
     <div className={`recap-map${pick ? ' picking' : ''}`}>
@@ -149,6 +156,7 @@ export function RecapMap({ session, e, pick, onPick }: { session: CoachSession; 
         {pts.length >= 2 ? <polyline points={pts.map((p) => `${p.x * 100},${p.y * h}`).join(' ')} className="recap-path" /> : null}
         {pts[0] ? <circle cx={pts[0].x * 100} cy={pts[0].y * h} r={1.2} className="recap-start" /> : null}
         {end ? <circle cx={end.x * 100} cy={end.y * h} r={2} className={`recap-end recap-end-${e.outcome}`} /> : null}
+        {now ? <circle cx={now.x * 100} cy={now.y * h} r={2.2} className="recap-here" /> : null}
       </svg>
       {pick ? (
         <button

@@ -26,6 +26,9 @@ export interface SamplerStats {
   readonly backoffUntil: number
 }
 
+/** A hurried look still comes at least this long after the one before. */
+const HURRY_MS = 1_500
+
 export class VisionSampler {
   private cfg: SamplerConfig
   private lastSentAt = -Infinity
@@ -37,6 +40,7 @@ export class VisionSampler {
   private skippedUnchanged = 0
   private errors = 0
   private paused = false
+  private hurried = false
   private knownScreens = 0
 
   constructor(cfg: SamplerConfig) {
@@ -47,6 +51,7 @@ export class VisionSampler {
   shouldSample(now: number, grid: Float32Array): boolean {
     if (this.paused || this.inFlight >= (this.cfg.maxInFlight ?? 1) || now < this.backoffUntil) return false
     const since = now - this.lastSentAt
+    if (this.hurried && since >= HURRY_MS) return true
     if (since < this.cfg.intervalMs) return false
     if (this.lastGrid && since < this.cfg.maxSkipMs && meanDiff(grid, this.lastGrid) < this.cfg.minChange) {
       this.skippedUnchanged++
@@ -57,13 +62,20 @@ export class VisionSampler {
 
   sending(now: number, grid: Float32Array): void {
     this.inFlight++
+    this.hurried = false
     this.lastSentAt = now
     this.lastGrid = grid
     this.sent++
   }
 
+  /** Something changed that is worth a look now: the interval is not waited out (once). */
+  hurry(): void {
+    this.hurried = true
+  }
+
   /** The frame was a screen already in memory: treat the interval as used, but send nothing. */
   handledLocally(now: number, grid: Float32Array): void {
+    this.hurried = false
     this.lastSentAt = now
     this.lastGrid = grid
     this.knownScreens++

@@ -197,7 +197,7 @@ export function App() {
       const match = suggestProfile(catalog.profiles, name)
       if (match && match.id !== profile.id) setSuggestion({ profile: match, window: name })
       await bridge.chooseSource(sourceId)
-      await session.start('screen', profile, settings, cloud)
+      await session.start('screen', profile, settings, cloud, { name })
     },
     [bridge, session, profile, settings, cloud, catalog.profiles],
   )
@@ -563,7 +563,7 @@ export function App() {
           onDone={() => setSetupOpen(false)}
         />
       )}
-      {picking && <SourcePicker bridge={bridge} onCancel={() => setPicking(false)} onPick={(id, name) => void onPicked(id, name)} />}
+      {picking && <SourcePicker bridge={bridge} preferScreen={profile.id === 'hunger'} onCancel={() => setPicking(false)} onPick={(id, name) => void onPicked(id, name)} />}
     </div>
   )
 }

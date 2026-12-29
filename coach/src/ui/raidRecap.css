@@ -387,3 +387,102 @@
 /* Share card */
 .share { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
 .share-canvas { width: 100%; max-width: 760px; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; margin: 8px 0; }
+
+/* --- Raid replay ---------------------------------------------------------------------------------------- */
+.replay {
+  display: grid;
+  gap: 6px;
+}
+.replay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.replay-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.replay-chart {
+  width: 100%;
+  height: 96px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.replay-chart * {
+  vector-effect: non-scaling-stroke;
+}
+.replay-line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.replay-area {
+  fill: var(--series-1);
+  opacity: 0.12;
+}
+.replay-half {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.replay-cursor {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.replay-marks {
+  position: relative;
+  height: 10px;
+}
+.replay-marks .replay-dot {
+  position: absolute;
+  top: 1px;
+  transform: translateX(-50%);
+}
+.replay-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  box-shadow: 0 0 0 2px var(--panel-2);
+}
+.replay-bad {
+  background: var(--live);
+}
+.replay-warn {
+  background: var(--warn);
+}
+.replay-good {
+  background: var(--accent);
+}
+.replay-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.replay-bar input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.replay-notes {
+  margin: 0;
+}
+.replay-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-here {
+  fill: var(--text);
+  stroke: #000;
+  stroke-width: 0.6;
+}

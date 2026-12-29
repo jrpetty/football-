@@ -4,6 +4,7 @@
 import { moneyText } from './catalogue.ts'
 import { expeditionStats, mapName, questNames, raidMinutes, whereName, type Expedition } from './expeditions.ts'
 import { gunStats, killerStats } from './raidStats.ts'
+import { clockText, deathHabit, momentText, replayNotes } from './replay.ts'
 import { watchLine, watchPattern } from './watch.ts'
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ')
@@ -41,12 +42,14 @@ export function raidLogText(raids: readonly Expedition[], latest: number, kept: 
   const worst = [...places].filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).slice(0, 4)
   const guns = gunStats(raids).filter((g) => g.raids >= 2).slice(0, 5)
   const pattern = watchPattern(raids)
+  const habit = deathHabit(raids)
   return [
     `${s.raids} raids logged: ${s.out} got out, ${s.died} died. Got out by map: ${maps.join('; ')}.${kept ? '' : ' (Kept only until Sightline closes: "Remember my games" is off.)'}`,
     killers.length ? `What killed them: ${killers.map((k) => `${k.killer} ${k.n}`).join(', ')}.` : '',
     worst.length ? `Where they die most: ${worst.map(([p, k]) => `${p} ${k} times`).join(', ')}.` : '',
     guns.length ? `Guns taken in: ${guns.map((g) => `${g.gun}, out ${g.out} of ${g.raids}`).join('; ')}.` : '',
     pattern ? `${pattern.text} ${pattern.fix}` : '',
+    habit ? `${habit.text} ${habit.fix}` : '',
     `Latest ${Math.min(n, raids.length)}:`,
     ...[...raids].sort((a, b) => b.endedAt - a.endedAt).slice(0, n).map((e) => `- ${raidLine(e)}`),
   ]
@@ -62,6 +65,7 @@ export function seenText(s: { readonly watching: boolean; readonly hud: readonly
     s.hud.length && s.hudAt ? `On their HUD (${secs(s.hudAt)}): ${s.hud.map((r) => `${r.label.toLowerCase()} ${r.value}`).join(', ')}.` : 'Nothing read on their HUD now.',
     s.notices.length ? `Noticed this raid: ${s.notices.map((n) => `${n.text} (${secs(n.at)})`).join(' ')}` : '',
     s.last ? `Last raid: ${raidLine(s.last)}${s.debrief && !s.last.watch ? ` · ${s.debrief}` : ''}` : '',
+    s.last?.replay ? `How it went: ${replayNotes(s.last.replay, s.last.outcome).join(' ')} ${s.last.replay.moments.filter((m) => m.k !== 'gun').slice(-12).map((m) => `${clockText(m.t)} ${momentText(m)}`).join(', ')}.` : '',
   ]
     .filter(Boolean)
     .join('\n')

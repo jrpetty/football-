@@ -15,6 +15,8 @@ import { VisionSampler } from '../core/vision/sampler.ts'
 import { cleanScreen, dHash, ScreenMemory, type ScreenInfo } from '../core/vision/screens.ts'
 import { HudReader } from '../core/hud/reader.ts'
 import { IconReader } from '../core/hud/icons.ts'
+import { BarReader } from '../core/hunger/hudBars.ts'
+import { StashEye } from '../core/hunger/stashEye.ts'
 import type { FromWorker, ToWorker, VisionConfig, VisionStatus } from './protocol.ts'
 
 /** At most this many frames wait for analysis; older ones are dropped. */
@@ -70,6 +72,10 @@ export class PipelineHost {
   /** Status icons read by colour here (free), and when they were last read. */
   private icons: IconReader | null = null
   private lastIconRead = -Infinity
+  /** HUNGER: the health and armour bars, read off every frame here (free). */
+  private bars: BarReader | null = null
+  /** HUNGER: the open stash, read here between expeditions (free). Off until the window asks for it. */
+  private stash = new StashEye()
   private hudSaves = false
   /** Looking at the screen half as often: every marked number is read here. */
   private saving = false
@@ -114,6 +120,8 @@ export class PipelineHost {
         this.hudSaves = msg.hud?.saves === true
         this.icons = msg.icons?.length ? new IconReader(msg.icons) : null
         this.lastIconRead = -Infinity
+        this.bars = msg.bars ? new BarReader() : null
+        this.stash = new StashEye()
         this.saving = false
         this.lastHudRead = -Infinity
         this.lastBookPost = -Infinity
@@ -164,6 +172,9 @@ export class PipelineHost {
         // A few hundred milliseconds for a large image, once per map; frames wait in the queue meanwhile.
         this.engine?.setOfficial(msg.map, msg.image ? analyzeOfficial(msg.image.data, msg.image.width, msg.image.height) : null)
         return
+      case 'stash-eye':
+        this.stash.configure(msg.on, msg.prints)
+        return
       case 'stop': {
         this.queue.clear()
         if (!this.engine) return
@@ -176,6 +187,8 @@ export class PipelineHost {
         this.postBook(true)
         this.hud = null
         this.icons = null
+        this.bars = null
+        this.stash = new StashEye()
         this.deps.post({ type: 'output', ...out, status: null, report: engine.report(), frameDone: false })
         this.deps.post({ type: 'stopped', snapshot: engine.snapshot(new Date()), insights: engine.insights(), report: engine.report() })
         return
@@ -223,6 +236,7 @@ export class PipelineHost {
     const { observations, stats } = validateVisionResponse(msg.response, this.profile, msg.frameAt, msg.arrivedAt, `v${msg.frameAt}`)
     // The model looked: compare its readings with the icon colours read here.
     this.icons?.check(msg.frameAt, observations)
+    this.bars?.check(msg.frameAt, observations)
     if (this.hud) {
       // The same frame read here and by the model: compare, then learn the digits.
       this.hud.check(msg.frameAt, observations)
@@ -299,6 +313,8 @@ export class PipelineHost {
       this.lastFrame = frame
       this.readHud(frame)
       this.readIcons(frame)
+      this.readBars(frame)
+      this.stash.read(frame)
       this.maybeSample(frame)
       this.timings = [...this.timings.slice(-19), this.deps.now() - started]
       this.emit(out, true, true)
@@ -376,6 +392,14 @@ export class PipelineHost {
     if (observations.length) this.emit(this.engine.ingestObservations(observations, frame.timestamp), false)
   }
 
+  /** The health and armour bars, read here on every frame (free). A hit, or the bar coming or going, asks for the next AI look now. */
+  private readBars(frame: Frame): void {
+    if (!this.bars || !this.engine || !this.profile) return
+    const observations = this.bars.read(frame, this.profile.id)
+    if (this.bars.takeLook()) this.sampler?.hurry()
+    if (observations.length) this.emit(this.engine.ingestObservations(observations, frame.timestamp), true)
+  }
+
   /** The learned digit shapes, for keeping between sessions (throttled; always at the end). */
   private postBook(force: boolean): void {
     const now = this.deps.now()
@@ -418,6 +442,8 @@ export class PipelineHost {
       knownScreens: this.screens?.catalog.screens.length ?? 0,
       hud: this.hud ? { ...this.hud.status(), saving: this.saving } : null,
       icons: this.icons?.status() ?? null,
+      bars: this.bars?.status() ?? null,
+      stash: this.stash.status(),
     }
   }
 }

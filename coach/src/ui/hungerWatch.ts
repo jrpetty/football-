@@ -9,6 +9,8 @@ import type { Expedition, Outcome } from '../core/hunger/expeditionBook.ts'
 import type { StashBook } from '../core/hunger/quests.ts'
 import { questsReady, worthOf } from '../core/hunger/raidFlow.ts'
 import type { RaidClock } from '../core/hunger/raid.ts'
+import { RaidTrace, type MomentKind } from '../core/hunger/replay.ts'
+import type { BarStatus } from '../core/hunger/hudBars.ts'
 import { RaidSense, RaidWatch, watchLine, type Reading, type Readings, type Urgency, type WatchReport } from '../core/hunger/watch.ts'
 
 export const TALK_LEVELS = ['Everything', 'Urgent only', 'Nothing'] as const
@@ -76,7 +78,9 @@ export function hudRows(r: Readings): HudRow[] {
   const rows: HudRow[] = []
   const v = (k: string) => r[k]?.value
   const health = v('health')
-  if (health !== undefined) rows.push({ key: 'health', label: 'Health', value: words(health), tone: health === 'ok' ? 'ok' : health === 'low' ? 'warn' : 'bad' })
+  const pct = v('healthPct')
+  if (typeof pct === 'number') rows.push({ key: 'health', label: 'Health', value: `${pct}%`, tone: pct > 50 ? 'ok' : pct > 25 ? 'warn' : 'bad' })
+  else if (health !== undefined) rows.push({ key: 'health', label: 'Health', value: words(health), tone: health === 'ok' ? 'ok' : health === 'low' ? 'warn' : 'bad' })
   const armour = v('armour')
   if (armour !== undefined) rows.push({ key: 'armour', label: 'Armour', value: words(armour), tone: armour === 'full' ? 'ok' : armour === 'broken' ? 'bad' : armour === 'damaged' ? 'warn' : '' })
   for (const [k, label] of [['bleeding', 'Bleeding'], ['poisoned', 'Poison']] as const) if (v(k) !== undefined && v(k) !== 'none') rows.push({ key: k, label, value: words(v(k)), tone: 'bad' })
@@ -93,12 +97,15 @@ export class HungerWatch {
   private readonly host: WatchHost
   private readonly sense = new RaidSense()
   private watch: RaidWatch | null = null
+  private trace: RaidTrace | null = null
+  private states = new Set<string>()
   private looks = 0
   private lastLook = 0
   private n = 0
   /** Said once a raid: places reached, time to leave, the haul, quests ready. */
   private placesSaid = new Set<string>()
   private readyBefore = new Set<string>()
+  private handIn = new Set<string>()
   private haulSaid = false
   private leaveSaid: 'soon' | 'now' | null = null
   private lastInfoAt = 0
@@ -121,8 +128,10 @@ export class HungerWatch {
     return this.sense.running
   }
 
-  private begin(): void {
+  private begin(at = Date.now()): void {
     this.watch = new RaidWatch()
+    this.trace = new RaidTrace(at)
+    this.states.clear()
     this.looks = 0
     this.placesSaid.clear()
     this.readyBefore = new Set(questsReady(this.host.book()).map((q) => q.id))
@@ -134,31 +143,39 @@ export class HungerWatch {
   /** You started the raid timer (or it was started here). */
   told(): void {
     if (!this.sense.running) this.sense.told(true, Date.now())
-    this.begin()
+    this.begin(this.sense.since ?? Date.now())
+  }
+
+  /** Something for the raid's replay: an item, a place, a gun, a kill. Kept, and shown after the raid. */
+  mark(k: MomentKind, what?: string): void {
+    this.trace?.mark(k, Date.now(), what)
   }
 
   /** The raid is being logged: what was seen over it (null when it was hardly watched). */
-  close(outcome: Outcome): { readonly report: WatchReport; readonly text: string } | null {
+  close(outcome: Outcome): { readonly report: WatchReport; readonly text: string; readonly trace: RaidTrace | null } | null {
     const w = this.watch
+    const trace = this.trace
+    this.trace = null
     const enough = this.looks >= MIN_LOOKS
     this.watch = null
     this.sense.told(false, Date.now())
     this.host.set({ hud: [], hudAt: null, startedAt: null, overAt: null })
     if (!w || !enough) return null
     const report = w.report()
-    return { report, text: watchLine(report, outcome, w.lasting()) }
+    return { report, text: watchLine(report, outcome, w.lasting()), trace }
   }
 
   /** Capture stopped, or another game: nothing is known from here. A raid under way is not logged. */
   reset(): void {
     this.watch = null
+    this.trace = null
     this.sense.told(false, Date.now())
     this.host.set({ ...WATCH_START, debrief: this.host.get().debrief })
   }
 
-  private note(text: string, urgency: Urgency): void {
+  private note(text: string, urgency: Urgency, inChateau = false): void {
     const at = Date.now()
-    if (!this.host.live()) return
+    if (!inChateau && !this.host.live()) return
     this.host.set({ notices: [{ n: ++this.n, text, urgency, at }, ...this.host.get().notices].slice(0, MAX_NOTICES) })
     const talk = this.talk()
     if (talk === 'Nothing' || (talk === 'Urgent only' && urgency !== 'urgent')) return
@@ -167,14 +184,14 @@ export class HungerWatch {
   }
 
   /** The readings on screen now: the raid's start and end first, then your own state in it. */
-  look(values: Readonly<Record<string, Value>>, mapOpen: boolean): void {
+  look(values: Readonly<Record<string, Value>>, mapOpen: boolean, bars: BarStatus | null = null): void {
     const now = Date.now()
     const read = (k: string): Reading | null => (values[k] ? { value: values[k]!.value, at: values[k]!.observedAt } : null)
     const view = values.inventoryView?.value
     const phase = read('phase')
     const e = this.sense.feed({ phase, outcome: typeof values.visibleOutcome?.value === 'string' ? values.visibleOutcome.value : null, mapOpen, hub: view === 'stash' || view === 'trader' }, now)
     if (e?.type === 'start') {
-      this.begin()
+      this.begin(e.at)
       if (this.handsFree()) {
         this.host.set({ startedAt: e.at })
         this.host.raidStarted(e.at)
@@ -189,15 +206,28 @@ export class HungerWatch {
       const r = read(k)
       if (r) hud[k] = r
     }
+    if (bars?.showing && bars.pct !== null) hud.healthPct = { value: bars.pct, at: bars.at }
     const newest = Math.max(0, ...Object.values(hud).map((r) => r!.at))
     if (newest > this.lastLook) {
       this.lastLook = newest
       this.looks++
     }
-    const n = this.watch.feed(hud, now)
+    this.watch.feed(hud, now)
+    this.follow(hud, now)
     if (this.host.live()) this.host.set({ hud: hudRows(hud), hudAt: Object.keys(hud).length ? now : this.host.get().hudAt })
     else if (this.host.get().hud.length) this.host.set({ hud: [], hudAt: null })
-    if (n) this.note(n.text, n.urgency)
+  }
+
+  /** The readings into the raid's replay (kept as numbers; shown when the raid is over). */
+  private follow(hud: Readings, now: number): void {
+    const t = this.trace
+    if (!t || !this.watch) return
+    if (typeof hud.healthPct?.value === 'number') t.pct(hud.healthPct.value, now)
+    else if (typeof hud.health?.value === 'string') t.step(hud.health.value, now)
+    const on = new Set<string>(this.watch.states())
+    for (const [id, k] of [['bleeding', 'bleeding'], ['poisoned', 'poisoned'], ['maimed', 'maimed'], ['armour', 'armour'], ['empty', 'empty']] as const) if (on.has(id) && !this.states.has(id)) t.mark(k, now)
+    if (hud.extractCountdown && !this.states.has('balloon')) t.mark('balloon', now)
+    this.states = new Set([...on, ...(hud.extractCountdown ? ['balloon'] : [])])
   }
 
   /** You were put on the map: what is worth knowing about the place, once a raid each. */
@@ -207,6 +237,7 @@ export class HungerWatch {
     if (!atlas || !me) return
     this.leaving()
     const at = placeAt(atlas, me)
+    if (at) this.mark('place', at.n)
     if (!at || this.placesSaid.has(at.n) || Date.now() - this.lastInfoAt < 6000) return
     this.placesSaid.add(at.n)
     const p = placeNote(atlas, at, this.host.book(), this.host.raids())
@@ -224,6 +255,16 @@ export class HungerWatch {
     if (!l || l.level === this.leaveSaid) return
     this.leaveSaid = l.level
     this.note(l.text, 'urgent')
+  }
+
+  /** Your stash was just counted: quests it now holds everything for, once each. */
+  counted(): void {
+    const ready = questsReady(this.host.book())
+    const fresh = ready.filter((q) => !this.handIn.has(q.id))
+    this.handIn = new Set(ready.map((q) => q.id))
+    if (!fresh.length) return
+    const names = fresh.slice(0, 3).map((q) => q.name)
+    this.note(`Your stash has everything for ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ''}. Hand it in before you go.`, 'info', true)
   }
 
   /** Something went into this raid's haul: a quest that now has all it needs, or a haul worth getting out with. */

@@ -26,6 +26,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron, chromium } from 'playwright-core'
+import { barFrame } from '../test/hungerBar.ts'
+import { PICTURES, stashFrame } from '../test/hungerStash.ts'
 import { holdKey, tapKey } from './keys.mjs'
 
 const require = createRequire(import.meta.url)
@@ -1338,13 +1340,22 @@ const fakePixel = (shape, size, x, y) => {
   return c ? [...c, 255] : [0, 0, 0, 0]
 }
 
-await check('HUNGER item pictures and Scan my stash: the pictures downloaded on a click, shown in the lists, a stash screenshot read slot by slot on this PC and saved', async () => {
-  // The site's item list and pictures, as a folder (the shape hunger-codex.com serves).
+/** A made-up stash in the game's layout, and what it adds up to. */
+const STASH_SLOTS = [['Flour', 20], ['Grey Ham', 6], ['Bezoar', 1], ['Flour', 13], ['Crude Ampoule', 30], ['Brown Betty', 1], ['Ambrosia', 4], null, ['Bezoar', 7], ['Flour', 15], ['Grey Ham', 5]].map((s) => s && { shape: PICTURES[s[0]], count: s[1] })
+const STASH_TOTALS = { Flour: 48, 'Grey Ham': 11, Bezoar: 8, 'Crude Ampoule': 30, 'Brown Betty': 1, Ambrosia: 4 }
+
+/** The site's item list and pictures, as a folder (the shape hunger-codex.com serves). */
+function writeItemPictures() {
   const rows = FAKE_ITEMS.map(([name, path], i) => `<a class="row" href="/items/fake-${i}/"><img class="thumb" src="/img/Items/${path}" alt="" width="128" height="128"><span class="t"><span class="n">${name}</span></span></a>`)
-  // The list page needs at least 20 items to be taken: the rest share pictures.
-  for (let i = 0; i < 20; i++) rows.push(`<a href="/items/extra-${i}/"><img class="thumb" src="/img/Items/${FAKE_ITEMS[i % 6][1]}"><span class="n">Extra ${i}</span></a>`)
+  // The list page needs at least 20 items to be taken: the rest share one picture of their own.
+  for (let i = 0; i < 20; i++) rows.push(`<a href="/items/extra-${i}/"><img class="thumb" src="/img/Items/Lore/T_UI_Extra.png"><span class="n">Extra ${i}</span></a>`)
   writeFileSync(join(itemsDir, 'items.html'), `<html><body>${rows.join('\n')}</body></html>`)
+  writeFileSync(join(itemsDir, 'Lore_T_UI_Extra.png'), rgbaPng(64, 64, (x, y) => ((x >> 3) + (y >> 3)) % 2 ? [90, 40, 140, 255] : [30, 90, 100, 255]))
   for (const [, path, shape] of FAKE_ITEMS) writeFileSync(join(itemsDir, path.replace(/\//g, '_')), rgbaPng(64, 64, (x, y) => fakePixel(shape, 64, x, y)))
+}
+
+await check('HUNGER item pictures and Scan my stash: the pictures downloaded on a click, shown in the lists, a stash screenshot read slot by slot on this PC and saved', async () => {
+  writeItemPictures()
   // A screenshot of the stash: 4 × 2 slots of 80 px at (400, 200) on a 1280 × 720 screen; two slots empty.
   const layout = ['Flour', 'Flour', 'Grey Ham', 'Bezoar', 'Brown Betty', null, 'Crude Ampoule', null]
   const shot = join(out, 'hunger-stash-shot.png')
@@ -1359,8 +1370,8 @@ await check('HUNGER item pictures and Scan my stash: the pictures downloaded on 
       if (lx < 2 || ly < 2) return [70, 60, 48, 255]
       const name = layout[cy * 4 + cx]
       const item = name && FAKE_ITEMS.find((f) => f[0] === name)
-      if (item && lx >= 8 && lx < 72 && ly >= 8 && ly < 72) {
-        const p = fakePixel(item[2], 64, lx - 8, ly - 8)
+      if (item && lx >= 4 && lx < 76 && ly >= 4 && ly < 76) {
+        const p = fakePixel(item[2], 72, lx - 4, ly - 4)
         if (p[3]) return [p[0], p[1], p[2], 255]
       }
       return [38, 33, 27, 255]
@@ -1376,6 +1387,8 @@ await check('HUNGER item pictures and Scan my stash: the pictures downloaded on 
   await win.waitForSelector('.scan', { timeout: 5_000 })
   await win.setInputFiles('.scan input[type=file]', shot)
   await win.waitForSelector('.scan-shot canvas', { state: 'visible', timeout: 5_000 })
+  // Not the game's own layout: it says so, and the box is drawn by hand.
+  await win.waitForSelector('.scan-grid-note >> text=No stash grid found', { timeout: 10_000 })
   await win.fill('.scan input[aria-label="Columns"]', '4')
   await win.fill('.scan input[aria-label="Rows"]', '2')
   const box = await win.locator('.scan-shot').boundingBox()
@@ -1388,10 +1401,19 @@ await check('HUNGER item pictures and Scan my stash: the pictures downloaded on 
   await win.waitForSelector('.scan-found h3 >> text=/^Found 5 items/', { timeout: 20_000 })
   await win.screenshot({ path: join(out, 'hunger-stash-scan.png') })
   const flour = (await win.locator('.scan-items li:has-text("Flour")').textContent()).replace(/\s+/g, ' ')
-  assert(/2 slots/.test(flour), `Flour in 2 slots, not "${flour}"`)
+  assert((await win.inputValue('.scan input[aria-label="How many Flour"]')) === '2', `two slots of Flour: "${flour}"`)
   assert((await win.locator('.scan-cell.empty').count()) === 2, 'the two empty slots seen as empty')
   await win.click('.scan button:has-text("Save to my stash")')
   await win.waitForSelector('.scan-saved >> text=Saved 5 items to your stash.', { timeout: 5_000 })
+  // The game's own layout: the grid found, the items and their stack counts read, nothing drawn or pressed.
+  const auto = join(out, 'hunger-stash-auto.png')
+  const f = stashFrame({ h: 1080, slots: STASH_SLOTS })
+  writeFileSync(auto, rgbaPng(f.width, f.height, (x, y) => f.data.subarray((y * f.width + x) * 4, (y * f.width + x) * 4 + 4)))
+  await win.setInputFiles('.scan input[type=file]', auto)
+  await win.waitForSelector('.scan-grid-note >> text=Found your stash: 10 columns, 5 rows.', { timeout: 10_000 })
+  await win.waitForSelector('.scan-found h3 >> text=/^Found 6 items/', { timeout: 20_000 })
+  for (const [item, n] of Object.entries(STASH_TOTALS)) assert((await win.inputValue(`.scan input[aria-label="How many ${item}"]`)) === String(n), `${n} ${item}`)
+  await win.locator('.scan').screenshot({ path: join(out, 'hunger-stash-scan-auto.png') })
   await win.click('.scan button[aria-label="Close"]')
   await win.waitForSelector('.hq-stash .hq-row:has-text("Bezoar") .item-icon img', { timeout: 5_000 })
   return { unsure: await win.locator('.scan-cell.unsure').count() }
@@ -2245,7 +2267,7 @@ await check('HUNGER your Claude plan: the link is off until turned on, then a Cl
   return { tools: tools.length, noted }
 })
 
-await check('HUNGER watching: the coach sees a raid start, says what is wrong with you, sees you die, logs it with what it saw, and lets you put it right; with live help off it keeps quiet and holds Claude too', async () => {
+await check('HUNGER watching: the coach sees a raid start, does not call out what you can see yourself, sees you die, logs it with what it saw, and lets you put it right; with live help off it keeps quiet and holds Claude too', async () => {
   // A stand-in for an AI on this computer that reads the screen: it answers with the HUD set here.
   let hud = { phase: 'menu', outcome: null, state: {} }
   let looks = 0
@@ -2287,11 +2309,11 @@ await check('HUNGER watching: the coach sees a raid start, says what is wrong wi
     hud = { phase: 'round', outcome: null, state: FINE }
     await win.waitForSelector('.hmain-time', { timeout: 25_000 })
     const started = Date.now()
-    await win.waitForSelector('.no-hud li:has-text("Health") >> text=ok', { timeout: 15_000 })
     hud = { phase: 'round', outcome: null, state: { ...FINE, bleeding: 'mid', health: 'very_low' } }
-    await win.waitForSelector('.no-list li >> text=/^(Bleeding|Health dropping)/', { timeout: 20_000 })
-    const seen = await claudeAsk('seen_now')
+    let seen = ''
+    for (let i = 0; i < 40 && !/bleeding mid/.test(seen); i++) (await sleep(500), (seen = await claudeAsk('seen_now')))
     assert(/bleeding mid/.test(seen), `Claude is told what the coach sees: ${seen}`)
+    assert(!/bleed|health/i.test((await win.locator('.no-list').allTextContents()).join(' ')), 'your own health and bleeding are not called out')
     await win.locator('.no').screenshot({ path: join(out, 'hunger-noticing.png') })
     await sleep(Math.max(0, 47_000 - (Date.now() - started)))
     hud = { phase: 'match_end', outcome: 'failure', state: {} }
@@ -2316,7 +2338,7 @@ await check('HUNGER watching: the coach sees a raid start, says what is wrong wi
     const from = looks
     for (let i = 0; i < 60 && looks < from + 8; i++) await sleep(500)
     assert(looks >= from + 8, `the screen is still read (${looks - from})`)
-    assert((await win.locator('.hmain-time, .no-hud li, .no-list li').count()) === 0, 'nothing shown during the raid')
+    assert((await win.locator('.hmain-time, .no-list li').count()) === 0, 'nothing shown during the raid')
     assert(/^Held:/.test(await claudeAsk('find_on_map', { what: 'balloon' })), 'Claude’s look-ups wait')
     assert(/^Held:/.test(await claudeAsk('seen_now')), 'and what the coach sees')
     return { looks }
@@ -2327,6 +2349,78 @@ await check('HUNGER watching: the coach sees a raid start, says what is wrong wi
     await win.evaluate(() => window.sightline.claudeLinkSet({ on: false }))
     await settings({ vision: {}, context: { hunger: { map: 'Sombre Forest', raidMinutes: 25 } } })
     server.close()
+  }
+})
+
+await check('HUNGER with no AI at all: the open stash counts itself, and the health bar read off the screen makes a replay of the raid', async () => {
+  // The shared screen is a picture of ours: Chromium's stand-in for one is a plain test card. Full: 100%; hurt: 35%.
+  const png = (f, name) => {
+    const p = join(out, name)
+    writeFileSync(p, rgbaPng(f.width, f.height, (x, y) => f.data.subarray((y * f.width + x) * 4, (y * f.width + x) * 4 + 4)))
+    return readFileSync(p).toString('base64')
+  }
+  const pics = {
+    stash: png(stashFrame({ h: 1080, slots: STASH_SLOTS }), 'stand-in-stash.png'),
+    full: png(barFrame({ h: 1080, pct: 100, plates: 2 }), 'stand-in-full.png'),
+    hurt: png(barFrame({ h: 1080, pct: 35, plates: 1 }), 'stand-in-hurt.png'),
+  }
+  const show = (which) =>
+    win.evaluate(async (b64) => {
+      const img = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' }))
+      globalThis.__screen.getContext('2d').drawImage(img, 0, 0)
+    }, pics[which])
+  try {
+    writeItemPictures()
+    await settings({ profileId: 'hunger', profileModeId: 'expedition', muted: true, saveTendencies: true, context: { hunger: { map: 'Sombre Forest', raidMinutes: 25, askAfter: 0 } } })
+    await win.evaluate(() => window.sightline.fetchItemPictures())
+    await win.reload()
+    await win.waitForSelector('.hunger-main .no', { timeout: 30_000 })
+    await win.evaluate(() => {
+      const c = document.createElement('canvas')
+      c.width = 1920
+      c.height = 1080
+      const g = c.getContext('2d')
+      g.fillRect(0, 0, 1920, 1080)
+      globalThis.__screen = c
+      // A canvas nobody draws on sends no pictures: touch one pixel, as a game redraws.
+      setInterval(() => g.fillRect(0, 0, 1, 1), 200)
+      navigator.mediaDevices.getDisplayMedia = async () => c.captureStream(5)
+    })
+    await win.click('.no button:has-text("Start watching")')
+    await win.click('button.btn.primary.lg')
+    // HUNGER is offered the screen first (sharing its window has frozen it).
+    await win.waitForSelector('.modal [role="radio"][aria-checked="true"]:has-text("Screens")', { timeout: 10_000 })
+    await win.locator('.modal .sources .source').first().click({ timeout: 15_000 })
+    await win.locator('.modal .btn.primary').click()
+    await win.waitForSelector('button.stop', { timeout: 30_000 })
+    await win.click('nav >> text=/^Main/')
+
+    await show('stash')
+    await win.waitForSelector('.nu-seen >> text=/Read 10 slots on this PC\\./', { timeout: 40_000 }).catch(() => undefined)
+    let counted = {}
+    for (let i = 0; i < 20; i++) {
+      counted = await win.evaluate(() => window.sightline.loadDoc('stash', 'hunger').then((d) => d?.stash ?? {}))
+      if (Object.entries(STASH_TOTALS).every(([k, n]) => counted[k] === n)) break
+      await sleep(500)
+    }
+    for (const [k, n] of Object.entries(STASH_TOTALS)) assert(counted[k] === n, `${n} ${k} counted: ${JSON.stringify(counted)}`)
+    await win.locator('.nu').screenshot({ path: join(out, 'hunger-stash-by-itself.png') })
+
+    await show('full')
+    await win.click('.hmain-bar button:has-text("Start raid")')
+    await sleep(15_000)
+    await show('hurt')
+    await sleep(20_000)
+    assert(!/bleed|health/i.test((await win.locator('.no-list').allTextContents()).join(' ')), 'your own health is not called out')
+    await win.click('.hmain-bar button:has-text("Died")')
+    await win.waitForSelector('.replay .replay-line', { timeout: 10_000 })
+    const label = await win.locator('.replay-chart').getAttribute('aria-label')
+    await win.locator('.replay').scrollIntoViewIfNeeded()
+    await win.screenshot({ path: join(out, 'hunger-replay.png') })
+    return { label }
+  } finally {
+    await win.locator('button.stop').first().click({ timeout: 3_000 }).catch(() => undefined)
+    await win.reload()
   }
 })
 

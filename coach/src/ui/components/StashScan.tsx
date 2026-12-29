@@ -1,13 +1,16 @@
-// HUNGER: Scan my stash on this PC. On a still of the shared screen (or a screenshot the player picks), the
-// player drags a box over the stash's item grid and says how many columns and rows it has; each cell is compared
-// with every item picture on this PC (src/core/hunger/iconMatch.ts). Sure cells are taken; unsure ones show the
-// closest pictures to pick from. Counts come from the latest screen reading when it named the item, else one per
-// stack, and can be changed. Several pages can be scanned before saving. The picture is never kept.
+// HUNGER: Scan my stash on this PC. On a still of the shared screen (or a screenshot the player picks), the stash's
+// item grid is found (src/core/hunger/stashGrid.ts) and read at once: each slot is compared with every item picture
+// on this PC (iconMatch.ts) and its stack count read (stackCount.ts). Sure slots are taken; unsure ones show the
+// closest pictures to pick from. When the grid is not found the player drags a box over it. Counts can be changed,
+// and several pages scanned before saving. The picture is never kept.
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { iconPrint, readCell, stacksOf, sure, type CellRead, type Grid, type IconPrint } from '../../core/hunger/iconMatch.ts'
+import { itemIn, readCell, stacksOf, sure, type CellRead, type Grid } from '../../core/hunger/iconMatch.ts'
 import { stashFromSeen } from '../../core/hunger/inventory.ts'
+import { readCount } from '../../core/hunger/stackCount.ts'
+import { findGrid } from '../../core/hunger/stashGrid.ts'
 import { itemPictures, usePictures } from '../itemPictures.ts'
+import { printsFor } from '../itemPrints.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 import { Modal } from './common.tsx'
 import { ItemIcon, ItemPicturesPanel } from './ItemIcon.tsx'
@@ -41,29 +44,9 @@ function saveGrid(g: SavedGrid): void {
   }
 }
 
-/** The item pictures as prints, made once per set of pictures. */
-let printCache: { version: number; prints: IconPrint[] } | null = null
-async function printsFor(version: number): Promise<IconPrint[]> {
-  if (printCache?.version === version) return printCache.prints
-  const c = document.createElement('canvas')
-  c.width = 64
-  c.height = 64
-  const ctx = c.getContext('2d', { willReadFrequently: true })!
-  const prints: IconPrint[] = []
-  for (const ref of itemPictures.pictures()) {
-    try {
-      const img = new Image()
-      img.src = ref.url
-      await img.decode()
-      ctx.clearRect(0, 0, 64, 64)
-      ctx.drawImage(img, 0, 0, 64, 64)
-      prints.push(iconPrint(ctx.getImageData(0, 0, 64, 64), ref.items))
-    } catch {
-      /* a picture that will not draw is left out */
-    }
-  }
-  printCache = { version, prints }
-  return prints
+/** A slot as read, with its stack count (null: not sure of the number). */
+interface Slot extends CellRead {
+  readonly count: number | null
 }
 
 interface Pick {
@@ -78,8 +61,10 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
   const [shot, setShot] = useState<'loading' | 'ready' | 'none'>('loading')
   const [dims, setDims] = useState({ w: 960, h: 540 })
   const [grid, setGrid] = useState<SavedGrid>(() => loadGrid() ?? { x: 0.3, y: 0.25, w: 0.4, h: 0.5, cols: 10, rows: 8 })
+  /** Whether the grid on this picture was found by itself. */
+  const [found, setFound] = useState<boolean | null>(null)
   const drag = useRef<{ x: number; y: number } | null>(null)
-  const [cells, setCells] = useState<CellRead[] | null>(null)
+  const [cells, setCells] = useState<Slot[] | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [picks, setPicks] = useState<Record<string, Pick>>({})
   /** Pages scanned and kept so far: item → count. */
@@ -95,7 +80,7 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
       return
     }
     // Sharp enough to tell items apart; the stash grid is a large part of the screen.
-    const scale = Math.min(1, 1600 / bitmap.width)
+    const scale = Math.min(1, 1920 / bitmap.width)
     c.width = Math.round(bitmap.width * scale)
     c.height = Math.round(bitmap.height * scale)
     const ctx = c.getContext('2d', { willReadFrequently: true })!
@@ -105,6 +90,14 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
     setDims({ w: c.width, h: c.height })
     setShot('ready')
     setCells(null)
+    setPicks({})
+    const g = findGrid(pixels.current)
+    setFound(g !== null)
+    if (!g) return
+    const next: SavedGrid = { x: g.x / c.width, y: g.y / c.height, w: g.w / c.width, h: g.h / c.height, cols: g.cols, rows: g.rows }
+    setGrid(next)
+    saveGrid(next)
+    void scan(next)
   }
 
   useEffect(() => {
@@ -135,23 +128,30 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
   const setG = (g: SavedGrid) => {
     setGrid(g)
     saveGrid(g)
+    setFound(null)
     setCells(null)
   }
 
-  const scan = async () => {
+  const scan = async (grid: SavedGrid) => {
     const img = pixels.current
     if (!img) return
     setProgress(0)
     setCells(null)
     setPicks({})
-    const prints = await printsFor(pics.version)
+    const prints = await printsFor(itemPictures.get().version)
     const g: Grid = { x: grid.x * img.width, y: grid.y * img.height, w: grid.w * img.width, h: grid.h * img.height, cols: grid.cols, rows: grid.rows }
-    const out: CellRead[] = []
+    const out: Slot[] = []
     for (let row = 0; row < g.rows; row++) {
-      for (let col = 0; col < g.cols; col++) out.push(readCell(img, g, row, col, prints))
+      for (let col = 0; col < g.cols; col++) {
+        const c = readCell(img, g, row, col, prints)
+        const n = c.empty ? null : readCount(img, g, row, col)
+        out.push({ ...c, count: n?.sure ? n.count : null })
+      }
       setProgress((row + 1) / g.rows)
       // Let the window draw between rows.
       await new Promise((r) => setTimeout(r, 0))
+      // Another picture was taken meanwhile: this reading is of the old one.
+      if (pixels.current !== img) return
     }
     setCells(out)
     setProgress(null)
@@ -161,18 +161,19 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
   const itemOf = (c: CellRead): string | null => {
     const p = picks[key(c)]
     if (p) return p.item
-    return !c.empty && sure(c) ? c.best[0].items[0] : null
+    return itemIn(c)
   }
-  const unsure = (cells ?? []).filter((c) => !c.empty && !sure(c) && !picks[key(c)])
+  const unsure = (cells ?? []).filter((c) => !c.empty && !itemIn(c) && !picks[key(c)])
 
-  // This page's items, with counts: from the latest screen reading of the stash when it named the item, else one per stack.
+  // This page's items, with the counts read off their slots; for an item with an unread count, the latest screen reading's.
   const read = state.itemsRead?.view === 'stash' ? new Map(state.itemsRead.items.map((i) => [i.item, i.count])) : new Map<string, number>()
-  const page = useMemo(() => stacksOf((cells ?? []).map((c) => ({ item: itemOf(c), count: 1 }))), [cells, picks])
+  const page = useMemo(() => stacksOf((cells ?? []).map((c) => ({ item: itemOf(c), count: c.count ?? 1 }))), [cells, picks])
+  const guessed = useMemo(() => new Set((cells ?? []).flatMap((c) => (!c.empty && c.count === null ? [itemOf(c) ?? ''] : []))), [cells, picks])
   const all = useMemo(() => {
     const m = new Map<string, number>()
     for (const p of [...pages, page]) for (const s of p) m.set(s.item, (m.get(s.item) ?? 0) + s.count)
-    return [...m].map(([item, stacks]) => ({ item, stacks, count: Number(counts[item] ?? read.get(item) ?? stacks) || stacks })).sort((a, b) => a.item.localeCompare(b.item))
-  }, [pages, page, counts, state.itemsRead])
+    return [...m].map(([item, n]) => ({ item, count: Number(counts[item] ?? (guessed.has(item) ? read.get(item) : undefined) ?? n) || n })).sort((a, b) => a.item.localeCompare(b.item))
+  }, [pages, page, counts, guessed, state.itemsRead])
 
   const save = () => {
     const items = all.map((a) => ({ item: a.item, count: Math.max(1, Math.round(a.count)) }))
@@ -205,8 +206,8 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
           <>
             <ol className="scan-steps small">
               <li>Open your stash in the Chateau with the game on the shared screen, then press <b>Take a new picture</b> (or pick a screenshot).</li>
-              <li>Drag a box from the top-left slot’s corner to the bottom-right slot’s corner, and set the columns and rows.</li>
-              <li>Press <b>Read the slots</b>. Check the ones it is unsure of, then <b>Save to my stash</b>. Scroll to the next page and do it again to add more.</li>
+              <li>It finds the slots and reads the items and counts. If the box is not on the slots, drag it from the first slot’s corner to the last one’s, set the columns and rows, and press <b>Read the slots</b>.</li>
+              <li>Check the ones it is unsure of, then <b>Save to my stash</b>. Scroll to the next page and do it again to add more.</li>
             </ol>
             <div className="btn-row scan-tools">
               <button type="button" className="btn sm" onClick={retake}>
@@ -224,10 +225,15 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
                 Rows
                 <input type="number" min={1} max={30} value={grid.rows} onChange={(e) => setG({ ...grid, rows: Math.max(1, Math.min(30, Number(e.target.value) || 1)) })} aria-label="Rows" />
               </label>
-              <button type="button" className="btn sm primary" disabled={shot !== 'ready' || progress !== null} onClick={() => void scan()}>
+              <button type="button" className="btn sm primary" disabled={shot !== 'ready' || progress !== null} onClick={() => void scan(grid)}>
                 {progress !== null ? `Reading… ${Math.round(progress * 100)}%` : 'Read the slots'}
               </button>
             </div>
+            {shot === 'ready' && found !== null ? (
+              <p className="small scan-grid-note" role="status">
+                {found ? `Found your stash: ${grid.cols} columns, ${grid.rows} rows.` : 'No stash grid found on this picture. Drag a box over the slots.'}
+              </p>
+            ) : null}
             {shot === 'none' ? <p className="small muted">No picture of your screen: share the screen the game is on, or pick a screenshot of your stash.</p> : null}
             <div
               className="scan-shot"
@@ -273,7 +279,21 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
                             Row {c.row + 1}, column {c.col + 1}
                           </span>
                           <span className="scan-choices">
-                            {c.best.map((b) => (
+                            {sure(c) ? (
+                              // Plainly this picture, which several items share (keys, recipes, samples).
+                              <label className="small scan-which">
+                                <ItemIcon name={c.best[0].items[0]} size={34} />
+                                <select aria-label={`Which item is in row ${c.row + 1}, column ${c.col + 1}`} value="" onChange={(e) => setPicks((p) => ({ ...p, [key(c)]: { item: e.target.value } }))}>
+                                  <option value="" disabled>
+                                    Which one is it?
+                                  </option>
+                                  {[...new Set(c.best[0].items)].sort().map((i) => (
+                                    <option key={i}>{i}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            ) : null}
+                            {(sure(c) ? [] : c.best).map((b) => (
                               <button key={b.items[0]} type="button" className="scan-choice" onClick={() => setPicks((p) => ({ ...p, [key(c)]: { item: b.items[0] } }))} title={`${Math.round(b.score * 100)}% alike`}>
                                 <ItemIcon name={b.items[0]} size={34} />
                                 <span className="small">{b.items[0]}</span>
@@ -299,8 +319,7 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
                         <ItemIcon name={a.item} size={36} count={a.count} />
                         <span className="scan-item-name">{a.item}</span>
                         <span className="muted small">
-                          {a.stacks} {a.stacks === 1 ? 'slot' : 'slots'}
-                          {read.has(a.item) ? ' · count read from screen' : ''}
+                          {guessed.has(a.item) && counts[a.item] === undefined ? 'check the count' : ''}
                         </span>
                         <input type="number" min={1} className="scan-count" aria-label={`How many ${a.item}`} value={counts[a.item] ?? String(a.count)} onChange={(e) => setCounts((c) => ({ ...c, [a.item]: e.target.value }))} />
                       </li>
@@ -324,7 +343,7 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
                     </button>
                   </div>
                   {saved ? <p className="small scan-saved">{saved}</p> : null}
-                  <p className="muted small">The counts on the slots are read by the screen reading when it is on; check them here. Items you have but did not scan are left as they were.</p>
+                  <p className="muted small">Items you have but did not scan are left as they were.</p>
                 </div>
               </div>
             ) : null}
@@ -338,7 +357,7 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
 /** How well this page read: the share of filled slots it was sure of, and what to fix when it is low. */
 function ScanVerdict({ cells }: { cells: readonly CellRead[] }) {
   const filled = cells.filter((c) => !c.empty)
-  const sureN = filled.filter((c) => sure(c)).length
+  const sureN = filled.filter(sure).length
   const share = filled.length ? sureN / filled.length : 0
   const level = !filled.length ? 'missing' : share >= 0.85 ? 'good' : share >= 0.5 ? 'unsure' : 'missing'
   const text = !filled.length

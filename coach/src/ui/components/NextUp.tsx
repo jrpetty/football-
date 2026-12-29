@@ -93,6 +93,12 @@ function Seen({ state, now }: { state: SessionState; now: number }) {
       {read ? (
         <p className="small nu-line nu-seen">
           <span className="qn-label">{read.view === 'stash' ? 'Your stash on screen' : read.view === 'backpack' ? 'Your bag on screen' : 'On screen'}</span> {read.line}
+          {read.slots ? (
+            <span className="muted">
+              {' '}
+              Read {read.slots.filled} slots on this PC{read.slots.unsure ? `, ${read.slots.unsure} not sure of (Scan my stash shows them)` : ''}.
+            </span>
+          ) : null}
           {read.unknown.length ? <span className="muted"> Not recognised: {read.unknown.slice(0, 4).join(', ')}.</span> : null}
         </p>
       ) : null}
@@ -117,7 +123,7 @@ function StashCheck({ state, now, onScan }: { state: SessionState; now: number; 
   if (!all.length)
     return (
       <div className="nu-line nu-empty-stash">
-        <p className="small muted">Open your stash in the Chateau while Sightline watches and it counts every item and tells you what to keep, or scan it on this PC.</p>
+        <p className="small muted">Open your stash in the Chateau while Sightline watches and it counts every item and tells you what to keep. With the item pictures downloaded it does this on this PC, no AI needed.</p>
         {scanBtn}
       </div>
     )

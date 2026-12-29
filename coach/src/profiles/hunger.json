@@ -107,7 +107,7 @@
         "Nothing"
       ],
       "default": "Everything",
-      "help": "Your own HUD: health, bleeding, poison, armour, shots, energy, the balloon timer, and places you reach. Urgent only: treatment, the balloon and the time to leave. It is on the Main screen either way. During an expedition it needs live help."
+      "help": "What the game does not tell you: what a place has for your quests, a quest you now have everything for, a haul worth leaving with, and when to leave. Never your own health or ammunition. Urgent only: the time to leave. It is on the Main screen either way. During an expedition it needs live help."
     },
     {
       "id": "keyCalls",
@@ -131,7 +131,7 @@
   "signals": [],
   "events": [],
   "vision": {
-    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand and its loaded and spare shots when the HUD shows them, the healing items in the quick slots, any place name shown on screen, the map named on a loading screen, the quest objective in the HUD's quest tracker, the item named in a pick-up prompt or a picked-up notice, the items and stack counts in an open item grid (the Chateau stash, the backpack, a trader), and, when the full-screen in-game map is open, where the player's own position marker is on the frame. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
+    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). The HUD: bottom centre, the player's own thin red health bar in ten parts, steel-grey armour bars just above it, status and item boxes above those; bottom right, the ammunition; lower left, squad mates' portraits and bars (never report those as the player's). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand and its loaded and spare shots when the HUD shows them, the healing items in the quick slots, any place name shown on screen, the map named on a loading screen, the quest objective in the HUD's quest tracker, the item named in a pick-up prompt or a picked-up notice, the items and stack counts in an open item grid (the Chateau stash, the backpack, a trader), and, when the full-screen in-game map is open, where the player's own position marker is on the frame. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
     "sampleIntervalMs": 4000,
     "lookWhenAsked": true,
     "maxLatencyMs": 15000,
@@ -148,7 +148,7 @@
           "critical"
         ],
         "ttlMs": 15000,
-        "description": "The red health bar: more than half = ok, a quarter to a half = low, a tenth to a quarter = very_low, under a tenth or flashing = critical. Omit when the bar is not visible."
+        "description": "The red bar at the bottom centre: more than half = ok, a quarter to a half = low, a tenth to a quarter = very_low, under a tenth or flashing = critical. Omit when the bar is not visible."
       },
       {
         "key": "armour",
@@ -161,7 +161,7 @@
           "none"
         ],
         "ttlMs": 20000,
-        "description": "The armour bars next to health: all filled = full, some empty = damaged, all empty = broken, no armour bars = none. Omit when not visible."
+        "description": "The steel-grey bars just above the player's health bar: all filled = full, some empty = damaged, all empty = broken, no armour bars = none. Omit when not visible."
       },
       {
         "key": "bleeding",
@@ -216,7 +216,7 @@
         "min": 0,
         "max": 60,
         "ttlMs": 8000,
-        "description": "The number of shots loaded in the gun in hand, only when the HUD writes it as a number. Omit with a melee weapon in hand, or when no number shows."
+        "description": "The number of shots loaded in the gun in hand: the first number at the bottom right, only when written. Omit with a melee weapon in hand, or when no number shows."
       },
       {
         "key": "ammoSpare",
@@ -225,7 +225,7 @@
         "min": 0,
         "max": 999,
         "ttlMs": 8000,
-        "description": "The spare ammunition number the HUD writes next to the loaded shots. Omit when no number shows."
+        "description": "The second number at the bottom right, next to the loaded shots. Omit when no number shows."
       },
       {
         "key": "supplies",
@@ -322,7 +322,7 @@
           "none"
         ],
         "ttlMs": 8000,
-        "description": "Which item grid is open: 'stash' for the Chateau storage, 'backpack' for the player's own inventory or loadout, 'trader' for a trader's buy or sell screen, 'none' in play and other menus."
+        "description": "Which item grid is open: 'stash' for the Chateau storage (a wide grid, 'General Storage 36/50'), 'backpack' for the player's own inventory or loadout (TOOLBELT, EQUIPMENT, ITEMS), 'trader' for a trader's buy or sell screen, 'none' in play and other menus."
       },
       {
         "key": "inventoryItems",
@@ -330,7 +330,7 @@
         "type": "string",
         "maxLength": 300,
         "ttlMs": 8000,
-        "description": "Only when an item grid is open (the Chateau stash, the player's backpack or loadout, a trader's sell list): every item shown in the grid with its stack count, as 'Name xN' separated by '; ' (e.g. 'Flour x4; Grey Ham x2; Brown Betty x1'), names exactly as the game writes them (read a hovered tooltip for a name not written on the tile). Left to right, top to bottom. Omit items whose name cannot be read. Omit when no item grid is open."
+        "description": "Only when an item grid is open (the Chateau stash, the player's backpack or loadout, a trader's sell list): every item shown in the grid with its stack count (bottom right of the tile, none = 1; the dots are rarity), as 'Name xN' separated by '; ' (e.g. 'Flour x4; Grey Ham x2; Brown Betty x1'), names exactly as the game writes them (read a hovered tooltip for a name not written on the tile). Left to right, top to bottom. Omit items whose name cannot be read. Omit when no item grid is open."
       },
       {
         "key": "inventoryItems2",

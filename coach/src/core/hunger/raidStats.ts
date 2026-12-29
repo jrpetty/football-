@@ -7,6 +7,7 @@ import { CATALOGUE, moneyText } from './catalogue.ts'
 import { ENEMIES, WEAPONS } from './data.ts'
 import { itemCount, mapName, raidMinutes, whereName, type Expedition } from './expeditions.ts'
 import { watchPattern } from './watch.ts'
+import { deathHabit } from './replay.ts'
 
 /** The guns to pick from: the researched arsenal and every weapon in the catalogue, by name. */
 export function gunNames(): string[] {
@@ -121,6 +122,9 @@ export function raidTip(list: readonly Expedition[], e: Expedition): string | nu
   // What your deaths have in common, when this one had it too (from the raids the coach watched).
   const pattern = e.outcome === 'died' ? watchPattern(list) : null
   if (pattern && e.watch?.end.includes(pattern.code)) return `${pattern.text} ${pattern.fix}`
+  // Already hurt before the end, or gone in seconds: the habit the replays show.
+  const habit = e.outcome === 'died' && e.replay ? deathHabit(list) : null
+  if (habit) return `${habit.text} ${habit.fix}`
   // The place you die most on this map, when this death was there too.
   if (e.outcome === 'died' && e.place) {
     const here = same.filter((x) => x.outcome === 'died' && x.place === e.place).length

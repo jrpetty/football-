@@ -1,10 +1,9 @@
 // HUNGER: what the coach notices by watching your own HUD. Two parts, both fed with the readings the screen reader
 // already makes (never anything about other players):
 //  - RaidSense: when an expedition starts and how it ended, so you do not have to say it;
-//  - RaidWatch: your health, bleeding, poison, Maim, armour, ammunition, energy and the balloon timer over the raid,
-//    as one short line at a time while you play, and as notes on how it went afterwards.
-// A reading that is not on screen is unknown, not "fine". One odd reading does not make a line: what is not urgent
-// needs seeing twice. Whether a line may be shown or said during an expedition is the session's call (live help).
+//  - RaidWatch: your health, bleeding, poison, Maim, armour, ammunition and energy followed over the raid, for the
+//    notes on how it went afterwards. Nothing of it is called out while you play: you can see your own HUD.
+// A reading that is not on screen is unknown, not "fine".
 
 export type Health = 'ok' | 'low' | 'very_low' | 'critical'
 
@@ -141,13 +140,7 @@ export function isWatchReport(v: unknown): v is WatchReport {
 
 export type Urgency = 'urgent' | 'info'
 
-export interface Notice {
-  readonly id: string
-  readonly urgency: Urgency
-  readonly text: string
-}
-
-type CondId = 'bleeding' | 'health' | 'poisoned' | 'maimed' | 'armour' | 'empty' | 'winded'
+export type CondId = 'bleeding' | 'health' | 'poisoned' | 'maimed' | 'armour' | 'empty' | 'winded'
 
 interface Cond {
   /** First and latest look it was seen in, and how many looks. */
@@ -155,8 +148,6 @@ interface Cond {
   last: number
   lastAt: number
   n: number
-  told: number | null
-  again: number
 }
 
 const HEALTH: Readonly<Record<Health, number>> = { ok: 3, low: 2, very_low: 1, critical: 0 }
@@ -166,13 +157,6 @@ const healthLevel = (v: unknown): number | null => (typeof v === 'string' && v i
 const LOST_MS = 25_000
 /** Time between two looks counted towards a state's total: a gap in the readings is not filled in. */
 const MAX_STEP_MS = 15_000
-/** Not urgent lines are at least this far apart. */
-const INFO_GAP_MS = 8_000
-const AGAIN_MS = 30_000
-const MAX_AGAIN = 2
-const ARMOUR_AFTER_MS = 20_000
-const EMPTY_AFTER_MS = 6_000
-
 const secs = (ms: number) => Math.round(ms / 1000)
 /** "40 seconds", "2 minutes", "1 min 20 s". */
 export function spanWords(s: number): string {
@@ -183,52 +167,29 @@ export function spanWords(s: number): string {
 }
 
 const list = (xs: readonly string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
-const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
-
-/** What stops a bleed, and what cures poison, by their names in the game (the item list's own notes). */
-const DRESSING = /\b(dressing|tourniquet|bandage)\b/i
-const ANTIDOTE = /\b(antidote|mother.s blood)\b/i
-
-/** The first supply in "Sterile Dressing x2; Weak Antidote x1" that fits. */
-function supply(text: string, fits: RegExp): string | null {
-  for (const part of text.split(/[;,]/)) {
-    const m = part.trim().match(/^(.{2,40}?)(?:\s*[x×]\s*(\d{1,3}))?$/)
-    if (m && fits.test(m[1]) && m[2] !== '0') return m[1].trim()
-  }
-  return null
-}
-
 export class RaidWatch {
   private conds = new Map<CondId, Cond>()
   private totals: Record<CondId, number> = { bleeding: 0, health: 0, poisoned: 0, maimed: 0, armour: 0, empty: 0, winded: 0 }
   private drops = 0
   private healthLog: { level: number; at: number; t: number }[] = []
-  private lastDropTold = -Infinity
-  private lastInfo = -Infinity
-  private lastSpare: string | null = null
-  private countdown: { first: number; last: number; lastAt: number; value: number; near: boolean } | null = null
-  private supplies: { text: string; t: number } | null = null
-  private heavy = false
-  private bleedOver = false
-  private critical = false
+  private pctLog: { pct: number; at: number; t: number }[] = []
   private lastLook = -Infinity
 
-  private seen(id: CondId, on: boolean | null, r: Reading | undefined, now: number): Cond | null {
+  private seen(id: CondId, on: boolean | null, r: Reading | undefined, now: number): void {
     const c = this.conds.get(id)
     if (on === null || !r) {
       if (c && now - c.last > LOST_MS) this.conds.delete(id)
-      return this.conds.get(id) ?? null
+      return
     }
     if (!on) {
       // Gone: the time up to this look counts, as it was there at the one before.
       if (c && r.at !== c.lastAt) this.totals[id] += Math.min(MAX_STEP_MS, Math.max(0, now - c.last))
       this.conds.delete(id)
-      return null
+      return
     }
     if (!c) {
-      const fresh: Cond = { since: now, last: now, lastAt: r.at, n: 1, told: null, again: 0 }
-      this.conds.set(id, fresh)
-      return fresh
+      this.conds.set(id, { since: now, last: now, lastAt: r.at, n: 1 })
+      return
     }
     if (r.at !== c.lastAt) {
       this.totals[id] += Math.min(MAX_STEP_MS, Math.max(0, now - c.last))
@@ -236,169 +197,50 @@ export class RaidWatch {
       c.lastAt = r.at
       c.n++
     }
-    return c
   }
 
-  /** One look at your HUD: the line worth saying now (one at a time, the most pressing first), or null. */
-  feed(r: Readings, now: number): Notice | null {
+  /** One look at your HUD. */
+  feed(r: Readings, now: number): void {
     if (Object.values(r).some((x) => x && now >= this.lastLook)) this.lastLook = now
     const text = (k: string) => (typeof r[k]?.value === 'string' ? (r[k]!.value as string) : null)
     const num = (k: string) => (typeof r[k]?.value === 'number' ? (r[k]!.value as number) : null)
-
+    const is = (k: string, on: (v: string) => boolean) => (text(k) === null ? null : on(text(k)!))
     const level = healthLevel(r.health?.value)
-    // A bleed that was said, and is now seen to be gone (not only out of sight).
-    if (text('bleeding') === 'none' && (this.conds.get('bleeding')?.told ?? null) !== null) this.bleedOver = true
-    this.heavy = text('bleeding') === 'heavy' || (this.heavy && text('bleeding') === null)
-    this.critical = level === null ? this.critical : level === 0
-    const bleeding = this.seen('bleeding', text('bleeding') === null ? null : text('bleeding') !== 'none', r.bleeding, now)
-    const health = this.seen('health', level === null ? null : level <= 1, r.health, now)
-    const poisoned = this.seen('poisoned', text('poisoned') === null ? null : text('poisoned') !== 'none', r.poisoned, now)
-    const maimed = this.seen('maimed', typeof r.maimed?.value === 'boolean' ? r.maimed.value : null, r.maimed, now)
-    const armour = this.seen('armour', text('armour') === null ? null : text('armour') === 'broken', r.armour, now)
+    this.seen('bleeding', is('bleeding', (v) => v !== 'none'), r.bleeding, now)
+    this.seen('health', level === null ? null : level <= 1, r.health, now)
+    this.seen('poisoned', is('poisoned', (v) => v !== 'none'), r.poisoned, now)
+    this.seen('maimed', typeof r.maimed?.value === 'boolean' ? r.maimed.value : null, r.maimed, now)
+    this.seen('armour', is('armour', (v) => v === 'broken'), r.armour, now)
     const loaded = num('ammoLoaded')
-    const spare = num('ammoSpare')
-    const empty = this.seen('empty', loaded === null ? null : loaded === 0, r.ammoLoaded, now)
-    const winded = this.seen('winded', text('energy') === null ? null : text('energy') === 'empty', r.energy, now)
-    const kit = text('supplies')
-    if (kit !== null) this.supplies = { text: kit, t: now }
-
-    const drop = this.watchHealth(level, r.health, now)
-    const balloon = this.watchBalloon(num('extractCountdown'), r.extractCountdown, now)
-
-    if (drop && now - this.lastDropTold > 45_000) {
-      this.lastDropTold = now
-      if (health) health.told = now
-      return { id: 'drop', urgency: 'urgent', text: `Health dropping fast. Break off and get behind cover${bleeding ? ', then dress the bleed' : ''}.` }
-    }
-    const treat = this.treatment({ bleeding, health, poisoned, maimed, armour }, now)
-    if (treat) return treat
-    if (balloon) return balloon
-
-    // Not pressing: spaced out, and only when nothing above needs saying.
-    if (now - this.lastInfo < INFO_GAP_MS) return null
-    const info = this.small({ empty, winded, loaded, spare }, now)
-    if (info) this.lastInfo = now
-    return info
+    this.seen('empty', loaded === null ? null : loaded === 0, r.ammoLoaded, now)
+    this.seen('winded', is('energy', (v) => v === 'empty'), r.energy, now)
+    // The bar's length, when it is read on this PC, says how much went and how fast; else the four steps do.
+    const pct = num('healthPct')
+    if (pct !== null) this.watchPct(pct, r.healthPct!, now)
+    else this.watchHealth(level, r.health, now)
   }
 
-  /** Whether your health fell two steps or more within 15 seconds (counted once per fall). */
-  private watchHealth(level: number | null, r: Reading | undefined, now: number): boolean {
-    if (level === null || !r || this.healthLog.at(-1)?.at === r.at) return false
+  /** Counts your health falling two steps or more within 15 seconds (once per fall). */
+  private watchHealth(level: number | null, r: Reading | undefined, now: number): void {
+    if (level === null || !r || this.healthLog.at(-1)?.at === r.at) return
     this.healthLog = [...this.healthLog.filter((h) => now - h.t <= 15_000), { level, at: r.at, t: now }]
-    if (Math.max(...this.healthLog.map((h) => h.level)) - level < 2) return false
+    if (Math.max(...this.healthLog.map((h) => h.level)) - level < 2) return
     this.healthLog = [{ level, at: r.at, t: now }]
     this.drops++
-    return true
   }
 
-  private watchBalloon(v: number | null, r: Reading | undefined, now: number): Notice | null {
-    const c = this.countdown
-    if (v === null || !r) {
-      // Gone before it ran down, and not back within a few looks: you may have stepped out of the zone.
-      if (c && now - c.last > 9_000) {
-        this.countdown = null
-        if (c.value > 6 && now - c.last < 30_000) return { id: 'balloon-lost', urgency: 'info', text: 'The balloon timer is gone from your screen. Check you are still in the zone.' }
-      }
-      return null
-    }
-    if (c && c.lastAt === r.at) return null
-    if (!c || v > c.value + 5) {
-      this.countdown = { first: now, last: now, lastAt: r.at, value: v, near: v <= 6 }
-      return { id: 'balloon', urgency: 'urgent', text: `Balloon timer running${v > 6 ? `, ${Math.round(v)} seconds` : ''}. Stay in the zone, then use the balloon yourself.` }
-    }
-    this.countdown = { ...c, last: now, lastAt: r.at, value: v, near: c.near || v <= 6 }
-    return v <= 6 && !c.near ? { id: 'balloon-near', urgency: 'urgent', text: 'Nearly there. Press interact on the balloon when the timer ends.' } : null
+  /** Counts a third of your health or more going within 5 seconds, leaving you at two thirds or less (once per fall). */
+  private watchPct(pct: number, r: Reading, now: number): void {
+    if (this.pctLog.at(-1)?.at === r.at) return
+    this.pctLog = [...this.pctLog.filter((h) => now - h.t <= 5_000), { pct, at: r.at, t: now }]
+    if (pct > 66 || Math.max(...this.pctLog.map((h) => h.pct)) - pct < 34) return
+    this.pctLog = [{ pct, at: r.at, t: now }]
+    this.drops++
   }
 
-  /** Bleeding, low health, poison, Maim and broken armour as one line, in the order to treat them. */
-  private treatment(c: Record<'bleeding' | 'health' | 'poisoned' | 'maimed' | 'armour', Cond | null>, now: number): Notice | null {
-    const ready = (x: Cond | null, atOnce: boolean) => !!x && (atOnce || x.n >= 2)
-    const on = {
-      bleeding: ready(c.bleeding, this.heavy) ? c.bleeding : null,
-      health: ready(c.health, this.critical) ? c.health : null,
-      poisoned: ready(c.poisoned, false) ? c.poisoned : null,
-      maimed: ready(c.maimed, false) ? c.maimed : null,
-      armour: c.armour && c.armour.n >= 2 && now - c.armour.since >= ARMOUR_AFTER_MS ? c.armour : null,
-    }
-    const all = Object.values(on).filter((x): x is Cond => !!x)
-    const fresh = all.some((x) => x.told === null)
-    const urgent = !!on.bleeding || !!on.health || !!on.poisoned
-    if (fresh) {
-      for (const x of all) x.told = now
-      return { id: `treat-${Object.entries(on).filter(([, x]) => x).map(([k]) => k).join('-')}`, urgency: urgent ? 'urgent' : 'info', text: this.treatText(on) }
-    }
-    // Still going on a good while after it was said: once or twice more, with how long it has been.
-    for (const k of ['bleeding', 'health', 'poisoned'] as const) {
-      const x = on[k]
-      if (!x || x.told === null || x.again >= MAX_AGAIN || now - x.told < AGAIN_MS || now - x.last > MAX_STEP_MS) continue
-      x.told = now
-      x.again++
-      const s = spanWords(secs(now - x.since))
-      return { id: `${k}-again`, urgency: 'urgent', text: k === 'bleeding' ? `Still bleeding, ${s} now. ${this.dress()}` : k === 'health' ? `Health still ${this.critical ? 'critical' : 'very low'}, ${s} now. Heal before you move on.` : `Still poisoned, ${s} now. ${this.cure()}` }
-    }
-    return null
-  }
-
-  private kitNow(now = this.lastLook): string | null {
-    return this.supplies && now - this.supplies.t < 60_000 ? this.supplies.text : null
-  }
-
-  private dress(): string {
-    const kit = this.kitNow()
-    const have = kit !== null ? supply(kit, DRESSING) : null
-    return have ? `Use your ${have}.` : kit !== null ? 'Dress it: none showing in your quick slots, so check your bag.' : 'Dress it now.'
-  }
-
-  private cure(): string {
-    const kit = this.kitNow()
-    const have = kit !== null ? supply(kit, ANTIDOTE) : null
-    return have ? `Use your ${have}.` : kit !== null ? 'Use an antidote: none showing in your quick slots, so check your bag.' : 'Use an antidote.'
-  }
-
-  private treatText(on: Record<'bleeding' | 'health' | 'poisoned' | 'maimed' | 'armour', Cond | null>): string {
-    const what = [
-      on.bleeding ? (this.heavy ? 'bleeding heavily' : 'bleeding') : '',
-      on.health ? (this.critical ? 'health critical' : 'health very low') : '',
-      on.poisoned ? 'poisoned' : '',
-      on.maimed ? 'maimed' : '',
-      on.armour ? 'armour broken' : '',
-    ].filter(Boolean)
-    if (what.length === 1) {
-      if (on.bleeding) return `${cap(what[0])}. Stop and get behind cover. ${this.dress()}`
-      if (on.health) return `${cap(what[0])}. Get behind cover and heal.`
-      if (on.poisoned) return `Poisoned. ${this.cure()}`
-      if (on.maimed) return 'Maimed. Brace it when you are behind cover.'
-      return 'Armour broken. Repair it before the next fight.'
-    }
-    const order = [on.bleeding ? 'dress the bleed' : '', on.poisoned ? 'take an antidote' : '', on.health ? 'heal' : '', on.maimed ? 'brace the Maim' : '', on.armour ? 'repair' : ''].filter(Boolean)
-    return `${cap(list(what))}. Behind cover: ${order.slice(0, 3).join(', then ')}.`
-  }
-
-  private small(x: { empty: Cond | null; winded: Cond | null; loaded: number | null; spare: number | null }, now: number): Notice | null {
-    if (x.empty && x.empty.told === null && x.empty.n >= 2 && now - x.empty.since >= EMPTY_AFTER_MS) {
-      x.empty.told = now
-      return x.spare === 0 ? { id: 'out', urgency: 'urgent', text: 'Gun empty and no spare ammunition showing. Melee, or get out.' } : { id: 'empty', urgency: 'info', text: 'Your gun is empty. Reload out of sight.' }
-    }
-    const low = x.spare === 0 && x.loaded !== null && x.loaded > 0 ? String(x.loaded) : null
-    if (low !== null && low !== this.lastSpare) {
-      this.lastSpare = low
-      return { id: 'last-shots', urgency: 'info', text: `${x.loaded === 1 ? 'Last shot' : `Last ${x.loaded} shots`} loaded, none spare.` }
-    }
-    if (x.spare !== null && x.spare > 0) this.lastSpare = null
-    if (x.winded && x.winded.told === null) {
-      x.winded.told = now
-      return { id: 'winded', urgency: 'info', text: 'Energy empty. Back off: a block will break.' }
-    }
-    if (this.bleedOver && !this.conds.has('bleeding')) {
-      this.bleedOver = false
-      return { id: 'bleed-over', urgency: 'info', text: 'Bleeding stopped.' }
-    }
-    return null
-  }
-
-  /** Whether something pressing is going on now (the screen may be worth a look sooner). */
-  pressing(now: number): boolean {
-    return (['bleeding', 'health', 'poisoned'] as const).some((k) => this.conds.has(k)) || (!!this.countdown && now - this.countdown.last < 10_000)
+  /** The states going on now, seen at least twice (for the raid's replay). */
+  states(): readonly CondId[] {
+    return [...this.conds].filter(([, c]) => c.n >= 2).map(([id]) => id)
   }
 
   /** The raid in seconds and counts, and what was still going on at the last look. */

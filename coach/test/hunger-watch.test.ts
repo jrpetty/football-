@@ -1,25 +1,21 @@
-// HUNGER: what the coach notices on your own HUD (raid start and end, treatment lines, the balloon timer, what was
-// going on when you died) and what it says as you reach a place or run out of time. Made-up readings and map.
+// HUNGER: what the coach notices on your own HUD (raid start and end, what was going on
+// when you died, never called out while you play) and what it says as you reach a place or run out of time. Made-up readings and map.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { haulNote, leaveNote, placeAt, placeNote } from '../src/core/hunger/arrive.ts'
 import { isExpedition, type Expedition } from '../src/core/hunger/expeditionBook.ts'
 import { EMPTY_STASH, markActive } from '../src/core/hunger/quests.ts'
-import { isWatchReport, MENU_OVER_MS, MIN_RAID_MS, RaidSense, RaidWatch, spanWords, watchLine, watchPattern, type Notice, type Readings, type WatchReport } from '../src/core/hunger/watch.ts'
+import { isWatchReport, MENU_OVER_MS, MIN_RAID_MS, RaidSense, RaidWatch, spanWords, watchLine, watchPattern, type Readings, type WatchReport } from '../src/core/hunger/watch.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
 import { FOREST } from './hungerAtlas.ts'
 
 const clean = (text: string) => assert.equal(BANNED_CLAIMS.test(text), false, text)
 const read = (at: number, v: Record<string, string | number | boolean>): Readings => Object.fromEntries(Object.entries(v).map(([k, value]) => [k, { value, at }]))
-/** Looks at your HUD, one every `step` ms: every line said, with when. */
-function play(looks: readonly (Record<string, string | number | boolean> | null)[], step = 4000, watch = new RaidWatch()): { watch: RaidWatch; said: (Notice & { t: number })[] } {
-  const said: (Notice & { t: number })[] = []
-  looks.forEach((v, i) => {
-    const n = watch.feed(v ? read(i * step, v) : {}, i * step)
-    if (n) (clean(n.text), said.push({ ...n, t: i * step }))
-  })
-  return { watch, said }
+/** Looks at your HUD, one every `step` ms. */
+function play(looks: readonly (Record<string, string | number | boolean> | null)[], step = 4000, watch = new RaidWatch()): RaidWatch {
+  looks.forEach((v, i) => watch.feed(v ? read(i * step, v) : {}, i * step))
+  return watch
 }
 const FINE = { health: 'ok', bleeding: 'none', poisoned: 'none', maimed: false, armour: 'full' }
 
@@ -67,67 +63,24 @@ test('one stray look at play is not a raid; back in the Chateau without an end s
   assert.equal(s.feed({ phase: { value: 'match_end', at: 601_000 }, outcome: 'failure', mapOpen: false, hub: false }, 601_000), null)
 })
 
-test('bleeding is said on the second look, once, then again while it lasts, and when it stops', () => {
-  const { said, watch } = play([FINE, { ...FINE, bleeding: 'light' }, ...Array(11).fill({ ...FINE, bleeding: 'light' }), FINE, FINE])
-  assert.deepEqual(said.map((n) => n.id), ['treat-bleeding', 'bleeding-again', 'bleed-over'])
-  assert.equal(said[0].t, 8000)
-  assert.match(said[1].text, /^Still bleeding, \d+ seconds now\./)
-  assert.equal(watch.report().bled, 48)
-  assert.deepEqual(watch.report().end, [])
+test('a bleed is timed from start to end, and one seen once is not yet a state', () => {
+  const w = play([FINE, ...Array(12).fill({ ...FINE, bleeding: 'light' }), FINE, FINE])
+  assert.equal(w.report().bled, 48)
+  assert.deepEqual(w.report().end, [])
+  assert.deepEqual(play([FINE, { ...FINE, bleeding: 'light' }]).states(), [])
+  assert.deepEqual(play([{ ...FINE, bleeding: 'heavy', ammoLoaded: 0 }, { ...FINE, bleeding: 'heavy', ammoLoaded: 0 }]).states(), ['bleeding', 'empty'])
 })
 
-test('one odd reading says nothing; a heavy bleed or critical health is said at once', () => {
-  assert.deepEqual(play([FINE, { ...FINE, bleeding: 'light' }, FINE, { ...FINE, maimed: true }, FINE]).said, [])
-  assert.equal(play([FINE, { ...FINE, bleeding: 'heavy' }]).said[0].text.startsWith('Bleeding heavily. Stop and get behind cover.'), true)
-  assert.equal(play([{ ...FINE, health: 'low' }, { ...FINE, health: 'critical' }]).said.length, 1)
-})
-
-test('several things wrong are one line, in the order to treat them', () => {
-  const bad = { ...FINE, bleeding: 'mid', health: 'very_low', poisoned: 'light' }
-  const { said } = play([{ ...FINE, health: 'low' }, bad, bad])
-  assert.equal(said.length, 1)
-  assert.equal(said[0].text, 'Bleeding, health very low and poisoned. Behind cover: dress the bleed, then take an antidote, then heal.')
-  assert.equal(said[0].urgency, 'urgent')
-})
-
-test('health falling two steps in a few looks is said first; the same drop is not said twice', () => {
-  const { said, watch } = play([FINE, { ...FINE, health: 'very_low' }, { ...FINE, health: 'very_low' }, { ...FINE, health: 'very_low' }])
-  assert.equal(said[0].text, 'Health dropping fast. Break off and get behind cover.')
-  assert.equal(said.length, 1)
-  assert.equal(watch.report().drops, 1)
-  assert.deepEqual(play([FINE, { ...FINE, health: 'low' }, { ...FINE, health: 'low' }, { ...FINE, health: 'low' }, { ...FINE, health: 'low' }, { ...FINE, health: 'very_low' }]).said, [], 'a slow fall is not a fast drop')
-})
-
-test('what is in your quick slots is named; nothing that fits there sends you to your bag', () => {
-  const bleed = { ...FINE, bleeding: 'mid' }
-  assert.match(play([{ ...bleed, supplies: 'Weak Antidote x1; Sterile Dressing x2' }, bleed]).said[0].text, /Use your Sterile Dressing\.$/)
-  assert.match(play([{ ...bleed, supplies: 'Sterile Dressing x0; Ampoule x1' }, bleed]).said[0].text, /none showing in your quick slots, so check your bag\.$/)
-  assert.match(play([bleed, bleed]).said[0].text, /Dress it now\.$/)
-  const sick = { ...FINE, poisoned: 'light', supplies: 'Robust Antidote x1' }
-  assert.equal(play([sick, sick]).said[0].text, 'Poisoned. Use your Robust Antidote.')
-})
-
-test('the balloon timer: when it starts, near the end, and when it goes before it ran down', () => {
-  const run = play([FINE, { ...FINE, extractCountdown: 28 }, { ...FINE, extractCountdown: 24 }, { ...FINE, extractCountdown: 20 }, { ...FINE, extractCountdown: 5 }, { ...FINE, extractCountdown: 1 }])
-  assert.deepEqual(run.said.map((n) => n.id), ['balloon', 'balloon-near'])
-  const left = play([{ ...FINE, extractCountdown: 28 }, FINE, FINE, FINE, FINE, FINE])
-  assert.deepEqual(left.said.map((n) => n.id), ['balloon', 'balloon-lost'])
-})
-
-test('ammunition and energy: an empty gun after a moment, the last shots once, nothing when they are not on screen', () => {
-  const dry = { ...FINE, ammoLoaded: 0, ammoSpare: 6 }
-  assert.deepEqual(play([dry, dry, dry, dry]).said.map((n) => n.text), ['Your gun is empty. Reload out of sight.'])
-  assert.deepEqual(play([{ ...FINE, ammoLoaded: 1, ammoSpare: 0 }, { ...FINE, ammoLoaded: 1, ammoSpare: 0 }, { ...FINE, ammoLoaded: 1, ammoSpare: 0 }]).said.map((n) => n.text), ['Last shot loaded, none spare.'])
-  assert.equal(play([{ ...FINE, energy: 'empty' }]).said[0].id, 'winded')
-  assert.deepEqual(play([{}, {}, null, {}]).said, [])
+test('health falling two steps in a few looks is one fast drop; a slow fall is none', () => {
+  assert.equal(play([FINE, ...Array(3).fill({ ...FINE, health: 'very_low' })]).report().drops, 1)
+  assert.equal(play([FINE, ...Array(4).fill({ ...FINE, health: 'low' }), { ...FINE, health: 'very_low' }]).report().drops, 0)
 })
 
 test('a state lost from the screen is unknown, not over, and is not counted over a gap', () => {
   const bleed = { ...FINE, bleeding: 'mid' }
   const w = play([bleed, bleed, ...Array(8).fill(null)])
-  assert.deepEqual(w.said.map((n) => n.id), ['treat-bleeding'], 'no "stopped" for a bleed it lost sight of')
-  assert.equal(w.watch.report().bled, 4)
-  assert.equal(w.watch.pressing(60_000), false)
+  assert.equal(w.report().bled, 4)
+  assert.deepEqual(w.states(), [])
 })
 
 const report = (end: WatchReport['end'], more: Partial<WatchReport> = {}): WatchReport => ({ bled: 0, poisoned: 0, low: 0, broken: 0, drops: 0, end, ...more })
@@ -135,7 +88,7 @@ const raid = (i: number, outcome: Expedition['outcome'], more: Partial<Expeditio
 
 test('after the raid: what was going on at the end, and over the raid', () => {
   const dying = { ...FINE, bleeding: 'mid', armour: 'broken', health: 'critical' }
-  const { watch } = play([{ ...FINE, health: 'low' }, ...Array(12).fill(dying)])
+  const watch = play([{ ...FINE, health: 'low' }, ...Array(12).fill(dying)])
   const r = watch.report()
   assert.deepEqual(r.end, ['bleeding', 'no-armour'])
   const line = watchLine(r, 'died', watch.lasting())

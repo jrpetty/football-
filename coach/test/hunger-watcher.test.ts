@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Expedition } from '../src/core/hunger/expeditionBook.ts'
-import { addToHaul, EMPTY_STASH, markActive, type StashBook } from '../src/core/hunger/quests.ts'
+import { addToHaul, EMPTY_STASH, markActive, setCount, type StashBook } from '../src/core/hunger/quests.ts'
 import type { RaidClock } from '../src/core/hunger/raid.ts'
 import { HungerWatch, hudRows, WATCH_START, type WatchState } from '../src/ui/hungerWatch.ts'
 import { FOREST } from './hungerAtlas.ts'
@@ -75,23 +75,30 @@ test('held: nothing is shown or said in the raid, and the note on it is there at
   assert.ok(c.report.bled >= 24)
 })
 
-test('live: said, listed newest first, and the talk level is kept to', (t) => {
-  const { s, look } = rig(t as never)
-  look(PLAY)
-  look({ ...PLAY, bleeding: 'mid' })
-  look({ ...PLAY, bleeding: 'mid' })
+test('your own health, bleeding and ammunition are never called out: you can see them yourself', (t) => {
+  const { s, w, look } = rig(t as never)
   look(PLAY)
   look(PLAY)
-  assert.equal(s.said.length, 2)
-  assert.equal(s.watch.notices[0].text, 'Bleeding stopped.')
-  assert.deepEqual(s.watch.hud.map((r) => r.key), ['health', 'armour'])
-  s.settings.watchTalk = 'Urgent only'
-  look({ ...PLAY, energy: 'empty' })
-  assert.equal(s.said.length, 2)
+  for (let i = 0; i < 12; i++) look({ ...PLAY, bleeding: 'heavy', health: 'critical', poisoned: 'mid', armour: 'broken', energy: 'empty', ammoLoaded: 0, ammoSpare: 0, extractCountdown: 28 - i })
+  assert.deepEqual([s.said, s.watch.notices], [[], []])
+  assert.match(w.close('died')!.text, /^When you died you were bleeding/, 'kept for afterwards')
+})
+
+test('the stash counted: a quest it holds everything for is said once, and again only for another', (t) => {
+  const { s, w } = rig(t as never, { live: false })
+  s.book = markActive(EMPTY_STASH, 'making-dough')
+  w.counted()
+  assert.deepEqual(s.said, [])
+  s.book = setCount(s.book, 'Flour', 10)
+  w.counted()
+  w.counted()
+  assert.deepEqual(s.said, ['Your stash has everything for Making Dough. Hand it in before you go.'])
   s.settings.watchTalk = 'Nothing'
-  look({ ...PLAY, health: 'critical' })
-  assert.equal(s.said.length, 2)
-  assert.ok(s.watch.notices.length >= 3)
+  s.book = setCount(s.book, 'Flour', 0)
+  w.counted()
+  s.book = setCount(s.book, 'Flour', 10)
+  w.counted()
+  assert.deepEqual([s.said.length, s.watch.notices.length], [1, 2])
 })
 
 test('places are said once a raid, and time to leave only with a fresh spot', (t) => {

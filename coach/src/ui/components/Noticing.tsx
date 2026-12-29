@@ -34,6 +34,9 @@ export function Noticing({ state, session, profile, settings, capturing, cloud, 
   const reads = visionReady(cloud)
   const asked = visionPrefsFor(profile, settings).onDemand
   const live = session.liveChosen()
+  // Your health and armour read off the bars on this PC: free, about twice a second, with or without an AI.
+  const bars = capturing ? (state.status?.vision.bars ?? null) : null
+  const barsOn = !!bars?.showing && !bars.stopped
   const watching = capturing && reads && !asked
   const talk = session.watcher.talk()
   const auto = w.auto && now - w.auto.at < 10 * 60_000 ? w.auto : null
@@ -46,7 +49,7 @@ export function Noticing({ state, session, profile, settings, capturing, cloud, 
     <section className="panel no" aria-labelledby="no-h">
       <div className="nu-head">
         <h2 id="no-h">What I’m noticing</h2>
-        <span className={`badge ${watching ? 'ok' : 'neutral'}`}>{watching ? 'Watching' : capturing && reads ? 'When you ask' : 'Not watching'}</span>
+        <span className={`badge ${watching || barsOn ? 'ok' : 'neutral'}`}>{watching ? 'Watching' : barsOn ? 'Watching your health' : capturing && reads ? 'When you ask' : 'Not watching'}</span>
       </div>
 
       {auto ? (
@@ -79,21 +82,31 @@ export function Noticing({ state, session, profile, settings, capturing, cloud, 
 
       {!reads ? (
         <p className="small nu-line">
-          To notice things it needs an AI that can read your screen.{' '}
+          {capturing
+            ? 'Your stash is counted and the raid recorded for its replay on this PC, free. Places, picked-up items and starting raids for you need an AI that can read your screen.'
+            : 'Share your screen and it counts your stash and records the raid for its replay on this PC, free. An AI that can read your screen adds the places you reach, the items you pick up and starting raids for you.'}{' '}
+          {!capturing ? (
+            <>
+              <button type="button" className="link-btn" onClick={onCoach}>
+                Start watching
+              </button>{' '}
+              ·{' '}
+            </>
+          ) : null}
           <button type="button" className="link-btn" onClick={onAi}>
             Set one up
           </button>
         </p>
       ) : !capturing ? (
         <p className="small nu-line">
-          Start watching your screen and it keeps an eye on your health, bleeding, armour, shots, the balloon timer and where you are.{' '}
+          Start watching your screen and it tells you what the game does not: what to keep, what a place has for your quests, when to leave and what to hand in.{' '}
           <button type="button" className="link-btn" onClick={onCoach}>
             Start watching
           </button>
         </p>
       ) : asked ? (
         <div className="no-keep">
-          <p className="small nu-line">It looks only when you ask, so it cannot notice things by itself.</p>
+          <p className="small nu-line">{barsOn ? 'Your stash is counted and the raid recorded on this PC, free. For places and items it looks only when you ask.' : 'It looks only when you ask, so it cannot notice things by itself.'}</p>
           <button type="button" className="btn sm primary" onClick={() => session.setWatchMap(true)}>
             Keep watching
           </button>
@@ -101,15 +114,6 @@ export function Noticing({ state, session, profile, settings, capturing, cloud, 
         </div>
       ) : null}
 
-      {w.hud.length ? (
-        <ul className="no-hud" aria-label={`Your HUD, read ${w.hudAt ? ago(now - w.hudAt) : ''}`}>
-          {w.hud.map((r) => (
-            <li key={r.key} className={r.tone ? `no-${r.tone}` : undefined}>
-              <span>{r.label}</span> <b>{r.value}</b>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {w.notices.length ? (
         <ul className="no-list" aria-label="Noticed this raid">
           {w.notices.map((n) => (

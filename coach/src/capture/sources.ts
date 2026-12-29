@@ -48,9 +48,21 @@ export interface CaptureOptions {
   fps: number
   /** Analysis width; height follows the aspect ratio. */
   analysisWidth: number
+  /** Scale down smoothly (thin HUD lines and small text survive), for packs read a couple of times a second. */
+  sharp?: boolean
+  /** What is being shared, by the name it was picked under. */
+  name?: string
 }
 
 export const DEFAULT_CAPTURE: CaptureOptions = { fps: 5, analysisWidth: 960 }
+
+/**
+ * How a game's screen is captured. HUNGER is read twice a second, which leaves the game more of the machine, and at
+ * full width: its health bar and the stash's small numbers are read on this PC. (The AI still gets a smaller picture.)
+ */
+export function captureFor(profileId: string | undefined): CaptureOptions {
+  return profileId === 'hunger' ? { fps: 2, analysisWidth: 1920, sharp: true } : DEFAULT_CAPTURE
+}
 
 export class ScreenCaptureSource implements FrameSource {
   readonly kind = 'screen'
@@ -61,11 +73,12 @@ export class ScreenCaptureSource implements FrameSource {
   private timer: ReturnType<typeof setInterval> | null = null
   private stopped = false
 
-  private constructor(stream: MediaStream, video: HTMLVideoElement) {
+  private constructor(stream: MediaStream, video: HTMLVideoElement, name?: string) {
     this.stream = stream
     this.video = video
     const track = stream.getVideoTracks()[0]
-    this.label = track?.label || 'Shared screen'
+    // The name picked in Sightline's own list; a system track label can be a bare id ("window:123:0").
+    this.label = name || (track?.label && !/^(window|screen|web-contents)[-:]/.test(track.label) ? track.label : 'Shared screen')
     const surface = (track?.getSettings() as { displaySurface?: string } | undefined)?.displaySurface
     this.surface = surface === 'window' || surface === 'monitor' || surface === 'browser' ? surface : 'unknown'
   }
@@ -85,7 +98,7 @@ export class ScreenCaptureSource implements FrameSource {
     video.playsInline = true
     video.srcObject = stream
     await video.play()
-    const source = new ScreenCaptureSource(stream, video)
+    const source = new ScreenCaptureSource(stream, video, opts.name)
     // The OS or browser can end the share (e.g. the window closed, or "Stop sharing").
     for (const track of stream.getTracks()) {
       track.addEventListener('ended', () => {
@@ -127,7 +140,7 @@ export class ScreenCaptureSource implements FrameSource {
     const width = Math.min(opts.analysisWidth, w)
     const height = Math.round((h * width) / w)
     const timestamp = performance.now()
-    const bitmap = await createImageBitmap(this.video, { resizeWidth: width, resizeHeight: height, resizeQuality: 'low' })
+    const bitmap = await createImageBitmap(this.video, { resizeWidth: width, resizeHeight: height, resizeQuality: opts.sharp ? 'medium' : 'low' })
     if (this.stopped) bitmap.close()
     else sink.bitmap(bitmap, timestamp)
   }

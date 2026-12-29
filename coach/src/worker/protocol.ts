@@ -5,6 +5,9 @@
 
 import type { EngineStatus, InsightView, SessionReport } from '../core/engine.ts'
 import type { IconField, IconFieldStats } from '../core/hud/icons.ts'
+import type { BarStatus } from '../core/hunger/hudBars.ts'
+import type { IconPrint } from '../core/hunger/iconMatch.ts'
+import type { StashSeen } from '../core/hunger/stashEye.ts'
 import type { MatchRecord } from '../core/analyses/matchRecorder.ts'
 import type { PatternSnapshot } from '../core/patterns.ts'
 import type { ResolvedPolicy } from '../core/policy/registry.ts'
@@ -47,6 +50,8 @@ export type ToWorker =
       readonly hud?: { readonly fields: readonly HudField[]; readonly book: GlyphBookData | null; readonly saves: boolean } | null
       /** Status icons read by their colour on this PC (free; works without cloud vision). */
       readonly icons?: readonly IconField[] | null
+      /** HUNGER: your health and armour bars read off each frame on this PC (free; works without cloud vision). */
+      readonly bars?: boolean
       /** The build order to call during play (the build trainer), and the practice focus to say at the start. */
       readonly training?: { readonly build: BuildOrder | null; readonly practice: string | null } | null
       readonly now: number
@@ -85,6 +90,8 @@ export type ToWorker =
   /** An answer to the player's question, to be delivered under the same policy as any message. */
   | { readonly type: 'answer'; readonly question: string; readonly text: string; readonly author: 'template' | 'ai'; readonly now: number; readonly lookup?: 'places' | 'guns' | 'survival' | 'items' }
   | { readonly type: 'boundary'; readonly kind: 'round-end' | 'match-end'; readonly result: RoundResult; readonly now: number }
+  /** HUNGER: read the open stash on this PC (never during an expedition); the item pictures when they changed. */
+  | { readonly type: 'stash-eye'; readonly on: boolean; readonly prints: readonly IconPrint[] | null }
   | { readonly type: 'stop'; readonly now: number }
   /**
    * The official overhead map of a map (null: none), as RGBA (transferred): the stitched minimap
@@ -107,6 +114,10 @@ export interface VisionStatus {
   readonly hud: (HudStatus & { readonly saving: boolean }) | null
   /** Status icons read by their colour on this computer, when the player marked any. */
   readonly icons: readonly IconFieldStats[] | null
+  /** HUNGER: your health and armour bars as read on this computer (real capture only). */
+  readonly bars: BarStatus | null
+  /** HUNGER: the open Chateau stash as read on this computer (null: not open, or not read yet). */
+  readonly stash: StashSeen | null
 }
 
 export interface WorkerStatus extends EngineStatus {

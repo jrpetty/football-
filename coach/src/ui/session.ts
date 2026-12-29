@@ -5,6 +5,8 @@
 // conversation. React reads one immutable state object (useSyncExternalStore).
 
 import { itemPictures } from './itemPictures.ts'
+import { printsFor } from './itemPrints.ts'
+import { takeFrom, type StashSeen } from '../core/hunger/stashEye.ts'
 import type { OverheadInfo, PlayerNotes, SightlineBridge } from '../../shared/bridge.ts'
 import { companionTurn, HELP_EXAMPLES, localReply, type Card, type CompanionContext, type ToolEffects, type Topic } from '../core/dayz/companion.ts'
 import { aiReady, answerName, visionReady, type CompanionMessage } from '../../shared/cloud.ts'
@@ -66,7 +68,7 @@ import { answerLocally, buildDigest, classify, lookupKind, needsScreen } from '.
 import { statusLabel } from '../core/policy/registry.ts'
 import { visionPrefsFor, type CoachSettings } from '../core/settings.ts'
 import type { CoachingMessage, DecisionRecord, GameEvent, GamePhase, MessageCategory, RoundResult, TimelineEntry } from '../core/types.ts'
-import { DEFAULT_CAPTURE, ReplaySource, ScreenCaptureSource, SimulatedSource, type FrameSink, type FrameSource, type Surface } from '../capture/sources.ts'
+import { captureFor, ReplaySource, ScreenCaptureSource, SimulatedSource, type FrameSink, type FrameSource, type Surface } from '../capture/sources.ts'
 import { aoe2GameReplay, aoe4GameReplay, demoMapFrom, fcMatchReplay, mw4MatchReplay } from '../sim/visionReplay.ts'
 import { mw4DemoPicture, type DemoOfficial } from '../sim/mw4Minimap.ts'
 import { fcDemoPicture } from '../sim/fcMatch.ts'
@@ -297,7 +299,7 @@ export interface SessionState extends TrainState {
   /** HUNGER: the last pick-up seen on screen (live help only) and what the coach said about it. */
   readonly pickupNote: { readonly item: string; readonly text: string; readonly at: number } | null
   /** HUNGER: the item grid last read off the screen (the stash, the backpack, a trader) and what to do with those items. */
-  readonly itemsRead: { readonly view: 'stash' | 'backpack' | 'trader'; readonly items: readonly SeenItem[]; readonly unknown: readonly string[]; readonly line: string; readonly at: number } | null
+  readonly itemsRead: { readonly view: 'stash' | 'backpack' | 'trader'; readonly items: readonly SeenItem[]; readonly unknown: readonly string[]; readonly line: string; readonly at: number; /** Read on this PC: slots with something in them, and how many of those it was not sure of. */ readonly slots?: { readonly filled: number; readonly unsure: number } } | null
   /** DayZ: the last server restart warning (for the screen). */
   readonly restartNotice: { readonly text: string; readonly at: number } | null
   /** DayZ: the player's pace on foot against the estimate, one number per timed trip between spots. */
@@ -1002,7 +1004,7 @@ export class CoachSession {
    * Start a session. For the screen source, the platform shows its consent
    * flow; a cancelled or denied request leaves the session idle.
    */
-  async start(kind: SourceChoice, profile: GameProfile, settings: CoachSettings, cloud: CloudStatus, opts: { speed?: number } = {}): Promise<void> {
+  async start(kind: SourceChoice, profile: GameProfile, settings: CoachSettings, cloud: CloudStatus, opts: { speed?: number; name?: string } = {}): Promise<void> {
     if (this.state.phase !== 'idle') return
     this.profile = profile
     this.settings = settings
@@ -1046,6 +1048,9 @@ export class CoachSession {
     worker.onmessage = (e: MessageEvent<FromWorker>) => this.onWorker(e.data)
     worker.onerror = (e) => this.set({ error: `Analysis stopped: ${e.message}` })
     this.worker = worker
+    this.stashEyeN = 0
+    this.stashEyeOn = false
+    this.stashEyePrints = -1
     this.inFlight = 0
     this.officialSent.clear()
     this.post({
@@ -1063,6 +1068,7 @@ export class CoachSession {
       hud: hudFields.length ? { fields: hudFields, book: hudBook, saves: settings.hudSaves } : null,
       // Status icons by colour: free, so in any real capture, with or without cloud features.
       icons: kind === 'screen' ? iconFieldsFor(profile.hudIcons, settings.hud[profile.id]) : [],
+      bars: kind === 'screen' && profile.id === 'hunger',
       // The build trainer's build for the player's civilisation, and the practice focus.
       training: { build: this.progress.activeBuild(), practice: this.progress.practiceLine() },
       now: 0,
@@ -1086,7 +1092,7 @@ export class CoachSession {
     const onEnded = () => void this.stop()
 
     try {
-      this.source = await this.openSource(kind, sink, onEnded, opts.speed ?? 1)
+      this.source = await this.openSource(kind, sink, onEnded, opts.speed ?? 1, opts.name)
     } catch (err) {
       worker.terminate()
       this.worker = null
@@ -1116,14 +1122,13 @@ export class CoachSession {
     }
   }
 
-  private async openSource(kind: SourceChoice, sink: FrameSink, onEnded: () => void, speed: number): Promise<FrameSource> {
+  private async openSource(kind: SourceChoice, sink: FrameSink, onEnded: () => void, speed: number, name?: string): Promise<FrameSource> {
     const seed = Date.now() % 100_000
     this.demoOnOfficial = false
     this.demoLayout = null
     switch (kind) {
       case 'screen':
-        // HUNGER is read every few seconds: two pictures a second leave the game more of the machine.
-        return ScreenCaptureSource.start(sink, onEnded, this.profile?.id === 'hunger' ? { ...DEFAULT_CAPTURE, fps: 2 } : DEFAULT_CAPTURE)
+        return ScreenCaptureSource.start(sink, onEnded, { ...captureFor(this.profile?.id), ...(name ? { name } : {}) })
       case 'simulation':
         return new SimulatedSource(sink, onEnded, { speed })
       case 'replay-fc': {
@@ -2861,7 +2866,8 @@ export class CoachSession {
     const kit = this.raidKit().slice(0, MAX_GUNS)
     const used = [...this.gunsSeen].slice(0, MAX_GUNS)
     const since = startedAt ?? Math.max(prev, now - 45 * 60_000)
-    const path = this.raidPath.filter((x) => x.map === map && x.at >= since).map((x) => x.p).slice(-MAX_PATH)
+    const walked = this.raidPath.filter((x) => x.map === map && x.at >= since).slice(-MAX_PATH)
+    const path = walked.map((x) => x.p)
     const kept = Object.fromEntries(
       Object.entries(haul)
         .map(([k, n]) => [k, Math.round(n)] as const)
@@ -2874,6 +2880,7 @@ export class CoachSession {
     if (outcome === 'extracted') for (const [k, n] of Object.entries(kept)) after[k] = (after[k] ?? 0) + n
     const stashWorth = Math.round(worthOf(after).copper)
     const seen = this.watcher.close(outcome)
+    const replay = seen?.trace?.close(now, path.length >= 2 ? walked.map((x) => x.at) : []) ?? null
     const e: Expedition = {
       id: expeditionId(now),
       map,
@@ -2895,6 +2902,7 @@ export class CoachSession {
       ...(this.state.raidSounds.shots || this.state.raidSounds.explosions ? { sounds: { shots: this.state.raidSounds.shots, near: this.state.raidSounds.near, mid: this.state.raidSounds.mid, far: this.state.raidSounds.far, explosions: this.state.raidSounds.explosions, fights: this.state.raidSounds.fights } } : {}),
       ...(this.state.challenge?.taken ? { challenge: this.challengeResult(outcome, kept, worth, kills, startedAt, now) } : {}),
       ...(seen ? { watch: seen.report } : {}),
+      ...(replay ? { replay } : {}),
     }
     this.set({ watch: { ...this.state.watch, auto: null, debrief: seen?.text ? { id: e.id, text: seen.text } : null } })
     this.questsSince = []
@@ -3496,7 +3504,7 @@ export class CoachSession {
     if (w.length < 3 || this.gunsSeen.size >= MAX_GUNS) return
     const known = gunNames()
     const hit = known.find((g) => g.toLowerCase() === w) ?? known.find((g) => w.includes(g.toLowerCase()) || g.toLowerCase().includes(w))
-    if (hit) this.gunsSeen.add(hit)
+    if (hit && !this.gunsSeen.has(hit)) (this.gunsSeen.add(hit), this.watcher.mark('gun', hit))
   }
 
   removeExpedition(id: string): void {
@@ -3557,6 +3565,7 @@ export class CoachSession {
     const { [who]: _old, ...rest } = this.state.raidKills
     const next = n ? { ...rest, [who]: n } : rest
     if (Object.keys(next).length <= MAX_KILLERS) this.set({ raidKills: next })
+    if (d === 1) this.watcher.mark('kill', who === 'You' ? undefined : `by ${who}`)
   }
 
   /** A game mode's tally said in the raid ("chased", "parried"). */
@@ -3574,6 +3583,7 @@ export class CoachSession {
     if (said && this.state.raidClock) {
       const n = (this.state.raidKills[said.who] ?? 0) + Math.max(1, said.n)
       if (Object.keys({ ...this.state.raidKills, [said.who]: n }).length <= MAX_KILLERS) this.set({ raidKills: { ...this.state.raidKills, [said.who]: Math.min(99, n) } })
+      this.watcher.mark('kill', said.who === 'You' ? undefined : `by ${said.who}`)
       const total = this.state.raidKills[said.who] ?? n
       return `${said.who === 'You' ? 'Kill' : `${said.who}: kill`} noted (${total} this raid).`
     }
@@ -3792,17 +3802,25 @@ export class CoachSession {
    */
   private readItems(view: 'stash' | 'backpack' | 'trader', text: string): void {
     const now = Date.now()
+    // The stash was just read slot by slot on this PC: that is the better reading.
+    if (view === 'stash' && now - this.stashEyeAt < 120_000) return
     if (this.lastGrid && this.lastGrid.text === text && now - this.lastGrid.at < 60_000) return
     this.lastGrid = { text, at: now }
     const { items, unknown } = parseItemList(text)
     if (!items.length) return
     if (view === 'stash' && !this.expedition.on) this.setStash(stashFromSeen(this.state.stash, items))
     if (!this.liveAllowed()) return
+    this.showItems(view, items, unknown)
+  }
+
+  /** What to do with the items on screen: on the Main screen, and said at most once a minute. */
+  private showItems(view: 'stash' | 'backpack' | 'trader', items: readonly SeenItem[], unknown: readonly string[], slots?: { filled: number; unsure: number }): void {
+    const now = Date.now()
     const book = this.state.stash
     // A backpack or trader grid: judged as if those items were yours, on top of the stash.
     const judged = view === 'stash' ? book : items.reduce((b, s) => ({ ...b, stash: { ...b.stash, [s.item]: Math.max(b.stash[s.item] ?? 0, s.count) } }), book)
     const line = verdictLine(judged, items.map((s) => s.item))
-    this.set({ itemsRead: { view, items, unknown, line, at: now } })
+    this.set({ itemsRead: { view, items, unknown, line, at: now, ...(slots ? { slots } : {}) } })
     const s = this.settings
     if (s && !s.muted && !s.tournament && s.mode !== 'silent' && now - this.lastItemsSaid > 60_000) {
       this.lastItemsSaid = now
@@ -3814,6 +3832,42 @@ export class CoachSession {
     }
   }
 
+  // The stash read on this PC (src/core/hunger/stashEye.ts): on between expeditions, once there are item pictures.
+  private stashEyeAt = -Infinity
+  private stashEyeN = 0
+  private stashEyeOn = false
+  private stashEyePrints = -1
+
+  private syncStashEye(barShowing: boolean): void {
+    const pics = itemPictures.get()
+    const on = this.sourceKind === 'screen' && pics.status === 'ready' && !this.expedition.on && !this.state.raidClock && !barShowing
+    if (on && this.stashEyePrints !== pics.version) {
+      const worker = this.worker
+      this.stashEyePrints = pics.version
+      void printsFor(pics.version).then((prints) => {
+        if (this.worker === worker && worker) this.post({ type: 'stash-eye', on: this.stashEyeOn, prints })
+      })
+    }
+    if (on === this.stashEyeOn) return
+    this.stashEyeOn = on
+    this.post({ type: 'stash-eye', on, prints: null })
+  }
+
+  /** The open stash as read on this PC: the counts it is sure of go into your stash, and what to do with them shows. */
+  private stashSeen(seen: StashSeen | null): void {
+    if (!seen || seen.n === this.stashEyeN) return
+    this.stashEyeN = seen.n
+    if (this.expedition.on || this.state.raidClock) return
+    const items = takeFrom(seen, this.state.stash.stash)
+    const have = this.state.stash.stash
+    if (items.some((i) => (have[i.item] ?? 0) !== i.count)) this.setStash(stashFromSeen(this.state.stash, items))
+    this.stashEyeAt = Date.now()
+    // The stash is only in the Chateau, so seeing it open says you are out of an expedition.
+    if (!seen.items.length || !this.liveAllowed('menu')) return
+    this.showItems('stash', seen.items, [], { filled: seen.filled, unsure: seen.unsure })
+    this.watcher.counted()
+  }
+
   /** "Picked up" on screen during a raid: into this raid's haul (now when live help is allowed, else when it may show). */
   private pickedUpSeen(text: string): void {
     const now = Date.now()
@@ -3822,6 +3876,7 @@ export class CoachSession {
     if (!this.expedition.on && !this.state.raidClock) return
     const got = parseItemList(text).items[0]
     if (!got) return
+    this.watcher.mark('item', got.count > 1 ? `${got.count} ${got.item}` : got.item)
     if (!this.liveAllowed()) {
       this.heldPickups.push(got)
       return
@@ -4931,8 +4986,10 @@ export class CoachSession {
       if (this.heldHunger.size) this.releaseHeldHunger()
       if (hungerScreen) {
         this.watchHungerScreen(hungerScreen)
+        const vis = this.state.status?.vision
+        if (vis) this.syncStashEye(vis.bars?.showing === true), this.stashSeen(vis.stash)
         const seen = this.state.status?.visible
-        if (seen && this.sourceKind === 'screen') this.watcher.look(seen.values, hungerScreen.mapOpen === 'open')
+        if (seen && this.sourceKind === 'screen') this.watcher.look(seen.values, hungerScreen.mapOpen === 'open', this.state.status?.vision.bars ?? null)
       }
     }
     if (msg.matches.length) {
