@@ -393,7 +393,7 @@ export class Input {
         const mz = dr.p0.z - cur.z
         // how fast it is going, for the glide when a finger lets go
         if (dr.touch) {
-          const now = performance.now()
+          const now = e.timeStamp // when the finger moved, not when a busy phone got to it
           const dt = Math.max(4, now - (dr.t ?? now - 16)) / 1000
           const k = Math.min(1, dt * 14)
           dr.vx = (dr.vx || 0) + (mx / dt - (dr.vx || 0)) * k
@@ -430,7 +430,7 @@ export class Input {
       if (dr.custom) this.handler?.onDragCancel?.()
       return
     }
-    if (dr.touch && dr.moved && !dr.custom && !dr.held && performance.now() - (dr.t || 0) < 90) {
+    if (dr.touch && dr.moved && !dr.custom && !dr.held && e.timeStamp - (dr.t || 0) < 90) {
       const v = Math.hypot(dr.vx || 0, dr.vz || 0)
       const max = this.rig.dist * 3.2
       if (v > this.rig.dist * 0.25) this.rig.glide = { x: dr.vx * Math.min(1, max / v), z: dr.vz * Math.min(1, max / v) }
