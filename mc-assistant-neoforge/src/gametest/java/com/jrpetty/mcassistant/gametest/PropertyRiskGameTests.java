@@ -54,14 +54,14 @@ import java.util.UUID;
  * holding the rent (and a grasping landlord selling up); land by the square dearer than at the edge, and a tannery taking
  * value off; a load lost on the road paid by the insurer, not refunded by the seller.
  *
- * <p>Each on its own ground, x 31100000 on (each test 6000 apart), z 103000.
+ * <p>Each on its own ground, x 25000000 on (each test 6000 apart), z 103000.
  */
 @GameTestHolder("mc_assistant")
 @PrefixGameTestTemplate(false)
 public class PropertyRiskGameTests {
 
     private static final String EMPTY = "empty";
-    private static final int Z = 103000, X0 = 31100000;
+    private static final int Z = 103000, X0 = 25000000;
 
     private record Town(UUID id, Villages.Village v, BlockPos heart, List<VillageFolkEntity> folk) {}
 

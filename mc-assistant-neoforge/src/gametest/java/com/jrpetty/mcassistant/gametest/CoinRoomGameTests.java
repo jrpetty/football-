@@ -41,14 +41,14 @@ import java.util.UUID;
 /**
  * [coin96] What a big town showed by its sixty-eighth day: the passing traders carrying off its building stone every morning at
  * its own runaway prices, the prices climbing with the coin they left, and seventy miners sent to one level of the mine.
- * Each on its own ground, x 31500000 on, z 99000.
+ * Each on its own ground, x 25200000 on, z 99000.
  */
 @GameTestHolder("mc_assistant")
 @PrefixGameTestTemplate(false)
 public class CoinRoomGameTests {
 
     private static final String EMPTY = "empty";
-    private static final int Z = 99000, X0 = 31500000;
+    private static final int Z = 99000, X0 = 25200000;
 
     private record Town(UUID id, Villages.Village v, List<VillageFolkEntity> folk) {}
 
