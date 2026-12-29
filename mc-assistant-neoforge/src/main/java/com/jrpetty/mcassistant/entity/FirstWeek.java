@@ -145,13 +145,23 @@ public final class FirstWeek {
             case WAGE -> some(books, PlayerFinance.Cat.WAGES) || some(books, PlayerFinance.Cat.SHIFTS);
             case SAVE -> FolkCredit.balance(village, me) > 0 || some(books, PlayerFinance.Cat.SAVED);
             case BUY -> some(books, PlayerFinance.Cat.PURCHASES) || some(books, PlayerFinance.Cat.FOOD);
-            case NEIGHBOUR -> Standing.of(village, me, level.getGameTime()).knownBy() >= 3;
+            case NEIGHBOUR -> neighbours(village, me) >= 3;
             case BILL -> some(books, PlayerFinance.Cat.TAXES) || some(books, PlayerFinance.Cat.FEES) || some(books, PlayerFinance.Cat.RENT_OUT)
                 || some(books, PlayerFinance.Cat.FINES);
             case CITIZEN -> Citizens.is(village, me);
             case HOUSE -> Homes.playerHouses(village, me)[0] > 0;
             case BUSINESS -> !MyBusinesses.mine(village, me).isEmpty() || PlayerShops.of(village, me) != null;
         };
+    }
+
+    /**
+     * [work97] The folk the player has got to know. Signing the book brings the desk and a few more over to say hello, and those
+     * counted: the step was ticked, and paid for, the moment the ink was dry, before the player had said a word to anybody.
+     */
+    static int neighbours(UUID village, UUID me) {
+        int n = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity f && f.persona().acquainted(me)) n++;
+        return n;
     }
 
     private static boolean some(Map<PlayerFinance.Cat, Long> m, PlayerFinance.Cat c) {

@@ -210,6 +210,15 @@ public final class Persona {
         Opinion o = players.get(player);
         return o != null && o.heardFrom.isEmpty();
     }
+
+    /** How fond a folk must be of a player for the two to have got to know each other whatever they said (a hello at the desk is four). */
+    private static final int FOND = 12;
+
+    /** [work97] Has the player had to do with this folk itself (a talk, a present, or a liking grown some other way), not only been said hello to? */
+    public boolean acquainted(UUID player) {
+        Opinion o = players.get(player);
+        return o != null && o.heardFrom.isEmpty() && (o.lastTalkDay >= 0 || o.lastGiftDay >= 0 || affinity(player) >= FOND);
+    }
     public String food() { return food; }
     public Gift loves() { return loves; }
     public Gift hates() { return hates; }
