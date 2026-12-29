@@ -761,6 +761,18 @@ public final class MineWorks {
         return false;
     }
 
+    /** [works98] The pieces put down with nothing done on them, by town and claim: how many times. */
+    private static final Map<UUID, Map<String, Integer>> NOWHERE = new ConcurrentHashMap<>();
+
+    /** [works98] A piece a miner got nowhere with: true the second time (a drift's face, a branch), when it is closed. */
+    public static boolean nowhereAgain(@Nullable UUID village, Task t) {
+        if (village == null || t.kind != Kind.FACE && t.kind != Kind.BRANCH) return false;
+        Map<String, Integer> m = NOWHERE.computeIfAbsent(village, k -> new ConcurrentHashMap<>());
+        if (m.merge(t.claim, 1, Integer::sum) < 2) return false;
+        m.remove(t.claim);
+        return true;
+    }
+
     /** Its claim let go (its shift over, or broken off). */
     public static void release(@Nullable UUID village, @Nullable Task t, UUID by) {
         if (village == null || t == null) return;

@@ -255,11 +255,16 @@ public class WorksGoal extends Goal {
         com.jrpetty.mcassistant.entity.MineWorks.event(a, "gave up a piece it got nowhere with: " + STATE.get(a.getUUID()));
         com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {} got nowhere for three minutes and put it down: {} at {}", a.displayNameCap(),
             STATE.get(a.getUUID()), a.blockPosition().toShortString());
-        letGo();
+        digging = null;
+        // [works98] The second time a piece is put down so, by whoever: it is closed for good (its drift turns off, its branch is left),
+        // not handed to the next miner to stand three minutes at.
+        if (task != null && a instanceof VillageFolkEntity f && MineWorks.nowhereAgain(f.ownerId(), task)) {
+            task.why = "rock";
+            MineWorks.done(level, f, task);
+        } else letGo();
         task = null;
         blocks.clear();
         vein.clear();
-        digging = null;
         MineWorks.rest(a, level.getGameTime());
         if (MineWorks.below(a)) beginOut("Getting nowhere down there. Somebody else can have a look.");
         else finish("Getting nowhere with that. Somebody else can have a look.");
@@ -520,9 +525,66 @@ public class WorksGoal extends Goal {
         return dx * dx + dz * dz < 0.7 && Math.abs(a.getY() - p.getY()) < 1.1;
     }
 
+    // ------------------------------------------------------------------ what has come down across the way
+
+    /** [works98] Blocks fallen across the way and dug out again (the tests). */
+    public static volatile int FALLS;
+    /** [works98] Headway not made for this long (a second), and what lies in the way is looked at. */
+    private static final int LOOK_AHEAD = 20;
+
+    /**
+     * [works98] Gravel or sand come down across a tunnel already cut: dug out, as it would dig any block at the face. The way
+     * was taken for open because it had been cut. A town's miners stood at the foot of a fall in their drift three minutes each,
+     * put the piece down and were sent up; the next was sent to the same spot, all day, on six drifts at once. True while it is
+     * seen to.
+     */
+    private boolean fall(BlockPos dest) {
+        if (!(a.level() instanceof ServerLevel level) || !(a instanceof VillageFolkEntity) || phase == Phase.CUT && digging != null) return false;
+        if (digging != null) {                                   // at it
+            BlockPos was = digging;
+            digTick(level);
+            if (digging == null) { FALLS++; stuck = LOOK_AHEAD - 8; blocks.remove(was.above()); }   // what lay on it comes down, and is looked at next
+            return true;
+        }
+        if (stuck < LOOK_AHEAD || stuck % 4 != 0) return false;
+        BlockPos p = fallen(level, dest);
+        if (p == null) return false;
+        BlockState s = level.getBlockState(p);
+        a.getNavigation().stop();
+        a.equipBestTool(s);
+        digging = p;
+        workTicks = 0;
+        workNeeded = com.jrpetty.mcassistant.entity.WorkTools.propPace(a, a.workTicksFor(s));
+        return true;
+    }
+
+    /** The first loose block lying in the way from where it stands to this spot, in reach and its own to break; null if there is none. */
+    @Nullable
+    private BlockPos fallen(ServerLevel level, BlockPos dest) {
+        List<BlockPos> way = new ArrayList<>();
+        way.add(a.blockPosition());
+        for (int k = ri; k < route.size() && k < ri + 7; k++) way.add(route.get(k));
+        if (!way.contains(dest)) way.add(dest);
+        Vec3 eye = a.getEyePosition();
+        java.util.UUID v = village().id;
+        for (int i = 0; i < way.size(); i++) {
+            BlockPos c = way.get(i);
+            for (int h = i == 0 ? 2 : 1; h >= 0; h--) {          // over its own head too (the jump up a step)
+                BlockPos p = c.above(h);
+                BlockState s = level.getBlockState(p);
+                if (!(s.getBlock() instanceof FallingBlock)) continue;
+                if (eye.distanceTo(Vec3.atCenterOf(p)) > REACH || !MineWorks.mayCut(level, v, p, s)) return null;
+                if (waterBehind(level, p) && !hasSealer()) return null;
+                return p;
+            }
+        }
+        return null;
+    }
+
     /** Make for this spot; true once there (or put there when stuck). */
     private boolean walk(BlockPos dest) {
         if (at(dest)) return true;
+        if (fall(dest)) return false;                            // [works98]
         double d = a.distanceToSqr(Vec3.atBottomCenterOf(dest));
         boolean far = d > 256;
         // [fixes14] Along the tunnel in sight of the spot: stepped straight there. The pathfinder counts a spot a block
@@ -1227,6 +1289,7 @@ public class WorksGoal extends Goal {
         HOPS.clear();
         ENDS.clear();
         TELEPORTS = 0;
+        FALLS = 0;
         LEADS = 0;
         LEAD_STROLLS = 0;
         LEAD_REPLANS = 0;

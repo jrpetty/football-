@@ -610,4 +610,58 @@ public class MineWorksGameTests {
             }
         });
     }
+
+    /**
+     * [works98] Gravel come down across a drift already cut, six blocks of it, two high and more lying on top: the miner digs it out
+     * and goes on with its face. It stood at the foot of it three minutes, was sent up, and the next was sent to the same spot.
+     */
+    @GameTest(template = "empty", timeoutTicks = 12000, batch = "mw11_gravel_fall")
+    public static void mw11_gravel_fall(GameTestHelper helper) {
+        Rig r = rig(helper, 3832000, 1);
+        ServerLevel level = r.level;
+        VillageFolkEntity m = r.miners.get(0);
+        MineDemand.stockForTests(r.v, plenty());
+        kit(m, Items.IRON_PICKAXE);
+        zone(r, m, 88);
+        MineWorks.pinForTests(r.v, Direction.NORTH);
+        int y = level(r, MineWorks.COAL, Blocks.IRON_ORE, 20, m);
+        m.teleportTo(r.sx - 6 + 0.5, y, r.sz - 6 + 0.5);
+        fast(level);
+        final int[] tick = { 0 }, fell = { 0, 0, 0 };
+        final int gaveUp = WorksGoal.GAVE_UP;
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            keepAtIt(r, m);
+            List<int[]> drifts = MineWorks.driftsForTests(level, r.v);
+            int[] d = drifts.isEmpty() ? null : drifts.get(0);
+            if (fell[0] == 0) {
+                if (d == null || d[3] < 14) {
+                    if (tick[0] > 6000) helper.fail("no drift to bring the gravel down in: " + m.debugLine());
+                    return false;
+                }
+                // Back at the landing, and the roof down over cells five to ten of its drift.
+                m.teleportTo(r.sx - 6 + 0.5, y, r.sz - 6 + 0.5);
+                m.getNavigation().stop();
+                List<BlockPos> cells = MineWorks.cellsForTests(level, r.v, MineWorks.COAL);
+                for (int i = 4; i < 10; i++) for (int h = 0; h < 3; h++) level.setBlock(cells.get(i).above(h), Blocks.GRAVEL.defaultBlockState(), 2);
+                fell[0] = tick[0];
+                fell[1] = WorksGoal.countsForTests()[0];
+                fell[2] = d[3];
+                return false;
+            }
+            boolean on = d != null && d[3] > fell[2];
+            if (!on && tick[0] - fell[0] < 4000) return false;
+            List<BlockPos> cells = MineWorks.cellsForTests(level, r.v, MineWorks.COAL);
+            int shut = 0;
+            for (int i = 4; i < 10; i++) if (!clear(level, cells.get(i)) || !clear(level, cells.get(i).above())) shut++;
+            Kit.log("[VT] mw11 " + (tick[0] - fell[0]) + " ticks after the fall: the drift " + fell[2] + " then " + (d == null ? "-" : d[3]) + " long, " + shut
+                + " of six cells still shut, " + WorksGoal.FALLS + " blocks of the fall dug, " + (WorksGoal.GAVE_UP - gaveUp) + " pieces given up, hops "
+                + WorksGoal.countsForTests()[3] + "; " + WorksGoal.stateForTests(m) + " " + m.debugLine());
+            helper.assertTrue(on, "the drift driven on past the fall");
+            helper.assertTrue(shut == 0, "the fall dug out: " + shut + " cells still shut");
+            helper.assertTrue(WorksGoal.GAVE_UP == gaveUp, "nothing given up over it");
+            done(helper);
+            return true;
+        });
+    }
 }

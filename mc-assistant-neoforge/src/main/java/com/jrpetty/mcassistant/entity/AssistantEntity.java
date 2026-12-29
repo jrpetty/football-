@@ -720,6 +720,12 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
           .append(" items=").append(countItems())
           .append(" workedOut=").append(workedOut() ? 1 : 0)
           .append(" sinceWork=").append(Math.min(99999, tickCount - lastWorkTick));
+        if (this instanceof VillageFolkEntity vf) {              // [works98] why it is not at its work, if it is not
+            String off = vf.offWorkWhy();
+            if (!off.isEmpty()) sb.append(" off=").append(off.replace(' ', '-'));
+            if (vf.heldByAnother()) sb.append(" held");
+            if (tickCount < idleBackoffUntil) sb.append(" backoff=").append(idleBackoffUntil - tickCount);
+        }
         if (upkeepStalled) sb.append(" UPKEEP-STALLED");
         sb.append(" pack=").append(packSummary());
         if (!gateNote.isEmpty()) sb.append(" gate=").append(gateNote);
