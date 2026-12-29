@@ -341,6 +341,47 @@ public class AgeTrackGameTests {
     }
 
     /**
+     * [open98] Beds past any use: with 54 in the stores the tailor unpicks four at a sitting for their own colour of wool, then the
+     * two still over the mark, and then no more. The treasury is not charged for the town's own beds.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "at07_spare_beds_unpicked")
+    public static void at07_spare_beds_unpicked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<com.jrpetty.mcassistant.entity.VillageFolkEntity> folk = MineSiteGameTests.town(level, 156000, 1024,
+            4, com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        helper.assertTrue(folk.size() == 4, "the town");
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = v.centre();
+        for (BlockPos p : Villages.storeChests(level, id)) if (level.getBlockEntity(p) instanceof Container c) { c.clearContent(); c.setChanged(); }
+        ItemStack[] red = new ItemStack[27], blue = new ItemStack[24];
+        for (int i = 0; i < red.length; i++) red[i] = new ItemStack(Items.RED_BED);
+        for (int i = 0; i < blue.length; i++) blue[i] = new ItemStack(Items.BLUE_BED);
+        chestAt(level, heart.offset(3, 0, 3), red);
+        chestAt(level, heart.offset(5, 0, 3), blue);
+        chestAt(level, heart.offset(7, 0, 3), new ItemStack(Items.BLUE_BED), new ItemStack(Items.BLUE_BED), new ItemStack(Items.BLUE_BED));
+        chestAt(level, heart.offset(9, 0, 3));
+        java.util.function.Predicate<ItemStack> beds = s -> s.is(net.minecraft.tags.ItemTags.BEDS), wool = s -> s.is(net.minecraft.tags.ItemTags.WOOL);
+        int coins = com.jrpetty.mcassistant.village.Ledger.coins(id);
+        int b0 = com.jrpetty.mcassistant.entity.Market.stock(level, id, beds), w0 = com.jrpetty.mcassistant.entity.Market.stock(level, id, wool);
+        StringBuilder said = new StringBuilder();
+        int[] b = new int[3], w = new int[3];
+        for (int i = 0; i < 3; i++) {
+            said.append(com.jrpetty.mcassistant.entity.Crafts.unpickForTests(level, v)).append("; ");
+            Villages.forgetStock();
+            b[i] = com.jrpetty.mcassistant.entity.Market.stock(level, id, beds);
+            w[i] = com.jrpetty.mcassistant.entity.Market.stock(level, id, wool);
+        }
+        String seen = "beds " + b0 + " -> " + java.util.Arrays.toString(b) + ", wool " + w0 + " -> " + java.util.Arrays.toString(w) + ", coins " + coins + " -> "
+            + com.jrpetty.mcassistant.village.Ledger.coins(id) + "; " + said;
+        Kit.log("at07 " + seen);
+        helper.assertTrue(b0 == 54 && b[0] == 50 && b[1] == 48 && b[2] == 48, "down to the mark and no further: " + seen);
+        helper.assertTrue(w[0] == w0 + 12 && w[1] == w0 + 18 && w[2] == w[1], "three wool to a bed: " + seen);
+        helper.assertTrue(com.jrpetty.mcassistant.village.Ledger.coins(id) == coins, "nobody charged: " + seen);
+        helper.succeed();
+    }
+
+    /**
      * [tents] A Stone Age town of sixty with its age's buildings up and a bed each: with nobody in tents it raises its amenities
      * after its houses; with twenty of its sixty in tents at the edge its builders put the homes first (every crew it may
      * have, no café, tavern or park on the list), the road is down to a lone hand now and then and children come four
