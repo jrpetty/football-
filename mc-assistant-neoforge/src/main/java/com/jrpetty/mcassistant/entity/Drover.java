@@ -101,7 +101,7 @@ public final class Drover {
      * [work97] The herd keeps to its ground, as one with somebody minding it does. Only one pasture in a town has a fence round it, and
      * whatever was led home to the others had wandered off by the evening: a city's fourteen ranchers brought animals in for sixty
      * days and had eleven to show for it. The town's own animals about a pasture (those brought home, bought, or born to them) graze
-     * within a few steps of its middle, and one that has strayed a little way walks back.
+     * within a few steps of its middle, and one that has strayed a little way is called back.
      */
     static void keep(ServerLevel level, BlockPos pasture, double grazes) {
         java.util.Set<EntityType<?>> own = new java.util.HashSet<>();
@@ -114,6 +114,10 @@ public final class Drover {
             if (!a.getTags().contains(HERD)) continue;
             if (a.hasRestriction() && !a.getRestrictCenter().equals(pasture) && a.getRestrictCenter().distSqr(a.blockPosition()) < pasture.distSqr(a.blockPosition())) continue;
             a.restrictTo(pasture, (int) grazes);
+            // Out past where they graze: called back (a beast with no player about stands where it is, and would stand there for good).
+            if (a.distanceToSqr(pasture.getCenter()) > (grazes + 2.0) * (grazes + 2.0) && a.getNavigation().isDone()) {
+                a.getNavigation().moveTo(pasture.getX() + 0.5, pasture.getY(), pasture.getZ() + 0.5, 1.0D);
+            }
         }
     }
 

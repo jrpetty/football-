@@ -101,6 +101,8 @@ public class TownHallGameTests {
         if (coins > 0) p.getInventory().setItem(0, new ItemStack(McAssistantMod.VILLAGE_COIN.get(), coins));
         Belonging.resetForTests(p.getUUID());
         Planner.resetForTests(p.getUUID());
+        com.jrpetty.mcassistant.entity.Shifts.resetForTests();               // (the same mock player had a job in the test before)
+        com.jrpetty.mcassistant.entity.WorkShifts.resetForTests();
         return p;
     }
 
@@ -586,7 +588,7 @@ public class TownHallGameTests {
             helper.assertTrue(PlayerLife.ctx(p).page.equals("arrival") && Belonging.arrived(p.getUUID(), id), "the card shows: " + PlayerLife.ctx(p).page);
             CompoundTag card = PlayerLife.pageForTests(p);
             Kit.log("[VT] th11 " + card.getString("title") + " / " + card.getString("sub"));
-            for (String b : new String[]{ "Join village", "Job adverts", "Ask about houses", "Open a shop", "How", "Notices" }) {
+            for (String b : new String[]{ "Join village", "Job adverts", "Homes", "Open a shop", "How", "Notices" }) {
                 helper.assertTrue(button(card, b) != null, "the card's " + b);
             }
             PlayerLife.act(p, "arrival", "join", new CompoundTag());
@@ -641,7 +643,9 @@ public class TownHallGameTests {
             act(p, "register", null);
             helper.assertTrue(id.equals(FirstWeek.town(p.getUUID())), "the week follows the town");
             helper.assertTrue(FirstWeek.done(p.getUUID(), FirstWeek.Step.REGISTER), "the first step ticked");
-            helper.assertTrue(coins(p) == FirstWeek.REWARD_COINS, "and paid: " + coins(p));
+            StringBuilder ticked = new StringBuilder();
+            for (FirstWeek.Step s : FirstWeek.Step.values()) if (FirstWeek.done(p.getUUID(), s)) ticked.append(' ').append(s);
+            helper.assertTrue(coins(p) == FirstWeek.REWARD_COINS, "and paid: " + coins(p) + ", for" + ticked);
             helper.assertTrue(FirstWeek.next(p.getUUID()) == FirstWeek.Step.ROOM, "next: a room");
             friend(id, p, folk.subList(0, 3));
             FirstWeek.check(p);
@@ -658,7 +662,7 @@ public class TownHallGameTests {
         });
     }
 
-    /** A first bill: the citizen's fee counts (and the chapter after the week waits for it). */
+    /** A first bill: the citizen's fee counts (and being a citizen is ticked off as soon as it is so). */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "fw02_first_bill")
     public static void fw02_first_bill(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -676,7 +680,9 @@ public class TownHallGameTests {
             FirstWeek.check(p);
             Kit.log("[VT] fw02 done " + FirstWeek.count(p.getUUID()) + ", next " + FirstWeek.next(p.getUUID()));
             helper.assertTrue(FirstWeek.done(p.getUUID(), FirstWeek.Step.BILL), "the fee is a first bill");
-            helper.assertTrue(!FirstWeek.done(p.getUUID(), FirstWeek.Step.CITIZEN), "chapter two waits for the week");
+            // [belong94] What comes after the week is ticked off whenever it is done, and is not asked for again at the end of it.
+            helper.assertTrue(FirstWeek.done(p.getUUID(), FirstWeek.Step.CITIZEN), "a citizen already: ticked off");
+            helper.assertTrue(FirstWeek.next(p.getUUID()) == FirstWeek.Step.ROOM, "and the week goes on where it was: " + FirstWeek.next(p.getUUID()));
             helper.succeed();
         });
     }

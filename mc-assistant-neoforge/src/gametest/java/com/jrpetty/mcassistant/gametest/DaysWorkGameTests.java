@@ -303,7 +303,8 @@ public class DaysWorkGameTests {
         MineSiteGameTests.each(helper, () -> {
             long t = helper.getTick();
             if (t < 5) return false;
-            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.consider(f, level), "off after the sheep");
+            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.busy(f) || com.jrpetty.mcassistant.entity.Drover.consider(f, level),
+                "off after the sheep (or gone of its own accord already)");
             boolean out = com.jrpetty.mcassistant.entity.Drover.busy(f);
             if (out && t == 60) {
                 said[0] = f.offWorkWhy();
@@ -343,7 +344,8 @@ public class DaysWorkGameTests {
         MineSiteGameTests.each(helper, () -> {
             long t = helper.getTick();
             if (t < 5) return false;
-            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.consider(f, level), "off after the sheep");
+            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.busy(f) || com.jrpetty.mcassistant.entity.Drover.consider(f, level),
+                "off after the sheep (or gone of its own accord already)");
             nearest[0] = Math.min(nearest[0], Math.sqrt(f.distanceToSqr(sheep)));
             boolean home = sheep.getTags().contains("mca_herd");
             if (t % 400 == 0) Kit.log("[VT] dw09 t" + t + ": the folk at " + f.blockPosition().subtract(pasture).toShortString() + ", the sheep at "
