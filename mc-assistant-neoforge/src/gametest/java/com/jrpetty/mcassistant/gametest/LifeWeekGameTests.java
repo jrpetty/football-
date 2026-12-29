@@ -557,4 +557,79 @@ public class LifeWeekGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ lf10: up in the morning on a day off
+
+    /** A bed at this spot, its head to the south, and the folk in it. */
+    private static void toBed(ServerLevel level, VillageFolkEntity f, BlockPos foot) {
+        net.minecraft.world.level.block.state.BlockState bed = Blocks.RED_BED.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.SOUTH);
+        level.setBlock(foot, bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+        level.setBlock(foot.south(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        f.getNavigation().stop();
+        f.startSleeping(foot.south());
+    }
+
+    /** Who is abed, when each was due up, and what keeps it (the tests). */
+    private static String who(List<VillageFolkEntity> folk, long day) {
+        StringBuilder sb = new StringBuilder();
+        for (VillageFolkEntity f : folk) if (f.isSleeping()) sb.append("; ").append(f.displayNameCap()).append(" due up at ")
+            .append(com.jrpetty.mcassistant.entity.Rising.at(f, day)).append(", by day ").append(com.jrpetty.mcassistant.entity.Rising.byDay(f))
+            .append(", off work: ").append(f.offWorkWhy()).append(", since work ").append(f.debugLine());
+        return sb.toString();
+    }
+
+    /**
+     * [rise86] A Saturday and a Sunday, dawn to evening: eight farmers asleep in their beds with no work to call them. They get
+     * up in their own time (nobody at the first light, everybody by ten), nobody goes back to bed by day, and one that was not
+     * in bed till dawn has its night out before it is up.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1500, batch = "lf10_up_on_a_day_off")
+    public static void lf10_up_on_a_day_off(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 13890000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 8, 48);
+        UUID id = folk.get(0).ownerId();
+        for (VillageFolkEntity f : folk) f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        VillageFolkEntity late = folk.get(7);
+        // Their natures given (nobody ambitious, up for a morning's overtime): two hard workers, two easygoing, the rest neither.
+        for (int i = 0; i < 8; i++) com.jrpetty.mcassistant.entity.LifeWeights.setForTests(folk.get(i), i < 2 ? com.jrpetty.mcassistant.entity.LifeWeights.Mark.HARDWORKING
+            : i < 4 ? com.jrpetty.mcassistant.entity.LifeWeights.Mark.EASYGOING : com.jrpetty.mcassistant.entity.LifeWeights.Mark.CHEERFUL);
+        long sat = next(founded(id) + 7, Calendar.Day.SATURDAY);
+        int y = Kit.surface(level, x, Z).getY();
+        List<String> seen = new ArrayList<>();
+        int step = 20;                                          // twenty ticks of the clock to one of the game: a day in ten minutes' ticks
+        for (int d = 0; d < 2; d++) {
+            long day = sat + d;
+            int from = 5 + d * 700;
+            helper.runAtTickTime(from, () -> {
+                level.setDayTime(day * 24000L - 9000L);                // nine in the evening
+                for (int i = 0; i < 7; i++) toBed(level, folk.get(i), new BlockPos(x - 14 + i * 4, y, Z + 20));
+            });
+            helper.runAtTickTime(from + 2, () -> {
+                level.setDayTime(day * 24000L - 100L);
+                toBed(level, late, new BlockPos(x + 14, y, Z + 20));
+            });
+            for (int k = 0; k <= 590; k++) {
+                int kk = k;
+                helper.runAtTickTime(from + 4 + k, () -> {
+                    long t = (long) kk * step;
+                    level.setDayTime(day * 24000L + t);
+                    if (t % 1000 != 0) return;
+                    int abed = 0;
+                    for (int i = 0; i < 7; i++) if (folk.get(i).isSleeping()) abed++;
+                    seen.add(Calendar.name(day).substring(0, 3) + " " + t + ": " + abed + (late.isSleeping() ? "+late" : ""));
+                    if (t == 0 || t == 11000) Kit.log("lf10 abed of seven, by the hour: " + String.join(", ", seen));
+                    if (t == 0) helper.assertTrue(abed >= 5, "abed at first light, all but one or two called up in the night: " + abed);
+                    if (t == 4000) {                                    // (it may be up already all the same: somebody has to ring the bell)
+                        helper.assertTrue(!com.jrpetty.mcassistant.entity.Rising.dueForTests(late, day * 24000L - 100L), "to bed at dawn, it has its night out first");
+                        helper.assertTrue(com.jrpetty.mcassistant.entity.Rising.dueForTests(late, day * 24000L - 9000L), "to bed in the evening, it is time it was up");
+                    }
+                    if (t >= 5000 && t <= 11000) helper.assertTrue(abed == 0, "everybody up by day on " + Calendar.name(day) + " at " + t + ": " + abed + " of 7 abed" + who(folk, day));
+                    if (t >= 9000 && t <= 11000) helper.assertTrue(!late.isSleeping(), "and the late one up too, at " + t);
+                });
+            }
+        }
+        helper.runAtTickTime(5 + 700 + 4 + 595, helper::succeed);
+    }
 }

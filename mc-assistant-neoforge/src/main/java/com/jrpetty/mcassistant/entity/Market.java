@@ -793,6 +793,7 @@ public final class Market {
             have -= TradeDeals.spokenFor(id, g);           // [econ-trade] what a partner is promised goes to the partner, not off the map
             int plenty = (int) Math.round(g.bundle() * 4 * Ethos.keepFactor(id));   // [identity] kept back by its character
             if (g.need() == Villages.Task.DIAMOND) plenty = Math.max(plenty, AgeOres.diamondsKept(id));   // [econ32d] the next age's diamonds kept
+            if (g.need() == Villages.Task.IRON) plenty += Math.min(256, WatchKit.ironOwed(level, id));   // [watch86] the watch's armour first
             // [econ32d] Counted as the age counts them (Villages.need): the market's count took in chests the age's did not, sold
             // six diamonds down to its own mark, and the age was four short again.
             if (g.need() == Villages.Task.DIAMOND && AgeOres.diamondsKept(id) > 0) have = Math.min(have, Villages.stock(level, v.centre(), Villages.Task.DIAMOND, Villages.storesRadius(id)));

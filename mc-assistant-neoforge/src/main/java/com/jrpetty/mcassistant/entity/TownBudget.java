@@ -256,6 +256,24 @@ public final class TownBudget {
         return Math.max(0, a - Accounts.deptBook(village, Accounts.Dept.WORKS)[0]);
     }
 
+    /** [earn86] Is the work paying just now one that earns the town its money back? */
+    private static boolean earning;
+
+    /**
+     * [earn86] A work the town's money comes in by (the way to its mine), done whatever it owes: never held back to the day's
+     * allowance, as its hands' own tools are not. A town deep in debt had its bridge to the mine waiting on planks beside a
+     * hundred and thirty logs and four hundred cobblestone it was not allowed: no mine, so no money, so no bridge.
+     */
+    static <T> T earning(java.util.function.Supplier<T> work) {
+        boolean was = earning;
+        earning = true;
+        try {
+            return work.get();
+        } finally {
+            earning = was;
+        }
+    }
+
     /**
      * [econ51] How many of this thing the stores may let the town's works have now (the rest waits for tomorrow's money):
      * all of them, unless the works pay for it (a builder's load, the town's small works out of the stores) while the town
@@ -266,6 +284,7 @@ public final class TownBudget {
      */
     public static int mayTake(net.minecraft.server.level.ServerLevel level, @javax.annotation.Nullable UUID village, net.minecraft.world.item.ItemStack st, int n) {
         if (village == null || n <= 0 || st.isEmpty() || !MarketMaker.live(village)) return n;
+        if (earning || st.is(net.minecraft.world.item.Items.DIRT)) return n;        // [earn86] (its own earth, dug out of its own ground)
         long room = worksRoom(village);
         if (room == Long.MAX_VALUE) return n;
         Accounts.Resolved r = Accounts.resolve(village, st);

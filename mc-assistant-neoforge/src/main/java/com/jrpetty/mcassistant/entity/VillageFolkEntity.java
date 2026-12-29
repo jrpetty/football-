@@ -67,6 +67,13 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public boolean isSettler() { return true; }
 
+    /** [creeper86] One of the watch, whole enough, with a sword or an axe about it (its player's "blade only" keeps it off them). */
+    @Override
+    public boolean facesCreepers() {
+        return stationTask() == StationTask.GUARD && combatStance() != Stance.MELEE && getHealth() > getMaxHealth() * 0.5F
+            && countCarried(s -> s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem) > 0;
+    }
+
     @Override
     protected boolean selfDirected() { return false; }
 
@@ -406,6 +413,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public void stopSleeping() {
         if (level().isClientSide) { super.stopSleeping(); return; }
+        if (isSleeping()) gotUp = level().getDayTime();                   // [rise86]
         Bedside.up(this);                                                 // [tp46] off its floor, if it lay on one
         java.util.Optional<BlockPos> lay = getSleepingPos();
         double fx = getX(), fy = getY(), fz = getZ();
@@ -4117,11 +4125,12 @@ public class VillageFolkEntity extends AssistantEntity {
         if (zone == null || !zone.containsColumn(blockPosition()) || peekJob() != null) return;
         forgeTick = tickCount;
         java.util.List<BlockPos> bank = forgeBank();
-        if (bank.isEmpty() || bank.size() >= FORGE_MOST) return;     // the first is the checklist's (setUpMissingFixture)
+        boolean pressed = Smelteries.pressed(level(), bank);         // [fire86] hands turned away: every furnace taken
+        if (bank.isEmpty() || bank.size() >= (pressed ? Smelteries.MOST : FORGE_MOST)) return;     // the first is the checklist's (setUpMissingFixture)
         // More furnaces only for more work: a backlog of ore, in the pack or the stores.
         int ore = countMatching(SMELTABLE_ORE);
         if (villageCentre != null) ore += storesHold(villageCentre, Villages.STORE_AREA + 2, SMELTABLE_ORE);
-        if (ore < 16 * bank.size()) return;
+        if (!pressed && ore < 16 * bank.size()) return;
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> furnace = st -> st.is(net.minecraft.world.item.Items.FURNACE);
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> stone = st -> st.is(net.minecraft.world.item.Items.COBBLESTONE)
             || st.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || st.is(net.minecraft.world.item.Items.BLACKSTONE);
@@ -4139,6 +4148,7 @@ public class VillageFolkEntity extends AssistantEntity {
             }
         }
         BlockPos spot = nextInTheRow(bank);
+        if (spot == null && pressed && ownerId() != null && level() instanceof net.minecraft.server.level.ServerLevel hall) spot = Smelteries.spotFor(hall, ownerId(), bank);   // [fire86]
         if (spot == null) { brain("no room in the row for another furnace"); return; }
         if (!TownBlocks.mayPlace(level(), spot, TownBlocks.Why.FURNISH)) { brain("no room in the row for another furnace"); return; }   // [integrity]
         net.minecraft.world.level.block.state.BlockState first = level().getBlockState(bank.get(0));
@@ -6252,7 +6262,7 @@ public class VillageFolkEntity extends AssistantEntity {
         buildingCheckTick = tickCount;
         UUID village = ownerId();
         if (village == null) return;
-        BlockPos at = Villages.builtAt(village, building);
+        BlockPos at = trade == StationTask.SMELT ? Smelteries.postFor(this) : Villages.builtAt(village, building);   // [fire86] over all of its smelteries
         if (at == null && trade == StationTask.HAUL && level() instanceof net.minecraft.server.level.ServerLevel s) {
             at = Storehouses.doorFor(s, village);                    // a storehouse with no shed round it
         }
@@ -6355,7 +6365,31 @@ public class VillageFolkEntity extends AssistantEntity {
             return true;
         }
         if (!Raids.underAlarm(ownerId()) && WeekendLife.spend(this)) return true;   // [featlife] a day off: the town, the market, friends
+        // [rise86] Up for the day, and nothing on: its time is its own (eveningSocial: at a gathering, on the town's work...), not bed.
+        if (getTarget() == null && Rising.byDay(this)) {
+            if (!isSleeping() && !eveningSocial()) socialise();
+            return true;
+        }
         return super.bedtime();
+    }
+
+    /** [rise86] The world's day time when it went to bed for the night, or -1 (in bed since before it was loaded), and when it was last up out of it. */
+    private long wentToBed = -1L, gotUp = -1L;
+
+    @Override
+    public void startSleeping(BlockPos pos) {
+        super.startSleeping(pos);
+        long now = level().getDayTime();
+        // Up a while in the night and back to bed: one night, broken, reckoned from when it first lay down.
+        if (wentToBed < 0L || gotUp < 0L || now < gotUp || now - gotUp > 4000L) wentToBed = now;
+    }
+
+    @Override
+    protected boolean upForTheDay() { return getTarget() == null && Rising.byDay(this); }
+
+    @Override
+    protected boolean risesNow() {
+        return (tickCount + getId()) % 20 == 0 && Rising.due(this, wentToBed);
     }
 
     // ------------------------------ moving away ----------------------------------

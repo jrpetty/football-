@@ -509,8 +509,11 @@ public final class TownPlain extends SavedData {
                     for (int k = 0; k < hands && !p.finished; k++) {
                         step(level, v, p, k, false);
                         if (k > 0 && (p.at[k] >= 0 || p.cutFor[k] >= 0) && TownJobs.handAt(level, v.id(), WORKS + "/" + k) == null) {
+                            // [plain86] Only when there was nobody to call: a hand's turn done, night, a storm or the bell left its place
+                            // empty the moment, and the whole crew was one hand for the next two hours (twelve, one, twelve, one).
+                            if (!TownJobs.nobodyFor(v.id(), WORKS + "/" + k, now)) break;
                             p.crewCap = k;
-                            p.capUntil = now + 2400;
+                            p.capUntil = now + 1200;
                             p.at[k] = -1;
                             p.cutFor[k] = -1;
                             break;

@@ -453,4 +453,81 @@ public class AgeGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ a furnace each
+
+    /**
+     * [fire86] Four smelters and a row of three furnaces, eight raw iron each: three at work at once, a furnace each, and the
+     * fourth not standing over somebody else's: near three times the bars one furnace makes.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "ag05_a_furnace_each")
+    public static void ag05_a_furnace_each(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        com.jrpetty.mcassistant.entity.Smelteries.resetForTests();
+        level.setDayTime(1000);
+        final int x = 152000, z = 40000;
+        Kit.hold(level, x, z, 32);
+        Kit.prepare(level, x, z, 32);
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(i, 0, 0), 0.0F);
+            helper.assertTrue(f != null, "smelter " + i);
+            folk.add(f);
+        }
+        UUID village = folk.get(0).ownerId();
+        Villages.ageForTests(village, Villages.Age.STONE);
+        emptyStores(level, village);
+        BlockPos forge = Kit.surface(level, x - 6, z);
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            BlockPos c = forge.offset(dx, 0, dz);
+            level.setBlock(c.below(), Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (int h = 0; h < 4; h++) level.setBlock(c.above(h), Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        for (int i = -1; i <= 1; i++) {
+            level.setBlock(forge.offset(i, 0, 0), Blocks.FURNACE.defaultBlockState(), 3);
+            ZoneChests.mark(level, forge.offset(i, 0, 0));
+        }
+        for (int i = 0; i < 4; i++) {
+            VillageFolkEntity f = folk.get(i);
+            f.setJob(StationTask.SMELT);
+            f.assignPlot(WorkZone.around(forge, 4, WorkZone.DEFAULT_DEPTH), "The Forge");
+            f.moveTo(forge.getX() - 3.5, forge.getY(), forge.getZ() + 2.5, 180.0F, 0.0F);     // all in by the one door, one furnace nearest to all
+            f.getInventoryItems().clear();
+            f.insertItem(new ItemStack(Items.BREAD, 8));
+            f.insertItem(new ItemStack(Items.RAW_IRON, 8));
+            f.insertItem(new ItemStack(Items.OAK_LOG, 16));
+            if (i == 3) f.insertItem(new ItemStack(Items.COBBLESTONE, 8));
+            f.enqueue(Job.smelt("iron", 8));
+        }
+        chestAt(level, Kit.surface(level, x + 3, z + 1), new ItemStack(Items.COAL, 64));       // no call for charcoal first
+        chestAt(level, Kit.surface(level, x + 3, z - 2), new ItemStack(Items.COAL, 64));
+        Villages.forgetStock();
+        final int[] most = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (level.getDayTime() % 24000 > 9000) level.setDayTime(1000);
+            if (t % 10 != 0) return;
+            int lit = 0, stand = 0;
+            for (BlockPos p : BlockPos.betweenClosed(forge.offset(-5, 0, -5), forge.offset(5, 1, 5))) {
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+                if (!st.is(Blocks.FURNACE)) continue;
+                stand++;
+                if (st.getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT)) lit++;
+            }
+            most[0] = Math.max(most[0], lit);
+            int bars = inContainers(level, x, z, 40, s -> s.is(Items.IRON_INGOT));
+            for (VillageFolkEntity f : folk) bars += f.countCarried(s -> s.is(Items.IRON_INGOT));
+            if (t % 400 == 0) Kit.log("ag05 @" + t + ": " + bars + " bars, " + lit + " of " + stand + " furnaces lit (" + most[0] + " at the most); " + folk.get(3).smeltStateForTests());
+            if (t >= 2000) {
+                StringBuilder sb = new StringBuilder();
+                for (VillageFolkEntity f : folk) sb.append(" | ").append(f.debugLine());
+                Kit.log("ag05 by " + t + ": " + bars + " of 32 bars, " + most[0] + " furnaces lit at once at the most, " + stand + " standing" + sb);
+                helper.assertTrue(most[0] >= 3, "three furnaces at work at once: " + most[0]);
+                helper.assertTrue(bars >= 18, "a furnace makes ten bars in that time, three of them near thirty: " + bars);
+                helper.succeed();
+            }
+        });
+    }
 }

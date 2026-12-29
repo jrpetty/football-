@@ -536,7 +536,10 @@ public final class Appropriations {
     public static int cap(UUID village, StationTask t, int have, int open) {
         if (t != StationTask.GUARD || open <= 0) return open;
         if (Raids.underAlarm(village)) return open;                               // the bell rings: nobody counts coin
-        int paid = funded(village, Dept.WATCH, guardsWanted(village));
+        int want = guardsWanted(village);
+        // [watch86] Never under two thirds of its watch, however poor the town; and the whole of it in a week that a monster or a
+        // raider has killed somebody (a town of a hundred and seventy with four guards lost seven to one raid).
+        int paid = Math.max(funded(village, Dept.WATCH, want), WatchClears.fallenThisWeek(village) > 0 ? want : (2 * want + 2) / 3);
         return Math.max(have == 0 ? 1 : 0, Math.min(open, paid - have));
     }
 

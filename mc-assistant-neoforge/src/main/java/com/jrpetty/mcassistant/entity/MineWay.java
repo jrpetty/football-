@@ -402,7 +402,9 @@ public final class MineWay {
         if (w == null || !w.known) return "the way to the mine not looked at yet";
         if (w.walkable) return "the mine is reached on foot" + (w.wasCut ? " (over the town's new bridge" + (w.plans.isEmpty() ? ")" : ", its railings going on)") : "");
         if (w.gaveUp) return "no way on foot to the mine, and none the town can bridge";
-        return "the mine is cut off by water: the town is bridging it (" + w.crossings + " crossing(s)" + (w.stairs > 0 ? ", " + w.stairs + " stair(s)" : "")
+        int laid = 0, all = 0;                                              // [way86] how far on it is, whatever it waits on
+        for (BridgeKit.Plan p : w.plans) { laid += Math.min(p.cursor, p.pieces.size()); all += p.pieces.size(); }
+        return "the mine is cut off by water: the town is bridging it (" + (all > 0 ? laid + " of " + all + " blocks of the way done, " : "") + w.crossings + " crossing(s)" + (w.stairs > 0 ? ", " + w.stairs + " stair(s)" : "")
             + (w.status.isEmpty() ? "" : "; " + w.status) + ")";
     }
 
@@ -849,6 +851,13 @@ public final class MineWay {
             BridgeKit.Shape s = p.shape();
             BlockPos stand = w.stands.get(p.key);
             boolean stair = stand != null;
+            // [way86] Taken up after a restart with the ground there not in yet: its place was kept at the bottom of the world, and
+            // the hand sent for it stood on the bank, seventy blocks over where it was meant to be, all day.
+            if (stair && stand.getY() <= 0) {
+                level.getChunk(stand);
+                stand = new BlockPos(stand.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, stand.getX(), stand.getZ()), stand.getZ());
+                w.stands.put(p.key, stand);
+            }
             if (stand == null) {
                 // The gang stands on the bank at the town's end of it.
                 BlockPos a = dry(level, s, s.w0() - 2, -1), b = dry(level, s, s.w1() + 2, 1);
@@ -867,7 +876,8 @@ public final class MineWay {
                     + " for " + stand.toShortString() + ")");     // [tp46] the census
                 return;
             }
-            String out = BridgeKit.lay(level, v, p, stair ? STAIR_PER_VISIT : PER_VISIT, false);
+            BridgeKit.Plan laying = p;
+            String out = TownBudget.earning(() -> BridgeKit.lay(level, v, laying, stair ? STAIR_PER_VISIT : PER_VISIT, false));
             if (out != null && !BridgeKit.MORE.equals(out) && !stair && inStone(level, v, w, p)) return;
             if (out == null) {
                 laid(level, v.id(), w, p);                                     // [bridgefix] noted finished, and kept up after

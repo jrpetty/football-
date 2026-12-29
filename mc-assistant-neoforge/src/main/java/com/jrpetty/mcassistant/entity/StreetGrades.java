@@ -214,6 +214,7 @@ final class StreetGrades {
         for (int k = 0; k <= DOWN; k++, p.move(Direction.DOWN)) {
             BlockState st = level.getBlockState(p);
             if (!st.getFluidState().isEmpty()) return NONE;
+            if (Terraform.outOfPlace(level, p, st)) return NONE;                     // [own86] a village's own well, a snow house's wall
             if (CityStreets.grade(st) >= 0 || Terraform.natural(st) && st.isSolid() && !st.is(BlockTags.LOGS)) return p.getY();
             if (!(st.isAir() || st.canBeReplaced() || lamp(st)
                 || st.getBlock() instanceof StairBlock && steps(town).contains(p.asLong()))) return NONE;

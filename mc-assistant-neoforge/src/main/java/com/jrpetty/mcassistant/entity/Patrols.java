@@ -438,9 +438,9 @@ public final class Patrols {
         return out(centre, g.getX(), g.getZ()) <= reach + ABROAD;
     }
 
-    /** Can this guard take that on? A creeper only from range. */
+    /** Can this guard take that on? A creeper from range, or with a blade (AssistantEntity.facesCreepers). */
     static boolean canTake(VillageFolkEntity g, Mob m) {
-        return !(m instanceof Creeper) || g.canSnipeCreepers();
+        return !(m instanceof Creeper) || g.mayTakeCreepers();
     }
 
     /** Is a guard of the village already after this monster? */

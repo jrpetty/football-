@@ -129,6 +129,23 @@ public class GuardKitGameTests {
         com.jrpetty.mcassistant.entity.Budget.forget(t.village());
     }
 
+    /** This put in with what the storehouse holds already, and the village's counts made afresh. */
+    private static void add(Town t, ItemStack more) {
+        for (int i = 0; i < t.store().getContainerSize() && !more.isEmpty(); i++) {
+            ItemStack in = t.store().getItem(i);
+            if (in.isEmpty()) { t.store().setItem(i, more.copy()); more = ItemStack.EMPTY; }
+            else if (ItemStack.isSameItemSameComponents(in, more) && in.getCount() < in.getMaxStackSize()) {
+                int n = Math.min(more.getCount(), in.getMaxStackSize() - in.getCount());
+                in.grow(n);
+                more.shrink(n);
+            }
+        }
+        t.store().setChanged();
+        Villages.forgetStock();
+        Villages.forgetStores(t.village());
+        com.jrpetty.mcassistant.entity.Budget.forget(t.village());
+    }
+
     private static int count(ServerLevel level, UUID village, Predicate<ItemStack> what) {
         return Market.stock(level, village, what);
     }
@@ -602,6 +619,43 @@ public class GuardKitGameTests {
             + kitThere + "; it carries anything issued " + anyIssued(second));
         helper.assertTrue(kitOut2 < kit0 && kitBack2 == kit0 && kitThere == 0 && !anyIssued(second),
             "leaving the town, the kit stays in the old town's stores: " + kitOut2 + " -> " + kitBack2 + ", the new town's " + kitThere);
+        helper.succeed();
+    }
+
+    // ============================================================ iron a few bars at a time
+
+    /**
+     * [watch86] A Nether Age town with iron coming in three bars a turn and two guards in no armour, as real towns' does: the
+     * smith keeps it for the watch's pieces as they can be made, not for shears, buckets and hoes, and the town keeps what the
+     * watch still wants of it off the passing traders' carts; both guards are in iron from head to foot inside forty turns.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "gk08_iron_by_the_handful")
+    public static void gk08_iron_by_the_handful(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 868000, Villages.Age.NETHER, StationTask.STORE, StationTask.SMITH, StationTask.GUARD, StationTask.GUARD);
+        VillageFolkEntity smith = t.folk().get(1);
+        List<VillageFolkEntity> guards = t.folk().subList(2, 4);
+        level(smith, 12);
+        fill(t, new ItemStack(Items.OAK_PLANKS, 64));
+        int owed0 = WatchKit.ironOwed(level, t.village());
+        int turns = 0, inIron = 0, other = 0;
+        List<String> said = new ArrayList<>();
+        for (; turns < 40 && inIron < 8; turns++) {
+            add(t, new ItemStack(Items.IRON_INGOT, 3));
+            boolean worked = Crafts.now(smith, level, t.v());
+            for (VillageFolkEntity g : guards) WatchKit.fit(level, t.v(), g);
+            WatchKit.resetForTests();
+            inIron = 0;
+            for (VillageFolkEntity g : guards) inIron += wearing(g, "iron");
+            said.add(turns + (worked ? "+" : "-") + count(level, t.village(), s -> s.is(Items.IRON_INGOT)));
+        }
+        for (net.minecraft.world.item.Item it : List.of(Items.SHEARS, Items.BUCKET, Items.IRON_HOE, Items.IRON_SHOVEL, Items.IRON_AXE)) other += count(level, t.village(), s -> s.is(it));
+        int owed1 = WatchKit.ironOwed(level, t.village());
+        Kit.log("gk08 owed " + owed0 + " bars to begin with; after " + turns + " turns of three bars, " + inIron + " of 8 pieces on, " + other
+            + " shears, buckets and tools made meanwhile, " + owed1 + " still owed; turn by turn (made or not, bars left) " + String.join(" ", said));
+        helper.assertTrue(owed0 >= 48, "two bare guards owed two suits: " + owed0);
+        helper.assertTrue(inIron == 8, "both in iron from head to foot: " + inIron + " of 8 after " + turns);
+        helper.assertTrue(other == 0, "nothing else made of it first: " + other);
         helper.succeed();
     }
 }

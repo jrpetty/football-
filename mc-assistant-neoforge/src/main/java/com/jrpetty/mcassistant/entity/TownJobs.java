@@ -174,6 +174,12 @@ public final class TownJobs {
         return FOR_SHOW.contains(works) && Villages.timberForHomes(id);
     }
 
+    /** [plain86] Was there nobody to call for these works, when last asked just now? */
+    static boolean nobodyFor(UUID village, String works, long now) {
+        Long at = UNSTAFFED.get(village + "/" + works);
+        return at != null && now - at <= 20 && now >= at;
+    }
+
     /** [life28] The works of this town waiting on a hand just now (asked within the last ten seconds and none to spare). */
     public static java.util.List<String> unstaffed(UUID village, long now) {
         java.util.List<String> out = new java.util.ArrayList<>();
@@ -535,6 +541,7 @@ public final class TownJobs {
         if (f.trip() != null || f.expedition() != null || Nether.away(f) || Drover.busy(f)) return false;
         if (FriendVisits.away(f) || Visitors.is(f)) return false;               // [batchG] away at a friend's; or nobody's to call on
         if (f.talkPartner() != null || f.companionPlayer() != null || f.guidePlayer() != null) return false;
+        if (!works.equals(OWN.get(f.getUUID())) && !essential(works) && Rising.leftAlone(f)) return false;   // [rise86] its day off
         if (Assemblies.attending(f) || Patrols.escorting(f)) return false;      // (or walking with the leader)
         if (FireBrigade.onIt(f) || Weather.sheltering(f)) return false;          // [wf] at a fire, or in out of a storm
         if (Sport.busy(f)) return false;                                         // [batchC] at a match, a contest, the butts, away
@@ -612,6 +619,7 @@ public final class TownJobs {
             if (prefer != null && trade == prefer) score += 60;
             if (MINEWAY.equals(works) && trade == AssistantEntity.StationTask.MINE) {
                 if (MineWay.farSide(f)) continue;                        // [tp43] over the water at the mine: it cannot come over
+                if (!f.level().canSeeSky(f.blockPosition()) && at.getY() - f.getY() > 24) continue;   // [way86] down an old working, a day's climb from it
                 score += 80;                                             // [tp43] the miners build their own way out
                 if (MineWay.cutOff(v.id())) score += 100;                // [way85] before any carrier called off its round, half the town away
             }
@@ -647,10 +655,27 @@ public final class TownJobs {
             score -= Math.sqrt(f.blockPosition().distSqr(at)) / 4.0;
             if (score > bestScore) { bestScore = score; best = f; }
         }
+        if (best == null && essential(works) && now - WHY_AT.getOrDefault(v.id(), -6000L) >= 1200L) {
+            // [plain86] Why nobody at all, for the works everything waits on (the log, once a minute a town).
+            WHY_AT.put(v.id(), now);
+            java.util.Map<String, Integer> why = new java.util.TreeMap<>();
+            for (AssistantEntity a : Villages.folkOf(v.id())) {
+                if (!(a instanceof VillageFolkEntity f) || f.isBaby()) continue;
+                String w = !fit(f, works) ? f.isSleeping() ? "asleep" : HomeBuilders.is(f) ? "a builder" : f.talkPartner() != null ? "talking" : Assemblies.attending(f) ? "assembly"
+                        : f.isHired() ? "hired" : f.trip() != null || f.expedition() != null ? "away" : Sport.busy(f) ? "sport" : f.stationTask() == AssistantEntity.StationTask.GUARD ? "watch" : "unfit"
+                    : ON.containsKey(f.getUUID()) && busy(f) ? "at the town's work" : RESTING.containsKey(f.getUUID()) && !Busywork.spare(f) ? "had its turn"
+                    : kept(level, v.id(), f, works, Busywork.spare(f), hungry, adults);
+                why.merge(w.isEmpty() ? "could have come" : w, 1, Integer::sum);
+            }
+            LOG_LIFE.info("[MCA-TOWNJOBS] {}: nobody for {} (may {}, busy {} of {}): {}", Villages.name(v.id()), works, may, busy, adults, why);
+        }
         if (best == null && !passed.isEmpty()) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} found no hand; idle hands passed over: {} (may {}, busy {} of {})",
             Villages.name(v.id()), works, passed, may, busy, adults);
         return best;
     }
+
+    /** [plain86] When each town's log last said why nobody could be called. */
+    private static final Map<UUID, Long> WHY_AT = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** [growth5] The trades that put food in the stores. */
     static boolean feeds(AssistantEntity.StationTask t) {

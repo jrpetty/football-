@@ -92,6 +92,20 @@ public final class Terraform {
         return s.isAir() || growth(s) || earth(s) || wet(s);
     }
 
+    /**
+     * [own86] A block that is ground in some country and a wall in the rest: terracotta out of the badlands, a snow block off the
+     * snow slopes. Somebody built with it there (a desert village's well, a snow house), whatever {@link #natural} makes of it.
+     */
+    static boolean outOfPlace(net.minecraft.world.level.Level level, BlockPos pos, BlockState s) {
+        boolean clay = s.is(BlockTags.TERRACOTTA), snow = s.is(Blocks.SNOW_BLOCK);
+        if (!clay && !snow) return false;
+        net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> b = level.getBiome(pos);
+        if (clay) return !b.is(net.minecraft.tags.BiomeTags.IS_BADLANDS);
+        return !(b.is(net.minecraft.world.level.biome.Biomes.SNOWY_SLOPES) || b.is(net.minecraft.world.level.biome.Biomes.GROVE)
+            || b.is(net.minecraft.world.level.biome.Biomes.FROZEN_PEAKS) || b.is(net.minecraft.world.level.biome.Biomes.JAGGED_PEAKS)
+            || b.is(net.minecraft.world.level.biome.Biomes.ICE_SPIKES));
+    }
+
     // ------------------------------------------------------------------ the surface
 
     /**

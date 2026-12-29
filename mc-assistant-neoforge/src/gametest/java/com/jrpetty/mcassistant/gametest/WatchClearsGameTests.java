@@ -74,6 +74,10 @@ public class WatchClearsGameTests {
      * four for wc05's band). Taken up, a trade is not looked at again for five minutes.
      */
     private static VillageFolkEntity guard(ServerLevel level, BlockPos at) {
+        return guard(level, at, true);
+    }
+
+    private static VillageFolkEntity guard(ServerLevel level, BlockPos at, boolean bow) {
         VillageFolkEntity g = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
         if (g == null) return null;
         if (!g.takeUpTrade(StationTask.GUARD)) g.setJob(StationTask.GUARD);
@@ -83,8 +87,8 @@ public class WatchClearsGameTests {
         g.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
         g.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
         g.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
-        g.insertItem(new ItemStack(Items.BOW));
-        g.insertItem(new ItemStack(Items.ARROW, 48));
+        if (bow) g.insertItem(new ItemStack(Items.BOW));
+        if (bow) g.insertItem(new ItemStack(Items.ARROW, 48));
         g.insertItem(new ItemStack(Items.BREAD, 16));
         return g;
     }
@@ -544,6 +548,129 @@ public class WatchClearsGameTests {
             String all = String.join(" ", said);
             helper.assertTrue(all.contains("MONSTERS") && all.contains(bName), "/village monsters says it all: " + all);
             for (UUID u : Raids.band(village)) if (level.getEntity(u) instanceof Mob m) m.discard();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ wc06: a creeper and the crowd on the square
+
+    /**
+     * [creeper86] The bell has rung and thirty folk stand close together on the square, with no watch to speak of, when a
+     * creeper walks in after one in the middle of them. The crowd breaks up and runs for cover: the blast, if there is one,
+     * does not take a crowd with it (eleven of a town died at one, kept to their places).
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1800, batch = "wc06_creeper_and_crowd")
+    public static void wc06_creeper_and_crowd(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 912000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = flat(level, x, Z, 44);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 3000L);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        for (int i = 0; i < 30; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(-6 + (i % 6) * 2, 0, -4 + (i / 6) * 2), 0.0F);
+            helper.assertTrue(f != null, "a folk");
+            f.setJob(StationTask.FARM);
+            folk.add(f);
+        }
+        UUID village = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(village);
+        BlockPos c = v.centre();
+        for (Direction d : Direction.Plane.HORIZONTAL) house(level, village, c.getX() + d.getStepX() * 26, c.getZ() + d.getStepZ() * 26, d.getOpposite());
+        com.jrpetty.mcassistant.entity.Muster.forTests(true);
+        com.jrpetty.mcassistant.entity.Raids.warAlarm(level, v, "raiders sighted", Direction.EAST, 1700L);
+        final net.minecraft.world.entity.monster.Creeper[] cr = { null };
+        final long[] put = { 0 }, gone = { 0 };
+        final double[] close = { 0 };
+        final int[] by = { 0 }, most = { 0 };
+        final VillageFolkEntity[] after = { null };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            BlockPos at = com.jrpetty.mcassistant.entity.Muster.pointForTests(village);
+            if (cr[0] == null) {
+                int in = 0;
+                for (VillageFolkEntity f : folk) if (at != null && f.blockPosition().distSqr(at) < 64) in++;
+                if (in < 27 && t < 700) return;
+                close[0] = in;
+                cr[0] = (net.minecraft.world.entity.monster.Creeper) monster(level, EntityType.CREEPER, at.getX() + 15, at.getZ(), true);
+                put[0] = t;
+                for (VillageFolkEntity f : folk) if (after[0] == null || f.blockPosition().distSqr(at) < after[0].blockPosition().distSqr(at)) after[0] = f;
+                Kit.log("wc06 " + in + " of 30 gathered at tick " + t + ": the creeper put fifteen off");
+                return;
+            }
+            if (cr[0].isAlive() && t - put[0] < 700) {
+                LivingEntity n = after[0];
+                if (n.isAlive() && t % 5 == 0) cr[0].setTarget(n);
+                by[0] = 0;
+                for (VillageFolkEntity f : folk) if (f.isAlive() && f.distanceToSqr(cr[0]) < 16 && cr[0].hasLineOfSight(f)) by[0]++;   // (no wall between)
+                most[0] = Math.max(most[0], by[0]);
+                if (t % 20 == 0) Kit.log("wc06 t" + t + " creeper at " + at(cr[0], c) + ", " + by[0] + " in sight within four blocks, " + String.format("%.1f", Math.sqrt(n.distanceToSqr(cr[0]))) + " from the one it is after");
+                return;
+            }
+            if (gone[0] == 0) gone[0] = t;
+            if (t - gone[0] < 20) return;
+            int dead = 0;
+            float hurt = 0;
+            for (VillageFolkEntity f : folk) { if (!f.isAlive()) dead++; hurt += f.getMaxHealth() - Math.max(0, f.getHealth()); }
+            Kit.log("wc06 after " + (gone[0] - put[0]) + " ticks: creeper " + (cr[0].isAlive() ? "still about" : "gone") + ", " + by[0] + " by it at the last, " + most[0] + " at the most, " + dead + " of 30 dead, " + (int) hurt + " hearts' halves lost among them");
+            cr[0].discard();
+            com.jrpetty.mcassistant.entity.Muster.forTests(null);
+            helper.assertTrue(close[0] >= 25, "a crowd on the square to begin with: " + close[0]);
+            helper.assertTrue(dead <= 1 && most[0] <= 9, "a creeper in the crowd killed " + dead + ", with " + most[0] + " by it at the most");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ wc07: a guard with no bow
+
+    /**
+     * [creeper86] Four guards in iron with swords and no bow, a creeper to each: struck, backed off from while it hisses, and
+     * struck again, all four are dead inside a minute and a half, and no guard is.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2200, batch = "wc07_blade_and_creeper")
+    public static void wc07_blade_and_creeper(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 914000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = flat(level, x, Z, 44);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 3000L);
+        List<VillageFolkEntity> watch = new ArrayList<>();
+        List<Mob> creepers = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            VillageFolkEntity g = guard(level, heart.offset(-24 + i * 16, 0, 0), false);
+            helper.assertTrue(g != null, "a guard");
+            g.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            watch.add(g);
+        }
+        for (int i = 0; i < 4; i++) creepers.add(monster(level, EntityType.CREEPER, heart.getX() - 24 + i * 16, heart.getZ() + 10, true));
+        final boolean[] blast = new boolean[4];
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            int left = 0, dead = 0;
+            for (int i = 0; i < 4; i++) {
+                Mob m = creepers.get(i);
+                if (m.isAlive()) left++;
+                else if (m.getHealth() > 0) blast[i] = true;                 // gone with its health left: it went off
+                if (!watch.get(i).isAlive()) dead++;
+            }
+            if (t % 60 == 0) {
+                StringBuilder sb = new StringBuilder("wc07 t" + t);
+                for (int i = 0; i < 4; i++) sb.append(String.format(" | creeper %.0f%s guard %.0f", creepers.get(i).getHealth(), blast[i] ? " (blew)" : "", watch.get(i).getHealth()));
+                if (t > 600) for (int i = 0; i < 4; i++) if (creepers.get(i).isAlive()) sb.append(" || at ").append(at(creepers.get(i), heart)).append(", after ").append(target(creepers.get(i))).append("; ").append(watchLine(watch)).append("; ").append(watch.stream().filter(g -> WatchClears.whyNotFreeForTests(g).startsWith("after")).map(g -> at(g, heart) + " target " + g.getTarget() + " " + g.debugLine()).toList());
+                Kit.log(sb.toString());
+            }
+            if (left > 0 && t < 1800) return;
+            int blew = 0;
+            for (boolean b : blast) if (b) blew++;
+            Kit.log("wc07 at tick " + t + ": " + left + " creepers left, " + blew + " went off, " + dead + " guards dead");
+            for (Mob m : creepers) m.discard();
+            helper.assertTrue(left == 0, "every creeper seen to: " + left + " left");
+            helper.assertTrue(dead == 0, "no guard lost: " + dead);
+            helper.assertTrue(blew <= 1, "struck down, not set off: " + blew + " went off");
             helper.succeed();
         });
     }

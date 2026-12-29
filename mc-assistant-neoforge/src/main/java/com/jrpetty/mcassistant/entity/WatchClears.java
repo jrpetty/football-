@@ -131,7 +131,7 @@ public final class WatchClears {
         final BlockPos to;
         UUID from;
         final long since;
-        long lastNear, progress, walkTickAt;
+        long lastNear, progress, walkTickAt, moved;
         int walkTick = -1000;
         double best = Double.MAX_VALUE;
         boolean settled;
@@ -289,7 +289,28 @@ public final class WatchClears {
         return "";
     }
 
-    /** Can this guard take that on: a creeper only with a bow and arrows, and never one it has given up on. */
+    /**
+     * [creeper86] Is there a creeper near enough to go off among the folk round this one, or is it on its way from one that is
+     * still about? The muster lets it go then (Muster.hold): a crowd kept close on the square with a creeper walking into it
+     * lost eleven folk to one blast.
+     */
+    static boolean fromCreeper(VillageFolkEntity f, ServerLevel level, boolean look) {
+        Cover c = COVER.get(f.getUUID());
+        if (c != null && level.getEntity(c.from) instanceof Creeper cr && cr.isAlive()) return true;
+        if (!look) return false;
+        for (Creeper cr : level.getEntitiesOfClass(Creeper.class, f.getBoundingBox().inflate(CROWD_CREEPER, 5.0, CROWD_CREEPER), Creeper::isAlive)) {
+            if (f.distanceToSqr(cr) < 36.0 || f.hasLineOfSight(cr)) return true;
+        }
+        return false;
+    }
+
+    /** [creeper86] How far off a creeper in sight a folk keeps (its fuse is lit three blocks off, and its blast is felt at six). */
+    static final double STAND_OFF = 12.0;
+
+    /** [creeper86] How near a creeper comes before the crowd on the square breaks up (its blast is felt six blocks off). */
+    static final double CROWD_CREEPER = 10.0;
+
+    /** Can this guard take that on: a creeper with a bow and arrows or a blade, and never one it has given up on. */
     static boolean canTake(VillageFolkEntity g, Mob m, long now) {
         Map<UUID, Long> gave = GAVE_UP.get(m.getUUID());
         if (gave != null) {
@@ -297,7 +318,7 @@ public final class WatchClears {
             if (until != null && now < until) return false;
         }
         if (!(m instanceof Creeper)) return true;
-        return g.combatStance() != AssistantEntity.Stance.MELEE && archer(g);
+        return g.combatStance() != AssistantEntity.Stance.MELEE && archer(g) || g.facesCreepers();
     }
 
     static boolean archer(VillageFolkEntity g) {
@@ -383,12 +404,20 @@ public final class WatchClears {
         double bd = Double.MAX_VALUE, nd = Double.MAX_VALUE;
         for (VillageFolkEntity g : free) {
             double d = g.distanceToSqr(m);
+            if (m instanceof Creeper && !archer(g)) d *= 2.25;           // [creeper86] a bow half as far off again before a blade
             if (canTake(g, m, now)) {
                 if (d < bd) { bd = d; best = g; }
             } else if (m instanceof Creeper && d < nd && g.combatStance() != AssistantEntity.Stance.MELEE) {
                 Map<UUID, Long> gave = GAVE_UP.get(m.getUUID());
                 Long until = gave == null ? null : gave.get(g.getUUID());
                 if (until == null || now >= until) { nd = d; nearest = g; }
+            }
+        }
+        if (best != null && m instanceof Creeper && !archer(best)) {     // [creeper86] the town's bow for it, if there is one; its blade if not
+            Long last = ARMED.get(best.getUUID());
+            if (last == null || now - last >= 1200L || now < last) {
+                ARMED.put(best.getUUID(), now);
+                Raids.arm(level, v, best);
             }
         }
         if (best != null || nearest == null) return best;
@@ -408,7 +437,7 @@ public final class WatchClears {
         boolean creeper = m instanceof Creeper;
         HUNTS.put(g.getUUID(), new Hunt(m.getUUID(), now, m.getHealth(), creeper));
         g.setTarget(m);
-        if (creeper) g.equipBow();                                      // the bow out now, not at the next look at its weapons
+        if (creeper && archer(g)) g.equipBow();                         // the bow out now, not at the next look at its weapons
         else g.equipBestWeapon();
         g.getNavigation().moveTo(m, 1.25D);
         String what = name(m);
@@ -443,6 +472,9 @@ public final class WatchClears {
                 HUNTS.remove(g.getUUID());
                 continue;
             }
+            // [creeper86] Still far off, and its first walk done (a path runs out well short of the far side of a town, and the fight
+            // itself only begins thirty blocks off: a guard sent fifty blocks stood where that left it till it gave up): on again.
+            if (g.getNavigation().isDone() && g.distanceToSqr(m) > 24.0 * 24.0) g.walkTo(m.blockPosition(), 1.25D);
             boolean hurt = m.getHealth() < h.health() - 0.5F;
             if (now - h.since() > GIVE_UP && !hurt && g.distanceToSqr(m) > 3.5 * 3.5) {
                 HUNTS.remove(g.getUUID());
@@ -659,6 +691,37 @@ public final class WatchClears {
             } else if (now - c.lastNear >= CLEAR) {
                 release(f, true);
                 return false;
+            }
+        }
+        // [creeper86] From a creeper, distance is the thing, not a roof: it is slower than any of them, and a crowd run into one
+        // house had it in at the door after them. So they scatter, each its own way off, and stand off from it till the watch has
+        // seen to it; those indoors already, with a wall between, stay there.
+        if (level.getEntity(c.from) instanceof Creeper cr && cr.isAlive()) {
+            double off = f.distanceToSqr(cr);
+            boolean seen = f.hasLineOfSight(cr);
+            if (off < 7.5 * 7.5 && seen && (cr.getSwellDir() > 0 || cr.isIgnited())) {
+                c.settled = false;
+                return true;                                             // (goal/CreeperDodgeGoal runs it, and nothing here stands it still)
+            }
+            boolean in = Weather.roofed(level, f.blockPosition());
+            if (seen && off < STAND_OFF * STAND_OFF) {
+                if (f.getTarget() == cr) f.setTarget(null);
+                c.settled = false;
+                if (now - c.moved > 30L || f.getNavigation().isDone()) {
+                    net.minecraft.world.level.pathfinder.Path p = look ? com.jrpetty.mcassistant.entity.goal.CreeperDodgeGoal.wayFrom(f, cr) : null;
+                    if (p != null) {
+                        f.getNavigation().moveTo(p, f.isBaby() ? 1.4D : 1.35D);
+                        c.moved = now;
+                    }
+                }
+                return true;
+            }
+            if (!in && off < (NEAR_CREEPER + STAY) * (NEAR_CREEPER + STAY)) {
+                if (now - c.moved > 40L) {
+                    f.getNavigation().stop();
+                    f.getLookControl().setLookAt(cr, 30.0F, 30.0F);
+                }
+                return true;
             }
         }
         BlockPos me = f.blockPosition();
@@ -907,6 +970,16 @@ public final class WatchClears {
         List<String> parts = new ArrayList<>();
         for (Tally t : tally(id)) parts.add(t.day + ":" + t.watch + ":" + t.golem + ":" + t.other + ":" + t.lost);
         Ledger.note(id, "watch.tally", String.join(";", parts));
+    }
+
+    /** [watch86] How many of the town a monster or a raider has killed in the last seven days. */
+    static int fallenThisWeek(UUID id) {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || id == null) return 0;
+        long day = server.overworld().getDayTime() / 24000L;
+        int n = 0;
+        for (Fallen x : fallen(id)) if (x.day() >= day - 6 && x.day() <= day && toMonsters(x.how())) n++;
+        return n;
     }
 
     private static Deque<Fallen> fallen(UUID id) {

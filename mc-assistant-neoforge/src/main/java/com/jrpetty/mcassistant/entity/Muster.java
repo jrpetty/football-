@@ -229,6 +229,7 @@ public final class Muster {
         Gathering g = gathering(level, v);
         if (g == null) return false;
         if (f.isSleeping()) f.stopSleeping();
+        if (WatchClears.fromCreeper(f, level, true)) return true;        // [creeper86] running from one: not back into the crowd
         BlockPos spot = spotFor(g, f);
         double dx = f.getX() - (spot.getX() + 0.5), dz = f.getZ() - (spot.getZ() + 0.5);
         double d2 = dx * dx + dz * dz;
@@ -270,13 +271,16 @@ public final class Muster {
      * Between its looks (the folk think once in five seconds), the muster holds a folk of the town (VillageFolkEntity
      * aiStep, before the day's errands): nothing else of its day (a meal, the assembly, a neighbour's call, indoors at
      * the sight of a monster with the ring round it) takes it out of its place in the crowd. Its place is looked to
-     * twice a second; a folk sheltering where it is, or laid up, is left to that.
+     * twice a second; a folk sheltering where it is, or laid up, is left to that. [creeper86] And a creeper near breaks the
+     * crowd up: everybody by it runs for cover (WatchClears.takeCover), and comes back once it is dead.
      */
     public static boolean hold(VillageFolkEntity f) {
         UUID id = f.ownerId();
         if (!called(id) || f.stationTask() == AssistantEntity.StationTask.GUARD || f.isHired() || Health.laidUp(f)) return false;
         Gathering g = NOW.get(id);
-        if ((f.tickCount + f.getId()) % 10 != 0) return g != null && !g.sheltering.contains(f.getUUID());
+        boolean look = (f.tickCount + f.getId()) % 10 == 0;
+        if (f.level() instanceof ServerLevel level && WatchClears.fromCreeper(f, level, look)) return false;
+        if (!look) return g != null && !g.sheltering.contains(f.getUUID());
         return gather(f) && (g == null || !g.sheltering.contains(f.getUUID()));
     }
 
@@ -512,6 +516,7 @@ public final class Muster {
         double bd = Double.MAX_VALUE;
         for (Mob m : level.getEntitiesOfClass(Mob.class, box, x -> x.isAlive() && Raids.hostile(x))) {
             if (horizontal(m, g.at) > reach) continue;
+            if (m instanceof net.minecraft.world.entity.monster.Creeper && !guard.mayTakeCreepers()) continue;
             double d = m.distanceToSqr(guard);
             if (d < bd) { bd = d; best = m; }
         }

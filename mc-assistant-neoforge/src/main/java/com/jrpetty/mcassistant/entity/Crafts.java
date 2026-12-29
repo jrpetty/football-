@@ -503,6 +503,7 @@ public final class Crafts {
         }
         if (WarFooting.ready(v.id())) saving = false;      // [war-prep] on a war footing the arms come before the age
         int skill = f.veteranLevel();
+        int owed = WatchKit.ironOwed(level, v.id());                              // [watch86]
         for (Smithing w : wants) {
             Item it = w.item();
             // [guard-kit] The watch's armour, blades and shields wait on no smith's years: beyond its hand they come
@@ -519,7 +520,12 @@ public final class Crafts {
             if (FirmTrades.leftTo(level, v.id(), Stockroom.key(new ItemStack(it))) && !WatchKit.forTheWatch(level, v, it)) continue;
             Item metal = w.metal();
             int bars = stock(level, v, s -> s.is(metal));
-            if (bars < w.bars() + (diamond ? 2 : 4)) continue;             // a few kept back for the village
+            // [watch86] The watch's own piece as soon as there is the iron for it; and while any of it goes without, nothing else but a
+            // pick out of the iron its next piece wants (the shears, the buckets, the hoes and the shovels, two and three bars each,
+            // always came first, and the stores never held the twelve a chestplate waited for).
+            boolean watchs = !diamond && owed > 0 && WatchKit.goesWithout(level, v, it);
+            if (!watchs && !diamond && owed > 0 && it != Items.IRON_PICKAXE && bars < w.bars() + 4 + Math.min(owed, 8)) continue;
+            if (bars < w.bars() + (watchs ? 0 : diamond ? 2 : 4)) continue;             // a few kept back for the village
             // [growth24] While the age's iron is put by, an iron pick only past the rack's own mark for it (Picks.ironFor: three
             // dozen and more), and a blade only past the smith's sixteen: stone picks cut iron ore, and the rack keeps them
             // (Toolrack). The forge made an iron pick for the stores whenever it held seven bars, the miners wore them out at

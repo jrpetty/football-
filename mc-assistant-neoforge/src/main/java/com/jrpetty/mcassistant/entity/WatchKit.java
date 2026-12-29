@@ -236,6 +236,37 @@ public final class WatchKit {
         return worse - have;
     }
 
+    /** [watch86] By town: when its watch's iron was last reckoned, and what it came to. */
+    private static final Map<UUID, long[]> IRON_OWED = new ConcurrentHashMap<>();
+
+    /**
+     * [watch86] The iron, in bars, that would put everybody the watch's kit is for (the guards, the cave team, the Nether
+     * runners) in iron from head to foot with an iron blade, less what the stores hold for them already; from the Iron Age.
+     * The town does not sell that much of its iron away, nor make buckets and shears of it first: two towns a hundred and
+     * seventy strong, with three hundred iron a week out of their mines, had thirteen guards between them, twelve in no armour.
+     */
+    public static int ironOwed(ServerLevel level, @Nullable UUID village) {
+        Villages.Village v = village == null ? null : Villages.get(village);
+        if (v == null || Villages.ageOf(village).ordinal() < Villages.Age.IRON.ordinal()) return 0;
+        long now = level.getGameTime();
+        long[] c = IRON_OWED.get(village);
+        if (c != null && now >= c[0] && now - c[0] < 200L) return (int) c[1];
+        int bars = 0;
+        for (Kind k : Kind.values()) {
+            Item it = piece(k, Metal.IRON);
+            if (it != null) bars += Math.max(0, wanting(level, v, k, it)) * k.takes;
+        }
+        IRON_OWED.put(village, new long[]{ now, bars });
+        return bars;
+    }
+
+    /** [watch86] Is this an iron piece somebody the watch's kit is for goes without? */
+    static boolean goesWithout(ServerLevel level, Villages.Village v, Item it) {
+        ItemStack one = new ItemStack(it);
+        for (Kind k : Kind.values()) if (it == piece(k, Metal.IRON)) return fits(k, one) && wanting(level, v, k, it) > 0;
+        return false;
+    }
+
     /** [econ32b] Who wants a better piece of this kind than they wear, in words (the forge's log): name, trade, what it wears. */
     static String wantingWho(ServerLevel level, Villages.Village v, Item item) {
         ItemStack one = new ItemStack(item);
@@ -267,6 +298,7 @@ public final class WatchKit {
         MADE_DAY.clear();
         IRON_SHARE.clear();
         IRON_PEAK.clear();
+        IRON_OWED.clear();
     }
 
     /** Is there a tailor in the town (the watch's leather is its work)? */

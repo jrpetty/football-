@@ -216,15 +216,21 @@ public class SmeltGoal extends Goal {
             finish("I don't have any " + job.arg() + " to smelt — \"gather iron\" or \"grab " + job.arg() + " from the chest\" first.");
             return;
         }
-        findFurnaces(job.arg());
-        if (furnaces.isEmpty() && placeCarriedFurnace()) {
+        int taken = findFurnaces(job.arg());
+        if (furnaces.isEmpty() && taken == 0 && placeCarriedFurnace()) {
             findFurnaces(job.arg()); // set one down and use it
+        }
+        if (furnaces.isEmpty() && taken > 0) {                           // [fire86] somebody at every one of them
+            finish("Every furnace here has somebody at it.");
+            return;
         }
         // The smelter's ladder: one furnace to start, three at 10, the
         // whole bank at 20.
         int bank = assistant.veteranLevel() >= 20 ? Integer.MAX_VALUE
             : assistant.veteranLevel() >= 10 ? 3 : 1;
+        if (assistant.isSettler() && com.jrpetty.mcassistant.entity.Smelteries.pressed(assistant.level(), furnaces)) bank = 1;   // [fire86] others waiting: one each
         while (furnaces.size() > bank) furnaces.remove(furnaces.size() - 1);
+        for (BlockPos p : furnaces) com.jrpetty.mcassistant.entity.Smelteries.hold(assistant, p);
         this.furnaceIndex = 0;
         this.furnacePos = furnaces.isEmpty() ? null : furnaces.get(0);
         // Divide the load across the whole bank. Ten furnaces and 200 ore is 20
@@ -258,6 +264,7 @@ public class SmeltGoal extends Goal {
     }
 
     private void finish(String message) {
+        for (BlockPos p : furnaces) com.jrpetty.mcassistant.entity.Smelteries.letGo(assistant, p);   // [fire86]
         assistant.say(message);
         assistant.noteJobOutcome(collected > 0);
         assistant.pollJob();
@@ -289,6 +296,7 @@ public class SmeltGoal extends Goal {
     @Override
     public void tick() {
         if (job == null || input == null || furnacePos == null) { last = "nothing to do"; return; }
+        if (assistant.tickCount % 20 == 0) for (BlockPos p : furnaces) com.jrpetty.mcassistant.entity.Smelteries.hold(assistant, p);   // [fire86]
 
         if (!isFurnaceBlock(assistant.level().getBlockState(furnacePos))) {
             finish("The furnace is gone.");
@@ -463,22 +471,36 @@ public class SmeltGoal extends Goal {
     /** Every furnace this smelter can use, nearest first. Read out of the
      *  chunks' block-entity maps rather than by probing 9,801 positions — a
      *  furnace is a block entity, so the world already knows where they are. */
-    private void findFurnaces(String canonical) {
+    private int findFurnaces(String canonical) {
         furnaces.clear();
+        java.util.List<BlockPos> taken = new java.util.ArrayList<>();
         BlockPos feet = assistant.feetPos();
         for (com.jrpetty.mcassistant.entity.ZoneChests.Found f
                 : com.jrpetty.mcassistant.entity.ZoneChests.around(assistant.level(), feet, 16, 4)) {
             if (!f.stillThere()) continue;
             if (!furnaceAccepts(assistant.level().getBlockState(f.pos()), canonical)) continue;
             if (!assistant.inZone(f.pos())) continue;   // its own patch only
+            if (assistant.isSettler() && (com.jrpetty.mcassistant.entity.Smelteries.anothers(assistant, f.pos()) || othersBatch(f.pos()) && isLit(f.pos()))) {
+                taken.add(f.pos());                       // [fire86] somebody at it, or their load still cooking
+                continue;
+            }
             furnaces.add(f.pos());
         }
+        if (furnaces.isEmpty() && !taken.isEmpty()) com.jrpetty.mcassistant.entity.Smelteries.turnedAway(assistant.level(), taken);
         furnaces.sort((a, b) -> Double.compare(a.distSqr(feet), b.distSqr(feet)));
         // The right machine first: ore into blast furnaces, food into smokers
         // — half the smelt time — with plain furnaces as the overflow bank.
         // Stable sort, so within each group the nearest still wins.
         furnaces.sort(java.util.Comparator.comparingInt(pos ->
             assistant.level().getBlockState(pos).is(Blocks.FURNACE) ? 1 : 0));
+        if (assistant.isSettler()) furnaces.sort(java.util.Comparator.comparingInt(pos -> othersBatch(pos) ? 1 : 0));   // [fire86] an empty one first
+        return taken.size();
+    }
+
+    /** [fire86] Is there something in this furnace waiting to be smelted that is not what this job is for? */
+    private boolean othersBatch(BlockPos pos) {
+        return input != null && assistant.level().getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity f
+            && !f.getItem(0).isEmpty() && !input.test(f.getItem(0));
     }
 
     /** Is there nothing left cooking or waiting anywhere in the bank? Finishing

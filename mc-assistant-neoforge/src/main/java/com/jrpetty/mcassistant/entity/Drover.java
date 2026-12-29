@@ -174,9 +174,13 @@ public final class Drover {
 
     /** On its way through this pen's gate: going in or out, or bringing an animal home to it. */
     private static boolean passing(VillageFolkEntity f, Pen p, BlockPos g) {
-        if (f.distanceToSqr(g.getX() + 0.5, g.getY(), g.getZ() + 0.5) > 6.0 * 6.0) return false;
+        double off = f.distanceToSqr(g.getX() + 0.5, g.getY(), g.getZ() + 0.5);
+        if (off > 6.0 * 6.0) return false;
         Drive d = DRIVES.get(f.getUUID());
         if (d != null && d.pen.equals(p.centre())) return true;
+        // [gate86] With no animal to bring in, a step or two from it and no sooner: the pen is five across, and one at its far side
+        // with somewhere else to be held the gate open on the sheep it had just brought home, which walked out past it.
+        if (off > 3.2 * 3.2) return false;
         BlockPos to = f.getNavigation().getTargetPos();
         return to != null && !f.getNavigation().isDone() && p.inside(to) != p.inside(f.blockPosition());
     }

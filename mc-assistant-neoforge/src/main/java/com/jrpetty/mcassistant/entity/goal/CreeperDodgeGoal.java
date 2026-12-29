@@ -29,11 +29,17 @@ public class CreeperDodgeGoal extends Goal {
         double best = Double.MAX_VALUE;
         for (Creeper c : assistant.level().getEntitiesOfClass(
                 Creeper.class, assistant.getBoundingBox().inflate(7.0),
-                cr -> cr.isAlive() && (cr.getSwellDir() > 0 || cr.isIgnited()))) {
+                cr -> cr.isAlive() && (cr.getSwellDir() > 0 || cr.isIgnited()) && !strikingFirst(cr))) {
             double d = c.distanceToSqr(assistant);
             if (d < best) { best = d; worst = c; }
         }
         return worst;
+    }
+
+    /** [creeper86] One of the watch with a blade, at it: its blow first, while the fuse is young, and then away. */
+    private boolean strikingFirst(Creeper c) {
+        return assistant.getTarget() == c && !c.isIgnited() && c.getSwelling(1.0F) < 0.4F && assistant.facesCreepers() && !assistant.wantsRanged()
+            && com.jrpetty.mcassistant.entity.FolkCombat.readyNow(assistant, assistant.level().getGameTime());
     }
 
     @Override
@@ -74,10 +80,34 @@ public class CreeperDodgeGoal extends Goal {
 
     private void flee() {
         if (threat == null) return;
+        net.minecraft.world.level.pathfinder.Path way = wayFrom(assistant, threat);
+        if (way != null) {
+            assistant.getNavigation().moveTo(way, 1.5D);
+            return;
+        }
         Vec3 away = assistant.position().subtract(threat.position());
         if (away.lengthSqr() < 0.01) away = new Vec3(1, 0, 0);
         away = away.normalize();
         assistant.getNavigation().moveTo(
             assistant.getX() + away.x * 8, assistant.getY(), assistant.getZ() + away.z * 8, 1.5D);
+    }
+
+    /**
+     * [creeper86] A way to a place it can get to, further from this than it is now, the furthest of a few; or null (a straight
+     * line off led into the wall of a room, and it stood there).
+     */
+    @Nullable
+    public static net.minecraft.world.level.pathfinder.Path wayFrom(AssistantEntity a, net.minecraft.world.entity.Entity from) {
+        net.minecraft.world.level.pathfinder.Path best = null;
+        double far = a.distanceToSqr(from) + 4.0;
+        for (int i = 0; i < 4; i++) {
+            Vec3 to = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPosAway(a, 14, 5, from.position());
+            if (to == null || from.distanceToSqr(to) <= far) continue;
+            net.minecraft.world.level.pathfinder.Path p = a.getNavigation().createPath(to.x, to.y, to.z, 0);
+            if (p == null || !p.canReach()) continue;
+            far = from.distanceToSqr(to);
+            best = p;
+        }
+        return best;
     }
 }

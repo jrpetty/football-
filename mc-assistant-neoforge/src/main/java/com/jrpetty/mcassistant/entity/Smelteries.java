@@ -1,0 +1,174 @@
+package com.jrpetty.mcassistant.entity;
+
+import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
+import com.jrpetty.mcassistant.village.Ledger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+
+import javax.annotation.Nullable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * [fire86] A town's furnaces, one pair of hands to each.
+ *
+ * <p>Every smelter was posted to the first smeltery the town built and went to the furnace nearest it, so sixteen of them
+ * stood round one while the two beside it were cold and the second smeltery had nobody in it at all: each found the furnace
+ * full of another's sand, gave it a minute, took its own iron back and went for a walk. A town of a hundred and seventy-five,
+ * with three hundred iron a week out of its mine, held five bars, and a hundred and thirty-nine raw iron in its smelters' packs.
+ * <ul>
+ * <li><b>Held</b>: a furnace is the hand's that is working it till it has done, and nobody else's meanwhile.</li>
+ * <li><b>Shared out</b>: the smelters are posted over every smeltery the town has, evenly.</li>
+ * <li><b>Another</b>: a hand turned away because all of them were taken is why the forge grows (VillageFolkEntity.growTheForge),
+ *     past the row its smeltery was drawn with, along its walls.</li>
+ * </ul>
+ */
+public final class Smelteries {
+
+    private Smelteries() {}
+
+    /** A furnace not tended for this long is anybody's again (its hand called away, or gone). */
+    static final long LAPSE = 200L;
+    /** A hand turned away counts for this long as the forge being too small. */
+    static final long PRESSED = 2400L;
+    /** The most furnaces one smeltery is grown to while hands are turned away. */
+    static final int MOST = 9;
+
+    private record Key(ResourceKey<Level> dim, long pos) {}
+    private record Held(UUID by, long at) {}
+
+    private static final Map<Key, Held> HELD = new ConcurrentHashMap<>();
+    /** By furnace, when a hand last found it and all the others there taken. */
+    private static final Map<Key, Long> TURNED = new ConcurrentHashMap<>();
+
+    public static void resetForTests() {
+        HELD.clear();
+        TURNED.clear();
+    }
+
+    /** This hand is at this furnace. */
+    public static void hold(AssistantEntity a, BlockPos furnace) {
+        if (HELD.size() > 4096) HELD.clear();
+        HELD.put(new Key(a.level().dimension(), furnace.asLong()), new Held(a.getUUID(), a.level().getGameTime()));
+    }
+
+    /** It has done with it. */
+    public static void letGo(AssistantEntity a, BlockPos furnace) {
+        HELD.computeIfPresent(new Key(a.level().dimension(), furnace.asLong()), (k, h) -> h.by().equals(a.getUUID()) ? null : h);
+    }
+
+    /** Is somebody else at this furnace just now? */
+    public static boolean anothers(AssistantEntity a, BlockPos furnace) {
+        Held h = HELD.get(new Key(a.level().dimension(), furnace.asLong()));
+        if (h == null || h.by().equals(a.getUUID())) return false;
+        long since = a.level().getGameTime() - h.at();
+        return since >= 0 && since < LAPSE;
+    }
+
+    /** All of these were taken, and a hand with work for them turned away. */
+    public static void turnedAway(Level level, List<BlockPos> furnaces) {
+        if (TURNED.size() > 4096) TURNED.clear();
+        for (BlockPos p : furnaces) TURNED.put(new Key(level.dimension(), p.asLong()), level.getGameTime());
+    }
+
+    /** Has a hand been turned away from any of these lately? */
+    public static boolean pressed(Level level, List<BlockPos> furnaces) {
+        long now = level.getGameTime();
+        for (BlockPos p : furnaces) {
+            Long at = TURNED.get(new Key(level.dimension(), p.asLong()));
+            if (at != null && now >= at && now - at < PRESSED) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The smeltery this smelter is posted to: its own, unless another of the town's has two hands fewer (then that one);
+     * for one with none yet, the one with the fewest hands. Null: the town has none.
+     */
+    @Nullable
+    static BlockPos postFor(VillageFolkEntity f) {
+        UUID village = f.ownerId();
+        if (village == null) return null;
+        List<BlockPos> all = new ArrayList<>();
+        for (Ledger.Building b : Ledger.buildings(village)) if (b.structure().equals("smeltery")) all.add(b.anchor());
+        if (all.size() < 2) return Villages.builtAt(village, "smeltery");
+        int[] hands = new int[all.size()];
+        int mine = -1;
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (a.stationTask() != StationTask.SMELT || a.isBaby() || a.workZone() == null) continue;
+            BlockPos c = a.workZone().center();
+            for (int i = 0; i < all.size(); i++) {
+                if (c.distSqr(all.get(i)) > 4) continue;
+                hands[i]++;
+                if (a == f) mine = i;
+                break;
+            }
+        }
+        int least = 0;
+        for (int i = 1; i < all.size(); i++) if (hands[i] < hands[least]) least = i;
+        return all.get(mine >= 0 && hands[mine] - hands[least] < 2 ? mine : least);
+    }
+
+    /**
+     * Room for another furnace in the smeltery these stand in: on its floor inside its walls, against one of them if it can be,
+     * clear of its door and of what its drawing keeps for something, and not where it would cut any of the floor off. Null: none.
+     */
+    @Nullable
+    static BlockPos spotFor(ServerLevel level, UUID village, List<BlockPos> bank) {
+        if (bank.isEmpty()) return null;
+        for (Ledger.Building b : Ledger.buildings(village)) {
+            if (!b.structure().equals("smeltery")) continue;
+            int[] w = CraftScale.footprint(b);
+            List<BlockPos> inside = new ArrayList<>();
+            for (BlockPos p : bank) {
+                if (p.getX() >= w[0] && p.getX() <= w[2] && p.getZ() >= w[1] && p.getZ() <= w[3] && Math.abs(p.getY() - b.anchor().getY()) <= 2) inside.add(p);
+            }
+            if (inside.isEmpty()) continue;
+            BlockPos spot = CraftScale.freeSpot(level, b, inside);
+            return spot != null && !cutsOff(level, w, spot) ? spot : null;
+        }
+        return null;
+    }
+
+    /** Would something standing here part the floor of this footprint in two? */
+    private static boolean cutsOff(ServerLevel level, int[] w, BlockPos spot) {
+        BlockPos from = null;
+        int open = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos n = spot.relative(d);
+            if (walkable(level, w, n)) { open++; if (from == null) from = n; }
+        }
+        if (from == null) return true;                                   // nobody could get to it
+        if (open == 1) return false;                                     // a corner, or the end of the floor
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<BlockPos> next = new ArrayDeque<>();
+        next.add(from);
+        seen.add(from.asLong());
+        while (!next.isEmpty() && seen.size() < 400) {
+            BlockPos p = next.poll();
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = p.relative(d);
+                if (!n.equals(spot) && walkable(level, w, n) && seen.add(n.asLong())) next.add(n);
+            }
+        }
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos n = spot.relative(d);
+            if (walkable(level, w, n) && !seen.contains(n.asLong())) return true;
+        }
+        return false;
+    }
+
+    private static boolean walkable(ServerLevel level, int[] w, BlockPos p) {
+        return p.getX() >= w[0] && p.getX() <= w[2] && p.getZ() >= w[1] && p.getZ() <= w[3]
+            && level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty();
+    }
+}
