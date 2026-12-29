@@ -586,4 +586,40 @@ public class LabourGameTests {
             for (String l : LabourMarket.newsForTests(id)) Kit.log("lab10 LABOUR NEWS " + l);
         });
     }
+
+    // ============================================================ lab09 recruits for a thin watch
+
+    /**
+     * [watch87] A town of thirty with one guard left and nobody in it who ever stood a watch: its place on the watch is open
+     * to recruits, and one is taken on (the town of two hundred and twenty with one guard, and a notice up for days).
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lab09_recruits")
+    public static void lab09_recruits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 3016000;
+        StationTask[] trades = new StationTask[30];
+        java.util.Arrays.fill(trades, StationTask.FARM);
+        trades[0] = StationTask.GUARD;
+        List<VillageFolkEntity> folk = town(helper, level, x, 30, trades);
+        for (int i = 1; i < folk.size(); i++) folk.get(i).tradeXpForTests(StationTask.GUARD, 0);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        Kit.Expect ok = new Kit.Expect();
+        LabourMarket.morningNow(level, v);
+        logOpenings("lab09", id);
+        Object[] o = openingOf(id, "watch");
+        ok.that(o != null, "the watch's opening was up");
+        int guards = 0;
+        for (int d = 1; d <= 3; d++) {
+            nextDay(level);
+            LabourMarket.morningNow(level, v);
+            logOpenings("lab09", id);
+            guards = 0;
+            for (VillageFolkEntity f : folk) if (f.stationTask() == StationTask.GUARD) guards++;
+            Kit.log("[VT] lab09 morning " + d + ": " + guards + " guard(s)");
+        }
+        ok.that(guards >= 2, "a recruit taken on: " + guards + " guard(s) of thirty folk");
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
 }

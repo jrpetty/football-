@@ -1008,11 +1008,17 @@ public final class WatchKit {
         if (watch(id).isEmpty()) return out;
         Villages.Age age = Villages.ageOf(id);
         for (Kind k : Kind.values()) {
+            // [watch87] The best the town can make as it stands: the diamond and the netherite only with the stuff for a piece in
+            // the stores and the watch's to use (a town with not one diamond had seventeen netherite swords down on its board).
             Metal best = null;
             for (int i = Metal.values().length - 1; i >= 0; i--) {
                 Metal m = Metal.values()[i];
                 Item it = piece(k, m);
-                if (it != null && Tiers.allows(level, age, it)) { best = m; break; }
+                if (it == null || !Tiers.allows(level, age, it)) continue;
+                if ((m == Metal.DIAMOND || m == Metal.NETHERITE)
+                    && (waits(level, v, k, m, -1) != null || Crafts.stock(level, v, s -> s.is(m.stuff)) < (m == Metal.NETHERITE ? 1 : k.takes))) continue;
+                best = m;
+                break;
             }
             if (best == null) continue;
             Item it = piece(k, best);
@@ -1022,6 +1028,11 @@ public final class WatchKit {
             String whose = maker != null ? maker.displayNameCap() + " the " + maker.stationTask().title.toLowerCase(Locale.ROOT)
                 : Workshop.stands(id) ? "the shop's workshop" : "nobody yet (" + (best == Metal.LEATHER ? "a tailor or a smith" : "a smith") + ")";
             String waits = waits(level, v, k, best, maker == null ? -1 : maker.veteranLevel());
+            if (waits == null) {
+                Metal of = best;
+                int has = Crafts.stock(level, v, s -> s.is(of.stuff));
+                if (has < k.takes) waits = "a piece takes " + k.takes + " " + (best == Metal.IRON ? "iron" : best.word) + ", and the stores have " + (has == 0 ? "none" : has);
+            }
             out.add(Bench.words(it, n) + ": " + whose + (waits == null ? ", as the stores run to it" : "; waiting: " + waits));
         }
         int noBow = 0, noShield = 0;

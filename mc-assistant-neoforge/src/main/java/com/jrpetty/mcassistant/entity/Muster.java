@@ -131,7 +131,7 @@ public final class Muster {
         Gathering g = gathering(level, v);
         if (g == null) return;
         for (AssistantEntity a : Villages.folkOf(v.id())) {
-            if (!(a instanceof VillageFolkEntity f) || f.stationTask() == AssistantEntity.StationTask.GUARD) continue;
+            if (!(a instanceof VillageFolkEntity f) || f.stationTask() == AssistantEntity.StationTask.GUARD || MineWorks.below(f)) continue;   // [climb87] unheard down a mine
             if (f.isSleeping()) f.stopSleeping();
             if (f.peekJob() != null) f.clearQueue();
         }

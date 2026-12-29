@@ -95,7 +95,8 @@ final class FolkCrimes {
             "Think you're better than me?"));
         attacker.getLookControl().setLookAt(victim, 30.0F, 30.0F);
         attacker.swing(InteractionHand.MAIN_HAND);
-        victim.hurt(level.damageSources().mobAttack(attacker), 3.0F);
+        // [watch87] A quarrel's blow never kills: one of these took the last of a smelter already hurt, and went down as an assault.
+        if (victim.getHealth() > 1.5F) victim.hurt(level.damageSources().mobAttack(attacker), Math.min(3.0F, victim.getHealth() - 1.0F));
         victim.sayLater(FolkTalk.pick(victim.getRandom(), "Ow! Help! Watch!", "You'll hang for that! Well. Be fined.", "What's got into you?",
             "Somebody fetch the watch!", "Have you gone mad?", "Get off me!"), 20);
         JCase c = Justice.open(level, v.id(), Charge.ASSAULT, attacker.getUUID(), attacker.displayNameCap(), false, victim.getUUID(),

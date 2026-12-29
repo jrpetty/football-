@@ -33,7 +33,7 @@ public final class StepOut {
     public static boolean fromTheWall(VillageFolkEntity f, DamageSource source) {
         if (!source.is(DamageTypes.IN_WALL) || !(f.level() instanceof ServerLevel level) || f.isPassenger()) return false;
         BlockPos to = open(level, f);
-        if (to == null) return false;
+        if (to == null) return digFree(level, f);
         if (f.isSleeping()) f.stopSleeping();
         if (told < 40) {                                                    // [tp47] the log: what put it in the wall
             told++;
@@ -53,6 +53,30 @@ public final class StepOut {
         f.resetFallDistance();
         return true;
     }
+
+    /**
+     * [climb87] Shut in on every side: the block its head is in knocked out with whatever is in its hands, as anybody would, and it
+     * breathes. Not bedrock, not a player's, and not with lava the other side of it. (The escape goal digs too, but a tick in
+     * six, and gives up in ten seconds: a miner died in the rock beside its own shaft.)
+     */
+    private static boolean digFree(ServerLevel level, VillageFolkEntity f) {
+        BlockPos head = BlockPos.containing(f.getX(), f.getEyeY(), f.getZ());
+        net.minecraft.world.level.block.state.BlockState st = level.getBlockState(head);
+        if (!st.isSuffocating(level, head) || st.getDestroySpeed(level, head) < 0.0F || st.hasBlockEntity() || PlayerBlocks.placed(level, head)) return false;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (level.getFluidState(head.relative(d)).is(net.minecraft.tags.FluidTags.LAVA)) return false;
+        }
+        if (dug < 40) {
+            dug++;
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-STEPOUT] {} ({}) at {} dug its head free of {}: {} | {}", f.getAssistantName(), f.stationTask(),
+                f.blockPosition().toShortString(), st.getBlock().getName().getString(), f.brainNoteForBooks(), Blink.intoWall(f));
+        }
+        f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        return level.destroyBlock(head, true, f);
+    }
+
+    /** [climb87] Heads dug free told in the log so far (the first forty). */
+    private static int dug;
 
     /** The nearest place this folk can stand clear of the wall: at each height from its own up, straight up, then a step aside. */
     @Nullable

@@ -750,13 +750,13 @@ public final class Enterprise {
     @Nullable
     static VillageFolkEntity skilledHand(UUID village, BusinessType t, VillageFolkEntity founder) {
         index(village);
-        VillageFolkEntity best = null;
+        VillageFolkEntity best = null, elder = Orders.elderOf(village);      // [lag87] asked once, not once a folk (two seconds of a morning)
         for (AssistantEntity a : Villages.folkOf(village)) {
             if (!(a instanceof VillageFolkEntity f) || f == founder || f.isBaby() || !f.isAlive() || f.isHired() || f.isShowcase()) continue;
             if (STAFF.containsKey(f.getUUID()) || ownsAny(village, f.getUUID()) || TownJobs.busy(f)) continue;
             StationTask now = f.stationTask();
             if (now == StationTask.GUARD || now == StationTask.STORE || now == StationTask.BANK || now == StationTask.SCOUT) continue;
-            if (Orders.elderOf(village) == f || !skilled(village, f, t.work())) continue;
+            if (elder == f || !skilled(village, f, t.work())) continue;
             if (best == null || f.tradeLevel(t.work()) > best.tradeLevel(t.work())) best = f;
         }
         if (best == null) best = LabourMarket.outbid(village, t.work(), founder);   // [labour] none free: outbid another employer for one

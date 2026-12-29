@@ -645,7 +645,7 @@ public final class TownJobs {
             }
             if (f.workedOut()) score += 25;                              // nothing to work at in its own trade
             if (trade == AssistantEntity.StationTask.WOOD && Villages.timberShort(v.id())) score -= 40;   // [timber78] others first
-            if (idleHand) score += 45;                                   // [life28] stood idle: the first to call
+            if (idleHand && (trade != AssistantEntity.StationTask.GUARD || works.endsWith("watch"))) score += 45;   // [life28] stood idle: the first to call ([watch87] a guard stood at its post is not idle)
             if (HomeBuilders.is(f)) score += 150;                        // [homes79] a builder digs its own footings
             score += Hospitality.townWorkLean(f, works);                 // [dining] the baker to the ovens; the floor kept at its post
             score += Sexton.lean(f, works);                              // [roles-a] the sexton to the graves and the chapel's candles

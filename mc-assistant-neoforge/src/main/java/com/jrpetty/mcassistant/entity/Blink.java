@@ -296,6 +296,12 @@ public final class Blink {
         INTO_WALL.put(f.getId(), now + "|" + cause + (last == null ? "|-" : String.format("|%.2f,%.2f,%.2f -> %.2f,%.2f,%.2f", last[0], last[1], last[2], f.getX(), f.getY(), f.getZ())));
     }
 
+    /** [climb87] What put this folk in the wall, for the log. */
+    static String intoWall(VillageFolkEntity f) {
+        String r = INTO_WALL.get(f.getId());
+        return r == null ? "put there by: not seen" : "put there by: " + r;
+    }
+
     /** [minersdry] StepOut: this folk stepped out of the wall; counted with what put it there. */
     static void steppedOut(VillageFolkEntity f) {
         if (!on) return;

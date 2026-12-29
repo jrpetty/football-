@@ -64,7 +64,8 @@ public class Growth24GameTests {
         int y2 = further.get(0);
         int second = MineWorks.IRON + 5;
         // The shaft's rock; a small bed at the iron level (soon worked out), a big one with iron in it at the next.
-        MineWorksGameTests.tower(r, Math.min(y1, y2) - 3);
+        // (Down past the deepest level too: a miner sent on to cut that landing walked off the foot of a tower that stopped short of it.)
+        MineWorksGameTests.tower(r, Math.min(Math.min(y1, y2) - 3, -24));
         MineWorksGameTests.bed(r, y2, 30, Blocks.IRON_ORE, 220, 2424L);
         MineWorksGameTests.bed(r, y1, 11, Blocks.STONE, 0, 2425L);
         int corner = 4 * ((100 - Math.min(y1, y2)) / 3);

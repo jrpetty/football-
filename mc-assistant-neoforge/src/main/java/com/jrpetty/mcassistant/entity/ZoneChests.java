@@ -189,6 +189,34 @@ public final class ZoneChests {
      * "nearest" chest out of this.
      */
     public static List<Found> around(Level level, BlockPos origin, int radius, int height) {
+        java.util.Map<String, List<Found>> kept = KEPT.get();
+        if (kept == null) return look(level, origin, radius, height);
+        String key = level.dimension().location() + "|" + origin.asLong() + "|" + radius + "|" + height + "|" + settlerAsking() + "|" + FOR.get();
+        List<Found> out = new ArrayList<>(kept.computeIfAbsent(key, k -> look(level, origin, radius, height)));
+        out.removeIf(f -> !f.stillThere());
+        return out;
+    }
+
+    /** [lag87] What the looks round found, while one stretch of work keeps them (keeping). */
+    private static final ThreadLocal<java.util.Map<String, List<Found>>> KEPT = new ThreadLocal<>();
+
+    /**
+     * [lag87] A stretch of work done in one tick that asks after the stores over and over, on one look round for them: the
+     * mending of a town's buildings looked over every chest of two hundred and fifty chunks for each block it was short of and
+     * each thing that would do instead, and stood the whole server still for two seconds, every quarter minute. (What is in the
+     * chests is read afresh each time; a chest set down meanwhile is found at the next stretch.)
+     */
+    static <T> T keeping(java.util.function.Supplier<T> work) {
+        if (KEPT.get() != null) return work.get();
+        KEPT.set(new java.util.HashMap<>());
+        try {
+            return work.get();
+        } finally {
+            KEPT.remove();
+        }
+    }
+
+    private static List<Found> look(Level level, BlockPos origin, int radius, int height) {
         BlockPos min = origin.offset(-radius, -height, -radius);
         BlockPos max = origin.offset(radius, height, radius);
         List<Found> out = new ArrayList<>(4);

@@ -588,7 +588,7 @@ final class Misdeeds {
                 if (victim != null) {
                     f.getLookControl().setLookAt(victim, 30F, 30F);
                     float hit = Math.max(1.0F, Math.min(6.0F, victim.getHealth() - 4.0F));
-                    victim.hurt(level.damageSources().mobAttack(f), hit);
+                    if (victim.getHealth() > hit + 0.5F) victim.hurt(level.damageSources().mobAttack(f), hit);   // [watch87] a beating, not a murder
                     if (!Temperament.marks(victim).contains(Temperament.Mark.TIMID) && r.nextInt(5) < 2) {
                         victim.swing(InteractionHand.MAIN_HAND);
                         f.hurt(level.damageSources().mobAttack(victim), Math.min(f.getHealth() * 0.4F, 7.0F));

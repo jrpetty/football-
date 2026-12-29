@@ -524,4 +524,80 @@ public class MineWorksGameTests {
             return true;
         });
     }
+
+    // ============================================================ mw09 the climb kept, mw10 dug free
+
+    /**
+     * [climb87] A miner thirty blocks down on its way up, its day cleared every second by one thing and another (the bell, the mine
+     * cut off, a call to the town's work): it climbs out all the same.
+     */
+    @GameTest(template = "empty", timeoutTicks = 2600, batch = "mw09_climb_kept")
+    public static void mw09_climb_kept(GameTestHelper helper) {
+        Rig r = rig(helper, 5470000, 1);
+        VillageFolkEntity m = r.miners().get(0);
+        kit(m, Items.IRON_PICKAXE);
+        zone(r, m, 16);
+        int deep = TOP - 30;
+        tower(r, deep - 3);
+        MineWorks.sinkForTests(r.level(), r.v(), 40, m);
+        m.clearQueue();
+        final int[] cleared = { 0 };
+        final int[] from = { 0 };
+        helper.runAtTickTime(5, () -> {
+            BlockPos at = null;
+            for (int y = deep; y < TOP - 12 && at == null; y++) for (int dx = -4; dx <= 4 && at == null; dx++) for (int dz = -4; dz <= 4; dz++) {
+                BlockPos p = new BlockPos(r.sx() + dx, y, r.sz() + dz);
+                if (r.level().getBlockState(p).isAir() && r.level().getBlockState(p.above()).isAir()
+                        && r.level().getBlockState(p.below()).isFaceSturdy(r.level(), p.below(), net.minecraft.core.Direction.UP)) { at = p; break; }
+            }
+            helper.assertTrue(at != null, "a step of the shaft's stair to stand on, deep down");
+            m.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            from[0] = at.getY();
+            m.interject(com.jrpetty.mcassistant.entity.Job.mine(at.getY(), com.jrpetty.mcassistant.entity.MineStairs.OUT));
+        });
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10) return;
+            if (r.level().getDayTime() % 24000L > 5000L) r.level().setDayTime(1000);
+            boolean below = MineWorks.below(m);
+            if (below && t % 20 == 0) { m.clearQueue(); cleared[0]++; }
+            if (t % 400 == 0) Kit.log("[VT] mw09 @" + t + " at y " + m.getBlockY() + " (from " + from[0] + "), cleared " + cleared[0] + " times: " + m.debugLine());
+            if (!below) {
+                Kit.log("[VT] mw09 out at " + t + ", y " + m.getBlockY() + " from " + from[0] + ", its day cleared " + cleared[0] + " times on the way");
+                helper.assertTrue(cleared[0] >= 3, "its day cleared on the way: " + cleared[0]);
+                helper.succeed();
+            } else if (t >= 2500) {
+                helper.fail("still below at y " + m.getBlockY() + " (from " + from[0] + ") after " + t + ", cleared " + cleared[0] + " times: " + m.debugLine());
+            }
+        });
+    }
+
+    /** [climb87] A folk shut in solid rock on every side digs its head free and lives. */
+    @GameTest(template = "empty", timeoutTicks = 700, batch = "mw10_dug_free")
+    public static void mw10_dug_free(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> one = MineSiteGameTests.town(level, 5478000, 40, 1, StationTask.MINE);
+        VillageFolkEntity m = one.get(0);
+        BlockPos c = m.blockPosition().offset(12, 0, 0);
+        final float[] least = { 100.0F };
+        helper.runAtTickTime(5, () -> {
+            stone(level, c.getX() - 5, c.getY() - 1, c.getZ() - 5, c.getX() + 5, c.getY() + 9, c.getZ() + 5);
+            m.getInventoryItems().clear();
+            m.setHealth(m.getMaxHealth());
+            m.teleportTo(c.getX() + 0.5, c.getY() + 2, c.getZ() + 0.5);
+        });
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10) return;
+            least[0] = Math.min(least[0], m.getHealth());
+            if (t % 100 == 0) Kit.log("[VT] mw10 @" + t + " hp " + m.getHealth() + " in a wall " + m.isInWall() + " at " + m.blockPosition().toShortString());
+            if (!m.isAlive()) { helper.fail("died shut in the rock at " + t); return; }
+            if (t >= 400) {
+                Kit.log("[VT] mw10 at " + t + ": hp " + m.getHealth() + ", the least " + least[0] + " of " + m.getMaxHealth());
+                helper.assertTrue(!m.isInWall(), "its head free");
+                helper.assertTrue(least[0] > m.getMaxHealth() - 6.0F, "and not much the worse for it: " + least[0]);
+                helper.succeed();
+            }
+        });
+    }
 }

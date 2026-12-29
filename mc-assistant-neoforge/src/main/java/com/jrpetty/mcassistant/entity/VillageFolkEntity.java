@@ -3181,6 +3181,24 @@ public class VillageFolkEntity extends AssistantEntity {
         return true;
     }
 
+    /** [climb87] On its way up out of the ground: the climb is the job in hand, and it is still below. */
+    public boolean climbingOut() {
+        Job j = peekJob();
+        return j != null && j.type() == Job.Type.MINE && MineStairs.OUT.equals(j.arg())
+            && level() instanceof net.minecraft.server.level.ServerLevel s && (MineWorks.below(this) || MineStairs.underground(s, blockPosition()));
+    }
+
+    /**
+     * [climb87] Whoever clears its day (the bell, a call to the town's work, a day off's plans, the mine cut off by water...) does
+     * not take the climb off one at the bottom of a mine: that is kept, and the rest let go. (With its way up dropped every
+     * second or two, a miner stood at the foot of the shaft from the dawn to the noon, sent up twelve times.)
+     */
+    @Override
+    public void clearQueue() {
+        if (climbingOut()) { clearBehind(); return; }
+        super.clearQueue();
+    }
+
     /**
      * Past its bedtime with work still in hand: put it down. The evening's errands
      * (rations, the baking) get until an hour after; then they wait too.
@@ -3806,7 +3824,8 @@ public class VillageFolkEntity extends AssistantEntity {
         if (expedition != null) return;                 // out scouting: the land is the day's work
         // The bell is ringing: everybody but the watch drops what it is doing and gets indoors
         // (the watch's orders are in its station brain: Raids.guardDuty).
-        if (Raids.underAlarm(ownerId()) && stationTask() != StationTask.GUARD) {
+        // [climb87] Nobody hears it down a mine, and nobody is safer than there: they work on, or climb on.
+        if (Raids.underAlarm(ownerId()) && stationTask() != StationTask.GUARD && !MineWorks.below(this)) {
             if (peekJob() != null) clearQueue();
             if (!isSleeping()) bedtime();
             return;

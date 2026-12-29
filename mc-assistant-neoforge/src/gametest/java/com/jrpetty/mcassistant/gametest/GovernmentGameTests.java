@@ -334,6 +334,7 @@ public class GovernmentGameTests {
             helper.assertTrue(after > before, "the meter rises with the grievances: " + before + " -> " + after);
             helper.assertTrue(after < Dissent.STRIKE, "a democracy never gets as far as a strike: " + after);
             Dissent.setForTests(id, 62);
+            LawBook.setForTests(id, LawBook.Law.CURFEW, 1);             // (the mayor may have lifted it in the four days gone by, and the grievance with it)
             helper.assertTrue(Dissent.beginForTests(level, v, "PROTEST"), "a protest gathers in the square");
         });
         helper.onEachTick(() -> {

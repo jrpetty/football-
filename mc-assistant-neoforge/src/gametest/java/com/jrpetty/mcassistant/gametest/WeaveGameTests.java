@@ -443,6 +443,7 @@ public class WeaveGameTests {
         innocent.setNoAi(true);
         helper.runAtTickTime(20, () -> {
             Crime.Case c = caseOn(helper, s);
+            QuestBook.resetForTests();                       // (the guard may have asked for something else of its own meanwhile: one thing at a time)
             Quest q = QuestMaker.offerForTests(level, s.v(), "watch");
             helper.assertTrue(q != null, "the guard asks for help");
             ServerPlayer p = helper.makeMockServerPlayerInLevel();

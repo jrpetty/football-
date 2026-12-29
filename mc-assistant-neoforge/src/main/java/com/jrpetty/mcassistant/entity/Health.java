@@ -521,6 +521,7 @@ public final class Health {
             return true;
         }
         s.lying = false;
+        if (f.climbingOut()) return true;                            // [climb87] up out of the mine first
         if (f.peekJob() != null) f.clearQueue();
         BlockPos bed = s.bed;
         double d = f.distanceToSqr(bed.getX() + 0.5, bed.getY(), bed.getZ() + 0.5);

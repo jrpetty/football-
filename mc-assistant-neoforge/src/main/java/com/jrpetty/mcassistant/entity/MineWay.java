@@ -115,7 +115,7 @@ public final class MineWay {
         UUID id = f.ownerId();
         if (!cutOff(id)) return;
         Way w = WAYS.get(id);
-        if (w == null) return;
+        if (w == null || MineWorks.below(f)) return;                 // [climb87] down there already: its way up is a walk to the pithead too
         if (!atTheMine(f, w)) {
             Job j = f.peekJob();
             BlockPos at = j == null ? null : posOf(j.arg());
@@ -1187,7 +1187,47 @@ public final class MineWay {
         }
         String hit = SiteClaims.meets(id, b[0], b[1], b[2], b[3], 1, "mine", "mineway stair");
         if (hit != null) LOG.info("[MCA-MINEWAY] a stair at {},{} would run onto the town's {}: not cut", b[0], b[1], hit);
+        if (hit == null && blocks(id, st)) {
+            LOG.info("[MCA-MINEWAY] a stair at {},{} would shut one cut already: not cut", b[0], b[1]);
+            return true;
+        }
         return hit != null;
+    }
+
+    /**
+     * [watch87] Would it stand in the way up another stair of the town's (a block in the four over a tread, which is room for a
+     * head going up it), or cut that stair's own blocks away? The second look at a way drew a stair square across the foot of
+     * the one cut the day before, and shut the only way off the hill to the bridge.
+     */
+    static boolean blocks(UUID id, BridgeKit.Plan st) {
+        java.util.Set<BlockPos> stone = new java.util.HashSet<>(), room = new java.util.HashSet<>(), treads = new java.util.HashSet<>();
+        for (BridgeKit.Plan old : BridgeBook.of(id, ROAD + "/stair/", true)) {
+            if (old.key.equals(st.key)) continue;
+            for (BridgeKit.Piece pc : old.pieces) {
+                if (pc.kind() == 'C') continue;
+                stone.add(pc.pos());
+                if (pc.kind() != 'S') continue;
+                treads.add(pc.pos());
+                for (int up = 1; up <= 4; up++) room.add(pc.pos().above(up));
+            }
+        }
+        room.removeAll(stone);
+        for (BridgeKit.Piece pc : st.pieces) {
+            if (pc.kind() == 'C' ? stone.contains(pc.pos()) : room.contains(pc.pos()) || pc.kind() != 'S' && treads.contains(pc.pos())) return true;
+        }
+        return false;
+    }
+
+    /** Tests: a stair cut up from {@code first} one way, then one drawn from {@code second} the other: would it shut the first? Null: one could not be drawn. */
+    @Nullable
+    public static Boolean blocksForTests(ServerLevel level, UUID id, BlockPos first, Direction up, BlockPos second, Direction over) {
+        BridgeKit.Plan a = BridgeKit.bankStair(level, ROAD + "/stair/" + first.getX() + "," + first.getZ(), first, up, 1, BridgeKit.COBBLE);
+        BridgeKit.Plan b = BridgeKit.bankStair(level, ROAD + "/stair/" + second.getX() + "," + second.getZ(), second, over, 1, BridgeKit.COBBLE);
+        if (a == null || b == null) return null;
+        BridgeBook.put(id, a);
+        boolean shut = blocks(id, b);
+        BridgeBook.forget(id, a.key);
+        return shut;
     }
 
     private static int[] bounds(BridgeKit.Plan st) {

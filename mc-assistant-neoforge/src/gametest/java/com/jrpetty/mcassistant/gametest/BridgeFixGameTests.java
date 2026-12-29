@@ -584,6 +584,30 @@ public class BridgeFixGameTests {
         });
     }
 
+    /**
+     * [watch87] Foxford's hill: a stair up a bank, and another drawn square across it, whose blocks and cutting would shut the
+     * first: it is not cut. One up the same bank thirty blocks along is.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "bf16_stair_across")
+    public static void bf16_stair_across(GameTestHelper helper) {
+        fresh(helper);
+        ServerLevel level = helper.getLevel();
+        int x = 4857000, y = 80;
+        hold(level, x - 30, x + 60, Z - 60, Z + 60);
+        helper.runAtTickTime(5, () -> {
+            BridgeStage.flat(level, x - 30, x + 60, Z - 60, Z + 60, y);
+            BridgeStage.box(level, x, x + 60, y, y + 6, Z - 3, Z + 60, Blocks.STONE.defaultBlockState());
+            BlockPos west = Kit.surface(level, x - 1, Z), south = Kit.surface(level, x + 3, Z - 4), far = Kit.surface(level, x + 33, Z - 4);
+            UUID id = UUID.nameUUIDFromBytes("bf16".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Boolean across = MineWay.blocksForTests(level, id, west, net.minecraft.core.Direction.EAST, south, net.minecraft.core.Direction.SOUTH);
+            Boolean along = MineWay.blocksForTests(level, id, west, net.minecraft.core.Direction.EAST, far, net.minecraft.core.Direction.SOUTH);
+            Kit.log("[VT] bf16 from " + west.toShortString() + ": across it at " + south.toShortString() + " " + across + ", along at " + far.toShortString() + " " + along);
+            helper.assertTrue(Boolean.TRUE.equals(across), "the stair across it is refused: " + across);
+            helper.assertTrue(Boolean.FALSE.equals(along), "one well along is cut: " + along);
+            helper.succeed();
+        });
+    }
+
     /** The town's chests' lanterns and torches taken out, or a stack of lanterns put in. */
     private static void lights(ServerLevel level, Villages.Village v, boolean give) {
         BlockPos heart = v.centre();

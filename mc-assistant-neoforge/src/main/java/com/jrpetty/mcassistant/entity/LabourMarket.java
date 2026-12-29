@@ -774,6 +774,15 @@ public final class LabourMarket {
         return have == 0 && (t == StationTask.FARM || t == StationTask.GUARD) && Villages.wants(id, t);
     }
 
+    /**
+     * [watch87] The watch under two thirds of what the town's size and the times want: it takes on recruits (who never stood a
+     * watch), and posts four places at a time. A guard's place asked for two levels at it and took no learner: a town of two
+     * hundred and twenty whose last veterans fell in a raid had one guard, a notice up for days, and nobody in it who might answer.
+     */
+    static boolean thinWatch(UUID id, int have) {
+        return have * 3 < 2 * Appropriations.guardsWanted(id);
+    }
+
     static void post(ServerLevel level, Villages.Village v, LabourBook.Town tw, List<VillageFolkEntity> folk, long day) {
         UUID id = v.id();
         Map<StationTask, Integer> have = new EnumMap<>(StationTask.class);
@@ -805,7 +814,7 @@ public final class LabourMarket {
             int open = shortBy >= 0.75 ? (int) Math.round(shortBy) : 0;
             if (open == 0 && n == 0 && (t.isCraft() || t == StationTask.FARM || t == StationTask.GUARD)) open = 1;
             boolean ess = essentialOpening(id, t, n);
-            open = Math.min(open, MOST_OPENINGS + (ess ? 1 : 0));
+            open = Math.min(open, t == StationTask.GUARD && thinWatch(id, n) ? 2 * MOST_OPENINGS : MOST_OPENINGS + (ess ? 1 : 0));
             open = fundedOpenings(id, t, n, open);
             if (open <= 0) continue;
             String key = employerFor(t) + "|" + t.name();
@@ -837,6 +846,7 @@ public final class LabourMarket {
             o.m = clamp(o.m, M_LEAST, cap(level, id, vac.employer, t, ess));
             vac.openings = want.get(key);
             vac.essential = ess;
+            if (t == StationTask.GUARD) vac.apprentices = applied == 0 || thinWatch(id, have.getOrDefault(t, 0));   // [watch87] nobody seasoned came
             vac.m = o.m;
             vac.wage = journeyman(id, t, o.m);
         }
@@ -856,7 +866,7 @@ public final class LabourMarket {
             vac.trade = t.name();
             vac.openings = e.getValue();
             vac.minLevel = Math.max(0, JobMarket.wantsLevel(t, id));
-            vac.apprentices = t != StationTask.GUARD;
+            vac.apprentices = t != StationTask.GUARD || thinWatch(id, have.getOrDefault(t, 0));
             vac.essential = ess;
             vac.hours = t == StationTask.GUARD ? "the night watch and the day's rounds" : "dawn to dusk";
             vac.m = o.m;

@@ -5,6 +5,7 @@ import com.jrpetty.mcassistant.entity.goal.BuildGoal;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -562,7 +563,7 @@ public final class Restore {
     public static void tick(ServerLevel level, Villages.Village v) {
         if (stoodDown) return;
         survey(level, v);
-        int done = work(level, v, BUDGET);
+        int done = ZoneChests.keeping(() -> work(level, v, BUDGET));      // [lag87] one look round the stores for the whole visit
         if (done < BUDGET) clearScaffolds(level, v, BUDGET - done);
     }
 
@@ -662,6 +663,10 @@ public final class Restore {
             || p.part() == BuildGoal.Part.CARPET || p.part() == BuildGoal.Part.BELL || p.part() == BuildGoal.Part.WATER;
     }
 
+    /** [lag87] By town: the kinds of cell its stores had nothing for (part, style and the building's own block), and until when. */
+    private static final Map<UUID, Map<String, Long>> NONE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long NONE_FOR = 200L;
+
     /**
      * Put one cell right: 1 done, 0 not now (nothing in the stores to do it with: it waits for them), -1 waiting for
      * a hand to come to it.
@@ -675,8 +680,20 @@ public final class Restore {
         BlockState put = null;
         if (want != null) {
             if (look.isEmpty()) look.putAll(lookOf(level, j));
+            // [lag87] What the stores had nothing for is not looked for again for the next cell that wants the same, nor for ten seconds.
+            String kind = want.part() + "/" + want.style();
+            Block seen = look.get(kind);
+            if (seen != null) kind += "/" + BuiltInRegistries.BLOCK.getKey(seen);
+            long gt = level.getGameTime();
+            Map<String, Long> none = NONE.computeIfAbsent(v.id(), k -> new HashMap<>());
+            Long until = none.get(kind);
+            if (until != null && gt < until && until - gt <= NONE_FOR) return 0;
             put = fromStores(level, v, want, look, j.building.facing(), at);
-            if (put == null) return 0;
+            if (put == null) {
+                none.put(kind, gt + NONE_FOR);
+                return 0;
+            }
+            none.remove(kind);
         }
         String what = want == null ? "clearing the way into " : j.reason == Reason.RENOVATE ? "making over " : "mending ";
         if (!TownJobs.atWork(level, v, "repairs", at, what + Villages.spoken(j.building.structure()).replaceFirst("^(the|a) ", "the "))) {

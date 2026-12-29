@@ -443,6 +443,10 @@ public final class Reporting {
         if (g == null) { Incidents.endTask(f); return null; }
         f.getNavigation().stop();
         f.getLookControl().setLookAt(g, 30.0F, 30.0F);
+        if (g.isAlive() && !g.isSleeping() && Incidents.task(g) == null) {     // [watch87] it hears it out, not walking off on its round
+            g.getNavigation().stop();
+            g.getLookControl().setLookAt(f, 30.0F, 30.0F);
+        }
         if (gt - t.step < 30) return "telling the watch what happened";
         Random r = new Random(f.getRandom().nextLong());
         if (!t.role.equals("child")) FolkTalk.speak(f, report(level, f, t, r));

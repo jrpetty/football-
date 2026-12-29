@@ -70,6 +70,7 @@ public class EntrepreneurGameTests {
         Kit.hold(level, x, Z, 64);
         Kit.prepare(level, x, Z, 64);
         List<VillageFolkEntity> folk = new ArrayList<>();
+        int tries = 0;
         for (int i = 0; i < trades.length; i++) {
             VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x - 6 + (i % 6) * 2, Z - 4 + (i / 6) * 2), 0.0F);
             helper.assertTrue(f != null, "folk " + i + " raised");
@@ -80,6 +81,9 @@ public class EntrepreneurGameTests {
             Values.setForTests(f, Values.Value.TRADITION, 100);         // nobody bold unless a test makes it so
             Values.setForTests(f, Values.Value.WEALTH, 0);              // [econ-1c] (nor bold for a sure thing: wages and trade
             Values.setForTests(f, Values.Value.PROGRESS, 0);            //  and progress at nothing)
+            // (Nor by nature: ambition is the luck of the draw, one in several, and a farmer born to it opened the toolshop
+            // before the smith the test had made bold could.)
+            if (com.jrpetty.mcassistant.entity.Temperament.drive(f) > 0 && tries++ < 60) { f.discard(); i--; continue; }
             folk.add(f);
         }
         UUID id = folk.get(0).ownerId();
