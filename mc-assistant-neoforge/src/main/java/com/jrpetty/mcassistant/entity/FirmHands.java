@@ -16,7 +16,7 @@ import java.util.UUID;
  * firm's wages going to the firm that pays them, and what folk make of a job given and of the business of the player who
  * asks after trade.
  */
-final class FirmHands {
+public final class FirmHands {
 
     private FirmHands() {}
 
@@ -167,5 +167,19 @@ final class FirmHands {
             "I've no business of my own. " + b.name + " will do me.",
             "You're asking me about " + b.name + "? It's you that has the books.",
             "Can't fault " + b.name + ". Give me a week.");
+    }
+
+    // ------------------------------------------------------------------ for tests
+
+    public static String putInForTests(ServerPlayer p, Villages.Village v, Business b, String key) { return putIn(p.serverLevel(), p, v, b, key); }
+
+    public static String moveInForTests(ServerPlayer p, UUID village, String premises, String firm) { return Premises.moveIn(p.serverLevel(), p, village, premises, firm); }
+
+    public static String adviceForTests(ServerLevel level, UUID village, Business b) { return Enterprise.advice(village, b, Businesses.today(level)); }
+
+    /** Which shop this folk keeps, by its key, or "". */
+    public static String keepsForTests(VillageFolkEntity f) {
+        PlayerShops.Shop s = ShopKeepers.shopOf(f);
+        return s == null ? "" : s.key();
     }
 }
