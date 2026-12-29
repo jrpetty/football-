@@ -89,6 +89,8 @@ public final class Shifts {
         int mistakes, leg;
         // What it is about (each role uses its own).
         int order = -1, line = -1, table = -1, count, deposit, laid;
+        /** [worth93] What the goods lent for it are worth (its deposit may be less: WorkWorth.deposit). */
+        int worth;
         /** When a farm hand broke the plot (the replanting's clock starts). */
         long since;
         long placeAnchor, readyAt, burnAt;
@@ -135,6 +137,11 @@ public final class Shifts {
         double units;
         long noWork;
         String trade = "";
+        /** [worth93] What came of it (WorkWorth); how long with nothing to do on end; whether it was cut short through no
+         *  fault of the player's (no work left, the wages spent, the bell, logging off): the hours it lost ask nothing. */
+        final WorkWorth.Tally tally = new WorkWorth.Tally();
+        long dry;
+        boolean cutShort, spent;
 
         Shift(UUID player, UUID village, ShiftRole role, boolean standing, boolean senior, @Nullable ServiceRole served, BlockPos post,
               long started, long ends, int xp0) {
@@ -274,7 +281,7 @@ public final class Shifts {
     @Nullable
     static Offer offer(ServerLevel level, Villages.Village v, @Nullable Player p, ShiftRole r, double payLevel) {
         long time = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
-        ShiftTasks.Post post = ShiftTasks.post(level, v, r, p == null ? v.centre() : p.blockPosition());
+        ShiftTasks.Post post = ShiftTasks.postFor(level, v, r, p);          // [worth93] its own employer's counter, for a hand with a job
         if (post == null) return null;
         ServiceHours hours = r.hours(post.served());
         int lv = p == null ? 0 : level(p, r);
@@ -282,8 +289,9 @@ public final class Shifts {
         double perTask = EarnMath.taskPay(r.wageIn(v.id()) * payLevel, 4, lv, senior);   // [wpb] the harvest rate in its week
         int left = budget(v.id(), r) - Earnings.spentToday(v.id(), payer(r), day);
         String why = "";
-        if (Ledger.coins(v.id()) < Math.max(3, Math.ceil(perTask * 3))) why = "Unpaid: the treasury can't pay wages just now.";
-        else if (left < Math.ceil(perTask)) why = "The day's wages for this job are spent. Come back tomorrow.";
+        boolean hired = p != null && WorkLife.employee(p, v.id(), r);       // [worth93] a job's wage is its employer's to find, not the day-work budget's
+        if (!hired && Ledger.coins(v.id()) < Math.max(3, Math.ceil(perTask * 3))) why = "Unpaid: the treasury can't pay wages just now.";
+        else if (!hired && left < Math.ceil(perTask)) why = "The day's wages for this job are spent. Come back tomorrow.";
         else if (!hours.isOpen(time)) why = hours.nextOpening(time) + ".";
         else if (!post.ready()) why = post.why();
         return new Offer(r, senior ? r.senior : r.title, v.id(), post.pos(), hours.words(), perTask, (int) Math.round(perTask * 12), r.needs, why, senior);
@@ -307,6 +315,11 @@ public final class Shifts {
             if (root.contains("letgo/" + r.id) && day - root.getLong("letgo/" + r.id) < LET_GO_DAYS) return "You were let go from that job lately. Take it shift by shift for now.";
         }
         Offer o = offer(level, v, p, r, payLevel(v.id()));
+        if (o == null && standing && WorkLife.employee(p, v.id(), r)) {     // [worth93] a hand taken on is on the books, work today or not: its day never began again
+            setStanding(p, v.id(), r);
+            Earnings.data(p).putLong("standingDay", -1);
+            return "There's nothing for you to do yet: it needs " + r.needs + ". You'll be told when there is.";
+        }
         if (o == null) return Villages.name(v.id()) + " has no " + r.title.toLowerCase(Locale.ROOT) + " work: it needs " + r.needs + ".";
         if (standing) {
             setStanding(p, v.id(), r);
@@ -316,12 +329,15 @@ public final class Shifts {
             return standing ? "Your standing job as " + o.title().toLowerCase(Locale.ROOT) + " in " + Villages.name(v.id()) + " is yours. "
                 + o.whyNot() + " Your shift starts then." : "Not now: " + o.whyNot();
         }
+        if (standing && Math.sqrt(p.blockPosition().distSqr(o.post())) > NEAR_POST) {   // [worth93] a day's job starts at its post
+            return "Your day as " + o.title().toLowerCase(Locale.ROOT) + " starts when you get to " + r.place + ".";
+        }
         start(level, p, v, r, standing, o);
         return "";
     }
 
     private static void start(ServerLevel level, ServerPlayer p, Villages.Village v, ShiftRole r, boolean standing, Offer o) {
-        ShiftTasks.Post post = ShiftTasks.post(level, v, r, p.blockPosition());
+        ShiftTasks.Post post = ShiftTasks.postFor(level, v, r, p);
         if (post == null) return;
         long now = level.getGameTime();
         long time = level.getDayTime() % 24000L;
@@ -337,9 +353,10 @@ public final class Shifts {
         ON.put(p.getUUID(), s);
         WorkLife.shiftStarted(level, p, s);                                 // [wpb] the toast, the arrow, the day's target
         p.sendSystemMessage(Component.literal("Shift started: " + s.title() + " at " + Villages.name(v.id()) + " (" + r.place + "), till "
-            + ServiceHours.clock((int) ((time + (s.ends - now)) % 24000L)) + ". About " + String.format(Locale.ROOT, "%.1f", o.perTask())
-            + " coin a task.").withStyle(ChatFormatting.GREEN));
+            + ServiceHours.clock((int) ((time + (s.ends - now)) % 24000L)) + ". " + (WorkLife.employee(p, v.id(), r) ? WorkLife.payLine(p) + "."
+            : "About " + String.format(Locale.ROOT, "%.1f", o.perTask()) + " coin a task.")).withStyle(ChatFormatting.GREEN));
         if (s.howTo) for (String line : r.howTo) p.sendSystemMessage(Component.literal("  • " + line).withStyle(ChatFormatting.GRAY));
+        if (s.howTo) p.sendSystemMessage(Component.literal("  • To stop early: the Jobs page, Clock off. You're paid for what you did.").withStyle(ChatFormatting.GRAY));   // [worth93]
         level.playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.6F, 1.2F);
         hud(p, s, true);
     }
@@ -376,17 +393,21 @@ public final class Shifts {
         int coins = (int) Math.floor(owed + 1e-9);
         long day = level.getDayTime() / 24000L;
         int left = budget(s.village, s.role) - Earnings.spentToday(s.village, payer(s.role), day);
+        int asked = coins;
         coins = Math.max(0, Math.min(coins, left));
-        if (PlayerJobs.onTheBooks(p, s.role, stars)) coins = 0;            // [player15] a job's task: its wage on payday is the pay
+        boolean onTheBooks = PlayerJobs.onTheBooks(p, s.role, stars);
+        if (onTheBooks) { coins = 0; owed = 0; }                            // [player15] a job's task: its wage on payday is the pay
         int paid = coins <= 0 ? 0 : Earnings.fromTreasury(p, s.village, coins, Earnings.Source.SHIFT, Villages.name(s.village),
             "for " + what + " (" + EarnMath.starWord(stars) + ")");
         Earnings.spend(s.village, payer(s.role), day, paid);
         s.carry = Math.max(0, owed - paid);
         if (s.carry > 3) s.carry = 0;                                       // what the budget could not pay is not owed
+        if (!onTheBooks && asked > 0 && paid < asked) s.spent = true;       // [worth93] the day's wages for it are gone: said, and the shift ended (second)
         s.pay += paid;
         s.tasks++;
         s.starTotal += stars;
         s.units += Math.max(0, units);                                      // [wpb] toward the job card's target
+        WorkWorth.did(s, t, units, customer);                               // [worth93] who it was for, where it went
         WorkLife.taskDone(level, p, s, t, stars, units, what);              // [wpb] the boss's tally and commission
         int gain = EarnMath.xpFor(stars);
         skills(p).putInt(s.role.id, xp(p, s.role) + gain);
@@ -455,14 +476,22 @@ public final class Shifts {
     /** The shift over: summed up (tasks, stars, pay, tips, the skill gained), a standing job's record kept. */
     static void end(ServerLevel level, ServerPlayer p, Shift s, String why) {
         ON.remove(p.getUUID());
+        List<String> did = List.of();                                       // [worth93] what came of it, in plain figures
+        try {
+            did = WorkWorth.lines(level, p, s);
+        } catch (RuntimeException e) {
+            if (LOGGED.add("worth")) com.mojang.logging.LogUtils.getLogger().warn("[worth93] a shift's worth could not be told", e);
+        }
         WorkLife.shiftEnded(level, p, s, why);                              // [wpb] the day's output against the card, for the boss
         if (s.task != null) ShiftTasks.release(level, p, s, s.task);
         s.task = null;
         double avg = s.tasks == 0 ? 0 : s.starTotal / (double) s.tasks;
-        boolean poor = EarnMath.poorShift(s.tasks, s.starTotal);
+        boolean nothingToDo = s.tasks == 0 && (s.cutShort || s.noWork >= 400 && s.noWork * 2 >= level.getGameTime() - s.started);
+        boolean poor = !nothingToDo && EarnMath.poorShift(s.tasks, s.starTotal);   // [worth93] a shift with no work in it is nobody's poor shift
         CompoundTag root = Earnings.data(p);
+        root.remove("held");                                                // [worth93] the task's deposit, settled below
         String streakKey = "poor/" + s.role.id;
-        int streak = poor ? root.getInt(streakKey) + 1 : 0;
+        int streak = poor ? root.getInt(streakKey) + 1 : nothingToDo ? root.getInt(streakKey) : 0;
         root.putInt(streakKey, streak);
         String verdict = "";
         String[] job = standing(p);
@@ -477,14 +506,23 @@ public final class Shifts {
                 verdict = "A warning from the boss: " + streak + " poor shifts in a row. One more and the job goes to somebody else.";
             }
         }
-        String summary = String.format(Locale.ROOT, "%s at %s: %d %s, %s stars, %d coin pay, %d in tips, +%d skill (%s).",
+        String payWords = WorkLife.payWords(p, s);                          // [worth93] "wage 8c, paid tomorrow morning" on a job; the coin paid otherwise
+        String summary = String.format(Locale.ROOT, "%s at %s: %d %s, %s stars, %s, %d in tips, +%d skill (%s).",
             s.title(), Villages.name(s.village), s.tasks, s.tasks == 1 ? "task" : "tasks", s.tasks == 0 ? "no" : String.format(Locale.ROOT, "%.1f", avg),
-            s.pay, s.tips, s.xp, EarnMath.LEVELS[level(p, s.role)]);
+            payWords.isEmpty() ? s.pay + " coin pay" : payWords, s.tips, s.xp, EarnMath.LEVELS[level(p, s.role)]);
         remember(p, "Day " + level.getDayTime() / 24000L + ": " + summary);
         p.sendSystemMessage(Component.literal("Shift over. " + why + " " + summary).withStyle(ChatFormatting.GREEN));
+        for (String line : did) p.sendSystemMessage(Component.literal("  " + line).withStyle(ChatFormatting.GRAY));   // [worth93]
         if (!verdict.isEmpty()) p.sendSystemMessage(Component.literal(verdict).withStyle(ChatFormatting.RED));
-        if (s.pay + s.tips > 0) Villages.tell(s.village, level.getDayTime() / 24000L, p.getName().getString() + " worked a shift as "
-            + s.title().toLowerCase(Locale.ROOT) + ", paid " + s.pay + " coin");
+        if (WorkWorth.good(s) > 0) Villages.tell(s.village, level.getDayTime() / 24000L, p.getName().getString() + " worked a shift as "
+            + s.title().toLowerCase(Locale.ROOT) + (s.pay > 0 ? ", paid " + s.pay + " coin" : ""));
+        String mark = "";
+        try {
+            mark = WorkWorth.notice(level, p, s, avg);                      // [worth93] the boss and those about, and the town's own record of it
+        } catch (RuntimeException e) {
+            if (LOGGED.add("notice")) com.mojang.logging.LogUtils.getLogger().warn("[worth93] a shift could not be noticed", e);
+        }
+        if (!mark.isEmpty()) p.sendSystemMessage(Component.literal(mark).withStyle(ChatFormatting.AQUA));
         CompoundTag t = hudTag(level, p, s);
         t.putBoolean("active", false);
         CompoundTag sum = new CompoundTag();
@@ -493,6 +531,10 @@ public final class Shifts {
         sum.putInt("tasks", s.tasks);
         sum.putInt("starsX10", (int) Math.round(avg * 10));
         sum.putInt("pay", s.pay);
+        sum.putString("payWords", payWords);
+        ListTag dl = new ListTag();
+        for (String line : did) dl.add(StringTag.valueOf(line));
+        sum.put("did", dl);
         sum.putInt("tips", s.tips);
         sum.putInt("xp", s.xp);
         sum.putString("level", EarnMath.LEVELS[level(p, s.role)]);
@@ -533,9 +575,15 @@ public final class Shifts {
     static void second(ServerLevel level, ServerPlayer p, Shift s) {
         long now = level.getGameTime();
         Villages.Village v = Villages.get(s.village);
+        if (!p.isAlive()) s.cutShort = true;
         if (v == null || !p.isAlive()) { end(level, p, s, v == null ? "The town is gone." : "You were knocked out."); return; }   // [wpb] the right reason
         if (now >= s.ends) { end(level, p, s, "The shift's hours are up."); return; }
-        if (Raids.underAlarm(s.village) && s.role != ShiftRole.WATCH) { end(level, p, s, "The bell rang: everybody to safety."); return; }
+        if (Raids.underAlarm(s.village) && s.role != ShiftRole.WATCH) { s.cutShort = true; end(level, p, s, "The bell rang: everybody to safety."); return; }
+        if (s.spent && s.task == null) {                                    // [worth93] said, where a task's pay used to come to nothing without a word
+            s.cutShort = true;
+            end(level, p, s, "The town's wages for this work are spent for today: you're free to go. There'll be more tomorrow.");
+            return;
+        }
         boolean roams = s.role == ShiftRole.HAUL || s.role == ShiftRole.SMELT || s.role == ShiftRole.FARM || s.role == ShiftRole.WATCH
             || s.role == ShiftRole.HEALER                                    // [roles-a] the laid-up at home as well as the ward
             || s.role == ShiftRole.WOOD || s.role == ShiftRole.SHEAR         // [roles-d] the woods and the pen, out at the edge
@@ -567,13 +615,55 @@ public final class Shifts {
         } else if (now - s.lastFind >= 20) {
             s.lastFind = now;
             ShiftTasks.next(level, p, s, v);
+            if (s.task != null) s.dry = 0;
+            else if ((s.dry += 20) >= DRY && !waits(s.role)) { dry(level, p, s, v); return; }
         }
+        // [worth93] Goods' deposit kept with the player too: a crash (no end of shift) gives it back at the next login.
+        CompoundTag root = Earnings.data(p);
+        if (s.task != null && s.task.deposit > 0 && s.task.leg == 1) root.putInt("held", s.task.deposit);
+        else if (root.contains("held")) root.remove("held");
+        if (s.role == ShiftRole.WATCH && !away) Beats.felt(s.village, p.blockPosition(), now);   // [worth93] a player on the watch is the watch: folk with a mind to mischief think again
         hud(p, s, false);
+    }
+
+    /** [worth93] How long with nothing to do before a shift is called off kindly (ticks). */
+    static final long DRY = 1200L;
+
+    /** The jobs where waiting for the next one is the job itself. */
+    static boolean waits(ShiftRole r) {
+        return r == ShiftRole.COUNTER || r == ShiftRole.WAITER || r == ShiftRole.COOK || r == ShiftRole.WATCH || r == ShiftRole.FISH || r == ShiftRole.DECK;
+    }
+
+    /** [worth93] A minute with nothing to be had: the shift called off with no black mark, and what else is going, named. */
+    static void dry(ServerLevel level, ServerPlayer p, Shift s, Villages.Village v) {
+        s.cutShort = true;
+        Offer best = null;
+        double pay = payLevel(v.id());
+        for (ShiftRole r : ShiftRole.values()) {
+            if (r == s.role) continue;
+            Offer o = offer(level, v, p, r, pay);
+            if (o == null || !o.whyNot().isEmpty() || best != null && best.perTask() >= o.perTask()) continue;
+            best = o;
+        }
+        end(level, p, s, "There's no more of it to be had just now. Not your doing, and nobody'll hold it against you.");
+        if (best != null) p.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "There's work going as %s, at %s: about %.1f coin a task. It's on the Jobs page, under Day work.",
+            best.title().toLowerCase(Locale.ROOT), best.role().place, best.perTask())).withStyle(ChatFormatting.YELLOW));
+    }
+
+    /** [worth93] How near its post a player with a standing job is when it has turned up for work (blocks). */
+    static final int TURN_UP = 24;
+
+    private static CompoundTag root(Player p) {
+        return Earnings.data(p);
     }
 
     /** A standing job's day: when its hours open and the player is in the town, its shift starts. */
     static void standingDue(ServerLevel level, ServerPlayer p) {
         if (level.getGameTime() % 100 >= 20) return;                         // looked at every five seconds
+        due(level, p);
+    }
+
+    private static void due(ServerLevel level, ServerPlayer p) {
         String[] job = standing(p);
         if (job == null) return;
         long day = level.getDayTime() / 24000L;
@@ -585,6 +675,17 @@ public final class Shifts {
         if (here == null || !here.id().equals(v.id())) return;
         Offer o = offer(level, v, p, r, payLevel(v.id()));
         if (o != null && o.whyNot().isEmpty()) {
+            // [worth93] Clocked on by turning up: a player across the town, busy with its own day, was put on shift where it
+            // stood, marched off its "post" half a minute later, and had it down as walking off the job.
+            if (Math.sqrt(p.blockPosition().distSqr(o.post())) > TURN_UP) {
+                if (root(p).getLong("dueTold") != day) {
+                    root(p).putLong("dueTold", day);
+                    p.sendSystemMessage(Component.literal("There's a shift waiting for you as " + o.title().toLowerCase(Locale.ROOT) + ", at " + r.place
+                        + ". It starts when you get there.").withStyle(ChatFormatting.GREEN));
+                    if (!PlayerJobs.employed(p)) WorkWay.showMe(p, o.post(), "Your shift: " + r.place);
+                }
+                return;
+            }
             p.sendSystemMessage(Component.literal("Your standing job: your shift as " + o.title().toLowerCase(Locale.ROOT) + " starts now.")
                 .withStyle(ChatFormatting.GREEN));
             start(level, p, v, r, true, o);
@@ -596,7 +697,7 @@ public final class Shifts {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         if (e.getEntity() instanceof ServerPlayer p && p.level() instanceof ServerLevel level) {
             Shift s = ON.get(p.getUUID());
-            if (s != null) end(level, p, s, "You left the game.");
+            if (s != null) { s.cutShort = true; end(level, p, s, "You left the game."); }
         }
     }
 
@@ -604,10 +705,21 @@ public final class Shifts {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         Player p = e.getEntity();
+        Villages.Village near = p.level() instanceof ServerLevel sl ? PlayerServices.townAt(sl, p.blockPosition()) : null;
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             ItemStack st = p.getInventory().getItem(i);
             CustomData d = st.get(DataComponents.CUSTOM_DATA);
-            if (d != null && d.copyTag().contains(MARK) && !HaulContracts.MARK.equals(d.copyTag().getString(MARK))) p.getInventory().setItem(i, ItemStack.EMPTY);
+            if (d == null || !d.copyTag().contains(MARK) || HaulContracts.MARK.equals(d.copyTag().getString(MARK))) continue;
+            // [worth93] The stores' own goods go back to the stores (a lent rod was never theirs).
+            if (near != null && !d.copyTag().getString(MARK).equals("rod")) Market.intoStores((ServerLevel) p.level(), near.id(), ShiftTasks.strip(st.copy()));
+            p.getInventory().setItem(i, ItemStack.EMPTY);
+        }
+        int held = Earnings.data(p).getInt("held");
+        Earnings.data(p).remove("held");
+        if (held > 0) {
+            Earnings.giveCoins(p, held);
+            p.sendSystemMessage(Component.literal("Your last shift was cut off. The load's back with the stores, and here's your deposit: " + held
+                + (held == 1 ? " coin." : " coins.")).withStyle(ChatFormatting.GOLD));
         }
     }
 
@@ -640,6 +752,7 @@ public final class Shifts {
         t.putLong("ends", s.ends);
         t.putInt("tasks", s.tasks);
         t.putInt("pay", s.pay);
+        if (WorkLife.employee(p, s.village, s.role)) t.putString("payWords", WorkLife.payLine(p));   // [worth93] a wage, not "0c"
         t.putInt("tips", s.tips);
         t.putInt("starsX10", s.tasks == 0 ? 0 : Math.round(s.starTotal * 10f / s.tasks));
         int xp = xp(p, s.role);
@@ -771,6 +884,17 @@ public final class Shifts {
         }
     }
 
+    /** Tests: [worth93] as if so long had passed on shift with nothing to be had. */
+    public static void dryForTests(Player p, long ticks) {
+        Shift s = ON.get(p.getUUID());
+        if (s != null) { s.dry = ticks; s.noWork += ticks; }
+    }
+
+    /** Tests: [worth93] a standing job's morning look (standingDue's own five-second gate aside). */
+    public static void dueForTests(ServerLevel level, ServerPlayer p) {
+        due(level, p);
+    }
+
     /** Tests: end the shift now. */
     public static void endForTests(ServerLevel level, ServerPlayer p) {
         Shift s = ON.get(p.getUUID());
@@ -826,6 +950,7 @@ public final class Shifts {
         b.table = a.table;
         b.count = a.count;
         b.deposit = a.deposit;
+        b.worth = a.worth;
         b.placeAnchor = a.placeAnchor;
         b.readyAt = a.readyAt;
         b.burnAt = a.burnAt;

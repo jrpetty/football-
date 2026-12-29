@@ -222,11 +222,14 @@ public final class WorkShifts {
         return t;
     }
 
+    /** [worth93] How far round a landing its face is worked (blocks): six, and a player's second shift there found it cut bare. */
+    static final int FACE_REACH = 11;
+
     /** Solid, cuttable blocks next to the open landing at the face: up to six, nearest first. */
     static List<BlockPos> faceCells(ServerLevel level, UUID village, BlockPos at) {
         List<BlockPos> out = new ArrayList<>();
         boolean test = FACE_FOR_TESTS.containsKey(village);
-        for (int r = 1; r <= 6 && out.size() < FACE_CELLS; r++) {
+        for (int r = 1; r <= FACE_REACH && out.size() < FACE_CELLS; r++) {
             for (int dx = -r; dx <= r && out.size() < FACE_CELLS; dx++) {
                 for (int dz = -r; dz <= r && out.size() < FACE_CELLS; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
@@ -324,8 +327,10 @@ public final class WorkShifts {
         for (Recipe x : RECIPES) if (x.trade().equals(t.who) && x.out() == t.item) r = x;
         if (v == null || r == null) return false;
         Recipe rc = r;
-        int deposit = Market.bidLot(level, s.village, new ItemStack(r.in()), r.inN()) / 2;
-        if (Market.coinsHeld(p) < deposit) {
+        int full = Market.bidLot(level, s.village, new ItemStack(r.in()), r.inN()) / 2;
+        int deposit = WorkWorth.deposit(level, p, s, full);                 // [worth93] none on the job; a little lent on trust
+        if (deposit < 0) {
+            deposit = full;
             p.sendSystemMessage(Component.literal("The storekeeper wants a deposit of " + deposit + " coin for the makings, back when the batch comes in.")
                 .withStyle(ChatFormatting.RED));
             return true;
@@ -338,6 +343,8 @@ public final class WorkShifts {
         }
         if (deposit > 0) Market.payOut(p, deposit);
         t.deposit = deposit;
+        t.worth = full;
+        t.table = r.inN() + (r.in2() == null ? 0 : r.in2N());               // [worth93] the makings handed out, for what comes back of them
         give(p, new ItemStack(r.in(), r.inN()));
         if (r.in2() != null) give(p, new ItemStack(r.in2(), r.in2N()));
         t.leg = 1;
@@ -370,6 +377,7 @@ public final class WorkShifts {
             return true;
         }
         int kept = returnMakings(level, p, s);
+        WorkWorth.brought(p, new ItemStack(t.item, moved));                 // [worth93]
         if (moved < t.count) t.mistakes++;
         if (kept > 0) t.mistakes++;
         int back = (int) Math.round(t.deposit * moved / (double) t.count);
@@ -415,12 +423,16 @@ public final class WorkShifts {
     static boolean release(ServerLevel level, @Nullable ServerPlayer p, Shift s, Task t) {
         if (s.role != ShiftRole.MINE && s.role != ShiftRole.FISH && s.role != ShiftRole.CRAFT) return false;
         if (p != null && s.role == ShiftRole.CRAFT && t.leg == 1) {
-            int back = returnMakings(level, p, s);
-            if (back > 0) p.sendSystemMessage(Component.literal("The makings went back to the stores; the deposit is kept for the batch not made.").withStyle(ChatFormatting.YELLOW));
-            if (t.deposit > 0) {
-                Ledger.addCoins(s.village, t.deposit);
-                CoinCensus.playerIn(s.village, t.deposit, p, PlayerFinance.Cat.LOSSES, "a shift's deposit kept");
+            // [worth93] The makings brought back whole are the deposit's worth: it was kept all the same.
+            int back = returnMakings(level, p, s), gave = Math.max(1, t.table), refund = (int) Math.round(t.deposit * Math.min(gave, back) / (double) gave);
+            if (refund > 0) Earnings.giveCoins(p, refund);
+            if (back > 0) p.sendSystemMessage(Component.literal("The makings went back to the stores" + (refund > 0 ? ", and " + refund + (refund == 1 ? " coin" : " coins")
+                + " of the deposit to you." : ".")).withStyle(ChatFormatting.YELLOW));
+            if (t.deposit - refund > 0) {
+                Ledger.addCoins(s.village, t.deposit - refund);
+                CoinCensus.playerIn(s.village, t.deposit - refund, p, PlayerFinance.Cat.LOSSES, "a shift's deposit kept");
             }
+            if (back < gave && t.item != null) WorkWorth.notReturned(level, p, s, new ItemStack(t.item), Math.max(1, t.count), t.worth * (gave - back) / gave, t.deposit - refund);
         }
         return true;
     }
@@ -456,10 +468,11 @@ public final class WorkShifts {
         if (Shifts.ON.isEmpty() || !(e.getBreaker() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
         if (s == null || s.role != ShiftRole.MINE || s.task == null || s.task.to == null) return;
-        if (!e.getPos().closerThan(s.task.to, 9)) return;
+        if (!e.getPos().closerThan(s.task.to, FACE_REACH * 1.5 + 1)) return;
         boolean commission = WorkLife.commissioned(p);
         for (ItemEntity ie : e.getDrops()) {
             ItemStack st = ie.getItem();
+            WorkWorth.brought(p, st);                                       // [worth93]
             if (commission) Provenance.tag(st, Provenance.MINE, WorkLife.employerKey(p), p, Villages.name(s.village) + "'s mine face");
             else Market.intoStores(e.getLevel(), s.village, st.copy());
         }
@@ -480,6 +493,7 @@ public final class WorkShifts {
         for (ItemStack st : e.getDrops()) {
             if (!st.is(net.minecraft.tags.ItemTags.FISHES)) continue;
             fish += st.getCount();
+            WorkWorth.brought(p, st);                                       // [worth93]
             if (commission) Provenance.tag(st, Provenance.FISH, WorkLife.employerKey(p), p, Villages.name(s.village) + "'s water");
         }
         if (fish <= 0) {

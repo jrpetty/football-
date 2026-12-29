@@ -120,6 +120,7 @@ public final class HospitalityShifts {
         }
         Crafts.giveBack(level, v, t.item, t.count);
         Bakery.booked(level, v, b, new ItemStack(t.item, t.count));
+        WorkWorth.brought(p, new ItemStack(t.item, t.count));               // [worth93]
         long late = now - t.readyAt, window = t.burnAt - t.readyAt;
         int lost = late > window * 2 / 3 ? 1 : 0;                             // caught at the last moment: a little dark
         Shifts.done(level, p, s, t, lost, 1, "baking " + what, null);

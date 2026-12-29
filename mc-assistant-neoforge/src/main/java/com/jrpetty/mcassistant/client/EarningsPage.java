@@ -58,12 +58,25 @@ public final class EarningsPage {
         for (String key : new String[]{ "shift", "standing", "contract" }) {
             if (!p.contains(key)) continue;
             String label = key.equals("shift") ? "On shift: " : key.equals("standing") ? "Standing job: " : "Contract: ";
-            g.drawString(font, Ui.clip(font, label + p.getString(key), lw), x + 2, cy, key.equals("shift") ? Ui.GOOD : Ui.MUTED, false);
+            int room = lw;
+            if (key.equals("shift")) {                                      // [worth93] the way off a shift: there was no button for it anywhere
+                List<int[]> box = new ArrayList<>();
+                room = button(g, font, "Clock off", x + lw, cy - 2, true, mx, my, box) - x - 2;
+                int[] b = box.get(0);
+                clicks.add(b[0], b[1], b[2], b[3], () -> {
+                    CompoundTag a = new CompoundTag();
+                    a.putBoolean("standing", false);
+                    EarnClient.ask("quit", a);
+                    UiStyle.click();
+                });
+                if (in(mx, my, b)) tip = List.of(Component.literal("End the shift now. You keep what you earned."));
+            }
+            g.drawString(font, Ui.clip(font, label + p.getString(key), room), x + 2, cy, key.equals("shift") ? Ui.GOOD : Ui.MUTED, false);
             if (key.equals("contract") && p.contains("contractAt")) {
                 int[] at = p.getIntArray("contractAt");
                 clicks.add(x, cy - 1, x + lw, cy + 9, () -> { EarnClient.mark(at, "your contract"); UiStyle.click(); });
             }
-            cy += 10;
+            cy += key.equals("shift") ? 12 : 10;
         }
         cy += 3;
         // ---- earned, by source

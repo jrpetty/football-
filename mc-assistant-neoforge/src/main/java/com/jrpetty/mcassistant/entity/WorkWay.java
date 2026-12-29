@@ -130,7 +130,7 @@ public final class WorkWay {
             }
             return m;
         }
-        ShiftTasks.Post post = ShiftTasks.post(level, v, r, p.blockPosition());
+        ShiftTasks.Post post = ShiftTasks.postFor(level, v, r, p);           // [worth93]
         if (post == null) return null;
         m.putIntArray("at", arr(post.pos()));
         m.putString("l", name + ", " + r.place);

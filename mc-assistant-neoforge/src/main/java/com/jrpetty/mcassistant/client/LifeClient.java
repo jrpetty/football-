@@ -25,7 +25,7 @@ public final class LifeClient {
 
     public static final KeyMapping OPEN = new KeyMapping("key.mc_assistant.life", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, "key.categories.mc_assistant");
 
-    private static final int[] YOU = new int[4], START = new int[4], FOUND = new int[4];
+    private static final int[] YOU = new int[4], JOBS = new int[4], START = new int[4], FOUND = new int[4];
 
     @EventBusSubscriber(modid = McAssistantMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
     public static final class Keys {
@@ -62,7 +62,8 @@ public final class LifeClient {
     /** [ui29] As above; {@code compact}, the short words (a narrow window, the GUI at 3 or 4), their tooltips saying it all. */
     public static int boardButtons(GuiGraphics g, Font font, int right, int y, int mx, int my, boolean compact) {
         right = one(g, font, compact ? "Found" : "New village", right, y, mx, my, FOUND, "Start a village of your own, somewhere near: the founding screen.");   // [found23]
-        right = one(g, font, compact ? "Business" : "Start a business", right, y, mx, my, START, "Open a business of your own: a kind, its premises, the charter.");
+        right = one(g, font, compact ? "Firm" : "Start a business", right, y, mx, my, START, "Open a business of your own: a kind, its premises, the charter.");
+        right = one(g, font, "Jobs", right, y, mx, my, JOBS, "The work going in town: jobs with a wage, and a day's shift for anybody.");   // [worth93]
         return one(g, font, "You", right, y, mx, my, YOU, "Your life in town: your work, shop, home, standing, and what to do next.");
     }
 
@@ -82,6 +83,7 @@ public final class LifeClient {
 
     public static boolean boardClick(double mx, double my) {
         if (in(YOU, mx, my)) { UiStyle.click(); open("life"); return true; }
+        if (in(JOBS, mx, my)) { UiStyle.click(); open("jobs"); return true; }
         if (in(START, mx, my)) { UiStyle.click(); open("start"); return true; }
         if (in(FOUND, mx, my)) { UiStyle.click(); FoundingClient.ask("open", "board"); return true; }   // [found23]
         return false;

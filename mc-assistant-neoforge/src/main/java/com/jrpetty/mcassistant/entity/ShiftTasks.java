@@ -118,6 +118,29 @@ public final class ShiftTasks {
         return p;
     }
 
+    /** [worth93] The job's post for this player: its own employer's counter, for a counter hand a firm took on; else the town's. */
+    @Nullable
+    static Post postFor(ServerLevel level, Villages.Village v, ShiftRole r, @Nullable net.minecraft.world.entity.player.Player p) {
+        if (p != null && r == ShiftRole.COUNTER && WorkLife.employee(p, v.id(), r)) {
+            String e = PlayerJobs.job(p).getString("employer");
+            Business b = e.startsWith("firm:") ? Businesses.of(v.id(), e.substring(5)) : null;
+            if (b != null && b.at != null) {
+                ServicePoints.Point best = null;
+                for (ServiceRole role : ServiceRole.values()) {
+                    for (ServicePoints.Point pt : ServicePoints.of(level, v.id(), role)) {
+                        if (pt.pos().distSqr(b.at) > 24 * 24 || best != null && best.pos().distSqr(b.at) <= pt.pos().distSqr(b.at)) continue;
+                        best = pt;
+                    }
+                }
+                if (best != null) {
+                    ServicePoints.Status st = ServicePoints.status(level, v.id(), best.role(), best);
+                    return new Post(best.pos(), best.role(), st.open(), st.open() ? "" : st.words());
+                }
+            }
+        }
+        return post(level, v, r, p == null ? v.centre() : p.blockPosition());
+    }
+
     @Nullable
     private static Post findPost(ServerLevel level, Villages.Village v, ShiftRole r, BlockPos near) {
         UUID id = v.id();
@@ -482,6 +505,7 @@ public final class ShiftTasks {
         t.item = m.sample();
         t.count = n;
         t.to = chest;
+        t.who = where + " bench";                                          // [worth93] whose work it lets go on
         return t;
     }
 
@@ -630,6 +654,7 @@ public final class ShiftTasks {
         int n = t.marks.size();
         t.item = first.item();
         t.count = n;
+        t.who = Villages.spoken(first.building().structure());              // [worth93] what it goes into
         t.facing = first.building().facing();
         t.to = first.cell().pos();
         t.text = "Collect " + Goods.words(new ItemStack(first.item()), n) + " at the storehouse (right-click it), then lay "
@@ -865,8 +890,10 @@ public final class ShiftTasks {
         if (v == null) return false;
         Item item = t.item;
         ItemStack one = new ItemStack(item);
-        int deposit = Market.bidLot(level, s.village, one, t.count);
-        if (Market.coinsHeld(p) < deposit) {
+        int full = Market.bidLot(level, s.village, one, t.count);
+        int deposit = WorkWorth.deposit(level, p, s, full);                 // [worth93] none on the job; a little lent on trust
+        if (deposit < 0) {
+            deposit = full;
             p.sendSystemMessage(Component.literal("The storekeeper wants a deposit of " + deposit + " coin for the load, back when it's delivered.")
                 .withStyle(ChatFormatting.RED));
             return true;
@@ -878,6 +905,9 @@ public final class ShiftTasks {
         }
         if (deposit > 0) Market.payOut(p, deposit);
         t.deposit = deposit;
+        t.worth = full;
+        if (deposit < full && !WorkLife.employee(p, s.village, s.role)) p.sendSystemMessage(Component.literal("The deposit's " + full + " coin. You haven't got it, so "
+            + (deposit > 0 ? "the storekeeper takes " + deposit + " and trusts you for the rest." : "the storekeeper trusts you with it.") + " Don't make a fool of them.").withStyle(ChatFormatting.GRAY));
         int left = t.count;
         while (left > 0) {
             int k = Math.min(left, one.getMaxStackSize());
@@ -926,6 +956,7 @@ public final class ShiftTasks {
         if (t.deposit - back > 0) Ledger.addCoins(s.village, t.deposit - back);       // what was not brought, kept by the stores
         if (t.deposit - back > 0) CoinCensus.playerIn(s.village, t.deposit - back, p, PlayerFinance.Cat.LOSSES, "a shift's deposit kept");   // [health] the held deposit (the player's till now) kept
         if (s.role == ShiftRole.SMELT) returnUnsmelted(level, p, s, t);
+        WorkWorth.brought(p, new ItemStack(bring, moved));                  // [worth93]
         level.playSound(null, t.to, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.5F, 1.0F);
         double units = s.role == ShiftRole.SMELT ? moved : 1.0 * moved / t.count;
         Shifts.done(level, p, s, t, 0, units, s.role == ShiftRole.SMELT ? "smelting " + moved + " ingots"
@@ -970,7 +1001,11 @@ public final class ShiftTasks {
         if (Shifts.ON.isEmpty() || !(e.getBreaker() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
         if (s == null || s.role != ShiftRole.FARM || s.task == null || !e.getPos().equals(s.task.target)) return;
-        if (WorkLife.commissioned(p)) { Provenance.farmDrops(e, p, s); return; }   // [wpb] on commission the harvest is the hand's to hand in
+        if (WorkLife.commissioned(p)) {                                     // [wpb] on commission the harvest is the hand's to hand in
+            for (ItemEntity ie : e.getDrops()) WorkWorth.brought(p, ie.getItem());   // [worth93]
+            Provenance.farmDrops(e, p, s);
+            return;
+        }
         ServerLevel level = e.getLevel();
         Item seed = e.getState().getBlock().asItem();
         boolean handed = false;
@@ -981,6 +1016,7 @@ public final class ShiftTasks {
                 ItemStack one = st.split(1);
                 if (!p.getInventory().add(one)) p.drop(one, false);
             }
+            WorkWorth.brought(p, st);                                       // [worth93]
             if (!st.isEmpty()) Market.intoStores(level, s.village, st);
         }
         // [trees3] A harvest that dropped no seed of itself gives the hand none: the next plant waits on the stores'.
@@ -1112,6 +1148,7 @@ public final class ShiftTasks {
                     if (p != null) p.sendSystemMessage(Component.literal("The load wasn't delivered: the stores keep " + (t.deposit - refund)
                         + " coin of your deposit for what is missing.").withStyle(ChatFormatting.RED));
                 }
+                if (p != null && t.item != null && back < t.count) WorkWorth.notReturned(level, p, s, new ItemStack(t.item), t.count - back, t.worth * (t.count - back) / Math.max(1, t.count), t.deposit - refund);
             }
             default -> { }
         }

@@ -1328,8 +1328,9 @@ public final class Careers {
         int r = WorkLife.rank(j) + 1;
         JobCards.Card card = WorkLife.card(j);
         int lv = card == null ? 0 : Shifts.level(p, card.shift());
-        int wantLv = r <= 1 ? 1 : r == 2 ? 3 : 5;
-        out.add(new Need("Skill", lv, wantLv, lv >= wantLv, "level " + lv + " at the work, of " + wantLv));
+        int wantLv = r <= 1 ? 1 : r == 2 ? 3 : 4;                            // [worth93] Master (4) is as good as a hand gets: a third step asked for a fifth
+        String[] lvs = com.jrpetty.mcassistant.village.EarnMath.LEVELS;
+        out.add(new Need("Skill", lv, wantLv, lv >= wantLv, lv >= wantLv ? lvs[lv] + " at the work" : lvs[wantLv] + " at the work wanted, and you're " + lvs[lv]));
         long in = Math.max(0, today - Math.max(j.getLong("rankDay"), j.getLong("since")));
         int wantDays = r <= 1 ? WorkLife.PROMOTE_GAP : DAYS[Math.min(3, r)];
         out.add(new Need("Time in post", in, wantDays, in >= wantDays, in + (in == 1 ? " day" : " days") + " in the rank, of " + wantDays));
@@ -1408,7 +1409,7 @@ public final class Careers {
             return asked ? "!Not yet, for " + title.toLowerCase(Locale.ROOT) + ": " + String.join("; ", missing) + "." : null;
         }
         // The money: a firm's till, or the treasury.
-        double up = tr == null ? WorkLife.RANK_PAY : tr.payAt(r) / tr.payAt(r - 1) - 1.0;
+        double up = WorkLife.rankPay(j, r) / WorkLife.rankPay(j, r - 1) - 1.0;   // [worth93] as it will be paid
         int raise = Math.max(0, (int) Math.ceil(j.getInt("wage") * up));
         String e = j.getString("employer");
         UUID town = j.getUUID("town");
@@ -1765,6 +1766,12 @@ public final class Careers {
             at.computeIfAbsent(key(place, t), k -> new ArrayList<>()).add(f);
         }
         teach(level, v.id(), at, day);
+    }
+
+    /** Tests: [worth93] the skill the next step asks for: "met: ..." or "not met: ...". */
+    public static String skillNeedForTests(ServerLevel level, ServerPlayer p, long today) {
+        for (Need n : playerNeeds(level, p, WorkLife.job(p), today)) if (n.what().equals("Skill")) return (n.met() ? "met: " : "not met: ") + n.words();
+        return "none";
     }
 
     public static String playerReviewForTests(ServerLevel level, ServerPlayer p) {

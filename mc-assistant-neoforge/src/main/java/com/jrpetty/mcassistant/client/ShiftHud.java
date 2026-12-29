@@ -51,14 +51,20 @@ public final class ShiftHud {
         header = h.getString("title") + " · " + h.getString("town");
         taskLines = TextCache.splitPlain(font, h.getString("task"), W - 2 * PAD);
         int tenths = h.getInt("starsX10");
-        stats = "Tasks " + h.getInt("tasks") + "   Pay " + h.getInt("pay") + "c   Tips " + h.getInt("tips") + "c"
+        String wage = h.getString("payWords");                              // [worth93] a job's wage, where it said "Pay 0c"
+        stats = "Tasks " + h.getInt("tasks") + (wage.isEmpty() || h.getInt("pay") > 0 ? "   Pay " + h.getInt("pay") + "c" : "") + "   Tips " + h.getInt("tips") + "c"
             + (h.getInt("tasks") > 0 ? "   ★ " + tenths / 10 + "." + tenths % 10 : "");
         skill = "Skill: " + h.getString("level");
         last = h.getString("last");
-        aimLines = h.getString("aim").isEmpty() ? List.of() : TextCache.splitPlain(font, h.getString("aim"), W - 2 * PAD);
+        List<FormattedCharSequence> aims = new ArrayList<>();
+        if (!wage.isEmpty()) aims.addAll(TextCache.splitPlain(font, wage + ".", W - 2 * PAD));
+        if (!h.getString("aim").isEmpty()) aims.addAll(TextCache.splitPlain(font, h.getString("aim"), W - 2 * PAD));
+        aimLines = aims;
         List<FormattedCharSequence> how = new ArrayList<>();
         ListTag hl = h.getList("howTo", Tag.TAG_STRING);
         for (int i = 0; i < hl.size(); i++) how.addAll(TextCache.splitPlain(font, "• " + hl.getString(i), W - 2 * PAD));
+        if (!how.isEmpty()) how.addAll(TextCache.splitPlain(font, "• To stop early: press " + LifeClient.OPEN.getTranslatedKeyMessage().getString()
+            + ", then Jobs, then Clock off. You keep what you earned.", W - 2 * PAD));   // [worth93]
         howLines = how;
     }
 
@@ -173,7 +179,10 @@ public final class ShiftHud {
         int w = 220, x = (g.guiWidth() - w) / 2, y = 30;
         String verdict = s.getString("verdict");
         List<FormattedCharSequence> vl = verdict.isEmpty() ? List.of() : TextCache.splitPlain(font, verdict, w - 2 * PAD);
-        int h = PAD * 2 + 12 + 12 + 10 + 10 + 10 + vl.size() * 10;
+        List<FormattedCharSequence> dl = new ArrayList<>();                 // [worth93] what it did for the town
+        ListTag did = s.getList("did", Tag.TAG_STRING);
+        for (int i = 0; i < did.size(); i++) dl.addAll(TextCache.splitPlain(font, did.getString(i), w - 2 * PAD));
+        int h = PAD * 2 + 12 + 12 + 10 + 10 + 10 + (vl.size() + dl.size()) * 10 + (dl.isEmpty() ? 0 : 4);
         g.fill(x, y, x + w, y + h, GROUND);
         g.fill(x, y, x + w, y + 2, ACCENT_FILL);
         int cy = y + PAD + 2;
@@ -183,8 +192,18 @@ public final class ShiftHud {
         String stars = "★".repeat(Math.max(0, Math.min(5, Math.round(tenths / 10f)))) + "☆".repeat(5 - Math.max(0, Math.min(5, Math.round(tenths / 10f))));
         g.drawString(font, stars + "  " + tenths / 10 + "." + tenths % 10 + " average over " + s.getInt("tasks") + " tasks", x + PAD, cy, GOLD, false);
         cy += 12;
-        g.drawString(font, "Pay " + s.getInt("pay") + "c   Tips " + s.getInt("tips") + "c   Total " + (s.getInt("pay") + s.getInt("tips")) + "c", x + PAD, cy, TEXT_ON_DARK, false);
+        String wage = s.getString("payWords");                              // [worth93] "wage 8c, paid tomorrow morning"
+        g.drawString(font, clip(font, wage.isEmpty() ? "Pay " + s.getInt("pay") + "c   Tips " + s.getInt("tips") + "c   Total " + (s.getInt("pay") + s.getInt("tips")) + "c"
+            : Character.toUpperCase(wage.charAt(0)) + wage.substring(1) + (s.getInt("tips") > 0 ? "   Tips " + s.getInt("tips") + "c" : ""), w - 2 * PAD), x + PAD, cy, TEXT_ON_DARK, false);
         cy += 10;
+        if (!dl.isEmpty()) {
+            cy += 2;
+            for (FormattedCharSequence l : dl) {
+                g.drawString(font, l, x + PAD, cy, 0xFF9BE07A, false);
+                cy += 10;
+            }
+            cy += 2;
+        }
         String sk = "+" + s.getInt("xp") + " skill: " + s.getString("level");
         g.drawString(font, sk, x + PAD, cy, SOFT, false);
         bar(g, x + PAD + font.width(sk) + 6, cy + 2, w - 2 * PAD - font.width(sk) - 6, 4, s.getFloat("progress"), INFO_FILL);

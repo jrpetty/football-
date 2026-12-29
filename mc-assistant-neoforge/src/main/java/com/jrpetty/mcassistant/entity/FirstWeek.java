@@ -230,7 +230,7 @@ public final class FirstWeek {
             }
             case JOB, WAGE -> {
                 BlockPos board = VillageBoards.lectern(id);
-                label.append("The village board (the job adverts)");
+                label.append("The village board (press Jobs at the top of it)");
                 return board;
             }
             case SAVE -> {

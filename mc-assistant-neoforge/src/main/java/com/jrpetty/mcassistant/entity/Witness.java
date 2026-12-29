@@ -57,6 +57,7 @@ public final class Witness {
         WED(6, "marry {v} {d}", "married {v} {d}"),
         PAID_TAXES(3, "pay your taxes in full", "paid your taxes in full"),
         SERVED_WATCH(5, "take the watch's oath before {v}", "took the watch's oath before {v}"),
+        WORKED(3, "put in a good shift {d}", "put in a good shift {d}"),                       // [worth93] a day's work, seen or worked under
         PRAISED(2, "tell {v} they were doing a fine job", "told {v} they were doing a fine job"),
         FALSE_ACCUSATION(-8, "accuse {v} of {d}, and get it wrong", "accused {v} of {d}, and got it wrong"),   // [detective]
         WRONGFUL_ARREST(-15, "have {v} put in irons for {d} they never did", "had {v} put in irons for {d} they never did"),
@@ -92,6 +93,13 @@ public final class Witness {
     public static List<Said> saidForTests() { return new ArrayList<>(SAID); }
 
     public static void resetForTests() { SAID.clear(); }
+
+    /** Tests: [worth93] the kinds of deed this folk knows of the player's. */
+    public static String knownForTests(VillageFolkEntity f, UUID player) {
+        StringBuilder sb = new StringBuilder();
+        for (FolkLines.Deed d : f.lines().deeds) if (player.equals(d.player)) sb.append(d.kind).append(' ');
+        return sb.toString();
+    }
 
     private static void say(VillageFolkEntity f, FolkLines.Deed d, String line) {
         SAID.addLast(new Said(f.getUUID(), f.displayNameCap(), d.player, d.source, d.kind, line));

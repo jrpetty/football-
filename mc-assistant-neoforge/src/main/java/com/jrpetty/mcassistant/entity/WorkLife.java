@@ -81,6 +81,31 @@ public final class WorkLife {
         return s == null || s.role.id.equals(j.getString("role"));
     }
 
+    /** [worth93] Is this the job the player holds in this town (its wage its pay, its employer answering for it)? */
+    static boolean employee(Player p, UUID town, ShiftRole r) {
+        CompoundTag j = job(p);
+        return j.contains("role") && j.getString("role").equals(r.id) && j.hasUUID("town") && town.equals(j.getUUID("town"));
+    }
+
+    /** [worth93] A day's wage on salary at its rank. */
+    static int wage(CompoundTag j) {
+        return (int) Math.round(j.getInt("wage") * rankPay(j, rank(j)));
+    }
+
+    /** [worth93] "Wage 8c a day, paid each morning", or the commission's rate: a job's pay, where a shift showed "0c". */
+    static String payLine(Player p) {
+        CompoundTag j = job(p);
+        return "commission".equals(j.getString("pay")) ? "On commission, " + j.getString("rateWords") : "Wage " + wage(j) + "c a day, paid each morning";
+    }
+
+    /** [worth93] What a job's shift came to in pay, at its end ("" off a job). */
+    static String payWords(Player p, Shifts.Shift s) {
+        if (!employee(p, s.village, s.role)) return "";
+        CompoundTag j = job(p);
+        if ("commission".equals(j.getString("pay"))) return produce(s.role) ? "yours to hand in for your commission" : s.pay + "c commission";
+        return worked(day(j, today(p))) ? "wage " + wage(j) + "c, paid tomorrow morning" : "no wage for today, with nothing finished";
+    }
+
     /** Whose work it is: "firm:ent-3", "town:FARM", "farm:pf-1"... ("" with no job). */
     public static String employerKey(Player p) {
         return job(p).getString("employer");
@@ -144,6 +169,7 @@ public final class WorkLife {
     /** [careers] The pay of a rank, as a multiple of the job's wage: its track's, or a sixth a rank for the watch's. */
     static double rankPay(CompoundTag j, int r) {
         Careers.Track tr = Careers.playerTrack(j);
+        if (tr == Careers.Track.CRAFT && r == 1) return 1.1;                // [worth93] a player's first step up in a workshop paid not a coin more
         return tr == null ? 1 + RANK_PAY * r : tr.payAt(r);
     }
 
@@ -192,6 +218,10 @@ public final class WorkLife {
     static final String[] EXCUSED = { "Nothing to be had today. Not your doing.", "Quiet day. Can't blame you for that.",
         "No work came in. Don't worry about it.", "The work wasn't there, not you.", "Slow day for everyone.",
         "Nothing to do but wait. Fair enough." };
+    /** [worth93] Off the shift before a task was done. */
+    static final String[] LEFT_EARLY = { "You'd barely got here. Come back when you can stop a while.", "Off already? We'll call that a false start.",
+        "Something more pressing, was it? The work'll keep.", "You left before you'd started. I'll let that one go.",
+        "In and out. Another day, then.", "No harm done, but give it an hour next time." };
     static final String[] TALK = { "A word. Your days have been short of the mark this week. Anything wrong?",
         "Can I have a minute? The numbers are down. Let's get them back up.", "I need more from you. Aim for {target} a shift.",
         "We've had a few poor days. I'm not warning you yet, just saying.", "This week's been thin. Let's see it pick up.",
@@ -263,6 +293,7 @@ public final class WorkLife {
             j.putDouble("carry", Math.min(5, owed - paid));
             r.putInt("c", r.getInt("c") + paid);
             j.putInt("earned", j.getInt("earned") + paid);
+            s.pay += paid;                                                  // [worth93] on the shift's own card too
         }
         save(p, j);
         WorkWay.refresh(p);
@@ -311,8 +342,9 @@ public final class WorkLife {
         long d = today(p);
         CompoundTag r = day(j, d);
         long length = Math.max(1, level.getGameTime() - s.started);
-        r.putLong("len", r.getLong("len") + length);
-        r.putLong("nw", r.getLong("nw") + s.noWork);
+        long lost = s.cutShort ? Math.max(0, s.ends - level.getGameTime()) : 0;   // [worth93] cut short through no fault of the player's: nothing is asked of those hours
+        r.putLong("len", r.getLong("len") + length + lost);
+        r.putLong("nw", r.getLong("nw") + s.noWork + lost);
         JobCards.Card c = card(j);
         boolean rain = c != null && c.measure().outdoors() && level.isRaining();
         if (rain) r.putBoolean("r", true);
@@ -321,8 +353,10 @@ public final class WorkLife {
         r.putInt("t", target);
         int stars = WorkMath.dayStars(r.getDouble("u"), target);
         r.putInt("st", stars);
-        if (why.startsWith("You left your post")) misconduct(level, p, "walking off a shift", false);
-        else {
+        if (why.startsWith("You left your post") && WorkWorth.good(s) > 0) misconduct(level, p, "walking off a shift", false);
+        else if (why.startsWith("You left your post")) {                    // [worth93] gone before it had begun: a word, not a black mark
+            say(p, j, pick(LEFT_EARLY, d * 7 + p.getUUID().hashCode()), ChatFormatting.GRAY);
+        } else {
             long seed = d * 7 + p.getUUID().hashCode();
             if (target == 0) say(p, j, pick(EXCUSED, seed), ChatFormatting.GRAY);
             else if (stars >= 4) say(p, j, pick(PRAISE, seed), ChatFormatting.GREEN);
@@ -383,7 +417,11 @@ public final class WorkLife {
             String id = e.startsWith("farm:") ? PlayerFarms.businessId(e.substring(5)) : e.substring(5);
             Business b = id == null ? null : Businesses.of(town, id);
             if (b == null) return 0;
-            long paid = Businesses.payOut(level, town, b, coins * 100L, Businesses.today(level));
+            if (b.town()) return Earnings.fromTreasury(p, town, coins, Earnings.Source.SHIFT, name, what);   // [worth93] the town's own shop pays out of the town's purse
+            // [worth93] What it can find and no more: what it couldn't was booked as a debt to the town, not to the hand.
+            if (b.till < coins * 100L) Businesses.raise(level, town, b, coins * 100L - b.till, Businesses.today(level));
+            long can = Math.min(coins * 100L, Math.max(0, b.till)) / 100 * 100;
+            long paid = can <= 0 ? 0 : Businesses.payOut(level, town, b, can, Businesses.today(level));
             int got = (int) (paid / 100);
             if (got <= 0) return 0;
             Business.Day bd = b.today(Businesses.today(level));
@@ -401,6 +439,66 @@ public final class WorkLife {
         return Earnings.fromTreasury(p, town, coins, Earnings.Source.SHIFT, name, what);
     }
 
+    // ------------------------------------------------------------------ [worth93] wages owed
+
+    /** What the player is owed in wages by each employer that couldn't pay: {town, employer, employerName, c, d}. */
+    static ListTag owedList(Player p) {
+        return Earnings.data(p).getList("owedWages", Tag.TAG_COMPOUND);
+    }
+
+    static int owed(Player p) {
+        int n = 0;
+        ListTag l = owedList(p);
+        for (int i = 0; i < l.size(); i++) n += l.getCompound(i).getInt("c");
+        return n;
+    }
+
+    /** So much of a day's wage this employer couldn't find: owed, and paid before anything else (payOwed). */
+    static void owe(Player p, CompoundTag j, int coins, long day) {
+        if (coins <= 0) return;
+        ListTag l = owedList(p);
+        for (int i = 0; i < l.size(); i++) {
+            CompoundTag o = l.getCompound(i);
+            if (!o.getString("employer").equals(j.getString("employer")) || !o.getUUID("town").equals(j.getUUID("town"))) continue;
+            o.putInt("c", o.getInt("c") + coins);
+            Earnings.data(p).put("owedWages", l);
+            return;
+        }
+        CompoundTag o = new CompoundTag();
+        o.putUUID("town", j.getUUID("town"));
+        o.putString("employer", j.getString("employer"));
+        o.putString("employerName", j.getString("employerName"));
+        o.putInt("c", coins);
+        o.putLong("d", day);
+        l.add(o);
+        Earnings.data(p).put("owedWages", l);
+    }
+
+    /** Each morning, job or no job: what is owed paid as far as each employer's purse runs. What it says ("" for nothing). */
+    static String payOwed(ServerLevel level, ServerPlayer p) {
+        ListTag l = owedList(p);
+        if (l.isEmpty()) return "";
+        List<String> said = new ArrayList<>();
+        for (int i = l.size() - 1; i >= 0; i--) {
+            CompoundTag o = l.getCompound(i);
+            String e = o.getString("employer"), name = o.getString("employerName");
+            boolean gone = Villages.get(o.getUUID("town")) == null || e.startsWith("firm:") && Businesses.of(o.getUUID("town"), e.substring(5)) == null;
+            if (gone) {
+                said.add(name + " is no more, and the " + o.getInt("c") + "c in wages it owed you went with it.");
+                l.remove(i);
+                continue;
+            }
+            int got = payFrom(level, p, o, o.getInt("c"), "wages owed since day " + o.getLong("d"));
+            if (got <= 0) continue;
+            int left = o.getInt("c") - got;
+            said.add(name + " paid " + got + "c of the wages it owed you" + (left > 0 ? ": " + left + "c still to come." : ". You're square."));
+            if (left > 0) o.putInt("c", left);
+            else l.remove(i);
+        }
+        Earnings.data(p).put("owedWages", l);
+        return String.join(" ", said);
+    }
+
     /** Was this day worked (output, or turned up on a day with nothing to do)? */
     static boolean worked(CompoundTag r) {
         return r.getDouble("u") > 0 || r.getInt("n") > 0 || r.getBoolean("o") && r.contains("t") && r.getInt("t") == 0;
@@ -416,7 +514,9 @@ public final class WorkLife {
         j.putLong("reviewed", today);
         List<String> said = new ArrayList<>();
         boolean commission = "commission".equals(j.getString("pay"));
-        int paidDays = 0, paid = 0;
+        String back = payOwed(level, p);                                    // [worth93] what was owed, first
+        if (!back.isEmpty()) said.add(back);
+        int paidDays = 0, paid = 0, shortBy = 0;
         for (CompoundTag r : days(j)) {
             if (r.getLong("d") >= today || r.getBoolean("p")) continue;
             r.putBoolean("p", true);
@@ -426,12 +526,14 @@ public final class WorkLife {
                 int got = payFrom(level, p, j, due, commission ? "base pay for day " + r.getLong("d") : "wages for day " + r.getLong("d"));
                 r.putInt("c", r.getInt("c") + got);
                 paid += got;
+                if (got < due) { owe(p, j, due - got, r.getLong("d")); shortBy += due - got; }   // [worth93] said to be owed, and written down nowhere
             }
             paidDays++;
         }
         save(p, j);
         if (paidDays > 0 && paid > 0) said.add("Paid " + paid + "c for " + (paidDays == 1 ? "a day" : paidDays + " days") + " at " + j.getString("employerName") + ".");
-        else if (paidDays > 0 && !commission) said.add(j.getString("employerName") + " couldn't pay you this morning: it's owed.");
+        if (shortBy > 0) said.add(j.getString("employerName") + " couldn't find " + (paid > 0 ? "the rest of " : "") + "your wages this morning. You're owed " + shortBy
+            + "c, and it comes before anything else it pays you.");
         if (!job(p).contains("role")) return String.join(" ", said);
         String rev = review(level, p, today);
         if (!rev.isEmpty()) said.add(rev);
@@ -467,6 +569,19 @@ public final class WorkLife {
         save(p, j);
     }
 
+    /** [worth93] How long in town in the job's hours, with work to be had, before a day not worked is a day missed (ticks). */
+    static final int MISSED_AFTER = 2400;
+
+    /** [worth93] Was the player about for this day's work long enough to have done it (not only passing through)? */
+    static boolean present(CompoundTag r) {
+        return r.getBoolean("o") && (!r.contains("wk") && !r.contains("nk") || r.getInt("wk") >= MISSED_AFTER);
+    }
+
+    /** [worth93] A day with no work to be had, for the most of the time the player was about: nobody's missed day. */
+    static boolean noWork(CompoundTag r) {
+        return r.getInt("nk") > r.getInt("wk");
+    }
+
     /** The boss's look at the week. What it says. */
     static String review(ServerLevel level, ServerPlayer p, long today) {
         CompoundTag j = job(p);
@@ -481,12 +596,16 @@ public final class WorkLife {
                 workedDays++;
                 starSum += r.getInt("st");
                 if (r.contains("t") && r.getInt("t") > 0 && r.getInt("st") <= 1) poor++;
-            } else if ((r.getBoolean("o") || !commission && Rota.missedRostered(r)) && !leave && !r.getBoolean("ci") && !r.getBoolean("roff")) {
+            } else if ((present(r) || !commission && Rota.missedRostered(r)) && !noWork(r) && !leave && !r.getBoolean("ci") && !r.getBoolean("roff")) {
                 missedInTown++;                                             // [rota] salaried: a rostered shift missed while online counts too
                 poor++;
             }
         }
         double avg = workedDays == 0 ? 0 : starSum / workedDays;
+        if (j.getInt("strikes") > 0 && workedDays >= 3 && avg >= 3) {       // [worth93] a good week wipes a strike: it stood for ever, and the next was the sack
+            j.putInt("strikes", 0);
+            save(p, j);
+        }
         long seed = today + p.getUUID().getMostSignificantBits();
         int stage = j.getInt("stage");
         JobCards.Card c = card(j);
@@ -714,6 +833,10 @@ public final class WorkLife {
                         if (!said.isEmpty()) p.sendSystemMessage(Component.literal(said).withStyle(ChatFormatting.GOLD));
                     }
                 }
+                if (morning && !j.contains("role")) {                       // [worth93] an old employer's debt, with the job gone
+                    String back = payOwed(level, p);
+                    if (!back.isEmpty()) p.sendSystemMessage(Component.literal(back).withStyle(ChatFormatting.GOLD));
+                }
                 if (morning) JobAdverts.morningToast(level, p);
                 WorkWay.tick(level, p);
             } catch (RuntimeException ex) {
@@ -726,8 +849,9 @@ public final class WorkLife {
     /** In town during the job's hours: the day counts as one the worker was here for (offline days never do). */
     static void present(ServerLevel level, ServerPlayer p, CompoundTag j, long day, long time) {
         if (onLeave(j, day)) return;
-        if (Rota.tickHand(level, p, j, day, time)) return;                 // [rota] its employer's rota decides the day
         ShiftRole r = ShiftRole.of(j.getString("role"));
+        if (r != null && r.hours(null).isOpen(time)) wasThereWork(level, p, j, r, day);   // [worth93]
+        if (Rota.tickHand(level, p, j, day, time)) return;                 // [rota] its employer's rota decides the day
         if (r == null) return;
         ServiceHours h = r.hours(null);
         if (!h.isOpen(time)) return;
@@ -739,6 +863,27 @@ public final class WorkLife {
             save(p, j);
         }
         // Shift-start toast ten minutes before (a sixth of an hour of the day) the hours open, once a day.
+    }
+
+    /**
+     * [worth93] Every five seconds in the job's hours: whether there was any of its work to be had. A hand taken on for a field
+     * with nothing ripe in it had the day down as missed, four of those as a pattern, and was sacked for work that wasn't there.
+     */
+    private static void wasThereWork(ServerLevel level, ServerPlayer p, CompoundTag j, ShiftRole r, long day) {
+        Villages.Village here = PlayerServices.townAt(level, p.blockPosition());
+        if (here == null || !j.hasUUID("town") || !here.id().equals(j.getUUID("town"))) return;
+        CompoundTag d = day(j, day);
+        ShiftTasks.Post post = ShiftTasks.postFor(level, here, r, p);
+        boolean work = Shifts.onShift(p) || post != null && post.ready();
+        String k = work ? "wk" : "nk";
+        d.putInt(k, d.getInt(k) + 100);
+        if (!work && !worked(d) && d.getInt("nk") >= 1200 && noWork(d) && !d.getBoolean("nt")) {
+            d.putBoolean("nt", true);
+            p.sendSystemMessage(Component.literal("There's no work for you at " + j.getString("employerName") + " just now"
+                + (post == null || post.why().isEmpty() ? ": it needs " + r.needs + "." : ". " + post.why()) + " It won't count against you. There's day work on the Jobs page, if you want it.")
+                .withStyle(ChatFormatting.GRAY));
+        }
+        save(p, j);
     }
 
     @SubscribeEvent
@@ -809,7 +954,8 @@ public final class WorkLife {
         j.putBoolean("fixedPay", fixedPay);
         save(p, j);
         if (commission) rerate(level, p);
-        Shifts.take(p, town, c.shift().id, true);
+        String began = Shifts.take(p, town, c.shift().id, true);            // [worth93] what it says is said: when the first shift is, or why not yet
+        if (!began.isEmpty()) p.sendSystemMessage(Component.literal(began).withStyle(ChatFormatting.YELLOW));
         WorkWay.refresh(p);
         Planner.add(p, d + 1, 6, "shift", rankTitle(j) + " at " + employerName + ": first full day", null);
         Careers.playerLog(p, d, "Taken on at " + employerName + " as " + rankTitle(j).toLowerCase(Locale.ROOT));   // [careers]
@@ -824,6 +970,29 @@ public final class WorkLife {
         r.putInt("t", target);
         r.putInt("st", WorkMath.dayStars(units, target));
         r.putBoolean("o", present || units > 0);
+        save(p, j);
+    }
+
+    /** Tests: [worth93] how long there was work to be had on a day, and how long there was none (ticks). */
+    public static void workThereForTests(ServerPlayer p, long day, int with, int without) {
+        CompoundTag j = job(p);
+        CompoundTag r = day(j, day);
+        r.putInt("wk", with);
+        r.putInt("nk", without);
+        save(p, j);
+    }
+
+    public static int wageForTests(Player p) {
+        return wage(job(p));
+    }
+
+    public static int owedForTests(Player p) {
+        return owed(p);
+    }
+
+    public static void strikesForTests(ServerPlayer p, int n) {
+        CompoundTag j = job(p);
+        j.putInt("strikes", n);
         save(p, j);
     }
 

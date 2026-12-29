@@ -387,6 +387,12 @@ public final class Belonging {
 
     // ------------------------------------------------------------------ tests
 
+    /** Tests: [worth93] what is kept of the player in a town (a copy; empty for nothing). */
+    public static CompoundTag townForTests(UUID player, UUID village) {
+        CompoundTag t = peekTown(player, village);
+        return t == null ? new CompoundTag() : t.copy();
+    }
+
     public static void resetForTests(UUID player) {
         sub(store().root, "players").remove(player.toString());
         dirty();

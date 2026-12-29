@@ -171,10 +171,15 @@ public class JobAdverts implements PlayerLife.Page {
         if (PlayerJobs.employed(p)) return "You have a job: give notice first (My job)";
         if (applied(p, a) != null) return "You've applied: see Applications";
         Standing.View view = Standing.of(a.town(), p.getUUID(), level.getGameTime());
-        if (!view.title().atLeast(Standing.Title.VISITOR)) return "The town doesn't know you yet: talk with the folk and trade with them first";
+        if (!view.title().atLeast(Standing.Title.VISITOR)) return "They hire folk they know. Do a day's shift first (Day work, below): anybody can, and it's how you get known";
         if (Laws.banished(a.town(), p.getUUID(), level.getDayTime() / 24000L)) return "You're banished from this town";
         if (a.citizensOnly() && !Citizens.is(a.town(), p.getUUID())) return "Citizens only: become a citizen first";
         if (a.employer().startsWith("player:") && a.employer().contains(p.getUUID().toString())) return "That's your own advert";
+        // [worth93] A job with nowhere to do it: taken all the same, and lost for not turning up to it.
+        Villages.Village tv = Villages.get(a.town());
+        if (tv != null && !PlayerJobs.ANY_WORK_FOR_TESTS && a.where() == null && ShiftTasks.post(level, tv, a.card().shift(), p.blockPosition()) == null) {
+            return "There's nowhere to do it yet: it needs " + a.card().shift().needs;
+        }
         return "";
     }
 
@@ -572,6 +577,7 @@ public class JobAdverts implements PlayerLife.Page {
         }
         page.heading("Day work (paid by the task, no interview)");
         List<Shifts.Offer> offers = Shifts.offers(level, v, p);
+        onNow(p, page);
         if (offers.isEmpty()) page.text("The town has no day shifts going.", 4);
         for (Shifts.Offer o : offers) {
             page.row(icon(JobCards.forRole(o.role())), o.title() + " · " + o.role().place, o.hours() + " · " + String.format(Locale.ROOT, "about %.1fc a task", o.perTask())
@@ -614,7 +620,7 @@ public class JobAdverts implements PlayerLife.Page {
         page.text("Conditions: " + card.conditions());
         page.text("You report to: " + card.reportTo() + ".");
         page.text("Skills it trains: " + card.skills());
-        page.text("Promotion: " + card.promotion() + " (a sixth more pay each step).");
+        page.text("Promotion: " + card.promotion() + ", with more pay each step.");
         page.heading("What earns a warning or a firing");
         if (a.payOptions() != 2) { page.text("On salary:", 0); for (String r : JobCards.rules(false)) page.text("• " + r, 4); }
         if (a.payOptions() != 1) { page.text("On commission:", 0); for (String r : JobCards.rules(true)) page.text("• " + r, 4); }
@@ -679,11 +685,39 @@ public class JobAdverts implements PlayerLife.Page {
 
     // ---- my job
 
+    /** [worth93] The shift under way: what is done of it, and a way to stop. There was none on any page. */
+    static void onNow(ServerPlayer p, LifePage page) {
+        Shifts.Shift s = Shifts.of(p);
+        if (s == null) return;
+        int good = WorkWorth.good(s);
+        page.box("On shift now: " + s.title(), List.of(good + (good == 1 ? " task" : " tasks") + " done. " + (s.task == null ? ShiftTasks.idleWords(s) : s.task.text)), 1);
+        page.buttons().button("Clock off", "clockoff", null);
+    }
+
+    /** [worth93] The player's record of work in this town. */
+    static void record(ServerPlayer p, @Nullable Villages.Village v, LifePage page) {
+        if (v == null) return;
+        List<String> l = WorkWorth.recordLines(p.getUUID(), v.id());
+        if (l.isEmpty()) return;
+        page.heading("Your work in " + Villages.name(v.id()));
+        for (String x : l) page.text(x, 4);
+    }
+
+    /** [worth93] Wages an employer couldn't find. */
+    static void owed(ServerPlayer p, LifePage page) {
+        ListTag l = WorkLife.owedList(p);
+        for (int i = 0; i < l.size(); i++) page.text(l.getCompound(i).getString("employerName") + " owes you " + l.getCompound(i).getInt("c")
+            + "c in wages. It's paid first thing each morning, as far as their purse runs.", 2);
+    }
+
     void jobTab(ServerLevel level, ServerPlayer p, @Nullable Villages.Village v, LifePage page) {
+        onNow(p, page);
+        owed(p, page);
         CompoundTag j = PlayerJobs.job(p);
         if (!j.contains("role")) {
             page.text("No job yet. Read the adverts and apply: pick salary or commission when you do.", 4);
             page.buttons().button("See the adverts", "tab:adverts", null).primary();
+            record(p, v, page);
             history(p, page);
             return;
         }
@@ -696,7 +730,7 @@ public class JobAdverts implements PlayerLife.Page {
         if (card != null) lines.add(card.role());
         lines.add("Rank: " + WorkLife.rankTitle(j) + ". Since day " + j.getLong("since") + ". Hours: " + j.getString("hours") + ".");
         lines.add(comm ? "Pay: commission, " + j.getString("rateWords") + (j.getInt("base") > 0 ? " on a base of " + j.getInt("base") + "c a day" : "")
-            + ". Why: " + j.getString("rateWhy") + "." : "Pay: " + Math.round(j.getInt("wage") * (1 + WorkLife.RANK_PAY * WorkLife.rank(j))) + "c a day, paid each morning for a day worked.");
+            + ". Why: " + j.getString("rateWhy") + "." : "Pay: " + WorkLife.wage(j) + "c a day, paid each morning for a day worked.");
         if (card != null) lines.add("Each shift: aim for " + card.targetLine(aim) + ". " + JobCards.starsLine(card, aim));
         if (!j.getString("switchTo").isEmpty()) lines.add("You've asked to go on " + j.getString("switchTo") + ": it starts at tomorrow's review.");
         if (j.getLong("leaving") > 0) lines.add("You've given notice: your last day is day " + (j.getLong("leaving") - 1) + ".");
@@ -733,12 +767,11 @@ public class JobAdverts implements PlayerLife.Page {
         page.text(stage == 0 ? "No warnings. " + (comm ? "On commission only misconduct leads to a warning." : "Only a pattern of poor or missed days leads to a talk.")
             : stage == 1 ? "The boss had a word on day " + j.getLong("stageDay") + ". A better week lifts it." : "A formal warning on day " + j.getLong("stageDay")
             + ". Another, and you're let go. A good week lifts it a step.", stage == 0 ? 1 : stage == 1 ? 2 : 3);
-        if (card != null && WorkLife.rank(j) < 2) {
-            int good = 0;
-            for (CompoundTag r : WorkLife.days(j)) if (r.getLong("d") < today && r.getLong("d") >= today - 7 && WorkLife.worked(r) && r.getInt("st") >= 4) good++;
-            int lv = Shifts.level(p, card.shift());
-            page.text("Promotion to " + (WorkLife.rank(j) == 0 ? card.senior() : card.head()) + ": " + (WorkLife.GOOD_FOR_PROMOTION - 1) + " four-star days in a week (you have "
-                + good + "), skill " + EarnMath.LEVELS[Math.min(4, WorkLife.rank(j) + 1)] + " (yours: " + EarnMath.LEVELS[lv] + ").", 4);
+        int nextRank = WorkLife.rank(j) + 1;                                 // [worth93] the same rules the review goes by: this page had some of its own
+        if (nextRank <= Careers.playerTop(Careers.playerTrack(j))) {
+            int pct = (int) Math.round((WorkLife.rankPay(j, nextRank) / WorkLife.rankPay(j, nextRank - 1) - 1) * 100);
+            page.heading("Next: " + WorkLife.titleFor(j, nextRank) + (pct > 0 ? ", " + pct + " in the hundred more pay" : ""));
+            for (Careers.Need n : Careers.playerNeeds(level, p, j, today)) page.text((n.met() ? "✔ " : "✘ ") + n.what() + ": " + n.words(), n.met() ? 1 : 4);
         }
         page.heading("Leave, pay and leaving");
         page.choice("leave", "Leave from tomorrow", new String[]{ "1", "2", "3" }, new String[]{ "1 day", "2 days", "3 days" }, "1");
@@ -752,6 +785,7 @@ public class JobAdverts implements PlayerLife.Page {
             page.heading("What the job involves");
             for (int i = 0; i < card.day().size(); i++) page.text((i + 1) + ". " + card.day().get(i), 4);
         }
+        record(p, v, page);
         history(p, page);
     }
 
@@ -809,7 +843,8 @@ public class JobAdverts implements PlayerLife.Page {
                 for (CompoundTag x : WorkLife.days(j)) if (x.getLong("d") == d) r = x;
                 if (r != null && !WorkLife.worked(r) && r.getBoolean("roff")) sub = "Day off on the rota.";                         // [rota]
                 else if (r != null && !WorkLife.worked(r) && Rota.missedRostered(r)) sub = "Rostered and online, but missed: it counts as absence.";
-                else if (r == null || !WorkLife.worked(r) && !r.getBoolean("o")) sub = "Not in town: offline days never count.";
+                else if (r != null && !WorkLife.worked(r) && WorkLife.noWork(r)) sub = "In town, but there was no work to be had: it doesn't count against you.";   // [worth93]
+                else if (r == null || !WorkLife.worked(r) && !WorkLife.present(r)) sub = "Not in town: offline days never count.";
                 else if (!WorkLife.worked(r)) sub = "In town but didn't work.";
                 else sub = (int) r.getDouble("u") + " of " + r.getInt("t") + (card == null ? "" : " " + card.measure().many()) + " · " + EarnMath.starWord(r.getInt("st"))
                     + " · paid " + r.getInt("c") + "c" + (r.getBoolean("p") ? "" : " (due in the morning)");
@@ -963,6 +998,11 @@ public class JobAdverts implements PlayerLife.Page {
             case "take" -> {
                 String s = Shifts.take(p, v == null ? null : v.id(), args.getString("r"), false);
                 return s.isEmpty() ? "Your shift has started. The arrow points to your first task." : s;
+            }
+            case "clockoff" -> {                                              // [worth93]
+                if (!Shifts.onShift(p)) return "!You're not on a shift.";
+                Shifts.quit(p, false);
+                return "You've clocked off. You keep what you earned.";
             }
             case "arrow" -> { return WorkWay.toggle(p); }
             case "leave" -> { return WorkLife.bookLeave(p, ShopPage.parse(f.getString("leave"), 1)); }

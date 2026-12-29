@@ -57,7 +57,8 @@ public final class EarnBoard {
             t.putString("standing", (r == null ? job[1] : r.title) + " in " + (town == null ? "?" : Villages.name(town)));
         }
         Shifts.Shift s = Shifts.of(p);
-        if (s != null) t.putString("shift", s.title() + " at " + Villages.name(s.village) + ": " + s.tasks + " tasks, " + s.pay + "c so far.");
+        if (s != null) t.putString("shift", s.title() + " at " + Villages.name(s.village) + ": " + s.tasks + (s.tasks == 1 ? " task, " : " tasks, ")
+            + (WorkLife.employee(p, s.village, s.role) ? "on your wage." : s.pay + "c so far."));
         String haul = HaulContracts.line(p);
         if (haul != null) {
             t.putString("contract", haul);

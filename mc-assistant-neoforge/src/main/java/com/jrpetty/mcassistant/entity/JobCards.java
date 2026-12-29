@@ -233,7 +233,7 @@ public final class JobCards {
             "Nothing: the kitchen's.", true, "The kitchen.", "Hot, on your feet. A quiet night is no fault of yours.", "The head cook",
             "Cooking.", "Head cook", "Kitchen manager");
         // [harbour] The harbour's and the ships' work: the docks, a ship's company, the yard.
-        card("DOCKER", "Docker", ShiftRole.HAUL, "You work the cargo between the ships' holds and the warehouse on the quay.",
+        card("DOCKER", "Docker", ShiftRole.HAUL, "You shift the town's loads from the storehouse to where they're wanted, what the ships land among them.",
             new String[]{ "Report to the crane on the wharf.", "Collect the lot the crane has set down.", "Roll it up to the warehouse's marked chest.",
                 "Back for the next lot." },
             "Nothing: the crane and the casks are the harbour's.", true, "The wharf and the warehouse.", "Outdoors, by the water, in all weather.",

@@ -261,6 +261,7 @@ public final class OutdoorShifts {
         if (Shifts.ON.isEmpty() || !(e.getBreaker() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
         if (s == null || s.role != ShiftRole.WOOD || s.task == null || !e.getState().is(BlockTags.LOGS) || !inTrunk(s.task, e.getPos())) return;
+        for (ItemEntity ie : e.getDrops()) WorkWorth.brought(p, ie.getItem());   // [worth93]
         if (WorkLife.commissioned(p)) { Provenance.woodDrops(e, p, s); return; }   // [wpb] on commission the logs are the hand's to hand in
         for (ItemEntity ie : e.getDrops()) {
             ItemStack left = Market.intoStores(e.getLevel(), s.village, ie.getItem().copy());
@@ -302,6 +303,7 @@ public final class OutdoorShifts {
         if (!sh.readyForShearing()) return;
         int wool = WorkLife.commissioned(p) ? Provenance.shearToHand(level, p, s, sh) : shear(level, s.village, sh);   // [wpb]
         e.getItemStack().hurtAndBreak(1, p, e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+        WorkWorth.brought(p, new ItemStack(Items.WHITE_WOOL, wool));        // [worth93]
         Shifts.done(level, p, s, s.task, 0, 1, "shearing a sheep (" + wool + " wool to the stores)", null);
     }
 
