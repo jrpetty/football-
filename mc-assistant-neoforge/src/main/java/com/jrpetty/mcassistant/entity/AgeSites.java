@@ -105,6 +105,14 @@ public final class AgeSites {
         }
     }
 
+    /** [homes97] The ground of every building of these begun before a restart and not up yet. */
+    static void noted(UUID village, Map<String, Villages.Site> out) {
+        for (String project : ASKED) {
+            Villages.Site s = kept(village, project);
+            if (s != null && Villages.builtStructure(village, project) == null) out.put(project, s);
+        }
+    }
+
     /** Built, or its ground given up: the note let go. */
     static void forget(UUID village, String project) {
         com.jrpetty.mcassistant.village.Ledger.forget(village, SITE + project);

@@ -335,6 +335,19 @@ public final class TerraceRows {
 
     /** [house34b] The lot a row was going up on, kept over a restart (Ledger note): x,y,z,facing,radius,order. */
     static final String SITE_NOTE = "terrace/site/";
+
+    /** [homes97] The lot of a row begun before a restart, whoever takes it up again. */
+    static void noted(UUID village, Map<String, Villages.Site> out) {
+        for (Shape o : Shape.values()) {
+            String raw = Ledger.note(village, SITE_NOTE + o.structure);
+            if (raw == null || raw.isEmpty()) continue;
+            try {
+                String[] p = raw.split(",");
+                out.put(o.structure, new Villages.Site(new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])),
+                    Direction.from3DDataValue(Integer.parseInt(p[3])), Integer.parseInt(p[4])));
+            } catch (RuntimeException ignored) { }                       // (not a lot: kept() lets it go)
+        }
+    }
     private static long NOTED = System.currentTimeMillis();
 
     /**

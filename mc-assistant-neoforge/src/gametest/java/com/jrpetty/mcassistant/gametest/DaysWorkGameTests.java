@@ -47,7 +47,7 @@ import java.util.UUID;
 public class DaysWorkGameTests {
 
     private static final String EMPTY = "empty";
-    private static final int Z = 104000, X0 = 31900000;
+    private static final int Z = 104000, X0 = 25400000;
 
     /** Flat ground held round here, and so many folk of a town of their own on it. */
     private static List<VillageFolkEntity> town(GameTestHelper helper, ServerLevel level, int x, int n, StationTask trade) {

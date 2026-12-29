@@ -230,8 +230,17 @@ public final class Footways {
      * to another lot instead.
      */
     public static boolean crowds(UUID village, String project, int x, int z, Direction back) {
+        return crowds(village, project, x, z, back, HomeSites.begun(village));
+    }
+
+    /** The same, the ground of what was begun before a restart in hand (a look over many lots reads it once). */
+    static boolean crowds(UUID village, String project, int x, int z, Direction back, Map<String, Villages.Site> begun) {
         if (!live) return false;
         int[] mine = footprint(project, new BlockPos(x, 0, z), back, true);
+        for (Map.Entry<String, Villages.Site> s : begun.entrySet()) {     // [homes97]
+            if (skip(s.getKey()) || s.getKey().equals(project)) continue;
+            if (gap(mine, footprint(s.getKey(), s.getValue().anchor(), s.getValue().facing(), true)) < GAP) return true;
+        }
         for (Ledger.Building b : Ledger.buildings(village)) {
             if (skip(b.structure())) continue;
             if (gap(mine, footprint(b, true)) < GAP) return true;

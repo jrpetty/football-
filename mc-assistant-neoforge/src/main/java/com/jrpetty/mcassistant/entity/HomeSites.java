@@ -145,18 +145,10 @@ public final class HomeSites {
     @Nullable
     static Villages.Site kept(ServerLevel level, UUID village, String key) {
         if (!isHouse(key)) return null;
-        String raw = Ledger.note(village, NOTE + key);
-        if (raw == null || raw.isEmpty()) return null;
-        BlockPos at;
-        Direction facing;
-        try {
-            String[] p = raw.split(",");
-            at = new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
-            facing = Direction.from3DDataValue(Integer.parseInt(p[3]));
-        } catch (RuntimeException e) {
-            Ledger.forget(village, NOTE + key);
-            return null;
-        }
+        Villages.Site site = noted(village, key);
+        if (site == null) return null;
+        BlockPos at = site.anchor();
+        Direction facing = site.facing();
         for (Ledger.Building b : Ledger.buildings(village)) if (b.anchor().equals(at)) { Ledger.forget(village, NOTE + key); return null; }
         if (!Arrived.at(level, at)) return null;                             // its ground not here yet: asked again
         int footing = 0, laid = 0;
@@ -166,6 +158,39 @@ public final class HomeSites {
             if (!level.getBlockState(pl.pos()).isAir() && !BuildGoal.soft(level.getBlockState(pl.pos()))) laid++;
         }
         if (footing == 0 || laid * 2 < footing) { Ledger.forget(village, NOTE + key); return null; }
-        return new Villages.Site(at, facing, 0);
+        return site;
+    }
+
+    /** The lot noted for one of the houses, as it was written down. */
+    @Nullable
+    private static Villages.Site noted(UUID village, String key) {
+        String raw = Ledger.note(village, NOTE + key);
+        if (raw == null || raw.isEmpty()) return null;
+        try {
+            String[] p = raw.split(",");
+            return new Villages.Site(new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])),
+                Direction.from3DDataValue(Integer.parseInt(p[3])), 0);
+        } catch (RuntimeException e) {
+            Ledger.forget(village, NOTE + key);
+            return null;
+        }
+    }
+
+    /**
+     * The ground of every building begun before a restart: its age's buildings (AgeSites), a row (TerraceRows) and the houses. The
+     * town's sites are not kept over a restart, only these notes, each looked up when its own building is next asked for: a lot
+     * chosen for something else before that could go on top of it, and a town had its hall built over a house and a terrace over
+     * another. A lot is looked for clear of all of them.
+     */
+    static Map<String, Villages.Site> begun(UUID village) {
+        Map<String, Villages.Site> out = new java.util.HashMap<>();
+        AgeSites.noted(village, out);
+        TerraceRows.noted(village, out);
+        for (int n = 1; n <= VillageMath.HOMES_AT_ONCE; n++) {
+            Villages.Site s = noted(village, key(n));
+            if (s != null) out.put(key(n), s);
+        }
+        out.keySet().removeAll(Villages.sitesOf(village).keySet());        // (held already)
+        return out;
     }
 }

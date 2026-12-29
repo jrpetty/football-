@@ -96,7 +96,7 @@ public class BuildCrewsGameTests {
         UUID v = folk.get(0).ownerId();
         long now = level.getGameTime();
         Kit.Expect ok = new Kit.Expect();
-        Villages.noteProject(v, "storage", now);
+        for (String done : new String[]{ "storage", "shelter", "storehouse" }) Villages.noteProject(v, done, now);   // (what comes before any house)
         Villages.tentedForTests(v, 30);
         HomeSites.stockForTests(v, now, 0);
         ok.that(Villages.homesFirst(v) && HomeSites.atOnce(v) == 1, "bare stores: one house at a time, " + HomeSites.atOnce(v));
@@ -157,6 +157,16 @@ public class BuildCrewsGameTests {
         ok.that(laid > 0 && again != null && again.anchor().equals(hs.anchor()) && again.facing() == hs.facing(), "taken up on its own ground: " + again + " for " + hs);
         Villages.Site first = Villages.siteFor(level, v, bare);
         ok.that(first != null && !first.anchor().equals(hs.anchor()), "one not begun: a lot found for it afresh: " + first);
+
+        // After another restart something else is asked for before the half-laid house is: never on its ground, nor against it.
+        Villages.forgetSitesForTests(v);
+        int[] had2 = com.jrpetty.mcassistant.entity.Footways.footprint("house", hs.anchor(), hs.facing(), true);
+        for (String other : new String[]{ "hall", "terrace", "smeltery", "workshop" }) {
+            Villages.Site s = Villages.siteFor(level, v, other);
+            if (s == null) { Kit.log("bc02 no lot for the " + other + " here"); continue; }
+            int gap = com.jrpetty.mcassistant.entity.Footways.gap(had2, com.jrpetty.mcassistant.entity.Footways.footprint(other, s.anchor(), s.facing(), true));
+            ok.that(gap >= 1, "the " + other + " clear of the house a restart left half laid: " + gap + " between");
+        }
         ok.that(com.jrpetty.mcassistant.entity.goal.Blueprints.cells("house+3") == com.jrpetty.mcassistant.entity.goal.Blueprints.cells("house"), "drawn as a house");
         ok.that(!Villages.spoken("house+2").contains("+"), "spoken of as a house: " + Villages.spoken("house+2"));
         helper.assertTrue(ok.clean(), ok.summary());

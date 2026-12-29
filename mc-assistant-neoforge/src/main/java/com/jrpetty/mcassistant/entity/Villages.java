@@ -3818,6 +3818,7 @@ public final class Villages {
                 if (project.equals("townhall")) places.add(0, seat);
             }
             int[] court = courtRect(villageId);
+            Map<String, Site> begunBefore = HomeSites.begun(villageId);   // [homes97] clear of what a restart left half built
             boolean offWalk = false;                                    // [city9] a lot passed over for its street (CityPlan)
             SiteWhy.begin();                                            // [econ32b] why each lot is passed over
             int enough = project.equals("lighthouse") ? 24 : 6;         // [econ32b] the lighthouse looks further for the water's edge
@@ -3848,7 +3849,7 @@ public final class Villages {
                 if (bad.contains(BlockPos.asLong(x, 0, z))) { SiteWhy.count("bad lot"); continue; }
                 // Too big for the lot (a hall on an ordinary lot): not this one.
                 if (half[0] > lot.halfAcross() || half[1] > lot.halfDeep()) { SiteWhy.count("too big for it"); continue; }
-                if (Footways.crowds(villageId, project, x, z, direction(lot.back()))) { SiteWhy.count("crowds a neighbour"); continue; }   // [paths] never wall to wall with a neighbour
+                if (Footways.crowds(villageId, project, x, z, direction(lot.back()), begunBefore)) { SiteWhy.count("crowds a neighbour"); continue; }   // [paths] never wall to wall with a neighbour
                 free++;
                 net.minecraft.core.Direction back = direction(lot.back());
                 boolean turned = back.getAxis() == net.minecraft.core.Direction.Axis.X;
