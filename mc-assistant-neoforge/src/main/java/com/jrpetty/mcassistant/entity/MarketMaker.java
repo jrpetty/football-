@@ -531,9 +531,14 @@ public final class MarketMaker {
                 refundDept(village, t.account, p);
                 refunded += p;
             } else if (p > 0 && !t.account.market()) {
-                long got = cashOut(village, p);
-                Accounts.credit(level, village, t.account, got, what);
-                if (got < p) owe(village, t.account, p - got);
+                // [credit91] What it had on credit comes off what it owes, no coin moving, as a department's does (0.382.0): only
+                // the rest is paid back. A foundry took its ore on credit in the morning and put it back unfired at night, and
+                // was handed the price of it in coin, which its owner drew as the day's profit while the debt stood.
+                Business had = t.account.kind() == Kind.FIRM ? Businesses.of(village, t.account.key()) : null;
+                long off = had != null && had.town() ? Accounts.netDebts(village, p, "goods handed back") : Accounts.setOff(village, t.account, p);
+                long got = p > off ? cashOut(village, p - off) : 0;
+                if (got > 0) Accounts.credit(level, village, t.account, got, what);
+                if (off + got < p) owe(village, t.account, p - off - got);
                 refundBooks(level, village, t.account, p, key.substring(key.lastIndexOf('|') + 1));
                 refunded += p;
             }
@@ -881,9 +886,11 @@ public final class MarketMaker {
             tally(village, "worth nothing to the market", n);
             return 0;
         }
-        long got = cashOut(village, price);
+        // [credit91] A business that owes the market has half of what it sells it taken off the debt, and the other half in coin.
+        long off = seller.kind() == Kind.FIRM ? Accounts.setOff(village, seller, price / 2) : 0;
+        long got = cashOut(village, price - off);
         Accounts.credit(level, village, seller, got, how);
-        if (got < price) owe(village, seller, price - got);
+        if (off + got < price) owe(village, seller, price - off - got);
         book(village, key, n, price, true);
         Businesses.storesIn(village, st.copyWithCount(1), n, price);
         tally(village, "bought of " + kindWords(seller), n);
@@ -1474,6 +1481,9 @@ public final class MarketMaker {
 
     /** Tests: the market owing this account so much. */
     public static void oweForTests(UUID village, Account a, long p) { owe(village, a, p); }
+
+    /** [credit91] Tests: so many of this sold to the market by this account; what it came to, pennies. */
+    public static long saleForTests(ServerLevel level, UUID village, Account a, ItemStack one, long n) { return buy(level, village, a, one, n, "brought in"); }
 
     /** Tests: its morning's paying of what it owes. */
     public static void payCreditForTests(ServerLevel level, UUID village) { payCredit(level, village); }

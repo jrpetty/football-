@@ -420,6 +420,7 @@ public final class Villages {
         MADE_UP.clear();
         HOMES_FIRST.clear();                                             // [tents]
         TIMBER_SHORT.clear();                                            // [timber78]
+        STONE_SHORT.clear();                                             // [stone91]
         AHEAD.clear();                                                   // [ahead80]
         OutdoorTalk.resetForTests(); OutdoorBases.resetForTests(); OutdoorWeather.resetForTests();   // [roles-d]
         Wheelwrights.resetForTests(); Carters.resetForTests(); TownPlanner.resetForTests(); PostStints.resetForTests();   // [roles-e]
@@ -912,6 +913,8 @@ public final class Villages {
     /** [homes79] The fewest hands at the axes, and in the pits, while the homes wait: one in seven folk, and one in twelve. */
     static int axesForHomes(int folk) { return Math.max(2, folk / 7); }
     static int picksForHomes(int folk) { return Math.max(1, folk / 12); }
+    /** [stone91] As many in the pits as at the axes while the stores are out of stone and the larder is full. */
+    static int picksWanted(UUID villageId, int folk) { return STONE_SHORT.contains(villageId) ? axesForHomes(folk) : picksForHomes(folk); }
 
     /**
      * [homes79] What the homes are short of hands for, before any other trade is filled, or null. A trade with nobody at it was
@@ -922,7 +925,7 @@ public final class Villages {
     private static AssistantEntity.StationTask handsForHomes(@Nullable UUID villageId, int total, Map<AssistantEntity.StationTask, Integer> have) {
         if (villageId == null || total < 12 || !homesFirst(villageId)) return null;
         if (timberForHomes(villageId) && have.getOrDefault(AssistantEntity.StationTask.WOOD, 0) < axesForHomes(total)) return AssistantEntity.StationTask.WOOD;
-        if (have.getOrDefault(AssistantEntity.StationTask.MINE, 0) < picksForHomes(total)
+        if (have.getOrDefault(AssistantEntity.StationTask.MINE, 0) < picksWanted(villageId, total)
             && craftReady(villageId, AssistantEntity.StationTask.MINE)) return AssistantEntity.StationTask.MINE;
         return null;
     }
@@ -1454,6 +1457,11 @@ public final class Villages {
         for (String home : new String[]{ "storage", "shelter", "house", "storehouse" }) {
             if (setAsideNow(villageId, home) && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(home))) waiting = true;
         }
+        // [stone91] And a building its next age asks for, set aside the same way: a hall of four hundred and fifty blocks waited
+        // from the fifth day to past the twelfth on stone that came in at eighty a day, four miners to two thousand meals put by.
+        for (String own : AGE_BUILDINGS) {
+            if (!waiting && setAsideNow(villageId, own) && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(own))) waiting = true;
+        }
         // Never while the larder is short: food first, as ever (a town's first night, everybody without a bed, is no call for axes).
         // Only for a home the builders have set aside for want of them: a town with no building under way (a harness's camp of
         // eight with nowhere yet to build) keeps its shares as they were.
@@ -1470,12 +1478,22 @@ public final class Villages {
             if (stone <= 2 * stoneMark) cut.put(AssistantEntity.StationTask.MINE, Math.min(2.0, cut.get(AssistantEntity.StationTask.MINE) * Math.min(1.6, more)));
             if (food > 3 * larder / 2 && cut.get(AssistantEntity.StationTask.FARM) >= 1.0) cut.put(AssistantEntity.StationTask.FARM, 0.85);
         }
+        // [stone91] The pits as the woods are: next to no stone put by, past the Wood Age and with a full larder, half as many hands
+        // again go to them, or twice as many.
+        boolean stoneShort = age(villageId) != Age.WOOD && food >= 2 * larder && !Market.hungry(villageId) && stone < stoneMark / 4;
+        if (stoneShort) {
+            cut.put(AssistantEntity.StationTask.MINE, Math.max(stone < stoneMark / 8 ? 2.0 : 1.5, cut.get(AssistantEntity.StationTask.MINE)));
+        }
+        if (stoneShort) STONE_SHORT.add(villageId); else STONE_SHORT.remove(villageId);
         GLUT.put(villageId, cut);
         if (logs < timber && (waiting || homesFirst(villageId))) TIMBER_SHORT.add(villageId); else TIMBER_SHORT.remove(villageId);   // [timber78]
         boolean ironShort = false;
         for (Need n : wants) if (n.task() == Task.IRON) ironShort = true;
         SupplyLean.weigh(level, villageId, ironShort);                     // [econ32] fuel and timber lean the shares
     }
+
+    /** [stone91] Towns past the Wood Age with next to no stone put by and a full larder, at the same look. */
+    private static final java.util.Set<UUID> STONE_SHORT = ConcurrentHashMap.newKeySet();
 
     /** [timber78] Towns whose homes wait on logs, at the last look at their stores (weighGluts). */
     private static final java.util.Set<UUID> TIMBER_SHORT = ConcurrentHashMap.newKeySet();
@@ -1487,6 +1505,9 @@ public final class Villages {
     public static boolean timberShort(@Nullable UUID villageId) {
         return villageId != null && (TIMBER_SHORT.contains(villageId) || settingUp(villageId));
     }
+
+    /** [stone91] Tests: the hands the pits want for the homes now. */
+    public static int picksWantedForTests(UUID villageId) { return picksWanted(villageId, headcount(villageId)); }
 
     /** [timber78] Tests: the town's homes waiting on logs, or not. */
     /** [homes79] Do the homes come first, and wait on logs? Then nothing that is only for show is made of the town's timber. */

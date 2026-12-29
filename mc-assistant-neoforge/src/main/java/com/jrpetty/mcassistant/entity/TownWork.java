@@ -195,7 +195,7 @@ public final class TownWork {
                 else Masonry.unlight(level, v, light);
                 return 0;
             }
-            if (post == null) post = Blocks.SPRUCE_FENCE;
+            if (post == null) post = TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()).getBlock();   // [wood91] of the logs it was paid in: a birch town's stood in spruce
             level.setBlockAndUpdate(top.above(), post.defaultBlockState());
             level.setBlockAndUpdate(top.above(2), post.defaultBlockState());
             level.setBlockAndUpdate(top.above(3), light.defaultBlockState());

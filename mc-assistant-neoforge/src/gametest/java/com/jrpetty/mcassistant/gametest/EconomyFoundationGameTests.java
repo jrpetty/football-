@@ -13,6 +13,7 @@ import com.jrpetty.mcassistant.entity.Homes;
 import com.jrpetty.mcassistant.entity.HousingMarket;
 import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.MarketMaker;
+import com.jrpetty.mcassistant.entity.OreTrade;
 import com.jrpetty.mcassistant.entity.Privatisation;
 import com.jrpetty.mcassistant.entity.Purchases;
 import com.jrpetty.mcassistant.entity.Social;
@@ -822,6 +823,67 @@ public class EconomyFoundationGameTests {
         Kit.log("acc17 raw " + raw + " bar " + bar + " nugget " + nugget + " block " + block + "; ten bars for " + spent + "p of credit; " + Accounts.debtLines(id));
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
+    }
+
+    /**
+     * [0.391.0] A business's debt to the market. Ore taken on credit and put back unfired leaves it owing nothing and not a coin
+     * the richer; half of what it sells comes off what it owes; wound up, it leaves no debt for whoever takes it on. A smelter
+     * leaves the ore whose bars lie unsold, and fires it again when they are wanted.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "acc19_off_the_debt")
+    public static void acc19_off_the_debt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 2598000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 0, StationTask.SMITH, StationTask.FARM, StationTask.FARM, StationTask.MINE);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        Container chest = stores(level, id, x, join(lots(Items.COPPER_INGOT, 5), lots(Items.RAW_COPPER, 2), lots(Items.RAW_IRON, 1)));
+        Ledger.addCoins(id, 200);
+        MarketMaker.openForTests(level, v);
+        Kit.Expect ok = new Kit.Expect();
+        ok.that(!OreTrade.pays(level, id, new ItemStack(Items.RAW_COPPER)), "no copper fired while five stacks of bars lie unsold");
+        ok.that(OreTrade.pays(level, id, new ItemStack(Items.RAW_IRON)), "the iron is");
+        Villages.builtAtForTests(id, "smithy", Kit.surface(level, x + 12, Z));
+        Businesses.ensure(level, id);
+        Business smithy = Businesses.of(id, "smithy");
+        helper.assertTrue(smithy != null && !smithy.town(), "the smithy is a private business");
+        Accounts.Account firm = Accounts.Account.firm(smithy);
+        MarketMaker.midForTests(new ItemStack(Items.RAW_COPPER), 2.0);
+        // Nobody has a coin to lend it: what it takes, it owes for.
+        Businesses.fundForTests(id, smithy, -smithy.till);
+        Ledger.takeCoins(id, Ledger.coins(id));
+        Businesses.fromTreasuryForTests(id, Businesses.treasuryPence(id));
+        long census = CoinCensus.count(id), most = 0;
+        for (int k = 0; k < 10; k++) {
+            ok.that(MarketMaker.takeForTests(level, v, null, firm, Accounts.Purpose.WORK, s -> s.is(Items.RAW_COPPER), 32), "the ore out, time " + k);
+            most = Math.max(most, Accounts.owed(id, firm));
+            MarketMaker.giveForTests(level, v, null, firm, Accounts.Purpose.WORK, new ItemStack(Items.RAW_COPPER, 32));
+        }
+        ok.that(most >= 6400, "out on credit: " + most + "p");
+        ok.that(Accounts.owed(id, firm) == 0 && smithy.till == 0, "back unfired, nothing owed and nothing made: owes " + Accounts.owed(id, firm) + "p, till " + smithy.till);
+        ok.that(CoinCensus.count(id) == census && MarketMaker.storeCredit(id) == 0, "no coin moved, the market owing nobody");
+        // Half of a sale off the debt, half of it in coin.
+        MarketMaker.takeForTests(level, v, null, firm, Accounts.Purpose.WORK, s -> s.is(Items.RAW_COPPER), 32);
+        long owed = Accounts.owed(id, firm), till = smithy.till, credit = MarketMaker.storeCredit(id);
+        MarketMaker.midForTests(new ItemStack(Items.IRON_PICKAXE), 6.0);
+        long price = MarketMaker.saleForTests(level, id, firm, new ItemStack(Items.IRON_PICKAXE), 4);
+        long off = owed - Accounts.owed(id, firm), coin = smithy.till - till, onAccount = MarketMaker.storeCredit(id) - credit;
+        ok.that(price > 1000 && off >= price / 2 && off + coin + onAccount == price, "four picks at " + price + "p: " + off + "p off the debt, " + coin + "p in coin, " + onAccount + "p to come");
+        // Wound up: the market is paid out of what is left, and the rest is its loss.
+        long left = Accounts.owed(id, firm);
+        Businesses.windUpForTests(level, id, smithy);
+        ok.that(left > 0 && Accounts.owed(id, firm) == 0, "wound up owing " + left + "p, and " + Accounts.owed(id, firm) + "p left for whoever takes it on");
+        ok.that(CoinCensus.count(id) == census, "no coin made or lost by it: " + census + " -> " + CoinCensus.count(id));
+        // The bars sold: copper is worth firing again.
+        for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(Items.COPPER_INGOT)) chest.setItem(i, ItemStack.EMPTY);
+        chest.setChanged();
+        long peak = most;
+        helper.runAfterDelay(210, () -> {                               // (the market counts a ware again every ten seconds)
+            ok.that(OreTrade.pays(level, id, new ItemStack(Items.RAW_COPPER)), "the bars gone, copper is worth firing again");
+            Kit.log("acc19 ten loads out and back: at most " + peak + "p owed; four picks at " + price + "p: " + off + "p off the debt, " + coin + "p in coin, " + onAccount + "p to come");
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
     }
 
     // ============================================================ acc11 ten days

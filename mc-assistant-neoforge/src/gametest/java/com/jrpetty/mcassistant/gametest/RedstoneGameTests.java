@@ -809,8 +809,8 @@ public class RedstoneGameTests {
         VillageFolkEntity e = engineer(helper, t);
         // A lamp's makings, and the town's own works (its streets, its builders) going on round it with stone and
         // timber of their own to spare.
-        fill(t, lot(Items.GLOWSTONE, 1), lot(Items.REDSTONE, 4), lot(Items.GLASS, 3), lot(Items.QUARTZ, 3), lot(Items.OAK_PLANKS, 64),
-            lot(Items.STONE_BRICKS, 128), lot(Items.OAK_LOG, 64), lot(Items.COBBLESTONE, 128), lot(Items.BREAD, 32));
+        fill(t, lot(Items.GLOWSTONE, 1), lot(Items.REDSTONE, 4), lot(Items.GLASS, 3), lot(Items.QUARTZ, 3), lot(Items.OAK_PLANKS, 192),
+            lot(Items.STONE_BRICKS, 128), lot(Items.OAK_LOG, 192), lot(Items.COBBLESTONE, 128), lot(Items.BREAD, 32));   // [parts91] (64 of each went into the walls in ten seconds)
         List<BlockPos> spots = Engineers.lampSpotsForTests(level, t.v());
         BlockPos near = spots.get(0);
         e.moveTo(near.getX() + 3.5, Kit.surface(level, near.getX() + 3, near.getZ()).getY(), near.getZ() + 0.5, 0.0F, 0.0F);

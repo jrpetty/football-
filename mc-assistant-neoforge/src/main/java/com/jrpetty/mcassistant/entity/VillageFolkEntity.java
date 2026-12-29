@@ -5023,6 +5023,15 @@ public class VillageFolkEntity extends AssistantEntity {
 
     private int pickCheckTick = -100000;
 
+    /** [credit91] Has its business, or its own purse, the coin for so many of this at the market's price today? */
+    private boolean canPayFor(net.minecraft.world.item.ItemStack one, int n) {
+        UUID village = ownerId();
+        if (village == null || !MarketMaker.live(village) || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return true;
+        Business firm = Businesses.employer(village, this);
+        long has = purse() * 100L + (firm == null || firm.town() || firm.mirror() ? 0 : firm.till - Accounts.owed(village, Accounts.Account.firm(firm)));
+        return has >= Math.round(MarketMaker.ask(server, village, one) * 100 * n);
+    }
+
     /**
      * A stone pickaxe breaks iron ore for its iron and diamond ore for nothing, and only
      * a diamond pickaxe takes obsidian. Nothing made a settler a better one: no village
@@ -5044,14 +5053,25 @@ public class VillageFolkEntity extends AssistantEntity {
         if ((at.ordinal() >= Villages.Age.NETHER.ordinal() || Villages.gatheringForTheGateway(ownerId()) && diamondsPast(1))
                 && pickTierCarried() < 4 && deepMiner() && (!anyoneCarriesADiamondPick() || diamondsToSpare())) {
             int before = countCarried(st -> st.is(diamond));
-            int got = before >= 3 ? 0 : drawFrom(villageCentre, st -> st.is(diamond), 3 - before, r);
-            if (before + got >= 3) {
-                removeMatching(st -> st.is(diamond), 3);
-                insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
-                brain("a diamond pickaxe made from the stores");
-                return;
+            // [credit91] The town's one diamond pick is for the obsidian of its gateway, and the town buys it. Another is the
+            // miner's own, and it buys one when it has the money: three diamonds went on every mine's account at two hundred and
+            // fifty coins each, and a mine that takes twenty coins a day never paid for them.
+            boolean towns = !anyoneCarriesADiamondPick();
+            if (towns || before >= 3 || canPayFor(new net.minecraft.world.item.ItemStack(diamond), 3 - before)) {
+                int got;
+                if (before >= 3) got = 0;
+                else if (!towns) got = drawFrom(villageCentre, st -> st.is(diamond), 3 - before, r);
+                else try (Accounts.Scope townsPick = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.KIT)) {
+                    got = drawFrom(villageCentre, st -> st.is(diamond), 3 - before, r);
+                }
+                if (before + got >= 3) {
+                    removeMatching(st -> st.is(diamond), 3);
+                    insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+                    brain("a diamond pickaxe made from the stores");
+                    return;
+                }
+                returnTo(villageCentre, st -> st.is(diamond), before, r);
             }
-            returnTo(villageCentre, st -> st.is(diamond), before, r);
         }
         // Iron pickaxes when the diamonds want them, not before: a stone one breaks iron
         // ore, and an Iron Age village that spent each iron that came in on pickaxes and
@@ -6955,7 +6975,7 @@ public class VillageFolkEntity extends AssistantEntity {
             boolean kelpWanted = FuelBook.kelpInStores(server, village) && f.countCarried(FuelBook.KELP_BLOCK) < 2;
             boolean cold = SmelterFuel.cold(f);                                   // [econ32] its ore, and nothing it may burn
             if (stocked && (FuelBook.fuelled(f) || !kelpWanted) && !cold) continue;
-            int got = stocked ? 0 : drawFrom(villageCentre, AssistantEntity.SMELTABLE_ORE, 32, buildStoresRadius());
+            int got = stocked ? 0 : drawFrom(villageCentre, OreTrade.worthFiring(server, village), 32, buildStoresRadius());   // [credit91]
             String what = "ore";
             if (!stocked && got <= 0 && vill != null && f.countCarried(Masonry.MAKINGS) < 16) {
                 for (Masonry.Lot lot : Masonry.makings(server, vill)) {
@@ -8467,6 +8487,10 @@ public class VillageFolkEntity extends AssistantEntity {
         // store does: its own units form one before its walls are done, and a shed taken up again then waited on three parts
         // in four of what was left.)
         if (village != null && project.equals("storage") && !Villages.hasBuilt(village, "storage")) return 2;
+        // [stone91] And one for a building the town's next age asks for, till it stands: it goes up a course at a time as the stone
+        // comes in. Waiting for three parts in four of its four hundred and fifty blocks at once, the hall lost every pile the
+        // miners raised to the next house or terrace, which wanted fewer, and a town was held in the Stone Age for it.
+        if (village != null && Villages.agesOwn(village, project)) return 1;
         boolean row = project.startsWith("terrace") || project.equals(Flats.BLOCK);
         if (village == null || !Homes.isHome(project) && !project.equals("shelter") && !row) return 3;
         // [tents] A row of terraces or a block of flats, with a sixth of the town in tents, begins on a quarter: it is four and

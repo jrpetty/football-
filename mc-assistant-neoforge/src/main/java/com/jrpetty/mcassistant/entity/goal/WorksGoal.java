@@ -1181,6 +1181,17 @@ public class WorksGoal extends Goal {
         return new ArrayList<>(HOPS);
     }
 
+    /** [way91] What stands round it at its feet and its head, for the note of a hop. */
+    private String round(BlockPos at) {
+        StringBuilder sb = new StringBuilder(" round");
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            sb.append(' ').append(d.getName().charAt(0)).append('=')
+                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(a.level().getBlockState(at.relative(d)).getBlock()).getPath()).append('/')
+                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(a.level().getBlockState(at.relative(d).above()).getBlock()).getPath());
+        }
+        return sb.toString();
+    }
+
     private void hopNote(BlockPos dest) {
         net.minecraft.world.level.pathfinder.Path path = a.getNavigation().getPath();
         BlockPos at = a.blockPosition();
@@ -1189,7 +1200,7 @@ public class WorksGoal extends Goal {
             + " to " + dest.toShortString() + " (" + (dest.getX() - at.getX()) + "," + (dest.getY() - at.getY()) + "," + (dest.getZ() - at.getZ()) + ")"
             + " path " + (path == null ? "none" : (path.isDone() ? "done " : "") + path.getNodeCount() + " nodes to " + path.getTarget().toShortString() + (path.canReach() ? "" : " cannot reach"))
             + " folk by " + folk + " under " + a.level().getBlockState(at.below()).getBlock().getName().getString()
-            + " feet " + a.level().getBlockState(at).getBlock().getName().getString() + " route " + ri + "/" + route.size());
+            + " feet " + a.level().getBlockState(at).getBlock().getName().getString() + " route " + ri + "/" + route.size() + round(at));
         while (HOPS.size() > 60) HOPS.pollFirst();
     }
 

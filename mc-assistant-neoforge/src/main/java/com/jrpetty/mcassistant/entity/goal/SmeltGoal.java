@@ -533,7 +533,9 @@ public class SmeltGoal extends Goal {
                 // furnaces in its zone, so one set down off it was never found again, and the next smelt set down another
                 // beside it (furnaceNearby saw the last one): a heap of twelve on the top corner of a mine's stair.
                 if (assistant.isSettler() && (!assistant.inZone(pos)
-                        || !com.jrpetty.mcassistant.entity.TownBlocks.mayPlace(assistant.level(), pos, com.jrpetty.mcassistant.entity.TownBlocks.Why.FURNISH))) continue;
+                        || !com.jrpetty.mcassistant.entity.TownBlocks.mayPlace(assistant.level(), pos, com.jrpetty.mcassistant.entity.TownBlocks.Why.FURNISH)
+                        || assistant.level() instanceof net.minecraft.server.level.ServerLevel mine
+                            && com.jrpetty.mcassistant.entity.MineWorks.aWay(mine, assistant.ownerId(), pos))) continue;     // [way91]
                 assistant.level().setBlockAndUpdate(pos, Blocks.FURNACE.defaultBlockState());
                 if (assistant.isSettler()) {
                     com.jrpetty.mcassistant.entity.ZoneChests.mark(assistant.level(), pos);

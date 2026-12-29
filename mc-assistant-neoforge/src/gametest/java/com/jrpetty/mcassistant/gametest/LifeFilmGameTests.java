@@ -107,6 +107,7 @@ public class LifeFilmGameTests {
         Map<String, Integer> idleWhy = new java.util.TreeMap<>();
         long[] morning = { -1, -1, 0 };                         // its bell, its end, its lines
         int[] waiting = { 0 };                                  // counts with the town's work waiting on a hand while hands stood idle
+        final java.util.Set<String> waited = new java.util.HashSet<>();
         helper.onEachTick(() -> {
             if (id[0] != null && began[0] >= 0) {
                 String dbg = com.jrpetty.mcassistant.entity.Assemblies.debug(id[0]);
@@ -169,9 +170,51 @@ public class LifeFilmGameTests {
             for (Map.Entry<String, Integer> e : c.idleWhy().entrySet()) idleWhy.merge(e.getKey(), e.getValue(), Integer::sum);
             Kit.log("[VT] " + label + " " + String.format("%02d:%02d", (t / 1000 + 6) % 24, t % 1000 * 60 / 1000) + " " + c.line());
             Kit.log("[VT] " + label + "   " + c.table());
-            if (!c.unstaffed().isEmpty() && c.spareIdle() > 0) waiting[0]++;
+            if (c.longestStill() >= 400) ground(level, v, c.longestWho(), label);
+            for (com.jrpetty.mcassistant.entity.AssistantEntity f : Villages.folkOf(v.id())) {
+                BlockPos at = f.blockPosition();
+                if (!level.getBlockState(at).is(net.minecraft.tags.BlockTags.FENCES) || f.isSleeping()) continue;
+                net.minecraft.world.level.pathfinder.Path was = f.getNavigation().getPath(), way = f.getNavigation().createPath(v.centre(), 2);
+                Kit.log(String.format("[VT] %s in a post: %s at %.3f %.3f %.3f ground %s moving %s, was %s, a way to the square %s, driving to %s, %s", label, f.getName().getString(), f.getX(), f.getY(), f.getZ(),
+                    f.onGround(), f.getDeltaMovement(), was == null ? "none" : was.getNextNodeIndex() + "/" + was.getNodeCount() + (was.isDone() ? " done" : ""),
+                    way == null ? "none" : way.getNodeCount() + " long, reached " + way.canReach() + ", first " + way.getNode(0).asBlockPos().toShortString(),
+                    f.getMoveControl().hasWanted() ? String.format("%.2f %.2f %.2f", f.getMoveControl().getWantedX(), f.getMoveControl().getWantedY(), f.getMoveControl().getWantedZ()) : "-",
+                    f.brainNoteForBooks()));
+            }
+            // The same work waiting at two counts running (twenty seconds), hands idle at both: one posted the moment before a
+            // hand came free is not left waiting on it.
+            java.util.Set<String> now = c.spareIdle() > 0 ? new java.util.HashSet<>(c.unstaffed()) : new java.util.HashSet<>();
+            if (!java.util.Collections.disjoint(now, waited)) waiting[0]++;
+            waited.clear();
+            waited.addAll(now);
             for (String l : c.idleLines()) Kit.log("[VT] " + label + "   idle: " + (l.length() > 240 ? l.substring(0, 240) : l));
         });
+    }
+
+    /** [still91] The ground round somebody stood still: how high each column stands against its feet (its first thing to stand on, down from its head). */
+    private static void ground(ServerLevel level, Villages.Village v, String who, String label) {
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!who.startsWith(a.getName().getString()) && !(a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity f && who.startsWith(f.displayNameCap()))) continue;
+            BlockPos at = a.blockPosition();
+            Kit.log("[VT] " + label + " still: " + who + " at " + at.toShortString() + " on " + level.getBlockState(at.below()).getBlock() + ", in " + level.getBlockState(at).getBlock()
+                + "; the plain at " + v.centre().toShortString());
+            for (int dz = -9; dz <= 9; dz++) {
+                StringBuilder sb = new StringBuilder();
+                for (int dx = -9; dx <= 9; dx++) {
+                    int up = 2;
+                    while (up > -9 && level.getBlockState(at.offset(dx, up - 1, dz)).getCollisionShape(level, at.offset(dx, up - 1, dz)).isEmpty()) up--;
+                    sb.append(dx == 0 && dz == 0 ? "  @" : String.format("%3d", up));
+                }
+                StringBuilder what = new StringBuilder();
+                for (int dx = -9; dx <= 9; dx++) {
+                    int up = 2;
+                    while (up > -9 && level.getBlockState(at.offset(dx, up - 1, dz)).getCollisionShape(level, at.offset(dx, up - 1, dz)).isEmpty()) up--;
+                    what.append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(at.offset(dx, up - 1, dz)).getBlock()).getPath(), 0, 3).append(' ');
+                }
+                Kit.log("[VT] " + label + "   " + sb + "   " + what);
+            }
+            return;
+        }
     }
 
     private static void finish(GameTestHelper helper, boolean busy, String failure) {

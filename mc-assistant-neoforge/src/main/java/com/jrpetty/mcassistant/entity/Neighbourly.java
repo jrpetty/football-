@@ -988,6 +988,14 @@ public final class Neighbourly {
                 if (s.isEmpty()) pack.set(i, ItemStack.EMPTY);
                 return one;
             }
+            // [gift91] Or in its hand already: a friend with its flower ready in its hand "came empty-handed". (Not what it holds for show.)
+            for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
+                ItemStack s = f.getItemInHand(hand);
+                if (s.isEmpty() || Homes.isKeepsake(s) || !kind.test(s) || Leisure.isProp(s)) continue;
+                ItemStack one = s.split(1);
+                if (s.isEmpty()) f.setItemInHand(hand, ItemStack.EMPTY);
+                return one;
+            }
         }
         return ItemStack.EMPTY;
     }

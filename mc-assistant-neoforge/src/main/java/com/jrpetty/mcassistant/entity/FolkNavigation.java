@@ -363,6 +363,15 @@ public class FolkNavigation extends GroundPathNavigation {
         return sparedInAll;
     }
 
+    /** [perch91] The way to a chest, a bench or a counter ends beside it, not up on it (FolkWays.fitting). */
+    @Nullable
+    @Override
+    public Path createPath(BlockPos pos, int accuracy) {
+        if (this.mob instanceof AssistantEntity && this.level.isLoaded(pos) && FolkWays.fitting(this.level.getBlockState(pos)) && FolkWays.aSide(this.level, pos))
+            return createPath(Set.of(pos), 8, false, Math.max(1, accuracy));
+        return super.createPath(pos, accuracy);
+    }
+
     /**
      * [lag79] A folk that cannot get to a place asks for the way to it again the moment its walk ends, and every tick from then
      * on: each time the whole search (a hundred and twelve blocks about, the dearest there is: it looks everywhere before it

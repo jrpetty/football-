@@ -71,7 +71,7 @@ public class MineWorksGameTests {
         Villages.Village town = Villages.get(v);
         if (town != null) {
             Object[][] want = { { Items.SPRUCE_LOG, 64 }, { Items.SPRUCE_PLANKS, 64 }, { Items.SPRUCE_FENCE, 64 }, { Items.SPRUCE_TRAPDOOR, 8 },
-                { Items.LANTERN, 16 }, { Items.STONE_BRICKS, 256 }, { Items.COBBLESTONE, 256 }, { Items.GRAVEL, 64 }, { Items.IRON_BARS, 64 },
+                { Items.LANTERN, 64 }, { Items.STONE_BRICKS, 256 }, { Items.COBBLESTONE, 256 }, { Items.GRAVEL, 64 }, { Items.IRON_BARS, 64 },
                 { Items.LEVER, 16 }, { Items.STONE_BUTTON, 16 }, { Items.CHAIN, 16 } };
             for (Object[] w : want) {
                 Item it = (Item) w[0];
@@ -520,6 +520,16 @@ public class MineWorksGameTests {
             int torchesAfter = com.jrpetty.mcassistant.entity.Market.stock(level, r.v, st -> st.is(Items.TORCH));
             Kit.log("[VT] mw08 the next round: " + level.getBlockState(chest).getBlock() + ", " + level.getBlockState(lamp).getBlock() + "; torches " + torches + " -> " + torchesAfter);
             helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST) && level.getBlockState(lamp).is(Blocks.LANTERN), "its chest and lantern made good");
+            // [way91] No bench is set down in the works' ways, only in a landing's corners; one left in its mouth goes back to the stores.
+            BlockPos mouth = new BlockPos(r.sx - 3, y, r.sz - 4), corner = new BlockPos(r.sx - 8, y, r.sz - 7);
+            helper.assertTrue(MineWorks.aWay(level, r.v, mouth) && !MineWorks.aWay(level, r.v, corner) && MineWorks.aWay(level, r.v, new BlockPos(r.sx - 2, y + 1, r.sz)),
+                "the landing's mouth and the stair are ways, its corner is not");
+            int benches = com.jrpetty.mcassistant.entity.Market.stock(level, r.v, st -> st.is(Items.CRAFTING_TABLE));
+            level.setBlock(mouth, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+            MineWorks.tick(level, Villages.get(r.v));
+            int benchesAfter = com.jrpetty.mcassistant.entity.Market.stock(level, r.v, st -> st.is(Items.CRAFTING_TABLE));
+            Kit.log("[VT] mw08 the bench in the mouth: " + level.getBlockState(mouth).getBlock() + "; benches in the stores " + benches + " -> " + benchesAfter);
+            helper.assertTrue(level.getBlockState(mouth).isAir() && benchesAfter == benches + 1, "a bench in the mouth taken up into the stores");
             done(helper);
             return true;
         });

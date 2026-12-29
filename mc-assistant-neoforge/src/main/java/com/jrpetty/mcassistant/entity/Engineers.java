@@ -493,12 +493,31 @@ public final class Engineers {
             return null;
         }
         w.machines.add(m);
+        partsFirst(level, v, m, f);
         save(v.id());
         long day = level.getDayTime() / 24000L;
         LOG.info("[MCA-REDSTONE] {}: {} planned at {} facing {}", Villages.name(v.id()), m.kind.words, m.origin.toShortString(), m.back);
         if (f != null) FolkTalk.speak(f, "Next: " + m.kind.words + ". I've the drawing; now for the parts.");
         Villages.tell(v.id(), day, (f != null ? f.displayNameCap() + " began " : "the engineer began ") + m.kind.words);
         return m;
+    }
+
+    /**
+     * [parts91] What a machine is made of, made at the bench before its first block goes down (from the stores, by the recipes, as
+     * they are made one by one after). A street lamp stood four blocks up for a day: the builders had taken the last of the
+     * timber while its post was laid, and there was none for the daylight detector on top.
+     */
+    private static void partsFirst(ServerLevel level, Villages.Village v, Machine m, @Nullable VillageFolkEntity f) {
+        Map<Item, Integer> want = new java.util.LinkedHashMap<>();
+        for (Machines.Placement p : plan(level, v, m)) {
+            if (p.cell().key().air() || p.state().is(Blocks.WATER) || p.state().is(Blocks.MUD)) continue;
+            Item it = itemFor(p.state());
+            if (it != Items.AIR) want.merge(it, 1, Integer::sum);
+        }
+        for (Map.Entry<Item, Integer> e : want.entrySet()) {
+            int short_ = e.getValue() - stock(level, v.id(), e.getKey());
+            if (short_ > 0) make(level, v, f, e.getKey(), Math.min(64, short_));
+        }
     }
 
     /** The machine the town wants next, if its stores can run to it: the cane farm (paper for the library and the
@@ -549,6 +568,8 @@ public final class Engineers {
         if (free.getOrDefault(Items.REDSTONE, 0) + 9 * free.getOrDefault(Items.REDSTONE_BLOCK, 0) < red) return false;
         if (free.getOrDefault(Items.QUARTZ, 0) + 4 * free.getOrDefault(Items.QUARTZ_BLOCK, 0) < quartz) return false;
         if (free.getOrDefault(Items.GLOWSTONE, 0) < lamps) return false;
+        // [parts91] And a detector's glass and its three wooden slabs.
+        if (free.getOrDefault(Items.GLASS, 0) < 3 * sensors || !slabsFor(free, 3 * sensors)) return false;
         if (free.getOrDefault(Items.SLIME_BALL, 0) + 9 * free.getOrDefault(Items.SLIME_BLOCK, 0) < sticky) return false;
         // Its stone: the casing, and what is cut from it (a slab is half a block, a wall a block).
         int stone = n.getOrDefault("casing", 0) + (n.getOrDefault("casing_slab", 0) + 1) / 2 + n.getOrDefault("casing_wall", 0);
@@ -572,6 +593,19 @@ public final class Engineers {
     /** The stones a machine may be built of, the engineer's choice first. */
     private static final List<Item> CASINGS = List.of(Items.STONE_BRICKS, Items.COBBLESTONE, Items.STONE, Items.POLISHED_ANDESITE,
         Items.DEEPSLATE_BRICKS, Items.COBBLED_DEEPSLATE, Items.ANDESITE);
+
+    /** [parts91] Can so many wooden slabs be had: slabs, or the planks (three to six slabs) or a log to saw them from? */
+    private static boolean slabsFor(Map<Item, Integer> free, int n) {
+        if (n <= 0) return true;
+        int slabs = 0, planks = 0;
+        for (Map.Entry<Item, Integer> e : free.entrySet()) {
+            var it = e.getKey().builtInRegistryHolder();
+            if (it.is(net.minecraft.tags.ItemTags.WOODEN_SLABS)) slabs += e.getValue();
+            else if (it.is(net.minecraft.tags.ItemTags.PLANKS)) planks += e.getValue();
+            else if (it.is(net.minecraft.tags.ItemTags.LOGS)) planks += 4 * e.getValue();
+        }
+        return slabs >= n || planks / 3 * 6 >= n;
+    }
 
     /** The most of any one casing stone the stores can spare. */
     private static int casingSpare(Map<Item, Integer> free) {

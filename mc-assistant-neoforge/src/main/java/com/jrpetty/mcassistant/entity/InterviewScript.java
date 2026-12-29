@@ -205,11 +205,11 @@ final class InterviewScript {
             c.evidence += cooked ? 3 : -1;
             c.evidenceWords = "a taste of " + food + (cooked ? ", well made" : ", raw");
         } else if ((at == StationTask.GUARD || own == StationTask.GUARD || at == StationTask.HUNT || iv.post.equals("constable")) && kills > 0) {
-            out.add(Line.of("cand", "The watch's tally has me at " + kills + (kills == 1 ? " hostile" : " hostiles") + ". I can show you the notches."));
+            out.add(Line.of("cand", "The watch's tally has me at " + (kills <= 12 ? JobMarket.words(kills) : Integer.toString(kills)) + (kills == 1 ? " monster" : " monsters") + ". I can show you the notches."));
             out.add(Line.of(asker, kills >= 30 ? "The tally speaks for itself." : kills >= 10 ? "A fair count." : "Not many yet.",
                 kills >= 10 ? Act.NOD : Act.BROW));
             c.evidence += Math.min(5, kills / 6);
-            c.evidenceWords = kills + " hostiles on the watch's tally";
+            c.evidenceWords = kills + " monsters on the watch's tally";
         } else {
             out.add(Line.of("cand", best(f, r)));
         }
@@ -238,11 +238,11 @@ final class InterviewScript {
             int bestLv = better == null ? -1 : better.tradeLevel(asked);
             if (heldLv >= 15 && heldLv >= bestLv) {
                 c.boast = 2;
-                out.add(Line.of(asker, "That's no idle boast. Level " + heldLv + ", and nobody here above it.", Act.NOD));
+                out.add(Line.of(asker, "That's no idle boast. " + FolkTalk.pick(r, "I can't name anybody better.", "I've seen the work.", "Nobody here comes near it."), Act.NOD));
             } else {
                 c.boast = -5;
-                out.add(Line.of(asker, "Level " + heldLv + ", " + name + ". I can count." + (better != null && bestLv > heldLv
-                    ? " " + better.displayNameCap() + " is level " + bestLv + "." : ""), Act.FROWN));
+                out.add(Line.of(asker, "I've seen your work, " + name + ". " + FolkTalk.pick(r, "It's coming along.", "It's honest work. It isn't that.", "Three towns is a lot of towns.") + (better != null && bestLv > heldLv
+                    ? " " + better.displayNameCap() + FolkTalk.pick(r, " is better, and never mentions it.", " could show you a thing or two.", " has you beaten, to begin with.") : ""), Act.FROWN));
             }
         }
 
@@ -351,8 +351,7 @@ final class InterviewScript {
         String served = f.daysServed() > 0 ? " I've been at work here these " + JobMarket.words(Math.min(f.daysServed(), 99)) + " days." : "";
         if (post != null && post.kind() == InterviewPosts.Kind.TEACHER) {
             int kids = f.life().children();
-            return (at == StationTask.NONE ? "Not a trade to speak of" : capital(at.label) + ", " + JobMarket.words(Math.min(lv, 99))
-                + (lv == 1 ? " level" : " levels") + " of it") + (me.rolled() && me.hobby() == Persona.Hobby.READING ? ", and every book I can lay hands on." : ".")
+            return (at == StationTask.NONE ? "Not a trade to speak of" : capital(at.label) + (lv < 5 ? ", and not long at that" : ", and I'm " + hand(lv) + " at it")) + (me.rolled() && me.hobby() == Persona.Hobby.READING ? ", and every book I can lay hands on." : ".")
                 + (kids > 0 ? " And I've raised " + JobMarket.words(Math.min(kids, 12)) + (kids == 1 ? " child" : " children") + " of my own." : "");
         }
         if (post != null && post.kind() == InterviewPosts.Kind.LIBRARIAN) {
@@ -368,12 +367,69 @@ final class InterviewScript {
         }
         if (t != null && f.tradeLevel(t) == 0) {
             return at == StationTask.NONE ? "Never, I'll own. But I'm willing, and I learn quickly."
-                : "Never at " + t.label + ", I'll own. But I'm level " + lv + " at " + at.label + ", and I learn quickly.";
+                : lv < 5 ? "Never at " + t.label + ", I'll own. I've not long been at " + at.label + " either, but I learn quickly."
+                : "Never at " + t.label + ", I'll own. But I'm " + hand(lv) + " at " + at.label + ", and I learn quickly.";
         }
         String deeds = deeds(f, at);
-        if (lv >= 15) return capital(JobMarket.words(lv)) + " levels at it now. " + deeds + served;
-        if (lv >= 5) return "Level " + lv + " at " + at.label + ". " + deeds;
-        return nervous ? "Not… not long. Level " + lv + ". But I learn quickly, I do." : "Not long, I'll own — level " + lv + ". But I learn quickly.";
+        RandomSource r = f.getRandom();
+        if (lv >= 15) return FolkTalk.pick(r, "Long enough that they send me the awkward jobs. ", "So long I do it in my sleep. ", "Longer than most here. ") + deeds + served;
+        if (lv >= 5) return FolkTalk.pick(r, "Long enough to be " + hand(lv) + " at it. ", "A good while now. ", "Long enough to know what not to do. ") + deeds;
+        return nervous ? FolkTalk.pick(r, "Not… not long. But I learn quickly, I do.", "Well. Not very. Hardly at all, really.")
+            : FolkTalk.pick(r, "Not long, I'll own. But I learn quickly.", "Not long. Everybody's new once.", "Long enough to know I like it.");
+    }
+
+    /** [bench91] How good at a trade, as folk say it (they said "level 7 at guard duty" across the table). */
+    static String hand(int lv) {
+        return lv >= 35 ? "as good as they come" : lv >= 20 ? "a very good hand" : lv >= 10 ? "a good hand" : "a fair hand";
+    }
+
+    /** [bench91] What a knack comes to, in its own words (it read out the card: "I took Unflappable — it takes things as they come"). */
+    static String claim(FolkSkills.Knack k) {
+        return switch (k) {
+            case STEADY_HANDS -> "I've steady hands";
+            case KEEN_EYE -> "I see the seam others walk past";
+            case GREEN_THUMB -> "things grow for me";
+            case CAREFUL_HARVEST -> "I don't leave seed lying in the field";
+            case CLEAN_CUT -> "I fell a tree where I mean it to fall";
+            case DRILLED -> "I know my drill";
+            case SHARP_EYES -> "I spot trouble before it spots us";
+            case PRACTISED_HAND -> "I'm quick at a bench";
+            case FIRE_TENDER -> "I never waste a lump of coal";
+            case STRONG_BACK -> "I can carry more than I look";
+            case TIDY_SHELVES -> "I can find anything I've put away";
+            case PATIENT -> "I can wait all day for a bite";
+            case GENTLE_HAND -> "animals settle for me";
+            case FRIENDLY_FACE -> "people come back to my counter";
+            case BRIGHT_SPIRIT -> "I keep everyone's spirits up";
+            case EARLY_RISER -> "I'm up before the bell";
+            case GOOD_COMPANY -> "I get on with everybody";
+            case UNFLAPPABLE -> "nothing much rattles me";
+            case QUIET_FOCUS -> "leave me in peace and I'll get it done";
+            case QUICK_STUDY -> "you only have to show me once";
+            case GRIM_RESOLVE -> "I work hardest on a bad day";
+            case THRIFTY -> "I make a coin last";
+            case HAGGLER -> "I know what I'm worth";
+            case NEST_EGG -> "I've always put something by";
+            case PATHFINDER -> "I've never been lost, only late";
+            case SURVEYORS_EYE -> "I look a hill further than most";
+            case SHARP_LEDGER -> "my sums come out right";
+            case TUNNEL_RAT -> "I'm happier under a hill than on it";
+            case STRONG_OAR -> "I pull a strong oar";
+            case DEEP_LUNGS -> "I can hold my breath longer than you'd like to watch";
+            case FIREPROOF -> "I don't burn easily";
+            case PIGLIN_FRIEND -> "the piglins know my face";
+            case BLAZE_HUNTER -> "I've brought home more blaze rods than burns";
+            case TRUE_SHOT -> "I hit what I aim at";
+            case FEATHERLIGHT -> "I travel light and never run out of arrows";
+            case IRON_WHISPERER -> "the golems like me";
+            case TINKERER -> "if it's broken, I can't leave it alone";
+            case CIRCUIT_SENSE -> "I've a feel for redstone";
+            case SILVER_TONGUE -> "I can talk a price up";
+            case SHOWMAN -> "I can hold a crowd";
+            case BEDSIDE_MANNER -> "people feel better for seeing me";
+            case VETERAN -> "I've stood more nights on that wall than I've slept";
+            default -> "I know my trade from end to end";
+        };
     }
 
     /** What it has done in its life at the trade, in a sentence. */
@@ -397,7 +453,7 @@ final class InterviewScript {
             case CROPS_HARVESTED -> "harvests brought in";
             case TREES_FELLED -> n == 1 ? "tree felled" : "trees felled";
             case FISH_CAUGHT -> "fish landed";
-            case MOBS_KILLED -> n == 1 ? "hostile killed" : "hostiles killed";
+            case MOBS_KILLED -> n == 1 ? "monster" : "monsters";
             case LOADS_HAULED -> n == 1 ? "load carried" : "loads carried";
             case ITEMS_SMELTED -> "things through the furnace";
             case ANIMALS_BRED -> "beasts bred";
@@ -418,11 +474,11 @@ final class InterviewScript {
                 case TEACHER -> {
                     int kids = 0;
                     for (AssistantEntity a : Villages.folkOf(town)) if (a.isBaby()) kids++;
-                    return new String[]{ "A child won't learn its letters. What then?" + (kids > 0 ? " We've " + JobMarket.words(kids) + " of them." : ""),
-                        f.life().has(Social.Trait.CURIOUS) ? "Find out what it does want to know — the forge, the bees — and teach it its letters through that."
-                            : "Patience. Sit with it after the others go, and let it read what it likes. They all come to it in the end.",
+                    return new String[]{ "A child won't learn their letters. What then?" + (kids > 0 ? " We've " + JobMarket.words(kids) + " of them." : ""),
+                        f.life().has(Social.Trait.CURIOUS) ? "Find out what they do want to know — the forge, the bees — and teach them their letters through that."
+                            : "Patience. Sit with them after the others go, and let them read what they like. They all come to it in the end.",
                         "Keep at it, I suppose. Every day, a little more.",
-                        f.life().has(Social.Trait.GRUMPY) ? "It'll learn, or it'll stand in the corner till it does." : "I… don't know. Tell its parents?" };
+                        f.life().has(Social.Trait.GRUMPY) ? "They'll learn, or they'll stand in the corner till they do." : "I… don't know. Tell the parents?" };
                 }
                 case LIBRARIAN -> {
                     return new String[]{ "A book comes back torn, and the borrower swears it was like that. What do you do?",
@@ -450,9 +506,9 @@ final class InterviewScript {
                         "Light a torch and run for it.", "Scream, most likely." };
                 }
                 case MASTER -> {
-                    return new String[]{ "An apprentice ruins a week's work. What do you say to it?",
-                        "Show it where it went wrong, then let it do it again while I watch. I ruined plenty, once.",
-                        "Tell it to be more careful.", "Send it home, I expect." };
+                    return new String[]{ "An apprentice ruins a week's work. What do you say to them?",
+                        "Show them where it went wrong, then let them do it again while I watch. I ruined plenty, once.",
+                        "Tell them to be more careful.", "Send them home, I expect." };
                 }
                 default -> { }
             }
@@ -580,7 +636,15 @@ final class InterviewScript {
         Persona.Memory m = f.persona().fondest();
         if (!chosen.isEmpty() && (m == null || r.nextBoolean())) {
             FolkSkills.Chosen k = chosen.get(chosen.size() - 1);
-            return "I took " + k.knack().title + " — " + k.knack().why + ". " + (chosen.size() > 1 ? "That's " + JobMarket.words(chosen.size()) + " knacks I've chosen." : "");
+            String mine = claim(k.knack());
+            return switch (r.nextInt(6)) {
+                case 0 -> capital(mine) + ". Ask anyone I've worked with.";
+                case 1 -> "I'll say this for myself: " + mine + ".";
+                case 2 -> capital(mine) + ". It isn't luck, I worked at it.";
+                case 3 -> "I'm told " + mine + ". I don't argue.";
+                case 4 -> "Not one day in particular. But " + mine + ".";
+                default -> capital(mine) + ". It's the one thing I'll boast of.";
+            };
         }
         if (m != null) return m.text().startsWith("I ") ? "The day " + m.text() + ". I'll not forget it."
             : "I'll never forget it: " + m.text() + ".";
@@ -715,7 +779,8 @@ final class InterviewScript {
             ref.kind = partner ? "partner" : "friend";
             int known = Math.max(1, Math.min(f.daysServed(), friend.daysServed()) / 3);
             ref.line = partner ? FolkTalk.pick(r, "I'm biased, I know. But there's nobody in this town I'd trust more than " + name + ".",
-                    "I'll say it though I'm its partner: " + name + " never once let anybody down.")
+                    "We share a roof, so weigh this how you like: " + name + " never once let anybody down.",
+                    "I'd say it if we'd never met: " + name + " sees a thing through.")
                 : FolkTalk.pick(r, "I've worked beside " + name + " " + JobMarket.words(Math.min(known, 12)) + (known == 1 ? " year" : " years")
                     + "; there's none steadier.", "If " + name + " says a thing will be done, it's done. Ask anyone.");
             ref.weight = partner ? 2 : Math.min(4, 2 + friendAff / 30);
@@ -727,7 +792,7 @@ final class InterviewScript {
             ref.byName = master.displayNameCap();
             ref.kind = "old master";
             ref.line = FolkTalk.pick(r, "I taught " + name + " the trade, near enough. Best pair of hands I ever had beside me.",
-                "I'm level " + master.tradeLevel(t) + " at " + t.label + ", and I'll tell you: " + name + " will pass me one day.");
+                "I've been at " + t.label + " longer than I'll admit, and I'll tell you: " + name + " will pass me one day.");
             ref.weight = Math.min(5, 3 + (master.tradeLevel(t) - f.tradeLevel(t)) / 10);
             out.add(ref);
         }
@@ -736,7 +801,7 @@ final class InterviewScript {
             ref.by = rival.getUUID();
             ref.byName = rival.displayNameCap();
             ref.kind = "rival";
-            ref.line = FolkTalk.pick(r, "With respect — " + name + " talks a better job than it does.",
+            ref.line = FolkTalk.pick(r, "With respect — " + name + " talks a better job than they do.",
                 "I'll say what nobody else will: " + name + " can't be trusted with it.");
             // The panel knows a grudge when it hears one: the bitterer, the less it counts.
             ref.weight = rivalAff <= -60 ? -2 : -4;
@@ -757,11 +822,11 @@ final class InterviewScript {
             String who = voices[v++ % 2];
             String line;
             if (c.absent) line = c.name + " didn't come. That tells you something.";
-            else if (c.boast < 0) line = c.name + " — the best in three towns, it says. Level " + c.level + ".";
-            else if (c.honesty < 0) line = "I can't get past " + c.name + "'s answer about its record.";
+            else if (c.boast < 0) line = c.name + " — the best in three towns, we're told. We've seen the work.";
+            else if (c.honesty < 0) line = "I can't get past " + c.name + "'s answer about the past.";
             else if (c.evidence >= 4) line = c.name + "'s work spoke for itself: " + c.evidenceWords + ".";
             else if (c.refs >= 4) line = c.name + "'s referee carried weight with me.";
-            else if (c.nerves <= -3) line = c.name + " was nervous, but there's a good head on it.";
+            else if (c.nerves <= -3) line = c.name + " was nervous, but there's a good head on those shoulders.";
             else if (c.answers >= 3) line = c.name + " answered well. Clear, sensible.";
             else if (c.answers < 0) line = c.name + " struggled. Not ready, I'd say.";
             else line = c.name + " was steady enough.";
@@ -795,18 +860,39 @@ final class InterviewScript {
         return "it was close; keep at it, and try again";
     }
 
-    /** A line between two waiting their turn on the bench. */
+    /** [bench91] Something one says to another on the bench, and what answers it: out of a grumpy mouth, a shy one, a cheerful one, any other. */
+    private record Aside(String says, String[] grumpy, String[] shy, String[] cheerful, String[] any) {}
+
+    private static String[] of(String... lines) { return lines; }
+
+    private static final Aside
+        BEFORE = new Aside("Have you done this before, %s?", of("Twice. Didn't get it.", "Yes. Don't recommend it."), of("Once… I forgot my own name.", "No… have you?"),
+            of("Never! Exciting, isn't it?", "Four times. I like the chairs."), of("Never. You?", "Once. Didn't get it.", "I did one for the bakery. They were very kind about it.")),
+        LETTER = new Aside("Did you bring a letter? I wrote mine three times.", of("They can read my hands.", "It's one line. It says enough."), of("I did… then I sat on it.", "Mine's a bit damp. I was nervous."),
+            of("Two pages! I drew a picture.", "I did, and my mother signed it."), of("Same. The first two had gravy on.", "Just the one. Is that bad?", "I was told to be brief, so it says 'yes'.")),
+        ASK = new Aside("What do you think they'll ask?", of("Something daft.", "Whether I talk too much. You?"), of("Please don't. I'll be sick.", "Anything but 'tell us about yourself'…"),
+            of("What our favourite soup is. I'm ready.", "Doesn't matter, I'll talk till they stop me!"), of("Why we want it. Have you got a reason?", "If we can start tomorrow.", "The creeper one. They always ask the creeper one.")),
+        HOPE = new Aside("I hope they ask about %t.", of("I hope they ask about lunch.", "You would."), of("I hope they don't ask me anything.", "You'll do well, then…"),
+            of("They will! And you'll be brilliant.", "Then I hope they do too."), of("They won't. They never ask the thing you've practised.", "If they do, leave me something to say.", "Not much good to me, but good luck.")),
+        LUCK = new Aside("Good luck, %s.", of("Hm. Same.", "Keep it. You'll need it."), of("Oh… thank you. You too.", "And you. Really."),
+            of("May the best one win! It might be me.", "And you! Drink after, whoever gets it?"), of("You too.", "And you. No hard feelings either way.", "Thanks. If it isn't me, I hope it's you.")),
+        SHAKING = new Aside("My hands won't stop shaking.", of("Sit on them.", "Then don't pour the tea."), of("Mine neither. Look.", "Is it that obvious on me too?"),
+            of("Deep breaths. In… and you've gone too far, out.", "You'll be fine! They're only people."), of("Count the bricks. It helps.", "It goes off once you sit down.", "They had to give me a cup of water last time.")),
+        SLOW = new Aside("They're taking their time.", of("They're paid to.", "Let them. It's warm here."), of("Is that bad? That's bad, isn't it…", "I don't mind. They can take longer."),
+            of("Means it's going well!", "More time to practise, then."), of("The last one's still explaining his boots.", "I've a pot on at home.", "It's always the first one that takes an age.")),
+        BOOTS = new Aside("Hmph. Should've worn my good boots.", of("Those aren't your good boots?", "Nobody's hiring your feet."), of("I like them…", "I didn't even think of boots."),
+            of("Tuck them under the bench, they'll never know!", "They've character."), of("Keep talking, they won't look down.", "I've got my brother's on. They're both left.", "You can borrow mine if you're quick."));
+
+    /** A line between two waiting their turn on the bench. [bench91] And an answer to it: any answer was given to any line ("What do
+     *  you think they'll ask?" "Once. Didn't get it."). */
     static String[] chatter(VillageFolkEntity a, VillageFolkEntity b, RandomSource r) {
-        String bn = b.displayNameCap();
-        String ask = a.life().has(Social.Trait.SHY) ? FolkTalk.pick(r, "Have… have you done this before?", "My hands won't stop shaking.")
-            : a.life().has(Social.Trait.GRUMPY) ? FolkTalk.pick(r, "They're taking their time.", "Hmph. Should've worn my good boots.")
-            : FolkTalk.pick(r, "Have you done this before, " + bn + "?", "Did you bring a letter? I wrote mine three times.",
-                "What do you think they'll ask?", "I hope they ask about " + a.stationTask().label + ".", "Good luck, " + bn + ".");
-        String back = b.life().has(Social.Trait.GRUMPY) ? FolkTalk.pick(r, "Shh. I'm thinking.", "Don't talk to me.")
-            : b.life().has(Social.Trait.SHY) ? "…mm. Me neither."
-            : b.life().has(Social.Trait.CHEERFUL) ? FolkTalk.pick(r, "You'll be fine! Deep breaths.", "Never! Exciting, isn't it?")
-            : FolkTalk.pick(r, "Never. You?", "Once. Didn't get it.", "Shh — they'll hear us.", "You too.");
-        return new String[]{ ask, back };
+        Aside[] may = a.life().has(Social.Trait.SHY) ? new Aside[]{ BEFORE, SHAKING, ASK, LETTER }
+            : a.life().has(Social.Trait.GRUMPY) ? new Aside[]{ SLOW, BOOTS, BEFORE, ASK }
+            : new Aside[]{ BEFORE, LETTER, ASK, HOPE, LUCK, SLOW };
+        Aside x = may[r.nextInt(may.length)];
+        String[] back = b.life().has(Social.Trait.GRUMPY) ? x.grumpy() : b.life().has(Social.Trait.SHY) ? x.shy()
+            : b.life().has(Social.Trait.CHEERFUL) ? x.cheerful() : x.any();
+        return new String[]{ x.says().replace("%s", b.displayNameCap()).replace("%t", a.stationTask().label), back[r.nextInt(back.length)] };
     }
 
     // ------------------------------------------------------------------ words

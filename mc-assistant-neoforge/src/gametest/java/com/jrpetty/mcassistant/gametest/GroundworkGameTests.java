@@ -62,9 +62,8 @@ public class GroundworkGameTests {
     /** A wood: the trees on the plot felled whole (no leaves left hanging), the logs to the stores, a sapling set again. */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "gw03_trees")
     public static void gw03_trees(GameTestHelper helper) {
-        long felled = GroundCrew.felled;
-        unseen(helper, "gw03", X, Z + 2000, Rough.TREES);
-        helper.assertTrue(GroundCrew.felled > felled, "trees in the way were felled");
+        unseen(helper, "gw03", X, Z + 2000, Rough.TREES);           // (it counts from nothing: GroundCrew.resetForTests)
+        helper.assertTrue(GroundCrew.felled > 0, "trees in the way were felled");
     }
 
     /** Snowy ground: the plot topped with grass under snow, as the land round it is. */

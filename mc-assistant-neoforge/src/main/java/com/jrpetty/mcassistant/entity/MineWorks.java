@@ -1298,6 +1298,49 @@ public final class MineWorks {
         return v == null || Ledger.note(v.id(), NOTE) != null;
     }
 
+    /**
+     * [way91] Is this one of the works' ways: down in them, and not a corner of a landing out of everybody's road? A miner whose
+     * pick broke on its way up set a crafting table down beside it, in the mouth of a landing two blocks wide, and the next one
+     * stood pressed against it till it was put past (seven times in sixteen shifts).
+     */
+    public static boolean aWay(ServerLevel level, @Nullable UUID village, BlockPos p) {
+        Works w = village == null ? null : works(level, village);
+        if (w == null || w.sunk <= 0 || p.getY() >= w.top - 1) return false;
+        if (MineGround.has(village) ? !MineGround.reserved(village, p.getX(), p.getZ()) : !TownMine.inMine(village, p)) return false;
+        for (Lvl l : plan(level, w)) {
+            if (p.getY() != l.y()) continue;
+            int[] o = diag(l.side());
+            int a = (p.getX() - w.sx) * o[0], b = (p.getZ() - w.sz) * o[1];
+            if (a >= 4 && a <= 8 && b >= 4 && b <= 8) return a == ROOM_OFF || b == ROOM_OFF || a + b <= 10;   // its mouth, and the lines to its drifts
+        }
+        return true;
+    }
+
+    /** [way91] A bench or a furnace left standing in a landing's mouth, taken up into the stores (never a player's). */
+    static int clearMouths(ServerLevel level, Works w) {
+        Villages.Village v = Villages.get(w.village);
+        if (v == null || w.rooms == 0) return 0;
+        int n = 0;
+        for (Lvl l : plan(level, w)) {
+            if ((w.rooms & (1 << l.id())) == 0) continue;
+            for (BlockPos c : roomCells(w, l).subList(0, 7)) {
+                BlockState s = level.getBlockState(c);
+                if (!s.is(Blocks.CRAFTING_TABLE) && !s.is(Blocks.FURNACE) || PlayerBlocks.placed(level, c)) continue;
+                if (level.getBlockEntity(c) instanceof net.minecraft.world.Container box) {
+                    for (int i = 0; i < box.getContainerSize(); i++) {
+                        net.minecraft.world.item.ItemStack st = box.getItem(i);
+                        if (!st.isEmpty()) Crafts.giveBack(level, v, st.getItem(), st.getCount());
+                    }
+                    box.clearContent();
+                }
+                level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+                Crafts.giveBack(level, v, s.getBlock().asItem(), 1);
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** [mine-safety] Is this spot down in a town's works (MineSafety.dug)? */
     static boolean dug(ServerLevel level, UUID village, BlockPos p) {
         Works w = works(level, village);
@@ -1718,6 +1761,7 @@ public final class MineWorks {
         if (w.sunk >= 2) rail(level, v, w);
         int spoil = ShaftStair.upkeep(level, w);              // [stairs44] the stair kept walkable, clear, shored and lit
         ShaftStair.drain(level, w);                          // [tp47] and the drifts kept dry
+        clearMouths(level, w);                               // [way91] and its landings' mouths clear
         if (spoil > 0) { w.dug += spoil; changed = true; }
         MineLift.upkeep(level, w);                           // [econ32c] the cage, once the works are deep enough
         fittings(level, w);                                  // [fix80] what a landing went without the day it was cut

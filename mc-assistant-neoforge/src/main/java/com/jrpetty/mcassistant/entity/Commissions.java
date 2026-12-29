@@ -1298,6 +1298,7 @@ public final class Commissions {
         }
         if (!hasBook(id)) return;
         onTheClock = now;                                                   // [lag88]
+        empties = 0;
         try {
             ZoneChests.keeping(() -> { work(level, v, hourNow(level, id)); return null; });
         } finally {
@@ -1309,8 +1310,11 @@ public final class Commissions {
     private static long onTheClock = Long.MIN_VALUE;
     /** [lag88] What a town's stores could not make one of, when they were last asked: the town and the thing, and when. */
     private static final Map<String, Long> NONE_HAD = new java.util.concurrent.ConcurrentHashMap<>();
-    /** ...and how long that is taken as read: a minute. */
-    private static final long NONE_FOR = 1200L;
+    /** ...and how long that is taken as read: two minutes. [lag91] And how many come up empty in a round before the rest are left for
+     *  the next: every one of them asked again in the same tick was a tenth of a second in a town of two hundred, once a minute. */
+    private static final long NONE_FOR = 2400L;
+    private static final int EMPTY_A_ROUND = 4;
+    private static int empties;
 
     /** Tests: the town's clock wound on so many hours, every open job worked through them. */
     public static void hoursForTests(ServerLevel level, Villages.Village v, double hours) {
@@ -1459,6 +1463,12 @@ public final class Commissions {
                 int want = need - got;
                 Predicate<ItemStack> what = s -> { for (Item k : kinds) if (s.is(k)) return true; return false; };
                 int took = fromStores(level, v, what, kinds, want);
+                if (took < 0) {                                             // [lag91] not looked for yet: next round
+                    l.putInt("got", got);
+                    all = false;
+                    if (waiting.isEmpty()) waiting = Bench.words(kinds.get(0), need - got);
+                    continue;
+                }
                 if (took > 0) {
                     got += took;
                     spendMaterials(id, money, l.getLong("unit") * took);
@@ -1519,16 +1529,23 @@ public final class Commissions {
         String asked = v.id() + "|" + key(kinds.get(0)) + "|" + kinds.size();
         Long none = onTheClock == Long.MIN_VALUE ? null : NONE_HAD.get(asked);
         if (none != null && onTheClock >= none && onTheClock - none < NONE_FOR) return 0;
+        if (onTheClock != Long.MIN_VALUE && empties >= EMPTY_A_ROUND) return -1;
         Bench.Hand hand = new Bench.Hand(20, "", true, true, true, true, true);
         if (drawn(level, v, what, kinds, want, hand)) return want;
         if (want == 1) {
-            if (onTheClock != Long.MIN_VALUE) NONE_HAD.put(asked, onTheClock);
+            if (onTheClock != Long.MIN_VALUE) {
+                NONE_HAD.put(asked, onTheClock);
+                empties++;
+            }
             return 0;
         }
         // [tick84] Not one of them to be had: then not half of them either. (Every open job short of something planned its line four
         // times over every quarter minute, day and night: a tenth of a second at a go in a town of a hundred and fifty.)
         if (!planned(level, v, what, kinds, 1, hand).ok()) {
-            if (onTheClock != Long.MIN_VALUE) NONE_HAD.put(asked, onTheClock);
+            if (onTheClock != Long.MIN_VALUE) {
+                NONE_HAD.put(asked, onTheClock);
+                empties++;
+            }
             return 0;
         }
         for (int n : new int[]{ (want + 1) / 2, Math.min(want, 8), 1 }) if (n < want && drawn(level, v, what, kinds, n, hand)) return n;

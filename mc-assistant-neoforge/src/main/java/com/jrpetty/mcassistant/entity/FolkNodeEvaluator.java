@@ -126,8 +126,15 @@ public class FolkNodeEvaluator extends WalkNodeEvaluator {
             case POWDER_SNOW -> PathType.DANGER_POWDER_SNOW;
             case DAMAGE_CAUTIOUS -> PathType.DAMAGE_CAUTIOUS;
             case TRAPDOOR -> PathType.DANGER_TRAPDOOR;
-            default -> neighbours(context, m, x, y, z);
+            default -> perch(context, x, y - 1, z, neighbours(context, m, x, y, z));
         };
+    }
+
+    /** [perch91] On top of a chest, a bench, a fence: no place to walk over where there is a floor to walk on (as dear as honey). */
+    private PathType perch(PathfindingContext context, int x, int y, int z, PathType t) {
+        if (t != PathType.WALKABLE) return t;
+        PathType under = context.getPathTypeFromState(x, y, z);
+        return under == PathType.FENCE || under == PathType.BLOCKED && FolkWays.fitting(context.level().getBlockState(at.set(x, y, z))) ? PathType.STICKY_HONEY : t;
     }
 
     /** WalkNodeEvaluator.checkNeighbourBlocks (with WALKABLE): the first block round the place, in the game's own order,
@@ -157,7 +164,20 @@ public class FolkNodeEvaluator extends WalkNodeEvaluator {
     @Override
     public net.minecraft.world.level.pathfinder.Node getStart() {
         if (this.mob != null && this.currentContext != null && FolkWays.onLadder(this.mob)) return getStartNode(this.mob.blockPosition());
-        return super.getStart();
+        net.minecraft.world.level.pathfinder.Node start = super.getStart();
+        if (this.mob == null || this.currentContext == null || !this.mob.onGround()) return start;
+        // [perch91] Up against a post, its middle over the post's own place: the game starts it on top of the post, and its way leads over it.
+        // It starts from what it is stood on.
+        double feet = this.mob.getY();
+        if (getFloorLevel(new BlockPos(start.x, start.y, start.z)) <= feet + this.mob.maxUpStep()) return start;
+        net.minecraft.world.phys.AABB box = this.mob.getBoundingBox();
+        for (int k = 0; k < 8; k++) {
+            BlockPos c = BlockPos.containing((k & 1) == 0 ? box.minX : box.maxX, (k & 4) == 0 ? feet + 0.5 : feet, (k & 2) == 0 ? box.minZ : box.maxZ);
+            PathType t = getCachedPathType(c.getX(), c.getY(), c.getZ());
+            if (t == PathType.OPEN || this.mob.getPathfindingMalus(t) < 0.0F || Math.abs(getFloorLevel(c) - feet) > 0.1) continue;
+            return getStartNode(c);
+        }
+        return start;
     }
 
     /** [access-3] The search's neighbours, with a ladder's ways up and down it (FolkWays). */

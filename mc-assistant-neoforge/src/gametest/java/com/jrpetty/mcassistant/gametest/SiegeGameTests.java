@@ -651,8 +651,8 @@ public class SiegeGameTests {
             WallSections.Breach b = WallSections.lastBreaches().get(0);
             int open = 0;
             for (int dz = -1; dz <= 3; dz++) {
-                boolean through = true;
-                for (int dx = 0; dx < 2; dx++) for (int y = Y + 1; y < Y + 6; y++) if (!level.getBlockState(new BlockPos(wx + dx, y, Z + dz)).isAir()) through = false;
+                boolean through = true;                         // (a block of rubble come to rest on the bottom course is climbed over)
+                for (int dx = 0; dx < 2; dx++) for (int y = Y + 2; y < Y + 6; y++) if (!level.getBlockState(new BlockPos(wx + dx, y, Z + dz)).isAir()) through = false;
                 if (through) open++;
             }
             int rubble = 0;

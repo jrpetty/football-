@@ -1569,7 +1569,8 @@ public final class Businesses {
             b.shortTime.clear();
             b.note(day, "back on full time: trade picked up");
         }
-        if (b.lossDays >= 14 && b.account <= -creditLimit(b, day) && b.till < 100) {
+        // [credit91] what it owes the market is its credit too, beside what the town has lent it
+        if (b.lossDays >= 14 && b.account - Accounts.owed(village, Accounts.Account.firm(b)) <= -creditLimit(b, day) && b.till < 100) {
             if (Enterprise.isFirm(b)) Enterprise.petitionFor(level, village, b, day, "a fortnight at a loss, its credit gone");   // [econ-1c] to the court
             else windUp(level, village, b, day, "a fortnight at a loss, its credit gone");
         }
@@ -1596,6 +1597,17 @@ public final class Businesses {
         }
         b.stock.clear();
         b.till += MarketMaker.outOrTreasury(village, stock);                // [econ-1a] the market buys it back, once it is open
+        Accounts.Account at = Accounts.Account.firm(b);                      // [credit91] the market, one of its creditors: paid, then written off
+        long market = Accounts.setOff(village, at, Math.max(0, b.till));
+        if (market > 0) {
+            b.till -= market;
+            MarketMaker.cashIn(village, market);
+        }
+        long lost = Accounts.owed(village, at);
+        if (lost > 0) {
+            b.note(day, "its last " + pence(lost) + " owed to the market written off");
+            Accounts.forgive(village, at);
+        }
         if (b.account < 0) {
             long pay = Math.min(-b.account, b.till);
             b.till -= pay;

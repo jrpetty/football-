@@ -454,6 +454,75 @@ public class AgeGameTests {
         });
     }
 
+    /**
+     * [stone91] ag06: a Stone Age town of forty, no stone put by and a larder of two thousand meals: as many hands wanted in the
+     * pits as at the axes. A quarter of its meeting hall's blocks in the stores is enough to begin on; a house still wants its
+     * half or more. The stone put by, the pits want their usual hands. (Its hall waited for three parts in four of it at once, and
+     * every pile went to the next house first.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ag06_hall_in_stages")
+    public static void ag06_hall_in_stages(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(6000);
+        final int x = 152600, z = 40000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity lead = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(lead != null, "a village");
+        UUID village = lead.ownerId();
+        helper.runAtTickTime(10, () -> {
+            Villages.ageForTests(village, Villages.Age.STONE);
+            Villages.restore(level, village, heart, Villages.Age.STONE, List.of(), 40);   // forty on the roll
+            emptyStores(level, village);
+            plainPack(lead);
+            BlockPos larder = heart.offset(3, 0, 2), yard = heart.offset(6, 0, 2);
+            chestAt(level, larder, stacks(Items.BREAD, 27));
+            Villages.Site site = new Villages.Site(Kit.surface(level, x, z - 24), Direction.NORTH, 0);
+            int toLay = lead.blocksToLayForTests("hall", site), house = lead.blocksToLayForTests("house", site);
+            look(level, village);
+            int bare = Villages.picksWantedForTests(village);
+            boolean none = affords(lead, "hall", site);
+            chestAt(level, yard, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+                new ItemStack(Items.COBBLESTONE, Math.max(1, Math.min(64, toLay / 4 + 2 - 128))));
+            look(level, village);
+            boolean quarter = affords(lead, "hall", site);
+            int held = Villages.stock(level, heart, Villages.Task.STONE, Villages.storesRadius(village));
+            chestAt(level, yard.offset(0, 0, 3), stacks(Items.COBBLESTONE, 12));
+            look(level, village);
+            int full = Villages.picksWantedForTests(village);
+            Kit.log("ag06 the hall " + toLay + " blocks, the house " + house + "; the pits want " + bare + " with none put by and " + full
+                + " with it stocked; the hall affordable with none " + none + ", with " + held + " " + quarter);
+            helper.assertTrue(toLay > 200 && held < toLay / 2, "a pile well short of the hall: " + held + " of " + toLay);
+            helper.assertTrue(!none, "nothing in the stores, nothing begun");
+            helper.assertTrue(quarter, "a quarter of the hall is enough to begin on: " + held + " of " + toLay);
+            helper.assertTrue(bare == 40 / 7 && full == 40 / 12, "as many at the pits as at the axes till there is stone: " + bare + ", then " + full);
+            helper.succeed();
+        });
+    }
+
+    /** The town's stores counted afresh, and its shares with them. */
+    private static void look(ServerLevel level, UUID village) {
+        Villages.forgetStock();
+        Villages.forgetGlutForTests(village);
+        boolean before = ZoneChests.askAs(true);
+        try {
+            Villages.needs(level, village);
+        } finally {
+            ZoneChests.askAs(before);
+        }
+    }
+
+    private static boolean affords(VillageFolkEntity lead, String project, Villages.Site site) {
+        boolean before = ZoneChests.askAs(true);
+        try {
+            return lead.affordsForTests(project, site);
+        } finally {
+            ZoneChests.askAs(before);
+        }
+    }
+
     // ============================================================ a furnace each
 
     /**

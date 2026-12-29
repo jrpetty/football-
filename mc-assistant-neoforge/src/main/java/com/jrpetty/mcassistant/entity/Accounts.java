@@ -715,7 +715,13 @@ public final class Accounts {
         Account a = Account.firm(b);
         CompoundTag o = sub(town(village), "owed");
         long due = o.getLong(a.id());
-        if (due <= 0 || b.town()) return;
+        if (due <= 0) return;
+        if (b.town()) {                                                     // [credit91] wound up and come back to the town: its old keeper's debt
+            b.note(dayNow(), "its last keeper's " + Businesses.pence(due) + " owed to the market written off");
+            forgive(village, a);
+            Businesses.dirty();
+            return;
+        }
         long spare = b.till - 1000;
         long pay = Math.min(due, Math.max(0, spare));
         if (pay <= 0) return;

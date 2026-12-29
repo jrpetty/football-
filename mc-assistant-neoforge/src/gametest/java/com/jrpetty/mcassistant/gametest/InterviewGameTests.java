@@ -664,9 +664,9 @@ public class InterviewGameTests {
                 if (l.startsWith(cn + "|") && (l.contains("no better guard in three towns") || l.contains("knows guard duty like I do"))) boasted = true;
             }
             helper.assertTrue(boasted, "Cole boasts");
-            helper.assertTrue(said(iv, "Level 3, " + cn + ". I can count."), "the panel counts");
+            helper.assertTrue(said(iv, "I've seen your work, " + cn + "."), "the panel counts");
             helper.assertTrue(c.boast() < 0, "the boast seen through costs it: " + c.boast());
-            helper.assertTrue(said(iv, cn + " — the best in three towns, it says"), "the huddle remembers it");
+            helper.assertTrue(said(iv, cn + " — the best in three towns, we're told"), "the huddle remembers it");
             helper.assertTrue(!iv.winner().equals(cole.getUUID()) && c.why().contains("let the work do the talking"),
                 "Cole is told to let the work do the talking: " + c.why());
             helper.assertTrue(d.boast() > 0 && said(iv, "That's no idle boast"), "a boast the record bears out counts: " + d.boast());
@@ -717,7 +717,7 @@ public class InterviewGameTests {
             transcript("iv07", iv);
             InterviewBook.Cand top = best(iv);
             helper.assertTrue(iv.winner().equals(top.id()), "the best of them is chosen: " + iv.winnerName() + " against " + top.name());
-            helper.assertTrue(said(iv, "won't learn its letters"), "a question a teacher really meets");
+            helper.assertTrue(said(iv, "won't learn their letters"), "a question a teacher really meets");
             for (VillageFolkEntity f : List.of(ona, tam, rue)) {
                 boolean chosen = f.getUUID().equals(iv.winner());
                 helper.assertTrue(School.isTeacher(f) == chosen, f.displayNameCap() + (chosen ? " takes the school" : " does not"));

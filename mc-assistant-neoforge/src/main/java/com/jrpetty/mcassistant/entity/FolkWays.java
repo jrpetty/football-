@@ -31,6 +31,34 @@ public final class FolkWays {
 
     private FolkWays() {}
 
+    /**
+     * [perch91] A thing to walk up to and use, not to climb on: a chest, a barrel, a furnace, a bench, a counter, a desk. The
+     * game, asked for the way to one, plans the way to the place on top of it (any solid block's), so a folk going to its
+     * chest got up on it; and upstairs in a terrace, its chest in the corner by the banister, it stood there the day long
+     * pressed against the post.
+     */
+    static boolean fitting(BlockState st) {
+        net.minecraft.world.level.block.Block b = st.getBlock();
+        if (b instanceof net.minecraft.world.level.block.EntityBlock) return !(b instanceof net.minecraft.world.level.block.BedBlock)
+            && !(b instanceof net.minecraft.world.level.block.CampfireBlock);
+        return b instanceof net.minecraft.world.level.block.CraftingTableBlock || b instanceof net.minecraft.world.level.block.CartographyTableBlock
+            || b instanceof net.minecraft.world.level.block.LoomBlock || b instanceof net.minecraft.world.level.block.StonecutterBlock
+            || b instanceof net.minecraft.world.level.block.GrindstoneBlock || b instanceof net.minecraft.world.level.block.AnvilBlock
+            || b instanceof net.minecraft.world.level.block.ComposterBlock || b instanceof net.minecraft.world.level.block.AbstractCauldronBlock
+            || b instanceof com.jrpetty.mcassistant.block.ServiceCounterBlock || b instanceof com.jrpetty.mcassistant.block.ShopCounterBlock
+            || b instanceof com.jrpetty.mcassistant.block.CafeTableBlock || b instanceof com.jrpetty.mcassistant.block.PicnicTableBlock;
+    }
+
+    /** [perch91] Is there a side of this thing a folk could stand at (room for its feet and its head)? */
+    static boolean aSide(CollisionGetter level, BlockPos p) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos s = p.relative(d);
+            if (level.getBlockState(s).getCollisionShape(level, s).isEmpty() && level.getBlockState(s.above()).getCollisionShape(level, s.above()).isEmpty()
+                && !level.getBlockState(s.below()).getCollisionShape(level, s.below()).isEmpty()) return true;
+        }
+        return false;
+    }
+
     /** The rungs of a ladder (a ladder only: a folk does not plan its way up a vine on a cliff or a tree, nor a scaffold). */
     static boolean climbable(CollisionGetter level, BlockPos p) {
         return level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LADDER);

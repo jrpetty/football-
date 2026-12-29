@@ -131,16 +131,19 @@ jobs:
     # timeouts' word two thirty-day eras went to one shard, and three of the ten were cut off.
     # 0.377.0: three of the six ran into the two hours and were cut off with nothing said; ten now, and each stops itself
     # ten minutes short of its limit, so what it found is always published.
+    # 0.391.0: five of the ten were cut off at 115 minutes. The two thirty-day eras take longer than that by themselves now that
+    # a town of thirty days holds more folk, and the rest had been dealt out by old times: measured again, twelve shards, and
+    # three hours for the longest.
     needs: reports
     concurrency:
       group: neoforge-gametest-${{ matrix.shard }}
       cancel-in-progress: false
-    timeout-minutes: 130
+    timeout-minutes: 195
     continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
 
@@ -154,14 +157,14 @@ jobs:
         working-directory: mc-assistant-neoforge
         run: |
           chmod +x gradlew
-          python3 tools/ci/shard_gametests.py ${{ matrix.shard }} 10
+          python3 tools/ci/shard_gametests.py ${{ matrix.shard }} 12
           set +e
-          timeout --signal=INT --kill-after=60 115m ./gradlew --no-daemon -Pgametest=true runGameTestServer 2>&1 | tee gametest.log
+          timeout --signal=INT --kill-after=60 180m ./gradlew --no-daemon -Pgametest=true runGameTestServer 2>&1 | tee gametest.log
           echo "gradle exit: ${PIPESTATUS[0]}"
           set -e
           # The part worth reading: our own reporting, the framework's verdicts,
           # and any crash — without the thousands of lines of engine start-up.
-          echo "commit ${{ github.sha }} shard ${{ matrix.shard }} of 10" > vt-report-${{ matrix.shard }}.txt
+          echo "commit ${{ github.sha }} shard ${{ matrix.shard }} of 12" > vt-report-${{ matrix.shard }}.txt
           grep -aE "\[VT\]|GAME TEST|Game Test|game test|required|FAILED|Exception|Caused by|^\s+at com\.jrpetty|Crash|crash report|ERROR|Test '|test '|batch|Batch" gametest.log >> vt-report-${{ matrix.shard }}.txt || true
           mv gametest.log gametest-${{ matrix.shard }}.log
           wc -l gametest-${{ matrix.shard }}.log vt-report-${{ matrix.shard }}.txt

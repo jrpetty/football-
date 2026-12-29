@@ -199,6 +199,7 @@ public final class Links {
         if (v == null || f.countCarried(AssistantEntity.SMELTABLE_ORE) >= 8) return null;
         int took = 0;
         for (net.minecraft.world.item.Item raw : java.util.List.of(Items.RAW_IRON, Items.RAW_GOLD, Items.RAW_COPPER)) {
+            if (!OreTrade.pays(level, village, new ItemStack(raw))) continue;            // [credit91] no copper for bars nobody buys
             int n = Math.min(32 - took, Market.stock(level, village, s -> s.is(raw)));
             if (n <= 0 || !Crafts.take(level, v, s -> s.is(raw), n)) continue;
             ItemStack left = f.insertItem(new ItemStack(raw, n));

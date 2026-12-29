@@ -374,6 +374,7 @@ public class WeaveGameTests {
         Scene s = scene(helper, 1180000);
         helper.runAtTickTime(20, () -> {
             Crime.Case c = caseOn(helper, s);
+            com.jrpetty.mcassistant.entity.QuestBook.resetForTests();       // (the town may have asked for something else already, by the same guard)
             Quest q = QuestMaker.offerForTests(level, s.v(), "watch");
             Kit.log("w01 offer: " + (q == null ? "none" : q.title + " by " + q.giverName + ", " + q.coins + " coins from the " + q.payer + "; " + steps(q)));
             helper.assertTrue(q != null && s.guard().getUUID().equals(q.giver) && "treasury".equals(q.payer) && q.coins > 0,

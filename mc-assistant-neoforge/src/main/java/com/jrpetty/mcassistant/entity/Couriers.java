@@ -280,7 +280,7 @@ public final class Couriers {
             boolean kelp = !FuelBook.fuelled(f) && FuelBook.kelpInStores(level, village);
             boolean cold = SmelterFuel.cold(f);                                   // [econ32] its ore, and nothing it may burn
             if (stocked && !kelp && !cold) continue;
-            boolean ore = !stocked && Market.stock(level, village, AssistantEntity.SMELTABLE_ORE) >= 8;
+            boolean ore = !stocked && Market.stock(level, village, OreTrade.worthFiring(level, village)) >= 8;   // [credit91]
             boolean makings = !stocked && !ore && f.countCarried(Masonry.MAKINGS) < 16 && !Masonry.makings(level, v).isEmpty();
             if (!ore && !makings && !kelp && !cold) continue;
             Run r = new Run(o.nextId++, Kind.SMELTER, key);
@@ -635,7 +635,7 @@ public final class Couriers {
                 got = c.drawFrom(heart, what, Math.max(1, r.count), radius);
             } else {
                 boolean stocked = to.countCarried(AssistantEntity.SMELTABLE_ORE) >= 8;     // [diver] out with kelp blocks alone
-                got = stocked ? 0 : c.drawFrom(heart, AssistantEntity.SMELTABLE_ORE, 32, radius);
+                got = stocked ? 0 : c.drawFrom(heart, OreTrade.worthFiring(level, v), 32, radius);   // [credit91]
                 Villages.Village vill = Villages.get(v);
                 if (!stocked && got <= 0 && vill != null) {
                     for (Masonry.Lot lot : Masonry.makings(level, vill)) got += c.drawFrom(heart, lot.what(), lot.n(), radius);

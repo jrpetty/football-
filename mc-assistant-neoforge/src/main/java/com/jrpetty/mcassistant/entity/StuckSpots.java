@@ -108,6 +108,12 @@ public final class StuckSpots {
      * counted once (each time it gets so), with where it was trying to go.
      */
     public static void second(AssistantEntity a, boolean wantsToMove) {
+        second(a, wantsToMove, false);
+    }
+
+    /** {@code gaveUp}: [perch91] it has given up twice and more on getting off the spot it is at, and stands there with no way planned at all (so it
+     *  never counted as wanting to be anywhere, and was never helped: a folk up against a post stood there the day long). */
+    public static void second(AssistantEntity a, boolean wantsToMove, boolean gaveUp) {
         if (!(a.level() instanceof ServerLevel)) return;
         if (GOING.size() > 4096) GOING.clear();              // the dead and the gone, now and then
         Going g = GOING.computeIfAbsent(a.getUUID(), k -> new Going());
@@ -124,7 +130,7 @@ public final class StuckSpots {
         }
         g.seconds++;
         Path p = a.getNavigation().getPath();
-        if (wantsToMove && p != null && p.getTarget().distSqr(a.blockPosition()) > 4.0) g.wanting++;
+        if (gaveUp || wantsToMove && p != null && p.getTarget().distSqr(a.blockPosition()) > 4.0) g.wanting++;
         // [fix78] Tried again every few seconds till it is moved: one try, made while it was too soon after the last (putBeside's own
         // pace) or in a player's sight, left it standing there till it was counted stuck.
         if (a.tickCount - g.since >= RESCUE && g.seconds % 3 == 0 && g.wanting * 2 >= g.seconds && a.ownerId() != null) {
