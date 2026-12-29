@@ -264,7 +264,7 @@ public final class Drover {
     /** One of the village's own animals got out: back into the pen with it. Returns whether it set off. */
     static boolean fetchStray(VillageFolkEntity f, ServerLevel level, Pen p) {
         UUID village = f.ownerId();
-        if (village == null || busy(f)) return false;
+        if (village == null || busy(f) || tooFar(f, p.centre())) return false;
         Animal stray = null;
         double best = Double.MAX_VALUE;
         for (Animal a : level.getEntitiesOfClass(Animal.class, new AABB(p.centre()).inflate(32, 8, 32),
@@ -310,6 +310,11 @@ public final class Drover {
         return true;
     }
 
+    /** [work97] Too far from its ground to be going after anything there: it goes to its ground first. */
+    private static boolean tooFar(VillageFolkEntity f, BlockPos pasture) {
+        return pasture.distSqr(f.blockPosition()) > (RANGE + 16.0) * (RANGE + 16.0);
+    }
+
     /** [work97] What a rancher out after an animal is doing, in a few words ("" when it is not): its day read "on a break". */
     static String doing(VillageFolkEntity f) {
         Drive d = DRIVES.get(f.getUUID());
@@ -340,6 +345,13 @@ public final class Drover {
         BlockPos pen = f.workZone().center();
         if (!Land.areaLoaded(level, pen, RANGE)) return false;
         Pen built = pen(village);
+        // [work97] From its ground, and not from its bed: a city's pastures lie two and three hundred blocks out, and a rancher that saw
+        // (from the square) that its pen was empty set off across the whole country after a pig out there, on a walk no path went the
+        // length of. It stood three minutes at it, five times a day, and never once got to its ground.
+        if (tooFar(f, pen)) {
+            Links.again(f);                                               // asked again on the way, and as soon as it is there
+            return false;
+        }
         boolean fenced = built != null && built.centre().equals(pen);
         keep(level, pen, fenced ? 3.0 : GRAZES);
         if (fenced ? fetchStray(f, level, built) : fetchStray(f, level, pen)) return true;
