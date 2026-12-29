@@ -605,7 +605,7 @@ final class InterviewScript {
         StringBuilder sb = new StringBuilder();
         if (c.outside) {
             String kin = JobSeekers.kinIn(f, iv.village);
-            if (kin != null) sb.append("My family's here — ").append(kin.replace(", its ", ", my ")).append(". I'd like to be near them.");
+            if (kin != null) sb.append("My family's here — ").append(kin.replace(", their ", ", my ")).append(". I'd like to be near them.");
             else if (c.good.contains("pay") || c.good.contains("wages")) sb.append("Honestly? The pay's better than at home.");
         }
         Values.Value top = Values.top(f);

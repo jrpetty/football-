@@ -72,15 +72,15 @@ public final class JobSeekers {
     /** A reason to move, what it counts for, and how the folk would put it. */
     public enum Why {
         OUT_OF_WORK("out of work", "for work", 3),
-        IDLE("little to do at its trade at home", "for work", 2),
+        IDLE("little to do at their trade at home", "for work", 2),
         WAGES("better pay", "for the wages", 2),
         UNHAPPY("unhappy at home", "for a fresh start", 2),
-        FAMILY("family there", "to be near its family", 3),
+        FAMILY("family there", "to be near their family", 3),
         START("young, wanting a start", "for a start in life", 1),
         // [war-peace] Worn out by a long war at home (WarAndPeace.weariness).
         WAR_WEARY("sick of the war at home", "to get away from the war", 2),
         // [trade-world] No home of its own at home, and a house to be had there (Migration.houseOffered).
-        HOUSE("no home of its own", "for a house of its own", 2);
+        HOUSE("no home of their own", "for a house of their own", 2);
 
         public final String words, because;
         public final int weight;
@@ -254,7 +254,7 @@ public final class JobSeekers {
         }
         Leaving l = LEAVING.get(f.getUUID());
         if (l != null) return "Taken on by " + Villages.name(l.town) + (l.trade == null ? "" : " as " + JobMarket.a(JobMarket.noun(l.trade)))
-            + "; saying its goodbyes";
+            + "; saying their goodbyes";
         return null;
     }
 
@@ -265,7 +265,7 @@ public final class JobSeekers {
         Journey j = JOURNEYS.get(me);
         if (j != null) return "On the road to " + Villages.name(j.to) + (j.refugee ? ", to be taken in" : ", to a new place");
         Leaving l = LEAVING.get(me);
-        if (l != null) return "Saying its goodbyes: off to " + Villages.name(l.town);
+        if (l != null) return "Saying their goodbyes: off to " + Villages.name(l.town);
         Visit v = VISITS.get(me);
         if (v != null) return v.readFrom >= 0 ? "Reading the notices on the board" : "Off to read the notices on the board";
         return null;
@@ -366,7 +366,7 @@ public final class JobSeekers {
         List<String> words = new ArrayList<>();
         for (Why w : why) {
             words.add(switch (w) {
-                case OUT_OF_WORK -> noGround ? "out of work (no ground for its " + JobMarket.noun(mine) + "'s work here)" : w.words;
+                case OUT_OF_WORK -> noGround ? "out of work (no ground for their " + JobMarket.noun(mine) + "'s work here)" : w.words;
                 case WAGES -> "better pay (" + there + " a day against " + now + ")";
                 case FAMILY -> "family there (" + kin + ")";
                 default -> w.words;
@@ -426,9 +426,9 @@ public final class JobSeekers {
         UUID partner = f.life().partner();
         for (AssistantEntity a : Villages.folkOf(town)) {
             if (!(a instanceof VillageFolkEntity o) || o == f) continue;
-            if (o.getUUID().equals(partner)) return o.displayNameCap() + ", its partner";
-            if (Homes.childOf(f, o)) return o.displayNameCap() + ", its parent";
-            if (Homes.childOf(o, f)) return o.displayNameCap() + ", its child";
+            if (o.getUUID().equals(partner)) return o.displayNameCap() + ", their partner";
+            if (Homes.childOf(f, o)) return o.displayNameCap() + ", their parent";
+            if (Homes.childOf(o, f)) return o.displayNameCap() + ", their child";
         }
         return null;
     }
@@ -713,14 +713,14 @@ public final class JobSeekers {
                 f.walkTo(spot, 1.0D);
                 l.walkTick = f.tickCount;
             }
-            f.hobbyNow = "off to say its goodbyes";
+            f.hobbyNow = "off to say their goodbyes";
             return true;
         }
         f.getNavigation().stop();
         // [trade-world] A master its own town cannot spare: the elder may pay it to stay (Migration.counterOffer).
         if (!l.said && l.opening != Migration.OPENING && Migration.counterOffer(level, f, l.town)) {
             LEAVING.remove(f.getUUID());
-            reopen(level, l, f, "its own town paid it to stay");
+            reopen(level, l, f, "their own town paid it to stay");
             return false;
         }
         if (!l.said) {

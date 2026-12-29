@@ -653,7 +653,7 @@ final class StoryHeirloom implements QuestStories.Story {
         String wrong = q.flag("wrong").isEmpty() ? "" : " Not everybody came out of it well: " + wrongNames(q) + " was wrongly accused, and has not forgotten.";
         String body = switch (how) {
             case "quiet" -> QuestStories.name(q, "neighbour") + " gave it back, ashamed, and nobody else need ever know. The two houses nod to each other in the street now.";
-            case "expose" -> "The whole town knows " + thief + " took it, and " + thief + " walks with its head down. The two houses do not speak.";
+            case "expose" -> "The whole town knows " + thief + " took it, and " + thief + " walks with their head down. The two houses do not speak.";
             case "bought" -> "You bought it back from the store yourself and kept " + thief + "'s secret. The family will never know — and " + thief + " will never forget.";
             case "repaid" -> thief + " bought it back out of its own purse, and learned a hard lesson. The family need never know.";
             case "told" -> "The family know now that their own " + thief + " pawned it. They bought it back, and are cold to " + thief + " for a while; they will mend.";

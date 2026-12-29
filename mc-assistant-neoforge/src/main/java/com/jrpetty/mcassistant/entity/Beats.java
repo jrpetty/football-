@@ -701,7 +701,7 @@ final class Beats {
             if (spot == null) spot = pick;
             REST_AT.put(g.getUUID(), spot);
         }
-        g.hobbyNow = "resting on its day off";
+        g.hobbyNow = "resting on their day off";
         g.lastLeisureTick = g.tickCount;
         if (!Mischief.near(g, spot, 2.0)) Incidents.walk(g, spot, 0.6D);
         else if (g.getRandom().nextInt(80) == 0) {

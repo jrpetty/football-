@@ -77,7 +77,7 @@ final class ParksPage {
             row.tip = java.util.List.of(n.getString("name") + ", " + n.getString("trade"), "Known for " + n.getString("known"), "Standing " + score + " (notable at " + notable + ")");
             r.text(DefencesPage.cap(n.getString("trade")) + ", known for " + n.getString("known"), UiStyle.TEXT_FAINT, 1);
         }
-        r.text("Standing comes from what the rest of the town thinks of a folk, its years at its trade, its deeds and its offices.", UiStyle.TEXT_FAINT);
+        r.text("Standing comes from what the rest of the town thinks of a folk, their years at their trade, their deeds and their offices.", UiStyle.TEXT_FAINT);
         r.heading("The good of it");
         r.text(c.getInt("happier") + " folk are the happier for a statue near them (+3 within sixteen blocks, or living within twenty-four; +5 for one's own"
             + " or one's kin's). A home by a park or garden is the happier and lets for more. Folk visit in their free time: a sit on a bench, a stroll,"

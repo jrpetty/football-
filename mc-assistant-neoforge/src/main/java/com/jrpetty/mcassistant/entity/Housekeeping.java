@@ -845,7 +845,7 @@ public final class Housekeeping {
                 case WATER -> d.phase == 0 ? "off to fetch water" : "carrying water home";
                 case FIREWOOD -> d.phase == 0 ? "off to cut firewood" : "carrying firewood home";
                 case BORROW -> d.phase == 0 ? "going to borrow a bite to eat" : "taking borrowed food home";
-                case PRODUCE -> d.phase == 0 ? "off to get some of its own produce for home" : "taking its produce home";
+                case PRODUCE -> d.phase == 0 ? "off to get some of their own produce for home" : "taking their produce home";
             };
             f.lastLeisureTick = f.tickCount;
             return true;
@@ -1194,7 +1194,7 @@ public final class Housekeeping {
             for (ItemStack it : c.folk().getInventoryItems()) {
                 if (it.isEmpty() || !tool.test(it) || !it.isDamageableItem() || !Homes.ownedBy(it, c.folk())) continue;
                 if (it.getDamageValue() * 5 >= it.getMaxDamage() * 4) {
-                    out.add(want(it.getItem(), 1, 75, "its old one's worn through"));
+                    out.add(want(it.getItem(), 1, 75, "their old one's worn through"));
                     break;
                 }
             }
@@ -1258,7 +1258,7 @@ public final class Housekeeping {
         int owed = 0;
         for (int n : b.owes.values()) owed += n;
         return cap(stocks) + "." + (shorts.isEmpty() ? " Nothing short." : " Short of " + shorts + ".") + state
-            + (owed > 0 ? " Owes " + owed + " food borrowed." : "") + " Coin: " + f.purse() + " in its purse" + Bank.worthWords(f) + ".";
+            + (owed > 0 ? " Owes " + owed + " food borrowed." : "") + " Coin: " + f.purse() + " in their purse" + Bank.worthWords(f) + ".";
     }
 
     private static String cap(String s) {

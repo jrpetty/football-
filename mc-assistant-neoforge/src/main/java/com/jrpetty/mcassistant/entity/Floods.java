@@ -819,7 +819,7 @@ public final class Floods {
     @Nullable
     static String cardPart(VillageFolkEntity f) {
         if (EVAC.containsKey(f.getUUID())) return "getting out of the flood to the high ground";
-        if (homeFlooded(f)) return "its home is under the flood: sleeping at a neighbour's till the water goes down";
+        if (homeFlooded(f)) return "their home is under the flood: sleeping at a neighbour's till the water goes down";
         return null;
     }
 

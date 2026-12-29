@@ -308,10 +308,10 @@ public final class ShopPage implements PlayerLife.Page {
             return;
         }
         page.heading("Take on a keeper");
-        page.text("A keeper minds the counter while you are away, greets customers and restocks the shelves from the back stock, for its day's wage out of the till each morning.", 4);
+        page.text("A keeper minds the counter while you are away, greets customers and restocks the shelves from the back stock, for their day's wage out of the till each morning.", 4);
         List<ShopKeepers.Candidate> cs = ShopKeepers.candidates(level, s.village, 8);
         if (!cs.isEmpty()) page.text(BizGuide.keeperSums(s, cs.get(0).wage()), 2);   // [biz25] its wage against its takings
-        if (cs.isEmpty()) page.text("Nobody in " + Villages.name(s.village) + " can be spared just now: every hand is at its trade. Try again tomorrow.", 2);
+        if (cs.isEmpty()) page.text("Nobody in " + Villages.name(s.village) + " can be spared just now: every hand is at their trade. Try again tomorrow.", 2);
         for (ShopKeepers.Candidate cand : cs) {
             page.row(null, cand.folk().displayNameCap(), cand.why() + "; asks " + PlayerLife.coins(cand.wage()) + " a day", "")
                 .button("Take on", "hire", LifePage.args("u", cand.folk().getUUID().toString()));

@@ -326,7 +326,7 @@ public final class Docket {
         VillageFolkEntity chief = null;
         for (VillageFolkEntity f : Civics.grown(id)) if (f.stationTask() == AssistantEntity.StationTask.GUARD) { chief = f; break; }
         CompoundTag c = post(level, id, Kind.WATCH, "hands", "The watch asks for more hands", g + " on the watch for " + grown + " folk"
-            + (crimes > 0 ? ", and " + crimes + " crimes this week" : "") + ". Two more, one more, or none: each hand off its trade is wages and work lost.", 2);
+            + (crimes > 0 ? ", and " + crimes + " crimes this week" : "") + ". Two more, one more, or none: each hand off their trade is wages and work lost.", 2);
         if (chief != null) {
             c.putString("a", chief.getUUID().toString());
             c.putString("an", chief.displayNameCap());
@@ -429,8 +429,8 @@ public final class Docket {
                     out.add(new Option("split", "Split it", "Half of what is owed paid now, the rest forgiven; the household stays.", true, ""));
                     break;
                 }
-                out.add(new Option("a", "For " + an, an + " is pleased; " + bn + " is not." + (about.equals("debt") ? " " + bn + " pays it back from its purse."
-                    : about.equals("fence") ? " " + bn + " mends the fence (two planks from its share of the stores)." : ""), true, ""));
+                out.add(new Option("a", "For " + an, an + " is pleased; " + bn + " is not." + (about.equals("debt") ? " " + bn + " pays it back from their purse."
+                    : about.equals("fence") ? " " + bn + " mends the fence (two planks from their share of the stores)." : ""), true, ""));
                 out.add(new Option("b", "For " + bn, bn + " is pleased; " + an + " is not." + (about.equals("debt") ? " The debt is written off." : ""), true, ""));
                 out.add(new Option("split", "Split it", "Neither is happy, neither is angry. They may even speak again."
                     + (about.equals("debt") ? " Half the debt paid." : ""), true, ""));
@@ -824,7 +824,7 @@ public final class Docket {
             if (lineB != null && b != null) DutyBook.parties(level, village, List.of(b), lineB, what);
         } else DutyBook.parties(level, village, parties, DutyLines.Kind.STEWARD_CALL, what);
         String landed = feelA > 0 && feelB < 0 ? an + " pleased, " + bn + " not" : feelA < 0 && feelB > 0 ? bn + " pleased, " + an + " not"
-            : appr > 0 ? "well received" : appr < 0 ? "badly received" : "taken in its stride";
+            : appr > 0 ? "well received" : appr < 0 ? "badly received" : "taken in their stride";
         DutyBook.approval(level, village, appr, (steward ? "the steward: " : "") + kind(c).label.toLowerCase(Locale.ROOT).replace("a sign-off: ", "") + " (" + shorten(what) + ")");
         DutyBook.record(level, village, title + ": " + said, landed, appr, steward ? "the steward" : DutyBook.styled(village), parties);
         Villages.tell(village, day, (steward ? "the steward" : DutyBook.styled(village)) + " decided: " + shorten(title) + " (" + opt + ")");

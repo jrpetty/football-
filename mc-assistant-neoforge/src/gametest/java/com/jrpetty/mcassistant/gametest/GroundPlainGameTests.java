@@ -253,6 +253,25 @@ public class GroundPlainGameTests {
             expect.that(unmet == 0, kind + ": the edge meets the land: " + unmet + " (" + unmetAt + ")");
             expect.that(bare == 0, kind + ": the graded edge dressed in the land's own top: " + bare + " bare (" + bareAt + ")");
             expect.that(grassOnSand == 0, kind + ": no grass laid on the desert: " + grassOnSand);
+            // [edge92] The eight plots that front the square: free to be built on wherever the ground under them is the plain's own.
+            int front = 0, refused = 0;
+            String refusedAt = "";
+            for (int[] at : new int[][]{ {8, 22}, {-8, 22}, {8, -22}, {-8, -22}, {22, 8}, {22, -8}, {-22, 8}, {-22, -8} }) {
+                int x0 = cx + at[0] - 6, x1 = cx + at[0] + 6, z0 = cz + at[1] - 6, z1 = cz + at[1] + 6;
+                boolean flat = true;
+                for (int x = x0; x <= x1 && flat; x++) for (int z = z0; z <= z1 && flat; z++) {
+                    int want = TownPlain.targetAt(id, x, z);
+                    if (want != Integer.MIN_VALUE && want != lv) flat = false;
+                }
+                if (!flat) continue;
+                front++;
+                if (TownPlain.onSlope(id, x0, z0, x1, z1)) { refused++; if (refusedAt.isEmpty()) refusedAt = at[0] + "," + at[1]; }
+            }
+            Kit.log("[VT] gp " + kind + " plots fronting the square: " + front + " of 8 level, " + refused + " of them refused (" + refusedAt + ")");
+            expect.that(refused == 0, kind + ": a level plot fronting the square may be built on: " + refused + " refused (" + refusedAt + ")");
+            if (kind.equals("meadow") || kind.equals("coast") || kind.equals("desert")) {
+                expect.that(front >= 4, kind + ": half the plots fronting the square level at the least: " + front);
+            }
             if (kind.equals("waters")) {
                 int wet = 0;
                 for (int dz = -20; dz <= 20; dz++) if (!level.getFluidState(new BlockPos(cx - 28, ground(level, cx - 28, cz + dz), cz + dz)).isEmpty()) wet++;

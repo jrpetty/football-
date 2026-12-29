@@ -755,7 +755,7 @@ public final class Bank {
             if (w <= carry) { term = t; weekly = w; break; }
         }
         if (term < 0) {
-            WHY.put(key, "its wages (" + wages + " a day) would not carry " + payment(borrow, LOAN_BP, LONGEST) + " a week");
+            WHY.put(key, "their wages (" + wages + " a day) would not carry " + payment(borrow, LOAN_BP, LONGEST) + " a week");
             return;
         }
         drawToward(id, s, h, grown, savings);

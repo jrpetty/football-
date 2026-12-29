@@ -1325,7 +1325,7 @@ public final class Divers {
         }
         if (d.job == Job.RESCUE && e instanceof VillageFolkEntity who && !who.isInWater()) {
             WET.remove(who.getUUID());
-            d.said = who.displayNameCap() + " got out of the water by itself";
+            d.said = who.displayNameCap() + " got out of the water by themselves";
             d.stage(Stage.UP, now);
             return true;
         }

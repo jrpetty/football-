@@ -352,7 +352,7 @@ public final class School {
         if (!nature.isEmpty()) why.add(String.join(" and ", nature));
         if (f.persona().rolled() && f.persona().hobby() == Persona.Hobby.READING) why.add("fond of reading");
         int lv = bestLevel(f);
-        if (lv >= 10) why.add("level " + lv + " at its trade");
+        if (lv >= 10) why.add("level " + lv + " at their trade");
         return why.isEmpty() ? "the best the village had" : String.join(", ", why);
     }
 
@@ -456,7 +456,7 @@ public final class School {
             if (!(a instanceof VillageFolkEntity p) || p == f || p.isBaby() || !trades.contains(p.stationTask())) continue;
             boolean parent = f.parentIds().contains(p.getUUID())
                 || !f.life().parents().isEmpty() && f.life().parents().contains(p.displayNameCap());
-            if (parent) add.accept(p.stationTask(), new Object[]{ 8, "its parent " + p.displayNameCap() + " is a "
+            if (parent) add.accept(p.stationTask(), new Object[]{ 8, "their parent " + p.displayNameCap() + " is a "
                 + p.stationTask().title.toLowerCase(Locale.ROOT) });
         }
         // What it has watched at a grown-up's side.
@@ -1034,7 +1034,7 @@ public final class School {
         Desk d = desk(village, f);
         boolean school = stands(village);
         if (d == null) {
-            if (!school) return "no school in the village yet: it will start its trade at level 0";
+            if (!school) return "no school in the village yet: they will start their trade at level 0";
             return f.bornDay() != VillageFolkEntity.UNKNOWN && day - f.bornDay() < 1 ? "too young for school: it starts tomorrow"
                 : "not been to school yet";
         }
@@ -1137,7 +1137,7 @@ public final class School {
         else if (Appropriations.noLessons(id, day)) today = Appropriations.noLessonsWhy(id, day);   // [services]
         else if (lessonTime(level, id)) today = "Lessons now: the " + topic(level, id, day).title.toLowerCase(Locale.ROOT) + "'s trade.";
         else if (time < LESSON_FROM) today = "Lessons this morning, from half past seven.";
-        else today = "Lessons are over for the day; the teacher is back at its trade.";
+        else today = "Lessons are over for the day; the teacher is back at their trade.";
         out.putString("today", today);
         // Every child.
         ListTag pupils = new ListTag();
@@ -1168,7 +1168,7 @@ public final class School {
             if (!schoolAge(c, day)) now = c.bornDay() != VillageFolkEntity.UNKNOWN && day - c.bornDay() < 1 ? "too young" : "about grown";
             else if (house == null) now = "no school";
             else if (truant(c, day) && !RestDay.today(id, day)) now = "truant today";
-            else if (lessonTime(level, id)) now = inClass(c, house) ? "at its desk" : "on the way";
+            else if (lessonTime(level, id)) now = inClass(c, house) ? "at their desk" : "on the way";
             else now = "home";
             p.putString("now", now);
             pupils.add(p);

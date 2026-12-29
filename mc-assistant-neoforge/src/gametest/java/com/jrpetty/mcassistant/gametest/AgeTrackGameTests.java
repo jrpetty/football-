@@ -392,7 +392,8 @@ public class AgeTrackGameTests {
      * [ahead80] A Diamond Age town of sixty with ten in tents: its homes come first still, but not alone. A house up last, the
      * lighthouse its age asks for goes ahead of the next house; the lighthouse up last, the house: so with beds for a third of
      * them (the house stood first for good) and with a bed or a tent each (the age's buildings did). And one amenity is on its
-     * list with them, where a young town's has none (at07); with twenty in tents none, the homes and the age's own only.
+     * list with them, where a young town's has none (at07). [high92] With twenty in tents, one after every four homes; none
+     * before.
      */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at09_grown_town_keeps_building")
     public static void at09_grown_town_keeps_building(GameTestHelper helper) {
@@ -427,7 +428,18 @@ public class AgeTrackGameTests {
             helper.assertTrue(some.indexOf(next) < some.indexOf(last.equals("house") ? "house" : "chapel"), "turn about: " + beds + " beds, " + last + " up last, " + next + " next: " + some);
             helper.assertTrue(easy.stream().filter(own.negate()).count() > 1 && some.stream().filter(own.negate()).count() == 1,
                 "one amenity beside the homes: " + some);
-            helper.assertTrue(many.contains("house") && many.stream().allMatch(own), "a third in tents: no amenity: " + many);
+            helper.assertTrue(many.contains("house") && many.stream().filter(own.negate()).count() == 1, "a third in tents, six homes up in a row: one amenity: " + many);
+            List<String> three = new java.util.ArrayList<>(past);
+            three.add("cafe");
+            for (int i = 0; i < 3; i++) three.add("house");
+            UUID other = UUID.randomUUID();
+            Villages.restore(level, other, heart, Villages.Age.DIAMOND, three, 60);
+            Villages.storehouseFirstDoneForTests(other);
+            Villages.bedsForTests(other, now, beds);
+            Villages.tentedForTests(other, 20);
+            List<String> soon = Villages.projectsWanted(other);
+            helper.assertTrue(soon.contains("house") && soon.stream().allMatch(own), "a third in tents, three homes since the café: no amenity yet: " + soon);
+            Villages.tentedForTests(other, 0);
             Villages.tentedForTests(id, 0);
         }
         helper.succeed();

@@ -189,11 +189,11 @@ public final class KeptGifts {
             Ledger.Building b = Homes.building(id, h.anchor);
             if (b == null) return null;
             Decor.Spot spot = spot(level, id, h, b, f);
-            if (spot == null) return "no wall free for its " + name(best) + "; it stays in its chest";
+            if (spot == null) return "no wall free for their " + name(best) + "; it stays in their chest";
             frame = new ItemFrame(level, spot.at(), spot.facing());
             if (!frame.survives()) return null;
             String paid = frameFor(level, v, f);
-            if (paid == null) return "no frame to be had for its " + name(best) + " (the stores have none, or it has not the coin)";
+            if (paid == null) return "no frame to be had for their " + name(best) + " (the stores have none, or it has not the coin)";
             frame.addTag(FRAME);
             frame.addTag(FRAME + "_" + f.getUUID());
             level.addFreshEntity(frame);
@@ -212,7 +212,7 @@ public final class KeptGifts {
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "There — where I can see it from my bed.", "Up it goes. " + giver(one) + " would like that."));
         long day = level.getDayTime() / 24000L;
         f.persona().remember(day, "hung up the " + name(one) + " " + giver(one) + " gave me", 2);
-        return "hung the " + name(one) + " " + giver(one) + " gave it on the wall by its bed";
+        return "hung the " + name(one) + " " + giver(one) + " gave it on the wall by their bed";
     }
 
     /** A place on its home's wall for the frame: free of the furnishing and its luxuries, the nearest its bed. */
@@ -235,7 +235,7 @@ public final class KeptGifts {
      */
     @Nullable
     static String frameFor(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
-        if (f.removeMatching(s -> s.is(Items.ITEM_FRAME), 1) == 1) return "its own frame";
+        if (f.removeMatching(s -> s.is(Items.ITEM_FRAME), 1) == 1) return "their own frame";
         int price = framePrice(level, v.id(), f);
         if (f.purse() < price) return null;
         boolean got = Crafts.take(level, v, s -> s.is(Items.ITEM_FRAME), 1);
@@ -296,7 +296,7 @@ public final class KeptGifts {
     static String cardLine(VillageFolkEntity f) {
         if (!(f.level() instanceof ServerLevel level) || f.ownerId() == null) return "";
         Shown s = shown(level, f);
-        if (s != null && !s.gift().isEmpty()) return "the " + name(s.gift()) + " " + giver(s.gift()) + " gave it, on show by its bed";
+        if (s != null && !s.gift().isEmpty()) return "the " + name(s.gift()) + " " + giver(s.gift()) + " gave it, on show by their bed";
         ItemStack best = finest(level, f, null);
         return best == null ? "" : "the " + name(best) + " " + giver(best) + " gave it, carried with it for now";
     }

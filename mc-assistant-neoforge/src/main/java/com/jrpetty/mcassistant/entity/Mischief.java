@@ -451,7 +451,7 @@ final class Mischief {
         p.awaySince = gt;
         p.lastTrail = gt;
         p.away = escape(level, v, f, c);
-        return "on its way";
+        return "on their way";
     }
 
     /** Waiting about for its moment; given up after a while, and the town's books count what put it off. */
@@ -501,7 +501,7 @@ final class Mischief {
             return null;
         }
         walk(f, p.away, 0.85D);
-        return "on its way home";
+        return "on their way home";
     }
 
     private static BlockPos onTheGround(ServerLevel level, BlockPos p) {

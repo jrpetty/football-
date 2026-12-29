@@ -243,15 +243,15 @@ public final class Lutes {
         f.persona().remember(day, "I made myself a lute", 4);
         f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Nobody here makes lutes, so I made my own. Listen!", "Three strings and a good neck — my own lute!"));
-        Pastimes.made(v.id(), f.displayNameCap() + " (a busker) made itself a lute");
+        Pastimes.made(v.id(), f.displayNameCap() + " (a busker) made themselves a lute");
         Pastimes.LOG.info("[MCA-LEISURE] {} of {} made itself a lute at the bench", f.displayNameCap(), Villages.name(v.id()));
         return out;
     }
 
     @Nullable
     static String card(VillageFolkEntity f) {
-        for (ItemStack s : f.getInventoryItems()) if (isLute(s) && Homes.isKeepsake(s)) return "plays a lute of its own";
-        if (isLute(f.getMainHandItem()) && Homes.isKeepsake(f.getMainHandItem())) return "plays a lute of its own";
+        for (ItemStack s : f.getInventoryItems()) if (isLute(s) && Homes.isKeepsake(s)) return "plays a lute of their own";
+        if (isLute(f.getMainHandItem()) && Homes.isKeepsake(f.getMainHandItem())) return "plays a lute of their own";
         return null;
     }
 
@@ -262,7 +262,7 @@ public final class Lutes {
             buskers++;
             if (card(f) != null) own++;
         }
-        return buskers + (buskers == 1 ? " busker" : " buskers") + ", " + own + " with a lute of its own; " + Market.stock(level, v.id(), Lutes::isLute)
+        return buskers + (buskers == 1 ? " busker" : " buskers") + ", " + own + " with a lute of their own; " + Market.stock(level, v.id(), Lutes::isLute)
             + " in the stores to lend";
     }
 

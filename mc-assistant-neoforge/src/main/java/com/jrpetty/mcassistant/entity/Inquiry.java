@@ -396,7 +396,7 @@ final class Inquiry {
                 return "looking for " + name;
             }
             walk(f, o.blockPosition(), 0.85D);
-            return "on its way to ask " + name + " some questions";
+            return "on their way to ask " + name + " some questions";
         }
         f.getNavigation().stop();
         f.getLookControl().setLookAt(o, 30.0F, 30.0F);
@@ -457,7 +457,7 @@ final class Inquiry {
             if (w.legStart < 0) w.legStart = gt;
             if (gt - w.legStart < 600) {
                 walk(f, go, 0.85D);
-                return chest != null ? "on its way to search " + name + "'s house" : "on its way to " + name;
+                return chest != null ? "on their way to search " + name + "'s house" : "on their way to " + name;
             }
         }
         if (w.stepAt < 0) {
@@ -490,7 +490,7 @@ final class Inquiry {
             if (jump >= Math.max(1, (int) Math.ceil(c.coins * 0.7))) {
                 c.clues.add(new Clue("purse", name + "'s purse is " + jump + (jump == 1 ? " coin" : " coins") + " fuller than " + name
                     + " had then and has earned since.", 3.0, day).at(o.getUUID(), name));
-                found.add("a purse fuller than its wages");
+                found.add("a purse fuller than their wages");
             }
         }
         // The pack and the chest.

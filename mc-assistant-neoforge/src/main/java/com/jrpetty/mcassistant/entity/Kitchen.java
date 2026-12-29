@@ -774,12 +774,12 @@ public final class Kitchen {
         Villages.Village v = Villages.get(village);
         if (m == Meals.Meal.LUNCH && f.countMatching(LUNCH) > 0 && f.removeMatching(LUNCH, 1) == 1) {
             boolean out = v != null && horizontal(f.blockPosition(), v.centre()) > Meals.STORES_REACH;
-            String where = out ? (f.patchName().isEmpty() ? "out at its work" : "out at " + f.patchName()) : "at its work";
+            String where = out ? (f.patchName().isEmpty() ? "out at their work" : "out at " + f.patchName()) : "at their work";
             f.meals().ate(now, "a packed lunch");
             f.heal(2.0F);
             eaten(level, f, new ItemStack(lunch()));
             show(f, new ItemStack(lunch()), now, HELD);                          // in its hand a moment (none if its hand is full)
-            today(f, day).lunch = "its packed lunch " + where;
+            today(f, day).lunch = "their packed lunch " + where;
             if (out) {
                 day(village, day).lunches++;
                 save(village);
@@ -1157,7 +1157,7 @@ public final class Kitchen {
         }
         for (VillageFolkEntity o : round) {
             Today t = today(o, day);
-            t.cake = o == f ? "a slice of " + baker + "'s honey cake on its birthday" : "a slice of " + baker + "'s honey cake for " + f.displayNameCap() + "'s birthday";
+            t.cake = o == f ? "a slice of " + baker + "'s honey cake on their birthday" : "a slice of " + baker + "'s honey cake for " + f.displayNameCap() + "'s birthday";
             o.persona().remember(day, o == f ? baker + " baked a honey cake for my birthday" : t.cake, 3);
             o.refreshMood();
         }
@@ -1325,7 +1325,7 @@ public final class Kitchen {
     public static String moodWords(VillageFolkEntity f, String why) {
         Today t = TODAY.get(f.getUUID());
         if (t == null) return "";
-        if (why.equals("cake") && !t.cake.isEmpty()) return "I had " + t.cake.replace(" on its birthday", " on my birthday") + ". Still smiling.";
+        if (why.equals("cake") && !t.cake.isEmpty()) return "I had " + t.cake.replace(" on its birthday", " on my birthday").replace(" on their birthday", " on my birthday") + ". Still smiling.";
         if (why.equals("drink") && !t.drink.isEmpty()) return "I had " + t.drink + (t.drinks > 1 ? ", and one more besides" : "") + ".";
         return "";
     }
@@ -1334,11 +1334,11 @@ public final class Kitchen {
     public static String cardLine(VillageFolkEntity f) {
         List<String> parts = new ArrayList<>();
         int lunch = f.countMatching(LUNCH);
-        if (lunch > 0) parts.add("carries a packed lunch for its midday meal" + (lunch > 1 ? " (" + lunch + ")" : ""));
+        if (lunch > 0) parts.add("carries a packed lunch for their midday meal" + (lunch > 1 ? " (" + lunch + ")" : ""));
         int b = f.countMatching(BANDAGE);                    // the watch's and the cave team's show in their kit's line
         if (b > 0 && f.stationTask() != StationTask.GUARD && f.stationTask() != StationTask.CAVE
                 && f.stationTask() != StationTask.NETHER) {                                          // [nether] in its kit's line
-            parts.add(b + (b == 1 ? " bandage" : " bandages") + " in its pack");
+            parts.add(b + (b == 1 ? " bandage" : " bandages") + " in their pack");
         }
         long day = f.level().getDayTime() / 24000L;
         Today t = TODAY.get(f.getUUID());

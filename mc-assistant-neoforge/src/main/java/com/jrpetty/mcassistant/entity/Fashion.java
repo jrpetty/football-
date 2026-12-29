@@ -1046,8 +1046,8 @@ public final class Fashion {
         if (!s.rolled()) return "";
         StringBuilder sb = new StringBuilder();
         String wears = wearing(s);
-        sb.append(wears.isEmpty() ? "Nothing of its own over its trade's clothes" : capital(wears));
-        sb.append("; its colours ").append(Garment.colourWord(s.main)).append(" and ").append(Garment.colourWord(s.accent)).append(".");
+        sb.append(wears.isEmpty() ? "Nothing of their own over their trade's clothes" : capital(wears));
+        sb.append("; their colours ").append(Garment.colourWord(s.main)).append(" and ").append(Garment.colourWord(s.accent)).append(".");
         UUID id = f.ownerId();
         Trend t = id == null ? null : trend(id);
         if (t != null && t.set()) {
@@ -1058,7 +1058,7 @@ public final class Fashion {
             } else if (s.want != null) {
                 sb.append(" Wants ").append(s.want.a(s.wantColour)).append(s.ordered ? ": on the tailor's book" + Tailoring.statusFor(id, f.getUUID()) : "").append(".");
             } else if (traditional(f)) {
-                sb.append(" Keeps to its own colours: a Traditionalist.");
+                sb.append(" Keeps to their own colours: a Traditionalist.");
             } else {
                 sb.append(" Not in ").append(colour).append(" yet (").append((int) Math.round(Math.min(1.0, s.pull) * 100)).append("% come round).");
             }

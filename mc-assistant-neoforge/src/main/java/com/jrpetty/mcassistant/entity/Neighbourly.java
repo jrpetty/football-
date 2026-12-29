@@ -723,7 +723,7 @@ public final class Neighbourly {
         });
         BlockPos home = homeOf(level, v.id(), n);
         if (home != null) {
-            e.stop("showing " + name + " its new home", home, null, 4.0, 60, false, (lv, f, er) -> {
+            e.stop("showing " + name + " their new home", home, null, 4.0, 60, false, (lv, f, er) -> {
                 er.notes.put("home", Boolean.TRUE);
                 say(f, FolkTalk.pick(f.getRandom(), "And this is where you'll live. I hope you'll be happy here.", "Here's your new home, " + name + ". Settle in."));
             });
@@ -887,7 +887,7 @@ public final class Neighbourly {
         }
         for (VillageFolkEntity h : hosts) {
             if (h.isSleeping() || Health.laidUp(h)) continue;
-            COMPANY.put(h.getUUID(), new Company("host", w.callers.get(0), w.door, w.until, "at the door of its new house, for the housewarming"));
+            COMPANY.put(h.getUUID(), new Company("host", w.callers.get(0), w.door, w.until, "at the door of their new house, for the housewarming"));
         }
         say(hosts.get(0), FolkTalk.pick(hosts.get(0).getRandom(), "I think we've visitors! Come on — to the door.", "Somebody's coming to see the new house!"));
         LOG.info("[MCA-NEIGHBOURS] the housewarming at {}: {} calling", w.house.toShortString(), w.callers.size());

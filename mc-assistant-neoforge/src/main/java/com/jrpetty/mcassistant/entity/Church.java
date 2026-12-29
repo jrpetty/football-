@@ -152,7 +152,7 @@ public final class Church {
         VillageFolkEntity chaplain = chaplain(village);
         if (chaplain == null || !chaplain.getUUID().equals(f.getUUID())) return false;
         if (!RestDay.arrive(f, altar)) {
-            f.hobbyNow = "on its way to take the service";
+            f.hobbyNow = "on their way to take the service";
             return true;
         }
         f.hobbyNow = "taking the Sunday service";
@@ -545,7 +545,7 @@ public final class Church {
             WENT.put(f.getUUID(), day);
             Villages.Village v = Villages.get(village);
             if (v != null) Tavern.drink(f, level, v, day);
-            LifeLog.note(f, day, "Out for a meal on its wedding anniversary", null);
+            LifeLog.note(f, day, "Out for a meal on their wedding anniversary", null);
         }
         return true;
     }

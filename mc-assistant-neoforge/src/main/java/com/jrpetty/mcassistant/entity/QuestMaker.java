@@ -383,7 +383,7 @@ public final class QuestMaker {
             f.creditTrade(200);
             String name = p.getName().getString();
             q.outcome = "a diamond sword of " + f.displayNameCap() + "'s making";
-            q.flags.put("chronicle", f.displayNameCap() + " made a diamond sword of " + name + "'s diamonds, the finest work of its life");
+            q.flags.put("chronicle", f.displayNameCap() + " made a diamond sword of " + name + "'s diamonds, the finest work of their life");
             q.flags.put("gossip", "Have you seen the sword " + f.displayNameCap() + " made for {who}? Diamond! I've never seen the like.");
             return QuestTalk.voice(f, "There. Feel the balance of it. My finest work, and it's yours.", "There. Best thing I've ever made. Don't you dare lose it.",
                 "It's… it's done. I think it's the best thing I've ever made. Please — take it.", "Look at it! LOOK at it! It's yours — my masterpiece!");

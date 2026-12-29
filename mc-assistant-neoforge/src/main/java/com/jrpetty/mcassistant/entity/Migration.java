@@ -136,7 +136,7 @@ public final class Migration {
         }
         if (f.bedPos() == null && Homes.homeOf(home, f.getUUID()) == null) {
             pts += 14;
-            if (14 > top) { top = 14; because = "for a bed of its own"; words = "it has no bed of its own"; }
+            if (14 > top) { top = 14; because = "for a bed of their own"; words = "they have no bed of their own"; }
         }
         if (view.bad().contains("the wages are hardly paid") || view.bad().contains("the wages are paid short")) {
             int w = view.bad().contains("the wages are hardly paid") ? 16 : 8;
@@ -156,7 +156,7 @@ public final class Migration {
         int plan = Collective.push(f);                  // [eras] a merchant's heart in a town that pays everybody alike
         if (plan > 0) {
             pts += plan;
-            if (plan > top) { because = "for a town where its work is its own"; words = "the plan pays everybody alike"; }
+            if (plan > top) { because = "for a town where their work is their own"; words = "the plan pays everybody alike"; }
         }
         return new Push(pts, because, words);
     }

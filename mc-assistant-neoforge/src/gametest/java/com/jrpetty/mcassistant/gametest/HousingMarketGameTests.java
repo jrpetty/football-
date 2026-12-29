@@ -341,7 +341,7 @@ public class HousingMarketGameTests {
             ok.that(HousingMarket.isPrivate(id, at), "it is the household's own, not the council's");
             ok.that(!Villages.sitesOf(id).containsKey("house2"), "its site is off the list of what is going up");
             ok.that(told(id, "moved into the cottage they had built"), "the chronicle tells of it");
-            ok.that(HousingMarket.cardForTests(owner).startsWith("Built its own cottage"), "its card says so: " + HousingMarket.cardForTests(owner));
+            ok.that(HousingMarket.cardForTests(owner).startsWith("Built their own cottage"), "its card says so: " + HousingMarket.cardForTests(owner));
             if (!ok.clean()) helper.fail(ok.summary());
             helper.succeed();
         });

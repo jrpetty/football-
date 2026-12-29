@@ -860,7 +860,7 @@ public final class WatchClears {
         int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         if (p.getY() < ground - 6 && !level.canSeeSky(p)) return f.stationTask() == StationTask.MINE ? "down the mine" : "under the ground";
         WorkZone z = f.workZone();
-        if (z != null && z.containsColumn(p)) return f.stationTask() == StationTask.FARM ? "in its field" : "at its work";
+        if (z != null && z.containsColumn(p)) return f.stationTask() == StationTask.FARM ? "in their field" : "at their work";
         Villages.Village v = Villages.get(id);
         if (v == null) return "out in the country";
         BlockPos c = v.centre();
@@ -893,7 +893,7 @@ public final class WatchClears {
             int cut = b.indexOf(" (");
             return (cut > 0 ? b.substring(0, cut) : b).replace('|', ' ').replace('~', ' ');
         }
-        return f.onShift() ? "at its work" : "off work";
+        return f.onShift() ? "at their work" : "off work";
     }
 
     // ------------------------------------------------------------------ the tally

@@ -785,7 +785,7 @@ final class Trial {
         BlockPos stand = standFor(s, f, c);
         if (!Mischief.near(f, stand, 1.8)) {
             walk(f, stand, 0.85D);
-            return "on its way to the " + (s.hall ? "hall" : "square") + " for the trial";
+            return "on their way to the " + (s.hall ? "hall" : "square") + " for the trial";
         }
         f.getNavigation().stop();
         if (s.next > 0 && s.next <= s.lines.size()) {
@@ -841,7 +841,7 @@ final class Trial {
             if (f.position().distanceToSqr(spot) > 2.5 * 2.5) {
                 standUp(f);
                 walk(f, at.relative(facing.getOpposite()), 0.8D);
-                return "on its way to the stocks";
+                return "on their way to the stocks";
             }
             f.getNavigation().stop();
             f.moveTo(spot.x, spot.y, spot.z, facing.toYRot(), 0.0F);
@@ -1064,7 +1064,7 @@ final class Trial {
         if (c != null && c.kind == Kind.VANDALISM && !c.mended && !r.getBoolean("noMaterial")) {
             if (!Mischief.near(f, c.where, 3.2)) {
                 walk(f, c.where, 0.8D);
-                return "on its way to mend " + c.brokeWhat + " (its community work)";
+                return "on their way to mend " + c.brokeWhat + " (their community work)";
             }
             f.getNavigation().stop();
             f.getLookControl().setLookAt(c.where.getX() + 0.5, c.where.getY() + 0.5, c.where.getZ() + 0.5);

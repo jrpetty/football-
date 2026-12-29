@@ -103,7 +103,7 @@ public class OrdersScreen extends Screen {
         // ---- duty, bed, and the job-specific control ----
         y = top + Y_DUTY;
         shiftButton = add(x, y, w4, h, dutyLabel(), AssistantActions.CYCLE_SHIFT,
-            "When this one works. Off duty it sleeps in its bed.");
+            "When this one works. Off duty they sleep in their bed.");
         // How big a load it gathers before walking it to the chest — yours to
         // set, because a big field wants fewer, fuller trips and a slow
         // trickle wants banking promptly.
@@ -121,7 +121,7 @@ public class OrdersScreen extends Screen {
         // Claim Bed retired: they claim their own beds at dusk, and have
         // since b81 — a button for a thing that happens by itself is noise.
         claimBedBtn = add(x + 2 * (w4 + gap), y, w4, h, "Stash", AssistantActions.STASH,
-            "Empty its pack into the chests");
+            "Empty their pack into the chests");
         // The guard's version of that slot: how it fights.
         shownStance = BotInfo.of(bot).stance();
         stanceBtn = this.addRenderableWidget(Button.builder(

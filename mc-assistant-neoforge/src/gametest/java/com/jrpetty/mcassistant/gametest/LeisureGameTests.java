@@ -493,7 +493,7 @@ public class LeisureGameTests {
             Kit.log("ls02 no shop: " + (maker == null ? "nobody" : maker.displayNameCap()) + " made itself a lute; " + Pastimes.status(level, t.v())
                 + "; " + Pastimes.shortForTests(t.id(), lute));
             helper.assertTrue(maker != null, "a busker made its own lute");
-            helper.assertTrue(Pastimes.cardLine(maker) != null && Pastimes.cardLine(maker).contains("plays a lute of its own"), "its card: " + Pastimes.cardLine(maker));
+            helper.assertTrue(Pastimes.cardLine(maker) != null && Pastimes.cardLine(maker).contains("plays a lute of their own"), "its card: " + Pastimes.cardLine(maker));
             helper.assertTrue(stores(level, t, lute) == 0, "its own, not the stores'");
             String own = Buskers.startForTests(level, t.v(), maker);
             String ownStint = Buskers.stintForTests(maker.getUUID());

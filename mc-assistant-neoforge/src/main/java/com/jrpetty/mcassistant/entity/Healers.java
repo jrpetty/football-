@@ -200,7 +200,7 @@ public final class Healers {
     static String unfit(VillageFolkEntity h) {
         if (!h.isAlive() || h.isBaby()) return "gone";
         if (h.isSleeping()) return "asleep";
-        if (h.health().cold > 0 || Health.laidUp(h)) return "ill itself";
+        if (h.health().cold > 0 || Health.laidUp(h)) return "ill too";
         if (Armies.fighter(h.getUUID()) != null) return "with the army, as its medic";   // [war] the town's care crew sees to home
         if (!TownJobs.fit(h, "care")) return "busy elsewhere";
         return "";

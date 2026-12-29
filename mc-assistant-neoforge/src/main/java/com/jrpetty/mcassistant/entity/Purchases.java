@@ -64,11 +64,11 @@ public final class Purchases {
     /** What a thing is wanted for: its own (food, the tool of its trade, a treat, its home) or its work (the town's). */
     public enum Need {
         FOOD("food", true),
-        TOOL("the tool of its trade", true),
+        TOOL("the tool of their trade", true),
         CLOTHES("clothes", false),
         TREAT("a treat", false),
-        LUXURY("something for its home", false),
-        HOME("furnishing for its own home", false),
+        LUXURY("something for their home", false),
+        HOME("furnishing for their own home", false),
         WORK("the town's work", false);
 
         public final String words;
@@ -844,13 +844,13 @@ public final class Purchases {
         Account a = accounts(village).get(f.getUUID());
         List<String> parts = new ArrayList<>();
         int owed = slate(f);
-        if (owed > 0) parts.add("owes " + owed + (owed == 1 ? " coin" : " coins") + " on the slate, paid back first from its wages");
+        if (owed > 0) parts.add("owes " + owed + (owed == 1 ? " coin" : " coins") + " on the slate, paid back first from their wages");
         else if (a != null && a.balance < 0) parts.add(String.format(Locale.ROOT, "%.2fc change on account at the counter", -a.balance / 100.0));
         if (a != null && !a.lastBought.isEmpty()) parts.add("last bought " + a.lastBought);
         if (a != null && !a.lastRefused.isEmpty() && f.level().getDayTime() / 24000L - a.refusedDay <= 2) {
             parts.add("left " + a.lastRefused + " on the shelf as too dear");
         }
-        if (parts.isEmpty()) return f.isBaby() ? "Its family buys its food." : "Buys its own food and things at the town's prices.";
+        if (parts.isEmpty()) return f.isBaby() ? "Their family buys their food." : "Buys their own food and things at the town's prices.";
         return cap(String.join("; ", parts)) + ".";
     }
 

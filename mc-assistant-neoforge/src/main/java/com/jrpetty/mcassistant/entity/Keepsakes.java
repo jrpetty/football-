@@ -98,14 +98,14 @@ public final class Keepsakes {
         if (s.keepsake == Kind.BOOK && !s.literate && r.nextBoolean()) s.keepsake = Kind.STONE;
         String home = s.born.isEmpty() ? "home" : s.born.replaceFirst("^born ", "");
         s.keepsakeStory = switch (s.keepsake) {
-            case FEATHER -> "from the first hen it ever kept";
-            case FLOWER -> "picked the day it came to " + town;
-            case COIN -> "the first coin it ever earned here";
+            case FEATHER -> "from the first hen they ever kept";
+            case FLOWER -> "picked the day they came to " + town;
+            case COIN -> "the first coin they ever earned here";
             case STONE -> "a pebble from the river, " + home;
-            case TOY -> "the toy it played with as a child";
-            case BOOK -> "the first book it ever read";
-            case RING -> "its grandmother's, it says";
-            case DRAWING -> "drawn by its child";
+            case TOY -> "the toy they played with as a child";
+            case BOOK -> "the first book they ever read";
+            case RING -> "their grandmother's, or so the story goes";
+            case DRAWING -> "drawn by their child";
         };
     }
 
@@ -133,7 +133,7 @@ public final class Keepsakes {
     private static void comeBy(VillageFolkEntity f, ServerLevel level, Villages.Village v, Individual.Self s, long day) {
         // [0.383.0] Its own, lying in the stores (banked by mistake): that one, and nothing owed for it.
         ItemStack back;
-        try (Accounts.Scope its = Accounts.free("its own keepsake, out of the stores")) {
+        try (Accounts.Scope its = Accounts.free("their own keepsake, out of the stores")) {
             back = Crafts.takeOne(level, v, st -> isTreasure(st) && Homes.ownedBy(st, f));
         }
         if (!back.isEmpty()) {
@@ -344,7 +344,7 @@ public final class Keepsakes {
         }
         Individual.Self hs = heir.individual();
         hs.keepsake = kind;
-        hs.keepsakeStory = "it was " + f.displayNameCap() + "'s, its parent's; " + f.individual().keepsakeStory;
+        hs.keepsakeStory = "it was " + f.displayNameCap() + "'s, their parent's; " + f.individual().keepsakeStory;
         hs.keepsakeDay = day;
         treasure(heir, it, kind, hs.keepsakeStory);
         heir.persona().remember(day, "I carry " + f.displayNameCap() + "'s " + kind.word.replaceFirst("^an? ", "") + " now", 8);

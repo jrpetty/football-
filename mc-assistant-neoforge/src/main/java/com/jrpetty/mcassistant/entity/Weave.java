@@ -1529,7 +1529,7 @@ public final class Weave {
         if (constable != null) out.add(constable.displayNameCap() + " is the town's constable, and every case is the constable's.");
         out.add("On a case, go to the scene first: footprints wash out in the rain, and somebody always picks up what was dropped.");
         out.add("Ask everybody who was about, and mark who says nothing. A friend of the culprit saw nothing; a friend of yours may tell you more.");
-        out.add("Search the likeliest: a purse fuller than its wages, a pack, a chest at home. Never name anybody on one word alone; the council clears the innocent, and they don't forget.");
+        out.add("Search the likeliest: a purse fuller than their wages, a pack, a chest at home. Never name anybody on one word alone; the council clears the innocent, and they don't forget.");
     }
 
     private static void fleetNotes(List<String> out, UUID id) {

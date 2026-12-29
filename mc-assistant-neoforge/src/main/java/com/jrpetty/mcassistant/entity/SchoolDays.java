@@ -127,7 +127,7 @@ public final class SchoolDays {
         TUTOR.put(child.getUUID(), tutor.getUUID());
         if (child.distanceToSqr(tutor) > 2.5 * 2.5) {
             if (child.getNavigation().isDone() || child.tickCount % 40 == 0) child.walkTo(tutor.blockPosition(), 1.0D);
-            child.hobbyNow = "on the way to its lesson with " + tutor.displayNameCap();
+            child.hobbyNow = "on the way to their lesson with " + tutor.displayNameCap();
             return true;
         }
         child.getNavigation().stop();

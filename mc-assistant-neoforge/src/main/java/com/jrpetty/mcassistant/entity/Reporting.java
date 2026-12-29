@@ -344,7 +344,7 @@ public final class Reporting {
                         g.getNavigation().stop();
                         g.getLookControl().setLookAt(f, 30.0F, 30.0F);
                     }
-                    return t.target.equals("parent") ? "running to its parent" : "running to the watch";
+                    return t.target.equals("parent") ? "running to their parent" : "running to the watch";
                 }
                 arrive(f, g);
                 g.getLookControl().setLookAt(f, 30.0F, 30.0F);

@@ -132,7 +132,7 @@ public class LifeScreen extends Screen {
             button(g, "Back", left + w - PAD - 92, top + 7, 44, mx, my, true, false, "", () -> send(data.getString("back"), "open", a, false));
         }
         button(g, "Camera", left + w - PAD - (hasBack ? 148 : 100), top + 7, 52, mx, my, true, false,   // [vision27] film the town
-            "Film the town: an orbit, a fly-through, a folk followed through its day, a time-lapse (or press K).", CameraScreen::open);
+            "Film the town: an orbit, a fly-through, a folk followed through their day, a time-lapse (or press K).", CameraScreen::open);
         button(g, "Guide", left + w - PAD - (hasBack ? 196 : 148), top + 7, 44, mx, my, true, false,   // [guide31] ask anything
             "The Guide: ask anything about the towns and the folk.", () -> com.jrpetty.mcassistant.client.guide.GuideClient.open(this));
         button(g, "Assistant", left + w - PAD - (hasBack ? 254 : 206), top + 7, 56, mx, my, true, false,   // [pa33] your Player AI Assistant

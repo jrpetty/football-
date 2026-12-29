@@ -81,7 +81,7 @@ public final class Seating {
     }
     private static final Map<Spot, UUID> CLAIMED = new ConcurrentHashMap<>();
     /** Why a folk sits on its break (its sit, not an outing's). */
-    static final String BREAK = "on its break";
+    static final String BREAK = "on their break";
     /** Why a folk sits for the tests and the staging: held only by its time, a threat, the bell, sleep. */
     static final String TEST = "for the test";
     /** [lifefix] How far a folk walks on its break to a seat of the town's (blocks). */
@@ -284,7 +284,7 @@ public final class Seating {
             if (f.tickCount - s.nearSince > Seats.SETTLE_TICKS) {
                 // At the seat's edge and no nearer for the furniture in the way (the picnic table's top): sat down from here.
                 if (flat <= 1.0) { down(f, s); return true; }
-                ROSE.put(f.getUUID(), "on its way: could not get onto it");
+                ROSE.put(f.getUUID(), "on their way: could not get onto it");
                 stand(f, s);
                 return false;
             }
@@ -299,7 +299,7 @@ public final class Seating {
             if (f.tickCount - s.started <= WALK) return true;
         }
         if (f.tickCount - s.started > WALK) {
-            ROSE.put(f.getUUID(), "on its way: never got there (" + (int) Math.sqrt(flat) + " blocks off)");
+            ROSE.put(f.getUUID(), "on their way: never got there (" + (int) Math.sqrt(flat) + " blocks off)");
             stand(f, s);
             return false;
         }
@@ -358,7 +358,7 @@ public final class Seating {
         if (s == null || !(f.level() instanceof ServerLevel level)) return false;
         String up = rise(f, level, s);
         if (up != null) {
-            ROSE.put(f.getUUID(), s.seated ? up : "on its way: " + up);
+            ROSE.put(f.getUUID(), s.seated ? up : "on their way: " + up);
             stand(f, s);
             return false;
         }
@@ -380,7 +380,7 @@ public final class Seating {
     /** Why it gets up now, or null: it stays. */
     @Nullable
     static String rise(VillageFolkEntity f, ServerLevel level, Sit s) {
-        if (f.tickCount > s.until) return "its time up";
+        if (f.tickCount > s.until) return "their time up";
         if (!f.isAlive() || f.isSleeping() || f.isPassenger()) return "not about";
         if (f.getTarget() != null || f.hurtTime > 0) return "a threat";
         if (Raids.underAlarm(f.ownerId())) return "the bell";
@@ -391,13 +391,13 @@ public final class Seating {
         if (Assemblies.attending(f) || TownCalendar.busy(f) || Culture.busy(f) || TownJobs.busy(f)) return "the town's";
         if (Health.laidUp(f)) return "ill";
         if (!dry(level, s.spot.pos())) return "rain";
-        if (BREAK.equals(s.why)) return f.onItsBreak() ? null : "its break over";
+        if (BREAK.equals(s.why)) return f.onItsBreak() ? null : "their break over";
         long t = level.getDayTime() % 24000L;
         // Up in time to be in bed at its hour, however far its bed is (as its evening reckons it: VillageFolkEntity.eveningSocial).
         BlockPos bed = f.bedPos();
         long bedtime = f.bedtimeTick() - (bed == null ? 0L : Math.min(2000L, (long) (Math.sqrt(bed.distSqr(f.blockPosition())) * 8.0)));
         if (t >= 12000L && t >= bedtime) return "bedtime";
-        if (t < 12000L && f.onShift() && !f.onItsBreak() && !WeekendLife.free(f)) return "its work";
+        if (t < 12000L && f.onShift() && !f.onItsBreak() && !WeekendLife.free(f)) return "their work";
         return null;
     }
 

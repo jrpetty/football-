@@ -114,13 +114,13 @@ public final class FriendVisits {
             for (AssistantEntity a : Villages.folkOf(o.id())) {
                 if (!(a instanceof VillageFolkEntity g) || !g.isAlive()) continue;
                 int warmth = f.life().affinity(g.getUUID());
-                String words = f.parentIds().contains(g.getUUID()) ? "its parent"
-                    : g.parentIds().contains(f.getUUID()) ? "its child"
-                    : g.getUUID().equals(f.life().partner()) ? "its partner" : null;
+                String words = f.parentIds().contains(g.getUUID()) ? "their parent"
+                    : g.parentIds().contains(f.getUUID()) ? "their child"
+                    : g.getUUID().equals(f.life().partner()) ? "their partner" : null;
                 int score;
                 if (words != null) score = 100 + warmth;
                 else if (warmth >= Social.FRIEND) {
-                    words = "its friend";
+                    words = "their friend";
                     score = warmth;
                 } else continue;
                 if (best == null || score > best.score()) best = new Tie(g, o, words, score);
@@ -362,7 +362,7 @@ public final class FriendVisits {
     /** Its card: away now, or the last friend it spent a day with. */
     static String cardLine(VillageFolkEntity f) {
         Outing o = AWAY.get(f.getUUID());
-        if (o != null) return "away for the day: " + o.tie.replace("its ", "") + " " + o.friendName + " in " + Villages.name(o.town);
+        if (o != null) return "away for the day: " + o.tie.replace("their ", "") + " " + o.friendName + " in " + Villages.name(o.town);
         String last = LAST.get(f.getUUID());
         Long day = LAST_DAY.get(f.getUUID());
         return last == null || day == null ? "" : "a day with " + last + ", from another town, on day " + (day + 1);

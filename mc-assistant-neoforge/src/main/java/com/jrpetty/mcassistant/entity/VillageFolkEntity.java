@@ -1710,9 +1710,9 @@ public class VillageFolkEntity extends AssistantEntity {
         addPacePart(parts, "the town's research", research);
         addPacePart(parts, Library.paceWord(this), Library.workPercent(this));          // [library] its trade's book, read
         addPacePart(parts, FieldTools.paceWord(), FieldTools.workPercent(this));         // [fields] seed at its hip: a field sown a trip
-        addPacePart(parts, "its spectacles", Keepsakes.spectaclesPercent(this));         // [individual] old eyes at close work
-        addPacePart(parts, "its quirks", Perks.workPercent(this));                       // [perks] an early bird's morning, clumsy hands
-        addPacePart(parts, "its knacks", skillWorkPercent() - research - Library.workPercent(this) - FieldTools.workPercent(this)
+        addPacePart(parts, "their spectacles", Keepsakes.spectaclesPercent(this));         // [individual] old eyes at close work
+        addPacePart(parts, "their quirks", Perks.workPercent(this));                       // [perks] an early bird's morning, clumsy hands
+        addPacePart(parts, "their knacks", skillWorkPercent() - research - Library.workPercent(this) - FieldTools.workPercent(this)
             - Keepsakes.spectaclesPercent(this) - Perks.workPercent(this));
     }
 
@@ -3142,7 +3142,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (School.teaching(this)) return "teaching";
         if (TownCalendar.busy(this)) return "the town's calendar (bell, dusk bell, a present)";
         if (Culture.busy(this)) return "the town's culture (a play, the band, a toast)";
-        return "an evening out before its bedtime";
+        return "an evening out before their bedtime";
     }
 
     /** When it last passed the time of day with somebody (Smalltalk). */
@@ -3240,7 +3240,7 @@ public class VillageFolkEntity extends AssistantEntity {
         BlockPos own = Homes.bedFor(server, this);
         if (own != null && !bedOnOffer(own)) own = Homes.bedBack(server, this, own);
         if (own != null && bedOnOffer(own)) {
-            bedLook = "its own house";
+            bedLook = "their own house";
             takeBed(own);
             return true;
         }

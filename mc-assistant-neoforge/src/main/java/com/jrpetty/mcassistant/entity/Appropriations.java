@@ -291,7 +291,7 @@ public final class Appropriations {
             PolicyBook.register(PolicyBook.lever("svc." + pol.key, MayorDesk.capital(pol.words), PolicyBook.Group.SERVICES, 0, 1, 1, 0)
                 .toggle("no", "yes")
                 .does(switch (pol) {
-                    case SICK_PAY -> "Half a day's wage to anybody with a trade laid up ill, so it stays in bed and does not pass it on at its work";
+                    case SICK_PAY -> "Half a day's wage to anybody with a trade laid up ill, so they stay in bed and do not pass it on at work";
                     case SHUT_SCHOOL -> "The school shut while the sickness is about: no lessons, and no classroom to pass it round";
                     case SHUT_TAVERN -> "The tavern shut while the sickness is about: no evenings round the fire, and no takings for the treasury";
                 })

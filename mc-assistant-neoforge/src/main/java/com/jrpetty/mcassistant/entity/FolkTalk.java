@@ -492,7 +492,7 @@ public final class FolkTalk {
         if (f.offWorkNow()) {
             // [folk-ui] Off work, and why: its break, the day of rest, or the day's work done (it said "Off work" for each).
             String why = f.offWorkWhy();
-            String head = why.equals("on a break") ? "On its break" : why.equals("the day of rest") ? "The day of rest" : "Off work";
+            String head = why.equals("on a break") ? "On their break" : why.equals("the day of rest") ? "The day of rest" : "Off work";
             return park != null ? head + ": " + park.substring(0, 1).toLowerCase(Locale.ROOT) + park.substring(1) : head;
         }
         String delivery = StoreDeliveries.doing(f);            // [econ-store] a delivery for the shop
@@ -595,8 +595,8 @@ public final class FolkTalk {
         line(sb, "Tools", FieldTools.cardLine(f));            // [fields] its can, satchel, sickle or smoker; the box, the trough, the traps
         net.minecraft.core.BlockPos bed = f.bedPos();
         String house = Homes.talk(f);
-        line(sb, "Home", (house != null && !house.isEmpty() ? house + " " : "") + (bed == null ? "No bed of its own yet."
-            : "A bed of its own" + (f.comforts() > 0 ? ", and " + f.comforts() + (f.comforts() == 1 ? " comfort" : " comforts") + " it bought" : "") + "."));
+        line(sb, "Home", (house != null && !house.isEmpty() ? house + " " : "") + (bed == null ? "No bed of their own yet."
+            : "A bed of their own" + (f.comforts() > 0 ? ", and " + f.comforts() + (f.comforts() == 1 ? " comfort" : " comforts") + " it bought" : "") + "."));
         line(sb, "Own house", HousingMarket.cardLine(f));   // [econ-housing] its own house going up, built, or saved for
         line(sb, "Comforts", Decor.cardLine(f));            // its home's things, its trade's and its colour (Decor)
         line(sb, "Making home", HomeMaking.cardLine(f));    // [home-making] what it is doing for its home, what it still wants

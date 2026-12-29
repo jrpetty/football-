@@ -376,7 +376,7 @@ public final class BucketChain {
                 f.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 1.3D);
                 w[2] = f.tickCount;
             }
-            f.hobbyNow = "running to its place in the bucket chain";
+            f.hobbyNow = "running to their place in the bucket chain";
             if (turn) step(level, c);
             return true;
         }

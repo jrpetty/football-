@@ -149,7 +149,7 @@ public final class Infirmary {
             if (i != 2) {
                 s.cold = 30000;
                 s.caughtDay = level.getDayTime() / 24000L;
-                s.how = i == 0 ? "caught out in the rain" : "worn out at its work";
+                s.how = i == 0 ? "caught out in the rain" : "worn out at their work";
             } else {
                 p.setHealth(p.getMaxHealth() * 0.4F);
                 s.wounded = true;

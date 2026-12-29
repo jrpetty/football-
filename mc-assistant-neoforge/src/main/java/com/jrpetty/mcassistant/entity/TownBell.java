@@ -688,7 +688,7 @@ public final class TownBell {
         if (already) return "had eaten already, and sat with the others " + where;
         if (hadLunch(f)) {
             String what = lower(f.meals().lastWhat());
-            return (what.isEmpty() ? "its dinner" : what) + " " + where + (bought != null ? " (bought there: " + bought + ")" : "");
+            return (what.isEmpty() ? "their dinner" : what) + " " + where + (bought != null ? " (bought there: " + bought + ")" : "");
         }
         if (Meals.Meal.at((int) (level.getDayTime() % 24000L)) != Meals.Meal.LUNCH) return "came too late: the midday meal was over";
         return "nothing to eat in reach " + where;
@@ -737,7 +737,7 @@ public final class TownBell {
             return;
         }
         if (f.bedPos() == null) {
-            a.duskWhat = "had no bed of its own yet, so stayed out for the evening";
+            a.duskWhat = "had no bed of their own yet, so stayed out for the evening";
             return;
         }
         a.homeward = true;
@@ -977,7 +977,7 @@ public final class TownBell {
         if (a.rang != null) parts.add("rang " + a.rang.title() + " at " + TownCalendar.clock(a.rangAt));
         if (a.dawn >= 0) parts.add("up at the dawn bell (" + TownCalendar.clock(a.dawn) + ")");
         if (a.noon >= 0) parts.add("ate at the noon bell (" + TownCalendar.clock(a.noon) + "): " + a.noonWhat);
-        else if (a.meal == 1) parts.add("on its way to its meal");
+        else if (a.meal == 1) parts.add("on their way to their meal");
         if (a.dusk >= 0) parts.add(a.duskWhat + " at the dusk bell (" + TownCalendar.clock(a.dusk) + ")");
         return parts.isEmpty() ? "" : capital(String.join("; ", parts)) + ".";
     }

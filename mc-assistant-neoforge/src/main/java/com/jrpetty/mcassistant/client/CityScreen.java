@@ -2188,7 +2188,7 @@ public class CityScreen extends Screen {
                 tip.add(Component.literal(p.getString("name") + ", " + p.getString("trade").toLowerCase(Locale.ROOT)));
                 if (!p.getString("now").isEmpty()) tip.add(Component.literal("Now: " + p.getString("now")
                     + (p.getString("need").isEmpty() ? "" : " \u00B7 short of " + p.getString("need").toLowerCase(Locale.ROOT))).withColor(0xBFD7EA));
-                tip.add(Component.literal("Loose money: " + p.getInt("purse") + "c in its purse").withColor(0xE8C46A));
+                tip.add(Component.literal("Loose money: " + p.getInt("purse") + "c in their purse").withColor(0xE8C46A));
                 if (p.getInt("house_fund") > 0) tip.add(Component.literal("Put by toward a house: " + p.getInt("house_fund") + "c"));
                 if (p.getInt("house_owned") > 0) tip.add(Component.literal("Its share of the house it owns: " + p.getInt("house_owned") + "c"));
                 tip.add(Component.literal("What it carries (tools, gear, keepsakes): " + p.getInt("goods") + "c"));
@@ -2585,7 +2585,7 @@ public class CityScreen extends Screen {
         } else {
             ListTag built = m.getList("built", Tag.TAG_COMPOUND), sales = m.getList("sales", Tag.TAG_COMPOUND);
             List<String> bits = new ArrayList<>();
-            if (!built.isEmpty()) bits.add("built for itself: " + built.getCompound(0).getString("names") + "'s " + built.getCompound(0).getString("design")
+            if (!built.isEmpty()) bits.add("built for themselves: " + built.getCompound(0).getString("names") + "'s " + built.getCompound(0).getString("design")
                 + ", " + built.getCompound(0).getInt("total") + "c");
             if (!sales.isEmpty()) bits.add("last sold: " + sales.getCompound(0).getString("where") + " for " + sales.getCompound(0).getInt("price") + "c"
                 + ("council".equals(sales.getCompound(0).getString("kind")) ? " to the council" : " to " + sales.getCompound(0).getString("buyer")));
@@ -3194,7 +3194,7 @@ public class CityScreen extends Screen {
             if (s.contains("teacher_trade")) {
                 teacher.add(s.getString("teacher_trade"));
                 teacher.add("Chosen: " + s.getString("teacher_why") + ".");
-                teacher.add("Paid " + s.getInt("teacher_pay") + "c a day for it, on top of its trade's wage.");
+                teacher.add("Paid " + s.getInt("teacher_pay") + "c a day for it, on top of their trade's wage.");
                 teacher.add("A schooling under it: up to level " + s.getInt("cap") + ".");
             }
         } else {
@@ -3256,7 +3256,7 @@ public class CityScreen extends Screen {
             }
             String now = p.getString("now");
             small(g, Ui.clip(font, now, (int) ((tw - cols[6]) / 0.75)), tx + cols[6], ry + 2,
-                now.startsWith("truant") ? Ui.BAD : now.equals("at its desk") ? Ui.GOOD : Ui.MUTED);
+                now.startsWith("truant") ? Ui.BAD : now.equals("at their desk") ? Ui.GOOD : Ui.MUTED);
             if (over && p.contains("why")) {
                 hover = List.of(Component.literal(p.getString("name") + " leans to " + p.getString("leaning").toLowerCase(Locale.ROOT)),
                     Component.literal("because " + p.getString("why")),

@@ -161,6 +161,7 @@ public final class Drover {
             return;
         }
         Long since = OPENED.get(g.asLong());
+        if (open && since != null) keepBack(level, p);
         if (open && since != null && now - since > 30) {
             for (VillageFolkEntity x : level.getEntitiesOfClass(VillageFolkEntity.class, new AABB(g).inflate(7),
                     x -> village.equals(x.ownerId()))) {
@@ -169,6 +170,22 @@ public final class Drover {
             level.setBlock(g, st.setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, false), 10);
             level.playSound(null, g, net.minecraft.sounds.SoundEvents.FENCE_GATE_CLOSE, net.minecraft.sounds.SoundSource.BLOCKS, 0.8F, 1.0F);
             OPENED.remove(g.asLong());
+        }
+    }
+
+    /**
+     * [pen92] With the gate open, whatever is loose in the pen and near the gate is turned back from it, as anybody going
+     * through a gate keeps the beasts back. The rancher's ground is the pen itself, and on each of its ways in and out the
+     * sheep it had brought home walked out past it.
+     */
+    private static void keepBack(ServerLevel level, Pen p) {
+        BlockPos far = p.farSide(), g = p.gate();
+        for (Animal a : level.getEntitiesOfClass(Animal.class, new AABB(p.centre()).inflate(3, 2, 3),
+                x -> x.isAlive() && !x.isLeashed() && p.inside(x.blockPosition()))) {
+            if (Math.abs(a.getBlockX() - g.getX()) + Math.abs(a.getBlockZ() - g.getZ()) > 3) continue;
+            boolean led = false;
+            for (Drive d : DRIVES.values()) if (d.animal.equals(a.getUUID())) { led = true; break; }
+            if (!led) a.getNavigation().moveTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 1.2D);
         }
     }
 

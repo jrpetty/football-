@@ -1302,7 +1302,7 @@ public final class Homes {
         if (target == null || !Arrived.at(level, target)) { MOVES.remove(f.getUUID()); return false; }
         if (f.blockPosition().distSqr(target) > 2.5 * 2.5) {
             if (f.getNavigation().isDone() || (now - m.started()) % 80L == 0) f.walkTo(target, 0.9D);
-            f.hobbyNow = m.from() != null ? "moving house" : "putting its things away";
+            f.hobbyNow = m.from() != null ? "moving house" : "putting their things away";
             f.lastLeisureTick = f.tickCount;
             return true;
         }
@@ -1670,9 +1670,9 @@ public final class Homes {
             };
             if (!seen.add(top)) continue;
             switch (top) {
-                case HOMES -> { pro.add("a Homemaker wants a house of its own"); proMine.add(we + " want a place of " + our + " own"); }
-                case TRADITION -> { pro.add("a Traditionalist likes to own the roof over its head"); proMine.add("owning your house is the proper way"); }
-                case FOOD -> { pro.add("a Provider likes to own what keeps its family"); proMine.add("a family wants a roof of its own"); }
+                case HOMES -> { pro.add("a Homemaker wants a house of their own"); proMine.add(we + " want a place of " + our + " own"); }
+                case TRADITION -> { pro.add("a Traditionalist likes to own the roof over their head"); proMine.add("owning your house is the proper way"); }
+                case FOOD -> { pro.add("a Provider likes to own what keeps their family"); proMine.add("a family wants a roof of their own"); }
                 case SAFETY -> { pro.add("a Guardian likes a roof nobody can take away"); proMine.add("nobody can put " + us + " out of " + our + " own house"); }
                 case PROGRESS -> { con.add("a Visionary minds the next age more than bricks"); conMine.add("there's more to think about than bricks"); }
                 case WEALTH -> {
@@ -1697,7 +1697,7 @@ public final class Homes {
         else if (age >= 30) { score += 1; pro.add("settled, at " + age); proMine.add(we + "'re settled here"); }
         boolean yes = score >= 2 || h.saved > 0 && score > 0;
         List<String> why = yes ? pro : con, mine = yes ? proMine : conMine;
-        String said = why.isEmpty() ? (yes ? "it wants a place of its own" : "nothing draws it to buying")
+        String said = why.isEmpty() ? (yes ? "they want a place of their own" : "nothing draws it to buying")
             : String.join("; ", why.subList(0, Math.min(3, why.size())));
         String own = mine.isEmpty() ? (yes ? we + " want a place of " + our + " own" : "it suits " + us) : mine.get(0);
         return new Wish(yes, score, said, own);

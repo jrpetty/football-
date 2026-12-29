@@ -472,11 +472,11 @@ public final class Individual {
         String looks = Looks.describe(f.clientLook());
         List<String> marks = new ArrayList<>();
         if (s.scar > 0) marks.add("a scar across the " + (s.scar == 3 ? "brow" : Looks.SCAR_WORDS[s.scar]) + ", got " + s.scarHow);
-        if (s.patch > 0) marks.add("a patch over its " + (s.patch == 1 ? "right" : "left") + " eye");
+        if (s.patch > 0) marks.add("a patch over their " + (s.patch == 1 ? "right" : "left") + " eye");
         if (Keepsakes.wearsSpectacles(f)) marks.add("spectacles");
         if (Keepsakes.hasStick(f)) marks.add("a walking stick");
         if (sunburnt(f, s)) marks.add("sunburnt");
-        if (sooty(f)) marks.add("soot on its face");
+        if (sooty(f)) marks.add("soot on their face");
         if (!marks.isEmpty()) looks += "; " + String.join("; ", marks);
         if (s.genes.leftHanded) looks += "; left-handed";
         return looks;
@@ -493,8 +493,8 @@ public final class Individual {
         out.add(new String[]{"Habits", Habits.cardLine(f)});
         out.add(new String[]{"Favourite place", Habits.placeLine(f)});
         out.add(new String[]{"Keepsake", Keepsakes.cardLine(f)});
-        out.add(new String[]{"Learning", f.isBaby() ? (s.schooled ? "at school" : "learning its letters at home")
-            : !s.literate ? "cannot read" : (s.schooled ? "went to school; " : "taught itself to read; ") + "loves " + s.book});
+        out.add(new String[]{"Learning", f.isBaby() ? (s.schooled ? "at school" : "learning their letters at home")
+            : !s.literate ? "cannot read" : (s.schooled ? "went to school; " : "taught themselves to read; ") + "loves " + s.book});
         out.add(new String[]{"Favourites", Decor.colour(f).getName().replace('_', ' ') + "; "
             + FolkTalk.foodWords(f.persona().food()).replaceFirst("^an? ", "") + "; " + s.season.word});
         out.removeIf(l -> l[1] == null || l[1].isEmpty());

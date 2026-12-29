@@ -1095,7 +1095,7 @@ public final class Interviews {
         if (iv.guest != null) sits += (sits.isEmpty() ? "" : "; ") + iv.guestName + " joins us, as a friend of the town";
         if (!sits.isEmpty()) iv.lines.add(Line.of("chair", sits + ". We'll see each of you in turn."));
         if (!away.isEmpty()) iv.lines.add(Line.of("chair", JobMarket.join(away) + " couldn't be here: we'll hear "
-            + (away.size() == 1 ? "its letter" : "their letters") + " in turn."));
+            + (away.size() == 1 ? "their letter" : "their letters") + " in turn."));
         iv.nextAt = gt;
     }
 
@@ -1423,7 +1423,7 @@ public final class Interviews {
             List<String> good = new ArrayList<>(List.of("chosen at interview: " + iv.reason));
             // (No live folk handed on: its offer waits in its own town's notes for it to come home and go.)
             JobMarket.hire(level, v, o, a, null, good, iv.cands.size(), judge, null, day);
-            did = "goes home to fetch its things, and comes back for good";
+            did = "goes home to fetch their things, and comes back for good";
         } else {
             o.state = JobMarket.State.FILLED;
             o.by = w.name;
@@ -1855,7 +1855,7 @@ public final class Interviews {
             Villages.Village v = Villages.get(iv.village);
             if (v == null) return false;
             goTo(f, Vec3.atBottomCenterOf(meet(level, v, iv)), false, null, 2.5);
-            f.hobbyNow = "waiting in " + Villages.name(iv.village) + " for its interview";
+            f.hobbyNow = "waiting in " + Villages.name(iv.village) + " for their interview";
             f.lastLeisureTick = f.tickCount;
             return true;
         }
@@ -1913,7 +1913,7 @@ public final class Interviews {
                 spot = InterviewTable.spot(t, s);
                 sit = t.seated() && t.bench().size() > idx;
                 look = s.look();
-                doing = c.seen ? "waiting on the bench, its interview done" : "waiting its turn on the bench, letter in hand";
+                doing = c.seen ? "waiting on the bench, their interview done" : "waiting their turn on the bench, letter in hand";
                 if (!c.seen) holdLetter(f, iv.id);
             }
         } else if (me.equals(iv.referee)) {
@@ -2191,7 +2191,7 @@ public final class Interviews {
         }
         if (iv == null) return coming(village).isEmpty() ? "There's no interview coming up to put in a word for anybody."
             : "Who? The candidates are " + JobMarket.join(names(coming(village).get(0))) + ".";
-        if (who.seen || iv.stage == Stage.CONFERRING || iv.stage == Stage.ANNOUNCING) return "Too late for " + who.name + ": it's had its turn.";
+        if (who.seen || iv.stage == Stage.CONFERRING || iv.stage == Stage.ANNOUNCING) return "Too late for " + who.name + ": they've had their turn.";
         for (Cand c : iv.cands) for (Ref r : c.words) if (r.player && r.by.equals(p.getUUID())) {
             return "You've put in your word already, for " + c.name + ". One word each.";
         }
@@ -2355,9 +2355,9 @@ public final class Interviews {
             if (c.seen) {
                 sb.append("\n- At interview: ").append(parts(c)).append(" → ").append(c.paper + c.interview());
             } else if (c.absent) {
-                sb.append("\n- Not here: its letter read out.");
+                sb.append("\n- Not here: their letter read out.");
             } else {
-                sb.append("\n- Not seen yet").append(c.letter ? "; its letter written." : "; no letter.");
+                sb.append("\n- Not seen yet").append(c.letter ? "; their letter written." : "; no letter.");
             }
             if (c.id.equals(mine)) sb.append("\n- Your choice.");
             if (leads || guest) buttons.add("Choose " + c.name + "\tvillage interviews choose " + c.name + "\t" + (leads ? "Your choice stands" : "One vote of three"));
@@ -2619,7 +2619,7 @@ public final class Interviews {
                     : net.minecraft.world.item.Items.LEATHER_CHESTPLATE);
                 Craftsmanship.finish(level, made, Math.max(1, f.tradeLevel(craft)), f.displayNameCap());
                 ItemStack left = f.insertItem(made);
-                if (left.isEmpty()) out.add("PROP " + c.name + " has " + InterviewScript.article(made) + " of its own make to show (the stage's)");
+                if (left.isEmpty()) out.add("PROP " + c.name + " has " + InterviewScript.article(made) + " of their own make to show (the stage's)");
                 break;
             }
         }

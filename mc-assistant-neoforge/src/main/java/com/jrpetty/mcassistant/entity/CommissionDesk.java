@@ -68,7 +68,7 @@ public final class CommissionDesk implements PlayerLife.Page {
         TownHall.confirmBox(page, c);
         if (!Belonging.hintSeen(p.getUUID(), "commission")) {
             page.box("How a commission works", List.of(
-                "Pick a thing, say how many, and every maker of its trade quotes: the makings at the stores' price, its hours at its wage, its margin, "
+                "Pick a thing, say how many, and every maker of its trade quotes: the makings at the stores' price, their hours at their wage, their margin, "
                     + "and any fees, line by line. A deposit down, the balance when it's made.",
                 "The maker buys the makings (or you bring them), works it at its bench after what's ahead of it, and sends it where you said."), 4);
             page.buttons().button("Got it", "hint", LifePage.args("id", "commission"));

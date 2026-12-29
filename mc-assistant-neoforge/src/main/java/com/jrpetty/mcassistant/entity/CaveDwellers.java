@@ -948,6 +948,9 @@ public final class CaveDwellers {
             if (p != null && p.members.contains(f.getUUID())) return true;
         }
         BlockPos spot = post(v);
+        // [still92] Off a few steps at something of its own (Busywork): left to it. Fetched back to the board every time it
+        // turned to anything, it stood there the day long.
+        if (!Busywork.doing(f).isEmpty() && f.blockPosition().distSqr(spot) <= 32 * 32) return true;
         if (f.blockPosition().distSqr(spot) > 9) {
             if (f.getNavigation().isDone()) f.walkTo(spot, 0.8D);
         } else if (hall != null) {
@@ -1029,7 +1032,7 @@ public final class CaveDwellers {
         // Up out of the ground on its own and nobody out looking for it: home over the land.
         if (!MineStairs.underground(level, f.blockPosition()) && !SearchParties.searchedFor(f.getUUID())) {
             LOST.remove(f.getUUID());
-            comeHome(level, f, v, "got out on its own");
+            comeHome(level, f, v, "got out on their own");
             return true;
         }
         f.hobbyNow = "lost in the caves, and waiting to be found";
@@ -1460,7 +1463,7 @@ public final class CaveDwellers {
         Job j = f.peekJob();
         if (j != null && j.type() == Job.Type.MINE) {
             e.gainedTick = f.tickCount;
-            f.hobbyNow = "cutting its way up out of the caves";
+            f.hobbyNow = "cutting their way up out of the caves";
             return true;
         }
         // Light: along the way (the leader), and where it works or fights in the dark.

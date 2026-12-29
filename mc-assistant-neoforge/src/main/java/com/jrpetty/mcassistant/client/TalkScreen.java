@@ -1360,7 +1360,7 @@ public class TalkScreen extends Screen {
             g.drawString(font, after, bx + bw + 6, y, TEXT_MUTED, false);
             if (hovering && mouseX >= bx && mouseX < bx + bw && mouseY >= y && mouseY < y + 9) {
                 tip = pt.pct() + "% of the way from level " + (pt.nextAt() - 5) + " to level " + pt.nextAt()
-                    + ", by its experience at its best trade.";
+                    + ", by experience at their best trade.";
             }
             y += LINE + 2;
         }
@@ -1390,8 +1390,8 @@ public class TalkScreen extends Screen {
         y = skillHeading(g, "Chosen", cx, y, inner);
         if (page.chosen().isEmpty()) {
             y = wrapped(g, pt.child() ? "Nothing yet." : pt.free() > 0
-                ? "Nothing yet. It has a point to spend, and chooses for itself at a quiet moment: its break, or the evening."
-                : "Nothing yet. Its first point comes at level 5 of its best trade.", cx, y, inner, TEXT_MUTED);
+                ? "Nothing yet. They have a point to spend, and choose for themselves at a quiet moment: their break, or the evening."
+                : "Nothing yet. Their first point comes at level 5 of their best trade.", cx, y, inner, TEXT_MUTED);
         }
         for (KnackRow k : page.chosen()) {
             List<FormattedCharSequence> effect = TextCache.splitPlain(font, k.effect(), inner - 12);
@@ -1480,7 +1480,7 @@ public class TalkScreen extends Screen {
             deepest = Math.max(deepest, yy);
         }
         y = deepest + 4;
-        y = wrapped(g, "It chooses for itself when a point is free, by its trade, its nature and what it cares about. "
+        y = wrapped(g, "They choose for themselves when a point is free, by their trade, their nature and what they care about. "
             + "A trade's knacks work only in that trade; the rest go with it everywhere.", cx, y, inner, TEXT_MUTED);
         g.disableScissor();
         pageScroll.fit(y + pageScroll.offset() - top0 + 2, bottom - top0);

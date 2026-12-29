@@ -94,7 +94,7 @@ public final class Needs {
         new Rule("tool", 90, Wealth.Tier.POOR,
             c -> { Predicate<ItemStack> t = Cafe.toolFor(c.folk().stationTask()); return t != null && c.folk().stationTask() != AssistantEntity.StationTask.GUARD
                 && c.folk().countCarried(t) == 0 && c.held(t) == 0; },
-            c -> { Item it = Cafe.plainToolFor(c.folk().stationTask()); return it == null ? null : want(it, 1, 90, "for its work"); }),
+            c -> { Item it = Cafe.plainToolFor(c.folk().stationTask()); return it == null ? null : want(it, 1, 90, "for their work"); }),
         // A larder for a home without one.
         new Rule("larder", 60, Wealth.Tier.GETTING_BY,
             c -> c.home() != null && provider(c) && HomeStores.box(c.level(), c.village(), c.home(), HomeStores.Kind.LARDER) == null,
@@ -127,7 +127,7 @@ public final class Needs {
         // The pet's treats.
         new Rule("pet", 20, Wealth.Tier.COMFORTABLE,
             c -> hasPet(c.folk()) && c.held(s -> s.is(McAssistantMod.PET_TREAT.get())) == 0,
-            c -> want(McAssistantMod.PET_TREAT.get(), 2, 20, "for its pet")),
+            c -> want(McAssistantMod.PET_TREAT.get(), 2, 20, "for their pet")),
         // A lute for the musical.
         new Rule("lute", 15, Wealth.Tier.WELL_OFF,
             c -> c.folk().persona().loves() == Persona.Gift.MUSIC && c.folk().countCarried(s -> s.is(com.jrpetty.mcassistant.item.LeisureItems.LUTE.get())) == 0

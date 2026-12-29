@@ -26,9 +26,9 @@ public final class Backstory {
         "Quarry End", "Rookhope", "Saltcote", "Thornby", "Underbarrow", "Wethercote", "Yarrowford"};
     private static final String[] WHERE = {"up in the hills", "down by the river", "out on the plains", "in the deep woods",
         "on the coast", "past the marshes", "under the mountains", "a long week's walk to the south"};
-    private static final String[] RAISED = {"by its grandmother, who kept bees", "by an uncle who was a miller", "by its mother alone",
-        "by the blacksmith's family, after its own were lost", "by two fishers and a dog", "by its father, a shepherd",
-        "by an aunt who taught it its letters", "by a big, loud family of nine", "by the village as a whole, it says"};
+    private static final String[] RAISED = {"by their grandmother, who kept bees", "by an uncle who was a miller", "by their mother alone",
+        "by the blacksmith's family, after their own were lost", "by two fishers and a dog", "by their father, a shepherd",
+        "by an aunt who taught them their letters", "by a big, loud family of nine", "by the village as a whole, by all accounts"};
     private static final String[] BOOKS = {"The Farmer's Almanac", "Tales of the Nether", "A Field Guide to Birds", "The Old Roads",
         "Lord of the Deep Mines", "The Lighthouse Keeper", "Songs of the Plains", "A Hundred Ways with Wheat",
         "The Long Winter", "Of Stars and Stargazers", "The Smith's Apprentice", "The Map Without Edges"};
@@ -59,7 +59,7 @@ public final class Backstory {
         StringBuilder sb = new StringBuilder();
         if (!s.born.isEmpty()) {
             sb.append("I was ").append(s.born);
-            if (!s.raised.isEmpty()) sb.append(", raised ").append(s.raised.replace(" its ", " my ").replace("its ", "my "));
+            if (!s.raised.isEmpty()) sb.append(", raised ").append(mine(s.raised));
             sb.append(". ");
         }
         for (String line : moments(f, 3)) sb.append(line).append(' ');
@@ -68,7 +68,7 @@ public final class Backstory {
         if (!s.overcome.isEmpty()) sb.append("I used to be afraid of ").append(s.overcome.get(s.overcome.size() - 1).replaceFirst(", on day \\d+", ""))
             .append(", but not any more. ");
         if (s.keepsakeDay >= 0) sb.append("I always carry ").append(s.keepsake.word).append(" — ")
-            .append(s.keepsakeStory.replace(" it ", " I ").replace("its ", "my ")).append(". ");
+            .append(mine(s.keepsakeStory)).append(". ");
         if (s.literate && !s.book.isEmpty()) sb.append("My favourite book is ").append(s.book).append(". ");
         else if (!s.literate && !f.isBaby()) sb.append("I never learned to read, mind. ");
         return sb.toString().trim();
@@ -104,6 +104,6 @@ public final class Backstory {
     }
 
     private static String mine(String s) {
-        return s.replace(" it ", " I ").replace("its ", "my ");
+        return s.replace(" them their ", " me my ").replace(" it its ", " me my ").replace(" it ", " I ").replace(" they ", " I ").replace("its ", "my ").replace("their ", "my ");
     }
 }

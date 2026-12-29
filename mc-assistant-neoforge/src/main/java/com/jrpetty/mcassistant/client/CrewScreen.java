@@ -109,10 +109,10 @@ public class CrewScreen extends Screen {
         int w4 = (inner - gap * 3) / 4;
         int by = top + H - PAD - h * 3 - gap * 2;
 
-        order(x, by, w4, h, "Work", AssistantActions.WORK, "Start or pause its job");
+        order(x, by, w4, h, "Work", AssistantActions.WORK, "Start or pause their job");
         order(x + (w4 + gap), by, w4, h, "Job ›", AssistantActions.JOB_NEXT, "Change what it specialises in");
         order(x + 2 * (w4 + gap), by, w4, h, "Duty", AssistantActions.CYCLE_SHIFT, "Days / nights / both");
-        order(x + 3 * (w4 + gap), by, w4, h, "Stash", AssistantActions.STASH, "Empty its pack into a chest");
+        order(x + 3 * (w4 + gap), by, w4, h, "Stash", AssistantActions.STASH, "Empty their pack into a chest");
 
         by += h + gap;
         order(x, by, w4, h, "Come", AssistantActions.COME, "Walk to me now");

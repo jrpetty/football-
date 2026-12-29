@@ -122,7 +122,7 @@ public final class FolkSkills {
             "a practised hand at the bench", StationTask.SMITH, StationTask.TAILOR, StationTask.BREW, StationTask.ENCHANT),
         FIRE_TENDER("fire_tender", "Fire Tender", Family.TRADE, "the furnaces' fuel goes about an eighth further", 0, null,
             "it knows how to keep a fire", StationTask.SMELT),
-        STRONG_BACK("strong_back", "Strong Back", Family.TRADE, "carries 32 more on each load of its round", 0, null,
+        STRONG_BACK("strong_back", "Strong Back", Family.TRADE, "carries 32 more on each load of their round", 0, null,
             "a strong back for the round", StationTask.HAUL),
         TIDY_SHELVES("tidy_shelves", "Tidy Shelves", Family.TRADE, "+5% pace in the storehouse", 5, null,
             "it keeps the stores in order", StationTask.STORE),
@@ -130,30 +130,30 @@ public final class FolkSkills {
             "the patience the water and the woods want", StationTask.FISH, StationTask.HUNT),
         GENTLE_HAND("gentle_hand", "Gentle Hand", Family.TRADE, "+5% pace with the herds and the hives", 5, null,
             "gentle with beasts and bees", StationTask.RANCH, StationTask.BEEKEEP),
-        FRIENDLY_FACE("friendly_face", "Friendly Face", Family.TRADE, "+5% takings at its counter: a tip now and then", 0, null,
+        FRIENDLY_FACE("friendly_face", "Friendly Face", Family.TRADE, "+5% takings at their counter: a tip now and then", 0, null,
             "a friendly face behind the counter", StationTask.COOK, StationTask.SHOP),
         // ---------------------------------------------------------------- nature
-        BRIGHT_SPIRIT("bright_spirit", "Bright Spirit", Family.NATURE, "mood +3, and its friends near it +1", 0, Social.Trait.CHEERFUL,
+        BRIGHT_SPIRIT("bright_spirit", "Bright Spirit", Family.NATURE, "mood +3, and their friends near it +1", 0, Social.Trait.CHEERFUL,
             "it likes to spread a little cheer"),
-        EARLY_RISER("early_riser", "Early Riser", Family.NATURE, "its breaks are 15% shorter", 0, Social.Trait.HARDWORKING,
+        EARLY_RISER("early_riser", "Early Riser", Family.NATURE, "their breaks are 15% shorter", 0, Social.Trait.HARDWORKING,
             "it can't sit still for long"),
-        GOOD_COMPANY("good_company", "Good Company", Family.NATURE, "its friendships grow about a quarter quicker", 0, Social.Trait.SOCIABLE,
+        GOOD_COMPANY("good_company", "Good Company", Family.NATURE, "their friendships grow about a quarter quicker", 0, Social.Trait.SOCIABLE,
             "it likes people, and they like it"),
-        UNFLAPPABLE("unflappable", "Unflappable", Family.NATURE, "its mood never falls below 35", 0, Social.Trait.EASYGOING,
+        UNFLAPPABLE("unflappable", "Unflappable", Family.NATURE, "their mood never falls below 35", 0, Social.Trait.EASYGOING,
             "it takes things as they come"),
         QUIET_FOCUS("quiet_focus", "Quiet Focus", Family.NATURE, "+3% pace with nobody within 8 blocks", 0, Social.Trait.SHY,
-            "it works best on its own"),
-        QUICK_STUDY("quick_study", "Quick Study", Family.NATURE, "+10% experience at its trade", 0, Social.Trait.CURIOUS,
+            "works best alone"),
+        QUICK_STUDY("quick_study", "Quick Study", Family.NATURE, "+10% experience at their trade", 0, Social.Trait.CURIOUS,
             "it is always learning"),
-        GRIM_RESOLVE("grim_resolve", "Grim Resolve", Family.NATURE, "+4% pace when its mood is low (under 45)", 0, Social.Trait.GRUMPY,
+        GRIM_RESOLVE("grim_resolve", "Grim Resolve", Family.NATURE, "+4% pace when their mood is low (under 45)", 0, Social.Trait.GRUMPY,
             "it works through a black mood"),
         // ---------------------------------------------------------------- purse
         THRIFTY("thrifty", "Thrifty", Family.PURSE, "spends 10% less at the shop, the café and the market", 0, null,
-            "it minds its coin"),
-        HAGGLER("haggler", "Haggler", Family.PURSE, "+5% on its wages: an extra coin now and then", 0, null,
-            "it drives a hard bargain for its wage"),
-        NEST_EGG("nest_egg", "Nest Egg", Family.PURSE, "once: about 30% of its house's price toward buying it", 0, null,
-            "it wants a house of its own"),
+            "careful with their coin"),
+        HAGGLER("haggler", "Haggler", Family.PURSE, "+5% on their wages: an extra coin now and then", 0, null,
+            "drives a hard bargain for their wage"),
+        NEST_EGG("nest_egg", "Nest Egg", Family.PURSE, "once: about 30% of their house's price toward buying it", 0, null,
+            "wants a house of their own"),
         // ---------------------------------------------------------------- [perks] the trades that had none
         PATHFINDER("pathfinder", "Pathfinder", Family.TRADE, "+8% pace scouting", 8, null,
             "it never loses the way", StationTask.SCOUT),
@@ -165,7 +165,7 @@ public final class FolkSkills {
             "it is at home in the dark", StationTask.CAVE),
         STRONG_OAR("strong_oar", "Strong Oar", Family.TRADE, "+8% pace at the ferry", 8, null,
             "it pulls a steady oar", StationTask.FERRY),
-        DEEP_LUNGS("deep_lungs", "Deep Lungs", Family.TRADE, "holds its breath three times as long", 0, null,
+        DEEP_LUNGS("deep_lungs", "Deep Lungs", Family.TRADE, "holds their breath three times as long", 0, null,
             "it is at home under water", StationTask.DIVER, StationTask.FISH),
         // ---------------------------------------------------------------- [perks] the new trades' (and the nearest old ones')
         FIREPROOF("fireproof", "Fireproof", Family.TRADE, "half the harm from fire and lava", 0, null,
@@ -174,13 +174,13 @@ public final class FolkSkills {
             "it knows the piglins' ways", StationTask.NETHER),
         BLAZE_HUNTER("blaze_hunter", "Blaze Hunter", Family.TRADE, "a blaze it kills drops a rod more", 0, null,
             "it has a way with blazes", StationTask.NETHER),
-        TRUE_SHOT("true_shot", "True Shot", Family.TRADE, "its arrows hit a quarter harder", 0, null,
-            "its arrows fly true", StationTask.FLETCHER, StationTask.GUARD, StationTask.HUNT),
-        FEATHERLIGHT("featherlight", "Featherlight", Family.TRADE, "8 more arrows in its quiver", 0, null,
+        TRUE_SHOT("true_shot", "True Shot", Family.TRADE, "their arrows hit a quarter harder", 0, null,
+            "their arrows fly true", StationTask.FLETCHER, StationTask.GUARD, StationTask.HUNT),
+        FEATHERLIGHT("featherlight", "Featherlight", Family.TRADE, "8 more arrows in their quiver", 0, null,
             "it fletches light and true", StationTask.FLETCHER, StationTask.GUARD),
         IRON_WHISPERER("iron_whisperer", "Iron Whisperer", Family.TRADE, "iron golems near it mend", 0, null,
             "the golems trust it", StationTask.GOLEMS),
-        TINKERER("tinkerer", "Tinkerer", Family.TRADE, "+8% pace at its trade; the railway laid 25% faster while it works", 8, null,
+        TINKERER("tinkerer", "Tinkerer", Family.TRADE, "+8% pace at their trade; the railway laid 25% faster while it works", 8, null,
             "it can't leave a mechanism alone", StationTask.REDSTONE, StationTask.SMITH),
         CIRCUIT_SENSE("circuit_sense", "Circuit Sense", Family.TRADE, "one redstone ore in two gives four dust more", 0, null,
             "it can feel the redstone in the rock", StationTask.REDSTONE, StationTask.MINE, StationTask.CAVE),
@@ -195,13 +195,13 @@ public final class FolkSkills {
         MASTER_MINER("master_miner", "Master Miner", Family.MASTER, "+12% pace; one ore in five gives one more", 12, null,
             "a lifetime at the rock face", StationTask.MINE, StationTask.CAVE),
         MASTER_GROWER("master_grower", "Master Grower", Family.MASTER, "+12% pace; every harvest gleaned of its stray seed", 12, null,
-            "the fields know its hand", StationTask.FARM),
+            "the fields know their hand", StationTask.FARM),
         MASTER_FORESTER("master_forester", "Master Forester", Family.MASTER, "+12% pace felling trees", 12, null,
             "it reads a tree like a book", StationTask.WOOD),
         MASTER_CRAFTSMAN("master_craftsman", "Master Craftsman", Family.MASTER, "+12% pace at the bench and the furnace", 12, null,
-            "a master of its craft", StationTask.SMITH, StationTask.TAILOR, StationTask.BREW, StationTask.ENCHANT, StationTask.SMELT),
+            "a master of their craft", StationTask.SMITH, StationTask.TAILOR, StationTask.BREW, StationTask.ENCHANT, StationTask.SMELT),
         MASTER_HOST("master_host", "Master Host", Family.MASTER, "+12% pace; a tip at every sale it can", 12, null,
-            "nobody leaves its counter unhappy", StationTask.COOK, StationTask.SHOP),
+            "nobody leaves their counter unhappy", StationTask.COOK, StationTask.SHOP),
         MASTER_HUNTSMAN("master_huntsman", "Master Huntsman", Family.MASTER, "+12% pace at the water and in the woods", 12, null,
             "it knows every fish and every deer", StationTask.FISH, StationTask.HUNT),
         MASTER_HERDSMAN("master_herdsman", "Master Herdsman", Family.MASTER, "+12% pace with the herds and the hives", 12, null,
@@ -209,8 +209,8 @@ public final class FolkSkills {
         VETERAN("veteran", "Veteran", Family.MASTER, "+2 armour and +2 attack on the watch", 0, null,
             "it has stood a hundred watches", StationTask.GUARD),
         MASTER_PORTER("master_porter", "Master Porter", Family.MASTER, "+12% pace in the storehouse; 64 more a load", 12, null,
-            "it could carry the town on its back", StationTask.HAUL, StationTask.STORE),
-        GRAND_MASTER("grand_master", "Grand Master", Family.MASTER, "+12% pace at its trade", 12, null,
+            "could carry the town on their back", StationTask.HAUL, StationTask.STORE),
+        GRAND_MASTER("grand_master", "Grand Master", Family.MASTER, "+12% pace at their trade", 12, null,
             "there is nothing left to teach it", StationTask.SCOUT, StationTask.BANK, StationTask.FERRY, StationTask.FLETCHER, StationTask.GOLEMS,
                 StationTask.FIREWORKS, StationTask.CARTOGRAPHER, StationTask.EMERALD, StationTask.DIVER, StationTask.NETHER, StationTask.REDSTONE,
                 StationTask.HEAL);                                                     // [roles-a]
@@ -478,7 +478,7 @@ public final class FolkSkills {
                 for (StationTask t : k.trades) if (was == null || f.tradeLevel(t) > f.tradeLevel(was)) was = t;
                 int lv = was == null ? 0 : f.tradeLevel(was);
                 s = 9 + (k.trades.contains(job) ? 2 : 0) + lv / 20.0;
-                why = "a master " + (was == null ? "of its trade" : was.title.toLowerCase(Locale.ROOT)) + " at level " + lv + ": " + k.why;
+                why = "a master " + (was == null ? "of their trade" : was.title.toLowerCase(Locale.ROOT)) + " at level " + lv + ": " + k.why;
             }
             case NATURE -> {
                 boolean mine = k.trait != null && life.has(k.trait);
@@ -502,7 +502,7 @@ public final class FolkSkills {
                 if (k == Knack.QUIET_FOCUS && (job == StationTask.MINE || job == StationTask.FISH || job == StationTask.HUNT
                         || job == StationTask.BEEKEEP || job == StationTask.SMELT || job == StationTask.ENCHANT || job == StationTask.SCOUT)) {
                     s += 1;
-                    why += ", and its work is a lonely one";
+                    why += ", and their work is a lonely one";
                 }
             }
             default -> {
@@ -511,7 +511,7 @@ public final class FolkSkills {
                 switch (k) {
                     case THRIFTY -> {
                         s = wealth + (merchant ? 4 : 0) + (f.purse() < 12 ? 1 : 0);
-                        why = merchant ? "a Merchant at heart: it minds its coin" : f.purse() < 12 ? "its purse is thin: it minds its coin" : k.why;
+                        why = merchant ? "a Merchant at heart, careful with coin" : f.purse() < 12 ? "a thin purse: careful with coin" : k.why;
                     }
                     case HAGGLER -> {
                         s = wealth + (merchant ? 4 : 0) + (Wealth.wage(f) >= 4 ? 1 : 0) + (life.has(Social.Trait.SOCIABLE) ? 0.5 : 0);
@@ -525,10 +525,10 @@ public final class FolkSkills {
                             why = (top == Values.Value.HOMES ? "a Homemaker at heart, renting: " : "renting, and saving to buy: ") + k.why;
                         } else if (Homes.ownsItsHouse(f)) {
                             s = wealth * 0.5;
-                            why = "a little put by: its house is its own already";
+                            why = "a little put by: their house is their own already";
                         } else if (Homes.homeOf(f) == null) {
                             s = 2 + homes / 25.0;
-                            why = "for a house of its own one day";
+                            why = "for a house of their own one day";
                         } else {
                             s = 0.5 + wealth * 0.5;
                             why = "a little put by";
@@ -632,7 +632,7 @@ public final class FolkSkills {
         boolean house = Homes.rentsAndWantsToOwn(f);
         String name = f.displayNameCap();
         if (village != null) {
-            String where = house ? "toward the house its household rents and means to buy" : "into its purse";
+            String where = house ? "toward the house their household rents and means to buy" : "into their purse";
             String how = paid >= sum ? "paid from the treasury"
                 : paid > 0 ? paid + " paid from the treasury now, the other " + (sum - paid) + " set aside to pay as it can"
                 : "set aside by the treasury, to be paid as it can";

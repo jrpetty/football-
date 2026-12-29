@@ -408,9 +408,9 @@ public class StallScreen extends Screen {
             "Fill its barrel with whatever you'd sell, then crouch and right-click it (or its sign) to set a price for a lot of each "
                 + "thing, the village's going price beside each.",
             "The folk buy from it with their own coin, into your till: on market day (" + (md == 0 ? "today" : "in " + md + (md == 1 ? " day" : " days"))
-                + "), and whenever one has a real use for what you have: the tool of its trade, armour for the watch, food when the "
-                + "larder's low, a light or a chest its home still wants, a remedy when it's ill, seed for bare furrows, makings for a "
-                + "workshop. Only as many as it needs, and nothing it has no use for. \"What the town needs\" shows what they'd buy now. "
+                + "), and whenever one has a real use for what you have: the tool of their trade, armour for the watch, food when the "
+                + "larder's low, a light or a chest their home still wants, a remedy when they're ill, seed for bare furrows, makings for a "
+                + "workshop. Only as many as they need, and nothing they have no use for. \"What the town needs\" shows what they'd buy now. "
                 + "The thrifty want it under the going price; the well-off pay a little over; nobody half as much again.",
             "When the rent runs out it shuts; three days on it's given back, your goods kept in it for you. Nothing is lost."
         };

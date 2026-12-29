@@ -134,7 +134,7 @@ public final class TownJobs {
     private static String kept(ServerLevel level, UUID id, VillageFolkEntity f, String works, boolean idleHand, boolean hungry, int adults) {
         AssistantEntity.StationTask trade = f.stationTask();
         if (PostStints.busy(f)) return "post";                       // [roles-e] at its post's work: the wagon, the town's plans
-        if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) return "its own time";   // [lifefix] sat out, out for the evening, at the market
+        if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) return "their own time";   // [lifefix] sat out, out for the evening, at the market
         if (hungry && feeds(trade) && !(idleHand && f.workedOut())) return "the town's food first";   // [growth5] the fields first
         // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
         if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, id) && !MINEWAY.equals(works)

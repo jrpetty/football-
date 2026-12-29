@@ -131,7 +131,7 @@ public final class ShopKeepers {
             s.owed = due;
         }
         if (s.owed > 2 * s.wage) {
-            PlayerShops.tellOwner(level, s.owner, s.keeperName + " has gone from " + s.name + ": its wages were owed " + PlayerLife.coins(s.owed) + ".");
+            PlayerShops.tellOwner(level, s.owner, s.keeperName + " has gone from " + s.name + ": their wages were owed " + PlayerLife.coins(s.owed) + ".");
             letGo(level, s, "unpaid");
             return;
         }

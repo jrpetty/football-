@@ -163,7 +163,7 @@ final class Arrests {
             case GO -> "serving a warrant";
             case LEAD, CELL -> "taking a prisoner to the cells";
             case FETCH, DOCK -> "taking a prisoner to court";
-            case MEAL -> "bringing a prisoner its dinner";
+            case MEAL -> "bringing a prisoner their dinner";
         };
     }
 

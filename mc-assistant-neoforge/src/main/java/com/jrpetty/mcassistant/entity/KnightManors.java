@@ -401,7 +401,7 @@ public final class KnightManors {
         return switch (state) {
             case "built" -> "Your manor stands at " + at(k) + ".";
             case "wanted" -> "Your land is at " + at(k) + "; the builders will raise your " + (GRAND.equals(k.getString("kind")) ? "hall" : "manor")
-                + " there" + (Villages.sitesOf(village).containsKey(k.getString("kind").isEmpty() ? STRUCTURE : k.getString("kind")) ? " (under way now)." : " when its turn comes.");
+                + " there" + (Villages.sitesOf(village).containsKey(k.getString("kind").isEmpty() ? STRUCTURE : k.getString("kind")) ? " (under way now)." : " when their turn comes.");
             case "nolot" -> "The town is still finding ground for your land.";
             default -> "You have no land here.";
         };

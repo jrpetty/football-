@@ -291,7 +291,7 @@ public final class Outlaws {
         int bounty = Ledger.takeCoins(v.id(), Math.min(want, Ledger.coins(v.id()) / 5));
         r.putInt("bounty", bounty);
         AfterWarBooks.changed();
-        Villages.tell(v.id(), day, name + " was declared an outlaw of the town for " + r.getString("why") + (bounty > 0 ? "; a bounty of " + bounty + " coins is on its head" : ""));
+        Villages.tell(v.id(), day, name + " was declared an outlaw of the town for " + r.getString("why") + (bounty > 0 ? "; a bounty of " + bounty + " coins is on their head" : ""));
         for (UUID ally : WarAndPeace.alliesOf(v.id())) {
             Villages.tell(ally, day, town + " declared " + name + " an outlaw; the poster is on our board too");
         }
@@ -300,7 +300,7 @@ public final class Outlaws {
             + "will not serve you" + (bounty > 0 ? ", and there is a bounty of " + bounty + " coins on your head" : "") + ". Pay your fine at the watch house, give "
             + "yourself up, ask the leader for a pardon, or keep away till it eases.").withStyle(ChatFormatting.DARK_RED));
         level.playSound(null, v.centre(), SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 2.0F, 0.6F);
-        Raids.tellNear(level, v.centre(), 160, Component.literal(town + " has declared " + name + " an outlaw" + (bounty > 0 ? ": " + bounty + " coins on its head" : "") + ".")
+        Raids.tellNear(level, v.centre(), 160, Component.literal(town + " has declared " + name + " an outlaw" + (bounty > 0 ? ": " + bounty + " coins on their head" : "") + ".")
             .withStyle(ChatFormatting.RED), false);
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (a instanceof VillageFolkEntity f) f.persona().remember(day, name + " was declared an outlaw of the town", 4);
@@ -659,7 +659,7 @@ public final class Outlaws {
         Map<UUID, CompoundTag> all = outlawsOf(town);
         if (all.isEmpty()) return "No outlaws posted. Keep the law and it'll stay that way.";
         List<String> s = new ArrayList<>();
-        for (CompoundTag r : all.values()) s.add(r.getString("name") + " (" + r.getString("why") + (r.getInt("bounty") > 0 ? ", " + r.getInt("bounty") + " coins on its head" : "") + ")");
+        for (CompoundTag r : all.values()) s.add(r.getString("name") + " (" + r.getString("why") + (r.getInt("bounty") > 0 ? ", " + r.getInt("bounty") + " coins on their head" : "") + ")");
         return "The outlaws on our poster: " + String.join("; ", s) + ". Bring one down and the bounty's yours: claim it of any guard.";
     }
 
@@ -685,13 +685,13 @@ public final class Outlaws {
         Villages.Village v = Villages.get(town);
         Ledger.addCoins(town, r.getInt("bounty"));                         // nobody to pay it to: back in the treasury
         if (v != null && PlayerLaw.jail(level, v, p)) {
-            settle(town, p.getUUID(), r, day, "it gave itself up and served its time in the cells", CLEARS);
+            settle(town, p.getUUID(), r, day, "they gave themselves up and served their time in the cells", CLEARS);
             return "Sensible. In you go — you'll be out when your time's served, and that's the end of it.";
         }
         int[] book = Ledger.record(town, p.getUUID());
         book[1] += fine(r);
         Ledger.record(town, p.getUUID(), book);
-        settle(town, p.getUUID(), r, day, "it gave itself up; with no cell free, its fine is owed", CLEARS);
+        settle(town, p.getUUID(), r, day, "they gave themselves up; with no cell free, their fine is owed", CLEARS);
         return "No cell free to put you in. Your fine of " + fine(r) + " is on the book: pay it when you can. Go on.";
     }
 

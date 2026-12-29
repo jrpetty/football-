@@ -175,13 +175,13 @@ public final class FashionPage {
             if (main >= 0) g.fill(rx + 2, ry + 1, rx + 6, ry + 5, 0xFF000000 | dye(main));
             String mark = f.getBoolean("setter") ? "★ " : f.getBoolean("in") ? "• " : f.getBoolean("holdout") ? "× " : "";
             String wears = f.getString("wears");
-            String line = mark + f.getString("name") + ": " + (wears.isEmpty() ? "its trade's clothes" : wears)
+            String line = mark + f.getString("name") + ": " + (wears.isEmpty() ? "their trade's clothes" : wears)
                 + (f.getString("want").isEmpty() ? "" : "; wants " + f.getString("want"));
             int col = f.getBoolean("in") ? Ui.GOOD : f.getBoolean("holdout") ? Ui.FAINT : Ui.INK;
             small(g, font, Ui.clip(font, line, maxR - 8), rx + 9, ry, col);
             if (mx >= rx && mx < rx + rw && my >= ry && my < ry + 8) {
-                tip = List.of(Component.literal(f.getString("name")), Component.literal(wears.isEmpty() ? "Nothing of its own over its trade's clothes" : wears),
-                    Component.literal(f.getBoolean("in") ? "In the season's fashion" : f.getBoolean("holdout") ? "Keeps to its own colours"
+                tip = List.of(Component.literal(f.getString("name")), Component.literal(wears.isEmpty() ? "Nothing of their own over their trade's clothes" : wears),
+                    Component.literal(f.getBoolean("in") ? "In the season's fashion" : f.getBoolean("holdout") ? "Keeps to their own colours"
                         : "Come round to it: " + f.getInt("pull") + "%"));
             }
             ry += 8;

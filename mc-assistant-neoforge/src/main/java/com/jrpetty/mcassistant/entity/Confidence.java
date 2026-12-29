@@ -56,7 +56,7 @@ public final class Confidence {
     /** What it might hold back on, and how soon it gives each up (more: sooner). */
     public enum Spend {
         MARKET("a treat at the market", 0.8), CAFE("the café", 1.0), TAVERN("a drink at the tavern", 0.9), DINE("a meal out", 1.1),
-        LUXURY("something for the house", 1.4), FASHION("the season's fashion", 1.4), COMFORT("a comfort off its list", 1.2);
+        LUXURY("something for the house", 1.4), FASHION("the season's fashion", 1.4), COMFORT("a comfort off their list", 1.2);
 
         public final String words;
         final double sense;
@@ -465,7 +465,7 @@ public final class Confidence {
             "Thinking about a new hat. Times are good.",
             "Spending a little more freely than it did.",
             "Not counting the pennies this week.",
-            "Has its eye on something for the house.",
+            "Has their eye on something for the house.",
             "Sure enough of the weeks ahead to treat itself.",
             "Eats out more often lately; why not." };
         return lines[roll];

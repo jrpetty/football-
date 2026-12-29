@@ -51,8 +51,8 @@ public final class WeekendLife {
         TAVERN("at the tavern", "Spent the %s at the tavern"),
         PARK("out for a walk", "Walked round the town in the %s"),
         FRIEND("round at a friend's", "Called on %2$s in the %1$s"),
-        HOME("at home with its feet up", "Stayed home in the %s"),
-        SELL("at its stall in the square", "Sold what it had spare from a stall in the %s"),
+        HOME("at home with their feet up", "Stayed home in the %s"),
+        SELL("at their stall in the square", "Sold what it had spare from a stall in the %s"),
         FAIR("at the fair", "Spent the %s at the fair");
 
         public final String doing, line;

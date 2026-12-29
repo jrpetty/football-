@@ -415,6 +415,21 @@ public final class TownPlain extends SavedData {
     }
 
     /**
+     * [edge92] Does this box (inclusive) lie on ground that slopes away from the plain (no building goes there)? The rim of
+     * the plain itself, two blocks of it dead level, counted as the slope wherever the founders had levelled it: every plot
+     * that fronts the square reaches out over that rim, so they stood empty for good and the shops went up out by the wall.
+     */
+    public static boolean onSlope(@Nullable UUID village, int x0, int z0, int x1, int z1) {
+        Plan p = plan(village);
+        if (p == null) return false;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            int i = p.index(x, z);
+            if (i >= 0 && p.slope.get(i) && p.want[i] != 0) return true;
+        }
+        return false;
+    }
+
+    /**
      * Must a building on this box (inclusive) wait for the plain: any column of it still to be levelled? Those columns are
      * asked for next. False once they are level, or where the plain does not reach.
      */

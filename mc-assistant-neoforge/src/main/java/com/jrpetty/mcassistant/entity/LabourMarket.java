@@ -197,7 +197,7 @@ public final class LabourMarket {
         if (employer.isEmpty()) return "nobody";
         Business b = firmOf(village, employer);
         if (b != null) return b.name;
-        if (employer.startsWith("own:")) return "its own business";
+        if (employer.startsWith("own:")) return "their own business";
         if (employer.equals("market")) return "the market";
         if (employer.equals("watch")) return "the watch";
         if (employer.startsWith("town:")) {
@@ -429,7 +429,7 @@ public final class LabourMarket {
                     layOff(level, v, tw, f, c.employer, was.name + " closed", day);
                     continue;
                 }
-                if (was != null && !was.open) note(tw, day, f.displayNameCap() + " lost its place at " + was.name + " when it closed; "
+                if (was != null && !was.open) note(tw, day, f.displayNameCap() + " lost their place at " + was.name + " when it closed; "
                     + nameOf(id, emp) + " kept it on");
                 c.employer = emp;
                 c.trade = t.name();
@@ -494,7 +494,7 @@ public final class LabourMarket {
             m = 1.0;
         }
         if (!move(level, v, tw, f, g[0], t, m, Boolean.parseBoolean(g[3]), day, "")) {
-            note(tw, day, f.displayNameCap() + " could not take up its place at " + nameOf(v.id(), g[0]) + ": no ground for the work; it stays");
+            note(tw, day, f.displayNameCap() + " could not take up their place at " + nameOf(v.id(), g[0]) + ": no ground for the work; it stays");
         }
     }
 
@@ -1171,13 +1171,13 @@ public final class LabourMarket {
         }
         if (counter(level, v, tw, f, c, a, day)) {
             a.verdict = Verdict.WITHDRAWN;
-            a.why = "its employer kept it on at a rise";
+            a.why = "their employer kept them on at a rise";
             return false;
         }
         c.leaving = day + 1;
         c.goingTo = vac.employer + "|" + t.name() + "|" + vac.m + "|" + appr + "|" + vac.id;
         a.verdict = Verdict.TAKEN;
-        a.why = (how.isEmpty() ? "taken on" : how) + "; starts tomorrow, its notice served";
+        a.why = (how.isEmpty() ? "taken on" : how) + "; starts tomorrow, their notice served";
         vac.by = join(vac.by, a.name + " (from tomorrow)");
         tw.quitToday++;
         String old = nameOf(id, emp);
@@ -1248,7 +1248,7 @@ public final class LabourMarket {
             if (vac.openings <= 0) close(tw, vac, day, State.FILLED, "after an interview");
         }
         LabourBook.changed();
-        return ok ? "takes up its place at " + vac.employerName : "";
+        return ok ? "takes up their place at " + vac.employerName : "";
     }
 
     @Nullable
@@ -1429,7 +1429,7 @@ public final class LabourMarket {
                 Offer o = tw.offers.get(c.employer + "|" + c.trade);
                 if (o != null) c.m = Math.max(c.m, o.m);
                 int now = wageFor(id, t, c.m, f, f.tradeLevel(t), false);
-                String line = f.displayNameCap() + " finished its apprenticeship at " + nameOf(id, c.employer) + ": a journeyman " + JobMarket.noun(t)
+                String line = f.displayNameCap() + " finished their apprenticeship at " + nameOf(id, c.employer) + ": a journeyman " + JobMarket.noun(t)
                     + " now, " + now + " a day";
                 note(tw, day, line);
                 Villages.tell(id, day, line);
@@ -1632,8 +1632,8 @@ public final class LabourMarket {
             String why = tw.outWhy.getOrDefault(f.getUUID(), "");
             return "Out of work" + (why.isEmpty() ? "" : " (" + why + ")") + "; on poor relief and looking for work";
         }
-        if (emp.startsWith("own:")) return "Self-employed: works its own " + JobMarket.noun(f.stationTask()) + "'s business";
-        if (emp.startsWith("owner:")) return "Its own master: works its own firm, " + nameOf(id, emp);
+        if (emp.startsWith("own:")) return "Self-employed: works their own " + JobMarket.noun(f.stationTask()) + "'s business";
+        if (emp.startsWith("owner:")) return "Their own master: works their own firm, " + nameOf(id, emp);
         Contract c = tw.contracts.get(f.getUUID());
         if (c == null) return "Works for " + nameOf(id, emp);
         StationTask t = f.stationTask();

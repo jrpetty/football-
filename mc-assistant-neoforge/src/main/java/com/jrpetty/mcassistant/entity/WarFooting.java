@@ -654,7 +654,7 @@ public final class WarFooting {
         String m = Militia.cardLine(f);
         if (m != null) parts.add(m);
         int danger = dangerPay(f);
-        if (danger > 0) parts.add("danger money " + danger + "% on its wage");
+        if (danger > 0) parts.add("danger money " + danger + "% on their wage");
         return parts.isEmpty() ? null : capital(String.join("; ", parts));
     }
 

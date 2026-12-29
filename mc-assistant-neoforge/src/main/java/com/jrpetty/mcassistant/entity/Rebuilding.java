@@ -630,7 +630,7 @@ public final class Rebuilding {
                 f.walkTo(l.spot, 0.9D);
                 l.walkTick = f.tickCount;
             }
-            f.hobbyNow = "on its way to sleep " + l.with;
+            f.hobbyNow = "on their way to sleep " + l.with;
             return true;
         }
         f.getNavigation().stop();
@@ -696,8 +696,8 @@ public final class Rebuilding {
     @Nullable
     static String cardPart(VillageFolkEntity f) {
         Lodge l = LODGE.get(f.getUUID());
-        if (l != null) return "sleeping " + l.with + " while its home is put right";
-        if (displaced(f) && !Floods.homeFlooded(f)) return "its home was burnt: sleeping at a neighbour's till it is rebuilt";
+        if (l != null) return "sleeping " + l.with + " while their home is put right";
+        if (displaced(f) && !Floods.homeFlooded(f)) return "their home was burnt: sleeping at a neighbour's till it is rebuilt";
         return null;
     }
 

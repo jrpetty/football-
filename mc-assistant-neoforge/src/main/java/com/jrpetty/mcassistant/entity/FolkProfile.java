@@ -156,12 +156,12 @@ public final class FolkProfile {
         if (!f.isBaby() && f.stationTask() != StationTask.NONE && f.veteranLevel() < 50) {
             int lvl = f.veteranLevel(), xp = f.levelXp();
             int here = AssistantEntity.xpForLevel(lvl), next = AssistantEntity.xpForLevel(lvl + 1);
-            goal(out, "Next level at its trade", (int) ((xp - here) * 1000L / Math.max(1, next - here)),
+            goal(out, "Next level at their trade", (int) ((xp - here) * 1000L / Math.max(1, next - here)),
                 "level " + lvl + " → " + (lvl + 1) + ": " + (xp - here) + " of " + (next - here));
         }
         int[] saving = Homes.savingFor(f);
         if (saving != null && saving[1] > 0 && me.ambition() != Persona.Ambition.OWN_HOUSE) {
-            goal(out, "A house of its own", (int) (saving[0] * 1000L / saving[1]), saving[0] + " of " + saving[1] + " coins put by");
+            goal(out, "A house of their own", (int) (saving[0] * 1000L / saving[1]), saving[0] + " of " + saving[1] + " coins put by");
         }
         Individual.Self s = f.individual();
         for (Fears.Fear fear : s.fears) {

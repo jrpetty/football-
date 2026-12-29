@@ -550,7 +550,7 @@ final class Incidents {
                 led.why = "surrender";
                 put(f, led);
             }
-            return "going back to give itself up";
+            return "going back to give themselves up";
         }
         if (!Mischief.near(f, t.to, 3.0)) {
             walk(f, t.to, 0.9D);
@@ -786,7 +786,7 @@ final class Incidents {
             }
             if (f.distanceTo(g) > 3.0) {
                 walk(f, g.blockPosition(), 0.8D);
-                return "going to give itself up to the watch";
+                return "going to give themselves up to the watch";
             }
             end(f);
             FolkTalk.speak(f, "I'm the one you're after. I'll come quietly.");
@@ -802,7 +802,7 @@ final class Incidents {
         }
         VillageFolkEntity g = t.other == null ? null : Civics.find(level, t.other);
         walk(f, t.to, g != null ? 0.6D : 0.8D);
-        return "on its way home" + (g != null ? ", the watch beside it" : "") + (t.why.isEmpty() ? "" : ", " + t.why);
+        return "on their way home" + (g != null ? ", the watch beside it" : "") + (t.why.isEmpty() ? "" : ", " + t.why);
     }
 
     private static String home(ServerLevel level, Villages.Village v, VillageFolkEntity g, Task t, long gt) {
@@ -864,7 +864,7 @@ final class Incidents {
                 how = "saw to " + f.displayNameCap() + " with " + Crafts.named(remedy.copy()) + " out of the stores";
             } else {
                 FolkTalk.speak(g, "Lean on me. We'll get you to the healer.");
-                how = "helped " + f.displayNameCap() + " on its way to be seen to";
+                how = "helped " + f.displayNameCap() + " on their way to be seen to";
                 Ledger.Building inf = Infirmary.of(v.id());
                 if (inf != null) walkHome(level, v, g, f, "to the infirmary");
             }

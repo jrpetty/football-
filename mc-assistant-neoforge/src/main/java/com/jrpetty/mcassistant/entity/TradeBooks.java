@@ -572,7 +572,7 @@ public final class TradeBooks {
         }
         notes.add("We write our own books here: " + Quill.list(kindWords) + ", by " + Quill.count(authors.size(), "hand", "hands")
             + ". Every one of them is about this town, and true.");
-        if (!shelf.readers.isEmpty()) notes.add(Quill.cap(Quill.count(shelf.readers.size(), "folk has", "folk have")) + " sat and read here. An apprentice who reads its trade's book learns the quicker for it.");
+        if (!shelf.readers.isEmpty()) notes.add(Quill.cap(Quill.count(shelf.readers.size(), "folk has", "folk have")) + " sat and read here. An apprentice who reads their trade's book learns the quicker for it.");
         if (lent > 0 || shelf.lost > 0) {
             notes.add("Players have borrowed " + Quill.count(lent, "book", "books") + (shelf.loans.isEmpty() ? "" : ", and " + Quill.count(shelf.loans.size(), "is", "are") + " out now")
                 + (shelf.lost > 0 ? "; " + Quill.count(shelf.lost, "never came back", "never came back") + ", and I wrote each out again" : "")

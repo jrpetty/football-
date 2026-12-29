@@ -964,7 +964,7 @@ public final class JobMarket {
         if (f.getUUID().equals(Villages.elder(home))) return "the elder stays with " + name;
         if (Villages.holdsTheLead(home, f.getUUID(), level.getGameTime())) return "it is leading a build in " + name;
         UUID partner = f.life().partner();
-        if (partner != null && partner.equals(Villages.elder(home))) return "its partner is " + name + "'s elder";
+        if (partner != null && partner.equals(Villages.elder(home))) return "their partner is " + name + "'s elder";
         int grown = grownOf(home);
         if (grown - Math.max(1, going) < FLOOR) return name + " has too few hands to spare one";
         if (leftThisWeek(home, level.getDayTime() / 24000L) >= weeklyCap(grown)) return "enough have left " + name + " this week";

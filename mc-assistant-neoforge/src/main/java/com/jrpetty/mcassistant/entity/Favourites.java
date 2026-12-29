@@ -481,10 +481,10 @@ public final class Favourites extends SavedData {
     private static void changes(Favourites b, Track t, CompoundTag was, CompoundTag now, long day) {
         String n = now.getString("name");
         if (!was.getString("trade").equals(now.getString("trade"))) {
-            if (now.getString("trade").equals("No trade") && !was.getBoolean("child")) event(b, t, day, "laid_off", n + " lost its place as " + article(was.getString("trade")) + ".");
+            if (now.getString("trade").equals("No trade") && !was.getBoolean("child")) event(b, t, day, "laid_off", n + " lost their place as " + article(was.getString("trade")) + ".");
             else if (!now.getBoolean("child")) event(b, t, day, "trade", n + " took up a new trade: " + now.getString("trade") + ".");
         }
-        if (now.getInt("level") > was.getInt("level")) event(b, t, day, "level", n + " rose to level " + now.getInt("level") + " at its trade.");
+        if (now.getInt("level") > was.getInt("level")) event(b, t, day, "level", n + " rose to level " + now.getInt("level") + " at their trade.");
         int w0 = was.getInt("wage"), w1 = now.getInt("wage");
         if (w0 > 0 && w1 >= w0 + Math.max(2, w0 / 10)) event(b, t, day, "raise", n + "'s wage went up, " + w0 + "c to " + w1 + "c a day.");
         else if (w0 > 0 && w1 > 0 && w1 <= w0 - Math.max(2, w0 / 10)) event(b, t, day, "cut", n + "'s wage went down, " + w0 + "c to " + w1 + "c a day.");

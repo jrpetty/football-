@@ -871,7 +871,7 @@ public class FolkProfileScreen extends Screen {
         }
         if (stacks.isEmpty()) p.note(nm() + "'s pack is empty.");
         else p.add(new Items(font, "", stacks, tips, p.w));
-        p.heading("At home" + (t.getInt("at_home") > 0 ? " · its own worth " + t.getInt("at_home") + "c" : ""));
+        p.heading("At home" + (t.getInt("at_home") > 0 ? " · their own worth " + t.getInt("at_home") + "c" : ""));
         ListTag home = t.getList("home", Tag.TAG_COMPOUND);
         if (!home.isEmpty()) {
             // [homes4] Box by box: the larder, the wardrobe, the household chest, the toy box; whose each thing is in its tip.
@@ -1257,7 +1257,7 @@ public class FolkProfileScreen extends Screen {
 
         @Nullable
         String tip(Font font, int x, int y, int w, int mx, int my) {
-            return mx < x + SIGN_W ? "The sign by its door, as the town nailed it up." : null;
+            return mx < x + SIGN_W ? "The sign by their door, as the town nailed it up." : null;
         }
     }
 

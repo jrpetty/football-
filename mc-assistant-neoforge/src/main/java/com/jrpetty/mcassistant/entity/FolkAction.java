@@ -514,7 +514,7 @@ public final class FolkAction {
     /** The act a folk's own time reads as, by its words ("dancing round the maypole": DANCE). */
     public static Act hobbyAct(String h) {
         String w = h.toLowerCase(Locale.ROOT);
-        if (w.startsWith("on the way") || w.startsWith("on its way") || w.startsWith("going") || w.startsWith("off to")
+        if (w.startsWith("on the way") || w.startsWith("on its way") || w.startsWith("on their way") || w.startsWith("going") || w.startsWith("off to")
             || w.startsWith("making for") || w.startsWith("on the road")) {
             return w.contains("carrying") ? Act.SACK : Act.NONE;
         }
@@ -529,12 +529,12 @@ public final class FolkAction {
         if (w.contains("baking")) return Act.KNEAD;
         if (w.contains("fireworks")) return Act.FUSE;
         if (w.contains("keeping watch") || w.contains("on picket") || w.contains("fire watch")) return Act.WATCH;
-        if (w.contains("binding its wounds")) return Act.TEND;
+        if (w.contains("binding their wounds")) return Act.TEND;
         if (w.contains("snowman")) return Act.BUILD;
         if (w.contains("crafting table")) return Act.SAW;
         if (w.contains("lost in")) return Act.LOST;
         if (w.contains("on strike") || w.contains("protest")) return Act.PROTEST;
-        if (w.contains("carrying") || w.contains("taking its") || w.contains("taking the") && w.contains("haul")) return Act.SACK;
+        if (w.contains("carrying") || w.contains("taking its") || w.contains("taking their") || w.contains("taking the") && w.contains("haul")) return Act.SACK;
         if (w.contains("looking round") || w.contains("the notices")) return Act.THINK;
         if (w.contains("lute") || w.contains("music") || w.contains("singing") || w.contains("busking")) return Act.LUTE;
         if (w.contains("drum")) return Act.DRUM;

@@ -397,7 +397,7 @@ public final class Quilts {
     @Nullable
     static String card(VillageFolkEntity f) {
         if (!(f.level() instanceof ServerLevel level)) return null;
-        if (f.countCarried(Quilts::isQuilt) > 0) return "has a patchwork quilt to lay on its bed";
+        if (f.countCarried(Quilts::isQuilt) > 0) return "has a patchwork quilt to lay on their bed";
         return quilted(level, f.bedPos()) ? "sleeps under a patchwork quilt" : null;
     }
 

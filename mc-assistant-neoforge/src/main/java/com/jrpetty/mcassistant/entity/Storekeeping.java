@@ -238,7 +238,7 @@ public final class Storekeeping {
             }
         } else {
             d.self++;
-            d.line(time(level) + " " + who + " helped itself to " + list(lots));
+            d.line(time(level) + " " + who + " helped themselves to " + list(lots));
         }
     }
 

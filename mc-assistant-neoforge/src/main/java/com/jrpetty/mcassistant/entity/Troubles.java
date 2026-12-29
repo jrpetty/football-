@@ -399,7 +399,7 @@ public final class Troubles {
         int sum = took > 0 ? took : 5 + Math.floorMod(aide.getUUID().hashCode(), 10);
         sum = Math.min(sum, Ledger.coins(id));
         if (sum > 0) { Ledger.takeCoins(id, sum); aide.earn(sum); }
-        CompoundTag t = start(level, v, Kind.SCANDAL, "a scandal: " + aide.displayNameCap() + " caught with " + sum + " coins of the town's in its purse",
+        CompoundTag t = start(level, v, Kind.SCANDAL, "a scandal: " + aide.displayNameCap() + " caught with " + sum + " coins of the town's in their purse",
             new String[][]{ { "evidence", "Read the books at the hall" }, { "confront", "Confront " + aide.displayNameCap() }, { "decide", "Dismiss, repay quietly, or stand by" } });
         t.putString("a", aide.getUUID().toString());
         t.putString("an", aide.displayNameCap());
@@ -653,7 +653,7 @@ public final class Troubles {
                 }
                 boolean both = step(t, "hearA") && step(t, "hearB");
                 out.add(new Act("apology", "Terms: an apology", "Both say sorry at the hall. A truce, warmly meant.", both && hall, both ? "At the hall" : "Hear both sides first"));
-                out.add(new Act("pay", "Terms: compensation", t.getString("an") + " pays " + t.getString("bn") + " four coins from its purse. Settles it, firmly.", both && hall,
+                out.add(new Act("pay", "Terms: compensation", t.getString("an") + " pays " + t.getString("bn") + " four coins from their purse. Settles it, firmly.", both && hall,
                     both ? "At the hall" : "Hear both sides first"));
                 out.add(new Act("apart", "Terms: keep apart", "Each keeps to its side. It stops; it doesn't heal.", both && hall, both ? "At the hall" : "Hear both sides first"));
             }
@@ -679,11 +679,11 @@ public final class Troubles {
             case SCANDAL -> {
                 VillageFolkEntity aide = DutyBook.folk(level, t.getString("a"));
                 if (!step(t, "evidence")) out.add(new Act("evidence", "Read the books", "At the hall, the accounts line by line.", hall, "Walk to the hall first"));
-                else if (!step(t, "confront")) out.add(new Act("confront", "Confront " + t.getString("an"), "Walk up and ask it to explain itself (or ask in talk).",
+                else if (!step(t, "confront")) out.add(new Act("confront", "Confront " + t.getString("an"), "Walk up and ask them to explain themselves (or ask in talk).",
                     p != null && aide != null && p.distanceToSqr(aide) < 8 * 8, "Walk up to " + t.getString("an") + " first"));
                 else {
-                    out.add(new Act("dismiss", "Dismiss and recover", "Out of its post; what it took back from its purse. Clean, and seen to be.", true, ""));
-                    out.add(new Act("quiet", "Repay quietly", "It pays it back and keeps its post. If it gets out, it'll be worse.", true, ""));
+                    out.add(new Act("dismiss", "Dismiss and recover", "Out of their post; what they took back from their purse. Clean, and seen to be.", true, ""));
+                    out.add(new Act("quiet", "Repay quietly", "They pay it back and keep their post. If it gets out, it'll be worse.", true, ""));
                     out.add(new Act("stand", "Stand by it", "Loyalty. The town will call it something else.", true, ""));
                 }
             }
@@ -1056,7 +1056,7 @@ public final class Troubles {
                         done(t, "decide");
                         t.putBoolean("over", true);
                         DutyBook.approval(level, id, 2, "dismissed a thieving aide");
-                        return "Dismissed, and " + back + " of the " + sum + " coins recovered from its purse.";
+                        return "Dismissed, and " + back + " of the " + sum + " coins recovered from their purse.";
                     }
                     case "quiet" -> {
                         int back = aide == null ? 0 : Math.min(sum, aide.purse());

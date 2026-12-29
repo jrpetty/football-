@@ -2316,6 +2316,21 @@ public final class Villages {
         return "";
     }
 
+    /** [high92] With homes first and a quarter or more in tents: how many homes go up for each of the town's other buildings. */
+    static final int HOMES_TO_ONE = 4;
+
+    /** [high92] How many homes the town has put up since anything else (its age's own buildings and its colonies aside). */
+    private static int homesInARow(UUID villageId) {
+        List<String> built = BUILT.getOrDefault(villageId, List.of());
+        int n = 0;
+        for (int i = built.size() - 1; i >= 0; i--) {
+            String s = built.get(i);
+            if (isHome(s)) n++;
+            else if (!"colony".equals(s) && !AGE_BUILDINGS.contains(s)) break;
+        }
+        return n;
+    }
+
     /** A home: a house, a manor, a block of flats or a row of terraces. */
     static boolean isHome(String s) {
         return s.equals("house") || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s);
@@ -2639,8 +2654,13 @@ public final class Villages {
             // [ahead80] But a grown town with fewer than a quarter in tents has one of them going too, the next the council chose:
             // a home, then that. Such a town takes in a household for every house it raises and was never under the line for long,
             // so its smithy, its bank and its library waited for good.
-            String next = grown(villageId) && com.jrpetty.mcassistant.village.VillageMath.tentShare(tented(villageId), folk)
-                < com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST ? nextAmenity(villageId, yard ? extras.subList(1, extras.size()) : extras) : null;
+            // [high92] And one with more than that in tents has its turn too, after every four homes: a town of two hundred and
+            // twenty, a third of it in tents for two months, had put up forty-three houses and not one shop, tavern or bakery,
+            // and the plots kept for them round its square stood empty.
+            boolean few = com.jrpetty.mcassistant.village.VillageMath.tentShare(tented(villageId), folk)
+                < com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST;
+            String next = grown(villageId) && (few || homesInARow(villageId) >= HOMES_TO_ONE)
+                ? nextAmenity(villageId, yard ? extras.subList(1, extras.size()) : extras) : null;
             if (next != null && isHome(lastBuilt(villageId)) && crewsAllowed(villageId) == 1) { out.add(next); next = null; }
             housesForBeds(villageId, folk, out);
             if (yard) out.add("graveyard");
@@ -3828,7 +3848,7 @@ public final class Villages {
                 // (below): by earth alone the lakeside guard's shed went forty blocks out, where its builder, back to finish it,
                 // was "too far from the heart" to take it up again.
                 if (project.equals("storage") && Math.max(Math.abs(lot.x()), Math.abs(lot.z())) <= Storehouses.REACH
-                        && !TownPlain.onEdge(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
+                        && !TownPlain.onSlope(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
                         && TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
                     waiting = true;
                     SiteWhy.count("its ground still being levelled");
@@ -3859,7 +3879,7 @@ public final class Villages {
                     great || homesClimb(villageId, project) ? 4 : 2, whyNot(villageId));
                 if (ground == null) { SiteWhy.count("ground (wet, cliff, height, built)"); continue; }
                 // [ground3] Never on the plain's graded edge; on the plain itself, not till its patch is levelled (asked for next).
-                if (TownPlain.onEdge(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)) { SiteWhy.count("the plain's graded edge"); continue; }
+                if (TownPlain.onSlope(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)) { SiteWhy.count("the plain's graded edge"); continue; }
                 if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
                     waiting = true;
                     SiteWhy.count("its ground still being levelled");

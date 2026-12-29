@@ -115,7 +115,7 @@ public final class HomeMaking {
 
     /** The order a household sees to its home in. */
     enum Stage {
-        BASIC("the basics"), OWN("its own things");
+        BASIC("the basics"), OWN("their own things");
 
         final String words;
 
@@ -217,7 +217,7 @@ public final class HomeMaking {
 
     /** How a piece came to the home (a letter in the ledger, the words on the card). */
     enum How {
-        MADE('M', "made"), BOUGHT('B', "bought"), CHEST('C', "out of its own chest"), BROUGHT('F', "brought from its old home"),
+        MADE('M', "made"), BOUGHT('B', "bought"), CHEST('C', "out of their own chest"), BROUGHT('F', "brought from their old home"),
         GIFT('G', "a gift"), PARISH('P', "the parish's"), ISSUED('I', "fitted out by the town, before it had a shop"),
         HOUSE('H', "the house's own"), CAME('W', "came with the house"), NONE('-', "");
 
@@ -1171,7 +1171,7 @@ public final class HomeMaking {
         if (old != null) {
             job.steps.add(new Doing(Step.FETCH, null, 1));
             job.steps.add(new Doing(Step.PLACE, null, 1));
-            job.doing = "bringing " + s.words() + " from its old home";
+            job.doing = "bringing " + s.words() + " from their old home";
             return job;
         }
         boolean shop = ShopStock.open(id);
@@ -1184,7 +1184,7 @@ public final class HomeMaking {
             int want = need.n() - have;
             if (inBoxes(level, id, h, need.what()) >= want) {
                 job.steps.add(new Doing(Step.TAKE, need, want));
-                how = how.isEmpty() ? "fetching " + s.words() + " out of its chest" : how;
+                how = how.isEmpty() ? "fetching " + s.words() + " out of their chest" : how;
                 continue;
             }
             // Made: by one with the skill, of what it has (or planks bought for it, when that is the cheaper).
@@ -1361,7 +1361,7 @@ public final class HomeMaking {
         }
         if (!INSTANT && (d.step() == Step.BUY || d.step() == Step.STUFF)) {
             Need need = d.need();
-            ServiceQueue.Turn turn = ServiceQueue.turn(f, level, ServiceRole.SHOP, need == null ? "something for its home" : need.words());
+            ServiceQueue.Turn turn = ServiceQueue.turn(f, level, ServiceRole.SHOP, need == null ? "something for their home" : need.words());
             if (turn == ServiceQueue.Turn.BUSY) { f.hobbyNow = j.doing; return true; }
             if (turn == ServiceQueue.Turn.CLOSED) { give(level, v, f, j, "the shop was shut"); return false; }
         }
@@ -2087,7 +2087,7 @@ public final class HomeMaking {
         StringBuilder sb = new StringBuilder();
         if (j != null) sb.append(cap(j.doing)).append(". ");
         sb.append("The basics ").append(basicsIn).append(" of ").append(basics);
-        if (own > 0) sb.append(", its own things ").append(ownIn).append(" of ").append(own);
+        if (own > 0) sb.append(", their own things ").append(ownIn).append(" of ").append(own);
         if (byHand > 0) sb.append("; ").append(byHand).append(byHand == 1 ? " piece" : " pieces").append(" got by the household itself");
         sb.append(wants.isEmpty() ? "; nothing more wanted." : "; still wants " + String.join(", ", wants) + ".");
         return sb.toString();

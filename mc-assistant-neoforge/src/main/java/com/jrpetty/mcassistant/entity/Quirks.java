@@ -78,7 +78,7 @@ public final class Quirks {
         HOMEBODY("Homebody", "happier at home, unhappy on a trip", "a homebody", "there's no place like home"),
         WANDERLUST("Wanderlust", "happy on a trip; a quicker scout", "a wanderer", "I'd love to see what's over the hill"),
         BORN_LEADER("Born Leader", "the town looks to it: stands for office, wins votes", "a born leader", "folk listen when I speak"),
-        BOOKWORM("Bookworm", "learns its trade a tenth faster", "a bookworm", "I always have my nose in a book"),
+        BOOKWORM("Bookworm", "learns their trade a tenth faster", "a bookworm", "I always have my nose in a book"),
         ANIMAL_LOVER("Animal Lover", "herds and hives 8% quicker", "an animal lover", "beasts trust me"),
         FEARLESS("Fearless", "never flees; +1 attack; runs to help", "fearless", "nothing frightens me"),
         SQUEAMISH("Squeamish", "never a hunter (the fields instead)", "squeamish", "I can't stand the sight of blood"),

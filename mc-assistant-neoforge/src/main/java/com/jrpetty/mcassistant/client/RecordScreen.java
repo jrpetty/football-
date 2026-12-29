@@ -57,7 +57,7 @@ public class RecordScreen extends Screen {
                 OrdersScreen.sendOrder(bot, com.jrpetty.mcassistant.AssistantActions.CYCLE_BRANCH))
             .bounds(left + PAD, y, w3, 18)
             .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-                "At level 20 a specialist can pick a branch to deepen its trade")))
+                "At level 20 a specialist can pick a branch to deepen their trade")))
             .build(UiButton::new));
         this.addRenderableWidget(Button.builder(Component.literal("Orders"),
                 b -> this.minecraft.setScreen(new OrdersScreen(bot)))

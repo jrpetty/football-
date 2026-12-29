@@ -411,7 +411,7 @@ public final class Health {
         odds = Policies.coldOdds(village, odds);                             // [policylab] the public baths kept hot
         if (f.getRandom().nextInt(odds) != 0 || caughtThisWeek(village, day) >= WEEKLY_MOST) return;
         catchCold(level, f, wet ? (Weather.stormy(level) ? "caught out in a thunderstorm" : "caught out in the rain")
-            : "worn out at its work", day);
+            : "worn out at their work", day);
     }
 
     /** Out in the rain (or a thunderstorm) with nothing over its head? */
@@ -459,7 +459,7 @@ public final class Health {
             s.laidUntil = level.getGameTime() + LAID_UP;
             s.laidFor = "cold";
         }
-        f.persona().remember(day, "I came down with a cold, " + how.replace("its work", "my work"), -2);
+        f.persona().remember(day, "I came down with a cold, " + how.replace("its work", "my work").replace("their work", "my work"), -2);
         if (!f.isSleeping()) {
             sneeze(level, f);
             say(f, FolkTalk.pick(r, "Achoo! Oh, no. I think I've caught a cold.", "*sniff* I've taken a chill. Bed for me, I think.",
@@ -862,7 +862,7 @@ public final class Health {
         StringBuilder sb = new StringBuilder();
         if (s.cold > 0) {
             int hours = Math.max(1, Math.round(s.cold / 1000.0F));
-            sb.append(s.grippe ? "Down with the winter grippe since day " : "Down with a cold since day ").append(s.caughtDay + 1).append(" (").append(s.how.replace("its work", "work"))
+            sb.append(s.grippe ? "Down with the winter grippe since day " : "Down with a cold since day ").append(s.caughtDay + 1).append(" (").append(s.how.replace("its work", "work").replace("their work", "work"))
                 .append(")").append(f.isBaby() ? "" : ": working at half pace").append("; better in about ")
                 .append(hours >= 24 ? (hours + 12) / 24 + (hours >= 36 ? " days" : " day") : hours + (hours == 1 ? " hour" : " hours"));
         } else if (s.wounded || s.lying && laidUp(f)) {

@@ -65,14 +65,14 @@ public final class Habits {
     private Habits() {}
 
     public enum Habit {
-        MORNING_WALK("a morning walk", "out on its morning walk"),
+        MORNING_WALK("a morning walk", "out on their morning walk"),
         FEED_BIRDS("feeding the birds", "feeding the birds"),
-        PIPE("a pipe on the step at dusk", "smoking its pipe on the step"),
-        TIDY("tidying the house", "tidying round its house"),
+        PIPE("a pipe on the step at dusk", "smoking their pipe on the step"),
+        TIDY("tidying the house", "tidying round their house"),
         GRAVE("a grave on the day of rest", "at a grave"),
         READING("reading before bed", "reading before bed"),
         TAVERN("an evening at the tavern", "at the tavern"),
-        WHITTLING("whittling on the step", "whittling on its step");
+        WHITTLING("whittling on the step", "whittling on their step");
 
         public final String word, doing;
 
@@ -90,7 +90,7 @@ public final class Habits {
         PARK("the park", "in the park"),
         TAVERN("the tavern hearth", "by the tavern hearth"),
         CHAPEL("the chapel steps", "on the chapel steps"),
-        GARDEN("its garden gate", "at its garden gate"),
+        GARDEN("their garden gate", "at their garden gate"),
         MARKET("the market square", "on the market square");
 
         public final String word, at;
@@ -638,7 +638,7 @@ public final class Habits {
         if (f.tickCount > st.placeUntil) return false;
         BlockPos spot = placeSpot(f, level);
         if (spot == null) return false;
-        f.hobbyNow = "at " + s.place.word + ", its favourite spot";
+        f.hobbyNow = "at " + s.place.word + ", their favourite spot";
         f.lastLeisureTick = f.tickCount;
         if (f.distanceToSqr(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5) > 2.5 * 2.5) {
             if (f.getNavigation().isDone() || f.tickCount - st.walkTick > 100) {

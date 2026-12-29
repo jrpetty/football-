@@ -28,14 +28,14 @@ public final class Skill {
     static Fit fit(Social.Trait trait, StationTask trade) {
         return switch (trait) {
             case HARDWORKING -> trade == StationTask.SCOUT || trade == StationTask.HUNT ? new Fit(6, "covers the ground")
-                : new Fit(12, "puts its back into everything");
+                : new Fit(12, "puts their back into everything");
             case EASYGOING -> switch (trade) {
                 case FISH, BEEKEEP -> new Fit(0, "unhurried, which suits the water and the hives");
-                case DIVER -> new Fit(4, "calm under the water, and slow to use its breath");          // [diver]
+                case DIVER -> new Fit(4, "calm under the water, and slow to use their breath");          // [diver]
                 case SCOUT -> new Fit(-10, "dawdles on the road");
-                case CARTOGRAPHER -> new Fit(-6, "dawdles on its rounds");          // [cartographer]
+                case CARTOGRAPHER -> new Fit(-6, "dawdles on their rounds");          // [cartographer]
                 case HUNT -> new Fit(4, "patient enough to wait for the game to come to it");
-                default -> new Fit(-8, "takes its time");
+                default -> new Fit(-8, "takes their time");
             };
             case SOCIABLE -> switch (trade) {
                 case SHOP, COOK, STORE, HAUL -> new Fit(12, "good with people, made for this");
@@ -52,12 +52,12 @@ public final class Skill {
                 case FISH, BEEKEEP, ENCHANT, TAILOR -> new Fit(10, "quiet, careful work suits it");
                 case FLETCHER -> new Fit(10, "quiet, careful work at the table suits it");   // [fletcher]
                 case SHOP, COOK -> new Fit(-8, "finds serving folk hard going");
-                case SCOUT -> new Fit(4, "happy on its own out on the land");
-                case CAVE -> new Fit(6, "happy on its own in the dark");               // [caves]
+                case SCOUT -> new Fit(4, "happy on their own out on the land");
+                case CAVE -> new Fit(6, "happy on their own in the dark");               // [caves]
                 case FIREWORKS -> new Fit(8, "quiet, careful hands with the powder");     // [fireworks]
                 case CARTOGRAPHER -> new Fit(6, "happy alone with a sheet and the land");   // [cartographer]
                 case EMERALD -> new Fit(-8, "finds haggling with strangers hard going");     // [emerald]
-                case DIVER -> new Fit(8, "happy on its own on the bed of the water");     // [diver]
+                case DIVER -> new Fit(8, "happy on their own on the bed of the water");     // [diver]
                 case HUNT -> new Fit(12, "quiet as the woods: the game never hears it coming");
                 default -> new Fit(0, "");
             };

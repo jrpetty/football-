@@ -249,7 +249,7 @@ public final class Seats {
     /** One step: over to the seat, down onto it; once sat, a look round and a word with whoever is by. True while it is about it. */
     private static boolean drive(VillageFolkEntity f, ServerLevel level, Sit s) {
         f.lastLeisureTick = f.tickCount;
-        String why = s.why == BREAK ? " on its break" : "";
+        String why = s.why == BREAK ? " on their break" : "";
         if (!s.seated) {
             if (f.position().distanceToSqr(s.spot) <= 1.5 * 1.5) {
                 // [tp49] Down onto the seat only from beside it in a player's sight: put on it from a block and a half off, a

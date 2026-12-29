@@ -3294,11 +3294,11 @@ public class VillageGameTests {
         level.setDayTime(1000);
 
         final int cx = 3500, cz = 3500;
-        Kit.hold(level, cx, cz, 140);
+        Kit.hold(level, cx, cz, 170);
         Kit.generousTerrain(level, cx, cz);
         // [mine7] A hill of stone out past the town's ground (its whole plan and a margin, where no village dig is made), for the
         // town's mine: the generous ring's hills are inside it now, and under the flat world's turf there is no rock to mine.
-        Kit.hill(level, cx + com.jrpetty.mcassistant.entity.TownDigs.PLAN_REACH + com.jrpetty.mcassistant.entity.TownDigs.MARGIN + 27, cz, 14, 12, 77);
+        Kit.hill(level, cx + com.jrpetty.mcassistant.entity.TownDigs.PLAN_REACH + com.jrpetty.mcassistant.entity.TownDigs.MARGIN + 34, cz, 21, 18, 77);   // (three days' digging in it: one of 14 by 12 was dug out by the first evening)
         final BlockPos heart = Kit.surface(level, cx, cz);
         for (int i = 0; i < 12; i++) {
             VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);

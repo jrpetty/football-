@@ -120,7 +120,7 @@ public final class Wealth {
         int b = pay.deeds();
         if (b > 0) sb.append(", +").append(b).append(b == 2 ? " for a hard day's work" : " for a fair day's work");
         int haggled = FolkSkills.haggled(f, earned(f));
-        if (haggled > 0) sb.append(", +").append(haggled).append(" haggled (its knack)");
+        if (haggled > 0) sb.append(", +").append(haggled).append(" haggled (their knack)");
         int ways = Perks.wageExtra(f, earned(f));                                          // [perks]
         if (ways > 0) sb.append(", +").append(ways).append(" by the town's ways");
         return sb.toString();
@@ -323,7 +323,7 @@ public final class Wealth {
 
     /** Its card line: "Comfortable — 42 coins saved, things worth 18, 2 comforts at home. Paid 3 a day." */
     public static String line(VillageFolkEntity f) {
-        if (f.isBaby()) return "A child: its family keeps it.";
+        if (f.isBaby()) return "A child: their family keeps them.";
         int[] sh = sheet(f);
         int w = total(sh);
         Tier t = tier(w);
@@ -336,7 +336,7 @@ public final class Wealth {
             + Bank.worthWords(f)
             + ", things worth " + sh[CARRIED] + (sh[AT_HOME] > 0 ? " carried and " + sh[AT_HOME] + " kept at home" : "")
             + (f.comforts() > 0 ? ", " + f.comforts() + (f.comforts() == 1 ? " comfort" : " comforts") + " at home" : "")
-            + (sh[BUSINESS] > 0 ? ", " + sh[BUSINESS] + " in its business" : "")              // [pack36] the rest of the sheet
+            + (sh[BUSINESS] > 0 ? ", " + sh[BUSINESS] + " in their business" : "")              // [pack36] the rest of the sheet
             + (sh[SHARES] > 0 ? ", " + sh[SHARES] + " in shares" : "")
             + (sh[LAND] > 0 ? ", " + sh[LAND] + " in land" : "")
             + (sh[OWED_IN] > 0 ? ", " + sh[OWED_IN] + " owed to it" : "")

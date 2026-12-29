@@ -114,7 +114,7 @@ public final class Wardens {
         List<String> who = new ArrayList<>();
         for (Map.Entry<Districts.District, VillageFolkEntity> e : appoint(level, v).entrySet()) {
             boolean out = startWalk(level, v, e.getValue(), e.getKey());
-            who.add(e.getValue().displayNameCap() + " (" + e.getKey().words + (out ? ", out on its round" : "") + ")");
+            who.add(e.getValue().displayNameCap() + " (" + e.getKey().words + (out ? ", out on their round" : "") + ")");
         }
         return who.isEmpty() ? "no quarter has folk enough living in it for a warden" : String.join(", ", who);
     }
@@ -210,7 +210,7 @@ public final class Wardens {
         if (w.at >= w.stops.size()) {
             // Home by the square, with whatever it picked up, into the stores.
             boolean back = Civics.goTo(f, v.centre(), 4.0, 0.8);
-            if (!back && f.tickCount - w.stopSince < 1200) return "back from its round of " + w.quarter.words;
+            if (!back && f.tickCount - w.stopSince < 1200) return "back from their round of " + w.quarter.words;
             end(level, f, w, v, back);
             return null;
         }

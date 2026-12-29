@@ -303,7 +303,7 @@ public final class Allotments {
             }
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             level.playSound(null, p.above(), SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 0.8F, 1.0F);
-            return "lifting the " + crop.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " on its allotment";
+            return "lifting the " + crop.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " on their allotment";
         }
         for (BlockPos p : soil) {
             if (!untilled(level, p)) continue;
@@ -312,7 +312,7 @@ public final class Allotments {
             level.setBlock(p, Blocks.FARMLAND.defaultBlockState(), 3);
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             level.playSound(null, p, SoundEvents.HOE_TILL, SoundSource.BLOCKS, 0.8F, 1.0F);
-            return "turning the earth on its allotment";
+            return "turning the earth on their allotment";
         }
         for (int i = 0; i < soil.size(); i++) {
             BlockPos p = soil.get(i);
@@ -327,7 +327,7 @@ public final class Allotments {
             level.setBlock(p.above(), grows.defaultBlockState(), 3);
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             level.playSound(null, p.above(), SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 0.8F, 1.0F);
-            return "sowing its allotment";
+            return "sowing their allotment";
         }
         return null;
     }
@@ -454,7 +454,7 @@ public final class Allotments {
         if (e.stage == 0) {
             BlockPos at = stand(e.b, e.plot);
             if (f.blockPosition().distSqr(at) > 9.0) {
-                f.hobbyNow = "walking out to its allotment";
+                f.hobbyNow = "walking out to their allotment";
                 if (f.getNavigation().isDone() || f.tickCount - e.walkTick > 100) {
                     f.walkTo(at, 0.85D);
                     e.walkTick = f.tickCount;
@@ -485,7 +485,7 @@ public final class Allotments {
                 return false;
             }
             if (f.blockPosition().distSqr(chest) > 9.0) {
-                f.hobbyNow = "taking its vegetables home";
+                f.hobbyNow = "taking their vegetables home";
                 if (f.getNavigation().isDone() || f.tickCount - e.walkTick > 100) {
                     f.walkTo(chest, 0.9D);
                     e.walkTick = f.tickCount;

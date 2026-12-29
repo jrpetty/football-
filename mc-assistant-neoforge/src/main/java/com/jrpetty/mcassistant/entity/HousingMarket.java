@@ -751,7 +751,7 @@ public final class HousingMarket {
             if (w <= carry) return new Means(true, cash, down, loan, w, t, living, cash + " down and " + loan + " on the bank's mortgage, "
                 + w + " a week for " + t + " weeks");
         }
-        return new Means(false, cash, down, loan, 0, 0, living, "its wages (" + week + " a week, " + living + " of it to live on) would not carry "
+        return new Means(false, cash, down, loan, 0, 0, living, "their wages (" + week + " a week, " + living + " of it to live on) would not carry "
             + Bank.payment(loan, Bank.LOAN_BP, Bank.LONGEST) + " a week to the bank");
     }
 
@@ -777,7 +777,7 @@ public final class HousingMarket {
         else if (best == Wealth.Tier.COMFORTABLE) { score += 1; why.add("comfortable"); }
         if (home != null && Arrived.at(level, home.anchor) && household.size() > Math.max(1, Homes.bedsIn(level, village, home).size())) {
             score += 2;
-            why.add("outgrowing its house");
+            why.add("outgrowing their house");
             mine = "we've outgrown the house";
         }
         int visionary = 0, merchant = 0, free = 0;
@@ -787,19 +787,19 @@ public final class HousingMarket {
             if (top == Values.Value.WEALTH) merchant++;
             if (top == Values.Value.LEISURE) free++;
         }
-        if (visionary > 0) { score += 2; why.add("a Visionary wants a house to its own drawing"); mine = "I want a house built to my own drawing"; }
+        if (visionary > 0) { score += 2; why.add("a Visionary wants a house to their own drawing"); mine = "I want a house built to my own drawing"; }
         if (merchant > 0 && best.ordinal() >= Wealth.Tier.COMFORTABLE.ordinal()) { score += 1; why.add("a Merchant with a front to show"); }
-        if (free * 2 > grown.size()) { score -= 3; why.add("a Free Spirit would rather rent and keep its coin"); }
+        if (free * 2 > grown.size()) { score -= 3; why.add("a Free Spirit would rather rent and keep their coin"); }
         for (VillageFolkEntity f : grown) {
             long wed = Families.wedOn(f);
             if (wed >= 0 && day - wed <= 7) { score += 2; why.add("newly wed"); mine = "we've just been wed: we want a home of our own"; break; }
         }
         if (home != null && home.tenure != Homes.Tenure.OWNED && !Homes.seat(home) && Homes.wish(village, home, household).yes()) {
             score += 1;
-            why.add("wants to own its home");
+            why.add("wants to own their home");
         } else if (home == null && best.ordinal() >= Wealth.Tier.COMFORTABLE.ordinal()) {
             score += 1;
-            why.add("no home of its own yet");
+            why.add("no home of their own yet");
         }
         // [wpb/wpc] How sure it feels of the weeks ahead (Confidence): a wary household puts off building; a sure one is the readier.
         int sure = 0;
@@ -1969,11 +1969,11 @@ public final class HousingMarket {
         if (h != null && isPrivate(id, h.anchor)) {
             for (String[] d : done(id)) {
                 if (Long.parseLong(d[12]) != h.anchor.asLong()) continue;
-                return "Built its own " + Design.valueOf(d[1]).word + " on day " + d[0] + ": " + d[4] + "c all told (blocks " + d[5] + ", labour " + d[6]
+                return "Built their own " + Design.valueOf(d[1]).word + " on day " + d[0] + ": " + d[4] + "c all told (blocks " + d[5] + ", labour " + d[6]
                     + ", plot " + d[7] + ", furnishing " + d[8] + ", permit " + d[9] + ")" + (Homes.parse(d[10]) > 0 ? ", " + d[10] + " of it on the bank's mortgage" : "")
                     + "; worth " + Homes.price(id, h) + "c on the market today.";
             }
-            return "Lives in a house it had built for itself; worth " + Homes.price(id, h) + "c on the market today.";
+            return "Lives in a house they had built for themselves; worth " + Homes.price(id, h) + "c on the market today.";
         }
         VillageFolkEntity lead = f;
         if (planOf(id, lead.getUUID()) == null) {
@@ -2041,7 +2041,7 @@ public final class HousingMarket {
         }
         for (String[] d : done(village)) {
             if (out.size() >= 4) break;
-            out.add("Built for itself: " + d[2] + "'s " + Design.valueOf(d[1]).word + " at " + d[3] + ", day " + d[0] + ", " + d[4] + "c");
+            out.add("Built for themselves: " + d[2] + "'s " + Design.valueOf(d[1]).word + " at " + d[3] + ", day " + d[0] + ", " + d[4] + "c");
         }
         List<String[]> s = sales(village);
         for (int i = 0; i < Math.min(3, s.size()); i++) {
@@ -2227,7 +2227,7 @@ public final class HousingMarket {
                 int lacks = Math.max(0, total - cashOf(v.id(), hh));
                 int grant = Ledger.takeCoins(v.id(), lacks);
                 hh.get(0).earn(grant);
-                if (grant > 0) Villages.tell(v.id(), day, "the council granted " + hh.get(0).displayNameCap() + " " + grant + " coins toward a house of its own");
+                if (grant > 0) Villages.tell(v.id(), day, "the council granted " + hh.get(0).displayNameCap() + " " + grant + " coins toward a house of their own");
                 c = commission(level, v, hh, d, day);
                 if (c != null) break;
             }
@@ -2315,7 +2315,7 @@ public final class HousingMarket {
         int fromTreasury = Ledger.takeCoins(id, Math.min(lacks, Math.max(0, Ledger.coins(id) - Market.wageBill(id))));
         VillageFolkEntity lead = household.get(0);
         lead.earn(lacks);                                                       // the treasury's part, and the operator's for the rest
-        if (lacks > 0) Villages.tell(id, day, lead.displayNameCap() + " was granted " + lacks + " coins toward a house of its own ("
+        if (lacks > 0) Villages.tell(id, day, lead.displayNameCap() + " was granted " + lacks + " coins toward a house of their own ("
             + fromTreasury + " from the treasury, " + (lacks - fromTreasury) + " an operator's)");
         Commission c = commission(level, v, household, d, day, new Villages.Site(anchor, Direction.NORTH, 0));
         if (c == null) {

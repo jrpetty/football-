@@ -343,7 +343,7 @@ public final class Prisoners {
             return switch (kind) {
                 case "CELL" -> "in the cells at " + town + "'s watch house";
                 case "PEN" -> "in " + town + "'s stockade";
-                default -> "in the yard at " + town + ", on its word";
+                default -> "in the yard at " + town + ", on their word";
             };
         }
     }

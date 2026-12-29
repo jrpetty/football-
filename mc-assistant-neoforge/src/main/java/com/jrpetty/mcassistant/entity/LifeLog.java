@@ -113,11 +113,11 @@ public final class LifeLog {
         if (week(f, Stat.OVERTIME) > 0) parts.add(week(f, Stat.OVERTIME) + " overtime");
         if (week(f, Stat.LATE) > 0) parts.add("late " + times(week(f, Stat.LATE)));
         if (week(f, Stat.SPENT) > 0) parts.add("spent " + week(f, Stat.SPENT) + "c on itself");
-        if (week(f, Stat.SOLD) > 0) parts.add("sold " + week(f, Stat.SOLD) + "c at its stall");
+        if (week(f, Stat.SOLD) > 0) parts.add("sold " + week(f, Stat.SOLD) + "c at their stall");
         if (week(f, Stat.CALLS) > 0) parts.add(week(f, Stat.CALLS) + (week(f, Stat.CALLS) == 1 ? " call on a friend" : " calls on friends"));
         if (week(f, Stat.TAVERN) > 0) parts.add("the tavern " + times(week(f, Stat.TAVERN)));
         if (week(f, Stat.SERVICE) > 0) parts.add("church " + times(week(f, Stat.SERVICE)));
-        if (week(f, Stat.CLUB) > 0) parts.add("its club " + times(week(f, Stat.CLUB)));
+        if (week(f, Stat.CLUB) > 0) parts.add("their club " + times(week(f, Stat.CLUB)));
         return parts.isEmpty() ? "" : "This week: " + String.join(", ", parts) + ".";
     }
 

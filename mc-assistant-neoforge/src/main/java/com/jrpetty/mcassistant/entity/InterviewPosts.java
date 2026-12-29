@@ -404,7 +404,7 @@ final class InterviewPosts {
                 if (lv > 0) good.add("level " + lv + " at the Nether runs");
                 if (guard > 0) good.add("a veteran of the watch (level " + guard + ")");
                 if (cave > 0) good.add("knows the dark (level " + cave + " in the caves)");
-                if (Dreams.volunteersForNether(f)) good.add("has dreamed of the Nether all its life");
+                if (Dreams.volunteersForNether(f)) good.add("has dreamed of the Nether all their life");
                 if (f.life().has(Social.Trait.CURIOUS)) good.add("curious");
                 return Math.max(0, NetherRunners.candidate(f, village) / 100);
             }
@@ -421,7 +421,7 @@ final class InterviewPosts {
                 // [roles-a] As the town's own choosing weighs them (Healers.fitness): potions, a kind nature, an older head.
                 int lv = f.tradeLevel(StationTask.HEAL), brew = f.tradeLevel(StationTask.BREW);
                 if (lv > 0) good.add("level " + lv + " at healing");
-                if (brew > 0) good.add("knows its potions (level " + brew + " at the brewery)");
+                if (brew > 0) good.add("knows their potions (level " + brew + " at the brewery)");
                 if (f.life().has(Social.Trait.CHEERFUL)) good.add("a bright face at a bedside");
                 if (f.life().has(Social.Trait.EASYGOING)) good.add("patient with the patients");
                 return Math.max(0, Healers.fitness(f) / 10);
@@ -440,7 +440,7 @@ final class InterviewPosts {
                 // [roles-e] As the town's own reckoning weighs them (Wheelwrights.score): wood and iron, the shop's bench.
                 int wood = f.tradeLevel(StationTask.WOOD), smith = f.tradeLevel(StationTask.SMITH);
                 if (Workshop.isHand(f)) good.add("a hand at the shop's bench");
-                if (wood > 0) good.add("knows its timber (level " + wood + " in the woods)");
+                if (wood > 0) good.add("knows their timber (level " + wood + " in the woods)");
                 if (smith > 0) good.add("can shrink an iron tyre on (level " + smith + " at the forge)");
                 if (f.life().has(Social.Trait.HARDWORKING)) good.add("a hard worker");
                 return Math.max(0, Wheelwrights.score(f));
@@ -677,7 +677,7 @@ final class InterviewPosts {
             case FLETCHER -> {
                 // The trade's own appointing, which takes the panel's choice first (Fletchers.shortlist: Interviews.preferred).
                 VillageFolkEntity got = Fletchers.appoint(level, v);
-                return got == winner ? "took up fletching, the watch's arrows its to make" : "is to take up fletching";
+                return got == winner ? "took up fletching, the watch's arrows theirs to make" : "is to take up fletching";
             }
             case GOLEM_KEEPER -> {
                 VillageFolkEntity got = Golems.appoint(level, v);
@@ -687,7 +687,7 @@ final class InterviewPosts {
                 // [cartographer] The town's own appointing, which takes the panel's choice first (Cartographers.candidates).
                 if (Cartographers.cartographer(id) != null) return "is to keep the map room";
                 VillageFolkEntity got = Cartographers.appoint(level, v, day);
-                return got == winner ? "keeps the map room, the town's maps its to draw" : "is to keep the map room";
+                return got == winner ? "keeps the map room, the town's maps theirs to draw" : "is to keep the map room";
             }
             case TRADER -> {
                 // [emerald] The trade's own appointing, which takes the panel's choice first (EmeraldTrader.candidates).
