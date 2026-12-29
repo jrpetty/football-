@@ -416,7 +416,7 @@ public final class Leader {
             if (a.isBaby()) children++;
             else adults++;
         }
-        return 4.0 * adults + 2.0 * children;
+        return 3.0 * adults + 2.0 * children;              // [chores101] a ration first thing and two meals (Meals)
     }
 
     // ------------------------------------------------------------------ the morning's calls
@@ -529,6 +529,10 @@ public final class Leader {
         VillageFolkEntity elder = Orders.elderOf(id);
         String who = elder == null ? "the village" : leaderName(id, elder);
         String daysWords = days >= 10 ? "more than ten days'" : String.format(Locale.ROOT, "%.1f days'", days);
+        if ((plan == Plan.FAMINE || plan == Plan.SHORT) && RestDay.callOff(id, day)) {     // [chores101]
+            Villages.tell(id, day, who + " called off the day's holiday, with " + daysWords + " food put by");
+            calls.add("no holiday today, there's food to get in");
+        }
         if (plan == Plan.FAMINE || plan == Plan.SHORT) {
             // The larder first, at once: not in three days' time when the orders come round.
             if (elder != null && Orders.current(id) != Orders.Order.LARDER && Orders.possible(id, Orders.Order.LARDER)) {

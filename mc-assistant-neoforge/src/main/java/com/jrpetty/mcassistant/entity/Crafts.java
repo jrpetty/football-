@@ -269,8 +269,15 @@ public final class Crafts {
                 Item bed = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(c.getName() + "_bed"));
                 Item wool = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(c.getName() + "_wool"));
                 int n = Math.min(Math.min(sitting - done, beds - BEDS_ENOUGH - done), stock(level, v, s -> s.is(bed)));
-                if (n <= 0 || !take(level, v, s -> s.is(bed), n)) continue;
-                store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(wool, 3 * n)));
+                if (n <= 0) continue;
+                boolean[] got = { false };
+                // [chores101] The town's own stock, as said above. The tailor's business was billed for every bed and paid for the wool
+                // with its profit on top: seven hundred beds in a day, and the town owed its tailor twenty-two thousand coins.
+                Economy.townsOwn(() -> {
+                    got[0] = take(level, v, s -> s.is(bed), n);
+                    if (got[0]) store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(wool, 3 * n)));
+                });
+                if (!got[0]) continue;
                 done += n;
                 if (done >= sitting) break;
             }

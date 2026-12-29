@@ -168,7 +168,7 @@ public class LifeWeekGameTests {
 
     // ============================================================ lf02: employers' hours
 
-    /** On a Saturday the farmer (the town's works) is off (an ambitious one takes the morning's work) and the shopkeeper works; owners choose hours by character; the page shows them. */
+    /** On a Saturday the lumberjack (the town's works) is off (an ambitious one takes the morning's work) and the shopkeeper works; owners choose hours by character; the page shows them. */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf02_hours")
     public static void lf02_hours(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -177,8 +177,8 @@ public class LifeWeekGameTests {
         helper.runAtTickTime(10, () -> {
             UUID id = folk.get(0).ownerId();
             BlockPos heart = Kit.surface(level, x, Z);
-            VillageFolkEntity farmer = folk.get(0), keeper = folk.get(1), owner = folk.get(2), easy = folk.get(3);
-            farmer.setStation(heart.offset(20, 0, 20), StationTask.FARM);
+            VillageFolkEntity feller = folk.get(0), keeper = folk.get(1), owner = folk.get(2), easy = folk.get(3);
+            feller.setStation(heart.offset(20, 0, 20), StationTask.WOOD);
             keeper.setStation(heart.offset(8, 0, 0), StationTask.SHOP);
             Business shop = Businesses.openForTests(level, id, Business.Type.SHOP, heart.offset(8, 0, 0));
             helper.assertTrue(shop != null && Businesses.employer(id, keeper) == shop, "the shop employs its keeper");
@@ -186,21 +186,21 @@ public class LifeWeekGameTests {
             level.setDayTime(sat * 24000L + 3000L);
             // [fix78] A steady hand: an ambitious one takes the Saturday morning's extra work (tried below), and who the folk
             // raised here turn out to be is drawn afresh every run.
-            LifeWeights.setForTests(farmer);
-            Boolean f = WorkHours.shift(farmer), k = WorkHours.shift(keeper);
-            Kit.log("[VT] lf02 saturday: farmer " + f + " dayOff " + WorkHours.dayOff(farmer) + ", keeper " + k + " dayOff " + WorkHours.dayOff(keeper)
-                + "; farmer onShift " + farmer.onShift());
-            helper.assertTrue(Boolean.FALSE.equals(f) && WorkHours.dayOff(farmer) && !farmer.onShift(), "the farmer is off on a Saturday");
+            LifeWeights.setForTests(feller);
+            Boolean f = WorkHours.shift(feller), k = WorkHours.shift(keeper);
+            Kit.log("[VT] lf02 saturday: feller " + f + " dayOff " + WorkHours.dayOff(feller) + ", keeper " + k + " dayOff " + WorkHours.dayOff(keeper)
+                + "; feller onShift " + feller.onShift());
+            helper.assertTrue(Boolean.FALSE.equals(f) && WorkHours.dayOff(feller) && !feller.onShift(), "the lumberjack is off on a Saturday");
             helper.assertTrue(k == null && !WorkHours.dayOff(keeper), "the shopkeeper works its shop's Saturday");
-            LifeWeights.setForTests(farmer, LifeWeights.Mark.AMBITIOUS);
-            Boolean extra = WorkHours.shift(farmer);
+            LifeWeights.setForTests(feller, LifeWeights.Mark.AMBITIOUS);
+            Boolean extra = WorkHours.shift(feller);
             level.setDayTime(sat * 24000L + 7000L);
-            Boolean after = WorkHours.shift(farmer);
-            helper.assertTrue(extra == null && WorkHours.overtimeToday(farmer) && Boolean.FALSE.equals(after),
-                "an ambitious farmer works the Saturday morning and has the afternoon off: " + extra + ", " + after);
-            LifeWeights.setForTests(farmer);
+            Boolean after = WorkHours.shift(feller);
+            helper.assertTrue(extra == null && WorkHours.overtimeToday(feller) && Boolean.FALSE.equals(after),
+                "an ambitious lumberjack works the Saturday morning and has the afternoon off: " + extra + ", " + after);
+            LifeWeights.setForTests(feller);
             level.setDayTime((sat + 2) * 24000L + 3000L);
-            helper.assertTrue(WorkHours.shift(farmer) == null && !WorkHours.dayOff(farmer), "Monday, the farmer at work");
+            helper.assertTrue(WorkHours.shift(feller) == null && !WorkHours.dayOff(feller), "Monday, the lumberjack at work");
             // Owners by character.
             LifeWeights.setForTests(owner, LifeWeights.Mark.AMBITIOUS);
             LifeWeights.setForTests(easy, LifeWeights.Mark.EASYGOING);
@@ -527,6 +527,8 @@ public class LifeWeekGameTests {
             Villages.Village v = Villages.get(id);
             BlockPos heart = Kit.surface(level, x, Z);
             for (int i = 0; i < 3; i++) LifeWeights.setForTests(folk.get(i), LifeWeights.Mark.MUSICAL, LifeWeights.Mark.DEVOUT);
+            // [chores101] nobody a farmer: a farmer of a town with an empty larder (this one) is at its field on a Saturday
+            for (int i = 0; i < 9; i++) folk.get(i).setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.WOOD);
             for (int i = 3; i < 9; i++) LifeWeights.setForTests(folk.get(i), LifeWeights.Mark.SPORTY, LifeWeights.Mark.CHEERFUL);
             LifeWeights.setForTests(folk.get(9), LifeWeights.Mark.CHATTY);
             helper.assertTrue(Clubs.member(folk.get(0), Clubs.Club.CHOIR) && !Clubs.member(folk.get(9), Clubs.Club.CHOIR), "the choir by character");
@@ -542,7 +544,9 @@ public class LifeWeekGameTests {
         helper.runAtTickTime(900, () -> {
             UUID id = folk.get(0).ownerId();
             int choir = Clubs.attended(id, Clubs.Club.CHOIR, sat[0]);
-            Kit.log("[VT] lf09 choir " + choir + "; score " + Clubs.score(id) + ", crowd " + Clubs.crowd(id));
+            StringBuilder at = new StringBuilder();
+            for (int i = 0; i < 3; i++) at.append("; ").append(folk.get(i).displayNameCap()).append(" ").append(folk.get(i).stationTask()).append(" ").append(folk.get(i).offWorkWhy()).append(" ").append(folk.get(i).debugLine());
+            Kit.log("[VT] lf09 choir " + choir + "; score " + Clubs.score(id) + ", crowd " + Clubs.crowd(id) + at);
             helper.assertTrue(choir >= 3, "the choir met: " + choir);
             helper.assertTrue(Clubs.matchOn(id), "the match still on");
             boolean kicked = false;

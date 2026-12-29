@@ -541,7 +541,7 @@ public final class Clubs {
     static Field green(ServerLevel level, Villages.Village v) {
         Object[] c = GREENS.get(v.id());
         long now = level.getGameTime();
-        if (c != null && now - (Long) c[0] < 1200 && now >= (Long) c[0]) return (Field) c[1];
+        if (c != null && now - (Long) c[0] < 1200 && now >= (Long) c[0] && ((Field) c[1]).pitch() == (Pitch.of(v.id()) != null)) return (Field) c[1];   // [chores101] a pitch new laid
         Field f = findGreen(level, v);
         GREENS.put(v.id(), new Object[]{ now, f });
         return f;

@@ -193,6 +193,7 @@ public class BelongGameTests {
         helper.runAtTickTime(5, () -> {
             ServerPlayer p = player(helper, t, t.heart(), 0);
             String user = p.getGameProfile().getName();
+            Belonging.resetAllForTests();                              // (every test's player has the one username: another test had given it a name)
             Belonging.register(p, t.v());
             String before = Belonging.asKnown("Morning, " + user + "!", false);
             String said = Belonging.setIdentity(p, "Jane", "Miller", "", 30, "", "");

@@ -326,9 +326,11 @@ public final class Policies {
         if (village == null) return false;
         int n = v(village, "holidays");
         if (n <= 0) return false;
-        // [0.382.0] One that falls on market day is kept the day after. (It was dropped, and four a month is one a week: a town in seven
-        // had every holiday fall on market day, and never a day off for all its council had voted them.)
-        return Calendar.isMarketDay(day - 1) && holidayFalls(village, day - 1, n) || !Calendar.isMarketDay(day) && holidayFalls(village, day, n);
+        // [0.382.0] One that falls on market day is kept another day. (It was dropped, and four a month is one a week: one town in seven
+        // had every holiday fall on market day, and never a day off for all its council had voted them.) [chores101] The Monday after,
+        // a Sunday's too: kept the day after a Saturday it was on the day of rest, and two towns in seven had no more off than before.
+        if (Calendar.isWeekend(day)) return false;
+        return holidayFalls(village, day, n) || Calendar.day(day) == Calendar.Day.MONDAY && (holidayFalls(village, day - 1, n) || holidayFalls(village, day - 2, n));
     }
 
     private static boolean holidayFalls(UUID village, long day, int n) {

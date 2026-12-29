@@ -99,6 +99,11 @@ public final class MineSupplyGameTests {
             int got = com.jrpetty.mcassistant.entity.AssistantEntity.logsWorth(trips[i]);
             helper.assertTrue(got == want[i], trips[i] + " blocks: " + got + " logs, not " + want[i]);
         }
+        int[] crops = { 0, 40, 100, 192, 192, 192 };                    // [chores101] and a farmer's: a crop a block, to three stacks
+        for (int i = 0; i < trips.length; i++) {
+            int got = com.jrpetty.mcassistant.entity.AssistantEntity.cropsWorth(trips[i]);
+            helper.assertTrue(got == crops[i], trips[i] + " blocks: " + got + " crops, not " + crops[i]);
+        }
         helper.succeed();
     }
 }

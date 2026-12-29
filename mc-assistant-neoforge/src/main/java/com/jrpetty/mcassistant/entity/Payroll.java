@@ -114,7 +114,7 @@ public final class Payroll {
      */
     public static long lendable(@Nullable UUID village) {
         if (!budgeted(village)) return Long.MAX_VALUE;
-        long keep = KEEP_DAYS * Math.max(BILL.getOrDefault(village, 0L), FIRST.getOrDefault(village, 0L)) * 100L;
+        long keep = KEEP_DAYS * Math.max(bill(village), first(village)) * 100L;
         return Math.max(0, (Businesses.treasuryPence(village) - keep) / 2);
     }
 
@@ -126,8 +126,43 @@ public final class Payroll {
      */
     static long forIous(@Nullable UUID village, long pence) {
         if (pence <= 0 || !budgeted(village)) return pence;
-        long keep = KEEP_DAYS * FIRST.getOrDefault(village, 0L) * 100L;
+        long keep = KEEP_DAYS * first(village) * 100L;
         return Math.max(pence / 4, Math.min(pence, Businesses.treasuryPence(village) - keep));
+    }
+
+    /** [chores101] What the treasury is short of for a day of the wages that come first (the offices, the watch, the healer), pennies. */
+    static long wagesShort(@Nullable UUID village) {
+        return budgeted(village) ? Math.max(0, first(village) * 100L - Businesses.treasuryPence(village)) : 0;
+    }
+
+    /**
+     * [chores101] The last payday's two bills, coins: its posts', and the wages' that come first. Kept with the town: they were in
+     * memory alone, so the first morning after a world was opened the town thought it owed no wages, and lent its market the coin.
+     */
+    static final String BILLS = "pay.bills";
+
+    static long bill(UUID village) {
+        Long b = BILL.get(village);
+        return b != null ? b : bills(village, 0);
+    }
+
+    static long first(UUID village) {
+        Long f = FIRST.get(village);
+        return f != null ? f : bills(village, 1);
+    }
+
+    private static long bills(UUID village, int i) {
+        String n = Ledger.note(village, BILLS);
+        String[] p = n == null ? new String[0] : n.split("\\|");
+        return p.length > i ? Math.max(0, parseLong(p[i], 0)) : 0;
+    }
+
+    public static void firstForTests(UUID village, long coins) { FIRST.put(village, coins); }
+
+    /** Tests: {bill, first} as the town has them; and as they are once the world has been closed and opened. */
+    public static long[] billsForTests(UUID village, boolean reopened) {
+        if (reopened) { BILL.remove(village); FIRST.remove(village); }
+        return new long[]{ bill(village), first(village) };
     }
 
     public static long forIousForTests(UUID village, long pence, long firstWages) {
@@ -195,6 +230,7 @@ public final class Payroll {
         long first = 0;
         for (int i = 0; i < n; i++) if (rank(hands.get(i), civicOnly.get(i)) <= 1) first += w[i];
         FIRST.put(village, first);
+        Ledger.note(village, BILLS, (budget - left) + "|" + first);              // [chores101]
         COMMONS.put(village, commons);
         COMMONS_DAY.put(village, day);
         Ledger.note(village, POSTS, day + "|" + now.size() + "|" + commons.size());

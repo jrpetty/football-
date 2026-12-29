@@ -27,6 +27,7 @@ public final class Rising {
         if (f.isBaby()) return 300L + h * 7L / 10L;                                  // a quarter past six to seven
         if (f.lines().retired()) return 300L + h;                                    // to a quarter past seven
         boolean rest = RestDay.today(f.ownerId(), day);
+        if (Chores.due(f, day)) return 500L + h;                                     // [chores101] the field, or the animals, first
         if (!rest && !WorkHours.dayOff(f)) return 500L + h;                          // its employer opens later: half past six to half past seven
         long t = 1000L + h * 22L / 10L;                                              // seven to ten past nine
         if (LifeWeights.has(f, LifeWeights.Mark.HARDWORKING) || LifeWeights.has(f, LifeWeights.Mark.AMBITIOUS)) t -= 600L;

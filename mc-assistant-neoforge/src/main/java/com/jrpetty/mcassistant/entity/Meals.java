@@ -14,6 +14,9 @@ import java.util.function.Predicate;
  * Two meals a day for every folk: the midday meal and supper. (There were three, with breakfast at
  * dawn; a town eats a third less without it, and its folk are content on two.)
  *
+ * <p>A hand at its work eats a ration as well, first thing, if it has had nothing since the night before: three times a day
+ * for whoever works, twice for whoever doesn't ([chores101]; a meal starts the count to the next ration over).
+ *
  * <p>A hand at its work has always eaten a ration every couple of minutes of labour (AssistantEntity's
  * upkeep), but that was the only eating there was: a child, an elder past work, the leader, a folk with
  * no trade yet, and every hand off its shift or on the rest day never ate at all, and the town's books
@@ -268,6 +271,7 @@ public final class Meals {
         b.taken |= bit;
         b.eaten++;
         b.missedInRow = 0;
+        f.fedNow();                                          // [chores101] its next ration at work counted from this
         b.lastMeal = m.ordinal();
         book(village, day, true, f.getUUID());
         if (wasHungry) f.refreshMood();

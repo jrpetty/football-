@@ -165,7 +165,7 @@ public class WorkWorthGameTests {
         return n;
     }
 
-    private static int coins(ServerPlayer p) {
+    static int coins(ServerPlayer p) {
         return carried(p, s -> s.is(McAssistantMod.VILLAGE_COIN.get()));
     }
 
@@ -184,7 +184,7 @@ public class WorkWorthGameTests {
         return false;
     }
 
-    private static void backdate(ServerPlayer p, long since) {
+    static void backdate(ServerPlayer p, long since) {
         CompoundTag root = p.getPersistentData().getCompound("mca_earning");
         CompoundTag j = root.getCompound("job");
         j.putLong("since", since);

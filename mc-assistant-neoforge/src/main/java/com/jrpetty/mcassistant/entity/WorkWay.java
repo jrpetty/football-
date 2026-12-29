@@ -167,7 +167,8 @@ public final class WorkWay {
         ServiceHours h = r.hours(null);
         long time = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
         long until = Math.floorMod(h.open() - time, 24000L);
-        if (until > 0 && until <= 200 && !Long.valueOf(day).equals(TOLD.get(p.getUUID())) && !WorkLife.onLeave(j, day)) {
+        if (until > 0 && until <= 200 && !Long.valueOf(day).equals(TOLD.get(p.getUUID())) && !WorkLife.onLeave(j, day)
+                && !DaysOff.free(p, j, day)) {                              // [chores101]
             TOLD.put(p.getUUID(), day);
             WorkLife.toast(p, "Your shift at " + j.getString("employerName") + " starts in 10 min. Follow the arrow.");
         }

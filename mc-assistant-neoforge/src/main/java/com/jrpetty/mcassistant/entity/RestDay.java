@@ -48,13 +48,33 @@ public final class RestDay {
     /** Is today this village's day of rest? */
     public static boolean today(@Nullable UUID village, long day) {
         if (MayorDesk.holiday(village, day)) return true;                // [mayor] a holiday the town's leader declared
-        if (Policies.holiday(village, day)) return true;                 // [policylab] the holiday entitlement
+        // [policylab] the holiday entitlement; [chores101] but not one called off that morning for want of food
+        if (Policies.holiday(village, day)) { if (!calledOff(village, day)) return true; }
         if (village == null || !Calendar.isRestDay(day)) return false;   // [featlife] Sunday (Calendar)
         if (Villages.ageOf(village).ordinal() < Villages.Age.STONE.ordinal()) return false;
         if (!LawBook.restKept(village, day)) return false;             // [identity] kept loosely: every other week
         long founded = com.jrpetty.mcassistant.village.Chronicle.foundedOn(village);
         return founded < 0 || day - founded >= 7;
     }
+
+    // [chores101] The holidays a council votes its town come round by the calendar, and one came round with a week's food in the
+    // stores and seventy meals a day coming in: the whole town at its games. Its leader calls it off (Leader.morning).
+
+    private static final String OFF = "rest.off";
+
+    /** Was this day's holiday called off? */
+    public static boolean calledOff(@Nullable UUID village, long day) {
+        return village != null && Long.toString(day).equals(com.jrpetty.mcassistant.village.Ledger.note(village, OFF));
+    }
+
+    /** The leader's morning, the town short of food: a holiday the council's entitlement gives it today is called off. True if it was. */
+    static boolean callOff(UUID village, long day) {
+        if (!Policies.holiday(village, day) || calledOff(village, day) || MayorDesk.holiday(village, day)) return false;
+        com.jrpetty.mcassistant.village.Ledger.note(village, OFF, Long.toString(day));
+        return true;
+    }
+
+    public static boolean callOffForTests(UUID village, long day) { return callOff(village, day); }
 
     /** Did the village keep a day of rest in the last week? */
     public static boolean keptThisWeek(UUID village, long day) {
@@ -73,7 +93,7 @@ public final class RestDay {
     public static String now(UUID village, long dayTime) {
         long day = dayTime / 24000L, t = dayTime % 24000L;
         if (!today(village, day)) return null;
-        if (t >= SERVICE_FROM && t < GAMES_FROM) return "the morning service";
+        if (t >= SERVICE_FROM && t < GAMES_FROM) return Calendar.isRestDay(day) ? "the morning service" : "a holiday";   // [chores101]
         if (t >= GAMES_FROM && t < WALKING_FROM) return "games on the square";
         if (t >= WALKING_FROM && t < EVENING) return "walking out";
         return null;
@@ -90,7 +110,9 @@ public final class RestDay {
         long day = level.getDayTime() / 24000L, t = level.getDayTime() % 24000L;
         if (!today(village, day) || t < SERVICE_FROM || t >= EVENING) return false;
         KEPT.put(village, day);
-        if (t < LawBook.gamesFrom(village, GAMES_FROM)) return service(f, level, village, heart, day);   // [identity] a strict day, a longer service
+        // [chores101] The service is Sunday's: a holiday in the week has no church in it (folk went "to the Sunday service" of a Tuesday).
+        if (!Calendar.isRestDay(day) && t < GAMES_FROM) return false;
+        if (Calendar.isRestDay(day) && t < LawBook.gamesFrom(village, GAMES_FROM)) return service(f, level, village, heart, day);   // [identity] a strict day, a longer service
         if (t < WALKING_FROM && Militia.drill(f)) return true;      // [war-prep] the militia drills instead of the games
         if (t < WALKING_FROM) return games(f, level, heart);
         return walkingOut(f, level, day);

@@ -265,7 +265,7 @@ public final class Privatisation {
             today = 0;
             // After the fortnight: a hand's own new business offered at once; the rest every month.
             for (Business b : sale) {
-                if (producerType(b.type) && day - b.opened <= 1) today++;
+                if (offered(id, b, day)) today++;
             }
             if (into % AGAIN_AFTER == 0) today = sale.size();
         }
@@ -273,12 +273,23 @@ public final class Privatisation {
         for (Business b : sale) {
             if (sold >= today) break;
             String last = b.notes.isEmpty() ? "" : b.notes.get(b.notes.size() - 1);
-            if (into >= DAYS && into % AGAIN_AFTER != 0 && !(producerType(b.type) && day - b.opened <= 1)) continue;
+            if (into >= DAYS && into % AGAIN_AFTER != 0 && !offered(id, b, day)) continue;
             if (last.startsWith(day + "|")) continue;
             offer(level, id, b, day);
             sold++;
         }
         Accounts.dirty();
+    }
+
+    /**
+     * Is a hand's own business offered to it this morning, the fortnight over: a new one, or [chores101] one the town kept while its
+     * hand had two already and has not now (it had to wait for the month to come round, on the treasury's wages all the while).
+     */
+    static boolean offered(UUID village, Business b, long day) {
+        if (!producerType(b.type)) return false;
+        if (day - b.opened <= 1) return true;
+        VillageFolkEntity f = handOf(village, b);
+        return f != null && LaidDown.works(f, b) && owns(village, f) < 2;
     }
 
     /** What the business is worth to a buyer: business-books' worth (stock, till, goodwill) and the title to its ground. */
@@ -344,9 +355,11 @@ public final class Privatisation {
     /** How many businesses a folk owns already (two at most). */
     static int owns(UUID village, VillageFolkEntity f) {
         int n = 0;
-        for (Business b : Businesses.all(village)) if (b.ownedBy(f.getUUID())) n++;
+        for (Business b : Businesses.all(village)) if (b.ownedBy(f.getUUID()) && !LaidDown.left(b, f)) n++;   // [chores101] (not the field it gave up for the mine)
         return n;
     }
+
+    public static int ownsForTests(UUID village, VillageFolkEntity f) { return owns(village, f); }
 
     // ------------------------------------------------------------------ leases
 

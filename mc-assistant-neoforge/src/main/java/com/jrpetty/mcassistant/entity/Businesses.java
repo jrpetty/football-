@@ -1626,7 +1626,8 @@ public final class Businesses {
         }
         if (b.loan > 0) {
             int coins = (int) Math.min(b.loan, b.till) / 100;
-            if (coins > 0 && Bank.open(village)) Bank.firmRepaid(village, coins);
+            if (coins > 0 && (b.lender.equals("club") || Bank.open(village))) FolkCredit.repaid(village, b, coins);
+            else if (coins > 0) Ledger.addCoins(village, coins);            // [chores101] the bank gone: to the town that took on its books (it went nowhere at all)
             b.till -= coins * 100L;
             b.loan -= coins * 100L;
             if (b.loan > 0) b.note(day, "its last " + pence(b.loan) + " owed to the bank written off");

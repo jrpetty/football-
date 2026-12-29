@@ -351,7 +351,39 @@ public final class MarketMaker {
     }
 
     static long outOrTreasury(UUID village, long p) {
-        return live(village) ? cashOut(village, p) : Businesses.fromTreasury(village, p);
+        return live(village) ? payFor(village, p) : Businesses.fromTreasury(village, p);
+    }
+
+    /** [chores101] Coin out of the market's cash for goods it buys: what it had to find into the day's book, had it that much or not (coinADay). */
+    private static long payFor(UUID village, long p) {
+        if (p > 0) Accounts.add(day(village), "coin", p);
+        return cashOut(village, p);
+    }
+
+    /**
+     * [chores101] The coin the market has to find on a day for what it buys (its price, less what the seller owed it and had set
+     * against it), the week's average, pennies.
+     */
+    static long coinADay(UUID village) {
+        CompoundTag m = market(village);
+        long today = Accounts.dayNow(), sum = 0;
+        int n = 0;
+        for (Tag e : Accounts.list(m, "week")) {
+            long[] a = ((net.minecraft.nbt.LongArrayTag) e).getAsLongArray();
+            if (a.length < 5 || today - a[0] > 7) continue;
+            sum += a.length > 5 ? a[5] : a[1] / 2;                         // (a day from before it was counted: about half of what it bought)
+            n++;
+        }
+        return n == 0 ? 0 : sum / n;
+    }
+
+    /**
+     * [chores101] The coin the market keeps back of a morning while it still owes its producers for other days: a day's buying in
+     * coin, ten coins at least, and never more than half of what it has. A town with eighteen thousand coins had a market that
+     * bought five thousand coins' worth a day, meant to keep that much before it paid an old bill, never had it, and so never paid one.
+     */
+    static long dayFloat(UUID village) {
+        return Math.max(1000, Math.min(coinADay(village), cash(village) / 2));
     }
 
     /** What the market owes producers as store credit, pennies. */
@@ -378,7 +410,7 @@ public final class MarketMaker {
                 CompoundTag was = m.getCompound("today");
                 ListTag week = Accounts.list(m, "week");
                 week.add(new net.minecraft.nbt.LongArrayTag(new long[]{ m.getLong("day"), was.getLong("bought"), was.getLong("sold"),
-                    was.getLong("staff"), was.getLong("exports") }));
+                    was.getLong("staff"), was.getLong("exports"), was.getLong("coin") }));   // [chores101] (coin)
                 while (week.size() > 7) week.remove(0);
                 rollSold7(m, was);                                     // [econ-1c] what it sold of each, the week back
             }
@@ -642,7 +674,7 @@ public final class MarketMaker {
             long fp = Math.max(1, Math.round(Sellers.priceOf(level, village, firm, st.copyWithCount(1)) * 100 * m));
             long fpaid = Accounts.debit(level, village, r.account(), fp, r.purpose(), m + " " + Businesses.nameOf(key).toLowerCase(Locale.ROOT) + " of " + firm.name);
             cashIn(village, fpaid);
-            long got = cashOut(village, fp);
+            long got = payFor(village, fp);
             Businesses.sale(level, village, firm, st.copyWithCount(1), key, m, fp, false);
             firm.till += got;
             firm.account += fp - got;                                               // the market owes it the rest
@@ -891,7 +923,7 @@ public final class MarketMaker {
         }
         // [credit91] A business that owes the market has half of what it sells it taken off the debt, and the other half in coin.
         long off = seller.kind() == Kind.FIRM ? Accounts.setOff(village, seller, price / 2) : 0;
-        long got = cashOut(village, price - off);
+        long got = payFor(village, price - off);
         Accounts.credit(level, village, seller, got, how);
         if (off + got < price) owe(village, seller, price - off - got);
         book(village, key, n, price, true);
@@ -1003,7 +1035,10 @@ public final class MarketMaker {
             long netted = Accounts.netDebts(id, adv, "the treasury's float");   // [econ-1d] (how)
             if (netted > 0) market(id).putLong("advanced", adv - netted);
         }
+        LaidDown.unpicked(level, id, day);
+        LaidDown.morning(level, v, day);                // [chores101] the businesses nobody works any more closed, their books settled
         clear(id);                                      // [0.383.0] what it owes a business against what the business owes it
+        wagesFirst(id);                                 // [chores101] the town's wages, out of its own market's takings
         payCredit(level, id);
         for (Business b : Businesses.all(id)) Accounts.settleFirm(level, id, b);
         settleIous(level, id, day);                     // [econ-1b] the IOUs set against what the market holds over its float
@@ -1119,16 +1154,23 @@ public final class MarketMaker {
             if (off >= owed) c.remove(k); else c.putLong(k, owed - off);
             Accounts.dirty();
         }
-        long spare = cash(village) - Math.max(1000, week(village)[0] / 7);
-        for (String k : new ArrayList<>(c.getAllKeys())) {
+        long spare = cash(village) - dayFloat(village);                       // [chores101] (a day's coin, not a day's buying)
+        // [chores101] Everybody it owes an even share of what there is, the smallest first (what one has no need of goes round to the
+        // rest): the same few names were paid in full every morning, in the order the book happened to hold them, and the rest never.
+        List<String> keys = new ArrayList<>(c.getAllKeys());
+        keys.sort(java.util.Comparator.comparingLong((String k) -> c.getLong(k)).thenComparing(k -> k));
+        int left = keys.size();
+        for (String k : keys) {
             if (spare <= 0) break;
+            long share = (spare + left - 1) / left--;
             long owed = c.getLong(k);
-            long pay = Math.min(owed, spare);
+            long pay = Math.min(owed, share);
             Account a = accountOf(k);
             if (a == null) {
                 c.remove(k);
                 continue;
             }
+            if (a.kind() == Kind.FOLK && (a.who() == null || Homes.loaded(village, a.who()) == null)) continue;   // [chores101] not in town this morning: kept for them
             long got = cashOut(village, pay);
             Accounts.credit(level, village, a, got, "store credit paid");
             spare -= got;
@@ -1155,10 +1197,35 @@ public final class MarketMaker {
         }
     }
 
-    /** The float the market keeps: three days' buying (ten coins at least) and the store credit it owes. */
+    /** The float the market keeps: two days' buying in coin (ten coins at least) and the store credit it owes. */
     static long keep(UUID village) {
-        long[] w = week(village);
-        return Math.max(1000, w[0] * 3 / 7) + storeCredit(village);
+        return Math.max(1000, 2 * coinADay(village)) + storeCredit(village);   // [chores101] (three days of all it bought, coin or no coin)
+    }
+
+    /**
+     * [chores101] What the market is worth to the town it belongs to, pennies: its cash, what the town owes it on its IOUs, and half
+     * of what its customers owe it (they do not all pay), less what it owes its producers.
+     */
+    static long worth(UUID village) {
+        return cash(village) + Accounts.debts(village) + Accounts.owedAll(village) / 2 - storeCredit(village);
+    }
+
+    /**
+     * [chores101] The town's wages first. Its market is the town's own, and with an old bill of store credit to pay off its cash was
+     * never "over" anything: a market with three thousand coins in its till, and a treasury with none for its watch and its healer.
+     * A morning the treasury is short of a day of the wages that come first, up to half of the market's cash over its float goes to
+     * them, never more than the market is worth; the other half goes to the producers it owes.
+     */
+    static void wagesFirst(UUID village) {
+        long p = Math.min(Math.min(Payroll.wagesShort(village), (cash(village) - dayFloat(village)) / 2), worth(village)) / 100 * 100;
+        Business house = house(village);
+        if (p < 100 || house == null) return;
+        house.till -= p;
+        Businesses.toTreasury(village, p);
+        TownBudget.in(village, "market", p);
+        Accounts.add(Accounts.sub(market(village), "all"), "surplus", p);
+        Accounts.dirty();
+        Businesses.dirty();
     }
 
     /**
@@ -1171,7 +1238,7 @@ public final class MarketMaker {
     static void settleIous(ServerLevel level, UUID village, long day) {
         long debts = Accounts.debts(village);
         if (debts <= 0) return;
-        long over = cash(village) + debts - keep(village);
+        long over = worth(village) - (keep(village) - storeCredit(village));   // [chores101] (half of what its customers owe it counted too)
         if (over <= 0) return;
         long netted = Accounts.netDebts(village, Math.min(debts, over));
         if (netted <= 0) return;
@@ -1489,6 +1556,14 @@ public final class MarketMaker {
     public static long saleForTests(ServerLevel level, UUID village, Account a, ItemStack one, long n) { return buy(level, village, a, one, n, "brought in"); }
 
     /** Tests: its morning's paying of what it owes. */
+    public static long creditForTests(UUID village, Account a) { return Accounts.sub(market(village), "credit").getLong(a.id()); }
+
+    public static void wagesFirstForTests(UUID village) { wagesFirst(village); }
+
+    public static long[] floatForTests(UUID village) { return new long[]{ coinADay(village), dayFloat(village), keep(village), worth(village) }; }
+
+    public static void settleIousForTests(ServerLevel level, UUID village, long day) { settleIous(level, village, day); }
+
     public static void payCreditForTests(ServerLevel level, UUID village) { payCredit(level, village); }
 
     /** Tests: a give into the stores (TownWork.give), as takeForTests. */

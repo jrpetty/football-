@@ -222,6 +222,9 @@ public class WageEconomyGameTests {
                 ok.that(Market.lastShare(id) == 100, "nobody paid short: " + Market.lastShare(id));
                 ok.that(Ledger.coins(id) >= 0 && Ledger.coins(id) < treasury0, "the treasury paid, and holds on: " + Ledger.coins(id));
                 ok.that(Payroll.posted(id, t.folk().get(0)) || Payroll.posted(id, t.folk().get(1)), "the watch first");
+                long[] bills = Payroll.billsForTests(id, false), again = Payroll.billsForTests(id, true);       // [chores101]
+                ok.that(bills[1] > 0 && bills[0] == again[0] && bills[1] == again[1], "its wage bills known after the world is closed and opened: "
+                    + bills[0] + " and " + bills[1] + ", then " + again[0] + " and " + again[1]);
                 ok.that(CoinCensus.count(id) == before, "not a coin made or lost: " + before + " -> " + CoinCensus.count(id));
                 // A hand on the commons takes its supper at the stores: nothing paid, nothing owed, no coin out of the treasury.
                 VillageFolkEntity c = null;

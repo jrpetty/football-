@@ -339,6 +339,20 @@ public final class Economy {
         CRAFT_KIND.clear();
     }
 
+    /**
+     * [chores101] The town's own stock turned from one thing into another by a maker's hand, on nobody's account but the town's (the
+     * spare beds unpicked): none of the maker's making, so not its business's to buy the one and sell the other.
+     */
+    static void townsOwn(Runnable work) {
+        UUID was = CRAFT_VILLAGE;
+        CRAFT_VILLAGE = null;
+        try {
+            work.run();
+        } finally {
+            CRAFT_VILLAGE = was;
+        }
+    }
+
     /** Into the stores (Market.intoStores). */
     static void storesIn(UUID village, ItemStack s) {
         if (CRAFT_VILLAGE == null || s.isEmpty() || !CRAFT_VILLAGE.equals(village)) return;

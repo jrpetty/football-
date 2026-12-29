@@ -149,6 +149,8 @@ public final class WorkHours {
         if (rs != null) return rotaShift(f, village, emp, rs, dt, day);
         Business.Hours h = emp != null ? hoursOf(village, emp) : town(village);
         int dow = Calendar.dow(day), hr = hour(dt);
+        // [chores101] A day off, and the field, the pens and (short of food) the water that won't wait for the day after it.
+        if ((!h.openOn(dow) || RestDay.today(village, day)) && Chores.now(f, village, day, hr)) return Boolean.TRUE;
         if (!h.openOn(dow)) {
             // Extra work on a Saturday morning: the ambitious, and the hardworking short of money, take it.
             if (Calendar.day(day) == Calendar.Day.SATURDAY && hr < LifeWeights.OVERTIME_UNTIL_HOUR && LifeWeights.takesOvertime(f)) {

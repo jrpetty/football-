@@ -621,3 +621,7 @@ TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += pence;|[biggr
 TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|Businesses.toTreasury(id, paid);|[biggrow] a removal paid out of its till (Businesses.payOut just above)
 TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += k * 100L;|[biggrow] the town buys back premises a business owned, out of the treasury (Ledger.takeCoins just above)
 TRANSFER|com/jrpetty/mcassistant/entity/HandOfWeek.java|f.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|else if (coins > 0) Ledger.addCoins(village, coins); // [chores101] the bank gone: to the town that took on its books (it went nowhere at all)|out of the till of the business being closed, taken off it on the lines beside it
+TRANSFER|com/jrpetty/mcassistant/entity/LaidDown.java|Businesses.toTreasury(id, p);|out of the till of the business being closed, taken off it on the lines beside it
+TRANSFER|com/jrpetty/mcassistant/entity/LaidDown.java|else if (coins > 0) Ledger.addCoins(id, coins);|out of the till of the business being closed, taken off it on the lines beside it
+TRANSFER|com/jrpetty/mcassistant/entity/LaidDown.java|Businesses.toTreasury(id, coin);|out of the till of the business being closed, taken off it on the lines beside it

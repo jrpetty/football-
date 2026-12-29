@@ -465,6 +465,7 @@ public final class Belonging {
 
     public static void resetAllForTests() {
         store().root = new CompoundTag();
+        known = null;
         dirty();
     }
 

@@ -737,6 +737,8 @@ public class JobAdverts implements PlayerLife.Page {
         List<String> lines = new ArrayList<>();
         if (card != null) lines.add(card.role());
         lines.add("Rank: " + WorkLife.rankTitle(j) + ". Since day " + j.getLong("since") + ". Hours: " + j.getString("hours") + ".");
+        String offs = Rota.forHand(p) != null ? "" : DaysOff.words(j, today);   // [chores101]
+        if (!offs.isEmpty()) lines.add("Days off: " + offs + ", and the town's holidays. Working one pays half as much again.");
         lines.add(comm ? "Pay: commission, " + j.getString("rateWords") + (j.getInt("base") > 0 ? " on a base of " + j.getInt("base") + "c a day" : "")
             + ". Why: " + j.getString("rateWhy") + "." : "Pay: " + WorkLife.wage(j) + "c a day, paid each morning for a day worked.");
         if (card != null) lines.add("Each shift: aim for " + card.targetLine(aim) + ". " + JobCards.starsLine(card, aim));
@@ -850,6 +852,7 @@ public class JobAdverts implements PlayerLife.Page {
                 CompoundTag r = null;
                 for (CompoundTag x : WorkLife.days(j)) if (x.getLong("d") == d) r = x;
                 if (r != null && !WorkLife.worked(r) && r.getBoolean("roff")) sub = "Day off on the rota.";                         // [rota]
+                else if (r != null && !WorkLife.worked(r) && r.getBoolean("doff")) sub = "Your day off.";                                // [chores101]
                 else if (r != null && !WorkLife.worked(r) && Rota.missedRostered(r)) sub = "Rostered and online, but missed: it counts as absence.";
                 else if (r != null && !WorkLife.worked(r) && WorkLife.noWork(r)) sub = "In town, but there was no work to be had: it doesn't count against you.";   // [worth93]
                 else if (r == null || !WorkLife.worked(r) && !WorkLife.present(r)) sub = "Not in town: offline days never count.";
@@ -859,10 +862,10 @@ public class JobAdverts implements PlayerLife.Page {
             } else if (d == today) {
                 CompoundTag r = WorkLife.day(j, d);
                 String rw = Rota.shiftWords(p, d);                          // [rota] its rostered shift
-                sub = (rw != null ? rw : "Shift: " + j.getString("hours")) + " at " + j.getString("employerName") + ". Done so far: " + (int) r.getDouble("u") + " of " + WorkLife.baseTarget(p, j) + ".";
+                sub = rw == null && DaysOff.free(p, j, d) ? "Your day off." : (rw != null ? rw : "Shift: " + j.getString("hours")) + " at " + j.getString("employerName") + ". Done so far: " + (int) r.getDouble("u") + " of " + WorkLife.baseTarget(p, j) + ".";
             } else {
                 String rw = Rota.shiftWords(p, d);
-                sub = j.getLong("leaving") > 0 && d >= j.getLong("leaving") ? "You'll have left." : (rw != null ? rw : "Shift: " + j.getString("hours")) + " at " + j.getString("employerName") + ".";
+                sub = j.getLong("leaving") > 0 && d >= j.getLong("leaving") ? "You'll have left." : rw == null && DaysOff.off(p, j, d) ? "Your day off." : (rw != null ? rw : "Shift: " + j.getString("hours")) + " at " + j.getString("employerName") + ".";
             }
             page.row(null, label, sub, "");
         }
@@ -1000,6 +1003,7 @@ public class JobAdverts implements PlayerLife.Page {
             case "shift" -> {
                 CompoundTag j = PlayerJobs.job(p);
                 if (!j.contains("role")) return "!You have no job.";
+                DaysOff.ask(p, j, level.getDayTime() / 24000L);              // [chores101] a day off, and working it
                 String s = Shifts.take(p, j.getUUID("town"), j.getString("role"), true);
                 return s.isEmpty() ? "Your shift has started. The arrow points to your first task." : s;
             }

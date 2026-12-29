@@ -523,6 +523,7 @@ public final class WorkLife {
             r.putBoolean("p", true);
             if (!worked(r)) continue;
             int due = commission ? j.getInt("base") : (int) Math.round(j.getInt("wage") * rankPay(j, rank(j)));   // [careers] its rank's pay
+            due = DaysOff.pay(r, due);                                      // [chores101] a day off worked
             if (due > 0) {
                 int got = payFrom(level, p, j, due, commission ? "base pay for day " + r.getLong("d") : "wages for day " + r.getLong("d"));
                 r.putInt("c", r.getInt("c") + got);
@@ -597,7 +598,8 @@ public final class WorkLife {
                 workedDays++;
                 starSum += r.getInt("st");
                 if (r.contains("t") && r.getInt("t") > 0 && r.getInt("st") <= 1) poor++;
-            } else if ((present(r) || !commission && Rota.missedRostered(r)) && !noWork(r) && !leave && !r.getBoolean("ci") && !r.getBoolean("roff")) {
+            } else if ((present(r) || !commission && Rota.missedRostered(r)) && !noWork(r) && !leave && !r.getBoolean("ci") && !r.getBoolean("roff")
+                    && !r.getBoolean("doff")) {                             // [chores101] a day off is nobody's missed day
                 missedInTown++;                                             // [rota] salaried: a rostered shift missed while online counts too
                 poor++;
             }
@@ -851,6 +853,7 @@ public final class WorkLife {
     /** In town during the job's hours: the day counts as one the worker was here for (offline days never do). */
     static void present(ServerLevel level, ServerPlayer p, CompoundTag j, long day, long time) {
         if (onLeave(j, day)) return;
+        if (DaysOff.today(level, p, j, day, time)) return;                 // [chores101] its employer's shut: the day is its own
         ShiftRole r = ShiftRole.of(j.getString("role"));
         if (r != null && r.hours(null).isOpen(time)) wasThereWork(level, p, j, r, day);   // [worth93]
         if (Rota.tickHand(level, p, j, day, time)) return;                 // [rota] its employer's rota decides the day

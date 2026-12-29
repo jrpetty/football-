@@ -3388,7 +3388,8 @@ public class VillageFolkEntity extends AssistantEntity {
         if (School.teaching(this)) return "teaching";
         if (id != null && Raids.underAlarm(id)) return "the alarm";
         if (OutdoorWeather.keepsIn(this)) return "the rain";                 // [roles-d]
-        if (id != null && RestDay.now(id, level().getDayTime()) != null) return "the day of rest";
+        if (id != null && RestDay.now(id, level().getDayTime()) != null && !onShift())        // [chores101] unless at its chores
+            return Calendar.isRestDay(level().getDayTime() / 24000L) ? "the day of rest" : "a holiday";
         Boolean bell = TownBell.shift(this);
         if (bell != null && !bell) return "the town bell";
         if (!onShift()) return "off shift";

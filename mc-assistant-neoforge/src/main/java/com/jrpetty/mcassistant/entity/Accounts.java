@@ -684,6 +684,10 @@ public final class Accounts {
         return n;
     }
 
+    public static void oweForTests(UUID village, Account a, long p, String what) { owe(village, a, p, what); }
+
+    public static void debtForTests(UUID village, String who, long p, long day, String what) { debt(village, who, p, day, what); }
+
     /** Tests: a folk's change on account, pennies. */
     public static long changeForTests(UUID village, VillageFolkEntity f) {
         return sub(town(village), "change").getLong(f.getUUID().toString());

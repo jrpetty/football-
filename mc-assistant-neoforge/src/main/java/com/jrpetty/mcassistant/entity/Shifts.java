@@ -688,6 +688,7 @@ public final class Shifts {
         Villages.Village here = PlayerServices.townAt(level, p.blockPosition());
         if (here == null || !here.id().equals(v.id())) return;
         Offer o = offer(level, v, p, r, payLevel(v.id()));
+        if (WorkLife.employee(p, v.id(), r) && DaysOff.free(p, WorkLife.job(p), day)) return;   // [chores101] its day off, unless it asked to work it
         if (o != null && o.whyNot().isEmpty()) {
             // [worth93] Clocked on by turning up: a player across the town, busy with its own day, was put on shift where it
             // stood, marched off its "post" half a minute later, and had it down as walking off the job.

@@ -519,6 +519,7 @@ public final class Villages {
         Orders.resetForTests();
         Leader.resetForTests();
         LandUse.resetForTests();            // [land100]
+        Chores.resetForTests();             // [chores101]
         Larder.resetForTests();             // [economy] the mouths the books were made up for
         Strays.resetForTests();             // [economy] stock carried about that is the village's
         PackedLunch.resetForTests();        // [economy] the far hands' meals

@@ -940,6 +940,8 @@ public final class FolkTalk {
         if (watch != null) return capFirst(watch) + ".";
         String law = Crime.doing(f);                            // [crime] on a case, at a trial, in the stocks
         if (law != null) return capFirst(law) + ".";
+        String chores = Chores.words(f);                        // [chores101] a day off, and the field or the animals first
+        if (chores != null) return chores;
         String rest = RestDay.now(f.ownerId(), f.level().getDayTime());
         if (rest != null && f.stationTask() != AssistantEntity.StationTask.GUARD && !Raids.underAlarm(f.ownerId())) {
             return pick(r, "It's our day of rest! ", "No work today — ") + "it's " + rest + ".";
