@@ -785,6 +785,7 @@ public final class Accounts {
 
     /** [econ-1d] The same, the IOU book told how ("taxes", "the profits tax"). */
     static long payIous(UUID village, long pence, String how) {
+        if (!how.equals("bonds sold") && !how.equals("the treasury's spare coin")) pence = Payroll.forIous(village, pence);   // [watch89] wages first
         if (pence <= 0) return 0;
         ListTag l = list(town(village), "debts");
         long paid = 0;

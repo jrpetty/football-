@@ -381,6 +381,54 @@ public class CommissionsGameTests {
         });
     }
 
+    // ------------------------------------------------------------------ the watch's iron before a private order's
+
+    /**
+     * [watch89] An Iron Age town with a guard in no armour and eight bars in its stores: a farmer's iron hoe waits, and on the eighth
+     * day the farmer takes the money back, all of it. The smith makes the guard a chestplate of them, though it has a day's work of
+     * its own. With iron to spare the next hoe is made.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cm10_watch_iron")
+    public static void cm10_watch_iron(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, level, 8_455_000, 6);
+        UUID id = t.id();
+        Villages.ageForTests(id, Villages.Age.IRON);
+        VillageFolkEntity guard = t.folk().get(1), buyer = t.folk().get(3);
+        guard.setJob(StationTask.GUARD);
+        buyer.earn(200);
+        helper.runAtTickTime(5, () -> {
+            stores(level, t, 4, new ItemStack(Items.IRON_INGOT, 8), new ItemStack(Items.STICK, 64), new ItemStack(Items.OAK_PLANKS, 64));
+            Kit.Expect ok = new Kit.Expect();
+            long[] before = census(id);
+            int purse = buyer.purse();
+            int n = CommissionWants.orderForTests(level, buyer, Items.IRON_HOE, false);
+            ok.that(n > 0, "the hoe ordered");
+            workOut(level, t, n, 5);
+            CompoundTag j = Commissions.job(id, n);
+            ok.that(j != null && j.getString("status").equals("open") && Market.stock(level, id, s -> s.is(Items.IRON_INGOT)) == 8,
+                "it waits, and the bars are there: " + (j == null ? "gone" : j.getString("status")) + ", " + Market.stock(level, id, s -> s.is(Items.IRON_INGOT)) + " bars");
+            workOut(level, t, n, 5);
+            j = Commissions.job(id, n);
+            ok.that(j != null && j.getString("status").equals("cancelled") && buyer.purse() == purse, "given up, and the money back: "
+                + (j == null ? "gone" : j.getString("status") + " " + j.getList("history", 8)) + "; purse " + purse + " -> " + buyer.purse());
+            Container box = (Container) level.getBlockEntity(Kit.surface(level, t.heart().getX() + 4, t.heart().getZ() - 5).below());
+            for (int k = 5; k < 8; k++) box.setItem(k, new ItemStack(Items.IRON_INGOT, 64));
+            Villages.forgetStock();
+            Villages.forgetStores(id);
+            com.jrpetty.mcassistant.entity.Budget.forget(id);
+            int m = CommissionWants.orderForTests(level, buyer, Items.IRON_HOE, false);
+            workOut(level, t, m, 5);
+            j = m <= 0 ? null : Commissions.job(id, m);
+            ok.that(j != null && j.getString("status").equals("delivered"), "with iron to spare it is made: " + (j == null ? "not ordered" : j.getString("status") + " " + j.getString("waiting")));
+            long d = drift(before, census(id));
+            ok.that(d == 0, "the census drifts by nothing: " + d);
+            Kit.log("[VT] cm10 " + ok.summary());
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
+        });
+    }
+
     // ------------------------------------------------------------------ cancelled, and never paid for
 
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cm06_cancel")

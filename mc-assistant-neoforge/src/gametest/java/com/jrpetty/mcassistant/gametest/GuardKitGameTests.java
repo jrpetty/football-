@@ -658,4 +658,59 @@ public class GuardKitGameTests {
         helper.assertTrue(other == 0, "nothing else made of it first: " + other);
         helper.succeed();
     }
+
+    // ============================================================ the watch before the shop
+
+    /**
+     * [watch89] The town's only smith has a tool shop of its own with its shelf bare, and there are bars in the stores for a suit:
+     * it forges for the bare guard first, three turns of four, and the shop has its turn after.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "gk09_the_watch_before_the_shop")
+    public static void gk09_the_watch_before_the_shop(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 869000, Villages.Age.NETHER, StationTask.STORE, StationTask.SMITH, StationTask.GUARD, StationTask.FARM);
+        VillageFolkEntity smith = t.folk().get(1), guard = t.folk().get(2);
+        level(smith, 12);
+        bare(guard);
+        fill(t, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.IRON_INGOT, 52), new ItemStack(Items.STICK, 32));
+        com.jrpetty.mcassistant.entity.Business shop = com.jrpetty.mcassistant.entity.Enterprise.foundForTests(level, t.v(), "toolsmith", smith);
+        helper.assertTrue(shop != null, "the smith's own shop");
+        com.jrpetty.mcassistant.entity.Enterprise.staffForTests(t.village(), shop, smith);
+        com.jrpetty.mcassistant.entity.Crafts.resetForTests();
+        List<String> said = new ArrayList<>();
+        int inIron = 0, turns = 0;
+        for (; turns < 8 && inIron < 4; turns++) {
+            boolean worked = Crafts.now(smith, level, t.v());
+            WatchKit.fit(level, t.v(), guard);
+            WatchKit.forgetOwedForTests(t.village());
+            inIron = wearing(guard, "iron");
+            said.add((worked ? "+" : "-") + inIron + "/" + count(level, t.village(), x -> x.is(Items.IRON_INGOT)));
+        }
+        Kit.log("gk09 turn by turn (made or not, pieces on the guard / bars left): " + String.join(" ", said) + "; " + suit(guard));
+        helper.assertTrue(inIron == 4, "the guard in iron from head to foot in eight turns: " + inIron + " of 4; " + said);
+        helper.assertTrue(turns >= 5, "and the shop had a turn of its own: " + turns);
+        helper.succeed();
+    }
+
+    /** [watch89] Taxes come in to a town that owes its market: two days of its watch's wages stay in the treasury, the rest pays the IOUs, and a quarter whatever it holds. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "gk10_wages_before_the_ious")
+    public static void gk10_wages_before_the_ious(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 870000, Villages.Age.NETHER, StationTask.STORE, StationTask.SMITH, StationTask.GUARD, StationTask.FARM);
+        long had = com.jrpetty.mcassistant.entity.Businesses.treasuryPence(t.village());
+        if (had < 10000) Ledger.addCoins(t.village(), (int) (100 - had / 100));
+        long purse = com.jrpetty.mcassistant.entity.Businesses.treasuryPence(t.village());
+        com.jrpetty.mcassistant.entity.EconomyEra.setForTests(t.village(), com.jrpetty.mcassistant.entity.EconomyEra.Stage.CAPITAL, com.jrpetty.mcassistant.entity.EconomyEra.Route.MARKET);
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        boolean budgeted = com.jrpetty.mcassistant.entity.Payroll.budgeted(t.village());
+        long all = com.jrpetty.mcassistant.entity.Payroll.forIousForTests(t.village(), 4000, 0);
+        long some = com.jrpetty.mcassistant.entity.Payroll.forIousForTests(t.village(), 4000, purse / 200 - 10);
+        long least = com.jrpetty.mcassistant.entity.Payroll.forIousForTests(t.village(), 4000, 500);
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        Kit.log("gk10 purse " + purse + " budgeted " + budgeted + ": of 4000, " + all + " with no posts, " + some + " with nearly all of it wanted for wages, " + least + " with none to spare");
+        helper.assertTrue(budgeted, "a town that pays its hands by its budget");
+        helper.assertTrue(all == 4000 && some < 4000 && some >= 1000 && least == 1000, "wages first: " + all + ", " + some + ", " + least);
+        com.jrpetty.mcassistant.entity.Payroll.resetForTests();
+        helper.succeed();
+    }
 }

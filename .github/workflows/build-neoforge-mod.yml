@@ -17,13 +17,15 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: neoforge-mod-build
-  cancel-in-progress: true
-
+# One jar at a time, the newest: a new push stops the build of the last. The tests are not stopped by it (0.389.0): with releases an
+# hour apart and an hour and a half of tests, every run was cut off by the next and not one shard had reported since 0.385.0.
+# Each shard finishes what it is at, and the newest push waits its turn (one in between is passed over).
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: neoforge-mod-jar
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
@@ -130,6 +132,9 @@ jobs:
     # 0.377.0: three of the six ran into the two hours and were cut off with nothing said; ten now, and each stops itself
     # ten minutes short of its limit, so what it found is always published.
     needs: reports
+    concurrency:
+      group: neoforge-gametest-${{ matrix.shard }}
+      cancel-in-progress: false
     timeout-minutes: 130
     continue-on-error: true
     strategy:
@@ -197,6 +202,9 @@ jobs:
   # -------------------------------------------------------------------------
   realworld:
     needs: reports
+    concurrency:
+      group: neoforge-realworld-${{ matrix.scenario }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 50
     continue-on-error: true
@@ -391,6 +399,9 @@ jobs:
   # -------------------------------------------------------------------------
   client:
     needs: reports
+    concurrency:
+      group: neoforge-client
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # The look round now has some thirty stages (the town's life, the economy, the wars); it ran 38 minutes
     # before the economy's and the wars' were added.

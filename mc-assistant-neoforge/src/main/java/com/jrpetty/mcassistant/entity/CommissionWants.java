@@ -68,6 +68,19 @@ public final class CommissionWants {
         Accounts.dirty();
     }
 
+    /** [watch89] What folk and firms order that is made of iron. */
+    static final java.util.Set<Item> IRONWORK = java.util.Set.of(Items.IRON_HOE, Items.IRON_AXE, Items.IRON_PICKAXE, Items.LANTERN);
+
+    /** [watch89] Has this customer an order for one of these in already, and not had it? */
+    static boolean waitingFor(UUID village, String payerId, Item it) {
+        for (CompoundTag j : Commissions.jobs(village)) {
+            String s = j.getString("status");
+            if ((s.equals("open") || s.equals("board") || s.equals("ready")) && j.getString("payerId").equals(payerId)
+                && Commissions.item(j.getString("item")) == it) return true;
+        }
+        return false;
+    }
+
     static int openFrom(UUID village, Payer payer) {
         int n = 0;
         for (CompoundTag j : Commissions.jobs(village)) {
@@ -147,13 +160,16 @@ public final class CommissionWants {
             case FISH -> Items.FISHING_ROD;
             default -> null;
         };
-        if (tool != null && f.countCarried(s -> s.is(tool) || s.is(Items.DIAMOND_PICKAXE) || s.is(Items.DIAMOND_AXE)) == 0
+        Villages.Village v = Villages.get(village);
+        boolean noIron = v != null && WatchKit.ironShort(level, v);            // [watch89]
+        if (tool != null && !(noIron && IRONWORK.contains(tool)) && f.countCarried(s -> s.is(tool) || s.is(Items.DIAMOND_PICKAXE) || s.is(Items.DIAMOND_AXE)) == 0
                 && Math.floorMod(f.getUUID().hashCode() + (int) day, 3) == 0) {
             a.item = tool;
             return a;
         }
         if (Homes.homeOf(f) != null && f.comforts() < 4) {
             a.item = FURNITURE[Math.floorMod(f.getUUID().hashCode() + (int) (day / FOLK_EVERY), FURNITURE.length)];
+            if (noIron && IRONWORK.contains(a.item)) a.item = Items.BARREL;
             a.delivery = Delivery.HOME;
             return a;
         }
@@ -247,6 +263,8 @@ public final class CommissionWants {
                 default -> null;
             };
             if (it == null) continue;
+            // [watch89] Nobody orders a second while it waits on the first, nor a thing of iron while the town has none to spare.
+            if (IRONWORK.contains(it) && WatchKit.ironShort(level, v) || waitingFor(id, b.id, it)) continue;
             did(id, who, day);
             Ask a = new Ask();
             a.item = it;

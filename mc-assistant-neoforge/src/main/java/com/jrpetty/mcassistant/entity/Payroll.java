@@ -118,6 +118,23 @@ public final class Payroll {
         return Math.max(0, (Businesses.treasuryPence(village) - keep) / 2);
     }
 
+    /**
+     * [watch89] Of so much just come into the treasury, how much goes on its IOUs to its own market: what it holds over two days'
+     * wages of its offices, its watch and its healer, and a quarter of it whatever it holds. Every tax and rent went on them the
+     * moment it came in, oldest first, so a town with five hundred coins a day coming in had nothing in its treasury at any
+     * payday: not a guard on a wage, and nobody with money to spend in its shops. (Wages first, then the suppliers.)
+     */
+    static long forIous(@Nullable UUID village, long pence) {
+        if (pence <= 0 || !budgeted(village)) return pence;
+        long keep = KEEP_DAYS * FIRST.getOrDefault(village, 0L) * 100L;
+        return Math.max(pence / 4, Math.min(pence, Businesses.treasuryPence(village) - keep));
+    }
+
+    public static long forIousForTests(UUID village, long pence, long firstWages) {
+        FIRST.put(village, firstWages);
+        return forIous(village, pence);
+    }
+
     // ------------------------------------------------------------------ the posts
 
     /** The treasury's paid posts, by town: the hands it paid at its last payday. */

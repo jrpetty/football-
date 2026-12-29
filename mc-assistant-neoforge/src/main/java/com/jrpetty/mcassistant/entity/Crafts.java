@@ -65,7 +65,7 @@ public final class Crafts {
     static final int EVERY = 400;
     private static final Map<UUID, Integer> LAST = new ConcurrentHashMap<>();
 
-    public static void resetForTests() { LAST.clear(); }
+    public static void resetForTests() { LAST.clear(); WATCH_TURN.clear(); }
 
     /** [biz30d] Ticks since this folk's last turn at its craft (-1 if it has had none yet). */
     static int sinceTurn(VillageFolkEntity f) {
@@ -98,8 +98,12 @@ public final class Crafts {
     public static boolean now(VillageFolkEntity f, ServerLevel level, Villages.Village v) {
         // What goes in and out of the stores while it works is its making, item by item (Economy).
         Economy.openCraft(v.id(), f.stationTask());
+        String made = forWatch(level, v, f);                           // [watch89] a guard in his shirt before a bucket for the shop
+        if (made != null) {
+            Economy.closeCraft();
+            return done(f, level, made);
+        }
         WorkStock.begin(level, v, f);                                  // [shops-homes] its own workshop chest first
-        String made;
         // [econ-1a] Whose craft: a maker with a business of its own books its making itself (Businesses.crafted: its makings
         // bought at the market's ask, its work sold to the market), so nothing is charged again at the stores; a maker of
         // the town's own (no business yet) works on the town's works account, its makings bought and its work sold there.
@@ -145,7 +149,44 @@ public final class Crafts {
             Economy.closeCraft();
             Enterprise.offDuty(false);                                 // [econ-1c]
         }
-        if (made == null) return false;
+        return made != null && done(f, level, made);
+    }
+
+    /** [watch89] The turns in a row a smith gives the watch before one of its own (its shop has to eat too). */
+    static final int WATCH_TURNS = 3;
+    private static final Map<UUID, Integer> WATCH_TURN = new ConcurrentHashMap<>();
+
+    /**
+     * [watch89] The smith's turn at the watch's iron, before its own firm's wares and the pets' collars: three turns of four, while
+     * any of the watch goes without a piece the stores have the iron for. It came last, after the shop's shelf, the houses' wants
+     * and the kitchen's: a town of two hundred had one smith, with a tool shop of its own, who made buckets for it all day, with
+     * seventy-five bars in the stores and thirteen guards who had not a helmet between them. The town's order, on the watch's
+     * account (an order for its arms is filled in debt or out of it), and the smith's hands are the town's while it is at it.
+     */
+    @Nullable
+    static String forWatch(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        if (f.stationTask() != AssistantEntity.StationTask.SMITH || WatchKit.ironOwed(level, v.id()) <= 0) return null;
+        int turn = WATCH_TURN.getOrDefault(f.getUUID(), 0);
+        if (turn >= WATCH_TURNS) { WATCH_TURN.remove(f.getUUID()); return null; }
+        int watch = Math.max(1, guards(v));
+        List<Smithing> wants = new ArrayList<>();
+        for (Item it : WatchKit.ironWanted(level, v)) {
+            int bars = it == Items.IRON_SWORD ? 2 : it == Items.IRON_HELMET ? 5 : it == Items.IRON_CHESTPLATE ? 8 : it == Items.IRON_LEGGINGS ? 7 : it == Items.IRON_BOOTS ? 4 : 0;
+            if (bars > 0) wants.add(new Smithing(it, bars, it == Items.IRON_SWORD ? 1 : 0, watch));
+        }
+        if (wants.isEmpty()) return null;
+        Enterprise.offDuty(true);
+        try (Accounts.Scope s = Accounts.as(Accounts.Dept.WATCH, Accounts.Purpose.REQUISITION)) {
+            String made = forge(level, v, f, wants);
+            if (made != null) WATCH_TURN.put(f.getUUID(), turn + 1);
+            return made;
+        } finally {
+            Enterprise.offDuty(false);
+        }
+    }
+
+    /** The piece in its hands: the hammer's fall, a word now and then. */
+    private static boolean done(VillageFolkEntity f, ServerLevel level, String made) {
         f.swing(InteractionHand.MAIN_HAND);
         level.playSound(null, f.blockPosition(), sound(f.stationTask()), SoundSource.NEUTRAL, 0.7F, 1.0F);
         f.note(AssistantEntity.Deed.THINGS_MADE, 1);

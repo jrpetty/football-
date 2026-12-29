@@ -933,7 +933,7 @@ public final class Commissions {
             }
         }
         take(level, id, a.payer, a.payerId, who, q.deposit, "deposit on " + Bench.words(q.item, q.count));
-        long day = today(level);
+        long day = dayOf(level, id);                                       // [watch89] (by the same clock as it is worked by)
         CompoundTag j = write(level, id, q, 0, day);
         j.putLong("escrow", q.deposit * 100L);
         j.putInt("paid", q.deposit);
@@ -1374,6 +1374,13 @@ public final class Commissions {
                     busy = true;
                 }
                 j.putDouble("clock", Math.max(clock, hour));
+                if (!have && givesUp(j, (long) Math.floor(hour / 24.0))) {   // [watch89]
+                    cancel(level, id, j.getInt("n"), null);
+                    note(j, dayOf(level, id), "waited " + PATIENCE + " days for " + (j.getString("waiting").isEmpty() ? "its makings" : j.getString("waiting")) + ", and took the money back");
+                    VillageFolkEntity c = j.getString("payer").equals(Payer.FOLK.name()) ? findFolk(id, j.getString("payerId")) : null;
+                    if (c != null) c.brain("gave up waiting for the " + item(j.getString("item")).getDescription().getString().toLowerCase(Locale.ROOT) + " it ordered");
+                    continue;
+                }
                 if (done > 0) {
                     j.putDouble("worked", Math.min(j.getDouble("hours"), j.getDouble("worked") + done));
                     j.putString("waiting", "");
@@ -1382,6 +1389,17 @@ public final class Commissions {
             }
         }
         Accounts.dirty();
+    }
+
+    /** [watch89] Days a folk or a firm waits for a thing nobody has the makings for before it asks for its money back. */
+    static final int PATIENCE = 8;
+
+    /** [watch89] Has a customer of the town waited long enough on an order not so much as started? (Twenty hoes stood on one town's books
+     *  for want of iron, the oldest a month.) A player's, the council's and the war's stand till they are cancelled. */
+    static boolean givesUp(CompoundTag j, long day) {
+        String p = j.getString("payer");
+        return j.getInt("parent") == 0 && (p.equals(Payer.FOLK.name()) || p.equals(Payer.FIRM.name())) && j.getDouble("worked") <= 0
+            && !j.getString("deliver").equals(Delivery.GRAVE.name()) && day - j.getLong("placed") >= PATIENCE;
     }
 
     /** The town's crafters' hand for a job: the freest of the trade, else any grown folk off the watch. */

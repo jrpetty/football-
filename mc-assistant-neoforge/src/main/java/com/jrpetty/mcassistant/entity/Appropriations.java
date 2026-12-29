@@ -532,6 +532,15 @@ public final class Appropriations {
         return ServicesMath.posts(wanted, level(village, d));
     }
 
+    /**
+     * [watch89] The guards the town keeps on, of so many wanted: what the purse is voted for, never under the two thirds it takes them on
+     * to. The two went by different sums: four taken on in a morning, and one a day let go again "for want of money" as soon as
+     * the watch was past what a poor town had voted it.
+     */
+    static int watchPaid(UUID village, int want) {
+        return Math.max(funded(village, Dept.WATCH, want), WatchClears.fallenThisWeek(village) > 0 ? want : (2 * want + 2) / 3);
+    }
+
     /** LabourMarket: a town trade's openings cut to what is paid for (the watch; the healers go by Healers.wanted). */
     public static int cap(UUID village, StationTask t, int have, int open) {
         if (t != StationTask.GUARD || open <= 0) return open;
@@ -539,7 +548,7 @@ public final class Appropriations {
         int want = guardsWanted(village);
         // [watch86] Never under two thirds of its watch, however poor the town; and the whole of it in a week that a monster or a
         // raider has killed somebody (a town of a hundred and seventy with four guards lost seven to one raid).
-        int paid = Math.max(funded(village, Dept.WATCH, want), WatchClears.fallenThisWeek(village) > 0 ? want : (2 * want + 2) / 3);
+        int paid = watchPaid(village, want);
         return Math.max(have == 0 ? 1 : 0, Math.min(open, paid - have));
     }
 
@@ -1371,7 +1380,7 @@ public final class Appropriations {
     static void layOffUnpaid(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         CompoundTag b = book(id);
-        int paid = funded(id, Dept.WATCH, guardsWanted(id));
+        int paid = watchPaid(id, guardsWanted(id));                             // [watch89] (as they are taken on)
         List<VillageFolkEntity> guards = new ArrayList<>(Patrols.watch(id));
         if (guards.size() <= Math.max(1, paid) || Raids.underAlarm(id) || !LabourMarket.live(id)) { b.putInt("overDays", 0); return; }
         int over = b.getInt("overDays") + 1;

@@ -260,6 +260,33 @@ public final class WatchKit {
         return bars;
     }
 
+    /** [watch89] Two chestplates' iron: under it, with the watch going without, iron is short. */
+    static final int IRON_SHORT = 16;
+
+    /** [watch89] Is iron so short, with the watch still going without, that nobody would think of ordering a thing made of it? */
+    static boolean ironShort(ServerLevel level, Villages.Village v) {
+        return ironOwed(level, v.id()) > 0 && Crafts.stock(level, v, s -> s.is(Items.IRON_INGOT)) < IRON_SHORT + Crafts.IRON_KEPT;
+    }
+
+    /**
+     * [watch89] The iron pieces somebody the watch's kit is for goes without, those most of them want first (Crafts.forWatch).
+     */
+    static List<Item> ironWanted(ServerLevel level, Villages.Village v) {
+        Map<Item, Integer> n = new java.util.LinkedHashMap<>();
+        for (Kind k : Kind.values()) {
+            Item it = piece(k, Metal.IRON);
+            int w = it == null ? 0 : wanting(level, v, k, it);
+            if (w > 0) n.put(it, w);
+        }
+        List<Item> out = new ArrayList<>(n.keySet());
+        out.sort(java.util.Comparator.comparingInt((Item it) -> -n.get(it)));
+        return out;
+    }
+
+    public static void forgetOwedForTests(UUID village) {
+        IRON_OWED.remove(village);
+    }
+
     /** [watch86] Is this an iron piece somebody the watch's kit is for goes without? */
     static boolean goesWithout(ServerLevel level, Villages.Village v, Item it) {
         ItemStack one = new ItemStack(it);
@@ -1016,7 +1043,8 @@ public final class WatchKit {
                 Item it = piece(k, m);
                 if (it == null || !Tiers.allows(level, age, it)) continue;
                 if ((m == Metal.DIAMOND || m == Metal.NETHERITE)
-                    && (waits(level, v, k, m, -1) != null || Crafts.stock(level, v, s -> s.is(m.stuff)) < (m == Metal.NETHERITE ? 1 : k.takes))) continue;
+                    && (waits(level, v, k, m, -1) != null || Crafts.stock(level, v, s -> s.is(m.stuff)) < (m == Metal.NETHERITE ? 1
+                        : k.takes + Math.max(DIAMONDS_KEPT, AgeOres.diamondsKept(id))))) continue;   // [watch89] (past what the town keeps by for its age, as the smith has it: makeOne)
                 best = m;
                 break;
             }
