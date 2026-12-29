@@ -86,6 +86,7 @@ public final class Elbowroom {
     /** Open ground there: something to stand on, room for its body, and no other folk already in it. */
     private static boolean standable(ServerLevel level, Vec3 at, VillageFolkEntity f) {
         BlockPos feet = BlockPos.containing(at.x, f.getY() + 0.01, at.z);
+        if (MineLift.barred(feet.getX(), feet.getY(), feet.getZ())) return false;   // [work97] never into the mine's well
         if (!level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()) return false;
         if (!level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()) return false;
         BlockPos below = feet.below();

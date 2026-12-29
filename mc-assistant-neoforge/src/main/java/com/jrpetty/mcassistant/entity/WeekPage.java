@@ -55,6 +55,8 @@ public final class WeekPage implements PlayerLife.Page {
     // ------------------------------------------------------------------ tabs
 
     void week(ServerPlayer p, ServerLevel level, Villages.Village v, LifePage page, long day) {
+        String[] hand = HandOfWeek.line(v.id(), day);                       // [work97]
+        if (hand != null) page.row(new ItemStack(Items.GOLDEN_PICKAXE), "Hand of the week: " + hand[0], hand[1], "");
         page.heading("The next seven days");
         for (int i = 0; i < 7; i++) {
             long d = day + i;

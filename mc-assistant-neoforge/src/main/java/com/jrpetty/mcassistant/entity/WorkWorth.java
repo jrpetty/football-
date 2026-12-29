@@ -64,10 +64,10 @@ public final class WorkWorth {
     /** A task done: who it was for, where it went. */
     static void did(Shifts.Shift s, Shifts.Task t, double units, @Nullable VillageFolkEntity customer) {
         Tally y = s.tally;
-        String who = customer != null ? customer.displayNameCap() : s.role == ShiftRole.HEALER || s.role == ShiftRole.COUNTER ? t.who : "";
+        String who = customer != null ? customer.displayNameCap() : s.at() == ShiftRole.HEALER || s.at() == ShiftRole.COUNTER ? t.who : "";
         if (!who.isEmpty()) y.served.merge(who, 1, Integer::sum);
-        if ((s.role == ShiftRole.BUILD || s.role == ShiftRole.HAUL) && !t.who.isEmpty()) y.places.merge(t.who, (int) Math.max(1, Math.round(units)), Integer::sum);
-        if (s.role == ShiftRole.WAITER || s.role == ShiftRole.COOK) y.plates++;
+        if ((s.at() == ShiftRole.BUILD || s.at() == ShiftRole.HAUL) && !t.who.isEmpty()) y.places.merge(t.who, (int) Math.max(1, Math.round(units)), Integer::sum);
+        if (s.at() == ShiftRole.WAITER || s.at() == ShiftRole.COOK) y.plates++;
         if (t.kind.equals("killed")) y.kills++;
     }
 
@@ -111,7 +111,7 @@ public final class WorkWorth {
             case DECK -> out.add(good(s) + (good(s) == 1 ? " job" : " jobs") + " about the ship done: she's nearer ready to sail.");
             default -> {
                 String goods = goods(y.goods);
-                if (!goods.isEmpty()) out.add(own ? "Yours to hand in: " + goods + "." : (s.role == ShiftRole.CRAFT ? "Made for the town: " : "Into the stores: ") + goods + ".");
+                if (!goods.isEmpty()) out.add(own ? "Yours to hand in: " + goods + "." : (s.role == ShiftRole.CRAFT && s.lentDone == 0 ? "Made for the town: " : "Into the stores: ") + goods + ".");
                 int meals = meals(y.goods);
                 if (meals > 0) {
                     int fed = Math.max(1, Math.round(meals / (float) Blockades.MEALS));
@@ -121,6 +121,10 @@ public final class WorkWorth {
                 int logs = count(y.goods, st -> st.is(net.minecraft.tags.ItemTags.LOGS));
                 if (logs > 0) out.add(logs + (logs == 1 ? " log is " : " logs are ") + logs * 4 + " planks for the builders.");
             }
+        }
+        if (s.lentDone > 0) {                                               // [work97] and where it was lent
+            String where = s.role == ShiftRole.BUILD || s.role == ShiftRole.HAUL || y.places.isEmpty() ? "" : " at the " + String.join(", the ", y.places.keySet());
+            out.add("With nothing at your own work you lent a hand" + where + ": " + s.lentDone + (s.lentDone == 1 ? " job" : " jobs") + " the town didn't have to find somebody for.");
         }
         String next = own ? "" : towardTheAge(level, s);
         if (!next.isEmpty() && out.size() < 3) out.add(next);
@@ -213,6 +217,7 @@ public final class WorkWorth {
         r.putInt("meals", r.getInt("meals") + meals(s.tally.goods));
         r.putInt("served", r.getInt("served") + s.tally.served.values().stream().mapToInt(Integer::intValue).sum());
         r.putInt("kills", r.getInt("kills") + s.tally.kills);
+        HandOfWeek.shift(r, p.level().getDayTime() / 24000L, avg, Belonging.called(p));   // [work97]
         Belonging.dirty();
         return all;
     }

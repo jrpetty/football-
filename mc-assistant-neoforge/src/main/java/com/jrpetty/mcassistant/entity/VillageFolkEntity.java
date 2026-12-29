@@ -524,7 +524,7 @@ public class VillageFolkEntity extends AssistantEntity {
     /** [lifefix] Sat on the furniture: nobody shoves it off its seat. */
     @Override
     public boolean isPushable() {
-        return super.isPushable() && (level().isClientSide || !heldStill());
+        return super.isPushable() && (level().isClientSide || !heldStill() && !MineLift.byTheWell(this));   // [work97] nor through the doorway of the mine's well
     }
 
     /** [lifefix] Held still this tick: sat on the furniture or a park bench, or behind its stall on market day. */

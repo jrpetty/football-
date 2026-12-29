@@ -237,7 +237,71 @@ public final class ShiftTasks {
     /** The next task for this shift, if there is one now. */
     static void next(ServerLevel level, ServerPlayer p, Shift s, Villages.Village v) {
         long now = level.getGameTime();
-        Task t = switch (s.role) {
+        ShiftRole was = s.lent;
+        s.lent = null;                                                      // [work97] its own work first, always
+        Task t = task(level, p, s, v, s.role, now);
+        if (t == null) {
+            s.noWork += 20;                                                 // [wpb] nothing to do this second: not the worker's fault
+            t = lend(level, p, s, v, now, was);
+        }
+        if (was != null && s.lent == null) s.backBy = now + BACK;
+        if (t != null) {
+            s.task = t;
+            p.displayClientMessage(Component.literal(t.text).withStyle(ChatFormatting.AQUA), true);
+            level.playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.4F, 1.6F);
+        }
+    }
+
+    // ------------------------------------------------------------------ [work97] lent to other work
+
+    /** How long with nothing at its own work before a hand is lent to other work (ticks), and how long it has to get back to its post after. */
+    static final long LEND = 200L, BACK = 1200L;
+    /** What a hand is lent to, first wanted first: a building short of blocks, a workshop short of its makings, the crops, the wood. */
+    private static final ShiftRole[] LENT_TO = { ShiftRole.BUILD, ShiftRole.HAUL, ShiftRole.FARM, ShiftRole.WOOD };
+
+    /**
+     * [work97] Nothing at its own work: a town's hand (or one on day work) is lent to whatever the town wants done next, on
+     * the same shift, till there is something at its own again. It used to be told to stand and wait, and sent home after a
+     * minute. A firm's hand is the firm's, one on commission is paid for its own goods, and the jobs where waiting is the job
+     * wait. Null when there is nothing anywhere.
+     */
+    @Nullable
+    private static Task lend(ServerLevel level, ServerPlayer p, Shift s, Villages.Village v, long now, @Nullable ShiftRole was) {
+        if (s.dry < LEND || Shifts.waits(s.role) || WorkLife.commissioned(p)) return null;
+        boolean hired = WorkLife.employee(p, s.village, s.role);
+        if (hired && !WorkLife.employerKey(p).startsWith("town:")) return null;
+        double pay = Shifts.payLevel(s.village);
+        for (ShiftRole r : LENT_TO) {
+            if (r == s.role) continue;
+            Shifts.Offer o = Shifts.offer(level, v, p, r, pay);
+            if (o == null || !o.whyNot().isEmpty() && !(hired && r.hours(null).isOpen(level.getDayTime() % 24000L))) continue;
+            Task t = task(level, p, s, v, r, now);
+            if (t == null) continue;
+            s.lent = r;
+            if (r != was) p.sendSystemMessage(Component.literal(lentWords(r, p.getRandom().nextInt(3))).withStyle(ChatFormatting.YELLOW));
+            return t;
+        }
+        return null;
+    }
+
+    private static String lentWords(ShiftRole r, int n) {
+        String what = switch (r) {
+            case BUILD -> "The builders are short of a hand";
+            case HAUL -> "There's a bench standing idle for want of its makings";
+            case FARM -> "The crops are ripe and nobody's on them";
+            default -> "They want timber";
+        };
+        return switch (n) {
+            case 0 -> "Nothing at your own work just now. " + what + ", so you're lent out. It counts as your day's work.";
+            case 1 -> what + ", and you're not busy. Same shift, same boss.";
+            default -> "No sense standing about. " + what + ". You'll be called back when there's something at your own.";
+        };
+    }
+
+    /** The next task of this work, if there is one now. */
+    @Nullable
+    private static Task task(ServerLevel level, ServerPlayer p, Shift s, Villages.Village v, ShiftRole role, long now) {
+        return switch (role) {
             case COUNTER -> counterTask(level, s, now);
             case WAITER -> waiterTask(level, p, s, now);
             case COOK -> cookTask(level, p, s, now);
@@ -253,12 +317,6 @@ public final class ShiftTasks {
             case MINE, FISH, CRAFT -> WorkShifts.task(level, p, s, v, now);  // [wpb]
             case DECK -> DeckShifts.task(level, p, s, v, now);              // [harbour]
         };
-        if (t == null) s.noWork += 20;                                   // [wpb] nothing to do this second: not the worker's fault
-        if (t != null) {
-            s.task = t;
-            p.displayClientMessage(Component.literal(t.text).withStyle(ChatFormatting.AQUA), true);
-            level.playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.4F, 1.6F);
-        }
     }
 
     /** What the HUD says while there is nothing to do. */
@@ -667,7 +725,7 @@ public final class ShiftTasks {
 
     static void watch(ServerLevel level, ServerPlayer p, Shift s, Task t) {
         long now = level.getGameTime();
-        switch (s.role) {
+        switch (s.at()) {
             case COUNTER -> {
                 if (t.folk != null && !ServiceQueue.lineAt(s.post).contains(t.folk)) {
                     String who = t.who;
@@ -757,13 +815,13 @@ public final class ShiftTasks {
 
     /** One click at work: true if it was the task's. */
     static boolean use(ServerLevel level, ServerPlayer p, Shift s, Task t, BlockPos at) {
-        return switch (s.role) {
+        return switch (s.at()) {
             case WAITER -> waiterClick(level, p, s, t, at);
             case COOK -> cookClick(level, p, s, t, at);
             case BAKE -> HospitalityShifts.use(level, p, s, t, at);                        // [roles-c] in, and out
             case MINE, FISH, CRAFT -> WorkShifts.use(level, p, s, t, at);                  // [wpb]
             case DECK -> DeckShifts.use(level, p, s, t, at);                               // [harbour]
-            case HAUL, SMELT, BUILD -> t.leg == 0 ? load(level, p, s, t, at) : t.to != null && near(at, t.to, 1) && s.role != ShiftRole.BUILD && unload(level, p, s, t);
+            case HAUL, SMELT, BUILD -> t.leg == 0 ? load(level, p, s, t, at) : t.to != null && near(at, t.to, 1) && s.at() != ShiftRole.BUILD && unload(level, p, s, t);
             default -> false;
         };
     }
@@ -917,9 +975,9 @@ public final class ShiftTasks {
             left -= k;
         }
         t.leg = 1;
-        t.target = s.role == ShiftRole.BUILD ? t.marks.get(0) : t.to;
-        if (s.role == ShiftRole.HAUL) t.text = "Put the " + Goods.words(one, t.count) + " in the marked chest (right-click it).";
-        else if (s.role == ShiftRole.SMELT) t.text = "Smelt the " + Goods.words(one, t.count) + " in a furnace, then bring the ingots to the marked chest.";
+        t.target = s.at() == ShiftRole.BUILD ? t.marks.get(0) : t.to;
+        if (s.at() == ShiftRole.HAUL) t.text = "Put the " + Goods.words(one, t.count) + " in the marked chest (right-click it).";
+        else if (s.at() == ShiftRole.SMELT) t.text = "Smelt the " + Goods.words(one, t.count) + " in a furnace, then bring the ingots to the marked chest.";
         else t.text = "Lay the " + Goods.words(one, t.count) + " on the marked spots.";
         level.playSound(null, at, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.5F, 1.1F);
         return true;
@@ -928,12 +986,12 @@ public final class ShiftTasks {
     /** At the chest: the load (or the ingots) out of the pack into it, the deposit back, the task paid. */
     private static boolean unload(ServerLevel level, ServerPlayer p, Shift s, Task t) {
         if (t.to == null || t.item == null || !(level.getBlockEntity(t.to) instanceof Container c)) return false;
-        Item bring = s.role == ShiftRole.SMELT ? ingotOf(t.item) : t.item;
+        Item bring = s.at() == ShiftRole.SMELT ? ingotOf(t.item) : t.item;
         int moved = 0;
         for (int i = 0; i < p.getInventory().getContainerSize() && moved < t.count; i++) {
             ItemStack st = p.getInventory().getItem(i);
             if (!st.is(bring)) continue;
-            if (s.role == ShiftRole.HAUL && !Shifts.isShiftItem(st)) continue;
+            if (s.at() == ShiftRole.HAUL && !Shifts.isShiftItem(st)) continue;
             int k = Math.min(st.getCount(), t.count - moved);
             ItemStack put = strip(st.copyWithCount(k));
             ItemStack left = Stacking.insert(c, put);
@@ -955,11 +1013,11 @@ public final class ShiftTasks {
         if (back > 0) Earnings.giveCoins(p, back);
         if (t.deposit - back > 0) Ledger.addCoins(s.village, t.deposit - back);       // what was not brought, kept by the stores
         if (t.deposit - back > 0) CoinCensus.playerIn(s.village, t.deposit - back, p, PlayerFinance.Cat.LOSSES, "a shift's deposit kept");   // [health] the held deposit (the player's till now) kept
-        if (s.role == ShiftRole.SMELT) returnUnsmelted(level, p, s, t);
+        if (s.at() == ShiftRole.SMELT) returnUnsmelted(level, p, s, t);
         WorkWorth.brought(p, new ItemStack(bring, moved));                  // [worth93]
         level.playSound(null, t.to, SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.5F, 1.0F);
-        double units = s.role == ShiftRole.SMELT ? moved : 1.0 * moved / t.count;
-        Shifts.done(level, p, s, t, 0, units, s.role == ShiftRole.SMELT ? "smelting " + moved + " ingots"
+        double units = s.at() == ShiftRole.SMELT ? moved : 1.0 * moved / t.count;
+        Shifts.done(level, p, s, t, 0, units, s.at() == ShiftRole.SMELT ? "smelting " + moved + " ingots"
             : "hauling " + Goods.words(new ItemStack(bring), moved), null);
         return true;
     }
@@ -980,7 +1038,7 @@ public final class ShiftTasks {
     public static void onBreak(BlockEvent.BreakEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getLevel() instanceof ServerLevel level) || !(e.getPlayer() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.FARM || s.task == null) return;
+        if (s == null || s.at() != ShiftRole.FARM || s.task == null) return;
         Task t = s.task;
         BlockState st = e.getState();
         if (!(st.getBlock() instanceof CropBlock cb)) return;
@@ -1000,7 +1058,7 @@ public final class ShiftTasks {
     public static void onDrops(BlockDropsEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getBreaker() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.FARM || s.task == null || !e.getPos().equals(s.task.target)) return;
+        if (s == null || s.at() != ShiftRole.FARM || s.task == null || !e.getPos().equals(s.task.target)) return;
         if (WorkLife.commissioned(p)) {                                     // [wpb] on commission the harvest is the hand's to hand in
             for (ItemEntity ie : e.getDrops()) WorkWorth.brought(p, ie.getItem());   // [worth93]
             Provenance.farmDrops(e, p, s);
@@ -1031,11 +1089,11 @@ public final class ShiftTasks {
         if (s == null || s.task == null) return;
         Task t = s.task;
         BlockState placed = e.getPlacedBlock();
-        if (s.role == ShiftRole.FARM && t.leg == 1 && e.getPos().equals(t.target) && placed.getBlock() instanceof CropBlock) {
+        if (s.at() == ShiftRole.FARM && t.leg == 1 && e.getPos().equals(t.target) && placed.getBlock() instanceof CropBlock) {
             Shifts.done(level, p, s, t, 0, 1, "harvesting and replanting a plot", null);
             return;
         }
-        if (s.role != ShiftRole.BUILD || t.leg != 1 || t.item == null || placed.getBlock().asItem() != t.item) return;
+        if (s.at() != ShiftRole.BUILD || t.leg != 1 || t.item == null || placed.getBlock().asItem() != t.item) return;
         int i = t.marks.indexOf(e.getPos());
         if (i < 0) {
             if (t.to != null && t.to.distSqr(e.getPos()) < 24 * 24) {
@@ -1113,7 +1171,7 @@ public final class ShiftTasks {
         if (WorkShifts.release(level, p, s, t)) return;                     // [wpb] the miner's, fisher's and workshop's own
         Dining.Order o = t.order >= 0 ? Dining.ORDERS.get(t.order) : null;
         Dining.Line l = o != null && t.line >= 0 && t.line < o.lines.size() ? o.lines.get(t.line) : null;
-        switch (s.role) {
+        switch (s.at()) {
             case WAITER -> {
                 if (l == null) return;
                 ItemStack plate = p == null ? ItemStack.EMPTY : takeMarked(p, "plate:" + t.order + ":" + t.line);

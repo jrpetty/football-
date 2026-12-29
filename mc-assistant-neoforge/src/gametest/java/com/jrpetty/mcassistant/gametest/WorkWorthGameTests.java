@@ -65,6 +65,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
  * <li><b>ww06</b>: Clock off on the Jobs page, and it works.</li>
  * <li><b>ww07</b>: a daily job starts at its post, not across the town.</li>
  * <li><b>ww08</b>: the third step up can be reached, the first in a workshop pays more, and a good week wipes a strike.</li>
+ * <li><b>ww09</b>: a hand with nothing at its own work is lent to the crops, and called back.</li>
+ * <li><b>ww10</b>: the hand of the week, reckoned by the trade, a player's turn as well as a folk's.</li>
  * </ul>
  */
 @GameTestHolder("mc_assistant")
@@ -455,6 +457,106 @@ public class WorkWorthGameTests {
             helper.assertTrue(need.startsWith("met"), "the best there is meets the top step: " + need);
             helper.assertTrue(w1 > w0, "a first step up is worth something: " + w0 + " -> " + w1);
             helper.assertTrue(strikes == 0, "a good week wipes a strike");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [work97] A workshop hand with no makings to be had: lent to the ripe crops on the same shift after ten seconds, not
+     * before; the plot done is a task of the shift's, said at its end; and the makings in again, it is back at its own work.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "ww09_lent_a_hand")
+    public static void ww09_lent_a_hand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 8834000, 3);
+        helper.runAtTickTime(5, () -> {
+            fill(t.id(), t.store(), new ItemStack(Items.OAK_PLANKS, 64));
+            ServerPlayer p = player(helper, t, t.store().getBlockPos().south(2), 5);
+            String took = Shifts.take(p, t.id(), ShiftRole.CRAFT.id, false);
+            t.store().clearContent();
+            fill(t.id(), t.store());
+            BlockPos farm = t.heart().east(14).south(14);
+            Ledger.built(t.id(), "farm", farm, Direction.NORTH);
+            BlockPos plot = Kit.surface(level, farm.getX() + 2, farm.getZ() + 2);
+            level.setBlock(plot.below(), Blocks.FARMLAND.defaultBlockState(), 3);
+            level.setBlock(plot, ((CropBlock) Blocks.WHEAT).getStateForAge(7), 3);
+            com.jrpetty.mcassistant.entity.ShiftTasks.resetForTests();
+            Shifts.secondForTests(level, p);
+            String early = Shifts.taskForTests(p);
+            Shifts.dryForTests(p, 300);
+            Shifts.secondForTests(level, p);
+            String lent = Shifts.taskForTests(p);
+            String aim = Shifts.hudForTests(p).getString("aim");
+            p.teleportTo(plot.getX() + 0.5, plot.getY(), plot.getZ() - 1.5);
+            p.gameMode.destroyBlock(plot);
+            level.setBlock(plot, Blocks.WHEAT.defaultBlockState(), 3);
+            com.jrpetty.mcassistant.entity.ShiftTasks.onPlace(new net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent(
+                net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, plot), level.getBlockState(plot.below()), p));
+            int[] st = Shifts.stateForTests(p);
+            List<String> lines = WorkWorth.linesForTests(level, p);
+            fill(t.id(), t.store(), new ItemStack(Items.OAK_PLANKS, 64));
+            com.jrpetty.mcassistant.entity.ShiftTasks.resetForTests();
+            Shifts.secondForTests(level, p);
+            String own = Shifts.taskForTests(p);
+            String after = Shifts.hudForTests(p).getString("aim");
+            Shifts.endForTests(level, p);
+            Kit.log("[VT] ww09 took '" + took + "'; at once: " + early + "; ten seconds on: " + lent + " (" + aim + "); state " + java.util.Arrays.toString(st) + " | " + lines
+                + " | the planks in: " + own + " (" + after + ")");
+            Kit.noLeftoverPlayers(level);
+            helper.assertTrue(took.isEmpty() && early == null, "nothing to make: not lent the same second: " + took + ", " + early);
+            helper.assertTrue(lent != null && lent.contains("Harvest") && aim.startsWith("Lending a hand"), "lent to the crops: " + lent + " / " + aim);
+            helper.assertTrue(st != null && st[0] == 1, "a task of the shift's: " + java.util.Arrays.toString(st));
+            helper.assertTrue(lines.stream().anyMatch(l -> l.contains("lent a hand")), "said at the end: " + lines);
+            helper.assertTrue(own != null && !own.contains("Harvest") && !after.startsWith("Lending"), "back at its own work: " + own);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [work97] The hand of the week: on a Monday the farmer who did twice its mates' work is named, not the miner whose trade
+     * earns more by the block; the week after it rests, and a player of the register with five good shifts is named, given the
+     * purse and greeted for it. A town of three names nobody.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "ww10_hand_of_week")
+    public static void ww10_hand_of_week(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 8838000, 8);
+        helper.runAtTickTime(5, () -> {
+            for (int i = 0; i < 8; i++) t.folk().get(i).setJob(i < 4 ? StationTask.FARM : StationTask.MINE);
+            level.setDayTime(8 * 24000L + 2000L);                           // the second week
+            int[] did = { 40, 100, 45, 40, 400, 420, 380, 410 };
+            for (int i = 0; i < 8; i++) com.jrpetty.mcassistant.entity.HandOfWeek.workedForTests(t.folk().get(i), did[i]);
+            ServerPlayer p = player(helper, t, t.heart(), 0);
+            String joined = Belonging.register(p, t.v());
+            level.setDayTime(14 * 24000L + 200L);
+            VillageFolkEntity best = t.folk().get(1);
+            int purse = best.purse(), till = Ledger.coins(t.id());
+            com.jrpetty.mcassistant.entity.HandOfWeek.morningForTests(level, t.v(), 14);
+            com.jrpetty.mcassistant.entity.HandOfWeek.morningForTests(level, t.v(), 14);     // once only
+            String first = com.jrpetty.mcassistant.entity.HandOfWeek.namedForTests(t.id());
+            int purse1 = best.purse(), till1 = Ledger.coins(t.id());
+            // The next week: the same farmer the best of the folk, and the player's five shifts.
+            level.setDayTime(16 * 24000L + 2000L);
+            for (int i = 0; i < 8; i++) com.jrpetty.mcassistant.entity.HandOfWeek.workedForTests(t.folk().get(i), did[i]);
+            com.jrpetty.mcassistant.entity.HandOfWeek.shiftsForTests(p, t.id(), 16, 5, 4.5);
+            level.setDayTime(21 * 24000L + 200L);
+            com.jrpetty.mcassistant.entity.HandOfWeek.morningForTests(level, t.v(), 21);
+            String second = com.jrpetty.mcassistant.entity.HandOfWeek.namedForTests(t.id());
+            int got = coins(p);
+            // The week after, with nobody's shifts but the folk's: neither of the two again.
+            level.setDayTime(23 * 24000L + 2000L);
+            for (int i = 0; i < 8; i++) com.jrpetty.mcassistant.entity.HandOfWeek.workedForTests(t.folk().get(i), did[i]);
+            level.setDayTime(28 * 24000L + 200L);
+            com.jrpetty.mcassistant.entity.HandOfWeek.morningForTests(level, t.v(), 28);
+            String third = com.jrpetty.mcassistant.entity.HandOfWeek.namedForTests(t.id());
+            Kit.log("[VT] ww10 joined '" + joined + "'; week 1: " + first + ", purse " + purse + " -> " + purse1 + ", treasury " + till + " -> " + till1 + "; week 2: " + second
+                + ", the player has " + got + "; week 3: " + third);
+            Kit.noLeftoverPlayers(level);
+            helper.assertTrue(first.startsWith(best.displayNameCap() + "|folk"), "the farmer with twice its mates' work: " + first);
+            helper.assertTrue(purse1 == purse + 5 && till1 == till - 5, "five coins out of the treasury, once: " + purse + " -> " + purse1 + ", " + till + " -> " + till1);
+            helper.assertTrue(second.contains("|player|5 good shifts"), "the player's week: " + second);
+            helper.assertTrue(got == 5, "and the purse: " + got);
+            helper.assertTrue(third.contains("|folk|") && !third.startsWith(best.displayNameCap() + "|"), "somebody else's turn: " + third);
             helper.succeed();
         });
     }

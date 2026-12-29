@@ -96,6 +96,8 @@ public final class Greetings {
         String when = timeOfDay(f);
         String knightly = Knights.hello(f, p, r);                   // [civic-land] a knight greeted by its title
         if (knightly != null) return knightly;
+        String named = HandOfWeek.hello(f, p, r);                  // [work97] one named hand of the week hears about it
+        if (named != null) return named;
         if (f.isBaby()) {
             return aff >= LIKES ? FolkTalk.pick(r, you + "! " + you + "! Wait for me!", "Hi, " + you + "! Where are you going?",
                 "It's " + you + "! Can I come too?") : FolkTalk.pick(r, "Hello, " + you + "!", "Hi, " + you + ".");

@@ -1084,6 +1084,8 @@ public final class CaveDwellers {
         BlockPos dest = cave != null ? cave : knownCave(level, first, v, range, day, null);
         // The plan.
         CaveTrips.Plan plan = CaveTrips.plan(level, v, team, dest);
+        // [work97] No torches to be had: they make their own, of the stores' coal and wood, sooner than sit at home.
+        if (plan.days() <= 0 && plan.words().contains("torches") && CaveCraft.torchMakings(level, v, team) > 0) plan = CaveTrips.plan(level, v, team, dest);
         if (plan.days() <= 0 && cave == null) {
             Long waited = WAITED.get(id);
             if (waited == null || now - waited > 2400 || now < waited) {

@@ -144,6 +144,41 @@ public final class CaveCraft {
     }
 
     /**
+     * [work97] Too few torches for the team to go down at all, and none to come: the makings of a few drawn out of the stores into
+     * their packs, a lump of coal or charcoal to four torches and the wood for the sticks, up to the fewest they go with
+     * (TORCHES_MIN a head). Never over half the coal there is. A town putting its coal by for its age, or low on it, makes no
+     * torches for its stores (Links.torches), and its cave team stayed at home "waiting on the makers" every day for good, with
+     * the coal it was short of down in the caves. Returns how many torches there are the makings of now.
+     */
+    static int torchMakings(ServerLevel level, Villages.Village v, java.util.List<VillageFolkEntity> team) {
+        int before = 0, after = 0;
+        for (VillageFolkEntity m : team) {
+            int had = torchesToMake(m);
+            before += had;
+            int lumps = (CaveDwellers.TORCHES_MIN - m.countMatching(s -> s.is(Items.TORCH)) - had + 3) / 4;
+            if (lumps > 0 && Crafts.stock(level, v, CaveCraft::coal) >= 2 * lumps) {
+                int wood = (lumps * 4 - sticks(m) + 1) / 2;
+                if (wood > 0) Crafts.planks(level, v, wood);
+                for (int i = 0; i < wood; i++) if (!drawn(level, v, m, s -> s.is(ItemTags.PLANKS))) break;
+                for (int i = 0; i < lumps && torchesToMake(m) < 4 * (had / 4 + lumps) && sticks(m) >= 4 * (i + 1); i++) if (!drawn(level, v, m, CaveCraft::coal)) break;
+            }
+            after += torchesToMake(m);
+        }
+        if (after > before) CaveDwellers.LOG.info("[MCA-CAVES] {}: the team draws coal and wood for its own torches: {} to be made of it", Villages.name(v.id()), after);
+        return after - before;
+    }
+
+    /** One of these out of the stores into its pack; false when there is none, or no room for it. */
+    private static boolean drawn(ServerLevel level, Villages.Village v, VillageFolkEntity f, Predicate<ItemStack> what) {
+        ItemStack s = Crafts.takeOne(level, v, what);
+        if (s.isEmpty()) return false;
+        ItemStack left = f.insertGiven(s);
+        if (left.isEmpty()) return true;
+        Crafts.store(level, v, left);
+        return false;
+    }
+
+    /**
      * Down to its last few torches: more made in the hand, of its coal and sticks, up to MAKE. Returns how many,
      * and writes it into the team's day.
      */

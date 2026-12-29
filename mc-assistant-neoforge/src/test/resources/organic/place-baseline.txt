@@ -50,7 +50,6 @@ MOVED|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(root, Blocks.K
 MOVED|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(root.above(k - 1), Blocks.KELP_PLANT.defaultBlockState(), 3);
 MOVED|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(root.above(k), Blocks.KELP.defaultBlockState().setValue(BlockStateProperties.AGE_25, 10 + k), 3);
 MOVED|com/jrpetty/mcassistant/entity/Lamplighter.java|level.setBlock(fence.above(), Blocks.TORCH.defaultBlockState(), 3);
-MOVED|com/jrpetty/mcassistant/entity/LiftGlide.java|level.setBlock(c, Blocks.IRON_BARS.defaultBlockState(), 3);
 MOVED|com/jrpetty/mcassistant/entity/MineLift.java|if (level.getBlockState(by).isAir()) level.setBlock(by, Blocks.LANTERN.defaultBlockState()
 MOVED|com/jrpetty/mcassistant/entity/SquareMend.java|if (lit && level.getBlockState(over).isAir()) level.setBlock(over, Blocks.TORCH.defaultBlockState(), 3);
 MOVED|com/jrpetty/mcassistant/entity/SquareMend.java|if (lit && level.getBlockState(up).isAir()) level.setBlock(up, Blocks.TORCH.defaultBlockState(), 3);

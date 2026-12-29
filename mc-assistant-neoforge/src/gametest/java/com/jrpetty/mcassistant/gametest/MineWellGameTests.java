@@ -649,4 +649,45 @@ public class MineWellGameTests {
             return false;
         });
     }
+
+    // ============================================================ lw06: a gate with rock across it
+
+    /**
+     * [work97] A town with no iron for a stop's bars: rock in its window, and nobody is sent there by the cage. A fence for a
+     * gate, and the cage serves it: the rider steps out, and the fence is back behind it. By the doorway at the foot folk do not shove.
+     */
+    @GameTest(template = "empty", timeoutTicks = 2400, batch = "lw06_gate")
+    public static void lw06_gate(GameTestHelper helper) {
+        MineWorksGameTests.Rig r = rig(helper, 8592000, 2);
+        ServerLevel level = r.level();
+        UUID v = r.v();
+        Foot f = foot(r);
+        List<BlockPos> bars = barCells(r, f.coal(), null);
+        for (BlockPos c : bars) level.setBlock(c, Blocks.DEEPSLATE.defaultBlockState(), 3);
+        VillageFolkEntity m = r.miners().get(0), other = r.miners().get(1);
+        m.setNoAi(true);
+        other.setNoAi(true);
+        m.teleportTo(f.top().board().getX() + 0.5, f.top().board().getY(), f.top().board().getZ() + 0.5);
+        helper.assertTrue(MineLift.blockedForTests(level, v, f.coal().index()), "rock across the coal stop's gate");
+        helper.assertFalse(MineLift.ask(m, v, f.top().index(), f.coal().index()), "nobody carried to a stop with rock across its gate");
+        for (BlockPos c : bars) level.setBlock(c, Blocks.OAK_FENCE.defaultBlockState(), 3);
+        helper.assertFalse(MineLift.blockedForTests(level, v, f.coal().index()), "a fence is a gate");
+        other.teleportTo(f.outside().getX() + 0.5, f.outside().getY(), f.outside().getZ() + 0.5);
+        helper.assertFalse(other.isPushable(), "no shoving by the doorway at the foot");
+        other.teleportTo(f.top().board().getX() + 0.5, f.top().board().getY(), f.top().board().getZ() + 3.5);
+        helper.assertTrue(other.isPushable(), "shoved as anybody is, up top");
+        helper.assertTrue(MineLift.ask(m, v, f.top().index(), f.coal().index()), "the cage asked for");
+        final int[] t = { 0 }, open = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            t[0]++;
+            if (all(level, bars, BlockState::isAir)) open[0]++;
+            if (MineLift.state(m.getUUID()) != MineLift.State.ARRIVED && t[0] < 1800) return false;
+            Kit.log("[VT] lw06 at " + t[0] + ": " + MineLift.state(m.getUUID()) + " at " + m.position() + ", gate open " + open[0] + " ticks, now " + level.getBlockState(bars.get(0)));
+            helper.assertTrue(MineLift.state(m.getUUID()) == MineLift.State.ARRIVED && Math.abs(m.getY() - f.coal().y()) < 1.5, "carried to the coal stop: " + m.position());
+            helper.assertTrue(open[0] > 0, "the gate stood open for it");
+            helper.assertTrue(all(level, bars, s -> s.is(Blocks.OAK_FENCE)), "the fence back behind it");
+            MineWorksGameTests.done(helper);
+            return true;
+        });
+    }
 }

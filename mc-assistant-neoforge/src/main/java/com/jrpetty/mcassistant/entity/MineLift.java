@@ -122,6 +122,7 @@ public final class MineLift {
         int step;                                                    // [film39] ticks into the riders' walk in or out (LiftGlide)
         final Map<UUID, Vec3> glideFrom = new HashMap<>();           // [film39]
         int gate = -1;                                               // [tp43] the stop whose window stands open for riders (LiftGlide)
+        final Map<BlockPos, BlockState> gateWas = new HashMap<>();   // [work97] what stood in the cells of the window that stands open
         long steppedLog = Long.MIN_VALUE / 2;                        // [tp48] when a player stepped out of the cage's way was last logged
         Lift(UUID village) { this.village = village; }
 
@@ -254,6 +255,14 @@ public final class MineLift {
                             level.setBlock(c, Blocks.IRON_BARS.defaultBlockState(), 2);
                             level.setBlock(c, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(level.getBlockState(c), level, c), 2);
                             put++;
+                        } else if (!bars(level.getBlockState(c))) {
+                            // [work97] No iron for bars (a town whose iron has run out): a fence of its own wood for a gate. The rock
+                            // was left in the window, and the riders walked out through it.
+                            BlockState fence = paid(level, w, Blocks.OAK_FENCE.defaultBlockState());
+                            if (fence == null) continue;
+                            level.setBlock(c, fence, 2);
+                            level.setBlock(c, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(level.getBlockState(c), level, c), 2);
+                            put++;
                         }
                     }
                 }
@@ -329,6 +338,29 @@ public final class MineLift {
                 + stops.get(stops.size() - 1).name());
         }
         return true;
+    }
+
+    /** [work97] What a stop's window is shut with: iron bars, or a fence where the town had no iron for them. */
+    static boolean bars(BlockState s) {
+        return s.is(Blocks.IRON_BARS) || s.is(net.minecraft.tags.BlockTags.WOODEN_FENCES);
+    }
+
+    /** [work97] A stop nobody can step out at: something solid in the corner of its window that is not its bars. */
+    static boolean blocked(net.minecraft.world.level.Level level, Lift l, Stop s) {
+        if (s.index() == 0) return false;
+        int[] o = MineWorks.diag((s.index() / 4) % 4);
+        for (int h = 0; h < 2; h++) {
+            BlockPos c = new BlockPos(l.sx + o[0], s.y() + h, l.sz + o[1]);
+            BlockState st = level.getBlockState(c);
+            if (!st.isAir() && !bars(st) && !st.getCollisionShape(level, c).isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** Tests: is this stop blocked ({@link #blocked})? */
+    public static boolean blockedForTests(ServerLevel level, UUID village, int index) {
+        Lift l = LIFTS.get(village);
+        return l == null || l.stop(index) == null || blocked(level, l, l.stop(index));
     }
 
     /** [stairs44] Is this cell of the pillar a window of one of the works' stops (ShaftStair leaves it to the cage)? */
@@ -432,6 +464,20 @@ public final class MineLift {
         return false;
     }
 
+    /**
+     * [work97] Stood by the open doorway at the foot of a lift's well (within two blocks of it): folk do not shove each other
+     * here. At the end of a shift a dozen wait at the foot of Foxford's shaft, and one after another was shouldered through the
+     * doorway into the pool and put out again: four hundred times in five days.
+     */
+    static boolean byTheWell(net.minecraft.world.entity.Entity e) {
+        int[] b = BARRED;
+        for (int i = 0; i + 6 < b.length; i += 7) {
+            if (Math.abs(e.getX() - b[i + 4] - 0.5) <= 2.5 && Math.abs(e.getZ() - b[i + 5] - 0.5) <= 2.5 && Math.abs(e.getY() - b[i + 6]) <= 3.0)
+                return e.level().dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        }
+        return false;
+    }
+
     /** [tp48] Is this the pool at the foot of a lift's well (water a folk keeps out of, never a puddle to wade)? */
     public static boolean sumpAt(net.minecraft.world.level.Level level, BlockPos p) {
         int[] b = BARRED;
@@ -475,6 +521,7 @@ public final class MineLift {
     public static boolean ask(Entity e, UUID village, int from, int to) {
         Lift l = LIFTS.get(village);
         if (l == null || from == to || l.stop(from) == null || l.stop(to) == null) return false;
+        if (blocked(e.level(), l, l.stop(from)) || blocked(e.level(), l, l.stop(to))) return false;   // [work97] the stair, then
         if (state(e.getUUID()) == State.ARRIVED) STATE.remove(e.getUUID());
         if (state(e.getUUID()) != State.NONE) return false;
         l.queue.add(new Ask(e.getUUID(), from, to, e.level().getGameTime()));
@@ -826,7 +873,7 @@ public final class MineLift {
         }
         STATE.remove(e.getUUID());
         com.mojang.logging.LogUtils.getLogger().info("[MCA-LIFT] {}: {} {} at Y{}, put out at {}", Villages.name(l.village),
-            e.getName().getString(), why, (int) e.getY(), best.name());
+            e instanceof VillageFolkEntity f ? f.displayNameCap() : e.getName().getString(), why, (int) e.getY(), best.name());
     }
 
     /** [tp48] Players stepped up out of the pool into the doorway as the cage came down onto them (the tests). */
@@ -976,6 +1023,8 @@ public final class MineLift {
                 if (ask(p, l.village, s.index(), to.index())) {
                     level.playSound(null, at, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.4F, 0.6F);
                     p.displayClientMessage(Component.literal("The cage: " + (to.y() < s.y() ? "down" : "up") + " to " + to.name() + " (Y" + to.y() + ")"), true);
+                } else if (blocked(level, l, s) || blocked(level, l, to)) {
+                    p.displayClientMessage(Component.literal("There's rock across the gate at " + (blocked(level, l, s) ? s : to).name() + ": the stairs, for now."), true);
                 }
                 return true;
             }
@@ -1000,7 +1049,7 @@ public final class MineLift {
         Map<Long, Integer> step = new HashMap<>();
         for (int i = 0; i < w.sunk; i++) step.put(MineWorks.stepPoint(w, i).asLong(), i);
         Map<Long, Stop> board = new HashMap<>();
-        for (Stop s : l.stops) board.put(s.board().asLong(), s);
+        for (Stop s : l.stops) if (!blocked(level, l, s)) board.put(s.board().asLong(), s);   // [work97] never a stop with its window blocked
         List<BlockPos> out = new ArrayList<>();
         Map<Integer, int[]> got = new HashMap<>();
         int k = 0;

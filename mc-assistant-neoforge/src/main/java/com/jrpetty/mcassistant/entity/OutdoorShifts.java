@@ -95,7 +95,7 @@ public final class OutdoorShifts {
 
     @Nullable
     static Task task(ServerLevel level, ServerPlayer p, Shift s, Villages.Village v, long now) {
-        if (s.role == ShiftRole.WOOD) {
+        if (s.at() == ShiftRole.WOOD) {
             BlockPos base = tree(level, grounds(v, StationTask.WOOD), p.blockPosition());
             if (base == null) return null;
             Task t = new Task("felled and replanted", "Fell the marked tree, every log of it; then plant a sapling where it stood.", base, now,
@@ -198,7 +198,7 @@ public final class OutdoorShifts {
     }
 
     private static boolean taken(Sheep sh) {
-        for (Shift s : Shifts.ON.values()) if (s.role == ShiftRole.SHEAR && s.task != null && s.task.entity == sh.getId()) return true;
+        for (Shift s : Shifts.ON.values()) if (s.at() == ShiftRole.SHEAR && s.task != null && s.task.entity == sh.getId()) return true;
         return false;
     }
 
@@ -206,7 +206,7 @@ public final class OutdoorShifts {
 
     static void watch(ServerLevel level, ServerPlayer p, Shift s, Task t) {
         long now = level.getGameTime();
-        if (s.role == ShiftRole.SHEAR) {
+        if (s.at() == ShiftRole.SHEAR) {
             if (!(level.getEntity(t.entity) instanceof Sheep sh) || !sh.isAlive() || !sh.readyForShearing()) {
                 s.task = null;                                                      // shorn by the rancher, or gone: no fault
                 return;
@@ -251,7 +251,7 @@ public final class OutdoorShifts {
     public static void onBreak(BlockEvent.BreakEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getLevel() instanceof ServerLevel) || !(e.getPlayer() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.WOOD || s.task == null || s.task.leg != 0) return;
+        if (s == null || s.at() != ShiftRole.WOOD || s.task == null || s.task.leg != 0) return;
         if (e.getState().is(BlockTags.LOGS) && inTrunk(s.task, e.getPos())) s.task.laid++;
     }
 
@@ -260,7 +260,7 @@ public final class OutdoorShifts {
     public static void onDrops(BlockDropsEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getBreaker() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.WOOD || s.task == null || !e.getState().is(BlockTags.LOGS) || !inTrunk(s.task, e.getPos())) return;
+        if (s == null || s.at() != ShiftRole.WOOD || s.task == null || !e.getState().is(BlockTags.LOGS) || !inTrunk(s.task, e.getPos())) return;
         for (ItemEntity ie : e.getDrops()) WorkWorth.brought(p, ie.getItem());   // [worth93]
         if (WorkLife.commissioned(p)) { Provenance.woodDrops(e, p, s); return; }   // [wpb] on commission the logs are the hand's to hand in
         for (ItemEntity ie : e.getDrops()) {
@@ -275,7 +275,7 @@ public final class OutdoorShifts {
     public static void onPlace(BlockEvent.EntityPlaceEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getLevel() instanceof ServerLevel level) || !(e.getEntity() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.WOOD || s.task == null || s.task.leg != 1 || s.task.target == null) return;
+        if (s == null || s.at() != ShiftRole.WOOD || s.task == null || s.task.leg != 1 || s.task.target == null) return;
         BlockState placed = e.getPlacedBlock();
         if (!placed.is(BlockTags.SAPLINGS) || e.getPos().distManhattan(s.task.target) > 2) return;
         Shifts.done(level, p, s, s.task, 0, 1, "felling a tree of " + s.task.laid + " logs and planting it again", null);
@@ -290,7 +290,7 @@ public final class OutdoorShifts {
         if (Shifts.ON.isEmpty() || !(e.getLevel() instanceof ServerLevel level) || !(e.getEntity() instanceof ServerPlayer p)) return;
         if (!(e.getTarget() instanceof Sheep sh) || !e.getItemStack().is(Items.SHEARS)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.SHEAR || s.task == null) return;
+        if (s == null || s.at() != ShiftRole.SHEAR || s.task == null) return;
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.SUCCESS);
         if (sh.getId() != s.task.entity) {

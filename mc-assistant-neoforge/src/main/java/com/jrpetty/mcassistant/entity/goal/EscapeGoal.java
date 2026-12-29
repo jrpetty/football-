@@ -40,6 +40,7 @@ public class EscapeGoal extends Goal {
     @Override
     public boolean canUse() {
         if (a.tickCount < giveUpUntil) return false;   // just tried, gave up
+        if (com.jrpetty.mcassistant.entity.MineLift.state(a.getUUID()) == com.jrpetty.mcassistant.entity.MineLift.State.RIDING) return false;   // [work97] in the cage's hands
         if (suffocating()) return true;
         // Otherwise: on the ground, stuck for a few seconds, and actually walled
         // in — either on all sides, or by an obstacle in our path of travel.

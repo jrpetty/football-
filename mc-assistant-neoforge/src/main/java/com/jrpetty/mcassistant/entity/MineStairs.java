@@ -414,6 +414,11 @@ public final class MineStairs extends SavedData {
             }
         }
         int sent = SENT.merge(id, 1, Integer::sum);
+        if (HandUp.give(level, f, sent)) {                // [work97] sent up again and again from the one hole
+            BELOW.remove(id);
+            SENT.remove(id);
+            return;
+        }
         if (sent > 4 && sent % 12 != 0) return;           // tried and failed: once a minute after that
         MineWhy.note(f, "lost underground (sent " + sent + ")");   // [econ32b]
         f.interject(Job.mine(feet.getY(), OUT));         // [mine-safety] now: not behind whatever goal has its legs
@@ -430,6 +435,13 @@ public final class MineStairs extends SavedData {
             if (!TownMine.underTheTown(new int[][]{ g[i] }, feet, 0)) continue;
             if (i > 0 || !underground(level, feet)) return true;      // the first is the square round the heart
         }
+        return false;
+    }
+
+    /** [work97] Does a stair of the mine's run within so many blocks of here? */
+    static boolean stairsNear(ServerLevel level, BlockPos at, int r) {
+        MineStairs m = of(level);
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-r, -r, -r), at.offset(r, r, r))) if (m.floors.containsKey(p.asLong())) return true;
         return false;
     }
 

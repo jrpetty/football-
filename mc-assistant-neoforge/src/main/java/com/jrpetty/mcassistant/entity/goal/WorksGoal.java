@@ -144,6 +144,10 @@ public class WorksGoal extends Goal {
             com.jrpetty.mcassistant.entity.Job nj = a.peekJob();
             com.jrpetty.mcassistant.entity.MineWhy.note(a, "climb cut short (" + (a.getTarget() != null ? "a target" : nj == null ? "no job"
                 : nj == job ? "gen " + a.taskGen() + "/" + myGen : nj.type() + ":" + nj.arg()) + ")");
+            // [work97] Called off half way up with nothing in its place: the way up first, whatever it was called off for. It stood
+            // on the stair a quarter of a minute till it was found lost, and was sent up again.
+            if (nj == null && a.getTarget() == null && a.isAlive() && !a.isSleeping() && !a.isPassenger() && a instanceof VillageFolkEntity)
+                a.enqueueFront(com.jrpetty.mcassistant.entity.Job.mine(a.blockPosition().getY(), MineStairs.OUT));
         }
         letGo();
         task = null;

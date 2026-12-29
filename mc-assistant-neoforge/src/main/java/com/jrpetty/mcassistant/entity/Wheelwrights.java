@@ -581,7 +581,7 @@ public final class Wheelwrights {
     static Shifts.Task shiftTask(ServerLevel level, net.minecraft.server.level.ServerPlayer p, Shifts.Shift s, Villages.Village v, long now) {
         TradeWagon w = battered(level, v.id());
         if (w == null) return null;
-        for (Shifts.Shift o : Shifts.ON.values()) if (o != s && o.role == ShiftRole.WAGON && o.task != null && o.task.entity == w.getId()) return null;
+        for (Shifts.Shift o : Shifts.ON.values()) if (o != s && o.at() == ShiftRole.WAGON && o.task != null && o.task.entity == w.getId()) return null;
         int steps = (int) Math.ceil((w.kind().health - w.hp) / MEND_HP);
         Shifts.Task t = new Shifts.Task("mended", "Mend the marked " + w.kind().label + ": right-click it holding planks, two a step ("
             + steps + (steps == 1 ? " step" : " steps") + " to go).", w.blockPosition(), now,
@@ -609,7 +609,7 @@ public final class Wheelwrights {
     static boolean mendByHand(ServerLevel level, TradeWagon w, net.minecraft.world.entity.player.Player player) {
         if (!(player instanceof net.minecraft.server.level.ServerPlayer p)) return false;
         Shifts.Shift s = Shifts.ON.get(p.getUUID());
-        if (s == null || s.role != ShiftRole.WAGON || s.task == null || s.task.entity != w.getId()) return false;
+        if (s == null || s.at() != ShiftRole.WAGON || s.task == null || s.task.entity != w.getId()) return false;
         ItemStack held = p.getMainHandItem();
         if (!held.is(ItemTags.PLANKS) || held.getCount() < MEND_PLANKS) {
             p.displayClientMessage(net.minecraft.network.chat.Component.literal("Hold two planks or more to mend the wagon."), true);

@@ -2479,6 +2479,13 @@ public final class Homes {
 
     // ------------------------------------------------------------------ tests
 
+    /** Tests: the empty house these folk would be given, or null. */
+    @Nullable
+    public static BlockPos vacancyForTests(ServerLevel level, UUID village, List<VillageFolkEntity> household) {
+        Home h = vacancyFor(level, village, household);
+        return h == null ? null : h.anchor;
+    }
+
     /** Tests: who lives in the house at this anchor. */
     public static List<UUID> membersForTests(UUID village, BlockPos anchor) {
         Home h = homes(village).get(anchor.asLong());

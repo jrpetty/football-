@@ -302,6 +302,7 @@ public final class WorkLife {
     /** The HUD's line for a job's shift: "Aim 3 of 7 plots harvested and replanted · on salary", or "" off a job. */
     static String aimLine(ServerPlayer p, Shifts.Shift s) {
         CompoundTag j = job(p);
+        if (s.lent != null) return "Lending a hand at " + s.lent.place + " till there's something at " + s.role.place + ". It counts as your day's work.";   // [work97]
         if (!j.contains("role") || !j.getString("role").equals(s.role.id)) {
             JobCards.Card c = JobCards.forRole(s.role);
             return "Day shift: paid by the task · a good shift is about " + c.targetLine(c.target());

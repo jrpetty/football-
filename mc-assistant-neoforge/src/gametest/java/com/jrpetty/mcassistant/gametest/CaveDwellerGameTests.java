@@ -595,6 +595,38 @@ public class CaveDwellerGameTests {
         });
     }
 
+    // ============================================================ cd14: no torches: they make their own
+
+    /**
+     * [work97] A town with no torch over its own lights and none being made (its coal put by for its age): the team draws a
+     * little of the coal and the wood for the sticks, enough for the fewest torches it goes with, never over half the coal, and
+     * goes. With no coal at all it stays at home.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cd14_own_torches")
+    public static void cd14_own_torches(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 934000;
+        Town t = town(helper, x, Villages.Age.IRON, StationTask.CAVE, StationTask.CAVE, StationTask.MINE);
+        VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1);
+        for (VillageFolkEntity f : List.of(a, b)) f.removeMatching(s -> s.is(Items.TORCH) || s.is(Items.COAL) || s.is(Items.CHARCOAL), 999);
+        CaveDwellers.quickForTests(true);
+        fill(t, kit(2, true, 0, new ItemStack(Items.TORCH, 20)));
+        CaveDwellers.Party none = CaveDwellers.setOutForTests(level, t.v());
+        fill(t, kit(2, true, 0, new ItemStack(Items.TORCH, 20), new ItemStack(Items.COAL, 40), new ItemStack(Items.OAK_LOG, 32)));
+        CaveDwellers.Party p = CaveDwellers.setOutForTests(level, t.v());
+        int coal = stock(level, t.village(), Items.COAL), torches = stock(level, t.village(), Items.TORCH);
+        Kit.log("[VT] cd14 with no coal: " + (none == null ? "at home" : "out") + "; with forty: " + (p == null ? "at home" : p.plan().words()) + "; the stores hold " + coal
+            + " coal and " + torches + " torches; " + a.displayNameCap() + " has " + has(a, s -> s.is(Items.COAL)) + " coal, " + has(a, s -> s.is(Items.TORCH)) + " torches; "
+            + b.displayNameCap() + " " + has(b, s -> s.is(Items.COAL)) + ", " + has(b, s -> s.is(Items.TORCH)));
+        helper.assertTrue(none == null, "nothing to make a light of: at home");
+        helper.assertTrue(p != null && p.members().size() == 2, "coal in the stores: the team makes its own torches and goes");
+        helper.assertTrue(coal >= 20, "never over half the coal: " + coal + " left of 40");
+        helper.assertTrue(torches == 20, "the town's own torches left alone: " + torches);
+        for (VillageFolkEntity f : List.of(a, b)) helper.assertTrue(4 * has(f, s -> s.is(Items.COAL)) + has(f, s -> s.is(Items.TORCH)) >= 16,
+            f.displayNameCap() + " has its sixteen torches, made or to be made");
+        helper.succeed();
+    }
+
     // ============================================================ cd06: the plans
 
     /**

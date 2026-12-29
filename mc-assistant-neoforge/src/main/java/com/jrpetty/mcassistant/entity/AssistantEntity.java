@@ -6732,6 +6732,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         this.xp = Math.min(100000, this.xp + amount);
         this.lifetimeXp = Math.min(1_000_000, this.lifetimeXp + amount);
         creditTrade(amount);
+        if (this instanceof VillageFolkEntity hand) HandOfWeek.worked(hand, amount);   // [work97]
         int after = veteranLevel();
         if (after > before) {
             applyLevelPerks();
@@ -6892,9 +6893,21 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     private static final net.minecraft.resources.ResourceLocation BRANCH_DMG_ID =
         net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mc_assistant", "branch_damage");
 
+    /** [work97] The years a fighter has at it, in its blows: a tenth of a point a level, to three at thirty. A guard of twenty years'
+     *  standing hit no harder than the recruit beside it, and had two hearts more to show for it. */
+    private static final net.minecraft.resources.ResourceLocation VETERAN_DMG_ID =
+        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mc_assistant", "veteran_damage");
+    public static final double BLOW_A_LEVEL = 0.1;
+
     private void applyLevelPerks() {
         var dmg = getAttribute(Attributes.ATTACK_DAMAGE);
         if (dmg != null) {
+            dmg.removeModifier(VETERAN_DMG_ID);
+            if (!heartsByLevelOnly() && veteranLevel() > 1 && (stationTask == StationTask.GUARD || stationTask == StationTask.CAVE || stationTask == StationTask.NETHER)) {
+                dmg.addPermanentModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                    VETERAN_DMG_ID, BLOW_A_LEVEL * Math.min(30, veteranLevel()),
+                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            }
             dmg.removeModifier(BRANCH_DMG_ID);
             if (branch == Branch.SENTINEL) {
                 dmg.addPermanentModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
@@ -7947,9 +7960,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      * a block nearer in this last second; and in three ticks of four while its legs are going (a way round a wall leads off before
      * it leads there). Asked every tick of the walk.
      *
-     * <p>The jobs counted the ticks of the whole walk instead, and gave up on it at a set number: a smelter whose furnace was
-     * over sixty blocks off could never reach it, however well it walked, and spent its day setting out; a farmer five seconds
-     * from a ripe row wrote the row off.
+     * <p>The jobs counted the ticks of the whole walk instead, and gave up on it at a set number, getting nearer or not: a farmer
+     * more than so many seconds from a ripe row wrote the row off as out of reach on its way to it.
      */
     public boolean gaining(Object to, double distSq) {
         double d = Math.sqrt(distSq);

@@ -160,7 +160,7 @@ public final class Provenance {
         TRACE.add("break " + st + " " + p.gameMode.getGameModeForPlayer());
         if (!(st.getBlock() instanceof CropBlock cb) || !cb.isMaxAge(st)) return;
         Shifts.Shift s = Shifts.of(p);
-        if (s != null && s.role == ShiftRole.FARM && s.task != null && e.getPos().equals(s.task.target)) return;   // the shift's own plot
+        if (s != null && s.at() == ShiftRole.FARM && s.task != null && e.getPos().equals(s.task.target)) return;   // the shift's own plot
         String owner = ownerOf(level, e.getPos());
         if (owner == null) return;
         if (owner.startsWith("farm:")) {

@@ -116,14 +116,17 @@ final class LiftGlide {
     static void gate(ServerLevel level, MineLift.Lift l, MineLift.Stop s, boolean open) {
         if (open == (l.gate == s.index())) return;
         for (BlockPos c : window(l, s)) {
-            if (open && level.getBlockState(c).is(Blocks.IRON_BARS)) level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
-            else if (!open && level.getBlockState(c).isAir()) {
-                level.setBlock(c, Blocks.IRON_BARS.defaultBlockState(), 3);
+            if (open && MineLift.bars(level.getBlockState(c))) {
+                l.gateWas.put(c, level.getBlockState(c));            // [work97] the same back again: bars, or a fence
+                level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+            } else if (!open && l.gateWas.containsKey(c) && level.getBlockState(c).isAir()) {
+                level.setBlock(c, l.gateWas.get(c), 3);
                 level.setBlock(c, Block.updateFromNeighbourShapes(level.getBlockState(c), level, c), 3);
             }
         }
         level.playSound(null, s.board(), open ? SoundEvents.IRON_DOOR_OPEN : SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 0.8F, 0.9F);
         l.gate = open ? s.index() : -1;
+        if (!open) l.gateWas.clear();
     }
 
     /** [tp43] Any window left open (the riders gone, a trip cut short) shut. */

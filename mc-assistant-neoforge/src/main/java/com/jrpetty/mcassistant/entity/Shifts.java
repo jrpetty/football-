@@ -142,6 +142,16 @@ public final class Shifts {
         final WorkWorth.Tally tally = new WorkWorth.Tally();
         long dry;
         boolean cutShort, spent;
+        /** [work97] The work it is lent to while there is none of its own (ShiftTasks.lend), the tasks of others' work done,
+         *  and until when it has to be back at its own post. */
+        @Nullable ShiftRole lent;
+        int lentDone;
+        long backBy;
+
+        /** [work97] The work in hand: its own, or what it is lent to. */
+        ShiftRole at() {
+            return lent != null ? lent : role;
+        }
 
         Shift(UUID player, UUID village, ShiftRole role, boolean standing, boolean senior, @Nullable ServiceRole served, BlockPos post,
               long started, long ends, int xp0) {
@@ -388,34 +398,36 @@ public final class Shifts {
                      @Nullable VillageFolkEntity customer) {
         long took = level.getGameTime() - t.started;
         int stars = EarnMath.stars(t.par, took, t.mistakes, qualityLost);
-        int lv = EarnMath.level(xp(p, s.role));
-        double owed = EarnMath.taskPay(s.role.wageIn(s.village) * payLevel(s.village), stars, lv, s.senior) * Math.max(0, units) + s.carry;   // [wpb]
+        ShiftRole as = s.at();                                              // [work97] paid, and learnt, as what was done
+        int lv = EarnMath.level(xp(p, as));
+        double owed = EarnMath.taskPay(as.wageIn(s.village) * payLevel(s.village), stars, lv, s.senior && s.lent == null) * Math.max(0, units) + s.carry;   // [wpb]
         int coins = (int) Math.floor(owed + 1e-9);
         long day = level.getDayTime() / 24000L;
-        int left = budget(s.village, s.role) - Earnings.spentToday(s.village, payer(s.role), day);
+        int left = budget(s.village, as) - Earnings.spentToday(s.village, payer(as), day);
         int asked = coins;
         coins = Math.max(0, Math.min(coins, left));
         boolean onTheBooks = PlayerJobs.onTheBooks(p, s.role, stars);
         if (onTheBooks) { coins = 0; owed = 0; }                            // [player15] a job's task: its wage on payday is the pay
         int paid = coins <= 0 ? 0 : Earnings.fromTreasury(p, s.village, coins, Earnings.Source.SHIFT, Villages.name(s.village),
             "for " + what + " (" + EarnMath.starWord(stars) + ")");
-        Earnings.spend(s.village, payer(s.role), day, paid);
+        Earnings.spend(s.village, payer(as), day, paid);
         s.carry = Math.max(0, owed - paid);
         if (s.carry > 3) s.carry = 0;                                       // what the budget could not pay is not owed
-        if (!onTheBooks && asked > 0 && paid < asked) s.spent = true;       // [worth93] the day's wages for it are gone: said, and the shift ended (second)
+        if (!onTheBooks && asked > 0 && paid < asked && s.lent == null) s.spent = true;       // [worth93] the day's wages for it are gone: said, and the shift ended (second)
         s.pay += paid;
         s.tasks++;
         s.starTotal += stars;
-        s.units += Math.max(0, units);                                      // [wpb] toward the job card's target
+        if (s.lent == null) s.units += Math.max(0, units);                  // [wpb] toward the job card's target
+        else s.lentDone++;                                                  // [work97] a task of the day's, not a unit of its own trade
         WorkWorth.did(s, t, units, customer);                               // [worth93] who it was for, where it went
-        WorkLife.taskDone(level, p, s, t, stars, units, what);              // [wpb] the boss's tally and commission
+        WorkLife.taskDone(level, p, s, t, stars, s.lent == null ? units : 0, what);              // [wpb] the boss's tally and commission
         int gain = EarnMath.xpFor(stars);
-        skills(p).putInt(s.role.id, xp(p, s.role) + gain);
-        s.xp += gain;
-        int lv1 = EarnMath.level(xp(p, s.role));
+        skills(p).putInt(as.id, xp(p, as) + gain);
+        if (s.lent == null) s.xp += gain;
+        int lv1 = EarnMath.level(xp(p, as));
         if (lv1 > lv) {
-            p.sendSystemMessage(Component.literal("Your skill as " + s.role.title.toLowerCase(Locale.ROOT) + " is now " + EarnMath.LEVELS[lv1]
-                + ": a tenth more pay" + (lv1 >= EarnMath.SENIOR_LEVEL ? ", and the post of " + s.role.senior.toLowerCase(Locale.ROOT) + " is open to you." : ".")).withStyle(ChatFormatting.AQUA));
+            p.sendSystemMessage(Component.literal("Your skill as " + as.title.toLowerCase(Locale.ROOT) + " is now " + EarnMath.LEVELS[lv1]
+                + ": a tenth more pay" + (lv1 >= EarnMath.SENIOR_LEVEL ? ", and the post of " + as.senior.toLowerCase(Locale.ROOT) + " is open to you." : ".")).withStyle(ChatFormatting.AQUA));
         }
         s.last = EarnMath.starWord(stars) + " — " + reason(t, took, qualityLost);
         s.lastStars = stars;
@@ -584,7 +596,7 @@ public final class Shifts {
             end(level, p, s, "The town's wages for this work are spent for today: you're free to go. There'll be more tomorrow.");
             return;
         }
-        boolean roams = s.role == ShiftRole.HAUL || s.role == ShiftRole.SMELT || s.role == ShiftRole.FARM || s.role == ShiftRole.WATCH
+        boolean roams = s.lent != null || s.role == ShiftRole.HAUL || s.role == ShiftRole.SMELT || s.role == ShiftRole.FARM || s.role == ShiftRole.WATCH
             || s.role == ShiftRole.HEALER                                    // [roles-a] the laid-up at home as well as the ward
             || s.role == ShiftRole.WOOD || s.role == ShiftRole.SHEAR         // [roles-d] the woods and the pen, out at the edge
             || s.role == ShiftRole.MINE || s.role == ShiftRole.FISH || s.role == ShiftRole.CRAFT;   // [wpb] the mine, the water, a table
@@ -592,7 +604,8 @@ public final class Shifts {
         if (s.role == ShiftRole.MINE) reach = Math.max(reach, WorkShifts.mineReach(level, s));      // [wpb] the mine lies out past the town
         BlockPos from = roams ? v.centre() : s.post;
         boolean away = p.level() != level || Math.sqrt(p.blockPosition().distSqr(from)) > reach && !(s.role == ShiftRole.SMELT && s.task != null)
-            && !(s.role == ShiftRole.DECK && DeckShifts.aboard(level, p, s));   // [harbour] a hand sails with his ship
+            && !(s.role == ShiftRole.DECK && DeckShifts.aboard(level, p, s))    // [harbour] a hand sails with his ship
+            && now >= s.backBy;                                             // [work97] on the way back from work it was lent to
         if (away) {
             if (s.awaySince < 0) {
                 s.awaySince = now;
@@ -610,12 +623,13 @@ public final class Shifts {
                 ShiftTasks.release(level, p, s, t);
                 failed(level, p, s, "Too slow: the " + t.kind + " task was given up, unpaid.");
             } else {
+                if (s.lent != null) s.noWork += 20;                         // [work97] nothing at its own work: its aim asks less
                 ShiftTasks.watch(level, p, s, t);
             }
         } else if (now - s.lastFind >= 20) {
             s.lastFind = now;
             ShiftTasks.next(level, p, s, v);
-            if (s.task != null) s.dry = 0;
+            if (s.task != null) s.dry = s.lent != null ? ShiftTasks.LEND : 0;
             else if ((s.dry += 20) >= DRY && !waits(s.role)) { dry(level, p, s, v); return; }
         }
         // [worth93] Goods' deposit kept with the player too: a crash (no end of shift) gives it back at the next login.

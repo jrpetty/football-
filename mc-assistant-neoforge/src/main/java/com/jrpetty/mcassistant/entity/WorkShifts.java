@@ -183,7 +183,7 @@ public final class WorkShifts {
     }
 
     static String idleWords(Shift s) {
-        return switch (s.role) {
+        return switch (s.at()) {
             case MINE -> "The face is cut back. Wait by the landing: the next is marked in a moment.";
             case FISH -> "Keep your line in at the marked water.";
             case CRAFT -> "The stores are short of the makings just now. The boss knows; wait by the storehouse.";
@@ -195,7 +195,7 @@ public final class WorkShifts {
 
     @Nullable
     static Task task(ServerLevel level, ServerPlayer p, Shift s, Villages.Village v, long now) {
-        return switch (s.role) {
+        return switch (s.at()) {
             case MINE -> mineTask(level, p, s, v, now);
             case FISH -> fishTask(level, p, s, v, now);
             case CRAFT -> craftTask(level, p, s, v, now);
@@ -297,7 +297,7 @@ public final class WorkShifts {
     // ------------------------------------------------------------------ the second
 
     static void watch(ServerLevel level, ServerPlayer p, Shift s, Task t) {
-        if (s.role == ShiftRole.MINE) {
+        if (s.at() == ShiftRole.MINE) {
             for (int i = t.marks.size() - 1; i >= 0; i--) {
                 if (!cuttable(level.getBlockState(t.marks.get(i)))) {         // cut by somebody else meanwhile (or by us: onBreak)
                     t.marks.remove(i);
@@ -314,7 +314,7 @@ public final class WorkShifts {
     // ------------------------------------------------------------------ clicks
 
     static boolean use(ServerLevel level, ServerPlayer p, Shift s, Task t, BlockPos at) {
-        if (s.role != ShiftRole.CRAFT) return false;
+        if (s.at() != ShiftRole.CRAFT) return false;
         if (t.leg == 0) return load(level, p, s, t, at);
         return t.to != null && Math.abs(at.getX() - t.to.getX()) <= 1 && Math.abs(at.getZ() - t.to.getZ()) <= 1
             && Math.abs(at.getY() - t.to.getY()) <= 2 && unload(level, p, s, t);
@@ -421,8 +421,8 @@ public final class WorkShifts {
 
     /** Anything ended: the lent rod back, makings back. True if this was ours (the caller does nothing more). */
     static boolean release(ServerLevel level, @Nullable ServerPlayer p, Shift s, Task t) {
-        if (s.role != ShiftRole.MINE && s.role != ShiftRole.FISH && s.role != ShiftRole.CRAFT) return false;
-        if (p != null && s.role == ShiftRole.CRAFT && t.leg == 1) {
+        if (s.at() != ShiftRole.MINE && s.at() != ShiftRole.FISH && s.at() != ShiftRole.CRAFT) return false;
+        if (p != null && s.at() == ShiftRole.CRAFT && t.leg == 1) {
             // [worth93] The makings brought back whole are the deposit's worth: it was kept all the same.
             int back = returnMakings(level, p, s), gave = Math.max(1, t.table), refund = (int) Math.round(t.deposit * Math.min(gave, back) / (double) gave);
             if (refund > 0) Earnings.giveCoins(p, refund);
@@ -453,7 +453,7 @@ public final class WorkShifts {
     public static void onBreak(BlockEvent.BreakEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getLevel() instanceof ServerLevel) || !(e.getPlayer() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.MINE || s.task == null) return;
+        if (s == null || s.at() != ShiftRole.MINE || s.task == null) return;
         Task t = s.task;
         int i = t.marks.indexOf(e.getPos());
         if (i < 0) return;
@@ -467,7 +467,7 @@ public final class WorkShifts {
     public static void onDrops(BlockDropsEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getBreaker() instanceof ServerPlayer p)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.MINE || s.task == null || s.task.to == null) return;
+        if (s == null || s.at() != ShiftRole.MINE || s.task == null || s.task.to == null) return;
         if (!e.getPos().closerThan(s.task.to, FACE_REACH * 1.5 + 1)) return;
         boolean commission = WorkLife.commissioned(p);
         for (ItemEntity ie : e.getDrops()) {
@@ -483,7 +483,7 @@ public final class WorkShifts {
     public static void onFished(ItemFishedEvent e) {
         if (Shifts.ON.isEmpty() || !(e.getEntity() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) return;
         Shift s = Shifts.of(p);
-        if (s == null || s.role != ShiftRole.FISH || s.task == null || s.task.target == null) return;
+        if (s == null || s.at() != ShiftRole.FISH || s.task == null || s.task.target == null) return;
         if (!e.getHookEntity().blockPosition().closerThan(s.task.target, FISH_REACH)) {
             p.displayClientMessage(Component.literal("That was caught away from the marked water: it doesn't count.").withStyle(ChatFormatting.YELLOW), true);
             return;
@@ -521,13 +521,13 @@ public final class WorkShifts {
     /** Tests: a catch of so many fish at the marked water. */
     public static void catchForTests(ServerLevel level, ServerPlayer p, int fish) {
         Shift s = Shifts.of(p);
-        if (s != null && s.role == ShiftRole.FISH) catchFor(level, p, s, fish);
+        if (s != null && s.at() == ShiftRole.FISH) catchFor(level, p, s, fish);
     }
 
     /** Tests: the face's cells broken as a pick would (the drops' way included). */
     public static int cutFaceForTests(ServerLevel level, ServerPlayer p) {
         Shift s = Shifts.of(p);
-        if (s == null || s.task == null || s.role != ShiftRole.MINE) return 0;
+        if (s == null || s.task == null || s.at() != ShiftRole.MINE) return 0;
         int n = 0;
         for (BlockPos c : List.copyOf(s.task.marks)) {
             BlockState st = level.getBlockState(c);
