@@ -99,6 +99,7 @@ public class CoinRoomGameTests {
         helper.runAtTickTime(10, () -> {
             Kit.Expect ok = new Kit.Expect();
             EconomyEra.liveForTests(true);
+            MarketMaker.liveForTests(true);
             try {
                 int stone0 = stock(level, t.id(), Items.COBBLESTONE), logs0 = stock(level, t.id(), Items.OAK_LOG), hide0 = stock(level, t.id(), Items.LEATHER),
                     gold0 = stock(level, t.id(), Items.GOLD_INGOT);
@@ -115,6 +116,7 @@ public class CoinRoomGameTests {
                 ok.that(here > away * 2 && paid <= Math.ceil((hide0 - hide1) * away * 1.2), "at what it's worth elsewhere: " + paid + " for " + (hide0 - hide1));
             } finally {
                 EconomyEra.liveForTests(false);
+                MarketMaker.liveForTests(false);
             }
             helper.assertTrue(ok.clean(), ok.summary());
             helper.succeed();
@@ -129,6 +131,7 @@ public class CoinRoomGameTests {
         helper.runAtTickTime(10, () -> {
             Kit.Expect ok = new Kit.Expect();
             EconomyEra.liveForTests(true);
+            MarketMaker.liveForTests(true);
             try {
                 long day = level.getDayTime() / 24000L;
                 int hide = stock(level, t.id(), Items.LEATHER);
@@ -142,6 +145,7 @@ public class CoinRoomGameTests {
                 ok.that(TownMint.room(t.id()) > 0 && again > 0, "its coin gone, it sells again: room " + TownMint.room(t.id()) + ", " + again + " coins");
             } finally {
                 EconomyEra.liveForTests(false);
+                MarketMaker.liveForTests(false);
             }
             helper.assertTrue(ok.clean(), ok.summary());
             helper.succeed();
@@ -156,6 +160,7 @@ public class CoinRoomGameTests {
         helper.runAtTickTime(10, () -> {
             Kit.Expect ok = new Kit.Expect();
             EconomyEra.liveForTests(true);
+            MarketMaker.liveForTests(true);
             try {
                 long day = level.getDayTime() / 24000L;
                 Ledger.addCoins(t.id(), 50 * t.folk().size());
@@ -171,6 +176,7 @@ public class CoinRoomGameTests {
                 ok.that(Math.abs(mid - Math.max(1.0, r / 1.25)) < 0.03, "and down to what that much coin makes of them: " + mid + " at " + r + " times the need");
             } finally {
                 EconomyEra.liveForTests(false);
+                MarketMaker.liveForTests(false);
             }
             helper.assertTrue(ok.clean(), ok.summary());
             helper.succeed();
