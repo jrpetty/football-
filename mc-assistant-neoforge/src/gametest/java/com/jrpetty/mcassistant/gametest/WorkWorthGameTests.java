@@ -260,7 +260,8 @@ public class WorkWorthGameTests {
         Town t = town(helper, 8810000, 3);
         helper.runAtTickTime(5, () -> {
             fill(t.id(), t.store(), new ItemStack(Items.OAK_PLANKS, 64));
-            com.jrpetty.mcassistant.entity.PriceIndex.setForTests(t.id(), new ItemStack(Items.OAK_PLANKS), 3.0);   // worth a coin or two, or there's nothing to put down
+            com.jrpetty.mcassistant.entity.PriceIndex.setForTests(t.id(), new ItemStack(Items.OAK_LOG), 15.0);     // (planks are never dearer than the log they come from)
+            com.jrpetty.mcassistant.entity.PriceIndex.setForTests(t.id(), new ItemStack(Items.OAK_PLANKS), 15.0);   // worth a coin or two, or there's nothing to put down
             ServerPlayer p = player(helper, t, t.store().getBlockPos().south(2), 0);      // not a coin on them
             String took = Shifts.take(p, t.id(), ShiftRole.CRAFT.id, false);
             Shifts.secondForTests(level, p);
