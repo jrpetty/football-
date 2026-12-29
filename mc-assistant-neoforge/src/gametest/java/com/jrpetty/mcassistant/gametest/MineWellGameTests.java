@@ -688,7 +688,8 @@ public class MineWellGameTests {
             Kit.log("[VT] lw06 at " + t[0] + ": " + MineLift.state(m.getUUID()) + " at " + m.position() + ", gate open " + open[0] + " ticks, now " + level.getBlockState(bars.get(0)));
             helper.assertTrue(MineLift.state(m.getUUID()) == MineLift.State.ARRIVED && Math.abs(m.getY() - f.coal().y()) < 1.5, "carried to the coal stop: " + m.position());
             helper.assertTrue(open[0] > 0, "the gate stood open for it");
-            helper.assertTrue(all(level, bars, s -> s.is(Blocks.OAK_FENCE)), "the fence back behind it");
+            // (Iron bars in its place, if the well was looked over meanwhile and the town has the iron for them: a gate either way.)
+            helper.assertTrue(all(level, bars, s -> s.is(Blocks.OAK_FENCE) || s.is(Blocks.IRON_BARS)), "the gate back behind it");
             MineWorksGameTests.done(helper);
             return true;
         });

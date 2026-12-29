@@ -209,4 +209,117 @@ public class DaysWorkGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ the herd [work97]
+
+    private static net.minecraft.world.entity.animal.Sheep sheep(ServerLevel level, BlockPos at, boolean ours) {
+        net.minecraft.world.entity.animal.Sheep s = net.minecraft.world.entity.EntityType.SHEEP.create(level);
+        s.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+        if (ours) s.addTag("mca_herd");
+        level.addFreshEntity(s);
+        return s;
+    }
+
+    private static void noBeasts(ServerLevel level, BlockPos round) {
+        for (net.minecraft.world.entity.animal.Animal a : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+            new net.minecraft.world.phys.AABB(round).inflate(72, 40, 72))) a.discard();
+    }
+
+    private static double off(net.minecraft.world.entity.Entity e, BlockPos from) {
+        return Math.hypot(e.getX() - from.getX() - 0.5, e.getZ() - from.getZ() - 0.5);
+    }
+
+    /** dw06: a herd on an open pasture grazes there, its young with it, and one that has strayed a little way walks back; a wild one is let be. */
+    @GameTest(template = EMPTY, timeoutTicks = 2600, batch = "dw06_herd_keeps")
+    public static void dw06_herd_keeps(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = town(helper, level, X0 + 30000, 1, StationTask.RANCH).get(0);
+        BlockPos pasture = Kit.surface(level, X0 + 30000 + 22, Z + 6);
+        noBeasts(level, pasture);
+        f.assignPlot(WorkZone.around(pasture, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        f.setNoAi(true);                                                  // (its keeper's hand is not wanted here: only what the herd does)
+        List<net.minecraft.world.entity.animal.Sheep> herd = new ArrayList<>();
+        for (int i = 0; i < 3; i++) herd.add(sheep(level, pasture.offset(i - 1, 0, 1), true));
+        herd.add(sheep(level, pasture.offset(14, 0, 0), true));
+        net.minecraft.world.entity.animal.Sheep lamb = sheep(level, pasture.offset(0, 0, 2), false);
+        lamb.setAge(-24000);
+        com.jrpetty.mcassistant.entity.Drover.consider(f, level);
+        helper.assertTrue(lamb.getTags().contains("mca_herd"), "the lamb born on the ground is the town's");
+        herd.add(lamb);
+        double[] most = { 0 };
+        helper.onEachTick(() -> {
+            if (helper.getTick() > 1400 && helper.getTick() % 20 == 0) for (var s : herd) most[0] = Math.max(most[0], off(s, pasture));
+        });
+        helper.runAtTickTime(2500, () -> {
+            StringBuilder at = new StringBuilder();
+            for (var s : herd) at.append(' ').append(Math.round(off(s, pasture)));
+            Kit.log("[VT] dw06 the herd after two minutes, blocks from the middle of its pasture:" + at + "; the farthest any was in the last minute " + Math.round(most[0]));
+            helper.assertTrue(most[0] < 9.0, "the herd keeps to its ground: " + most[0]);
+            helper.succeed();
+        });
+    }
+
+    /** dw07: a town has no more ranchers than it has herds, and two more getting one together. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw07_ranchers_for_herds")
+    public static void dw07_ranchers_for_herds(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> folk = town(helper, level, X0 + 36000, 44, StationTask.FARM);
+        UUID id = folk.get(0).ownerId();
+        Villages.ageForTests(id, Villages.Age.IRON);
+        for (int i = 0; i < 6; i++) {
+            folk.get(i).setJob(StationTask.RANCH);
+            com.jrpetty.mcassistant.entity.Drover.keptForTests(folk.get(i).getUUID(), true);
+        }
+        double over = Villages.share(id, StationTask.RANCH);
+        int room = com.jrpetty.mcassistant.entity.Drover.room(id);
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.Drover.keptForTests(folk.get(i).getUUID(), false);
+        double bare = Villages.share(id, StationTask.RANCH);
+        int least = com.jrpetty.mcassistant.entity.Drover.room(id);
+        Kit.log("[VT] dw07 six ranchers of 44, each with a herd: " + over + " over the share, room for " + room + "; none with one: " + bare + " over, room for " + least);
+        helper.assertTrue(room == 8 && least == 2, "room for those with herds and two more: " + room + ", " + least);
+        helper.assertTrue(bare > over && bare >= 4 - 1.0e-6, "with no herds the rest are to spare for other work: " + over + " to " + bare);
+        helper.succeed();
+    }
+
+    /**
+     * dw08: a sheep up on a pillar with no way to it is given up in half a minute or so, and the next one is fetched home, by the
+     * rancher's own day; all the while its day reads what it is at, and not "on a break".
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3600, batch = "dw08_the_next_sheep")
+    public static void dw08_the_next_sheep(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = town(helper, level, X0 + 42000, 1, StationTask.RANCH).get(0);
+        BlockPos pasture = Kit.surface(level, X0 + 42000 + 16, Z + 6);
+        noBeasts(level, pasture);
+        f.assignPlot(WorkZone.around(pasture, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        f.insertItem(new ItemStack(Items.WHEAT, 8));
+        BlockPos pillar = pasture.offset(0, 0, -15);
+        for (int h = 0; h < 9; h++) level.setBlock(pillar.above(h), Blocks.STONE.defaultBlockState(), 3);
+        var up = sheep(level, pillar.above(9), false);
+        up.setNoAi(true);
+        var there = sheep(level, pasture.offset(0, 0, 26), false);
+        final long[] first = { -1 }, second = { -1 };
+        final String[] said = { "", "" };
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            if (t < 5) return false;
+            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.consider(f, level), "off after the sheep");
+            boolean out = com.jrpetty.mcassistant.entity.Drover.busy(f);
+            if (out && t == 60) {
+                said[0] = f.offWorkWhy();
+                said[1] = com.jrpetty.mcassistant.entity.FolkSchedule.now(f).name();
+            }
+            if (!out && first[0] < 0) first[0] = t;
+            if (first[0] >= 0 && out && second[0] < 0) second[0] = t;
+            boolean home = there.getTags().contains("mca_herd");
+            if (!home && t < 3500) return false;
+            Kit.log("[VT] dw08 at " + t + ": let the one on the pillar go at " + first[0] + ", off again at " + second[0] + ", the other home " + home + ", " + Math.round(off(there, pasture))
+                + " from the pasture; while out it was '" + said[0] + "' (" + said[1] + "); now " + f.debugLine());
+            helper.assertTrue(first[0] > 0 && first[0] < 1300, "one there is no way to is given up: " + first[0]);
+            helper.assertTrue(home && off(there, pasture) < 9.0, "the next one home");
+            helper.assertTrue(said[0].contains("sheep") && said[1].equals("WORK"), "at its work, and not on a break: " + said[0] + ", " + said[1]);
+            helper.succeed();
+            return true;
+        });
+    }
 }
