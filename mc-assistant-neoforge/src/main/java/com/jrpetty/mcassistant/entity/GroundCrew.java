@@ -108,6 +108,14 @@ public final class GroundCrew {
         int lane;
         /** [0.381.0] Hands running that had their whole turn and never got to it. */
         int missed;
+        /** [0.383.0] The other hands' places in the work (a big plot has more than one), by hand; and is the lead builder at it? */
+        final int[] at = new int[MATES];
+        boolean leadAtIt;
+        /** [0.383.0] Where outside the plot its last borrowed earth came from (ring, place on it), and when there was last none to be had. */
+        int ring = -1, along;
+        long noEarth = Long.MIN_VALUE / 2;
+        /** [0.383.0] Times it has gone back over the holes it had no earth for. */
+        int again;
         @Nullable Runnable then;
 
         Job(@Nullable UUID village, String key, String what, List<Op> ops, BlockPos centre, Set<Long> pad, int top, long now) {
@@ -132,6 +140,16 @@ public final class GroundCrew {
     /** [trees3] Tests: a tree felled whole by the crew, as it fells one in its way. */
     public static boolean fellForTests(ServerLevel level, @Nullable Villages.Village v, BlockPos foot) {
         return fell(level, v, foot, false);
+    }
+
+    /** Tests: this town's plots under way, and how much of each is left. */
+    public static String statusForTests(UUID village) {
+        StringBuilder sb = new StringBuilder();
+        for (Job j : JOBS.values()) {
+            if (!j.done && village.equals(j.village)) sb.append(sb.isEmpty() ? "" : "; ").append(j.what).append(' ').append(j.ops.size() - j.next).append(" of ")
+                .append(j.ops.size()).append(" left, wants ").append(1 + mates(j));
+        }
+        return sb.toString();
     }
 
     public static void resetForTests() {
@@ -209,6 +227,59 @@ public final class GroundCrew {
         int best = 0;
         for (int i = 1; i < LANES; i++) if (n[i] < n[best]) best = i;
         return best;
+    }
+
+    /** [0.383.0] The most hands a plot has beside its first, and the blocks still to work that want another. */
+    static final int MATES = 3, A_HAND = 150;
+    /** [0.383.0] The least left of a layer that another hand is any use at. */
+    static final int LAYER_LEAST = 12;
+
+    /**
+     * [0.383.0] The hands this plot can use beside its first: one for every hundred and fifty blocks still to work, and the builder
+     * waiting on it. One hand did the ground for a block of flats, near six hundred blocks, in a day and a half of turns, with the
+     * block's builder stood by it the while with the first load in its pack.
+     */
+    static int mates(Job j) {
+        int left = j.ops.size() - j.next;
+        return Math.min(MATES, Math.max(left / A_HAND, j.leadAtIt && left >= LAYER_LEAST ? 1 : 0));
+    }
+
+    /** [0.383.0] The works key of a plot's other hands (from nought). */
+    static String works(Job j, int mate) {
+        return works(j) + "+" + (mate + 1);
+    }
+
+    /** [0.383.0] Are these the works of a plot's second hand or a later one? */
+    static boolean mateWorks(String works) {
+        return works.startsWith(WORKS) && works.indexOf('+') > 0;
+    }
+
+    /** [0.383.0] One layer of the work: blocks that may be done in any order. */
+    private static boolean sameLayer(Op a, Op b) {
+        return a.kind() == b.kind() && (a.kind() != Kind.CUT && a.kind() != Kind.FILL || a.pos().getY() == b.pos().getY());
+    }
+
+    /**
+     * [0.383.0] The block another hand is at: in the layer the first hand is at (never the next one down before this is off, nor the
+     * earth over an unfilled hole), its share of what is left of it, and on from there. Minus one: the layer is as good as done.
+     */
+    static int mateAt(ServerLevel level, Job j, int mate, int mates) {
+        if (j.next >= j.ops.size()) return -1;
+        Op first = j.ops.get(j.next);
+        int end = j.next + 1;
+        while (end < j.ops.size() && sameLayer(first, j.ops.get(end))) end++;
+        if (end - j.next < LAYER_LEAST) return -1;
+        int i = j.at[mate];
+        if (i <= j.next || i >= end) i = j.next + Math.max(1, (end - j.next) * (mate + 1) / (mates + 1));
+        for (; i < end; i++) if (wanted(level, j.ops.get(i)) && !others(j, mate, i)) return j.at[mate] = i;
+        // Its share is done: back over the layer from the far side of the first hand's.
+        for (i = end - 1; i > j.next + 2; i--) if (wanted(level, j.ops.get(i)) && !others(j, mate, i)) return j.at[mate] = i;
+        return -1;
+    }
+
+    private static boolean others(Job j, int mate, int i) {
+        for (int m = 0; m < MATES; m++) if (m != mate && j.at[m] == i) return true;
+        return false;
     }
 
     /** A plot's works key (TownJobs). */
@@ -477,10 +548,52 @@ public final class GroundCrew {
         if (now % SWING != 0) return;
         // Skip what needs no doing (somebody laid it since), so a hand is never sent to stand at nothing.
         while (j.next < j.ops.size() && !wanted(level, j.ops.get(j.next))) j.next++;
-        if (j.next >= j.ops.size()) { finish(level, j); return; }
+        if (j.next >= j.ops.size() && !again(level, j)) { finish(level, j); return; }
+        for (int m = 0, mates = mates(j); m < mates; m++) {                      // [0.383.0] a big plot's other hands
+            int i = mateAt(level, j, m, mates);
+            if (i < 0) continue;
+            Op its = j.ops.get(i);
+            if (!TownJobs.atWork(level, v, works(j, m), its.pos(), "making the ground ready for " + j.what)) continue;
+            dig(level, v, j, its, TownJobs.handAt(level, v.id(), works(j, m)), now);
+            j.at[m] = i + 1;
+        }
         Op op = j.ops.get(j.next);
         if (!TownJobs.atWork(level, v, works(j), op.pos(), "making the ground ready for " + j.what)) return;
-        VillageFolkEntity hand = TownJobs.handAt(level, v.id(), works(j));
+        dig(level, v, j, op, TownJobs.handAt(level, v.id(), works(j)), now);
+        j.next++;
+        j.missed = 0;
+        if (j.next >= j.ops.size() && !again(level, j)) finish(level, j);
+    }
+
+    /**
+     * [0.383.0] The plot gone over, but for holes there was no earth for: gone back to, twice at most, and their tops dressed after
+     * (its spoil is all cut by then, and the stores and the land round it have had time). True if there is more to do.
+     */
+    private static boolean again(ServerLevel level, Job j) {
+        if (j.again >= 2) return false;
+        j.again++;
+        Set<Long> holes = new HashSet<>();
+        List<Op> more = new ArrayList<>();
+        for (Op o : j.ops) {
+            if (o.kind() != Kind.FILL || !Arrived.at(level, o.pos()) || !wanted(level, o)) continue;
+            holes.add(BlockPos.asLong(o.pos().getX(), 0, o.pos().getZ()));
+            more.add(o);
+        }
+        if (more.isEmpty()) return false;
+        for (Op o : j.ops) {
+            if ((o.kind() == Kind.DRESS || o.kind() == Kind.SNOW) && holes.contains(BlockPos.asLong(o.pos().getX(), 0, o.pos().getZ()))) more.add(o);
+        }
+        LOG.info("[MCA-GROUND] back over {} holes there was no earth for, for {} at {}", holes.size(), j.what, j.centre.toShortString());
+        j.ops.clear();
+        j.ops.addAll(more);
+        j.next = 0;
+        java.util.Arrays.fill(j.at, 0);
+        j.noEarth = Long.MIN_VALUE / 2;
+        return true;
+    }
+
+    /** A block of the plot worked by a hand that is there. */
+    private static void dig(ServerLevel level, Villages.Village v, Job j, Op op, @Nullable VillageFolkEntity hand, long now) {
         if (hand != null && HomeBuilders.is(hand)) Villages.leadProgress(v.id(), hand.getUUID(), now);   // [homes79] its building begun
         if (apply(level, v, j, op, true)) {
             j.byFolk++;
@@ -490,17 +603,16 @@ public final class GroundCrew {
             hand.getLookControl().setLookAt(op.pos().getX() + 0.5, op.pos().getY() + 0.5, op.pos().getZ() + 0.5);
             hand.brain("digging and filling the ground for " + j.what);
         }
-        j.next++;
-        j.missed = 0;
         j.lastWork = now;
-        if (j.next >= j.ops.size()) finish(level, j);
     }
 
     /** The rest of a plot's work, done in one go. */
     static void allAtOnce(ServerLevel level, Job j, String why) {
         Villages.Village v = j.village == null ? null : Villages.get(j.village);
         int n = 0;
-        for (; j.next < j.ops.size(); j.next++) if (apply(level, v, j, j.ops.get(j.next), false)) n++;
+        do {
+            for (; j.next < j.ops.size(); j.next++) if (apply(level, v, j, j.ops.get(j.next), false)) n++;
+        } while (again(level, j));                                               // [0.383.0]
         j.atOnce += n;
         quickly += n;
         if (n > 0) LOG.info("[MCA-GROUND] {}: the ground for {} at {} made ready at once ({}): {} blocks",
@@ -638,34 +750,61 @@ public final class GroundCrew {
             }
             r0 = Math.max(x1 - x0, z1 - z0) / 2 + 8;
         }
-        for (int r = r0; r <= r0 + 6; r++) {
-            for (int i = 0; i < 8 * r; i++) {
-                int dx, dz, s = i % (2 * r), side = i / (2 * r);
-                switch (side) {
-                    case 0 -> { dx = -r + s; dz = -r; }
-                    case 1 -> { dx = r; dz = -r + s; }
-                    case 2 -> { dx = r - s; dz = r; }
-                    default -> { dx = -r; dz = r - s; }
+        // [0.383.0] On from where the last came from, and only a column no lower than those beside it: the land goes down evenly, a
+        // spit at a time, over the whole of the ground round about. (It began again at the same corner for every block, and dug a pit
+        // there as deep as the earth went; and with the six rings nearest used up or the town's own, the rest of the plot's holes
+        // were left as they were.)
+        long now = level.getGameTime();
+        if (j != null && now - j.noEarth >= 0 && now - j.noEarth < NO_EARTH) return false;
+        int first = j == null || j.ring < r0 ? r0 : j.ring, from = j == null || j.ring < r0 ? 0 : j.along;
+        for (int lap = 0; lap < 2; lap++) {
+            for (int r = lap == 0 ? first : r0; r <= (lap == 0 ? r0 + WIDE : first); r++) {
+                for (int i = lap == 0 && r == first ? from : 0; i < 8 * r; i++) {
+                    if (!spit(level, j, c, r, i)) continue;
+                    if (j != null) { j.ring = r; j.along = i + 1; }
+                    return true;
                 }
-                int x = c.getX() + dx, z = c.getZ() + dz;
-                if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
-                if (busyNear(new BlockPos(x, c.getY(), z), 3) && (j == null || !j.centre.equals(c))) continue;
-                int g = Terraform.groundY(level, x, z);
-                if (Math.abs(g - c.getY()) > 6) continue;
-                BlockPos top = new BlockPos(x, g, z), under = top.below();
-                BlockState ts = level.getBlockState(top), us = level.getBlockState(under);
-                if (!Terraform.earth(ts) || !Terraform.natural(ts) || PlayerBlocks.placed(level, top)) continue;
-                if (!Terraform.earth(us) || !Terraform.natural(us)) continue;
-                if (!level.getBlockState(top.above()).isAir() && !Terraform.growth(level.getBlockState(top.above()))) continue;
-                Villages.Village town = TownBlocks.townAt(level, top);
-                if (town != null && TownBlocks.zone(level, town, top) != TownBlocks.Zone.OPEN) continue;
-                if (!level.getBlockState(top.above()).isAir()) level.setBlock(top.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                level.setBlock(top, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                level.setBlock(under, ts, Block.UPDATE_ALL);                          // the top dressed back over the soil under it
-                return true;
             }
+            if (first == r0 && from == 0) break;
         }
+        if (j != null) j.noEarth = now;
         return false;
+    }
+
+    /** [0.383.0] How far out over the plot's own margin earth is borrowed from, and how long none to be had is taken for the answer. */
+    private static final int WIDE = 24;
+    private static final long NO_EARTH = 400L;
+
+    /** A spit of earth taken at this place on this ring round the plot, if it may be. */
+    private static boolean spit(ServerLevel level, @Nullable Job j, BlockPos c, int r, int i) {
+        int dx, dz, s = i % (2 * r), side = i / (2 * r);
+        switch (side) {
+            case 0 -> { dx = -r + s; dz = -r; }
+            case 1 -> { dx = r; dz = -r + s; }
+            case 2 -> { dx = r - s; dz = r; }
+            default -> { dx = -r; dz = r - s; }
+        }
+        int x = c.getX() + dx, z = c.getZ() + dz;
+        if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return false;
+        int g = Terraform.groundY(level, x, z);
+        if (Math.abs(g - c.getY()) > 6) return false;
+        BlockPos top = new BlockPos(x, g, z), under = top.below();
+        BlockState ts = level.getBlockState(top), us = level.getBlockState(under);
+        if (!Terraform.earth(ts) || !Terraform.natural(ts) || PlayerBlocks.placed(level, top)) return false;
+        if (!Terraform.earth(us) || !Terraform.natural(us)) return false;
+        if (!level.getBlockState(top.above()).isAir() && !Terraform.growth(level.getBlockState(top.above()))) return false;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            int nx = x + d.getStepX(), nz = z + d.getStepZ();
+            if (level.getChunkSource().getChunkNow(nx >> 4, nz >> 4) == null || Terraform.groundY(level, nx, nz) > g) return false;
+            if (!level.getFluidState(new BlockPos(nx, g, nz)).isEmpty()) return false;             // (nor let a pond out)
+        }
+        if (busyNear(new BlockPos(x, c.getY(), z), 3) && (j == null || !j.centre.equals(c))) return false;
+        Villages.Village town = TownBlocks.townAt(level, top);
+        if (town != null && TownBlocks.zone(level, town, top) != TownBlocks.Zone.OPEN) return false;
+        if (!level.getBlockState(top.above()).isAir()) level.setBlock(top.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(top, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(under, ts, Block.UPDATE_ALL);                          // the top dressed back over the soil under it
+        return true;
     }
 
     /** A plant on the ground at or a block or two over this spot, or null. */
@@ -871,7 +1010,15 @@ public final class GroundCrew {
         // A lane of its own, if its own is at another plot.
         for (int i = 0; i < LANES && laneTaken(j, j.lane); i++) if (!laneTaken(j, i)) j.lane = i;
         if (laneTaken(j, j.lane)) return false;
-        return TownJobs.takeUp(level, v, works(j), j.ops.get(j.next).pos(), "making the ground ready for " + j.what, f);
+        String what = "making the ground ready for " + j.what;
+        if (TownJobs.takeUp(level, v, works(j), j.ops.get(j.next).pos(), what, f)) return true;
+        // [0.383.0] Somebody is at it: beside them, then, and not stood by it with a pack of planks till they are done.
+        j.leadAtIt = true;
+        for (int m = 0, mates = mates(j); m < mates; m++) {
+            int i = mateAt(level, j, m, mates);
+            if (i >= 0 && TownJobs.takeUp(level, v, works(j, m), j.ops.get(i).pos(), what, f)) return true;
+        }
+        return false;
     }
 
     /** Is another plot of the same town's dug by this lane's hand? */

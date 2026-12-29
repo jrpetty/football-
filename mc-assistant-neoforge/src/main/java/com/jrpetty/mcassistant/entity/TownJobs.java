@@ -698,7 +698,8 @@ public final class TownJobs {
         if (works.startsWith(TownPlain.WORKS + "/") && busy < Math.max(cap + 2, adults / 3 + 1)) extra = true;
         // [homes79] Nor the ground for a building, whoever else is out at the plain and the streets: a house's lot waited "for a
         // hand" two and three hours at a time with half its town in tents.
-        if (works.startsWith(GroundCrew.WORKS) && busy < Math.max(cap + 3, adults / 2)) extra = true;
+        // [0.383.0] (A big plot's second hand and the ones after it only up to a third of the town.)
+        if (works.startsWith(GroundCrew.WORKS) && busy < (GroundCrew.mateWorks(works) ? Math.max(cap + 2, adults / 3) : Math.max(cap + 3, adults / 2))) extra = true;
         if (busy < cap || extra) return ANY;
         return busy >= Math.max(1, adults / 4) ? NONE_TO_SPARE : IDLE_ONLY;
     }

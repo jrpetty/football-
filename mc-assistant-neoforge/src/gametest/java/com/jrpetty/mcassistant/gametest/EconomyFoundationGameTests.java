@@ -756,6 +756,51 @@ public class EconomyFoundationGameTests {
         helper.succeed();
     }
 
+    /**
+     * [0.383.0] Gold in every shape goes by the bar the mint buys, and a smelter sells a bar for no less than its ore cost it, however
+     * short of coin the market is. What a business owes the market and what the market owes it are set one against the other at
+     * once and in the morning, and a business the market owes buys with that before it borrows a coin.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "acc17_gold_and_credit")
+    public static void acc17_gold_and_credit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 2594000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 5, StationTask.SMITH, StationTask.FARM, StationTask.FARM, StationTask.MINE);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        stores(level, id, x, new ItemStack(Items.IRON_INGOT, 20), new ItemStack(Items.COAL, 20));
+        Ledger.addCoins(id, 100);
+        MarketMaker.openForTests(level, v);
+        Kit.Expect ok = new Kit.Expect();
+        double bar = MarketMaker.ask(level, id, new ItemStack(Items.GOLD_INGOT)), raw = MarketMaker.ask(level, id, new ItemStack(Items.RAW_GOLD)),
+            nugget = MarketMaker.ask(level, id, new ItemStack(Items.GOLD_NUGGET)), block = MarketMaker.ask(level, id, new ItemStack(Items.GOLD_BLOCK));
+        ok.that(raw > 0 && raw < bar, "raw gold under the bar it makes: " + raw + ", " + bar);
+        ok.that(Math.abs(nugget * 9 - bar) < bar * 0.1 && Math.abs(block - bar * 9) < bar * 0.9, "nine nuggets a bar, nine bars a block: " + nugget + ", " + block);
+        for (net.minecraft.world.item.Item[] pair : new net.minecraft.world.item.Item[][]{
+                { Items.RAW_IRON, Items.IRON_INGOT }, { Items.RAW_GOLD, Items.GOLD_INGOT }, { Items.RAW_COPPER, Items.COPPER_INGOT } }) {
+            double ore = MarketMaker.ask(level, id, new ItemStack(pair[0])), sold = MarketMaker.bid(level, id, new ItemStack(pair[1]));
+            ok.that(sold >= ore * 0.999, "no loss on a bar of " + pair[1] + ": its ore " + ore + ", sold at " + sold);
+        }
+        Villages.builtAtForTests(id, "smithy", Kit.surface(level, x + 12, Z));
+        Businesses.ensure(level, id);
+        Business smithy = Businesses.of(id, "smithy");
+        helper.assertTrue(smithy != null && !smithy.town(), "the smithy is a private business");
+        Accounts.Account firm = Accounts.Account.firm(smithy);
+        MarketMaker.midForTests(new ItemStack(Items.IRON_INGOT), 1.0);
+        // Its till empty: the market's IOU to it buys its iron, and no loan.
+        Businesses.fundForTests(id, smithy, -smithy.till);
+        MarketMaker.oweForTests(id, firm, 5000);
+        long owedIt = MarketMaker.storeCredit(id), census = CoinCensus.count(id), loans = smithy.till;
+        MarketMaker.takeForTests(level, v, null, firm, Accounts.Purpose.WORK, s -> s.is(Items.IRON_INGOT), 10);
+        long spent = owedIt - MarketMaker.storeCredit(id);
+        ok.that(spent >= 1000 && spent < 1300, "ten bars out of what the market owed it: " + spent + "p");
+        ok.that(Accounts.owed(id, firm) == 0 && smithy.till == loans && CoinCensus.count(id) == census, "nothing owed, nothing borrowed, no coin moved: "
+            + Accounts.owed(id, firm) + ", till " + loans + " -> " + smithy.till);
+        Kit.log("acc17 raw " + raw + " bar " + bar + " nugget " + nugget + " block " + block + "; ten bars for " + spent + "p of credit; " + Accounts.debtLines(id));
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     // ============================================================ acc11 ten days
 
     /**

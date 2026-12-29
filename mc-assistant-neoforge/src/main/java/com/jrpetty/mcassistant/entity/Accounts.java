@@ -429,6 +429,8 @@ public final class Accounts {
                     if (got < p) debt(village, "the town's " + b.name.toLowerCase(Locale.ROOT), p - got, day, what);
                     return got;
                 }
+                p -= MarketMaker.drawCredit(village, a, p);                       // [0.383.0] what the market owes it, before its coin or anybody's
+                if (p <= 0) return 0;
                 if (b.till < p) {
                     FolkCredit.purpose = why == Purpose.KIT || why == Purpose.BUILD ? "its kit" : "its stock";   // [capital] the lender's book
                     Businesses.raise(level, village, b, p - b.till, day);
@@ -644,6 +646,16 @@ public final class Accounts {
         add(sub(town(village), "owed"), a.id(), p);
         add(sub(town(village), "overdrafts"), "count", 1);
         dirty();
+    }
+
+    /** [0.383.0] What an account owes the market lessened by what the market owes it, up to so much; the pennies set off. */
+    static long setOff(UUID village, Account a, long upTo) {
+        CompoundTag o = sub(town(village), "owed");
+        long due = o.getLong(a.id()), k = Math.min(due, upTo);
+        if (k <= 0) return 0;
+        if (k >= due) o.remove(a.id()); else o.putLong(a.id(), due - k);
+        dirty();
+        return k;
     }
 
     /** [econ-1b] What an account owed the market written off (a bankrupt's, once its creditors are paid what can be). */

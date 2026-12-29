@@ -146,6 +146,8 @@ public final class MarketMaker {
         Double forced = PRICE_FOR_TESTS.get(Stockroom.key(one));
         if (forced != null) return forced;
         if (one.is(Items.GOLD_INGOT)) return MINT_PRICE;                           // [econ-1b] gold at the mint's price: a gold standard
+        double gold = goldOf(one);                                                 // [0.383.0] and what a bar is made of, by the bar
+        if (gold > 0) return gold;
         double m = Math.max(0.0001, PriceIndex.each(level, village, one.copyWithCount(1)) * priceLevel(village));
         return Math.max(m, makingsFloor(level, village, one));                    // [econ-1b] never under what its makings fetch
     }
@@ -160,8 +162,25 @@ public final class MarketMaker {
         net.minecraft.world.item.Item from = MAKINGS.get(one.getItem());
         if (from == null) return 0;
         double raw = Math.max(0.0001, PriceIndex.each(level, village, new ItemStack(from)) * priceLevel(village));
-        return raw * 1.1;
+        return raw * SMELTED;
     }
+
+    /**
+     * [0.383.0] Gold in any other shape goes by the bar the mint buys: the raw gold and the ore a tenth under it (the furnace's
+     * time and fuel), a nugget its ninth, a block its nine. Raw gold was priced as any scarce ware, at the town's price level,
+     * and stood at ninety-four coins in a town whose mint gives forty-nine for the bar it smelts into: nobody could smelt it but
+     * at a loss, the mint had no bars, and the town did its business on IOUs for want of coin. Zero: not gold.
+     */
+    static double goldOf(ItemStack one) {
+        if (one.is(Items.RAW_GOLD) || one.is(Items.GOLD_ORE) || one.is(Items.DEEPSLATE_GOLD_ORE)) return MINT_PRICE / SMELTED;
+        if (one.is(Items.GOLD_NUGGET)) return MINT_PRICE / 9.0;
+        if (one.is(Items.GOLD_BLOCK)) return MINT_PRICE * 9.0;
+        if (one.is(Items.RAW_GOLD_BLOCK)) return MINT_PRICE * 9.0 / SMELTED;
+        return 0;
+    }
+
+    /** What the furnace's time and fuel add to what goes into it. */
+    static final double SMELTED = 1.1;
 
     /** What each smelted or cooked thing is made of, one for one. */
     static final Map<net.minecraft.world.item.Item, net.minecraft.world.item.Item> MAKINGS = Map.ofEntries(
@@ -213,7 +232,14 @@ public final class MarketMaker {
             b = Math.max(b, STAPLE_FLOOR * PriceIndex.usual(one.copyWithCount(1)) * priceLevel(village));
         }
         b *= glut;                                                          // [econ-1c] a glut's bid falls with what it holds
-        return Math.min(b, ask(level, village, one));
+        double most = ask(level, village, one);
+        // [0.383.0] A smelter buys its ore of the market at the ask, the whole of it, and sold it the bar at the bid, half of it when
+        // the market was short of coin (which it is paid in credit for besides): a loss on every bar, and the town's foundries owed
+        // the market three thousand coins. What the market sold it the makings for, and a tenth, whatever coin it has; not in a glut.
+        net.minecraft.world.item.Item from = glut >= 1.0 ? MAKINGS.get(one.getItem()) : null;
+        if (from != null && !PRICE_FOR_TESTS.containsKey(Stockroom.key(one))) b = Math.max(b, ask(level, village, new ItemStack(from)) * SMELTED);
+        if (one.is(Items.GOLD_INGOT)) most = Math.min(most, MINT_PRICE);           // [0.383.0] (the mint gives no more for the bar)
+        return Math.min(b, most);
     }
 
     /** [econ-1c] Held over this many of a thing and twice the town's week of it, the market is glutted with it. */
@@ -726,8 +752,10 @@ public final class MarketMaker {
         if (left > 0) PAID_NOW.merge(now, left, Long::sum);
     }
 
-    /** The market owes an account (a refund it could not find the coin for): store credit. */
+    /** The market owes an account (a refund it could not find the coin for): store credit; [0.383.0] what the account owes it first. */
     static void owe(UUID village, Account a, long p) {
+        if (p <= 0) return;
+        p -= Accounts.setOff(village, a, p);
         if (p <= 0) return;
         Accounts.add(Accounts.sub(market(village), "credit"), a.id(), p);
         Accounts.dirty();
@@ -965,6 +993,7 @@ public final class MarketMaker {
             long netted = Accounts.netDebts(id, adv, "the treasury's float");   // [econ-1d] (how)
             if (netted > 0) market(id).putLong("advanced", adv - netted);
         }
+        clear(id);                                      // [0.383.0] what it owes a business against what the business owes it
         payCredit(level, id);
         for (Business b : Businesses.all(id)) Accounts.settleFirm(level, id, b);
         settleIous(level, id, day);                     // [econ-1b] the IOUs set against what the market holds over its float
@@ -1039,6 +1068,33 @@ public final class MarketMaker {
         if (TaxBook.rate(id, TaxBook.Lever.PROFITS) == 0) TaxBook.set(level, v, TaxBook.Lever.PROFITS, 1, "the council, on Market Opening Day");
         // [econ-1d] And a coin a week from every business for its premises: the business rates, profit or none.
         if (TaxBook.rate(id, TaxBook.Lever.RATES) == 0) TaxBook.set(level, v, TaxBook.Lever.RATES, 1, "the council, on Market Opening Day");
+    }
+
+    /**
+     * [0.383.0] An account's store credit drawn on for what it buys, up to so much: no coin moves. A mine the market owed seven
+     * hundred and sixty coins borrowed of the bank to buy its props. Returns the pennies drawn.
+     */
+    static long drawCredit(UUID village, Account a, long upTo) {
+        if (upTo <= 0) return 0;
+        CompoundTag c = Accounts.sub(market(village), "credit");
+        long has = c.getLong(a.id()), k = Math.min(has, upTo);
+        if (k <= 0) return 0;
+        if (k >= has) c.remove(a.id()); else c.putLong(a.id(), has - k);
+        Accounts.dirty();
+        return k;
+    }
+
+    /** [0.383.0] Whoever the market both owes and is owed by, the one set against the other: no coin moves. Returns the pennies set off. */
+    static long clear(UUID village) {
+        long all = 0;
+        for (String k : new ArrayList<>(Accounts.sub(market(village), "credit").getAllKeys())) {
+            Account a = accountOf(k);
+            if (a == null) continue;
+            long off = Accounts.setOff(village, a, Accounts.sub(market(village), "credit").getLong(k));
+            if (off > 0) all += drawCredit(village, a, off);
+        }
+        if (all > 0) Accounts.add(Accounts.sub(market(village), "all"), "cleared", all);
+        return all;
     }
 
     /** Store credit paid out of the market's cash over a day's float, oldest owed first. */

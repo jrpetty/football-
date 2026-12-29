@@ -132,6 +132,69 @@ public class GroundworkGameTests {
         });
     }
 
+    /**
+     * [0.383.0] A block of flats' lot, hundreds of blocks of digging and filling, where a player can see it: more than one hand at it
+     * (one did it all, a day and a half, with the builder stood by), and it comes out as flat as with one.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "gw08_many_hands")
+    public static void gw08_many_hands(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        GroundCrew.resetForTests();
+        TownJobs.instantForTests(false);
+        Blink.reset();
+        level.setDayTime(1000);
+        final int cx = X, cz = Z + 7000;
+        Kit.hold(level, cx, cz, 72);
+        Kit.prepare(level, cx, cz, 72);
+        int surface = Kit.surface(level, cx, cz).getY();
+        BlockPos heart = Kit.surface(level, cx, cz);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(first != null && first.ownerId() != null, "a town is founded");
+        Villages.Village v = Villages.get(first.ownerId());
+        for (int i = 0; i < 11; i++) VillageFolkSpawnerBlock.raise(level, Kit.surface(level, cx - 4 + i, cz + 6), 0.0F);
+        BlockPos anchor = new BlockPos(cx + 34, surface, cz);
+        rough(level, cx + 34, cz, 22, surface, Rough.LUMPY);
+        BlinkGameTests.watcher(helper, level, cx + 20.5, surface + 2, cz + 20.5);
+        Villages.Site site = new Villages.Site(anchor, Direction.SOUTH, 0);
+        final String what = "terrace";
+        final int[] t = { 0 }, most = { 0 };
+        final long hand0 = GroundCrew.byHand;
+        final Set<java.util.UUID> hands = new HashSet<>();
+        helper.onEachTick(() -> {
+            t[0]++;
+            if (level.getDayTime() % 24000L > 11000L) level.setDayTime(1000);
+            boolean ready = GroundCrew.lotReady(level, v, what, site);
+            Set<java.util.UUID> now = new HashSet<>();
+            for (int lane = 0; lane < 4; lane++) {
+                for (int m = 0; m <= 3; m++) {
+                    VillageFolkEntity h = TownJobs.handAt(level, v.id(), GroundCrew.WORKS + (lane == 0 ? "" : "/" + lane) + (m == 0 ? "" : "+" + m));
+                    if (h != null) now.add(h.getUUID());
+                }
+            }
+            hands.addAll(now);
+            most[0] = Math.max(most[0], now.size());
+            if (t[0] % 600 == 0) Kit.log("gw08 @" + t[0] + " by hand " + (GroundCrew.byHand - hand0) + ", " + now.size() + " at it, " + GroundCrew.statusForTests(v.id()));
+            if (!ready) return;
+            try {
+                int[] box = com.jrpetty.mcassistant.entity.goal.BuildGoal.box(what, anchor, Direction.SOUTH, false);
+                Set<Long> pad = new HashSet<>();
+                for (int x = box[0]; x <= box[1]; x++) for (int z = box[2]; z <= box[3]; z++) pad.add(BlockPos.asLong(x, 0, z));
+                List<String> problems = new ArrayList<>();
+                checkPad(level, pad, anchor.getY() - 1, 2, Blocks.GRASS_BLOCK, problems);
+                Kit.log("gw08 the lot ready after " + t[0] + " ticks, " + (GroundCrew.byHand - hand0) + " blocks by hand, at most " + most[0]
+                    + " at once, " + hands.size() + " in all; earth from the spoil " + GroundCrew.fromSpoil + ", the stores " + GroundCrew.fromStores
+                    + ", the land about " + GroundCrew.borrowed + ", none for " + GroundCrew.unfilled + "; seen jumps " + Blink.seenJumps() + "; problems " + problems);
+                helper.assertTrue(most[0] >= 2, "more than one hand at a big lot: " + most[0]);
+                helper.assertTrue(problems.isEmpty(), "gw08: " + problems);
+                helper.assertTrue(Blink.seenJumps() == 0, "nobody jumped in the player's sight: " + Blink.seenJumps());
+                helper.succeed();
+            } finally {
+                TownJobs.instantForTests(true);
+            }
+        });
+    }
+
     /** A house's lot on lumpy ground: brought level under its footing and graded round it before the builder starts. */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "gw07_lot")
     public static void gw07_lot(GameTestHelper helper) {

@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -117,6 +118,7 @@ public final class Keepsakes {
         Villages.Village v = Villages.get(f.ownerId());
         if (v == null) return;
         long day = level.getDayTime() / 24000L;
+        if (tryToday(f, "others", day)) others(f, level, v);
         if (s.keepsakeDay >= 0 && carried(f) == null) {
             s.keepsakeDay = -1;                               // gone: stolen, or lost in the river
             f.persona().remember(day, "I lost " + s.keepsake.word + " I'd carried for years", 5);
@@ -129,6 +131,65 @@ public final class Keepsakes {
     }
 
     private static void comeBy(VillageFolkEntity f, ServerLevel level, Villages.Village v, Individual.Self s, long day) {
+        // [0.383.0] Its own, lying in the stores (banked by mistake): that one, and nothing owed for it.
+        ItemStack back;
+        try (Accounts.Scope its = Accounts.free("its own keepsake, out of the stores")) {
+            back = Crafts.takeOne(level, v, st -> isTreasure(st) && Homes.ownedBy(st, f));
+        }
+        if (!back.isEmpty()) {
+            f.insertGiven(back);
+            if (carried(f) != null) {
+                s.keepsakeDay = day;
+                f.persona().remember(day, "I found my " + s.keepsake.word.replaceFirst("^an? ", "") + " again, in the storehouse of all places", 5);
+            }
+            return;
+        }
+        // What else it comes by out of the stores it pays for itself, as anybody would, and a book or a ring only when its purse runs
+        // to it: they were bought on the books of whoever it works for, the town's own mine among them.
+        Item dear = s.keepsake == Kind.RING ? McAssistantMod.HEIRLOOM_RING.get() : s.keepsake == Kind.BOOK ? Items.BOOK : null;
+        if (dear != null && MarketMaker.live(v.id()) && f.purse() < MarketMaker.ask(level, v.id(), new ItemStack(dear)) * 1.5) return;
+        if (s.keepsake == Kind.RING && TownMint.keepsGold(v.id())) return;           // (the town's gold is put by for its coin)
+        try (Accounts.Scope its = Accounts.as(Accounts.Account.folk(f), Accounts.Purpose.PERSONAL)) {
+            comeByNew(f, level, v, s, day);
+        }
+    }
+
+    /**
+     * [0.383.0] Somebody else's keepsake in its pack (handed over with a shift's load): back to them, or, theirs gone or found again
+     * since, into the stores as any other of its kind, nobody's any more.
+     */
+    private static void others(VillageFolkEntity f, ServerLevel level, Villages.Village v) {
+        for (int i = 0; i < f.getInventoryItems().size(); i++) {
+            ItemStack st = f.getInventoryItems().get(i);
+            if (!isTreasure(st) || Homes.ownedBy(st, f)) continue;
+            VillageFolkEntity whose = null;
+            for (AssistantEntity a : Villages.folkOf(v.id())) {
+                if (a != f && a instanceof VillageFolkEntity o && o.isAlive() && Homes.ownedBy(st, o)) whose = o;
+            }
+            if (whose != null && carried(whose) == null) {
+                ItemStack left = whose.insertGiven(st.copy());
+                if (!left.isEmpty()) continue;
+                whose.individual().keepsakeDay = level.getDayTime() / 24000L;
+            } else {
+                try (Accounts.Scope nobodys = Accounts.free("a keepsake nobody claims")) {
+                    ItemStack plain = st.copy();
+                    plain.remove(DataComponents.CUSTOM_DATA);
+                    plain.remove(DataComponents.CUSTOM_NAME);
+                    plain.remove(DataComponents.LORE);
+                    Crafts.store(level, v, plain);
+                }
+            }
+            f.getInventoryItems().set(i, ItemStack.EMPTY);
+        }
+    }
+
+    /** Tests: another's keepsakes in its pack given back, now. */
+    public static void othersForTests(VillageFolkEntity f, ServerLevel level) {
+        Villages.Village v = Villages.get(f.ownerId());
+        if (v != null) others(f, level, v);
+    }
+
+    private static void comeByNew(VillageFolkEntity f, ServerLevel level, Villages.Village v, Individual.Self s, long day) {
         ItemStack got = switch (s.keepsake) {
             case FEATHER -> ownOrStores(f, level, v, st -> st.is(Items.FEATHER));
             case FLOWER -> ownOrStores(f, level, v, st -> st.is(ItemTags.SMALL_FLOWERS));
@@ -222,7 +283,7 @@ public final class Keepsakes {
     /** The keepsake it carries, or null. */
     @Nullable
     public static ItemStack carried(VillageFolkEntity f) {
-        for (ItemStack s : f.getInventoryItems()) if (isTreasure(s)) return s;
+        for (ItemStack s : f.getInventoryItems()) if (isTreasure(s) && Homes.ownedBy(s, f)) return s;   // [0.383.0] (its own, and not one it was handed)
         return null;
     }
 

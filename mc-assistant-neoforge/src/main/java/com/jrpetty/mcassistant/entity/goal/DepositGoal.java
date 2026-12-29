@@ -247,6 +247,7 @@ public class DepositGoal extends Goal {
             ItemStack stack = items.get(i);
             if (stack.isEmpty()) continue;
             if (routeOnly != null && !routeOnly.test(stack)) continue;   // not what they asked for
+            if (com.jrpetty.mcassistant.entity.Homes.isKeepsake(stack)) continue;   // [0.383.0] its own, however many of the kind it has by it
             int keep = 0;
             int reserve = assistant.depositReserve(stack);
             if (reserve > 0) {

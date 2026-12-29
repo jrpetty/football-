@@ -562,6 +562,65 @@ public class IndividualGameTests {
         helper.succeed();
     }
 
+    /**
+     * [0.383.0] A gold ring its keepsake: it stays with it when it clocks off and hands its load to the next hand on the plot (every
+     * one went to the relief, who banked it, and another was made the next morning); one that did get into the stores is taken
+     * back out of them, that one, and nothing is made or paid for; one the relief is carrying is given back.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "id11_a_ring_stays")
+    public static void id11_a_ring_stays(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1545000, 2, 6000L, new ItemStack(Items.GOLD_NUGGET, 64), new ItemStack(Items.EMERALD, 16));
+        VillageFolkEntity f = t.folk().get(0), relief = t.folk().get(1);
+        Kit.Expect ok = new Kit.Expect();
+        Keepsakes.kindForTests(f, Keepsakes.Kind.RING, "its partner gave it");
+        f.earn(200);
+        Keepsakes.comeByForTests(f);
+        ItemStack ring = Keepsakes.carried(f);
+        helper.assertTrue(ring != null && ring.is(McAssistantMod.HEIRLOOM_RING.get()), "a ring made for it out of the stores");
+        int nuggets = goldIn(t.stores());
+        com.jrpetty.mcassistant.entity.WorkZone plot = com.jrpetty.mcassistant.entity.WorkZone.around(t.heart(), 6, 8);
+        for (VillageFolkEntity a : List.of(f, relief)) {
+            a.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FLETCHER);
+            a.assignPlot(plot, "the bench");
+        }
+        f.insertItem(new ItemStack(Items.LEATHER, 5));
+        f.handOverForTests();
+        ok.that(Keepsakes.carried(f) != null, "still on it when its load is handed over");
+        ok.that(rings(relief) == 0, "and not on the relief: " + rings(relief));
+        ok.that(f.stashable() == 0, "nothing of it to bank: " + f.stashable());
+        // Into the stores by some other road: that one back out of them.
+        t.stores().setItem(20, Keepsakes.carried(f).copy());
+        Keepsakes.carried(f).setCount(0);
+        int purse = f.purse();
+        Keepsakes.resetForTests();
+        Keepsakes.comeByForTests(f);
+        ok.that(Keepsakes.carried(f) != null, "found again in the stores");
+        ok.that(t.stores().getItem(20).isEmpty() && goldIn(t.stores()) == nuggets && f.purse() == purse,
+            "the same one, none made or paid for: gold " + nuggets + " -> " + goldIn(t.stores()) + ", purse " + purse + " -> " + f.purse());
+        // On the relief, from a day before this: given back.
+        relief.insertItem(Keepsakes.carried(f).copy());
+        Keepsakes.carried(f).setCount(0);
+        ok.that(Keepsakes.carried(relief) == null, "another's is not its own keepsake");
+        Keepsakes.othersForTests(relief, level);
+        ok.that(Keepsakes.carried(f) != null && rings(relief) == 0, "given back to whose it is");
+        Kit.log("id11 the ring: gold " + goldIn(t.stores()) + ", on it " + rings(f) + ", on the relief " + rings(relief));
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    private static int rings(VillageFolkEntity f) {
+        int n = 0;
+        for (ItemStack s : f.getInventoryItems()) if (s.is(McAssistantMod.HEIRLOOM_RING.get())) n += s.getCount();
+        return n;
+    }
+
+    private static int goldIn(Container box) {
+        int n = 0;
+        for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).is(Items.GOLD_NUGGET)) n += box.getItem(i).getCount();
+        return n;
+    }
+
     // ============================================================ id10: a voice
 
     /**
