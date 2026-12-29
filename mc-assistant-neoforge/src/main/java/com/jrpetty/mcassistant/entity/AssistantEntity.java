@@ -7937,6 +7937,38 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [tp43] The last tick it was asleep or away from its bed: a few seconds to come up to the bed's side, then it lies down. */
     private int bedSideSince;
 
+    /** [work97] The walk {@link #gaining} was last asked about: to what, the nearest it has come to it, when, and when it was last asked. */
+    @Nullable private Object gainTo;
+    private double gainBest;
+    private int gainTick, gainAsked;
+
+    /**
+     * [work97] Is it getting anywhere on its walk to this (a block, a beast, a player), {@code distSq} off it now? Yes while it has come
+     * a block nearer in this last second; and in three ticks of four while its legs are going (a way round a wall leads off before
+     * it leads there). Asked every tick of the walk.
+     *
+     * <p>The jobs counted the ticks of the whole walk instead, and gave up on it at a set number: a smelter whose furnace was
+     * over sixty blocks off could never reach it, however well it walked, and spent its day setting out; a farmer five seconds
+     * from a ripe row wrote the row off.
+     */
+    public boolean gaining(Object to, double distSq) {
+        double d = Math.sqrt(distSq);
+        if (!to.equals(gainTo) || tickCount - gainAsked > 40 || tickCount < gainAsked || d < gainBest - 1.0) {
+            gainTo = to instanceof BlockPos p ? p.immutable() : to;
+            gainBest = d;
+            gainTick = tickCount;
+        }
+        gainAsked = tickCount;
+        if (tickCount - gainTick <= 20) return true;
+        return tickCount % 4 != 0 && !getNavigation().isDone() && getDeltaMovement().horizontalDistanceSqr() > 0.003;
+    }
+
+    /** [work97] The next stretch of the walk to a thing it works at, once the last is done: a stop at a time when it is a long way off. */
+    public void walkToWork(BlockPos to) {
+        if (isSettler() && to.distSqr(blockPosition()) > 28.0 * 28.0) walkByStops(to, 1.1D);
+        else getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.1D);
+    }
+
     /**
      * A settler that cannot find a way to the chest it is going to is set down beside
      * it — the same remedy as for a plot (rescueToPlot). A village's people do not
@@ -7978,7 +8010,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         putBesideTick = tickCount;
         moveTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, getYRot(), getXRot());
         getNavigation().stop();
-        brain("could not walk to the chest — put beside it");
+        brain("could not walk there — put beside it");
         return true;
     }
 

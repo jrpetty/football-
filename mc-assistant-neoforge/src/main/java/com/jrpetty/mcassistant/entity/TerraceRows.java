@@ -914,7 +914,7 @@ public final class TerraceRows {
         Tier want = Tier.forWealth(standing(household));
         int adults = Homes.grown(household).size();
         Homes.Home best = null;
-        int bestScore = Integer.MAX_VALUE;
+        int bestScore = Integer.MAX_VALUE, bestWalk = 0;
         for (Homes.Home h : Homes.homes(village).values()) {
             if (!isHouse(h) || !h.vacant() || h.tenure == Homes.Tenure.PLAYER || !Arrived.at(level, h.anchor)) continue;
             Tier t = tierOf(village, h);
@@ -922,7 +922,8 @@ public final class TerraceRows {
             int beds = Homes.bedsIn(level, village, h).size();
             if (beds < Math.max(1, adults)) continue;
             int score = Math.abs(t.ordinal() - want.ordinal()) * 10 + (t.ordinal() > want.ordinal() ? 5 : 0);
-            if (score < bestScore) { bestScore = score; best = h; }
+            int walk = score <= bestScore ? Homes.walk(h, household) : 0;                                   // [work97] of those, the nearest to its work
+            if (score < bestScore || score == bestScore && walk < bestWalk) { bestScore = score; best = h; bestWalk = walk; }
         }
         // A household of its kind's row only: an empty cottage is not offered to the wealthy while a house would do.
         return best != null && tierOf(village, best) == want ? best : null;

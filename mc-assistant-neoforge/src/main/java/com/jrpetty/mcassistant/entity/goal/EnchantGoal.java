@@ -121,10 +121,9 @@ public class EnchantGoal extends Goal {
             tablePos.getX() + 0.5, tablePos.getY() + 0.5, tablePos.getZ() + 0.5);
         if (distSq > assistant.reach() * assistant.reach()) {
             if (assistant.getNavigation().isDone()) {
-                assistant.getNavigation().moveTo(
-                    tablePos.getX() + 0.5, tablePos.getY(), tablePos.getZ() + 0.5, 1.1D);
+                assistant.walkToWork(tablePos);
             }
-            if (++stuckTicks > 280) finish("I couldn't reach the enchanting table.");
+            if (!assistant.gaining(tablePos, distSq) && ++stuckTicks > 280) finish("I couldn't reach the enchanting table.");
             return;
         }
 

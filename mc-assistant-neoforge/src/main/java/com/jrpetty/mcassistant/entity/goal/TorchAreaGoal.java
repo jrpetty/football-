@@ -137,10 +137,9 @@ public class TorchAreaGoal extends Goal {
             current.getX() + 0.5, current.getY() + 0.5, current.getZ() + 0.5);
         if (distSq > assistant.reach() * assistant.reach()) {
             if (assistant.getNavigation().isDone()) {
-                assistant.getNavigation().moveTo(
-                    current.getX() + 0.5, current.getY(), current.getZ() + 0.5, 1.1D);
+                assistant.walkToWork(current);
             }
-            if (++stuckTicks > 120) {
+            if (!assistant.gaining(current, distSq) && ++stuckTicks > 120) {
                 current = null; // can't get there — next spot
             }
             return;

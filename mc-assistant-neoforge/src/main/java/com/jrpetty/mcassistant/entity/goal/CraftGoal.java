@@ -185,10 +185,10 @@ public class CraftGoal extends Goal {
                 tablePos.getX() + 0.5, tablePos.getY() + 0.5, tablePos.getZ() + 0.5);
             if (distSq > assistant.reach() * assistant.reach()) {
                 if (assistant.getNavigation().isDone()) {
-                    assistant.getNavigation().moveTo(
-                        tablePos.getX() + 0.5, tablePos.getY(), tablePos.getZ() + 0.5, 1.1D);
+                    assistant.walkToWork(tablePos);
                 }
-                if (++stuckTicks > 140) {
+                if (!assistant.gaining(tablePos, distSq) && ++stuckTicks > 140) {
+                    if (assistant.isSettler() && assistant.putBeside(tablePos)) { stuckTicks = 0; return; }     // [work97] as at a chest
                     finish("I couldn't reach the crafting table.");
                 }
                 return;

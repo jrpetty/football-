@@ -196,9 +196,9 @@ public class SortGoal extends Goal {
             double d = assistant.distanceToSqr(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
             if (d > 9.0) {
                 if (assistant.getNavigation().isDone()) {
-                    assistant.getNavigation().moveTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5, 1.1D);
+                    assistant.walkToWork(center);
                 }
-                if (++stuckTicks > 120) sorting = true; // sort from wherever we ended up
+                if (!assistant.gaining(center, d) && ++stuckTicks > 120) sorting = true; // sort from wherever we ended up
                 return;
             }
             sorting = true;

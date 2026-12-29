@@ -309,11 +309,12 @@ public class SmeltGoal extends Goal {
             furnacePos.getX() + 0.5, furnacePos.getY() + 0.5, furnacePos.getZ() + 0.5);
         if (distSq > assistant.reach() * assistant.reach()) {
             if (assistant.getNavigation().isDone()) {
-                assistant.getNavigation().moveTo(
-                    furnacePos.getX() + 0.5, furnacePos.getY(), furnacePos.getZ() + 0.5, 1.1D);
+                assistant.walkToWork(furnacePos);
             }
-            if (++stuckTicks > 280) {                                // seven seconds (it is ticked every tick)
+            if (!assistant.gaining(furnacePos, distSq) && ++stuckTicks > 280) {        // fourteen seconds without getting any nearer
+                if (assistant.isSettler() && assistant.putBeside(furnacePos)) { stuckTicks = 0; return; }   // [work97] as at a chest
                 finish("I couldn't reach the furnace.");
+                return;
             }
             last = "walking, " + Math.round(Math.sqrt(distSq) * 10) / 10.0 + " away";
             return;

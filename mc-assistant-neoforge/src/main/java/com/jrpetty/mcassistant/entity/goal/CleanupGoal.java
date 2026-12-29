@@ -87,7 +87,7 @@ public class CleanupGoal extends Goal {
             if (assistant.getNavigation().isDone()) {
                 assistant.getNavigation().moveTo(target, 1.2D);
             }
-            if (++stuckTicks > 160) {
+            if (!assistant.gaining(target, assistant.distanceToSqr(target)) && ++stuckTicks > 160) {
                 beyond.add(target.getId());
                 target = null; // unreachable — try another
             }

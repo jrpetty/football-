@@ -163,10 +163,9 @@ public class FarmGoal extends Goal {
 
         if (distSq > assistant.reach() * assistant.reach()) {
             if (assistant.getNavigation().isDone()) {
-                assistant.getNavigation().moveTo(
-                    targetPos.getX() + 0.5, targetPos.getY(), targetPos.getZ() + 0.5, 1.1D);
+                assistant.walkToWork(targetPos);
             }
-            if (++stuckTicks > 100) {
+            if (!assistant.gaining(targetPos, distSq) && ++stuckTicks > 100) {
                 if (targetPos != null) {
                     skip.add(targetPos.immutable());        // not again this run
                     assistant.noteUnreachable(targetPos);   // nor next run either

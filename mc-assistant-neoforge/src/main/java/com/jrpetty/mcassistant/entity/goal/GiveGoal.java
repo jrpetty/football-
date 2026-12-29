@@ -79,7 +79,7 @@ public class GiveGoal extends Goal {
             if (assistant.getNavigation().isDone()) {
                 assistant.getNavigation().moveTo(owner, 1.25D);
             }
-            if (++stuckTicks > 300) {
+            if (!assistant.gaining(owner, assistant.distanceToSqr(owner)) && ++stuckTicks > 300) {
                 finish("Couldn't reach you — I'll hold onto it.");
             }
             return;

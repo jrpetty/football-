@@ -142,7 +142,7 @@ public class ClearGoal extends Goal {
             if (assistant.getNavigation().isDone()) {
                 assistant.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.1D);
             }
-            if (++stuckTicks > 100) {
+            if (!assistant.gaining(pos, distSq) && ++stuckTicks > 100) {
                 cursor++; // unreachable — skip it
                 stuckTicks = 0;
             }

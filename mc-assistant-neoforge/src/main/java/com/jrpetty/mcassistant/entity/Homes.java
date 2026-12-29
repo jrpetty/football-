@@ -827,12 +827,24 @@ public final class Homes {
         return out;
     }
 
-    /** The empty house that suits this household best: room for its grown folk, the smallest that does. */
+    /** [work97] How far this household walks to its work from here, its earners' ways added up, in blocks (as the crow flies). */
+    static int walk(Home h, List<VillageFolkEntity> household) {
+        double n = 0;
+        for (VillageFolkEntity f : household) {
+            if (f.isBaby() || f.stationTask() == AssistantEntity.StationTask.NONE || f.workZone() == null) continue;
+            BlockPos w = f.workZone().center();
+            n += Math.hypot(w.getX() - h.anchor.getX(), w.getZ() - h.anchor.getZ());
+        }
+        return (int) Math.round(n);
+    }
+
+    /** The empty house that suits this household best: room for its grown folk, the smallest that does, and of those the
+     *  nearest to its work ([work97]: a miner given the house at the far end of town spent its mornings walking). */
     @Nullable
     static Home vacancyFor(ServerLevel level, UUID village, List<VillageFolkEntity> household) {
         int adults = (int) household.stream().filter(f -> !f.isBaby()).count();
         Home best = null;
-        int bestBeds = Integer.MAX_VALUE;
+        int bestBeds = Integer.MAX_VALUE, bestWalk = 0;
         for (Home h : homes(village).values()) {
             if (!h.vacant() || seat(h) || Ledger.raising(village, h.anchor) || Flats.isFlat(h)) continue;   // [flats] let by Flats
             if (!TerraceRows.mayHave(village, h, household)) continue;                                       // [house34] a town house for the well-off
@@ -842,7 +854,8 @@ public final class Homes {
             // A manor is kept for a household that could buy it (it rents it first, like any, and buys
             // it on payday if it wants to own).
             if (h.structure.equals("manor") && !canBuy(level, village, h, household)) continue;
-            if (beds < bestBeds) { best = h; bestBeds = beds; }
+            int walk = beds <= bestBeds ? walk(h, household) : 0;
+            if (beds < bestBeds || beds == bestBeds && walk < bestWalk) { best = h; bestBeds = beds; bestWalk = walk; }
         }
         return best;
     }

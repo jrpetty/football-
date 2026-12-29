@@ -131,7 +131,7 @@ public class FishGoal extends Goal {
                 BlockPos to = shore != null ? shore : water.above();
                 assistant.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.1D);
             }
-            if (++stuckTicks > 160) {
+            if (!assistant.gaining(water, distSq) && ++stuckTicks > 160) {
                 // Another bit of the bank, nearer to hand, before giving up on the water.
                 BlockPos other = findWater();
                 if (other != null && !other.equals(water) && stuckTicks < 400) {
