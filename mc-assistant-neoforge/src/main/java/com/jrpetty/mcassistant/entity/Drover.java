@@ -332,6 +332,13 @@ public final class Drover {
         return leading ? "leading a " + kind(a) + " home to the pens" : "off to fetch a " + kind(a) + " for the pens";
     }
 
+    /** [work97] The animal it is coaxing home with its feed (not on a lead), or null. */
+    @Nullable
+    static UUID following(VillageFolkEntity f) {
+        Drive d = DRIVES.get(f.getUUID());
+        return d == null || d.lure == null ? null : d.animal;
+    }
+
     /** Out fetching an animal: the day's work waits. */
     public static boolean busy(VillageFolkEntity f) {
         return DRIVES.containsKey(f.getUUID());
@@ -512,7 +519,7 @@ public final class Drover {
                 d.gained = now;
             }
         }
-        boolean tooLong = now - d.gained > (d.toPen < Double.MAX_VALUE ? 1200L : 600L) || now - d.started > 9000L;      // (longer with it in hand: the way round)
+        boolean tooLong = now - d.gained > (d.toPen < Double.MAX_VALUE ? 1800L : 600L) || now - d.started > 9000L;      // (longer with it in hand: the way round)
         if (a == null || tooLong || !level.isDay() || Raids.underAlarm(f.ownerId())) {
             if (a == null && d.leading) pickUpLeads(f, level, d.seen);   // it died on the lead: the lead lies there
             if (tooLong || a == null) GAVE_UP.put(d.animal, level.getDayTime() / 24000L);   // one it couldn't get home: not again today

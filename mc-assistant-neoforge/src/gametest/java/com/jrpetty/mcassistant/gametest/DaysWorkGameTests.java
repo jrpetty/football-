@@ -395,4 +395,34 @@ public class DaysWorkGameTests {
             return true;
         });
     }
+
+    /** dw11: a sheep fetched home with nobody looking on: folk out of sight travel their walks (FolkLod), and the sheep comes along. */
+    @GameTest(template = EMPTY, timeoutTicks = 3700, batch = "dw11_out_of_sight")
+    public static void dw11_out_of_sight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = town(helper, level, X0 + 64000, 1, StationTask.RANCH).get(0);
+        BlockPos pasture = Kit.surface(level, X0 + 64000 + 16, Z + 6);
+        noBeasts(level, pasture);
+        f.assignPlot(WorkZone.around(pasture, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        f.insertItem(new ItemStack(Items.WHEAT, 8));
+        var sheep = sheep(level, pasture.offset(4, 0, 40), false);
+        com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
+        final int[] travelled = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            if (t < 5) return false;
+            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.busy(f) || com.jrpetty.mcassistant.entity.Drover.consider(f, level),
+                "off after the sheep (or gone of its own accord already)");
+            if (f.getNavigation() instanceof com.jrpetty.mcassistant.entity.FolkNavigation n && n.travelling()) travelled[0]++;
+            boolean home = sheep.getTags().contains("mca_herd");
+            if (!home && t < 3600) return false;
+            com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
+            Kit.log("[VT] dw11 at " + t + ": home " + home + ", " + Math.round(off(sheep, pasture)) + " from the pasture; " + travelled[0]
+                + " ticks travelled out of sight; the folk " + Math.round(Math.sqrt(f.distanceToSqr(sheep))) + " from it");
+            helper.assertTrue(travelled[0] > 100, "its walks travelled, not walked: " + travelled[0]);
+            helper.assertTrue(home && off(sheep, pasture) < 9.0, "led home with nobody looking");
+            helper.runAfterDelay(1, helper::succeed);
+            return true;
+        });
+    }
 }

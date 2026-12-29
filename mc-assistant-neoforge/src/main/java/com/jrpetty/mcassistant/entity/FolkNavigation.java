@@ -271,6 +271,17 @@ public class FolkNavigation extends GroundPathNavigation {
         super.tick();
     }
 
+    /**
+     * [work97] What comes along with it: whoever or whatever is on a lead in its hand, and an animal following the feed it holds out.
+     * A rancher with a cow behind it, out of everybody's sight, was at its pasture in a minute and the cow was where it had
+     * been: out in the country, where nobody is looking, no animal was ever got home.
+     */
+    private java.util.List<Mob> withIt() {
+        java.util.UUID called = this.mob instanceof VillageFolkEntity f ? Drover.following(f) : null;
+        return this.level.getEntitiesOfClass(Mob.class, this.mob.getBoundingBox().inflate(10.0), m -> m != this.mob && m.isAlive() && !m.isPassenger()
+            && (m.isLeashed() && m.getLeashHolder() == this.mob || called != null && called.equals(m.getUUID()) && m.distanceToSqr(this.mob) < 7.0 * 7.0));
+    }
+
     private void travelTick() {
         long now = this.level.getGameTime();
         BlockPos to = this.travelTo;
@@ -285,8 +296,14 @@ public class FolkNavigation extends GroundPathNavigation {
             net.minecraft.world.phys.Vec3 goal = this.travelGoal;
             this.travelGoal = null;
             if (FolkLod.standable(this.level, to) && Blink.mayJumpTo(this.mob, to.getX() + 0.5, to.getZ() + 0.5, "travel out of sight")) {   // [tp43]
+                java.util.List<Mob> along = withIt();
                 this.mob.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
                 this.mob.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                for (Mob m : along) {
+                    m.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                    m.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                    m.getNavigation().stop();
+                }
                 landed(to);                                                     // [health] where travels end, for the tests
                 this.path.setNextNodeIndex(this.path.getNodeCount());
                 // Come to the edge of sight: the rest of the way is walked.
