@@ -85,7 +85,6 @@ public final class Press {
     static final class Paper implements FeeFirms.Kind {
         @Override
         public double wanted(ServerLevel level, Villages.Village v) {
-            if (!paperToHand(level, v.id())) return 0;
             List<List<VillageFolkEntity>> hh = households(v.id());
             double lit = literacy(v.id());
             int readers = 0;
@@ -98,6 +97,16 @@ public final class Press {
         @Override
         public double unitCost(ServerLevel level, UUID village) {
             return CostBook.atMarket(level, village, new ItemStack(Items.PAPER)) / 2 + CostBook.atMarket(level, village, new ItemStack(Items.INK_SAC)) / 16;
+        }
+
+        @Override
+        public String lacks(ServerLevel level, Villages.Village v, @Nullable CompoundTag r) {
+            return Press.lacks(level, v.id(), r);
+        }
+
+        @Override
+        public boolean everRan(CompoundTag r) {
+            return r.getInt("issues") > 0;
         }
 
         @Override
@@ -122,9 +131,35 @@ public final class Press {
         }
     }
 
-    /** Can the town get paper at all (its stores hold some, or a stationer sells it)? */
-    static boolean paperToHand(ServerLevel level, UUID village) {
-        return Market.stock(level, village, s -> s.is(Items.PAPER)) > 0 || FeeFirms.first(village, "stationer") != null;
+    /**
+     * [fit88] What a paper would want for that this town cannot sell it: the makings of its press, the paper, the ink. (That a
+     * stationer had opened was taken for paper to be had: that stationer had none itself.)
+     */
+    @Nullable
+    static String lacks(ServerLevel level, UUID village, @Nullable CompoundTag r) {
+        if (r == null || !r.contains("press")) {
+            Item planks = plankAtMarket(level, village);
+            boolean piston = FeeFirms.forSale(level, village, Items.PISTON, 1);
+            if (planks == null) return "the planks for a printing press";
+            if (!FeeFirms.forSale(level, village, Items.IRON_INGOT, piston ? 3 : 4)) return "the iron for a printing press";
+            if (!piston && !(FeeFirms.forSale(level, village, planks, 7) && FeeFirms.forSale(level, village, Items.COBBLESTONE, 4)
+                    && FeeFirms.forSale(level, village, Items.REDSTONE, 1))) return "a piston for a printing press, or the makings of one";
+        }
+        if (!FeeFirms.forSale(level, village, Items.PAPER, PAPER_TO_START)) return "the paper to print on";
+        if (inkFor(level, village, null) == null) return "the ink";
+        return null;
+    }
+
+    /** [fit88] Sheets for sale before anybody starts a paper: a first issue's. */
+    static final int PAPER_TO_START = 6;
+
+    /** [fit88] What it prints with: ink, or lampblack (charcoal, or coal, ground up in oil: what printers did use); null for neither. */
+    @Nullable
+    static Item inkFor(ServerLevel level, UUID village, @Nullable Business b) {
+        for (Item i : new Item[]{ Items.INK_SAC, Items.CHARCOAL, Items.COAL }) {
+            if (b != null && FeeFirms.held(b, i) > 0 || FeeFirms.forSale(level, village, i, 1)) return i;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ the households
@@ -230,15 +265,28 @@ public final class Press {
         Item planks = plankAtMarket(level, v.id());
         if (planks == null) { r.putString("short", "planks for a printing press"); return false; }
         FeeFirms.restock(level, v.id(), b, Items.PISTON, 1);
-        FeeFirms.restock(level, v.id(), b, Items.IRON_INGOT, 3);
-        FeeFirms.restock(level, v.id(), b, planks, 4);
-        if (FeeFirms.held(b, Items.PISTON) < 1 || FeeFirms.held(b, Items.IRON_INGOT) < 3 || FeeFirms.held(b, planks) < 4) {
-            r.putString("short", "a piston, three iron and four planks for a printing press");
+        // [fit88] No piston for sale (no town keeps them): its makings bought, and one made of them, three planks, four cobblestone, an
+        // iron and a redstone, as at anybody's table.
+        boolean piston = FeeFirms.held(b, Items.PISTON) >= 1;
+        int iron = piston ? 3 : 4, boards = piston ? 4 : 7;
+        FeeFirms.restock(level, v.id(), b, Items.IRON_INGOT, iron);
+        FeeFirms.restock(level, v.id(), b, planks, boards);
+        if (!piston) {
+            FeeFirms.restock(level, v.id(), b, Items.COBBLESTONE, 4);
+            FeeFirms.restock(level, v.id(), b, Items.REDSTONE, 1);
+        }
+        if (FeeFirms.held(b, Items.IRON_INGOT) < iron || FeeFirms.held(b, planks) < boards
+                || !piston && (FeeFirms.held(b, Items.COBBLESTONE) < 4 || FeeFirms.held(b, Items.REDSTONE) < 1)) {
+            r.putString("short", "a piston (or its makings), three iron and four planks for a printing press");
             return false;
         }
-        FeeFirms.use(level, v, b, Items.PISTON, 1);
-        FeeFirms.use(level, v, b, Items.IRON_INGOT, 3);
-        FeeFirms.use(level, v, b, planks, 4);
+        if (piston) FeeFirms.use(level, v, b, Items.PISTON, 1);
+        else {
+            FeeFirms.use(level, v, b, Items.COBBLESTONE, 4);
+            FeeFirms.use(level, v, b, Items.REDSTONE, 1);
+        }
+        FeeFirms.use(level, v, b, Items.IRON_INGOT, iron);
+        FeeFirms.use(level, v, b, planks, boards);
         level.setBlock(spot, PressItems.PRINTING_PRESS.get().defaultBlockState(), 3);
         r.putLong("press", spot.asLong());
         r.remove("short");
@@ -289,8 +337,9 @@ public final class Press {
         List<VillageFolkEntity> street = street(v, b, r, subs, day);
         int copies = subs.size() + street.size() + 1;                     // and the office's own
         FeeFirms.restock(level, id, b, Items.PAPER, copies / 2 + 2);
-        FeeFirms.restock(level, id, b, Items.INK_SAC, copies / 16 + 1);
-        long paper = FeeFirms.held(b, Items.PAPER), ink = FeeFirms.held(b, Items.INK_SAC);
+        Item black = inkFor(level, id, b);                                 // [fit88] ink, or lampblack
+        if (black != null) FeeFirms.restock(level, id, b, black, copies / 16 + 1);
+        long paper = FeeFirms.held(b, Items.PAPER), ink = black == null ? 0 : FeeFirms.held(b, black);
         if (paper < 1 || ink < 1) {
             r.putString("short", paper < 1 ? "paper" : "ink");
             b.note(day, "no issue: short of " + r.getString("short"));
@@ -317,7 +366,7 @@ public final class Press {
         }
         long used = (sold + 2) / 2;
         FeeFirms.use(level, v, b, Items.PAPER, used);
-        FeeFirms.use(level, v, b, Items.INK_SAC, Math.max(1, (sold + 15) / 16));
+        FeeFirms.use(level, v, b, black, Math.max(1, (sold + 15) / 16));
         r.putInt("sold", sold);
         r.putInt("circ", subs.size());
         r.remove("short");

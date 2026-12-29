@@ -37,6 +37,8 @@ public final class Larder {
     public static final double CARRY_GAP = 0.2;
     /** ...and how many days of that gap it must hold to carry it. */
     public static final double CARRY_DAYS = 14.0;
+    /** [births88] However wide the gap: a larder that will last this many days at the rate it is going down has room for a child. */
+    public static final double CARRY_LONG = 28.0;
 
     /** How many heads the leader's books were last made up for (Leader.morning). */
     private static final Map<UUID, Integer> HEADS = new ConcurrentHashMap<>();
@@ -169,6 +171,13 @@ public final class Larder {
         if (gap <= eat * CARRY_GAP && stock >= gap * CARRY_DAYS) {
             return new Verdict(true, "the larder can carry the gap (" + Math.round(grown) + " grown a day against "
                 + Math.round(eat) + " eaten) for a fortnight");
+        }
+        // [births88] A town with a month and more put by eats into it because it means to: with the larder past eight times what it
+        // wants, two farmers in three are sent to other work (Villages.weighGluts). The same larder then said "the fields first"
+        // to every couple: a town of two hundred and fifty, twenty-six thousand meals in its stores, had no child for weeks.
+        if (stock >= gap * CARRY_LONG && stock >= eat * CARRY_DAYS) {
+            return new Verdict(true, "there is food put by for " + Math.round(Math.min(999, stock / gap)) + " days at this rate (" + Math.round(grown)
+                + " grown a day against " + Math.round(eat) + " eaten)");
         }
         return new Verdict(false, Math.round(grown) + " meals grown a day against " + Math.round(eat)
             + " eaten with one more mouth: the fields first");

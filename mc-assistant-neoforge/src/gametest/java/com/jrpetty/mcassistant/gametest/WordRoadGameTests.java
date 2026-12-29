@@ -233,6 +233,54 @@ public class WordRoadGameTests {
         });
     }
 
+    // ============================================================ wd14 no paper, no coach, where neither could ever run
+
+    /**
+     * [fit88] A town with no piston, nor the makings of one, and no horses: nobody opens a paper or a coach line in it, however many would
+     * read or ride. One opened there all the same shuts on its fifth day and gives back what is left. With cobblestone, a redstone
+     * and charcoal in the stores the paper is worth opening again: its press made of them, and the first issue printed in lampblack.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "wd14_fitted_out")
+    public static void wd14_fitted_out(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        reset(level);
+        at(level, 40);
+        ItemStack[] bare = { new ItemStack(Items.PAPER, 64), new ItemStack(Items.IRON_INGOT, 32), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.WHEAT, 64), new ItemStack(Items.LEATHER, 16) };
+        // (Plenty of planks and stone: twenty-two folk with no tools help themselves to both on their first morning.)
+        ItemStack[] made = { new ItemStack(Items.PAPER, 64), new ItemStack(Items.IRON_INGOT, 32), new ItemStack(Items.REDSTONE, 8), new ItemStack(Items.CHARCOAL, 16),
+            new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64) };
+        Town poor = town(helper, level, X0 + 72000, 22, 20, StationTask.SHOP, bare);
+        Town able = town(helper, level, X0 + 78000, 22, 20, StationTask.SHOP, made);
+        helper.runAtTickTime(5, () -> {
+            try {
+                Kit.Expect ok = new Kit.Expect();
+                String press = FeeFirms.lacksForTests(level, poor.v(), "newspaper"), coach = FeeFirms.lacksForTests(level, poor.v(), "coachline");
+                Enterprise.Opportunity no = Enterprise.weighForTests(level, poor.v(), "newspaper"), yes = Enterprise.weighForTests(level, able.v(), "newspaper");
+                ok.that(press != null && press.contains("piston"), "no piston to be had: " + press);
+                ok.that(coach != null && coach.contains("horses"), "no horses for a coach: " + coach);
+                ok.that(no != null && no.demand() > 0 && no.score() == 0, "readers, and no paper worth opening: " + (no == null ? "none" : no.words()));
+                ok.that(yes != null && yes.score() > 0, "one worth opening where its press can be made: " + (yes == null ? "none" : yes.words()) + "; lacks " + FeeFirms.lacksForTests(level, able.v(), "newspaper"));
+                Business b = paper(helper, level, poor);
+                FeeFirms.morningForTests(level, poor.v(), b, day(level) + 4);
+                ok.that(b.closedDay < 0, "four days in it still hopes");
+                FeeFirms.morningForTests(level, poor.v(), b, day(level) + 5);
+                ok.that(b.closedDay >= 0 && b.till == 0, "the fifth it shuts, what was left its owners': closed " + b.closedDay + ", till " + b.till);
+                Business c = paper(helper, level, able);
+                int stone = stock(level, able.id(), Items.COBBLESTONE), black = stock(level, able.id(), Items.CHARCOAL);
+                Press.morningForTests(level, able.v(), c);
+                CompoundTag r = FeeFirms.record(able.id(), c);
+                ok.that(r.contains("press") && stock(level, able.id(), Items.COBBLESTONE) == stone - 4, "its press made of the stores' makings: " + r.getString("short"));
+                ok.that(Press.numbersForTests(able.id(), c).get("sold") > 0 && stock(level, able.id(), Items.CHARCOAL) < black, "printed and sold in lampblack: " + Press.numbersForTests(able.id(), c));
+                Kit.log("[VT] wd14 " + ok.summary());
+                helper.assertTrue(ok.clean(), ok.summary());
+                helper.succeed();
+            } finally {
+                done();
+            }
+        });
+    }
+
     // ============================================================ wd03 the reporter prints what it saw
 
     /**

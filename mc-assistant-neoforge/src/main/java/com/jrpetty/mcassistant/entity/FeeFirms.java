@@ -52,6 +52,16 @@ public final class FeeFirms {
         /** Just opened: its record set up (a paper's editor named, a coach's road picked). */
         default void opened(ServerLevel level, Villages.Village v, Business b, CompoundTag r, long day) {}
 
+        /**
+         * [fit88] What this town cannot give one of its kind to set up with and run on ("two horses"), or null when it can. {@code r}:
+         * a firm already open and still being fitted out (what it has is not asked for again), or null for one not opened yet.
+         */
+        @Nullable
+        default String lacks(ServerLevel level, Villages.Village v, @Nullable CompoundTag r) { return null; }
+
+        /** [fit88] Has it ever done what it is for (a paper printed, a coach run)? */
+        default boolean everRan(CompoundTag r) { return true; }
+
         /** Each morning it trades (Enterprise.morning): its day's work. */
         default void morning(ServerLevel level, Villages.Village v, Business b, CompoundTag r, long day) {}
 
@@ -262,6 +272,31 @@ public final class FeeFirms {
         return k;
     }
 
+    /** Tests: what a town cannot give a new firm of this kind, or null. */
+    @Nullable
+    public static String lacksForTests(ServerLevel level, Villages.Village v, String type) {
+        return BusinessTypes.of(type).service().kind().lacks(level, v, null);
+    }
+
+    /** Tests: a firm's own morning (its kind's day, and whether it gives up). */
+    public static void morningForTests(ServerLevel level, Villages.Village v, Business b, long day) {
+        morning(level, v, b, record(v.id(), b), day);
+    }
+
+    /** [fit88] Can the stores sell a business this many of a thing today? */
+    static boolean forSale(ServerLevel level, UUID village, Item item, int n) {
+        return Businesses.spareFor(level, village, new ItemStack(item)) >= n;
+    }
+
+    /** [fit88] Days a firm waits for the kit it cannot get before its owner shuts it and takes home what is left. */
+    static final int GIVES_UP = 5;
+
+    /** [fit88] It has never once done its work, the town still cannot fit it out, and it has waited long enough. */
+    public static boolean neverGoing(ServerLevel level, Villages.Village v, Business b, CompoundTag r, long day) {
+        Service s = serviceOf(v.id(), b);
+        return s != null && !r.hasUUID("player") && day - r.getLong("day") >= GIVES_UP && !s.kind().everRan(r) && s.kind().lacks(level, v, r) != null;
+    }
+
     // ------------------------------------------------------------------ the want, for a founder
 
     /** The week's want of a service and what a new firm might make of it (Enterprise.weigh, for a fee-earning kind). */
@@ -283,6 +318,9 @@ public final class FeeFirms {
         double gap = Math.max(0, want - 0.9 * have);
         double margin = cost <= 0 ? 2.0 : fee / cost;
         double score = gap * (fee - cost) / (1 + firms);
+        // [fit88] A service the town cannot fit out (no piston to be had for a press, no horse in the stables for a coach) is nobody's
+        // business yet: four of a town's seven firms had opened so, paid out their owners' savings in wages and never took a coin.
+        if (score > 0 && s.kind().lacks(level, v, null) != null) score = 0;
         double rent7 = (t.stall() ? 30 : 60) * Wealth.standing(id) / 10.0 * 7 / 100.0;
         double profit7 = score * 0.5 - rent7 - t.startStaff() * Enterprise.wageOf(t.work(), id) * 7;
         double startup = startup(id, t, null) / 100.0;
@@ -308,6 +346,9 @@ public final class FeeFirms {
         if (t == null || t.service() == null) return;
         try {
             t.service().kind().morning(level, v, b, r, day);
+            if (neverGoing(level, v, b, r, day)) {                           // [fit88]
+                Enterprise.windUp(level, v.id(), b, day, "it never could get " + t.service().kind().lacks(level, v, r));
+            }
         } catch (RuntimeException e) {
             com.mojang.logging.LogUtils.getLogger().warn("[MCA-FEES] {}'s morning failed", b.name, e);
         }

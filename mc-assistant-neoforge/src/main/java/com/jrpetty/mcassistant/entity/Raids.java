@@ -52,7 +52,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>Raiding parties.</b> About one night in five a walled village with a watch is
  *     raided: a band comes at one of its gates after dark (zombies and skeletons in the
  *     Stone Age, spiders with them in the Iron Age, pillagers and vindicators from the
- *     Diamond Age), bigger the more guards there are to meet it. What is left of it
+ *     Diamond Age), bigger the stronger the watch there is to meet it. What is left of it
  *     slinks off at dawn.</li>
  * <li><b>The gates</b> are shut every night at dusk and opened in the morning; folk let
  *     themselves through, monsters can't.</li>
@@ -318,9 +318,9 @@ public final class Raids {
     public static Alarm band(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         RAIDED.put(id, day);
-        Direction from = Watch.SIDES[Math.floorMod((int) day + id.hashCode(), 4)];
+        Direction from = quietSide(level, v, Math.floorMod((int) day + id.hashCode(), 4));               // [raid88]
         Villages.Age age = Villages.ageOf(id);
-        int n = AdminTools.raidSize(id, Math.max(3, Math.min(10, 2 + 2 * guards(id) + age.ordinal())));   // [admin] a band's size by decree
+        int n = AdminTools.raidSize(id, bandFor(strength(id)));                                          // [admin] a band's size by decree
         // [watch-clears] At the town's edge, not thirty blocks from the heart: in a town of ninety that was among its
         // houses, and the band was in the streets before the bell had stopped its first peal.
         BlockPos base = edge(level, v, from);
@@ -343,6 +343,65 @@ public final class Raids {
         a.band.addAll(band);
         a.size = band.size();
         return a;
+    }
+
+    /**
+     * [raid88] What the watch comes to in a fight, in raiders it can meet: half a one for a guard in its shirt, up to one and a half
+     * for one in diamond, a little more for a bow and for the years.
+     */
+    static double strength(UUID village) {
+        double s = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (!(a instanceof VillageFolkEntity g) || !g.isAlive() || g.stationTask() != AssistantEntity.StationTask.GUARD) continue;
+            s += worthInAFight(g.getArmorValue(), g.countCarried(AssistantEntity.RANGED_WEAPON) > 0, g.veteranLevel());
+        }
+        return s;
+    }
+
+    public static double worthInAFight(int armour, boolean bow, int years) {
+        return 0.5 + Math.min(20, Math.max(0, armour)) / 20.0 + (bow ? 0.25 : 0.0) + Math.min(10, Math.max(0, years)) * 0.025;
+    }
+
+    /**
+     * [raid88] How many come: as many as the watch can meet, and a couple besides; three at the least, ten at the most. (Two for
+     * every guard whatever it wore, and one more for each age: a town of two hundred and fifty with five guards and not a breastplate
+     * among them had ten, seven of them vindicators, every fifth night, and lost nine folk to each.)
+     */
+    public static int bandFor(double strength) {
+        return Math.max(3, Math.min(10, 2 + (int) Math.floor(strength)));
+    }
+
+    /** [raid88] How near a folk out of doors a band will not gather, if there is another side of the town to do it on. */
+    private static final double UNSEEN = 48.0;
+
+    /**
+     * [raid88] The side a band comes from: the night's own, unless there are folk about there, when it is the next with nobody (or
+     * with the fewest). A band gathers out of sight. It was set down on the road the miners were walking home along, and
+     * three of them were dead before the bell had rung once.
+     */
+    static Direction quietSide(ServerLevel level, Villages.Village v, int first) {
+        Direction best = Watch.SIDES[first];
+        int fewest = Integer.MAX_VALUE;
+        for (int k = 0; k < 4 && fewest > 0; k++) {
+            Direction d = Watch.SIDES[(first + k) % 4];
+            BlockPos base = edge(level, v, d);
+            BlockPos heart = v.centre();
+            // (A small town's edge is nearer its square than that: those at home in the middle of it are not on any one road.)
+            double unseen = Math.max(24.0, Math.min(UNSEEN, Math.sqrt(heart.distToCenterSqr(base.getX() + 0.5, heart.getY() + 0.5, base.getZ() + 0.5)) - 10.0));
+            int about = 0;
+            for (AssistantEntity a : Villages.folkOf(v.id())) {
+                if (!a.isAlive() || a.level() != level || MineWorks.below(a)) continue;
+                double dx = a.getX() - base.getX(), dz = a.getZ() - base.getZ();
+                if (dx * dx + dz * dz < unseen * unseen) about++;
+            }
+            if (about < fewest) { fewest = about; best = d; }
+        }
+        return best;
+    }
+
+    /** Tests: where a band would gather tonight, coming from this side by turn. */
+    public static BlockPos gathersForTests(ServerLevel level, Villages.Village v, int first, boolean quiet) {
+        return edge(level, v, quiet ? quietSide(level, v, first) : Watch.SIDES[first]);
     }
 
     /** [watch-clears] Where a band gathers: out past the town's last houses on that side, or as near that as the
@@ -702,9 +761,61 @@ public final class Raids {
         return best;
     }
 
+    /** [raid88] Raiders this near the way in are in the way; and this near a folk out there, it backs off from them. */
+    private static final double IN_THE_WAY = 20.0, TOO_NEAR = 36.0;
+
+    /**
+     * [raid88] Out beyond the town with the band between it and the door it would make for: where it waits instead, out of their sight
+     * (where it stands, or further off if they are near), or null when the way in is clear. The bell sent a day shift coming home from
+     * the mine straight through ten raiders to get indoors: six dead of nine.
+     */
+    @Nullable
+    static BlockPos holdOff(ServerLevel level, VillageFolkEntity f, BlockPos to) {
+        UUID id = f.ownerId();
+        Alarm a = id == null ? null : ALARMS.get(id);
+        Villages.Village v = id == null ? null : Villages.get(id);
+        if (a == null || a.band.isEmpty() || v == null) return null;
+        double hx = f.getX() - v.centre().getX(), hz = f.getZ() - v.centre().getZ();
+        int reach = Villages.townReach(id);
+        if (hx * hx + hz * hz < (double) reach * reach) return null;          // in the town already: a door near by is better
+        double wx = to.getX() + 0.5 - f.getX(), wz = to.getZ() + 0.5 - f.getZ(), way = Math.sqrt(wx * wx + wz * wz);
+        if (way < 24.0) return null;
+        Mob near = null;
+        double nd = Double.MAX_VALUE;
+        boolean across = false;
+        for (UUID u : a.band) {
+            if (!(level.getEntity(u) instanceof Mob m) || !m.isAlive()) continue;
+            double mx = m.getX() - f.getX(), mz = m.getZ() - f.getZ(), d = Math.sqrt(mx * mx + mz * mz);
+            if (d < nd) { nd = d; near = m; }
+            double along = (mx * wx + mz * wz) / way, off = Math.abs(mx * wz - mz * wx) / way;
+            if (along > -IN_THE_WAY / 2 && along < way && off < IN_THE_WAY) across = true;
+        }
+        if (!across || near == null) return null;
+        BlockPos here = f.blockPosition();
+        if (nd > TOO_NEAR || MineWorks.below(f)) return here;
+        double ax = f.getX() - near.getX(), az = f.getZ() - near.getZ(), l = Math.max(0.01, Math.sqrt(ax * ax + az * az));
+        for (double turn : new double[]{ 0, 0.6, -0.6, 1.2, -1.2 }) {
+            double c = Math.cos(turn), s = Math.sin(turn);
+            int x = (int) Math.floor(f.getX() + (ax * c - az * s) / l * 24), z = (int) Math.floor(f.getZ() + (ax * s + az * c) / l * 24);
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            BlockPos p = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            if (level.getFluidState(p.below()).isEmpty() && Math.abs(p.getY() - here.getY()) <= 12) return p;
+        }
+        return here;
+    }
+
+    public static BlockPos holdOffForTests(ServerLevel level, VillageFolkEntity f) {
+        return holdOff(level, f, shelterFor(f));
+    }
+
     /** Off to shelter (no bed of its own to go to). Returns true while it is going or there. */
     public static boolean shelter(VillageFolkEntity f) {
         BlockPos to = shelterFor(f);
+        BlockPos off = f.level() instanceof ServerLevel level ? holdOff(level, f, to) : null;   // [raid88] not through the band to get to it
+        if (off != null) {
+            to = off;
+            if (f.tickCount % 100 == 0) f.brain("raiders between here and home: keeping out of their sight");
+        }
         if (f.blockPosition().distSqr(to) > 4.0) {
             if (f.getNavigation().isDone() || f.tickCount % 60 == 0) f.walkTo(to, 1.25D);
         } else {

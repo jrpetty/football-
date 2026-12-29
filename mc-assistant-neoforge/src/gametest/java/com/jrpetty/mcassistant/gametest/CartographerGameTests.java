@@ -473,6 +473,11 @@ public class CartographerGameTests {
         // One far out where the town has never been: not found, however real.
         Kit.prepare(level, t.heart().getX() + 640, Z + 40, 24);
         StructureStart far = mineshaft(level, t.heart().offset(640, 0, 40));
+        // [lag88] So many rings as cover the ground asked for, and no more (it searched thirteen thousand blocks for four hundred).
+        // (A world with no mineshafts of its own, as the tests' flat one, has no spacing for them: one.)
+        int village = MapFinds.ringsForTests(level, net.minecraft.tags.StructureTags.VILLAGE, 400), pit = MapFinds.ringsForTests(level, net.minecraft.tags.StructureTags.MINESHAFT, 400);
+        Kit.log("the rings searched over 400 blocks: villages " + village + ", mineshafts " + pit);
+        helper.assertTrue(village == 1 && pit >= 1 && pit <= 25, "the rings that cover 400 blocks: villages " + village + ", mineshafts " + pit);
         String none = MapFinds.lookForTests(level, t.v(), c, MapFinds.Place.MINESHAFT);
         // One near, in the town's own country.
         StructureStart near = mineshaft(level, t.heart().offset(90, 0, 60));

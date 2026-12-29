@@ -1297,8 +1297,20 @@ public final class Commissions {
             com.jrpetty.mcassistant.Guard.run("commissions' day", () -> CommissionWants.day(level, v, day));
         }
         if (!hasBook(id)) return;
-        work(level, v, hourNow(level, id));
+        onTheClock = now;                                                   // [lag88]
+        try {
+            ZoneChests.keeping(() -> { work(level, v, hourNow(level, id)); return null; });
+        } finally {
+            onTheClock = Long.MIN_VALUE;
+        }
     }
+
+    /** [lag88] The game time of the round being worked (tick), or none: a test winding the clock on asks afresh every time. */
+    private static long onTheClock = Long.MIN_VALUE;
+    /** [lag88] What a town's stores could not make one of, when they were last asked: the town and the thing, and when. */
+    private static final Map<String, Long> NONE_HAD = new java.util.concurrent.ConcurrentHashMap<>();
+    /** ...and how long that is taken as read: a minute. */
+    private static final long NONE_FOR = 1200L;
 
     /** Tests: the town's clock wound on so many hours, every open job worked through them. */
     public static void hoursForTests(ServerLevel level, Villages.Village v, double hours) {
@@ -1313,6 +1325,7 @@ public final class Commissions {
         FEES = BOOK_FEES;
         RANK_PAY = RANKS;
         OFFSET.clear();
+        NONE_HAD.clear();
         TICKED.clear();
         DAYS.clear();
         CommissionWants.resetForTests();
@@ -1452,6 +1465,7 @@ public final class Commissions {
                             money.putLong("imported", money.getLong("imported") + back);
                             note(j, day, "bought " + b.items() + " " + kinds.get(0).getDescription().getString().toLowerCase(Locale.ROOT) + " in from " + b.from());
                             Villages.forgetStores(id);
+                            NONE_HAD.remove(id + "|" + key(kinds.get(0)) + "|1");              // [lag88] (it is here now)
                             int took = fromStores(level, v, s -> s.is(kinds.get(0)), List.of(kinds.get(0)), shortBy);
                             if (took > 0) {
                                 got += took;
@@ -1482,12 +1496,23 @@ public final class Commissions {
     /** So many of these out of the stores (the bench makes them up out of what the stores spare, if it can): how many came. */
     static int fromStores(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, List<Item> kinds, int want) {
         if (want <= 0) return 0;
+        // [lag88] Not to be had a moment ago: not planned over again every quarter minute for every job that waits on it (thirty jobs
+        // short of the same few things were an eighth of a second at a go, up to nine tenths, in a town of two hundred and fifty).
+        String asked = v.id() + "|" + key(kinds.get(0)) + "|" + kinds.size();
+        Long none = onTheClock == Long.MIN_VALUE ? null : NONE_HAD.get(asked);
+        if (none != null && onTheClock >= none && onTheClock - none < NONE_FOR) return 0;
         Bench.Hand hand = new Bench.Hand(20, "", true, true, true, true, true);
         if (drawn(level, v, what, kinds, want, hand)) return want;
-        if (want == 1) return 0;
+        if (want == 1) {
+            if (onTheClock != Long.MIN_VALUE) NONE_HAD.put(asked, onTheClock);
+            return 0;
+        }
         // [tick84] Not one of them to be had: then not half of them either. (Every open job short of something planned its line four
         // times over every quarter minute, day and night: a tenth of a second at a go in a town of a hundred and fifty.)
-        if (!planned(level, v, what, kinds, 1, hand).ok()) return 0;
+        if (!planned(level, v, what, kinds, 1, hand).ok()) {
+            if (onTheClock != Long.MIN_VALUE) NONE_HAD.put(asked, onTheClock);
+            return 0;
+        }
         for (int n : new int[]{ (want + 1) / 2, Math.min(want, 8), 1 }) if (n < want && drawn(level, v, what, kinds, n, hand)) return n;
         return 0;
     }

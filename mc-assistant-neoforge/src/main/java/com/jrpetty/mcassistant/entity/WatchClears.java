@@ -465,6 +465,13 @@ public final class WatchClears {
     static void prune(ServerLevel level, List<VillageFolkEntity> watch, long now) {
         for (VillageFolkEntity g : watch) {
             Hunt h = HUNTS.get(g.getUUID());
+            // [hunt88] After something it was never sent after (it struck back, or went to a mate's help) that has got away past where a fight
+            // begins: that is a hunt from now, walked to and given up like any other. It stood where it was with it in mind till
+            // nightfall, no use to anybody and never free for the next.
+            if (h == null && g.isAlive() && g.getTarget() instanceof Mob far && far.isAlive() && g.distanceToSqr(far) > 30.0 * 30.0) {
+                h = new Hunt(far.getUUID(), now, far.getHealth(), far instanceof Creeper);
+                HUNTS.put(g.getUUID(), h);
+            }
             if (h == null) continue;
             Entity e = level.getEntity(h.monster());
             LivingEntity t = g.getTarget();
@@ -621,7 +628,9 @@ public final class WatchClears {
             double score = mine + (theirs < mine ? 32.0 : 0.0);
             if (score < bs) { bs = score; best = p; }
         }
-        return best != null ? best : Raids.shelterFor(f);
+        if (best == null) best = Raids.shelterFor(f);
+        BlockPos off = from instanceof Raider ? Raids.holdOff(level, f, best) : null;   // [raid88] every door the far side of the band: away from it
+        return off != null ? off : best;
     }
 
     /** Buildings with a roof and a door that a folk can get into and wait in (Raids.shelterFor took only eleven
@@ -681,6 +690,11 @@ public final class WatchClears {
             if (m != null) {
                 c.lastNear = now;
                 c.from = m.getUUID();
+                // [raid88] Got to where it was going to stand off, out in the open, and raiders after it still: on again.
+                if (m instanceof Raider && !Weather.roofed(level, f.blockPosition()) && c.to.closerToCenterThan(f.position(), 5.0)) {
+                    c = new Cover(coverFor(level, f, m), m.getUUID(), now);
+                    COVER.put(f.getUUID(), c);
+                }
                 // A monster after nobody, that the watch has not seen to in two minutes: a grown folk goes about its
                 // day (a creeper stuck in a hole must not keep a street indoors for three days).
                 if (!f.isBaby() && now - c.since > BRAVE && m.getTarget() == null && !(m instanceof Raider)) {

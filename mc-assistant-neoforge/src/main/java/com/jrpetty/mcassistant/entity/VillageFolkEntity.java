@@ -845,7 +845,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (tickCount - agendaTick < 100) return;   // folk think slowly, on purpose
         agendaTick = tickCount;
         flyTheColours();
-        showTheWealth();
+        if (tickCount - wealthTick >= 400 || wealthTick > tickCount) { wealthTick = tickCount; showTheWealth(); }   // [lag88] (its books made up every time it thought)
         Fashion.look(this);                            // [fashion] its own style, its hat off work, what it wants on the tailor's book
         if (!life.rolled()) life.roll(getRandom(), null, null);
         ensurePersona();
@@ -2079,6 +2079,8 @@ public class VillageFolkEntity extends AssistantEntity {
             VillageFolkEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
 
     public int clientWealth() { return this.entityData.get(DATA_WEALTH); }
+
+    private int wealthTick = -100000;
 
     private void showTheWealth() {
         int tier = Wealth.tier(this).ordinal();

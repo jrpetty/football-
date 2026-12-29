@@ -552,6 +552,62 @@ public class WatchClearsGameTests {
         });
     }
 
+    // ============================================================ wc09: a band the watch can meet, gathered out of sight
+
+    /**
+     * [raid88] Five guards in their shirts are met by a band of four, twenty in iron by the full ten; and the band gathers on a side of
+     * the town where nobody is about, not on the road its folk are walking home along.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "wc09_band_unseen")
+    public static void wc09_band_unseen(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 936500;
+        Kit.hold(level, x, Z, 72);
+        Kit.prepare(level, x, Z, 72);
+        BlockPos heart = flat(level, x, Z, 40);
+        double bare = Raids.worthInAFight(0, false, 0), iron = Raids.worthInAFight(15, false, 0), best = Raids.worthInAFight(20, true, 10);
+        Kit.log("wc09 a guard bare " + bare + ", in iron " + iron + ", the best " + best + "; bands: 1 bare " + Raids.bandFor(bare) + ", 5 bare "
+            + Raids.bandFor(5 * bare) + ", 5 iron " + Raids.bandFor(5 * iron) + ", 20 iron " + Raids.bandFor(20 * iron));
+        helper.assertTrue(Raids.bandFor(bare) == 3 && Raids.bandFor(5 * bare) == 4 && Raids.bandFor(5 * iron) == 8 && Raids.bandFor(20 * iron) == 10,
+            "a band the watch can meet");
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        VillageFolkEntity b = VillageFolkSpawnerBlock.raise(level, heart.offset(3, 0, 3), 0.0F);
+        VillageFolkEntity g = guard(level, heart.offset(-4, 0, -3));
+        helper.assertTrue(a != null && b != null && g != null, "a town of three");
+        Villages.Village v = Villages.get(a.ownerId());
+        helper.runAtTickTime(10, () -> {
+            for (int side = 0; side < 4; side++) {
+                BlockPos due = Raids.gathersForTests(level, v, side, false);
+                helper.assertTrue(due.equals(Raids.gathersForTests(level, v, side, true)), "with nobody about, the night's own side: " + side);
+                BlockPos road = Kit.surface(level, due.getX(), due.getZ());
+                b.teleportTo(road.getX() + 0.5, road.getY(), road.getZ() + 0.5);          // on its way home, at that side
+                BlockPos at = Raids.gathersForTests(level, v, side, true);
+                double off = Math.sqrt(at.distSqr(b.blockPosition()));
+                Kit.log("wc09 side " + side + ": due at " + due.toShortString() + ", a folk there; gathers at " + at.toShortString() + ", " + Math.round(off) + " blocks from it");
+                helper.assertTrue(off >= 38, "gathered out of its sight: " + off);
+                b.teleportTo(heart.getX() + 3.5, heart.getY(), heart.getZ() + 3.5);
+            }
+            // The band come, and one of the town out past it with the band across its way home: it keeps off, and does not walk through.
+            Raids.raidNow(level, v);
+            List<Mob> band = new ArrayList<>();
+            for (UUID u : Raids.band(a.ownerId())) if (level.getEntity(u) instanceof Mob m) { m.setNoAi(true); band.add(m); }
+            helper.assertTrue(!band.isEmpty(), "a band");
+            double bx = 0, bz = 0;
+            for (Mob m : band) { bx += m.getX() / band.size(); bz += m.getZ() / band.size(); }
+            double ox = bx - heart.getX(), oz = bz - heart.getZ(), l = Math.sqrt(ox * ox + oz * oz);
+            BlockPos out = Kit.surface(level, (int) Math.round(bx + ox / l * 18), (int) Math.round(bz + oz / l * 18));
+            b.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5);
+            BlockPos hold = Raids.holdOffForTests(level, b);
+            double now = Math.hypot(b.getX() - bx, b.getZ() - bz), then = hold == null ? 0 : Math.hypot(hold.getX() - bx, hold.getZ() - bz);
+            Kit.log("wc09 the band at " + Math.round(bx) + "," + Math.round(bz) + "; a folk " + Math.round(now) + " blocks past it, waits " + Math.round(then) + " off");
+            helper.assertTrue(hold != null && then >= now, "it keeps off from the band: " + hold);
+            helper.assertTrue(Raids.holdOffForTests(level, a) == null, "one in the town goes to the nearest door");
+            for (Mob m : band) m.discard();
+            helper.succeed();
+        });
+    }
+
     // ============================================================ wc06: a creeper and the crowd on the square
 
     /**

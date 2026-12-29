@@ -241,13 +241,37 @@ public final class MapFinds {
         if (level.getServer().getWorldData().worldGenOptions().generateStructures()) {
             try {
                 Pair<BlockPos, Holder<Structure>> r = level.getChunkSource().getGenerator()
-                    .findNearestMapStructure(level, set, from, Math.max(1, reach / 16 + 1), false);
+                    .findNearestMapStructure(level, set, from, rings(level, set, reach), false);
                 if (r != null && fits(level, v, p, r.getFirst())) return new Spot(r.getFirst(), r.getSecond());
             } catch (RuntimeException e) {
                 LOG.debug("[MCA-CARTO] the world's search for {} failed: {}", p, e.toString());
             }
         }
         return known(level, v, p, set, from, Math.min(reach, 400));
+    }
+
+    /**
+     * [lag88] How many rings of the world's search cover this many blocks. The game counts them in the structure's own spacing
+     * (a village every thirty-four chunks, a mineshaft's place in every one), not in chunks: asked for "four hundred blocks, so
+     * twenty-six" it looked thirteen thousand blocks out in every direction for a temple there was none of, and the server
+     * stood still for up to four seconds each time a cartographer sat down to a map.
+     */
+    static int rings(ServerLevel level, HolderSet<Structure> set, int blocks) {
+        int spacing = Integer.MAX_VALUE;
+        net.minecraft.world.level.chunk.ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+        for (Holder<Structure> h : set) {
+            for (net.minecraft.world.level.levelgen.structure.placement.StructurePlacement p : state.getPlacementsForStructure(h)) {
+                if (p instanceof net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement rs && rs.spacing() > 0) {
+                    spacing = Math.min(spacing, rs.spacing());
+                }
+            }
+        }
+        return spacing == Integer.MAX_VALUE ? 1 : Math.max(1, Math.ceilDiv(Math.max(0, blocks), 16 * spacing));
+    }
+
+    /** Tests: the rings searched for a kind of place over this many blocks. */
+    public static int ringsForTests(ServerLevel level, net.minecraft.tags.TagKey<Structure> tag, int blocks) {
+        return level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getTag(tag).map(s -> rings(level, s, blocks)).orElse(-1);
     }
 
     /** A spot the town may have: explored, not its own, not found before. */

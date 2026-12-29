@@ -229,6 +229,10 @@ public class EconomyGameTests {
         // The rule on the hundred days' own numbers: day 30, 71 grown against 137 eaten, three and a half days put by.
         Larder.Verdict day30 = Larder.judge(313, 71.0, 137.0 * 22 / 21, Leader.Plan.STEADY);
         Larder.Verdict day20 = Larder.judge(555, 110.0, 57.0 * 10 / 9, Leader.Plan.PLENTY);
+        // [births88] Twenty-six thousand meals put by and a fifth-of-a-year's gap: room for a child. Four days of the same: the fields first.
+        Larder.Verdict month = Larder.judge(26582, 614.0, 847.0, Leader.Plan.STEADY), days4 = Larder.judge(3400, 614.0, 847.0, Leader.Plan.STEADY);
+        Kit.log("ec01 a full larder: " + month.why() + "; four days of it: " + days4.why());
+        helper.assertTrue(month.yes() && !days4.yes(), "a child where there is a month and more put by, none on four days' food");
         Kit.log("ec01 the hundred days: day 20 " + day20.why() + "; day 30 " + day30.why());
         helper.assertTrue(day20.yes() && !day30.yes(), "day twenty may grow; day thirty may not");
         helper.succeed();

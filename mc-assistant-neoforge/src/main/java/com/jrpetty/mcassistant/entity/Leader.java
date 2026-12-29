@@ -428,7 +428,9 @@ public final class Leader {
             useAvg = guess;
         } else {
             use = Math.max(0, last.stock() + in - stock);
-            inAvg = (last.inAvg() * 2 + in) / 3.0;
+            // [births88] A day of rest is one day in seven, not one in three: nothing is reaped on it, and every Monday's books read a
+            // third less grown than the week before (short commons in a small town, and no child in any, for having kept its Sunday).
+            inAvg = RestDay.today(id, day - 1) ? (last.inAvg() * 6 + in) / 7.0 : (last.inAvg() * 2 + in) / 3.0;
             // What went out of the stores, never much under what the village must eat: a day when
             // everybody ate from their packs is not a day the village stopped eating.
             useAvg = Math.max(guess * 0.6, (last.useAvg() * 2 + use) / 3.0);

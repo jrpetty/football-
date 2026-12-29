@@ -418,6 +418,16 @@ public final class WorkTools {
         KIT_LOOKED.put(f.getUUID(), f.tickCount);
         BlockPos heart = f.villageCentre();
         int r = Math.max(48, Villages.storesRadius(v.id()));
+        // [lag88] One look round the stores for all of it: a miner short of props, a rope and a sack looked over every chest in town
+        // three times, every half minute, forty miners to a town.
+        List<String> got = ZoneChests.keeping(() -> kitOf(f, t, heart, r));
+        if (got.isEmpty()) return false;
+        f.brain("took " + String.join(", ", got) + " out of the stores");
+        return true;
+    }
+
+    /** What its trade works with and it is without, out of the stores (kitUp). What it took. */
+    private static List<String> kitOf(VillageFolkEntity f, StationTask t, BlockPos heart, int r) {
         List<String> got = new ArrayList<>();
         switch (t) {
             case MINE -> {
@@ -447,9 +457,7 @@ public final class WorkTools {
             }
             default -> { }
         }
-        if (got.isEmpty()) return false;
-        f.brain("took " + String.join(", ", got) + " out of the stores");
-        return true;
+        return got;
     }
 
     /** The cave team's ropes and sack out of the stores as it fits out for a trip (CaveDwellers.kitUp). What it took. */

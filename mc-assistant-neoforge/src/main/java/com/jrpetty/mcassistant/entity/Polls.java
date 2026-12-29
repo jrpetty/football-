@@ -504,7 +504,10 @@ public final class Polls {
             if (theirs < mine - 0.75 || Math.abs(theirs - mine) <= 0.75 && k < joinedAt) i++;
         }
         Direction dir = queueDirection(level, v);
-        BlockPos spot = queueSpot(level, box, dir, i);
+        // [lag88] From across town, to the box itself, and the way there planned once: its place in the line changed with every folk
+        // who voted or passed it, and forty voters on their way planned the whole walk again every second and a half.
+        boolean far = mine > 24.0 * 24.0;
+        BlockPos spot = queueSpot(level, box, dir, far ? 0 : i);
         f.hobbyNow = i == 0 ? "voting" : "queuing to vote";
         f.lastLeisureTick = f.tickCount;
         double dx = f.getX() - (spot.getX() + 0.5), dz = f.getZ() - (spot.getZ() + 0.5);
@@ -521,7 +524,7 @@ public final class Polls {
             else if (now - front > 120 && bx * bx + bz * bz <= 4.5 * 4.5) there = true;
         }
         if (!there) {
-            if (f.getNavigation().isDone() || f.tickCount % 30 == 0) f.walkTo(spot, i == 0 ? 0.7D : 0.85D);
+            if (f.getNavigation().isDone() || f.tickCount % (far ? 200 : 30) == 0) f.walkTo(spot, i == 0 && !far ? 0.7D : 0.85D);
             if (now - JOINED.get(me) > 3600L) {                                // could not reach the box: its vote goes by a neighbour
                 Elections.cast(level, c, f, false);
                 leaveQueue(id, me);

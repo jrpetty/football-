@@ -80,6 +80,16 @@ public final class Coaches {
         }
 
         @Override
+        public String lacks(ServerLevel level, Villages.Village v, @Nullable CompoundTag r) {
+            return Coaches.lacks(level, v, r);
+        }
+
+        @Override
+        public boolean everRan(CompoundTag r) {
+            return r.getInt("runs") > 0;
+        }
+
+        @Override
         public void opened(ServerLevel level, Villages.Village v, Business b, CompoundTag r, long day) {
             Villages.Village to = route(v.id());
             if (to != null) {
@@ -117,6 +127,27 @@ public final class Coaches {
 
     // ------------------------------------------------------------------ the coach and its horses
 
+    /** [fit88] What a coach line would want for that this town cannot sell it: the horses out of its stables, the coach's makings. */
+    @Nullable
+    static String lacks(ServerLevel level, Villages.Village v, @Nullable CompoundTag r) {
+        UUID id = v.id();
+        int has = r == null ? 0 : r.getList("horses", Tag.TAG_INT_ARRAY).size();
+        if (has < HORSES && has + toSpare(level, v).size() < HORSES) return "two horses to pull a coach";
+        if (r == null || !r.getBoolean("coach")) {
+            Item planks = Press.plankAtMarket(level, id);
+            if (planks == null || !FeeFirms.forSale(level, id, planks, 6)) return "the planks for a coach";
+            if (!FeeFirms.forSale(level, id, Items.IRON_INGOT, 2)) return "the iron for a coach";
+            if (!FeeFirms.forSale(level, id, Items.LEATHER, 2)) return "the leather for a coach";
+        }
+        return null;
+    }
+
+    /** The town's own horses about, grown, standing idle and no coach line's yet. */
+    static List<AbstractHorse> toSpare(ServerLevel level, Villages.Village v) {
+        return level.getEntitiesOfClass(AbstractHorse.class, new AABB(v.centre()).inflate(64, 16, 64),
+            x -> Stables.kind(x) && Stables.ours(x, v.id()) && !x.isBaby() && !x.isVehicle() && !x.getPersistentData().contains(HORSE_TAG));
+    }
+
     /** The coach: built of its makings (bought, used) and two horses bought of the town. True once it has both. */
     static boolean ready(ServerLevel level, Villages.Village v, Business b, CompoundTag r, long day) {
         UUID id = v.id();
@@ -140,8 +171,7 @@ public final class Coaches {
         List<AbstractHorse> mine = horses(level, v, b);
         if (mine.size() < HORSES) {
             UUID owner = ownerOf(b);
-            for (AbstractHorse h : level.getEntitiesOfClass(AbstractHorse.class, new AABB(v.centre()).inflate(64, 16, 64),
-                    x -> Stables.kind(x) && Stables.ours(x, id) && !x.isBaby() && !x.isVehicle() && !x.getPersistentData().contains(HORSE_TAG))) {
+            for (AbstractHorse h : toSpare(level, v)) {
                 if (mine.size() >= HORSES) break;
                 long price = Math.round(HORSE_COINS * 100L * MarketMaker.priceLevel(id));
                 long paid = Businesses.payOut(level, id, b, price, day);
