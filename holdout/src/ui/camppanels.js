@@ -550,6 +550,13 @@ export function raidReportModal(ui, r) {
     h('div.mactions', r.won ? h('button.btn.ghost', { onclick: () => ui.openPhoto({ line: `Day ${day()} · ${r.killed ?? r.count} put down, the wall held` }) }, 'Take a picture') : null, h('button.btn.go', { onclick: () => ui.closeModal() }, 'Continue')),
   )
 }
+// How far they pushed it, and what that was worth.
+function riskCard(r) {
+  const R = r.risk
+  const out = r.result === 'extracted'
+  const got = [R.extra > 0 && out ? `${R.extra} more supplies than a quiet street would have given` : null, R.prizes?.length && out ? R.prizes.join(', ') : null, R.hit ? `${R.hit} run down on the way out` : null].filter(Boolean)
+  return h('section.card.riskrep.s' + R.stage, h('h3', out ? (R.stage >= 2 ? 'You pushed it' : 'In and out') : 'One room too many'), h('div.rr-pips', [0, 1, 2, 3, 4].map((i) => h('i' + (i <= R.stage ? '.on' : '')))), h('b', out ? `Got away at: ${R.name}` : `It got to: ${R.name}`), got.length ? h('ul', got.map((t) => h('li', t))) : null)
+}
 export function missionReportModal(ui, r) {
   return h(
     'div',
@@ -558,6 +565,7 @@ export function missionReportModal(ui, r) {
     r.cleared ? h('div.card.good', h('b', `${r.loc?.name || 'The place'} is clear`), h('span', `Nothing is left alive inside. ${r.liberation}. Hold it with an outpost and it stays that way.`)) : null,
     r.loot && Object.keys(r.loot).length ? h('section.card', h('h3', 'Brought back'), costList(r.loot, { have: false })) : null,
     r.items?.length ? h('section.card', h('h3', 'Items'), h('div.igrid', r.items.map((it) => itemCard(it, { owner: false })))) : null,
+    r.risk && r.risk.stage > 0 ? riskCard(r) : null,
     r.lost?.length ? h('p.bad', `Left behind: ${r.lost.join(', ')}`) : null,
     r.injured?.length ? h('p.bad', `Injured: ${r.injured.join(', ')}`) : null,
     h('div.mactions', h('button.btn.go', { onclick: () => ui.closeModal() }, 'Continue')),

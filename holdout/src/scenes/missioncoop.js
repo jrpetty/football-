@@ -127,6 +127,7 @@ export const CoopMixin = {
       extra,
       traps: (this.traps || []).map((t) => [t.id, t.kind, t.i, t.j, t.door ? 1 : 0]),
       npc,
+      prizes: (this.prizes || []).filter((p) => !p.done).map((p) => [p.c.id, p.rank, p.slot]),
       utils: this.utils,
       hordeIn: this.hordeIn,
       vehicle: this.loadout.vehicle,
@@ -156,7 +157,7 @@ export const CoopMixin = {
     const line = this.game.net?.c
     this.coopT = line?.kind === 'room' ? 0.25 : FRAME
     if (line?.backlog > 3) return
-    const f = { k: 'rf', t: r1(this.elapsed), ho: this.hordeOn ? 1 : 0 }
+    const f = { k: 'rf', t: r1(this.elapsed), ho: this.hordeOn ? 1 : 0, rk: this.riskFrame() }
     f.a = this.squad.map((a) => {
       return [a.data.id, r2(a.pos.x), r2(a.pos.z), r2(a.heading), a.lastMode || 'idle', r1(a.hp), a.downed ? 1 : 0, Math.ceil(a.bleed || 0), a.shots || 0, a.progV == null ? -1 : r2(a.progV), r2(a.pos.y || 0), r1(a.pack?.load || 0), agentStatus(a), a.npc ? 1 : 0]
     })
@@ -271,7 +272,7 @@ export const CoopMixin = {
     if (this.coop?.role !== 'leader') return
     // what happened to everyone's survivors reaches the host first
     this.game.net?.flush?.()
-    const last = { k: 'runEnd', result, report: { result, title: report.title, text: report.text, loot: report.loot, items: (report.items || []).map((it) => ({ uid: it.uid, id: it.id, q: it.q, cond: it.cond, mods: it.mods || [] })), injured: report.injured, lost: report.lost, rescued: report.rescued, vehicle: report.vehicle } }
+    const last = { k: 'runEnd', result, report: { result, title: report.title, text: report.text, loot: report.loot, items: (report.items || []).map((it) => ({ uid: it.uid, id: it.id, q: it.q, cond: it.cond, mods: it.mods || [] })), injured: report.injured, lost: report.lost, rescued: report.rescued, risk: report.risk, vehicle: report.vehicle } }
     this.coopSend(last)
     this.game.coop?.ended(this.coop.run.id, { ...last, run: this.coop.run.id })
   },
@@ -331,6 +332,7 @@ export const CoopMixin = {
     }
     this.utils = { ...this.utils, ...(s.utils || {}) }
     this.hordeIn = s.hordeIn
+    for (const p of s.prizes || []) this.remoteEvent(['prize', ...p])
     this.renderUtils()
     this.renderSquad()
   },
@@ -353,6 +355,7 @@ export const CoopMixin = {
     if (f.t != null) this.elapsed = f.t
     if (f.ho && !this.hordeOn) setAmbience(0.07)
     this.hordeOn = !!f.ho
+    this.riskFrameIn(f.rk)
     // survivors
     const seen = new Set()
     for (const [sid, x, z, hd, mode, hp, down, bleed, shots, prog, y, load, status, npc] of f.a || []) {
@@ -480,6 +483,7 @@ export const CoopMixin = {
     c.storyFound = b[3] === '1'
     c.locked = b[4] === '1'
     if (c.label && cls) c.label.el.className = cls
+    if (c.prize && (searched || gone)) this.clearPrize(c)
     // the leader got the generator going: the lights come on here too
     if (c.kind === 'generator' && searched && !this.powered) this.powerOn(c, true)
     if (gone && !c.gone) this.removeContainer(c)
@@ -496,6 +500,10 @@ export const CoopMixin = {
       if (FWD_FX.includes(name)) this.fx[name](...args.map(unvec))
     } else if (kind === 'float') view.labels.float(this.scene, unvec(r[0]), r[1], r[2])
     else if (kind === 'toast') this.toast(r[0], r[1])
+    else if (kind === 'prize') {
+      const c = this.containers.find((x) => x.id === r[0])
+      if (c && !c.prize && !c.searched) this.markPrize(c, r[1], r[2])
+    }
     else if (kind === 'sfx') sfx(r[0], 60)
     else if (kind === 'snd') this.sound(r[0], { x: r[1], z: r[2] }, { pitch: r[3], loud: r[4] })
     else if (kind === 'throw') {

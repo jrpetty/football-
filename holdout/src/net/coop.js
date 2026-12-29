@@ -72,7 +72,9 @@ export class Coop {
     const run = this.mine
     if (!run) return null
     run.seed = Math.floor(Math.random() * 2147483647)
-    run.loadout = loadout
+    // (a copy: the mission's own loadout points back at this run, and a friend
+    // who missed the start is sent this one again)
+    run.loadout = { ...loadout }
     this.net.relay('*', { k: 'runGo', id: run.id, seed: run.seed, roster: run.roster, loadout, locId: run.locId })
     this.runs.delete(run.id)
     this.mine = null

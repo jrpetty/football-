@@ -89,6 +89,7 @@ networks don't.
 | | Right-click | Move, attack a zombie, or do the default action on a container |
 | | Left-click a container | Menu: search it (quiet) or break it down for materials (loud) |
 | | `Z` `X` `C` `V` | Molotov, pipe bomb, noise maker, first aid kit |
+| | `N`, `B` | One more room (go for the marked prize), get out (everyone back to the van) |
 | | `Enter`, `Space`, `F` | Extract at the van, pause, focus the selection |
 | | `Q` / Alt+click | Ping a spot for the friends on the run |
 | | Left-click a wardrobe, fridge, shelf or desk | "Barricade the door" pushes it across the nearest doorway |
@@ -470,6 +471,22 @@ The report after a horde says what each one did.
 Each run builds the real building on its lot: typed rooms, doors, windows and
 furniture, plus the yard, the street and the neighbours. Every container has a
 loot table that fits it.
+
+**The longer you stay, the better the loot and the worse the danger.**
+- A run climbs through five stages: Quiet, Stirring, Hunted, Overrun, No way
+  out. Time moves it on and loud work moves it faster (at most twice as fast).
+  Finds are worth 1, 1.2, 1.5, 2 and 2.6 times a quiet street's, with better
+  odds of weapons and gear and better quality on them.
+- At each step the squad spots a **prize**: one container further in (or a hidden
+  stash nobody had noticed), up to four in each building, marked
+  through the dark, with an item of a rarity that rises with the stage. A card
+  asks the question: one more room (`N`), or get out (`B`)?
+- Get out calls everyone back and leaves once they are all in the green
+  circle. Once the horde is there a pack hears them run, and the engine takes
+  4 to 8 seconds to catch (longer in a worn vehicle) while the squad holds the
+  circle. Then it drives off through whatever is in the road.
+- Anyone down inside the circle is carried along. If the whole squad falls,
+  its packs are lost and survivors bring half of what was in the van home.
 
 **You only see what your survivors see.**
 - Each survivor casts sight every tick in a forward cone with some awareness
@@ -1009,6 +1026,7 @@ src/
     raidnet.js       raids streamed from the host to guests
     citymap.js       the 3D city map, squad planner and convoys
     mission*.js      supply runs: interiors, looting, sight, traps, extraction,
+                     missionrisk.js, danger stages, prizes and the getaway,
                      and missioncoop.js, the co-op run stream
   world/
     city.js          seeded city layout: streets, districts, lots, locations

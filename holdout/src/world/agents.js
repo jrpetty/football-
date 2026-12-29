@@ -360,7 +360,8 @@ export class SurvivorAgent extends Agent {
     return true
   }
   hurt(dmg, from, o = {}) {
-    if (this.downed || this.dead) return
+    // (aboard: away in the van)
+    if (this.downed || this.dead || this.aboard) return
     // a gas mask: the gas stings, but it can't get in
     const masked = o.gas && this.st.gasProof
     const real = dmg * (1 - this.st.dr) * (masked ? 0.3 : 1)

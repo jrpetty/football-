@@ -16,7 +16,7 @@ import { h, rand, clamp, chance } from '../core/util.js'
 import { sfx } from '../core/audio.js'
 
 const GHOST_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color('#6fdcff').multiplyScalar(2.4), transparent: true, opacity: 0.42, depthTest: false, depthWrite: false })
-const ROOM_NAMES = {
+export const ROOM_NAMES = {
   kitchen: 'Kitchen', living: 'Living room', bedroom: 'Bedroom', bathroom: 'Bathroom', garage: 'Garage', office: 'Office', storeroom: 'Storeroom', sales: 'Sales floor', hardware: 'Shop floor', pharmacy: 'Pharmacy', diner: 'Dining room',
   ward: 'Ward', corridor: 'Hallway', lobby: 'Lobby', cells: 'Holding cells', armory: 'Armory', lockers: 'Locker room', warehouse: 'Warehouse floor', classroom: 'Classroom', lab: 'Laboratory', barracks: 'Barracks',
   landing: 'Landing', surgery: 'Operating theatre', roof: 'Rooftop', stairs: 'Stairwell',
@@ -138,7 +138,7 @@ export const VisionMixin = {
     // the rescue caller stays hidden until found, but their label shows the way
     if (this.npc && !this.npc.joined && this.npc.root) this.npc.root.visible = V.visibleAt(this.npc.pos.x, this.npc.pos.z) > 0.14
     // loot marks appear once their spot has been explored
-    for (const c of this.containers) if (c.label && !c.gone) c.label.hidden = !V.exploredAt(c.x, c.z)
+    for (const c of this.containers) if (c.label && !c.gone) c.label.hidden = !c.prize && !V.exploredAt(c.x, c.z)
     for (const m of [...this.lastSeen]) {
       m.t -= dt
       if (m.t <= 0 || m.z.dead || !m.z.root || m.z.root.visible) {

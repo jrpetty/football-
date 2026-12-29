@@ -384,3 +384,31 @@ body.fptouch .raidbar { top: calc(212px + var(--sat, 0px)); max-width: calc(100v
 body.fptouch .rb-head, body.fptouch .rb-wave .streak { display: none; }
 body.fptouch .callw { white-space: nowrap; }
 body.fptouch.side .raidbar { top: calc(56px + var(--sat, 0px)); left: calc(8px + var(--sal, 0px)); transform: none; max-width: calc(100vw - 244px); }
+
+/* ---------------------------------------------------------------- pushing your luck on a run */
+.phone .htimer.risk { padding: 3px 12px 6px; min-width: 124px; }
+.phone .rk-foot { display: none; }
+.phone .rk-pips { margin-top: 3px; }
+.phone .rk-find { font-size: 11px; padding: 1px 8px 2px; }
+.phone .riskcard { width: min(330px, calc(100vw - 20px)); padding: 10px 12px 12px; }
+.phone .riskcard .btn { min-height: 46px; }
+.upright .riskcard { left: 50%; margin-left: calc(min(330px, 100vw - 20px) / -2); top: auto; bottom: calc(150px + var(--sab)); }
+.side .riskcard { left: calc(8px + var(--sal)); top: auto; bottom: calc(74px + var(--sab)); padding: 8px 11px 10px; }
+.side .riskcard .rc-row { padding: 2px 0; font-size: 13px; }
+.phone.fptouch .riskcard { left: 50%; right: auto; bottom: auto; top: calc(66px + var(--sat)); margin-left: calc(min(330px, 100vw - 20px) / -2); }
+.side.fptouch .riskcard { width: 272px; margin-left: -136px; top: calc(54px + var(--sat)); padding: 6px 10px 9px; }
+.side.fptouch .riskcard .rc-head, .side.fptouch .riskcard .rc-row small, .side.fptouch .riskcard .rc-row > i { display: none; }
+.side.fptouch .riskcard .rc-row { justify-content: center; text-align: center; }
+.side.fptouch .riskcard .rc-btns { margin-top: 3px; }
+.side.fptouch .riskcard .btn { min-height: 40px; }
+/* the thumb buttons have their own way out */
+.phone.fptouch .mhud .mact { display: none; }
+.phone.fptouch:has(.riskcard) .fp-note, .phone.fptouch:has(.riskcard) .mhud .mtoasts { visibility: hidden; }
+.phone.fptouch .riskcard .rc-row.down { display: none; }
+.upright:has(.mhud) .bigbanner.slim { top: calc(330px + var(--sat)); }
+.side:has(.mhud) .bigbanner.slim { top: calc(120px + var(--sat)); }
+.upright .mhud .mtoasts { top: calc(232px + var(--sat)); }
+.side .mhud .mtoasts { top: calc(62px + var(--sat)); }
+.phone .mhud:has(.riskcard) .mtoasts .mt:nth-child(n + 2) { display: none; }
+.side .mhud:has(.riskcard) .mtoasts { left: calc(50% + 90px); width: 260px; }
+.upright .ubtn { width: 44px; height: 46px; }

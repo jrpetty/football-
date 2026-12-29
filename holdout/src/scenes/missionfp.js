@@ -505,6 +505,15 @@ export const MissionFPMixin = {
       sfx('click')
       return true
     }
+    if (k === 'b' || k === 'enter') {
+      if (k === 'enter' || this.inCircle(this.fpA)) this.tryExtract()
+      else this.fallBack()
+      return true
+    }
+    if (k === 'n') {
+      this.oneMore()
+      return true
+    }
     const U = { z: 'molotov', x: 'pipebomb', c: 'noisemaker', v: 'medkit' }
     if (U[k]) {
       this.fpUtil(U[k], fp)
@@ -518,6 +527,7 @@ export const MissionFPMixin = {
     const team = this.squad.filter((x) => !x.npc && this.canOrder(x) && !x.downed)
     const out = []
     if (team.length > 1) out.push({ key: 'Tab', icon: 'next', label: 'Next' })
+    out.push({ key: 'b', icon: 'truck', label: this.inCircle(this.fpA) ? 'Leave' : 'Get out', on: !!this.homing })
     out.push({ key: 'f', icon: 'sun', label: 'Torch', on: !!this.fpTorch })
     if (team.length > 1) out.push({ key: 'g', icon: 'people', label: 'Follow', on: !!this.fpFollow })
     for (const [key, kind, label] of [['z', 'molotov', 'Molotov'], ['x', 'pipebomb', 'Bomb'], ['c', 'noisemaker', 'Noise'], ['v', 'medkit', 'Medkit']]) {

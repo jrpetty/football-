@@ -49,6 +49,7 @@ import { BarricadeMixin, BARRICADE_HP } from './missionbarricade.js'
 import { MissionFPMixin } from './missionfp.js'
 import { DoorsMixin } from './missiondoors.js'
 import { MissionBossMixin } from './missionboss.js'
+import { RiskMixin, STAGES, HUNTED } from './missionrisk.js'
 import { makeInfected } from '../world/boss.js'
 import { offerFeast } from '../game/events.js'
 import { volumeControl } from '../ui/volume.js'
@@ -72,13 +73,15 @@ const T_WALL = 0.22
 const EXT_MAT = { siding: 'siding', brick: 'brick', concrete: 'concrete', corrugated: 'corrugated' }
 
 // Roll a container's loot table.
-export function rollLoot(def, level, lootMult = 1) {
+// luck: 0 on a quiet street, more the longer the squad has stayed.
+export function rollLoot(def, level, lootMult = 1, luck = 0) {
   let rolls = rint(def.rolls[0], def.rolls[1])
   if (chance(lootMult - 1)) rolls++
+  if (chance(luck * 0.5)) rolls++
   const out = []
-  const qMult = (1 + 0.3 * (level - 1)) * lootMult
+  const qMult = (1 + 0.3 * (level - 1)) * lootMult * (1 + luck)
   for (let i = 0; i < rolls; i++) {
-    const pool = def.pool.map((e) => (e.i ? { ...e, w: e.w * (1 + (level - 1) * 0.35 * (RARITY[ITEMS[e.i].rarity].rank + 1) * 0.5) } : e))
+    const pool = def.pool.map((e) => (e.i ? { ...e, w: e.w * (1 + (level - 1) * 0.35 * (RARITY[ITEMS[e.i].rarity].rank + 1) * 0.5) * (1 + luck * 0.5 * (RARITY[ITEMS[e.i].rarity].rank + 1)) } : e))
     const e = weighted(pool)
     if (e.i) out.push({ item: e.i })
     else {
@@ -226,6 +229,7 @@ export class Mission {
     this.hordeIn = clamp(175 - this.level * 13, 95, 165) + (walkie ? 45 : 0) + (this.stashCap ? 0 : 25) + (this.vehicle.armor || 0)
     this.hordeOn = false
     this.spawnT = 0
+    this.riskInit()
     view.rig.minDist = 9
     view.rig.maxDist = 52
     view.rig.pitchCfg = [0.62, 0.92, 34]
@@ -1275,6 +1279,7 @@ export class Mission {
     fill.position.set(E.x, 0.055, E.z)
     this.scene.add(fill)
     this.evacRing = ring
+    this.evacFill = fill
     view.labels.add(h('div.evac-tag', 'EVAC'), new THREE.Vector3(E.x, 0.3, E.z + E.r + 0.4), { scene: this.scene })
     // headlights at night: one light for the pair (every light in the scene
     // is paid for on every lit pixel)
@@ -1328,18 +1333,21 @@ export class Mission {
       }
     }
   }
-  spawnHorde() {
+  // One more of them, from the street or over a fence. up: how much worse
+  // than the place itself.
+  spawnHorde(up = 1, at = null, kind = null) {
     const lv = this.lv
-    const mix = zombieMix(Math.min(5, this.level + 1), this.def.zombieTheme)
-    const end = chance(0.7) ? pick(lv.streetEnds) : pick(lv.spawns.outside)
+    const mix = zombieMix(Math.min(5, this.level + up), this.def.zombieTheme)
+    const end = at || (chance(0.7) ? pick(lv.streetEnds) : pick(lv.spawns.outside))
     const n = lv.grid.nearestOpen(end[0] + rint(-1, 1), end[1] + rint(-2, 2), 4)
-    if (!n) return
-    const z = this.spawnZombie(weighted(mix).t, n.x, n.z)
+    if (!n) return null
+    const z = this.spawnZombie(kind || weighted(mix).t, n.x, n.z)
     const alive = this.squad.filter((a) => !a.downed)
     if (alive.length) {
       z.state = 'chase'
       z.target = alive.reduce((a, b) => (z.dist(a) < z.dist(b) ? a : b))
     }
+    return z
   }
   setupEvent() {
     const ev = this.event
@@ -1417,6 +1425,7 @@ export class Mission {
     return Math.hypot(p.x - view.rig.target.x, p.z - view.rig.target.z) < view.rig.dist * 0.8 + 6
   }
   noise(x, z, r, src = null) {
+    this.addLoud(r, src)
     // in a tall building, noise carries up and down the stairwell, fainter a
     // floor at a time: a gunshot upstairs brings the floor below up the stairs
     const k0 = this.F ? this.levelOf(x) : 0
@@ -1492,7 +1501,8 @@ export class Mission {
       if (c.stash) return 1
       if (c.needsKey) return S.story?.keys?.[c.needsKey] ? 2.5 : null
       if (c.locked && !agent.st.picklock && !c.smash) return null
-      return (c.def.time * (c.smash ? 2.2 : 1)) / agent.st.search
+      // (what is worth staying for takes a while to get at)
+      return (c.def.time * (c.smash ? 2.2 : 1) + (c.prize && !c.searched ? 5 : 0)) / agent.st.search
     }
     return (c.def.time * 1.8 + 2) / agent.st.dismantle
   }
@@ -1574,7 +1584,9 @@ export class Mission {
       } else {
         c.searched = true
         c.openGoal = 1
-        found = rollLoot(c.def, this.level, agent.st.loot)
+        found = rollLoot(c.def, this.level, agent.st.loot, this.findK() - 1)
+        this.countExtra(found)
+        found.unshift(...this.prizeIn(c))
         deed(agent.data, 'searched')
         S.stats.searched = (S.stats.searched || 0) + 1
         gainXP(agent.data, 'scavenge', 3 + this.level)
@@ -1601,7 +1613,8 @@ export class Mission {
       }
       if (c.kind === 'car' && agent.st.carParts) yieldRes.push({ r: 'parts', n: 2 })
       // whatever was inside spills out too
-      if (!c.searched && !c.locked) for (const f of rollLoot(c.def, this.level, agent.st.loot * 0.6)) yieldRes.push(f)
+      if (!c.searched && !c.locked) for (const f of rollLoot(c.def, this.level, agent.st.loot * 0.6, this.findK() - 1)) yieldRes.push(f)
+      if (!c.searched) yieldRes.unshift(...this.prizeIn(c))
       if (c.stash) yieldRes.push(...c.stash)
       const left = this.stow(agent, yieldRes, pos)
       this.fx.burst(pos.clone().setY(0.7), '#7a6a52', 18, 3, 0.9, 3, 1.4)
@@ -1658,7 +1671,7 @@ export class Mission {
     S.stats.kills++
     this.kills = (this.kills || 0) + 1
     // special infected leave tissue worth studying
-    if ((z.def.stalk || z.def.scream || z.def.burst) && chance(0.65)) {
+    if (!this.drive && (z.def.stalk || z.def.scream || z.def.burst) && chance(0.65)) {
       const a = from?.pack && !from.npc ? from : this.squad.filter((x) => !x.npc && !x.downed).sort((p, q) => p.dist(z) - q.dist(z))[0]
       if (a?.pack) {
         a.pack.res.specimen = (a.pack.res.specimen || 0) + 1
@@ -2116,7 +2129,7 @@ export class Mission {
     }
   }
   onKey(e) {
-    if (e._handled || this.over) return
+    if (e._handled || this.over || this.drive) return
     const k = e.key.toLowerCase()
     if (k === ' ') {
       e.preventDefault()
@@ -2153,6 +2166,8 @@ export class Mission {
     const U = { z: 'molotov', x: 'pipebomb', c: 'noisemaker', v: 'medkit' }
     if (U[k]) return this.useUtil(U[k])
     if (k === 'enter') return this.tryExtract()
+    if (k === 'b') return this.fallBack()
+    if (k === 'n') return this.oneMore()
     if (k === 'f' && this.selected.size) this.focusOn([...this.selected][0])
     // floors: look up and down a tall building
     if (this.F && (k === 'pageup' || k === ']')) {
@@ -2417,14 +2432,14 @@ export class Mission {
     el.hidden = hide
     if (hide) return
     const sel = [...this.selected]
-    const left = this.hordeIn - this.elapsed
+    const late = this.stage >= HUNTED || this.homing
     let keys
     if (screenIs.touch) {
-      if (this.hordeOn || left < 30) keys = [['', 'Time to go: tap All, then the green circle']]
+      if (late) keys = [['', this.depart ? 'Hold the circle until the engine starts' : 'Get out brings everyone back to the van']]
       else if (!sel.length) keys = [['', 'Tap a survivor, or All']]
       else if (sel.some((a) => (a.pack?.load || 0) > 0)) keys = [['', 'Tap to move, attack or search · finds go in the van']]
       else keys = [['', 'Tap to move, attack or search']]
-    } else if (this.hordeOn || left < 30) keys = [['', 'Time to go: everyone into the green circle'], ['Tab', 'select everyone'], ['Right-click', 'move']]
+    } else if (late) keys = this.depart ? [['', 'Hold the circle until the engine starts']] : [['B', 'everyone back to the van'], ['N', 'one more room']]
     else if (!sel.length) keys = [['Click', 'select a survivor'], ['Drag', 'select several'], ['Tab', 'everyone']]
     else if (sel.some((a) => (a.pack?.load || 0) > 0)) keys = [['Right-click', 'move, attack or search'], ['', 'carry finds back to the van']]
     else keys = [['Right-click', 'move, attack or search'], ['Space', 'pause']]
@@ -2472,6 +2487,7 @@ export class Mission {
     if (B) this.cutU.dir.value.set(cam.x - B.cx, cam.z - B.cz).normalize()
     if (this.remote) {
       this.coopJoinerTick(dt)
+      this.riskJoinerTick(dt)
       this.updateBarricades(dt, true)
       this.updateDoors(dt)
     } else if (!this.paused) {
@@ -2516,21 +2532,9 @@ export class Mission {
           this.applyOpen(c)
         }
       }
-      // the horde
-      if (!this.hordeOn && this.elapsed >= this.hordeIn) {
-        this.hordeOn = true
-        sfx('alarm')
-        this.toast('The horde has found you. Get back to the van!', 'bad')
-        setAmbience(0.07)
-      }
-      if (this.hordeOn) {
-        this.spawnT -= dt
-        if (this.spawnT <= 0) {
-          this.spawnT = Math.max(2.2, 8.5 - this.level) * rand(0.8, 1.2)
-          this.spawnHorde()
-          if (chance(0.3 + this.level * 0.08)) this.spawnHorde()
-        }
-      }
+      // how bad the street has got, who comes, and getting away from it
+      this.riskTick(dt)
+      if (this.over) return
       const team = this.squad.filter((x) => !x.npc)
       if (team.length && team.every((x) => x.downed)) this.end('wiped')
       if (this.coop) this.coopLeaderTick(dt)
@@ -2767,7 +2771,7 @@ export class Mission {
     this.boxEl = h('div.selbox', { hidden: true })
     // no pausing a street friends are playing in
     this.pauseBtn = h('button.btn.ghost.small', { hidden: !!this.coop, onclick: () => ((this.paused = !this.paused), this.renderPause()), 'data-tip': 'Pause <kbd>Space</kbd>' }, 'Pause')
-    this.extractBtn = h('button.btn.go', { onclick: () => this.tryExtract() }, 'Leave')
+    this.extractBtn = h('button.btn.go', { onclick: () => this.tryExtract(), 'data-tip': 'Everyone back to the van, then away <kbd>B</kbd>' }, 'Leave')
     const ev = this.event
     this.root.append(
       h(
@@ -2850,6 +2854,7 @@ export class Mission {
   }
   updateHaul() {
     const tot = { res: { ...this.van.res }, items: [...this.van.items] }
+    const risk = this.packsWorth()
     for (const a of this.squad) {
       for (const [k, v] of Object.entries(a.pack.res)) tot.res[k] = (tot.res[k] || 0) + v
       tot.items.push(...a.pack.items)
@@ -2859,15 +2864,13 @@ export class Mission {
     for (const id of tot.items) parts.push(h('span.hitem', { style: { '--c': RARITY[ITEMS[id].rarity].color } }, ITEMS[id].name))
     this.haulEl.innerHTML = ''
     const vanTxt = !this.stashCap ? `${this.vehicle.name}: only what you carry` : this.stashCap === Infinity ? `Loot is safe once it is in the ${this.vehicle.name.replace(/^The /, '').toLowerCase()}` : `Car boot: ${Math.round(this.stashLoad())} / ${this.stashCap}`
-    this.haulEl.append(h('div.hhead', h('b', 'Haul'), h('small', vanTxt)), h('div.hlist', parts.length ? parts : h('span.dim', 'Nothing yet')))
+    this.haulEl.append(h('div.hhead', h('b', 'Haul'), h('small', vanTxt)), risk ? h('div.hrisk', h('b', risk), ` still in packs: lost if they fall`) : '', h('div.hlist', parts.length ? parts : h('span.dim', 'Nothing yet')))
   }
   updateHud(dt) {
     this.hudT = (this.hudT || 0) - dt
     if (this.hudT > 0) return
     this.hudT = 0.15
-    const left = this.hordeIn - this.elapsed
-    this.timerEl.className = 'htimer' + (this.hordeOn ? ' on' : left < 30 ? ' warn' : '')
-    this.timerEl.innerHTML = this.hordeOn ? '<small>HORDE</small><b>Get out</b>' : `<small>Horde in</small><b>${fmtTime(Math.max(0, left))}</b>`
+    this.updateRisk()
     const guns = new Set(this.squad.map((a) => a.st.ammoType).filter(Boolean))
     this.ammoEl.innerHTML = [...guns].map((k) => `<span style="--c:${RES[k].color}"><i>${resIcon(k)}</i><b>${Math.floor(S.res[k] || 0)}</b> ${RES[k].short}</span>`).join('') || '<span class="dim">No guns</span>'
     for (const [a, { card, bar, status, load }] of this.cards || []) {
@@ -2879,12 +2882,7 @@ export class Mission {
       const st = this.remote ? a.remoteStatus || 'Holding' : agentStatus(a)
       if (status.textContent !== st) status.textContent = st
     }
-    const standing = this.squad.filter((a) => !a.downed)
-    const E = this.lv.evac
-    const inZone = standing.filter((a) => Math.hypot(a.pos.x - E.x, a.pos.z - E.z) <= E.r + 0.3)
-    const ready = standing.length > 0 && inZone.length === standing.length
-    this.extractBtn.disabled = !ready
-    this.extractBtn.textContent = ready ? 'Leave' : `Leave · ${inZone.length}/${standing.length} at van`
+    this.leaveButton()
   }
   toast(msg, kind = '') {
     const t = h('div.mt' + (kind ? '.' + kind : ''), msg)
@@ -2894,23 +2892,28 @@ export class Mission {
     setTimeout(() => t.remove(), 4400)
   }
   tryExtract() {
-    if (this.remote) return this.toast(`${this.game.net ? 'The run leader' : 'The leader'} calls the extraction. Get your people to the green circle by the van.`)
+    if (this.over || this.drive) return
     const standing = this.squad.filter((a) => !a.downed)
-    const E = this.lv.evac
-    if (standing.some((a) => Math.hypot(a.pos.x - E.x, a.pos.z - E.z) > E.r + 0.3)) return this.toast('Everyone still standing has to be inside the green circle by the van')
-    const downed = this.squad.filter((a) => a.downed && !a.npc)
+    // not all here yet: call them back
+    if (standing.some((a) => !this.inCircle(a, this.depart ? 0.8 : 0.3))) return this.fallBack()
+    if (this.remote) return this.toast(`${playerOf(this.coop.run.leader)?.name || 'The leader'} calls the extraction. Hold the green circle.`)
+    // anyone down inside the circle is carried
+    const downed = this.squad.filter((a) => a.downed && !a.npc && !this.inCircle(a, 0.9))
     if (downed.length) {
       this.game.ui.confirm(`Leave ${downed.map((a) => a.data.first).join(' and ')} behind?`, 'They are down and will not survive. Help them up first to bring everyone home.', 'Leave them', () => {
         for (const a of downed) {
           killSurvivor(a.data, `Left behind at ${this.loc.name}`)
           this.lost = (this.lost || []).concat(a.data.first)
         }
-        this.squad = this.squad.filter((a) => !a.downed)
-        this.end('extracted')
+        for (const a of this.squad) if (downed.includes(a)) a.remove()
+        this.squad = this.squad.filter((a) => !downed.includes(a))
+        this.selected.clear()
+        this.renderSquad()
+        this.leaveNow()
       })
       return
     }
-    this.end('extracted')
+    this.leaveNow()
   }
 
   // ---------------------------------------------------------------- the end
@@ -2934,7 +2937,15 @@ export class Mission {
       const before = { ...S.res }
       gain(haul)
       for (const k of Object.keys(haul)) report.loot[k] = Math.round((S.res[k] || 0) - (before[k] || 0))
-      for (const id of items) report.items.push(addItem(id, { q: lootQuality(L), cond: rint(35, 95) }))
+      // the longer they stayed, the better kept what they found; what was
+      // worth staying for is never junk
+      const worth = [...(this.prizeIds || [])]
+      const Lq = L + this.riskLog.stage * 0.6
+      for (const id of items) {
+        const w = worth.indexOf(id)
+        if (w >= 0) worth.splice(w, 1)
+        report.items.push(addItem(id, { q: w >= 0 ? Math.max(2, lootQuality(Lq)) : lootQuality(Lq), cond: w >= 0 ? rint(80, 100) : rint(35, 95) }))
+      }
       if (!this.once && !this.emptyRun) markLooted(this.loc.id)
       S.stats.runs++
       S.stats.places ||= []
@@ -2987,7 +2998,17 @@ export class Mission {
         }
       }
       report.title = 'The run went wrong'
-      report.text = `The squad was overrun at ${this.loc.name}. Whatever they found is gone.`
+      report.text = `The squad was overrun at ${this.loc.name}. Whatever they carried is gone.`
+      // what already lay in the van comes home with whoever crawled back to it
+      if (report.injured.length && this.stashCap) {
+        const haul = {}
+        for (const [k, v] of Object.entries(this.van.res)) if (Math.floor(v / 2) > 0) haul[k] = Math.floor(v / 2)
+        const before = { ...S.res }
+        gain(haul)
+        for (const k of Object.keys(haul)) report.loot[k] = Math.round((S.res[k] || 0) - (before[k] || 0))
+        for (const id of this.van.items) if (chance(0.5)) report.items.push(addItem(id, { q: lootQuality(L), cond: rint(35, 95) }))
+        if (Object.keys(haul).length || report.items.length) report.text += ` ${report.injured.join(' and ')} got the ${this.vehicle.name.replace(/^The /, '').toLowerCase()} home with half of what was in it.`
+      }
       log(`The run to ${this.loc.name} went badly wrong.`, 'bad')
     }
     for (const a of this.squad) if (a.data.status === 'mission') a.data.status = 'ok'
@@ -2999,6 +3020,7 @@ export class Mission {
       const L = checkLiberation()
       report.liberation = `${L.cleared} of ${L.total} places cleared`
     }
+    report.risk = this.riskReport(result)
     storyRunEnd(this.loc.id, result, report)
     diaryRunEnd(this.squad.map((a) => a.data), report)
     // a heavy haul: the camp may want to celebrate (game/events.js)
@@ -3007,6 +3029,7 @@ export class Mission {
     this.game.endMission(report)
   }
   dispose() {
+    this.riskDispose()
     this.offNick?.()
     this.restoreFloat?.()
     if (this.coop) stopTap()
@@ -3030,7 +3053,7 @@ export class Mission {
     this.disposeVision()
   }
 }
-Object.assign(Mission.prototype, VisionMixin, TrapsMixin, CoopMixin, BarricadeMixin, MissionFPMixin, DoorsMixin, MissionBossMixin)
+Object.assign(Mission.prototype, VisionMixin, TrapsMixin, CoopMixin, BarricadeMixin, MissionFPMixin, DoorsMixin, MissionBossMixin, RiskMixin)
 
 // A rectangle with a hole taken out of it, as up to four rectangles.
 function rectMinus(r, h) {
