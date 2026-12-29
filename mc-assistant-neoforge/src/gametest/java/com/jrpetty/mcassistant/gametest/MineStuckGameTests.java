@@ -61,7 +61,7 @@ public class MineStuckGameTests {
     @GameTest(template = "empty", timeoutTicks = 9000, batch = "ms01_way_in_under_a_bank")
     public static void ms01_way_in_under_a_bank(GameTestHelper helper) {
         final int top = 100;
-        MineWorksGameTests.Rig r = ground(helper, 3930000, top, (level, s) -> fill(level, s[0] - 26, top, s[1] - 14, s[0] - 4, top + 4, s[1] + 14, Blocks.DIRT));
+        MineWorksGameTests.Rig r = ground(helper, 3_973_000, top, (level, s) -> fill(level, s[0] - 26, top, s[1] - 14, s[0] - 4, top + 4, s[1] + 14, Blocks.DIRT));
         ServerLevel level = r.level();
         VillageFolkEntity m = r.miners().get(0);
         MineWorksGameTests.kit(m, Items.STONE_PICKAXE);
@@ -208,5 +208,54 @@ public class MineStuckGameTests {
         helper.assertTrue(plain.equals(crowd), "however many places the far bank has, " + crowd);
         helper.assertTrue(plain.equals(banked), "a bank to climb whichever way it goes is no reason to cross a river, " + banked);
         helper.succeed();
+    }
+
+    /**
+     * [0.384.0] ms05: a wood over the shaft. The trees come down whole, trunk and crown; a trunk left bare by an earlier clearing goes
+     * too; a post somebody built stays. Then the way in is cut and the shaft goes down.
+     */
+    @GameTest(template = "empty", timeoutTicks = 9000, batch = "ms05_a_wood_over_the_shaft")
+    public static void ms05_a_wood_over_the_shaft(GameTestHelper helper) {
+        final int top = 100;
+        MineWorksGameTests.Rig r = ground(helper, 3_980_000, top, (level, s) -> {
+            fill(level, s[0] - 26, top, s[1] - 14, s[0] - 4, top + 4, s[1] + 14, Blocks.DIRT);
+            fill(level, s[0] - 9, top + 13, s[1] - 4, s[0] - 5, top + 15, s[1], Blocks.BIRCH_LEAVES);          // a birch, nine high, in the way in
+            fill(level, s[0] - 7, top + 5, s[1] - 2, s[0] - 7, top + 13, s[1] - 2, Blocks.BIRCH_LOG);
+            fill(level, s[0] - 8, top + 5, s[1] - 3, s[0] - 8, top + 7, s[1] - 3, Blocks.OAK_LOG);            // a bare trunk beside it
+            fill(level, s[0] + 6, top - 1, s[1] + 6, s[0] + 6, top - 1, s[1] + 6, Blocks.DIRT);               // a lamp post on the far side
+            fill(level, s[0] + 6, top, s[1] + 6, s[0] + 6, top + 2, s[1] + 6, Blocks.OAK_LOG);
+            fill(level, s[0] + 6, top + 3, s[1] + 6, s[0] + 6, top + 3, s[1] + 6, Blocks.LANTERN);
+        });
+        ServerLevel level = r.level();
+        VillageFolkEntity m = r.miners().get(0);
+        MineWorksGameTests.kit(m, Items.STONE_PICKAXE);
+        m.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(new BlockPos(r.sx(), top, r.sz()), 8, 16), "Mine");
+        m.teleportTo(r.sx() - 15.5, top + 5, r.sz() + 4.5);
+        BlockPos mouth = MineWorks.mouthForTests(level, r.v());
+        BlockPos birch = new BlockPos(r.sx() - 7, top + 5, r.sz() - 2), oak = new BlockPos(r.sx() - 8, top + 5, r.sz() - 3);
+        BlockPos post = new BlockPos(r.sx() + 6, top, r.sz() + 6);
+        MineWorks.tick(level, Villages.get(r.v()));
+        MineWorks.tick(level, Villages.get(r.v()));
+        int trunk = 0, leaves = 0, posts = 0;
+        for (int y = 0; y < 9; y++) if (level.getBlockState(birch.above(y)).is(Blocks.BIRCH_LOG)) trunk++;
+        for (int y = 0; y < 3; y++) if (level.getBlockState(oak.above(y)).is(Blocks.OAK_LOG)) trunk++;
+        for (int y = 0; y < 3; y++) if (level.getBlockState(post.above(y)).is(Blocks.OAK_LOG)) posts++;
+        for (BlockPos q : BlockPos.betweenClosed(birch.offset(0, 0, -2), birch.offset(2, 12, 2))) if (level.getBlockState(q).is(Blocks.BIRCH_LEAVES)) leaves++;
+        Kit.log("[VT] ms05 the way in comes out at " + mouth + "; trunk left " + trunk + ", leaves left " + leaves + ", the lamp post " + posts + " of 3");
+        helper.assertTrue(trunk == 0, "the trees over the shaft came down whole: " + trunk + " of the trunks left");
+        helper.assertTrue(leaves == 0, "and their crowns: " + leaves);
+        helper.assertTrue(posts == 3, "the lamp post is no tree: " + posts + " of 3");
+        MineWorksGameTests.fast(level);
+        final int[] tick = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            MineWorksGameTests.keepAtIt(r, m);
+            int sunk = MineWorks.shaftForTests(level, r.v())[0];
+            if (sunk < 4 && tick[0] < 8500) return false;
+            Kit.log("[VT] ms05 sunk " + sunk + " steps in " + tick[0] + " ticks | " + String.join(" | ", MineWorks.eventsForTests()));
+            helper.assertTrue(sunk >= 4, "the shaft sunk where the wood stood: " + sunk + " steps");
+            MineWorksGameTests.done(helper);
+            return true;
+        });
     }
 }

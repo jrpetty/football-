@@ -149,8 +149,34 @@ public final class ShaftStair {
     static boolean natural(ServerLevel level, BlockPos p, BlockState s) {
         if (falls(s) || s.canBeReplaced()) return true;
         if (s.is(BlockTags.SNOW) || s.is(BlockTags.DIRT) || s.is(BlockTags.LEAVES) || s.is(BlockTags.ICE) || s.is(Blocks.COBWEB)) return true;
-        if (s.is(BlockTags.LOGS)) return com.jrpetty.mcassistant.entity.goal.BuildGoal.isTreeLog(level, p);
+        if (s.is(BlockTags.LOGS)) return com.jrpetty.mcassistant.entity.goal.BuildGoal.isTreeLog(level, p) || stump(level, p);
         return MineStairs.ground(s) || com.jrpetty.mcassistant.entity.goal.MineGoal.wild(level, p, s);
+    }
+
+    /**
+     * [0.384.0] What is left of a tree when its crown is gone: a bare trunk standing in the earth, open to the sky's side at its
+     * top, with nothing built on it or against it. A post somebody set has a beam, a rail or a lamp to it.
+     */
+    static boolean stump(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        if (!s.is(BlockTags.LOGS) || !s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)) return false;
+        if (s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != Direction.Axis.Y) return false;
+        if (BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().startsWith("stripped_")) return false;
+        BlockPos foot = p, top = p;
+        for (int i = 0; i < 24 && level.getBlockState(foot.below()).equals(s); i++) foot = foot.below();
+        for (int i = 0; i < 24 && level.getBlockState(top.above()).equals(s); i++) top = top.above();
+        if (!level.getBlockState(foot.below()).is(BlockTags.DIRT)) return false;
+        if (!grown(level.getBlockState(top.above()), s)) return false;
+        for (BlockPos q = foot; q.getY() <= top.getY(); q = q.above()) {
+            for (Direction d : Direction.Plane.HORIZONTAL) if (!grown(level.getBlockState(q.relative(d)), s)) return false;
+        }
+        return true;
+    }
+
+    /** Air, what grows, the ground, or more of the same trunk. */
+    private static boolean grown(BlockState s, BlockState trunk) {
+        return s.isAir() || s.canBeReplaced() || s.equals(trunk) || s.is(BlockTags.LEAVES) || s.is(BlockTags.SAPLINGS) || s.is(BlockTags.FLOWERS)
+            || MineStairs.ground(s) && !s.is(Blocks.COBBLESTONE);
     }
 
     static boolean open(BlockState s) {

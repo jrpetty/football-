@@ -984,6 +984,22 @@ public final class JobMarket {
         return shortOf(home, t) >= 1.0 || at(home, t) == 1 && Villages.wants(home, t);
     }
 
+    /** [tick84] The same as last reckoned for its trade, a few seconds old at the most: for its mood, asked of every folk over and over. */
+    static boolean neededForMood(VillageFolkEntity f) {
+        UUID home = f.ownerId();
+        StationTask t = f.stationTask();
+        if (home == null || t == StationTask.NONE) return false;
+        if (JobSeekers.outOfWork(f)) return false;
+        long now = f.level().getGameTime();
+        Map<StationTask, long[]> of = NEEDED.computeIfAbsent(home, k -> new java.util.concurrent.ConcurrentHashMap<>());
+        long[] was = of.get(t);
+        if (was != null && now >= was[0] && now - was[0] < 100L) return was[1] == 1;
+        boolean needed = neededAtHome(f);
+        of.put(t, new long[]{ now, needed ? 1 : 0 });
+        return needed;
+    }
+    private static final Map<UUID, Map<StationTask, long[]>> NEEDED = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Room for more in the town: its beds, less its folk (the hired on their way here are on its roll already). */
     static int room(ServerLevel level, UUID town) {
         Villages.bedsMadeUp(level, town);                 // the beds counted afresh, at most once a minute

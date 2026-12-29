@@ -489,6 +489,7 @@ public final class Restore {
         Map<Long, Scaffold> m = of(v.id());
         if (m.isEmpty()) return 0;
         int done = 0;
+        boolean noEarth = false;
         for (Scaffold s : new ArrayList<>(m.values())) {
             if (done >= budget) break;
             Ledger.Building b = s.building();
@@ -515,7 +516,9 @@ public final class Restore {
                 // footing left as a pad of stone; never a pit where a house was begun.
                 boolean ground = p.getY() < b.anchor().getY();
                 if (TownJobs.outOfTheWay(v.id(), "repairs", p, level.getGameTime())) break;          // [0.381.0] nobody gets to it: the next
-                if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) continue;
+                // [tick84] No earth to be had: the rest of the footing waits, and is not asked for block by block.
+                if (ground && noEarth) continue;
+                if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) { noEarth = true; continue; }
                 if (!TownJobs.atWork(level, v, "repairs", p, "taking down a building given up")) return done;
                 BlockState st = level.getBlockState(p);
                 if (level.getBlockEntity(p) instanceof net.minecraft.world.Container c) {

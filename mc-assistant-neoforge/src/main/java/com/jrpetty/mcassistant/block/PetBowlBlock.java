@@ -71,7 +71,8 @@ public class PetBowlBlock extends Block {
     public static boolean dogFood(ItemStack s) {
         return s.is(Items.BONE) || s.is(Items.BEEF) || s.is(Items.PORKCHOP) || s.is(Items.MUTTON) || s.is(Items.CHICKEN)
             || s.is(Items.RABBIT) || s.is(Items.COOKED_BEEF) || s.is(Items.COOKED_PORKCHOP) || s.is(Items.COOKED_MUTTON)
-            || s.is(Items.COOKED_CHICKEN) || s.is(Items.COOKED_RABBIT);
+            || s.is(Items.COOKED_CHICKEN) || s.is(Items.COOKED_RABBIT)
+            || s.is(Items.ROTTEN_FLESH);                                     // [pets84] as the game's own dogs do: what the watch brings in off the dead
     }
 
     /** What a cat eats out of it: fish, raw or cooked. */

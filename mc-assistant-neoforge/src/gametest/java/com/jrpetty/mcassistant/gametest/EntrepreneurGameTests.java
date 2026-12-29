@@ -1124,6 +1124,7 @@ public class EntrepreneurGameTests {
                     }
                     town[0] = v.id();
                     began[0] = t;
+                    CoinCensus.probeForTests(v.id());                        // coin that comes or goes unbooked is named as it happens
                     start[0] = Villages.headcount(v.id());
                     start[1] = Ledger.buildings(v.id()).size();
                     Kit.log(tag + " " + Villages.name(v.id()) + " of " + start[0] + " founded at tick " + t + ", " + start[1] + " buildings");
@@ -1190,6 +1191,7 @@ public class EntrepreneurGameTests {
                 }
                 if (ran >= days * 24000L) {
                     over[0] = true;
+                    CoinCensus.probeForTests(null);
                     server.tickRateManager().setTickRate(20.0F);
                     ticking.set(tickingWas, server);
                     com.jrpetty.mcassistant.entity.CivicLand.liveForTests(false);
@@ -1257,6 +1259,7 @@ public class EntrepreneurGameTests {
                 }
             } catch (RuntimeException ex) {
                 over[0] = true;
+                CoinCensus.probeForTests(null);
                 server.tickRateManager().setTickRate(20.0F);
                 ticking.set(tickingWas, server);
                 verdict[0] = "the run threw " + ex;

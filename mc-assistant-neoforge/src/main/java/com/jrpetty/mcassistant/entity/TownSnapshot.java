@@ -282,7 +282,7 @@ public final class TownSnapshot {
         x.tierAtStart = x.tier;
         x.top = Values.top(f).ordinal();
         x.mood = f.persona().mood();
-        x.ties = x.child ? 99 : Migration.ties(f);
+        x.ties = x.child ? 99 : Migration.tiesForMood(f);
         x.newcomer = !x.child && Policies.newcomer(f);
         x.ownsHouse = !x.child && Homes.ownsItsHouse(f);
         x.owner = !x.child && Enterprise.ownsAny(village, f.getUUID());

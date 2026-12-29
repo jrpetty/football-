@@ -276,13 +276,15 @@ public final class MineWorks {
             BlockPos from = j == w.ramp - 1 ? mouth(w) : new BlockPos(w.sx - 5 - j, w.top + j + 1, w.sz - 2);
             for (int lane = 2; lane <= 3; lane++) {
                 BlockPos c = new BlockPos(w.sx - 4 - j, w.top + j, w.sz - lane);
-                boolean shut = false;
-                for (int h = 0; h < ShaftStair.HEAD && !shut; h++) {
+                boolean shut = false, made = false;
+                for (int h = 0; h < ShaftStair.HEAD; h++) {
                     BlockPos p = c.above(h);
                     BlockState s = level.getBlockState(p);
-                    shut = !s.getCollisionShape(level, p).isEmpty() && ShaftStair.natural(level, p, s) && mayCut(level, w.village, p, s);
+                    if (s.isAir() || s.canBeReplaced()) continue;
+                    if (!mayCut(level, w.village, p, s)) made = true;            // [0.384.0] something built: never cut, so no work here
+                    else if (!s.getCollisionShape(level, p).isEmpty()) shut = true;
                 }
-                if (!shut) continue;
+                if (!shut || made) continue;
                 t.cells.add(c);
                 t.stand.add(from);
             }
@@ -1736,23 +1738,48 @@ public final class MineWorks {
      */
     static int clearing(ServerLevel level, Works w, int most) {
         int n = 0;
+        // [0.384.0] The trunks first, whole, while their crowns still tell them for trees: the crowns were taken from the top down,
+        // and the foot of the trunk, no leaf left near it, passed for something built. It was left standing in the way in, no
+        // miner would cut it, and a town's twenty-two miners stood at a shaft of no steps for a day and more.
+        // (And out over the way in, where the ground comes up to it a longer way off than the seven blocks.)
+        java.util.ArrayDeque<BlockPos> trunks = new java.util.ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        int west = Math.max(7, w.ramp + 5);
+        for (BlockPos q : BlockPos.betweenClosed(w.sx - west, w.top - 1, w.sz - 7, w.sx + 7, w.top + 24, w.sz + 7)) {
+            BlockState s = level.getBlockState(q);
+            if (!s.is(BlockTags.LOGS) || headframes(w, q)) continue;
+            if (!com.jrpetty.mcassistant.entity.goal.BuildGoal.isTreeLog(level, q) && !ShaftStair.stump(level, q)) continue;
+            if (seen.add(q.asLong())) trunks.add(q.immutable());
+        }
+        while (!trunks.isEmpty() && n < most) {
+            BlockPos q = trunks.poll();
+            Block wood = level.getBlockState(q).getBlock();
+            level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            n++;
+            for (BlockPos r : BlockPos.betweenClosed(q.offset(-1, -1, -1), q.offset(1, 1, 1))) {
+                if (!level.getBlockState(r).is(wood) || r.getY() < w.top - 1 || headframes(w, r)) continue;
+                if (r.getX() < w.sx - west || r.getX() > w.sx + 7 || Math.abs(r.getZ() - w.sz) > 7) continue;
+                if (seen.add(r.asLong())) trunks.add(r.immutable());
+            }
+        }
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int y = w.top + 24; y >= w.top - 1 && n < most; y--) {
-            for (int dx = -7; dx <= 7 && n < most; dx++) {
+            for (int dx = -west; dx <= 7 && n < most; dx++) {
                 for (int dz = -7; dz <= 7 && n < most; dz++) {
                     p.set(w.sx + dx, y, w.sz + dz);
                     BlockState s = level.getBlockState(p);
-                    boolean leaf = s.is(BlockTags.LEAVES) || s.is(Blocks.RED_MUSHROOM_BLOCK) || s.is(Blocks.BROWN_MUSHROOM_BLOCK) || s.is(Blocks.MUSHROOM_STEM);
-                    boolean trunk = s.is(BlockTags.LOGS) && com.jrpetty.mcassistant.entity.goal.BuildGoal.isTreeLog(level, p);
-                    if (!leaf && !trunk) continue;
-                    boolean frame = Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && y >= w.top - 1;
-                    if (trunk && frame && w.head) continue;                                        // the headframe's own timbers
+                    if (!s.is(BlockTags.LEAVES) && !s.is(Blocks.RED_MUSHROOM_BLOCK) && !s.is(Blocks.BROWN_MUSHROOM_BLOCK) && !s.is(Blocks.MUSHROOM_STEM)) continue;
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
                     n++;
                 }
             }
         }
         return n;
+    }
+
+    /** One of the headframe's own timbers, once it is up (its posts and beams stand over the pillar). */
+    private static boolean headframes(Works w, BlockPos p) {
+        return w.head && Math.abs(p.getX() - w.sx) <= 1 && Math.abs(p.getZ() - w.sz) <= 1;
     }
 
     /**

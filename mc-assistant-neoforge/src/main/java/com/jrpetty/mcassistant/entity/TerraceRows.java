@@ -283,6 +283,7 @@ public final class TerraceRows {
         WANT.clear();
         WANTS.clear();
         LEFT.clear();
+        REST_TILL.clear();
     }
 
     /** The steps of the row at this anchor (the floor of each house over the anchor's), or an empty array if level. */
@@ -1193,6 +1194,20 @@ public final class TerraceRows {
 
     /** [house34c] Each row's own share of the wants (by its anchor): the finishing takes the row nearest done first. */
     private static final Map<Long, Integer> LEFT = new ConcurrentHashMap<>();
+    /** [tick84] A row with nothing to be done to it just now: not looked at again before this tick (game time). */
+    private static final Map<Long, Long> REST_TILL = new ConcurrentHashMap<>();
+    static final long ROW_REST = 600L;
+    /** [tick84] The spot the row being seen to last asked a hand for (the server's own thread), or null: it asked for none. */
+    @Nullable private static BlockPos called;
+    /** ...and for which work: the rows' own crew, the yards', the furniture's. */
+    private static String calledFor = "";
+
+    /** Is a hand of this crew at this spot (TownJobs.atWork)? */
+    private static boolean call(ServerLevel level, Villages.Village v, String works, BlockPos at, String what) {
+        called = at.immutable();
+        calledFor = works;
+        return TownJobs.atWork(level, v, works, at, what);
+    }
 
     /** [house34c] How many of this (BRICKS, STONE_BRICKS, DEEPSLATE_TILES) the town's rows still want for their finishing. */
     public static int finishingWant(@Nullable UUID village, Item it) {
@@ -1317,6 +1332,11 @@ public final class TerraceRows {
         Long last = FINISHED.get(id);
         if (last != null && now - last < 100L && now >= last) return;
         FINISHED.put(id, now);
+        // [tick84] Every row's every block was looked at every five seconds, night and day (forty milliseconds of it in a town
+        // of a hundred and forty): nothing by night, a row with nothing to do or to do it with looked at again in half a
+        // minute, and no further than the row its hand is on the way to.
+        if (!TownJobs.hours(level, id)) return;
+        boolean atOnce = TownJobs.instantNow();
         // [house34c] the row nearest done first, and on with it till it is: the hand went to whichever row came first on the
         // books, a cell here and a cell there, and no row was ever quite finished
         List<Ledger.Building> order = new ArrayList<>(rows(id));
@@ -1326,8 +1346,15 @@ public final class TerraceRows {
         }));
         for (Ledger.Building b : order) {
             if (!Land.areaLoaded(level, b.anchor(), 12) || Ledger.raising(id, b.anchor())) continue;
+            long at = b.anchor().asLong();
+            if (!atOnce && now < REST_TILL.getOrDefault(at, 0L) && REST_TILL.get(at) - now <= ROW_REST) continue;
             if (!standing(level, id, b)) continue;
+            called = null;
             int n = dress(level, v, b, false);
+            if (n == 0 && !atOnce) {
+                if (called != null && called.equals(TownJobs.calledTo(level, id, calledFor))) break;   // its hand on the way there
+                REST_TILL.put(at, now + (called == null ? ROW_REST : ROW_REST / 3));     // nothing to do, or nobody for it
+            }
             if (DEBUG_FINISH) LOG.info("[MCA-TERRACE-DBG] {} {} -> {} (crew {})", Villages.name(id), name(id, b), n, TownJobs.handAt(level, id, ROWS_WORK) == null ? "none" : TownJobs.handAt(level, id, ROWS_WORK).displayNameCap());
             if (n > 0) {
                 int all = PIECES.merge(b.anchor().asLong() + "", n, Integer::sum);
@@ -1474,7 +1501,7 @@ public final class TerraceRows {
             if (there.is(face) || !there.isCollisionShapeFullBlock(level, pl.pos()) || there.hasBlockEntity()) continue;
             if (!have[brick ? 0 : 1]) continue;
             if (!free) {
-                if (laid == 0 && !TownJobs.atWork(level, v, ROWS_WORK, footOf(level, b, pl.pos()), "facing " + name(id, b) + (brick ? " in brick" : " in dressed stone"))) break;
+                if (laid == 0 && !call(level, v, ROWS_WORK, footOf(level, b, pl.pos()), "facing " + name(id, b) + (brick ? " in brick" : " in dressed stone"))) break;
                 if (!takeForRows(level, v, faceItem)) { have[brick ? 0 : 1] = false; continue; }
                 Crafts.giveBack(level, v, there.getBlock().asItem(), 1);                  // what came off goes back into the stores
             }
@@ -1496,7 +1523,7 @@ public final class TerraceRows {
                 Block to = there.getBlock() instanceof net.minecraft.world.level.block.SlabBlock ? cut[0]
                     : there.getBlock() instanceof net.minecraft.world.level.block.StairBlock ? cut[1] : dressed;
                 if (!free) {
-                    if (faced == 0 && !TownJobs.atWork(level, v, ROWS_WORK, footOf(level, b, q), "dressing the stone of " + name(id, b))) break;
+                    if (faced == 0 && !call(level, v, ROWS_WORK, footOf(level, b, q), "dressing the stone of " + name(id, b))) break;
                     if (!takeForRows(level, v, dressedItem)) break;
                     Crafts.giveBack(level, v, there.getBlock().asItem(), 1);
                 }
@@ -1523,7 +1550,7 @@ public final class TerraceRows {
                 if (!free) {
                     java.util.function.Predicate<ItemStack> tile = it -> it.is(Items.DEEPSLATE_TILES) || it.is(Items.COBBLED_DEEPSLATE);
                     if (slated == 0 && (Crafts.stock(level, v, tile) < 1
-                            || !TownJobs.atWork(level, v, ROWS_WORK, footOf(level, b, pl.pos()), "slating the roof of " + name(id, b)))) break;
+                            || !call(level, v, ROWS_WORK, footOf(level, b, pl.pos()), "slating the roof of " + name(id, b)))) break;
                     if (Crafts.takeOne(level, v, tile).isEmpty()) break;
                     Crafts.giveBack(level, v, there.getBlock().asItem(), 1);
                 }
@@ -1543,7 +1570,7 @@ public final class TerraceRows {
             BlockState there = level.getBlockState(pl.pos());
             Block slab = SLAB_OF.get(there.getBlock());
             if (slab == null) continue;
-            if (!free && cut == 0 && !TownJobs.atWork(level, v, ROWS_WORK, footOf(level, b, pl.pos()), "cutting the copings of " + name(id, b))) break;
+            if (!free && cut == 0 && !call(level, v, ROWS_WORK, footOf(level, b, pl.pos()), "cutting the copings of " + name(id, b))) break;
             level.setBlock(pl.pos(), slab.defaultBlockState(), 3);
             cut++;
             if (!free && cut >= REFACE) break;
@@ -1669,7 +1696,7 @@ public final class TerraceRows {
                     if (!clear) continue;
                     if (!free) {
                         if (Crafts.stock(level, v, it -> it.is(net.minecraft.tags.ItemTags.WOODEN_FENCES)) < line.size()
-                                || !TownJobs.atWork(level, v, "yards", line.get(1), "putting up the washing line at " + address(id, s))) continue;
+                                || !call(level, v, "yards", line.get(1), "putting up the washing line at " + address(id, s))) continue;
                         for (int k = 0; k < line.size(); k++) Crafts.takeOne(level, v, it -> it.is(net.minecraft.tags.ItemTags.WOODEN_FENCES));
                     }
                     BlockState post = Blocks.SPRUCE_FENCE.defaultBlockState();
@@ -1686,7 +1713,7 @@ public final class TerraceRows {
                     Block wash = WASH[(int) ((CityDress.mix(s.anchor(), 0x3a5L + k) >>> 3) % WASH.length)];
                     if (!free) {
                         ItemStack got = Crafts.stock(level, v, it -> it.is(net.minecraft.tags.ItemTags.BANNERS)) < 1 ? ItemStack.EMPTY
-                            : TownJobs.atWork(level, v, "yards", p, "hanging out the washing at " + address(id, s))
+                            : call(level, v, "yards", p, "hanging out the washing at " + address(id, s))
                             ? Crafts.takeOne(level, v, it -> it.is(net.minecraft.tags.ItemTags.BANNERS)) : ItemStack.EMPTY;
                         if (got.isEmpty()) break;
                         Block wall = wallBanner(got);
@@ -1899,13 +1926,13 @@ public final class TerraceRows {
     private static boolean takeDoor(ServerLevel level, Villages.Village v, String what, BlockPos at) {
         boolean have = Crafts.stock(level, v, st -> st.is(net.minecraft.tags.ItemTags.WOODEN_DOORS)) > 0;
         if (!have && Crafts.stock(level, v, st -> st.is(net.minecraft.tags.ItemTags.PLANKS)) < 6) return false;
-        if (!TownJobs.atWork(level, v, "furniture", at, what)) return false;
+        if (!call(level, v, "furniture", at, what)) return false;
         return have ? !Crafts.takeOne(level, v, st -> st.is(net.minecraft.tags.ItemTags.WOODEN_DOORS)).isEmpty() : Crafts.usePlanks(level, v, 6);
     }
 
     private static boolean take(ServerLevel level, Villages.Village v, Item item, String what, BlockPos at) {
         if (Crafts.stock(level, v, s -> s.is(item)) < 1) return false;
-        if (!TownJobs.atWork(level, v, "furniture", at, what)) return false;
+        if (!call(level, v, "furniture", at, what)) return false;
         ItemStack got = Crafts.takeOne(level, v, s -> s.is(item));
         return !got.isEmpty();
     }

@@ -162,7 +162,12 @@ public final class Migration {
     }
 
     /** What holds a folk where it is: its friends, its years there, a homebody's nature, being needed at its trade. */
-    static int ties(VillageFolkEntity f) {
+    static int ties(VillageFolkEntity f) { return ties(f, JobMarket.neededAtHome(f)); }
+
+    /** [tick84] Its ties for the town's picture of its folk (their moods): what its trade is wanted for as last reckoned. */
+    static int tiesForMood(VillageFolkEntity f) { return ties(f, JobMarket.neededForMood(f)); }
+
+    private static int ties(VillageFolkEntity f, boolean needed) {
         int t = Math.min(20, 4 * f.life().friends().size());
         UUID home = f.ownerId();
         if (home != null) {
@@ -172,7 +177,7 @@ public final class Migration {
         }
         if (Quirks.has(f, Quirks.Quirk.HOMEBODY)) t += 15;
         if (Quirks.has(f, Quirks.Quirk.WANDERLUST)) t -= 10;
-        if (JobMarket.neededAtHome(f)) t += 10;
+        if (needed) t += 10;
         return Math.max(0, t);
     }
 

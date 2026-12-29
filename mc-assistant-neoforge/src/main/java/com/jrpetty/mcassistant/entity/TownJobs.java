@@ -387,6 +387,20 @@ public final class TownJobs {
         return c == null ? null : live(level, c.folk);
     }
 
+    /** [tick84] Where the hand of this work is called to just now, or null: nobody at it. */
+    @Nullable
+    static BlockPos calledTo(ServerLevel level, UUID village, String works) {
+        Crew c = CREW.get(village + "/" + works);
+        return c == null || live(level, c.folk) == null ? null : c.at;
+    }
+
+    /** [tick84] Could a hand be at the town's works at all at this hour: by day, with no storm and no alarm? */
+    static boolean hours(ServerLevel level, UUID village) {
+        if (instant) return true;
+        long t = level.getDayTime() % 24000L;
+        return !(t >= 12500L && t < 23500L) && !Raids.underAlarm(village) && !Weather.stormy(level);
+    }
+
     /**
      * [0.381.0] Is a hand of the town's on its way to this building, and nothing done there yet? The round of the houses waits for it
      * (a minute and a quarter at the most). A house a visit, a visit every ten seconds: a hand sent to light one hearth was called on

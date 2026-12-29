@@ -440,6 +440,7 @@ public class TownLodGameTests {
         final Map<String, Integer>[] pic = new Map[3];
         // The readings at the start and at each day's end, watched and asleep.
         final java.util.List<Map<String, Integer>> watched = new java.util.ArrayList<>(), asleep = new java.util.ArrayList<>();
+        final Map<String, Double> could = new HashMap<>();
         found(helper, 1850000, 20, true, v -> {
             UUID id = v.id();
             level.getServer().tickRateManager().setTickRate(10000.0F);
@@ -466,6 +467,8 @@ public class TownLodGameTests {
                         pic[1] = picture(level, id);
                         Kit.log("lod02 rates learned: " + TownLod.ratesFor(id));
                         Kit.log("lod02 craft awake before sleep: " + craftItems(level, id));
+                        could.putAll(couldAsleep(level, id));
+                        Kit.log("lod02 what its stores let it do asleep: " + could);
                         TownLod.forceForTests(level.getServer(), TownLod.Lod.AWAY);
                         asleep.add(picture(level, id));
                         Kit.log("lod02 craft kept at sleep: " + craftItems(level, id) + "; " + asleep.get(asleep.size() - 1));
@@ -487,7 +490,7 @@ public class TownLodGameTests {
                         pic[2] = picture(level, id);
                         Kit.log("lod02 craft in the chests awake: " + craftItems(level, id));
                         level.getServer().tickRateManager().setTickRate(20.0F);
-                        compare(helper, pic, trend(watched), noise(watched), trend(asleep), asleep.get(asleep.size() - 1));
+                        compare(helper, pic, trend(watched), noise(watched), trend(asleep), asleep.get(asleep.size() - 1), could);
                         TownLod.forceForTests(level.getServer(), null);
                         pass(helper);
                         return true;
@@ -498,13 +501,28 @@ public class TownLodGameTests {
         });
     }
 
+    /** The change of each kind over the days asleep at the rates learned, ware by ware, none used beyond what the stores hold of it. */
+    private static Map<String, Double> couldAsleep(ServerLevel level, UUID id) {
+        Map<String, Double> m = new HashMap<>();
+        int heads = Villages.headcount(id);
+        for (Map.Entry<String, Double> e : TownLod.ratesFor(id).items().entrySet()) {
+            net.minecraft.world.item.Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.getKey()));
+            ItemStack one = new ItemStack(it);
+            if (one.isEmpty()) continue;
+            int held = Market.stock(level, id, s -> s.is(it) && s.isComponentsPatchEmpty());
+            m.merge(kindOf(one), Math.max(-held, e.getValue() * heads * DAYS), Double::sum);
+        }
+        return m;
+    }
+
     /**
      * Kind by kind, the trend watched against the trend asleep; the roll by what it ended at (children asleep are born
      * on waking); and the goods the sleeping town ended with are in its real chests once it has woken (within a few,
      * for what its folk used in the moments since).
      */
     private static void compare(GameTestHelper helper, Map<String, Integer>[] pic, Map<String, Double> watched,
-                                Map<String, Double> noise, Map<String, Double> asleep, Map<String, Integer> kept) {
+                                Map<String, Double> noise, Map<String, Double> asleep, Map<String, Integer> kept,
+                                Map<String, Double> could) {
         java.util.Set<String> kinds = new java.util.TreeSet<>(watched.keySet());
         kinds.addAll(asleep.keySet());
         StringBuilder report = new StringBuilder();
@@ -513,6 +531,8 @@ public class TownLodGameTests {
             boolean folk = "folk".equals(k);
             int full = folk ? pic[1].getOrDefault(k, 0) - pic[0].getOrDefault(k, 0) : (int) Math.round(watched.getOrDefault(k, 0.0));
             int away = folk ? pic[2].getOrDefault(k, 0) - pic[1].getOrDefault(k, 0) : (int) Math.round(asleep.getOrDefault(k, 0.0));
+            // Used up watched (the last of the cobble gone into a wall on the third day), it cannot be used again asleep.
+            if (!folk && full < 0) full = (int) Math.max(full, Math.round(could.getOrDefault(k, (double) full)));
             report.append(k).append(" full ").append(full).append(" away ").append(away);
             if (!folk) report.append(" (noise ").append(Math.round(noise.getOrDefault(k, 0.0))).append(')');
             report.append("; ");

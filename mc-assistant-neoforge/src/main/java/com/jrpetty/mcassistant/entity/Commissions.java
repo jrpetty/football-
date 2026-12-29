@@ -1481,14 +1481,25 @@ public final class Commissions {
 
     /** So many of these out of the stores (the bench makes them up out of what the stores spare, if it can): how many came. */
     static int fromStores(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, List<Item> kinds, int want) {
+        if (want <= 0) return 0;
         Bench.Hand hand = new Bench.Hand(20, "", true, true, true, true, true);
-        for (int n : new int[]{ want, (want + 1) / 2, Math.min(want, 8), 1 }) {
-            if (n <= 0) continue;
-            Bench.Plan p = Bench.plan(level, v, List.of(new Bench.Want(s -> what.test(s) && s.getComponentsPatch().isEmpty(), kinds, n,
-                Bench.words(kinds.get(0), n))), hand);
-            if (p.ok() && Bench.take(level, v, p, null)) return n;
-        }
+        if (drawn(level, v, what, kinds, want, hand)) return want;
+        if (want == 1) return 0;
+        // [tick84] Not one of them to be had: then not half of them either. (Every open job short of something planned its line four
+        // times over every quarter minute, day and night: a tenth of a second at a go in a town of a hundred and fifty.)
+        if (!planned(level, v, what, kinds, 1, hand).ok()) return 0;
+        for (int n : new int[]{ (want + 1) / 2, Math.min(want, 8), 1 }) if (n < want && drawn(level, v, what, kinds, n, hand)) return n;
         return 0;
+    }
+
+    private static Bench.Plan planned(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, List<Item> kinds, int n, Bench.Hand hand) {
+        return Bench.plan(level, v, List.of(new Bench.Want(s -> what.test(s) && s.getComponentsPatch().isEmpty(), kinds, n, Bench.words(kinds.get(0), n))), hand);
+    }
+
+    /** So many planned out of the stores, and taken: all or none. */
+    private static boolean drawn(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, List<Item> kinds, int n, Bench.Hand hand) {
+        Bench.Plan p = planned(level, v, what, kinds, n, hand);
+        return p.ok() && Bench.take(level, v, p, null);
     }
 
     /** Made: marked with its maker's hand, the parent told if it is a part, else the balance asked for. */

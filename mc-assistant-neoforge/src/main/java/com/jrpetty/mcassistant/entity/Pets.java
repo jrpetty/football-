@@ -413,6 +413,7 @@ public final class Pets {
         LOOKED.clear();
         SETTLED.clear();
         ERRANDS.clear();
+        NOT_BEFORE.clear();
         SAID.clear();
         WANT_FOR_TESTS.clear();
         settledForTests = null;
@@ -931,6 +932,28 @@ public final class Pets {
     }
 
     private static final Map<UUID, Errand> ERRANDS = new ConcurrentHashMap<>();
+    /** [pets84] A household with nothing to give the animal, by its place and the errand: not before this tick (game time) again. */
+    private static final Map<String, Long> NOT_BEFORE = new ConcurrentHashMap<>();
+    /** [pets84] Nothing to feed its own pet with: it looks again in so many ticks; nothing to win a stray round with: the next day. */
+    static final long LOOK_AGAIN = 3000L, STRAY_AGAIN = 24000L;
+
+    private static String tryKey(UUID village, long anchor, Job job) {
+        return village + "/" + anchor + "/" + job;
+    }
+
+    /** [pets84] May this household set about it now, or did it find its larder bare a little while ago? */
+    private static boolean mayTry(ServerLevel level, UUID village, long anchor, Job job) {
+        Long until = NOT_BEFORE.get(tryKey(village, anchor, job));
+        if (until == null) return true;
+        long now = level.getGameTime();
+        if (now < until && until - now <= STRAY_AGAIN) return false;
+        NOT_BEFORE.remove(tryKey(village, anchor, job));
+        return true;
+    }
+
+    private static void notBefore(ServerLevel level, Errand e, long wait) {
+        NOT_BEFORE.put(tryKey(e.village, e.anchor, e.job), level.getGameTime() + wait);
+    }
 
     /** Is any of the household about something for its pet already? */
     private static boolean anyErrand(Homes.Home h) {
@@ -1039,6 +1062,7 @@ public final class Pets {
                     Care c = care(e.village, p.id());
                     c.noFoodDay = day;
                     save(e.village, c);
+                    notBefore(level, e, LOOK_AGAIN);
                     LOG.info("[MCA-PETS] {} found nothing to feed {} with", f.displayNameCap(), p.name());
                     return false;
                 }
@@ -1065,7 +1089,11 @@ public final class Pets {
                 if (!(level.getEntity(e.animal) instanceof TamableAnimal a) || !a.isAlive() || a.isTame()) return false;
                 e.cat = a instanceof Cat;
                 e.carried = fetch(level, v, h, f, foodFor(e.cat), 2, Purchases.Need.TREAT);
-                if (e.carried <= 0) return false;
+                if (e.carried <= 0) {
+                    notBefore(level, e, STRAY_AGAIN);                       // [pets84] nothing to win it round with: not again today
+                    return false;
+                }
+                LOG.info("[MCA-PETS] {} of {} sets out to take in the stray {}", f.displayNameCap(), Villages.name(e.village), kindWord(e.cat));
                 say(f, e.cat ? FolkTalk.pick(r, "That stray cat's still hanging about. A bit of fish, and she's ours.", "Here, puss, puss…")
                     : FolkTalk.pick(r, "That stray dog's been about all week. Let's see if he'll come home with us.", "Here, boy! Come on, then…"));
                 for (VillageFolkEntity k : children(e.village, h)) sayLater(k, e.cat ? "A kitty! Can we keep her?" : "A dog! Can we keep him? Please?", 40);
@@ -2174,12 +2202,12 @@ public final class Pets {
         BlockPos bowl = bowlOf(level, id, h);
         // By day whoever of the house is free (a child, as often as not, leaving its game for it), and after supper anyone.
         boolean feedingTime = t >= 1000L && t < 11000L || t >= 12600L && t < 13400L;
-        if (feedingTime && bowl != null && PetBowlBlock.servings(level.getBlockState(bowl)) < 2) {
+        if (feedingTime && bowl != null && PetBowlBlock.servings(level.getBlockState(bowl)) < 2 && mayTry(level, id, h.anchor.asLong(), Job.FILL)) {
             VillageFolkEntity f = hand(id, h, true);
             if (f == null && t >= 12600L) f = anyone(id, h);
             if (f != null && give(f, new Errand(Job.FILL, id, h.anchor.asLong(), a.getUUID(), level.getGameTime()))) return;
         }
-        if (bowl == null && c.fedDay < day && feedingTime && t >= 2000L) {
+        if (bowl == null && c.fedDay < day && feedingTime && t >= 2000L && mayTry(level, id, h.anchor.asLong(), Job.FEED)) {
             VillageFolkEntity f = hand(id, h, true);
             if (f != null && give(f, new Errand(Job.FEED, id, h.anchor.asLong(), a.getUUID(), level.getGameTime()))) return;
         }
@@ -2855,13 +2883,11 @@ public final class Pets {
                     if (buy(level, v, h, a, o, day)) return;
                     continue;
                 }
+                if (!mayTry(level, id, h.anchor.asLong(), Job.TAKE_IN)) continue;
                 VillageFolkEntity f = hand(id, h, false);
                 if (f == null) continue;
                 Errand e = new Errand(Job.TAKE_IN, id, h.anchor.asLong(), a.getUUID(), level.getGameTime());
-                if (give(f, e)) {
-                    LOG.info("[MCA-PETS] {} of {} sets out to take in the stray {}", f.displayNameCap(), Villages.name(id), kindWord(o.cat()));
-                    return;
-                }
+                if (give(f, e)) return;                                      // [pets84] it says so once it has something to offer
             }
         }
     }

@@ -100,6 +100,9 @@ public final class FieldEdge {
             if (ok && got[0] == null) got[0] = s.copyWithCount(1);
             return ok;
         }, 1);
+        // [tick84] Refused though they hold some (a town in debt has only so much a day for its works): not asked again at every
+        // post of the round, fifty-six to a field.
+        if (spare && !have) COUNTED[gate ? 1 : 0] = 0;
         Block b = have && got[0] != null ? ((BlockItem) got[0].getItem()).getBlock() : null;
         if (b == null) b = fromPlanks(level, v, gate);                                // none made: cut from the stores' boards
         if (b == null) return 0;
