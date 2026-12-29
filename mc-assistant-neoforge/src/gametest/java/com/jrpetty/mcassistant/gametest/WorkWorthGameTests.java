@@ -235,6 +235,9 @@ public class WorkWorthGameTests {
             backdate(p, day(level) - 2);
             WorkLife.dayForTests(p, day(level) - 1, 9, 7, true);
             b.till = 0;
+            b.account = -1_000_000;                                         // its trade credit used up, and nobody else to ask
+            for (VillageFolkEntity f : t.folk()) f.spend(f.purse());
+            Ledger.takeCoins(t.id(), Ledger.coins(t.id()));
             int treasury = Ledger.coins(t.id());
             int had = coins(p);
             String m1 = WorkLife.morningForTests(level, p, day(level));
@@ -257,6 +260,7 @@ public class WorkWorthGameTests {
         Town t = town(helper, 8810000, 3);
         helper.runAtTickTime(5, () -> {
             fill(t.id(), t.store(), new ItemStack(Items.OAK_PLANKS, 64));
+            com.jrpetty.mcassistant.entity.PriceIndex.setForTests(t.id(), new ItemStack(Items.OAK_PLANKS), 3.0);   // worth a coin or two, or there's nothing to put down
             ServerPlayer p = player(helper, t, t.store().getBlockPos().south(2), 0);      // not a coin on them
             String took = Shifts.take(p, t.id(), ShiftRole.CRAFT.id, false);
             Shifts.secondForTests(level, p);
@@ -291,7 +295,7 @@ public class WorkWorthGameTests {
             Kit.noLeftoverPlayers(level);
             helper.assertTrue(took.isEmpty() && loaded && planks == 8, "the makings lent with no coin down");
             helper.assertTrue(back == 0 && !blamed1, "brought back whole: no harm done");
-            helper.assertTrue(mid <= 20 && after == 20, "the deposit back with the makings: " + mid + " -> " + after);
+            helper.assertTrue(mid < 20 && after == 20, "the deposit back with the makings: " + mid + " -> " + after);
             helper.assertTrue(blamed2 && none == 0, "a load never returned: no more on trust");
             helper.succeed();
         });

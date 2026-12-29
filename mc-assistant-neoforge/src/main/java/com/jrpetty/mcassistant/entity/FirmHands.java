@@ -177,6 +177,8 @@ public final class FirmHands {
 
     public static String adviceForTests(ServerLevel level, UUID village, Business b) { return Enterprise.advice(village, b, Businesses.today(level)); }
 
+    public static ItemStack sampleForTests(String key) { return Stockroom.sampleOf(key); }
+
     /** Which shop this folk keeps, by its key, or "". */
     public static String keepsForTests(VillageFolkEntity f) {
         PlayerShops.Shop s = ShopKeepers.shopOf(f);

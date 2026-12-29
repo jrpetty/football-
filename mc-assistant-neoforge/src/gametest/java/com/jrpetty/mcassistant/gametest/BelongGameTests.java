@@ -339,7 +339,7 @@ public class BelongGameTests {
         Town t = town(helper, 8926000, 3);
         helper.runAtTickTime(5, () -> {
             ServerPlayer p = helper.makeMockServerPlayerInLevel();
-            BlockPos out = Kit.surface(level, t.heart().getX() - 400, t.heart().getZ());
+            BlockPos out = Kit.surface(level, t.heart().getX() - 480, t.heart().getZ());
             p.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5);
             Villages.Village v = Newcomer.nearest(p);
             String way = v == null ? "" : Newcomer.wayForTests(p, v);
@@ -347,7 +347,7 @@ public class BelongGameTests {
             String page = PlayerLife.pageForTests(p).toString();
             Kit.log("[VT] be07 nearest " + (v == null ? "none" : Villages.name(v.id())) + " " + way);
             Kit.noLeftoverPlayers(level);
-            helper.assertTrue(v != null && way.contains("400 blocks") && way.contains("east"), "the nearest town and the way: " + way);
+            helper.assertTrue(v != null && way.contains("480 blocks") && way.contains("east"), "the nearest town and the way: " + way);
             helper.assertTrue(page.contains("totown") && page.contains(Villages.name(v.id())), "on the page out in the wild");
             helper.succeed();
         });
