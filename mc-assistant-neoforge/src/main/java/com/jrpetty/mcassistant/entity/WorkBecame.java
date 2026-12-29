@@ -54,7 +54,7 @@ public final class WorkBecame {
     enum Kind { EAT, BUILD, MADE, HAVE, LIGHT, FIRM }
 
     /** The most lots followed and tales kept, how long a lot is followed (days), and how often a word is said (ticks). */
-    static final int LOTS = 40, TALES = 16, FOLLOWED = 10, EVERY = 3600;
+    static final int LOTS = 40, TALES = 16, FOLLOWED = 10, EVERY = 6000;
     /** How near the folk it came to must be to say so, and how near another who knows of it. */
     static final double SELF_NEAR = 12, OTHER_NEAR = 8;
 

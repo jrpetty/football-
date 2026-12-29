@@ -632,6 +632,8 @@ public class MineWorksGameTests {
         MineSiteGameTests.each(helper, () -> {
             tick[0]++;
             keepAtIt(r, m);
+            // Nor has it any stores to take a load up to from here: sent back to its face, not left walking for them.
+            if (m.peekJob() != null && m.peekJob().type() == Job.Type.DEPOSIT) m.interject(Job.mine(m.workZone() != null ? m.workZone().depth() : 16, MineWorks.ARG));
             List<int[]> drifts = MineWorks.driftsForTests(level, r.v);
             int[] d = drifts.isEmpty() ? null : drifts.get(0);
             if (fell[0] == 0) {

@@ -50,10 +50,12 @@ public final class Smelteries {
     /** By furnace, when a hand last found it and all the others there taken. */
     private static final Map<Key, Long> TURNED = new ConcurrentHashMap<>();
 
-    /** [open98] By town: {the day being counted, its seconds of work at the furnaces so far, the day before's}; the last is
-     *  {@link #PART} while the day being counted is the one it was begun in, {@link #NONE} the day after that. */
+    /** [open98] By town: {the day being counted, its seconds of work at the furnaces so far, the day the counting was begun in, then
+     *  the days before it, the latest first}; {@link #NONE} for a day not counted whole. */
     private static final Map<UUID, long[]> WORKED = new ConcurrentHashMap<>();
-    private static final long PART = -2, NONE = -1;
+    private static final long NONE = -1;
+    /** [weekend99] How many days back count: a town's Saturday and Sunday off, and a day either side of them. */
+    private static final int BACK = 4;
     /** Seconds a day at the furnaces that make one smelter's work of it: half its shift. */
     static final int HALF_A_SHIFT = 200;
 
@@ -67,30 +69,47 @@ public final class Smelteries {
     public static void worked(@Nullable UUID village, long day, int seconds) {
         if (village == null) return;
         WORKED.compute(village, (k, c) -> {
-            if (c == null) c = new long[]{ day, 0, PART };
-            else if (day > c[0]) c = new long[]{ day, 0, day > c[0] + 1 ? 0 : c[2] == PART ? NONE : c[1] };
+            c = c == null ? begun(day) : to(c, day);
             c[1] += seconds;
             return c;
         });
     }
 
+    private static long[] begun(long day) {
+        long[] c = new long[3 + BACK];
+        java.util.Arrays.fill(c, NONE);
+        c[0] = c[2] = day;
+        c[1] = 0;
+        return c;
+    }
+
+    /** The count as it stands on this day: the day it was at, and any gone by since with nothing smelted, put behind it. */
+    private static long[] to(long[] c, long day) {
+        if (day <= c[0]) return c;
+        long[] n = c.clone();
+        for (long d = Math.max(c[0], day - BACK - 1); d < day; d++) {
+            System.arraycopy(n, 3, n, 4, BACK - 1);
+            n[3] = d == c[2] ? NONE : d == c[0] ? c[1] : 0;                    // the day it was begun in was only part of one
+        }
+        n[0] = day;
+        n[1] = 0;
+        return n;
+    }
+
     /**
-     * [open98] The most smelters a town has a use for: a hand for every half a shift's work there was at its furnaces yesterday (or
-     * has been today), and two more. A trade's share goes by the town's size and by the price of what it makes, and with iron dear
-     * for want of ore a town of two hundred and forty had twenty-nine smelters, five of them with anything to smelt. No limit till
-     * a whole day has been counted.
+     * [open98] The most smelters a town has a use for: a hand for every half a shift's work there was at its furnaces on the best of
+     * the last few days (or has been today), and two more. A trade's share goes by the town's size and by the price of what it makes,
+     * and with iron dear for want of ore a town of two hundred and forty had twenty-nine smelters, five of them with anything to
+     * smelt. No limit till a whole day has been counted. [weekend99] It went by the day before alone, and a town that keeps its
+     * weekend has cold furnaces of a Sunday: it would have let all its smelters but two go to other trades by Monday morning.
      */
     static int room(@Nullable UUID village, long day) {
         if (village == null) return Integer.MAX_VALUE;
-        long[] c = WORKED.computeIfAbsent(village, k -> new long[]{ day, 0, PART });
-        long most;
-        if (day <= c[0]) {
-            if (c[2] < 0) return Integer.MAX_VALUE;
-            most = Math.max(c[1], c[2]);
-        } else if (day == c[0] + 1) {
-            if (c[2] == PART) return Integer.MAX_VALUE;
-            most = c[1];
-        } else most = 0;                                                       // a day gone by with nothing smelted at all
+        long[] c = to(WORKED.computeIfAbsent(village, k -> begun(day)), day);
+        long most = NONE;
+        for (int i = 3; i < c.length; i++) most = Math.max(most, c[i]);
+        if (most == NONE) return Integer.MAX_VALUE;
+        most = Math.max(most, c[1]);
         return (int) ((most + HALF_A_SHIFT - 1) / HALF_A_SHIFT) + 2;
     }
 
