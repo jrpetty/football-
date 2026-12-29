@@ -530,6 +530,7 @@ public final class Villages {
         CityWater.resetForTests();                                  // [city9] the water swept
         CityDress.resetForTests();                                  // [city9] the houses dressed
         CityStreets.resetForTests();                                // [city9] the paving's waits
+        StreetGrades.resetForTests();                               // [grades85] the streets' slopes
         Court.resetForTests();
         School.resetForTests();
         Annals.resetForTests();

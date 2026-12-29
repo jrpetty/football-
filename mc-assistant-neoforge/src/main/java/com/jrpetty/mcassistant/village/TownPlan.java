@@ -114,6 +114,11 @@ public final class TownPlan {
         return onStreetLine(ax) || onStreetLine(az);
     }
 
+    /** Is this distance along one axis on an avenue's or a street's line? */
+    public static boolean onLine(int u) {
+        return u <= AVENUE || onStreetLine(u);
+    }
+
     private static boolean onStreetLine(int u) {
         if (u < RING) return false;
         int m = (u - RING) % PERIOD;

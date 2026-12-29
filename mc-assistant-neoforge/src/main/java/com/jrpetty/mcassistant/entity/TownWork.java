@@ -76,6 +76,13 @@ public final class TownWork {
         CityCrossings.work(level, v, now);                                     // [fixes14] its streets carried over the water
     }
 
+    /** Tests: the streets' slopes looked at now, and so many visits of the work of them. */
+    public static String gradesForTests(ServerLevel level, Villages.Village v, int visits) {
+        int reach = Villages.townReach(v.id());
+        StreetGrades.nowForTests(level, v, cellsWithin(reach), reach, visits);
+        return StreetGrades.state(v.id());
+    }
+
     /** Tests: one round of the streets now. */
     public static void pavingForTests(ServerLevel level, Villages.Village v) {
         streets(level, v, level.getGameTime());
@@ -94,6 +101,7 @@ public final class TownWork {
         // A town sitting on a mountain of cobblestone paves its streets faster.
         int budget = 24;
         CityStreets.beginRound();                   // [city9] the stores counted once a round
+        StreetGrades.tick(level, v, cells, reach, now);   // [grades85] a slope to walk up first
         for (int looked = 0; looked < 400 && done < budget; looked++) {
             int[] c = cells.get(Math.floorMod(cursor, cells.size()));
             int r = work(level, v, c[0], c[1], age);
@@ -122,6 +130,11 @@ public final class TownWork {
         });
     }
 
+    /** [grades85] Is this street place one the town lays: an avenue, the ring, or a side street it has come to? */
+    static boolean laidFor(Villages.Village v, int dx, int dz, long now) {
+        return Math.abs(dx) <= TownPlan.AVENUE || Math.abs(dz) <= TownPlan.AVENUE || ring(dx, dz) || CityPlan.served(v, dx, dz, now);
+    }
+
     /** Wear, pave or light one cell, by hand (TownJobs). 1 if it changed, 0 if nothing to do, -1 if it waits for a hand. */
     private static int work(ServerLevel level, Villages.Village v, int dx, int dz, Villages.Age age) {
         int x = v.centre().getX() + dx, z = v.centre().getZ() + dz;
@@ -145,6 +158,7 @@ public final class TownWork {
         // [city9] A side street is laid as the town comes to it: within a block of a building standing or going up (CityPlan),
         // not as a grid of paths out over the empty meadow. The avenues and the ring street are the town's from the first.
         if (!square && !avenue && !CityPlan.served(v, dx, dz, level.getGameTime())) return 0;
+        if (!square && StreetGrades.waits(v.id(), dx, dz, top.getY())) return 0;      // [grades85] its slope first; and none up a cliff
         boolean stoneAge = age.ordinal() >= Villages.Age.STONE.ordinal();
         boolean ironAge = age.ordinal() >= Villages.Age.IRON.ordinal();
         // A lamp post along the avenues and round the ring street.
