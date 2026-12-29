@@ -1,6 +1,7 @@
 package com.jrpetty.mcassistant.gametest;
 
 import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
+import com.jrpetty.mcassistant.entity.Accounts;
 import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
 import com.jrpetty.mcassistant.entity.CoinCensus;
 import com.jrpetty.mcassistant.entity.EconomyEra;
@@ -105,10 +106,13 @@ public class CoinRoomGameTests {
                     gold0 = stock(level, t.id(), Items.GOLD_INGOT);
                 PriceIndex.setForTests(t.id(), new ItemStack(Items.LEATHER), 4.0);
                 double here = PriceIndex.each(level, t.id(), new ItemStack(Items.LEATHER)), away = PriceIndex.usual(new ItemStack(Items.LEATHER));
-                int paid = Market.trade(level, t.v());
+                int held = Ledger.coins(t.id()), wages = Market.wageBill(t.id());
+                Ledger.takeCoins(t.id(), held);                                          // the morning's wages to be found
+                int paid;
+                try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) { paid = Market.trade(level, t.v()); }   // as Market.tick has it
                 int stone1 = stock(level, t.id(), Items.COBBLESTONE), logs1 = stock(level, t.id(), Items.OAK_LOG), hide1 = stock(level, t.id(), Items.LEATHER);
                 Kit.log("cn01 the traders paid " + paid + "; cobblestone " + stone0 + " -> " + stone1 + ", logs " + logs0 + " -> " + logs1 + ", leather " + hide0
-                    + " -> " + hide1 + " (" + here + " here, " + away + " away); room for " + TownMint.room(t.id()) + " coins");
+                    + " -> " + hide1 + " (" + here + " here, " + away + " away); room for " + TownMint.room(t.id()) + " coins; it held " + held + ", wages " + wages);
                 ok.that(stone1 == stone0, "the building stone stays: " + stone0 + " -> " + stone1);
                 ok.that(logs1 == logs0, "and the logs: " + logs0 + " -> " + logs1);
                 ok.that(stock(level, t.id(), Items.GOLD_INGOT) == gold0, "and the mint's gold");

@@ -862,6 +862,8 @@ public class SiegeGameTests {
                     walked[0] += step;
                 }
             }
+            // [work97] Bricks shaken down into the gap before the mason set any are none of its work.
+            if (WallMasons.set(a.id()) == 0) highHit.removeIf(p -> level.getBlockState(p).is(Blocks.STONE_BRICKS));
             int floor = 0, high = 0;
             for (BlockPos p : floorHit) if (level.getBlockState(p).is(Blocks.STONE_BRICKS)) floor++;
             for (BlockPos p : highHit) if (level.getBlockState(p).is(Blocks.STONE_BRICKS)) high++;

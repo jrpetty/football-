@@ -4237,7 +4237,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // [edge96] And the hop's own first step: the tick it jumps it is still on its feet and going up, and that step was let
         // go unlooked at. A folk with its toes over the edge of the ravine by Foxford's houses hopped, was over the drop before
         // the next look, and "one already over a drop" is let fall: five of them in half a minute.
-        boolean hop = onGround() ? vec.y > 0.0 : fallDistance < 1.0F;
+        // [edge96b] Down to where it hopped from, and the quarter block of the hop's own height over the block: held till a block's
+        // fall only, the last step of the landing went as far as it liked, and set it down past the edge.
+        boolean hop = onGround() ? vec.y > 0.0 : fallDistance < 1.5F;
         if (!hop && !onGround()) return vec;
         double dx = vec.x, dz = vec.z;
         if (dx * dx + dz * dz < 1.0E-7) return vec;
@@ -4278,15 +4280,22 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         if (tickCount - footingTick > 60 || tickCount - getLastHurtByMobTimestamp() < 60 && getLastHurtByMob() != null) return;
         edgeMargin = 0.0;
         if (!overDrop(0.0, 0.0, 9)) return;                              // it takes that much with a limp
+        // [edge96b] Back to firm ground: where it stood, or the nearest to it (it lands with its feet past the edge as well as over it).
+        net.minecraft.world.phys.Vec3 back = null;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            net.minecraft.world.phys.Vec3 at = dx == 0 && dz == 0 ? footing
+                : new net.minecraft.world.phys.Vec3(Math.floor(footing.x) + dx + 0.5, footing.y, Math.floor(footing.z) + dz + 0.5);
+            net.minecraft.world.phys.AABB box = getBoundingBox().move(at.subtract(position()));
+            if (!level().noCollision(this, box) || level().noCollision(this, box.deflate(0.05, 0.0, 0.05).move(0.0, -0.1, 0.0))) continue;   // no room, or nothing underfoot
+            if (back == null || at.distanceToSqr(footing) < back.distanceToSqr(footing)) back = at;
+        }
+        if (back == null) return;                                        // the ground it stood on is gone from under it: a fall is a fall
         com.mojang.logging.LogUtils.getLogger().info("[MCA-FALL] {} at {}, {}, {} going {} caught at the edge, back to {} ({} ticks since); job {}, walking {}, {}", displayNameCap(),
             blockPosition().getX(), blockPosition().getY(), blockPosition().getZ(), getDeltaMovement(), footing, tickCount - footingTick, peekJob(), !getNavigation().isDone(), brainNote);
-        BlockPos back = BlockPos.containing(footing.x, footing.y + 0.01, footing.z);
-        if (level().getBlockState(back.below()).getCollisionShape(level(), back.below()).isEmpty()
-            && level().getBlockState(back).getCollisionShape(level(), back).isEmpty()) return;   // the ground it stood on is gone from under it: a fall is a fall
         setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         fallDistance = 0.0F;
         getNavigation().stop();
-        teleportTo(footing.x, footing.y, footing.z);
+        teleportTo(back.x, back.y, back.z);
         brain("caught itself at the edge of a drop");
     }
 

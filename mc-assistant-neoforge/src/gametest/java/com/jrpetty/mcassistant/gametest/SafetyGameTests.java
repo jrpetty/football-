@@ -466,7 +466,7 @@ public class SafetyGameTests {
         final double top = y0 + high - 0.1, edge = x + 3;
         f.moveTo(edge + 0.15, y0 + high, Z + 0.5, 0.0F, 0.0F);              // its toes out over the drop
         final int[] hops = { 0 };
-        final double[] highest = { 0.0 }, lowest = { 1000.0 };
+        final double[] highest = { -1000.0 }, lowest = { 1000.0 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
             f.getNavigation().stop();
