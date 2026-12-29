@@ -779,7 +779,7 @@ public class HealthCareGameTests {
             VillageFolkEntity n = another(helper, heart.west(10), id);
             Kit.log("hc07 stood up two days on: " + n.displayNameCap() + " " + java.util.Arrays.toString(Neighbourly.welcomeForTests(n.getUUID())));
             helper.assertTrue(Neighbourly.welcomeForTests(n.getUUID())[0] == 1, "one stood up in a town two days old is to be welcomed");
-            chestAt(level, heart.offset(5, 0, 5), new ItemStack(Items.BREAD, 3), new ItemStack(Items.TORCH, 4), new ItemStack(Items.POPPY, 2));
+            chestAt(level, heart.offset(5, 0, 5), new ItemStack(Items.BREAD, 3), new ItemStack(Items.TORCH, 4), new ItemStack(Items.POPPY, 6));   // (more than the other two may take for themselves)
             evening(n);
             n.removeMatching(s -> s.is(Items.BREAD) || s.is(Items.TORCH) || s.is(ItemTags.SMALL_FLOWERS), 999);
             fed(e, same, n);
@@ -810,6 +810,9 @@ public class HealthCareGameTests {
                 Kit.log("hc07 welcomed at " + t + "; carries bread " + carried(n, s -> s.is(Items.BREAD)) + ", torch " + carried(n, s -> s.is(Items.TORCH))
                     + ", flower " + carried(n, s -> s.is(ItemTags.SMALL_FLOWERS) && !Keepsakes.isCarried(s)) + " (and its keepsake "
                     + carried(n, Keepsakes::isTreasure) + "); said " + said);
+                Kit.log("hc07 flowers: the stores " + had[2] + " -> " + stock(level, id, s -> s.is(ItemTags.SMALL_FLOWERS)) + "; "
+                    + e.displayNameCap() + " " + carried(e, s -> s.is(ItemTags.SMALL_FLOWERS)) + ", " + same.displayNameCap() + " "
+                    + carried(same, s -> s.is(ItemTags.SMALL_FLOWERS)) + ", " + n.displayNameCap() + " " + carried(n, s -> s.is(ItemTags.SMALL_FLOWERS)));
                 // (A newcomer may come by its own pressed flower out of the stores the same day, "picked the day it came":
                 // that is its keepsake, carried always, not the basket's.)
                 helper.assertTrue(carried(n, s -> s.is(Items.BREAD)) == 1 && carried(n, s -> s.is(Items.TORCH)) == 1
