@@ -428,6 +428,9 @@ public class FolkNavigation extends GroundPathNavigation {
 
     @Nullable
     private Path search(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
+        // [null99] On a way made by hand (a stair, a rail of cells) with no walk of its own asked for since the world was loaded, it has
+        // no target; and a fixed set asked whether it holds nothing throws. Folk at a game when the server went down lost a tick each.
+        if (getTargetPos() == null) targets = new java.util.LinkedHashSet<>(targets);
         if (this.level.isClientSide || !mayPlan(targets)) return null;
         // [0.384.0] In mid-air (a step down, a jump up a block) the game plans nothing and answers with no way at all: that is no
         // search, and no reason to think there is none (it stood up to three seconds wherever it came down before it asked again).

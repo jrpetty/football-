@@ -452,4 +452,22 @@ public class DaysWorkGameTests {
             + counted + ", " + slack + ", " + next + ", " + monday + ", " + later + ", " + idle);
         helper.succeed();
     }
+
+    /** dw13: a folk on a way made by hand, before it has ever asked for one of its own, can still ask for one. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "dw13_hand_made_way")
+    public static void dw13_hand_made_way(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 159200, z = 90000;
+        Kit.hold(level, x, z, 32);
+        net.minecraft.core.BlockPos at = Kit.surface(level, x, z);
+        VillageFolkEntity f = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raise(level, at, 0.0F);
+        helper.assertTrue(f != null, "a folk");
+        f.setOnGround(true);                                                // just raised: it plans nothing till it has landed
+        java.util.List<net.minecraft.world.level.pathfinder.Node> cells = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) cells.add(new net.minecraft.world.level.pathfinder.Node(at.getX() + i, at.getY(), at.getZ()));
+        f.getNavigation().moveTo(new net.minecraft.world.level.pathfinder.Path(cells, at.east(5), true), 1.0);
+        helper.assertTrue(!f.getNavigation().isDone() && f.getNavigation().getTargetPos() == null, "on its way by hand, with no walk asked for");
+        helper.assertTrue(f.getNavigation().createPath(at.south(6), 0) != null, "and it finds its own way too");   // it threw here
+        helper.succeed();
+    }
 }
