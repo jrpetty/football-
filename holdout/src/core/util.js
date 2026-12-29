@@ -1,5 +1,7 @@
 // Small shared helpers: math, randomness, events, DOM.
 
+import { words } from './touch.js'
+
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = (t) => t * t * (3 - 2 * t)
@@ -99,7 +101,7 @@ function appendKids(el, kids) {
   for (const k of kids) {
     if (k == null || k === false) continue
     if (Array.isArray(k)) appendKids(el, k)
-    else el.appendChild(k instanceof Node ? k : document.createTextNode(String(k)))
+    else el.appendChild(k instanceof Node ? k : document.createTextNode(words(String(k))))
   }
 }
 

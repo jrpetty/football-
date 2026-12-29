@@ -13,6 +13,7 @@ import { capture, copyable, lineOf, turned, putDown, settlePlans, planCost, plan
 import { buildBelt } from './basebelts.js'
 import { sfx } from '../core/audio.js'
 import { h } from '../core/util.js'
+import { byHand } from '../core/touch.js'
 import { plural } from '../ui/common.js'
 
 const ghost = (color, emissive, k, opacity) => new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: k, transparent: true, opacity, depthWrite: false })
@@ -86,6 +87,7 @@ export const CopyMixin = {
     B?.el.remove()
     if (!B || !moved) return
     const picked = S.stations.filter((s) => this.multi?.has(s.id))
+    if (this.selectTool) return this.game.ui?.selectCount(this.multi.size)
     if (this.copyTool) {
       if (picked.some(copyable)) this.copyThese(picked)
       else this.multi.clear()
@@ -156,7 +158,7 @@ export const CopyMixin = {
     this.game.ui?.showPasteBar(this.placing)
     const r = view.canvas.getBoundingClientRect()
     const M = view.input.mouse
-    const p = groundAt(M.inside ? M.x : r.width / 2, M.inside ? M.y : r.height / 2)
+    const p = groundAt(M.inside ? M.x : r.width / 2, M.inside ? M.y : r.height * byHand(0.5, 0.42))
     if (p) this.updatePaste(p.x, p.z)
     sfx('click')
   },

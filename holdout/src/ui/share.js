@@ -6,6 +6,7 @@ import { view } from '../render/view.js'
 import { weekly, tierOf, RUN_DAYS } from '../game/weekly.js'
 import { sfx } from '../core/audio.js'
 import { h } from '../core/util.js'
+import { byHand } from '../core/touch.js'
 import { icon } from './icons.js'
 import { plural } from './common.js'
 import { reached } from '../net/pulse.js'
@@ -140,7 +141,7 @@ async function saveFile(ui, file) {
       await dl.save({ filename: file.name, data: file })
       return 'Saved.'
     } catch (e) {
-      return e?.code === 'declined' ? '' : 'This view cannot save files. Right-click the picture to copy it.'
+      return e?.code === 'declined' ? '' : 'This view cannot save files. ' + byHand('Right-click', 'Hold') + ' the picture to copy it.'
     }
   }
   const a = h('a', { href: URL.createObjectURL(file), download: file.name })
@@ -175,7 +176,7 @@ function pictureModal(ui, { title, name, draw, text: words, link, controls = nul
       say('Picture copied. Paste it anywhere.')
       reached('photo')
     } catch {
-      say('This browser won’t copy pictures. Save it, or right-click it.', false)
+      say('This browser won’t copy pictures. Save it, or ' + byHand('right-click', 'hold') + ' it.', false)
     }
   }
   const copyText = async () => {

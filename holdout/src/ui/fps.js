@@ -3,6 +3,7 @@
 // the last moment (a stutter shows there long before the average moves).
 // F3 or Settings turns it off and on; the choice is kept on this device.
 import { h } from '../core/util.js'
+import { screenIs } from '../core/touch.js'
 
 const KEY = 'holdout.fps'
 let el = null
@@ -30,6 +31,10 @@ export function setFps(v) {
 
 export function initFps() {
   if (el) return
+  // a phone has no corner to spare: there it is something to turn on
+  try {
+    if (screenIs.phone && localStorage.getItem(KEY) == null) on = false
+  } catch {}
   el = h('div.fps', { hidden: !on }, h('b.fps-n', '--'), h('span', 'FPS'), h('i.fps-ms', ''), h('i.fps-low', ''))
   document.body.appendChild(el)
   addEventListener('keydown', (e) => {

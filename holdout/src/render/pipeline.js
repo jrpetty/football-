@@ -1,6 +1,7 @@
 // Renderer and post-processing: ambient occlusion (N8AO), mipmap bloom,
 // AgX tone mapping, colour grading, vignette, film grain, tilt-shift focus
 // and SMAA, with quality presets tuned for desktop GPUs.
+import { screenIs } from '../core/touch.js'
 import * as THREE from 'three'
 import {
   EffectComposer, RenderPass, EffectPass, Pass, BloomEffect, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode,
@@ -93,6 +94,16 @@ export const QUALITY = {
   ultra: { label: 'Ultra', dpr: 2, shadow: 4096, ao: 'High', aoHalf: false, bloom: true, smaa: SMAAPreset.ULTRA, tilt: true, grain: true },
 }
 
+// A phone packs three pixels where a monitor has one, so it draws finer; what
+// it cannot afford is ambient occlusion, which its kind of graphics chip is
+// slow at, below High.
+const PHONE = {
+  low: { ...QUALITY.low, dpr: 1.3 },
+  medium: { ...QUALITY.medium, dpr: 1.7, ao: null, smaa: SMAAPreset.LOW },
+  high: { ...QUALITY.high, dpr: 2, ao: 'Low', smaa: SMAAPreset.MEDIUM },
+  ultra: { ...QUALITY.ultra, dpr: 2.5, shadow: 2048, ao: 'Medium', aoHalf: true, smaa: SMAAPreset.HIGH },
+}
+
 export class Pipeline {
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' })
@@ -131,7 +142,6 @@ export class Pipeline {
   }
   setQuality(q) {
     this.quality = QUALITY[q] ? q : 'high'
-    const Q = QUALITY[this.quality]
     this.renderer.setPixelRatio(this.ratio())
     this.renderer.shadowMap.enabled = true
     for (const c of this.composers.values()) c.composer.dispose()
@@ -139,7 +149,7 @@ export class Pipeline {
     this.resize(this.size.w, this.size.h)
   }
   get Q() {
-    return QUALITY[this.quality]
+    return (screenIs.phone ? PHONE : QUALITY)[this.quality]
   }
   ratio() {
     return Math.min(window.devicePixelRatio || 1, this.Q.dpr) * (this.dyn.on ? this.dyn.scale : 1)
@@ -172,6 +182,12 @@ export class Pipeline {
     } else if (d.ema < 1 / 56 && k < 1 && d.since > d.upWait) {
       k = Math.min(1, k + 0.1)
       d.lastUp = true
+    }
+    // drawing smaller was not enough: say so, and let the game turn effects down
+    d.slow = d.scale <= 0.6 && d.ema > 1 / 27 ? (d.slow || 0) + 1 : 0
+    if (d.slow >= 4) {
+      d.slow = 0
+      this.onSlow?.()
     }
     if (k === d.scale) return
     d.since = 0

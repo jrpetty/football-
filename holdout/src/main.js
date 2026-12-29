@@ -1,7 +1,7 @@
 // Boot, loading screen, title, scene switching (camp, city map, supply runs),
 // the simulation loop, hotkeys, settings and saving.
 import './core/threefix.js'
-import { Pipeline } from './render/pipeline.js'
+import { Pipeline, QUALITY as GFXQ } from './render/pipeline.js'
 import { initView, view, groundAt } from './render/view.js'
 import { pregenerate } from './render/texgen.js'
 import { initAudio, sfx, setSound, setVolume } from './core/audio.js'
@@ -57,6 +57,8 @@ import { initFps, fpsFrame, fpsNow } from './ui/fps.js'
 import { paceFrame } from './render/pacer.js'
 import { FirstPerson } from './render/firstperson.js'
 import { bus, h, leaveNote, takeNote } from './core/util.js'
+import { screenIs, readScreen, sawFinger } from './core/touch.js'
+import { initPhone } from './ui/phone.js'
 
 const GRASS = { low: 0, medium: 18000, high: 40000, ultra: 75000 }
 
@@ -87,10 +89,32 @@ class Game {
     wireDiaries()
     wireCampEvents()
     const canvas = document.getElementById('c')
+    readScreen()
+    initPhone(this)
     this.pipe = new Pipeline(canvas)
     initView(canvas)
     this.resize()
     window.addEventListener('resize', () => this.resize())
+    // phones report the old size for a moment after a turn
+    window.addEventListener('orientationchange', () => [120, 400, 900].forEach((ms) => setTimeout(() => this.resize(), ms)))
+    window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && sawFinger() && this.resize(), { capture: true })
+    // a phone short of memory takes the graphics back: keep the camp, start over
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault()
+      if (this.leaving) return
+      if (this.running) save()
+      this.leaving = true
+      if (document.hidden) return document.addEventListener('visibilitychange', () => location.reload(), { once: true })
+      hud.append(h('div.lostgfx', h('div.modal.small', h('h2', 'The picture went away'), h('p', 'The device needed its graphics memory for something else. Your camp is saved.'), h('div.mactions', h('button.btn.go', { onclick: () => location.reload() }, 'Carry on')))))
+    })
+    // still slow at the lowest resolution: fewer effects
+    this.pipe.onSlow = () => {
+      const down = { ultra: 'high', high: 'medium', medium: 'low' }[S?.settings?.quality || 'high']
+      if (!screenIs.touch || !this.running || !down) return
+      S.settings.quality = down
+      this.applySettings()
+      this.ui?.toast(`Graphics set to ${GFXQ[down].label.toLowerCase()} to keep it smooth. Settings has the rest.`)
+    }
     const hud = document.getElementById('hud')
     const fill = h('i')
     const note = h('span', 'Preparing textures…')
@@ -162,7 +186,8 @@ class Game {
     // integrated chip starts on Medium (pixel ratio 1, lighter effects)
     if (!saved && !S.settings.qualityPicked) {
       S.settings.qualityPicked = true
-      if (this.pipe.integratedGPU()) S.settings.quality = 'medium'
+      if (screenIs.phone && ((navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4) && !screenIs.ios) S.settings.quality = 'low'
+      else if (screenIs.touch || this.pipe.integratedGPU()) S.settings.quality = 'medium'
     }
     this.applySettings(true)
     this.base = new BaseScene(this)
@@ -198,6 +223,9 @@ class Game {
     }
     window.addEventListener('pointerdown', unlock)
     window.addEventListener('keydown', unlock)
+    // an iPhone lets sound start only once a finger comes up
+    window.addEventListener('pointerup', unlock)
+    window.addEventListener('click', unlock)
     window.addEventListener('beforeunload', (e) => {
       if (this.running) save()
       this.noteCamp()
@@ -205,7 +233,11 @@ class Game {
       if (this.fp?.active && this.fp.crouch) e.preventDefault()
     })
     // friends hear at once that this player has gone
-    window.addEventListener('pagehide', () => this.net?.leaving())
+    window.addEventListener('pagehide', () => {
+      // a phone may never say beforeunload
+      if (this.running && !this.leaving) save()
+      this.net?.leaving()
+    })
     // an invite link opened in a tab that already has the game
     window.addEventListener('hashchange', () => {
       if (!this.linkCode()) return
@@ -233,15 +265,21 @@ class Game {
   resize() {
     const w = window.innerWidth
     const hh = window.innerHeight
+    const was = `${screenIs.phone}|${screenIs.side}|${screenIs.touch}`
+    readScreen(w, hh)
+    const turned = was !== `${screenIs.phone}|${screenIs.side}|${screenIs.touch}`
     this.pipe.resize(w, hh)
     view.camera.aspect = w / hh
     view.camera.updateProjectionMatrix()
     // the interface size, held down so the side bar still fits the window
     const want = S?.settings?.uiScale || 1
-    const ui = Math.min(want, Math.max(0.9, (hh - 20) / 740))
+    // (a phone has its own layout, made to its size)
+    const ui = screenIs.phone ? Math.min(want, 1.15) : Math.min(want, Math.max(0.9, (hh - 20) / 740))
     document.documentElement.style.setProperty('--ui', ui.toFixed(3))
     // the side bar is tall: it grows only while it stays clear of the top bar
-    document.documentElement.style.setProperty('--navui', Math.min(ui, Math.max(1, (hh - 150) / 730)).toFixed(3))
+    document.documentElement.style.setProperty('--navui', screenIs.phone ? 1 : Math.min(ui, Math.max(1, (hh - 150) / 730)).toFixed(3))
+    if (turned) this.ui?.relayout()
+    else this.ui?.coverLabels?.()
   }
   applySettings(first = false) {
     const st = S.settings
@@ -302,7 +340,7 @@ class Game {
           h('button.btn.big.ghost', { onclick: () => this.showLobby() }, 'Play with friends'),
           h('button.btn.big.ghost', { onclick: () => this.ui?.openSettings() ?? this.quickSettings() }, 'Settings'),
         ),
-        h('p.fine', 'Best on a PC with a mouse. Progress saves in this browser.', this.countsNote()),
+        h('p.fine', screenIs.touch ? 'Drag to look around, pinch to zoom, hold anything to see what it is. Progress saves in this browser.' : 'Progress saves in this browser.', this.countsNote()),
       ),
     )
     document.getElementById('hud').append(el)

@@ -7,6 +7,36 @@ const TITLE = 'Holdout: build a camp, survive the city'
 const DESC = 'A zombie survival camp builder that runs in your browser. Scavenge by day, automate your camp with belts, hold the wall at night, alone or with friends. Free, nothing to install.'
 const CARD = { width: 1200, height: 630 }
 
+// Putting the game on a phone's home screen: it opens without the browser.
+export const MANIFEST = JSON.stringify({
+  name: 'Holdout',
+  short_name: 'Holdout',
+  description: DESC,
+  id: '/',
+  start_url: '/',
+  scope: '/',
+  display: 'fullscreen',
+  display_override: ['fullscreen', 'standalone'],
+  orientation: 'any',
+  background_color: '#0f110e',
+  theme_color: '#121411',
+  categories: ['games'],
+  icons: [
+    { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    { src: '/icons/icon-mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+})
+export const appTags = () =>
+  [
+    '<link rel="manifest" href="/manifest.webmanifest">',
+    '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
+    '<meta name="mobile-web-app-capable" content="yes">',
+    '<meta name="apple-mobile-web-app-capable" content="yes">',
+    '<meta name="apple-mobile-web-app-title" content="Holdout">',
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+  ].join('\n')
+
 // Where this server lives, for links that have to be whole.
 export function siteOf(req) {
   if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '')

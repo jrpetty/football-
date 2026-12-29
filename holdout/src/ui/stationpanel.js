@@ -1,5 +1,6 @@
 // The station drawer: workers, what the station is doing and producing,
 // crafting orders (queue, recipes, mods, repairs), automation, upgrades.
+import { byHand } from '../core/touch.js'
 import { RES, STATIONS, RECIPES, MODS, ITEMS, QUALITY, OCCUPATIONS, SKILLS, SKILL_KEYS, REPAIR, SEC_PER_DAY, FENCE, ALT_RECIPES, BELTS, BELT_BONUS, BELT_STACK, SIGNAL, RESEARCH, CORE_SLOTS, VEHICLES, PEN_FENCE, modFits } from '../game/data.js'
 import { NET,
   S, day, workersOf, slots, assign, workEff, bestFor, upgradeCost, startUpgrade, demolish, installModule, recipesFor, modsFor, queueMax, orderRecipe,
@@ -1206,7 +1207,7 @@ function actionsBlock(ui, st) {
     'div.pactions',
     line ? h('button.btn.small.ghost', { 'data-tip': line > 1 ? 'Copy everything its belts reach, up to storage, and place it again' : 'Place another just like it: same level, recipe and targets', onclick: () => (ui.closePanel(), ui.game.base.copyThese(lineOf(st))) }, h('i', { html: icon('copy') }), line > 1 ? `Copy line (${line})` : 'Copy') : null,
     pausable && st.level > 0 ? h('button.btn.small' + (on ? '.ghost' : '.go'), { 'data-tip': on ? 'Stop it working for now (its workers stay assigned)' : 'Start it working again', onclick: () => (setRunning(st, !on), sfx('click'), ui.refreshPanel()) }, h('i', { html: icon(on ? 'pause' : 'play') }), on ? 'Pause' : 'Resume') : null,
-    same.length > 1 ? h('button.btn.small.ghost', { 'data-tip': `Select every ${D.name} to work on them together (or Shift-click stations)`, onclick: () => ((ui.game.base.multi = new Set(same.map((x) => x.id))), ui.openMulti(), sfx('select')) }, h('i', { html: icon('select') }), `All ${same.length}`) : null,
+    same.length > 1 ? h('button.btn.small.ghost', { 'data-tip': `Select every ${D.name} to work on them together${byHand(' (or Shift-click stations)', '')}`, onclick: () => ((ui.game.base.multi = new Set(same.map((x) => x.id))), ui.openMulti(), sfx('select')) }, h('i', { html: icon('select') }), `All ${same.length}`) : null,
     h('button.btn.small.ghost', { onclick: () => (ui.closePanel(), ui.game.base.startPlacing(st.type, st)) }, h('i', { html: icon('move') }), 'Move'),
     h(
       'button.btn.small.ghost.danger',

@@ -99,6 +99,26 @@ networks don't.
 | | `R`, `Ctrl` | Reload, crouch |
 | | `1`–`4`, `Tab`, `G`, `F` | Become another survivor, squad follows you (runs), torch |
 
+## On a phone
+
+The game plays with fingers, upright or sideways (`src/core/touch.js` decides
+what kind of screen it is; `src/phone.css` and `src/ui/phone.js` lay it out).
+
+- Drag moves the view and a flick glides on, a pinch zooms, twisting two
+  fingers turns, and holding does what hovering does for a mouse. A tap feels
+  a little way round the fingertip for something to hit.
+- Build, Crew, Camp and Map are tabs, the rest is under More. Panels are
+  sheets: pull up for the whole screen, down to put away. The middle of the
+  view moves to the middle of what the sheet leaves free (`shiftView`).
+- Placing starts on the nearest free ground; drag the ghost and press Place.
+  Holding a building picks it up. A belt is dragged from pod to pod and shown
+  with its cost before Build belt lays it.
+- On a run the squad starts chosen and a tap is an order; no right button.
+- Phones start on Medium (Low with little memory), drawn finer than on a
+  monitor but without ambient occlusion, and drop a level if they stay slow.
+- The server sends a web manifest and icons (`server/icons`), so the game can
+  go on the home screen and open without the browser round it.
+
 ## First person
 
 Any time in camp or on a run, `` ` `` (the key under `Esc`) or `F5` puts you
@@ -164,7 +184,7 @@ with gutters, downpipes and a chimney, shops a parapet; walls stand on a
 foundation band with cased windows; rooms have picture rails, crown
 moulding and sills; the lawns grow grass; and the map's room names stay on
 the map. Settings
-has mouse sensitivity, field of view, invert mouse and head bob. Co-op
+has sensitivity, field of view, inverted look and head bob. Co-op
 guests on a run watch from above (the leader's game runs the street).
 
 On a **touch screen** a stick appears under the left thumb (push past its
@@ -289,7 +309,7 @@ settles, what holds it back, upgrade, take down, and **Splitter here** /
 
 **Copying a line.** Shift+drag a box round stations (or Shift-click them), then
 Ctrl+C and Ctrl+V; or press "Copy line" on a station to take everything its
-belts reach, up to storage. Build → Plans has the same tool for touch screens,
+belts reach, up to storage. Build → Plans has the same tool (on a phone it is under More too),
 and keeps lines saved by name. A copy (`src/game/blueprint.js`) holds each
 station's type, level, recipes, targets and standing orders, and the exact run
 of every belt between them; belts to storage go to the nearest free hatch. R

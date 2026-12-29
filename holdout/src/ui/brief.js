@@ -7,6 +7,7 @@ import { S, day, canControl, campTier, tierMilestones, tierLock, msDone, claimGo
 import { GOALS, MILESTONES, INFECTION, RES, STATIONS, LOCATIONS } from '../game/data.js'
 import { dailyNeeds, upkeepNeeds, campFlow, raidIntel, power, powerNeed } from '../game/economy.js'
 import { h, fmt } from '../core/util.js'
+import { screenIs } from '../core/touch.js'
 import { owedNow } from '../game/blueprint.js'
 import { view } from '../render/view.js'
 import * as THREE from 'three'
@@ -48,7 +49,7 @@ export const GUIDE = [
   },
   { goal: 'firstRun', title: 'Your first run', short: 'Send two or three people to a house nearby', text: 'Open the map and send two or three people to a house nearby. Search what you can, carry it to the van and get out before dark.', nav: 'map' },
   { goal: 'craft', title: 'Arm them', short: 'Queue a weapon at the Workbench', text: 'Click the Workbench and queue a weapon. Better gear makes every fight shorter.', show: bench },
-  { goal: 'surviveHorde', title: 'Hold the wall', short: 'Get everyone to the wall when the horde comes', text: 'The horde comes at night. Everyone in camp takes the wall: select a defender and right-click to move them to a gap.', nav: null },
+  { goal: 'surviveHorde', title: 'Hold the wall', short: 'Get everyone to the wall when the horde comes', text: 'The horde comes at night. Everyone in camp takes the wall: select a defender, then send them to a gap (right-click with a mouse, tap with a finger).', nav: null },
 ]
 const stepDone = (g) => (g.done ? g.done() : !!S.goals?.[g.goal])
 export const guideOn = () => !!S && !S.guideOff && !S.mp && day() <= 4 && GUIDE.some((g) => !stepDone(g))
@@ -243,7 +244,12 @@ export function renderBrief(ui) {
   const A = alerts(ui)
   const N = nextUp(ui)
   const gi = guideOn() ? guideStep() : -1
-  const open = S.briefOpen !== false
+  // on a phone it folds to a pill (its own choice, not the camp's), open only
+  // for a new player's very first step
+  const open = screenIs.phone ? ui.briefPhone ?? gi === 0 : S.briefOpen !== false
+  const flip = () => (screenIs.phone ? (ui.briefPhone = !open) : (S.briefOpen = !open), sfx('click'), renderBrief(ui))
+  el.classList.toggle('open', open)
+  el.classList.toggle('guided', gi >= 0)
   // a step finished while they watched
   if (ui.guideAt != null && ui.guideAt >= 0 && gi !== ui.guideAt && !S.guideOff && stepDone(GUIDE[ui.guideAt])) stepBanner(ui, ui.guideAt + 1, GUIDE.length, GUIDE[ui.guideAt].title, gi >= 0 ? GUIDE[gi].title : null)
   ui.guideAt = gi
@@ -265,6 +271,7 @@ export function renderBrief(ui) {
     ob.hidden = gi < 0
     if (gi >= 0) ob.append(h('small', `Step ${gi + 1} of ${GUIDE.length}`), h('b', GUIDE[gi].title), h('span', GUIDE[gi].short || ''))
     ob.classList.toggle('show', !open)
+    ob.onclick = screenIs.phone ? flip : null
   }
   if (gi !== 0) ui.coachType = null
   if (sig === ui.briefSig) return
@@ -274,7 +281,7 @@ export function renderBrief(ui) {
   el.append(
     h(
       'button.br-head',
-      { onclick: () => ((S.briefOpen = !open), sfx('click'), renderBrief(ui)) },
+      { onclick: flip },
       h('b', gi >= 0 ? 'Do this next' : 'Camp brief'),
       A.length && (gi < 0 || bad) ? h('span.br-count' + (bad ? '.bad' : ''), A.length) : null,
       h('i', open ? '▾' : '▸'),

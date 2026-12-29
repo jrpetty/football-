@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { WebSocketServer } from 'ws'
 import { Weekly, weekly as weekOf } from './dist/weekly.mjs'
-import { tags, landing, siteOf, isPreview } from './share.mjs'
+import { MANIFEST, appTags, tags, landing, siteOf, isPreview } from './share.mjs'
 import { Pulse, statsPage } from './pulse.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -47,7 +47,7 @@ function loadPage() {
   const file = path.join(PUBLIC, 'index.html')
   if (!fs.existsSync(file)) return (page = null)
   // what the link looks like in a chat goes in the head
-  const raw = Buffer.from(fs.readFileSync(file, 'utf8').replace('<title>', () => tags(siteOf()) + '\n<title>'))
+  const raw = Buffer.from(fs.readFileSync(file, 'utf8').replace('<title>', () => tags(siteOf()) + '\n' + appTags() + '\n<title>'))
   page = {
     raw,
     gz: zlib.gzipSync(raw, { level: 9 }),
@@ -272,6 +272,17 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/og.jpg' && fs.existsSync(OG)) {
     res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' })
     return fs.createReadStream(OG).pipe(res)
+  }
+  if (url.pathname === '/manifest.webmanifest') {
+    res.writeHead(200, { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=3600' })
+    return res.end(MANIFEST)
+  }
+  const pic = /^\/icons\/([a-z0-9-]+\.png)$/.exec(url.pathname) || (/^\/apple-touch-icon(-precomposed)?\.png$/.test(url.pathname) ? [0, 'apple-touch-icon.png'] : null)
+  if (pic) {
+    const file = path.join(PUBLIC, 'icons', pic[1])
+    if (!fs.existsSync(file)) return res.writeHead(404), res.end()
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' })
+    return fs.createReadStream(file).pipe(res)
   }
   if (url.pathname === '/stats') return html(statsPage(!!pulse.key))
   if (req.method === 'POST' && ['/api/pulse', '/api/feedback', '/api/stats'].includes(url.pathname)) {

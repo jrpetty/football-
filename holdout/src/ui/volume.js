@@ -1,6 +1,7 @@
 // The volume bar: a speaker that mutes and unmutes, and a slider. The same
 // control sits in the camp's top bar, on runs and in Settings; moving one
 // moves them all.
+import { byHand } from '../core/touch.js'
 import { S } from '../game/state.js'
 import { setSound, setVolume, sfx } from '../core/audio.js'
 import { bus, h } from '../core/util.js'
@@ -27,7 +28,7 @@ export function volumeControl(game, { wide = false } = {}) {
     slider.style.setProperty('--v', `${silent ? 0 : v}%`)
     el.classList.toggle('off', silent)
     btn.innerHTML = icon(silent ? 'soundOff' : v < 45 ? 'soundLow' : 'sound')
-    btn.setAttribute('data-tip', `${silent ? 'Sound off' : `Volume ${v}%`}<br><em>Click to ${silent ? 'unmute' : 'mute'} · scroll to change</em>`)
+    btn.setAttribute('data-tip', `${silent ? 'Sound off' : `Volume ${v}%`}<br><em>Click to ${silent ? 'unmute' : 'mute'}${byHand(' · scroll to change', '')}</em>`)
     pct.textContent = silent ? 'Off' : `${v}%`
   }
   // keep it in the save (and, for a guest, in their own settings)

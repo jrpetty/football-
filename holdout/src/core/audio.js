@@ -16,7 +16,8 @@ const level = () => (enabled ? 0.86 * volume * volume : 0)
 
 export function initAudio() {
   if (ctx) {
-    if (ctx.state === 'suspended') ctx.resume()
+    // (an iPhone calls it 'interrupted' after a call or a trip to another app)
+    if (ctx.state !== 'running') ctx.resume()
     return
   }
   try {

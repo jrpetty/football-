@@ -107,6 +107,10 @@ export class MapPanel {
     const P = this.side
     P.innerHTML = ''
     const loc = this.map.sel
+    // on a phone the list waits at the foot of the screen; a place opens it
+    if (loc !== this.shown) P.classList.toggle('low', !loc), P.classList.remove('tall')
+    this.shown = loc
+    this.game.ui?.coverLabels()
     if (!loc) return this.renderIndex(P)
     this.renderLoc(P, loc)
   }

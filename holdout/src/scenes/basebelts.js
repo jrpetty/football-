@@ -17,6 +17,7 @@ import { power, linkPower } from '../game/economy.js'
 import { plateMat } from '../models/detail.js'
 import { sfx } from '../core/audio.js'
 import { fmt } from '../core/util.js'
+import { byHand, buzz } from '../core/touch.js'
 
 const LOW = 1.0 // where goods leave and enter a station
 const OFF = 0.32 // lifts stand this far out from the station wall
@@ -864,8 +865,36 @@ export const BeltMixin = {
       }
     }
     this.beltTool = { marks }
-    this.game.ui?.showLinkBar('Lay a belt', marks.length ? 'Click an orange outtake to send goods, or a teal intake to bring them in' : 'Nothing in camp has a free pod yet', () => this.cancelBeltTool())
+    this.game.ui?.showLinkBar('Lay a belt', marks.length ? byHand('Click an orange outtake to send goods, or a teal intake to bring them in', 'Drag from an orange outtake to where the goods go, or tap one end and then the other') : 'Nothing in camp has a free pod yet', () => this.cancelBeltTool())
     sfx('click')
+  },
+  // A finger on a pod: the belt follows it to where it is let go.
+  pullBelt(x, y) {
+    const ph = this.podHit(x, y)
+    if (!ph) return false
+    this.startFromPod(ph.st, ph.p)
+    this.pulling = !!this.linking
+    return this.pulling
+  },
+  // Let go on (or tapped) an end: show the belt it would be and what it
+  // costs, with a button to build it. A second tap on the same end builds too.
+  offerLink(x, y) {
+    const L = this.linking
+    const t = this.linkTarget(x, y)
+    if (!t || t.st === L.st) return false
+    const plan = this.planFor(t)
+    const key = `${t.st.id}|${t.port}`
+    if (!plan.why && L.offer?.key === key) return this.buildLink(t)
+    this.onLinkHover(x, y)
+    this.game.ui?.hoverTip(null)
+    L.offer = plan.why ? null : { key, t }
+    if (plan.why) sfx('error')
+    else {
+      sfx('select')
+      buzz()
+    }
+    this.game.ui?.linkOffer(L.tip, plan.why ? null : () => this.buildLink(t))
+    return true
   },
   cancelBeltTool() {
     const T = this.beltTool
@@ -979,7 +1008,7 @@ export const BeltMixin = {
     const nm = STATIONS[L.st.type].name
     const what = L.res ? RES[L.res].name.toLowerCase() : 'goods'
     const title = L.dir === 'out' ? `Belt ${what} from the ${nm}` : `Belt ${what} into the ${nm}`
-    const hint = !L.ok.size ? 'Nothing in camp can connect' : `${L.dir === 'out' ? 'Click where it goes' : 'Click where it comes from'} · click the ground to add a bend${L.via.length ? ` (${L.via.length}) · right-click removes one` : ''} · Shift keeps going`
+    const hint = !L.ok.size ? 'Nothing in camp can connect' : `${L.dir === 'out' ? 'Click where it goes' : 'Click where it comes from'} · click the ground to add a bend${L.via.length ? ` (${L.via.length})${byHand(' · right-click removes one', '')}` : ''}${byHand(' · Shift keeps going', '')}`
     const chips = L.choices ? L.choices.map((k) => ({ k, name: RES[k].short || RES[k].name, color: RES[k].color, on: L.res === k })) : null
     this.game.ui?.showLinkBar(title, hint, () => this.cancelLinking(L.fromPanel), chips, (k) => {
       L.res = L.res === k ? null : k
@@ -988,6 +1017,8 @@ export const BeltMixin = {
       L.hover = null
       this.refreshLinkTargets()
     })
+    L.offer = null
+    if (L.via.length) this.game.ui?.linkUndo(() => this.popBend())
   },
   cancelLinking(reopen = false) {
     const L = this.linking
@@ -1064,7 +1095,7 @@ export const BeltMixin = {
           const P = power()
           const draw = linkPower({ len: plan.len, tier: 1 })
           const spare = P.supply - P.demand
-          L.tip = `<b>${RES[plan.res].name} ${L.dir === 'out' ? 'to' : 'from'} the ${nm}</b><span>${BELTS[1].name} · ${Math.round(plan.len)} m · carries up to ${fmt(linkPerDay(1, plan.res))} a day</span><span>${cost}</span><span>Uses ${draw.toFixed(1)} power${spare < draw ? ' · <i class="bad">not enough spare power: it won\'t run</i>' : ` · ${spare.toFixed(1)} spare`}</span><span>${afford ? 'Click to build' : 'Not enough materials'}</span>`
+          L.tip = `<b>${RES[plan.res].name} ${L.dir === 'out' ? 'to' : 'from'} the ${nm}</b><span>${BELTS[1].name} · ${Math.round(plan.len)} m · carries up to ${fmt(linkPerDay(1, plan.res))} a day</span><span>${cost}</span><span>Uses ${draw.toFixed(1)} power${spare < draw ? ' · <i class="bad">not enough spare power: it won\'t run</i>' : ` · ${spare.toFixed(1)} spare`}</span><span>${afford ? byHand('Click to build', '') : 'Not enough materials'}</span>`
         }
       }
       document.body.style.cursor = id ? (L.ok.has(t.st.id) ? 'pointer' : 'not-allowed') : 'crosshair'
@@ -1077,8 +1108,13 @@ export const BeltMixin = {
       if (L.via.length) return this.popBend()
       return this.cancelLinking(L.fromPanel)
     }
+    if (e.touch && this.offerLink(x, y) !== false) return
     const t = this.linkTarget(x, y)
     if (!t || t.st === L.st) return this.addBend(x, y)
+    this.buildLink(t, e)
+  },
+  buildLink(t, e = {}) {
+    const L = this.linking
     const plan = this.planFor(t)
     if (plan.why) {
       this.game.ui?.toast(plan.why, 'bad')
@@ -1095,7 +1131,7 @@ export const BeltMixin = {
     sfx('build')
     this.game.ui?.toast(`Belt built: ${RES[plan.res].name.toLowerCase()} from the ${STATIONS[a.type].name} to the ${STATIONS[b.type].name}.`, 'good')
     // Shift: lay another from the same building
-    if (e.shiftKey) {
+    if (e.shiftKey || e.shift) {
       const st = L.st
       const free = freePods(st, L.dir)
       if (free.length) return this.startLinking(st, L.res, L.dir, { port: L.port != null ? free[0].i : null, fromPanel: L.fromPanel })

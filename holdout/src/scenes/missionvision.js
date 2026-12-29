@@ -240,7 +240,7 @@ export const VisionMixin = {
     this.mmEl = h('div.minimap', h('div.mm-head', h('span', 'Map'), h('small', 'Explored ', this.mmPct)), cv)
     const pick = (e) => {
       const r = cv.getBoundingClientRect()
-      const p = this.mmToWorld(e.clientX - r.left, e.clientY - r.top)
+      const p = this.mmToWorld(((e.clientX - r.left) * MM) / r.width, ((e.clientY - r.top) * MM) / r.height)
       if (p) view.rig.focus(p.x, p.z)
     }
     let drag = false

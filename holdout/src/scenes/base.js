@@ -6,7 +6,8 @@ import { CampEvents } from './baseevents.js'
 import * as THREE from 'three'
 import { Atmosphere, nightFactor, isNight } from '../render/sky.js'
 import { FX, tickFlames } from '../render/fx.js'
-import { view, pickAt, groundAt } from '../render/view.js'
+import { view, pickAt, groundAt, toScreen, isFinger } from '../render/view.js'
+import { screenIs, buzz } from '../core/touch.js'
 import { setNightGlow, WEATHER } from '../render/materials.js'
 import { wind } from '../render/terrain.js'
 import { Grid, BLOCK } from '../core/grid.js'
@@ -281,10 +282,44 @@ export class BaseScene {
       if (v) v.setVisible(false)
     }
     const r = view.canvas.getBoundingClientRect()
-    this.updatePlacing(view.input.mouse.x || r.width / 2, view.input.mouse.y || r.height / 2)
+    if (screenIs.touch) {
+      // no cursor to follow: start on free ground in the middle of the view,
+      // or where it already stands
+      if (move) {
+        const [w, d] = stationSize(move)
+        this.updatePlacingAt(move.x + w / 2, move.z + d / 2)
+      } else this.placeNear()
+    } else this.updatePlacing(view.input.mouse.x || r.width / 2, view.input.mouse.y || r.height / 2)
     this.game.ui?.showPlaceBar(STATIONS[type].name, !!move)
   }
+  // Put the ghost on the nearest free ground to the middle of the screen (or
+  // to where it is now).
+  placeNear(from = groundAt(window.innerWidth / 2, window.innerHeight * 0.45)) {
+    const P = this.placing
+    const at = from || { x: view.rig.target.x, z: view.rig.target.z }
+    this.updatePlacingAt(at.x, at.z)
+    if (P.ok || P.paste) return
+    const [w0, d0] = STATIONS[P.type].size
+    const [w, d] = P.rot & 1 ? [d0, w0] : [w0, d0]
+    let best = null
+    let bd = 1e9
+    for (let i = -22; i <= 22; i++)
+      for (let j = -22; j <= 22; j++) {
+        const q = i * i + j * j
+        if (q < bd && this.canPlace(P.tx + i, P.tz + j, w, d, P.move)) {
+          bd = q
+          best = [P.tx + i, P.tz + j]
+        }
+      }
+    if (!best) return
+    this.updatePlacingAt(best[0] + w / 2, best[1] + d / 2)
+    // a long way off: bring it into view
+    const s = toScreen({ x: best[0] + w / 2, y: 0.5, z: best[1] + d / 2 })
+    if (s.behind || s.x < 40 || s.x > window.innerWidth - 40 || s.y < 120 || s.y > window.innerHeight - 200) view.rig.focus(best[0] + w / 2, best[1] + d / 2)
+  }
   cancelPlacing() {
+    this.grab = null
+    this.endSelectTool()
     this.cancelCopyTool()
     if (!this.placing) return
     if (this.placing.move) {
@@ -384,6 +419,7 @@ export class BaseScene {
       this.rerouteAround(under)
       this.repaint()
       if (!keep) this.cancelPlacing()
+      else if (screenIs.touch) this.placeNear({ x: P.x, z: P.z })
     }
     return ok
   }
@@ -470,17 +506,110 @@ export class BaseScene {
   }
   // Shift+drag (or the copy tool) draws a box round stations
   onPress(x, y, e) {
+    if (isFinger(e) && !S.raid) {
+      if (this.placing) return this.grabGhost(x, y)
+      // a belt can be drawn straight from pod to pod
+      if (this.beltTool) return this.pullBelt(x, y)
+      if (this.linking) return false
+      if (this.selectTool) return this.startBox(x, y)
+    }
     if (e.button !== 0 || S.raid || this.placing || this.linking || this.beltTool || !(e.shiftKey || this.copyTool)) return false
     return this.startBox(x, y)
   }
   onDragMove(x, y) {
+    if (this.grab) return this.dragGhost(x, y)
+    if (this.pulling) return this.linking && this.onLinkHover(x, y)
     this.dragBox(x, y)
   }
   onRelease(x, y, moved) {
+    if (this.grab) return void (this.grab = null)
+    if (this.pulling) {
+      this.pulling = false
+      if (moved && this.linking) this.offerLink(x, y)
+      return
+    }
     this.endBox(moved)
+  }
+  onDragCancel() {
+    this.grab = null
+    this.pulling = false
+    this.box?.el.remove()
+    this.box = null
+  }
+  // dragging one of these to the edge of the screen moves the view with it
+  dragPans() {
+    return !!(this.grab || this.pulling)
+  }
+  // ---- a finger on the ghost: it follows, held by where it was grabbed
+  grabGhost(x, y) {
+    const P = this.placing
+    const g = groundAt(x, y)
+    if (!g) return false
+    const [w, d] = P.paste ? [P.L.w, P.L.d] : P.rot & 1 ? [...STATIONS[P.type].size].reverse() : STATIONS[P.type].size
+    const cx = P.tx + w / 2
+    const cz = P.tz + d / 2
+    // small things get a bigger handle
+    const r = Math.max(1.4, view.rig.dist * 0.04)
+    if (Math.abs(g.x - cx) > w / 2 + r || Math.abs(g.z - cz) > d / 2 + r) return false
+    this.grab = { dx: cx - g.x, dz: cz - g.z }
+    return true
+  }
+  dragGhost(x, y) {
+    const P = this.placing
+    const g = P && groundAt(x, y)
+    if (!g) return
+    const was = P.tx * 4096 + P.tz
+    this.updatePlacingAt(g.x + this.grab.dx, g.z + this.grab.dz)
+    if (P.tx * 4096 + P.tz !== was) buzz(5)
+  }
+  // Holding a finger on something: what a mouse learns by hovering. A
+  // building is picked up instead, ready to be put somewhere else.
+  onHold(x, y) {
+    if (S.raid || this.placing || this.linking || this.beltTool || this.copyTool || this.selectTool) return false
+    const pk = pickAt(x, y, this.pickables())?.pick
+    if (pk?.type === 'station' && !pk.st.building && !STATIONS[pk.st.type].fixed) {
+      this.game.ui.closePanel()
+      this.startPlacing(pk.st.type, pk.st)
+      sfx('select')
+      return this.grabGhost(x, y) ? 'drag' : true
+    }
+    this.hoverT = 0
+    this.onHover(x, y)
+    this.hovered = null
+    this.game.ui?.fadeTip()
+    return !!pk
+  }
+  // Choosing several stations with a finger: tap each, or drag a box.
+  startSelectTool() {
+    this.cancelPlacing()
+    this.cancelLinking()
+    this.cancelBeltTool()
+    this.game.ui?.closePanel()
+    this.select(null)
+    this.multi = new Set()
+    this.selectTool = true
+    this.game.ui?.showLinkBar('Select stations', 'Tap each one, or drag a box round them', () => this.endSelectTool(), null, null, 'select')
+    sfx('click')
+  }
+  endSelectTool(open = false) {
+    if (!this.selectTool) return
+    this.selectTool = false
+    this.game.ui?.hideLinkBar()
+    if (open && this.multi?.size) this.game.ui?.openMulti()
+    else this.multi?.clear()
+  }
+  onSelectTap(x, y) {
+    const pk = pickAt(x, y, [...this.stationViews.values()].map((v) => v.group))?.pick
+    if (pk?.type !== 'station') return
+    if (this.multi.has(pk.st.id)) this.multi.delete(pk.st.id)
+    else this.multi.add(pk.st.id)
+    sfx('select')
+    buzz()
+    this.game.ui?.selectCount(this.multi.size)
   }
   onTap(x, y, e) {
     if (this.copyTool) return this.onCopyTap(x, y, e)
+    if (this.selectTool) return this.onSelectTap(x, y)
     if (this.linking) return this.onLinkTap(x, y, e)
     if (this.beltTool) {
       if (e.button === 2) return this.cancelBeltTool()
@@ -489,12 +618,18 @@ export class BaseScene {
       return
     }
     if (this.placing) {
+      // a finger taps to say where; the Place button (or a tap on the ghost)
+      // puts it down, so a stray touch never builds anything
+      if (e.touch) {
+        if (this.grabGhost(x, y)) {
+          this.grab = null
+          return void this.confirmPlacing()
+        }
+        sfx('click')
+        return this.updatePlacing(x, y)
+      }
       this.updatePlacing(x, y)
       if (e.button === 2) return this.cancelPlacing()
-      if (e.touch && !this.placing.touchedOnce) {
-        this.placing.touchedOnce = true
-        return
-      }
       this.confirmPlacing(e.shift)
       return
     }

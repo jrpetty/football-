@@ -3,6 +3,7 @@
 // resume them, switch their automation, fill their empty jobs with the best
 // free hands, and set production targets for every one that makes the same
 // thing.
+import { byHand } from '../core/touch.js'
 import { STATIONS, RES } from '../game/data.js'
 import { S, upgradeCost, startUpgrade, canAfford, workersOf, slots, assign, workEff, canControl, canWorkAt } from '../game/state.js'
 import { isAutomated, power } from '../game/economy.js'
@@ -101,7 +102,7 @@ export function renderMulti(ui) {
     `${sel.length} stations`,
     h('span', types.length === 1 ? `All ${STATIONS[types[0]].name}s` : `${types.length} kinds`, ' · ', h('a.link', { onclick: () => (base.multi.clear(), ui.closePanel()) }, 'clear')),
     [
-      h('section.card', h('h3', 'Selected', h('small', 'Shift-click or Shift-drag to add')), list),
+      h('section.card', h('h3', 'Selected', h('small', byHand('Shift-click or Shift-drag to add', ''))), list),
       canCopy
         ? h(
             'section.card',

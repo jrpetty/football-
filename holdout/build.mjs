@@ -41,7 +41,7 @@ const res = await build({
 })
 // Guard against a literal closing script tag inside the bundle.
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-const css = readFileSync(join(here, 'src', 'style.css'), 'utf8')
+const css = readFileSync(join(here, 'src', 'style.css'), 'utf8') + readFileSync(join(here, 'src', 'phone.css'), 'utf8')
 let body = readFileSync(join(here, 'src', 'shell.html'), 'utf8')
 body = body.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js)
 

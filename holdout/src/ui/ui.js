@@ -10,6 +10,7 @@ import { eventNow } from '../game/worldevents.js'
 import { WEATHER } from '../render/sky.js'
 import { sfx } from '../core/audio.js'
 import { bus, h, fmt, fmtTime, clamp } from '../core/util.js'
+import { screenIs, byHand, words, buzz } from '../core/touch.js'
 import { icon } from './icons.js'
 import { costList, resIcon, bar, plural, esc } from './common.js'
 import { planCost, planLocked, planName, savePlan, dropPlan, PLAN_MAX } from '../game/blueprint.js'
@@ -42,6 +43,7 @@ import { photoModal } from './share.js'
 import { feedbackModal } from './feedback.js'
 import { legacyView, legacyTab, campPage, moveOnCard, whyStay } from './legacy.js'
 import { MIN_DAYS } from '../game/legacyrules.js'
+import { moreButton, shiftView, handsOn, TABS } from './phone.js'
 import { cityVictoryModal, victoryModal, renderMarket, renderFence, renderExpansion, renderProduction, renderPower, renderMorale, renderSettings, recruitModal, happeningModal, raidReportModal, missionReportModal, gameOverModal, menuModal, hordeInfo } from './camppanels.js'
 import { watchTrades } from './lockerui.js'
 import { weekChip, updateWeekChip, renderWeekly } from './weekly.js'
@@ -93,6 +95,9 @@ function tickCounter(el, v) {
 
 // always on the top bar; the rest appear when they start to matter
 const CORE_RES = new Set(['food', 'water', 'meds', 'wood', 'scrap', 'ammo'])
+
+// a button that wants pointing out, but sits under More on a phone
+const MORE_LIT = TABS.reduce((q, t) => q + `:not([data-nav=${t}])`, '[data-nav]:not([hidden])') + ':is(.coach, .fresh)'
 
 export class UI {
   constructor(game) {
@@ -153,6 +158,7 @@ export class UI {
     this.nav = h(
       'div.nav',
       NAV.map((n) => h('button.navbtn' + (n.primary ? '.primary' : ''), { 'data-nav': n.id, 'data-tip': `${n.label} <kbd>${n.key}</kbd>`, onclick: () => this.navClick(n.id) }, h('i', { html: icon(n.icon) }), h('span', n.label))),
+      moreButton(this),
       h('div.navsep'),
       h('button.navbtn.small.fpnav', { 'data-nav': 'walk', 'data-tip': 'Walk the camp as one of your people, in first or third person <kbd>`</kbd> or <kbd>F5</kbd>; <kbd>T</kbd> swaps the camera', onclick: () => this.game.toggleFirstPerson() }, h('i', { html: icon('eye') })),
       h('button.navbtn.small', { 'data-tip': 'Field manual <kbd>F1</kbd>', onclick: () => this.openManual() }, h('span.qm', '?')),
@@ -173,6 +179,8 @@ export class UI {
     R.append(this.top, this.nav, this.panel, this.briefEl, this.watchEl, this.dock, this.feed, this.toasts, this.placebar, this.raidbar, this.tip, this.modalRoot)
     // delegated tooltips for anything with data-tip
     R.addEventListener('mouseover', (e) => {
+      // a finger holds for these instead (phone.js)
+      if (screenIs.touch) return
       const t = e.target.closest?.('[data-tip]')
       if (t) {
         this.elTip = t
@@ -438,8 +446,9 @@ export class UI {
       this.tip.hidden = true
       return
     }
-    this.tip.innerHTML = html
+    this.tip.innerHTML = words(html)
     this.tip.hidden = false
+    clearTimeout(this.tipT)
     this.placeTip(x, y)
   }
   placeTip(x, y) {
@@ -451,6 +460,26 @@ export class UI {
     if (tx + w > window.innerWidth - 8) tx = x - w - 12
     if (ty + hh > window.innerHeight - 8) ty = y - hh - 12
     t.style.transform = `translate(${Math.max(6, tx)}px, ${Math.max(6, ty)}px)`
+  }
+  // Held under a finger: the tip goes above it, where the hand is not.
+  touchTip(html, r) {
+    this.showTip(html, 0, 0)
+    const t = this.tip
+    const w = t.offsetWidth
+    const hh = t.offsetHeight
+    const x = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, window.innerWidth - w - 8))
+    const y = r.top - hh - 12 > 8 ? r.top - hh - 12 : Math.min(window.innerHeight - hh - 8, r.bottom + 12)
+    t.style.transform = `translate(${x}px, ${y}px)`
+  }
+  // It stays long enough to read once the finger has gone.
+  fadeTip() {
+    if (this.tip.hidden) return
+    clearTimeout(this.tipT)
+    this.tipT = setTimeout(() => (this.tip.hidden = true), 1200 + Math.min(4000, this.tip.textContent.length * 28))
+  }
+  dropTip() {
+    clearTimeout(this.tipT)
+    this.tip.hidden = true
   }
   hoverTip(html, x, y) {
     if (this.elTip) return
@@ -483,7 +512,10 @@ export class UI {
     this.panel.hidden = false
     this.panel.classList.toggle('wide', !!wide)
     this.panel.classList.toggle('xwide', !!xwide)
+    this.panel.classList.remove('tall')
+    if (screenIs.phone && !this.dock.hidden) this.toggleBuild(false)
     for (const b of this.nav.querySelectorAll('[data-nav]')) b.classList.toggle('on', b.dataset.nav === key)
+    this.nav.querySelector('.navmore').classList.toggle('on', !TABS.includes(key) && (key === 'more' || !!this.nav.querySelector(`[data-nav="${key}"]`)))
     this.refreshPanel(true)
     this.coverLabels()
   }
@@ -507,7 +539,7 @@ export class UI {
     this.panelFn = null
     this.panel.hidden = true
     this.panel.innerHTML = ''
-    for (const b of this.nav.querySelectorAll('[data-nav]')) b.classList.remove('on')
+    for (const b of this.nav.querySelectorAll('[data-nav], .navmore')) b.classList.remove('on')
     this.coverLabels()
     if (this.game.base) {
       this.game.base.select(null)
@@ -851,6 +883,7 @@ export class UI {
   // ---------------------------------------------------------------- build dock
   toggleBuild(force) {
     const show = force ?? this.dock.hidden
+    if (show && screenIs.phone && this.panelKey) this.closePanel()
     this.dock.hidden = !show
     for (const b of this.nav.querySelectorAll('[data-nav="build"]')) b.classList.toggle('on', show)
     if (show) this.renderBuild()
@@ -866,7 +899,7 @@ export class UI {
     const tabs = h(
       'div.dtabs',
       cats.map((c) => h('button' + (c.id === this.buildCat ? '.on' : ''), { onclick: () => ((this.buildCat = c.id), this.renderBuild()) }, c.name)),
-      h('span.dhint', 'Pick a card, then click the ground'),
+      screenIs.phone ? null : h('span.dhint', 'Pick a card, then click the ground'),
       h('button.x', { onclick: () => this.toggleBuild(false), html: icon('close') }),
     )
     let cards
@@ -897,6 +930,8 @@ export class UI {
               'data-tip': `<b>${d.name}</b>${d.desc}${d.workers[0] ? `<br><em>${d.workers[0]} worker${d.workers[0] > 1 ? 's' : ''} at level 1</em>` : ''}${reqTxt && !req ? `<br><span class="bad">${reqTxt.startsWith('Milestone') || reqTxt.startsWith('Only') ? reqTxt : `Requires ${reqTxt}`}</span>` : ''}`,
             },
             h('div.bc-name', d.name, have ? h('span.have', `×${have}`) : null),
+            // there is no hovering to find out what it does
+            screenIs.touch ? h('p.bc-desc', d.desc) : null,
             h('div.bc-size', type === 'mast' ? `${d.size[0]}×${d.size[1]} · 5 phases` : `${d.size[0]}×${d.size[1]} · ${d.levels} level${d.levels > 1 ? 's' : ''}`),
             req ? costList(cost, { small: true }) : h('div.bc-lock', h('i', { html: icon('lock') }), reqTxt),
           )
@@ -909,7 +944,12 @@ export class UI {
       cards = open.concat(shut.slice(0, 2))
       if (shut.length > 2) cards.push(h('div.bc-more', `${shut.length - 2} more unlock as the camp grows`))
     }
-    D.append(tabs, h('div.dcards', cards))
+    const at = D.dataset.cat === this.buildCat ? D.scrolled : 0
+    const list = h('div.dcards', { onscroll: () => (D.scrolled = list.scrollTop) }, cards)
+    D.append(screenIs.phone ? h('div.dgrip', h('i')) : '', tabs, list)
+    D.dataset.cat = this.buildCat
+    list.scrollTop = at || 0
+    if (screenIs.phone) tabs.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' })
   }
   // The belt tool: pick any free pod to start a belt from.
   beltCard() {
@@ -958,7 +998,7 @@ export class UI {
         { onclick: () => (this.toggleBuild(false), base.startCopyTool()), 'data-tip': '<b>Copy a line</b>Click a station to take its whole line, belts and all, or drag a box round the ones you want. Then put the copy down.' },
         h('div.bc-name', 'Copy a line'),
         h('div.bc-size', 'stations, belts and settings'),
-        h('div.bc-size', 'Or Ctrl+C, then Ctrl+V'),
+        screenIs.touch ? null : h('div.bc-size', 'Or Ctrl+C, then Ctrl+V'),
       ),
       base.clip && !base.clip.id ? card(base.clip, planName(base.clip), 'Copied last', false) : null,
       ...kept.map((p) => card(p, p.name, base.sayPlan(p), true)),
@@ -1008,6 +1048,12 @@ export class UI {
     P.hidden = false
     P.innerHTML = ''
     this.dock.classList.add('placing')
+    this.busy(true)
+    if (screenIs.touch)
+      return P.append(
+        h('div.pb-txt', h('b', move ? `Moving ${name}` : name), h('span.pb-ok')),
+        h('div.pb-acts', h('button.btn.ghost', { onclick: () => this.game.base.cancelPlacing() }, 'Cancel'), this.severalButton(move), h('button.btn', { onclick: () => this.game.base.rotatePlacing(), 'aria-label': 'Rotate' }, h('i', { html: icon('rotate') }), 'Turn'), this.placeButton()),
+      )
     P.append(
       h('b', move ? `Moving ${name}` : `Placing ${name}`),
       h('span.pb-ok'),
@@ -1016,10 +1062,38 @@ export class UI {
       h('button.btn.small.ghost', { onclick: () => this.game.base.cancelPlacing() }, 'Cancel', h('kbd', 'Esc')),
     )
   }
+  // The phone was turned, or the window grew out of (or into) the phone layout.
+  relayout() {
+    this.renderTop()
+    this.briefSig = null
+    this.dock.style.transform = this.panel.style.transform = ''
+    this.panel.classList.remove('tall')
+    if (!this.dock.hidden) this.renderBuild()
+    const P = this.game.base?.placing
+    if (P?.paste) this.showPasteBar(P)
+    else if (P) this.showPlaceBar(STATIONS[P.type].name, P.move), this.placeOk(P.ok)
+    if (this.panelFn) this.refreshPanel(true)
+    this.coverLabels()
+  }
+  // On a phone the place, link and paste bars take the tab bar's room.
+  busy(on) {
+    document.body.classList.toggle('busybar', !!on)
+    if (screenIs.phone) this.coverLabels()
+  }
+  placeButton() {
+    return h('button.btn.go.pb-go', { onclick: () => this.game.base.confirmPlacing(!!this.several && !this.game.base.placing?.move) && buzz(18) }, h('i', { html: icon('check') }), 'Place')
+  }
+  // keep going after each one, as holding Shift does
+  severalButton(move) {
+    if (move) return ''
+    const b = h('button.btn.ghost.pb-more' + (this.several ? '.on' : ''), { onclick: () => ((this.several = !this.several), b.classList.toggle('on', this.several), sfx('click')), 'data-tip': 'Keep placing more of these' }, 'Several')
+    return b
+  }
   placeOk(ok) {
+    this.placebar.querySelector('.pb-go')?.classList.toggle('no', !ok)
     const el = this.placebar.querySelector('.pb-ok')
     if (el) {
-      el.textContent = ok ? 'Click to place' : 'Blocked here'
+      el.textContent = ok ? byHand('Click to place', 'Drag it where you want it') : 'Blocked here'
       el.className = 'pb-ok ' + (ok ? 'good' : 'bad')
     }
   }
@@ -1038,16 +1112,19 @@ export class UI {
       h('div.pb-txt', h('b', P.name), h('span.pb-ok')),
       h('div.pb-cost'),
       up ? h('div.pb-chips', h('button.lchip' + (P.same ? '.on' : ''), { onclick: () => base.pasteLevels(true), 'data-tip': 'Every station at the level the original has' }, 'Same levels'), h('button.lchip' + (P.same ? '' : '.on'), { onclick: () => base.pasteLevels(false), 'data-tip': 'Every station at level 1: cheaper and quicker' }, 'Level 1')) : '',
-      h('button.btn.small', { onclick: () => base.rotatePlacing() }, h('i', { html: icon('rotate') }), 'Turn', h('kbd', 'R')),
+      screenIs.touch ? '' : h('button.btn.small', { onclick: () => base.rotatePlacing() }, h('i', { html: icon('rotate') }), 'Turn', h('kbd', 'R')),
       P.paste.id ? '' : h('button.btn.small', { onclick: () => this.namePlan(P.paste), 'data-tip': 'Keep it under Build → Plans' }, 'Save'),
-      h('span.pb-hint', h('kbd', 'Shift'), ' places several'),
-      h('button.btn.small.ghost', { onclick: () => base.cancelPlacing() }, 'Cancel', h('kbd', 'Esc')),
+      ...(screenIs.touch
+        ? [h('div.pb-acts', h('button.btn.ghost', { onclick: () => base.cancelPlacing() }, 'Cancel'), this.severalButton(false), h('button.btn', { onclick: () => base.rotatePlacing() }, h('i', { html: icon('rotate') }), 'Turn'), this.placeButton())]
+        : [h('span.pb-hint', h('kbd', 'Shift'), ' places several'), h('button.btn.small.ghost', { onclick: () => base.cancelPlacing() }, 'Cancel', h('kbd', 'Esc'))]),
     )
+    this.busy(true)
     if (P.tx != null) this.pasteOk(P)
   }
   pasteOk(P) {
     const el = this.placebar.querySelector('.pb-ok')
     if (!el) return
+    this.placebar.querySelector('.pb-go')?.classList.toggle('no', !!P.bad)
     this.placebar.querySelector('.pb-cost').replaceChildren(costList(P.cost, { small: true }), canAfford(P.cost) ? h('small', this.game.base.sayPlan(P.paste)) : h('small.short', 'The rest starts as it comes in'))
     el.textContent = P.bad ? `${P.bad === P.parts.length ? 'It doesn\'t' : `${P.bad} of ${P.parts.length} stations don\'t`} fit here` : P.cut ? `${plural(P.cut, 'belt')} can\'t connect here: no room by the pod` : P.full ? `No free storage hatch for ${plural(P.full, 'belt')}` : `Click to place${P.moves ? ` · ${plural(P.moves, 'belt')} will find another way` : ''}`
     el.className = 'pb-ok ' + (P.bad || P.cut || P.full ? 'bad' : 'good')
@@ -1080,6 +1157,7 @@ export class UI {
   hidePlaceBar() {
     this.placebar.hidden = true
     this.placebar.classList.remove('pastebar')
+    this.busy(false)
     this.dock.classList.remove('placing')
     if (!this.dock.hidden) this.renderBuild()
   }
@@ -1092,14 +1170,38 @@ export class UI {
     P.hidden = false
     P.innerHTML = ''
     P.classList.add('linkbar')
+    this.busy(true)
+    if (screenIs.phone && !this.dock.hidden) this.toggleBuild(false)
     P.append(
       h('i.pb-ic', { html: icon(ic) }),
       h('div.pb-txt', h('b', title), h('span.pb-ok.good', hint)),
       chips ? h('div.pb-chips', h('small', 'Carry'), chips.map((c) => h('button.lchip' + (c.on ? '.on' : ''), { style: { '--c': c.color }, onclick: () => (sfx('click'), onChip(c.k)) }, h('i.ic', { html: resIcon(c.k) }), c.name)), h('button.lchip' + (chips.some((c) => c.on) ? '' : '.on'), { onclick: () => (sfx('click'), onChip(null)), 'data-tip': 'Whatever the far end needs' }, 'Auto')) : '',
-      h('button.btn.small.ghost', { onclick: onCancel }, 'Cancel', h('kbd', 'Esc')),
+      h('div.pb-acts', h('button.btn.small.ghost', { onclick: onCancel }, 'Cancel', h('kbd', 'Esc'))),
     )
   }
+  // With fingers: the belt as it would be, and the button that builds it.
+  linkOffer(tip, fn) {
+    const P = this.placebar
+    if (!P.classList.contains('linkbar')) return
+    const say = P.querySelector('.pb-ok')
+    if (tip) say.innerHTML = tip
+    P.querySelector('.pb-go')?.remove()
+    if (fn) P.querySelector('.pb-acts').append(h('button.btn.go.pb-go', { onclick: fn }, h('i', { html: icon('check') }), 'Build belt'))
+  }
+  linkUndo(fn) {
+    const A = this.placebar.querySelector('.pb-acts')
+    if (A && screenIs.touch && !A.querySelector('.pb-undo')) A.append(h('button.btn.ghost.pb-undo', { onclick: () => (sfx('click'), fn()) }, 'Undo bend'))
+  }
+  // how many the select tool holds, and the way on
+  selectCount(n) {
+    const P = this.placebar
+    if (!P.classList.contains('linkbar')) return
+    P.querySelector('.pb-ok').textContent = n ? `${n} selected` : 'Tap each one, or drag a box round them'
+    P.querySelector('.pb-go')?.remove()
+    if (n) P.querySelector('.pb-acts').append(h('button.btn.go.pb-go', { onclick: () => this.game.base.endSelectTool(true) }, 'Done'))
+  }
   hideLinkBar() {
+    this.busy(false)
     this.placebar.hidden = true
     this.placebar.classList.remove('linkbar')
   }
@@ -1140,7 +1242,7 @@ export class UI {
             h('button.rb-def', { onclick: () => base.selectDefender(a), 'data-tip': `${fullName(a.data)}<br><em>${a.st.weapon.name}</em>` }, h('img', { src: this.game.portrait(a.data) }), h('span', h('kbd', i + 1), callName(a.data)), h('div.bar.hp', h('i'))),
           ),
         ),
-        (this.raidHints = (this.raidHints || 0) + (rebuild ? 1 : 0)) > 3 ? null : h('div.rb-hint', 'Select a defender, then right-click to move or attack. Click a downed friend with someone selected to revive them.'),
+        (this.raidHints = (this.raidHints || 0) + (rebuild ? 1 : 0)) > 3 ? null : h('div.rb-hint', byHand('Select a defender, then right-click to move or attack. Click a downed friend with someone selected to revive them.', 'Tap a defender, then where to stand or who to shoot. Tap a downed friend to revive them.')),
       )
     }
     R.querySelector('.rb-left').textContent = `Horde · ${Math.max(0, S.raid.count - S.raid.killed)} left`
@@ -1199,6 +1301,7 @@ export class UI {
     // the city map's own bar and side panel
     for (const el of this.root.querySelectorAll('.maptop, .mplan')) add(el)
     view.labels.blockers = out
+    shiftView(this)
   }
   update(dt) {
     this.topT -= dt
@@ -1222,6 +1325,7 @@ export class UI {
         this.alertT = 1
         tickAlerts(this)
       }
+      if (screenIs.phone) this.nav.querySelector('.navmore').classList.toggle('coach', !!this.nav.querySelector(MORE_LIT))
       this.briefEl.classList.toggle('off', !!S.raid)
       if (this.netEl) updateNetChip(this.netEl, this.game.net)
       netBanner(this)
@@ -1229,7 +1333,7 @@ export class UI {
     }
     if (this.panelLive && this.panelFn) {
       this.panelT -= dt
-      if (this.panelT <= 0 && !this.panel.matches(':hover:active') && !this.panel.querySelector('input:focus, select:focus')) {
+      if (this.panelT <= 0 && !handsOn() && !this.panel.matches(':hover:active') && !this.panel.querySelector('input:focus, select:focus')) {
         this.panelT = 1
         this.refreshPanel()
       }

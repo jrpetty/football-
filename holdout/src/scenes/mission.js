@@ -8,7 +8,8 @@
 import { runEnd as diaryRunEnd } from '../game/diary.js'
 import { spawnCount, hordeBonus, setPop } from '../game/recon.js'
 import * as THREE from 'three'
-import { view, screenRay, groundAt } from '../render/view.js'
+import { view, screenRay, groundAt, feel, isFinger } from '../render/view.js'
+import { screenIs, byHand, buzz } from '../core/touch.js'
 import { Atmosphere, nightFactor, isNight } from '../render/sky.js'
 import { FX, makeFlame, tickFlames, ringTex } from '../render/fx.js'
 import { Splat, Terrain, wind } from '../render/terrain.js'
@@ -245,7 +246,9 @@ export class Mission {
     })
     this.setupVision()
     if (this.F) this.setView(0, true)
-    this.select(this.squad.find((a) => this.canOrder(a)) || null)
+    // with fingers the whole squad starts chosen: the first tap moves them
+    if (screenIs.touch) this.selectAll()
+    else this.select(this.squad.find((a) => this.canOrder(a)) || null)
     sfx('truck')
     if (!this.remote) log(`The squad reached ${loc.name}.`, 'story')
   }
@@ -1901,6 +1904,9 @@ export class Mission {
     return best ? { c: best, d: bd } : null
   }
   hitTest(x, y) {
+    return feel(x, y, (a, b) => this.hitExact(a, b))
+  }
+  hitExact(x, y) {
     const s = this.agentAt(x, y, this.squad)
     const z = this.agentAt(x, y, this.zombies.filter((z) => !z.dead))
     const c = this.containerAt(x, y)
@@ -1911,7 +1917,8 @@ export class Mission {
     return opts[0] || null
   }
   onPress(x, y, e) {
-    // left drag on open ground draws a selection box
+    // left drag on open ground draws a selection box; a finger moves the view
+    if (isFinger(e)) return false
     if (e.button !== 0 || this.throwing) return false
     const hit = this.hitTest(x, y)
     if (hit) return false
@@ -1946,6 +1953,26 @@ export class Mission {
     }
     void add
   }
+  // A finger held on something: one of the squad joins or leaves the
+  // selection, anything else says what it is.
+  onHold(x, y) {
+    if (this.over || this.throwing) return false
+    const hit = this.hitTest(x, y)
+    if (!hit) return false
+    if (hit.type === 'survivor') {
+      if (hit.a.downed) return false
+      this.select(hit.a, true)
+      sfx('select')
+      return true
+    }
+    this.onHover(x, y)
+    clearTimeout(this.tipT)
+    this.tipT = setTimeout(() => {
+      this.tip.hidden = true
+      this.hoverC = null
+    }, 2600)
+    return hit.type !== 'zombie'
+  }
   onTap(x, y, e) {
     this.quiet = true
     try {
@@ -1964,7 +1991,14 @@ export class Mission {
       return
     }
     const hit = this.hitTest(x, y)
-    const command = e.button === 2
+    // a finger has one button: with somebody chosen, a tap on the ground or on
+    // the dead is an order; things to search open their menu
+    const thing = hit && ['container', 'trap', 'door', 'survivor'].includes(hit.type)
+    if (e.touch && !thing && !this.selected.size) {
+      if (this.squad.some((a) => !a.downed && !a.npc && this.canOrder(a))) this.toast('Choose who goes first: tap a survivor, or All.')
+      return
+    }
+    const command = e.button === 2 || (e.touch && !thing)
     if (hit?.type === 'survivor') {
       const a = hit.a
       if (a.downed) {
@@ -1985,6 +2019,7 @@ export class Mission {
       const who = [...this.selected]
       for (const a of who) a.command({ type: 'attack', z: hit.z })
       if (who.length) sfx('move')
+      if (e.touch) buzz()
       return
     }
     if (hit?.type === 'trap') {
@@ -2003,7 +2038,7 @@ export class Mission {
     if (hit?.type === 'door') {
       // someone goes and shuts it (or opens it)
       const helper = this.pickHelper({ x: hit.D.x, z: hit.D.z })
-      if (!helper) return this.toast('Select a survivor first: click them, their card, or drag a box.')
+      if (!helper) return this.toast(byHand('Select a survivor first: click them, their card, or drag a box.', 'Choose who goes first: tap a survivor, or All.'))
       if (helper.command({ type: 'door', D: hit.D }) !== false) sfx('move')
       return
     }
@@ -2014,7 +2049,7 @@ export class Mission {
     let p = this.pickGround(x, y)
     if (!p) return
     const who = [...this.selected].filter((a) => !a.downed)
-    if (!who.length) return this.toast('Select a survivor first: click them, their card, or drag a box.')
+    if (!who.length) return this.toast(byHand('Select a survivor first: click them, their card, or drag a box.', 'Choose who goes first: tap a survivor, or All.'))
     // a click on the stairs takes them up (or down) a floor
     const up = this.stairTarget(p.x, p.z)
     if (up) p = up
@@ -2066,10 +2101,10 @@ export class Mission {
       this.hoverC = c
       this.tip.hidden = !c
       if (hit?.type === 'door') this.tip.innerHTML = `<b>${c.ext ? 'Outside door' : 'Door'}</b><span>${c.shut ? `Shut: it stops the dead, and their eyes, until they break it (${Math.round((c.hp / c.max) * 100)}%)` : 'Open'}</span><small>Click: ${c.shut ? 'open it' : 'shut it'}</small>`
-      else if (c?.def?.isTrap) this.tip.innerHTML = `<b>${c.def.name}</b><span>${c.trap.desc}</span><small>Right-click: disarm for parts</small>`
+      else if (c?.def?.isTrap) this.tip.innerHTML = `<b>${c.def.name}</b><span>${c.trap.desc}</span><small>${byHand('Right-click: disarm for parts', 'Tap: disarm for parts')}</small>`
       else if (c?.drive) this.tip.innerHTML = c.drive.started ? `<b>Your car</b><span>Engine running: it drives home with you.</span>` : `<b>${c.def.name}</b><span>This one might still run. ${c.drive.keys ? 'You have its keys.' : 'Find the keys inside, or hotwire it.'}</span><small>Click for options</small>`
-      else if (c?.def?.power) this.tip.innerHTML = this.powered ? `<b>${c.def.name}</b><span>Running. The lights are on and the lift works.</span>` : `<b>${c.def.name}</b><span>Start it for the lights and the lift. Everything nearby will hear it.</span><small>Right-click: start it</small>`
-      else if (c) this.tip.innerHTML = `<b>${c.def.name}</b><span>${c.stash ? 'Loot left inside' : c.searched ? 'Searched · can be broken down' : c.locked ? 'Locked' : 'Not searched'}</span><small>Right-click: ${c.stash || !c.searched ? 'search' : 'break down'}</small>`
+      else if (c?.def?.power) this.tip.innerHTML = this.powered ? `<b>${c.def.name}</b><span>Running. The lights are on and the lift works.</span>` : `<b>${c.def.name}</b><span>Start it for the lights and the lift. Everything nearby will hear it.</span><small>${byHand('Right-click: start it', 'Tap to start it')}</small>`
+      else if (c) this.tip.innerHTML = `<b>${c.def.name}</b><span>${c.stash ? 'Loot left inside' : c.searched ? 'Searched · can be broken down' : c.locked ? 'Locked' : 'Not searched'}</span><small>${byHand('Right-click', 'Tap')}: ${c.stash || !c.searched ? 'search' : 'break down'}</small>`
     }
     if (c) {
       // beside the pointer, flipped back on screen near the right and bottom edges
@@ -2158,13 +2193,14 @@ export class Mission {
       sfx('levelup')
       return this.renderUtils()
     }
+    if (this.throwing?.kind === kind) return this.cancelThrow()
     const who = this.pickHelper(view.rig.target)
     if (!who) return
     this.throwing = { kind }
     this.aimRing.visible = true
     this.aimRing.scale.setScalar(kind === 'pipebomb' ? 4.5 : kind === 'molotov' ? 2.6 : 3)
     document.body.classList.add('aiming')
-    this.toast(`Click where to throw the ${RES[kind].name.toLowerCase()}. Right-click cancels.`)
+    this.toast(`Click where to throw the ${RES[kind].name.toLowerCase()}. ${byHand('Right-click cancels.', 'Tap its button again to cancel.')}`)
   }
   doThrow(x, z) {
     const kind = this.throwing.kind
@@ -2383,7 +2419,12 @@ export class Mission {
     const sel = [...this.selected]
     const left = this.hordeIn - this.elapsed
     let keys
-    if (this.hordeOn || left < 30) keys = [['', 'Time to go: everyone into the green circle'], ['Tab', 'select everyone'], ['Right-click', 'move']]
+    if (screenIs.touch) {
+      if (this.hordeOn || left < 30) keys = [['', 'Time to go: tap All, then the green circle']]
+      else if (!sel.length) keys = [['', 'Tap a survivor, or All']]
+      else if (sel.some((a) => (a.pack?.load || 0) > 0)) keys = [['', 'Tap to move, attack or search · finds go in the van']]
+      else keys = [['', 'Tap to move, attack or search']]
+    } else if (this.hordeOn || left < 30) keys = [['', 'Time to go: everyone into the green circle'], ['Tab', 'select everyone'], ['Right-click', 'move']]
     else if (!sel.length) keys = [['Click', 'select a survivor'], ['Drag', 'select several'], ['Tab', 'everyone']]
     else if (sel.some((a) => (a.pack?.load || 0) > 0)) keys = [['Right-click', 'move, attack or search'], ['', 'carry finds back to the van']]
     else keys = [['Right-click', 'move, attack or search'], ['Space', 'pause']]
@@ -2739,16 +2780,16 @@ export class Mission {
       h('div.mbottom', (this.squadEl = h('div.squad')), this.utilEl, h('div.mact', h('button.btn.ghost', { onclick: () => this.selectAll(), 'data-tip': 'Select everyone <kbd>Tab</kbd>' }, 'All'), this.extractBtn)),
       // the whole idea, once, on a first run; after that a line of the keys
       // that matter right now (see updateHint)
-      (this.helpEl = (S.stats?.runs || 0) === 0 ? h('div.mhelp', h('b', 'Supply run'), ' You only see what your people see: rooms reveal as you walk in, and ripples mark what they hear. Click a survivor (or drag a box), then right-click to move, attack or search. Watch for traps. Bring finds to the van, then everyone into the green circle to leave.') : ''),
+      (this.helpEl = (S.stats?.runs || 0) === 0 ? h('div.mhelp', h('b', 'Supply run'), byHand(' You only see what your people see: rooms reveal as you walk in, and ripples mark what they hear. ', ' '), byHand('Click a survivor (or drag a box), then right-click to move, attack or search.', 'Tap the ground to send them, the dead to attack, and shelves and cars to search. Take finds to the van, then everyone into the green circle to leave.'), byHand(' Watch for traps. Bring finds to the van, then everyone into the green circle to leave.', '')) : ''),
       (this.hintEl = h('div.mhint')),
       this.toastEl,
       this.menu,
       this.tip,
       this.boxEl,
-      (this.pauseEl = h('div.pausebanner', { hidden: true }, 'PAUSED · Space to resume')),
+      (this.pauseEl = h('div.pausebanner', { hidden: true }, byHand('PAUSED · Space to resume', 'PAUSED'))),
     )
     document.getElementById('hud').appendChild(this.root)
-    setTimeout(() => this.helpEl && this.helpEl.remove(), 40000)
+    setTimeout(() => this.helpEl && this.helpEl.remove(), screenIs.phone ? 18000 : 40000)
     this.aimRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTex(), color: new THREE.Color('#ff9a40').multiplyScalar(1.6), transparent: true, depthWrite: false }))
     this.aimRing.rotation.x = -Math.PI / 2
     this.aimRing.visible = false
@@ -2797,6 +2838,7 @@ export class Mission {
               sfx('select')
             },
             ondblclick: () => this.focusOn(a),
+            onhold: (e) => (e.preventDefault(), this.select(a, true), sfx('select')),
           },
           h('span.key', key),
           h('img', { src: this.game.portrait(a.data), alt: '' }),

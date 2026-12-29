@@ -14,6 +14,7 @@ import { view, screenRay } from '../render/view.js'
 import { sfx } from '../core/audio.js'
 import { h, rand, rint, pick, chance, weighted, clamp } from '../core/util.js'
 import { icon } from '../ui/icons.js'
+import { byHand } from '../core/touch.js'
 
 const TAU = Math.PI * 2
 const RING_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff5a3a').multiplyScalar(1.6), transparent: true, opacity: 0.6, depthWrite: false })
@@ -108,7 +109,7 @@ export const TrapsMixin = {
     const g = this.lv.grid
     g.cost[g.i(t.i, t.j)] = 120
     if (a) {
-      this.toast(`${a.data.first} spotted a ${t.def.name.toLowerCase()}. Right-click it to disarm.`, 'warn')
+      this.toast(`${a.data.first} spotted a ${t.def.name.toLowerCase()}. ${byHand('Right-click', 'Tap')} it to disarm.`, 'warn')
       gainXP(a.data, 'scavenge', 2)
     }
     sfx('trapSpot', 200)

@@ -2,6 +2,7 @@
 // label layer pinned to world positions.
 import * as THREE from 'three'
 import { clamp, lerp } from '../core/util.js'
+import { buzz } from '../core/touch.js'
 
 export const view = { camera: null, rig: null, input: null, labels: null, canvas: null, fp: null }
 
@@ -34,6 +35,10 @@ export class CamRig {
     this.pitchCfg = [0.6, 0.86, 30]
     this.bounds = { x0: 0, z0: 0, x1: 96, z1: 96 }
     this.shake = 0
+    this.glide = null // a flick still running, metres a second
+    // how far the middle of the view sits from the middle of the screen, in
+    // screens: a phone's sheet covers half of it
+    this.shiftX = this.shiftY = this.sx = this.sy = 0
     this.follow = null
     this.apply()
   }
@@ -70,6 +75,7 @@ export class CamRig {
     return a < 1 ? d * Math.min(1.8, 1 / a) : d
   }
   jump(x, z, dist) {
+    this.glide = null
     this.goal.set(x, this.levelY, z)
     this.clampGoal()
     this.target.copy(this.goal)
@@ -77,6 +83,7 @@ export class CamRig {
     this.apply()
   }
   focus(x, z, dist) {
+    this.glide = null
     this.goal.set(x, this.levelY, z)
     this.clampGoal()
     if (dist) this.distGoal = this.fitDist(dist)
@@ -84,7 +91,41 @@ export class CamRig {
   zoom(f) {
     this.distGoal = clamp(this.distGoal * f, this.minDist, this.fitDist(this.maxDist))
   }
+  // Moves the picture, not the camera: aiming and picking follow by themselves.
+  applyShift(dt) {
+    const k = 1 - Math.exp(-dt * 11)
+    this.sx += (this.shiftX - this.sx) * k
+    this.sy += (this.shiftY - this.sy) * k
+    if (Math.abs(this.shiftX - this.sx) + Math.abs(this.shiftY - this.sy) < 0.002) (this.sx = this.shiftX), (this.sy = this.shiftY)
+    const c = this.camera
+    const W = window.innerWidth
+    const H = window.innerHeight
+    if (!this.sx && !this.sy) {
+      if (c.view?.enabled) c.clearViewOffset()
+      return
+    }
+    const x = this.sx * W
+    const y = this.sy * H
+    const v = c.view
+    if (!v?.enabled || v.offsetX !== x || v.offsetY !== y || v.fullWidth !== W || v.fullHeight !== H) c.setViewOffset(W, H, x, y, W, H)
+  }
   update(dt) {
+    if (this.sx || this.sy || this.shiftX || this.shiftY) this.applyShift(dt)
+    // a flick carries on a little after the finger has gone
+    const g = this.glide
+    if (g) {
+      this.goal.x += g.x * dt
+      this.goal.z += g.z * dt
+      this.clampGoal()
+      const f = Math.exp(-dt * 4.2)
+      g.x *= f
+      g.z *= f
+      if (this.follow || Math.hypot(g.x, g.z) < this.dist * 0.03) this.glide = null
+      else {
+        this.target.x = this.goal.x
+        this.target.z = this.goal.z
+      }
+    }
     if (this.follow) {
       const p = typeof this.follow === 'function' ? this.follow() : this.follow
       if (p) {
@@ -136,7 +177,22 @@ export function groundAt(sx, sy, y = 0) {
   const out = new THREE.Vector3()
   return r.ray.intersectPlane(_plane, out) ? out : null
 }
-export function pickAt(sx, sy, objects) {
+// A fingertip is wider than a cursor: while one is tapping, `finger.r` is how
+// far round it to feel for something when there is nothing right under it.
+export const finger = { r: 0 }
+const RING = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]
+export function feel(sx, sy, test) {
+  const hit = test(sx, sy)
+  if (hit || !finger.r) return hit
+  for (const k of [0.5, 1])
+    for (const [x, y] of RING) {
+      const near = test(sx + x * finger.r * k, sy + y * finger.r * k)
+      if (near) return near
+    }
+  return null
+}
+export const pickAt = (sx, sy, objects) => feel(sx, sy, (x, y) => pickExact(x, y, objects))
+function pickExact(sx, sy, objects) {
   const r = screenRay(sx, sy)
   const hits = r.intersectObjects(objects, true)
   for (const h of hits) {
@@ -154,6 +210,8 @@ export function toScreen(p) {
 }
 
 // ---------------------------------------------------------------- input
+const HOLD_MS = 420
+export const isFinger = (e) => e.pointerType === 'touch' || e.pointerType === 'pen'
 export class Input {
   constructor(canvas, rig) {
     this.canvas = canvas
@@ -166,12 +224,21 @@ export class Input {
     this.mouse = { x: 0, y: 0, inside: false }
     this.edgePan = true
     canvas.addEventListener('pointerdown', (e) => this.down(e))
+    // The browser would take a quick drag for a page still scrolling and drop
+    // the next tap on a button: tell it these touches are ours.
+    const ours = (e) => e.cancelable && e.preventDefault()
+    canvas.addEventListener('touchstart', ours, { passive: false })
+    document.getElementById('labels')?.addEventListener('touchmove', ours, { passive: false })
+    // The names that float over the world are part of it for a finger: a drag or
+    // a pinch may start on one, while a tap still presses it.
+    document.getElementById('labels')?.addEventListener('pointerdown', (e) => isFinger(e) && this.down(e, true))
     window.addEventListener('pointermove', (e) => this.move(e))
     window.addEventListener('pointerup', (e) => this.up(e))
     window.addEventListener('pointercancel', (e) => this.up(e, true))
     canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     canvas.addEventListener('pointerleave', () => (this.mouse.inside = false))
-    canvas.addEventListener('dblclick', (e) => this.handler?.onDouble?.(e.clientX, e.clientY))
+    // two quick taps come through here too, from up() below
+    canvas.addEventListener('dblclick', (e) => performance.now() - (this.tapT || -1e9) > 700 && this.handler?.onDouble?.(e.clientX, e.clientY))
     canvas.addEventListener(
       'wheel',
       (e) => {
@@ -196,15 +263,23 @@ export class Input {
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()))
     window.addEventListener('blur', () => this.keys.clear())
   }
-  down(e) {
+  down(e, onLabel = false) {
     // first person reads the mouse itself (pointer lock)
     if (view.fp?.active) return
-    this.canvas.setPointerCapture?.(e.pointerId)
+    if (!onLabel) this.canvas.setPointerCapture?.(e.pointerId)
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button })
+    const touch = isFinger(e)
+    if (touch && document.activeElement?.matches?.('input, textarea')) document.activeElement.blur()
+    this.rig.glide = null
+    clearTimeout(this.holdT)
     if (this.pointers.size === 2) {
-      const [a, b] = [...this.pointers.values()]
-      this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), dist: this.rig.distGoal, yaw: this.rig.yawGoal }
+      if (this.drag?.custom) this.handler?.onDragCancel?.()
+      this.startPinch()
       this.drag = null
+      return
+    }
+    if (onLabel) {
+      this.drag = { touch, label: true, p0: groundAt(e.clientX, e.clientY, this.rig.target.y), moved: false, x: e.clientX, y: e.clientY, button: 0, custom: false }
       return
     }
     if (this.pointers.size === 1) {
@@ -216,15 +291,69 @@ export class Input {
       }
       const rotate = e.button === 1 || (e.button === 2 && !this.handler?.rightClickCommands)
       const right = e.button === 2
-      this.drag = { rotate, right, p0: groundAt(e.clientX, e.clientY, this.rig.target.y), moved: false, x: e.clientX, y: e.clientY, button: e.button, custom: false }
+      this.drag = { rotate, right, touch, p0: groundAt(e.clientX, e.clientY, this.rig.target.y), moved: false, x: e.clientX, y: e.clientY, button: e.button, custom: false }
       if (!rotate && !right && this.handler?.onPress?.(e.clientX, e.clientY, e)) this.drag.custom = true
+      // a finger held still does what hovering and the right button do for a mouse
+      if (touch && !this.drag.custom && this.handler?.onHold) {
+        const dr = this.drag
+        const { clientX: x, clientY: y } = e
+        this.holdT = setTimeout(() => {
+          if (this.drag !== dr || dr.moved || view.fp?.active) return
+          finger.r = 12
+          const r = this.handler?.onHold?.(x, y)
+          finger.r = 0
+          if (!r) return
+          buzz(14)
+          dr.held = true
+          // the handler may take the rest of the drag (picking a building up)
+          if (r === 'drag') dr.custom = true
+        }, HOLD_MS)
+      }
     }
+  }
+  // Two fingers: spread to zoom, twist to turn, slide to move, all at once,
+  // with the ground staying under them.
+  startPinch() {
+    const [a, b] = [...this.pointers.values()]
+    this.pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), ang: Math.atan2(b.y - a.y, b.x - a.x), dist: this.rig.distGoal, yaw: this.rig.yawGoal, turn: 0, p0: groundAt((a.x + b.x) / 2, (a.y + b.y) / 2, this.rig.target.y) }
+  }
+  movePinch() {
+    const P = this.pinch
+    const R = this.rig
+    const [a, b] = [...this.pointers.values()]
+    const d = Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))
+    let turn = Math.atan2(b.y - a.y, b.x - a.x) - P.ang
+    while (turn > Math.PI) turn -= Math.PI * 2
+    while (turn < -Math.PI) turn += Math.PI * 2
+    // a pinch is never quite straight: it takes a real twist to turn the view
+    const FREE = 0.16
+    P.turn = P.turning ? turn - P.free : 0
+    if (!P.turning && Math.abs(turn) > FREE) {
+      P.turning = true
+      P.free = Math.sign(turn) * FREE
+    }
+    R.follow = null
+    R.dist = R.distGoal = clamp((P.dist * P.d) / d, R.minDist, R.fitDist(R.maxDist))
+    R.yaw = R.yawGoal = P.yaw + P.turn
+    R.apply()
+    const cur = P.p0 && groundAt((a.x + b.x) / 2, (a.y + b.y) / 2, R.target.y)
+    if (!cur) return
+    R.goal.x += P.p0.x - cur.x
+    R.goal.z += P.p0.z - cur.z
+    R.clampGoal()
+    R.target.x = R.goal.x
+    R.target.z = R.goal.z
+    R.apply()
   }
   move(e) {
     if (view.fp?.active) return
-    this.mouse.x = e.clientX
-    this.mouse.y = e.clientY
-    this.mouse.inside = e.target === this.canvas
+    const touch = isFinger(e)
+    // a finger resting near the edge is not a mouse pushing against it
+    if (!touch) {
+      this.mouse.x = e.clientX
+      this.mouse.y = e.clientY
+    }
+    this.mouse.inside = !touch && e.target === this.canvas
     const p = this.pointers.get(e.pointerId)
     if (!p) {
       if (e.target === this.canvas) this.handler?.onHover?.(e.clientX, e.clientY)
@@ -233,22 +362,23 @@ export class Input {
     p.x = e.clientX
     p.y = e.clientY
     if (this.pinch && this.pointers.size >= 2) {
-      const [a, b] = [...this.pointers.values()]
-      const d = Math.hypot(a.x - b.x, a.y - b.y)
-      const ang = Math.atan2(b.y - a.y, b.x - a.x)
-      this.rig.distGoal = clamp((this.pinch.dist * this.pinch.d) / Math.max(d, 1), this.rig.minDist, this.rig.fitDist(this.rig.maxDist))
-      this.rig.yawGoal = this.pinch.yaw - (ang - this.pinch.ang)
-      return
+      return this.movePinch()
     }
     const dr = this.drag
     if (!dr) return
     const dx = e.clientX - dr.x
-    if (!dr.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 6) dr.moved = true
+    if (!dr.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > (dr.touch ? 10 : 6)) {
+      dr.moved = true
+      clearTimeout(this.holdT)
+    }
     if (!dr.moved) return
     if (dr.custom) {
+      dr.cx = e.clientX
+      dr.cy = e.clientY
       this.handler?.onDragMove?.(e.clientX, e.clientY)
       return
     }
+    if (dr.held) return
     if (dr.rotate || dr.right) {
       // right-drag (or middle-drag) rotates
       this.rig.yawGoal -= dx * 0.006
@@ -259,8 +389,19 @@ export class Input {
       const cur = groundAt(e.clientX, e.clientY, this.rig.target.y)
       if (cur) {
         this.rig.follow = null
-        this.rig.goal.x += dr.p0.x - cur.x
-        this.rig.goal.z += dr.p0.z - cur.z
+        const mx = dr.p0.x - cur.x
+        const mz = dr.p0.z - cur.z
+        // how fast it is going, for the glide when a finger lets go
+        if (dr.touch) {
+          const now = performance.now()
+          const dt = Math.max(4, now - (dr.t ?? now - 16)) / 1000
+          const k = Math.min(1, dt * 14)
+          dr.vx = (dr.vx || 0) + (mx / dt - (dr.vx || 0)) * k
+          dr.vz = (dr.vz || 0) + (mz / dt - (dr.vz || 0)) * k
+          dr.t = now
+        }
+        this.rig.goal.x += mx
+        this.rig.goal.z += mz
         this.rig.clampGoal()
         this.rig.target.copy(this.rig.goal)
         this.rig.apply()
@@ -272,19 +413,47 @@ export class Input {
   up(e, cancel) {
     const p = this.pointers.get(e.pointerId)
     this.pointers.delete(e.pointerId)
+    clearTimeout(this.holdT)
     if (this.pinch) {
-      if (this.pointers.size < 2) this.pinch = null
       this.drag = null
+      if (this.pointers.size >= 2) return this.startPinch()
+      this.pinch = null
+      // the finger still down goes on dragging the ground
+      const q = [...this.pointers.values()][0]
+      if (q) this.drag = { touch: true, p0: groundAt(q.x, q.y, this.rig.target.y), moved: true, x: q.x, y: q.y, button: 0, custom: false }
       return
     }
     const dr = this.drag
     this.drag = null
-    if (!p || !dr || cancel) return
+    if (!p || !dr) return
+    if (cancel) {
+      if (dr.custom) this.handler?.onDragCancel?.()
+      return
+    }
+    if (dr.touch && dr.moved && !dr.custom && !dr.held && performance.now() - (dr.t || 0) < 90) {
+      const v = Math.hypot(dr.vx || 0, dr.vz || 0)
+      const max = this.rig.dist * 3.2
+      if (v > this.rig.dist * 0.25) this.rig.glide = { x: dr.vx * Math.min(1, max / v), z: dr.vz * Math.min(1, max / v) }
+    }
     if (dr.custom) {
       this.handler?.onRelease?.(e.clientX, e.clientY, dr.moved)
       if (dr.moved) return
     }
-    if (!dr.moved) this.handler?.onTap?.(e.clientX, e.clientY, { button: dr.button, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, touch: e.pointerType === 'touch' })
+    if (dr.moved || dr.held || dr.label) return
+    const { clientX: x, clientY: y } = e
+    if (!dr.touch) return this.handler?.onTap?.(x, y, { button: dr.button, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, touch: false })
+    const now = performance.now()
+    const twice = now - (this.tapT || -1e9) < 320 && Math.hypot(x - this.tapX, y - this.tapY) < 30
+    this.tapT = now
+    this.tapX = x
+    this.tapY = y
+    finger.r = 16
+    try {
+      this.handler?.onTap?.(x, y, { button: 0, shift: false, ctrl: false, touch: true })
+      if (twice) this.handler?.onDouble?.(x, y)
+    } finally {
+      finger.r = 0
+    }
   }
   update(dt) {
     const k = this.keys
@@ -294,6 +463,20 @@ export class Input {
     if (k.has('s') || k.has('arrowdown')) mz += 1
     if (k.has('a') || k.has('arrowleft')) mx -= 1
     if (k.has('d') || k.has('arrowright')) mx += 1
+    // something being dragged to the edge of the screen takes the view along
+    const dr = this.drag
+    if (dr?.custom && dr.touch && dr.moved && dr.cx != null && this.handler?.dragPans?.()) {
+      const m = 46
+      const top = 100
+      const low = window.innerHeight - 120
+      const ex = dr.cx < m ? dr.cx / m - 1 : dr.cx > window.innerWidth - m ? 1 - (window.innerWidth - dr.cx) / m : 0
+      const ey = dr.cy < top ? dr.cy / top - 1 : dr.cy > low ? Math.min(1, (dr.cy - low) / 60) : 0
+      if (ex || ey) {
+        mx += ex * 0.8
+        mz += ey * 0.8
+        this.handler.onDragMove?.(dr.cx, dr.cy)
+      }
+    }
     // edge scrolling with the mouse (PC)
     if (this.edgePan && this.mouse.inside && !this.drag && document.hasFocus()) {
       const m = 6

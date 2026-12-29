@@ -1,5 +1,6 @@
 // Camp-wide panels: trade, goals, log, the wall, expansions, production and
 // stockpiles, power, morale, settings, the gate visitor, reports and menus.
+import { screenIs, byHand } from '../core/touch.js'
 import { RES, STOCK_KEYS, ITEMS, QUALITY, RARITY, STATIONS, FENCE, EXPANSIONS, GOALS, HORDES, OCCUPATIONS, SKILLS, SKILL_KEYS, TRAITS, SEC_PER_DAY, AMMO_KEYS, MILESTONES } from '../game/data.js'
 import {
   S, day, clockStr, gameDur, capOf, bedCount, canAfford, pay, gain, addItem, itemName, fenceMax, repairFenceCost, repairFence, fenceUpgradeCost, upgradeFence,
@@ -13,7 +14,7 @@ import { setMusicVolume } from '../core/music.js'
 import { fpsOn, setFps } from './fps.js'
 import { paceMode, setPace } from '../render/pacer.js'
 import { fpPrefs, saveFpPrefs } from '../render/firstperson.js'
-import { isFullscreen, toggleFullscreen } from './fullscreen.js'
+import { canFullscreen, isFullscreen, toggleFullscreen } from './fullscreen.js'
 import { canNotify, askNotify } from './notify.js'
 import { bus, h, fmt, clamp } from '../core/util.js'
 import { icon } from './icons.js'
@@ -367,17 +368,17 @@ export function renderSettings(ui) {
     h('h2', 'Settings'),
     row('Graphics quality', seg(Object.entries(GFXQ).map(([k, q]) => [k, q.label]), st.quality || 'high', (v) => ((st.quality = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
     row('Tilt-shift focus', seg([[true, 'On'], [false, 'Off']], st.tilt !== false, (v) => ((st.tilt = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
-    row('Edge scrolling', seg([[true, 'On'], [false, 'Off']], st.edgePan !== false, (v) => ((st.edgePan = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
+    screenIs.touch ? null : row('Edge scrolling', seg([[true, 'On'], [false, 'Off']], st.edgePan !== false, (v) => ((st.edgePan = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
     row(h('span', { 'data-tip': 'When the frame rate drops, draw at a slightly lower resolution to stay smooth, and go back up when it recovers.' }, 'Auto resolution'), seg([[true, 'On'], [false, 'Off']], st.autoRes !== false, (v) => ((st.autoRes = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
     row(h('span', { 'data-tip': 'Smart: on a fast screen (120 Hz and up) draw every 2nd or 3rd refresh, keeping 60 or more frames a second evenly paced, so the graphics card is not pushed flat out for frames you can hardly tell apart. Every refresh: draw them all.' }, 'Frame rate'), seg([['smart', 'Smart'], ['full', 'Every refresh']], paceMode(), (v) => (setPace(v), ui.closeModal(), ui.openSettings()))),
     h('h4', 'First person'),
     row(h('span', { 'data-tip': 'Behind their eyes, or over their shoulder with them in view. <kbd>T</kbd> swaps while you play.' }, 'Camera'), seg([[false, 'First person'], [true, 'Third person']], !!fpPrefs.third, (v) => (ui.game.fp?.setThird ? ui.game.fp.setThird(v) : ((fpPrefs.third = v), saveFpPrefs()), ui.closeModal(), ui.openSettings()))),
-    row(h('span', { 'data-tip': 'How far the view turns for a move of the mouse.' }, 'Mouse sensitivity'), seg([[0.5, 'Low'], [0.75, '¾'], [1, 'Normal'], [1.4, '1.4×'], [2, 'High']], fpPrefs.sens, (v) => ((fpPrefs.sens = v), saveFpPrefs(), ui.closeModal(), ui.openSettings()))),
+    row(h('span', { 'data-tip': byHand('How far the view turns for a move of the mouse.', 'How far the view turns for a drag of the finger.') }, byHand('Mouse sensitivity', 'Look sensitivity')), seg([[0.5, 'Low'], [0.75, '¾'], [1, 'Normal'], [1.4, '1.4×'], [2, 'High']], fpPrefs.sens, (v) => ((fpPrefs.sens = v), saveFpPrefs(), ui.closeModal(), ui.openSettings()))),
     row(h('span', { 'data-tip': 'How much of the world fits on screen (vertical degrees). Wider sees more at the edges; narrower looks closer.' }, 'Field of view'), seg([[64, 'Narrow'], [74, 'Normal'], [84, 'Wide'], [94, 'Widest']], fpPrefs.fov, (v) => ((fpPrefs.fov = v), saveFpPrefs(), ui.closeModal(), ui.openSettings()))),
-    row('Invert mouse', seg([[false, 'Off'], [true, 'On']], !!fpPrefs.invert, (v) => ((fpPrefs.invert = v), saveFpPrefs(), ui.closeModal(), ui.openSettings()))),
+    row(byHand('Invert mouse', 'Invert up and down'), seg([[false, 'Off'], [true, 'On']], !!fpPrefs.invert, (v) => ((fpPrefs.invert = v), saveFpPrefs(), ui.closeModal(), ui.openSettings()))),
     row(h('span', { 'data-tip': 'The sway of walking: full, or a little (easier on the stomach).' }, 'Head bob'), seg([[true, 'Full'], [false, 'Low']], fpPrefs.bob !== false, (v) => ((fpPrefs.bob = v), saveFpPrefs(), ui.closeModal(), ui.openSettings()))),
     h('h4', 'Display'),
-    row(h('span', { 'data-tip': 'Frames a second, how long a frame takes and the worst recent one, bottom right. F3 turns it on and off.' }, 'FPS counter'), seg([[true, 'On'], [false, 'Off']], fpsOn(), (v) => (setFps(v), ui.closeModal(), ui.openSettings()))),
+    row(h('span', { 'data-tip': `Frames a second, how long a frame takes and the worst recent one.${byHand(' F3 turns it on and off.', '')}` }, 'FPS counter'), seg([[true, 'On'], [false, 'Off']], fpsOn(), (v) => (setFps(v), ui.closeModal(), ui.openSettings()))),
     row('Volume', volumeControl(g, { wide: true })),
     row(
       'Music',
@@ -395,12 +396,12 @@ export function renderSettings(ui) {
         onchange: () => g.applySettings?.(),
       }),
     ),
-    row('Full screen', seg([[true, 'On'], [false, 'Off']], isFullscreen(), (v) => v !== isFullscreen() && toggleFullscreen(ui).then(() => (ui.closeModal(), ui.openSettings())))),
+    canFullscreen() && row('Full screen', seg([[true, 'On'], [false, 'Off']], isFullscreen(), (v) => v !== isFullscreen() && toggleFullscreen(ui).then(() => (ui.closeModal(), ui.openSettings())))),
     row(h('span', { 'data-tip': 'Make the menus, panels and buttons bigger or smaller.' }, 'Interface size'), seg([[0.9, '90%'], [1, '100%'], [1.15, '115%'], [1.3, '130%']], st.uiScale || 1, (v) => ((st.uiScale = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
     canNotify() ? row(h('span', { 'data-tip': 'A desktop notification when the horde is coming, the horde is here or someone is at the gate, while the game is in a background tab.' }, 'Background alerts'), seg([[true, 'On'], [false, 'Off']], !!st.notify && Notification.permission === 'granted', async (v) => ((st.notify = v && (await askNotify())), v && !st.notify && ui.toast('The browser blocked notifications for this page.', 'bad'), ui.closeModal(), ui.openSettings()))) : null,
     S && ui.game.running && !S.mp ? row(h('span', { 'data-tip': 'The four-step first day in the camp brief, top right.' }, 'First-day guide'), seg([[true, 'On'], [false, 'Off']], !S.guideOff, (v) => ((S.guideOff = !v), (ui.briefSig = null), ui.closeModal(), ui.openSettings()))) : null,
     canFeedback() ? row(h('span', { 'data-tip': 'How far players get, how long they play and script errors, as plain counts. Never who you are or anything about your camp.' }, 'Anonymous play counts'), asksNot() ? h('b', 'Off (your browser asks not to be tracked)') : seg([[true, 'On'], [false, 'Off']], pulseOn(), (v) => (setPulse(v), ui.closeModal(), ui.openSettings()))) : null,
-    h('p.note', 'Controls: drag or WASD to move, scroll to zoom, right-drag or Q/E to rotate. Space pauses, 1–3 set the speed, 4 skips ahead.'),
+    h('p.note', byHand('Controls: drag or WASD to move, scroll to zoom, right-drag or Q/E to rotate. Space pauses, 1–3 set the speed, 4 skips ahead.', 'Controls: drag to move, pinch to zoom, twist two fingers to turn. Hold anything to see what it is; hold a building to pick it up and move it.')),
     S && ui.game.running ? row(h('span', { 'data-tip': MODES[modeOf()].desc }, 'Game mode'), h('b', `${MODES[modeOf()].name} · ${MODES[modeOf()].short.toLowerCase()}`)) : null,
     S && !S.over && !S.weekly && ui.game.running ? saveSection(ui) : null,
   )
