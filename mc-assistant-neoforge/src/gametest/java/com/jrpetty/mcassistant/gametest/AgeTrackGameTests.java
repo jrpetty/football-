@@ -347,7 +347,7 @@ public class AgeTrackGameTests {
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "at07_spare_beds_unpicked")
     public static void at07_spare_beds_unpicked(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        List<com.jrpetty.mcassistant.entity.VillageFolkEntity> folk = MineSiteGameTests.town(level, 156000, 1024,
+        List<com.jrpetty.mcassistant.entity.VillageFolkEntity> folk = MineSiteGameTests.town(level, 157200, 24,
             4, com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
         helper.assertTrue(folk.size() == 4, "the town");
         UUID id = folk.get(0).ownerId();

@@ -318,7 +318,7 @@ public final class Masonry {
         if (it == Items.STONE_BRICKS) return (ironAge ? 192 : stoneAge ? 128 : 32) + TerraceRows.finishingWant(village, it);
         if (it == Items.SMOOTH_STONE) return stoneAge ? 16 : 6;
         if (it == Items.BRICKS) return (ironAge ? 96 : stoneAge ? 32 : 8) + TerraceRows.finishingWant(village, it);
-        if (it == Items.TORCH) return townTorches(village) + CaveDwellers.torchesKept(village);   // [caves] and the cave team's, on top
+        if (it == Items.TORCH) return townTorches(village) + minersTorches(village) + CaveDwellers.torchesKept(village);   // [caves] and the cave team's, on top
         if (it == Items.GLASS) return 48;
         return 0;
     }
@@ -328,6 +328,31 @@ public final class Masonry {
      *  the team never draws on these (CaveDwellers.spareTorches). */
     static int townTorches(UUID village) {
         return Math.min(96, 32 + 2 * Villages.headcount(village));
+    }
+
+    /** [torch99] A miner's torches of a day down the works (a wall torch every six blocks of drift, and one at every step's landing). */
+    static final int TORCHES_A_MINER = 10, MINERS_TORCHES_MOST = 640;
+
+    /**
+     * [torch99] The miners' torches of a day, over the town's own: a town kept ninety-six for its lamps and its mines whatever its
+     * mines, and its fifty-seven miners, who took five hundred a day, went down in the dark after breakfast. Half a dozen miners
+     * are served out of the town's own, as they were.
+     */
+    static int minersTorches(UUID village) {
+        int miners = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (a.stationTask() == AssistantEntity.StationTask.MINE && !a.isBaby()) miners++;
+        }
+        return minersTorches(miners);
+    }
+
+    static int minersTorches(int miners) {
+        return Math.max(0, Math.min(MINERS_TORCHES_MOST, (miners - 6) * TORCHES_A_MINER));
+    }
+
+    /** Tests: how many of this the town likes put by. */
+    public static int keepForTests(UUID village, Item it) {
+        return keep(village, it);
     }
 
     /** [house34c] Tests: how many more of this the town would like put by. */

@@ -398,8 +398,9 @@ public final class Links {
     /**
      * The stores' torches, kept up by the smelter, who has the coal: a lump of coal or charcoal and a
      * stick make four, and a plank is two sticks. Up to sixteen at a time, while the stores hold fewer
-     * than the village likes (Masonry.keep). A village short of coal for its age puts only charcoal on
-     * them, and only while the stores are nearly out. Returns what it did, or null.
+     * than the village likes (Masonry.keep), and up to a stack where a big town's miners have left them
+     * a long way short. A village short of coal for its age puts only charcoal on them, and only while
+     * the stores are nearly out. Returns what it did, or null.
      */
     @Nullable
     public static String torches(VillageFolkEntity f, ServerLevel level) {
@@ -408,11 +409,17 @@ public final class Links {
         if (v == null) return null;
         int want = Masonry.shortOf(level, v, Items.TORCH);
         if (want <= 0) return null;
-        boolean saving = f.savingCoal() || f.coalLow();   // [economy] or under the floor it keeps (Fuel)
-        if (saving && Market.stock(level, village, s -> s.is(Items.TORCH)) >= 8) return null;
+        int there = Market.stock(level, village, s -> s.is(Items.TORCH));
+        // [torch99] The floor of coal is there for the lights: with the miners' own torches (minersTorches) nearly out it is what
+        // they are made of, down to a third of it. While the age puts its coal by, the charcoal is still the torches'.
+        int miners = Masonry.minersTorches(village), third = Fuel.floor(Villages.headcount(village)) / 3;
+        boolean dark = miners > 0 && there < miners / 4 && Fuel.inStores(level, village) > third;
+        boolean saving = f.savingCoal() || f.coalLow() && !dark;   // [economy] or under the floor it keeps (Fuel)
+        if (saving && there >= 8) return null;
         java.util.function.Predicate<ItemStack> fuel = saving ? s -> s.is(Items.CHARCOAL)
             : s -> s.is(Items.COAL) || s.is(Items.CHARCOAL);
-        int lumps = Math.min(Math.min(4, (want + 3) / 4), Market.stock(level, village, fuel));
+        int lumps = Math.min(Math.min(want > 256 ? 16 : want > 96 ? 8 : 4, (want + 3) / 4), Market.stock(level, village, fuel));
+        if (dark && f.coalLow()) lumps = Math.min(lumps, Fuel.inStores(level, village) - third);
         if (lumps <= 0) return null;
         int planks = (lumps + 1) / 2;
         if (!Crafts.usePlanks(level, v, planks)) return null;

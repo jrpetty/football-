@@ -249,7 +249,7 @@ public final class WorkTools {
             }
         }
         Map<Item, Integer> out = new LinkedHashMap<>();
-        if (miners > 0) out.put(WorkItems.PIT_PROP_ITEM.get(), Math.min(32, 8 * miners));
+        if (miners > 0) out.put(WorkItems.PIT_PROP_ITEM.get(), Math.min(256, 8 * miners));   // [torch99] a big mine's roof takes a big mine's props
         if (ropesShort > 0) out.put(WorkItems.ROPE_COIL.get(), ropesShort + 1);
         if (sacksShort > 0) out.put(WorkItems.ORE_SACK.get(), sacksShort);
         if (sawsShort > 0) out.put(WorkItems.FELLING_SAW.get(), sawsShort);
@@ -320,7 +320,10 @@ public final class WorkTools {
             }
             if (it == WorkItems.THATCH_ITEM.get() && !Thatch.wheatToSpare(level, v)) continue;
             if (hand == null) hand = Bench.handOf(level, v, f, VillageFolkEntity.buildingFor(t));
-            Bench.Plan plan = Bench.plan(level, v, it, 1, hand);
+            // [torch99] Props four turns of the bench at a time where the mine is a long way short of them.
+            int shy = e.getValue() - Market.stock(level, v.id(), s -> s.is(it));
+            Bench.Plan plan = Bench.plan(level, v, it, it == WorkItems.PIT_PROP_ITEM.get() && shy > 48 ? 16 : 1, hand);
+            if (!plan.ok()) plan = Bench.plan(level, v, it, 1, hand);
             if (!plan.ok()) continue;
             ItemStack out = Bench.make(level, v, plan, f, hand);
             if (out.isEmpty()) continue;

@@ -108,7 +108,8 @@ public final class MineDemand {
             int stock = stock(level, village, o);
             int need = switch (o) {
                 // Fuel for the smelters, the smiths and the torches down the mine: more once iron is smelted every day.
-                case COAL -> VillageMath.coalWanted(folk) * (iron ? 2 : 1) + InputWants.wanted(village, Items.COAL);
+                case COAL -> VillageMath.coalWanted(folk) * (iron ? 2 : 1) + InputWants.wanted(village, Items.COAL)
+                    + Masonry.minersTorches(village) / 2;                 // [torch99] two days of a big mine's torches, four to a lump
                 case IRON -> (age.ordinal() >= Villages.Age.STONE.ordinal() ? VillageMath.ironWanted(folk) : 0)
                     + InputWants.wanted(village, Items.IRON_INGOT) + InputWants.wanted(village, Items.RAW_IRON);
                 // The lightning rods, the smiths' copperware and the spyglasses.
@@ -195,6 +196,10 @@ public final class MineDemand {
         return best != null ? best : plan.get(0);
     }
 
+    /** [torch99] The crew the sharing was reckoned for: with more miners than this, each takes less of a want off. A town with
+     *  fifty-seven sent one of them for its coal, as a town with eight did, and burnt four times what one digs. */
+    static final double CREW = 12;
+
     /**
      * The town's miners shared out over the levels: each in turn (a fixed order) to the level where most of what the town
      * is still short of lies, of the ores its pick will take; each one sent takes some of the want off the ores of its
@@ -214,6 +219,7 @@ public final class MineDemand {
         miners.sort(Comparator.comparing(AssistantEntity::getUUID));
         Map<UUID, Integer> out = new HashMap<>();
         Map<UUID, Ore> why = new HashMap<>();
+        double hand = Math.min(1.0, CREW / (double) Math.max(1, miners.size()));   // [torch99] one of fifty is not one of a dozen
         Map<Ore, Integer> sent = new EnumMap<>(Ore.class);
         Map<Integer, Integer> on = new HashMap<>();                   // [mine96] how many each level has had
         for (VillageFolkEntity f : miners) {
@@ -244,7 +250,7 @@ public final class MineDemand {
                 // [econ32c] The age's own ore wants more than one miner: each sent takes less of its want off (a Diamond Age
                 // town two hundred iron short had one miner of twelve on the iron and brought in ten a day).
                 java.util.Set<Ore> ageOres = AgeOres.of(v);
-                for (Ore o : Ore.values()) left.put(o, left.get(o) * (1.0 - (ageOres.contains(o) ? 0.3 : 0.85) * rich(o, best.y(), mountain, badlands)));
+                for (Ore o : Ore.values()) left.put(o, left.get(o) * (1.0 - (ageOres.contains(o) ? 0.3 : 0.85 * hand) * rich(o, best.y(), mountain, badlands)));
             }
         }
         FOR.put(v, why);
