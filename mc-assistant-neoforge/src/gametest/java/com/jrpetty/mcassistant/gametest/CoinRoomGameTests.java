@@ -185,23 +185,27 @@ public class CoinRoomGameTests {
         helper.runAtTickTime(10, () -> {
             Kit.Expect ok = new Kit.Expect();
             EconomyEra.liveForTests(true);
+            MarketMaker.liveForTests(true);
             try {
                 long day = level.getDayTime() / 24000L;
                 for (int i = 0; i < 4; i++) t.folk().get(i).earn(500);
                 for (int i = 4; i < 8; i++) t.folk().get(i).earn(12);
                 CoinCensus.morning(level, t.v(), day + 1);
+                int[] thin = new int[8];
+                for (int i = 4; i < 8; i++) thin[i] = t.folk().get(i).purse();
                 long over = TownMint.excess(t.id()), before = TownMint.circulating(t.id());
                 int spent = Pedlars.morning(level, t.v(), day + 1);
                 long after = TownMint.circulating(t.id());
                 Kit.log("cn04 " + before + " coins about, " + over + " over: " + spent + " spent with the pedlars");
                 ok.that(spent > 0 && spent <= over / 20 && before - after == spent, "a twentieth of what's over at the most: " + spent + " of " + over);
-                for (int i = 4; i < 8; i++) ok.that(t.folk().get(i).purse() == 12, "nobody with a thin purse: " + t.folk().get(i).purse());
+                for (int i = 4; i < 8; i++) ok.that(t.folk().get(i).purse() == thin[i], "nobody with a thin purse: " + thin[i] + " -> " + t.folk().get(i).purse());
                 CoinCensus.morning(level, t.v(), day + 2);
                 ok.that(CoinCensus.lastDrift(t.id()) == 0, "every coin booked: " + CoinCensus.line(t.id()));
                 for (VillageFolkEntity f : t.folk()) f.spend(Math.max(0, f.purse() - 8));
                 ok.that(Pedlars.morning(level, t.v(), day + 3) == 0, "no more coin than it needs: no pedlars");
             } finally {
                 EconomyEra.liveForTests(false);
+                MarketMaker.liveForTests(false);
             }
             helper.assertTrue(ok.clean(), ok.summary());
             helper.succeed();
