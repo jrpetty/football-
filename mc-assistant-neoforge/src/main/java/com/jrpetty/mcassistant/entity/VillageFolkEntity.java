@@ -4600,6 +4600,9 @@ public class VillageFolkEntity extends AssistantEntity {
                 if (countCarried(st -> st.is(net.minecraft.world.item.Items.DIAMOND_PICKAXE)) == 0) {
                     return deepenShaft();
                 }
+                // [open98] Only where some shows: with none, a dozen miners stood at the foot of the shaft half a minute each on "no
+                // obsidian within sixteen blocks", and were taken for lost and sent up again. Back to the works, where the lava is.
+                if (!resourceNearby(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.OBSIDIAN, 16)) return false;
                 enqueue(Job.gather(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.OBSIDIAN,
                     Math.min(16, Math.max(4, need.amount()))));
                 enqueue(storesDeposit());

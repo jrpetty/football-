@@ -294,7 +294,7 @@ public final class Settlers {
         return top;
     }
 
-    /** [open98] Beds in the stores past which newcomers bring none of their own for them. */
+    /** [open98] Beds in the stores past which newcomers bring none of their own. */
     static final int BEDS_PUT_BY = 16;
 
     /**
@@ -309,7 +309,6 @@ public final class Settlers {
         // buildings, and said a town of eighteen beds had room for thirty (twelve settlers slept on their feet).
         Villages.recountBeds(town.id());
         Villages.bedsMadeUp(level, town.id());
-        int spare = Villages.housing(town.id()) - Villages.headcount(town.id());
         int laid = 0;
         int stored = 0;
         // [growth5] A household drawn by the work, a couple or more, brings one more: the cradle for the one on the way.
@@ -323,11 +322,14 @@ public final class Settlers {
         boolean housed = Square.housed(town.id());
         if (housed && edge == null) edge = Square.campEdge(level, town, Newcomers.members(level, p));
         BlockPos pitched = null;
-        // [open98] A town with beds enough put by says so when it sends for them: they come without (one had seven hundred and fifty
-        // in its stores, two hundred and sixty parties' worth, that nobody would ever lie in).
+        // [open98] A bed each of their own, and no more: a couple come to a town ten beds short had carried in eleven, whose tents
+        // came down as houses went up, their beds into the stores, and the next couple the same (seven hundred and seventy put by).
+        // Those of the town's own with none have theirs out of its stores (pitchStoredBedding). And a town with beds enough put
+        // by says so when it sends for them: they come without, and pitch with one of its own.
         boolean enough = Market.stock(level, town.id(), s -> s.is(net.minecraft.tags.ItemTags.BEDS)) >= BEDS_PUT_BY;
-        for (int i = 0; i < Math.max(bedding, n - spare); i++) {          // a bed each, brought with them, and more if the town is short
-            Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
+        for (int i = 0; i < bedding; i++) {
+            Block bed = enough ? bedFromTheStores(level, town) : BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
+            if (bed == null) break;
             BlockPos at;
             boolean camp = !housed && layBed(level, town.centre(), bed);
             // [square78] The camp's ground still to be levelled (or full): at the edge, in tents, not in the crew's way.
@@ -335,7 +337,7 @@ public final class Settlers {
             if (camp) laid++;
             else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; tent(town.id(), at); }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
-            else if (i < bedding && !enough && Villages.hasStores(level, town.id())
+            else if (Villages.hasStores(level, town.id())
                     && Market.intoStores(level, town.id(), new net.minecraft.world.item.ItemStack(bed.asItem())).isEmpty()) stored++;
         }
         if (laid > 0) {
@@ -444,11 +446,7 @@ public final class Settlers {
         int pitched = 0;
         for (VillageFolkEntity f : without) {
             if (pitched >= 4) break;
-            Block bed = null;
-            for (Block b : ANY_BED) {
-                net.minecraft.world.item.Item item = b.asItem();
-                if (Market.stock(level, id, s -> s.is(item)) > 0 && TownWork.take(level, v, s -> s.is(item), 1)) { bed = b; break; }
-            }
+            Block bed = bedFromTheStores(level, v);
             if (bed == null) break;
             BlockPos at = null;
             if (!housed && layBed(level, v.centre(), bed)) at = v.centre();
@@ -466,6 +464,16 @@ public final class Settlers {
             Villages.bedsMadeUp(level, id);
             LOG.info("[MCA-SETTLERS] {}: {} beds out of the stores for folk with none ({} were without)", Villages.name(id), pitched, without.size());
         }
+    }
+
+    /** [open98] A bed taken out of the town's stores, whatever its colour (as the block to be laid); null with none there. */
+    @Nullable
+    private static Block bedFromTheStores(ServerLevel level, Villages.Village v) {
+        for (Block b : ANY_BED) {
+            net.minecraft.world.item.Item item = b.asItem();
+            if (Market.stock(level, v.id(), s -> s.is(item)) > 0 && TownWork.take(level, v, s -> s.is(item), 1)) return b;
+        }
+        return null;
     }
 
     /** [tents] The most empty tents struck at one look (once a minute). */

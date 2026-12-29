@@ -651,7 +651,8 @@ public final class Crafts {
         int beds = stock(level, v, s -> s.is(ItemTags.BEDS));
         // What it can make, and how well, is its years at the loom (Craftsmanship).
         int skill = f.veteranLevel();
-        if ((beds < 2 || (bedsFirst && beds < 4)) && have >= 3 && planks(level, v, 3)) {
+        // [open98] As many put by as there are folk with none, up to eight: newcomers bring a bed each now, not the town's shortfall with them.
+        if ((beds < 2 || (bedsFirst && beds < net.minecraft.util.Mth.clamp(adults - bedded, 4, 8))) && have >= 3 && planks(level, v, 3)) {
             Item colour = woolColour(level, v);
             if (!take(level, v, s -> s.is(colour), 3) && !take(level, v, wool, 3)) return null;
             take(level, v, s -> s.is(ItemTags.PLANKS), 3);
