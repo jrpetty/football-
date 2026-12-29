@@ -371,6 +371,9 @@ public class EconSoakGameTests {
                 else if (f != null && f.isDeadOrDying()) { deaths++; how = "died (no death heard)"; }
                 else if (f != null && f.isAlive() && !f.isRemoved() && f.ownerId() == null) { leavings++; how = "left the town"; }
                 else if (f != null && f.isAlive() && !f.isRemoved() && f.ownerId() != null) { colonised++; how = "now of " + Villages.name(f.ownerId()); }
+                else if (f != null && f.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK) {
+                    how = "out past the ground this test keeps loaded";      // a hunter after its game: kept with its chunk, not gone
+                }
                 else if (f != null && f.isRemoved()) { vanished++; how = "removed (" + f.getRemovalReason() + ")"; }
                 else { vanished++; how = "not seen"; }
                 String k = how.startsWith("died") ? "died" : how;

@@ -337,10 +337,11 @@ public class LifeFixGameTests {
         VillageFolkEntity cook = t.folk().get(2);
         cook.setStation(cafe.anchor(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.COOK);
         moveTo(cook, cafe.anchor().east(2));
-        int[] start = { 0, 0 }, seatedAt = { -1 }, stood = { -1 };
+        int[] start = { 0, 0, 0 }, seatedAt = { -1 }, stood = { -1 };
         helper.runAtTickTime(2, () -> {
             start[0] = f.purse();
             start[1] = Ledger.coins(t.id());
+            start[2] = t.folk().stream().mapToInt(VillageFolkEntity::purse).sum() + start[1];
             Outings.forceForTests(f, Outings.Kind.BITE);
             Outings.goForTests(f);
         });
@@ -362,7 +363,9 @@ public class LifeFixGameTests {
             helper.assertTrue(helper.getTick() - seatedAt[0] >= 500, "a while at it: " + (helper.getTick() - seatedAt[0]));
             int paid = start[0] - f.purse(), took = Ledger.coins(t.id()) - start[1];
             Kit.log("[VT] lf03 " + f.displayNameCap() + " paid " + paid + " (the till took " + took + "), sat from tick " + seatedAt[0] + ": " + f.hobbyNow());
-            helper.assertTrue(took == paid, "into the till: " + paid + " / " + took);
+            // Its coin in the till, and not one coin more or less in the town (the treasury may pay one out again the same evening).
+            int now = t.folk().stream().mapToInt(VillageFolkEntity::purse).sum() + Ledger.coins(t.id());
+            helper.assertTrue(took > 0 && now == start[2], "into the till: " + paid + " / " + took + "; the town's coin " + start[2] + " -> " + now);
         });
     }
 

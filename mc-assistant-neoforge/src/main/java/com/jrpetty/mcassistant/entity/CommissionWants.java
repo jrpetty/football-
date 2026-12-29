@@ -14,6 +14,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -36,7 +37,7 @@ public final class CommissionWants {
 
     private CommissionWants() {}
 
-    static void resetForTests() { }
+    static void resetForTests() { LOOKS.clear(); }
 
     /** Days between a folk's own orders, a firm's, the council's. */
     static final int FOLK_EVERY = 20, FIRM_EVERY = 10, TOWN_EVERY = 7;
@@ -64,7 +65,47 @@ public final class CommissionWants {
         com.jrpetty.mcassistant.Guard.run("commissions: war", () -> war(level, v, day));
         com.jrpetty.mcassistant.Guard.run("commissions: council", () -> council(level, v, day));
         com.jrpetty.mcassistant.Guard.run("commissions: firms", () -> firms(level, v, day));
-        com.jrpetty.mcassistant.Guard.run("commissions: folk", () -> folk(level, v, day));
+        com.jrpetty.mcassistant.Guard.run("commissions: folk", () -> folk(level, v, day, new Look(), Integer.MAX_VALUE));
+        Accounts.dirty();
+    }
+
+    /** [work97] One town's look at what is wanted, part done: which part is next, the folk asked so far, the orders put in. */
+    static final class Look {
+        int part, placed;
+        final java.util.Set<UUID> asked = new java.util.HashSet<>();
+    }
+
+    private static final Map<UUID, Look> LOOKS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** [work97] Folk who ask the makers their prices in one go. */
+    static final int ASKING = 4;
+
+    /** [work97] The day's look to be taken, a part at a time ({@link #more}). */
+    static void begin(UUID town) {
+        LOOKS.put(town, new Look());
+    }
+
+    /**
+     * [work97] The next part of the day's look: the war's orders, the council's, the firms', then the folk's, four customers at a
+     * time. A town of two hundred asked every maker in it for a price on behalf of everybody with six coins, all in the one tick,
+     * once a day: two thirds of a second with the whole game stood still.
+     */
+    static void more(ServerLevel level, Villages.Village v, long day) {
+        UUID id = v.id();
+        Look k = LOOKS.get(id);
+        if (k == null) return;
+        if (Villages.folkOf(id).size() < 4) { LOOKS.remove(id); return; }
+        switch (k.part++) {
+            case 0 -> {
+                if (Commissions.hasBook(id)) Commissions.siegeDamage(level, v, day);
+                com.jrpetty.mcassistant.Guard.run("commissions: war", () -> war(level, v, day));
+            }
+            case 1 -> com.jrpetty.mcassistant.Guard.run("commissions: council", () -> council(level, v, day));
+            case 2 -> com.jrpetty.mcassistant.Guard.run("commissions: firms", () -> firms(level, v, day));
+            default -> com.jrpetty.mcassistant.Guard.run("commissions: folk", () -> {
+                if (folk(level, v, day, k, ASKING)) LOOKS.remove(id);
+            });
+        }
+        if (k.part > 200) LOOKS.remove(id);
         Accounts.dirty();
     }
 
@@ -107,15 +148,19 @@ public final class CommissionWants {
 
     static final Item[] FURNITURE = { Items.CHEST, Items.BARREL, Items.BOOKSHELF, Items.LANTERN, Items.FLOWER_POT, Items.PAINTING };
 
-    static void folk(ServerLevel level, Villages.Village v, long day) {
+    /** The folk's orders, {@code most} customers asking prices at the most; true when everybody has been asked, or two have ordered. */
+    static boolean folk(ServerLevel level, Villages.Village v, long day, Look look, int most) {
         UUID id = v.id();
-        if (openFrom(id, Payer.FOLK) >= MOST_OPEN) return;
+        if (openFrom(id, Payer.FOLK) >= MOST_OPEN) return true;
         List<VillageFolkEntity> folk = new ArrayList<>();
         for (AssistantEntity a : Villages.folkOf(id)) if (a instanceof VillageFolkEntity f && f.isAlive() && !f.isBaby() && f.purse() >= 6) folk.add(f);
         folk.sort(Comparator.comparingInt(f -> -f.purse()));
-        int placed = 0;
+        int asking = 0;
         for (VillageFolkEntity f : folk) {
-            if (placed >= 2) break;
+            if (look.placed >= 2) return true;
+            if (look.asked.contains(f.getUUID())) continue;
+            if (asking >= most) return false;
+            look.asked.add(f.getUUID());
             String who = "folk/" + f.getUUID();
             if (!due(id, who, day, FOLK_EVERY)) continue;
             Ask a = want(level, id, f, day);
@@ -123,12 +168,13 @@ public final class CommissionWants {
             a.payer = Payer.FOLK;
             a.payerId = f.getUUID().toString();
             a.payerName = f.displayNameCap();
+            asking++;
             Quote q = choose(level, id, a, "folk:" + f.getUUID());
             if (q == null || f.purse() < q.total * 2) continue;           // it spends what it can spare twice over
             did(id, who, day);
             Commissions.Result r = Commissions.place(level, q, null);
             if (!r.ok()) continue;
-            placed++;
+            look.placed++;
             // Some go on the board a day first, for a player crafter, while a player is about the town.
             CompoundTag j = Commissions.job(id, r.n());
             if (j != null && q.parts.isEmpty() && playerAbout(level, v) && level.getRandom().nextInt(3) == 0) {
@@ -137,6 +183,7 @@ public final class CommissionWants {
                 j.putString("makerName", "the board");
             }
         }
+        return true;
     }
 
     static boolean playerAbout(ServerLevel level, Villages.Village v) {
@@ -247,8 +294,9 @@ public final class CommissionWants {
 
     static void firms(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
-        int placed = 0;
+        int placed = 0, asking = 0;
         for (Business b : Businesses.all(id)) {
+            if (asking >= ASKING) break;                                   // [work97] the rest tomorrow
             if (placed >= 1 || !b.open || b.mirror() || b.town() || b.till < 3000) continue;
             String who = "firm/" + b.id;
             if (!due(id, who, day, FIRM_EVERY)) continue;
@@ -273,6 +321,7 @@ public final class CommissionWants {
             a.payerId = b.id;
             a.payerName = b.name;
             a.delivery = Delivery.STORES;
+            asking++;
             Quote q = choose(level, id, a, "firm:" + b.id);
             if (q == null || b.till < q.total * 300L) continue;           // a till three times the price
             if (Commissions.place(level, q, null).ok()) placed++;

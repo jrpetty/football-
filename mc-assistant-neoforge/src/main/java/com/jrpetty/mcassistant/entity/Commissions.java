@@ -1294,8 +1294,12 @@ public final class Commissions {
         long day = today(level);
         if (!DAYS.getOrDefault(id, -1L).equals(day)) {
             DAYS.put(id, day);
-            com.jrpetty.mcassistant.Guard.run("commissions' day", () -> CommissionWants.day(level, v, day));
+            CommissionWants.begin(id);
         }
+        long began = System.nanoTime();
+        com.jrpetty.mcassistant.Guard.run("commissions' day", () -> CommissionWants.more(level, v, day));   // [work97] a part a round
+        long wanted = System.nanoTime();
+        if (wanted - began > 40_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: what is wanted made, {} ms", Villages.name(id), (wanted - began) / 1_000_000L);
         if (!hasBook(id)) return;
         onTheClock = now;                                                   // [lag88]
         empties = 0;
@@ -1304,6 +1308,8 @@ public final class Commissions {
         } finally {
             onTheClock = Long.MIN_VALUE;
         }
+        long worked = System.nanoTime();
+        if (worked - wanted > 40_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: the makers' benches, {} ms", Villages.name(id), (worked - wanted) / 1_000_000L);
     }
 
     /** [lag88] The game time of the round being worked (tick), or none: a test winding the clock on asks afresh every time. */
