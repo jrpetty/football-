@@ -620,3 +620,4 @@ TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|if (pence > 0) Business
 TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += pence;|[biggrow] the builders' unspent escrow back into the business's till
 TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|Businesses.toTreasury(id, paid);|[biggrow] a removal paid out of its till (Businesses.payOut just above)
 TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += k * 100L;|[biggrow] the town buys back premises a business owned, out of the treasury (Ledger.takeCoins just above)
+TRANSFER|com/jrpetty/mcassistant/entity/HandOfWeek.java|f.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above

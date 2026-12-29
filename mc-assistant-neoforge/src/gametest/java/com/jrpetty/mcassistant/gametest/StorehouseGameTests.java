@@ -362,6 +362,66 @@ public class StorehouseGameTests {
     }
 
     /**
+     * [work97] A round, not a parcel: two farmers sixty blocks out ask for torches, and one of them has a full chest. The courier
+     * takes both lots in the one trip and brings the chest in on the way home, and is not back at the storehouse between.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 5000, batch = "sh_st20_round")
+    public static void st20_round(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 161000, z = 43000;
+        Kit.hold(level, x + 30, z, 80);
+        Kit.prepare(level, x + 30, z, 80);
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> farmers = new java.util.ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.east(i), 0.0F);
+            helper.assertTrue(f != null, "farmer " + i);
+            BlockPos site = Kit.surface(level, heart.getX() + 60, heart.getZ() - 10 + i * 20);
+            f.setJob(StationTask.FARM);
+            f.assignPlot(WorkZone.around(site, 4, WorkZone.DEFAULT_DEPTH), "Farm");
+            f.moveTo(site.getX() + 0.5, site.getY(), site.getZ() + 0.5, 0.0F, 0.0F);
+            farmers.add(f);
+        }
+        UUID village = farmers.get(0).ownerId();
+        StorehouseBlockEntity store = storehouse(helper, level, heart, 8, 8);
+        noOldChests(level, village);
+        store.setItem(3, new ItemStack(Items.TORCH, 64));
+        VillageFolkEntity courier = VillageFolkSpawnerBlock.raise(level, heart.south(3), 0.0F);
+        helper.assertTrue(courier != null && village.equals(courier.ownerId()), "a courier for the village");
+        courier.setJob(StationTask.HAUL);
+        courier.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);
+        helper.assertTrue(atWorkFor(level, courier, 4600, true), "a time of day the courier is at work");
+        BlockPos chest = farmers.get(1).productionChestForTests();
+        Container box = (Container) level.getBlockEntity(chest);
+        for (int i = 0; i < 3; i++) box.setItem(i, new ItemStack(Items.WHEAT, 20));
+        for (VillageFolkEntity f : farmers) {
+            f.setNoAi(true);
+            f.removeMatching(s -> s.is(Items.TORCH), 999);
+            helper.assertTrue(Couriers.sendOut(f, "torch", 16), "sent for");
+        }
+        final int[] lit = { -1, -1 }, home = { 0 };
+        final boolean[] out = { false };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            Villages.noteAttempt(village, level.getGameTime());
+            double d = Math.sqrt(courier.distanceToSqr(heart.getCenter()));
+            for (int i = 0; i < 2; i++) if (lit[i] < 0 && farmers.get(i).countCarried(s -> s.is(Items.TORCH)) >= 16) lit[i] = (int) t;
+            if (d > 40) out[0] = true;
+            if (out[0] && d < 20 && home[0] == 0) home[0] = (int) t;
+            if (t % 400 == 0) Kit.log("st20 @" + t + " " + Math.round(d) + " off, torches at " + lit[0] + ", " + lit[1] + ", chest " + count(box, Items.WHEAT)
+                + "; run " + Couriers.runOfForTests(courier) + " — " + courier.debugLine());
+            if (home[0] == 0 && t < 4600) return;
+            Kit.log("st20 home at " + home[0] + ": torches at " + lit[0] + ", " + lit[1] + ", wheat left in the chest " + count(box, Items.WHEAT)
+                + ", the courier's day " + java.util.Arrays.toString(Couriers.staffForTests(courier)));
+            helper.assertTrue(home[0] > 0 && lit[0] > 0 && lit[1] > 0, "both have their torches before the courier is home: " + lit[0] + ", " + lit[1] + ", home " + home[0]);
+            helper.assertTrue(count(box, Items.WHEAT) < 20, "and the full chest came in with it: " + count(box, Items.WHEAT) + " wheat left in it");
+            helper.succeed();
+        });
+    }
+
+    /**
      * A courier with no run waits at the storehouse: it goes to the door and stands there for the
      * next one (it is not lent out to the woods or the building).
      */

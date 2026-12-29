@@ -44,6 +44,11 @@ import java.util.function.Predicate;
  * storehouse's books (Storekeeping). A run that cannot be got to is set aside a while and the courier
  * reports back for another. Several couriers share the list: each takes the next run nobody has.
  *
+ * <p>[work97] A round, not a parcel. A courier walked sixteen torches a hundred and fifty blocks out to one miner, came back
+ * with nothing, and set out again for the miner at the next face; a fifth of a hauler's day went on one such run. Now what
+ * else has been asked for out that way ({@link #NEAR_BY}) goes in the same pack, {@link #PARCELS} parcels at most, and on the
+ * way home it picks up a waiting chest that is hardly out of its way.
+ *
  * <p>Builders still draw their materials straight out of the stores (their pack is filled where they
  * stand, VillageFolkEntity), so there is no run to carry those out.
  */
@@ -99,6 +104,8 @@ public final class Couriers {
         double best = Double.MAX_VALUE;
         long progress;
         int tries;
+        /** [work97] A kit run's other parcels, packed with it: the next stops of the round. */
+        final List<Run> more = new ArrayList<>();
 
         Run(int id, Kind kind, long key) {
             this.id = id;
@@ -399,7 +406,10 @@ public final class Couriers {
         Office o = office(level, v);
         long key = worker.getUUID().getLeastSignificantBits() ^ ask.hashCode();
         for (Run r : o.queue) if (r.key == key) return true;
-        for (Run r : o.taken.values()) if (r.key == key) return true;
+        for (Run r : o.taken.values()) {
+            if (r.key == key) return true;
+            for (Run m : r.more) if (m.key == key) return true;
+        }
         if (o.avoid.containsKey(key)) return false;
         Run r = new Run(o.nextId++, Kind.KIT, key);
         r.folk = worker.getUUID();
@@ -653,12 +663,14 @@ public final class Couriers {
                 return true;
             }
             r.count = got;
+            if (r.kind == Kind.KIT) packMore(c, level, o, r, to, heart, radius);
             r.stage = Stage.OUT;
             r.best = Double.MAX_VALUE;
             r.progress = level.getGameTime();
             return true;
         }
         if (r.stage == Stage.OUT) {
+            if (to == null && nextStop(c, level, v, o, r)) return true;
             if (to == null) { r.stage = Stage.IN; r.tries = 0; return carryIn(c, level, v, o, r, base); }   // gone: back into the stores
             if (c.distanceToSqr(to) > 3.0 * 3.0) return walk(c, level, v, o, r, to.blockPosition());
             int given = handOver(c, to, what, r.kind == Kind.KIT ? r.count : Integer.MAX_VALUE);
@@ -670,6 +682,8 @@ public final class Couriers {
                 ? FolkTalk.pick(level.getRandom(), "From the storehouse, " + to.displayNameCap() + ": " + lot(given, r.ask) + ".",
                     "Here — " + lot(given, r.ask) + ", sent out from the storehouse.")
                 : FolkTalk.pick(level.getRandom(), "Ore for the furnaces, " + to.displayNameCap() + "!", "From the storehouse — keep those fires going."));
+            if (nextStop(c, level, v, o, r)) return true;
+            if (onTheWayHome(c, level, v, o, r, base)) return true;
             r.stage = Stage.BACK;
             r.best = Double.MAX_VALUE;
             r.progress = level.getGameTime();
@@ -678,6 +692,87 @@ public final class Couriers {
             return true;
         }
         return carryIn(c, level, v, o, r, base);
+    }
+
+    /** [work97] Parcels in one round, how near each other their folk stand, and how much of a way round a chest on the way home may be. */
+    static final int PARCELS = 4, NEAR_BY = 48;
+    private static final double OUT_OF_THE_WAY = 24.0;
+
+    /** [work97] What else has been asked for by folk out by this one, into the same pack: each its own parcel. */
+    private static void packMore(VillageFolkEntity c, ServerLevel level, Office o, Run r, VillageFolkEntity to, BlockPos heart, int radius) {
+        for (Run m : new ArrayList<>(o.queue)) {
+            if (r.more.size() >= PARCELS - 1) return;
+            if (m.kind != Kind.KIT || m.folk == null || m.ask == null) continue;
+            if (!(level.getEntity(m.folk) instanceof VillageFolkEntity f) || !f.isAlive() || f.distanceToSqr(to) > (double) NEAR_BY * NEAR_BY) continue;
+            int got = c.drawFrom(heart, kit(m.ask), Math.max(1, m.count), radius);
+            if (got <= 0) continue;                                 // (left on the list, for when the stores have some)
+            m.count = got;
+            o.queue.remove(m);
+            r.more.add(m);
+        }
+    }
+
+    /** [work97] The parcel handed over and booked, and on to the next stop of the round. False when that was the last. */
+    private static boolean nextStop(VillageFolkEntity c, ServerLevel level, UUID v, Office o, Run r) {
+        if (r.more.isEmpty()) return false;
+        if (r.moved > 0) booked(level, v, o, c, r);
+        Run m = r.more.remove(0);
+        m.more.addAll(r.more);
+        r.more.clear();
+        under(level, o, c, m, Stage.OUT);
+        m.sentBy = r.sentBy;
+        c.brain("courier run: " + m.what + ", the next on its round");
+        return true;
+    }
+
+    /** [work97] Its parcels handed over: a chest or a load waiting that is hardly out of its way home, sooner than home with nothing. */
+    private static boolean onTheWayHome(VillageFolkEntity c, ServerLevel level, UUID v, Office o, Run r, BlockPos base) {
+        refresh(level, v, o, false);
+        BlockPos here = c.blockPosition();
+        double home = Math.sqrt(here.distSqr(base));
+        Run best = null;
+        double least = OUT_OF_THE_WAY;
+        for (Run q : o.queue) {
+            BlockPos at = q.kind == Kind.CHEST ? q.at : q.kind == Kind.LOAD && q.folk != null && level.getEntity(q.folk) instanceof VillageFolkEntity f && f.isAlive() ? f.blockPosition() : null;
+            if (at == null) continue;
+            double round = Math.sqrt(here.distSqr(at)) + Math.sqrt(at.distSqr(base)) - home;
+            if (round < least) { least = round; best = q; }
+        }
+        if (best == null) return false;
+        booked(level, v, o, c, r);
+        o.queue.remove(best);
+        under(level, o, c, best, Stage.OUT);
+        best.sentBy = r.sentBy;
+        c.brain("courier run: " + best.what + ", on the way home");
+        if (level.getRandom().nextInt(3) == 0) {
+            FolkTalk.speak(c, FolkTalk.pick(level.getRandom(), "No sense walking home empty. " + cap(best.what) + ".", "While I'm out this way: " + best.what + ".",
+                "Full out, full back. That's the trick of it.", "I'll take " + best.what + " on the way in.", "Saves a second trip, this.",
+                "Empty hands on the road home? Not me."));
+        }
+        return true;
+    }
+
+    private static String cap(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** This run under way with this courier, from this stage. */
+    private static void under(ServerLevel level, Office o, VillageFolkEntity c, Run r, Stage stage) {
+        long now = level.getGameTime();
+        r.courierName = c.displayNameCap();
+        r.taken = now;
+        r.stage = stage;
+        r.best = Double.MAX_VALUE;
+        r.progress = now;
+        o.taken.put(c.getUUID(), r);
+    }
+
+    /** A run done: in the storehouse's books, and on the courier's tally for the day. */
+    private static void booked(ServerLevel level, UUID v, Office o, VillageFolkEntity c, Run r) {
+        int[] day = o.staff.computeIfAbsent(c.getUUID(), k -> new int[2]);
+        day[0]++;
+        day[1] += r.moved;
+        Storekeeping.bookRun(level, v, c.displayNameCap(), r.what, r.moved, r.sentBy);
     }
 
     /** The load is in the stores (a deposit was queued and has run): again if some is left, then back
@@ -751,10 +846,7 @@ public final class Couriers {
     /** The run done and reported at the storehouse door: booked, and the courier's day tallied. */
     private static void finish(ServerLevel level, UUID v, Office o, VillageFolkEntity c, Run r) {
         o.taken.remove(c.getUUID());
-        int[] day = o.staff.computeIfAbsent(c.getUUID(), k -> new int[2]);
-        day[0]++;
-        day[1] += r.moved;
-        Storekeeping.bookRun(level, v, c.displayNameCap(), r.what, r.moved, r.sentBy);
+        booked(level, v, o, c, r);
         c.brain("back at the storehouse: " + r.what + " done");
         if (r.moved > 0 && level.getRandom().nextInt(3) == 0) {
             FolkTalk.speak(c, FolkTalk.pick(level.getRandom(), "Back. That's " + r.what + " seen to.",
@@ -768,12 +860,10 @@ public final class Couriers {
         o.taken.remove(c.getUUID());
         if (aside > 0) o.avoid.put(r.key, level.getGameTime() + aside);
         if (r.kind == Kind.OLD_CHEST && r.at != null) Retiring.release(r.at);
-        if (r.moved > 0) {
-            int[] day = o.staff.computeIfAbsent(c.getUUID(), k -> new int[2]);
-            day[0]++;
-            day[1] += r.moved;
-            Storekeeping.bookRun(level, v, c.displayNameCap(), r.what, r.moved, r.sentBy);
-        }
+        // [work97] The rest of its round back on the list (what it has packed for them goes into the stores first).
+        for (Run m : r.more) { m.stage = Stage.QUEUED; o.queue.add(0, m); }
+        r.more.clear();
+        if (r.moved > 0) booked(level, v, o, c, r);
     }
 
     // ------------------------------------------------------------------ shown
