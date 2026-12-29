@@ -43,6 +43,10 @@ public final class Welcome {
             Chronicle.touch();
             Villages.tell(village, day, you + " was named the hero of " + Villages.name(village));
             Gatherings.honour(village, you, day);
+            Villages.Village at = Villages.get(village);
+            String street = at == null ? null : TownLife.honour(level, at, p.getUUID(), Belonging.called(p), "the town's hero");   // [belong94]
+            if (street != null) p.displayClientMessage(net.minecraft.network.chat.Component.literal(Villages.name(village) + " has named a street after you: " + street + ".")
+                .withStyle(net.minecraft.ChatFormatting.GOLD), false);
             say(level, p, you + "! The whole village is talking — you're the hero of " + Villages.name(village)
                 + "! Come to the heart tonight!");
         }

@@ -790,12 +790,102 @@ public final class TownLife {
     public static String streetName(UUID village, boolean alongX, int line, int half) {
         if (line == 0) return alongX ? (half > 0 ? "East Road" : "West Road") : (half > 0 ? "South Road" : "North Road");
         Map<Long, String> names = NAMES.computeIfAbsent(village, TownLife::nameStreets);
+        String after = honoured(village).get(segment(alongX, line, half));   // [belong94] one the town named after somebody
+        if (after != null) return after;
         String n = names.get(segment(alongX, line, half));
         return n != null ? n : "Long Lane";
     }
 
     private static long segment(boolean alongX, int line, int half) {
         return ((alongX ? 1L : 0L) << 40) ^ ((long) line << 8) ^ (half > 0 ? 1L : 0L);
+    }
+
+    // ------------------------------------------------------------------ [belong94] a street named after somebody
+
+    private static final Map<UUID, Map<Long, String>> HONOURED = new ConcurrentHashMap<>();
+
+    /** The streets this town has named after its own: kept with the town ("civic.streets": player~segment~name;...). */
+    private static Map<Long, String> honoured(UUID village) {
+        return HONOURED.computeIfAbsent(village, k -> {
+            Map<Long, String> m = new HashMap<>();
+            String s = com.jrpetty.mcassistant.village.Ledger.note(k, "civic.streets");
+            if (s != null) for (String one : s.split(";")) {
+                String[] q = one.split("~", -1);
+                if (q.length < 3) continue;
+                try { m.put(Long.parseLong(q[1]), q[2]); } catch (NumberFormatException ignored) { }
+            }
+            return m;
+        });
+    }
+
+    /** The street named after this player here, or null. */
+    @Nullable
+    public static String streetOf(UUID village, UUID player) {
+        String s = com.jrpetty.mcassistant.village.Ledger.note(village, "civic.streets");
+        if (s != null) for (String one : s.split(";")) {
+            String[] q = one.split("~", -1);
+            if (q.length >= 3 && q[0].equals(player.toString())) return q[2];
+        }
+        return null;
+    }
+
+    /**
+     * A street of the town named after a player: the nearest to the heart not named after anybody, its signs written afresh.
+     * One a player. The street's new name, or null if they have one, or there is none to give.
+     */
+    @Nullable
+    static String honour(ServerLevel level, Villages.Village v, UUID player, String called, String why) {
+        UUID id = v.id();
+        if (streetOf(id, player) != null) return null;
+        String[] w = called.trim().split("\\s+");
+        String last = w.length == 0 ? "" : w[w.length - 1];
+        if (last.isEmpty()) return null;
+        Map<Long, String> taken = honoured(id);
+        for (int k = 0; k <= TownPlan.MAX_RINGS; k++) {
+            int line = TownPlan.RING + 1 + k * TownPlan.PERIOD;
+            for (int sign : new int[]{ 1, -1 }) for (boolean alongX : new boolean[]{ true, false }) for (int half : new int[]{ 1, -1 }) {
+                long seg = segment(alongX, sign * line, half);
+                if (taken.containsKey(seg)) continue;
+                String was = streetName(id, alongX, sign * line, half);
+                String kind = was.substring(was.lastIndexOf(' ') + 1);
+                String now = Character.toUpperCase(last.charAt(0)) + last.substring(1) + " " + kind;
+                String s = com.jrpetty.mcassistant.village.Ledger.note(id, "civic.streets");
+                com.jrpetty.mcassistant.village.Ledger.note(id, "civic.streets", (s == null || s.isEmpty() ? "" : s + ";") + player + "~" + seg + "~" + now.replace("~", "").replace(";", ""));
+                HONOURED.remove(id);
+                int signs = rewrite(level, v, was, now);
+                Villages.tell(id, level.getDayTime() / 24000L, was + " was renamed " + now + ", after " + called + ", " + why + (signs > 0 ? "; its signs are up" : ""));
+                return now;
+            }
+        }
+        return null;
+    }
+
+    /** A street's old name taken off its signs and the new one put on. */
+    private static int rewrite(ServerLevel level, Villages.Village v, String was, String now) {
+        int n = 0;
+        BlockPos heart = v.centre();
+        for (int[] c : corners(TownPlan.RING + TownPlan.PERIOD * (TownPlan.MAX_RINGS + 1))) {
+            int x = c[0], z = c[1];
+            int sx = x == 0 ? 1 : Integer.signum(x), sz = z == 0 ? 1 : Integer.signum(z);
+            int wx = heart.getX() + x + sx * ((x == 0 ? TownPlan.AVENUE : 1) + 1), wz = heart.getZ() + z + sz * ((z == 0 ? TownPlan.AVENUE : 1) + 1);
+            if (!level.hasChunk(wx >> 4, wz >> 4)) continue;
+            int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz);
+            for (int y = top; y >= top - 4; y--) for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (!(level.getBlockEntity(new BlockPos(wx, y, wz).relative(d)) instanceof SignBlockEntity s)) continue;
+                if (!s.getFrontText().getMessage(1, false).getString().equals(was)) continue;
+                write(s, new String[]{ "", now, "", "" });
+                s.setChanged();
+                level.sendBlockUpdated(s.getBlockPos(), s.getBlockState(), s.getBlockState(), 3);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Tests: a street named after a player. */
+    @Nullable
+    public static String honourForTests(ServerLevel level, Villages.Village v, UUID player, String called) {
+        return honour(level, v, player, called, "for a test");
     }
 
     private static Map<Long, String> nameStreets(UUID village) {

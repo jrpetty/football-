@@ -43,7 +43,7 @@ public final class WarHud {
 
     public static final KeyMapping TOGGLE = new KeyMapping("key.mc_assistant.war_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.mc_assistant");
     /** [warcommand] The war bar's quick options: the bar opened to click on. */
-    public static final KeyMapping BAR = new KeyMapping("key.mc_assistant.war_bar", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.mc_assistant");
+    public static final KeyMapping BAR = new KeyMapping("key.mc_assistant.war_bar", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, "key.categories.mc_assistant");   // [belong94] B is the plot book's
 
     /** The bed, the ink, the faint ink. */
     static final int BED = 0xD0101418, BED_EDGE = 0xFF3A4048, INK = 0xFFF0F0F0, FAINT = 0xFFA8B0BA, GOLD = 0xFFE0B24A;

@@ -177,7 +177,6 @@ public final class FirstWeek {
         for (Step s : Step.values()) {
             int bit = 1 << s.ordinal();
             if ((doneBits & bit) != 0) continue;
-            if (s.later && count(p.getUUID()) < firstEight()) continue;       // chapter two waits for the week
             if (!met(p, village, s)) continue;
             doneBits |= bit;
             w.putInt("done", doneBits);
@@ -264,7 +263,7 @@ public final class FirstWeek {
             case BUY -> "say:What have you got for sale?";
             case NEIGHBOUR -> null;
             case CITIZEN -> "tab:citizen";
-            case HOUSE -> "say:Is there a house for sale?";
+            case HOUSE -> "life:home";
             case BUSINESS -> "life:start";
         };
     }
@@ -284,7 +283,8 @@ public final class FirstWeek {
         page.bar("Your first week", n / (double) all, n + " of " + all + ", " + name);
         boolean chapterTwo = n >= all;
         for (Step s : Step.values()) {
-            if (s.later && !chapterTwo) continue;
+            if (s.later && !chapterTwo && (!full || done(me, s))) continue;   // [belong94] what comes after is there to see from the start (the full list)
+            if (s == Step.CITIZEN && full) page.heading("After that");
             boolean d = done(me, s);
             boolean isNext = s == next(me);
             if (!full && (d || !isNext)) continue;

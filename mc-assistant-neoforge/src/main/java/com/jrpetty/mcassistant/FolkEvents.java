@@ -95,6 +95,7 @@ public final class FolkEvents {
         player.displayClientMessage(banner, true);
         welcomeBack((ServerLevel) player.level(), player, now);
         com.jrpetty.mcassistant.entity.Identity.entered((ServerLevel) player.level(), player, now);   // [identity] its character, its laws, its welcome
+        com.jrpetty.mcassistant.entity.Newcomer.visiting(player, now);       // [belong94] back again, and not on the book: asked if they're stopping
         if (!com.jrpetty.mcassistant.entity.ArrivalCard.arrive(player, now))   // [wpa] the arrival card, once a town, in place of
             com.jrpetty.mcassistant.entity.BizGuide.firstVisit(player, now);    // [biz25] the U key: work, a shop, a business
     }

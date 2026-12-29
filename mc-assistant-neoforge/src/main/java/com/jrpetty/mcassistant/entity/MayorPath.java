@@ -294,6 +294,34 @@ public final class MayorPath {
         for (UUID player : new ArrayList<>(papers(village).keySet())) backers(level, village, player);
     }
 
+    /** [belong94] The grown folk nearest to trusting the player enough to sign, not on the paper yet: the warmest first. */
+    static List<VillageFolkEntity> nearly(UUID village, UUID player) {
+        java.util.Set<UUID> on = new java.util.HashSet<>();
+        for (Backer b : paper(village, player)) on.add(b.id());
+        List<VillageFolkEntity> l = grown(village);
+        l.removeIf(f -> on.contains(f.getUUID()) || !f.persona().knows(player) || f.persona().affinity(player) <= 0);
+        l.sort((a, b) -> Integer.compare(b.persona().affinity(player), a.persona().affinity(player)));
+        return l.size() > 5 ? l.subList(0, 5) : l;
+    }
+
+    /** [belong94] Who to ask for a name, and who to be kinder to first: finding them was guesswork, folk by folk. */
+    static void nearlyRows(LifePage page, UUID village, UUID player) {
+        List<VillageFolkEntity> l = nearly(village, player);
+        page.heading("Who might sign for you");
+        if (l.isEmpty()) {
+            page.text("Nobody else knows you well enough yet. Work shifts, talk with folk, help where they ask: they come round.", 4);
+            return;
+        }
+        int trust = trustNeeded();
+        for (VillageFolkEntity f : l) {
+            int a = f.persona().affinity(player);
+            page.row(new net.minecraft.world.item.ItemStack(a >= trust ? net.minecraft.world.item.Items.LIME_DYE : net.minecraft.world.item.Items.GRAY_DYE), f.displayNameCap(),
+                    a >= trust ? "Trusts you enough. Ask: \"Would you back me for " + Government.title(village) + "?\"" : "Trusts you " + a + " of " + trust
+                        + ": a talk each day, a gift, a good turn.", "")
+                .button("Show me", "showfolk", LifePage.args("who", f.getUUID().toString()));
+        }
+    }
+
     /** "Would you back me for mayor?" said to a folk: one who trusts the player puts its name to the paper; one who doesn't says so. */
     public static String askBacking(VillageFolkEntity f, Player p) {
         UUID village = f.ownerId();

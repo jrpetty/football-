@@ -279,10 +279,11 @@ public final class MayorDesk implements PlayerLife.Page {
             }
         }
         if (post.equals("STEWARD")) return out;
+        int first = 0;                                                      // [belong94] the players first: only the first few are shown, and those were all folk
         for (ServerPlayer o : level.getServer().getPlayerList().getPlayers()) {
             if (PlayerLeader.leads(village, o.getUUID()) || !Citizens.is(village, o.getUUID())) continue;
             if (Influence.score(level, village, o.getUUID()) < InfluenceMath.APPOINT) continue;
-            out.add(new String[]{ o.getUUID().toString(), o.getName().getString(), "1" });
+            out.add(first++, new String[]{ o.getUUID().toString(), Belonging.called(o), "1" });
         }
         return out;
     }
@@ -440,7 +441,7 @@ public final class MayorDesk implements PlayerLife.Page {
         String seen = Ledger.note(id, "civic.seen");
         long last;
         try { last = seen == null || seen.isEmpty() ? PlayerLeader.since(id) : Long.parseLong(seen); } catch (NumberFormatException e) { last = day; }
-        long away = day - last;
+        long away = PlayerAway.dayFor(leader, day) - last;                  // [belong94] only days in the game
         if (away >= 3) {
             PlayerLeader.approval(id, PlayerLeader.approval(id) - 1);
             if (away == 3 || away % 4 == 0) murmur(level, id, MayorLines.Kind.ABSENT, "", 1);
@@ -639,22 +640,25 @@ public final class MayorDesk implements PlayerLife.Page {
                 default -> "Co-opted councillor";
             };
             String now;
+            UUID held = null;                                               // [belong94] who may be let go from it
             if (post.equals("STEWARD")) {
                 VillageFolkEntity s = PlayerLeader.steward(id);
                 now = s == null ? "nobody" : s.displayNameCap();
             } else if (post.equals("COUNCILLOR")) {
                 String co = "nobody";
-                for (CivicPosts.Holder h : CivicPosts.holders(id, CivicPosts.Post.COUNCILLOR)) if (h.how().startsWith("co-opted")) co = h.name();
+                for (CivicPosts.Holder h : CivicPosts.holders(id, CivicPosts.Post.COUNCILLOR)) if (h.how().startsWith("co-opted")) { co = h.name(); held = h.id(); }
                 now = co;
             } else {
                 CivicPosts.Holder h = CivicPosts.holder(id, CivicPosts.Post.valueOf(post));
                 now = h == null ? "nobody" : h.name();
+                held = h == null ? null : h.id();
             }
-            page.row(new ItemStack(Items.NAME_TAG), label + ": " + now, "", "");
+            LifePage.Row who = page.row(new ItemStack(Items.NAME_TAG), label + ": " + now, "", "");
+            if (held != null) who.button("Dismiss", "dismiss", LifePage.args("post", post, "who", held.toString()));   // [belong94] there was no button for it
             int shown = 0;
             LifePage.Row row = null;
             for (String[] c : candidates(level, id, post)) {
-                if (shown++ >= 3) break;
+                if (shown++ >= 4) break;
                 if (row == null) row = page.buttons();
                 row.button(c[1] + ("1".equals(c[2]) ? " (player)" : ""), "appoint", LifePage.args("post", post, "who", c[0]));
             }

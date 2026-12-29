@@ -190,6 +190,7 @@ public final class TownSpeech {
      * Only in its bubbles: the screens and the books keep the plain words.
      */
     public static String local(VillageFolkEntity f, String text) {
+        text = Belonging.asKnown(text, false);                              // [belong94] a player by the name they gave the town
         String[] w = petWords(f.ownerId());
         if (w == null || text == null || text.isEmpty()) return text;
         return localise(text, w);

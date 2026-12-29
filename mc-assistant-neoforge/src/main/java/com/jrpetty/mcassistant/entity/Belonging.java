@@ -92,6 +92,13 @@ public final class Belonging {
         return sub(sub(me(player), "towns"), village.toString());
     }
 
+    /** [belong94] What is kept of a player, or null if no town has anything on them. */
+    @Nullable
+    static CompoundTag peek(UUID player) {
+        CompoundTag p = sub(store().root, "players");
+        return p.contains(player.toString()) ? p.getCompound(player.toString()) : null;
+    }
+
     @Nullable
     static CompoundTag peekTown(UUID player, UUID village) {
         CompoundTag p = sub(store().root, "players");
@@ -159,6 +166,7 @@ public final class Belonging {
             if (a instanceof VillageFolkEntity f && f.persona().knows(p.getUUID())) f.persona().feelFor(p.getUUID(), p.getGameProfile().getName(), 2);
         }
         Standing.stir(id, p.getUUID());
+        Newcomer.joined(level, p, v);                                       // [belong94] a word at the desk, and a few come over
         FirstWeek.begin(p, id);
         return "Signed: you live in " + town + " now, from day " + day + ". You wake at the Town Hall if you fall, till you sleep in a bed of your own."
             + (rp(p.getUUID()) == null ? " Next: tell the town who you are." : "");
@@ -199,6 +207,56 @@ public final class Belonging {
     public static String first(Player p) {
         Rp r = rp(p.getUUID());
         return r == null ? p.getGameProfile().getName() : r.first();
+    }
+
+    /** [belong94] Every player with a name of their own in the register: {username, first name, whole name}. Worked out again when one changes. */
+    @Nullable private static volatile List<String[]> known;
+    @Nullable private static CompoundTag knownOf;
+
+    private static List<String[]> known() {
+        CompoundTag root = store().root;
+        List<String[]> k = known;
+        if (k != null && knownOf == root) return k;
+        k = new ArrayList<>();
+        CompoundTag players = sub(root, "players");
+        for (String id : players.getAllKeys()) {
+            CompoundTag p = players.getCompound(id), i = p.getCompound("id");
+            String user = p.getString("user"), first = i.getString("first"), full = (first + " " + i.getString("last")).trim();
+            if (!user.isEmpty() && !first.isEmpty() && !user.equals(first)) k.add(new String[]{ user, first, full });
+        }
+        knownOf = root;
+        known = k;
+        return k;
+    }
+
+    /**
+     * [belong94] Words about a player as the town would have them: the name they gave it, wherever the username stood (their
+     * first name said out loud, the whole of it written down). They signed as Jane Miller, and every folk in the street
+     * went on calling them xX_Slayer_Xx.
+     */
+    public static String asKnown(String text, boolean whole) {
+        if (text == null || text.isEmpty()) return text;
+        List<String[]> k = known();
+        if (k.isEmpty()) return text;
+        for (String[] one : k) {
+            int at = text.indexOf(one[0]);
+            if (at < 0) continue;
+            StringBuilder sb = new StringBuilder();
+            int from = 0;
+            while (at >= 0) {
+                int end = at + one[0].length();
+                boolean word = (at == 0 || !letter(text.charAt(at - 1))) && (end >= text.length() || !letter(text.charAt(end)));
+                sb.append(text, from, at).append(word ? one[whole ? 2 : 1] : one[0]);
+                from = end;
+                at = text.indexOf(one[0], end);
+            }
+            text = sb.append(text.substring(from)).toString();
+        }
+        return text;
+    }
+
+    private static boolean letter(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
     }
 
     /** The name shown over the player's head and in chat: its role-play name with the plate on, else null. */
@@ -283,11 +341,12 @@ public final class Belonging {
         i.putString("trade", trade == null ? "" : trade);
         i.putString("look", look == null || look.isEmpty() ? "plain" : look);
         if (fresh) i.putLong("since", day);
+        if (renamed) for (UUID t : townsOf(p.getUUID())) Villages.tell(t, day, p.getGameProfile().getName() + " goes by " + first + " " + last + " now");   // (before the register's names are read again)
+        known = null;
         dirty();
         p.refreshDisplayName();
         Citizens.refresh(p);
         BelongingSync.broadcast(p.server);
-        if (renamed) for (UUID t : townsOf(p.getUUID())) Villages.tell(t, day, p.getGameProfile().getName() + " goes by " + first + " " + last + " now");
         return fresh ? "Written in: " + first + " " + last + ". That's who the town knows you as."
             : renamed ? "The register now says " + first + " " + last + ". Your old name stays on record." : "Your details are updated.";
     }
@@ -393,8 +452,14 @@ public final class Belonging {
         return t == null ? new CompoundTag() : t.copy();
     }
 
+    /** Tests: [belong94] the town's arrival card already seen. */
+    public static void markArrivedForTests(UUID player, UUID village) {
+        markArrived(player, village);
+    }
+
     public static void resetForTests(UUID player) {
         sub(store().root, "players").remove(player.toString());
+        known = null;
         dirty();
     }
 

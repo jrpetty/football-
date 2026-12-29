@@ -138,6 +138,11 @@ public final class Duties {
             for (Duty d : new Duty[]{ Duty.BUDGET, Duty.WATCH, Duty.STORES, Duty.WALLS, Duty.FAIR }) {
                 if (!lw.getString(d.name()).isEmpty()) continue;
                 if (d != Duty.BUDGET && d != Duty.FAIR && site(level, id, d) == null) { lw.putString(d.name(), NA); continue; }
+                if (PlayerAway.stoodInFor(id, day)) {                       // [belong94]
+                    lw.putString(d.name(), NA);
+                    DutyBook.away(level, id, "the steward stood in: " + words(id, d).toLowerCase(Locale.ROOT));
+                    continue;
+                }
                 lw.putString(d.name(), MISSED);
                 int cost = d == Duty.BUDGET ? 3 : d == Duty.FAIR ? 1 : 1;
                 DutyBook.approval(level, id, -cost, "missed: " + words(id, d).toLowerCase(Locale.ROOT));
@@ -159,6 +164,13 @@ public final class Duties {
 
     static void missed(ServerLevel level, Villages.Village v, Duty d, int cost, int neglect) {
         UUID id = v.id();
+        if (PlayerAway.stoodInFor(id, Civics.day(level))) {                 // [belong94] its leader is logged off: the steward sees to it
+            mark(level, id, d, NA);
+            String of = words(id, d).toLowerCase(Locale.ROOT);
+            DutyBook.record(level, id, words(id, d), "the steward stood in", 0, "the steward", null);
+            DutyBook.away(level, id, "the steward stood in: " + of);
+            return;
+        }
         mark(level, id, d, MISSED);
         String what = words(id, d).toLowerCase(Locale.ROOT).replaceFirst("^chair ", "");
         DutyBook.approval(level, id, -cost, "missed " + what);

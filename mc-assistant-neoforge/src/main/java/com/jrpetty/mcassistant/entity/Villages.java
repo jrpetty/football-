@@ -168,6 +168,7 @@ public final class Villages {
     private static final Map<UUID, Long> AGED_ON = new ConcurrentHashMap<>();
 
     public static void tell(UUID villageId, long day, String text) {
+        text = Belonging.asKnown(text, true);                               // [belong94] a player by the name they gave the town
         java.util.Deque<News> d = NEWS.computeIfAbsent(villageId, k -> new java.util.concurrent.ConcurrentLinkedDeque<>());
         d.addFirst(new News(day, text));
         while (d.size() > 12) d.pollLast();

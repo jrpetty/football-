@@ -162,6 +162,7 @@ public final class Influence {
 
     /** What was earned by work, giving and deeds, faded for the days the player has been away, written back. */
     static Map<String, Double> faded(UUID village, UUID player, long day) {
+        day = PlayerAway.dayFor(player, day);                               // [belong94] logged off: the days don't run against them
         Map<String, Double> m = book(village, player);
         long seen = m.getOrDefault("seen", -1.0).longValue();
         long dec = m.getOrDefault("dec", (double) day).longValue();
@@ -177,6 +178,15 @@ public final class Influence {
             save(village, player, m);
         }
         return m;
+    }
+
+    /** [belong94] Back in the game after so many days the town held things as they were: the days put on what was dated. */
+    static void shift(UUID village, UUID player, long days) {
+        Map<String, Double> m = book(village, player);
+        if (m.isEmpty() || days <= 0) return;
+        for (String k : new String[]{ "seen", "dec" }) if (m.containsKey(k)) m.put(k, m.get(k) + days);
+        save(village, player, m);
+        stir(village, player);
     }
 
     static void add(UUID village, UUID player, String key, double n, long day) {
@@ -230,6 +240,11 @@ public final class Influence {
     /** For a test: an endorsement put down as given. */
     public static void endorseForTests(UUID village, UUID by, String byName, UUID player, long day, boolean byPlayer) {
         endorse(village, by, byName, player, day, byPlayer);
+    }
+
+    /** For a test: [belong94] so much of something earned, as it stands on a day. */
+    public static double earnedForTests(UUID village, UUID player, String key, long day) {
+        return faded(village, player, day).getOrDefault(key, 0.0);
     }
 
     /** For a test: the day the player was last seen in the town. */
@@ -433,7 +448,7 @@ public final class Influence {
         double sc = m.getOrDefault("scandal", 0.0) + (Hustings.scandal(village, player) ? 15 : 0);
         parts.add(new Part(Source.SCANDAL, -InfluenceMath.clamp(sc, 0, 25), sc <= 0 ? "none" : Hustings.scandal(village, player) ? "found out buying votes" : "talked of still"));
         long seen = m.getOrDefault("seen", -1.0).longValue();
-        int away = InfluenceMath.absence(seen, day);
+        int away = InfluenceMath.absence(seen, PlayerAway.dayFor(player, day));
         parts.add(new Part(Source.ABSENCE, -away, away == 0 ? "about the town" : "away " + (day - seen) + " days"));
 
         int total = 0;

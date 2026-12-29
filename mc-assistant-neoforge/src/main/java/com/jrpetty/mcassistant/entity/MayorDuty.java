@@ -136,7 +136,7 @@ public final class MayorDuty {
 
     /** Something left undone: neglect up; at the marks, a recall petition, then the council's no confidence. */
     static void neglect(ServerLevel level, UUID village, int n, String why) {
-        if (!DutyBook.playerLed(village)) return;
+        if (!DutyBook.playerLed(village) || PlayerAway.stoodInFor(village, Civics.day(level))) return;   // [belong94]
         CompoundTag b = DutyBook.book(village);
         int now = b.getInt("neglect") + n;
         b.putInt("neglect", now);
@@ -216,7 +216,7 @@ public final class MayorDuty {
             DutyBook.record(level, id, "The town offered a monument", "a great " + DutyBook.title(id) + ", the council says", 0, "the council", null);
         }
         if (neglect(id) >= MayorDutyConfig.neglectRecall() / 2 && day % 2 == 0) Troubles.sayOne(level, id, DutyLines.Kind.NEGLECT, "");
-        if (!seenSince(id, day - 1)) Troubles.sayOne(level, id, DutyLines.Kind.AWAY, "");
+        if (!seenSince(id, day - 1) && !PlayerAway.stoodInFor(id, day)) Troubles.sayOne(level, id, DutyLines.Kind.AWAY, "");
         DutyBook.changed();
     }
 

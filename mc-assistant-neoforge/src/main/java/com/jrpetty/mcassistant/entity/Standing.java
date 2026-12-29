@@ -61,8 +61,39 @@ public final class Standing {
         CACHE.remove(village + "/" + player);
     }
 
+    /** [belong94] How many of the folk who like a player most make up what the town thinks of them, for the score as it is shown. */
+    static final int MOST = 5;
+
+    /**
+     * [belong94] The town's warmth from the folk who know the player: every one who dislikes them, and at least {@code least}
+     * of those who don't, the warmest first, as many more as serve them best. It was the plain average, and saying hello to
+     * ten strangers took a hero down to a visitor: each new face that only half knew them pulled it down.
+     */
+    static int warmth(java.util.List<int[]> of, int least) {
+        long sum = 0, weights = 0;
+        java.util.List<int[]> warm = new java.util.ArrayList<>();
+        for (int[] o : of) {
+            if (o[0] >= 0) { warm.add(o); continue; }
+            sum += (long) o[0] * o[1];
+            weights += o[1];
+        }
+        if (warm.isEmpty()) return weights == 0 ? 0 : (int) (sum / weights);
+        warm.sort((a, b) -> b[0] != a[0] ? Integer.compare(b[0], a[0]) : Integer.compare(b[1], a[1]));
+        int most = Integer.MIN_VALUE, need = Math.min(least, warm.size());
+        for (int i = 0; i < warm.size(); i++) {
+            sum += (long) warm.get(i)[0] * warm.get(i)[1];
+            weights += warm.get(i)[1];
+            if (i + 1 >= need) most = Math.max(most, (int) (sum / weights));
+        }
+        return most;
+    }
+
+    /** Tests: {affinity, weight} each. */
+    public static int warmthForTests(java.util.List<int[]> of, int least) { return warmth(of, least); }
+
     private static View compute(UUID village, UUID player) {
-        int sum = 0, known = 0, weights = 0;
+        int known = 0;
+        java.util.List<int[]> of = new java.util.ArrayList<>();
         int best = Integer.MIN_VALUE, worst = Integer.MAX_VALUE;
         String bestName = "", worstName = "";
         int bestW = Integer.MIN_VALUE, worstW = Integer.MAX_VALUE;
@@ -73,8 +104,7 @@ public final class Standing {
             // [featfolk] Formed from its witnesses: a folk who saw the player or dealt with them counts four times, one
             // with a witness's word for it twice, anyone else once (TownOpinion.weight).
             int w = TownOpinion.weight(f, player);
-            sum += aff * w;
-            weights += w;
+            of.add(new int[]{ aff, w });
             known++;
             // Its best friend and worst critic are folk who know the player for themselves, where there are any.
             if (w == 4) {
@@ -86,14 +116,14 @@ public final class Standing {
         }
         if (!bestWName.isEmpty()) { best = bestW; bestName = bestWName; }
         if (!worstWName.isEmpty()) { worst = worstW; worstName = worstWName; }
-        int score = weights == 0 ? 0 : sum / weights;
+        int score = warmth(of, MOST);
         Title t;
         if (known == 0) t = Title.STRANGER;
         else if (score <= -40) t = Title.OUTCAST;
         else if (score <= -12) t = Title.UNWELCOME;
         else if (score >= 50 && known >= 5) t = Title.HERO;
-        else if (score >= 30 && known >= 3) t = Title.HONOURED;
-        else if (score >= 12) t = Title.FRIEND;
+        else if (known >= 3 && warmth(of, 3) >= 30) { t = Title.HONOURED; score = Math.max(30, score); }
+        else if (warmth(of, 1) >= 12) { t = Title.FRIEND; score = Math.max(12, score); }
         else t = Title.VISITOR;
         return new View(score, known, t, best >= 30 ? bestName : "", worst <= -15 ? worstName : "");
     }

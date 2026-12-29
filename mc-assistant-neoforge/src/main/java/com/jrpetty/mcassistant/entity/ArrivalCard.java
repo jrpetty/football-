@@ -90,10 +90,10 @@ public final class ArrivalCard implements PlayerLife.Page {
                 citizen ? "And a citizen." : "A resident. Citizenship is the next step.", "").button("The Town Hall", "join", null);
         }
         page.heading("What you can do");
-        page.row(new ItemStack(Items.CLOCK), "Find work", "The job adverts: openings and today's shifts, the pay and the hours.", "")
+        page.row(new ItemStack(Items.CLOCK), "Find work", "A day's shift is open to anybody, paid as you go. Jobs with a wage go to folk they know.", "")
             .button("Job adverts", "jobs", null);
         page.row(new ItemStack(Items.RED_BED), "Find a home", "A room at the inn for the night, or a house for sale.", "")
-            .button("Ask about houses", "say", LifePage.args("t", "Is there a house for sale?"));
+            .button("Homes", "homes", null);
         page.row(new ItemStack(McAssistantMod.SHOP_COUNTER_ITEM.get()), "Open a shop", "A building with a counter: yours, built for you, or bought.", "")
             .button("Open a shop", "shop", null);
         page.row(new ItemStack(Items.BLUE_BANNER), "Become a citizen", citizen ? "You are one." : "A vote, a say, a tenth off at the shop and the café.", "")
@@ -116,6 +116,7 @@ public final class ArrivalCard implements PlayerLife.Page {
             case "jobs" -> { PlayerLife.open(p, "jobs", null); return "#open:"; }
             case "shop" -> { PlayerLife.open(p, "start", LifePage.args("kind", "shop")); return "#open:"; }
             case "life" -> { PlayerLife.open(p, "life", null); return "#open:"; }
+            case "homes" -> { PlayerLife.open(p, "home", LifePage.args("tab", "rent")); return "#open:"; }   // [belong94] asking needed somebody awake within twelve blocks
             case "say" -> { return LifeTown.sayToNearest(p, args.getString("t")); }
             case "close" -> { return "#close"; }
             case "show" -> {

@@ -410,13 +410,14 @@ public final class FoundingEasy {
 
     /** The life page out in the wild: start a village of your own, with what it takes. */
     static void lifeRows(ServerPlayer p, LifePage page) {
+        Newcomer.wildRow(p, page);                                          // [belong94]
         page.heading("Start a village");
         String no = mayFound(p);
         String need = need(p);
         String sub = no != null ? no : !need.isEmpty() ? need
             : "Pick a spot, a size and a name: the folk do the rest.";
         page.row(new ItemStack(McAssistantMod.FOUNDING_KIT.get()), "Start a village of your own", sub, "")
-            .button("Start a village", "found", null).primary();
+            .button("Start a village", "found", null);
     }
 
     // ------------------------------------------------------------------ the kit and the hints
@@ -486,6 +487,11 @@ public final class FoundingEasy {
     /** The notice: you can start a village, and how. */
     public static void hint(ServerPlayer p) {
         boolean kit = !token(p).isEmpty();
+        Villages.Village v = Newcomer.nearest(p);                           // [belong94] a town there already is the easier start: told of it first
+        if (v != null) {
+            toast(p, Villages.name(v.id()) + " is " + Newcomer.way(p, v), "They take anybody in: work, a bed, a say. Press U for the way. Or start a village of your own.");
+            return;
+        }
         toast(p, "Start a village of your own", kit ? "Right-click your Founding Kit, or press U and choose Start a village."
             : "Press U and choose Start a village.");
     }

@@ -34,13 +34,17 @@ public final class LifeTown implements PlayerLife.Page {
         long day = level.getDayTime() / 24000L;
         Standing.View view = Standing.of(id, p.getUUID(), level.getGameTime());
         boolean citizen = Citizens.is(id, p.getUUID());
+        if (!Belonging.registered(id, p.getUUID())) {                       // [belong94] still not on the book: first thing on the page
+            page.row(new ItemStack(Items.WRITABLE_BOOK), "You haven't joined " + town + " yet", "Sign the town's book and you live here: a bed if you fall, a name in town, and the first "
+                + "week's list to find your feet. Free.", "").button("Join " + town, "join", null).primary();
+        }
         page.heading("You and " + town);
         page.row(new ItemStack(Items.PLAYER_HEAD), "You are " + view.title().words + (citizen ? ", and a citizen" : ""),
                 view.knownBy() + " folk know you" + (view.bestFriend().isEmpty() ? "" : "; your best friend here is " + view.bestFriend()), "")
             .button(citizen ? "Your vote" : "Become a citizen", citizen ? "council" : "citizen", null);
         page.bar("How the town sees you", Math.max(0, Math.min(1, (view.score() + 100) / 200.0)), view.title().words);
         if (!citizen && !view.title().atLeast(Standing.Title.FRIEND)) {   // [ui29] what lifts it, so "Become a citizen" is not a dead end
-            page.text("A friend of the town may live here. Talk with folk each day and give them gifts: how warm they are to you is"
+            page.text("A friend of the town may live here. Work a shift, talk with folk, give them a gift now and then: how warm they are to you is"
                 + " what it reads (" + view.score() + " now; a friend at 12).", 4);
         }
         // [featfolk] The town's respect, named, from its witnesses, and why; and the player's own family here.
@@ -105,7 +109,7 @@ public final class LifeTown implements PlayerLife.Page {
         int[] houses = Homes.playerHouses(id, p.getUUID());
         page.row(new ItemStack(Items.RED_BED), houses[0] == 0 ? "No house of your own here" : "You own " + houses[0] + (houses[0] == 1 ? " house" : " houses") + " here, worth " + PlayerLife.coins(houses[1]),
                 houses[0] == 0 ? "Stand in an empty house and buy it, or ask what's for sale" : "Let it to a household, or collect the rent", "")
-            .button("What's for sale?", "say", LifePage.args("t", "Is there a house for sale?"))
+            .button("What's for sale?", "homes", null)
             .button("Buy the one I'm in", "buyhouse", null)
             .button("Collect rent", "rent", null, houses[0] > 0, "You own no house here");
         if (houses[0] > 0) {                                                 // [wpa] letting a house: a button, never typed
@@ -166,6 +170,12 @@ public final class LifeTown implements PlayerLife.Page {
             case "career" -> { PlayerLife.open(p, "career", null); return "#open:"; }   // [careers]
             case "jobs", "shop", "start", "all" -> { PlayerLife.open(p, action, args.contains("kind") ? LifePage.args("kind", args.getString("kind")) : null); return "#open:"; }   // [biz25] the start's kind
             case "shopstep" -> { PlayerLife.open(p, "shop", LifePage.args("tab", args.getString("tab"))); return "#open:"; }   // [biz25]
+            case "totown" -> {                                                // [belong94]
+                Villages.Village to = Newcomer.nearest(p);
+                return to == null ? "!There's no town near enough to point to." : TownHall.showMe(p, to.centre(), Villages.name(to.id()));
+            }
+            case "join" -> { TownHall.open(p, "join"); return "#open:"; }
+            case "homes" -> { PlayerLife.open(p, "home", LifePage.args("tab", "buy")); return "#open:"; }
             case "found" -> { FoundingEasy.open(p, "life"); return "#open:"; }   // [found23]
             case "firm" -> { PlayerLife.open(p, "firm", LifePage.args("firm", args.getString("firm"))); return "#open:"; }
             case "farmpage" -> { PlayerLife.open(p, "farm", LifePage.args("farm", args.getString("farm"))); return "#open:"; }   // [wpb]

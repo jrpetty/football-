@@ -323,6 +323,9 @@ public final class WorkWorth {
             if (m != all) continue;
             mark = m == 1 ? "Your first shift in " + town + ". It's in the town's book." : m + " shifts worked in " + town + ". The town's kept count.";
             if (m >= 5) Villages.tell(s.village, day, me + " has now worked " + m + " shifts for the town");
+            Villages.Village v = Villages.get(s.village);
+            String street = m < 100 || v == null ? null : TownLife.honour(level, v, p.getUUID(), Belonging.called(p), "for a hundred shifts' work");   // [belong94]
+            if (street != null) mark += " They've named a street after you: " + street + ".";
         }
         if (avg < FAIR || good(s) < 2 && s.units < 2) return mark;
         CompoundTag r = record(p.getUUID(), s.village);

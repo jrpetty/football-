@@ -450,6 +450,10 @@ public final class Hustings {
             p.sendSystemMessage(Component.literal("You lost the election in " + Villages.name(id) + " to " + winner.name()
                 + (share >= 0 ? " (" + share + "% of the vote)" : "") + ". The town thinks the better of you for standing"
                 + (seat ? ", and " + winner.name() + " has offered you a seat on the council." : ".")).withStyle(ChatFormatting.GOLD));
+        } else {
+            PlayerAway.tell(s.player(), "You lost the election in " + Villages.name(id) + " to " + winner.name() + (share >= 0 ? " (" + share + "% of the vote)" : "")
+                + ", on day " + day + ". The town thinks the better of you for standing" + (seat ? ", and " + winner.name() + " has offered you a seat on the council." : "."),
+                ChatFormatting.GOLD);                                       // [belong94]
         }
     }
 

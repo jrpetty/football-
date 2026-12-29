@@ -125,6 +125,11 @@ public final class PlayerLeader {
 
     // ------------------------------------------------------------------ taking office and leaving it
 
+    /** Tests: [belong94] the leader's approval as it stands. */
+    public static int approvalOf(UUID village) {
+        return approval(village);
+    }
+
     /** Elected (Hustings.installed): office, the promises written down with their deadlines, a starting approval, the steward. */
     static void take(ServerLevel level, Villages.Village v, UUID player, String name, List<Pledges.Pledge> pledges, long day) {
         UUID id = v.id();
@@ -149,6 +154,9 @@ public final class PlayerLeader {
                 + "Your office is at the Town Hall: its Office tab (U, then the Town Hall).").withStyle(ChatFormatting.GOLD));
             Advancements.grant(sp, "village/elected");
             Citizens.refresh(sp);
+        } else {
+            PlayerAway.tell(player, "You were " + (again ? "re-elected" : "elected") + " " + Homeland.leaderTitle(id) + " of " + Villages.name(id)
+                + " on day " + day + ". The steward has kept the chair warm.", net.minecraft.ChatFormatting.GOLD);   // [belong94]
         }
         CouncilChamber.withdraw(level, id, player);                       // [mayor] a council seat is no use to the leader
         CivicPosts.revoke(level, id, CivicPosts.Post.COUNCILLOR, player, "");
@@ -208,7 +216,19 @@ public final class PlayerLeader {
                 p.sendSystemMessage(Component.literal("You are no longer " + Homeland.leaderTitle(id) + " of " + Villages.name(id) + ": you " + why + ".")
                     .withStyle(ChatFormatting.GOLD));
                 if (p instanceof ServerPlayer sp) Citizens.refresh(sp);
+            } else {
+                PlayerAway.tell(was, "You are no longer " + Homeland.leaderTitle(id) + " of " + Villages.name(id) + ": you " + why + ", on day " + day + ".",
+                    ChatFormatting.GOLD);                                   // [belong94]
             }
+            // [belong94] One who kept their word in office leaves a street behind them.
+            String rec = Ledger.note(id, "civic.record." + was);
+            String[] kb = rec == null ? new String[0] : rec.split("\\|");
+            try {
+                if (kb.length >= 2 && Integer.parseInt(kb[0]) >= 2 && Integer.parseInt(kb[1]) == 0) {
+                    String street = TownLife.honour(level, v, was, name, "who kept their word as " + Homeland.leaderTitle(id));
+                    if (street != null) PlayerAway.tell(was, Villages.name(id) + " has named a street after you: " + street + ".", ChatFormatting.GOLD);
+                }
+            } catch (NumberFormatException ignored) { }
             if (!name.isEmpty()) Villages.tell(id, day, name + "'s time as " + Homeland.leaderTitle(id) + " is over: they " + why);
         }
     }
@@ -659,7 +679,9 @@ public final class PlayerLeader {
         String name = leaderName(id);
         List<Pledges.Promise> list = promises(id);
         int appr = approval(id);
+        boolean stoodIn = PlayerAway.stoodInFor(id, day);                   // [belong94] logged off: the steward stands in, and nothing is held against them
         for (Pledges.Promise pr : list) {
+            if (stoodIn) continue;
             Pledges.State before = pr.state;
             int seasons = pr.seasons;
             Pledges.State now = Pledges.judge(level, id, pr, day);
@@ -682,10 +704,10 @@ public final class PlayerLeader {
         int content = Contentment.score(id);
         if (Math.abs(content - appr) > 5) appr += Integer.signum(content - appr) * 2;
         String seen = Ledger.note(id, "civic.seen");
-        if (seen == null || !seen.equals(Long.toString(day)) && !seen.equals(Long.toString(day - 1))) appr -= 1;
+        if (!stoodIn && (seen == null || !seen.equals(Long.toString(day)) && !seen.equals(Long.toString(day - 1)))) appr -= 1;
         approval(id, appr);
         MayorDesk.morning(level, v, day);                                  // [mayor] away long: the steward acts; the council's confidence
-        if (leaderId(id) == null) return;
+        if (leaderId(id) == null || stoodIn) return;
         recall(level, v, day);
     }
 

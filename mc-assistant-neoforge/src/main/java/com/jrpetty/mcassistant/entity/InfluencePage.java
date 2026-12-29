@@ -79,6 +79,7 @@ public final class InfluencePage implements PlayerLife.Page {
                 + " days, no case open and no scandal, and a nomination paper: " + MayorPath.backersNeeded(id) + " townsfolk who trust you ("
                 + MayorPath.trustNeeded() + " or more) and say so (\"Would you back me for " + Government.title(id) + "?\"). A backer who cools on you takes their name off.", 4);
             MayorPath.show(page, MayorPath.checks(level, id, me, successor));
+            if (Citizens.is(id, me)) MayorPath.nearlyRows(page, id, me);     // [belong94]
         }
         page.heading("Give to the town's works");
         page.text(PublicFund.open(id) ? "To the public works fund: " + PublicFund.held(id) + " of " + PublicFund.NEEDED + " raised. One influence for every two coins."
@@ -122,6 +123,12 @@ public final class InfluencePage implements PlayerLife.Page {
         switch (action) {
             case "hint" -> { Belonging.dismissHint(p.getUUID(), args.getString("id")); return ""; }
             case "open" -> { PlayerLife.open(p, args.getString("p"), null); return "#open:"; }
+            case "showfolk" -> {                                              // [belong94]
+                try {
+                    VillageFolkEntity f = v == null ? null : Elections.loaded(v.id(), java.util.UUID.fromString(args.getString("who")));
+                    return f == null ? "!They're not about just now." : TownHall.showMe(p, f.blockPosition(), f.displayNameCap());
+                } catch (IllegalArgumentException e) { return "!They're not about just now."; }
+            }
             default -> { }
         }
         if (v == null) return "!No town near.";
