@@ -153,9 +153,9 @@ public class GroundworkGameTests {
         helper.assertTrue(first != null && first.ownerId() != null, "a town is founded");
         Villages.Village v = Villages.get(first.ownerId());
         for (int i = 0; i < 11; i++) VillageFolkSpawnerBlock.raise(level, Kit.surface(level, cx - 4 + i, cz + 6), 0.0F);
-        BlockPos anchor = new BlockPos(cx + 34, surface, cz);
-        rough(level, cx + 34, cz, 22, surface, Rough.LUMPY);
-        BlinkGameTests.watcher(helper, level, cx + 20.5, surface + 2, cz + 20.5);
+        BlockPos anchor = new BlockPos(cx + 34, surface, cz - 30);             // (off the street out of the square, which the town lays)
+        rough(level, cx + 34, cz - 30, 22, surface, Rough.LUMPY);
+        BlinkGameTests.watcher(helper, level, cx + 14.5, surface + 2, cz - 12.5);
         Villages.Site site = new Villages.Site(anchor, Direction.SOUTH, 0);
         final String what = "terrace";
         final int[] t = { 0 }, most = { 0 };
@@ -193,6 +193,49 @@ public class GroundworkGameTests {
                 TownJobs.instantForTests(true);
             }
         });
+    }
+
+    /**
+     * [0.383.0] A house's lot in a hollow, with no high ground on it to fill it from and nothing in the stores: filled out of the land
+     * round about, level, and that land taken down evenly (it was dug two and three deep at one corner of the ring round the lot,
+     * over and over, and a hollow bigger than that corner gave was left a hollow).
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "gw09_no_pit")
+    public static void gw09_no_pit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        GroundCrew.resetForTests();
+        final int cx = X, cz = Z + 8000;
+        Kit.hold(level, cx, cz, 96);
+        Kit.prepare(level, cx, cz, 96);
+        int surface = Kit.surface(level, cx, cz).getY();
+        Villages.Village v = Villages.found(level, Kit.surface(level, cx, cz));
+        BlockPos anchor = new BlockPos(cx + 44, surface, cz - 34);
+        int[] box = com.jrpetty.mcassistant.entity.goal.BuildGoal.box("house", anchor, Direction.SOUTH, false);
+        int hollow = 0;
+        for (int x = box[0] - 2; x <= box[1] + 2; x++) for (int z = box[2] - 2; z <= box[3] + 2; z++) {
+            level.setBlock(new BlockPos(x, surface - 1, z), Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(x, surface - 2, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            hollow++;
+        }
+        boolean ready = GroundCrew.lotReady(level, v, "house", new Villages.Site(anchor, Direction.SOUTH, 0));
+        Set<Long> pad = new HashSet<>();
+        for (int x = box[0]; x <= box[1]; x++) for (int z = box[2]; z <= box[3]; z++) pad.add(BlockPos.asLong(x, 0, z));
+        List<String> problems = new ArrayList<>();
+        checkPad(level, pad, anchor.getY() - 1, 2, Blocks.GRASS_BLOCK, problems);
+        int lowest = surface, taken = 0;
+        for (int x = box[0] - 44; x <= box[1] + 44; x++) for (int z = box[2] - 44; z <= box[3] + 44; z++) {
+            if (pad.contains(BlockPos.asLong(x, 0, z))) continue;
+            int g = Terraform.groundY(level, x, z);
+            lowest = Math.min(lowest, g);
+            if (g < surface - 1) taken++;
+        }
+        Kit.log("gw09 a hollow of " + hollow + ": ready " + ready + ", earth from the land about " + GroundCrew.borrowed + ", none for " + GroundCrew.unfilled
+            + "; the lowest of the land " + (surface - 1 - lowest) + " down, " + taken + " columns of it; problems " + problems);
+        helper.assertTrue(ready && problems.isEmpty(), "gw09 the lot level: " + ready + ", " + problems);
+        helper.assertTrue(GroundCrew.borrowed >= pad.size() && GroundCrew.unfilled == 0, "every hole filled out of the land about: " + GroundCrew.borrowed + ", none for " + GroundCrew.unfilled);
+        helper.assertTrue(lowest >= surface - 2, "no pit in the land it came off: " + (surface - 1 - lowest) + " down");
+        helper.succeed();
     }
 
     /** A house's lot on lumpy ground: brought level under its footing and graded round it before the builder starts. */

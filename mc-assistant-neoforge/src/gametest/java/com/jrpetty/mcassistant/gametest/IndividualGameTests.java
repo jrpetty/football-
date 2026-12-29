@@ -573,7 +573,7 @@ public class IndividualGameTests {
         Town t = town(helper, 1545000, 2, 6000L, new ItemStack(Items.GOLD_NUGGET, 64), new ItemStack(Items.EMERALD, 16));
         VillageFolkEntity f = t.folk().get(0), relief = t.folk().get(1);
         Kit.Expect ok = new Kit.Expect();
-        Keepsakes.kindForTests(f, Keepsakes.Kind.RING, "its partner gave it");
+        Keepsakes.kindForTests(f, Keepsakes.Kind.RING, "its grandmother's, it says");
         f.earn(200);
         Keepsakes.comeByForTests(f);
         ItemStack ring = Keepsakes.carried(f);
