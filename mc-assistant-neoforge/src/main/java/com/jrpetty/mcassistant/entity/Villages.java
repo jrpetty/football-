@@ -518,6 +518,7 @@ public final class Villages {
         Waterfront.resetForTests();
         Orders.resetForTests();
         Leader.resetForTests();
+        LandUse.resetForTests();            // [land100]
         Larder.resetForTests();             // [economy] the mouths the books were made up for
         Strays.resetForTests();             // [economy] stock carried about that is the village's
         PackedLunch.resetForTests();        // [economy] the far hands' meals
@@ -3714,6 +3715,15 @@ public final class Villages {
     public static boolean outsideTown(UUID villageId, BlockPos centre, BlockPos spot, int plotRadius) {
         int d = Math.max(Math.abs(spot.getX() - centre.getX()), Math.abs(spot.getZ() - centre.getZ()));
         return d - plotRadius > townReach(villageId);
+    }
+
+    /**
+     * [land100] The same for a field, a pen or hives: clear of the line they keep to (LandUse.fieldLine), not as far as the town's plan
+     * was ever run out. The lots built on past that are kept clear of one by one (builtOver, buildingNear).
+     */
+    static boolean outsideBuilt(UUID villageId, BlockPos centre, BlockPos spot, int plotRadius) {
+        int d = Math.max(Math.abs(spot.getX() - centre.getX()), Math.abs(spot.getZ() - centre.getZ()));
+        return d - plotRadius > Math.min(townReach(villageId), LandUse.fieldLine(villageId));
     }
 
     /** A direction for the plan's numbering of them. */

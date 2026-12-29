@@ -264,6 +264,7 @@ public final class Possessions {
         ItemStack left = Homes.insertInto(chest, coins);
         chest.setChanged();
         if (!left.isEmpty()) { f.earn(left.getCount()); n -= left.getCount(); }
+        CoinCensus.flow(village, CoinCensus.Flow.BY_HAND, n);        // [census100] out of its purse, into the chest
         if (n > 0) f.brain("put " + n + Homes.coins(n) + " by in the chest at home");
         return n;
     }
@@ -286,6 +287,7 @@ public final class Possessions {
         }
         if (got > 0) {
             f.earn(got);
+            CoinCensus.flow(village, CoinCensus.Flow.BACK_IN, got);  // [census100]
             f.brain("took " + got + Homes.coins(got) + " out of what it had put by at home");
         }
         return got;

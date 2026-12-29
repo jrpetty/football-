@@ -49,9 +49,38 @@ public final class Larder {
         IN_YESTERDAY.clear();
     }
 
+    /** [week100] Kept with the world (EconomyBooks): the food in by where it came from, tenths of a meal. */
+    static net.minecraft.nbt.CompoundTag saved() {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        for (boolean now : new boolean[]{ true, false }) {
+            net.minecraft.nbt.CompoundTag all = new net.minecraft.nbt.CompoundTag();
+            for (Map.Entry<UUID, double[]> e : (now ? IN_TODAY : IN_YESTERDAY).entrySet()) {
+                int[] t = new int[e.getValue().length];
+                for (int i = 0; i < t.length; i++) t[i] = (int) Math.round(e.getValue()[i] * 10);
+                all.putIntArray(e.getKey().toString(), t);
+            }
+            tag.put(now ? "today" : "yesterday", all);
+        }
+        return tag;
+    }
+
+    static void takeUp(net.minecraft.nbt.CompoundTag tag) {
+        for (boolean now : new boolean[]{ true, false }) {
+            net.minecraft.nbt.CompoundTag all = tag.getCompound(now ? "today" : "yesterday");
+            for (String k : all.getAllKeys()) {
+                int[] t = all.getIntArray(k);
+                if (t.length < SOURCES) continue;
+                double[] d = new double[now ? SOURCES : SOURCES + 4];
+                for (int i = 0; i < Math.min(d.length, t.length); i++) d[i] = t[i] / 10.0;
+                try { (now ? IN_TODAY : IN_YESTERDAY).putIfAbsent(UUID.fromString(k), d); } catch (IllegalArgumentException ignored) { }
+            }
+        }
+    }
+
     /** The morning's books are made up, for this many heads (Leader.morning); yesterday's food in is closed. */
     public static void booked(@Nullable UUID village, int heads) {
         if (village == null) return;
+        EconomyBooks.ready();
         HEADS.put(village, Math.max(1, heads));
         double[] day = IN_TODAY.remove(village);
         double[] closed = new double[SOURCES + 4];
@@ -88,6 +117,7 @@ public final class Larder {
         double meals = s.get(net.minecraft.core.component.DataComponents.FOOD) != null ? s.getCount()
             : s.is(net.minecraft.world.item.Items.WHEAT) ? s.getCount() / 3.0 : 0;
         if (meals <= 0) return;
+        EconomyBooks.ready();
         IN_TODAY.computeIfAbsent(village, k -> new double[SOURCES])[source(trade)] += meals;
     }
 
@@ -101,6 +131,7 @@ public final class Larder {
 
     /** Today's so far, by source (tests and /village economy). */
     public static double[] todayIn(UUID village) {
+        EconomyBooks.ready();
         double[] d = IN_TODAY.get(village);
         return d == null ? new double[SOURCES] : d.clone();
     }
@@ -108,6 +139,7 @@ public final class Larder {
     /** "+Food in yesterday: 34 from the fields (5 farmers, 7 a farmer), 18 fish (2 fishers, 9 each)...". */
     @Nullable
     public static String inLine(UUID village) {
+        EconomyBooks.ready();
         double[] d = IN_YESTERDAY.get(village);
         if (d == null) return null;
         String[] hands = { "farmer", "fisher", "hunter", "rancher" };

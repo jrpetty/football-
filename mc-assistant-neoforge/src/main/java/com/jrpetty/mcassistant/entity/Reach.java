@@ -24,9 +24,10 @@ import java.util.UUID;
  */
 public final class Reach {
 
-    /** How far out the survey goes, in blocks, each way. */
+    /** How far out the survey goes, in blocks, each way (a town grown past it, further: {@link #outFor}). */
     public static final int R = 128;
-    private static final int SIZE = 2 * R + 1;
+    /** [land100] The furthest a survey goes. */
+    static final int MOST = 200;
     /** How long a survey is good for, in game ticks. */
     private static final long FRESH = 6000;
     /** Fewer walkable columns than this and the survey says nothing (a heart on a rooftop). */
@@ -35,6 +36,8 @@ public final class Reach {
     private static final Map<UUID, Reach> SURVEYS = new HashMap<>();
 
     private final BlockPos heart;
+    /** How far out this one goes, and how many columns across it is. */
+    private final int out, wide;
     private final long made;
     /** Steps from the heart's ground on foot, plus one; 0 where it cannot be walked to. */
     private final char[] dist;
@@ -42,12 +45,23 @@ public final class Reach {
     private final short[] feet;
     private final int count;
 
-    private Reach(BlockPos heart, long made, char[] dist, short[] feet, int count) {
+    private Reach(BlockPos heart, int out, long made, char[] dist, short[] feet, int count) {
         this.heart = heart;
+        this.out = out;
+        this.wide = 2 * out + 1;
         this.made = made;
         this.dist = dist;
         this.feet = feet;
         this.count = count;
+    }
+
+    /**
+     * [land100] How far out this town's ground is looked over: two rows of full-grown fields past the line its fields keep to. At a
+     * hundred and twenty-eight blocks whatever its size, a town whose fields had to go further out than that had not a square
+     * anybody could be shown to walk to, and thirty farmers stood about with no field.
+     */
+    static int outFor(@Nullable UUID village) {
+        return Math.max(R, Math.min(MOST, LandUse.growthReach(village) + 2 * VillageFolkEntity.FIELD_MOST + 8));
     }
 
     /** The village's walkable ground, surveyed afresh when the last survey is old; null when
@@ -59,7 +73,7 @@ public final class Reach {
         if (r == null || !r.heart.equals(heart) || now - r.made >= FRESH || now < r.made) {
             // Old surveys nobody has asked for in a while are let go (a world of many villages).
             SURVEYS.values().removeIf(o -> now - o.made > 4 * FRESH || now < o.made);
-            r = survey(level, heart, now);
+            r = survey(level, heart, outFor(village), now);
             SURVEYS.put(village, r);
         }
         return r.count < TOO_FEW ? null : r;
@@ -96,12 +110,12 @@ public final class Reach {
 
     /** Can the folk walk to this column, or to one within {@code slack} blocks of it? */
     public boolean reaches(int x, int z, int slack) {
-        int cx = x - heart.getX() + R, cz = z - heart.getZ() + R;
+        int cx = x - heart.getX() + out, cz = z - heart.getZ() + out;
         for (int dx = -slack; dx <= slack; dx += 2) {
             for (int dz = -slack; dz <= slack; dz += 2) {
                 int ix = cx + dx, iz = cz + dz;
-                if (ix < 0 || iz < 0 || ix >= SIZE || iz >= SIZE) continue;
-                if (dist[ix * SIZE + iz] != 0) return true;
+                if (ix < 0 || iz < 0 || ix >= wide || iz >= wide) continue;
+                if (dist[ix * wide + iz] != 0) return true;
             }
         }
         return false;
@@ -113,19 +127,19 @@ public final class Reach {
 
     /** [fixes14] Does the survey go out as far as this column? */
     public boolean covers(int x, int z) {
-        return Math.abs(x - heart.getX()) < R && Math.abs(z - heart.getZ()) < R;
+        return Math.abs(x - heart.getX()) < out && Math.abs(z - heart.getZ()) < out;
     }
 
     /** [fixes14] How much of the square round this column (every other column of it) can be walked to, from 0 to 1. */
     public double share(int x, int z, int r) {
-        int cx = x - heart.getX() + R, cz = z - heart.getZ() + R;
+        int cx = x - heart.getX() + out, cz = z - heart.getZ() + out;
         int all = 0, walked = 0;
         for (int dx = -r; dx <= r; dx += 2) {
             for (int dz = -r; dz <= r; dz += 2) {
                 int ix = cx + dx, iz = cz + dz;
                 all++;
-                if (ix < 0 || iz < 0 || ix >= SIZE || iz >= SIZE) continue;
-                if (dist[ix * SIZE + iz] != 0) walked++;
+                if (ix < 0 || iz < 0 || ix >= wide || iz >= wide) continue;
+                if (dist[ix * wide + iz] != 0) walked++;
             }
         }
         return all == 0 ? 0 : walked / (double) all;
@@ -142,14 +156,14 @@ public final class Reach {
 
     /** The walked column nearest this one, within {@code slack} blocks; -1 if none. */
     private int nearestWalked(int x, int z, int slack) {
-        int cx = x - heart.getX() + R, cz = z - heart.getZ() + R;
+        int cx = x - heart.getX() + out, cz = z - heart.getZ() + out;
         for (int r = 0; r <= slack; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     int ix = cx + dx, iz = cz + dz;
-                    if (ix < 0 || iz < 0 || ix >= SIZE || iz >= SIZE) continue;
-                    if (dist[ix * SIZE + iz] != 0) return ix * SIZE + iz;
+                    if (ix < 0 || iz < 0 || ix >= wide || iz >= wide) continue;
+                    if (dist[ix * wide + iz] != 0) return ix * wide + iz;
                 }
             }
         }
@@ -158,24 +172,24 @@ public final class Reach {
 
     /** [0.381.0] Is this spot on the ground the town walks (a step off it at the most, and as high)? */
     public boolean on(BlockPos p) {
-        int cx = p.getX() - heart.getX() + R, cz = p.getZ() - heart.getZ() + R;
-        for (int ix = Math.max(0, cx - 1); ix <= Math.min(SIZE - 1, cx + 1); ix++)
-            for (int iz = Math.max(0, cz - 1); iz <= Math.min(SIZE - 1, cz + 1); iz++)
-                if (dist[ix * SIZE + iz] != 0 && Math.abs(feet[ix * SIZE + iz] - p.getY()) <= 2) return true;
+        int cx = p.getX() - heart.getX() + out, cz = p.getZ() - heart.getZ() + out;
+        for (int ix = Math.max(0, cx - 1); ix <= Math.min(wide - 1, cx + 1); ix++)
+            for (int iz = Math.max(0, cz - 1); iz <= Math.min(wide - 1, cz + 1); iz++)
+                if (dist[ix * wide + iz] != 0 && Math.abs(feet[ix * wide + iz] - p.getY()) <= 2) return true;
         return false;
     }
 
     /** [0.381.0] The nearest of the town's walked ground to this spot, no nearer than {@code least} and no further than {@code most}; or null. */
     @Nullable
     public BlockPos nearest(BlockPos p, int least, int most) {
-        int cx = p.getX() - heart.getX() + R, cz = p.getZ() - heart.getZ() + R;
+        int cx = p.getX() - heart.getX() + out, cz = p.getZ() - heart.getZ() + out;
         for (int r = least; r <= most; r++) {
             for (int k = 0; k <= 2 * r; k++) {
                 int o = (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2);              // out from the middle of each side
                 int[][] four = { { cx + r, cz + o }, { cx - r, cz + o }, { cx + o, cz + r }, { cx + o, cz - r } };
                 for (int[] c : four) {
-                    if (c[0] < 0 || c[1] < 0 || c[0] >= SIZE || c[1] >= SIZE) continue;
-                    if (dist[c[0] * SIZE + c[1]] != 0) return at(c[0] * SIZE + c[1]);
+                    if (c[0] < 0 || c[1] < 0 || c[0] >= wide || c[1] >= wide) continue;
+                    if (dist[c[0] * wide + c[1]] != 0) return at(c[0] * wide + c[1]);
                 }
             }
         }
@@ -186,16 +200,16 @@ public final class Reach {
     private int down(int i) {
         int d = dist[i];
         if (d <= 1) return -1;
-        int ix = i / SIZE, iz = i % SIZE;
-        if (ix + 1 < SIZE && dist[i + SIZE] == d - 1) return i + SIZE;
-        if (ix > 0 && dist[i - SIZE] == d - 1) return i - SIZE;
-        if (iz + 1 < SIZE && dist[i + 1] == d - 1) return i + 1;
+        int ix = i / wide, iz = i % wide;
+        if (ix + 1 < wide && dist[i + wide] == d - 1) return i + wide;
+        if (ix > 0 && dist[i - wide] == d - 1) return i - wide;
+        if (iz + 1 < wide && dist[i + 1] == d - 1) return i + 1;
         if (iz > 0 && dist[i - 1] == d - 1) return i - 1;
         return -1;
     }
 
     private BlockPos at(int i) {
-        return new BlockPos(heart.getX() - R + i / SIZE, feet[i], heart.getZ() - R + i % SIZE);
+        return new BlockPos(heart.getX() - out + i / wide, feet[i], heart.getZ() - out + i % wide);
     }
 
     /**
@@ -244,8 +258,8 @@ public final class Reach {
     /** This near one another, two lanes over open ground are one way. */
     private static final int LANES = 10;
 
-    private static int apart(int a, int b) {
-        return Math.abs(a / SIZE - b / SIZE) + Math.abs(a % SIZE - b % SIZE);
+    private int apart(int a, int b) {
+        return Math.abs(a / wide - b / wide) + Math.abs(a % wide - b % wide);
     }
 
     /** Is the ground between two columns walked all the way, a step up or down at a time (round the one corner or the other)? */
@@ -254,11 +268,11 @@ public final class Reach {
     }
 
     private boolean along(int a, int b, boolean xFirst) {
-        int x = a / SIZE, z = a % SIZE, tx = b / SIZE, tz = b % SIZE, y = feet[a];
+        int x = a / wide, z = a % wide, tx = b / wide, tz = b % wide, y = feet[a];
         while (x != tx || z != tz) {
             if (xFirst ? x != tx : z == tz) x += Integer.signum(tx - x);
             else z += Integer.signum(tz - z);
-            int i = x * SIZE + z;
+            int i = x * wide + z;
             if (dist[i] == 0 || Math.abs(feet[i] - y) > 1) return false;
             y = feet[i];
         }
@@ -305,39 +319,40 @@ public final class Reach {
         return tail;
     }
 
-    private static Reach survey(ServerLevel level, BlockPos heart, long now) {
-        int[] h = new int[SIZE * SIZE];
+    private static Reach survey(ServerLevel level, BlockPos heart, int out, long now) {
+        int wide = 2 * out + 1;
+        int[] h = new int[wide * wide];
         java.util.Arrays.fill(h, Integer.MIN_VALUE);
-        int x0 = heart.getX() - R, z0 = heart.getZ() - R;
-        for (int cx = x0 >> 4; cx <= (heart.getX() + R) >> 4; cx++) {
-            for (int cz = z0 >> 4; cz <= (heart.getZ() + R) >> 4; cz++) {
+        int x0 = heart.getX() - out, z0 = heart.getZ() - out;
+        for (int cx = x0 >> 4; cx <= (heart.getX() + out) >> 4; cx++) {
+            for (int cz = z0 >> 4; cz <= (heart.getZ() + out) >> 4; cz++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
                 if (chunk == null) continue;
                 for (int lx = 0; lx < 16; lx++) {
                     int ix = (cx << 4) + lx - x0;
-                    if (ix < 0 || ix >= SIZE) continue;
+                    if (ix < 0 || ix >= wide) continue;
                     for (int lz = 0; lz < 16; lz++) {
                         int iz = (cz << 4) + lz - z0;
-                        if (iz < 0 || iz >= SIZE) continue;
+                        if (iz < 0 || iz >= wide) continue;
                         int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz);
                         int floor = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, lx, lz);
                         // Water deeper than a wade is not walked: the pathfinder swims a folk across a
                         // pond and it cannot climb out up the far bank (the mountain map's farmers).
-                        h[ix * SIZE + iz] = top - floor >= 2 ? Integer.MIN_VALUE : top;
+                        h[ix * wide + iz] = top - floor >= 2 ? Integer.MIN_VALUE : top;
                     }
                 }
             }
         }
-        char[] dist = new char[SIZE * SIZE];
-        short[] feet = new short[SIZE * SIZE];
-        int[] queue = new int[SIZE * SIZE];
+        char[] dist = new char[wide * wide];
+        short[] feet = new short[wide * wide];
+        int[] queue = new int[wide * wide];
         int head = 0, tail = 0;
         // Out from the heart's own ground: the square round it at the heart's own level — not the
         // foot of the cliff beside it, which a folk can jump down to and never climb back from.
         for (int pass = 0; pass < 2 && tail == 0; pass++) {
             for (int dx = -4; dx <= 4; dx++) {
                 for (int dz = -4; dz <= 4; dz++) {
-                    int i = (R + dx) * SIZE + (R + dz);
+                    int i = (out + dx) * wide + (out + dz);
                     if (h[i] == Integer.MIN_VALUE || dist[i] != 0) continue;
                     if (pass == 0 && Math.abs(h[i] + 1 - heart.getY()) > 2) continue;
                     dist[i] = 1;
@@ -347,19 +362,19 @@ public final class Reach {
         }
         while (head < tail) {
             int i = queue[head++];
-            int ix = i / SIZE, iz = i % SIZE, hi = h[i];
+            int ix = i / wide, iz = i % wide, hi = h[i];
             feet[i] = (short) (hi + 1);
             char next = (char) Math.min(Character.MAX_VALUE, dist[i] + 1);
             for (int k = 0; k < 4; k++) {
                 int nx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0);
                 int nz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
-                if (nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE) continue;
-                int n = nx * SIZE + nz;
+                if (nx < 0 || nz < 0 || nx >= wide || nz >= wide) continue;
+                int n = nx * wide + nz;
                 if (dist[n] != 0 || h[n] == Integer.MIN_VALUE || Math.abs(h[n] - hi) > 1) continue;
                 dist[n] = next;
                 queue[tail++] = n;
             }
         }
-        return new Reach(heart.immutable(), now, dist, feet, tail);
+        return new Reach(heart.immutable(), out, now, dist, feet, tail);
     }
 }

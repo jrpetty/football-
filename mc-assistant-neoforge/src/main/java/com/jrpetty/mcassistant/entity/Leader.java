@@ -92,6 +92,52 @@ public final class Leader {
     /** [economy] How many days the extra hands stay in the fields after short commons end. */
     static final long HOLD_DAYS = 3;
 
+    // [week100] The food brought in so far today, kept with the world (EconomyBooks): in memory only, a day's whole harvest was
+    // forgotten whenever the world was closed, and the town woke to books that said it had grown nothing.
+
+    static net.minecraft.nbt.CompoundTag saved() {
+        net.minecraft.nbt.CompoundTag in = new net.minecraft.nbt.CompoundTag(), kept = new net.minecraft.nbt.CompoundTag(), tag = new net.minecraft.nbt.CompoundTag();
+        FOOD_IN.forEach((id, n) -> in.putInt(id.toString(), n));
+        KEPT.forEach((id, n) -> kept.putInt(id.toString(), n));
+        tag.put("in", in);
+        tag.put("kept", kept);
+        return tag;
+    }
+
+    static void takeUp(net.minecraft.nbt.CompoundTag tag) {
+        for (String what : new String[]{ "in", "kept" }) {
+            net.minecraft.nbt.CompoundTag all = tag.getCompound(what);
+            for (String k : all.getAllKeys()) {
+                try { (what.equals("in") ? FOOD_IN : KEPT).putIfAbsent(UUID.fromString(k), all.getInt(k)); } catch (IllegalArgumentException ignored) { }
+            }
+        }
+    }
+
+    /**
+     * [week100] What a village brings in a day, over its week as it is: the weekdays' running average, the last Saturdays' and the
+     * last Sundays', five, one and one. A plain three days' average read every Monday as a harvest failed (72 meals a day against a
+     * thousand eaten), for the two days off before it. {@code in} is what came in on {@code of}, the day just gone.
+     */
+    static double weekly(UUID id, double before, int in, long of) {
+        double wk = -1, sat = -1, sun = -1;
+        String s = Ledger.note(id, "leader.week");
+        if (s != null) {
+            String[] p = s.split("\\|");
+            try { wk = Double.parseDouble(p[0]); sat = Double.parseDouble(p[1]); sun = Double.parseDouble(p[2]); } catch (RuntimeException ignored) { }
+        }
+        if (wk < 0) wk = before;
+        if (Calendar.isRestDay(of)) sun = sun < 0 ? in : (sun + in) / 2.0;
+        else if (Calendar.isWeekend(of)) sat = sat < 0 ? in : (sat + in) / 2.0;
+        else if (RestDay.today(id, of)) wk = (wk * 6 + in) / 7.0;            // [births88] a holiday: one day in seven, not one in three
+        else wk = (wk * 2 + in) / 3.0;
+        Ledger.note(id, "leader.week", round(wk) + "|" + round(sat) + "|" + round(sun));
+        return (wk * 5 + (sat < 0 ? wk : sat) + (sun < 0 ? wk : sun)) / 7.0;
+    }
+
+    public static double weeklyForTests(UUID id, double before, int in, long of) {
+        return weekly(id, before, in, of);
+    }
+
     public static void resetForTests() {
         NATURE.clear();
         BOOKS.clear();
@@ -298,7 +344,18 @@ public final class Leader {
     public static void foodIn(@Nullable UUID village, ItemStack s) {
         if (village == null || s.isEmpty()) return;
         int meals = s.get(DataComponents.FOOD) != null ? s.getCount() : s.is(Items.WHEAT) ? s.getCount() / 3 : 0;
-        if (meals > 0) FOOD_IN.merge(village, meals, Integer::sum);
+        if (meals <= 0) return;
+        EconomyBooks.ready();
+        FOOD_IN.merge(village, meals, Integer::sum);
+    }
+
+    static void forgetFoodForTests() {
+        FOOD_IN.clear();
+        KEPT.clear();
+    }
+
+    public static int foodInForTests(UUID village) {
+        return FOOD_IN.getOrDefault(village, 0);
     }
 
     @Nullable
@@ -401,6 +458,12 @@ public final class Leader {
         return decide(stock, heads, inAvg, useAvg, reserve, was, true);
     }
 
+    /** How many mornings a town with books and no count of them is taken to have kept them: some, if its week is on record. */
+    private static int keptBefore(UUID id) {
+        Villages.Village v = Villages.get(id);
+        return v != null && Villages.builtList(id).size() > 14 ? 3 : 1;
+    }
+
     /** The leader's morning: the books, the plan, the pay. From Market.tick, before the wages. */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
@@ -413,6 +476,7 @@ public final class Leader {
         // reads as a thousand meals eaten in a day, and puts the town on short commons.
         int stock = Villages.steadyStock(level, v, Villages.Task.FOOD, day);
         for (AssistantEntity a : Villages.folkOf(id)) stock += Math.min(16, a.countFood());
+        EconomyBooks.ready();
         int in = FOOD_IN.getOrDefault(id, 0);
         FOOD_IN.remove(id);
         Books last = books(id);
@@ -420,7 +484,8 @@ public final class Leader {
         int use;
         double inAvg, useAvg;
         boolean fresh = last == null || day - last.day() > 3 || day <= last.day();
-        int kept = fresh ? 1 : KEPT.getOrDefault(id, 1) + 1;
+        // [week100] Books from before the count of them was kept with the world: a town that has them has had them a few days.
+        int kept = fresh ? 1 : KEPT.getOrDefault(id, keptBefore(id)) + 1;
         KEPT.put(id, kept);
         if (fresh) {
             use = (int) Math.round(guess);
@@ -428,9 +493,8 @@ public final class Leader {
             useAvg = guess;
         } else {
             use = Math.max(0, last.stock() + in - stock);
-            // [births88] A day of rest is one day in seven, not one in three: nothing is reaped on it, and every Monday's books read a
-            // third less grown than the week before (short commons in a small town, and no child in any, for having kept its Sunday).
-            inAvg = RestDay.today(id, day - 1) ? (last.inAvg() * 6 + in) / 7.0 : (last.inAvg() * 2 + in) / 3.0;
+            // [births88] [week100] Over the week, its days off as days off (weekly).
+            inAvg = weekly(id, last.inAvg(), in, day - 1);
             // What went out of the stores, never much under what the village must eat: a day when
             // everybody ate from their packs is not a day the village stopped eating.
             useAvg = Math.max(guess * 0.6, (last.useAvg() * 2 + use) / 3.0);

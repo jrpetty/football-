@@ -46,7 +46,52 @@ public final class OreFlow {
         return s.is(Items.IRON_BLOCK) || s.is(Items.RAW_IRON_BLOCK) || s.is(Items.DIAMOND_BLOCK) || s.is(Items.COAL_BLOCK) ? 9 * n : n;
     }
 
+    /** [week100] Kept with the world (EconomyBooks): yesterday's and today's. */
+    static net.minecraft.nbt.CompoundTag saved() {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        for (Map.Entry<UUID, Day[]> e : DAYS.entrySet()) {
+            net.minecraft.nbt.CompoundTag two = new net.minecraft.nbt.CompoundTag();
+            synchronized (e.getValue()) {
+                for (int i = 0; i < 2; i++) {
+                    Day x = e.getValue()[i];
+                    if (x == null || x.day < 0) continue;
+                    net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag(), in = new net.minecraft.nbt.CompoundTag(), out = new net.minecraft.nbt.CompoundTag();
+                    c.putLong("day", x.day);
+                    synchronized (x) {
+                        x.in.forEach((k, v) -> in.putIntArray(k, v));
+                        x.out.forEach((k, v) -> out.putIntArray(k, v));
+                    }
+                    c.put("in", in);
+                    c.put("out", out);
+                    two.put(String.valueOf(i), c);
+                }
+            }
+            tag.put(e.getKey().toString(), two);
+        }
+        return tag;
+    }
+
+    static void takeUp(net.minecraft.nbt.CompoundTag tag) {
+        for (String town : tag.getAllKeys()) {
+            Day[] two = { new Day(), new Day() };
+            for (int i = 0; i < 2; i++) {
+                net.minecraft.nbt.CompoundTag c = tag.getCompound(town).getCompound(String.valueOf(i));
+                if (c.isEmpty()) continue;
+                two[i].day = c.getLong("day");
+                for (boolean in : new boolean[]{ true, false }) {
+                    net.minecraft.nbt.CompoundTag all = c.getCompound(in ? "in" : "out");
+                    for (String k : all.getAllKeys()) {
+                        int[] v = all.getIntArray(k);
+                        if (v.length == Metal.values().length) (in ? two[i].in : two[i].out).put(k, v);
+                    }
+                }
+            }
+            try { DAYS.putIfAbsent(UUID.fromString(town), two); } catch (IllegalArgumentException ignored) { }
+        }
+    }
+
     private static Day today(UUID village, long day) {
+        EconomyBooks.ready();
         Day[] d = DAYS.computeIfAbsent(village, k -> new Day[]{ new Day(), new Day() });
         synchronized (d) {
             if (d[1].day != day) {
@@ -111,6 +156,7 @@ public final class OreFlow {
     /** Yesterday's and today's flow of each metal, in words (the mine's report). */
     public static List<String> lines(UUID village, long day) {
         List<String> out = new ArrayList<>();
+        EconomyBooks.ready();
         Day[] d = DAYS.get(village);
         if (d == null) return out;
         for (Metal m : Metal.values()) {

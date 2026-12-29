@@ -58,7 +58,53 @@ public final class LandUse {
         if (forced != null) return forced;
         int b = 0;
         for (String s : Villages.builtList(town)) if (!"colony".equals(s)) b++;
-        return b <= 14 ? 1 : b <= 44 ? 2 : CityGrowth.rings(town);
+        return b <= 14 ? 1 : b <= 44 ? 2 : stands(town, b);
+    }
+
+    /** The rings a grown town stands out to: {its buildings, its rings laid out, the ring that holds four in five of them, and half}. */
+    private static final java.util.Map<UUID, int[]> STANDS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [land100] The ring four in five of a grown town's buildings stand inside, not the last one its plan was ever run out to. A
+     * town of sixty-two buildings, forty-eight of them within ninety blocks of the square, laid out its seventh ring for want of
+     * a lot for one row of houses; its growth line went from there to two hundred and fifteen blocks out, the council bought every
+     * field inside it (all of them), and no farmer had ground again: three hundred folk, and nothing brought in.
+     */
+    private static int stands(UUID town, int buildings) {
+        int laid = CityGrowth.rings(town);
+        int[] was = STANDS.get(town);
+        if (was != null && was[0] == buildings && was[1] == laid) return was[2];
+        Villages.Village v = Villages.get(town);
+        if (v == null) return Math.min(laid, TownPlan.RINGS);
+        java.util.List<Integer> at = new java.util.ArrayList<>();
+        for (Ledger.Building b : Ledger.buildings(town)) if (!"colony".equals(b.structure())) at.add(distance(v.centre(), b.anchor()));
+        java.util.Collections.sort(at);
+        int far = at.isEmpty() ? 0 : at.get(Math.min(at.size() - 1, at.size() * 4 / 5)), mid = at.isEmpty() ? 0 : at.get(at.size() / 2);
+        int ring = 2, half = 2;
+        while (ring < laid && TownPlan.reach(ring) < far) ring++;
+        while (half < ring && TownPlan.reach(half) < mid) half++;
+        STANDS.put(town, new int[]{ buildings, laid, ring, half });
+        return ring;
+    }
+
+    public static void resetForTests() {
+        STANDS.clear();
+        WANTED.clear();
+    }
+
+    /** [land100] The last day a building of each town's looked for a lot and there was none (CityGrowth.looked). */
+    private static final java.util.Map<UUID, Long> WANTED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A field is asked for so many days after a building went without a lot. */
+    static final int WANTED_DAYS = 2;
+
+    /** [land100] A building of this town's found no lot to stand on: the ground under its near fields is wanted. */
+    public static void noLot(UUID town, long day) {
+        WANTED.put(town, day);
+    }
+
+    static boolean wanted(UUID town, long day) {
+        Long d = WANTED.get(town);
+        return d != null && day - d <= WANTED_DAYS && day >= d;
     }
 
     /** The town's growth line, blocks from the heart: the plan's reach a ring past the town as it stands. */
@@ -80,7 +126,14 @@ public final class LandUse {
         if (town == null || BUILT_RINGS_FOR_TESTS.get(town) != null) return growthReach(town);
         int b = 0;
         for (String s : Villages.builtList(town)) if (!"colony".equals(s)) b++;
-        return b < MAKE_WAY_FROM ? TownPlan.reach(1) + 2 : growthReach(town);
+        if (b < MAKE_WAY_FROM) return TownPlan.reach(1) + 2;
+        if (b <= 44) return growthReach(town);
+        // [land100] A grown town's: past the ring half its buildings stand inside. Beyond that a field goes wherever no building is
+        // near it (builtOver, buildingNear), and is bought out, with other ground in hand, when a building wants the lot (buyOut):
+        // kept a whole ring past the furthest houses, its farmers walked a hundred and ninety blocks to work.
+        stands(town, b);
+        int[] at = STANDS.get(town);
+        return TownPlan.reach(at == null ? TownPlan.RINGS : at[3]) + 2;
     }
 
     /** [near78] Is this plot of one of the outdoor trades ({@link #outdoor}) inside the line it keeps past ({@link #fieldLine})? */
@@ -101,7 +154,7 @@ public final class LandUse {
      */
     public static int farmFrom(@Nullable UUID town) {
         if (town == null) return 0;
-        int rings = CityGrowth.rings(town);
+        int rings = Math.min(CityGrowth.rings(town), builtRings(town));   // [land100] as it stands, not as it is planned
         return rings < RELEASE_FROM ? 0 : TownPlan.reach(rings - 3);
     }
 
@@ -139,22 +192,31 @@ public final class LandUse {
      * brings nothing in for a day or two: a hungry town, or one just founded, had its fields bought out from under the crops.
      */
     static boolean foodFirst(UUID town) {
-        return Leader.books(town) == null || Leader.foodFactor(town, StationTask.FARM) > 1.0;
+        Leader.Books b = Leader.books(town);
+        // [land100] Nor while it brings in less than it eats, however much is in the stores: that is the week it eats them down.
+        return b == null || Leader.foodFactor(town, StationTask.FARM) > 1.0 || b.inAvg() < b.useAvg();
     }
 
     /**
      * Once a day (the town's rounds): the farms, pens, woods and hives inside the growth line bought out, the nearest the
      * heart first, a couple a day: each keeper paid what the treasury has of its price, told why, and off to find ground
-     * past the line. Returns how many were bought out. [fix78] None while the town is short of food ({@link #foodFirst}): it
+     * past the line. [land100] And only when a building has gone without a lot in the last two days ({@link #noLot}), the keeper has
+     * other ground to go to, and the treasury can pay. Returns how many were bought out. [fix78] None while the town is short of food ({@link #foodFirst}): it
      * asks again at its next rounds, and buys on the day it is fed.
      */
     public static int tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;
         String was = Ledger.note(id, "land.day");
-        if (Long.toString(day).equals(was) || foodFirst(id)) return 0;
+        if (Long.toString(day).equals(was) || foodFirst(id) || !wanted(id, day)) return 0;
         Ledger.note(id, "land.day", Long.toString(day));
-        return buyOut(level, v, day, builtRings(id) <= 1 ? 1 : MOVES_A_DAY);   // [near78] a young town's farms one at a time: it eats off them
+        return buyOut(level, v, day, builtRings(id) <= 1 || builtRings(id) > 2 ? 1 : MOVES_A_DAY);   // [near78] a young town's farms one at a time: it eats off them
+    }
+
+    /** [land100] Ground of a grown town's farmers inside its growth line, off the farmland's own squares and the mine's. */
+    private static boolean grownInto(UUID town, BlockPos heart, StationTask trade, WorkZone z) {
+        return inGrowthRoom(town, heart, z.center(), z.radius()) && !TownMine.inMine(town, z.center())
+            && !(trade == StationTask.FARM && Villages.onFarmland(town, z.center().getX() - heart.getX(), z.center().getZ() - heart.getZ(), 0, 0));
     }
 
     /** Up to so many farms in the town's way bought out now. */
@@ -163,7 +225,9 @@ public final class LandUse {
         BlockPos heart = v.centre();
         java.util.List<VillageFolkEntity> inWay = new java.util.ArrayList<>();
         for (AssistantEntity a : Villages.folkOf(id)) {
-            if (a instanceof VillageFolkEntity f && !f.isBaby() && f.isAlive() && inTheWay(id, heart, f)) inWay.add(f);
+            // [land100] Any inside the growth line: a grown town's fields come nearer in than that till the ground is wanted.
+            if (a instanceof VillageFolkEntity f && !f.isBaby() && f.isAlive() && f.workZone() != null && outdoor(f.stationTask())
+                && (inTheWay(id, heart, f) || grownInto(id, heart, f.stationTask(), f.workZone()))) inWay.add(f);
         }
         inWay.sort(java.util.Comparator.comparingInt((VillageFolkEntity f) -> distance(heart, f.workZone().center())).thenComparing(VillageFolkEntity::getUUID));
         int moved = 0;
@@ -178,16 +242,23 @@ public final class LandUse {
                 default -> "hunting ground";
             };
             int price = BUYOUT + f.tradeLevel(f.stationTask()) / 5;
+            // [land100] Somewhere to go before it goes, and paid for in full: a keeper sent off with nothing in its hand to look for
+            // ground that was not there was a farmer the town no longer had.
+            if (Ledger.coins(id) < price) break;
+            WorkZone next = f.elsewhere();
+            // (a square of the farmland, or ground past the line; from one past the line already, only further out)
+            if (next == null || !inTheWay(id, heart, f) && distance(heart, next.center()) <= distance(heart, at)) continue;
             int paid = Ledger.takeCoins(id, price);
             if (paid > 0) f.earn(paid);
             f.dropPlotKeepTrade();
-            f.brain("the council bought out my " + what + " for the town's houses; I'm to find ground past the town");
+            f.takeGround(next);
+            f.brain("the council bought out my " + what + " for the town's houses; my new ground's further out");
             FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "The council's bought my " + what + " for houses. I'll start again further out.",
                 "Houses where my " + what + " was. Progress, they call it. I'll be further out.",
-                paid >= price ? "Fair price for my " + what + ", I'll give them that. Further out it is." : "They paid what the treasury had. Further out, then."));
+                "Fair price for my " + what + ", I'll give them that. Further out it is."));
             Villages.tell(id, day, "the council bought out " + f.displayNameCap() + "'s " + what + " " + distance(heart, at) + " blocks from the square"
-                + (paid > 0 ? " for " + paid + (paid == 1 ? " coin" : " coins") : " on the town's word (the treasury was empty)")
-                + ", to keep room for the town to grow; it goes further out");
+                + " for " + paid + (paid == 1 ? " coin" : " coins") + ", for a building with nowhere to stand; the " + what
+                + " is " + distance(heart, next.center()) + " blocks out now");
             Ledger.note(id, "land.moved", Integer.toString(movedAll(id) + 1));
             com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {} bought out {}'s {} at {} ({} blocks out, growth line {}), paid {}",
                 Villages.name(id), f.displayNameCap(), what, at.toShortString(), distance(heart, at), growthReach(id), paid);

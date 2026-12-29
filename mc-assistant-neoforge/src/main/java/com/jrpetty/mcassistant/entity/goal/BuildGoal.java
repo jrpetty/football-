@@ -1583,6 +1583,8 @@ public class BuildGoal extends Goal {
     }
 
     @Nullable private Boolean standing;
+    /** [wood100] The wood each part of this building is in, once there is any of it up (OneWood). */
+    private final java.util.Map<com.jrpetty.mcassistant.entity.OneWood.Of, String> ownWood = new java.util.EnumMap<>(com.jrpetty.mcassistant.entity.OneWood.Of.class);
 
     @Nullable
     private BlockState takeStyled(Blueprints.Style style) {
@@ -1594,6 +1596,23 @@ public class BuildGoal extends Goal {
                 : style == Blueprints.Style.MASONRY ? s -> s.is(Items.STONE_BRICKS) : null;
             BlockState st = own == null ? null : takeBlockMatching(own);
             if (st != null) return st;
+        }
+        // [wood100] The wood this roof (or wall, or frame) is in already, before any other.
+        if (assistant.level() instanceof net.minecraft.server.level.ServerLevel sl && assistant.ownerId() != null && assistant.isSettler()) {
+            com.jrpetty.mcassistant.entity.OneWood.Of of = com.jrpetty.mcassistant.entity.OneWood.part(style);
+            if (of != null) {
+                String own = ownWood.get(of);
+                if (own == null) {
+                    own = com.jrpetty.mcassistant.entity.OneWood.own(sl, assistant.ownerId(), ownAnchor, plan, of);
+                    if (own != null) ownWood.put(of, own);
+                }
+                if (own != null) {
+                    final String wood = own;
+                    Predicate<ItemStack> kind = preferred(style);
+                    BlockState st = takeBlockMatching(s -> kind.test(s) && wood.equals(com.jrpetty.mcassistant.entity.TownWood.of(s.getItem())));
+                    if (st != null) return st;
+                }
+            }
         }
         // [styles] Down the tiers (tiers()): the town's own look, the builder's own order, the theme's stand-ins for the
         // town's age, and (a young town) any proper block; never a forbidden one, nor rough fill once the town is past it.

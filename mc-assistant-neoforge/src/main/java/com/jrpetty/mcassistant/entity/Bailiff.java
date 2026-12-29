@@ -175,6 +175,7 @@ public final class Bailiff {
                     int k = Math.min(s.getCount(), owed - value);
                     s.shrink(k);
                     Ledger.addCoins(id, k);
+                    CoinCensus.flow(id, CoinCensus.Flow.BACK_IN, k);   // [census100] out of the house's box, into the treasury
                     value += k;
                     what.add(k + " coins");
                     continue;

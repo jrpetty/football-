@@ -74,7 +74,9 @@ public final class MarketCommands {
 
     public static LiteralArgumentBuilder<CommandSourceStack> money() {
         return Commands.literal("money")
-            .then(Commands.literal("audit").executes(c -> say(c, v -> CoinCensus.page(v.id()))));
+            .then(Commands.literal("audit").executes(c -> say(c, v -> CoinCensus.page(v.id()))))
+            .then(Commands.literal("probe").requires(x -> x.hasPermission(3)).executes(c -> say(c, v -> CoinCensus.probeSwitch(v.id(), false)))   // [census100]
+                .then(Commands.literal("folk").executes(c -> say(c, v -> CoinCensus.probeSwitch(v.id(), true)))));
     }
 
     interface Words {

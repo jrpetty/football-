@@ -31,6 +31,9 @@ public final class EconomyBooks extends SavedData {
         readFor = server;                                                // (first: what is read asks for nothing more)
         EconomyBooks b = server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(EconomyBooks::new, EconomyBooks::load, null), ID);
         Economy.takeUp(b.kept);
+        Leader.takeUp(b.kept.getCompound("leader"));                      // [week100]
+        Larder.takeUp(b.kept.getCompound("larder"));
+        OreFlow.takeUp(b.kept.getCompound("ore"));
     }
 
     /** A world opening or closing, its memory wiped (SessionReset): the books are read again the next time they are asked for. */
@@ -50,9 +53,24 @@ public final class EconomyBooks extends SavedData {
         return true;
     }
 
+    /** [week100] Tests: the food books written out and read back into an empty memory: the meals in so far today. */
+    public static int reopenedForTests(java.util.UUID village) {
+        CompoundTag leader = Leader.saved().copy(), larder = Larder.saved().copy(), ore = OreFlow.saved().copy();
+        Leader.forgetFoodForTests();
+        Larder.resetForTests();
+        OreFlow.forgetForTests();
+        Leader.takeUp(leader);
+        Larder.takeUp(larder);
+        OreFlow.takeUp(ore);
+        return Leader.foodInForTests(village);
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.merge(Economy.saved());
+        tag.put("leader", Leader.saved());                                // [week100] the food in today, and where it came from
+        tag.put("larder", Larder.saved());
+        tag.put("ore", OreFlow.saved());
         return tag;
     }
 }

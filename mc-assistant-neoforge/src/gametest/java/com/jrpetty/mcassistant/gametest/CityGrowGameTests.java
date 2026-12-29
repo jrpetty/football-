@@ -440,14 +440,20 @@ public class CityGrowGameTests {
         com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, 5);
         int[] before = com.jrpetty.mcassistant.entity.LandUse.numbers(id);
         String lineBefore = com.jrpetty.mcassistant.entity.LandUse.line(id);
+        // [land100] A treasury with nothing in it buys nobody out.
+        int broke = Ledger.coins(id) == 0 ? com.jrpetty.mcassistant.entity.LandUse.buyOutForTests(level, v, 10) : 0;
+        Ledger.addCoins(id, 40);
         int coins0 = Ledger.coins(id);
         int moved = com.jrpetty.mcassistant.entity.LandUse.buyOutForTests(level, v, 10);
         int[] after = com.jrpetty.mcassistant.entity.LandUse.numbers(id);
         Kit.log("[VT] cg05 young (3 rings, 1 out): " + java.util.Arrays.toString(young) + ", the east field in the way " + eastWayYoung
             + "; grown before: " + lineBefore + " " + java.util.Arrays.toString(before) + "; bought out " + moved + ", paid "
             + (coins0 - Ledger.coins(id)) + "; after: " + com.jrpetty.mcassistant.entity.LandUse.line(id) + " " + java.util.Arrays.toString(after));
+        helper.assertTrue(broke == 0, "none bought out with nothing to pay: " + broke);
+        helper.assertTrue(coins0 - Ledger.coins(id) >= 3 * 2, "each paid in full: " + (coins0 - Ledger.coins(id)));
         helper.assertTrue(moved == 3, "the east, south and first-row fields bought out: " + moved);
-        for (int i = 0; i < 3; i++) helper.assertTrue(folk.get(i).workZone() == null, names[i] + " given up");
+        for (int i = 0; i < 3; i++) helper.assertTrue(folk.get(i).workZone() != null
+            && !com.jrpetty.mcassistant.entity.LandUse.inTheWayForTests(id, heart, folk.get(i)), names[i] + " given up, other ground in hand for it");
         helper.assertTrue(folk.get(3).workZone() != null, "the far field on the farmland kept");
         helper.assertTrue(after[1] < before[1] && after[2] > before[2], "lots once under fields free again: kept off " + before[1] + " -> " + after[1]
             + ", free " + before[2] + " -> " + after[2]);
@@ -526,11 +532,17 @@ public class CityGrowGameTests {
         boolean kept = farmer.workZone() != null;
         com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(400, 12, 6, 12.0, 6.0, 66.0,
             com.jrpetty.mcassistant.entity.Leader.Plan.PLENTY, day));
+        // [land100] Fed, with nothing waiting for a lot: let be. A building with nowhere to stand: bought, and paid for.
+        Ledger.addCoins(id, 20);
+        int idle = com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        com.jrpetty.mcassistant.entity.LandUse.noLot(id, day);
         int fed = com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
         com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, null);
         Kit.log("[VT] cg06 bought out with no books " + none + ", short of food " + hungry + " (field kept " + kept + "), fed " + fed);
         helper.assertTrue(none == 0 && hungry == 0 && kept, "no field taken from a town with no books, or a hungry one");
-        helper.assertTrue(fed == 1 && farmer.workZone() == null, "the same field bought out once the town is fed: " + fed);
+        helper.assertTrue(idle == 0, "no field taken with nothing to put on it: " + idle);
+        helper.assertTrue(fed == 1 && farmer.workZone() != null && !com.jrpetty.mcassistant.entity.WorkZone.around(near, 4,
+            com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH).center().equals(farmer.workZone().center()), "the same field bought out once the town is fed: " + fed);
         helper.succeed();
     }
 }

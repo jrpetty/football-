@@ -38,6 +38,8 @@ public final class CoinCensus {
         PLAYER_OUT("paid out to players", -1),
         VISITOR_OUT("visitors' and ships' coin taken away", -1),
         KEPT("coin put away as a keepsake (a coin in a folk's pack, not its purse)", -1),   // [econ-1a]
+        BY_HAND("coin put in a box at home, or carried off in hand", -1),                     // [census100] real coin, out of the counted purses
+        BACK_IN("coin out of a box or a hand, back in a purse or the treasury", 1),            // [census100]
         MIGRANT_IN("newcomers' purses, brought with them", 1),                              // [biz30c] a folk moved in
         MIGRANT_OUT("leavers' purses, taken with them", -1);                                // [biz30c] a folk moved away
 
@@ -52,6 +54,50 @@ public final class CoinCensus {
 
     /** The flows booked since the last morning's count, by the town (coins). */
     private static final Map<UUID, EnumMap<Flow, Long>> FLOWS = new ConcurrentHashMap<>();
+
+    /**
+     * [census100] The day's flows are kept with the world. They were only in memory, so a server that went down in the day came up
+     * with the morning's count and none of what had come and gone since: the town's books put all of it down as coin nobody could
+     * account for.
+     */
+    private static final class Kept extends net.minecraft.world.level.saveddata.SavedData {
+        static Kept load(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider lookup) {
+            FLOWS.clear();
+            for (String town : tag.getAllKeys()) {
+                net.minecraft.nbt.CompoundTag t = tag.getCompound(town);
+                EnumMap<Flow, Long> m = new EnumMap<>(Flow.class);
+                for (Flow f : Flow.values()) if (t.contains(f.name())) m.put(f, t.getLong(f.name()));
+                try { if (!m.isEmpty()) FLOWS.put(UUID.fromString(town), m); } catch (IllegalArgumentException ignored) { }
+            }
+            return new Kept();
+        }
+
+        @Override
+        public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider lookup) {
+            for (Map.Entry<UUID, EnumMap<Flow, Long>> e : FLOWS.entrySet()) {
+                net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+                for (Map.Entry<Flow, Long> x : e.getValue().entrySet()) t.putLong(x.getKey().name(), x.getValue());
+                tag.put(e.getKey().toString(), t);
+            }
+            return tag;
+        }
+    }
+
+    @Nullable private static net.minecraft.server.MinecraftServer keptOf;
+    @Nullable private static Kept kept;
+
+    /** The flows as this world has them, to be saved with it ({@code changed}). */
+    private static Map<UUID, EnumMap<Flow, Long>> flows(boolean changed) {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || server.overworld() == null) return FLOWS;
+        if (server != keptOf || kept == null) {
+            keptOf = server;
+            FLOWS.clear();                                                  // another world's, in the same game
+            kept = server.overworld().getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<>(Kept::new, Kept::load, null), "mc_assistant_census");
+        }
+        if (changed) kept.setDirty();
+        return FLOWS;
+    }
     /** The last count's flows and drift, for the books. */
     private static final Map<UUID, String> LAST = new ConcurrentHashMap<>();
     /** [econ-1a] The last count's drift, pennies (0 before a second count). */
@@ -77,6 +123,14 @@ public final class CoinCensus {
     }
 
     private static volatile boolean PROBE_FOLK;
+
+    /** [census100] The operators' own hunt for it (/village money probe): on, watching this town, or off again. What it finds is in the log. */
+    static String probeSwitch(UUID village, boolean folk) {
+        boolean on = !village.equals(PROBE) || folk != PROBE_FOLK;
+        probeForTests(on ? village : null, on && folk);
+        return on ? "Watching every coin in " + Villages.name(village) + (folk ? ", folk by folk" : "") + ": whatever moves unbooked goes in the server's log. It slows the server"
+            + (folk ? " a great deal" : "") + "; say it again to stop." : "Stopped watching the coin.";
+    }
 
     public static boolean probing() {
         return PROBE != null;
@@ -107,14 +161,17 @@ public final class CoinCensus {
             for (Map.Entry<UUID, Integer> e : purses.entrySet()) {
                 Integer was = probePurses.get(e.getKey());
                 if (was == null) sb.append(" | new in the town's folk: ").append(names.get(e.getKey())).append(" purse ").append(e.getValue());
-                else if (!was.equals(e.getValue())) sb.append(" | ").append(names.get(e.getKey())).append(" purse ").append(was).append("->").append(e.getValue());
+                else if (!was.equals(e.getValue())) sb.append(" | ").append(names.get(e.getKey())).append(" purse ").append(was).append("->").append(e.getValue())
+                    .append(SPENT.containsKey(e.getKey()) ? " (last spent " + SPENT.get(e.getKey()) + ")" : "");
             }
             for (Map.Entry<UUID, Integer> e : probePurses.entrySet()) {
                 if (!purses.containsKey(e.getKey())) sb.append(" | gone from the town's folk: ").append(probeNames.get(e.getKey())).append(" purse ").append(e.getValue());
             }
+            if (!TOOK.isEmpty()) sb.append(" | the treasury drawn on ").append(TOOK);
             LOG.info("[econ-1a] coin drift {} in {} at {}: count {} -> {}, flows {} -> {}{}", Businesses.pence((c - probeCount) - (n - probeNet)),
                 Villages.name(id), where, probeCount, c, probeNet, n, sb);
         }
+        if (!PROBE_FOLK) { SPENT.clear(); TOOK.clear(); }
         probeCount = c;
         probeNet = n;
         probeHold = hold;
@@ -248,7 +305,7 @@ public final class CoinCensus {
     /** So many coins came into the town (or went out of it) this way. */
     public static void flow(@Nullable UUID village, Flow f, long coins) {
         if (village == null || coins <= 0) return;
-        FLOWS.computeIfAbsent(village, k -> new EnumMap<>(Flow.class)).merge(f, coins, Long::sum);
+        flows(true).computeIfAbsent(village, k -> new EnumMap<>(Flow.class)).merge(f, coins, Long::sum);
     }
 
     // ------------------------------------------------------------------ [health] the players' coin
@@ -298,7 +355,7 @@ public final class CoinCensus {
     /** The flows since the last count: in minus out, in pennies. */
     public static long netFlowPence(UUID village) {
         long n = 0;
-        EnumMap<Flow, Long> m = FLOWS.get(village);
+        EnumMap<Flow, Long> m = flows(false).get(village);
         if (m != null) for (Map.Entry<Flow, Long> e : m.entrySet()) n += e.getKey().sign * e.getValue() * 100;
         return n;
     }
@@ -386,7 +443,7 @@ public final class CoinCensus {
         DRIFT.put(id, had ? drift : 0L);                                // [econ-1a]
         if (id.equals(PROBE)) { probeCount = now; probeNet = 0; probed = true; }
         StringBuilder sb = new StringBuilder("Day " + (day + 1) + ": " + Businesses.pence(now) + " in all");
-        EnumMap<Flow, Long> m = FLOWS.remove(id);
+        EnumMap<Flow, Long> m = flows(true).remove(id);
         if (m != null && !m.isEmpty()) {
             sb.append("; since the last count");
             for (Map.Entry<Flow, Long> e : m.entrySet()) sb.append(e.getKey().sign > 0 ? ", +" : ", -").append(e.getValue()).append(" ").append(e.getKey().words);

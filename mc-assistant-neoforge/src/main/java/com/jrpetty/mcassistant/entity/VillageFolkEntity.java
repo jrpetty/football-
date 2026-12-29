@@ -1039,7 +1039,7 @@ public class VillageFolkEntity extends AssistantEntity {
 
     public boolean spend(int coins) {
         if (coins <= 0 || purse < coins) return false;
-        if (CoinCensus.probingFolk()) CoinCensus.spent(this, coins);    // [econ-1a] the drift hunt (tests): where it went
+        if (CoinCensus.probing()) CoinCensus.spent(this, coins);    // [econ-1a] the drift hunt (tests): where it went
         purse -= coins;
         return true;
     }
@@ -5688,7 +5688,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 BlockPos p = surfaceAt(heart.getX() + f[0], heart.getZ() + f[1]);
                 // Not up a mountain or down a ravine from the town: a farmer walks there and back
                 // every day, and a field it cannot get to is no field (the mountains' hundred days).
-                if (p == null || Math.abs(p.getY() - heart.getY()) > FIELD_CLIMB || taken(p, FIELD_MOST)) continue;
+                if (p == null || Math.abs(p.getY() - heart.getY()) > (walk != null ? Fields14.climb(town) : FIELD_CLIMB) || taken(p, FIELD_MOST)) continue;   // [land100]
                 if (Bonds.overBorder(town, heart, p, FIELD_MOST)) continue;           // that side of the border is theirs
                 if (Villages.builtOver(town, f[0], f[1], FIELD_MOST, FIELD_MOST) || buildingNear(town, p, FIELD_MOST + 4)) continue;
                 if (CastleWall.fieldKeptOff(town, f[0], f[1], FIELD_MOST)) continue;   // [defence] off the town wall's ring
@@ -5728,7 +5728,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 String why = LandUse.released(town, Villages.along(side, f[0], f[1])) ? "released"
                     : walk != null && !walk.fieldReaches(heart.offset(f[0], 0, f[1]), FIELD_MOST / 2) ? "not walked to"
                     : p == null ? "not loaded"
-                    : Math.abs(p.getY() - heart.getY()) > FIELD_CLIMB ? "a climb of " + Math.abs(p.getY() - heart.getY())
+                    : Math.abs(p.getY() - heart.getY()) > Fields14.climb(town) ? "a climb of " + Math.abs(p.getY() - heart.getY())
                     : taken(p, FIELD_MOST) ? "somebody's plot"
                     : Bonds.overBorder(town, heart, p, FIELD_MOST) ? "over the border"
                     : Villages.builtOver(town, f[0], f[1], FIELD_MOST, FIELD_MOST) ? "built over"
@@ -5744,6 +5744,29 @@ public class VillageFolkEntity extends AssistantEntity {
             neighbours = null;
         }
         return sb.toString();
+    }
+
+    /** [land100] Other ground for this one's trade, clear of where it is now and of the town's way: found, not taken yet; null if none. */
+    @Nullable
+    WorkZone elsewhere() {
+        StationTask trade = stationTask();
+        BlockPos heart = villageCentre != null ? villageCentre : blockPosition();
+        avoidHere = workZone();
+        try {
+            BlockPos site = findSite(trade, radiusFor(trade));
+            if (site == null || LandUse.inTheWay(ownerId(), heart, trade, site, radiusFor(trade))) return null;
+            return WorkZone.around(site, radiusFor(trade), depthFor(trade, site));
+        } finally {
+            avoidHere = null;
+        }
+    }
+
+    /** [land100] Onto the ground found for it (elsewhere), its trade as it was. */
+    void takeGround(WorkZone z) {
+        StationTask trade = stationTask();
+        setStation(z.center(), trade);
+        assignPlot(z, patchNameFor(trade));
+        setAutonomous(true);
     }
 
     /** [fixes14] For Fields14: is this ground a field could go on, and free of anybody's plot? */
@@ -5899,7 +5922,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // is its fisher's (a town with ponds sixty blocks off "had no water within reach", and its fishers went to the plough)
         if (outdoor && town != null && trade != StationTask.FISH) reach = Math.max(reach, (near78 ? LandUse.fieldLine(town) : LandUse.growthReach(town)) + keep + 8);
         java.util.function.Predicate<BlockPos> clear = p -> !outdoor || town == null
-            || Villages.outsideTown(town, heart, p, keep)
+            || (LandUse.outdoor(trade) ? Villages.outsideBuilt(town, heart, p, keep) : Villages.outsideTown(town, heart, p, keep))   // [land100]
                // [econ51] the town's room to grow kept clear; [fix4] but not of its woodcutters: wild wood felled inside the line
                // is ground cleared for the town, and a young town's nearest timber was all inside it (t10: no log cut in a day)
                && (trade == StationTask.WOOD || trade == StationTask.FISH
@@ -5935,6 +5958,8 @@ public class VillageFolkEntity extends AssistantEntity {
                 // outside the town, or the nearest good soil.
                 int out = outdoor && town != null ? LandUse.fieldLine(town) + keep + 2 : 8;   // [econ51] past the growth line
                 BlockPos wet = nearestWaterField(heart, out, keep, near);
+                // [land100] A grown town's next, the nearest to it on any side; the scan below starts out on a bearing of the farmer's own.
+                if (wet == null && walk != null && town != null && LandUse.builtRings(town) > 2) wet = Fields14.fallback(this, heart, walk, near);
                 if (wet == null) wet = scan(from, SCAN, 6, keep, p -> near.test(p) && farmable(p));
                 if (wet == null) wet = scan(from, SCAN, 6, keep, p -> near.test(p) && soilField(p));
                 // [fixes14] Nothing out on the farmland's side the farmer can walk to: a field on another side of the town,
@@ -8994,8 +9019,19 @@ public class VillageFolkEntity extends AssistantEntity {
         topUp(heart, dressed, masonry + Math.max(0, brick - bricksHeld), r);
         topUpRanked(heart, com.jrpetty.mcassistant.entity.goal.Blueprints.Style.FOUNDATION, BuildGoal::isStoneLike, Math.max(0, stone - bricksHeld), r);
         topUp(heart, BuildGoal::isStoneLike, Math.max(0, stone - bricksHeld), r);
+        // [wood100] One wood to a roof, one to its walls, one to its frame: what is up already, or the first of the town's own the
+        // stores have enough of; another only for what that one cannot make up.
+        String roofWood = null, wallWood = null, frameWood = null;
+        if (site != null && ownerId() != null && level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            var plan = BuildGoal.plan(project, site.anchor(), site.facing(), site.radius());
+            if (stairs + slabs > 0) roofWood = OneWood.settle(sl, ownerId(), site.anchor(), plan, OneWood.Of.ROOF, stairs * 3 / 2 + slabs / 2 + 1);
+            if (boards > 0) wallWood = OneWood.settle(sl, ownerId(), site.anchor(), plan, OneWood.Of.WALLS, boards);
+            if (logs > 0) frameWood = OneWood.settle(sl, ownerId(), site.anchor(), plan, OneWood.Of.FRAME, logs * 4);
+        }
+        if (frameWood != null) topUp(heart, ofWood(net.minecraft.tags.ItemTags.LOGS, frameWood), logs, r);
         topUpRanked(heart, com.jrpetty.mcassistant.entity.goal.Blueprints.Style.POST, st -> st.is(net.minecraft.tags.ItemTags.LOGS), logs, r);
         topUp(heart, st -> st.is(net.minecraft.tags.ItemTags.LOGS), logs, r);
+        if (wallWood != null) planksInHand(boards, heart, r, wallWood);
         topUpRanked(heart, com.jrpetty.mcassistant.entity.goal.Blueprints.Style.WALL, st -> st.is(net.minecraft.tags.ItemTags.PLANKS), boards, r);
         // The roof first, out of the planks: it is the thing that makes a building look like one.
         // [workitems] A town roofing in thatch: the roof's thatch first (Thatch), and it stands for the wooden pieces.
@@ -9008,8 +9044,20 @@ public class VillageFolkEntity extends AssistantEntity {
             st -> st.is(net.minecraft.tags.ItemTags.SLABS) && !st.is(net.minecraft.tags.ItemTags.WOODEN_SLABS);
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> rockStairs =
             st -> st.is(net.minecraft.tags.ItemTags.STAIRS) && !st.is(net.minecraft.tags.ItemTags.WOODEN_STAIRS);
+        if (roofWood != null) {
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> its = ofWood(net.minecraft.tags.ItemTags.WOODEN_STAIRS, roofWood);
+            int thatch = countCarried(st -> st.is(com.jrpetty.mcassistant.item.WorkItems.THATCH_STAIRS_ITEM.get()));
+            topUp(heart, its, stairs - thatch, r);
+            if (countCarried(its) < stairs - thatch) cutFromPlanks("_stairs", 6, 4, stairs - thatch - countCarried(its), heart, r, roofWood);
+        }
         topUp(heart, woodStairs, stairs, r);
         if (countCarried(woodStairs) < stairs) cutFromPlanks("_stairs", 6, 4, stairs - countCarried(woodStairs), heart, r);
+        if (roofWood != null) {
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> its = ofWood(net.minecraft.tags.ItemTags.WOODEN_SLABS, roofWood);
+            int thatch = countCarried(st -> st.is(com.jrpetty.mcassistant.item.WorkItems.THATCH_SLAB_ITEM.get()));
+            topUp(heart, its, slabs - thatch, r);
+            if (countCarried(its) < slabs - thatch) cutFromPlanks("_slab", 3, 6, slabs - thatch - countCarried(its), heart, r, roofWood);
+        }
         topUp(heart, woodSlabs, slabs, r);
         if (countCarried(woodSlabs) < slabs) cutFromPlanks("_slab", 3, 6, slabs - countCarried(woodSlabs), heart, r);
         topUp(heart, rockSlabs, stoneSlabs, r);
@@ -9018,6 +9066,7 @@ public class VillageFolkEntity extends AssistantEntity {
         topUp(heart, rockStairs, stoneStairs, r);
         if (countCarried(rockStairs) < stoneStairs) cutFromStone(net.minecraft.world.item.Items.COBBLESTONE_STAIRS, 6, 4,
             stoneStairs - countCarried(rockStairs), heart, r);
+        if (wallWood != null) planksInHand(boards, heart, r, wallWood);
         planksInHand(boards, heart, r);
         return countCarried(woodStairs) + countCarried(woodSlabs) + countCarried(rockSlabs) + countCarried(rockStairs);
     }
@@ -9042,8 +9091,19 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** Planks in the pack: from the stores, or sawn from logs (four a log, of the log's own wood). */
     private boolean planksInHand(int want, BlockPos heart, int r) {
-        java.util.function.Predicate<net.minecraft.world.item.ItemStack> planks = st -> st.is(net.minecraft.tags.ItemTags.PLANKS);
-        java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs = st -> st.is(net.minecraft.tags.ItemTags.LOGS);
+        return planksInHand(want, heart, r, null);
+    }
+
+    /** [wood100] Things of this kind and this one wood (any wood: null). */
+    private static java.util.function.Predicate<net.minecraft.world.item.ItemStack> ofWood(
+            net.minecraft.tags.TagKey<net.minecraft.world.item.Item> kind, @Nullable String wood) {
+        return st -> st.is(kind) && (wood == null || wood.equals(TownWood.of(st.getItem())));
+    }
+
+    /** As planksInHand, of this one wood ([wood100]; any: null). */
+    private boolean planksInHand(int want, BlockPos heart, int r, @Nullable String wood) {
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> planks = ofWood(net.minecraft.tags.ItemTags.PLANKS, wood);
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs = ofWood(net.minecraft.tags.ItemTags.LOGS, wood);
         if (countCarried(planks) >= want) return true;
         drawFrom(heart, planks, want - countCarried(planks), r);
         if (countCarried(planks) >= want) return true;
@@ -9080,11 +9140,16 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** Cut so many of a wooden thing (stairs, slabs, a door) from planks, the planks' own wood. */
     private int cutFromPlanks(String suffix, int planksPer, int makesPer, int wanted, BlockPos heart, int r) {
-        java.util.function.Predicate<net.minecraft.world.item.ItemStack> planks = st -> st.is(net.minecraft.tags.ItemTags.PLANKS);
+        return cutFromPlanks(suffix, planksPer, makesPer, wanted, heart, r, null);
+    }
+
+    /** As cutFromPlanks, out of this one wood ([wood100]; any: null). */
+    private int cutFromPlanks(String suffix, int planksPer, int makesPer, int wanted, BlockPos heart, int r, @Nullable String wood) {
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> planks = ofWood(net.minecraft.tags.ItemTags.PLANKS, wood);
         int made = 0;
         int batches = (wanted + makesPer - 1) / makesPer;
         for (int i = 0; i < batches; i++) {
-            if (!planksInHand(planksPer, heart, r)) break;
+            if (!planksInHand(planksPer, heart, r, wood)) break;
             // The wood there is most of, so a roof is one colour.
             net.minecraft.world.item.ItemStack most = net.minecraft.world.item.ItemStack.EMPTY;
             for (net.minecraft.world.item.ItemStack st : getInventoryItems()) {

@@ -536,6 +536,7 @@ final class Misdeeds {
                     took = owned(level, v, f, Items.GOLD_NUGGET);
                     if (took.isEmpty() && coins > 0 && f.spend(coins)) {
                         took = Mint.make(Mint.Reason.COIN, new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get(), coins));
+                        CoinCensus.flow(v.id(), CoinCensus.Flow.BY_HAND, coins);   // [census100]
                     }
                     if (!took.isEmpty()) mark(took, m.id, "Coin box takings");
                     return took;

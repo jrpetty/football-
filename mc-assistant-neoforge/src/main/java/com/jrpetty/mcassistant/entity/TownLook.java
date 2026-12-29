@@ -74,6 +74,7 @@ public final class TownLook {
         Avenues.tick(level, v);
         CityGreen.tick(level, v);                     // [city9] the greens in the square's corners
         CityDress.tick(level, v);                     // [city9] each house its own roof and timbers, out of the town's woods
+        OneWood.tick(level, v);                       // [wood100] a roof patched in two woods laid in one
         StreetFurniture.tick(level, v);
         Orchard.tick(level, v);
         Allotments.tick(level, v);

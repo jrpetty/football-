@@ -90,6 +90,13 @@ public final class EconomyCommands {
             }
         }
         lines.add("Fields: " + com.jrpetty.mcassistant.entity.Fields.word(id) + (care.isEmpty() ? "" : "; " + String.join("; ", care)) + ".");
+        // [week100] Farmers with no field, and what is wrong with the nearest squares of the town's farmland for one of them.
+        int without = 0;
+        VillageFolkEntity one = null;
+        for (AssistantEntity a : Villages.folkOf(id)) {
+            if (a instanceof VillageFolkEntity f && f.stationTask() == AssistantEntity.StationTask.FARM && f.workZone() == null && !f.isBaby()) { without++; one = f; }
+        }
+        if (one != null) lines.add("No field: " + without + " farmers; the farmland by the town's side of it, " + one.fieldSquaresReport(20) + "; small fields' ground " + com.jrpetty.mcassistant.entity.Fields14.why(one));
         String dead = com.jrpetty.mcassistant.entity.Mishap.line(id, level.getDayTime() / 24000L - 6, "over the last 7 days");
         lines.add("Deaths: " + (dead == null ? "none in the last 7 days" : dead.substring(1, dead.length() - 1))
             + "; the watch wanted: at least " + String.format(java.util.Locale.ROOT, "%.1f",

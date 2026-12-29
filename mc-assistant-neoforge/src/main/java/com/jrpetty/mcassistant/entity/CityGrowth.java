@@ -93,6 +93,7 @@ public final class CityGrowth {
             return;
         }
         if (waiting) return;
+        LandUse.noLot(id, level.getDayTime() / 24000L);                          // [land100] the ground under a near field is wanted
         int have = rings(id);
         if (have >= TownPlan.MAX_RINGS) return;
         int built = 0;
