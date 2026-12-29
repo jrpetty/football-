@@ -189,7 +189,7 @@ public class DaysWorkGameTests {
         ServerLevel level = helper.getLevel();
         List<VillageFolkEntity> folk = town(helper, level, X0 + 24000, 2, StationTask.MINE);
         VillageFolkEntity f = folk.get(0);
-        BlockPos at = Kit.surface(level, f.villageCentre().getX() + 24, f.villageCentre().getZ() + 4);
+        BlockPos at = Kit.surface(level, f.villageCentre().getX() + 48, f.villageCentre().getZ() + 4);   // (clear of the town's own ground)
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-3, 0, -3), at.offset(3, 6, 3))) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2);
         level.setBlock(at, Blocks.AIR.defaultBlockState(), 2);
         level.setBlock(at.above(), Blocks.AIR.defaultBlockState(), 2);
@@ -198,8 +198,9 @@ public class DaysWorkGameTests {
             f.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
             int out = -1;
             for (int i = 1; i <= 30 && out < 0; i++) {
-                f.clearQueue();
+                while (f.peekJob() != null) f.pollJob();                  // the climb tried, and come to nothing
                 com.jrpetty.mcassistant.entity.MineStairs.lookForAWayUp(f, level);
+                if (i <= 4 || i % 6 == 0) Kit.log("[VT] dw05 look " + i + ": under ground " + com.jrpetty.mcassistant.entity.MineStairs.underground(level, f.blockPosition()) + ", " + f.debugLine());
                 if (f.getY() > at.getY() + 3) out = i;
             }
             Kit.log("[VT] dw05 from " + at.toShortString() + " out after " + out + " looks, at " + f.position());

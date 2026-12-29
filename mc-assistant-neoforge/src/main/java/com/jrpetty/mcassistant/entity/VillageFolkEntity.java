@@ -9533,7 +9533,7 @@ public class VillageFolkEntity extends AssistantEntity {
             ? Villages.stock(server, villageCentre, Villages.Task.STONE, r)
                 - 2 * com.jrpetty.mcassistant.village.VillageMath.stoneWanted(folk)
             : Villages.stock(server, villageCentre, Villages.Task.LOGS, r)
-                - 2 * com.jrpetty.mcassistant.village.VillageMath.timberWanted(folk);
+                - 2 * com.jrpetty.mcassistant.village.VillageMath.timberMark(folk);
         if (surplus <= 0) return false;
         int farmers = 0, same = 0;
         for (AssistantEntity a : Villages.folkOf(village)) {

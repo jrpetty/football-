@@ -308,7 +308,7 @@ public class SmeltGoal extends Goal {
         assistant.getLookControl().setLookAt(
             furnacePos.getX() + 0.5, furnacePos.getY() + 0.5, furnacePos.getZ() + 0.5);
         if (distSq > assistant.reach() * assistant.reach()) {
-            if (assistant.getNavigation().isDone()) {
+            if (assistant.getNavigation().isDone() || assistant.ledAstray(furnacePos)) {
                 assistant.walkToWork(furnacePos);
             }
             if (!assistant.gaining(furnacePos, distSq) && ++stuckTicks > 280) {        // fourteen seconds without getting any nearer

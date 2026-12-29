@@ -178,7 +178,7 @@ public class BreedGoal extends Goal {
             }
         }
         if (assistant.distanceToSqr(target) > 6.25) {
-            if (assistant.getNavigation().isDone()) {
+            if (assistant.getNavigation().isDone() || assistant.ledAstray(target.blockPosition())) {
                 assistant.getNavigation().moveTo(target, 1.15D);
             }
             if (!assistant.gaining(target, assistant.distanceToSqr(target)) && ++stuckTicks > 200) {

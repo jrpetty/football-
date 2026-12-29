@@ -162,7 +162,7 @@ public class FarmGoal extends Goal {
             targetPos.getX() + 0.5, targetPos.getY() + 0.5, targetPos.getZ() + 0.5);
 
         if (distSq > assistant.reach() * assistant.reach()) {
-            if (assistant.getNavigation().isDone()) {
+            if (assistant.getNavigation().isDone() || assistant.ledAstray(targetPos)) {
                 assistant.walkToWork(targetPos);
             }
             if (!assistant.gaining(targetPos, distSq) && ++stuckTicks > 100) {
@@ -181,6 +181,7 @@ public class FarmGoal extends Goal {
         // and the rest (workBonusPercent). Back in hand first if a fight or a
         // feed has taken its place since the run began.
         if (workTicks == 0) assistant.equipToolNamed("_hoe");
+        if (assistant.ledAstray(targetPos)) assistant.getNavigation().stop();     // [work97] not walked off from under its own hoe
         // [economy] A village's farmer works its field at twice the pace of the rest of its trade's work:
         // a crop taken and the seed put back is a moment's work to a practised hand, and at three seconds a
         // crop a field of eighty was most of a farmer's day (Fields).
@@ -232,6 +233,7 @@ public class FarmGoal extends Goal {
             }
         }
         targetPos = findMatureCrop();
+        if (targetPos == null) targetPos = farRipe();
         if (targetPos != null) { mode = Mode.HARVEST; claim(); return; }
         if (planted < PLOT_TARGET && hasPlantable()) {
             BlockPos water = findWater();
@@ -609,6 +611,44 @@ public class FarmGoal extends Goal {
     @Nullable
     private BlockPos findMatureCrop() {
         return nearest(pos -> isHarvestable(pos, assistant.level().getBlockState(pos)));
+    }
+
+    /** When it last looked over the whole of its field for something ripe. */
+    private int lookedOver = -200;
+
+    /**
+     * [work97] Nothing ripe within a dozen blocks of its feet: the rest of its field looked over, once in five seconds. A grown
+     * hand's field is twenty-seven blocks across, and from one side of it the rows down the other were never seen: they stood
+     * ripe while it broke new ground at its feet, or went home with "nothing ready".
+     */
+    @Nullable
+    private BlockPos farRipe() {
+        com.jrpetty.mcassistant.entity.WorkZone zone = assistant.workZone();
+        if (zone == null || zone.radius() <= RANGE / 2 || assistant.tickCount - lookedOver < 100 && assistant.tickCount >= lookedOver) return null;
+        lookedOver = assistant.tickCount;
+        BlockPos c = zone.center();
+        int r = Math.min(zone.radius(), 16);
+        BlockPos feet = assistant.feetPos(), best = null;
+        if (Math.max(Math.abs(feet.getX() - c.getX()), Math.abs(feet.getZ() - c.getZ())) > r + RANGE) return null;   // not at its field yet
+        double bestDist = Double.MAX_VALUE;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int x = c.getX() + dx, z = c.getZ() + dz;
+                if (Math.max(Math.abs(x - feet.getX()), Math.abs(z - feet.getZ())) <= RANGE) continue;               // seen already
+                if (assistant.level().getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
+                for (int dy = -3; dy <= 3; dy++) {
+                    p.set(x, c.getY() + dy, z);
+                    if (!isHarvestable(p, assistant.level().getBlockState(p))) continue;
+                    double d = p.distSqr(feet);
+                    if (d >= bestDist || skip.contains(p) || assistant.isUnreachable(p) || !assistant.inZone(p)
+                        || assistant.takenByCrew(p) || assistant.outsideMyShare(p)) continue;
+                    bestDist = d;
+                    best = p.immutable();
+                }
+            }
+        }
+        return best;
     }
 
     @Nullable

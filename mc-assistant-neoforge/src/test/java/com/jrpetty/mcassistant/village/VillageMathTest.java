@@ -34,6 +34,14 @@ class VillageMathTest {
     }
 
     @Test
+    void timberMarkOfACity() {
+        assertEquals(256, VillageMath.timberMark(12), "a hamlet: the least of it");
+        assertEquals(VillageMath.timberWanted(60), VillageMath.timberMark(60), "a town of sixty: the timber for its houses");
+        assertEquals(VillageMath.TIMBER_MARK_MOST, VillageMath.timberMark(220), "a city: what its crews lay in a few days, and no more");
+        for (int folk = 1; folk < 300; folk++) assertTrue(VillageMath.timberMark(folk) >= VillageMath.timberMark(folk - 1), "shrank at " + folk);
+    }
+
+    @Test
     @DisplayName("[homes97] houses side by side: as many as the stores and the tents call for, never in a village")
     void housesSideBySide() {
         assertEquals(1, VillageMath.homesAtOnce(39, 30, 100_000), "a village under forty: one at a time");

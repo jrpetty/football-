@@ -286,6 +286,27 @@ public final class TownWood {
         return left <= 0;
     }
 
+    /**
+     * [work97] So many planks of this one wood in the stores, sawn from its own logs where the town can spare them (past the
+     * timber it keeps by for its houses). False, and nothing sawn, where they are not to be had.
+     */
+    static boolean sawn(ServerLevel level, Villages.Village v, String wood, int planks, boolean doIt) {
+        Item pl = planks(wood);
+        if (pl == null) return false;
+        int have = Crafts.stock(level, v, s -> s.is(pl));
+        if (have >= planks) return true;
+        int logs = (planks - have + 3) / 4;
+        java.util.function.Predicate<ItemStack> its = s -> s.is(ItemTags.LOGS) && wood.equals(of(s.getItem()));
+        if (Crafts.stock(level, v, its) < logs) return false;
+        int keep = com.jrpetty.mcassistant.village.VillageMath.timberMark(Villages.headcount(v.id()));
+        if (Crafts.stock(level, v, s -> s.is(ItemTags.LOGS)) - logs < keep) return false;
+        if (!doIt) return true;
+        if (!Crafts.take(level, v, its, logs)) return false;
+        Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(pl, logs * 4)));
+        HELD.remove(v.id());
+        return true;
+    }
+
     /** Is this a block a builder sets down that the town must pay for (not air, water, fire, light, nor a crop's growth)? */
     public static boolean material(BlockState st) {
         return !(st.isAir() || st.is(Blocks.WATER) || st.is(Blocks.LAVA) || st.is(Blocks.FIRE) || st.is(Blocks.LIGHT));

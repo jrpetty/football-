@@ -389,6 +389,18 @@ public final class VillageMath {
         return Math.max(96, housesWanted(folk, false) * 48);
     }
 
+    /** [work97] The most timber a town's share of woodcutters is measured by: what every crew it may have lays in a few days. */
+    public static final int TIMBER_MARK_MOST = 1200;
+
+    /**
+     * [work97] The logs a town puts by before it can spare an axe. The timber for its houses while it is small; a town of two
+     * hundred goes on building four or five at a time, not two hundred, and its mark went on growing with its folk: thirty-seven
+     * of them cut wood, most two hundred blocks and more from home, with four thousand logs in the stores.
+     */
+    public static int timberMark(int folk) {
+        return Math.max(256, Math.min(TIMBER_MARK_MOST, timberWanted(folk)));
+    }
+
     /** Stone: the wall, the smeltery, and the houses that follow them. */
     public static int stoneWanted(int folk) {
         return Math.max(192, folk * 16);

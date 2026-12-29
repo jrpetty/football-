@@ -197,6 +197,7 @@ public final class CityDress {
             : roofWood.equals("cobblestone") ? Items.COBBLESTONE : item(roofWood + "_planks");
         Item logItem = logWood == null ? null : item(logWood + "_log");
         if (!free) {
+            if (planks > 0 && plankItem != null && roofChoice == 1) TownWood.sawn(level, v, roofWood, planks + KEEP, true);   // [work97]
             if (planks > 0 && (plankItem == null || Market.stock(level, id, s -> s.is(plankItem)) < planks + KEEP)) return no("short of planks or stone");
             if (logs > 0 && (logItem == null || Market.stock(level, id, s -> s.is(logItem)) < logs + KEEP)) {
                 // Short of the timber: the frame stays as built and the roof goes ahead (the frame never holds it up).
@@ -244,6 +245,9 @@ public final class CityDress {
             if (free) return w;
             Item planks = item(w + "_planks");
             if (planks != null && Market.stock(level, v.id(), s -> s.is(planks)) >= 96 + KEEP) return w;   // a two-storey roof's worth besides
+            // [work97] Or sawn for it out of logs of that wood: nobody saws planks to lay them by, and a town with four thousand
+            // logs had "no roofing wood to spare" for twenty-nine of its houses.
+            if (TownWood.sawn(level, v, w, 96 + KEEP, false)) return w;
         }
         return null;
     }

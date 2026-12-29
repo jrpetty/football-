@@ -1,5 +1,6 @@
 package com.jrpetty.mcassistant.entity;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.List;
@@ -181,7 +182,16 @@ public final class HomeBuilders {
         if (TownJobs.feeds(f.stationTask()) && Market.hungry(village)) s -= 40;
         if (f.workedOut()) s += 10;
         if (f.workZone() == null) s += 10;
+        else s += Math.min(10, farOut(f) / 16);                          // [work97] the one with the longest walk to its own plot
         return s;
+    }
+
+    /** [work97] Blocks its plot lies past a short walk from the town's heart. */
+    private static int farOut(VillageFolkEntity f) {
+        BlockPos heart = f.villageCentre();
+        if (heart == null || f.workZone() == null) return 0;
+        BlockPos c = f.workZone().center();
+        return Math.max(0, Math.max(Math.abs(c.getX() - heart.getX()), Math.abs(c.getZ() - heart.getZ())) - 96);
     }
 
     /** Is this a job of its own trade (put down for a building), and not part of one: the load, what a chest or a furnace is made of, a meal? */

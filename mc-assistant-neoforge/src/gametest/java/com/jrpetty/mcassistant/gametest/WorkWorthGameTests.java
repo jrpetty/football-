@@ -540,9 +540,10 @@ public class WorkWorthGameTests {
             for (int i = 0; i < 8; i++) com.jrpetty.mcassistant.entity.HandOfWeek.workedForTests(t.folk().get(i), did[i]);
             com.jrpetty.mcassistant.entity.HandOfWeek.shiftsForTests(p, t.id(), 16, 5, 4.5);
             level.setDayTime(21 * 24000L + 200L);
+            int had = coins(p);                                             // (what a town gives a new neighbour is not the purse)
             com.jrpetty.mcassistant.entity.HandOfWeek.morningForTests(level, t.v(), 21);
             String second = com.jrpetty.mcassistant.entity.HandOfWeek.namedForTests(t.id());
-            int got = coins(p);
+            int got = coins(p) - had;
             // The week after, with nobody's shifts but the folk's: neither of the two again.
             level.setDayTime(23 * 24000L + 2000L);
             for (int i = 0; i < 8; i++) com.jrpetty.mcassistant.entity.HandOfWeek.workedForTests(t.folk().get(i), did[i]);

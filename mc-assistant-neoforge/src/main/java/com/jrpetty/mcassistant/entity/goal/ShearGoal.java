@@ -127,7 +127,7 @@ public class ShearGoal extends Goal {
 
         assistant.getLookControl().setLookAt(target, 30.0F, 30.0F);
         if (assistant.distanceToSqr(target) > 6.25) {
-            if (assistant.getNavigation().isDone()) {
+            if (assistant.getNavigation().isDone() || assistant.ledAstray(target.blockPosition())) {
                 assistant.getNavigation().moveTo(target, 1.15D);
             }
             if (!assistant.gaining(target, assistant.distanceToSqr(target)) && ++stuckTicks > 200) {
