@@ -390,8 +390,8 @@ public final class Drover {
                 for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && feed.test(s)) { d.lure = s.copyWithCount(1); break; }
                 DRIVES.put(f.getUUID(), d);
                 f.clearQueue();
-                f.brain("off to coax a wild " + kind(wild) + " home with " + Crafts.named(d.lure));
-                FolkTalk.speak(f, "There's a " + kind(wild) + " out there with no home. A bit of " + Crafts.named(d.lure)
+                f.brain("off to coax a wild " + kind(wild) + " home with " + feed(d.lure));
+                FolkTalk.speak(f, "There's a " + kind(wild) + " out there with no home. " + upper(feed(d.lure))
                     + " and it'll follow me in.");
                 return true;
             }
@@ -679,6 +679,17 @@ public final class Drover {
         return p != null && p.centre().equals(d.pen) ? p.farSide() : d.pen;
     }
 
+    /** The feed it holds out, in words ("some wheat", "a handful of seeds", "a carrot"). */
+    private static String feed(ItemStack lure) {
+        if (lure.is(Items.WHEAT)) return "some wheat";
+        if (lure.is(Items.WHEAT_SEEDS) || lure.is(Items.BEETROOT_SEEDS) || lure.is(Items.MELON_SEEDS) || lure.is(Items.PUMPKIN_SEEDS)) return "a handful of seeds";
+        return Crafts.named(lure);
+    }
+
+    private static String upper(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
     /** What an animal will follow, or null if it follows nothing a village grows. */
     @Nullable
     static java.util.function.Predicate<ItemStack> feedFor(Animal a) {
@@ -719,7 +730,7 @@ public final class Drover {
             if (village != null && !ours) {
                 Villages.tell(village, f.level().getDayTime() / 24000L,
                     f.displayNameCap() + " brought a wild " + kind(a) + " home to the pen" + (d.lure != null ? ", coaxed with "
-                        + Crafts.named(d.lure) : " on a lead") + ".");
+                        + feed(d.lure) : " on a lead") + ".");
             }
         }
     }

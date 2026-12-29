@@ -196,6 +196,13 @@ public class DaysWorkGameTests {
         helper.runAtTickTime(5, () -> {
             f.setNoAi(true);
             f.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+            BlockPos heart = f.villageCentre();
+            var way = f.getNavigation().createPath(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, heart), 3);
+            StringBuilder built = new StringBuilder();
+            for (int[] r : com.jrpetty.mcassistant.entity.TownMine.builtGround(f.ownerId(), heart, level.getGameTime())) built.append(java.util.Arrays.toString(r));
+            Kit.log("[VT] dw05 the hole at " + at.toShortString() + ", the heart " + heart.toShortString() + "; built ground " + built + "; a way home "
+                + (way == null ? "none" : way.getNodeCount() + " steps, " + way.canReach()) + ", over its feet " + level.getBlockState(at.above(2)) + ", beside "
+                + level.getBlockState(at.east()) + level.getBlockState(at.east().above()));
             int out = -1;
             for (int i = 1; i <= 30 && out < 0; i++) {
                 while (f.peekJob() != null) f.pollJob();                  // the climb tried, and come to nothing
@@ -384,7 +391,7 @@ public class DaysWorkGameTests {
             farthest[0] = Math.max(farthest[0], Math.sqrt(f.distanceToSqr(pasture.getCenter())));
             if (f.offWorkWhy().equals("on a break")) {
                 rested[0]++;
-                if (doing[0].isEmpty() && f.hobbyNow().startsWith("having a break")) doing[0] = f.hobbyNow();
+                if (doing[0].isEmpty() && String.valueOf(f.hobbyNow()).startsWith("having a break")) doing[0] = f.hobbyNow();
             }
             if (t < length + 200) return false;
             Kit.log("[VT] dw10 a break of " + length + " ticks from " + start + ", " + rested[0] + " of them on it; the farthest it went from its pasture "
