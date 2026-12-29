@@ -462,7 +462,7 @@ public final class Spying {
         UUID us = f.ownerId();
         if (us == null || !Wars.atWar(us, m.them)) return false;
         if (f.stationTask() != StationTask.SCOUT && !f.life().has(Social.Trait.CURIOUS)) return false;
-        return new Random(f.getUUID().getLeastSignificantBits() ^ m.watchedOn * 977L).nextInt(3) == 0;
+        return Dice.of(f.getUUID(), m.watchedOn).nextInt(3) == 0;
     }
 
     /** In among their houses: closer, counting as it goes, and at the barracks and the granary, their secrets. */
@@ -546,7 +546,7 @@ public final class Spying {
         Leader.Books b = Leader.books(them);
         double truth = b == null ? 10.0 : Math.max(0.0, Math.min(999.0, b.days()));
         double err = 0.33 - (FolkSkills.active(f, FolkSkills.Knack.SHARP_EYES) ? 0.1 : 0.0) - (Villages.hasBuilt(them, "granary") ? 0.1 : 0.0);
-        Random rng = new Random(f.getUUID().getLeastSignificantBits() ^ them.getMostSignificantBits() ^ m.watchedOn * 131L);
+        Random rng = Dice.of(f.getUUID().getLeastSignificantBits() ^ them.getMostSignificantBits(), m.watchedOn);
         return (int) Math.round(truth * (1.0 + (rng.nextDouble() * 2.0 - 1.0) * err));
     }
 

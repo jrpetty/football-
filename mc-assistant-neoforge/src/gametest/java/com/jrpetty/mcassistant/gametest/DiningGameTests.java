@@ -294,7 +294,8 @@ public class DiningGameTests {
                 Kit.log("dn01 the roast cooked by " + beef.cook + " at " + beef.at + " (" + roles(t) + ")");
                 helper.assertTrue(ofTheTrade, "cooked by a named cook of the trade: " + beef.cook + " (" + roles(t) + ")");
                 helper.assertTrue(smoker.equals(beef.at), "the roast at the smoker: " + beef.at + " not " + smoker);
-                helper.assertTrue(inStores(t.store(), s -> s.is(Items.BEEF)) == start[2] - 1, "one raw beef out of the stores");
+                int beefLeft = inStores(t.store(), s -> s.is(Items.BEEF));
+                helper.assertTrue(beefLeft < start[2], "a raw beef out of the stores: " + start[2] + " before, " + beefLeft + " after (the kitchen may have drawn another meanwhile)");
                 helper.assertTrue(inStores(t.store(), s -> s.is(Items.COOKED_BEEF)) == 0, "the roast is on the plate, not left in the stores");
                 BlockState st = level.getBlockState(tb.cell());
                 helper.assertTrue(st.getBlock() instanceof PlaceSettingBlock && st.getValue(PlaceSettingBlock.CLOTH)

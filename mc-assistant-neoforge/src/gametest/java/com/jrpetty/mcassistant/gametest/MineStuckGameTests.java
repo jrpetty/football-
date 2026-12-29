@@ -175,7 +175,7 @@ public class MineStuckGameTests {
     public static void ms04_this_side_of_the_river(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
-        final int x = 3_960_000, z = 90000;
+        final int x = 3_966_000, z = 96_000;
         Kit.hold(level, x, z, 120);
         Kit.prepare(level, x, z, 120);
         BlockPos heart = Kit.surface(level, x, z), bank = Kit.surface(level, x + 60, z), plain = Kit.surface(level, x - 60, z);

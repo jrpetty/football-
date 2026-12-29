@@ -166,7 +166,7 @@ public final class Strain {
 
     /** Words at home: heard by the household and the neighbours in earshot, who remember it; the two a little cooler. */
     static void row(ServerLevel level, UUID village, VillageFolkEntity f, VillageFolkEntity p, long day) {
-        Random r = new Random(f.getUUID().hashCode() + day);
+        Random r = Dice.of(f.getUUID(), day);
         FolkTalk.speak(f, ROW_LINES[r.nextInt(ROW_LINES.length)]);
         f.life().feel(p.getUUID(), p.displayNameCap(), -3);
         p.life().feel(f.getUUID(), f.displayNameCap(), -3);
@@ -347,7 +347,7 @@ public final class Strain {
         r.putDouble("s", s);
         r.put("why", strings(why));
         if (s >= ROWS && Math.floorMod(f.getUUID().hashCode() + day, 3) == 0 && p != null && p.distanceToSqr(f) < 16 * 16) {
-            Random rnd = new Random(f.getUUID().hashCode() + day);
+            Random rnd = Dice.of(f.getUUID(), day);
             FolkTalk.speak(f, ROW_LINES[rnd.nextInt(ROW_LINES.length)]);
             Accounts.add(r, "rows", 1);
             for (VillageFolkEntity w : level.getEntitiesOfClass(VillageFolkEntity.class, f.getBoundingBox().inflate(12), x -> x != f && x.isAlive()))
@@ -409,7 +409,7 @@ public final class Strain {
         long day = f.level().getDayTime() / 24000L;
         CompoundTag r = rec(village, f.getUUID(), p.getUUID());
         double s = r.getDouble("s");
-        Random rnd = new Random(f.getUUID().hashCode() + day);
+        Random rnd = Dice.of(f.getUUID(), day);
         if (lower.contains("how was your day")) {                           // the old button: a kind word, once a day (and PlayerFamily answers)
             if (r.getLong("kind") != day) { r.putLong("kind", day); attention(f, p, 4, "a kind word"); }
             return null;

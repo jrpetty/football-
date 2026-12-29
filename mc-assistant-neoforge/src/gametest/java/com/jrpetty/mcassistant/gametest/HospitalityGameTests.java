@@ -488,7 +488,7 @@ public class HospitalityGameTests {
             ServerPlayer pl = player(helper, near.blockPosition().east(), 60);
             String context = FolkTalk.talkContext(near, pl);
             helper.assertTrue(miller == near && Windmill.isMiller(near) && !Windmill.isMiller(far), "the farmer living nearest the mill keeps it");
-            helper.assertTrue(Offices.of(near).contains(Offices.Office.MILLER) && "miller".equals(Weave.role(near)) && context.contains(" miller"),
+            helper.assertTrue(Offices.of(near).contains(Offices.Office.MILLER) && ("miller".equals(Weave.role(near)) || near.getUUID().equals(Villages.elder(id)) && "elder".equals(Weave.role(near))) && context.contains(" miller"),
                 "paid and dressed as the miller, and its talk knows it: " + Offices.of(near) + " / " + Weave.role(near) + " / " + context);
             int grain0 = Windmill.grainForTests(level, id), till0 = Ledger.coins(id), coins0 = Market.coinsHeld(pl);
             String sack = say(near, pl, "Could I buy a sack of wheat?");

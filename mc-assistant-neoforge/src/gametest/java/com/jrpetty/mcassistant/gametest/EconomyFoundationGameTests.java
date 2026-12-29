@@ -757,6 +757,29 @@ public class EconomyFoundationGameTests {
     }
 
     /**
+     * [0.384.0] The day's work is on the books when the world is opened again: what the town had made by the time the world was
+     * closed, and yesterday's goods item by item (they were in the server's memory only, and gone with it).
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "acc18_day_books")
+    public static void acc18_day_books(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> folk = town(helper, level, 2598000, 5, StationTask.FARM, StationTask.FARM, StationTask.MINE);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        Economy.produced(folk.get(1), new ItemStack(Items.WHEAT, 64));
+        Economy.closeTheDay(level, v, level.getDayTime() / 24000L);
+        Economy.produced(folk.get(1), new ItemStack(Items.WHEAT, 64));
+        Economy.produced(folk.get(2), new ItemStack(Items.RAW_IRON, 16));
+        int[] back = Economy.reopenedForTests(id);
+        Economy.closeTheDay(level, v, level.getDayTime() / 24000L + 1);
+        int made = Economy.yesterday(id);
+        Kit.log("[VT] acc18 opened again: made today " + back[0] + ", yesterday's kinds of goods " + back[1] + "; the day closed at " + made);
+        helper.assertTrue(back[0] > 0 && back[1] >= 1, "the day's books kept: " + back[0] + ", " + back[1]);
+        helper.assertTrue(made == back[0], "the day closes with what was made before the world was shut: " + made + " of " + back[0]);
+        helper.succeed();
+    }
+
+    /**
      * [0.383.0] Gold in every shape goes by the bar the mint buys, and a smelter sells a bar for no less than its ore cost it, however
      * short of coin the market is. What a business owes the market and what the market owes it are set one against the other at
      * once and in the morning, and a business the market owes buys with that before it borrows a coin.

@@ -41,7 +41,7 @@ public final class WordTalk {
     static String paper(VillageFolkEntity f) {
         UUID village = f.ownerId();
         Business b = village == null ? null : FeeFirms.first(village, Press.KIND);
-        Random r = new Random(f.getUUID().hashCode() + f.level().getDayTime() / 24000L);
+        Random r = Dice.of(f.getUUID(), f.level().getDayTime() / 24000L);
         if (b == null) return Strain.pick(r, "We've no paper here. The Gazette on the hall's lectern, if you like that sort of thing.",
             "No paper in this town. You hear things, or you don't.", "Paper? We have the Gazette. It's very official.",
             "Nobody prints a paper here. Somebody should.", "No paper. The crier does the shouting.", "Ask at the hall: the Gazette's on the lectern.");

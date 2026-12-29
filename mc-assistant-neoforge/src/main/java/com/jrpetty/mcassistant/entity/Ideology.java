@@ -91,7 +91,7 @@ public final class Ideology {
         Government.Form fx = Government.of(x), fy = Government.of(y);
         int lean = lean(fx, fy);
         double d = distance(fx, fy);
-        java.util.Random rng = new java.util.Random(Objects.hash(Ledger.pair(x, y), day, "ideology"));
+        java.util.Random rng = Dice.of(Ledger.pair(x, y).hashCode() ^ 0x1DEAL, day);
         // The embargo: laid far apart and on uneasy terms; lifted when they get on again.
         boolean emb = embargoed(x, y);
         if (!emb && d >= 1.5 && relation <= Diplomacy.UNEASY) {

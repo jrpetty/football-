@@ -303,6 +303,9 @@ public final class Habits {
         st.sat = false;
         switch (h) {
             case MORNING_WALK -> {
+                // [0.384.0] The walk is before the day's work: one out at its work already, away from the town (a woodcutter at its
+                // wood, seventy blocks off), turned round for it, and was pulled between the two till the walk's time was up.
+                if (f.onShift() && centre.distSqr(f.blockPosition()) > 40.0 * 40.0) return false;
                 int base = Math.floorMod(f.getUUID().hashCode(), 360);
                 for (int i = 0; i < 4; i++) {
                     double a = Math.toRadians(base + i * 90);

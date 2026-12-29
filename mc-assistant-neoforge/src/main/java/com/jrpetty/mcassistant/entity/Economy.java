@@ -78,13 +78,103 @@ public final class Economy {
             for (double d : kinds) t += d;
             return t;
         }
+
+        net.minecraft.nbt.CompoundTag save() {
+            net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag(), k = new net.minecraft.nbt.CompoundTag(), tr = new net.minecraft.nbt.CompoundTag(),
+                fo = new net.minecraft.nbt.CompoundTag(), na = new net.minecraft.nbt.CompoundTag(), it = new net.minecraft.nbt.CompoundTag(), mk = new net.minecraft.nbt.CompoundTag();
+            for (Kind kind : Kind.values()) if (kinds[kind.ordinal()] != 0) k.putDouble(kind.name(), kinds[kind.ordinal()]);
+            for (Map.Entry<StationTask, Double> e : trades.entrySet()) tr.putDouble(e.getKey().name(), e.getValue());
+            for (Map.Entry<UUID, Double> e : folk.entrySet()) fo.putDouble(e.getKey().toString(), e.getValue());
+            for (Map.Entry<UUID, String> e : names.entrySet()) na.putString(e.getKey().toString(), e.getValue());
+            for (Map.Entry<String, int[]> e : items.entrySet()) it.putIntArray(e.getKey(), e.getValue());
+            for (Map.Entry<String, Map<StationTask, Integer>> e : by.entrySet()) {
+                net.minecraft.nbt.CompoundTag m = new net.minecraft.nbt.CompoundTag();
+                for (Map.Entry<StationTask, Integer> x : e.getValue().entrySet()) m.putInt(x.getKey().name(), x.getValue());
+                mk.put(e.getKey(), m);
+            }
+            c.put("kinds", k);
+            c.put("trades", tr);
+            c.put("folk", fo);
+            c.put("names", na);
+            c.put("items", it);
+            c.put("by", mk);
+            c.putIntArray("coins", new int[]{ sold, spent, tithe, wages, takings, rent, houses, tax, town });
+            return c;
+        }
+
+        static Day load(net.minecraft.nbt.CompoundTag c) {
+            Day d = new Day();
+            net.minecraft.nbt.CompoundTag k = c.getCompound("kinds"), tr = c.getCompound("trades"), fo = c.getCompound("folk"), na = c.getCompound("names"),
+                it = c.getCompound("items"), mk = c.getCompound("by");
+            for (Kind kind : Kind.values()) d.kinds[kind.ordinal()] = k.getDouble(kind.name());
+            for (StationTask s : StationTask.values()) if (tr.contains(s.name())) d.trades.put(s, tr.getDouble(s.name()));
+            for (String id : fo.getAllKeys()) d.folk.put(UUID.fromString(id), fo.getDouble(id));
+            for (String id : na.getAllKeys()) d.names.put(UUID.fromString(id), na.getString(id));
+            for (String id : it.getAllKeys()) if (it.getIntArray(id).length == 2) d.items.put(id, it.getIntArray(id).clone());
+            for (String id : mk.getAllKeys()) {
+                net.minecraft.nbt.CompoundTag m = mk.getCompound(id);
+                Map<StationTask, Integer> by = new EnumMap<>(StationTask.class);
+                for (StationTask s : StationTask.values()) if (m.contains(s.name())) by.put(s, m.getInt(s.name()));
+                d.by.put(id, by);
+            }
+            int[] n = c.getIntArray("coins");
+            if (n.length == 9) {
+                d.sold = n[0]; d.spent = n[1]; d.tithe = n[2]; d.wages = n[3]; d.takings = n[4];
+                d.rent = n[5]; d.houses = n[6]; d.tax = n[7]; d.town = n[8];
+            }
+            return d;
+        }
     }
 
     private static final Map<UUID, Day> TODAY = new ConcurrentHashMap<>();
     private static final Map<UUID, Day> YESTERDAY = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> WORTH = new ConcurrentHashMap<>();
 
+    /** [0.384.0] The day's books as they stood when the world was last saved: read the first time any are asked for (EconomyBooks). */
+    private static Map<UUID, Day> books(Map<UUID, Day> which) {
+        EconomyBooks.ready();
+        return which;
+    }
+
+    private static Day today(UUID village) {
+        return books(TODAY).computeIfAbsent(village, x -> new Day());
+    }
+
+    /** The books of every village, for the save: {today's, yesterday's}. */
+    static net.minecraft.nbt.CompoundTag saved() {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        for (int i = 0; i < 2; i++) {
+            net.minecraft.nbt.CompoundTag all = new net.minecraft.nbt.CompoundTag();
+            for (Map.Entry<UUID, Day> e : (i == 0 ? TODAY : YESTERDAY).entrySet()) all.put(e.getKey().toString(), e.getValue().save());
+            tag.put(i == 0 ? "today" : "yesterday", all);
+        }
+        return tag;
+    }
+
+    /** The save's books taken up again: only for a village that has none of its own yet. */
+    static void takeUp(net.minecraft.nbt.CompoundTag tag) {
+        for (int i = 0; i < 2; i++) {
+            net.minecraft.nbt.CompoundTag all = tag.getCompound(i == 0 ? "today" : "yesterday");
+            for (String k : all.getAllKeys()) {
+                try {
+                    (i == 0 ? TODAY : YESTERDAY).putIfAbsent(UUID.fromString(k), Day.load(all.getCompound(k)));
+                } catch (IllegalArgumentException ignored) { }          // (not a village's id)
+            }
+        }
+    }
+
+    /** Tests: the world saved and opened again, as far as the day's books go: {output today, yesterday's kinds of goods}. */
+    public static int[] reopenedForTests(UUID village) {
+        net.minecraft.nbt.CompoundTag save = saved().copy();
+        TODAY.clear();
+        YESTERDAY.clear();
+        takeUp(save);
+        Day a = TODAY.get(village), b = YESTERDAY.get(village);
+        return new int[]{ a == null ? 0 : (int) Math.round(a.total()), b == null ? 0 : b.items.size() };
+    }
+
     public static void resetForTests() {
+        if (com.jrpetty.mcassistant.SessionReset.opening()) EconomyBooks.forget();   // [0.384.0]
         TODAY.clear();
         YESTERDAY.clear();
         WORTH.clear();
@@ -168,7 +258,7 @@ public final class Economy {
         tally(village, trade, s, s.getCount() - credit(f, s), true);
         double v = worthOf(s);
         if (v <= 0) return;
-        Day d = TODAY.computeIfAbsent(village, x -> new Day());
+        Day d = today(village);
         d.kinds[k.ordinal()] += v;
         d.trades.merge(trade, v, Double::sum);
         d.folk.merge(f.getUUID(), v, Double::sum);
@@ -188,7 +278,7 @@ public final class Economy {
         if (k == Kind.FOOD) Leader.foodIn(village, lot);
         double v = worthOf(lot);
         if (k == null || v <= 0) return;
-        Day d = TODAY.computeIfAbsent(village, x -> new Day());
+        Day d = today(village);
         d.kinds[k.ordinal()] += v;
         d.trades.merge(StationTask.REDSTONE, v, Double::sum);
         if (engineer != null) {
@@ -208,7 +298,7 @@ public final class Economy {
     /** So many of this made today (by this trade) or used up making something else. */
     static void tally(UUID village, @Nullable StationTask trade, ItemStack s, int n, boolean made) {
         if (village == null || s.isEmpty() || n <= 0) return;
-        Day d = TODAY.computeIfAbsent(village, x -> new Day());
+        Day d = today(village);
         String key = id(s);
         d.items.computeIfAbsent(key, x -> new int[2])[made ? 0 : 1] += n;
         if (made && trade != null) d.by.computeIfAbsent(key, x -> new EnumMap<>(StationTask.class)).merge(trade, n, Integer::sum);
@@ -348,7 +438,7 @@ public final class Economy {
 
     /** Yesterday, item by item: {made, used}. */
     static Map<String, int[]> yesterdayItems(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         return d == null ? Map.of() : d.items;
     }
 
@@ -359,19 +449,19 @@ public final class Economy {
     }
 
     static Map<String, Map<StationTask, Integer>> yesterdayMakers(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         return d == null ? Map.of() : d.by;
     }
 
     /** Tests: today's money so far, {wages, tax, rent, tithe, spent in town, bought in}. */
     public static int[] moneyTodayForTests(UUID village) {
-        Day d = TODAY.get(village);
+        Day d = books(TODAY).get(village);
         return d == null ? new int[6] : new int[]{ d.wages, d.tax, d.rent, d.tithe, d.town, d.spent };
     }
 
     /** Tests: today's tally of an item so far, {made, used}. */
     public static int[] todayForTests(UUID village, String id) {
-        Day d = TODAY.get(village);
+        Day d = books(TODAY).get(village);
         int[] t = d == null ? null : d.items.get(id);
         return t == null ? new int[2] : t.clone();
     }
@@ -416,72 +506,72 @@ public final class Economy {
     // ------------------------------------------------------------------ money
 
     public static void sold(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).sold += coins;
+        if (coins > 0) today(village).sold += coins;
     }
 
     /** The day's work, taken into the treasury (Market.takings). */
     static void takings(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).takings += coins;
+        if (coins > 0) today(village).takings += coins;
     }
 
     public static void spent(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).spent += coins;
+        if (coins > 0) today(village).spent += coins;
     }
 
     static void tithe(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).tithe += coins;
+        if (coins > 0) today(village).tithe += coins;
     }
 
     static void wages(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).wages += coins;
+        if (coins > 0) today(village).wages += coins;
     }
 
     /** Rent the village's tenants paid into the treasury (Homes.payday). */
     static void rent(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).rent += coins;
+        if (coins > 0) today(village).rent += coins;
     }
 
     /** A house the village sold to a household that saved for it, or a manor to one moving up (Homes). */
     static void houseSold(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).houses += coins;
+        if (coins > 0) today(village).houses += coins;
     }
 
     /** The tenth of the morning's wages kept back in the treasury as the village's tax (Market.payWages). */
     static void tax(UUID village, int coins) {
-        if (coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).tax += coins;
+        if (coins > 0) today(village).tax += coins;
     }
 
     /** A folk spent this out of its own purse in town, into the treasury: a treat, a drink, a tool, a comfort. */
     public static void spentInTown(@Nullable UUID village, int coins) {
-        if (village != null && coins > 0) TODAY.computeIfAbsent(village, x -> new Day()).town += coins;
+        if (village != null && coins > 0) today(village).town += coins;
     }
 
     /** The tax kept yesterday, and what the folk spent in town yesterday (the books' Money page). */
     public static int taxYesterday(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         return d == null ? 0 : d.tax;
     }
 
     /** [wpb] What the folk spent in town out of their own purses yesterday (the statistics' household spending). */
     public static int spentInTownYesterday(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         return d == null ? 0 : d.town;
     }
 
     /** The rent taken today so far, and yesterday's (the books' Homes and Money pages). */
     public static int rentToday(UUID village) {
-        Day d = TODAY.get(village);
+        Day d = books(TODAY).get(village);
         return d == null ? 0 : d.rent;
     }
 
     public static int rentYesterday(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         return d == null ? 0 : d.rent;
     }
 
     /** What the houses the village sold yesterday fetched. */
     public static int housesSoldYesterday(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         return d == null ? 0 : d.houses;
     }
 
@@ -493,7 +583,7 @@ public final class Economy {
      */
     public static void closeTheDay(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
-        Day d = TODAY.remove(id);
+        Day d = books(TODAY).remove(id);
         if (d == null) d = new Day();
         YESTERDAY.put(id, d);
         ageGiven(id);
@@ -573,7 +663,7 @@ public final class Economy {
 
     /** "342 coins' worth yesterday (food 120, timber 80, ...); 300 a day this week, up 12%". */
     public static String line(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         int y = yesterday(village);
         StringBuilder sb = new StringBuilder();
         sb.append(y).append(" coins' worth made yesterday");
@@ -607,7 +697,7 @@ public final class Economy {
     public static String page(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         StringBuilder sb = new StringBuilder();
-        Day d = YESTERDAY.get(id);
+        Day d = books(YESTERDAY).get(id);
         List<Integer> h = history(id);
         sb.append("Made yesterday: ").append(yesterday(id)).append(" coins' worth, at the market's prices.\n");
         if (!h.isEmpty()) {
@@ -664,20 +754,20 @@ public final class Economy {
     /** Yesterday's books (the town's annals read them each morning), or null before the first close. */
     @Nullable
     static Day yesterdayBooks(UUID village) {
-        return YESTERDAY.get(village);
+        return books(YESTERDAY).get(village);
     }
 
     /** [eras] Yesterday's output by kind, coins' worth (Kind's order), or null before the first day's books (Collective's plan). */
     @Nullable
     static double[] kindsYesterday(UUID village) {
-        Day d = YESTERDAY.get(village);
+        Day d = books(YESTERDAY).get(village);
         return d == null ? null : d.kinds.clone();
     }
 
     /** What this folk made yesterday, in coin (0 if nothing, or no books yet). */
     public static int madeYesterday(VillageFolkEntity f) {
         UUID id = f.ownerId();
-        Day d = id == null ? null : YESTERDAY.get(id);
+        Day d = id == null ? null : books(YESTERDAY).get(id);
         return d == null ? 0 : (int) Math.round(d.folk.getOrDefault(f.getUUID(), 0.0));
     }
 

@@ -319,7 +319,7 @@ public final class Fences {
         if (!asks && !takes) return null;
         UUID village = f.ownerId();
         long day = level.getDayTime() / 24000L;
-        Random r = new Random(f.getUUID().hashCode() + day);
+        Random r = Dice.of(f.getUUID(), day);
         if (!trusts(village, f, p)) {
             String[] no = { "Cheap? Try the market.", "I don't know what you mean.", "Going cheap? My patience, maybe.", "I sell nothing. Ask at the stores.",
                 "You've the wrong idea about me.", "Never seen you before. Let's keep it that way." };

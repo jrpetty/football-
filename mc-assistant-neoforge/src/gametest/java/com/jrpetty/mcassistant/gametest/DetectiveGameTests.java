@@ -979,6 +979,8 @@ public class DetectiveGameTests {
             for (BlockPos c : centres) if (Math.abs(q.getX() - c.getX()) <= reach && Math.abs(q.getZ() - c.getZ()) <= reach) near = true;
             if (!near) continue;
             var now = level.getBlockState(q);
+            // (Grass under something that stood on it a while goes to earth, as it does anywhere, and grows back.)
+            if (e.getValue().is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) && now.is(net.minecraft.world.level.block.Blocks.DIRT)) continue;
             if (!now.equals(e.getValue())) out.add(q.toShortString() + " " + e.getValue() + " -> " + now);
         }
         return out;

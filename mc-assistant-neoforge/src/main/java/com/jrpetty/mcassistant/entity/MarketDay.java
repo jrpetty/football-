@@ -363,7 +363,7 @@ public final class MarketDay {
         int length = onBreak ? (int) Math.max(600L, f.breakLength()) : 1500 + r.nextInt(900);
         Round rd = new Round(id, day, onBreak, f.tickCount + length, f.tickCount);
         List<MarketPlace.Stall> pool = new ArrayList<>(stalls);
-        java.util.Collections.shuffle(pool, new java.util.Random(f.getUUID().getLeastSignificantBits() ^ day));
+        java.util.Collections.shuffle(pool, Dice.of(f.getUUID(), day));
         int n = Math.min(pool.size(), 2 + r.nextInt(2));
         for (int i = 0; i < n; i++) {
             MarketPlace.Stall st = pool.get(i);

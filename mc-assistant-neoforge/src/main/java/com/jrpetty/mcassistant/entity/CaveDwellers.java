@@ -1307,7 +1307,7 @@ public final class CaveDwellers {
     /** The bearing the cave dwellers have looked along least lately. */
     static int leastLooked(UUID village, VillageFolkEntity f, long day) {
         long[] last = looked(village);
-        java.util.Random rng = new java.util.Random(f.getUUID().getLeastSignificantBits() ^ day * 31L);
+        java.util.Random rng = Dice.of(f.getUUID(), day);
         int start = rng.nextInt(Scouts.BEARINGS), best = start;
         long oldest = Long.MAX_VALUE;
         for (int k = 0; k < Scouts.BEARINGS; k++) {

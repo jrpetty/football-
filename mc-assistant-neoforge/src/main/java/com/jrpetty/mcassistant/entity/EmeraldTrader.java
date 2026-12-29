@@ -1027,7 +1027,7 @@ public final class EmeraldTrader {
         } else {
             // Exploring: the way the scouts' atlas knows least, as a scout picks its way.
             long[] bits = Scouts.explored(id);
-            java.util.Random rng = new java.util.Random(f.getUUID().getLeastSignificantBits() ^ day * 131L);
+            java.util.Random rng = Dice.of(f.getUUID(), day);
             int best = -1, bestRing = Scouts.RINGS + 1, start = rng.nextInt(Scouts.BEARINGS);
             for (int k = 0; k < Scouts.BEARINGS; k++) {
                 int b = (start + k) % Scouts.BEARINGS;

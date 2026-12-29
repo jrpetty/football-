@@ -141,8 +141,7 @@ public final class Diplomacy {
         }
         int r = Ledger.relation(x, y);
         int delta = 0;
-        long seed = (long) Ledger.pair(x, y).hashCode() * 31L + day;
-        java.util.Random rng = new java.util.Random(seed);
+        java.util.Random rng = Dice.of(Ledger.pair(x, y).hashCode(), day);
         // Kin, and the caravans between them.
         if (kin(x, y)) delta += 2;
         delta += Ethos.relationLean(x, y);                  // [identity] two peaceable towns, a closed one, a town of renown, Peacemakers

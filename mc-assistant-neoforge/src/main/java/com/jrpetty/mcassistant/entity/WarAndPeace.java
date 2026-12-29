@@ -258,7 +258,7 @@ public final class WarAndPeace {
                         String key = Ledger.pair(a.id(), b.id());
                         if (PAIR_DAY.getOrDefault(key, -1L) >= day) continue;
                         PAIR_DAY.put(key, day);
-                        daily(level, a, b, day, new Random((long) key.hashCode() * 31L + day * 7L + 3L));
+                        daily(level, a, b, day, Dice.of(key.hashCode(), day));
                     }
                 }
             }

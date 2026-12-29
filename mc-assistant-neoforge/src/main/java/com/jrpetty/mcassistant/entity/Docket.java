@@ -193,7 +193,7 @@ public final class Docket {
         found.add(() -> pardon(level, v));
         found.add(() -> licence(level, v, day));
         found.add(() -> envoy(level, v));
-        Collections.shuffle(found, new java.util.Random(id.getLeastSignificantBits() ^ day));
+        Collections.shuffle(found, Dice.of(id, day));
         int most = MayorDutyConfig.docketMost();
         for (Runnable r : found) {
             if (open(id).size() - before >= most || open(id).size() >= most + 3) break;

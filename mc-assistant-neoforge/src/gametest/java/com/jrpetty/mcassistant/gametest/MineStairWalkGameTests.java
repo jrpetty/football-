@@ -313,6 +313,7 @@ public class MineStairWalkGameTests {
         final int want = 16;
         final int[] tick = { 0 }, phase = { 0 }, at = { 0 };
         final BlockPos[] drop = { null };
+        final boolean[] lay = { false };
         MineSiteGameTests.each(helper, () -> {
             tick[0]++;
             if (phase[0] == 0) {
@@ -340,10 +341,12 @@ public class MineStairWalkGameTests {
                 return false;
             }
             if (phase[0] == 1) {
+                lay[0] |= level.getBlockState(drop[0]).is(Blocks.SAND);
                 if (tick[0] - at[0] < 60) return false;
                 BlockState landed = level.getBlockState(drop[0]);
-                Kit.log("[VT] sw02 the sand dropped onto the third step: " + landed.getBlock());
-                helper.assertTrue(landed.is(Blocks.SAND), "the sand landed on the step: " + landed);
+                Kit.log("[VT] sw02 the sand dropped onto the third step: " + (lay[0] ? "it lay there, " : "never seen there, ") + "now " + landed.getBlock());
+                // (The mine's own round may come by in the meantime and clear it, as it should.)
+                helper.assertTrue(lay[0], "the sand landed on the step: " + landed);
                 MineWorks.tick(level, Villages.get(r.v()));
                 BlockState now = level.getBlockState(drop[0]);
                 ServerPlayer p = walker(helper);

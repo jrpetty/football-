@@ -403,7 +403,9 @@ public class FolkNavigation extends GroundPathNavigation {
     @Nullable
     private Path search(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
         if (this.level.isClientSide || !mayPlan(targets)) return null;
-        searched = true;
+        // [0.384.0] In mid-air (a step down, a jump up a block) the game plans nothing and answers with no way at all: that is no
+        // search, and no reason to think there is none (it stood up to three seconds wherever it came down before it asked again).
+        searched = super.canUpdatePath() || FolkWays.onLadder(this.mob);
         long t0 = System.nanoTime();
         planning = true;
         try {
@@ -697,7 +699,7 @@ public class FolkNavigation extends GroundPathNavigation {
                 a.plannedDrop(AssistantEntity.CAREFUL_DROP);
                 return careful;
             }
-            if (there != null) {
+            if (there != null && searched) {                               // [0.384.0] (asked in mid-air, nothing was looked for: it came down off a ledge the short way for half a minute after)
                 if (known < 0) known = spare(looseTo, looseAt);
                 looseTo[known] = there.immutable();
                 looseAt[known] = now;

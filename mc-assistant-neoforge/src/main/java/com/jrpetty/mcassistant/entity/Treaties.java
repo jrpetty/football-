@@ -268,7 +268,7 @@ public final class Treaties {
         }
         Parley.Read r = Parley.evaluate(level, to, from, cs, Parley.Mood.NONE);
         ParleyLines.Character ch = Parley.character(to);
-        java.util.Random rng = new java.util.Random(day * 31 + from.hashCode());
+        java.util.Random rng = Dice.of(from, day);
         java.util.Set<String> used = new java.util.HashSet<>();
         String[] vars = { "me", Villages.name(to), "them", Villages.name(from), "you", Accords.leaderWords(from) };
         if (r.yes()) {

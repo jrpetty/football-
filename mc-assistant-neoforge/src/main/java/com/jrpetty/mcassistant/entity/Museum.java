@@ -1712,7 +1712,7 @@ public final class Museum {
             for (int i = 0; i < book.shown.size(); i++) {
                 if (f.getUUID().equals(book.shown.get(i).finderId)) mine.add(i); else rest.add(i);
             }
-            java.util.Collections.shuffle(rest, new java.util.Random(f.getUUID().hashCode() ^ day));
+            java.util.Collections.shuffle(rest, Dice.of(f.getUUID(), day));
             v.exhibits.addAll(mine);
             v.exhibits.addAll(rest);
             while (v.exhibits.size() > 3) v.exhibits.remove(v.exhibits.size() - 1);

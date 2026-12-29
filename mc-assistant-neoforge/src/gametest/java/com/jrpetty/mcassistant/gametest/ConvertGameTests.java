@@ -371,7 +371,7 @@ public class ConvertGameTests {
         BlockPos h = v.centre();
         if (level.getBlockState(h.below()).getCollisionShape(level, h.below()).isEmpty()) problems.add("the heart " + h.toShortString() + " has nothing solid under it");
         if (!level.getBlockState(h).getCollisionShape(level, h).isEmpty() || !level.getBlockState(h.above()).getCollisionShape(level, h.above()).isEmpty()) {
-            problems.add("no room to stand at the heart " + h.toShortString());
+            problems.add("no room to stand at the heart " + h.toShortString() + ": " + level.getBlockState(h) + " under " + level.getBlockState(h.above()));
         }
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {

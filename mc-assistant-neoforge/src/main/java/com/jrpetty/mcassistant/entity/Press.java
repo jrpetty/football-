@@ -283,7 +283,7 @@ public final class Press {
         staff(level, v, b, r);
         if (r.getLong("issueDay") == day) return;
         if (!pressReady(level, v, b, r, day)) return;
-        Random rnd = new Random(b.id.hashCode() * 31L + day);
+        Random rnd = Dice.of(b.id.hashCode(), day);
         // Its readers: the households that take it, and a few on the street.
         List<VillageFolkEntity> subs = circulation(v, b, r, day);
         List<VillageFolkEntity> street = street(v, b, r, subs, day);
@@ -679,7 +679,7 @@ public final class Press {
             FeeFirms.fee(level, id, paper, "advert", 1, fee * 100L, f.name, false);
             CompoundTag a = new CompoundTag();
             a.putString("name", f.name);
-            a.putString("line", PressLines.advert(f.name, t.noun(), new Random(f.id.hashCode() + day)));
+            a.putString("line", PressLines.advert(f.name, t.noun(), Dice.of(f.id.hashCode(), day)));
             a.putLong("until", day + 6);
             running.put(f.id, a);
             added++;
@@ -698,7 +698,7 @@ public final class Press {
         if (FeeFirms.chargePlayer(level, paper, p, fee, "advert", 1, "an advert in " + paper.name) <= 0) return "!An advert is " + fee + "c a week. You haven't the coin.";
         CompoundTag a = new CompoundTag();
         a.putString("name", name);
-        a.putString("line", PressLines.advert(name, "goods", new Random(key.hashCode() + day)));
+        a.putString("line", PressLines.advert(name, "goods", Dice.of(key.hashCode(), day)));
         a.putLong("until", day + 6);
         running.put(key, a);
         Accounts.dirty();

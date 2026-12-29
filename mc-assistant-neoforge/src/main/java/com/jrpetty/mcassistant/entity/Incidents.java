@@ -393,7 +393,10 @@ final class Incidents {
             return null;
         }
         if (gt % 10 < 4 || f.getNavigation().isDone()) {
-            double fit = f.life().has(Social.Trait.HARDWORKING) ? 0.08 : 0.0;
+            // [0.384.0] It tires: flat out for five seconds, and slower with every stride after (a hard worker had the legs of a
+            // green guard, and ran clean out of the town with the watch eight blocks behind it the whole way).
+            double tired = Math.min(0.3, Math.max(0L, gt - t.since - 100L) * 0.002);
+            double fit = (f.life().has(Social.Trait.HARDWORKING) ? 0.08 : 0.0) - tired;
             double ax = f.getX() - g.getX(), az = f.getZ() - g.getZ();
             double len = Math.max(0.1, Math.sqrt(ax * ax + az * az));
             ax /= len;

@@ -112,7 +112,7 @@ public final class Merchants {
             if (Market.stock(level, v.id(), s -> s.is(w.item())) > 0) continue;
             fit.add(w);
         }
-        java.util.Collections.shuffle(fit, new java.util.Random(v.id().getMostSignificantBits() ^ day * 7919L));
+        java.util.Collections.shuffle(fit, Dice.of(v.id(), day));
         return fit.size() > 4 ? new ArrayList<>(fit.subList(0, 4)) : fit;
     }
 

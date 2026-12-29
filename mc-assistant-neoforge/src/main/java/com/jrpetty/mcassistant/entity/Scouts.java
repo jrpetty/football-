@@ -341,7 +341,7 @@ public final class Scouts {
         UUID id = v.id();
         BlockPos home = v.centre();
         long[] bits = explored(id);
-        java.util.Random rng = new java.util.Random(f.getUUID().getLeastSignificantBits() ^ day * 31L);
+        java.util.Random rng = Dice.of(f.getUUID(), day);
         // The other scouts' bearings today: not the same way twice.
         Set<Integer> taken = new HashSet<>();
         for (AssistantEntity a : Villages.folkOf(id)) {
