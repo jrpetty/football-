@@ -1,0 +1,379 @@
+{
+ "bathtub": {
+  "knob0": {
+   "axis": "y",
+   "open": 120
+  },
+  "knob1": {
+   "axis": "y",
+   "open": 120
+  },
+  "water": {
+   "marker": true
+  }
+ },
+ "breaker_box": {
+  "knob0": {
+   "axis": "x",
+   "open": 50
+  },
+  "switch0": {
+   "axis": "z",
+   "open": -40
+  },
+  "switch1": {
+   "axis": "z",
+   "open": 40
+  },
+  "switch2": {
+   "axis": "z",
+   "open": -40
+  },
+  "switch3": {
+   "axis": "z",
+   "open": 40
+  },
+  "switch4": {
+   "axis": "z",
+   "open": -40
+  },
+  "switch5": {
+   "axis": "z",
+   "open": 40
+  },
+  "door": {
+   "axis": "y",
+   "open": -125
+  }
+ },
+ "campfire": {
+  "embers": {
+   "material": "prop_campfire_embers"
+  }
+ },
+ "ceiling_light": {
+  "lamp": {
+   "material": "prop_ceiling_light_lamp"
+  }
+ },
+ "checkout": {
+  "drawer0": {
+   "axis": "slide",
+   "open": 0.24
+  }
+ },
+ "counter": {
+  "door": {
+   "axis": "y",
+   "open": -112
+  },
+  "drawer0": {
+   "axis": "slide",
+   "open": 0.36
+  },
+  "door2": {
+   "axis": "y",
+   "open": 112
+  },
+  "drawer1": {
+   "axis": "slide",
+   "open": 0.36
+  }
+ },
+ "crate": {
+  "lid": {
+   "axis": "x",
+   "open": -104
+  }
+ },
+ "desk": {
+  "drawer0": {
+   "axis": "slide",
+   "open": 0.36
+  },
+  "drawer1": {
+   "axis": "slide",
+   "open": 0.36
+  },
+  "drawer2": {
+   "axis": "slide",
+   "open": 0.36
+  }
+ },
+ "dresser": {
+  "drawer0": {
+   "axis": "slide",
+   "open": 0.33
+  },
+  "drawer1": {
+   "axis": "slide",
+   "open": 0.33
+  },
+  "drawer2": {
+   "axis": "slide",
+   "open": 0.33
+  },
+  "drawer3": {
+   "axis": "slide",
+   "open": 0.33
+  },
+  "drawer4": {
+   "axis": "slide",
+   "open": 0.33
+  },
+  "drawer5": {
+   "axis": "slide",
+   "open": 0.33
+  }
+ },
+ "dumpster": {
+  "lid": {
+   "axis": "x",
+   "open": -150
+  },
+  "lid2": {
+   "axis": "x",
+   "open": -135
+  }
+ },
+ "filing_cabinet": {
+  "drawer0": {
+   "axis": "slide",
+   "open": 0.42
+  },
+  "drawer1": {
+   "axis": "slide",
+   "open": 0.42
+  },
+  "drawer2": {
+   "axis": "slide",
+   "open": 0.42
+  },
+  "drawer3": {
+   "axis": "slide",
+   "open": 0.42
+  }
+ },
+ "fridge": {
+  "door": {
+   "axis": "y",
+   "open": -118
+  },
+  "door2": {
+   "axis": "y",
+   "open": -118
+  }
+ },
+ "gun_locker": {
+  "door": {
+   "axis": "y",
+   "open": -115
+  },
+  "knob0": {
+   "axis": "z",
+   "open": 120
+  }
+ },
+ "light_switch": {
+  "knob0": {
+   "axis": "x",
+   "open": -44
+  }
+ },
+ "locker": {
+  "door": {
+   "axis": "y",
+   "open": -112
+  },
+  "door2": {
+   "axis": "y",
+   "open": -96
+  },
+  "door3": {
+   "axis": "y",
+   "open": -104
+  }
+ },
+ "mailbox": {
+  "door": {
+   "axis": "x",
+   "open": 98
+  },
+  "flag": {
+   "axis": "x",
+   "open": -90
+  }
+ },
+ "medical_cabinet": {
+  "door": {
+   "axis": "y",
+   "open": -108
+  },
+  "door3": {
+   "axis": "y",
+   "open": -108
+  },
+  "door2": {
+   "axis": "y",
+   "open": 108
+  },
+  "door4": {
+   "axis": "y",
+   "open": 108
+  }
+ },
+ "microwave": {
+  "door": {
+   "axis": "y",
+   "open": -110
+  },
+  "lamp": {
+   "material": "prop_microwave_lamp"
+  }
+ },
+ "radio": {
+  "knob0": {
+   "axis": "z",
+   "open": 270
+  },
+  "knob1": {
+   "axis": "z",
+   "open": 270
+  },
+  "lamp": {
+   "material": "prop_radio_lamp"
+  }
+ },
+ "sink_counter": {
+  "door": {
+   "axis": "y",
+   "open": -112
+  },
+  "door2": {
+   "axis": "y",
+   "open": 112
+  },
+  "knob0": {
+   "axis": "y",
+   "open": 90
+  },
+  "knob1": {
+   "axis": "y",
+   "open": -90
+  },
+  "water": {
+   "marker": true
+  }
+ },
+ "stove": {
+  "knob0": {
+   "axis": "z",
+   "open": 270
+  },
+  "knob1": {
+   "axis": "z",
+   "open": 270
+  },
+  "knob2": {
+   "axis": "z",
+   "open": 270
+  },
+  "knob3": {
+   "axis": "z",
+   "open": 270
+  },
+  "door": {
+   "axis": "x",
+   "open": 86
+  },
+  "drawer0": {
+   "axis": "slide",
+   "open": 0.38
+  },
+  "ring0": {
+   "material": "prop_stove_ring0"
+  },
+  "ring1": {
+   "material": "prop_stove_ring1"
+  },
+  "ring2": {
+   "material": "prop_stove_ring2"
+  },
+  "ring3": {
+   "material": "prop_stove_ring3"
+  }
+ },
+ "streetlight": {
+  "lamp": {
+   "material": "prop_streetlight_lamp"
+  }
+ },
+ "table_lamp": {
+  "lamp": {
+   "material": "prop_table_lamp_lamp"
+  }
+ },
+ "toilet": {
+  "knob0": {
+   "axis": "z",
+   "open": 35
+  },
+  "seat": {
+   "axis": "x",
+   "open": -89
+  },
+  "lid": {
+   "axis": "x",
+   "open": -91
+  }
+ },
+ "toolbox": {
+  "lid": {
+   "axis": "x",
+   "open": -108
+  }
+ },
+ "tv_stand": {
+  "door": {
+   "axis": "y",
+   "open": -110
+  },
+  "door2": {
+   "axis": "y",
+   "open": 110
+  },
+  "screen": {
+   "material": "prop_tv_stand_screen"
+  }
+ },
+ "wardrobe": {
+  "door": {
+   "axis": "y",
+   "open": -108
+  },
+  "door2": {
+   "axis": "y",
+   "open": 108
+  },
+  "drawer0": {
+   "axis": "slide",
+   "open": 0.36
+  }
+ },
+ "washing_machine": {
+  "knob0": {
+   "axis": "z",
+   "open": 300
+  },
+  "door": {
+   "axis": "y",
+   "open": -120
+  }
+ },
+ "wood_crate_storage": {
+  "lid": {
+   "axis": "x",
+   "open": -100
+  }
+ }
+}

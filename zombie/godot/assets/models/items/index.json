@@ -1,0 +1,2212 @@
+{
+ "canned_beans": {
+  "size": [
+   0.0728,
+   0.11,
+   0.0728
+  ],
+  "hold": "can",
+  "tris": 4438
+ },
+ "canned_soup": {
+  "size": [
+   0.0668,
+   0.102,
+   0.0668
+  ],
+  "hold": "can",
+  "tris": 2758
+ },
+ "chips": {
+  "size": [
+   0.1523,
+   0.2051,
+   0.0702
+  ],
+  "hold": "bag",
+  "tris": 1699
+ },
+ "chocolate": {
+  "size": [
+   0.0872,
+   0.0162,
+   0.1528
+  ],
+  "hold": "flat",
+  "tris": 2279
+ },
+ "apple": {
+  "size": [
+   0.0779,
+   0.0683,
+   0.0768
+  ],
+  "hold": "small",
+  "tris": 1499
+ },
+ "bread": {
+  "size": [
+   0.2385,
+   0.1094,
+   0.1469
+  ],
+  "hold": "small",
+  "tris": 4644
+ },
+ "raw_meat": {
+  "size": [
+   0.1896,
+   0.0313,
+   0.1069
+  ],
+  "hold": "small",
+  "tris": 1828
+ },
+ "cooked_meat": {
+  "size": [
+   0.18,
+   0.0338,
+   0.0995
+  ],
+  "hold": "small",
+  "tris": 1828
+ },
+ "mre": {
+  "size": [
+   0.1654,
+   0.0612,
+   0.2501
+  ],
+  "hold": "flat",
+  "tris": 1799
+ },
+ "carrot": {
+  "size": [
+   0.0844,
+   0.0611,
+   0.2272
+  ],
+  "hold": "small",
+  "tris": 3820
+ },
+ "potato": {
+  "size": [
+   0.1203,
+   0.0573,
+   0.0966
+  ],
+  "hold": "small",
+  "tris": 2800
+ },
+ "baked_potato": {
+  "size": [
+   0.0669,
+   0.0685,
+   0.106
+  ],
+  "hold": "small",
+  "tris": 3040
+ },
+ "corn": {
+  "size": [
+   0.2095,
+   0.1578,
+   0.1399
+  ],
+  "hold": "small",
+  "tris": 2420
+ },
+ "raw_fish": {
+  "size": [
+   0.293,
+   0.0411,
+   0.105
+  ],
+  "hold": "small",
+  "tris": 2740
+ },
+ "cooked_fish": {
+  "size": [
+   0.282,
+   0.0464,
+   0.105
+  ],
+  "hold": "small",
+  "tris": 3052
+ },
+ "rotten_food": {
+  "size": [
+   0.1934,
+   0.0652,
+   0.1199
+  ],
+  "hold": "small",
+  "tris": 2497
+ },
+ "water_bottle": {
+  "size": [
+   0.065,
+   0.2079,
+   0.065
+  ],
+  "hold": "bottle",
+  "tris": 4890
+ },
+ "dirty_water": {
+  "size": [
+   0.0654,
+   0.2079,
+   0.0659
+  ],
+  "hold": "bottle",
+  "tris": 5178
+ },
+ "soda": {
+  "size": [
+   0.0662,
+   0.122,
+   0.0662
+  ],
+  "hold": "can",
+  "tris": 3560
+ },
+ "empty_bottle": {
+  "size": [
+   0.0663,
+   0.2079,
+   0.0678
+  ],
+  "hold": "bottle",
+  "tris": 3306
+ },
+ "rag": {
+  "size": [
+   0.1813,
+   0.037,
+   0.085
+  ],
+  "hold": "cloth",
+  "tris": 2908
+ },
+ "bandage": {
+  "size": [
+   0.1076,
+   0.0428,
+   0.125
+  ],
+  "hold": "small",
+  "tris": 3420
+ },
+ "disinfectant": {
+  "size": [
+   0.0736,
+   0.1669,
+   0.0736
+  ],
+  "hold": "bottle",
+  "tris": 2190
+ },
+ "painkillers": {
+  "size": [
+   0.0864,
+   0.0905,
+   0.0514
+  ],
+  "hold": "bottle",
+  "tris": 3326
+ },
+ "antibiotics": {
+  "size": [
+   0.0612,
+   0.0765,
+   0.0458
+  ],
+  "hold": "bottle",
+  "tris": 2882
+ },
+ "splint": {
+  "size": [
+   0.3395,
+   0.0267,
+   0.0768
+  ],
+  "hold": "long",
+  "tris": 2836
+ },
+ "suture_kit": {
+  "size": [
+   0.2093,
+   0.0186,
+   0.1405
+  ],
+  "hold": "flat",
+  "tris": 5412
+ },
+ "serum": {
+  "size": [
+   0.0851,
+   0.0602,
+   0.1441
+  ],
+  "hold": "pinch",
+  "tris": 2146
+ },
+ "bat": {
+  "size": [
+   0.8584,
+   0.0597,
+   0.0597
+  ],
+  "hold": "long",
+  "tris": 2672,
+  "use": "held/bat"
+ },
+ "bat_nails": {
+  "size": [
+   0.8584,
+   0.1841,
+   0.1791
+  ],
+  "hold": "long",
+  "tris": 6612,
+  "use": "held/bat_nails"
+ },
+ "crowbar": {
+  "size": [
+   0.6942,
+   0.0505,
+   0.1595
+  ],
+  "hold": "long",
+  "tris": 2300,
+  "use": "held/crowbar"
+ },
+ "pipe": {
+  "size": [
+   0.658,
+   0.0456,
+   0.0638
+  ],
+  "hold": "long",
+  "tris": 6268,
+  "use": "held/pipe"
+ },
+ "sledgehammer": {
+  "size": [
+   0.9553,
+   0.086,
+   0.1981
+  ],
+  "hold": "long",
+  "tris": 2596,
+  "use": "held/sledgehammer"
+ },
+ "knife": {
+  "size": [
+   0.3305,
+   0.0206,
+   0.0332
+  ],
+  "hold": "small",
+  "tris": 2000,
+  "use": "held/knife"
+ },
+ "machete": {
+  "size": [
+   0.6793,
+   0.0399,
+   0.055
+  ],
+  "hold": "long",
+  "tris": 3000,
+  "use": "held/machete"
+ },
+ "axe": {
+  "size": [
+   0.8028,
+   0.058,
+   0.2573
+  ],
+  "hold": "long",
+  "tris": 2218,
+  "use": "held/axe"
+ },
+ "hammer": {
+  "size": [
+   0.3753,
+   0.0303,
+   0.1238
+  ],
+  "hold": "small",
+  "tris": 2124,
+  "use": "held/hammer"
+ },
+ "pickaxe": {
+  "size": [
+   0.9594,
+   0.0595,
+   0.4728
+  ],
+  "hold": "long",
+  "tris": 5000,
+  "use": "held/pickaxe"
+ },
+ "shovel": {
+  "size": [
+   1.1996,
+   0.075,
+   0.212
+  ],
+  "hold": "long",
+  "tris": 1566
+ },
+ "pistol": {
+  "size": [
+   0.2219,
+   0.0318,
+   0.1295
+  ],
+  "hold": "small",
+  "tris": 7556,
+  "use": "held/pistol"
+ },
+ "shotgun": {
+  "size": [
+   1.1448,
+   0.0635,
+   0.1892
+  ],
+  "hold": "long",
+  "tris": 11499,
+  "use": "held/shotgun"
+ },
+ "rifle": {
+  "size": [
+   1.231,
+   0.0666,
+   0.2045
+  ],
+  "hold": "long",
+  "tris": 12200,
+  "use": "held/rifle"
+ },
+ "ammo_9mm": {
+  "size": [
+   0.1174,
+   0.0464,
+   0.1179
+  ],
+  "hold": "box",
+  "tris": 4016
+ },
+ "ammo_shells": {
+  "size": [
+   0.1456,
+   0.0703,
+   0.1558
+  ],
+  "hold": "box",
+  "tris": 3752
+ },
+ "ammo_rifle": {
+  "size": [
+   0.1411,
+   0.071,
+   0.1518
+  ],
+  "hold": "box",
+  "tris": 3696
+ },
+ "saw": {
+  "size": [
+   0.633,
+   0.0408,
+   0.1665
+  ],
+  "hold": "long",
+  "tris": 2199
+ },
+ "screwdriver": {
+  "size": [
+   0.2614,
+   0.0301,
+   0.0301
+  ],
+  "hold": "long",
+  "tris": 1500
+ },
+ "wrench": {
+  "size": [
+   0.2543,
+   0.0309,
+   0.0688
+  ],
+  "hold": "long",
+  "tris": 2200
+ },
+ "flashlight": {
+  "size": [
+   0.2888,
+   0.0504,
+   0.0504
+  ],
+  "hold": "small",
+  "tris": 9216,
+  "use": "held/flashlight"
+ },
+ "fishing_rod": {
+  "size": [
+   1.8041,
+   0.0883,
+   0.1407
+  ],
+  "hold": "long",
+  "tris": 2994
+ },
+ "battery": {
+  "size": [
+   0.0804,
+   0.0615,
+   0.0762
+  ],
+  "hold": "small",
+  "tris": 1320
+ },
+ "lighter": {
+  "size": [
+   0.0245,
+   0.073,
+   0.0124
+  ],
+  "hold": "small",
+  "tris": 1100
+ },
+ "gas_can": {
+  "size": [
+   0.2787,
+   0.3534,
+   0.1481
+  ],
+  "hold": "jug",
+  "tris": 2240
+ },
+ "gas_can_empty": {
+  "size": [
+   0.2704,
+   0.1481,
+   0.3967
+  ],
+  "hold": "jug",
+  "tris": 2256
+ },
+ "car_keys": {
+  "size": [
+   0.0698,
+   0.0095,
+   0.1528
+  ],
+  "hold": "small",
+  "tris": 2798
+ },
+ "log": {
+  "size": [
+   0.4213,
+   0.1621,
+   0.1749
+  ],
+  "hold": "two",
+  "tris": 1075
+ },
+ "plank": {
+  "size": [
+   0.6,
+   0.0343,
+   0.119
+  ],
+  "hold": "long",
+  "tris": 314
+ },
+ "nails": {
+  "size": [
+   0.1837,
+   0.0881,
+   0.1643
+  ],
+  "hold": "box",
+  "tris": 2520
+ },
+ "scrap_metal": {
+  "size": [
+   0.2011,
+   0.0811,
+   0.1724
+  ],
+  "hold": "two",
+  "tris": 3836
+ },
+ "sheet_metal": {
+  "size": [
+   0.4251,
+   0.0281,
+   0.2919
+  ],
+  "hold": "flat",
+  "tris": 1696
+ },
+ "duct_tape": {
+  "size": [
+   0.1318,
+   0.0482,
+   0.1318
+  ],
+  "hold": "small",
+  "tris": 760
+ },
+ "rope": {
+  "size": [
+   0.1945,
+   0.0483,
+   0.1826
+  ],
+  "hold": "two",
+  "tris": 1496
+ },
+ "electronics": {
+  "size": [
+   0.1718,
+   0.0412,
+   0.1744
+  ],
+  "hold": "two",
+  "tris": 2908
+ },
+ "stone": {
+  "size": [
+   0.1321,
+   0.066,
+   0.1234
+  ],
+  "hold": "small",
+  "tris": 1620
+ },
+ "leaves": {
+  "size": [
+   0.2374,
+   0.0987,
+   0.2559
+  ],
+  "hold": "two",
+  "tris": 2196
+ },
+ "iron_ore": {
+  "size": [
+   0.1129,
+   0.0471,
+   0.1356
+  ],
+  "hold": "small",
+  "tris": 1658
+ },
+ "copper_ore": {
+  "size": [
+   0.1238,
+   0.0347,
+   0.1121
+  ],
+  "hold": "small",
+  "tris": 1638
+ },
+ "coal": {
+  "size": [
+   0.129,
+   0.0727,
+   0.1058
+  ],
+  "hold": "small",
+  "tris": 1784
+ },
+ "sulfur": {
+  "size": [
+   0.1129,
+   0.0471,
+   0.1356
+  ],
+  "hold": "small",
+  "tris": 1658
+ },
+ "iron_ingot": {
+  "size": [
+   0.1676,
+   0.0397,
+   0.0689
+  ],
+  "hold": "two",
+  "tris": 620
+ },
+ "copper_ingot": {
+  "size": [
+   0.1676,
+   0.0397,
+   0.0689
+  ],
+  "hold": "two",
+  "tris": 620
+ },
+ "steel_ingot": {
+  "size": [
+   0.1676,
+   0.0397,
+   0.0689
+  ],
+  "hold": "two",
+  "tris": 620
+ },
+ "iron_plate": {
+  "size": [
+   0.216,
+   0.019,
+   0.1568
+  ],
+  "hold": "flat",
+  "tris": 610
+ },
+ "iron_rod": {
+  "size": [
+   0.4378,
+   0.0391,
+   0.0489
+  ],
+  "hold": "long",
+  "tris": 840
+ },
+ "screws": {
+  "size": [
+   0.0905,
+   0.0286,
+   0.1103
+  ],
+  "hold": "small",
+  "tris": 6000
+ },
+ "wire": {
+  "size": [
+   0.1132,
+   0.053,
+   0.1294
+  ],
+  "hold": "small",
+  "tris": 1586
+ },
+ "cable": {
+  "size": [
+   0.1668,
+   0.0384,
+   0.1682
+  ],
+  "hold": "two",
+  "tris": 2932
+ },
+ "concrete": {
+  "size": [
+   0.2503,
+   0.3401,
+   0.1177
+  ],
+  "hold": "bag",
+  "tris": 1850
+ },
+ "reinforced_plate": {
+  "size": [
+   0.23,
+   0.0212,
+   0.17
+  ],
+  "hold": "flat",
+  "tris": 1288
+ },
+ "rotor": {
+  "size": [
+   0.225,
+   0.0622,
+   0.0622
+  ],
+  "hold": "two",
+  "tris": 2424
+ },
+ "circuit": {
+  "size": [
+   0.11,
+   0.0146,
+   0.078
+  ],
+  "hold": "flat",
+  "tris": 2120
+ },
+ "gunpowder": {
+  "size": [
+   0.177,
+   0.0905,
+   0.1238
+  ],
+  "hold": "can",
+  "tris": 2076
+ },
+ "modular_frame": {
+  "size": [
+   0.3,
+   0.2005,
+   0.22
+  ],
+  "hold": "two",
+  "tris": 1640
+ },
+ "plastic": {
+  "size": [
+   0.1794,
+   0.0434,
+   0.1254
+  ],
+  "hold": "flat",
+  "tris": 496
+ },
+ "rubber": {
+  "size": [
+   0.2008,
+   0.1084,
+   0.1391
+  ],
+  "hold": "two",
+  "tris": 1116
+ },
+ "repair_kit": {
+  "size": [
+   0.3145,
+   0.2155,
+   0.1855
+  ],
+  "hold": "two",
+  "tris": 2366
+ },
+ "f_water": {
+  "size": [
+   0.3611,
+   0.4699,
+   0.1801
+  ],
+  "hold": "jug",
+  "tris": 2592
+ },
+ "f_crude": {
+  "size": [
+   0.3611,
+   0.4699,
+   0.1801
+  ],
+  "hold": "jug",
+  "tris": 2592
+ },
+ "f_fuel": {
+  "size": [
+   0.3611,
+   0.4699,
+   0.1801
+  ],
+  "hold": "jug",
+  "tris": 2592
+ },
+ "zombie_tissue": {
+  "size": [
+   0.0671,
+   0.0686,
+   0.0671
+  ],
+  "hold": "small",
+  "tris": 2408
+ },
+ "hoodie": {
+  "size": [
+   0.2821,
+   0.1002,
+   0.3353
+  ],
+  "hold": "cloth",
+  "tris": 2115
+ },
+ "leather_jacket": {
+  "size": [
+   0.2952,
+   0.0806,
+   0.3326
+  ],
+  "hold": "cloth",
+  "tris": 3141
+ },
+ "police_vest": {
+  "size": [
+   0.3541,
+   0.0961,
+   0.4937
+  ],
+  "hold": "two",
+  "tris": 2225
+ },
+ "raincoat": {
+  "size": [
+   0.2922,
+   0.0974,
+   0.3342
+  ],
+  "hold": "cloth",
+  "tris": 2462
+ },
+ "jeans": {
+  "size": [
+   0.243,
+   0.0486,
+   0.3073
+  ],
+  "hold": "cloth",
+  "tris": 1274
+ },
+ "cargo_pants": {
+  "size": [
+   0.2459,
+   0.0455,
+   0.305
+  ],
+  "hold": "cloth",
+  "tris": 1661
+ },
+ "boots": {
+  "size": [
+   0.2849,
+   0.2463,
+   0.3274
+  ],
+  "hold": "two",
+  "tris": 5384
+ },
+ "sneakers": {
+  "size": [
+   0.196,
+   0.1498,
+   0.3286
+  ],
+  "hold": "two",
+  "tris": 5384
+ },
+ "beanie": {
+  "size": [
+   0.2303,
+   0.1524,
+   0.206
+  ],
+  "hold": "cloth",
+  "tris": 1328
+ },
+ "helmet": {
+  "size": [
+   0.2835,
+   0.2664,
+   0.3387
+  ],
+  "hold": "two",
+  "tris": 4038
+ },
+ "gloves": {
+  "size": [
+   0.2264,
+   0.0763,
+   0.2991
+  ],
+  "hold": "cloth",
+  "tris": 3200
+ },
+ "school_bag": {
+  "size": [
+   0.3191,
+   0.4635,
+   0.2449
+  ],
+  "hold": "bag",
+  "tris": 4371
+ },
+ "duffel": {
+  "size": [
+   0.5889,
+   0.3164,
+   0.381
+  ],
+  "hold": "bag",
+  "tris": 4384
+ },
+ "hiking_bag": {
+  "size": [
+   0.4221,
+   0.7537,
+   0.3162
+  ],
+  "hold": "bag",
+  "tris": 5731
+ },
+ "seeds_carrot": {
+  "size": [
+   0.081,
+   0.0095,
+   0.114
+  ],
+  "hold": "flat",
+  "tris": 1280
+ },
+ "seeds_potato": {
+  "size": [
+   0.1422,
+   0.0622,
+   0.1227
+  ],
+  "hold": "two",
+  "tris": 2908
+ },
+ "seeds_corn": {
+  "size": [
+   0.081,
+   0.0094,
+   0.114
+  ],
+  "hold": "flat",
+  "tris": 1280
+ },
+ "book_carpentry": {
+  "size": [
+   0.193,
+   0.0215,
+   0.262
+  ],
+  "hold": "flat",
+  "tris": 596
+ },
+ "book_engineering": {
+  "size": [
+   0.2115,
+   0.042,
+   0.262
+  ],
+  "hold": "flat",
+  "tris": 632
+ },
+ "book_firstaid": {
+  "size": [
+   0.1404,
+   0.0309,
+   0.2
+  ],
+  "hold": "flat",
+  "tris": 1748
+ },
+ "book_firearms": {
+  "size": [
+   0.2008,
+   0.025,
+   0.264
+  ],
+  "hold": "flat",
+  "tris": 2548
+ },
+ "book_scavenging": {
+  "size": [
+   0.1504,
+   0.0378,
+   0.226
+  ],
+  "hold": "flat",
+  "tris": 1748
+ },
+ "radio_parts": {
+  "size": [
+   0.1683,
+   0.0935,
+   0.1062
+  ],
+  "hold": "two",
+  "tris": 3760
+ },
+ "quartz": {
+  "size": [
+   0.1003,
+   0.1015,
+   0.099
+  ],
+  "hold": "small",
+  "tris": 1564
+ },
+ "bauxite": {
+  "size": [
+   0.1238,
+   0.0347,
+   0.1121
+  ],
+  "hold": "small",
+  "tris": 1638
+ },
+ "gold_ore": {
+  "size": [
+   0.1129,
+   0.0471,
+   0.1356
+  ],
+  "hold": "small",
+  "tris": 1658
+ },
+ "sand": {
+  "size": [
+   0.1688,
+   0.1318,
+   0.1425
+  ],
+  "hold": "bag",
+  "tris": 1752
+ },
+ "charcoal": {
+  "size": [
+   0.1559,
+   0.077,
+   0.1332
+  ],
+  "hold": "small",
+  "tris": 940
+ },
+ "silica": {
+  "size": [
+   0.135,
+   0.1276,
+   0.1157
+  ],
+  "hold": "bag",
+  "tris": 2032
+ },
+ "glass": {
+  "size": [
+   0.3106,
+   0.009,
+   0.2406
+  ],
+  "hold": "flat",
+  "tris": 276
+ },
+ "jar": {
+  "size": [
+   0.08,
+   0.1296,
+   0.08
+  ],
+  "hold": "can",
+  "tris": 2284
+ },
+ "gold_ingot": {
+  "size": [
+   0.1111,
+   0.024,
+   0.0515
+  ],
+  "hold": "two",
+  "tris": 620
+ },
+ "alumina": {
+  "size": [
+   0.155,
+   0.1214,
+   0.151
+  ],
+  "hold": "jug",
+  "tris": 1675
+ },
+ "aluminium_ingot": {
+  "size": [
+   0.1777,
+   0.034,
+   0.0652
+  ],
+  "hold": "two",
+  "tris": 620
+ },
+ "aluminium_sheet": {
+  "size": [
+   0.3182,
+   0.0185,
+   0.2212
+  ],
+  "hold": "flat",
+  "tris": 764
+ },
+ "steel_beam": {
+  "size": [
+   0.44,
+   0.11,
+   0.086
+  ],
+  "hold": "two",
+  "tris": 670
+ },
+ "steel_pipe": {
+  "size": [
+   0.36,
+   0.0632,
+   0.0632
+  ],
+  "hold": "long",
+  "tris": 2008
+ },
+ "stator": {
+  "size": [
+   0.1574,
+   0.0895,
+   0.1532
+  ],
+  "hold": "two",
+  "tris": 3906
+ },
+ "motor": {
+  "size": [
+   0.224,
+   0.1762,
+   0.1671
+  ],
+  "hold": "two",
+  "tris": 2634
+ },
+ "computer": {
+  "size": [
+   0.3117,
+   0.17,
+   0.15
+  ],
+  "hold": "two",
+  "tris": 2800
+ },
+ "heavy_frame": {
+  "size": [
+   0.62,
+   0.2068,
+   0.13
+  ],
+  "hold": "two",
+  "tris": 4204
+ },
+ "battery_cell": {
+  "size": [
+   0.11,
+   0.159,
+   0.046
+  ],
+  "hold": "box",
+  "tris": 1064
+ },
+ "fertilizer": {
+  "size": [
+   0.2134,
+   0.2902,
+   0.0978
+  ],
+  "hold": "bag",
+  "tris": 1803
+ },
+ "rail": {
+  "size": [
+   0.46,
+   0.208,
+   0.3
+  ],
+  "hold": "two",
+  "tris": 964
+ },
+ "wheat": {
+  "size": [
+   0.3988,
+   0.1324,
+   0.3259
+  ],
+  "hold": "long",
+  "tris": 3510
+ },
+ "flour": {
+  "size": [
+   0.0928,
+   0.1365,
+   0.0696
+  ],
+  "hold": "box",
+  "tris": 1058
+ },
+ "tomato": {
+  "size": [
+   0.1356,
+   0.0609,
+   0.0785
+  ],
+  "hold": "small",
+  "tris": 3452
+ },
+ "cabbage": {
+  "size": [
+   0.2308,
+   0.1852,
+   0.2395
+  ],
+  "hold": "two",
+  "tris": 3340
+ },
+ "pumpkin": {
+  "size": [
+   0.206,
+   0.1942,
+   0.2054
+  ],
+  "hold": "two",
+  "tris": 2516
+ },
+ "hemp": {
+  "size": [
+   0.4805,
+   0.1109,
+   0.3308
+  ],
+  "hold": "long",
+  "tris": 4434
+ },
+ "berries": {
+  "size": [
+   0.1321,
+   0.0392,
+   0.1206
+  ],
+  "hold": "small",
+  "tris": 2883
+ },
+ "mushroom": {
+  "size": [
+   0.1259,
+   0.0681,
+   0.1027
+  ],
+  "hold": "small",
+  "tris": 3150
+ },
+ "mushroom_odd": {
+  "size": [
+   0.1286,
+   0.0674,
+   0.0845
+  ],
+  "hold": "small",
+  "tris": 3500
+ },
+ "herbs": {
+  "size": [
+   0.1976,
+   0.0681,
+   0.2239
+  ],
+  "hold": "small",
+  "tris": 6828
+ },
+ "egg": {
+  "size": [
+   0.0997,
+   0.044,
+   0.0902
+  ],
+  "hold": "small",
+  "tris": 2160
+ },
+ "hide": {
+  "size": [
+   0.5584,
+   0.0371,
+   0.8148
+  ],
+  "hold": "cloth",
+  "tris": 1200
+ },
+ "leather": {
+  "size": [
+   0.2409,
+   0.0807,
+   0.1495
+  ],
+  "hold": "cloth",
+  "tris": 3059
+ },
+ "cloth": {
+  "size": [
+   0.2397,
+   0.0567,
+   0.183
+  ],
+  "hold": "cloth",
+  "tris": 1899
+ },
+ "bread_fresh": {
+  "size": [
+   0.1955,
+   0.1207,
+   0.1982
+  ],
+  "hold": "two",
+  "tris": 1900
+ },
+ "stew": {
+  "size": [
+   0.156,
+   0.0564,
+   0.156
+  ],
+  "hold": "two",
+  "tris": 2908
+ },
+ "veg_soup": {
+  "size": [
+   0.156,
+   0.0583,
+   0.156
+  ],
+  "hold": "two",
+  "tris": 2908
+ },
+ "omelette": {
+  "size": [
+   0.196,
+   0.0328,
+   0.196
+  ],
+  "hold": "flat",
+  "tris": 3355
+ },
+ "pumpkin_pie": {
+  "size": [
+   0.209,
+   0.0429,
+   0.209
+  ],
+  "hold": "two",
+  "tris": 3400
+ },
+ "mushroom_skewer": {
+  "size": [
+   0.25,
+   0.0431,
+   0.0409
+  ],
+  "hold": "long",
+  "tris": 2558
+ },
+ "jerky": {
+  "size": [
+   0.1652,
+   0.04,
+   0.1071
+  ],
+  "hold": "small",
+  "tris": 2094
+ },
+ "fish_stew": {
+  "size": [
+   0.156,
+   0.0564,
+   0.156
+  ],
+  "hold": "two",
+  "tris": 2908
+ },
+ "berry_jam": {
+  "size": [
+   0.08,
+   0.1296,
+   0.0803
+  ],
+  "hold": "can",
+  "tris": 3356
+ },
+ "preserved_veg": {
+  "size": [
+   0.08,
+   0.1296,
+   0.0803
+  ],
+  "hold": "can",
+  "tris": 3276
+ },
+ "herbal_tea": {
+  "size": [
+   0.1204,
+   0.08,
+   0.085
+  ],
+  "hold": "can",
+  "tris": 3826
+ },
+ "poultice": {
+  "size": [
+   0.0969,
+   0.0732,
+   0.0924
+  ],
+  "hold": "small",
+  "tris": 3575
+ },
+ "seeds_wheat": {
+  "size": [
+   0.081,
+   0.0094,
+   0.114
+  ],
+  "hold": "flat",
+  "tris": 1280
+ },
+ "seeds_tomato": {
+  "size": [
+   0.081,
+   0.0095,
+   0.114
+  ],
+  "hold": "flat",
+  "tris": 1280
+ },
+ "seeds_cabbage": {
+  "size": [
+   0.081,
+   0.0093,
+   0.114
+  ],
+  "hold": "flat",
+  "tris": 1280
+ },
+ "seeds_pumpkin": {
+  "size": [
+   0.081,
+   0.0093,
+   0.114
+  ],
+  "hold": "flat",
+  "tris": 1280
+ },
+ "seeds_hemp": {
+  "size": [
+   0.081,
+   0.0094,
+   0.114
+  ],
+  "hold": "flat",
+  "tris": 1280
+ },
+ "spear": {
+  "size": [
+   1.4602,
+   0.0372,
+   0.0479
+  ],
+  "hold": "long",
+  "tris": 1870
+ },
+ "crossbow": {
+  "size": [
+   0.8053,
+   0.2045,
+   0.5615
+  ],
+  "hold": "two",
+  "tris": 4404
+ },
+ "bolt": {
+  "size": [
+   0.492,
+   0.0327,
+   0.0283
+  ],
+  "hold": "long",
+  "tris": 572
+ },
+ "molotov": {
+  "size": [
+   0.0853,
+   0.2579,
+   0.0723
+  ],
+  "hold": "bottle",
+  "tris": 2896
+ },
+ "pipe_bomb": {
+  "size": [
+   0.1992,
+   0.0464,
+   0.0745
+  ],
+  "hold": "long",
+  "tris": 3576
+ },
+ "steel_axe": {
+  "size": [
+   0.7642,
+   0.0368,
+   0.19
+  ],
+  "hold": "long",
+  "tris": 2258
+ },
+ "steel_pickaxe": {
+  "size": [
+   0.83,
+   0.056,
+   0.54
+  ],
+  "hold": "long",
+  "tris": 2104
+ },
+ "water_filter": {
+  "size": [
+   0.1863,
+   0.1796,
+   0.11
+  ],
+  "hold": "jug",
+  "tris": 2644
+ },
+ "winter_coat": {
+  "size": [
+   0.3159,
+   0.1577,
+   0.3417
+  ],
+  "hold": "cloth",
+  "tris": 3208
+ },
+ "scrap_armor": {
+  "size": [
+   0.3539,
+   0.0627,
+   0.4957
+  ],
+  "hold": "two",
+  "tris": 3003
+ },
+ "leather_boots": {
+  "size": [
+   0.3013,
+   0.291,
+   0.3482
+  ],
+  "hold": "two",
+  "tris": 5924
+ },
+ "leather_gloves": {
+  "size": [
+   0.3239,
+   0.0265,
+   0.2623
+  ],
+  "hold": "cloth",
+  "tris": 3304
+ },
+ "fur_hat": {
+  "size": [
+   0.2916,
+   0.17,
+   0.3184
+  ],
+  "hold": "cloth",
+  "tris": 2610
+ },
+ "survival_pack": {
+  "size": [
+   0.4632,
+   0.7373,
+   0.3845
+  ],
+  "hold": "bag",
+  "tris": 6858
+ },
+ "tshirt": {
+  "size": [
+   0.2707,
+   0.0437,
+   0.305
+  ],
+  "hold": "cloth",
+  "tris": 1483
+ },
+ "thermal_top": {
+  "size": [
+   0.2702,
+   0.0493,
+   0.2947
+  ],
+  "hold": "cloth",
+  "tris": 2121
+ },
+ "flannel_shirt": {
+  "size": [
+   0.2719,
+   0.0605,
+   0.325
+  ],
+  "hold": "cloth",
+  "tris": 2804
+ },
+ "sweater": {
+  "size": [
+   0.2839,
+   0.0594,
+   0.2981
+  ],
+  "hold": "cloth",
+  "tris": 1337
+ },
+ "denim_jacket": {
+  "size": [
+   0.2955,
+   0.0812,
+   0.3434
+  ],
+  "hold": "cloth",
+  "tris": 2468
+ },
+ "hunting_jacket": {
+  "size": [
+   0.298,
+   0.0723,
+   0.3421
+  ],
+  "hold": "cloth",
+  "tris": 2243
+ },
+ "scarf": {
+  "size": [
+   0.1925,
+   0.052,
+   0.3052
+  ],
+  "hold": "cloth",
+  "tris": 3079
+ },
+ "bandana": {
+  "size": [
+   0.1787,
+   0.022,
+   0.1776
+  ],
+  "hold": "cloth",
+  "tris": 1288
+ },
+ "dust_mask": {
+  "size": [
+   0.2048,
+   0.0453,
+   0.1743
+  ],
+  "hold": "small",
+  "tris": 1787
+ },
+ "long_johns": {
+  "size": [
+   0.2276,
+   0.0416,
+   0.2843
+  ],
+  "hold": "cloth",
+  "tris": 1621
+ },
+ "wool_socks": {
+  "size": [
+   0.2597,
+   0.0476,
+   0.2783
+  ],
+  "hold": "cloth",
+  "tris": 1320
+ },
+ "rubber_boots": {
+  "size": [
+   0.2727,
+   0.35,
+   0.2497
+  ],
+  "hold": "two",
+  "tris": 3000
+ },
+ "soap": {
+  "size": [
+   0.1381,
+   0.0283,
+   0.1058
+  ],
+  "hold": "small",
+  "tris": 1397
+ },
+ "tweezers": {
+  "size": [
+   0.0763,
+   0.0127,
+   0.0649
+  ],
+  "hold": "pinch",
+  "tris": 1740
+ },
+ "plaster": {
+  "size": [
+   0.1039,
+   0.07,
+   0.0707
+  ],
+  "hold": "box",
+  "tris": 3404
+ },
+ "burn_cream": {
+  "size": [
+   0.1524,
+   0.0338,
+   0.0533
+  ],
+  "hold": "flat",
+  "tris": 1701
+ },
+ "vitamins": {
+  "size": [
+   0.0872,
+   0.0965,
+   0.0543
+  ],
+  "hold": "bottle",
+  "tris": 2794
+ },
+ "sewing_kit": {
+  "size": [
+   0.115,
+   0.102,
+   0.116
+  ],
+  "hold": "box",
+  "tris": 5222
+ },
+ "can_opener": {
+  "size": [
+   0.1278,
+   0.0185,
+   0.1465
+  ],
+  "hold": "small",
+  "tris": 3552
+ },
+ "bourbon": {
+  "size": [
+   0.085,
+   0.273,
+   0.0856
+  ],
+  "hold": "bottle",
+  "tris": 2484
+ },
+ "cigarettes": {
+  "size": [
+   0.055,
+   0.0936,
+   0.0484
+  ],
+  "hold": "small",
+  "tris": 1110
+ },
+ "instant_coffee": {
+  "size": [
+   0.0726,
+   0.142,
+   0.0726
+  ],
+  "hold": "can",
+  "tris": 2428
+ },
+ "coffee": {
+  "size": [
+   0.1214,
+   0.09,
+   0.085
+  ],
+  "hold": "can",
+  "tris": 1656
+ },
+ "magazine": {
+  "size": [
+   0.2015,
+   0.0237,
+   0.264
+  ],
+  "hold": "flat",
+  "tris": 2620
+ },
+ "novel": {
+  "size": [
+   0.1064,
+   0.0392,
+   0.174
+  ],
+  "hold": "flat",
+  "tris": 1748
+ },
+ "playing_cards": {
+  "size": [
+   0.1555,
+   0.02,
+   0.1512
+  ],
+  "hold": "small",
+  "tris": 876
+ },
+ "toilet_paper": {
+  "size": [
+   0.104,
+   0.1006,
+   0.1271
+  ],
+  "hold": "small",
+  "tris": 1876
+ },
+ "rice": {
+  "size": [
+   0.118,
+   0.1651,
+   0.0574
+  ],
+  "hold": "bag",
+  "tris": 1499
+ },
+ "pasta": {
+  "size": [
+   0.1251,
+   0.2051,
+   0.067
+  ],
+  "hold": "bag",
+  "tris": 1698
+ },
+ "oats": {
+  "size": [
+   0.103,
+   0.1804,
+   0.103
+  ],
+  "hold": "can",
+  "tris": 1584
+ },
+ "cereal": {
+  "size": [
+   0.1873,
+   0.2657,
+   0.0631
+  ],
+  "hold": "box",
+  "tris": 500
+ },
+ "crackers": {
+  "size": [
+   0.1311,
+   0.19,
+   0.0647
+  ],
+  "hold": "box",
+  "tris": 500
+ },
+ "peanut_butter": {
+  "size": [
+   0.0776,
+   0.118,
+   0.0776
+  ],
+  "hold": "can",
+  "tris": 2600
+ },
+ "canned_tuna": {
+  "size": [
+   0.0848,
+   0.036,
+   0.0848
+  ],
+  "hold": "can",
+  "tris": 2758
+ },
+ "canned_peaches": {
+  "size": [
+   0.0728,
+   0.11,
+   0.0728
+  ],
+  "hold": "can",
+  "tris": 2758
+ },
+ "canned_corn": {
+  "size": [
+   0.0728,
+   0.11,
+   0.0728
+  ],
+  "hold": "can",
+  "tris": 4438
+ },
+ "dog_food": {
+  "size": [
+   0.0748,
+   0.098,
+   0.0748
+  ],
+  "hold": "can",
+  "tris": 4438
+ },
+ "milk": {
+  "size": [
+   0.0696,
+   0.1895,
+   0.0696
+  ],
+  "hold": "bottle",
+  "tris": 2356
+ },
+ "cheese": {
+  "size": [
+   0.081,
+   0.0618,
+   0.1279
+  ],
+  "hold": "small",
+  "tris": 1076
+ },
+ "sugar": {
+  "size": [
+   0.0885,
+   0.1301,
+   0.0643
+  ],
+  "hold": "box",
+  "tris": 1058
+ },
+ "salt": {
+  "size": [
+   0.0822,
+   0.1389,
+   0.082
+  ],
+  "hold": "can",
+  "tris": 1620
+ },
+ "boiled_rice": {
+  "size": [
+   0.156,
+   0.0586,
+   0.156
+  ],
+  "hold": "two",
+  "tris": 2507
+ },
+ "pasta_dish": {
+  "size": [
+   0.156,
+   0.07,
+   0.156
+  ],
+  "hold": "two",
+  "tris": 3954
+ },
+ "porridge": {
+  "size": [
+   0.156,
+   0.0564,
+   0.156
+  ],
+  "hold": "two",
+  "tris": 2507
+ },
+ "car_battery": {
+  "size": [
+   0.2486,
+   0.2392,
+   0.168
+  ],
+  "hold": "two",
+  "tris": 2806
+ },
+ "spark_plugs": {
+  "size": [
+   0.1018,
+   0.1343,
+   0.1159
+  ],
+  "hold": "box",
+  "tris": 5060
+ },
+ "fan_belt": {
+  "size": [
+   0.3925,
+   0.0283,
+   0.094
+  ],
+  "hold": "flat",
+  "tris": 1798
+ },
+ "radiator": {
+  "size": [
+   0.6145,
+   0.4415,
+   0.1304
+  ],
+  "hold": "two",
+  "tris": 3582
+ },
+ "car_tire": {
+  "size": [
+   0.6338,
+   0.1972,
+   0.6275
+  ],
+  "hold": "two",
+  "tris": 6460
+ },
+ "brake_pads": {
+  "size": [
+   0.2471,
+   0.0806,
+   0.1827
+  ],
+  "hold": "box",
+  "tris": 1744
+ },
+ "headlight": {
+  "size": [
+   0.179,
+   0.1459,
+   0.1959
+  ],
+  "hold": "two",
+  "tris": 2468
+ },
+ "car_window": {
+  "size": [
+   0.6704,
+   0.032,
+   0.4182
+  ],
+  "hold": "two",
+  "tris": 1978
+ },
+ "muffler": {
+  "size": [
+   0.5664,
+   0.1175,
+   0.213
+  ],
+  "hold": "two",
+  "tris": 4362
+ },
+ "coolant": {
+  "size": [
+   0.1857,
+   0.2925,
+   0.118
+  ],
+  "hold": "jug",
+  "tris": 2158
+ },
+ "motor_oil": {
+  "size": [
+   0.104,
+   0.2178,
+   0.0616
+  ],
+  "hold": "bottle",
+  "tris": 1398
+ },
+ "car_jack": {
+  "size": [
+   0.4316,
+   0.1115,
+   0.1192
+  ],
+  "hold": "two",
+  "tris": 4046
+ },
+ "tire_pump": {
+  "size": [
+   0.24,
+   0.5587,
+   0.202
+  ],
+  "hold": "two",
+  "tris": 3072
+ },
+ "patch_kit": {
+  "size": [
+   0.1527,
+   0.0352,
+   0.138
+  ],
+  "hold": "box",
+  "tris": 2304
+ },
+ "jumper_cables": {
+  "size": [
+   0.2546,
+   0.0357,
+   0.3112
+  ],
+  "hold": "two",
+  "tris": 5418
+ },
+ "radio": {
+  "size": [
+   0.1055,
+   0.1206,
+   0.0676
+  ],
+  "hold": "box",
+  "tris": 2308
+ },
+ "earphones": {
+  "size": [
+   0.1183,
+   0.0129,
+   0.129
+  ],
+  "hold": "small",
+  "tris": 3010
+ },
+ "walts_note": {
+  "size": [
+   0.1474,
+   0.0267,
+   0.199
+  ],
+  "hold": "flat",
+  "tris": 768
+ },
+ "snare": {
+  "size": [
+   0.177,
+   0.3509,
+   0.0313
+  ],
+  "hold": "long",
+  "tris": 2466
+ },
+ "box_trap": {
+  "size": [
+   0.3508,
+   0.3673,
+   0.7433
+  ],
+  "hold": "two",
+  "tris": 3788
+ },
+ "fish_trap": {
+  "size": [
+   0.3545,
+   0.3763,
+   0.8158
+  ],
+  "hold": "two",
+  "tris": 4648
+ }
+}

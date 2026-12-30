@@ -1,0 +1,1127 @@
+{
+ "it_alumina": {
+  "maps": "it_alumina"
+ },
+ "it_aluminium_ingot": {
+  "maps": "it_aluminium_ingot"
+ },
+ "it_aluminium_sheet": {
+  "maps": "it_aluminium_sheet",
+  "two_sided": true
+ },
+ "it_amber": {
+  "color": [
+   0.72,
+   0.2,
+   0.02
+  ],
+  "rough": 0.16,
+  "alpha": "blend",
+  "opacity": 0.52,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.8323,
+    0.4492,
+    0.1284
+   ],
+   "body": 0.4,
+   "rim": 0.9,
+   "rough": 0.16
+  }
+ },
+ "it_ammo_9mm": {
+  "maps": "it_ammo_9mm"
+ },
+ "it_ammo_rifle": {
+  "maps": "it_ammo_rifle"
+ },
+ "it_ammo_shells": {
+  "maps": "it_ammo_shells"
+ },
+ "it_antibiotics": {
+  "maps": "it_antibiotics",
+  "two_sided": true
+ },
+ "it_apple": {
+  "maps": "it_apple"
+ },
+ "it_baked_potato": {
+  "maps": "it_baked_potato"
+ },
+ "it_bandage": {
+  "maps": "it_bandage",
+  "two_sided": true
+ },
+ "it_bandana": {
+  "maps": "it_bandana",
+  "two_sided": true
+ },
+ "it_battery": {
+  "maps": "it_battery"
+ },
+ "it_battery_cell": {
+  "maps": "it_battery_cell"
+ },
+ "it_bauxite": {
+  "maps": "it_bauxite",
+  "two_sided": true
+ },
+ "it_beanie": {
+  "maps": "it_beanie",
+  "two_sided": true
+ },
+ "it_berries": {
+  "maps": "it_berries",
+  "two_sided": true
+ },
+ "it_berry_jam": {
+  "maps": "it_berry_jam",
+  "two_sided": true
+ },
+ "it_boiled_rice": {
+  "maps": "it_boiled_rice"
+ },
+ "it_bolt": {
+  "maps": "it_bolt"
+ },
+ "it_book_carpentry": {
+  "maps": "it_book_carpentry",
+  "two_sided": true
+ },
+ "it_book_engineering": {
+  "maps": "it_book_engineering",
+  "two_sided": true
+ },
+ "it_book_firearms": {
+  "maps": "it_book_firearms",
+  "two_sided": true
+ },
+ "it_book_firstaid": {
+  "maps": "it_book_firstaid",
+  "two_sided": true
+ },
+ "it_book_scavenging": {
+  "maps": "it_book_scavenging",
+  "two_sided": true
+ },
+ "it_boots": {
+  "maps": "it_boots",
+  "two_sided": true
+ },
+ "it_bourbon": {
+  "maps": "it_bourbon",
+  "two_sided": true
+ },
+ "it_box_trap": {
+  "maps": "it_box_trap"
+ },
+ "it_brake_pads": {
+  "maps": "it_brake_pads"
+ },
+ "it_bread": {
+  "maps": "it_bread"
+ },
+ "it_bread_fresh": {
+  "maps": "it_bread_fresh"
+ },
+ "it_burn_cream": {
+  "maps": "it_burn_cream"
+ },
+ "it_cabbage": {
+  "maps": "it_cabbage",
+  "two_sided": true
+ },
+ "it_cable": {
+  "maps": "it_cable"
+ },
+ "it_can_opener": {
+  "maps": "it_can_opener",
+  "two_sided": true
+ },
+ "it_canned_beans": {
+  "maps": "it_canned_beans"
+ },
+ "it_canned_corn": {
+  "maps": "it_canned_corn"
+ },
+ "it_canned_peaches": {
+  "maps": "it_canned_peaches"
+ },
+ "it_canned_soup": {
+  "maps": "it_canned_soup"
+ },
+ "it_canned_tuna": {
+  "maps": "it_canned_tuna"
+ },
+ "it_car_battery": {
+  "maps": "it_car_battery"
+ },
+ "it_car_jack": {
+  "maps": "it_car_jack"
+ },
+ "it_car_keys": {
+  "maps": "it_car_keys"
+ },
+ "it_car_tire": {
+  "maps": "it_car_tire"
+ },
+ "it_car_window": {
+  "maps": "it_car_window"
+ },
+ "it_car_window_print": {
+  "maps": "it_car_window_print",
+  "alpha": "blend",
+  "rough": 0.7,
+  "two_sided": true
+ },
+ "it_cargo_pants": {
+  "maps": "it_cargo_pants",
+  "two_sided": true
+ },
+ "it_carrot": {
+  "maps": "it_carrot",
+  "two_sided": true
+ },
+ "it_cereal": {
+  "maps": "it_cereal"
+ },
+ "it_charcoal": {
+  "maps": "it_charcoal"
+ },
+ "it_cheese": {
+  "maps": "it_cheese",
+  "two_sided": true
+ },
+ "it_chips": {
+  "maps": "it_chips"
+ },
+ "it_chocolate": {
+  "maps": "it_chocolate",
+  "two_sided": true
+ },
+ "it_cigarettes": {
+  "maps": "it_cigarettes"
+ },
+ "it_circuit": {
+  "maps": "it_circuit"
+ },
+ "it_cloth": {
+  "maps": "it_cloth",
+  "two_sided": true
+ },
+ "it_coal": {
+  "maps": "it_coal"
+ },
+ "it_coffee": {
+  "maps": "it_coffee"
+ },
+ "it_computer": {
+  "maps": "it_computer"
+ },
+ "it_concrete": {
+  "maps": "it_concrete"
+ },
+ "it_cooked_fish": {
+  "maps": "it_cooked_fish",
+  "two_sided": true
+ },
+ "it_cooked_meat": {
+  "maps": "it_cooked_meat"
+ },
+ "it_coolant": {
+  "color": [
+   0.16,
+   0.62,
+   0.05
+  ],
+  "rough": 0.05,
+  "alpha": "blend",
+  "opacity": 0.8,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.41,
+    0.7858,
+    0.2478
+   ],
+   "body": 0.72,
+   "rim": 0.95,
+   "rough": 0.05,
+   "glow": 0.12
+  }
+ },
+ "it_coolant_set": {
+  "maps": "it_coolant_set",
+  "two_sided": true
+ },
+ "it_copper_ingot": {
+  "maps": "it_copper_ingot"
+ },
+ "it_copper_ore": {
+  "maps": "it_copper_ore",
+  "two_sided": true
+ },
+ "it_corn": {
+  "maps": "it_corn",
+  "two_sided": true
+ },
+ "it_crackers": {
+  "maps": "it_crackers"
+ },
+ "it_crossbow": {
+  "maps": "it_crossbow"
+ },
+ "it_denim_jacket": {
+  "maps": "it_denim_jacket",
+  "two_sided": true
+ },
+ "it_dirty_water": {
+  "maps": "it_dirty_water",
+  "two_sided": true
+ },
+ "it_disinfectant": {
+  "maps": "it_disinfectant"
+ },
+ "it_dog_food": {
+  "maps": "it_dog_food"
+ },
+ "it_duct_tape": {
+  "maps": "it_duct_tape",
+  "two_sided": true
+ },
+ "it_duffel": {
+  "maps": "it_duffel",
+  "two_sided": true
+ },
+ "it_dust_mask": {
+  "maps": "it_dust_mask",
+  "two_sided": true
+ },
+ "it_earphones": {
+  "maps": "it_earphones"
+ },
+ "it_egg": {
+  "maps": "it_egg"
+ },
+ "it_electronics": {
+  "maps": "it_electronics",
+  "two_sided": true
+ },
+ "it_empty_bottle": {
+  "maps": "it_empty_bottle",
+  "two_sided": true
+ },
+ "it_f_crude": {
+  "maps": "it_f_crude"
+ },
+ "it_f_fuel": {
+  "maps": "it_f_fuel"
+ },
+ "it_f_water": {
+  "maps": "it_f_water"
+ },
+ "it_fan_belt": {
+  "maps": "it_fan_belt",
+  "two_sided": true
+ },
+ "it_fertilizer": {
+  "maps": "it_fertilizer"
+ },
+ "it_fish_stew": {
+  "maps": "it_fish_stew"
+ },
+ "it_fish_trap": {
+  "maps": "it_fish_trap"
+ },
+ "it_fishing_rod": {
+  "maps": "it_fishing_rod"
+ },
+ "it_flannel_shirt": {
+  "maps": "it_flannel_shirt",
+  "two_sided": true
+ },
+ "it_flour": {
+  "maps": "it_flour"
+ },
+ "it_fur_hat": {
+  "maps": "it_fur_hat",
+  "two_sided": true
+ },
+ "it_gas_can": {
+  "maps": "it_gas_can"
+ },
+ "it_gas_can_empty": {
+  "maps": "it_gas_can_empty",
+  "two_sided": true
+ },
+ "it_glass": {
+  "color": [
+   0.6,
+   0.7,
+   0.67
+  ],
+  "rough": 0.06,
+  "alpha": "blend",
+  "opacity": 0.12,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.68,
+    0.7484,
+    0.7287
+   ],
+   "body": 0.035,
+   "rim": 0.52,
+   "rough": 0.05
+  }
+ },
+ "it_glass_car": {
+  "color": [
+   0.55,
+   0.68,
+   0.62
+  ],
+  "rough": 0.04,
+  "alpha": "blend",
+  "opacity": 0.24,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.6343,
+    0.7354,
+    0.6944
+   ],
+   "body": 0.16,
+   "rim": 0.72,
+   "rough": 0.04
+  }
+ },
+ "it_glass_green": {
+  "color": [
+   0.03,
+   0.1,
+   0.035
+  ],
+  "rough": 0.07,
+  "alpha": "blend",
+  "opacity": 0.66,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.1517,
+    0.3035,
+    0.1718
+   ],
+   "body": 0.55,
+   "rim": 0.96,
+   "rough": 0.06
+  }
+ },
+ "it_glass_set": {
+  "maps": "it_glass_set",
+  "two_sided": true
+ },
+ "it_gloves": {
+  "maps": "it_gloves",
+  "two_sided": true
+ },
+ "it_gold_ingot": {
+  "maps": "it_gold_ingot"
+ },
+ "it_gold_ore": {
+  "maps": "it_gold_ore",
+  "two_sided": true
+ },
+ "it_gunpowder": {
+  "maps": "it_gunpowder",
+  "two_sided": true
+ },
+ "it_headlight": {
+  "maps": "it_headlight"
+ },
+ "it_heavy_frame": {
+  "maps": "it_heavy_frame"
+ },
+ "it_helmet": {
+  "maps": "it_helmet",
+  "two_sided": true
+ },
+ "it_hemp": {
+  "maps": "it_hemp",
+  "two_sided": true
+ },
+ "it_herbal_tea": {
+  "maps": "it_herbal_tea",
+  "two_sided": true
+ },
+ "it_herbs": {
+  "maps": "it_herbs",
+  "two_sided": true
+ },
+ "it_hide": {
+  "maps": "it_hide",
+  "two_sided": true
+ },
+ "it_hiking_bag": {
+  "maps": "it_hiking_bag",
+  "two_sided": true
+ },
+ "it_hoodie": {
+  "maps": "it_hoodie",
+  "two_sided": true
+ },
+ "it_hunting_jacket": {
+  "maps": "it_hunting_jacket",
+  "two_sided": true
+ },
+ "it_instant_coffee": {
+  "maps": "it_instant_coffee",
+  "two_sided": true
+ },
+ "it_iron_ingot": {
+  "maps": "it_iron_ingot"
+ },
+ "it_iron_ore": {
+  "maps": "it_iron_ore",
+  "two_sided": true
+ },
+ "it_iron_plate": {
+  "maps": "it_iron_plate"
+ },
+ "it_iron_rod": {
+  "maps": "it_iron_rod"
+ },
+ "it_jar": {
+  "maps": "it_jar",
+  "two_sided": true
+ },
+ "it_jeans": {
+  "maps": "it_jeans",
+  "two_sided": true
+ },
+ "it_jerky": {
+  "maps": "it_jerky"
+ },
+ "it_jug_green": {
+  "color": [
+   0.42,
+   0.62,
+   0.34
+  ],
+  "rough": 0.28,
+  "alpha": "blend",
+  "opacity": 0.42,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.7354,
+    0.8323,
+    0.68
+   ],
+   "body": 0.34,
+   "rim": 0.82,
+   "rough": 0.3
+  }
+ },
+ "it_jumper_cables": {
+  "maps": "it_jumper_cables"
+ },
+ "it_leather": {
+  "maps": "it_leather"
+ },
+ "it_leather_boots": {
+  "maps": "it_leather_boots",
+  "two_sided": true
+ },
+ "it_leather_gloves": {
+  "maps": "it_leather_gloves",
+  "two_sided": true
+ },
+ "it_leather_jacket": {
+  "maps": "it_leather_jacket",
+  "two_sided": true
+ },
+ "it_leaves": {
+  "maps": "it_leaves",
+  "two_sided": true
+ },
+ "it_lighter": {
+  "color": [
+   0.05,
+   0.28,
+   0.42
+  ],
+  "rough": 0.08,
+  "alpha": "blend",
+  "opacity": 0.55,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.2209,
+    0.5469,
+    0.6652
+   ],
+   "body": 0.45,
+   "rim": 0.92,
+   "rough": 0.08
+  }
+ },
+ "it_lighter_set": {
+  "maps": "it_lighter_set",
+  "two_sided": true
+ },
+ "it_log": {
+  "maps": "it_log"
+ },
+ "it_long_johns": {
+  "maps": "it_long_johns",
+  "two_sided": true
+ },
+ "it_magazine": {
+  "maps": "it_magazine",
+  "two_sided": true
+ },
+ "it_milk": {
+  "maps": "it_milk",
+  "two_sided": true
+ },
+ "it_milk_print": {
+  "maps": "it_milk_print",
+  "alpha": "blend",
+  "rough": 0.3
+ },
+ "it_modular_frame": {
+  "maps": "it_modular_frame"
+ },
+ "it_molotov": {
+  "maps": "it_molotov",
+  "two_sided": true
+ },
+ "it_motor": {
+  "maps": "it_motor"
+ },
+ "it_motor_oil": {
+  "maps": "it_motor_oil"
+ },
+ "it_mre": {
+  "maps": "it_mre"
+ },
+ "it_muffler": {
+  "maps": "it_muffler",
+  "two_sided": true
+ },
+ "it_murk": {
+  "color": [
+   0.2,
+   0.112,
+   0.028
+  ],
+  "rough": 0.05,
+  "alpha": "blend",
+  "opacity": 0.93,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.3354,
+    0.2427,
+    0.1121
+   ],
+   "body": 0.94,
+   "rim": 0.99,
+   "rough": 0.05,
+   "spec": 0.1
+  }
+ },
+ "it_mushroom": {
+  "maps": "it_mushroom"
+ },
+ "it_mushroom_odd": {
+  "maps": "it_mushroom_odd",
+  "two_sided": true
+ },
+ "it_mushroom_skewer": {
+  "maps": "it_mushroom_skewer"
+ },
+ "it_nails": {
+  "maps": "it_nails",
+  "two_sided": true
+ },
+ "it_novel": {
+  "maps": "it_novel"
+ },
+ "it_oats": {
+  "maps": "it_oats"
+ },
+ "it_omelette": {
+  "maps": "it_omelette"
+ },
+ "it_painkillers": {
+  "maps": "it_painkillers",
+  "two_sided": true
+ },
+ "it_pasta": {
+  "maps": "it_pasta"
+ },
+ "it_pasta_dish": {
+  "maps": "it_pasta_dish"
+ },
+ "it_patch_kit": {
+  "maps": "it_patch_kit",
+  "two_sided": true
+ },
+ "it_peanut_butter": {
+  "maps": "it_peanut_butter",
+  "two_sided": true
+ },
+ "it_pet": {
+  "color": [
+   0.66,
+   0.76,
+   0.84
+  ],
+  "rough": 0.12,
+  "alpha": "blend",
+  "opacity": 0.11,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.7354,
+    0.7977,
+    0.8434
+   ],
+   "body": 0.035,
+   "rim": 0.42,
+   "rough": 0.13
+  }
+ },
+ "it_petrol": {
+  "color": [
+   0.55,
+   0.36,
+   0.06
+  ],
+  "rough": 0.03,
+  "alpha": "blend",
+  "opacity": 0.55,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.7484,
+    0.6097,
+    0.2478
+   ],
+   "body": 0.45,
+   "rim": 0.9,
+   "rough": 0.03,
+   "spec": 0.15
+  }
+ },
+ "it_pipe_bomb": {
+  "maps": "it_pipe_bomb"
+ },
+ "it_plank": {
+  "maps": "it_plank"
+ },
+ "it_plaster": {
+  "maps": "it_plaster",
+  "two_sided": true
+ },
+ "it_plastic": {
+  "maps": "it_plastic"
+ },
+ "it_playing_cards": {
+  "maps": "it_playing_cards"
+ },
+ "it_police_vest": {
+  "maps": "it_police_vest",
+  "two_sided": true
+ },
+ "it_porridge": {
+  "maps": "it_porridge"
+ },
+ "it_potato": {
+  "maps": "it_potato"
+ },
+ "it_poultice": {
+  "maps": "it_poultice",
+  "two_sided": true
+ },
+ "it_preserved_veg": {
+  "maps": "it_preserved_veg",
+  "two_sided": true
+ },
+ "it_pumpkin": {
+  "maps": "it_pumpkin"
+ },
+ "it_pumpkin_pie": {
+  "maps": "it_pumpkin_pie"
+ },
+ "it_quartz": {
+  "maps": "it_quartz"
+ },
+ "it_radiator": {
+  "maps": "it_radiator"
+ },
+ "it_radio": {
+  "maps": "it_radio"
+ },
+ "it_radio_parts": {
+  "maps": "it_radio_parts"
+ },
+ "it_rag": {
+  "maps": "it_rag",
+  "two_sided": true
+ },
+ "it_rail": {
+  "maps": "it_rail"
+ },
+ "it_raincoat": {
+  "maps": "it_raincoat",
+  "two_sided": true
+ },
+ "it_raw_fish": {
+  "maps": "it_raw_fish",
+  "two_sided": true
+ },
+ "it_raw_meat": {
+  "maps": "it_raw_meat"
+ },
+ "it_reinforced_plate": {
+  "maps": "it_reinforced_plate"
+ },
+ "it_repair_kit": {
+  "maps": "it_repair_kit"
+ },
+ "it_rice": {
+  "maps": "it_rice"
+ },
+ "it_rope": {
+  "maps": "it_rope"
+ },
+ "it_rotor": {
+  "maps": "it_rotor",
+  "two_sided": true
+ },
+ "it_rotten_food": {
+  "maps": "it_rotten_food"
+ },
+ "it_rubber": {
+  "maps": "it_rubber",
+  "two_sided": true
+ },
+ "it_rubber_boots": {
+  "maps": "it_rubber_boots",
+  "two_sided": true
+ },
+ "it_salt": {
+  "maps": "it_salt"
+ },
+ "it_sand": {
+  "maps": "it_sand",
+  "two_sided": true
+ },
+ "it_saw": {
+  "maps": "it_saw"
+ },
+ "it_scarf": {
+  "maps": "it_scarf",
+  "two_sided": true
+ },
+ "it_school_bag": {
+  "maps": "it_school_bag",
+  "two_sided": true
+ },
+ "it_scrap_armor": {
+  "maps": "it_scrap_armor",
+  "two_sided": true
+ },
+ "it_scrap_metal": {
+  "maps": "it_scrap_metal",
+  "two_sided": true
+ },
+ "it_screwdriver": {
+  "maps": "it_screwdriver"
+ },
+ "it_screws": {
+  "maps": "it_screws",
+  "two_sided": true
+ },
+ "it_seeds_cabbage": {
+  "maps": "it_seeds_cabbage"
+ },
+ "it_seeds_carrot": {
+  "maps": "it_seeds_carrot"
+ },
+ "it_seeds_corn": {
+  "maps": "it_seeds_corn"
+ },
+ "it_seeds_hemp": {
+  "maps": "it_seeds_hemp"
+ },
+ "it_seeds_potato": {
+  "maps": "it_seeds_potato",
+  "two_sided": true
+ },
+ "it_seeds_pumpkin": {
+  "maps": "it_seeds_pumpkin"
+ },
+ "it_seeds_tomato": {
+  "maps": "it_seeds_tomato"
+ },
+ "it_seeds_wheat": {
+  "maps": "it_seeds_wheat"
+ },
+ "it_serum": {
+  "color": [
+   0.2,
+   0.62,
+   0.3
+  ],
+  "rough": 0.03,
+  "alpha": "blend",
+  "opacity": 0.7,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.3318,
+    0.65,
+    0.4366
+   ],
+   "body": 0.6,
+   "rim": 0.92,
+   "rough": 0.03,
+   "glow": 0.25,
+   "spec": 0.15
+  }
+ },
+ "it_serum_set": {
+  "maps": "it_serum_set",
+  "two_sided": true
+ },
+ "it_sewing_kit": {
+  "maps": "it_sewing_kit"
+ },
+ "it_sheet_metal": {
+  "maps": "it_sheet_metal",
+  "two_sided": true
+ },
+ "it_shovel": {
+  "maps": "it_shovel"
+ },
+ "it_silica": {
+  "maps": "it_silica",
+  "two_sided": true
+ },
+ "it_snare": {
+  "maps": "it_snare"
+ },
+ "it_sneakers": {
+  "maps": "it_sneakers",
+  "two_sided": true
+ },
+ "it_soap": {
+  "maps": "it_soap",
+  "two_sided": true
+ },
+ "it_soda": {
+  "maps": "it_soda"
+ },
+ "it_spark_plugs": {
+  "maps": "it_spark_plugs",
+  "two_sided": true
+ },
+ "it_spear": {
+  "maps": "it_spear"
+ },
+ "it_splint": {
+  "maps": "it_splint",
+  "two_sided": true
+ },
+ "it_stator": {
+  "maps": "it_stator"
+ },
+ "it_steel_axe": {
+  "maps": "it_steel_axe"
+ },
+ "it_steel_beam": {
+  "maps": "it_steel_beam"
+ },
+ "it_steel_ingot": {
+  "maps": "it_steel_ingot"
+ },
+ "it_steel_pickaxe": {
+  "maps": "it_steel_pickaxe"
+ },
+ "it_steel_pipe": {
+  "maps": "it_steel_pipe"
+ },
+ "it_stew": {
+  "maps": "it_stew"
+ },
+ "it_stone": {
+  "maps": "it_stone",
+  "two_sided": true
+ },
+ "it_sugar": {
+  "maps": "it_sugar"
+ },
+ "it_sulfur": {
+  "maps": "it_sulfur",
+  "two_sided": true
+ },
+ "it_survival_pack": {
+  "maps": "it_survival_pack",
+  "two_sided": true
+ },
+ "it_suture_kit": {
+  "maps": "it_suture_kit",
+  "two_sided": true
+ },
+ "it_sweater": {
+  "maps": "it_sweater",
+  "two_sided": true
+ },
+ "it_thermal_top": {
+  "maps": "it_thermal_top",
+  "two_sided": true
+ },
+ "it_tire_pump": {
+  "maps": "it_tire_pump"
+ },
+ "it_toilet_paper": {
+  "maps": "it_toilet_paper",
+  "two_sided": true
+ },
+ "it_tomato": {
+  "maps": "it_tomato",
+  "two_sided": true
+ },
+ "it_tshirt": {
+  "maps": "it_tshirt",
+  "two_sided": true
+ },
+ "it_tweezers": {
+  "maps": "it_tweezers",
+  "two_sided": true
+ },
+ "it_veg_soup": {
+  "maps": "it_veg_soup"
+ },
+ "it_visor": {
+  "color": [
+   0.6,
+   0.66,
+   0.7
+  ],
+  "rough": 0.05,
+  "alpha": "blend",
+  "opacity": 0.24,
+  "two_sided": true,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.68,
+    0.722,
+    0.7484
+   ],
+   "body": 0.12,
+   "rim": 0.62,
+   "rough": 0.06
+  }
+ },
+ "it_vitamins": {
+  "maps": "it_vitamins",
+  "two_sided": true
+ },
+ "it_walts_note": {
+  "maps": "it_walts_note",
+  "two_sided": true
+ },
+ "it_water": {
+  "color": [
+   0.3,
+   0.42,
+   0.47
+  ],
+  "rough": 0.03,
+  "alpha": "blend",
+  "opacity": 0.32,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.4845,
+    0.5926,
+    0.6262
+   ],
+   "body": 0.2,
+   "rim": 0.72,
+   "rough": 0.03,
+   "spec": 0.15
+  }
+ },
+ "it_water_bottle": {
+  "maps": "it_water_bottle",
+  "two_sided": true
+ },
+ "it_water_filter": {
+  "maps": "it_water_filter"
+ },
+ "it_wheat": {
+  "maps": "it_wheat",
+  "two_sided": true
+ },
+ "it_whiskey": {
+  "color": [
+   0.2,
+   0.045,
+   0.004
+  ],
+  "rough": 0.03,
+  "alpha": "blend",
+  "opacity": 0.8,
+  "shader": "items/glass.gdshader",
+  "params": {
+   "tint": [
+    0.3171,
+    0.1559,
+    0.0194
+   ],
+   "body": 0.82,
+   "rim": 0.96,
+   "rough": 0.03,
+   "spec": 0.1
+  }
+ },
+ "it_winter_coat": {
+  "maps": "it_winter_coat",
+  "two_sided": true
+ },
+ "it_wire": {
+  "maps": "it_wire"
+ },
+ "it_wire_net": {
+  "maps": "it_wire_net",
+  "alpha": "blend",
+  "two_sided": true
+ },
+ "it_wool_socks": {
+  "maps": "it_wool_socks",
+  "two_sided": true
+ },
+ "it_wrench": {
+  "maps": "it_wrench",
+  "two_sided": true
+ },
+ "it_zombie_tissue": {
+  "maps": "it_zombie_tissue",
+  "two_sided": true
+ }
+}

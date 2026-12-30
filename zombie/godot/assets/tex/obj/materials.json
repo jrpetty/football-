@@ -1,0 +1,727 @@
+{
+ "board": {
+  "maps": "board",
+  "uv": [
+   0.83333,
+   0.83333
+  ],
+  "paint": true
+ },
+ "car_bar_blue": {
+  "color": [
+   0.015,
+   0.05,
+   0.36
+  ],
+  "rough": 0.18,
+  "clearcoat": 0.6,
+  "coat_rough": 0.1
+ },
+ "car_bar_red": {
+  "color": [
+   0.42,
+   0.02,
+   0.015
+  ],
+  "rough": 0.18,
+  "clearcoat": 0.6,
+  "coat_rough": 0.1
+ },
+ "car_bay": {
+  "maps": "car_bay"
+ },
+ "car_crazed": {
+  "maps": "car_crazed",
+  "alpha": "blend",
+  "two_sided": true,
+  "uv": [
+   2.0,
+   2.0
+  ]
+ },
+ "car_glass": {
+  "maps": "car_glass",
+  "alpha": "blend",
+  "two_sided": true,
+  "uv": [
+   0.8,
+   0.8
+  ]
+ },
+ "car_hatchback": {
+  "maps": "car_hatchback",
+  "paint": true,
+  "coat": 0.5
+ },
+ "car_hatchback_tail": {
+  "maps": "car_hatchback",
+  "clearcoat": 0.5,
+  "coat_rough": 0.08
+ },
+ "car_lens": {
+  "maps": "car_lens",
+  "alpha": "blend",
+  "uv": [
+   3.0,
+   7.0
+  ]
+ },
+ "car_pickup": {
+  "maps": "car_pickup",
+  "paint": true,
+  "coat": 0.5
+ },
+ "car_pickup_tail": {
+  "maps": "car_pickup",
+  "clearcoat": 0.5,
+  "coat_rough": 0.08
+ },
+ "car_police": {
+  "maps": "car_police"
+ },
+ "car_police_tail": {
+  "maps": "car_police",
+  "clearcoat": 0.5,
+  "coat_rough": 0.08
+ },
+ "car_sedan": {
+  "maps": "car_sedan",
+  "paint": true,
+  "coat": 0.5
+ },
+ "car_sedan_tail": {
+  "maps": "car_sedan",
+  "clearcoat": 0.5,
+  "coat_rough": 0.08
+ },
+ "car_van": {
+  "maps": "car_van",
+  "paint": true,
+  "coat": 0.5
+ },
+ "car_van_tail": {
+  "maps": "car_van",
+  "clearcoat": 0.5,
+  "coat_rough": 0.08
+ },
+ "car_wreck": {
+  "maps": "car_wreck"
+ },
+ "car_wreck_tail": {
+  "maps": "car_wreck",
+  "clearcoat": 0.5,
+  "coat_rough": 0.08
+ },
+ "chainlink": {
+  "maps": "chainlink",
+  "alpha": "scissor",
+  "two_sided": true
+ },
+ "doors": {
+  "maps": "doors",
+  "paint": true
+ },
+ "held_axe": {
+  "maps": "held_axe"
+ },
+ "held_bat": {
+  "maps": "held_bat"
+ },
+ "held_crowbar": {
+  "maps": "held_crowbar"
+ },
+ "held_flashlight": {
+  "maps": "held_flashlight"
+ },
+ "held_generic": {
+  "maps": "held_generic"
+ },
+ "held_hammer": {
+  "maps": "held_hammer"
+ },
+ "held_knife": {
+  "maps": "held_knife"
+ },
+ "held_machete": {
+  "maps": "held_machete"
+ },
+ "held_nails": {
+  "maps": "held_nails"
+ },
+ "held_pickaxe": {
+  "maps": "held_pickaxe"
+ },
+ "held_pipe": {
+  "maps": "held_pipe"
+ },
+ "held_pistol": {
+  "maps": "held_pistol"
+ },
+ "held_rifle": {
+  "maps": "held_rifle"
+ },
+ "held_rifle_kit": {
+  "maps": "held_rifle_kit"
+ },
+ "held_rifle_lens": {
+  "maps": "held_rifle_kit",
+  "color": [
+   0.5,
+   0.55,
+   0.6
+  ],
+  "rough": 0.06,
+  "metal": 0.2
+ },
+ "held_shotgun": {
+  "maps": "held_shotgun"
+ },
+ "held_sledge": {
+  "maps": "held_sledge"
+ },
+ "obj_bulb": {
+  "color": [
+   1.0,
+   0.86,
+   0.62
+  ],
+  "rough": 0.3,
+  "emission": [
+   1.0,
+   0.8,
+   0.5
+  ],
+  "energy": 1.6
+ },
+ "obj_glass": {
+  "color": [
+   0.75,
+   0.82,
+   0.82
+  ],
+  "rough": 0.05,
+  "alpha": "blend",
+  "opacity": 0.16
+ },
+ "pc_brick": {
+  "maps": "brick_red",
+  "uv": [
+   0.7692307692307692,
+   0.7692307692307692
+  ],
+  "wall": true,
+  "grime": 0.7
+ },
+ "pc_cloth": {
+  "maps": "cloth",
+  "uv": [
+   3.7037037037037033,
+   3.7037037037037033
+  ],
+  "wall": true,
+  "grime": 0.4
+ },
+ "pc_concrete": {
+  "maps": "concrete",
+  "uv": [
+   0.5,
+   0.5
+  ],
+  "wall": true,
+  "grime": 0.7
+ },
+ "pc_glass": {
+  "maps": "car_glass",
+  "alpha": "blend",
+  "two_sided": true,
+  "uv": [
+   0.9,
+   0.9
+  ]
+ },
+ "pc_paint": {
+  "maps": "paintt",
+  "uv": [
+   0.78125,
+   0.78125
+  ],
+  "wall": true,
+  "grime": 0.5,
+  "masked": true
+ },
+ "pc_rust": {
+  "maps": "rustt",
+  "uv": [
+   0.8,
+   0.8
+  ],
+  "wall": true,
+  "grime": 0.35
+ },
+ "pc_siding": {
+  "maps": "siding",
+  "uv": [
+   0.4166666666666667,
+   0.4166666666666667
+  ],
+  "wall": true,
+  "grime": 0.7,
+  "masked": true
+ },
+ "pc_soil": {
+  "maps": "soil",
+  "uv": [
+   0.625,
+   0.625
+  ],
+  "wall": true,
+  "grime": 0.15
+ },
+ "pc_steel": {
+  "maps": "steelt",
+  "uv": [
+   0.625,
+   0.625
+  ],
+  "wall": true,
+  "grime": 0.5
+ },
+ "pc_stone": {
+  "maps": "stone",
+  "uv": [
+   0.7142857142857143,
+   0.7142857142857143
+  ],
+  "wall": true,
+  "grime": 0.4
+ },
+ "pc_timber": {
+  "maps": "timbers",
+  "uv": [
+   0.390625,
+   0.390625
+  ],
+  "wall": true,
+  "grime": 0.45
+ },
+ "prop_armchair": {
+  "maps": "prop_armchair"
+ },
+ "prop_barrel": {
+  "maps": "prop_barrel"
+ },
+ "prop_bathtub": {
+  "maps": "prop_bathtub"
+ },
+ "prop_bed": {
+  "maps": "prop_bed"
+ },
+ "prop_bench": {
+  "maps": "prop_bench"
+ },
+ "prop_bookshelf": {
+  "maps": "prop_bookshelf"
+ },
+ "prop_breaker_box": {
+  "maps": "prop_breaker_box"
+ },
+ "prop_campfire": {
+  "maps": "prop_campfire"
+ },
+ "prop_campfire_embers": {
+  "maps": "prop_campfire",
+  "keep": true,
+  "emission": [
+   1.0,
+   0.353,
+   0.078
+  ],
+  "energy": 1.6
+ },
+ "prop_car_battery": {
+  "maps": "prop_car_battery"
+ },
+ "prop_cardboard_boxes": {
+  "maps": "prop_cardboard_boxes"
+ },
+ "prop_ceiling_light": {
+  "maps": "prop_ceiling_light"
+ },
+ "prop_ceiling_light_lamp": {
+  "maps": "prop_ceiling_light",
+  "normal": 1.0
+ },
+ "prop_chair": {
+  "maps": "prop_chair"
+ },
+ "prop_checkout": {
+  "maps": "prop_checkout"
+ },
+ "prop_cooking_pot": {
+  "maps": "prop_cooking_pot"
+ },
+ "prop_counter": {
+  "maps": "prop_counter"
+ },
+ "prop_crate": {
+  "maps": "prop_crate"
+ },
+ "prop_curtain_closed": {
+  "maps": "prop_curtain_closed",
+  "two_sided": true
+ },
+ "prop_curtain_open": {
+  "maps": "prop_curtain_open",
+  "two_sided": true
+ },
+ "prop_desk": {
+  "maps": "prop_desk"
+ },
+ "prop_dresser": {
+  "maps": "prop_dresser"
+ },
+ "prop_dumpster": {
+  "maps": "prop_dumpster"
+ },
+ "prop_engine_block": {
+  "maps": "prop_engine_block"
+ },
+ "prop_fence_chain": {
+  "maps": "prop_fence_chain"
+ },
+ "prop_fence_wood": {
+  "maps": "prop_fence_wood"
+ },
+ "prop_filing_cabinet": {
+  "maps": "prop_filing_cabinet"
+ },
+ "prop_fridge": {
+  "maps": "prop_fridge"
+ },
+ "prop_frying_pan": {
+  "maps": "prop_frying_pan"
+ },
+ "prop_gas_pump": {
+  "maps": "prop_gas_pump"
+ },
+ "prop_gun_locker": {
+  "maps": "prop_gun_locker"
+ },
+ "prop_hospital_bed": {
+  "maps": "prop_hospital_bed"
+ },
+ "prop_hydrant": {
+  "maps": "prop_hydrant"
+ },
+ "prop_jack": {
+  "maps": "prop_jack"
+ },
+ "prop_jerry_can": {
+  "maps": "prop_jerry_can"
+ },
+ "prop_kettle": {
+  "maps": "prop_kettle"
+ },
+ "prop_light_switch": {
+  "maps": "prop_light_switch"
+ },
+ "prop_locker": {
+  "maps": "prop_locker"
+ },
+ "prop_mailbox": {
+  "maps": "prop_mailbox"
+ },
+ "prop_medical_cabinet": {
+  "maps": "prop_medical_cabinet"
+ },
+ "prop_microwave": {
+  "maps": "prop_microwave"
+ },
+ "prop_microwave_lamp": {
+  "maps": "prop_microwave",
+  "normal": 1.0
+ },
+ "prop_pallet": {
+  "maps": "prop_pallet"
+ },
+ "prop_radio": {
+  "maps": "prop_radio"
+ },
+ "prop_radio_lamp": {
+  "maps": "prop_radio",
+  "normal": 1.0
+ },
+ "prop_rain_collector": {
+  "maps": "prop_rain_collector"
+ },
+ "prop_road_barrier": {
+  "maps": "prop_road_barrier"
+ },
+ "prop_sandbags": {
+  "maps": "prop_sandbags"
+ },
+ "prop_shelf": {
+  "maps": "prop_shelf"
+ },
+ "prop_shop_shelf": {
+  "maps": "prop_shop_shelf"
+ },
+ "prop_sink_counter": {
+  "maps": "prop_sink_counter"
+ },
+ "prop_sleeping_bag": {
+  "maps": "prop_sleeping_bag"
+ },
+ "prop_sofa": {
+  "maps": "prop_sofa"
+ },
+ "prop_spark_plug": {
+  "maps": "prop_spark_plug"
+ },
+ "prop_stove": {
+  "maps": "prop_stove"
+ },
+ "prop_stove_ring0": {
+  "maps": "prop_stove",
+  "normal": 1.0
+ },
+ "prop_stove_ring1": {
+  "maps": "prop_stove",
+  "normal": 1.0
+ },
+ "prop_stove_ring2": {
+  "maps": "prop_stove",
+  "normal": 1.0
+ },
+ "prop_stove_ring3": {
+  "maps": "prop_stove",
+  "normal": 1.0
+ },
+ "prop_streetlight": {
+  "maps": "prop_streetlight"
+ },
+ "prop_streetlight_lamp": {
+  "maps": "prop_streetlight",
+  "keep": true
+ },
+ "prop_table": {
+  "maps": "prop_table"
+ },
+ "prop_table_lamp": {
+  "maps": "prop_table_lamp"
+ },
+ "prop_table_lamp_lamp": {
+  "maps": "prop_table_lamp",
+  "normal": 1.0
+ },
+ "prop_tire_pile": {
+  "maps": "prop_tire_pile"
+ },
+ "prop_toilet": {
+  "maps": "prop_toilet"
+ },
+ "prop_tool_rack": {
+  "maps": "prop_tool_rack"
+ },
+ "prop_toolbox": {
+  "maps": "prop_toolbox"
+ },
+ "prop_traffic_cone": {
+  "maps": "prop_traffic_cone"
+ },
+ "prop_trash_bags": {
+  "maps": "prop_trash_bags"
+ },
+ "prop_tv_stand": {
+  "maps": "prop_tv_stand"
+ },
+ "prop_tv_stand_screen": {
+  "maps": "prop_tv_stand",
+  "normal": 1.0
+ },
+ "prop_utility_pole": {
+  "maps": "prop_utility_pole"
+ },
+ "prop_wall_socket": {
+  "maps": "prop_wall_socket"
+ },
+ "prop_wardrobe": {
+  "maps": "prop_wardrobe"
+ },
+ "prop_washing_machine": {
+  "maps": "prop_washing_machine"
+ },
+ "prop_wheel": {
+  "maps": "prop_wheel"
+ },
+ "prop_wood_crate_storage": {
+  "maps": "prop_wood_crate_storage"
+ },
+ "prop_workbench": {
+  "maps": "prop_workbench"
+ },
+ "shingle": {
+  "maps": "shingle",
+  "uv": [
+   0.41667,
+   0.44014
+  ]
+ },
+ "siding": {
+  "maps": "siding",
+  "uv": [
+   0.41667,
+   0.41667
+  ],
+  "paint": true
+ },
+ "tw_block": {
+  "maps": "block",
+  "wall": true,
+  "uv": [
+   0.5,
+   0.5
+  ]
+ },
+ "tw_board": {
+  "maps": "board",
+  "wall": true,
+  "uv": [
+   0.8333,
+   0.8333
+  ],
+  "masked": true,
+  "grime": 0.7
+ },
+ "tw_brick_old": {
+  "maps": "brick_old",
+  "wall": true,
+  "uv": [
+   0.5263,
+   0.5263
+  ]
+ },
+ "tw_brick_red": {
+  "maps": "brick_red",
+  "wall": true,
+  "uv": [
+   0.7143,
+   0.7143
+  ]
+ },
+ "tw_cedar": {
+  "maps": "cedar",
+  "wall": true,
+  "uv": [
+   0.5556,
+   0.5556
+  ],
+  "grime": 0.8
+ },
+ "tw_concrete": {
+  "maps": "concrete",
+  "wall": true,
+  "uv": [
+   0.5,
+   0.5
+  ]
+ },
+ "tw_door": {
+  "maps": "doors",
+  "wall": true,
+  "uv": [
+   1.0,
+   1.0
+  ],
+  "masked": true,
+  "grime": 0.35
+ },
+ "tw_floor_tile": {
+  "maps": "floor_tile",
+  "wall": true,
+  "uv": [
+   0.5556,
+   0.5556
+  ],
+  "grime": 0.5
+ },
+ "tw_floor_wood": {
+  "maps": "floor_wood",
+  "wall": true,
+  "uv": [
+   0.5,
+   0.5
+  ],
+  "grime": 0.5
+ },
+ "tw_glass": {
+  "maps": "car_glass",
+  "alpha": "blend",
+  "two_sided": true,
+  "uv": [
+   0.9,
+   0.9
+  ]
+ },
+ "tw_metal": {
+  "maps": "board",
+  "wall": true,
+  "uv": [
+   0.8333,
+   0.8333
+  ],
+  "masked": true,
+  "grime": 0.9,
+  "normal": 0.3
+ },
+ "tw_planks": {
+  "maps": "planks",
+  "wall": true,
+  "uv": [
+   0.5,
+   0.5
+  ],
+  "grime": 0.8
+ },
+ "tw_plaster": {
+  "maps": "plaster",
+  "wall": true,
+  "uv": [
+   0.5,
+   0.5
+  ],
+  "grime": 0.55
+ },
+ "tw_sheet": {
+  "maps": "sheet",
+  "wall": true,
+  "uv": [
+   0.3704,
+   0.3704
+  ],
+  "grime": 0.8
+ },
+ "tw_shingle": {
+  "maps": "shingle",
+  "wall": true,
+  "uv": [
+   0.4167,
+   0.4401
+  ],
+  "grime": 0.55
+ },
+ "tw_siding": {
+  "maps": "siding",
+  "wall": true,
+  "uv": [
+   0.4167,
+   0.4167
+  ],
+  "masked": true
+ },
+ "tw_sign": {
+  "maps": "signs",
+  "rough": 0.55,
+  "metal": 0.0
+ }
+}
