@@ -114,7 +114,7 @@ public class CityGrowGameTests {
             if (AdminTools.buildProject(level, v, "house", false).ok()) built++;
         }
         int held = 0;
-        for (TownPlan.Lot l : TownPlan.lots()) {
+        for (TownPlan.Lot l : com.jrpetty.mcassistant.entity.Layouts.lots(id)) {
             if (TownPlan.ringOf(l) >= TownPlan.RINGS || l.kind() == TownPlan.Kind.SQUARE) continue;
             Villages.holdLot(id, c.offset(l.x(), 0, l.z()), 1, 1, Direction.NORTH);
             held++;
@@ -152,7 +152,7 @@ public class CityGrowGameTests {
         helper.assertTrue(out, "the wall goes out a ring on a side the town grew past: " + s.encode());
         // Every lot of the fourth ring on the farmland or the mine's ground kept off.
         int kept = 0;
-        for (TownPlan.Lot l : TownPlan.lots()) {
+        for (TownPlan.Lot l : com.jrpetty.mcassistant.entity.Layouts.lots(id)) {
             if (TownPlan.ringOf(l) != 3 || l.kind() != TownPlan.Kind.LOT) continue;
             int[] b = TownPlan.box(l);
             boolean onMine = MineGround.anyMeets(c.getX() + b[0], c.getZ() + b[1], c.getX() + b[2], c.getZ() + b[3]);
@@ -164,7 +164,7 @@ public class CityGrowGameTests {
         }
         helper.assertTrue(kept > 4, "some of the new ring lies on the farmland and the mine's ground, and is kept off: " + kept);
         // Filled again: the fifth.
-        for (TownPlan.Lot l : TownPlan.lots()) {
+        for (TownPlan.Lot l : com.jrpetty.mcassistant.entity.Layouts.lots(id)) {
             if (TownPlan.ringOf(l) != 3 || l.kind() == TownPlan.Kind.SQUARE) continue;
             Villages.holdLot(id, c.offset(l.x(), 0, l.z()), 1, 1, Direction.NORTH);
         }

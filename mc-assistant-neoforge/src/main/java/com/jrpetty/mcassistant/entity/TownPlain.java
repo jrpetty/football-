@@ -749,7 +749,7 @@ public final class TownPlain extends SavedData {
     /** [square78] Is this the town's own paving on a cell of its square or streets (nobody's floor, nor a player's block)? */
     private static boolean ours(ServerLevel level, Plan p, int i, BlockPos pos, BlockState s) {
         if (s.isAir() || !SiteWork.townPaving(level, pos, s)) return false;
-        if (!TownPlan.isSquare(p.dx(i), p.dz(i)) && !TownPlan.isStreet(p.dx(i), p.dz(i))) return false;
+        if (!TownPlan.isSquare(p.dx(i), p.dz(i)) && !Layouts.street(p.village, p.dx(i), p.dz(i))) return false;
         Villages.Village v = Villages.get(p.village);
         return v != null && TownBlocks.buildingAt(level, v, pos) == null && TownBlocks.buildingAt(level, v, pos.above()) == null;
     }

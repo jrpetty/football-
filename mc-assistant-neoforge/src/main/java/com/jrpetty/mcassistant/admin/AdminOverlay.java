@@ -90,7 +90,7 @@ public final class AdminOverlay {
         switch (view) {
             case "lots" -> {
                 int reach = Villages.townReach(v.id()) + LOT_MARGIN;
-                for (TownPlan.Lot l : TownPlan.lots()) {
+                for (TownPlan.Lot l : com.jrpetty.mcassistant.entity.Layouts.lots(v.id())) {
                     boolean turned = l.back() == TownPlan.EAST || l.back() == TownPlan.WEST;
                     int hx = turned ? l.halfDeep() : l.halfAcross(), hz = turned ? l.halfAcross() : l.halfDeep();
                     if (Math.abs(l.x()) - hx > reach || Math.abs(l.z()) - hz > reach) continue;

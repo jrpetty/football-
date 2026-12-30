@@ -81,7 +81,7 @@ public final class CityCrossings {
         StringBuilder b = new StringBuilder("heart " + v.centre().toShortString() + " r " + n.r() + ":");
         for (int x = 8; x <= to; x++) {
             int f = CityPlan.floorNear(level, v.centre().getX() + x, v.centre().getZ(), v.centre().getY() - 1, 3, 4);
-            b.append(' ').append(f == CityPlan.WET ? "~" : f == CityPlan.NONE ? "-" : Integer.toString(f)).append(CityPlan.walkway(x, 0) ? "s" : "").append(Math.abs(x) <= n.r() && n.has(x, 0) ? "w" : "");
+            b.append(' ').append(f == CityPlan.WET ? "~" : f == CityPlan.NONE ? "-" : Integer.toString(f)).append(CityPlan.walkway(Layouts.of(v), x, 0) ? "s" : "").append(Math.abs(x) <= n.r() && n.has(x, 0) ? "w" : "");
         }
         return b.toString();
     }
@@ -102,6 +102,7 @@ public final class CityCrossings {
      */
     static List<Crossing> find(ServerLevel level, Villages.Village v) {
         CityPlan.Net n = CityPlan.net(level, v);
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);                  // [layout409]
         int r = n.r(), side = 2 * r + 1;                                      // [city26] as far as the town's walk goes
         BlockPos heart = v.centre();
         List<Crossing> out = new ArrayList<>();
@@ -116,7 +117,7 @@ public final class CityCrossings {
                     boolean landed = false;
                     for (int k = 1; k <= SPAN + 1; k++) {
                         int x = dx + w[0] * k, z = dz + w[1] * k;
-                        if (Math.abs(x) > r || Math.abs(z) > r || !CityPlan.walkway(x, z) || n.has(x, z)) break;
+                        if (Math.abs(x) > r || Math.abs(z) > r || !CityPlan.walkway(plan, x, z) || n.has(x, z)) break;
                         int f = CityPlan.floorNear(level, heart.getX() + x, heart.getZ() + z, h, 2, 3);
                         if (f == CityPlan.WET) { wet.add(new long[]{ x, z }); continue; }
                         landed = f != CityPlan.NONE && !wet.isEmpty() && land(level, heart, x, z, w, f);
@@ -130,7 +131,7 @@ public final class CityCrossings {
                         for (int s = -1; s <= 1; s += 2) {
                             for (int k = 1; k < TownPlan.STREET + TownPlan.AVENUE * 2; k++) {
                                 int x = (int) c[0] + w[1] * s * k, z = (int) c[1] + w[0] * s * k;
-                                if (Math.abs(x) > r || Math.abs(z) > r || !CityPlan.walkway(x, z)) break;
+                                if (Math.abs(x) > r || Math.abs(z) > r || !CityPlan.walkway(plan, x, z)) break;
                                 if (CityPlan.floorNear(level, heart.getX() + x, heart.getZ() + z, h, 2, 3) != CityPlan.WET) break;
                                 deck.add(BlockPos.asLong(x, 0, z));
                             }

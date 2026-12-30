@@ -145,7 +145,7 @@ final class TidyFixes {
                 if (level.getBlockState(ground).is(Blocks.DIRT)) level.setBlockAndUpdate(ground, Blocks.GRASS_BLOCK.defaultBlockState());
                 BlockPos c = v.centre();
                 int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ();
-                if (!TownPlan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz)) replant(level, v, ground.above(), log);
+                if (!Layouts.street(v, dx, dz) && !TownPlan.isSquare(dx, dz)) replant(level, v, ground.above(), log);
                 return true;
             }
             case WORN -> {
@@ -191,7 +191,7 @@ final class TidyFixes {
     private static boolean torch(ServerLevel level, Villages.Village v, BlockPos p) {
         BlockPos c = v.centre();
         int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ();
-        if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return takeUp(level, v, p);
+        if (Layouts.street(v, dx, dz) || TownPlan.isSquare(dx, dz)) return takeUp(level, v, p);
         // [city9] Nor on the square's wall line: a post there stood where the wall was to go and left a gap in it (ba01).
         if (Math.max(Math.abs(dx), Math.abs(dz)) == TownPlan.PLAZA) return takeUp(level, v, p);
         if (level.getBlockState(p.above()).isAir() && mayChange(level, v, p, TownBlocks.Why.LAMP)

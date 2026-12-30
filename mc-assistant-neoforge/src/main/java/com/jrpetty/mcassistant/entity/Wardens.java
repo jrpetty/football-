@@ -170,7 +170,7 @@ public final class Wardens {
     static List<BlockPos> stops(ServerLevel level, Villages.Village v, Districts.District d) {
         UUID id = v.id();
         BlockPos heart = v.centre();
-        List<int[]> corners = TownLife.corners(Villages.townReach(id));
+        List<int[]> corners = TownLife.corners(id, Villages.townReach(id));
         List<BlockPos> mine = new ArrayList<>();
         for (int[] c : corners) {
             BlockPos p = new BlockPos(heart.getX() + c[0], heart.getY(), heart.getZ() + c[1]);
@@ -250,11 +250,11 @@ public final class Wardens {
             for (int dz = -LOOK; dz <= LOOK; dz += 3) {
                 int x = at.getX() + dx, z = at.getZ() + dz;
                 int ox = x - heart.getX(), oz = z - heart.getZ();
-                if (Math.max(Math.abs(ox), Math.abs(oz)) > reach || !TownPlan.isStreet(ox, oz)) continue;
+                if (Math.max(Math.abs(ox), Math.abs(oz)) > reach || !Layouts.street(id, ox, oz)) continue;
                 if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (level.getBrightness(LightLayer.BLOCK, p) >= DARK || wanted(id, p)) continue;
-                BlockPos edge = edge(level, heart, p);
+                BlockPos edge = edge(level, id, heart, p);
                 if (edge == null) continue;
                 Civics.list(Civics.town(id), "dark").add(LongTag.valueOf(edge.asLong()));
                 w.found.add("a dark corner of " + w.quarter.words);
@@ -285,11 +285,11 @@ public final class Wardens {
 
     /** Beside the street, off it, where a lamp can stand without being in anybody's way. */
     @Nullable
-    private static BlockPos edge(ServerLevel level, BlockPos heart, BlockPos street) {
+    private static BlockPos edge(ServerLevel level, UUID village, BlockPos heart, BlockPos street) {
         for (int r = 1; r <= 3; r++) {
             for (int[] s : new int[][]{ { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } }) {
                 int x = street.getX() + s[0], z = street.getZ() + s[1];
-                if (TownPlan.isStreet(x - heart.getX(), z - heart.getZ()) || TownPlan.isSquare(x - heart.getX(), z - heart.getZ())) continue;
+                if (Layouts.way(village, x - heart.getX(), z - heart.getZ())) continue;
                 BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (Math.abs(p.getY() - street.getY()) <= 1 && Petitions.clear(level, p) && level.getBlockState(p.above(2)).canBeReplaced()) return p;
             }

@@ -293,7 +293,7 @@ public class TownLookGameTests {
                 if (!(st.getBlock() instanceof StairBlock)) continue;
                 helper.assertTrue(st.getValue(StairBlock.HALF) == Half.BOTTOM, "a bench is a stair the right way up: " + st);
                 int dx = p.getX() - heart.getX(), dz = p.getZ() - heart.getZ();
-                helper.assertFalse(TownPlan.isStreet(dx, dz), "a bench is on the corner, not in the street: " + dx + ", " + dz);
+                helper.assertFalse(com.jrpetty.mcassistant.entity.Layouts.street(id, dx, dz), "a bench is on the corner, not in the street: " + dx + ", " + dz);
             }
             // Every stair and trapdoor made of the stores' planks by the game's recipes (six planks, four stairs; six,
             // two trapdoors), the ones not put out back in the stores; and never the builders' forty-eight planks.

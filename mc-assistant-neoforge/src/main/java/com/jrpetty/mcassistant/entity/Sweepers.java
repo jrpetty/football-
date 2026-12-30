@@ -469,8 +469,8 @@ public final class Sweepers {
     }
 
     /** A column of the town's streets, square or worn paths: the plan's, or ground worn to a path. */
-    private static boolean street(ServerLevel level, int dx, int dz, BlockPos ground) {
-        return com.jrpetty.mcassistant.village.TownPlan.isSquare(dx, dz) || com.jrpetty.mcassistant.village.TownPlan.isStreet(dx, dz)
+    private static boolean street(ServerLevel level, Villages.Village v, int dx, int dz, BlockPos ground) {
+        return Layouts.way(v, dx, dz)
             || level.getBlockState(ground).is(net.minecraft.world.level.block.Blocks.DIRT_PATH);
     }
 
@@ -498,21 +498,21 @@ public final class Sweepers {
                 else if (i < 4 * r + 2) { dx = -r + (i - 2 * r - 1); dz = r; }          // the south side
                 else if (i < 6 * r + 1) { dx = -r; dz = -r + 1 + (i - 4 * r - 2); }     // the west side, between
                 else { dx = r; dz = -r + 1 + (i - 6 * r - 1); }                         // the east side, between
-                lookAtForSnow(level, t, c, dx, dz);
+                lookAtForSnow(level, v, t, c, dx, dz);
             }
         }
         t.snowClaimed.keySet().retainAll(t.snowAt);
     }
 
     /** One column of the town looked at for snow on its streets. */
-    private static void lookAtForSnow(ServerLevel level, Town t, BlockPos c, int dx, int dz) {
+    private static void lookAtForSnow(ServerLevel level, Villages.Village v, Town t, BlockPos c, int dx, int dz) {
         int x = c.getX() + dx, z = c.getZ() + dz;
         if (!Arrived.here(level, x >> 4, z >> 4)) return;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         if (Math.abs(y - c.getY()) > 12) return;
         BlockPos at = new BlockPos(x, y, z);
         if (!level.getBlockState(at).is(net.minecraft.world.level.block.Blocks.SNOW)) return;
-        if (!street(level, dx, dz, at.below()) || t.snowAvoid.containsKey(at.asLong())) return;
+        if (!street(level, v, dx, dz, at.below()) || t.snowAvoid.containsKey(at.asLong())) return;
         t.snow.add(at);
         t.snowAt.add(at.asLong());
     }

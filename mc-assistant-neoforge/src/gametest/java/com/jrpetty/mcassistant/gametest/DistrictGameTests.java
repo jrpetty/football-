@@ -151,7 +151,7 @@ public class DistrictGameTests {
             e.that(m0 == District.MARKET && "civic".equals(forMarket.get(0).use()), "the market a lot facing the square: " + forMarket.get(0));
             e.that(!"civic".equals(forSmeltery.get(0).use()), "the crafts no longer take the market's lots by the square");
             for (String kind : new String[]{ "smeltery", "smithy", "house", "market", "cafe", "park", "hall", "watchtower", "lighthouse", "well" }) {
-                List<TownPlan.Lot> plan = TownPlan.candidates(kind), ours = Quarters.candidates(village, kind);
+                List<TownPlan.Lot> plan = TownPlan.candidates(com.jrpetty.mcassistant.entity.Layouts.of(village), kind), ours = Quarters.candidates(village, kind);
                 e.that(plan.size() == ours.size() && places(plan).equals(places(ours)),
                     "every lot the plan offers a " + kind + " is still offered (" + ours.size() + " of " + plan.size() + ")");
             }

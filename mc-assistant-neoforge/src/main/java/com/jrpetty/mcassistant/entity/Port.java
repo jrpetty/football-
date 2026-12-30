@@ -338,7 +338,7 @@ public final class Port {
         static boolean on(Villages.Village v, BlockPos p) {
             int dx = p.getX() - v.centre().getX(), dz = p.getZ() - v.centre().getZ();
             return Math.abs(dx) <= com.jrpetty.mcassistant.village.TownPlan.reach() && Math.abs(dz) <= com.jrpetty.mcassistant.village.TownPlan.reach()
-                && com.jrpetty.mcassistant.village.TownPlan.isStreet(dx, dz);
+                && Layouts.street(v, dx, dz);
         }
     }
 

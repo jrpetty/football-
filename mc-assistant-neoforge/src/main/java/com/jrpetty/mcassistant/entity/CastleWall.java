@@ -266,7 +266,7 @@ public final class CastleWall {
             int dx = p.getX() - v.centre().getX(), dz = p.getZ() - v.centre().getZ();
             if (Math.max(Math.abs(dx), Math.abs(dz)) > WallPlan.furthest(CityGrowth.rings(id))) continue;     // far out past the plan: not the town proper ([city26] its rings laid out)
             int[] box = null;
-            for (TownPlan.Lot l : TownPlan.lots()) {
+            for (TownPlan.Lot l : Layouts.lots(id)) {
                 int[] b = box(l);
                 if (Math.abs(dx - b[0]) <= b[2] && Math.abs(dz - b[1]) <= b[3]) { box = b; break; }
             }

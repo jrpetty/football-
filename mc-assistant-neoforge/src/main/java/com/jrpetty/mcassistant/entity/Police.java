@@ -1025,14 +1025,7 @@ public final class Police extends SavedData {
     @Nullable
     static String streetAt(UUID village, BlockPos heart, BlockPos at) {
         int dx = at.getX() - heart.getX(), dz = at.getZ() - heart.getZ();
-        int alongX = TownLife.lineAt(dz), alongZ = TownLife.lineAt(dx);
-        if (alongX != Integer.MIN_VALUE && (alongX != 0 || Math.abs(dx) > com.jrpetty.mcassistant.village.TownPlan.PLAZA)) {
-            return TownLife.streetName(village, true, alongX, dx);
-        }
-        if (alongZ != Integer.MIN_VALUE && (alongZ != 0 || Math.abs(dz) > com.jrpetty.mcassistant.village.TownPlan.PLAZA)) {
-            return TownLife.streetName(village, false, alongZ, dz);
-        }
-        return null;
+        return TownLife.nameAt(village, dx, dz);
     }
 
     // ------------------------------------------------------------------ the tests

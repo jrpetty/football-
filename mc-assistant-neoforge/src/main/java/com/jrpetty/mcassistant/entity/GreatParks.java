@@ -195,29 +195,46 @@ public final class GreatParks {
         int free = freeLots(id, heart, rings);
         Green best = null;
         int bestNear = Integer.MAX_VALUE;
-        for (int kx = 0; kx <= rings; kx++) {
-            for (int kz = 0; kz <= rings; kz++) {
+        // [layout409] A town whose streets bend: the central park on its common, the others wherever there is a block's room.
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(id);
+        List<int[]> boxes = new ArrayList<>();
+        int straight = plan.bent() ? Math.max(1, plan.from) - blocks : rings;
+        if (plan.bent() && blocks == 2) {
+            if (plan.common() != null && plan.commonRing() < CityGrowth.rings(id)) boxes.add(plan.common());
+        } else if (plan.bent()) {
+            int across = TownPlan.PERIOD - TownPlan.STREET;
+            for (int k = Math.max(1, plan.from); k <= rings; k++) for (int[] m : plan.openBlocks(k, across)) {
+                boxes.add(new int[]{ m[0] - across / 2, m[1] - across / 2, m[0] + across - across / 2 - 1, m[1] + across - across / 2 - 1 });
+            }
+        }
+        for (int kx = 0; kx <= straight; kx++) {
+            for (int kz = 0; kz <= straight; kz++) {
                 for (int sx : new int[]{ 1, -1 }) {
                     for (int sz : new int[]{ 1, -1 }) {
                         int[] ax = span(kx, blocks), az = span(kz, blocks);
                         int x0 = sx > 0 ? ax[0] : -ax[1], x1 = sx > 0 ? ax[1] : -ax[0];
                         int z0 = sz > 0 ? az[0] : -az[1], z1 = sz > 0 ? az[1] : -az[0];
-                        int near = Math.max(Math.min(Math.abs(x0), Math.abs(x1)), Math.min(Math.abs(z0), Math.abs(z1)));
-                        if (near >= bestNear) continue;
-                        int lots = lotsFree(level, id, heart, x0, z0, x1, z1);
-                        if (lots <= 0 || free - lots < KEEP_FREE) continue;
-                        // [organic4] Nobody else's site in it (the mine, the quarry, a harbour, a pit, a field: SiteClaims).
-                        if (SiteClaims.meets(id, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1, 0,
-                            "plot", "plaza", "park") != null) continue;
-                        int y = levelGround(level, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1);
-                        if (y == Integer.MIN_VALUE) continue;
-                        Direction facing = Math.abs(x0 + x1) >= Math.abs(z0 + z1) ? (x0 + x1 > 0 ? Direction.WEST : Direction.EAST)
-                            : (z0 + z1 > 0 ? Direction.NORTH : Direction.SOUTH);
-                        best = new Green(kind, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1, y, facing);
-                        bestNear = near;
+                        if (!plan.bent() || blocks == 2 || plan.clear(x0, z0, x1, z1)) boxes.add(new int[]{ x0, z0, x1, z1 });
                     }
                 }
             }
+        }
+        for (int[] b : boxes) {
+            int x0 = b[0], z0 = b[1], x1 = b[2], z1 = b[3];
+            int near = Math.max(Math.min(Math.abs(x0), Math.abs(x1)), Math.min(Math.abs(z0), Math.abs(z1)));
+            if (near >= bestNear) continue;
+            boolean common = plan.common() != null && java.util.Arrays.equals(b, plan.common());
+            int lots = lotsFree(level, id, heart, x0, z0, x1, z1);
+            if (lots < 0 || lots == 0 && !common || free - lots < KEEP_FREE) continue;
+            // [organic4] Nobody else's site in it (the mine, the quarry, a harbour, a pit, a field: SiteClaims).
+            if (SiteClaims.meets(id, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1, 0,
+                "plot", "plaza", "park") != null) continue;
+            int y = levelGround(level, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1);
+            if (y == Integer.MIN_VALUE) continue;
+            Direction facing = Math.abs(x0 + x1) >= Math.abs(z0 + z1) ? (x0 + x1 > 0 ? Direction.WEST : Direction.EAST)
+                : (z0 + z1 > 0 ? Direction.NORTH : Direction.SOUTH);
+            best = new Green(kind, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1, y, facing);
+            bestNear = near;
         }
         return best;
     }
@@ -225,7 +242,7 @@ public final class GreatParks {
     /** Lots of the plan out to so many rings not built on, claimed or kept off. */
     static int freeLots(UUID id, BlockPos heart, int rings) {
         int n = 0;
-        for (TownPlan.Lot l : TownPlan.lots()) {
+        for (TownPlan.Lot l : Layouts.lots(id)) {
             if (l.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(l) > rings) continue;
             int[] b = box(l);
             if (Villages.builtOver(id, b[0], b[1], b[2], b[3]) || Villages.lotKeptOff(id, heart, l)) continue;
@@ -234,14 +251,17 @@ public final class GreatParks {
         return n;
     }
 
-    /** How many lots this box takes, all of them free; 0 if any is built on, claimed or kept off (or none is in it). */
+    /** How many lots this box takes, all of them free (0: none is in it); -1 if any is built on, claimed or kept off. */
     static int lotsFree(ServerLevel level, UUID id, BlockPos heart, int x0, int z0, int x1, int z1) {
         int n = 0;
-        for (TownPlan.Lot l : TownPlan.lots()) {
-            if (l.x() < x0 || l.x() > x1 || l.z() < z0 || l.z() > z1) continue;
-            if (l.kind() != TownPlan.Kind.LOT) return 0;
+        for (TownPlan.Lot l : Layouts.lots(id)) {
             int[] b = box(l);
-            if (Villages.builtOver(id, b[0], b[1], b[2], b[3]) || Villages.lotKeptOff(id, heart, l)) return 0;
+            if (b[0] + b[2] < x0 || b[0] - b[2] > x1 || b[1] + b[3] < z0 || b[1] - b[3] > z1) continue;   // [layout409] any part of it in it
+            if (l.kind() != TownPlan.Kind.LOT) {
+                if (Layouts.of(id).old(l.x(), l.z())) return -1;
+                continue;                                              // (a long lot: its two halves are counted)
+            }
+            if (Villages.builtOver(id, b[0], b[1], b[2], b[3]) || Villages.lotKeptOff(id, heart, l)) return -1;
             n++;
         }
         return n;

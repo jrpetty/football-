@@ -94,20 +94,49 @@ public final class StreetFurniture {
      * streets): on the corner beside the avenue, else on the corner across from the street sign's post,
      * looking at the street it sits beside.
      */
-    static List<Seat> seats(int reach) {
+    static List<Seat> seats(UUID village, int reach) {
         List<Seat> out = new ArrayList<>();
-        for (int[] c : TownLife.corners(reach)) {
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(village);
+        for (int[] c : TownLife.corners(village, reach)) {
             int x = c[0], z = c[1];
+            if (c.length > 2) {                                         // [layout409] a corner of streets that bend
+                Seat s = seatBy(plan, c);
+                if (s != null) out.add(s);
+                continue;
+            }
             int hx = x == 0 ? TownPlan.AVENUE : 1, hz = z == 0 ? TownPlan.AVENUE : 1;
             int sx = x == 0 ? 1 : Integer.signum(x), sz = z == 0 ? 1 : Integer.signum(z);
             Seat s;
             if (x == 0) s = new Seat(-(hx + 1), z + sz * (hz + 1), Direction.WEST);            // by the north or south avenue
             else if (z == 0) s = new Seat(x + sx * (hx + 1), -(hz + 1), Direction.NORTH);    // by the east or west avenue
             else s = new Seat(x - sx * (hx + 1), z + sz * (hz + 1), sx > 0 ? Direction.WEST : Direction.EAST);
-            if (TownPlan.isStreet(s.dx(), s.dz()) || TownPlan.isSquare(s.dx(), s.dz())) continue;
+            if (plan.isStreet(s.dx(), s.dz()) || TownPlan.isSquare(s.dx(), s.dz())) continue;
             out.add(s);
         }
+        for (Seat s : TownGreens.seats(plan, reach)) {                  // [layout409] and one on each green, clear of the corners' own
+            boolean near = false;
+            for (Seat o : out) if (Math.abs(o.dx() - s.dx()) + Math.abs(o.dz() - s.dz()) < 6) near = true;
+            if (!near) out.add(s);
+        }
         return out;
+    }
+
+    /** A seat by a corner of streets that bend: off the street with its back away from it, a few steps from the sign's post, on the green if there is one. */
+    @Nullable
+    private static Seat seatBy(com.jrpetty.mcassistant.village.TownLayout plan, int[] c) {
+        Seat best = null;
+        int least = Integer.MAX_VALUE;
+        for (int dz = -7; dz <= 7; dz++) for (int dx = -7; dx <= 7; dx++) {
+            int x = c[0] + dx, z = c[1] + dz, post = Math.max(Math.abs(x - c[4]), Math.abs(z - c[5]));
+            if (post < 3 || plan.isStreet(x, z) || TownPlan.isSquare(x, z)) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (!plan.isStreet(x + d.getStepX(), z + d.getStepZ()) || plan.isPath(x + d.getStepX(), z + d.getStepZ())
+                    || plan.isStreet(x - d.getStepX(), z - d.getStepZ())) continue;
+                int score = dx * dx + dz * dz + (plan.isGreen(x, z) ? 0 : 60);
+                if (score < least) { least = score; best = new Seat(x, z, d.getOpposite()); }
+            }
+        }
+        return best;
     }
 
     /** Is there a bench (any stair the right way up) on this spot? */
@@ -130,7 +159,7 @@ public final class StreetFurniture {
 
     /** The next street corner with no bench, given one. True if a bench went down. */
     static boolean bench(ServerLevel level, Villages.Village v) {
-        for (Seat s : seats(Villages.townReach(v.id()))) {
+        for (Seat s : seats(v.id(), Villages.townReach(v.id()))) {
             BlockPos p = TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz());
             if (!Arrived.at(level, p) || benchAt(level, p.below()) || benchAt(level, p) || !benchFits(level, v, s, p)) continue;
             if (!TownBlocks.mayPlace(level, v, p, TownBlocks.Why.DECOR)) continue;          // [integrity]
@@ -151,7 +180,7 @@ public final class StreetFurniture {
 
     static int benches(ServerLevel level, Villages.Village v) {
         int n = 0;
-        for (Seat s : seats(Villages.townReach(v.id()))) {
+        for (Seat s : seats(v.id(), Villages.townReach(v.id()))) {
             BlockPos p = TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz());
             if (Arrived.at(level, p) && (benchAt(level, p) || benchAt(level, p.below()))) n++;
         }
@@ -440,7 +469,7 @@ public final class StreetFurniture {
     /** Tests: where each bench goes, in the world (the first free block over the ground). */
     public static List<BlockPos> benchSpotsForTests(ServerLevel level, Villages.Village v) {
         List<BlockPos> out = new ArrayList<>();
-        for (Seat s : seats(Villages.townReach(v.id()))) out.add(TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz()));
+        for (Seat s : seats(v.id(), Villages.townReach(v.id()))) out.add(TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz()));
         return out;
     }
 

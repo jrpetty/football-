@@ -85,7 +85,7 @@ public final class Fields14 {
                     if (!Villages.outsideBuilt(town, heart, p, small)) continue;          // out of the town's own ground
                     if (Villages.builtOver(town, dx, dz, small + 2, small + 2)) continue;
                     if (VillageFolkEntity.buildingNearFor14(town, p, small + 6)) continue;
-                    if (com.jrpetty.mcassistant.village.TownPlan.isStreet(dx, dz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(dx, dz)) continue;
+                    if (Layouts.street(town, dx, dz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(dx, dz)) continue;
                     if (MineGround.anyMeets(p.getX() - small - 1, p.getZ() - small - 1, p.getX() + small + 1, p.getZ() + small + 1)) continue;
                     if (f.fieldGroundFor14(p, small + 2)) return p;
                 }
@@ -112,7 +112,7 @@ public final class Fields14 {
                     String s = p == null ? "not loaded" : Math.abs(p.getY() - heart.getY()) > climb(town) ? "climb"
                         : !walk.fieldReaches(p, small + 1) ? "not walked to" : !Villages.outsideBuilt(town, heart, p, small) ? "in the town"
                         : Villages.builtOver(town, dx, dz, small + 2, small + 2) || VillageFolkEntity.buildingNearFor14(town, p, small + 6) ? "a building"
-                        : com.jrpetty.mcassistant.village.TownPlan.isStreet(dx, dz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(dx, dz) ? "a street"
+                        : Layouts.street(town, dx, dz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(dx, dz) ? "a street"
                         : MineGround.anyMeets(p.getX() - small - 1, p.getZ() - small - 1, p.getX() + small + 1, p.getZ() + small + 1) ? "the mine"
                         : !f.fieldGroundFor14(p, small + 2) ? "taken or no soil" : "free";
                     n.merge(s, 1, Integer::sum);

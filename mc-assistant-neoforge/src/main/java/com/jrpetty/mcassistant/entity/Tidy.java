@@ -256,7 +256,7 @@ public final class Tidy {
         for (Map.Entry<UUID, Eyesores.Spot> e : BROOM.entrySet()) if (!e.getKey().equals(sweeper)) taken.add(e.getValue().pos().asLong());
         BlockPos h = v.centre();
         List<Eyesores.Spot> order = new ArrayList<>(w.spots);
-        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> -seen(h, s)).thenComparingDouble(s -> s.pos().distSqr(h)));
+        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> -seen(v, h, s)).thenComparingDouble(s -> s.pos().distSqr(h)));
         for (Eyesores.Spot s : order) {
             long k = s.pos().asLong();
             if (taken.contains(k) || c.leave.containsKey(k)) continue;
@@ -271,11 +271,11 @@ public final class Tidy {
      * first, the town's core before its edges: a torch in the turf by the well is seen to before a stump out past the
      * last house, though a pit anywhere comes before either.
      */
-    static int seen(BlockPos heart, Eyesores.Spot s) {
+    static int seen(Villages.Village v, BlockPos heart, Eyesores.Spot s) {
         int dx = s.pos().getX() - heart.getX(), dz = s.pos().getZ() - heart.getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
         int n = s.kind().worst - d / 4;
         if (TownPlan.isSquare(dx, dz)) n += 20;
-        else if (TownPlan.isStreet(dx, dz)) n += 15;
+        else if (Layouts.street(v, dx, dz)) n += 15;
         if (d <= TownPlan.RING + TownPlan.PERIOD) n += 10;
         return n;
     }
@@ -495,7 +495,7 @@ public final class Tidy {
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 int x = street.getX() + d.getStepX() * r, z = street.getZ() + d.getStepZ() * r;
                 int dx = x - c.getX(), dz = z - c.getZ();
-                if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz) || !Eyesores.open(v.id(), dx, dz)) continue;
+                if (Layouts.way(v, dx, dz) || !Eyesores.open(v.id(), dx, dz)) continue;
                 int y = Eyesores.top(level, x, z);
                 BlockPos g = new BlockPos(x, y, z);
                 if (Math.abs(y + 1 - street.getY()) > 1 || !level.getBlockState(g).isFaceSturdy(level, g, Direction.UP)) continue;

@@ -568,6 +568,7 @@ public final class Villages {
         LAST_BIRTH.clear();
         SITES.clear();
         LOT_TAKEN.clear();
+        Layouts.reset();                                                              // [layout409]
         BAD_LOTS.clear();
         WHY_NOT.clear();
         LAPS.clear();
@@ -657,6 +658,7 @@ public final class Villages {
         // getting on, and what it is working towards (VillageBoards).
         if (level instanceof net.minecraft.server.level.ServerLevel server) {
             com.jrpetty.mcassistant.Guard.run("village board", () -> VillageBoards.raiseAtFounding(server, v));   // [organic] on the founders' posts
+            com.jrpetty.mcassistant.Guard.run("the town's streets", () -> Layouts.soon(server, v));   // [layout409] its ground walked, however it was founded
             com.jrpetty.mcassistant.Guard.run("a ruin taken up", () -> Ruins.founded(server, v));   // [war-after] Ashford rises again
         }
         return v;
@@ -678,6 +680,7 @@ public final class Villages {
         FOUNDED.remove(villageId);
         CREWS.remove(villageId);
         LAST_BAKE.remove(villageId);
+        Layouts.forget(villageId);                                                    // [layout409]
         ALL.remove(villageId);
         AGE.remove(villageId);
         BUILT.remove(villageId);
@@ -3787,7 +3790,7 @@ public final class Villages {
         java.util.Set<Long> taken = LOT_TAKEN.get(villageId);
         if (taken == null || taken.isEmpty()) return false;
         int half = com.jrpetty.mcassistant.village.TownPlan.LOT / 2;
-        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : com.jrpetty.mcassistant.village.TownPlan.lots()) {
+        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : Layouts.lots(villageId)) {
             if (lot.kind() != com.jrpetty.mcassistant.village.TownPlan.Kind.LOT || !taken.contains(lot.key())) continue;
             if (boxesMeet(dx, dz, hx, hz, lot.x(), lot.z(), half, half, 1)) return true;
         }
@@ -3864,6 +3867,7 @@ public final class Villages {
             return begun;
         }
         if (HomeSites.waits(villageId, project, level.getGameTime())) return null;
+        if (Layouts.walking(villageId)) return null;                               // [layout409] its streets are not drawn yet
         // [city26] No lot is chosen while the founding is still making the town's ground: a site claimed then stood on the
         // ground as it was (its floor measured from it), and the way in to its door kept the levelling off that street.
         if (Founding.shaping(level, v.centre(), 16)) return null;
@@ -4103,7 +4107,7 @@ public final class Villages {
         int bx = mid.getX() - v.centre().getX(), bz = mid.getZ() - v.centre().getZ();
         com.jrpetty.mcassistant.village.TownPlan.Lot best = null;
         long bestD = Long.MAX_VALUE;
-        for (com.jrpetty.mcassistant.village.TownPlan.Lot l : com.jrpetty.mcassistant.village.TownPlan.lots()) {
+        for (com.jrpetty.mcassistant.village.TownPlan.Lot l : Layouts.lots(villageId)) {
             if (!l.use().equals("great")) continue;
             long d = (long) (l.x() - bx) * (l.x() - bx) + (long) (l.z() - bz) * (l.z() - bz);
             if (d < bestD) { bestD = d; best = l; }
@@ -4166,7 +4170,7 @@ public final class Villages {
         Village v = get(villageId);
         if (v == null) return;
         java.util.Set<Long> taken = LOT_TAKEN.computeIfAbsent(villageId, k -> ConcurrentHashMap.newKeySet());
-        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : com.jrpetty.mcassistant.village.TownPlan.lots()) {
+        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : Layouts.lots(villageId)) {
             if (v.centre().getX() + lot.x() != site.anchor().getX() || v.centre().getZ() + lot.z() != site.anchor().getZ()) continue;
             for (long cell : lot.cells()) taken.add(cell);
         }
@@ -4190,7 +4194,7 @@ public final class Villages {
         boolean turned = facing.getAxis() == net.minecraft.core.Direction.Axis.X;
         int wx = turned ? hd : hw, wz = turned ? hw : hd;
         java.util.Set<Long> taken = LOT_TAKEN.computeIfAbsent(villageId, k -> ConcurrentHashMap.newKeySet());
-        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : com.jrpetty.mcassistant.village.TownPlan.lots()) {
+        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : Layouts.lots(villageId)) {
             int lh = Math.max(lot.halfAcross(), lot.halfDeep());
             int x = v.centre().getX() + lot.x(), z = v.centre().getZ() + lot.z();
             if (Math.abs(x - anchor.getX()) > lh + wx || Math.abs(z - anchor.getZ()) > lh + wz) continue;
@@ -4209,7 +4213,7 @@ public final class Villages {
         if (!free || gone == null || v == null) return;
         java.util.Set<Long> taken = LOT_TAKEN.get(villageId);
         if (taken == null) return;
-        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : com.jrpetty.mcassistant.village.TownPlan.lots()) {
+        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : Layouts.lots(villageId)) {
             if (v.centre().getX() + lot.x() != gone.anchor().getX() || v.centre().getZ() + lot.z() != gone.anchor().getZ()) continue;
             for (long cell : lot.cells()) taken.remove(cell);
         }
@@ -4288,7 +4292,7 @@ public final class Villages {
         Why why = WHY_NOT.get(villageId);
         int[] w = why == null ? new int[6] : why.n;
         return "lap " + LAPS.getOrDefault(villageId, 0) + ", " + LOT_TAKEN.getOrDefault(villageId, java.util.Set.of()).size() + " of "
-            + com.jrpetty.mcassistant.village.TownPlan.lots().size() + " lots spoken for"
+            + Layouts.lots(villageId).size() + " lots spoken for"
             + "; turned down: wet " + w[WET] + ", cliff " + w[CLIFF] + ", too high or low " + w[HEIGHT]
             + ", built on or rocky " + w[BLOCKED] + ", given up " + w[TAKEN]
             + (why == null || why.lastCliff.isEmpty() ? "" : "; last cliff " + why.lastCliff)

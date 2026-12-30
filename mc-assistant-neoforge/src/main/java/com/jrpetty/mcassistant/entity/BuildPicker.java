@@ -70,7 +70,7 @@ public final class BuildPicker implements PlayerLife.Page {
         if (id.startsWith("L:")) {
             String[] p = id.split(":");
             try {
-                TownPlan.Lot l = LandPlots.lotAt(Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+                TownPlan.Lot l = LandPlots.lotAt(village, Integer.parseInt(p[1]), Integer.parseInt(p[2]));
                 if (l == null) return null;
                 int[] b = TownPlan.box(l);
                 return new Site(id, new int[]{ heart.getX() + b[0], heart.getZ() + b[1], heart.getX() + b[2], heart.getZ() + b[3] }, LandPlots.door(l.back()),
@@ -220,8 +220,8 @@ public final class BuildPicker implements PlayerLife.Page {
         map.mark(heart.getX(), heart.getZ(), 1, "The square");
         map.mark(p.getBlockX(), p.getBlockZ(), 2, "You");
         int rings = Math.min(CityGrowth.rings(id), Math.max(2, LandUse.builtRings(id) + 1));
-        for (TownPlan.Lot l : LandPlots.lots().values()) {
-            if (TownPlan.ringOf(l) >= rings) continue;
+        for (TownPlan.Lot l : Layouts.lots(id)) {
+            if (l.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(l) >= rings) continue;
             LandPlots.Title t = LandPlots.at(id, heart.getX() + l.x(), heart.getZ() + l.z());
             if (t != null && t.owner().equals(me)) continue;                // drawn whole below
             int[] b = TownPlan.box(l);

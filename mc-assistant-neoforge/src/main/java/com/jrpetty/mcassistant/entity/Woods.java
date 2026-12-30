@@ -408,8 +408,8 @@ public final class Woods {
         int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
         if (d <= Villages.townReach(v.id()) + 2) return true;
         int plan = Math.max(TownDigs.PLAN_REACH, CityGrowth.reach(v.id()) + TownPlan.PERIOD);
-        return d <= plan && (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)
-            || TownPlan.isStreet(dx + 1, dz) || TownPlan.isStreet(dx - 1, dz) || TownPlan.isStreet(dx, dz + 1) || TownPlan.isStreet(dx, dz - 1));
+        return d <= plan && (Layouts.street(v, dx, dz) || TownPlan.isSquare(dx, dz)
+            || Layouts.street(v, dx + 1, dz) || Layouts.street(v, dx - 1, dz) || Layouts.street(v, dx, dz + 1) || Layouts.street(v, dx, dz - 1));
     }
 
     /** The town's own ground (its reach, its fields, its building sites), never planted. */

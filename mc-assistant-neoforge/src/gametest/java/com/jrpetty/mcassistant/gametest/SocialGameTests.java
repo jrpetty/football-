@@ -302,7 +302,7 @@ public class SocialGameTests {
             BlockState st = level.getBlockState(p.pos());
             int dx = p.pos().getX() - t.heart().getX(), dz = p.pos().getZ() - t.heart().getZ();
             if (!(st.getBlock() instanceof FurnitureBlock)) { wanting.add(p.kind() + " at " + p.pos().toShortString() + " is not there"); continue; }
-            if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) wanting.add(p.kind() + " on a street or the square at " + dx + "," + dz);
+            if (com.jrpetty.mcassistant.entity.Layouts.street(t.id(), dx, dz) || TownPlan.isSquare(dx, dz)) wanting.add(p.kind() + " on a street or the square at " + dx + "," + dz);
             if (st.hasProperty(Wood.PROPERTY) && st.getValue(Wood.PROPERTY) != Wood.SPRUCE) wanting.add(p.kind() + " in " + st.getValue(Wood.PROPERTY));
             if (st.getBlock() instanceof ParkBenchBlock) benches++;
             if (st.getBlock() instanceof CafeTableBlock && p.pos().distSqr(cafe.anchor()) < 16 * 16) tables++;
@@ -629,7 +629,7 @@ public class SocialGameTests {
             && level.getBlockState(c.offset(3, 3, 0)).getBlock() instanceof net.minecraft.world.level.block.StairBlock, "under a roof with eaves");
         helper.assertTrue(after < wood, "built of the stores' timber: " + wood + " -> " + after);
         int dx = c.getX() - t.heart().getX(), dz = c.getZ() - t.heart().getZ();
-        helper.assertTrue(!TownPlan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz), "off the streets and the square");
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.Layouts.street(t.id(), dx, dz) && !TownPlan.isSquare(dx, dz), "off the streets and the square");
         // [tidy6] Nothing an onlooker would count as mess (MessCensus): its deck, posts and roof are a building, not litter.
         MessCensus.Result mess = MessCensus.count(level, t.v());
         List<String> near = new ArrayList<>();

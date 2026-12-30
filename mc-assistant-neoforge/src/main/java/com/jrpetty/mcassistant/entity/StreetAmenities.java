@@ -642,14 +642,15 @@ public final class StreetAmenities {
         List<Spot> out = new ArrayList<>();
         int reach = Math.min(80, TownPlan.reach(Math.max(1, CityGrowth.rings(v.id()))));
         BlockPos centre = v.centre();
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
-                if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) continue;
+                if (plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) continue;
                 if (Math.max(Math.abs(dx), Math.abs(dz)) == TownPlan.PLAZA) continue;   // the square's wall line
                 Direction to = null;
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     int nx = dx + d.getStepX(), nz = dz + d.getStepZ();
-                    if (TownPlan.isStreet(nx, nz) && !TownPlan.isSquare(nx, nz)) { to = d; break; }
+                    if (plan.isStreet(nx, nz) && !TownPlan.isSquare(nx, nz)) { to = d; break; }
                 }
                 if (to == null) continue;
                 int x = centre.getX() + dx, z = centre.getZ() + dz;
@@ -1091,7 +1092,7 @@ public final class StreetAmenities {
                 for (int z = -3; z <= 3 && ok; z++) {
                     BlockPos q = new BlockPos(c.getX() + x, c.getY(), c.getZ() + z);
                     int qx = q.getX() - v.centre().getX(), qz = q.getZ() - v.centre().getZ();
-                    if (TownPlan.isStreet(qx, qz) || TownPlan.isSquare(qx, qz)) { ok = false; break; }
+                    if (Layouts.street(v, qx, qz) || TownPlan.isSquare(qx, qz)) { ok = false; break; }
                     if (Math.abs(x) <= 2 && Math.abs(z) <= 2 && (!open(level, v, q, 5) || !clear(v.id(), q, 0))) ok = false;
                 }
             }

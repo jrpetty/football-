@@ -519,11 +519,13 @@ public final class MarketPlace {
     }
 
     /** [lifefix] Is this box off the streets and the square, every column of it? */
-    static boolean offTheWays(BlockPos heart, Site b) {
+    static boolean offTheWays(Villages.Village v, Site b) {
+        BlockPos heart = v.centre();
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);
         for (int x = b.x0(); x <= b.x1(); x++) {
             for (int z = b.z0(); z <= b.z1(); z++) {
                 int dx = x - heart.getX(), dz = z - heart.getZ();
-                if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return false;
+                if (plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return false;
             }
         }
         return true;
@@ -539,10 +541,10 @@ public final class MarketPlace {
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
                 int dx = x - heart.getX(), dz = z - heart.getZ();
-                if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return no("a street or the square");
+                if (Layouts.way(v, dx, dz)) return no("a street or the square");
             }
         }
-        for (TownPlan.Lot lot : TownPlan.lots()) {
+        for (TownPlan.Lot lot : Layouts.lots(v.id())) {
             if (lot.kind() != TownPlan.Kind.LOT) continue;
             int lx = heart.getX() + lot.x(), lz = heart.getZ() + lot.z();
             if (lx < x0 || lx > x1 || lz < z0 || lz > z1) continue;
@@ -606,7 +608,7 @@ public final class MarketPlace {
         WHY_NOT.clear();
         // [lifefix] By the square or along its avenues: the first ring of lots, the second at most. A grown town's market
         // went up a hundred and ten blocks out, three rings off, every lot nearer taken: market day nobody walked to.
-        for (TownPlan.Lot lot : TownPlan.lots()) {
+        for (TownPlan.Lot lot : Layouts.lots(v.id())) {
             if (lot.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(lot) > RINGS_OUT) continue;   // (nearest the square first)
             Site s = fit(level, v, l, lot, old);
             if (s != null) {
@@ -628,7 +630,7 @@ public final class MarketPlace {
     static void room(Villages.Village v, TownPlan.Lot first) {
         for (int i = Layout.values().length - 1; i >= 0; i--) {
             Site b = box(v, Layout.values()[i], first);
-            if (!offTheWays(v.centre(), b)) continue;
+            if (!offTheWays(v, b)) continue;
             Ledger.note(v.id(), ROOM, b.write());
             return;
         }
@@ -1089,7 +1091,7 @@ public final class MarketPlace {
         int blocked = 0;
         for (int x = s.x0(); x <= s.x1(); x++) {
             for (int z = s.z0(); z <= s.z1(); z++) {
-                if (TownPlan.isSquare(x - heart.getX(), z - heart.getZ()) || TownPlan.isStreet(x - heart.getX(), z - heart.getZ())) {
+                if (TownPlan.isSquare(x - heart.getX(), z - heart.getZ()) || Layouts.street(v, x - heart.getX(), z - heart.getZ())) {
                     bad.add("on the square or a street at " + x + "," + z);
                     x = s.x1() + 1;
                     break;

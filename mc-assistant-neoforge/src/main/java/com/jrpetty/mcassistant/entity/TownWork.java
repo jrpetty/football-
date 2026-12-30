@@ -92,7 +92,7 @@ public final class TownWork {
     /** Tests: the streets' slopes looked at now, and so many visits of the work of them. */
     public static String gradesForTests(ServerLevel level, Villages.Village v, int visits) {
         int reach = Villages.townReach(v.id());
-        StreetGrades.nowForTests(level, v, cellsWithin(reach), reach, visits);
+        StreetGrades.nowForTests(level, v, cellsWithin(v, reach), reach, visits);
         return StreetGrades.state(v.id());
     }
 
@@ -106,7 +106,7 @@ public final class TownWork {
         PAVED.put(id, now);
         if (Founding.settling(level, v.centre(), 16)) return;   // [city26] the streets are laid once the founding has made the ground
         int reach = Villages.townReach(id);
-        List<int[]> cells = cellsWithin(reach);
+        List<int[]> cells = cellsWithin(v, reach);
         if (cells.isEmpty()) return;
         Villages.Age age = Villages.ageOf(id);
         int cursor = CURSOR.getOrDefault(id, 0);
@@ -136,6 +136,23 @@ public final class TownWork {
     }
 
     /** Every square, street and avenue cell of the plan within this reach, nearest first. */
+    @SuppressWarnings("unchecked")
+    private static List<int[]> cellsWithin(Villages.Village v, int reach) {
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);
+        if (!plan.bent()) return cellsWithin(reach);
+        // [layout409] What is the old grid's of it as before, then its own streets, each from one end to the other.
+        return (List<int[]>) plan.kept.computeIfAbsent("cells" + reach, k -> {
+            List<int[]> out = new ArrayList<>();
+            for (int x = -reach; x <= reach; x++) for (int z = -reach; z <= reach; z++) {
+                boolean avenue = Math.abs(x) <= TownPlan.AVENUE || Math.abs(z) <= TownPlan.AVENUE;
+                if (TownPlan.isSquare(x, z) || (plan.old(x, z) || avenue) && plan.isStreet(x, z)) out.add(new int[]{ x, z });
+            }
+            CityStreets.order(out);
+            out.addAll(plan.paving(reach));
+            return out;
+        });
+    }
+
     private static List<int[]> cellsWithin(int reach) {
         return CELLS.computeIfAbsent(reach, r -> {
             List<int[]> out = new ArrayList<>();
@@ -181,6 +198,9 @@ public final class TownWork {
         if (!square && StreetGrades.waits(v.id(), dx, dz, top.getY())) return 0;      // [grades85] its slope first; and none up a cliff
         boolean stoneAge = age.ordinal() >= Villages.Age.STONE.ordinal();
         boolean ironAge = age.ordinal() >= Villages.Age.IRON.ordinal();
+        // [layout409] A lamp's own top is no ground for another (a lantern is solid, and lamp went up on lamp each time the hand
+        // came round). One that stands on another is taken down again, its pieces back to the stores.
+        if (avenue && lampSpot(dx, dz) && lampTop(level, top)) return lampOffLamp(level, v, top);
         // A lamp post along the avenues and round the ring street.
         if (ironAge && avenue && lampSpot(dx, dz) && above.isAir() && ground.isSolid()
                 && !ground.is(net.minecraft.tags.BlockTags.FENCES)                       // [roles-a] never a lamp on a lamp's post
@@ -280,6 +300,35 @@ public final class TownWork {
     private static boolean ring(int dx, int dz) {
         int u = Math.max(Math.abs(dx), Math.abs(dz));
         return u >= TownPlan.RING && u < TownPlan.RING + TownPlan.STREET;
+    }
+
+    private static boolean light(BlockState s) {
+        return s.is(Blocks.LANTERN) || s.is(Blocks.SOUL_LANTERN) || s.is(Blocks.GLOWSTONE) || s.is(Blocks.SEA_LANTERN);
+    }
+
+    private static boolean post(BlockState s) {
+        return s.is(net.minecraft.tags.BlockTags.FENCES) || s.is(net.minecraft.tags.BlockTags.WALLS);
+    }
+
+    /** Is the top of this column a lamp's: its light, on its post; or its post, the light on it a torch or out for the day? */
+    static boolean lampTop(ServerLevel level, BlockPos top) {
+        BlockState s = level.getBlockState(top);
+        return light(s) ? post(level.getBlockState(top.below())) : post(s) && light(level.getBlockState(top.below(2)));
+    }
+
+    /** The lamp on the top of this column taken off the one it stands on. 1 when it is, 0 if it stands on the ground as it should, -1 if it waits for a hand. */
+    private static int lampOffLamp(ServerLevel level, Villages.Village v, BlockPos top) {
+        BlockPos high = light(level.getBlockState(top)) ? top : top.above(), low = high.below(2);
+        if (!post(level.getBlockState(low)) || !post(level.getBlockState(high.below())) || !light(level.getBlockState(low.below()))) return 0;
+        if (!TownBlocks.mayAll(level, v, TownBlocks.Why.LAMP, high, high.below(), low)) return 0;
+        if (!TownJobs.atWork(level, v, "paving", low, "taking a lamp down off another")) return -1;
+        for (BlockPos p : new BlockPos[]{ high, high.below(), low }) {
+            BlockState was = level.getBlockState(p);
+            if (was.isAir()) continue;
+            level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+            give(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(was.getBlock())));
+        }
+        return 1;
     }
 
     /** Lamps stand at the street's edge, every few blocks along it. [redstone] Not private: the redstone engineer

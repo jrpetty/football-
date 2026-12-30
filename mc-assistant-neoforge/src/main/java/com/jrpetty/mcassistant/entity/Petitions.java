@@ -368,7 +368,7 @@ public final class Petitions {
             for (int dz = -1; dz <= 1; dz++) {
                 BlockPos p = mid.offset(dx, 0, dz);
                 int ox = p.getX() - heart.getX(), oz = p.getZ() - heart.getZ();
-                if (TownPlan.isStreet(ox, oz) || TownPlan.isSquare(ox, oz) || Villages.onFarmland(v.id(), ox, oz, 0, 0)) return false;
+                if (Layouts.street(v, ox, oz) || TownPlan.isSquare(ox, oz) || Villages.onFarmland(v.id(), ox, oz, 0, 0)) return false;
                 BlockState g = level.getBlockState(p.below());
                 if (!(g.is(Blocks.GRASS_BLOCK) || g.is(Blocks.DIRT) || g.is(Blocks.COARSE_DIRT) || g.is(Blocks.PODZOL))) return false;
                 if (!clear(level, p) || !level.getBlockState(p.above(2)).canBeReplaced()) return false;

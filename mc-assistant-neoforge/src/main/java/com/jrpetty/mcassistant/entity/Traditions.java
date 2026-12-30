@@ -416,7 +416,7 @@ public final class Traditions {
     @Nullable
     private static BlockPos lanternSpot(ServerLevel level, Villages.Village v, int[] o) {
         BlockPos c = v.centre();
-        if (TownPlan.isStreet(o[0], o[1])) return null;
+        if (Layouts.street(v, o[0], o[1])) return null;
         // Down the column from a little over the heart's height to the first open cell on firm ground (a lantern
         // set out already is open: it is that lantern's place), under the open sky.
         for (int y = c.getY() + 4; y >= c.getY() - 6; y--) {

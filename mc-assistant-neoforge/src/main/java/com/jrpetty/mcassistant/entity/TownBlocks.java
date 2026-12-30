@@ -362,7 +362,7 @@ public final class TownBlocks {
         int dx = pos.getX() - v.centre().getX(), dz = pos.getZ() - v.centre().getZ();
         for (Direction d : Direction.Plane.HORIZONTAL) {
             int x = dx + d.getStepX(), z = dz + d.getStepZ();
-            if (!TownPlan.isStreet(x, z) && !TownPlan.isSquare(x, z)) return true;
+            if (!Layouts.street(v, x, z) && !TownPlan.isSquare(x, z)) return true;
         }
         return false;
     }
@@ -444,7 +444,7 @@ public final class TownBlocks {
         if (Math.max(Math.abs(dx), Math.abs(dz)) <= CityGrowth.reach(v.id()) && atGround(level, pos, st)) {   // [city26]
             // The founders' camp at the very heart is the camp's (its beds, its chests, its fire) until [tidy] takes it up.
             if (TownPlan.isSquare(dx, dz)) return new Here(Math.max(Math.abs(dx), Math.abs(dz)) <= CAMP ? Zone.OPEN : Zone.SQUARE, null, false);
-            if (TownPlan.isStreet(dx, dz)) return new Here(Zone.ROAD, null, false);
+            if (Layouts.street(v, dx, dz)) return new Here(Zone.ROAD, null, false);
         }
         return new Here(Zone.OPEN, null, false);
     }

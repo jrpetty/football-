@@ -1260,7 +1260,7 @@ public final class Engineers {
                 if (!s.isAir() && !(s.canBeReplaced() && s.getFluidState().isEmpty())) return false;
             }
             int rx = p.getX() - heart.getX(), rz = p.getZ() - heart.getZ();
-            if (TownPlan.isStreet(rx, rz) || TownPlan.isSquare(rx, rz)) return false;
+            if (Layouts.street(v, rx, rz) || TownPlan.isSquare(rx, rz)) return false;
             if (Villages.onFarmland(v.id(), heart, p, 1)) return false;
             if (taken(level, v, p)) return false;
         }
@@ -1569,7 +1569,7 @@ public final class Engineers {
             BlockState s = level.getBlockState(p);
             if (s.getBlock() instanceof StorehouseBlock) continue;
             int rx = p.getX() - heart.getX(), rz = p.getZ() - heart.getZ();
-            if (c.h() >= 0 && (TownPlan.isStreet(rx, rz) || TownPlan.isSquare(rx, rz))) return false;   // never across a street
+            if (c.h() >= 0 && (Layouts.street(v, rx, rz) || TownPlan.isSquare(rx, rz))) return false;   // never across a street
             if (c.h() >= 0 && !s.isAir() && !(s.canBeReplaced() && s.getFluidState().isEmpty())) return false;
             if (c.h() == -1 && !(s.is(BlockTags.DIRT) || s.is(Blocks.STONE) || s.is(BlockTags.SAND) || s.is(Blocks.GRAVEL)
                 || s.is(Blocks.COBBLESTONE) || s.is(Blocks.STONE_BRICKS) || s.is(Blocks.DIRT_PATH))) return false;

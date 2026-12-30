@@ -335,13 +335,18 @@ public final class TownPlan {
      * of place is all spoken for.
      */
     public static List<Lot> candidates(String structure) {
+        return candidates(TownLayout.grid(), structure);
+    }
+
+    /** [layout409] The same on a town's own layout. */
+    public static List<Lot> candidates(TownLayout plan, String structure) {
         String want = placeFor(structure);
         List<Lot> out = new ArrayList<>();
-        if (want.equals("row")) return TerraceLots.places(structure);   // [house34] only a row's ground; [house34c] a corner's, a crescent's
+        if (want.equals("row")) return TerraceLots.places(plan, structure);   // [house34] only a row's ground; [house34c] a corner's, a crescent's
         if (want.equals("well") || want.equals("monument")) {
             for (Lot s : squareSpots()) if (s.use().equals(want)) out.add(s);
         }
-        List<Lot> all = lots();
+        List<Lot> all = plan.lots();
         switch (want) {
             case "great" -> {
                 for (Lot l : all) if (l.use().equals("great")) out.add(l);

@@ -107,7 +107,7 @@ public final class Avenues {
     /** Could a tree be planted here: earth under it, room to grow, and in nobody's way? */
     static boolean fit(ServerLevel level, Villages.Village v, int[] c, BlockPos p) {
         if (Villages.onFarmland(v.id(), c[0], c[1], 1, 1)) return false;
-        if (TownPlan.isStreet(c[0], c[1]) || TownPlan.isSquare(c[0], c[1])) return false;
+        if (Layouts.street(v, c[0], c[1]) || TownPlan.isSquare(c[0], c[1])) return false;
         if (Math.abs(p.getY() - v.centre().getY()) > 10) return false;
         if (!level.getBlockState(p.below()).is(BlockTags.DIRT)) return false;
         for (int h = 0; h <= 5; h++) if (!TownLook.open(level.getBlockState(p.above(h)))) return false;
@@ -219,7 +219,7 @@ public final class Avenues {
         for (int ox = -3; ox <= 3; ox++) {
             for (int oz = -3; oz <= 3; oz++) {
                 int dx = c[0] + ox, dz = c[1] + oz;
-                if (!TownPlan.isStreet(dx, dz)) continue;
+                if (!Layouts.street(v, dx, dz)) continue;
                 BlockPos road = TownLook.ground(level, hx + dx, hz + dz);
                 if (Math.abs(road.getY() - foot.getY()) > 3) continue;
                 for (int h = 0; h < HEADROOM; h++) {

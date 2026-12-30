@@ -698,7 +698,7 @@ public final class Outings {
         List<BlockPos> picks = new ArrayList<>();
         for (int i = 0; i < 60 && picks.size() < n * 3; i++) {
             int dx = r.nextInt(2 * reach + 1) - reach, dz = r.nextInt(2 * reach + 1) - reach;
-            if (!com.jrpetty.mcassistant.village.TownPlan.isStreet(dx, dz)) continue;
+            if (!Layouts.street(v, dx, dz)) continue;
             BlockPos g = f.surfaceAt(c.getX() + dx, c.getZ() + dz);
             if (g == null || Math.abs(g.getY() - c.getY()) > 12 || !level.getFluidState(g).isEmpty() || !level.getFluidState(g.below()).isEmpty()) continue;
             if (!offSquare(v, g)) continue;                                // the streets, not the square: that is the market's

@@ -110,6 +110,7 @@ public final class CityGrowth {
         long now = level.getGameTime();
         Long last = LAST.get(id);
         if (last != null && now - last < GAP && now >= last) return;
+        if (!Layouts.readyFor(level, v, have)) return;                           // [layout409] its ground is walked first, and the ring laid out then
         open(level, v, have + 1, project);
     }
 

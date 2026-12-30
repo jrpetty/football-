@@ -833,7 +833,7 @@ public final class WarRoom {
                 BlockPos p = board.relative(right, along).relative(f).above(dy);
                 int dx = Math.abs(p.getX() - v.centre().getX()), dz = Math.abs(p.getZ() - v.centre().getZ());
                 int off = Math.min(dx, dz);                                    // how far from the avenue: the corner's end wins
-                if (off <= TownPlan.AVENUE || off <= bestOff || Math.max(dx, dz) == TownPlan.PLAZA || TownPlan.isStreet(dx, dz)) continue;
+                if (off <= TownPlan.AVENUE || off <= bestOff || Math.max(dx, dz) == TownPlan.PLAZA || Layouts.street(town, p.getX() - v.centre().getX(), p.getZ() - v.centre().getZ())) continue;
                 if (!freeFloor(level, p)) continue;
                 best = p;
                 bestOff = off;

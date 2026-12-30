@@ -949,7 +949,8 @@ public final class BigPremises {
         BlockPos c = v.centre();
         int reach = CityGrowth.reach(v.id());
         List<Integer> lines = new ArrayList<>();
-        for (int k = 0; k < TownPlan.MAX_RINGS; k++) {
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);
+        for (int k = 0; k < (plan.bent() ? Math.max(1, plan.from) : TownPlan.MAX_RINGS); k++) {
             int lo = TownPlan.RING + TownPlan.STREET + k * TownPlan.PERIOD;
             if (lo + BLOCK - 1 > reach) break;
             int mid = lo + BLOCK / 2;
@@ -957,6 +958,13 @@ public final class BigPremises {
         }
         List<BlockPos> out = new ArrayList<>();
         for (int x : lines) for (int z : lines) out.add(new BlockPos(c.getX() + x, c.getY(), c.getZ() + z));
+        // [layout409] And where the streets bend, wherever there is a block's room between two of them.
+        if (plan.bent()) for (int k = Math.max(1, plan.from); k < TownPlan.MAX_RINGS && TownPlan.reach(k + 1) <= reach; k++) {
+            for (int[] m : plan.openBlocks(k, BLOCK)) {
+                out.add(new BlockPos(c.getX() + m[0], c.getY(), c.getZ() + m[1]));
+                out.add(new BlockPos(c.getX() + m[0] - 1, c.getY(), c.getZ() + m[1] - 1));
+            }
+        }
         out.sort(Comparator.comparingDouble((BlockPos a) -> -Premises.zone(v.id(), c, a).footfall()).thenComparingDouble(a -> a.distSqr(c)));
         return out;
     }
@@ -984,7 +992,7 @@ public final class BigPremises {
         for (int k = 0; k <= 6; k++) {
             int dx = x + out.getStepX() * k - c.getX(), dz = z + out.getStepZ() * k - c.getZ();
             if (TownPlan.isSquare(dx, dz)) return true;
-            if (TownPlan.isStreet(dx, dz)) return CityPlan.frontReached(level, v, dx, dz, back);
+            if (Layouts.street(v, dx, dz)) return CityPlan.frontReached(level, v, dx, dz, back);
         }
         return false;
     }
@@ -1019,7 +1027,7 @@ public final class BigPremises {
                 for (int x = box[0]; x <= box[1] && !bad; x++) for (int z = box[2]; z <= box[3] && !bad; z++) {
                     int ox = x - c.getX(), oz = z - c.getZ();
                     boolean edge = x == box[0] || x == box[1] || z == box[2] || z == box[3];
-                    if (TownPlan.isSquare(ox, oz) || TownPlan.isStreet(ox, oz) && !edge) bad = true;
+                    if (TownPlan.isSquare(ox, oz) || Layouts.street(v, ox, oz) && !edge) bad = true;
                 }
                 if (bad) continue;
                 for (Ledger.Building b : Ledger.buildings(id)) if (BuildOrders.overlaps(b.structure(), b.anchor(), b.facing(), box)) { bad = true; break; }

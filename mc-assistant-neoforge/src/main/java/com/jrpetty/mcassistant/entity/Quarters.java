@@ -182,7 +182,7 @@ public final class Quarters {
      * what the builders choose a lot from (Villages.siteFor).
      */
     public static List<TownPlan.Lot> candidates(UUID village, String project) {
-        List<TownPlan.Lot> plan = TownPlan.candidates(project);
+        List<TownPlan.Lot> plan = TownPlan.candidates(Layouts.of(village), project);
         if (TownLook.byTheFields(project)) return TownLook.fieldLots(village, plan);   // [batchE] the mill, the orchard, the allotments
         if (Districts.forBuilding(project) == null) return plan;
         // [batchC] The football pitch: its quarter's long lots, the nearest the park first (Pitch).
@@ -452,7 +452,11 @@ public final class Quarters {
         int farm = farmSide(id), craft = craftSide(id);
         out.putInt("farm_side", farm);
         out.putInt("craft_side", craft);
-        out.putString("plan", planLine(id));
+        String found = Ledger.note(id, Layouts.WORDS);
+        out.putString("plan", planLine(id) + (found == null || found.isEmpty() ? "" : " Its streets were drawn to the ground: " + found + "."));
+        com.jrpetty.mcassistant.village.TownLayout streets = Layouts.of(id);        // [layout409] its own streets, for the map
+        if (streets.bent()) out.putString("bend", streets.note());
+        out.putInt("rings", CityGrowth.rings(id));
         out.putString("land", LandUse.line(id));                    // [econ51] built on, under fields, free; the growth line
         ListTag smoky = new ListTag(), parkside = new ListTag(), mines = new ListTag();
         Map<District, Integer> counts = new EnumMap<>(District.class);

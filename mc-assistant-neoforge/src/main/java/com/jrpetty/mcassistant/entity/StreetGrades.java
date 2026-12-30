@@ -77,6 +77,7 @@ final class StreetGrades {
         final int reach, side;
         final List<int[]> cells;
         final short[] ground, height;
+        final com.jrpetty.mcassistant.village.TownLayout plan;         // [layout409]
         final byte[] kind;
         /** [steps90] The places with a worn path on them. */
         final java.util.BitSet path = new java.util.BitSet();
@@ -88,8 +89,9 @@ final class StreetGrades {
         long since;
         final ArrayDeque<Job> jobs = new ArrayDeque<>();
 
-        Survey(BlockPos heart, int reach, List<int[]> cells) {
-            this.heart = heart;
+        Survey(Villages.Village v, int reach, List<int[]> cells) {
+            this.heart = v.centre();
+            this.plan = Layouts.of(v);
             this.reach = reach;
             this.cells = cells;
             side = 2 * reach + 1;
@@ -171,7 +173,7 @@ final class StreetGrades {
         if (next == null) {
             long since = made == null ? Long.MAX_VALUE : now - made.done;
             if (made == null || !made.heart.equals(v.centre()) || since < 0 || since > EVERY || made.worked && made.jobs.isEmpty() && since > SOON) {
-                MAKING.put(id, next = new Survey(v.centre(), reach, cells));
+                MAKING.put(id, next = new Survey(v, reach, cells));
             }
         }
         if (next != null) {
@@ -195,7 +197,7 @@ final class StreetGrades {
 
     /** Tests: the whole look at once, and so many visits of work. */
     static void nowForTests(ServerLevel level, Villages.Village v, List<int[]> cells, int reach, int visits) {
-        Survey s = new Survey(v.centre(), reach, cells);
+        Survey s = new Survey(v, reach, cells);
         CityPlan.forget(v.id());
         CityPlan.Net net = CityPlan.dryNet(level, v);
         CityStreets.beginRound();
@@ -300,18 +302,20 @@ final class StreetGrades {
         short[] first = slope(s, s.ground);
         // Where the street has to be cut or banked it is made level across, not each of its lanes for itself.
         short[] even = s.ground.clone();
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(town);              // [layout409] a bent street, across its own bend
         for (int[] c : s.cells) {
             int i = s.at(c[0], c[1]);
             if (s.kind[i] != FREE && s.kind[i] != BESIDE) continue;
-            boolean onX = TownPlan.onLine(Math.abs(c[0])), onZ = TownPlan.onLine(Math.abs(c[1]));
-            if (onX == onZ) continue;                                                // a crossing
+            int[] across = plan.across(c[0], c[1]);
+            if (across == null) continue;                                            // a crossing
+            boolean onX = across[0] != 0;
             int[] hs = new int[12];
             int n = 0;
             boolean moved = false;
             for (int way = -1; way <= 1; way += 2) {
                 for (int k = way < 0 ? 0 : 1; k < 6; k++) {
                     int dx = onX ? c[0] + way * k : c[0], dz = onX ? c[1] : c[1] + way * k;
-                    if (!TownPlan.onLine(Math.abs(onX ? dx : dz))) break;
+                    if (!plan.isStreet(dx, dz)) break;
                     int j = s.at(dx, dz);
                     if (j < 0 || s.kind[j] == OUT) continue;
                     hs[n++] = s.ground[j];
@@ -467,7 +471,8 @@ final class StreetGrades {
     @Nullable
     private static Direction climb(Survey s, int dx, int dz) {
         int i = s.at(dx, dz);
-        boolean onX = TownPlan.onLine(Math.abs(dx));
+        int[] across = s.plan.across(dx, dz);
+        boolean onX = across == null ? TownPlan.onLine(Math.abs(dx)) : across[0] != 0;
         Direction[] ways = onX ? new Direction[]{ Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST }
             : new Direction[]{ Direction.EAST, Direction.WEST, Direction.NORTH, Direction.SOUTH };
         for (Direction d : ways) {

@@ -1040,7 +1040,7 @@ public final class TerraceRows {
     static boolean placeFree(UUID village, Shape sh) {
         Villages.Village v = Villages.get(village);
         if (v == null) return false;
-        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : com.jrpetty.mcassistant.village.TerraceLots.places(sh.structure)) {
+        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : com.jrpetty.mcassistant.village.TerraceLots.places(Layouts.of(village), sh.structure)) {
             if (!CityGrowth.laidOut(village, lot)) continue;
             boolean spoken = false;
             for (long c : lot.cells()) if (Villages.lotTaken(village, c)) spoken = true;

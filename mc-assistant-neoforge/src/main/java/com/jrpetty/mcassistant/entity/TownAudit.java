@@ -256,9 +256,10 @@ public final class TownAudit {
             int reach = Math.min(Villages.townReach(v.id()), TownPlan.reach());
             int n = 0;
             BlockPos c = v.centre();
+            com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);
             for (int dx = -reach; dx <= reach; dx++) {
                 for (int dz = -reach; dz <= reach; dz++) {
-                    if (!TownPlan.isStreet(dx, dz)) continue;
+                    if (!plan.isStreet(dx, dz)) continue;
                     int x = c.getX() + dx, z = c.getZ() + dz;
                     if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                     BlockPos top = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
@@ -272,7 +273,7 @@ public final class TownAudit {
                     BlockState st = level.getBlockState(on);
                     if (Restore.clearEnough(st)) continue;
                     if (TownBlocks.buildingAt(level, v, on) != null) continue;   // a building's own (a porch on the street is [paths]')
-                    boolean edge = edge(dx, dz);
+                    boolean edge = edge(plan, dx, dz);
                     if (edge && lampish(st)) continue;                            // a lamp post or a sign at the kerb
                     n++;
                     r.find(ROADS, on, TownAudit.name(st) + (edge ? " at the road's edge" : " in the road") + " [" + causeOf(level, on, st) + "]");
@@ -281,9 +282,9 @@ public final class TownAudit {
             r.measure("blocks_on_roads", n);
         }
 
-        private static boolean edge(int dx, int dz) {
+        private static boolean edge(com.jrpetty.mcassistant.village.TownLayout plan, int dx, int dz) {
             for (int[] d : new int[][] { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) {
-                if (!TownPlan.isStreet(dx + d[0], dz + d[1]) && !TownPlan.isSquare(dx + d[0], dz + d[1])) return true;
+                if (!plan.isStreet(dx + d[0], dz + d[1]) && !TownPlan.isSquare(dx + d[0], dz + d[1])) return true;
             }
             return false;
         }

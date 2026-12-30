@@ -300,7 +300,7 @@ public final class LandUse {
         Villages.Village v = Villages.get(town);
         int[] out = new int[4];
         if (v == null) return out;
-        for (TownPlan.Lot lot : TownPlan.lots()) {
+        for (TownPlan.Lot lot : Layouts.lots(town)) {
             if (lot.kind() == TownPlan.Kind.SQUARE || !CityGrowth.laidOut(town, lot)) continue;
             out[3]++;
             if (Villages.lotTaken(town, lot)) out[0]++;

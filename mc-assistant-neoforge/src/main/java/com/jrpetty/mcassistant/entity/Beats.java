@@ -114,7 +114,7 @@ final class Beats {
     @Nullable
     static BlockPos streetBy(ServerLevel level, Villages.Village v, BlockPos anchor) {
         BlockPos c = v.centre();
-        int[] s = Patrols.streetBy(anchor.getX() - c.getX(), anchor.getZ() - c.getZ());
+        int[] s = Patrols.streetBy(v.id(), anchor.getX() - c.getX(), anchor.getZ() - c.getZ());
         int x = s == null ? anchor.getX() : c.getX() + s[0], z = s == null ? anchor.getZ() : c.getZ() + s[1];
         if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return null;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);

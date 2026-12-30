@@ -188,18 +188,14 @@ public final class Patrols {
         for (int k = 0; k < TownPlan.MAX_RINGS; k++) {                  // [city26] out over the rings laid out (reach)
             int r = TownPlan.RING + 1 + k * TownPlan.PERIOD;
             if (r > reach) break;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    if (dx != 0 || dz != 0) offsets.add(new int[]{ dx * r, dz * r });
-                }
-            }
+            offsets.addAll(Layouts.of(v).roundPoints(k));               // [layout409] round its bends, where it bends
         }
         for (Ledger.Building b : Ledger.buildings(v.id())) {
             String s = b.structure();
             if (s.equals("fortify") || s.equals("colony") || s.equals("road")) continue;
             int bx = b.anchor().getX() - c.getX(), bz = b.anchor().getZ() - c.getZ();
             if (Math.max(Math.abs(bx), Math.abs(bz)) > reach + 8) continue;
-            int[] at = streetBy(bx, bz);
+            int[] at = streetBy(v.id(), bx, bz);
             if (at != null) offsets.add(at);
         }
         List<BlockPos> out = new ArrayList<>();
@@ -221,13 +217,13 @@ public final class Patrols {
 
     /** The street nearest a building (its door is on one, by the plan): an offset from the heart. */
     @Nullable
-    static int[] streetBy(int bx, int bz) {
+    static int[] streetBy(UUID village, int bx, int bz) {
         int[] best = null;
         int bestD = Integer.MAX_VALUE;
         for (int dx = -9; dx <= 9; dx++) {
             for (int dz = -9; dz <= 9; dz++) {
                 int d = dx * dx + dz * dz;
-                if (d >= bestD || !TownPlan.isStreet(bx + dx, bz + dz)) continue;
+                if (d >= bestD || !Layouts.street(village, bx + dx, bz + dz)) continue;
                 bestD = d;
                 best = new int[]{ bx + dx, bz + dz };
             }
@@ -800,9 +796,7 @@ public final class Patrols {
         String street = null;
         for (BlockPos p : beat) {
             int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ();
-            int alongX = TownLife.lineAt(dz), alongZ = TownLife.lineAt(dx);
-            if (alongX != Integer.MIN_VALUE && alongX != 0) street = TownLife.streetName(village, true, alongX, dx);
-            else if (alongZ != Integer.MIN_VALUE && alongZ != 0) street = TownLife.streetName(village, false, alongZ, dz);
+            if (Math.min(Math.abs(dx), Math.abs(dz)) > com.jrpetty.mcassistant.village.TownPlan.AVENUE) street = TownLife.nameAt(village, dx, dz);
             if (street != null) break;
         }
         return "the " + names[k] + " streets" + (street == null ? "" : ", round " + street);

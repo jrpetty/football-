@@ -261,7 +261,7 @@ public final class Footways {
 
     /** Is this spot (in the world) on one of the town plan's streets, avenues or the ring street? */
     public static boolean street(Villages.Village v, int x, int z) {
-        return TownPlan.isStreet(x - v.centre().getX(), z - v.centre().getZ());
+        return Layouts.street(v, x - v.centre().getX(), z - v.centre().getZ());
     }
 
     /** Is this spot (in the world) on the square? */

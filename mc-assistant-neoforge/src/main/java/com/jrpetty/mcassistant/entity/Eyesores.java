@@ -114,6 +114,7 @@ public final class Eyesores {
     /** A town's walk under way: its ground marked off, how far along, and what it has found so far. */
     private static final class Survey {
         int reach = -1, side, built;
+        com.jrpetty.mcassistant.village.TownLayout plan = com.jrpetty.mcassistant.village.TownLayout.grid();   // [layout409] the town's own streets
         boolean[] keptOff;
         /** [tidy6] Kept off only as the margin round a building's lot: a street or the square there is still the town's to
          *  mend (a pothole in the street before a house's door stood all game, two blocks inside its lot's margin). */
@@ -183,6 +184,7 @@ public final class Eyesores {
         int reach = Math.max(built, Quarry.growthReach(id));
         s.built = built;
         s.reach = reach;
+        s.plan = Layouts.of(v);
         s.side = 2 * reach + 1;
         s.keptOff = new boolean[s.side * s.side];
         s.margin = new boolean[s.side * s.side];
@@ -270,7 +272,7 @@ public final class Eyesores {
         if (s.keptOff[i]) return true;
         // A building lot's margin keeps the crew off open ground by it, but not off the street or the square before it
         // (the building's own cells are kept by the town's gate, TidyFixes.mayChange, whatever the walk says).
-        return s.margin != null && s.margin[i] && !TownPlan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz);
+        return s.margin != null && s.margin[i] && !s.plan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz);
     }
 
     // ------------------------------------------------------------------ one column
@@ -291,7 +293,7 @@ public final class Eyesores {
         if (LandPlots.at(v.id(), x, z) != null) return;           // [tidy6] a player's land title: nothing on it is the town's to tidy
         BlockState st = level.getBlockState(at);
         BlockState above = level.getBlockState(at.above());
-        boolean street = TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
+        boolean street = s.plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
         if (Math.max(Math.abs(dx), Math.abs(dz)) > s.built) {
             // Past the town as it stands: its eyesores only, never its looks (a field of turf, its streets not yet laid).
             if (kept || Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
@@ -315,7 +317,7 @@ public final class Eyesores {
                 }
             }
         } else if (!kept && w.verges.size() < 128 && st.is(Blocks.GRASS_BLOCK) && above.isAir()
-                && (TownPlan.isStreet(dx + 1, dz) || TownPlan.isStreet(dx - 1, dz) || TownPlan.isStreet(dx, dz + 1) || TownPlan.isStreet(dx, dz - 1))
+                && (s.plan.isStreet(dx + 1, dz) || s.plan.isStreet(dx - 1, dz) || s.plan.isStreet(dx, dz + 1) || s.plan.isStreet(dx, dz - 1))
                 && !Villages.onFarmland(v.id(), dx, dz, 0, 0)) {
             w.verges.add(at.above().immutable());
         }
@@ -415,7 +417,7 @@ public final class Eyesores {
         // [tidy6] A sapling stood in the street (a wild tree's stump replanted where the street runs): none of the town's own.
         if (above.is(BlockTags.SAPLINGS) && Villages.nearest(level, at, Villages.VILLAGE_RANGE + TownPlan.PERIOD) instanceof Villages.Village tv) {
             int sx = x - tv.centre().getX(), sz = z - tv.centre().getZ();
-            if (TownPlan.isStreet(sx, sz) && !TownTrees.ours(level, at.above())) return new Spot(Kind.SAPLING, at.above(), "in the street");
+            if (Layouts.street(tv, sx, sz) && !TownTrees.ours(level, at.above())) return new Spot(Kind.SAPLING, at.above(), "in the street");
         }
         // A torch dropped on the ground (not on a post).
         if (above.is(Blocks.TORCH) && st.isFaceSturdy(level, at, Direction.UP) && !st.is(BlockTags.FENCES) && !st.is(BlockTags.WALLS)
@@ -526,7 +528,7 @@ public final class Eyesores {
         int y = top(level, p.getX(), p.getZ());
         BlockPos at = new BlockPos(p.getX(), y, p.getZ());
         Spot now = classify(level, s.storehouse, at, level.getBlockState(at), level.getBlockState(at.above()),
-            Math.max(Math.abs(dx), Math.abs(dz)) <= s.built && (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)));
+            Math.max(Math.abs(dx), Math.abs(dz)) <= s.built && (s.plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)));
         return now != null && now.kind() == spot.kind();
     }
 

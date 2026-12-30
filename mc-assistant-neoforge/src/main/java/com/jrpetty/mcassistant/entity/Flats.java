@@ -798,7 +798,7 @@ public final class Flats {
         List<Ledger.Building> all = Ledger.buildings(village);
         Map<String, Villages.Site> going = Villages.sitesOf(village);
         int n = 0;
-        for (TownPlan.Lot l : TownPlan.lots()) {
+        for (TownPlan.Lot l : Layouts.lots(village)) {
             if (l.kind() != TownPlan.Kind.LOT || !"home".equals(l.use()) || l.distance() > NEAR) continue;
             if (Villages.lotKeptOff(village, v.centre(), l) || Villages.builtOver(village, l.x(), l.z(), 0, 0)) continue;
             boolean stands = false;

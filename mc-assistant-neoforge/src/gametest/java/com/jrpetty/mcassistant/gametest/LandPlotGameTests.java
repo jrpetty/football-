@@ -101,7 +101,7 @@ public class LandPlotGameTests {
                         + level.getBlockState(corner));
                     ok.that(LandPlots.owns(t.id(), p.getUUID(), new BlockPos((b[0] + b[2]) / 2, 0, (b[1] + b[3]) / 2)), "the player owns the ground");
                     TownPlan.Lot l = null;
-                    for (TownPlan.Lot q : TownPlan.lots()) if (q.kind() == TownPlan.Kind.LOT && q.x() == lot[0] && q.z() == lot[1]) l = q;
+                    for (TownPlan.Lot q : com.jrpetty.mcassistant.entity.Layouts.lots(t.id())) if (q.kind() == TownPlan.Kind.LOT && q.x() == lot[0] && q.z() == lot[1]) l = q;
                     ok.that(l != null && Villages.lotTaken(t.id(), l), "held off the town's builders");
                     ok.that(!LandPlots.lotProblemForTests(t.id(), lot[0], lot[1]).isEmpty(), "and nobody else may buy it");
                 }
@@ -127,7 +127,7 @@ public class LandPlotGameTests {
             String two = b == null ? "!none" : LandPlots.buyForTests(p, "LOT", b[0], b[1]);
             ok.that(two.startsWith("!") && two.contains("citizen"), "a friend of the town holds one lot: " + two);
             TownPlan.Lot civic = null, outer = null;
-            for (TownPlan.Lot l : TownPlan.lots()) {
+            for (TownPlan.Lot l : com.jrpetty.mcassistant.entity.Layouts.lots(t.id())) {
                 if (l.kind() == TownPlan.Kind.LOT && l.use().equals("civic") && civic == null) civic = l;
                 if (l.kind() == TownPlan.Kind.LOT && l.use().equals("home") && TownPlan.ringOf(l) == 2 && outer == null) outer = l;
             }

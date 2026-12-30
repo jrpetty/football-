@@ -333,7 +333,7 @@ public final class Floods {
      */
     static boolean aPlayers(ServerLevel level, Villages.Village v, BlockPos p, BlockPos c) {
         int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ();
-        if (Land.inABuilding(v.id(), p) || TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)
+        if (Land.inABuilding(v.id(), p) || Layouts.street(v, dx, dz) || TownPlan.isSquare(dx, dz)
                 || Villages.onFarmland(v.id(), c, p, 1)) return false;
         for (Direction d : Direction.values()) {
             BlockState s = level.getBlockState(p.relative(d));
@@ -595,7 +595,7 @@ public final class Floods {
     /** A step where the way goes down to the water: on a street or the square, or beside a jetty. */
     static boolean wayDown(ServerLevel level, Villages.Village v, BlockPos p) {
         int dx = p.getX() - v.centre().getX(), dz = p.getZ() - v.centre().getZ();
-        if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return true;
+        if (Layouts.street(v, dx, dz) || TownPlan.isSquare(dx, dz)) return true;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockState n = level.getBlockState(p.relative(d).below());
             if (n.is(BlockTags.PLANKS) && level.getFluidState(p.relative(d).below(2)).is(FluidTags.WATER)) return true;

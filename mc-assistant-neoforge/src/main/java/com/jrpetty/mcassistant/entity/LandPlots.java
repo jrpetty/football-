@@ -193,27 +193,40 @@ public final class LandPlots implements PlayerLife.Page {
     /** The plan's house lots laid out in the town (what the players' share is reckoned on). */
     static int homeLots(UUID village) {
         int n = 0;
-        for (TownPlan.Lot l : TownPlan.lots()) if (l.kind() == TownPlan.Kind.LOT && l.use().equals("home") && CityGrowth.laidOut(village, l)) n++;
+        for (TownPlan.Lot l : Layouts.lots(village)) if (l.kind() == TownPlan.Kind.LOT && l.use().equals("home") && CityGrowth.laidOut(village, l)) n++;
         return n;
     }
 
     // ------------------------------------------------------------------ the plan's lots
 
-    private static Map<Long, TownPlan.Lot> LOTS;
-
-    /** The plan's ordinary lots by cell. */
-    static synchronized Map<Long, TownPlan.Lot> lots() {
-        if (LOTS == null) {
-            Map<Long, TownPlan.Lot> m = new HashMap<>();
-            for (TownPlan.Lot l : TownPlan.lots()) if (l.kind() == TownPlan.Kind.LOT) m.put(TownPlan.cellKey(l.x(), l.z()), l);
-            LOTS = m;
-        }
-        return LOTS;
+    /** The plan's ordinary lot with its middle here (an offset from the heart), or null. */
+    @Nullable
+    static TownPlan.Lot lotAt(@Nullable UUID village, int ox, int oz) {
+        return Layouts.of(village).lotAt(ox, oz);
     }
 
     @Nullable
-    static TownPlan.Lot lotAt(int ox, int oz) {
-        return lots().get(TownPlan.cellKey(ox, oz));
+    private static TownPlan.Lot lotOf(UUID village, long cell) {
+        return lotAt(village, (int) (cell >> 32), (int) cell);
+    }
+
+    /**
+     * [layout409] The lots a parcel is made of, on streets that bend: the lot beside this one facing the same street, whichever
+     * side has one; and, for a block, the two behind them.
+     */
+    @Nullable
+    private static List<TownPlan.Lot> beside(UUID village, TownPlan.Lot a, boolean block) {
+        boolean ns = a.back() == TownPlan.NORTH || a.back() == TownPlan.SOUTH;
+        int bx = a.back() == TownPlan.EAST ? TownPlan.LOT : a.back() == TownPlan.WEST ? -TownPlan.LOT : 0;
+        int bz = a.back() == TownPlan.SOUTH ? TownPlan.LOT : a.back() == TownPlan.NORTH ? -TownPlan.LOT : 0;
+        for (int way : new int[]{ TownPlan.LOT, -TownPlan.LOT }) {
+            TownPlan.Lot b = lotAt(village, a.x() + (ns ? way : 0), a.z() + (ns ? 0 : way));
+            if (b == null || b.back() != a.back()) continue;
+            if (!block) return List.of(a, b);
+            TownPlan.Lot c = lotAt(village, a.x() + bx, a.z() + bz), d = lotAt(village, b.x() + bx, b.z() + bz);
+            if (c != null && d != null) return List.of(a, b, c, d);
+        }
+        return null;
     }
 
     /** The lot back to back with this one across its block, along one axis (0 if it has none: the lots by the avenues). */
@@ -236,30 +249,34 @@ public final class LandPlots implements PlayerLife.Page {
 
     /** The ground of the given size round this lot (offsets from the heart), or null if the plan has none there. */
     @Nullable
-    static Parcel parcel(Kind kind, int ox, int oz) {
-        TownPlan.Lot a = lotAt(ox, oz);
+    static Parcel parcel(UUID village, Kind kind, int ox, int oz) {
+        TownPlan.Lot a = lotAt(village, ox, oz);
         if (a == null) return null;
+        if (!Layouts.of(village).old(ox, oz) && (kind == Kind.DOUBLE || kind == Kind.BLOCK)) {     // [layout409]
+            List<TownPlan.Lot> all = beside(village, a, kind == Kind.BLOCK);
+            return all == null ? null : new Parcel(kind, new ArrayList<>(all), box(all), a.back());
+        }
         List<TownPlan.Lot> cells = new ArrayList<>();
         cells.add(a);
         switch (kind) {
             case LOT -> { }
             case DOUBLE -> {
                 boolean ns = a.back() == TownPlan.NORTH || a.back() == TownPlan.SOUTH;   // its street runs east-west: the neighbour along x
-                TownPlan.Lot b = ns ? lotAt(partner(ox), oz) : lotAt(ox, partner(oz));
+                TownPlan.Lot b = ns ? lotAt(village, partner(ox), oz) : lotAt(village, ox, partner(oz));
                 if (b == null || b.back() != a.back()) {
                     // the other way: side by side across the block (both lots facing one street)
-                    b = ns ? lotAt(ox, partner(oz)) : lotAt(partner(ox), oz);
+                    b = ns ? lotAt(village, ox, partner(oz)) : lotAt(village, partner(ox), oz);
                     if (b == null || b.back() != a.back()) return null;
                 }
                 cells.add(b);
             }
             case LONG -> {
-                for (TownPlan.Lot l : TownPlan.lots()) {
+                for (TownPlan.Lot l : Layouts.lots(village)) {
                     if (l.kind() != TownPlan.Kind.LONG || !l.use().equals("long")) continue;
                     for (long c : l.cells()) if (c == a.key()) {
                         cells.clear();
                         for (long k : l.cells()) {
-                            TownPlan.Lot part = lots().get(k);
+                            TownPlan.Lot part = lotOf(village, k);
                             if (part == null) return null;
                             cells.add(part);
                         }
@@ -271,7 +288,7 @@ public final class LandPlots implements PlayerLife.Page {
             case BLOCK -> {
                 int px = partner(ox), pz = partner(oz);
                 if (px == 0 || pz == 0) return null;
-                TownPlan.Lot b = lotAt(px, oz), c = lotAt(ox, pz), d = lotAt(px, pz);
+                TownPlan.Lot b = lotAt(village, px, oz), c = lotAt(village, ox, pz), d = lotAt(village, px, pz);
                 if (b == null || c == null || d == null) return null;
                 cells.add(b);
                 cells.add(c);
@@ -480,7 +497,7 @@ public final class LandPlots implements PlayerLife.Page {
             box = new int[]{ ox - FIELD, oz - FIELD, ox + FIELD, oz + FIELD };
             back = BuildPlots.toward(heart.offset(ox, 0, oz), heart).getOpposite().get2DDataValue() == Direction.NORTH.get2DDataValue() ? TownPlan.NORTH : TownPlan.SOUTH;
         } else {
-            Parcel pc = parcel(kind, ox, oz);
+            Parcel pc = parcel(id, kind, ox, oz);
             if (pc == null) return "!The plan has no " + kind.title.toLowerCase(Locale.ROOT) + " there: choose another lot, or another size.";
             for (TownPlan.Lot l : pc.lots()) {
                 String bad = lotProblem(id, heart, l);
@@ -537,7 +554,7 @@ public final class LandPlots implements PlayerLife.Page {
         Villages.Village v = Villages.get(village);
         if (v == null) return;
         for (long k : t.cells()) {
-            TownPlan.Lot l = lots().get(k);
+            TownPlan.Lot l = lotOf(village, k);
             if (l == null) continue;
             Villages.holdLot(village, v.centre().offset(l.x(), 0, l.z()), 0, 0, Direction.NORTH);
         }
@@ -547,7 +564,7 @@ public final class LandPlots implements PlayerLife.Page {
         Villages.Village v = Villages.get(village);
         if (v == null) return;
         for (long k : t.cells()) {
-            TownPlan.Lot l = lots().get(k);
+            TownPlan.Lot l = lotOf(village, k);
             if (l == null) continue;
             Villages.freeLot(village, v.centre().offset(l.x(), 0, l.z()), 0, 0, Direction.NORTH);
         }
@@ -751,15 +768,15 @@ public final class LandPlots implements PlayerLife.Page {
         // the map: every lot laid out, coloured by what it is; a smallholding's candidates out past the growth line
         boolean hasSel = c.args.contains("ox");
         int sx = c.args.getInt("ox"), sz = c.args.getInt("oz");
-        Parcel sel = hasSel && kind != Kind.FIELD ? parcel(kind, sx, sz) : null;
+        Parcel sel = hasSel && kind != Kind.FIELD ? parcel(id, kind, sx, sz) : null;
         java.util.Set<Long> selKeys = new java.util.HashSet<>();
         if (sel != null) for (TownPlan.Lot l : sel.lots()) selKeys.add(l.key());
         LifePage.LotMap map = page.lotMap("The town's plan: click a free lot (" + kind.title.toLowerCase(Locale.ROOT) + " round it is chosen)", heart.getX(), heart.getZ());
         map.mark(heart.getX(), heart.getZ(), 1, "The square");
         map.mark(p.getBlockX(), p.getBlockZ(), 2, "You");
         int rings = Math.min(CityGrowth.rings(id), Math.max(2, LandUse.builtRings(id) + 1));
-        for (TownPlan.Lot l : lots().values()) {
-            if (TownPlan.ringOf(l) >= rings) continue;
+        for (TownPlan.Lot l : Layouts.lots(id)) {
+            if (l.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(l) >= rings) continue;
             int[] b = TownPlan.box(l);
             int st = state(id, heart, l, me);
             String why = st == 0 ? "" : lotProblem(id, heart, l);
@@ -949,7 +966,7 @@ public final class LandPlots implements PlayerLife.Page {
     /** Tests: the parcel of a size round a lot, its box in offsets (null if none). */
     @Nullable
     public static int[] parcelForTests(String kind, int ox, int oz) {
-        Parcel pc = parcel(Kind.of(kind), ox, oz);
+        Parcel pc = parcel(null, Kind.of(kind), ox, oz);
         return pc == null ? null : pc.box();
     }
 
@@ -958,9 +975,9 @@ public final class LandPlots implements PlayerLife.Page {
     public static int[] freeLotForTests(UUID village, String kind) {
         Villages.Village v = Villages.get(village);
         if (v == null) return null;
-        for (TownPlan.Lot l : TownPlan.lots()) {
+        for (TownPlan.Lot l : Layouts.lots(village)) {
             if (l.kind() != TownPlan.Kind.LOT || !lotProblem(village, v.centre(), l).isEmpty()) continue;
-            Parcel pc = parcel(Kind.of(kind), l.x(), l.z());
+            Parcel pc = parcel(village, Kind.of(kind), l.x(), l.z());
             if (pc == null) continue;
             boolean ok = true;
             for (TownPlan.Lot x : pc.lots()) if (!lotProblem(village, v.centre(), x).isEmpty()) ok = false;
@@ -972,7 +989,7 @@ public final class LandPlots implements PlayerLife.Page {
     /** Tests: why a lot may not be bought ("" if it may). */
     public static String lotProblemForTests(UUID village, int ox, int oz) {
         Villages.Village v = Villages.get(village);
-        TownPlan.Lot l = lotAt(ox, oz);
+        TownPlan.Lot l = lotAt(village, ox, oz);
         return v == null || l == null ? "no lot" : lotProblem(village, v.centre(), l);
     }
 

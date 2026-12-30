@@ -344,7 +344,7 @@ public final class Plaques {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     int x = mark.getX() + dx, z = mark.getZ() + dz;
                     int ox = x - c.getX(), oz = z - c.getZ();
-                    if (TownPlan.isStreet(ox, oz)) continue;                       // never on a street
+                    if (Layouts.street(v, ox, oz)) continue;                       // never on a street
                     if (Math.abs(ox) <= 2 && Math.abs(oz) <= 2) continue;          // nor in the square's very middle
                     BlockPos f = Watch.floorAt(level, x, z, mark.getY());
                     if (f == null || !free(level, f)) continue;

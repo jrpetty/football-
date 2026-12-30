@@ -24,7 +24,7 @@ public final class TownGround {
             int dx = pos.getX() - v.centre().getX(), dz = pos.getZ() - v.centre().getZ();
             int d = Math.max(Math.abs(dx), Math.abs(dz));
             if (d > Villages.townReach(v.id()) + 4 || Math.abs(pos.getY() - v.centre().getY()) > 24) continue;
-            if (d > TownPlan.PLAZA && !TownPlan.isStreet(dx, dz)) continue;
+            if (d > TownPlan.PLAZA && !Layouts.street(v, dx, dz)) continue;
             return TownBlocks.buildingAt(level, v, pos) == null;
         }
         return false;

@@ -148,7 +148,7 @@ public class TerraceGameTests {
             if (site == null) { helper.fail(ok.summary()); return; }
             int ox = site.anchor().getX() - t.heart().getX(), oz = site.anchor().getZ() - t.heart().getZ();
             TownPlan.Lot lot = null;
-            for (TownPlan.Lot l : TerraceLots.lots(21)) if (l.x() == ox && l.z() == oz) lot = l;
+            for (TownPlan.Lot l : TerraceLots.lots(com.jrpetty.mcassistant.entity.Layouts.of(id), 21)) if (l.x() == ox && l.z() == oz) lot = l;
             ok.that(lot != null, "on one of the plan's long street fronts: " + ox + ", " + oz + (lot == null ? "" : " (" + lot.use() + ")"));
             BlockPos a = site.anchor();
             Direction f = site.facing();
@@ -603,7 +603,7 @@ public class TerraceGameTests {
             if (cres != null) {
                 int ox = cres.anchor().getX() - t.heart().getX(), oz = cres.anchor().getZ() - t.heart().getZ();
                 TownPlan.Lot lot = null;
-                for (TownPlan.Lot l : TerraceLots.blocks()) if (l.x() == ox && l.z() == oz) lot = l;
+                for (TownPlan.Lot l : TerraceLots.blocks(com.jrpetty.mcassistant.entity.Layouts.of(id))) if (l.x() == ox && l.z() == oz) lot = l;
                 ok.that(lot != null && lot.cells().length == 4, "on a whole block of the plan: " + ox + ", " + oz);
                 Ledger.built(id, "terrace5", cres.anchor(), cres.facing());
             }
@@ -619,13 +619,13 @@ public class TerraceGameTests {
             if (cor != null) {
                 int ox = cor.anchor().getX() - t.heart().getX(), oz = cor.anchor().getZ() - t.heart().getZ();
                 TownPlan.Lot lot = null;
-                for (TownPlan.Lot l : TerraceLots.corners()) if (l.x() == ox && l.z() == oz) lot = l;
+                for (TownPlan.Lot l : TerraceLots.corners(com.jrpetty.mcassistant.entity.Layouts.of(id))) if (l.x() == ox && l.z() == oz) lot = l;
                 ok.that(lot != null && lot.cells().length == 3, "on three lots of a corner of a block: " + ox + ", " + oz);
                 if (lot != null) {
                     // its side street down its right: the street before the side houses' doors
                     Direction r = cor.facing().getClockWise();
                     int sx = ox + 12 * r.getStepX(), sz = oz + 12 * r.getStepZ();
-                    ok.that(TownPlan.isStreet(sx, sz), "the side street down its right: " + sx + ", " + sz);
+                    ok.that(com.jrpetty.mcassistant.entity.Layouts.street(id, sx, sz), "the side street down its right: " + sx + ", " + sz);
                     int fx = ox - 6 * cor.facing().getStepX(), fz = oz - 6 * cor.facing().getStepZ();
                     ok.that(TownPlan.isStreet(fx, fz), "the first street before it: " + fx + ", " + fz);
                 }

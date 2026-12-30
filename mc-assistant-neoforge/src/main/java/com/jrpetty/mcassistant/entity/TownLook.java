@@ -57,6 +57,7 @@ public final class TownLook {
     /** Everything that is only in memory forgotten (the tests share one JVM). */
     public static void resetForTests() {
         Avenues.resetForTests();
+        TownGreens.resetForTests();
         StreetFurniture.resetForTests();
         Allotments.resetForTests();
         Orchard.resetForTests();
@@ -72,6 +73,7 @@ public final class TownLook {
     public static void tick(ServerLevel level, Villages.Village v) {
         if (Raids.underAlarm(v.id()) || !Arrived.at(level, v.centre())) return;
         Avenues.tick(level, v);
+        TownGreens.tick(level, v);                    // [layout409] the greens its streets bend round
         CityGreen.tick(level, v);                     // [city9] the greens in the square's corners
         CityDress.tick(level, v);                     // [city9] each house its own roof and timbers, out of the town's woods
         OneWood.tick(level, v);                       // [wood100] a roof patched in two woods laid in one
@@ -359,6 +361,8 @@ public final class TownLook {
         StringBuilder sb = new StringBuilder("THE TOWN'S LOOK " + Villages.name(id) + ":");
         sb.append(" | avenues: ").append(Avenues.line(level, v));
         sb.append(" | furniture: ").append(StreetFurniture.line(level, v));
+        int[] greens = TownGreens.count(level, v);                                                         // [layout409]
+        if (greens[1] > 0) sb.append(" | the greens: ").append(greens[0]).append(" of ").append(greens[1]).append(" trees planted");
         sb.append(" | the square's greens: ").append(CityGreen.trees(level, v)).append(" of 4 planted");   // [city9]
         sb.append(" | houses dressed: ").append(CityDress.line(v.id()));                                   // [city9]
         sb.append(" | streets: ").append(CityStreets.state(v.id()));

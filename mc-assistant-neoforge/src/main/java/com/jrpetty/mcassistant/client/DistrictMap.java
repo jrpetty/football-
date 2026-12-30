@@ -1,6 +1,7 @@
 package com.jrpetty.mcassistant.client;
 
 import com.jrpetty.mcassistant.village.Districts;
+import com.jrpetty.mcassistant.village.TownLayout;
 import com.jrpetty.mcassistant.village.TownPlan;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -86,7 +87,7 @@ final class DistrictMap {
         for (CompoundTag b : buildings) {
             reach = Math.max(reach, Math.max(Math.abs(b.getInt("dx")) + b.getInt("hx"), Math.abs(b.getInt("dz")) + b.getInt("hz")) + 4);
         }
-        reach = Math.min(reach, TownPlan.reach() + 12);
+        reach = Math.min(reach, Math.max(TownPlan.reach(), TownPlan.reach(d.getInt("rings"))) + 12);
         // [mine7] Out to the mine's ground too, near enough to draw (MineGround).
         ListTag ground = d.getList("mineGround", Tag.TAG_INT_ARRAY);
         for (int i = 0; i < ground.size(); i++) {
@@ -99,7 +100,8 @@ final class DistrictMap {
         int cx = ox + size / 2, cy = oy + size / 2;
         g.fill(ox, oy, ox + size, oy + size, 0xFFB4BDA7);                       // the ground
         // Every lot of the plan, washed in its quarter's colour.
-        for (TownPlan.Lot lot : TownPlan.lots()) {
+        TownLayout plan = plan(d.getString("bend"));                            // [layout409] the town's own streets
+        for (TownPlan.Lot lot : plan.lots()) {
             if (lot.kind() != TownPlan.Kind.LOT) continue;
             if (Math.max(Math.abs(lot.x()), Math.abs(lot.z())) - TownPlan.LOT / 2 > reach) continue;
             Districts.District dist = Districts.of(lot, farm, craft);
@@ -107,6 +109,8 @@ final class DistrictMap {
             box(g, cx, cy, k, size, ox, oy, lot.x() - half, lot.z() - half, lot.x() + half, lot.z() + half,
                 pale(colour(dist.label), dist == Districts.District.FIELDS ? 0.45F : 0.28F));
         }
+        // [layout409] Its streets, its greens and its common as they are laid out.
+        if (plan.bent()) for (int[] r : runs(plan, reach)) box(g, cx, cy, k, size, ox, oy, r[0], r[1], r[2], r[1], r[3] == 0 ? 0xFFD9CDB0 : 0xFF9DBB7E);
         // [mine7] The mine's ground, set aside for it: hatched in the mine's brown.
         for (int i = 0; i < ground.size(); i++) {
             int[] q = ground.getIntArray(i);
@@ -189,6 +193,39 @@ final class DistrictMap {
             ky += 3;
         }
         return tip;
+    }
+
+    // ------------------------------------------------------------------ [layout409] the town's own layout
+
+    private static String noted = "";
+    private static java.util.concurrent.CompletableFuture<TownLayout> drawn = java.util.concurrent.CompletableFuture.completedFuture(TownLayout.grid());
+
+    /** The layout this note stands for: drawn off the game's own thread the first time (the plain grid till it is). */
+    private static TownLayout plan(String note) {
+        if (!note.equals(noted)) {
+            noted = note;
+            drawn = java.util.concurrent.CompletableFuture.supplyAsync(() -> TownLayout.read(note), net.minecraft.Util.backgroundExecutor());
+        }
+        return drawn.isDone() && !drawn.isCompletedExceptionally() ? drawn.join() : TownLayout.grid();
+    }
+
+    /** Its streets and greens as rows to draw: {x from, z, x to, 0 street or 1 green}. */
+    @SuppressWarnings("unchecked")
+    private static List<int[]> runs(TownLayout plan, int reach) {
+        return (List<int[]>) plan.kept.computeIfAbsent("map" + reach, k -> {
+            List<int[]> out = new ArrayList<>();
+            for (int z = -reach; z <= reach; z++) {
+                int was = -1, from = 0;
+                for (int x = -reach; x <= reach + 1; x++) {
+                    int is = x > reach ? -1 : plan.isStreet(x, z) ? 0 : plan.isGreen(x, z) ? 1 : -1;
+                    if (is == was) continue;
+                    if (was >= 0) out.add(new int[]{ from, z, x - 1, was });
+                    was = is;
+                    from = x;
+                }
+            }
+            return out;
+        });
     }
 
     /** A box of the town (offsets from the heart, inclusive) on the map, clipped to it; its screen corners, or null. */

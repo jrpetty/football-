@@ -345,7 +345,7 @@ public final class Ages {
     private static boolean inTheWay(@Nullable Villages.Village v, BlockPos s) {
         if (v == null) return false;
         int dx = s.getX() - v.centre().getX(), dz = s.getZ() - v.centre().getZ();
-        return com.jrpetty.mcassistant.village.TownPlan.isStreet(dx, dz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(dx, dz);
+        return Layouts.street(v, dx, dz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(dx, dz);
     }
 
     /** Open ground for a post and its lamp: air for two above firm ground, nobody's path or field. */

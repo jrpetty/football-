@@ -105,8 +105,8 @@ public final class CityPlan {
     }
 
     /** Is this offset one the walk goes over: the square, or a street of the plan? */
-    static boolean walkway(int dx, int dz) {
-        return TownPlan.isSquare(dx, dz) || TownPlan.isStreet(dx, dz);
+    static boolean walkway(com.jrpetty.mcassistant.village.TownLayout plan, int dx, int dz) {
+        return TownPlan.isSquare(dx, dz) || plan.isStreet(dx, dz);
     }
 
     /** The town's walk, worked out now if it is older than two minutes. */
@@ -114,7 +114,7 @@ public final class CityPlan {
         long now = level.getGameTime();
         Net n = NETS.get(v.id());
         if (n != null && now - n.at() < EVERY && now >= n.at() && n.r() == radius(v.id())) return n;
-        n = walk(level, v.centre(), now, UP, DOWN, radius(v.id()));
+        n = walk(level, Layouts.of(v), v.centre(), now, UP, DOWN, radius(v.id()));
         NETS.put(v.id(), n);
         return n;
     }
@@ -126,7 +126,7 @@ public final class CityPlan {
         long now = level.getGameTime();
         Net n = DRY.get(v.id());
         if (n != null && now - n.at() < EVERY && now >= n.at() && n.r() == radius(v.id())) return n;
-        n = walk(level, v.centre(), now, 4, 6, radius(v.id()));
+        n = walk(level, Layouts.of(v), v.centre(), now, 4, 6, radius(v.id()));
         DRY.put(v.id(), n);
         return n;
     }
@@ -156,15 +156,15 @@ public final class CityPlan {
      * reached from (an arch over a gate or a lamp's post is not a floor; water is never one).
      */
     static Net walk(ServerLevel level, BlockPos heart, long now) {
-        return walk(level, heart, now, UP, DOWN, R);
+        return walk(level, Layouts.at(heart), heart, now, UP, DOWN, R);
     }
 
-    static Net walk(ServerLevel level, BlockPos heart, long now, int up, int down, int R) {
+    static Net walk(ServerLevel level, com.jrpetty.mcassistant.village.TownLayout plan, BlockPos heart, long now, int up, int down, int R) {
         final int SIDE = 2 * R + 1;
         int[] floor = new int[SIDE * SIDE];
         java.util.Arrays.fill(floor, NONE);
         int cells = 0;
-        for (int dx = -R; dx <= R; dx++) for (int dz = -R; dz <= R; dz++) if (walkway(dx, dz)) cells++;
+        for (int dx = -R; dx <= R; dx++) for (int dz = -R; dz <= R; dz++) if (walkway(plan, dx, dz)) cells++;
         ArrayDeque<int[]> queue = new ArrayDeque<>();
         int start = floorNear(level, heart.getX(), heart.getZ(), heart.getY() - 1, 3, 4);
         // [econ32b] The heart's height as it was kept, buried under the square laid since: the floor on top of the ground
@@ -186,7 +186,7 @@ public final class CityPlan {
             int h = floor[(c[0] + R) * SIDE + (c[1] + R)];
             for (int[] s : steps) {
                 int nx = c[0] + s[0], nz = c[1] + s[1];
-                if (Math.abs(nx) > R || Math.abs(nz) > R || !walkway(nx, nz)) continue;
+                if (Math.abs(nx) > R || Math.abs(nz) > R || !walkway(plan, nx, nz)) continue;
                 int i = (nx + R) * SIDE + (nz + R);
                 if (floor[i] != NONE) continue;
                 int f = floorNear(level, heart.getX() + nx, heart.getZ() + nz, h, up, down);
@@ -274,13 +274,14 @@ public final class CityPlan {
      *  what stands there). */
     static String walkWords(ServerLevel level, Villages.Village v) {
         Net n = net(level, v);
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);
         int bands = n.r() / 20 + 1;
         int[] have = new int[bands], all = new int[bands];
         StringBuilder stops = new StringBuilder();
         int shown = 0;
         for (int dx = -n.r(); dx <= n.r(); dx++) {
             for (int dz = -n.r(); dz <= n.r(); dz++) {
-                if (!walkway(dx, dz)) continue;
+                if (!walkway(plan, dx, dz)) continue;
                 int b = Math.max(Math.abs(dx), Math.abs(dz)) / 20;
                 all[b]++;
                 if (n.has(dx, dz)) { have[b]++; continue; }
@@ -356,10 +357,11 @@ public final class CityPlan {
             if (reached(n, front(lot), lot.back())) on++;
         }
         int reach = Villages.townReach(v.id());
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(v);
         int cells = 0, walked = 0;
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
-                if (!TownPlan.isStreet(dx, dz)) continue;
+                if (!plan.isStreet(dx, dz)) continue;
                 cells++;
                 if (n.has(dx, dz)) walked++;
             }
@@ -370,7 +372,7 @@ public final class CityPlan {
     /** The plan lot a building stands on: the one whose middle is at its anchor (null if none: off the plan). */
     public static TownPlan.Lot lotOf(Villages.Village v, Ledger.Building b) {
         int dx = b.anchor().getX() - v.centre().getX(), dz = b.anchor().getZ() - v.centre().getZ();
-        for (TownPlan.Lot l : TownPlan.lots()) if (l.x() == dx && l.z() == dz) return l;
+        for (TownPlan.Lot l : Layouts.lots(v.id())) if (l.x() == dx && l.z() == dz) return l;
         return null;
     }
 }

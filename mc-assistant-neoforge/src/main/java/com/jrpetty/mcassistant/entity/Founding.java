@@ -113,6 +113,9 @@ public final class Founding extends SavedData {
         // Not kept: the ground as read, and when it was last held or told about.
         @Nullable FoundingPlan.Ground ground;
         @Nullable byte[] tops;
+        /** [layout409] The walk over the ground all round it, and the streets drawn from that (Layouts): kept with the town once it is founded. */
+        @Nullable Layouts.Survey land;
+        @Nullable com.jrpetty.mcassistant.village.TownLayout layout;
         int surveyed, waited;
         /** Columns of the square left as they were for something built in the way, and the first of them. */
         int blocked;
@@ -646,6 +649,7 @@ public final class Founding extends SavedData {
     }
 
     private static void tick(MinecraftServer server) {
+        for (ServerLevel l : server.getAllLevels()) Layouts.tick(l);           // [layout409] an old town's next ring, its ground walked
         Founding f = of(server);
         if (f == null || f.sites.isEmpty()) return;
         // One budget a tick, shared by every site at work: villages the world founds as the player explores
@@ -677,7 +681,13 @@ public final class Founding extends SavedData {
                     s.surveyed = 0;
                 }
             }
-            case SURVEY -> survey(level, s, deadline);
+            case SURVEY -> {
+                survey(level, s, deadline);
+                if (!s.existing && !s.founded() && Layouts.live(level)) {      // [layout409] and the country round it meanwhile
+                    if (s.land == null) s.land = Layouts.begin(level, s.heart);
+                    s.land.walk(level, System.nanoTime() + 2_000_000L);
+                }
+            }
             default -> shape(level, f, s, deadline);
         }
         if (s.existing && level.getGameTime() % 5 == 0) keepSafe(level, s);
@@ -848,6 +858,12 @@ public final class Founding extends SavedData {
             finish(level, f, s);
             return;
         }
+        // [layout409] The streets are drawn to the ground before anybody comes: where the water is, where the hills are.
+        if (!s.founded() && s.layout == null && Layouts.live(level)) {
+            if (s.land == null) s.land = Layouts.begin(level, s.heart);
+            s.layout = s.land.square(s.level + 1).go(level, deadline);
+            if (s.layout == null) return;
+        }
         if (!s.founded() && !found(level, f, s)) return;
         if (s.spawned < s.count) come(level, s, deadline);
         if (s.spawned >= s.count) finish(level, f, s);
@@ -878,6 +894,7 @@ public final class Founding extends SavedData {
             TownPlain.HOLD_BOARD = false;
         }
         s.village = v.id();
+        if (s.layout != null && s.land != null) Layouts.settle(level, v.id(), s.land, s.layout);
         if (g != null) TownPlain.bind(level, v.id(), s.heart, g, s.radius, s.level, s.surface, s.count, true);
         VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, stand, s.yaw, most());
         if (first == null || first.ownerId() == null) {

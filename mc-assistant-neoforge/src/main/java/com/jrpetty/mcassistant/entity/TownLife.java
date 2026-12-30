@@ -71,6 +71,7 @@ public final class TownLife {
         GUARDED.clear();
         FITTINGS.clear();
         NAMES.clear();
+        BENT.clear();                                // [layout409]
         // [townlife] the gazette, the welcome sign, the seats, the waves and the night lights
         Gazette.resetForTests();
         WelcomeSign.resetForTests();
@@ -118,7 +119,7 @@ public final class TownLife {
         HouseSigns.round(level, v);                 // [paths] the signs of homes whose household changed, first
         // A street corner.
         if (all.size() >= 2) {
-            List<int[]> corners = new ArrayList<>(corners(Villages.townReach(id)));
+            List<int[]> corners = new ArrayList<>(corners(id, Villages.townReach(id)));
             corners.removeIf(c -> Villages.onFarmland(id, c[0], c[1], 2, 2));     // no streets out in the fields
             if (!corners.isEmpty()) streetSign(level, id, v.centre(), corners.get(Math.floorMod(turn, corners.size())), v, false);
         }
@@ -173,7 +174,7 @@ public final class TownLife {
         for (Ledger.Building b : all) {
             reach = Math.max(reach, Math.max(Math.abs(b.anchor().getX() - heart.getX()), Math.abs(b.anchor().getZ() - heart.getZ())) + 6);
         }
-        for (int[] c : corners(reach)) streetSign(level, village, heart, c, null, true);
+        for (int[] c : corners(village, reach)) streetSign(level, village, heart, c, null, true);
         for (int i = 0; i < STALLS.length; i++) stalls(level, village, heart, goods, null, true);
     }
 
@@ -800,6 +801,89 @@ public final class TownLife {
         return ((alongX ? 1L : 0L) << 40) ^ ((long) line << 8) ^ (half > 0 ? 1L : 0L);
     }
 
+    // ------------------------------------------------------------------ [layout409] the names of the streets that bend
+
+    /** Each town's names for the streets of its own layout, by stretch (TownLayout.part). */
+    private static final Map<UUID, Map<Long, String>> BENT = new ConcurrentHashMap<>();
+    /** A town has a new layout: its streets are named afresh. */
+    static void renamed(UUID village) {
+        BENT.remove(village);
+    }
+
+    /** Marks a stretch of a town's own layout among the street names kept in its books. */
+    private static final long PART = 1L << 42;
+    private static final String[] MORE = { "Alder", "Almond", "Anvil", "Bakehouse", "Birch", "Bramble", "Briar", "Candlewick", "Cartwright",
+        "Chandler", "Chestnut", "Cobbler", "Coppice", "Cornflower", "Cowslip", "Crooked", "Dairy", "Drover", "Farrier", "Fern", "Fletcher",
+        "Foundry", "Gander", "Glover", "Goose", "Granary", "Harvest", "Hawthorn", "Heron", "Juniper", "Kestrel", "Kiln", "Kingfisher",
+        "Lavender", "Linden", "Loom", "Magpie", "Mallow", "Maple", "Marigold", "Miller", "Moss", "Nettle", "Nightingale", "Oak", "Otter",
+        "Pear", "Pepper", "Plum", "Poplar", "Poppy", "Quarry", "Quill", "Ram", "Robin", "Rookery", "Rowan", "Saddler", "Saffron", "Sorrel",
+        "Sparrow", "Spindle", "Squirrel", "Starling", "Stile", "Sycamore", "Tallow", "Thistle", "Thorn", "Thrush", "Tinker", "Turner",
+        "Vine", "Wagon", "Walnut", "Wheelwright", "Whistling", "Wick", "Woodbine", "Yarrow", "Yew" };
+    private static final String[] ROUND_KINDS = { "Street", "Road", "Way", "Street", "Row", "Parade", "Bank", "Street" };
+    private static final String[] LANE_KINDS = { "Lane", "Alley", "Passage", "Lane", "Walk", "Yard", "Cut", "Lane", "Steps", "Close" };
+
+    /** The name of a stretch of one of the town's own streets: its lanes, its crescents, the quarters of its streets round. */
+    static String partName(UUID village, int part) {
+        String after = honoured(village).get(PART | part);
+        if (after != null) return after;
+        Map<Long, String> names = BENT.get(village);
+        if (names == null) {
+            names = nameParts(village, Layouts.of(village));
+            BENT.put(village, names);
+        }
+        return names.getOrDefault((long) part, "Long Lane");
+    }
+
+    private static Map<Long, String> nameParts(UUID village, com.jrpetty.mcassistant.village.TownLayout plan) {
+        Random r = new Random(village.getMostSignificantBits() * 31 ^ village.getLeastSignificantBits() ^ plan.seed);
+        List<String> places = new ArrayList<>(List.of(MORE));
+        for (String p : PLACES) places.add(p);
+        Collections.shuffle(places, r);
+        // The words the old rings' streets go by come last, so that a Mill Lane and a Mill Street are streets apart.
+        java.util.Set<String> had = new java.util.HashSet<>();
+        Map<Long, String> old = NAMES.computeIfAbsent(village, TownLife::nameStreets);
+        for (int k = 0; k <= Math.min(plan.from, TownPlan.MAX_RINGS); k++) {
+            int line = TownPlan.RING + 1 + k * TownPlan.PERIOD;
+            for (int sign : new int[]{ 1, -1 }) for (boolean alongX : new boolean[]{ true, false }) for (int half : new int[]{ 1, -1 }) {
+                had.add(old.getOrDefault(segment(alongX, sign * line, half), ""));
+            }
+        }
+        java.util.Set<String> words = new java.util.HashSet<>();
+        for (String n : had) if (n.contains(" ")) words.add(n.substring(0, n.lastIndexOf(' ')));
+        places.sort(Comparator.comparing(words::contains));                 // (a stable sort: the shuffled order kept)
+        Map<Long, String> out = new HashMap<>();
+        int i = 0;
+        for (int part : plan.parts()) {
+            com.jrpetty.mcassistant.village.TownLayout.Way way = plan.street(part / 4).way();
+            String name = null;
+            for (int tries = 0; tries < 40; tries++) {
+                String place = places.get(i++ % places.size());
+                String kind = way == com.jrpetty.mcassistant.village.TownLayout.Way.CRESCENT ? "Crescent"
+                    : way == com.jrpetty.mcassistant.village.TownLayout.Way.ROUND ? ROUND_KINDS[r.nextInt(ROUND_KINDS.length)]
+                    : LANE_KINDS[r.nextInt(LANE_KINDS.length)];
+                name = place + " " + kind;
+                if (had.add(name)) break;
+            }
+            out.put((long) part, name);
+        }
+        return out;
+    }
+
+    /** The street an offset from the heart is on, by name ("Mill Lane", "East Road"); null off the streets, and on the square. */
+    @Nullable
+    static String nameAt(UUID village, int dx, int dz) {
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(village);
+        if (!plan.old(dx, dz)) {
+            int part = plan.part(dx, dz);
+            if (part > 0) return partName(village, part);
+            if (!plan.isStreet(dx, dz) || Math.min(Math.abs(dx), Math.abs(dz)) > TownPlan.AVENUE) return null;
+        }
+        int alongX = lineAt(dz), alongZ = lineAt(dx);
+        if (alongX != Integer.MIN_VALUE && (alongX != 0 || Math.abs(dx) > TownPlan.PLAZA)) return streetName(village, true, alongX, dx);
+        if (alongZ != Integer.MIN_VALUE && (alongZ != 0 || Math.abs(dz) > TownPlan.PLAZA)) return streetName(village, false, alongZ, dz);
+        return null;
+    }
+
     // ------------------------------------------------------------------ [belong94] a street named after somebody
 
     private static final Map<UUID, Map<Long, String>> HONOURED = new ConcurrentHashMap<>();
@@ -841,12 +925,20 @@ public final class TownLife {
         String last = w.length == 0 ? "" : w[w.length - 1];
         if (last.isEmpty()) return null;
         Map<Long, String> taken = honoured(id);
-        for (int k = 0; k <= TownPlan.MAX_RINGS; k++) {
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(id);
+        Map<Long, String> streets = new java.util.LinkedHashMap<>();
+        for (int k = 0; k <= Math.min(plan.from, TownPlan.MAX_RINGS); k++) {
             int line = TownPlan.RING + 1 + k * TownPlan.PERIOD;
             for (int sign : new int[]{ 1, -1 }) for (boolean alongX : new boolean[]{ true, false }) for (int half : new int[]{ 1, -1 }) {
-                long seg = segment(alongX, sign * line, half);
+                streets.put(segment(alongX, sign * line, half), streetName(id, alongX, sign * line, half));
+            }
+        }
+        if (plan.bent()) for (int part : plan.parts()) streets.put(PART | part, partName(id, part));       // [layout409]
+        {
+            for (Map.Entry<Long, String> street : streets.entrySet()) {
+                long seg = street.getKey();
                 if (taken.containsKey(seg)) continue;
-                String was = streetName(id, alongX, sign * line, half);
+                String was = street.getValue();
                 String kind = was.substring(was.lastIndexOf(' ') + 1);
                 String now = Character.toUpperCase(last.charAt(0)) + last.substring(1) + " " + kind;
                 String s = com.jrpetty.mcassistant.village.Ledger.note(id, "civic.streets");
@@ -864,10 +956,9 @@ public final class TownLife {
     private static int rewrite(ServerLevel level, Villages.Village v, String was, String now) {
         int n = 0;
         BlockPos heart = v.centre();
-        for (int[] c : corners(TownPlan.RING + TownPlan.PERIOD * (TownPlan.MAX_RINGS + 1))) {
-            int x = c[0], z = c[1];
-            int sx = x == 0 ? 1 : Integer.signum(x), sz = z == 0 ? 1 : Integer.signum(z);
-            int wx = heart.getX() + x + sx * ((x == 0 ? TownPlan.AVENUE : 1) + 1), wz = heart.getZ() + z + sz * ((z == 0 ? TownPlan.AVENUE : 1) + 1);
+        for (int[] c : corners(v.id(), TownPlan.RING + TownPlan.PERIOD * (TownPlan.MAX_RINGS + 1))) {
+            int[] at = postBy(c);
+            int wx = heart.getX() + at[0], wz = heart.getZ() + at[1];
             if (!level.hasChunk(wx >> 4, wz >> 4)) continue;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz);
             for (int y = top; y >= top - 4; y--) for (Direction d : Direction.Plane.HORIZONTAL) {
@@ -944,6 +1035,11 @@ public final class TownLife {
         int reach = TownPlan.LOT / 2 + 1;
         int sx = ax + front.getStepX() * reach, sz = az + front.getStepZ() * reach;
         boolean alongX = front.getAxis() == Direction.Axis.Z;      // a door to the north or south: an east-west street
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(village);                         // [layout409]
+        if (!plan.old(sx, sz) && plan.streetAt(sx, sz) != 0) {
+            int part = plan.part(sx, sz);
+            if (part > 0) return new String[]{ "No. " + plan.number(sx, sz), partName(village, part) };
+        }
         int across = alongX ? sz : sx;
         int line = lineAt(across);
         if (line == Integer.MIN_VALUE) return null;
@@ -955,6 +1051,9 @@ public final class TownLife {
             int d = Math.abs(ALONG[i] - a);
             if (d < best) { best = d; idx = i; }
         }
+        int counted = plan.bent() && !plan.old(ax, az) ? plan.outside(sx, sz) : -1;                    // [layout409] beyond the old street
+        if (counted >= 0) idx = counted;
+        else if (plan.bent() && line == 0 && !plan.old(ax, az)) idx = Math.max(0, (a - TownPlan.RING) * 2 / TownPlan.PERIOD);
         boolean odd = centreAcross < line;
         int number = idx * 2 + (odd ? 1 : 2);
         return new String[]{ "No. " + number, streetName(village, alongX, line, along >= 0 ? 1 : -1) };
@@ -1076,8 +1175,40 @@ public final class TownLife {
         sign.setWaxed(true);
     }
 
-    /** Every street corner of the town within this reach: the crossings of its streets, nearest first. */
-    static List<int[]> corners(int reach) {
+    /**
+     * Every street corner of the town within this reach, nearest first: a crossing of the old grid's as {x, z}; one of the
+     * streets that bend ([layout409]) as {x, z, a street, the other, where its post goes by x and z}.
+     */
+    static List<int[]> corners(UUID village, int reach) {
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(village);
+        if (!plan.bent()) return corners(reach);
+        List<int[]> out = new ArrayList<>();
+        for (int[] c : corners(reach)) if (plan.old(c[0], c[1])) out.add(c);
+        for (com.jrpetty.mcassistant.village.TownLayout.Corner c : plan.corners()) {
+            if (Math.max(Math.abs(c.x()), Math.abs(c.z())) + 3 > reach) continue;
+            out.add(new int[]{ c.x(), c.z(), c.one(), c.other(), c.px(), c.pz() });
+        }
+        return out;
+    }
+
+    /** Where a corner's post stands: on the corner away from the heart. */
+    static int[] postBy(int[] corner) {
+        if (corner.length > 2) return new int[]{ corner[4], corner[5] };
+        int x = corner[0], z = corner[1];
+        int sx = x == 0 ? 1 : Integer.signum(x), sz = z == 0 ? 1 : Integer.signum(z);
+        return new int[]{ x + sx * ((x == 0 ? TownPlan.AVENUE : 1) + 1), z + sz * ((z == 0 ? TownPlan.AVENUE : 1) + 1) };
+    }
+
+    /** The way from a post to this street: the first of the four with it a few blocks off. */
+    @Nullable
+    private static Direction toward(com.jrpetty.mcassistant.village.TownLayout plan, int px, int pz, int street, @Nullable Direction not) {
+        for (int k = 1; k <= 5; k++) for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (d != not && plan.streetAt(px + d.getStepX() * k, pz + d.getStepZ() * k) == street) return d;
+        }
+        return null;
+    }
+
+    private static List<int[]> corners(int reach) {
         List<Integer> lines = new ArrayList<>();
         lines.add(0);
         for (int k = 0; k < TownPlan.MAX_RINGS; k++) {                  // [city26] (only those within the reach given)
@@ -1107,9 +1238,10 @@ public final class TownLife {
         if (!free && v == null) return false;
         int x = crossing[0], z = crossing[1];
         int sx = x == 0 ? 1 : Integer.signum(x), sz = z == 0 ? 1 : Integer.signum(z);
-        int cx = x + sx * ((x == 0 ? TownPlan.AVENUE : 1) + 1);
-        int cz = z + sz * ((z == 0 ? TownPlan.AVENUE : 1) + 1);
-        if (TownPlan.isStreet(cx, cz) || TownPlan.isSquare(cx, cz)) return false;
+        int[] by = postBy(crossing);
+        int cx = by[0], cz = by[1];
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(village);
+        if (plan.isStreet(cx, cz) || TownPlan.isSquare(cx, cz)) return false;
         int wx = heart.getX() + cx, wz = heart.getZ() + cz;
         BlockPos probe = new BlockPos(wx, heart.getY(), wz);
         if (!Arrived.at(level, probe)) return false;
@@ -1122,6 +1254,17 @@ public final class TownLife {
         if (!ground.isSolid() || !ground.getFluidState().isEmpty()) return false;
         Direction toNS = sx > 0 ? Direction.WEST : Direction.EAST;      // toward the street that runs north and south
         Direction toEW = sz > 0 ? Direction.NORTH : Direction.SOUTH;    // toward the one that runs east and west
+        String ns = null, ew = null;
+        if (crossing.length > 2) {                                      // [layout409] a corner of streets that bend: each sign toward its own street
+            Direction one = toward(plan, cx, cz, crossing[2], null);
+            if (one == null) one = toNS;
+            Direction other = toward(plan, cx, cz, crossing[3], one);
+            if (other == null) other = one.getOpposite();
+            toNS = one;
+            toEW = other;
+            ns = calledHere(village, plan, crossing[2], x, z);
+            ew = calledHere(village, plan, crossing[3], x, z);
+        }
         BlockPos signNS = post.above().relative(toNS), signEW = post.above().relative(toEW);
         for (BlockPos p : List.of(post, post.above(), post.above(2), signNS, signEW)) {
             if (!level.getBlockState(p).isAir()) return false;
@@ -1134,13 +1277,28 @@ public final class TownLife {
         level.setBlock(post, fence, 3);
         level.setBlock(post.above(), fence, 3);
         level.setBlock(post.above(2), light.defaultBlockState(), 3);
-        String ns = streetName(village, false, x, cz >= 0 ? 1 : -1);
-        String ew = streetName(village, true, z, cx >= 0 ? 1 : -1);
+        if (ns == null) ns = streetName(village, false, x, cz >= 0 ? 1 : -1);
+        if (ew == null) ew = streetName(village, true, z, cx >= 0 ? 1 : -1);
         level.setBlock(signNS, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, toNS), 3);
         level.setBlock(signEW, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, toEW), 3);
         if (level.getBlockEntity(signNS) instanceof SignBlockEntity a) write(a, new String[]{ "", ns, "", "" });
         if (level.getBlockEntity(signEW) instanceof SignBlockEntity b) write(b, new String[]{ "", ew, "", "" });
         return true;
+    }
+
+    /** What street {@code id} of a town's own layout is called round here. */
+    private static String calledHere(UUID village, com.jrpetty.mcassistant.village.TownLayout plan, int id, int x, int z) {
+        com.jrpetty.mcassistant.village.TownLayout.Street s = plan.street(id);
+        if (s.way() == com.jrpetty.mcassistant.village.TownLayout.Way.AVENUE) {
+            int[] p = s.line().get(s.line().size() - 1);
+            return p[0] == 0 ? streetName(village, false, 0, p[1]) : streetName(village, true, 0, p[0]);
+        }
+        if (s.way() == com.jrpetty.mcassistant.village.TownLayout.Way.ROUND && s.ring() <= plan.from) {
+            int line = TownPlan.RING + 1 + s.ring() * TownPlan.PERIOD;
+            return Math.abs(z) >= Math.abs(x) ? streetName(village, true, Integer.signum(z) * line, x >= 0 ? 1 : -1)
+                : streetName(village, false, Integer.signum(x) * line, z >= 0 ? 1 : -1);
+        }
+        return partName(village, id * 4 + (s.way() == com.jrpetty.mcassistant.village.TownLayout.Way.ROUND ? (x >= 0 ? 1 : 0) + (z >= 0 ? 2 : 0) : 0));
     }
 
     /** A street post's makings out of the stores, all or none: its light (a lantern, or a torch till the

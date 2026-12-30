@@ -701,7 +701,7 @@ public class CultureGameTests {
                 helper.assertTrue(level.getBlockState(p.at()).getBlock() instanceof FenceBlock
                     && level.getBlockState(p.at().above()).getBlock() instanceof StandingSignBlock, "a post and a sign: " + p.at());
                 int dx = p.at().getX() - t.heart().getX(), dz = p.at().getZ() - t.heart().getZ();
-                helper.assertTrue(!TownPlan.isStreet(dx, dz) && !level.getBlockState(p.at().below()).is(Blocks.DIRT_PATH),
+                helper.assertTrue(!com.jrpetty.mcassistant.entity.Layouts.street(t.id(), dx, dz) && !level.getBlockState(p.at().below()).is(Blocks.DIRT_PATH),
                     "never on a street: " + p.site() + " at " + dx + ", " + dz);
                 SignBlockEntity sign = (SignBlockEntity) level.getBlockEntity(p.at().above());
                 String words = "";

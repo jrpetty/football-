@@ -236,7 +236,7 @@ public class CityLookGameTests {
                     byHome.add(BlockPos.asLong(dx + ox, 0, dz + oz));
             }
             TownPlan.Lot lot = null;
-            for (TownPlan.Lot l : TownPlan.lots()) if (l.x() == dx && l.z() == dz) { lot = l; break; }
+            for (TownPlan.Lot l : com.jrpetty.mcassistant.entity.Layouts.lots(v.id())) if (l.x() == dx && l.z() == dz) { lot = l; break; }
             if (lot == null) continue;
             planned++;
             int[] f = front(lot);
@@ -254,7 +254,7 @@ public class CityLookGameTests {
             for (int dz = -reach; dz <= reach; dz++) {
                 int x = h.getX() + dx, z = h.getZ() + dz;
                 if (!level.hasChunk(x >> 4, z >> 4)) continue;
-                if (TownPlan.isStreet(dx, dz)) {
+                if (com.jrpetty.mcassistant.entity.Layouts.street(v, dx, dz)) {
                     cells++;
                     // [tp46] A town grown past the plan's reach (over the lake) has streets beyond the walk's map: not walked by it.
                     if (Math.abs(dx) <= off && Math.abs(dz) <= off && walked[dx + off][dz + off]) walkedCells++;
@@ -328,7 +328,7 @@ public class CityLookGameTests {
         BlockPos h = v.centre();
         int reach = Villages.townReach(v.id()), cells = 0, laid = 0;
         for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
-            if (!TownPlan.isStreet(dx, dz) && !(TownPlan.isSquare(dx, dz) && Math.max(Math.abs(dx), Math.abs(dz)) > 4)) continue;
+            if (!com.jrpetty.mcassistant.entity.Layouts.street(v, dx, dz) && !(TownPlan.isSquare(dx, dz) && Math.max(Math.abs(dx), Math.abs(dz)) > 4)) continue;
             int x = h.getX() + dx, z = h.getZ() + dz;
             if (!level.hasChunk(x >> 4, z >> 4)) continue;
             BlockState top = level.getBlockState(new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z));
@@ -382,13 +382,14 @@ public class CityLookGameTests {
         floor[r][r] = heart.getY() - 1;
         q.add(new int[]{ 0, 0 });
         int[][] steps = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+        com.jrpetty.mcassistant.village.TownLayout plan = com.jrpetty.mcassistant.entity.Layouts.at(heart);
         while (!q.isEmpty()) {
             int[] c = q.poll();
             int hgt = floor[c[0] + r][c[1] + r];
             for (int[] s : steps) {
                 int nx = c[0] + s[0], nz = c[1] + s[1];
                 if (Math.abs(nx) > r || Math.abs(nz) > r || seen[nx + r][nz + r]) continue;
-                if (!TownPlan.isStreet(nx, nz) && !TownPlan.isSquare(nx, nz)) continue;
+                if (!plan.isStreet(nx, nz) && !TownPlan.isSquare(nx, nz)) continue;
                 int f = floorAt(level, heart.getX() + nx, heart.getZ() + nz, hgt);
                 if (f == Integer.MIN_VALUE) continue;
                 seen[nx + r][nz + r] = true;

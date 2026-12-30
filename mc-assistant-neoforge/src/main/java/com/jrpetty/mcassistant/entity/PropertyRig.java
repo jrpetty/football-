@@ -46,7 +46,7 @@ public final class PropertyRig {
         UUID village = v.id();
         BlockPos heart = v.centre();
         int[] second = null;
-        for (TownPlan.Lot l : TownPlan.lots()) {
+        for (TownPlan.Lot l : Layouts.lots(village)) {
             if (l.kind() != TownPlan.Kind.LOT) continue;
             if (!BuildPicker.lotProblem(village, heart, l, false).isEmpty()) continue;
             if (!LandPlots.lotProblem(village, heart, l).isEmpty()) continue;
@@ -72,7 +72,7 @@ public final class PropertyRig {
                 PlayerLife.open(p, "build", LifePage.args("for", "home", "site", BuildPicker.lotSite(lot[0], lot[1]), "bp", "house", "step", 3));
                 if (what.equals("walk")) {
                     PlayerLife.act(p, "build", "walk", new net.minecraft.nbt.CompoundTag());
-                    TownPlan.Lot l = LandPlots.lotAt(lot[0], lot[1]);
+                    TownPlan.Lot l = LandPlots.lotAt(id, lot[0], lot[1]);
                     Direction door = LandPlots.door(l.back());
                     int ax = heart.getX() + lot[0], az = heart.getZ() + lot[1];
                     int vx = ax + door.getStepX() * 16 + door.getClockWise().getStepX() * 9, vz = az + door.getStepZ() * 16 + door.getClockWise().getStepZ() * 9;

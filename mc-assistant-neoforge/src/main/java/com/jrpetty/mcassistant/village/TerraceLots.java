@@ -30,15 +30,20 @@ public final class TerraceLots {
     /** The ground a row has along its street: two lots, twenty-two blocks. */
     public static final int RUN = 2 * TownPlan.LOT;
 
-    private static List<TownPlan.Lot> NARROW, WIDE;
-
     /** The places for a row this many blocks across (21 or 22), nearest the heart first. */
-    public static synchronized List<TownPlan.Lot> lots(int across) {
-        boolean wide = across > RUN - 1;
-        List<TownPlan.Lot> have = wide ? WIDE : NARROW;
-        if (have != null) return have;
+    public static List<TownPlan.Lot> lots(int across) {
+        return lots(TownLayout.grid(), across);
+    }
+
+    /** [layout409] The same on a town's own layout. */
+    @SuppressWarnings("unchecked")
+    public static List<TownPlan.Lot> lots(TownLayout plan, int across) {
+        return (List<TownPlan.Lot>) plan.kept.computeIfAbsent(across > RUN - 1 ? "rows22" : "rows21", k -> rows(plan, across));
+    }
+
+    private static List<TownPlan.Lot> rows(TownLayout plan, int across) {
         List<TownPlan.Lot> out = new ArrayList<>();
-        List<TownPlan.Lot> all = TownPlan.lots();
+        List<TownPlan.Lot> all = plan.lots();
         // The long lots out along the avenues, turned to face them.
         for (TownPlan.Lot l : all) {
             if (l.kind() != TownPlan.Kind.LONG || !l.use().equals("long")) continue;
@@ -51,32 +56,43 @@ public final class TerraceLots {
         // Two home lots side by side, both facing the same street, in the same block (no street between them).
         for (TownPlan.Lot a : all) {
             if (a.kind() != TownPlan.Kind.LOT || !a.use().equals("home")) continue;
-            for (TownPlan.Lot b : all) {
-                if (b == a || b.kind() != TownPlan.Kind.LOT || !b.use().equals("home") || b.back() != a.back()) continue;
-                boolean doorNS = a.back() == TownPlan.NORTH || a.back() == TownPlan.SOUTH;   // the street runs east-west
-                // side by side along the street: the same distance from it, a lot apart along it, the first the lower
-                if (doorNS ? a.z() != b.z() || b.x() - a.x() != TownPlan.LOT : a.x() != b.x() || b.z() - a.z() != TownPlan.LOT) continue;
-                int lo = (doorNS ? a.x() : a.z()) - TownPlan.LOT / 2;
-                int depth = doorNS ? a.z() : a.x();
-                out.add(place(doorNS, lo, depth, a.back(), across, new long[]{ a.cells()[0], b.cells()[0] }, "row-pair"));
-            }
+            boolean doorNS = a.back() == TownPlan.NORTH || a.back() == TownPlan.SOUTH;   // the street runs east-west
+            // side by side along the street: the same distance from it, a lot apart along it, the first the lower
+            TownPlan.Lot b = plan.lotAt(a.x() + (doorNS ? TownPlan.LOT : 0), a.z() + (doorNS ? 0 : TownPlan.LOT));
+            if (b == null || !b.use().equals("home") || b.back() != a.back()) continue;
+            int lo = (doorNS ? a.x() : a.z()) - TownPlan.LOT / 2;
+            int depth = doorNS ? a.z() : a.x();
+            if (!onStreet(plan, a) || !onStreet(plan, b)) continue;                    // [layout409] its doorsteps are on the street itself
+            out.add(place(doorNS, lo, depth, a.back(), across, new long[]{ a.cells()[0], b.cells()[0] }, "row-pair"));
         }
         out.sort(Comparator.comparingInt(TownPlan.Lot::distance).thenComparingInt(l -> Math.abs(l.x()) + Math.abs(l.z()))
             .thenComparingInt(TownPlan.Lot::x).thenComparingInt(TownPlan.Lot::z));
-        List<TownPlan.Lot> done = List.copyOf(out);
-        if (wide) WIDE = done; else NARROW = done;
-        return done;
+        return List.copyOf(out);
     }
 
-    private static List<TownPlan.Lot> CORNERS, BLOCKS;
+    /** Is the street right along this lot's front, end to end (a row has a door every few blocks)? */
+    private static boolean onStreet(TownLayout plan, TownPlan.Lot l) {
+        int[] f = TownPlan.front(l);
+        boolean ns = l.back() == TownPlan.NORTH || l.back() == TownPlan.SOUTH;
+        for (int a = -TownPlan.LOT / 2; a <= TownPlan.LOT / 2; a++) {
+            int x = f[0] + (ns ? a : 0), z = f[1] + (ns ? 0 : a);
+            if (!plan.isStreet(x, z) || plan.isPath(x, z)) return false;
+        }
+        return true;
+    }
 
     /** [house34c] The places for a row by its register name: a corner terrace's, a crescent's, or a straight row's. */
     public static List<TownPlan.Lot> places(String structure) {
+        return places(TownLayout.grid(), structure);
+    }
+
+    /** [layout409] The same on a town's own layout. */
+    public static List<TownPlan.Lot> places(TownLayout plan, String structure) {
         return switch (structure) {
-            case "terrace4" -> corners();
-            case "terrace5" -> blocks();
-            case "terrace" -> lots(21);
-            default -> lots(22);
+            case "terrace4" -> corners(plan);
+            case "terrace5" -> blocks(plan);
+            case "terrace" -> lots(plan, 21);
+            default -> lots(plan, 22);
         };
     }
 
@@ -86,21 +102,37 @@ public final class TerraceLots {
      * to the pair's), three lots of the four; nearest the heart first. Its anchor is the pair's, as a straight row's, its
      * side street houses running back along the cross street on the third lot.
      */
-    public static synchronized List<TownPlan.Lot> corners() {
-        if (CORNERS == null) CORNERS = deep("row-corner", false);
-        return CORNERS;
+    public static List<TownPlan.Lot> corners() {
+        return corners(TownLayout.grid());
+    }
+
+    @SuppressWarnings("unchecked")
+    public static List<TownPlan.Lot> corners(TownLayout plan) {
+        return (List<TownPlan.Lot>) cached(plan, "corners", false);
+    }
+
+    private static Object cached(TownLayout plan, String what, boolean whole) {
+        Object had = plan.kept.get(what);
+        if (had != null) return had;
+        List<TownPlan.Lot> made = deep(plan, whole ? "row-crescent" : "row-corner", whole);
+        plan.kept.put(what, made);
+        return made;
     }
 
     /** [house34c] The places for a crescent: a whole block of home lots, its front on the street a pair faces. */
-    public static synchronized List<TownPlan.Lot> blocks() {
-        if (BLOCKS == null) BLOCKS = deep("row-crescent", true);
-        return BLOCKS;
+    public static List<TownPlan.Lot> blocks() {
+        return blocks(TownLayout.grid());
     }
 
-    private static List<TownPlan.Lot> deep(String use, boolean whole) {
+    @SuppressWarnings("unchecked")
+    public static List<TownPlan.Lot> blocks(TownLayout plan) {
+        return (List<TownPlan.Lot>) cached(plan, "blocks", true);
+    }
+
+    private static List<TownPlan.Lot> deep(TownLayout plan, String use, boolean whole) {
         List<TownPlan.Lot> out = new ArrayList<>();
-        List<TownPlan.Lot> all = TownPlan.lots();
-        for (TownPlan.Lot p : lots(22)) {
+        List<TownPlan.Lot> all = plan.lots();
+        for (TownPlan.Lot p : lots(plan, 22)) {
             if (!p.use().equals("row-pair")) continue;
             TownPlan.Lot a = lotAt(all, p.cells()[0]), b = lotAt(all, p.cells()[1]);
             if (a == null || b == null) continue;

@@ -408,7 +408,7 @@ public final class BuildOrders {
         for (int x = box[0]; x <= box[1]; x++) for (int z = box[2]; z <= box[3]; z++) {
             int ox = x - c.getX(), oz = z - c.getZ();
             if (TownPlan.isSquare(ox, oz)) return "on the square";
-            if (TownPlan.isStreet(ox, oz)) return "on a street";
+            if (Layouts.street(v, ox, oz)) return "on a street";
         }
         if (MineGround.meets(v.id(), box[0], box[2], box[1], box[3])) return "on the mine's ground";
         for (Ledger.Building b : Ledger.buildings(v.id())) {
