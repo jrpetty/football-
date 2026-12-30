@@ -97,4 +97,4 @@ func _run() -> void:
 	var gaps := {}
 	for k in L.at: gaps[k] = L.at[k].filter(func(e) -> bool: return e.is_empty()).size()
 	print("        not recorded yet: ", gaps)
-	print("%d ok, %d bad" % [ok, bad]); quit()
+	print("%d ok, %d bad" % [ok, bad]); quit(1 if bad > 0 else 0)

@@ -159,7 +159,7 @@ func odds(t: Dictionary) -> float:
 		var k: float = 0.07 * float(FISH_BAIT.get(t.bait, 0.4 if t.bait == "" else 0.8)) * (1.6 if dusk else 1.0) * (1.25 if WorldData.water_depth(t.pos.x, t.pos.z) > 0.55 else 1.0)
 		return clampf(k * (0.7 if game.season() == 3 else 1.0) * (1.3 if w != null and w.rain > 0.1 else 1.0), 0.0, 0.5)
 	if t.got != "": return 0.0
-	var near := rabbits(t.pos); var k := 0.012 + 0.03 * minf(near, 5.0)
+	var near := rabbits(t.pos); var k := 0.009 + 0.0135 * minf(near, 5.0)
 	k *= 2.1 if dusk else (1.0 if h < 4.5 or h >= 21.5 else 0.45)
 	k *= 1.0 - 0.82 * float(t.scent)
 	if t.kind == "box": k *= float(GREENS.get(t.bait, 0.7)) * (1.4 if game.season() == 3 else 1.0) if t.bait != "" else 0.12
@@ -326,7 +326,11 @@ func _live(t: Dictionary, kill: bool) -> void:
 			Sfx.play("rabbit_squeal", {"pos": t.pos, "volume": 0.5}); st.feel("Killed something with your hands", 3.0); game.player.gain_xp("foraging", 8.0, game.game_min); game.make_noise(t.pos, 8.0)
 		else:
 			if an != null:
-				var a = an.spawn("rabbit", out.x, out.z)
+				var a = null
+				for i in 14:                                       # beside the trap, or the nearest clear ground: it never just vanishes
+					var w := Vector3.ZERO if i == 0 else Basis(Vector3.UP, i * 2.4) * Vector3(0, 0, 2.0 + i * 0.8)
+					a = an.spawn("rabbit", out.x + w.x, out.z + w.z)
+					if a != null: break
 				if a != null: an._bolt(a, game.player.pos)
 			st.feel("Let something live", -8.0); game.player.gain_xp("foraging", 4.0, game.game_min); Sfx.play("trap_rattle", {"pos": t.pos}), true)
 
