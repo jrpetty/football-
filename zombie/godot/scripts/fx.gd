@@ -61,11 +61,11 @@ func _make(col_a: Color, col_b: Color, size: float, speed: float, grav: float, l
 
 ## wet drops: real little bodies, drawn out along their flight and lit by whatever light there is
 func _drops() -> CPUParticles3D:
-	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.explosiveness = 0.9; p.amount = 46; p.lifetime = 0.75; p.spread = 30.0; p.particle_flag_align_y = true
-	p.initial_velocity_min = 0.7; p.initial_velocity_max = 4.2; p.gravity = Vector3(0, -9.8, 0); p.scale_amount_min = 0.25; p.scale_amount_max = 1.0; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.05
+	var p := CPUParticles3D.new(); p.emitting = false; p.one_shot = true; p.explosiveness = 0.9; p.amount = 90; p.lifetime = 0.75; p.spread = 30.0; p.particle_flag_align_y = true
+	p.initial_velocity_min = 0.6; p.initial_velocity_max = 4.6; p.gravity = Vector3(0, -9.8, 0); p.scale_amount_min = 0.35; p.scale_amount_max = 1.5; p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; p.emission_sphere_radius = 0.05
 	var thin := Curve.new(); thin.max_value = 1.0; thin.add_point(Vector2(0, 1.0)); thin.add_point(Vector2(0.7, 0.8)); thin.add_point(Vector2(1, 0.0)); p.scale_amount_curve = thin
-	var s := SphereMesh.new(); s.radius = 0.0095; s.height = 0.052; s.radial_segments = 6; s.rings = 3
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.20, 0.012, 0.010); m.roughness = 0.18; m.metallic_specular = 0.6
+	var s := SphereMesh.new(); s.radius = 0.0026; s.height = 0.0125; s.radial_segments = 6; s.rings = 3
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.145, 0.004, 0.003); m.roughness = 0.42; m.metallic_specular = 0.22        # wet, but it must not take the colour of the sky
 	s.material = m; p.mesh = s; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p); return p
 
 func _emit(kind: String, at: Vector3, dir: Vector3) -> void:

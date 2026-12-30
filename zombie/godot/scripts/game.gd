@@ -63,7 +63,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_fight", "sys_story", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_fight", "sys_story", "sys_start", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -189,6 +189,7 @@ var paused := false
 
 func _new_from_setup(setup: Dictionary) -> void:
 	new_game(String(setup.get("occupation", "unemployed")), setup)
+	if modules.has("sys_start"): modules.sys_start.begin()
 
 func _on_menu(a: String) -> void:
 	match a:

@@ -61,3 +61,12 @@ func _night() -> void:
 	await snap("night_all", 40); e.volumetric_fog_enabled = false; await snap("night_novol", 6); e.volumetric_fog_enabled = true
 	game.sky.moon.light_volumetric_fog_energy = 0.0; await snap("night_nomoonfog", 12); game.sky.moon.light_volumetric_fog_energy = 1.0
 	e.fog_aerial_perspective = 0.0; await snap("night_noaerial", 6); e.fog_aerial_perspective = 0.6; e.fog_enabled = false; await snap("night_nofog", 6)
+
+## the opening as it plays, and a lesson
+func _opening() -> void:
+	game._new_from_setup({"occupation": "police"}); var st = game.modules.sys_start; var i := 0
+	for at in [2.4, 11.2, 13.4, 16.2, 18.0, 21.2]:
+		while st.on and st._t < at: await process_frame
+		await snap("open_%d" % i, 1); i += 1
+	while st.on: await process_frame
+	await frames(130); await snap("open_up", 1); st._gap = 0.0; await frames(60); await snap("open_lesson", 1)
