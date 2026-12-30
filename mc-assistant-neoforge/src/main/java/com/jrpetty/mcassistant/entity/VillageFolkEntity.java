@@ -610,6 +610,7 @@ public class VillageFolkEntity extends AssistantEntity {
         Seats.tick(this);                                      // [townlife] sat down on its break or at a gathering (Seats)
         if (tickCount % 20 == 13) NightLight.tick(this);       // [townlife] a light in its hand out of doors after dark (NightLight)
         if (hiredBy != null && tickCount % 20 == 0 && level() instanceof net.minecraft.server.level.ServerLevel out) Hire.tick(this, out);
+        if (tickCount % 40 == 7 && PitchIn.owes(this) && level() instanceof net.minecraft.server.level.ServerLevel owed) PitchIn.settle(this, owed);   // [pitch110]
         if (tickCount % 160 == 80) CityTree.tend(this);          // the town's research on it: roads, drills, healers
         // The watch does not open the gates to go out after them: with the bell ringing a guard's
         // way lies inside the wall (folk going indoors still use their doors).
@@ -1300,6 +1301,9 @@ public class VillageFolkEntity extends AssistantEntity {
     }
 
     public void stopFollowing() { companion = null; }
+
+    /** [pitch110] At work beside them: it won't leave in the middle of it (a minute more, as long as it lasts). */
+    void stayOn() { if (companion != null) companionUntil = Math.max(companionUntil, tickCount + 1200); }
 
     // ------------------------------ showing somebody the way (Guide) -------------
 

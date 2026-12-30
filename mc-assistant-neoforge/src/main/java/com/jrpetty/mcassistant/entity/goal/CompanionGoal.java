@@ -47,6 +47,7 @@ public class CompanionGoal extends Goal {
             return;
         }
         folk.pointedTo = null;
+        if (com.jrpetty.mcassistant.entity.PitchIn.step(folk, p)) return;               // [pitch110] doing what they are doing
         folk.getLookControl().setLookAt(p, 20.0F, 20.0F);
         double d = folk.distanceToSqr(p);
         if (d < 3.0 * 3.0) {

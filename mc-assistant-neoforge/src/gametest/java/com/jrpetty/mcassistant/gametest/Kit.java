@@ -111,6 +111,7 @@ final class Kit {
         com.jrpetty.mcassistant.entity.Seating.resetForTests();
         com.jrpetty.mcassistant.entity.Attractiveness.resetForTests();
         com.jrpetty.mcassistant.entity.Layouts.liveForTests(false);        // [layout409] test towns keep the old grid: LayoutGameTests has them on
+        com.jrpetty.mcassistant.entity.PitchIn.resetForTests();            // [pitch110]
         com.jrpetty.mcassistant.entity.OwnWays.liveForTests(false);        // [alike107] the trimmings on what is said: OwnWaysGameTests has them on
     }
 
