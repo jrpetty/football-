@@ -595,6 +595,8 @@ public final class WarBar {
         boolean routed = c.battle != null && c.battle.over() && c.battle.winner() == 1 - i && c.battle.outcome() == BattleModel.Outcome.ROUT;
         SiegeWorks.Siege s = i == 1 ? SiegeWorks.of(them) : null;
         boolean breached = s != null && (!s.breaches().isEmpty() || s.breachPercent > 0) && mine * 2 < other;
+        // [siege408] A breach is not the end of every siege: a prickly town, and one in two of the rest, mans it and fights there.
+        if (breached && (Envoys.temper(us) == Envoys.Temper.PRICKLY || Dice.of(Ledger.pair(us, them).hashCode(), day).nextInt(2) == 0)) breached = false;
         double need = WarAndPeace.great(us) ? 5 : 3;
         // Only once it has been beaten in earnest: on the field, at the wall, or in the war's tally; never before a blow.
         boolean fighting = c.battle != null && !c.battle.over() && c.battle.joined() && mine * need <= other;

@@ -469,3 +469,4 @@ RETURN|com/jrpetty/mcassistant/entity/Pitch.java|Crafts.store(level, v, new Item
 RETURN|com/jrpetty/mcassistant/entity/BigPremises.java|Crafts.store(level, v, new ItemStack(e.getKey(), k));
 RETURN|com/jrpetty/mcassistant/entity/BigPremises.java|if (it != Items.AIR && !BuildGoal.isWildPlant(st)) Crafts.store(level, v, new ItemStack(it));
 RETURN|com/jrpetty/mcassistant/entity/Petitions.java|TownWork.give(level, v, new ItemStack(Items.COBBLESTONE, 8));
+RETURN|com/jrpetty/mcassistant/entity/SiegeTrain.java|SiegeTown.store(level, town, new ItemStack(it, k));

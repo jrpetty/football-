@@ -173,7 +173,7 @@ public final class SiegeWorks {
 
     /** What was made, or why not ("" for nothing wanted). */
     static String keepNow(ServerLevel level, UUID town) {
-        if (Wars.enemies(town).isEmpty()) return "";
+        if (Wars.enemies(town).isEmpty() && SiegeTown.footing(town) == Wars.Footing.PEACE) return "";      // [siege408] on its guard too: a quarrel is not the day to begin
         long now = level.getGameTime();
         Long last = LAST.get(town);
         if (last != null && now - last < EVERY && now >= last) return "";
@@ -225,6 +225,16 @@ public final class SiegeWorks {
             return "made " + batch(a) + " " + a.word + (batch(a) == 1 ? "" : "s");
         }
         return "";
+    }
+
+    /** [siege408] An engine it knows, has not got, and has the parts or the makings of (so one is coming, a making a visit)? */
+    static boolean coming(ServerLevel level, UUID town) {
+        for (Engine k : Engine.values()) {
+            if (!knows(town, k) || SiegeTown.stock(level, town, s -> s.is(SiegeRegistry.engineItem(k))) >= WANT.get(k)) continue;
+            Map<Part, Integer> wanting = wanting(level, town, k);
+            if (wanting.isEmpty() || runsTo(level, town, cut(level, town, makings(wanting), null), 1)) return true;
+        }
+        return false;
     }
 
     /** Do the stores hold {@code times} of these makings, keeping back a little stone and timber for the builders? */

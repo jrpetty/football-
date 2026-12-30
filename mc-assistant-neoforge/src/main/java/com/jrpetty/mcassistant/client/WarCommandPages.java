@@ -194,6 +194,7 @@ final class WarCommandPages {
             case "MUSTER" -> "Mustering";
             case "MARCH", "SIEGE_MARCH" -> "On the march";
             case "SIEGE_CAMP" -> "Before the wall";
+            case "PACK" -> "Packing up the engines";
             case "ASSAULT" -> "The assault";
             case "HOME" -> "Marching home";
             case "AFTER", "DONE" -> "After the battle";

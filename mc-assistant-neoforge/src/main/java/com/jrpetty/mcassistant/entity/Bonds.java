@@ -122,6 +122,10 @@ public final class Bonds {
         Villages.tell(a, day, line);
         Villages.tell(b, day, line);
         remember(a, b, day, 6, "we agreed a border");
+        WarAndPeace.harvest(a, b, day);                                  // [war408] the quarrels over the land are settled with it
+        WarAndPeace.harvest(b, a, day);
+        WarBooks.settled(a, b, WarAndPeace.Wrong.LAND);
+        WarBooks.settled(b, a, WarAndPeace.Wrong.LAND);
         Borders.lineAgreed(a, b, day);                                   // [borders-map] the line fixed where it runs
     }
 

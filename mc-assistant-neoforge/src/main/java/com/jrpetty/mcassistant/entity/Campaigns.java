@@ -81,7 +81,7 @@ public final class Campaigns {
     private Campaigns() {}
 
     /** Where a campaign has got to. */
-    public enum Stage { NOTICE, MUSTER, MARCH, CAMP, BATTLE, AFTER, SIEGE_MARCH, SIEGE_CAMP, ASSAULT, HOME, DONE }
+    public enum Stage { NOTICE, MUSTER, MARCH, CAMP, BATTLE, AFTER, SIEGE_MARCH, SIEGE_CAMP, ASSAULT, HOME, DONE, PACK }
 
     /** Days' rest after a battle before either side takes the field again. */
     static final int REST_DAYS = 2;
@@ -119,6 +119,8 @@ public final class Campaigns {
         /** Each army's road and how far along it its head has got. */
         final List<List<BlockPos>> ways = new ArrayList<>(List.of(new ArrayList<>(), new ArrayList<>()));
         final double[] along = new double[2];
+        /** [war408] Seconds each column's head has waited on its stragglers. */
+        final int[] held = new int[2];
         final Battlefields.Camp[] camps = new Battlefields.Camp[2];
         @Nullable List<BlockPos> ram;
         @Nullable BlockPos gate;
@@ -132,6 +134,9 @@ public final class Campaigns {
         boolean atTheGate;
         String name = "";
         long day;
+        /** [siege408] The last fight ended with the loser running; and why the army is going home (once its engines are packed). */
+        boolean routed;
+        String homeWhy = "";
         final UUID ticketOwner;
         final List<long[]> pulls = new ArrayList<>();
         final int stagger;
@@ -166,6 +171,7 @@ public final class Campaigns {
 
     private static final Map<String, Campaign> ACTIVE = new ConcurrentHashMap<>();
     private static volatile boolean loaded;
+    private static int loadIn = 20;
     @Nullable private static Boolean watchForTests;
     /** Do the armies take the field at all (the diplomacy's own tests keep them home)? */
     private static volatile boolean field = true;
@@ -289,6 +295,11 @@ public final class Campaigns {
         WarBooks.Book book = WarBooks.book(takes.id(), other.id());
         boolean aim = takes == aggressor && book != null && book.goal != WarAndPeace.Goal.DEFENCE;
         boolean walls = walled(other.id());
+        // [siege408] Marching on a wall, a few days first for the carpenters to finish an engine, if there is one coming.
+        if (aim && walls && day - began < 4 && SiegeTrain.making(level, takes.id())) {
+            if (day - began == 1) Villages.tell(takes.id(), day, "the Captain will not march on " + Villages.name(other.id()) + "'s wall till the carpenters have an engine or two ready");
+            return false;
+        }
         boolean meet = !walls || odds(level, other.id(), takes.id(), day) >= 2.0 / 3.0;
         return begin(level, takes, other, day, !meet, aim) != null;
     }
@@ -364,6 +375,9 @@ public final class Campaigns {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         if (!loaded) {
+            // [war408] A second on, not the first tick: the towns asleep at the last stop are put back on the map in that one
+            // (TownLod), and a campaign of theirs read before that was lost.
+            if (loadIn-- > 0) return;
             loaded = true;
             Guard.run("campaigns load", Campaigns::load);
         }
@@ -373,7 +387,10 @@ public final class Campaigns {
             for (Iterator<Campaign> it = ACTIVE.values().iterator(); it.hasNext(); ) {
                 Campaign c = it.next();
                 ServerLevel level = levelOf(event.getServer(), c);
-                if (level == null) continue;
+                if (level == null) {                                       // [war408] both towns gone: so is their war
+                    if (Villages.get(c.a) == null && Villages.get(c.b) == null) it.remove();
+                    continue;
+                }
                 if (c.battle != null && (tick + c.stagger) % Battles.EVERY == 0 && !WarBar.ceasefire(c.a, c.b, level.getGameTime())) c.battle.tick(level);
                 if ((tick + c.stagger) % 20 != 0) continue;
                 second(level, c);
@@ -383,7 +400,7 @@ public final class Campaigns {
 
     @Nullable
     static ServerLevel levelOf(net.minecraft.server.MinecraftServer server, Campaign c) {
-        Villages.Village v = Villages.get(c.a);
+        Villages.Village v = Villages.get(c.a) != null ? Villages.get(c.a) : Villages.get(c.b);
         return v == null ? null : server.getLevel(v.dim());
     }
 
@@ -396,9 +413,17 @@ public final class Campaigns {
             ChunkLoad.setLoaded(level, c.ticketOwner, BlockPos.of(p[0]), 0, false);
             it.remove();
         }
+        if (c.stage != Stage.DONE && c.stage != Stage.HOME && (c.town(0) == null || c.town(1) == null)) {
+            // [war408] One of the towns is no more: there is nobody left to fight, or nobody to fight for.
+            if (c.battle != null) c.battle.abandon(level);
+            c.battle = null;
+            for (int i = 0; i < 2; i++) if (c.town(i) == null && c.armies[i] != null) standDown(level, c, i);
+            if (c.town(0) == null && c.town(1) == null) stage(c, Stage.DONE, now, now);
+            else goHome(level, c, "there is nobody left to fight");
+        }
         if (c.staged >= 0) return;                                             // [war-polish] staged: it waits where it was set
         if (WarBar.ceasefire(c.a, c.b, now) && Wars.atWar(c.a, c.b)) return;   // [warcommand] a ceasefire: both armies wait where they stand
-        if (c.stage != Stage.DONE && c.stage != Stage.HOME && !Wars.atWar(c.a, c.b)) {
+        if (c.stage != Stage.DONE && c.stage != Stage.HOME && c.stage != Stage.PACK && !Wars.atWar(c.a, c.b)) {
             // Peace made while the armies were out (a white flag, a player's word): everybody home.
             if (c.battle != null) c.battle.abandon(level);
             c.battle = null;
@@ -412,6 +437,10 @@ public final class Campaigns {
             case BATTLE, ASSAULT -> fighting(level, c);
             case AFTER -> { if (now >= c.nextAt) afterBattle(level, c); }
             case HOME -> homeward(level, c);
+            case PACK -> {
+                if (c.nextAt == 0) c.nextAt = now + SiegeTrain.PACK_MOST;         // [siege408] back from a restart in the middle of it
+                if (SiegeTrain.packing(level, c)) homeNow(level, c, c.homeWhy);
+            }
             case DONE -> { }
         }
         if (c.stage == Stage.DONE) {
@@ -745,7 +774,7 @@ public final class Campaigns {
             if (c.along[i] < len) {
                 all = false;
                 boolean seen = watched(level, c.head(i));
-                if (!seen || closedUp(level, a)) c.along[i] = Math.min(len, c.along[i] + PACE * 20 * WarChest.paceOf(a) * (hurry ? 4 : 1));   // [warcommand] a big or hungry army slower
+                if (!seen || closedUp(level, a) || waited(c, i)) c.along[i] = Math.min(len, c.along[i] + PACE * 20 * WarChest.paceOf(a) * (hurry ? 4 : 1));   // [warcommand] a big or hungry army slower
                 if (seen && (now / 20) % 3 == 0) Armies.drum(level, c.head(i), (now / 20) % 6 == 0);
                 if (seen && pull(level, c, a, c.head(i))) LOG.debug("[MCA-WAR] called up the stragglers of {}", Villages.name(a.town));
             }
@@ -778,13 +807,21 @@ public final class Campaigns {
                 WarDress.dress(level, c);                                      // [war-polish] both sides in their colours for the assault
             }
             Armies.Army at = c.armies[0];
-            c.ram = c.gate == null ? null : Battlefields.ram(level, at, c.gate, c.gateOut);
+            c.ram = c.gate == null || SiegeTrain.hasRam(level, c) ? null : Battlefields.ram(level, at, c.gate, c.gateOut);   // [siege408] logs only with no ram on the wagons
             if (c.ram != null) Villages.tell(c.a, level.getDayTime() / 24000L, "our army built a ram of logs before " + Villages.name(c.b) + "'s gate");
         }
         stage(c, siege ? Stage.SIEGE_CAMP : Stage.CAMP, now, until);
         String when = until - now > 6000 ? "at dawn" : "within the hour";
         announce(level, c, (siege ? Villages.name(c.a) + "'s army is camped before the gate of " + Villages.name(c.b)
             : "The armies are camped on " + c.ground.name()) + "; battle " + when + ". " + (siege ? "" : view(c)), false);
+    }
+
+    /**
+     * [war408] The head of a column has waited long enough on stragglers in sight: on it goes a dozen seconds in every
+     * minute, whoever is caught in a ditch (they are called up when nobody sees). A march does not stop for ever.
+     */
+    static boolean waited(Campaign c, int i) {
+        return ++c.held[i] % 60 >= 48;
     }
 
     /** Are the column's fighters (those about) in their places, near enough to march on? */
@@ -873,7 +910,26 @@ public final class Campaigns {
             c.nextAt = now + soon(1200L);
             return;
         }
+        // [siege408] The gate in, or the wall down, and daylight left: they go in while it is open, whatever hour was set for it.
+        if (c.stage == Stage.SIEGE_CAMP && now < c.nextAt - soon(300L) && now - c.stageAt >= soon(SIEGE_WAIT) && level.getDayTime() % 24000L < 10500L
+            && WarOrders.of(c.a).siege() != WarOrders.Order.BLOCKADE && SiegeTrain.wayIn(c)) {
+            c.nextAt = now + soon(300L);
+            WarCommand.note(c.a, "siege", "there is a way in: the storm is ordered");
+            WarCommand.note(c.b, "siege", "they have a way in, and are drawing up for the storm");
+        }
         if (now < c.nextAt) return;
+        // [siege408] The engines are getting somewhere: the storm waits on them, and is not made in the dark.
+        if (c.stage == Stage.SIEGE_CAMP && !hurry) {
+            if (SiegeTrain.holdsStorm(level, c)) {
+                c.nextAt = now + 100L;
+                return;
+            }
+            long tod = level.getDayTime() % 24000L;
+            if (tod > 13000L && tod < 23000L && WarOrders.of(c.a).siege() != WarOrders.Order.STORM) {
+                c.nextAt = now + 24000L - tod + DAWN;
+                return;
+            }
+        }
         for (int i = 0; i < 2; i++) strike(level, c, i);
         if (c.stage == Stage.SIEGE_CAMP) {
             assault(level, c);
@@ -899,7 +955,7 @@ public final class Campaigns {
         Armies.Army at = c.armies[0], def = c.armies[1];
         SiegeWorks.Siege works = SiegeWorks.of(c.a);                        // [battle] a breach, the tower or a ladder up: no need of a ram
         boolean upTheWall = works != null && !SiegeWorks.climbs(works).isEmpty()
-            || SiegeWorks.ramAtWork(level, c.a) || SiegeWorks.ramGaveGate(c.a);                    // [battle] or the siege train's ram at the gate
+            || SiegeWorks.ramAtWork(level, c.a) || SiegeWorks.ramGaveGate(c.a) || SiegeTrain.any(level, c);                    // [battle] or the siege train's ram at the gate
         if (c.ram == null && c.gate != null && !upTheWall) {
             Random rng = new Random(seed(c.a, c.day + 99));
             boolean falls = BattleModel.gateFalls(at.power(), def == null ? 0 : def.power(), true, false, (int) WarStores.siegeDays(c.b), 3, rng);
@@ -957,6 +1013,11 @@ public final class Campaigns {
             best = Roads.exit(v.centre(), from.centre());
             double dx = from.centre().getX() - v.centre().getX(), dz = from.centre().getZ() - v.centre().getZ();
             out = Direction.getNearest(dx, 0, dz);
+            // [siege408] A walled town whose gate has no doors in it (broken, or not hung yet): its open gateway is where it is come at.
+            for (CastleWall.Gate g : CastleWall.gates(level, v.id())) {
+                double d = g.gateway().distSqr(from.centre());
+                if (d < bd) { bd = d; best = g.gateway(); out = g.out(); }
+            }
             c.gate = null;
         } else c.gate = best;
         c.gateOut = out;
@@ -972,9 +1033,14 @@ public final class Campaigns {
             stage(c, Stage.AFTER, level.getGameTime(), level.getGameTime());
             return;
         }
-        if (!b.over()) return;
+        if (!b.over()) {
+            if (b.assault) SiegeTrain.storm(level, c);                         // [siege408] the throwers cease once their own are at the breach
+            return;
+        }
         c.result = b.result();
         c.won = b.winner();
+        c.routed = b.outcome == BattleModel.Outcome.ROUT || b.outcome == BattleModel.Outcome.SURRENDER;
+        if (c.routed && c.won >= 0 && !b.assault) SiegeTrain.baggage(level, c, 1 - c.won);   // [siege408] a broken army leaves its baggage on the field
         c.atTheGate = b.assault;
         if (b.withdrew) c.holdWalls = true;
         for (int i = 0; i < 2; i++) {
@@ -992,7 +1058,10 @@ public final class Campaigns {
         if (c.atTheGate) {
             // The fight at the gate: won, the town is taken; lost, the besiegers go home.
             if (c.won == 0) taken(level, c, "its gate taken");
-            else goHome(level, c, "the assault was thrown back");
+            else {
+                if (c.won == 1 && c.routed) SiegeTrain.abandon(level, c);      // [siege408] running, they leave what stood before the wall
+                goHome(level, c, "the assault was thrown back");
+            }
             return;
         }
         onTo(level, c);
@@ -1056,6 +1125,16 @@ public final class Campaigns {
     static void goHome(ServerLevel level, Campaign c, String why) {
         SiegeWorks.end(level, c.a);                                           // [battle] the works struck, the props down
         Blockades.lift(c.b);
+        if (SiegeTrain.toPack(level, c)) {                                    // [siege408] the engines taken apart and loaded first
+            c.homeWhy = why;
+            long now = level.getGameTime();
+            stage(c, Stage.PACK, now, now + SiegeTrain.PACK_MOST);
+            return;
+        }
+        homeNow(level, c, why);
+    }
+
+    static void homeNow(ServerLevel level, Campaign c, String why) {
         long now = level.getGameTime();
         for (int i = 0; i < 2; i++) {
             strike(level, c, i);
@@ -1077,10 +1156,11 @@ public final class Campaigns {
         BlockPos from = c.ways.get(i).isEmpty() ? home : c.head(i);
         List<BlockPos> way = new ArrayList<>();
         way.add(from);
-        way.add(Roads.exit(home, from));
+        if (from.distSqr(home) > 80 * 80) way.add(Roads.exit(home, from));     // [siege408] a garrison at its own gate has no road to go round by
         way.add(home);
         c.ways.set(i, way);
         c.along[i] = 0;
+        Companies.fallIn(a);
         ArmyInns.plan(c, i);                                              // [realm-polish] an inn on the way home
     }
 
@@ -1096,15 +1176,33 @@ public final class Campaigns {
             if (c.along[i] < len) {
                 home = false;
                 boolean seen = watched(level, c.head(i));
-                if (!seen || closedUp(level, a)) c.along[i] = Math.min(len, c.along[i] + PACE * 20 * (hurry ? 4 : 1));
+                if (!seen || closedUp(level, a) || waited(c, i)) c.along[i] = Math.min(len, c.along[i] + PACE * 20 * (hurry ? 4 : 1));
             } else if (!allHome(level, c, a)) {
                 home = false;
             }
             column(level, c, i);
         }
         if (!home && now < c.nextAt) return;
+        if (!home) LOG.info("[MCA-WAR] {} against {}: stood down with some not home: {}", Villages.name(c.a), Villages.name(c.b), abroad(level, c));
         for (int i = 0; i < 2; i++) if (c.armies[i] != null) standDown(level, c, i);
         stage(c, Stage.DONE, now, now);
+    }
+
+    /** Who of the two armies is not home yet, and where, for the log. */
+    static String abroad(ServerLevel level, Campaign c) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            if (c.armies[i] == null) continue;
+            Villages.Village v = Villages.get(c.armies[i].town);
+            if (v == null) continue;
+            for (Armies.Fighter f : c.armies[i].fighters) {
+                BlockPos at = level.getEntity(f.id) instanceof VillageFolkEntity e ? e.blockPosition() : f.seenAt;
+                if (at == null || at.distSqr(v.centre().atY(at.getY())) <= 40 * 40) continue;
+                out.add(f.what() + " of " + Villages.name(f.town) + " (" + f.role + ", " + f.order + (f.down() ? ", down" : "") + ") at " + at.toShortString()
+                    + " bound for " + (int) f.tx + ", " + (int) f.tz + (level.getEntity(f.id) == null ? ", ground asleep" : ""));
+            }
+        }
+        return out.size() > 8 ? out.subList(0, 8) + " and " + (out.size() - 8) + " more" : out.toString();
     }
 
     /** Is everybody of this army home (or nowhere to be found, its ground asleep: then called home)? */
@@ -1307,7 +1405,8 @@ public final class Campaigns {
         if (!p[12].isEmpty()) c.gate = BlockPos.of(Long.parseLong(p[12]));
         c.gateOut = Direction.from3DDataValue(Integer.parseInt(p[13]));
         // Its roads begin again from where it stood; a battle under way is reckoned on paper.
-        if (c.stage == Stage.BATTLE || c.stage == Stage.ASSAULT) c.stage = Stage.CAMP;
+        if (c.stage == Stage.BATTLE) c.stage = Stage.CAMP;
+        if (c.stage == Stage.ASSAULT) c.stage = Stage.SIEGE_CAMP;              // [war408] an assault is an assault again, not a battle in a field
         c.nextAt = 0;
         if (c.stage == Stage.MARCH || c.stage == Stage.SIEGE_MARCH || c.stage == Stage.HOME) {
             for (int i = 0; i < 2; i++) {
@@ -1317,8 +1416,14 @@ public final class Campaigns {
                 route(c, i, c.stage == Stage.HOME ? c.ground.centre() : v.centre(), to);
             }
         }
-        if (c.stage == Stage.CAMP || c.stage == Stage.SIEGE_CAMP) {
-            for (int i = 0; i < 2; i++) if (c.armies[i] != null) c.ways.set(i, new ArrayList<>(List.of(c.camps[i] != null ? c.camps[i].centre : campSpot(c, i))));
+        if (c.stage == Stage.CAMP || c.stage == Stage.SIEGE_CAMP || c.stage == Stage.PACK || c.stage == Stage.AFTER) {
+            // [war408] Where each stands: its camp; before the gate, if it is a siege (it was set down on the field, or at the world's own middle).
+            boolean siege = c.stage == Stage.SIEGE_CAMP || c.stage == Stage.PACK;
+            for (int i = 0; i < 2; i++) {
+                if (c.armies[i] == null) continue;
+                BlockPos at = c.camps[i] != null ? c.camps[i].centre : siege && c.gate != null ? c.gate.relative(i == 0 ? c.gateOut : c.gateOut.getOpposite(), i == 0 ? 28 : 4) : campSpot(c, i);
+                c.ways.set(i, new ArrayList<>(List.of(at)));
+            }
         }
         return c;
     }
@@ -1375,6 +1480,7 @@ public final class Campaigns {
             case ASSAULT -> "the gate is under assault";
             case HOME -> "the armies are on their way home";
             case DONE -> "the armies are home";
+            case PACK -> "the siege is over; the engines are being packed up";
         };
     }
 

@@ -115,11 +115,8 @@ public final class SiegeApi {
     public static void pickUp(SiegeEngineEntity e) {
         if (!(e.level() instanceof ServerLevel level)) return;
         if (e.town != null) {
-            com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, e.asItem());
-            for (SiegeSpec.Ammo a : SiegeSpec.Ammo.values()) {
-                if (e.pile[a.ordinal()] > 0) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, new net.minecraft.world.item.ItemStack(SiegeRegistry.ammoItem(a), e.pile[a.ordinal()]));
-            }
-            if (e.powder > 0) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GUNPOWDER, e.powder));
+            for (net.minecraft.world.item.ItemStack s : SiegeEngines.pack(e)) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, s);
+            SiegeEngines.emptied(e);
         }
         SiegeEngines.gone(e);
         e.discard();
@@ -149,34 +146,9 @@ public final class SiegeApi {
             if (canBuild(town, k)) kinds.add(k);
         }
         // The hands shared out before anything is brought: the ram's four, then two to each thrower, then the rest round.
-        int n = hands.size();
-        int[] share = new int[kinds.size()];
-        if (!none) {
-            int left = n;
-            for (int i = 0; i < kinds.size() && left > 0; i++) {
-                if (kinds.get(i) != Engine.RAM) continue;
-                // Four if that leaves a thrower its two; three swing it as fast as four (only the push is slower), so with
-                // five hands it is three and two; four hands or fewer are all the ram's.
-                share[i] = left >= Engine.RAM.spec().crew + 2 ? Engine.RAM.spec().crew : left == Engine.RAM.spec().crew + 1 ? 3 : left;
-                left -= share[i];
-            }
-            for (int i = 0; i < kinds.size() && left >= 2; i++) {
-                if (kinds.get(i) == Engine.RAM) continue;
-                share[i] = 2;
-                left -= 2;
-            }
-            for (boolean more = true; more && left > 0; ) {
-                more = false;
-                for (int i = 0; i < kinds.size() && left > 0; i++) {
-                    if (kinds.get(i) == Engine.RAM || share[i] == 0 || share[i] >= kinds.get(i).spec().crew) continue;
-                    share[i]++;
-                    left--;
-                    more = true;
-                }
-            }
-            // A hand still over: the ram's spare (it swings faster with more).
-            for (int i = 0; i < kinds.size() && left > 0; i++) if (kinds.get(i) == Engine.RAM) { share[i] += left; left = 0; }
-        }
+        List<SiegeSpec.Engine> specs = new ArrayList<>();
+        for (Engine k : kinds) specs.add(k.spec());
+        int[] share = none ? new int[kinds.size()] : shares(specs, hands.size());
         int side = 0;
         for (int i = 0; i < kinds.size(); i++) {
             Engine k = kinds.get(i);
@@ -203,6 +175,101 @@ public final class SiegeApi {
             brought.add(e);
         }
         return brought;
+    }
+
+    /**
+     * The hands shared out among these engines (in this order): the ram's first, four hands if a thrower still gets two, three
+     * of five (three swing it as fast as four), all of four or fewer; then two to each thrower as far as they go, the rest a
+     * third and a fourth round; one over goes to the ram. An engine with none is one there is nobody for.
+     */
+    public static int[] shares(List<SiegeSpec.Engine> kinds, int n) {
+        int[] share = new int[kinds.size()];
+        int left = n, ram = SiegeSpec.Engine.RAM.crew;
+        for (int i = 0; i < kinds.size() && left > 0; i++) {
+            if (kinds.get(i) != SiegeSpec.Engine.RAM) continue;
+            share[i] = left >= ram + 2 ? ram : left == ram + 1 ? 3 : left;
+            left -= share[i];
+        }
+        for (int i = 0; i < kinds.size() && left >= 2; i++) {
+            if (kinds.get(i) == SiegeSpec.Engine.RAM) continue;
+            share[i] = 2;
+            left -= 2;
+        }
+        for (boolean more = true; more && left > 0; ) {
+            more = false;
+            for (int i = 0; i < kinds.size() && left > 0; i++) {
+                if (kinds.get(i) == SiegeSpec.Engine.RAM || share[i] == 0 || share[i] >= kinds.get(i).crew) continue;
+                share[i]++;
+                left--;
+                more = true;
+            }
+        }
+        for (int i = 0; i < kinds.size() && left > 0; i++) if (kinds.get(i) == SiegeSpec.Engine.RAM) { share[i] += left; left = 0; }
+        return share;
+    }
+
+    // ------------------------------------------------------------------ [siege408] unpacked and packed
+
+    /**
+     * An engine off a wagon: its parts laid out here, as sound as it was packed, for its crew to put together (SiegeTrain);
+     * the caller has taken it out of the load it came in.
+     */
+    public static SiegeEngineEntity unpack(ServerLevel level, UUID town, SiegeSpec.Engine kind, float health, BlockPos at, float yaw, @Nullable String battle) {
+        return SiegeEngines.unpack(level, kind, health, at, yaw, town, battle);
+    }
+
+    /** The word to pack it up: its crew unload it and take it apart (SiegeTrain.packed when it is down to its parts). */
+    public static void packUp(SiegeEngineEntity e) {
+        SiegeEngines.packUp(e);
+    }
+
+    /** Down to its parts there and then: everything it was and held, the engine itself gone from the field, its crew stood down. */
+    public static List<net.minecraft.world.item.ItemStack> takeApart(SiegeEngineEntity e) {
+        List<net.minecraft.world.item.ItemStack> all = SiegeEngines.pack(e);
+        SiegeEngines.emptied(e);
+        SiegeEngines.gone(e);
+        e.discard();
+        return all;
+    }
+
+    /** Can this engine stand here: level, dry, open ground; and (given a mark) throw to it from here with nothing in the way? */
+    public static boolean standable(ServerLevel level, SiegeSpec.Engine kind, BlockPos at, @Nullable Vec3 mark) {
+        return SiegeEngines.standable(level, kind, at, mark);
+    }
+
+    /** A folk come back into the world: if it slept at an engine's drill, its own weapon back in its hand. */
+    public static void woken(VillageFolkEntity f) {
+        SiegeCrews.woken(f);
+    }
+
+    /** Is it a ram that could not get to its gate? */
+    public static boolean stuck(SiegeEngineEntity e) {
+        return e.kind() == SiegeSpec.Engine.RAM && !e.gateDown() && e.order() == SiegeEngineEntity.Order.CEASE;
+    }
+
+    /** Left on the field by its side: this town's now, to be packed up and taken in by its folk. */
+    public static void leave(SiegeEngineEntity e, UUID to) {
+        e.town = to;
+        e.battle = null;
+        e.stray = true;
+    }
+
+    /** Was it left on the field (whoever's it is now has yet to take it in)? */
+    public static boolean stray(SiegeEngineEntity e) {
+        return e.stray;
+    }
+
+    /** Has this town an engine's makings in hand (its parts, or what they are made of), for one it knows and has not got? */
+    public static boolean making(ServerLevel level, UUID town) {
+        return SiegeWorks.coming(level, town);
+    }
+
+    /** Wound, loaded and held as it is laid; let go now if it is ready (its aim left alone). Whether it went. */
+    public static boolean fireAsLaid(SiegeEngineEntity e) {
+        e.order = SiegeEngineEntity.Order.HOLD;
+        e.target = null;
+        e.targetEntity = null;
+        return e.level() instanceof ServerLevel level && SiegeEngines.whyNotFire(e) == null && SiegeEngines.fire(level, e, null) == null;
     }
 
     // ------------------------------------------------------------------ the crew

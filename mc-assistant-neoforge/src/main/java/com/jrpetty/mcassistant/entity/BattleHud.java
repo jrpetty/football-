@@ -103,7 +103,7 @@ public final class BattleHud {
     /** Where a campaign's fight is: the battle's field, the siege's camp, the column's head. */
     static BlockPos centre(ServerLevel level, Campaigns.Campaign c) {
         if (c.battle != null) return c.battle.centre;
-        if (c.stage == Campaigns.Stage.SIEGE_CAMP || c.stage == Campaigns.Stage.ASSAULT) return c.gate != null ? c.gate : c.head(0);
+        if (c.stage == Campaigns.Stage.SIEGE_CAMP || c.stage == Campaigns.Stage.ASSAULT || c.stage == Campaigns.Stage.PACK) return c.gate != null ? c.gate : c.head(0);
         if (c.armies[0] != null && !c.ways.get(0).isEmpty()) return c.head(0);
         Villages.Village v = c.town(0);
         return v == null ? BlockPos.ZERO : v.centre();
@@ -215,6 +215,7 @@ public final class BattleHud {
                 case MUSTER -> an + " musters for war";
                 case AFTER -> "After the battle of " + field;
                 case HOME -> "The armies march home";
+                case PACK -> "The siege over: the engines being packed up";
                 default -> an + " against " + bn;
             };
         }
@@ -287,7 +288,7 @@ public final class BattleHud {
         SiegeWorks.Siege siege = SiegeWorks.of(town);
         int works = siege == null ? 0 : siege.engines.size() + (siege.tower != null ? 1 : 0) + siege.ladders.size() + (siege.mine != null ? 1 : 0);
         s.putInt("engines", works);
-        s.putString("works", siege == null ? "" : String.join(", ", SiegeWorks.worksWords(siege)));
+        s.putString("works", siege == null ? "" : SiegeWorks.worksNow(level, siege));   // [siege408] each engine by what it is at
         s.putString("orders", WarOrders.hudWords(town));                     // [warcommand] the commander's standing order
         s.putString("formation", a == null ? "" : a.formation.words);
         s.putInt("unpaid", (int) WarBooks.num(com.jrpetty.mcassistant.village.Ledger.note(town, "war.arrears"), 0));

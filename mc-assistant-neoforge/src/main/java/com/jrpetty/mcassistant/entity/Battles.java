@@ -1283,7 +1283,7 @@ public final class Battles {
             Random rng = new Random(Campaigns.seed(side[0].town, c.day * 31 + level.getGameTime()));
             BattleModel.Side x = model(0), y = model(1);
             int was0 = x.yielded, was1 = y.yielded;
-            if (assault) y.morale = Math.min(100, y.morale + InventionArms.gateHeart(side[0].town, 10));   // behind its own gate; [tech-tree] less against engines
+            if (assault) y.morale = Math.min(100, y.morale + InventionArms.gateHeart(side[0].town, 10) - SiegeTrain.paper(level, c));   // behind its own gate; [tech-tree] less against engines
             BattleModel.Result r = BattleModel.resolve(x, y, side[0].boldness, side[1].boldness, best(0), best(1), Campaigns.deathPercent(), rng);
             paper = r;
             winner = r.winner();
@@ -1852,7 +1852,20 @@ public final class Battles {
      */
     static void record(ServerLevel level, Campaigns.Campaign c, Battle b) {
         long day = level.getDayTime() / 24000L;
-        if (b.side[0] == null || b.side[1] == null || b.settled) return;          // a surrender taken at the parley is the treaty's
+        if (b.settled) return;                                                    // a surrender taken at the parley is the treaty's
+        if (b.side[0] == null || b.side[1] == null) {
+            // [war408] Nobody came out against it: no battle, but it is written in both books, and the armies rest after it as after one.
+            int came = b.side[0] != null ? 0 : 1;
+            UUID us = came == 0 ? c.a : c.b, them = came == 0 ? c.b : c.a;
+            String what = b.assault ? "took the gate of " + Villages.name(them) + " with nobody on the wall" : "held the field with nobody come out to meet us";
+            Villages.tell(us, day, "we " + what);
+            Villages.tell(them, day, Villages.name(us) + "'s army " + (b.assault ? "walked in at our gate: there was nobody on the wall" : "held the field: none of ours came out"));
+            WarBooks.course(us, them, day, "we " + what);
+            WarBooks.course(them, us, day, "nobody of ours stood against them");
+            Ledger.note(us, "wp.battleday/" + them, Long.toString(day));
+            Ledger.note(them, "wp.battleday/" + us, Long.toString(day));
+            return;
+        }
         String[] names = { b.name(0), b.name(1) };
         if (b.withdrew) {
             for (int i = 0; i < 2; i++) WarBooks.course(b.side[i].town, b.side[1 - i].town, day, capital(c.name) + ": " + String.join(" ", b.story));

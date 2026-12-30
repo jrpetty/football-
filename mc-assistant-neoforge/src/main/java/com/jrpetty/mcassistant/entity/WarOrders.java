@@ -792,8 +792,8 @@ public final class WarOrders {
         // out or let be by the reckoning (Campaigns.assault). Its engines it lays on a stretch of its choosing, if nobody has.
         Order want = null;
         if (!s.engines.isEmpty() && cmd.siege == null) {
-            boolean idle = true;
-            for (SiegeEngineEntity e : SiegeWorks.engines(level, s)) if (e.kind() != com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM && e.target() != null) idle = false;
+            boolean idle = false;                                            // [siege408] a thrower with no mark; a ram has its gate
+            for (SiegeEngineEntity e : SiegeWorks.engines(level, s)) if (e.kind() != com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM && e.target() == null) idle = true;
             if (idle) want = Order.BOMBARD;
         }
         // No engines and no way in, and the town's bread is short: sit down and starve it out rather than throw men at the wall.

@@ -77,7 +77,7 @@ public final class SiegeWorks {
 
     /** How far out the tower is built; its pace (blocks a tick); the gallery's dig (ticks a block). */
     static final double TOWER_START = 20.0, TOWER_PACE = 0.05;
-    static final int DIG_EVERY = 20;
+    static final int DIG_EVERY = 500;
     /** A wall is this high (blocks over the ground outside it) and more. */
     static final int WALL_LEAST = 4;
     /** The ladder's swing up, in steps (each eased over a few ticks). */
@@ -178,6 +178,8 @@ public final class SiegeWorks {
         Direction gateOut = Direction.NORTH;
         long lastOil = -1000, lastSlit = -1000, sallyAt = -1;
         final List<UUID> engines = new ArrayList<>();
+        /** [siege408] The garrison has brought out its own engines (or found it had none it could). */
+        boolean garrisoned;
         int breachPercent, engineBroken;
         /** [siege] A breach the engines wore through the wall (WallSections): the way in, from outside to inside, and its side. */
         @Nullable BlockPos wallFoot, wallTop;
@@ -254,12 +256,45 @@ public final class SiegeWorks {
     public static void end(ServerLevel level, UUID attacker) {
         Siege s = SIEGES.remove(attacker);
         if (s != null) clear(level, s);
+        sweep(level, attacker);
+    }
+
+    /** [siege408] Where a siege's own timber stands in the world (its tower's climb, its ladders), so a restart leaves none behind. */
+    static final String BLOCKS = "siege.blocks";
+
+    static void standing(UUID attacker, Iterable<BlockPos> more) {
+        StringBuilder sb = new StringBuilder();
+        String was = com.jrpetty.mcassistant.village.Ledger.note(attacker, BLOCKS);
+        if (was != null) sb.append(was);
+        for (BlockPos p : more) sb.append(sb.isEmpty() ? "" : ",").append(p.asLong());
+        com.jrpetty.mcassistant.village.Ledger.note(attacker, BLOCKS, sb.toString());
+    }
+
+    /** What is left standing of a siege's timber taken up (ground asleep: when it wakes, the next time this is asked). */
+    static void sweep(ServerLevel level, UUID attacker) {
+        String was = com.jrpetty.mcassistant.village.Ledger.note(attacker, BLOCKS);
+        if (was == null || was.isEmpty()) return;
+        List<String> left = new ArrayList<>();
+        for (String one : was.split(",")) {
+            BlockPos p = BlockPos.of(WarBooks.num(one, 0));
+            if (!Arrived.at(level, p)) { left.add(one); continue; }
+            BlockState st = level.getBlockState(p);
+            if (st.is(Blocks.SPRUCE_PLANKS) || st.is(Blocks.LADDER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        }
+        if (left.isEmpty()) com.jrpetty.mcassistant.village.Ledger.forget(attacker, BLOCKS);
+        else com.jrpetty.mcassistant.village.Ledger.note(attacker, BLOCKS, String.join(",", left));
     }
 
     static void clear(ServerLevel level, Siege s) {
-        if (s.tower != null) s.tower.dismantle(level);
-        for (Ladder l : s.ladders) l.dismantle(level);
-        for (SiegeEngineEntity en : SiegeApi.engines(level, s.attacker, null)) {
+        // [siege408] The timber of the works back on the army's wagons, less what was broken of it.
+        Campaigns.Campaign c = Campaigns.ofTown(s.attacker);
+        Armies.Army a = c != null && c.a.equals(s.attacker) && c.b.equals(s.defender) ? c.armies[0] : null;
+        int logs = 0;
+        if (s.tower != null) logs += s.tower.dismantle(level);
+        for (Ladder l : s.ladders) logs += l.dismantle(level);
+        if (a != null && logs > 0) a.supply.merge(net.minecraft.world.item.Items.OAK_LOG, logs, Integer::sum);
+        // Its engines are packed up by their crews (SiegeTrain: Campaigns.goHome); any that belong to no campaign, here.
+        if (a == null) for (SiegeEngineEntity en : SiegeApi.engines(level, s.attacker, null)) {
             if (!en.isRemoved() && (s.engines.contains(en.getUUID()) || key(s).equals(en.battle()))) SiegeApi.pickUp(en);   // after a restart too
         }
         s.engines.clear();
@@ -291,15 +326,24 @@ public final class SiegeWorks {
             Face tf = findFace(level, campAt.relative(along, 10), gate.relative(along, 10));
             ItemStack flag = Campaigns.bannerOf(level, a);
             if (flag == null) flag = Companies.banner(level, WarDress.fieldOf(a), Companies.Kind.ENGINEERS);
-            if (tf != null) s.tower = Tower.build(level, a.town, tf, flag);
+            sweep(level, c.a);                                                // [siege408] what a siege before a restart left standing
+            if (tf != null && a.use(net.minecraft.world.item.Items.OAK_LOG, SiegeTrain.TOWER_LOGS)) {   // [siege408] cut out of the timber it brought
+                s.tower = Tower.build(level, a.town, tf, flag);
+                s.tower.logs = SiegeTrain.TOWER_LOGS;
+            }
             Face lf = findFace(level, campAt.relative(along, -9), gate.relative(along, -9));
-            if (lf != null) s.ladders.add(new Ladder(lf));
+            if (lf != null && a.use(net.minecraft.world.item.Items.OAK_LOG, SiegeTrain.LADDER_LOGS)) {
+                Ladder l = new Ladder(lf);
+                l.town = a.town;
+                l.logs = SiegeTrain.LADDER_LOGS;
+                s.ladders.add(l);
+            }
             if (WarSafety.whyNot(c.b) == null) {
                 Face mf = findFace(level, campAt.relative(along, -18), gate.relative(along, -18));
                 if (mf != null) s.mine = new Mine(mf);
             }
             if (c.gate != null) s.murder = c.gate.above(Math.max(3, s.tower == null ? 4 : s.tower.face.height())).relative(c.gateOut.getOpposite());
-            deployEngines(level, s, a, campAt, gate);
+            listen();                                                         // [siege408] the engines themselves come off their wagons one by one (SiegeTrain)
             for (Companies.Company co : Companies.of(a.town)) {
                 if (co.kind == Companies.Kind.ENGINEERS) Companies.order(level, co, Companies.Order.DEPLOY, null, null, "the Captain");
             }
@@ -307,6 +351,7 @@ public final class SiegeWorks {
                 + String.join(", ", worksWords(s)));
             WarCommand.note(c.b, "siege", "the enemy's engineers began their works before the wall");
         }
+        SiegeTrain.camp(level, c, s);
         defend(level, s, level.getGameTime());
     }
 
@@ -318,6 +363,20 @@ public final class SiegeWorks {
         if (!s.engines.isEmpty()) out.add(s.engines.size() == 1 ? "an engine" : s.engines.size() + " engines");
         if (out.isEmpty()) out.add("a blockade");
         return out;
+    }
+
+    /** [siege408] The same for the HUD, its engines by what they are at ("the trebuchet at work"), the first few of them. */
+    static String worksNow(ServerLevel level, Siege s) {
+        Campaigns.Campaign c = Campaigns.ofTown(s.attacker);
+        String train = c == null || !c.a.equals(s.attacker) ? "" : SiegeTrain.status(level, c);
+        List<String> out = worksWords(s);
+        if (!train.isEmpty()) {
+            out.removeIf(w -> w.endsWith("engine") || w.endsWith("engines") || w.equals("a blockade"));
+            String[] each = train.split(", ");
+            for (int i = 0; i < Math.min(3, each.length); i++) out.add(i, each[i]);
+            if (each.length > 3) out.add(3, (each.length - 3) + " more");
+        }
+        return String.join(", ", out);
     }
 
     /**
@@ -339,23 +398,28 @@ public final class SiegeWorks {
         return train;
     }
 
-    /** The hands for the engines: the army's line, the militia first; never its captains, its engineers (at the works), its archers, horse or medics. */
+    /** With fewer of the line than this free, the engineers crew the engines too. */
+    static final int FEW_HANDS = 8;
+
+    /** The hands for the engines: the army's line, the militia first, a small army's engineers last (else they are at the works); never its captains, archers, horse or medics. */
     static List<VillageFolkEntity> trainHands(ServerLevel level, Armies.Army a) {
-        Set<UUID> kept = new HashSet<>(), militia = new HashSet<>();
+        Set<UUID> kept = new HashSet<>(), militia = new HashSet<>(), engineers = new HashSet<>();
         for (Companies.Company co : Companies.of(a.town)) {
             switch (co.kind) {
-                case ENGINEERS, ARCHERS, CAVALRY, MEDICS -> kept.addAll(co.men);
+                case ENGINEERS -> engineers.addAll(co.men);
+                case ARCHERS, CAVALRY, MEDICS -> kept.addAll(co.men);
                 case MILITIA -> militia.addAll(co.men);
                 default -> { }
             }
         }
-        List<VillageFolkEntity> first = new ArrayList<>(), then = new ArrayList<>();
+        List<VillageFolkEntity> first = new ArrayList<>(), then = new ArrayList<>(), last = new ArrayList<>();
         for (Armies.Fighter f : a.fighters) {
-            if (f.down() || f.rank != Armies.Rank.NONE || kept.contains(f.id)) continue;
+            if (f.down() || f.order == Armies.Order.CAPTIVE || f.rank != Armies.Rank.NONE || kept.contains(f.id)) continue;
             if (!(level.getEntity(f.id) instanceof VillageFolkEntity e) || !e.isAlive() || SiegeApi.isCrew(e)) continue;
-            (militia.contains(f.id) ? first : then).add(e);
+            (militia.contains(f.id) ? first : engineers.contains(f.id) ? last : then).add(e);
         }
         first.addAll(then);
+        for (VillageFolkEntity e : last) if (first.size() < FEW_HANDS) first.add(e);   // [siege408] a small army's engineers lend a hand at its engines
         return first.size() > TRAIN_HANDS ? new ArrayList<>(first.subList(0, TRAIN_HANDS)) : first;
     }
 
@@ -380,7 +444,8 @@ public final class SiegeWorks {
     public static boolean ramAtWork(ServerLevel level, UUID attacker) {
         Siege s = SIEGES.get(attacker);
         if (s == null || GATE_GIVEN.contains(attacker)) return false;
-        for (SiegeEngineEntity e : engines(level, s)) if (e.kind() == com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM && !SiegeApi.gateDown(e)) return true;
+        for (SiegeEngineEntity e : engines(level, s)) if (e.kind() == com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM && !SiegeApi.gateDown(e)
+            && !SiegeApi.stuck(e)) return true;                                                             // [siege408] one stuck on the way is no ram at the gate
         return false;
     }
 
@@ -599,10 +664,8 @@ public final class SiegeWorks {
             Armies.Fighter f = Armies.fighter(m);
             if (f != null && !f.down()) hands.add(m);
         }
-        if (c.order == Companies.Order.FIRE_AT) {
-            fireAt(level, c, engines(level, s), hands);
-            return;
-        }
+        if (c.order == Companies.Order.FIRE_AT) fireAt(level, c, engines(level, s), hands);   // [siege408] and then on with the works, those not at an engine
+        hands.removeIf(m -> level.getEntity(m) instanceof VillageFolkEntity f && SiegeApi.isCrew(f));
         int k = 0;
         if (s.tower != null && !s.tower.docked()) {
             List<UUID> push = hands.subList(0, Math.min(hands.size(), Math.max(2, hands.size() / 2)));
@@ -764,6 +827,8 @@ public final class SiegeWorks {
         double s = TOWER_START, roll, rollY = Double.NaN;
         int height;
         boolean bridgeDown, pushed;
+        /** [siege408] The army's logs in it. */
+        int logs;
         long dockedAt = -1;
         final List<BlockPos> real = new ArrayList<>();
 
@@ -940,6 +1005,7 @@ public final class SiegeWorks {
             level.playSound(null, land, SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.NEUTRAL, 2.0F, 0.5F);
             level.sendParticles(ParticleTypes.CLOUD, land.getX() + 0.5, land.getY() + 0.2, land.getZ() + 0.5, 12, 1.0, 0.2, 1.0, 0.02);
             layRealBlocks(level);
+            standing(town, real);
             WarCommand.note(town, "tower", "the siege tower reached the wall and dropped its bridge");
         }
 
@@ -973,15 +1039,22 @@ public final class SiegeWorks {
             real.add(p.immutable());
         }
 
-        void dismantle(ServerLevel level) {
+        /** Taken down: the logs in it back (less for what was broken off it). */
+        int dismantle(ServerLevel level) {
             for (UUID id : props) SiegeProps.remove(level, id);
             props.clear();
+            int laid = real.size(), left = 0;
             for (int i = real.size() - 1; i >= 0; i--) {
                 BlockPos p = real.get(i);
                 BlockState st = level.getBlockState(p);
-                if (st.is(Blocks.SPRUCE_PLANKS) || st.is(Blocks.LADDER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                if (!st.is(Blocks.SPRUCE_PLANKS) && !st.is(Blocks.LADDER)) continue;
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                left++;
             }
             real.clear();
+            int back = laid == 0 ? logs : logs * left / laid;
+            logs = 0;
+            return back;
         }
 
         /** Tests: rolled on as if pushed. */
@@ -998,6 +1071,9 @@ public final class SiegeWorks {
         int step = -1;
         long nextAt;
         boolean up;
+        /** [siege408] The army's logs in it, and whose it is. */
+        int logs;
+        @Nullable UUID town;
 
         Ladder(Face face) {
             this.face = face;
@@ -1080,14 +1156,18 @@ public final class SiegeWorks {
                 UUID hook = props.get(props.size() - 1);
                 props.clear();
                 props.add(hook);
+                if (town != null) standing(town, real);
             }
         }
 
-        void dismantle(ServerLevel level) {
+        int dismantle(ServerLevel level) {
             for (UUID id : props) SiegeProps.remove(level, id);
             props.clear();
             for (BlockPos p : real) if (level.getBlockState(p).is(Blocks.LADDER)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
             real.clear();
+            int back = logs;
+            logs = 0;
+            return back;
         }
 
         /** Tests: raised whether or not anybody carries it. */
@@ -1119,7 +1199,7 @@ public final class SiegeWorks {
             return new BlockPos(face.column.getX(), face.ground - 2, face.column.getZ()).relative(face.in, k - 6);
         }
 
-        /** The sappers at the face of the gallery: a block every second; propped as they go; under the wall, fired. */
+        /** The sappers at the face of the gallery: a block every half a minute ([siege408] it was every second, the wall down in ten: a siege over before an engine was off its wagon); propped as they go; under the wall, fired. */
         void dig(ServerLevel level, Siege s, List<UUID> hands, long now) {
             if (fired) return;
             BlockPos head = at(Math.max(0, dug - 1));
@@ -1257,6 +1337,9 @@ public final class SiegeWorks {
         });
         if (under.isEmpty()) return;
         s.lastOil = now;
+        // [siege408] The pot is kept boiling on the town's own coal: a lump a pour, and none poured with none to burn.
+        Villages.Village dv = Villages.get(s.defender);
+        if (dv != null && !TownWork.take(level, dv, x -> x.is(net.minecraft.world.item.Items.COAL) || x.is(net.minecraft.world.item.Items.CHARCOAL), 1)) return;
         pour(level, s.murder, below, s.gateOut);
         for (VillageFolkEntity e : under) {
             e.igniteForSeconds(3.0F);

@@ -123,7 +123,19 @@ public final class SiegeCrews {
             f.setItemSlot(EquipmentSlot.MAINHAND, p.kept);
             p.kept = ItemStack.EMPTY;
             p.carrying = false;
+            f.getPersistentData().remove(PUT_BY);
         }
+    }
+
+    /** [siege408] What a hand at an engine put by to take up its rammer or its ball, kept with it over a save. */
+    private static final String PUT_BY = "mcaSiegeHand";
+
+    /** Back in the world with an engine's ball or rammer in its hand and no post: that is the engine's, and its own weapon is taken up again. */
+    static void woken(VillageFolkEntity f) {
+        if (!f.getPersistentData().contains(PUT_BY) || POSTS.containsKey(f.getUUID())) return;
+        net.minecraft.nbt.CompoundTag t = f.getPersistentData().getCompound(PUT_BY);
+        f.getPersistentData().remove(PUT_BY);
+        f.setItemSlot(EquipmentSlot.MAINHAND, t.isEmpty() ? ItemStack.EMPTY : ItemStack.parseOptional(f.registryAccess(), t));
     }
 
     /**
@@ -207,7 +219,8 @@ public final class SiegeCrews {
         VillageFolkEntity best = null;
         double bd = 24 * 24;
         for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, e.getBoundingBox().inflate(24),
-                f -> e.town.equals(f.ownerId()) && f.isAlive() && !f.isBaby() && !POSTS.containsKey(f.getUUID()))) {
+                f -> e.town.equals(f.ownerId()) && f.isAlive() && !f.isBaby() && !POSTS.containsKey(f.getUUID())
+                    && com.jrpetty.mcassistant.entity.SiegeTown.mayCrew(f))) {
             double d = f.distanceToSqr(e);
             if (d < bd) {
                 bd = d;
@@ -355,7 +368,7 @@ public final class SiegeCrews {
         } else {
             if (k == Engine.CANNON && s == SiegeEngineEntity.State.READY && p.slot == 0) want = new ItemStack(net.minecraft.world.item.Items.TORCH);
             act = switch (s) {
-                case BUILDING -> "hammer";
+                case BUILDING, PACKING -> "hammer";
                 case WINDING -> "watch";
                 case READY -> switch (k) {
                     case RAM -> e.gate != null && !e.gateDown ? "thrust" : "watch";
@@ -391,6 +404,7 @@ public final class SiegeCrews {
         if (!p.carrying) {
             p.kept = f.getMainHandItem().copy();
             p.carrying = true;
+            f.getPersistentData().put(PUT_BY, p.kept.isEmpty() ? new net.minecraft.nbt.CompoundTag() : (net.minecraft.nbt.CompoundTag) p.kept.saveOptional(f.registryAccess()));
         }
         if (!ItemStack.isSameItem(f.getMainHandItem(), want)) f.setItemSlot(EquipmentSlot.MAINHAND, want);
     }

@@ -23,7 +23,7 @@ import net.minecraft.world.level.ChunkPos;
  */
 public final class TownWake {
 
-    enum Why { NONE, HELD, YOUNG, OWN_DAY }
+    enum Why { NONE, HELD, YOUNG, OWN_DAY, WAR }
 
     /** Watched for fewer days than this, a town has no rates of its own to sleep at (TownLod's shortest trend). */
     static final double YOUNG_DAYS = 3.0;
@@ -58,6 +58,7 @@ public final class TownWake {
         if (!liveInTests && level.getServer() instanceof net.minecraft.gametest.framework.GameTestServer) return Why.NONE;
         if (held(level, v)) return Why.HELD;
         if (ownDays < YOUNG_DAYS) return Why.YOUNG;
+        if (WarAndPeace.pressing(v.id())) return Why.WAR;                  // [war408] its council, its muster, its march and its peace need its folk
         if (ownDayUntil > time) return Why.OWN_DAY;
         int every = AssistantConfig.townLodWakeDays();
         if (asleep && every > 0 && time - sleptAt >= every * 24000L && onOwnDay < ROTA) return Why.OWN_DAY;
@@ -77,6 +78,7 @@ public final class TownWake {
             case HELD -> "its heart is force-loaded";
             case YOUNG -> "too young to sleep: no rates of its own yet";
             case OWN_DAY -> "its own day in full";
+            case WAR -> "it is at war, or on the edge of one";
             case NONE -> "nothing";
         };
     }

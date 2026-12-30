@@ -360,6 +360,26 @@ public final class Companies {
         return out;
     }
 
+    /**
+     * [siege408] The fighting done and the army turning for home: every company falls in again, the ones that broke and the ones
+     * under somebody's own orders too (columnOrder leaves both out, and they stood on at the enemy's gate while the rest went home).
+     */
+    static void fallIn(Armies.Army a) {
+        for (Company c : FORMED.getOrDefault(a.town, List.of())) {
+            c.commanded = false;
+            c.orderedBy = "";
+            c.order = Order.HOLD;
+            c.target = null;
+            c.targetCompany = null;
+            c.spirit = Spirit.STEADY;
+        }
+        for (Armies.Fighter f : a.fighters) {
+            if (f.dead || f.order != Armies.Order.ROUT && f.order != Armies.Order.ENGAGE) continue;
+            f.order = Armies.Order.PLACE;
+            f.foe = null;
+        }
+    }
+
     /** The company letters: each town's its own, by its name's first letter (two towns alike get the next free one). */
     static String letterFor(UUID town) {
         String name = Villages.name(town);

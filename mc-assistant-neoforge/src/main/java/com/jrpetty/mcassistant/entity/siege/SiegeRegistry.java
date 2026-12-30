@@ -134,6 +134,7 @@ public final class SiegeRegistry {
                 return InteractionResult.FAIL;
             }
             SiegeEngineEntity e = SiegeEngines.place(level, kind, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5), p.getYRot(), null, p.getUUID());
+            e.setHealth(SiegeEngineEntity.soundness(kind, ctx.getItemInHand()));
             e.setBuild(0.0F);
             e.setState(SiegeEngineEntity.State.BUILDING);
             SiegeEngines.putDown(level, e);

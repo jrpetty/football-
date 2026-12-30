@@ -237,6 +237,8 @@ public final class Armies {
         int morale = 60;
         /** Its supply: leads, cloth and poles for the tents, a campfire, logs for a ram, bandages. */
         final Map<Item, Integer> supply = new LinkedHashMap<>();
+        /** [siege408] The siege engines on its wagons, in their parts (SiegeTrain). */
+        final List<SiegeTrain.Load> engines = new ArrayList<>();
         /** Its Captain carries a war horn (WarHorn): its signals are horn calls, else drums. */
         boolean horn;
         /** Its surcoat (a tabard of its town's arms), drawn on its fighters (shared; never handed out). */
@@ -317,13 +319,17 @@ public final class Armies {
         String supplyCode() {
             List<String> out = new ArrayList<>();
             for (Map.Entry<Item, Integer> e : supply.entrySet()) out.add(BuiltInRegistries.ITEM.getKey(e.getKey()) + "*" + e.getValue());
+            for (SiegeTrain.Load l : engines) out.add(l.code());
             return String.join(",", out);
         }
 
         void supplyFrom(String s) {
             supply.clear();
+            engines.clear();
             if (s == null || s.isEmpty()) return;
             for (String one : s.split(",")) {
+                SiegeTrain.Load l = SiegeTrain.read(one);
+                if (l != null) { engines.add(l); continue; }
                 String[] p = one.split("\\*");
                 if (p.length < 2) continue;
                 ResourceLocation key = ResourceLocation.tryParse(p[0]);
@@ -990,7 +996,11 @@ public final class Armies {
                 } else TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_LOG), 3));
             }
         }
-        if (siege) carry(level, v, a, Items.OAK_LOG, s -> s.is(net.minecraft.tags.ItemTags.LOGS), Battlefields.RAM_LOGS);
+        if (!siege) return;
+        SiegeTrain.load(level, v, a);
+        // [siege408] Timber for the works: a tower and a pair of ladders, and a ram of logs if there is no better one.
+        boolean ram = a.engines.stream().anyMatch(l -> l.kind == com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM);
+        carry(level, v, a, Items.OAK_LOG, s -> s.is(net.minecraft.tags.ItemTags.LOGS), (ram ? 0 : Battlefields.RAM_LOGS) + SiegeTrain.TOWER_LOGS + 2 * SiegeTrain.LADDER_LOGS);
     }
 
     /** Up to {@code n} of a thing out of the stores into the supply, counted as {@code as}. How many. */
@@ -1014,6 +1024,7 @@ public final class Armies {
             }
         }
         a.supply.clear();
+        SiegeTrain.unload(level, a);                                          // [siege408] the engines back in the stores
     }
 
     // ------------------------------------------------------------------ each fighter's step

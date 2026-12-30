@@ -311,6 +311,10 @@ public final class SiegeLoading {
     /** The shot it loads next off its pile, or null. */
     @Nullable
     static Ammo pick(SiegeEngineEntity e) {
+        // [siege408] A town's thrower with fire pots by it: against an engine of the enemy's they go first (timber burns), at a wall
+        // one in four, over it and in among the men behind.
+        if (e.town != null && e.player == null && e.kind().takes(Ammo.FIRE_POT) && e.pile[Ammo.FIRE_POT.ordinal()] > 0
+            && (e.targetEntity != null || e.shots % 4 == 3)) return Ammo.FIRE_POT;
         if (e.pile[e.next.ordinal()] > 0 && e.kind().takes(e.next)) return e.next;
         for (Ammo x : Ammo.values()) if (e.kind().takes(x) && e.pile[x.ordinal()] > 0) return x;
         return null;
@@ -489,6 +493,7 @@ public final class SiegeLoading {
         if (cycle(k).length == 0) return "";
         switch (e.state()) {
             case BUILDING -> { return "It is still being put together."; }
+            case PACKING -> { return "It is being packed up."; }
             case FIRING -> { return "Stand clear: it is firing."; }
             case BROKEN -> { return "It is broken."; }
             case READY -> {

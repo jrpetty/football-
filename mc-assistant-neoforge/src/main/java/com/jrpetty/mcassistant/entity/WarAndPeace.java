@@ -285,6 +285,7 @@ public final class WarAndPeace {
         for (Villages.Village[] p : new Villages.Village[][]{ { first, second }, { second, first } }) {
             // Even a hawk lets most days go by; a great town's council sits on the question more often.
             if (rng.nextInt(great(p[0].id()) ? 2 : 3) != 0) continue;
+            if (!Arrived.at(level, p[0].centre())) continue;                // [war408] asleep: nobody there to weigh it, or to count its spears
             Decision d = weigh(level, p[0], p[1], day);
             if (d.go()) {
                 callCouncil(level, p[0], p[1], day, d, Boolean.FALSE);
@@ -399,6 +400,56 @@ public final class WarAndPeace {
         int w = 0;
         for (WarBooks.Grievance g : WarBooks.wrongs(us, them)) if (day - g.day() <= Bonds.WARM_DAYS) w += g.kind().weight;
         return w;
+    }
+
+    /**
+     * [war408] How sore the wrongs between them keep the two towns: 0 (little or nothing held, or a treaty or a pact
+     * between them) to 4 a day off their standing. It is settled as a wrong is: a border agreed, redress paid, a
+     * treaty, or time (they are forgotten after a month).
+     */
+    static int soreness(UUID x, UUID y, long day) {
+        if (!on() || WarBooks.inForce(x, y, day) || Accords.nonAggression(x, y)) return 0;
+        int w = Math.max(wronged(x, y, day), wronged(y, x, day));
+        return w < 4 ? 0 : Math.min(4, w / 4);
+    }
+
+    // ------------------------------------------------------------------ [war408] who is kept awake for it
+
+    private static java.util.Set<UUID> pressed = java.util.Set.of();
+    private static long pressedAt = -1;
+
+    /**
+     * Is this one of the two towns whose war (or whose quarrel, gone to the council) is seen through now? One war at a
+     * time: the one with its armies out, else the oldest. Its folk are awake wherever the players are, for a town asleep
+     * has nobody to muster, to vote or to carry a white flag; the other wars wait their turn.
+     */
+    static boolean pressing(UUID town) {
+        long now = System.nanoTime() / 1_000_000_000L;
+        if (pressedAt < 0 || now - pressedAt >= 5) {
+            pressedAt = now;
+            pressed = pressedNow();
+        }
+        return pressed.contains(town);
+    }
+
+    static java.util.Set<UUID> pressedNow() {
+        if (!on()) return java.util.Set.of();
+        List<Villages.Village> all = new ArrayList<>(Villages.every());
+        all.sort(java.util.Comparator.comparing(v -> v.id().toString()));
+        UUID a = null, b = null;
+        long best = Long.MAX_VALUE;
+        for (int i = 0; i < all.size(); i++) {
+            for (int j = i + 1; j < all.size(); j++) {
+                UUID x = all.get(i).id(), y = all.get(j).id();
+                long at = Campaigns.of(x, y) != null ? Long.MIN_VALUE : Wars.atWar(x, y) ? Wars.since(x, y)
+                    : quarrel(x, y) != null || quarrel(y, x) != null ? Long.MAX_VALUE - 1 : Long.MAX_VALUE;
+                if (at >= best) continue;
+                best = at;
+                a = x;
+                b = y;
+            }
+        }
+        return a == null ? java.util.Set.of() : java.util.Set.of(a, b);
     }
 
     /** A real grievance: something that weighs (not an insult alone) in the last month. */
@@ -815,7 +866,8 @@ public final class WarAndPeace {
         switch (q.stage) {
             case COUNCIL -> {
                 // The council of war never sat (rain, the bell, nobody came): it votes in the hall after all.
-                if (day > q.day) decided(level, x, y, vote(level, x, y, q, day), day);
+                // [war408] Its councillors out of reach (the town asleep): it waits for them a week, then the elder decides alone.
+                if (day > q.day && (day - q.day > 7 || Council.members(x).size() > 1)) decided(level, x, y, vote(level, x, y, q, day), day);
             }
             case HERALD_DUE -> sendHerald(level, us, them, day, q);
             case HERALD -> {
@@ -933,6 +985,7 @@ public final class WarAndPeace {
             else nays += weight;
             voices.add(new Voice(m.getUUID(), m.displayNameCap(), aye, weight, said));
         }
+        if (voices.isEmpty()) ayes = 3;                                    // [war408] nobody to be found to ask: the elder's word, which called it
         boolean passed = ayes > nays;
         WarBooks.Grievance w = worst(us, them, day);
         String opening = name(them) + " has wronged us" + (w == null ? "" : ": " + w.what()) + ". By " + theirs.source() + " they are "
@@ -1695,19 +1748,20 @@ public final class WarAndPeace {
         WarBooks.Book bx = WarBooks.book(x, y), by = WarBooks.book(y, x);
         if (bx == null || by == null) return;
         if (!on()) {                                                   // wars switched off: everybody talks
-            if (day - bx.lastPeaceTry >= 2) sue(level, a, b, day, "wars are over");
+            if (day - bx.lastPeaceTry >= 2) talk(level, a, b, day, "wars are over");
             return;
         }
         // A town that has voted for peace (its peace candidate elected) talks, whatever its elder's temper.
-        if (mandate(x, day) && day - bx.lastPeaceTry >= 2) { sue(level, a, b, day, "the town voted for peace"); return; }
-        if (mandate(y, day) && day - by.lastPeaceTry >= 2) { sue(level, b, a, day, "the town voted for peace"); return; }
+        if (mandate(x, day) && day - bx.lastPeaceTry >= 2) { talk(level, a, b, day, "the town voted for peace"); return; }
+        if (mandate(y, day) && day - by.lastPeaceTry >= 2) { talk(level, b, a, day, "the town voted for peace"); return; }
         if (Campaigns.of(x, y) != null) return;                         // [war] the armies are out: the battle speaks first
         boolean xStood = day - bx.began >= standDays(x), yStood = day - by.began >= standDays(y);
         double rx = own(level, x).strength() / (double) Math.max(1, of(level, x, y, day).strength()) * edge(x, y);
         double ry = own(level, y).strength() / (double) Math.max(1, of(level, y, x, day).strength()) * edge(y, x);
         boolean xWeak = xStood && rx < 0.8 && day - bx.lastPeaceTry >= 2, yWeak = yStood && ry < 0.8 && day - by.lastPeaceTry >= 2;
-        if (xWeak && (!yWeak || rx <= ry)) { sue(level, a, b, day, "we are the weaker"); return; }
-        if (yWeak) { sue(level, b, a, day, "we are the weaker"); return; }
+        if (xWeak && (!yWeak || rx <= ry)) {
+            if (talk(level, a, b, day, "we are the weaker")) return;
+        } else if (yWeak && talk(level, b, a, day, "we are the weaker")) return;
         boolean xTired = xStood && yStood && tired(x, bx, day) && day - bx.lastPeaceTry >= 2;
         boolean yTired = xStood && yStood && tired(y, by, day) && day - by.lastPeaceTry >= 2;
         if (!xTired && !yTired) {
@@ -1715,8 +1769,34 @@ public final class WarAndPeace {
             return;
         }
         double bitesX = bx.cost / (double) Math.max(1, Ledger.coins(x)), bitesY = by.cost / (double) Math.max(1, Ledger.coins(y));
-        if (xTired && (!yTired || bitesX >= bitesY)) sue(level, a, b, day, "the war footing has cost us " + bx.cost + " coins");
-        else sue(level, b, a, day, "the war footing has cost us " + by.cost + " coins");
+        boolean xFirst = xTired && (!yTired || bitesX >= bitesY);
+        // [war408] Nobody to send: the armies may still take the field, rather than the war standing still for ever.
+        if (!talk(level, xFirst ? a : b, xFirst ? b : a, day, "the war footing has cost us " + (xFirst ? bx : by).cost + " coins")) Campaigns.warDay(level, a, b, day);
+    }
+
+    /** How many days running a side that would talk may have nobody to send before the matter is settled by letter. */
+    static final int LETTERS = 3;
+
+    /**
+     * [war408] This side would talk: its envoy under a white flag; if it has nobody to send, the other side's; if neither has
+     * for days on end, the elders settle it by letter. Whether anything came of it.
+     */
+    static boolean talk(ServerLevel level, Villages.Village us, Villages.Village them, long day, String why) {
+        UUID x = us.id(), y = them.id();
+        if (sue(level, us, them, day, why)) {
+            Ledger.forget(x, "wp.nosuit/" + y);
+            return true;
+        }
+        String[] was = (Ledger.note(x, "wp.nosuit/" + y) == null ? "" : Ledger.note(x, "wp.nosuit/" + y)).split("\\|");
+        long last = was.length < 2 ? -10 : WarBooks.num(was[1], -10);
+        int days = was.length < 2 || last < day - 1 ? 1 : (int) WarBooks.num(was[0], 0) + (last == day ? 0 : 1);
+        Ledger.note(x, "wp.nosuit/" + y, days + "|" + day);
+        if (days < LETTERS) return false;
+        Ledger.forget(x, "wp.nosuit/" + y);
+        if (sue(level, them, us, day, "the war has gone on long enough")) return true;
+        String text = makePeace(level, x, y, day, terms(level, x, y), "by letter, neither side having anybody to send", null);
+        LOG.info("[MCA-WAR] {} and {} settle by letter: {}", name(x), name(y), text);
+        return !text.isEmpty();
     }
 
     /** Under a white flag: an envoy (the elder itself, as a rule) to sue for peace. Whether one went. */

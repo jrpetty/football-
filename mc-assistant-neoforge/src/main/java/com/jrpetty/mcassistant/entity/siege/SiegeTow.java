@@ -294,7 +294,7 @@ public final class SiegeTow {
      * else the hands near it drag it, slowly (half again slower than a man on a lead, slower still short-handed).
      */
     static boolean haul(ServerLevel level, SiegeEngineEntity e, long now) {
-        if (e.haulTo == null || e.state() == SiegeEngineEntity.State.BUILDING || e.state() == SiegeEngineEntity.State.FIRING) return false;
+        if (e.haulTo == null || e.state() == SiegeEngineEntity.State.BUILDING || e.state() == SiegeEngineEntity.State.PACKING || e.state() == SiegeEngineEntity.State.FIRING) return false;
         if (stuckOrThere(e, now)) {
             e.haulTo = null;
             e.fetching = null;

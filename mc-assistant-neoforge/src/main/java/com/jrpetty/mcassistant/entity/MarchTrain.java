@@ -31,8 +31,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>The supply train.</b> A wagon for every dozen fighters (two at most; a handcart in the Wood Age, a covered wagon from
  * the Iron Age), the army's colours on its canvas, a mule in the shafts, rolling along the road behind the tail of the
  * column at the column's pace. It is the carter's, hired for the campaign: it comes with the muster and goes home with the
- * army, and is never saved with the world (a restart sends it home). Nothing in it is anybody's: the army's supply is
- * still the army's (Armies.Army.supply), the wagon only shows it.
+ * army, and is never saved with the world (a restart sends it home, and another takes its place). Nothing in it is
+ * anybody's: the army's supply is still the army's (Armies.Army.supply), the wagon only shows it.
+ *
+ * <p>[siege408] <b>The siege train.</b> Behind those, a wagon for each siege engine the army brings (SiegeTrain), its parts
+ * heaped in the bed. Before the enemy's gate each is driven off the road to where its engine is to stand, is emptied there,
+ * and waits behind it; when the engine is packed up again its parts go back in the same wagon, and it falls in behind the
+ * column for the road home.
  *
  * <p>Its cost: nothing with no army on the road; with one, each wagon set on the road each tick (a few numbers).
  */
@@ -48,10 +53,38 @@ public final class MarchTrain {
     /** The tag on a hired wagon and its mule (so a restart's leftovers go home). */
     static final String TAG = "mca_supply_train";
 
+    /** A wagon of the train: where it is, and what is on it. */
+    static final class Cart {
+        @Nullable UUID wagon, mule;
+        /** Along the road (blocks), and where it stands in the world. */
+        double s, x, z;
+        float yaw;
+        /** [siege408] The engine on it in its parts; or the one it brought, now up; and where off the road it is bound. */
+        @Nullable SiegeTrain.Load load;
+        @Nullable UUID engine;
+        @Nullable BlockPos stand;
+        /** Its wagon was in the world a moment ago (else, one is put on the road when its ground wakes). */
+        long tried = -1000;
+
+        Cart(double s, double x, double z, float yaw) {
+            this.s = s;
+            this.x = x;
+            this.z = z;
+            this.yaw = yaw;
+        }
+
+        /** Is it where it was sent? */
+        boolean there() {
+            return stand != null && Math.hypot(stand.getX() + 0.5 - x, stand.getZ() + 0.5 - z) < 1.2;
+        }
+    }
+
     static final class Train {
         final UUID town;
-        final List<UUID> carts = new ArrayList<>(), mules = new ArrayList<>(), scouts = new ArrayList<>();
-        final List<Double> s = new ArrayList<>();
+        final List<Cart> carts = new ArrayList<>();
+        final List<UUID> scouts = new ArrayList<>();
+        /** The road the wagons were last on (another one: each picks it up from where it is). */
+        @Nullable List<BlockPos> way;
         @Nullable Campaigns.Campaign c;
         int i;
         double tail;
@@ -96,7 +129,8 @@ public final class MarchTrain {
             f.speed = 1.0;
             k++;
         }
-        if (t.carts.isEmpty() && c.stage != Campaigns.Stage.HOME) hire(level, c, i, a, t);
+        if (t.carts.isEmpty()) hire(level, c, i, a, t);
+        engines(level, c, i, a, t);
     }
 
     /** Two scouts: the cavalry's first, else the quickest (the lightest armed) of the militia; never an officer. */
@@ -118,46 +152,125 @@ public final class MarchTrain {
         }
     }
 
+    static WagonKind kindOf(UUID town) {
+        Villages.Age age = Villages.ageOf(town);
+        return age.ordinal() >= Villages.Age.IRON.ordinal() ? WagonKind.COVERED : age.ordinal() >= Villages.Age.STONE.ordinal() ? WagonKind.WAGON : WagonKind.HANDCART;
+    }
+
+    /** Where the k-th wagon belongs on the road behind the column's tail. */
+    static double want(Campaigns.Campaign c, int i, Train t, int k) {
+        return Math.max(0, c.along[i] - t.tail - 4 - k * CART_GAP);
+    }
+
     /** The carter's wagons for the army, at the tail of the column. */
     static void hire(ServerLevel level, Campaigns.Campaign c, int i, Armies.Army a, Train t) {
         int n = Math.max(1, Math.min(2, (a.fighters.size() + 11) / 12));
-        Villages.Age age = Villages.ageOf(a.town);
-        WagonKind kind = age.ordinal() >= Villages.Age.IRON.ordinal() ? WagonKind.COVERED : age.ordinal() >= Villages.Age.STONE.ordinal() ? WagonKind.WAGON : WagonKind.HANDCART;
-        for (int k = 0; k < n; k++) {
-            double s = Math.max(0, c.along[i] - t.tail - 4 - k * CART_GAP);
-            double[] p = along(c.ways.get(i), s), h = Campaigns.heading(c.ways.get(i), s);
-            BlockPos at = BlockPos.containing(p[0], 0, p[1]);
-            if (!Arrived.at(level, at)) continue;
-            TradeWagon w = WagonRegistry.TRADE_WAGON.get().create(level);
-            if (w == null) continue;
-            w.prop = true;
-            w.held = true;
-            w.setKind(kind);
-            Wagons.colours(w, a.town);
-            float yaw = Armies.yawTo(h[0], h[1]);
-            w.moveTo(p[0], ground(level, p[0], p[1]), p[1], yaw, 0.0F);
-            w.setPhase(TradeWagon.Phase.ROAD);
-            w.addTag(TAG);
-            if (!level.addFreshEntity(w)) continue;
-            t.carts.add(w.getUUID());
-            t.s.add(s);
-            Mule m = kind == WagonKind.HANDCART ? null : EntityType.MULE.create(level);
-            if (m != null) {
-                m.setNoAi(true);
-                m.setInvulnerable(true);
-                m.setChest(true);
-                m.addTag(TAG);
-                m.setPersistenceRequired();
-                m.moveTo(p[0] + h[0] * TradeWagon.HITCH, ground(level, p[0], p[1]), p[1] + h[1] * TradeWagon.HITCH, yaw, 0.0F);
-                if (level.addFreshEntity(m)) t.mules.add(m.getUUID());
-                else t.mules.add(null);
-            } else t.mules.add(null);
-        }
-        if (!t.carts.isEmpty()) Villages.tell(a.town, level.getDayTime() / 24000L, "the carter's " + (t.carts.size() == 1 ? kind.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')
-            : t.carts.size() + " wagons") + " went with the army, with its supply");
+        for (int k = 0; k < n; k++) add(c, i, t);
+        if (c.stage == Campaigns.Stage.HOME) return;
+        WagonKind kind = kindOf(a.town);
+        Villages.tell(a.town, level.getDayTime() / 24000L, "the carter's " + (n == 1 ? kind.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')
+            : n + " wagons") + " went with the army, with its supply");
     }
 
-    /** The wagons on along the road, each tick, behind the column's tail. */
+    /** [siege408] A wagon for each engine in its parts (one hired for any that has none), each with its parts in the bed. */
+    static void engines(ServerLevel level, Campaigns.Campaign c, int i, Armies.Army a, Train t) {
+        for (SiegeTrain.Load l : a.engines) if (cartOf(t, l) == null) add(c, i, t).load = l;
+        t.carts.removeIf(k -> {                                                  // an engine left behind or broken: its wagon home on its own
+            if (k.engine == null && (k.load == null || a.engines.contains(k.load))) return false;
+            if (k.engine != null && c.stage != Campaigns.Stage.HOME) return false;
+            gone(level, k);
+            return true;
+        });
+    }
+
+    static Cart add(Campaigns.Campaign c, int i, Train t) {
+        double s = want(c, i, t, t.carts.size());
+        double[] p = along(c.ways.get(i), s), h = Campaigns.heading(c.ways.get(i), s);
+        Cart k = new Cart(s, p[0], p[1], Armies.yawTo(h[0], h[1]));
+        t.carts.add(k);
+        return k;
+    }
+
+    @Nullable
+    static Cart cartOf(Train t, SiegeTrain.Load l) {
+        for (Cart k : t.carts) if (k.load == l) return k;
+        return null;
+    }
+
+    /** [siege408] The wagon this engine is on (or null: none in the world for it). */
+    @Nullable
+    static Cart cartOf(UUID town, SiegeTrain.Load l) {
+        Train t = TRAINS.get(town);
+        return t == null ? null : cartOf(t, l);
+    }
+
+    /** [siege408] The wagon that brought this engine (it stands behind it), or null. */
+    @Nullable
+    static Cart broughtBy(UUID town, UUID engine) {
+        Train t = TRAINS.get(town);
+        if (t != null) for (Cart k : t.carts) if (engine.equals(k.engine)) return k;
+        return null;
+    }
+
+    /** [siege408] A load come up from home to the army: a wagon on the last stretch of the road, up to the others. */
+    static void arrives(Campaigns.Campaign c, int i) {
+        Train t = TRAINS.get(c.armies[i] == null ? c.a : c.armies[i].town);
+        if (t == null || c.ways.get(i).isEmpty() || t.carts.size() > 12) return;
+        Cart k = add(c, i, t);
+        k.s = Math.max(0, k.s - 60);
+        double[] p = along(c.ways.get(i), k.s);
+        k.x = p[0];
+        k.z = p[1];
+    }
+
+    /** [siege408] What is on the wagon, as it is drawn: its engine's parts, or nothing. */
+    static void show(ServerLevel level, Cart k) {
+        if (k.wagon == null || !(level.getEntity(k.wagon) instanceof TradeWagon w)) return;
+        w.showLoad(k.load == null ? "" : SiegeTrain.parts(k.load.kind), k.load == null ? k.engine != null ? 0 : 60 : 90);
+    }
+
+    /** The wagon (and its mule) set in the world where the cart is. */
+    static void spawn(ServerLevel level, Train t, Cart k) {
+        gone(level, k);
+        TradeWagon w = WagonRegistry.TRADE_WAGON.get().create(level);
+        if (w == null) return;
+        WagonKind kind = k.load != null || k.engine != null ? WagonKind.WAGON : kindOf(t.town);   // an engine's timbers want an open bed
+        w.prop = true;
+        w.held = true;
+        w.setKind(kind);
+        Wagons.colours(w, t.town);
+        w.moveTo(k.x, ground(level, k.x, k.z), k.z, k.yaw, 0.0F);
+        w.setPhase(TradeWagon.Phase.ROAD);
+        w.addTag(TAG);
+        k.wagon = w.getUUID();                                                   // known before it joins (onJoin sends strangers home)
+        if (!level.addFreshEntity(w)) {
+            k.wagon = null;
+            return;
+        }
+        show(level, k);
+        Mule m = kind == WagonKind.HANDCART ? null : EntityType.MULE.create(level);
+        if (m == null) return;
+        m.setNoAi(true);
+        m.setInvulnerable(true);
+        m.setChest(true);
+        m.addTag(TAG);
+        m.setPersistenceRequired();
+        double r = Math.toRadians(k.yaw), hx = -Math.sin(r), hz = Math.cos(r);
+        m.moveTo(k.x + hx * TradeWagon.HITCH, ground(level, k.x, k.z), k.z + hz * TradeWagon.HITCH, k.yaw, 0.0F);
+        k.mule = m.getUUID();
+        if (!level.addFreshEntity(m)) k.mule = null;
+    }
+
+    static void gone(ServerLevel level, Cart k) {
+        for (UUID id : new UUID[]{ k.wagon, k.mule }) {
+            Entity e = id == null ? null : level.getEntity(id);
+            if (e != null) e.discard();
+        }
+        k.wagon = null;
+        k.mule = null;
+    }
+
+    /** The wagons on along the road (or off it to their engines' stands), each tick, behind the column's tail. */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         if (TRAINS.isEmpty()) return;
@@ -169,48 +282,86 @@ public final class MarchTrain {
                 if (level == null) continue;
                 List<BlockPos> way = t.c.ways.get(t.i);
                 if (way.isEmpty()) continue;
-                for (int k = 0; k < t.carts.size(); k++) {
-                    Entity w = level.getEntity(t.carts.get(k));
-                    if (!(w instanceof TradeWagon wagon)) continue;
-                    double want = Math.max(0, t.c.along[t.i] - t.tail - 4 - k * CART_GAP), s = t.s.get(k);
-                    double ns = want > s ? Math.min(want, s + CART_PACE) : s;
-                    if (want - s > 48) ns = want;                                // far behind and unseen: caught up on the road
-                    t.s.set(k, ns);
-                    double[] p = along(way, ns), h = Campaigns.heading(way, ns);
-                    float yaw = Armies.yawTo(h[0], h[1]);
-                    double y = ground(level, p[0], p[1]);
-                    if (ns != s && level.getNearestPlayer(w, 96) == null && want - s > 48) {
-                        wagon.moveTo(p[0], y, p[1], yaw, 0.0F);
-                    } else {
-                        wagon.setPos(p[0], y, p[1]);
-                        wagon.setYRot(yaw);
-                    }
-                    UUID mid = t.mules.get(k);
-                    if (mid != null && level.getEntity(mid) instanceof Mule m) {
-                        double mx = p[0] + h[0] * TradeWagon.HITCH, mz = p[1] + h[1] * TradeWagon.HITCH;
-                        m.setPos(mx, ground(level, mx, mz), mz);
-                        m.setYRot(yaw);
-                        m.setYHeadRot(yaw);
-                        m.setYBodyRot(yaw);
-                    }
+                if (t.way != way) {                                              // another road: each takes it up from the nearest of it
+                    if (t.way != null) for (Cart k : t.carts) k.s = nearest(way, k.x, k.z);
+                    t.way = way;
                 }
+                for (int k = 0; k < t.carts.size(); k++) roll(level, t, t.carts.get(k), k, way);
             }
         });
+    }
+
+    static void roll(ServerLevel level, Train t, Cart cart, int k, List<BlockPos> way) {
+        double[] to, h;
+        double pace = CART_PACE;
+        if (cart.stand != null) {
+            to = new double[]{ cart.stand.getX() + 0.5, cart.stand.getZ() + 0.5 };
+            h = null;
+        } else {
+            double want = want(t.c, t.i, t, k);
+            cart.s = want - cart.s > 48 ? want : want > cart.s ? Math.min(want, cart.s + CART_PACE) : cart.s;   // far behind and unseen: caught up on the road
+            to = along(way, cart.s);
+            h = Campaigns.heading(way, cart.s);
+        }
+        double dx = to[0] - cart.x, dz = to[1] - cart.z, d = Math.hypot(dx, dz);
+        Entity w = cart.wagon == null ? null : level.getEntity(cart.wagon);
+        boolean seen = w != null && level.getNearestPlayer(w, 96) != null;
+        if (d > 48 && !seen) {
+            cart.x = to[0];
+            cart.z = to[1];
+        } else if (d > 1.0E-3) {
+            double step = Math.min(d, d > 6 ? pace * 1.5 : pace * 1.05);
+            cart.x += dx / d * step;
+            cart.z += dz / d * step;
+            float yaw = d > 0.6 ? Armies.yawTo(dx / d, dz / d) : h == null ? cart.yaw : Armies.yawTo(h[0], h[1]);
+            cart.yaw += Mth.clamp(Mth.wrapDegrees(yaw - cart.yaw), -6.0F, 6.0F);
+        }
+        if (!(w instanceof TradeWagon wagon)) {
+            long now = level.getGameTime();
+            if (now - cart.tried < 40) return;
+            cart.tried = now;
+            if (Arrived.at(level, BlockPos.containing(cart.x, 0, cart.z).atY(level.getSeaLevel()))) spawn(level, t, cart);
+            return;
+        }
+        double y = ground(level, cart.x, cart.z);
+        if (wagon.distanceToSqr(cart.x, y, cart.z) > 16 * 16) wagon.moveTo(cart.x, y, cart.z, cart.yaw, 0.0F);
+        else {
+            wagon.setPos(cart.x, y, cart.z);
+            wagon.setYRot(cart.yaw);
+        }
+        if (cart.mule != null && level.getEntity(cart.mule) instanceof Mule m) {
+            double r = Math.toRadians(cart.yaw), mx = cart.x - Math.sin(r) * TradeWagon.HITCH, mz = cart.z + Math.cos(r) * TradeWagon.HITCH;
+            m.setPos(mx, ground(level, mx, mz), mz);
+            m.setYRot(cart.yaw);
+            m.setYHeadRot(cart.yaw);
+            m.setYBodyRot(cart.yaw);
+        }
+    }
+
+    /** How far along this road is nearest to here. */
+    static double nearest(List<BlockPos> way, double x, double z) {
+        double len = Campaigns.length(way), best = 0, bd = Double.MAX_VALUE;
+        for (double s = 0; s <= len; s += 4) {
+            double[] p = along(way, s);
+            double d = Math.hypot(p[0] - x, p[1] - z);
+            if (d < bd) { bd = d; best = s; }
+        }
+        return best;
     }
 
     /** The army home: its wagons and mules back to the carter, its scouts in. */
     static void home(ServerLevel level, UUID town) {
         Train t = TRAINS.remove(town);
-        if (t == null) return;
-        for (UUID id : t.carts) { Entity e = level.getEntity(id); if (e != null) e.discard(); }
-        for (UUID id : t.mules) { if (id == null) continue; Entity e = level.getEntity(id); if (e != null) e.discard(); }
+        if (t != null) for (Cart k : t.carts) gone(level, k);
     }
 
     /** A hired wagon or mule come back into the world with no army on the road for it (a restart): gone home. */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent ev) {
+        if (!ev.getLevel().isClientSide() && ev.getEntity() instanceof VillageFolkEntity f) com.jrpetty.mcassistant.entity.siege.SiegeApi.woken(f);
         if (ev.getLevel().isClientSide() || !ev.getEntity().getTags().contains(TAG)) return;
-        for (Train t : TRAINS.values()) if (t.carts.contains(ev.getEntity().getUUID()) || t.mules.contains(ev.getEntity().getUUID())) return;
+        UUID id = ev.getEntity().getUUID();
+        for (Train t : TRAINS.values()) for (Cart k : t.carts) if (id.equals(k.wagon) || id.equals(k.mule)) return;
         if (ev.loadedFromDisk()) ev.setCanceled(true);
     }
 
@@ -236,9 +387,23 @@ public final class MarchTrain {
         return Arrived.here(level, bx >> 4, bz >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx, bz) : level.getSeaLevel();
     }
 
+    /** Tests: the wagons with an engine's parts on them ("ram:in the world:where"), and those gone empty to stand by one put up. */
+    public static List<String> engineCartsForTests(UUID town) {
+        List<String> out = new ArrayList<>();
+        Train t = TRAINS.get(town);
+        if (t != null) for (Cart k : t.carts) {
+            if (k.load == null && k.engine == null) continue;
+            out.add((k.load == null ? "empty by its engine" : k.load.kind().id()) + (k.wagon != null ? ":awake" : ":asleep") + ":" + (int) k.x + "," + (int) k.z);
+        }
+        return out;
+    }
+
     /** Tests: the army's wagons and scouts. */
     public static int[] trainForTests(UUID town) {
         Train t = TRAINS.get(town);
-        return t == null ? new int[]{ 0, 0 } : new int[]{ t.carts.size(), t.scouts.size() };
+        if (t == null) return new int[]{ 0, 0 };
+        int supply = 0;
+        for (Cart k : t.carts) if (k.load == null && k.engine == null) supply++;
+        return new int[]{ supply, t.scouts.size() };
     }
 }

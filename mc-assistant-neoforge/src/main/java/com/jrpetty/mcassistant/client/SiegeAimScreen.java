@@ -243,7 +243,7 @@ public class SiegeAimScreen extends Screen {
         // [loading] Its drill: each step, the one it is at lit, how far through it, what comes next, and what a hand needs.
         SiegeLoading.Step[] drill = SiegeLoading.cycle(k);
         SiegeLoading.Step now = SiegeLoading.Step.of(s.getInt("step"));
-        SiegeEngineEntity.State st = SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, 5)];
+        SiegeEngineEntity.State st = SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, SiegeEngineEntity.State.values().length - 1)];
         boolean done = st == SiegeEngineEntity.State.READY || st == SiegeEngineEntity.State.FIRING;
         int at = done ? drill.length : 0;
         for (int i = 0; i < drill.length; i++) if (drill[i] == now) at = i;
@@ -390,7 +390,7 @@ public class SiegeAimScreen extends Screen {
     }
 
     private String stateWords() {
-        SiegeEngineEntity.State st = SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, 5)];
+        SiegeEngineEntity.State st = SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, SiegeEngineEntity.State.values().length - 1)];
         return switch (st) {
             case BUILDING -> "Building " + (int) (s.getFloat("build") * 100) + "%";
             case IDLE -> kind().throwsShot() ? "Slack" : "Standing";
@@ -401,14 +401,15 @@ public class SiegeAimScreen extends Screen {
             case READY -> kind().throwsShot() ? (s.getInt("loaded") >= 0 ? "Ready" : "Wound") : "Battering";
             case FIRING -> "Firing";
             case BROKEN -> "Broken";
+            case PACKING -> "Packing up " + (int) ((1 - s.getFloat("build")) * 100) + "%";
         };
     }
 
     private int stateFill() {
-        return switch (SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, 5)]) {
+        return switch (SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, SiegeEngineEntity.State.values().length - 1)]) {
             case READY -> UiStyle.SUCCESS_FILL;
             case FIRING -> UiStyle.DANGER_FILL;
-            case WINDING, BUILDING -> UiStyle.INFO_FILL;
+            case WINDING, BUILDING, PACKING -> UiStyle.INFO_FILL;
             default -> UiStyle.WARNING_FILL;
         };
     }

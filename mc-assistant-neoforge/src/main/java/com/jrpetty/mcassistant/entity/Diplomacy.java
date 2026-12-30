@@ -223,6 +223,12 @@ public final class Diplomacy {
         // With nothing to keep it hot or cold, a relation drifts back toward nothing — unless the
         // memory is warm: a fresh kindness or a fresh grudge holds it where it is.
         if (delta == 0 && r != 0 && !kin(x, y) && !Envoys.pact(x, y) && Math.abs(Bonds.feeling(x, y, day)) < 10) delta = r > 0 ? -1 : 1;
+        // [war408] Wrongs that stand: a market day or a wedding does not make up for woodcutters over the line all month.
+        int sore = truce ? 0 : WarAndPeace.soreness(x, y, day);
+        if (sore > 0) {
+            if (delta > 0 && sore > 1) delta /= 2;
+            delta -= kin(x, y) ? (sore + 1) / 2 : sore;
+        }
         delta = Bonds.underTruce(x, y, day, r, delta);
         if (Wars.atWar(x, y)) delta = Math.min(0, delta);   // [war-peace] no warming between towns at war: only the treaty mends it
         int after = Ledger.relate(x, y, delta);

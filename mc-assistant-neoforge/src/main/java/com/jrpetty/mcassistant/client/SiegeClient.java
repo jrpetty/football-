@@ -317,7 +317,7 @@ public final class SiegeClient {
         String top = k.title, under;
         var st = en.state();
         var step = en.step();
-        if (k == Engine.RAM) {
+        if (k == Engine.RAM && en.build() >= 1.0F) {
             under = en.gate() != null || en.heaveShown() ? (en.heaveShown() ? "Next blow: a heave!" : "Swinging at the gate: right-click just before it strikes for a heave")
                 : "Sneak-use to set it on a gate";
         } else if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.WINDING && step != null) {
@@ -332,7 +332,10 @@ public final class SiegeClient {
             under = "Stand clear";
         } else if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.BUILDING) {
             top += ": being put together";
-            under = Math.round(en.build() * 100) + "%";
+            under = Math.round(en.build() * 100) + "%  ·  use it with an empty hand to help";
+        } else if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.PACKING) {
+            top += ": being packed up";
+            under = Math.round((1 - en.build()) * 100) + "%  ·  use it with an empty hand to help";
         } else {
             var drill = com.jrpetty.mcassistant.entity.siege.SiegeLoading.cycle(k);
             top += ": not loaded";

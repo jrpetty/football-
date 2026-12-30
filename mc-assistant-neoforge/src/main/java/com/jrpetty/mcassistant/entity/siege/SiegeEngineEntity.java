@@ -68,7 +68,7 @@ import java.util.UUID;
 public class SiegeEngineEntity extends Entity implements net.minecraft.world.entity.Leashable {
 
     /** Where it is in its round. */
-    public enum State { BUILDING, IDLE, WINDING, READY, FIRING, BROKEN }
+    public enum State { BUILDING, IDLE, WINDING, READY, FIRING, BROKEN, PACKING }
 
     /** What its crew does on its own: hold till told, fire at will on its target, or stand down. */
     public enum Order { HOLD, AT_WILL, CEASE }
@@ -133,6 +133,8 @@ public class SiegeEngineEntity extends Entity implements net.minecraft.world.ent
     @Nullable UUID town, player;
     /** The battle it was brought to (war-battle's key, as it named it), or null. */
     @Nullable String battle;
+    /** [siege408] Left behind on the field, its side gone: whoever's it is now packs it up and takes it in (SiegeTrain). */
+    boolean stray;
     /** Its pile of shot by kind, and the powder (a cannon's). */
     final int[] pile = new int[Ammo.values().length];
     int powder;
@@ -440,7 +442,7 @@ public class SiegeEngineEntity extends Entity implements net.minecraft.world.ent
     /** Tied only once it stands assembled (not while it is going up, nor broken). */
     @Override
     public boolean canBeLeashed() {
-        return !isRemoved() && state() != State.BUILDING && state() != State.BROKEN;
+        return !isRemoved() && state() != State.BUILDING && state() != State.BROKEN && state() != State.PACKING;
     }
 
     /** It rolls behind whoever hauls it by its own rule (SiegeTow), not a mob's spring. */
@@ -461,7 +463,10 @@ public class SiegeEngineEntity extends Entity implements net.minecraft.world.ent
 
     @Override
     public void remove(RemovalReason why) {
-        if (!level().isClientSide) SiegeTow.letGo(this);
+        if (!level().isClientSide) {
+            SiegeTow.letGo(this);
+            SiegeEngines.LIVE.remove(getUUID(), this);              // [siege408] its ground asleep: off the roll, and back on it when it wakes
+        }
         super.remove(why);
     }
 
@@ -735,6 +740,7 @@ public class SiegeEngineEntity extends Entity implements net.minecraft.world.ent
         setUntil = t.contains("SetLeft") ? level().getGameTime() + t.getInt("SetLeft") : 0;
         haulTo = t.contains("HaulX") ? new Vec3(t.getDouble("HaulX"), t.getDouble("HaulY"), t.getDouble("HaulZ")) : null;
         hitchLead = t.getBoolean("HitchLead");
+        stray = t.getBoolean("Stray");
         syncPile();
     }
 
@@ -785,11 +791,31 @@ public class SiegeEngineEntity extends Entity implements net.minecraft.world.ent
             t.putDouble("HaulZ", haulTo.z);
         }
         if (hitchLead) t.putBoolean("HitchLead", true);
+        if (stray) t.putBoolean("Stray", true);
     }
 
     /** The item it is put up from (and goes back to when taken down). */
     public ItemStack asItem() {
-        return new ItemStack(SiegeRegistry.engineItem(kind()));
+        return asItem(kind(), health());
+    }
+
+    /**
+     * [siege408] An engine in its parts as an item. One knocked about keeps its hurts: they show as a worn tool's do, and it
+     * goes up again no sounder than it came down.
+     */
+    public static ItemStack asItem(Engine k, float health) {
+        ItemStack s = new ItemStack(SiegeRegistry.engineItem(k));
+        int most = Math.round(k.health), left = Math.max(1, Math.min(most, Math.round(health)));
+        if (left < most) {
+            s.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, most);
+            s.set(net.minecraft.core.component.DataComponents.DAMAGE, most - left);
+        }
+        return s;
+    }
+
+    /** [siege408] How sound an engine in its parts is (its hit points once it is up). */
+    public static float soundness(Engine k, ItemStack s) {
+        return s.isDamageableItem() ? Math.max(1, k.health * (s.getMaxDamage() - s.getDamageValue()) / Math.max(1, s.getMaxDamage())) : k.health;
     }
 
     /** Is this stack shot it takes? Which kind, or null. */

@@ -496,7 +496,7 @@ public final class WarChest {
             WarCommand.note(town, "pay", "the army went unpaid today (" + paid + " of " + due + "c): " + unpaid + " owed");
             Villages.tell(town, day, "the army in the field was paid " + paid + " of the " + due + " coin it was owed; the soldiers grumble");
             deserted = desert(level, c, i, day);
-            if (arrears >= MUTINY_DAYS && unpaid * 2 > payees.size() && c.stage != Campaigns.Stage.HOME && c.stage != Campaigns.Stage.DONE) {
+            if (arrears >= MUTINY_DAYS && unpaid * 2 > payees.size() && c.stage != Campaigns.Stage.PACK && c.stage != Campaigns.Stage.HOME && c.stage != Campaigns.Stage.DONE) {
                 mutiny = true;
                 mutiny(level, c, i, day);
             }

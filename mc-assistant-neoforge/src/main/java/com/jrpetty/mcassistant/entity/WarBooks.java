@@ -180,6 +180,12 @@ final class WarBooks {
     }
 
     /** Settled: what it held against them is let go (a treaty, or the goal met). */
+    /** [war408] The wrongs of this kind put right between them: no longer held. */
+    static void settled(UUID us, UUID them, WarAndPeace.Wrong kind) {
+        List<String> all = list(us, "wp.griev/" + them);
+        if (all.removeIf(e -> e.contains(FIELD + kind.name() + FIELD))) list(us, "wp.griev/" + them, all);
+    }
+
     static void forgive(UUID us, UUID them) {
         Ledger.forget(us, "wp.griev/" + them);
     }

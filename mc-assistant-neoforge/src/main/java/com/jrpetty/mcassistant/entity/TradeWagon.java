@@ -202,6 +202,12 @@ public class TradeWagon extends Entity {
         if (entityData.get(FILL) != b) entityData.set(FILL, b);
     }
 
+    /** [siege408] A load drawn on a wagon that carries it for an army (MarchTrain): nothing of it is in its bed. */
+    void showLoad(String summary, int fill) {
+        if (!summary.equals(entityData.get(CARGO))) entityData.set(CARGO, summary);
+        setShownFill(fill);
+    }
+
     /** How full the bed really is, 0 to 100 (stacks used of what its kind carries). */
     int realFill() {
         int used = 0;

@@ -37,6 +37,18 @@ public final class SiegeTown {
         return true;
     }
 
+    /** [siege408] One of what matches out of the armoury or the stores, itself (a worn engine as worn as it is); empty if there is none. */
+    public static ItemStack takeOne(ServerLevel level, UUID town, Predicate<ItemStack> what) {
+        Villages.Village v = Villages.get(town);
+        return v == null || stock(level, town, what) < 1 ? ItemStack.EMPTY : WarWorks.takeArms(level, v, what);
+    }
+
+    /** [siege408] A shot (or a measure of powder) for an engine: out of its army's wagons if it is on campaign, else the town's stores. */
+    public static boolean shot(ServerLevel level, UUID town, @Nullable String battle, net.minecraft.world.item.Item it) {
+        Armies.Army a = SiegeTrain.armyOf(town, battle);
+        return a != null ? a.use(it, 1) : take(level, town, s -> s.is(it), 1);
+    }
+
     /** Take {@code n} of what matches out of the stores only (makings for the works): true if all came. */
     public static boolean takeMakings(ServerLevel level, UUID town, Predicate<ItemStack> what, int n) {
         Villages.Village v = Villages.get(town);
@@ -106,6 +118,18 @@ public final class SiegeTown {
     public static BlockPos heart(@Nullable UUID town) {
         Villages.Village v = Villages.get(town);
         return v == null ? null : v.centre();
+    }
+
+    /** [siege408] Has this player joined that town's army? */
+    public static boolean fightsFor(net.minecraft.server.level.ServerPlayer p, @Nullable UUID town) {
+        return town != null && town.equals(Armies.sideOf(p));
+    }
+
+    /** [siege408] May this folk be called on to a crew: nobody in an army's ranks but a man of the line or the reserve on his feet. */
+    public static boolean mayCrew(VillageFolkEntity f) {
+        Armies.Fighter x = Armies.fighter(f.getUUID());
+        return x == null || !x.down() && x.rank == Armies.Rank.NONE && x.order != Armies.Order.CAPTIVE
+            && (x.role == com.jrpetty.mcassistant.village.BattleModel.Role.LINE || x.role == com.jrpetty.mcassistant.village.BattleModel.Role.RESERVE);
     }
 
     /** Is this folk in an army in the field? */
