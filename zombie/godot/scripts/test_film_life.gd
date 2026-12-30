@@ -137,3 +137,11 @@ func _torch() -> void:
 	R.stand(k.c + k.n * 1.5, k.c.y); R.face(k.c - k.n * 3.0 + Vector3(0, 1.4, 0)); await R.tap("flashlight"); await R.frames(20); var stop := 0
 	for i in inside.size(): if inside[i].distance_to(k.sofa.pos) > 2.4 and not W.floor_at(inside[i].x, inside[i].z).is_empty() and not W.blocked(inside[i] + Vector3(0, 1.5, 0), k.sofa.pos + Vector3(0, 1.2, 0)): stop = i; break
 	R.soft = 0.55; await R.roll("torch"); await R.go(inside.slice(0, stop + 1), null, 3.0); R.aim_at = k.sofa.at(Vector3(0, 1.25, 0)); await R.sec(1.6); R.cut()
+
+## what is in the hands goes away while they search, and comes back
+func _rummage() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); var at := open(0); hour(11.0); R.clear_hands(); R.equip("bat"); R.stand(at); R.face(at + Vector3(0, 1.0, -4)); await R.frames(30); game.start_action("Searching a dresser", 1.0, func() -> void: pass)
+	for i in 48:
+		root.disable_3d = i % 4 != 0
+		await process_frame
+		if i % 4 == 0: await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/rum_%02d.jpg" % [out, i])

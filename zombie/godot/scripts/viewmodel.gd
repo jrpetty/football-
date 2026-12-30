@@ -92,6 +92,8 @@ func _no_shadows(n: Node) -> void:
 		_no_shadows(c)
 
 var stowed := false            # let go of for a moment: both hands are needed
+var busy := false              # both hands are at some job, with nothing of this in them
+var away := 0.0                # 0 in hand .. 1 slung out of sight
 
 func swing(dur: float) -> void:
 	swing_dur = dur; swing_t = dur
@@ -143,12 +145,13 @@ func update(dt: float, mouse: Vector2, speed: float, on_ground: bool) -> void:
 		var dip := sin(u2 * PI)
 		# drawn in and rolled over, in plain view: the magazine goes in where the player can see it
 		p += Vector3(-0.09, 0.02, 0.07) * dip; r.x += 0.38 * dip; r.z += 0.42 * dip
-	if use_t > 0.0:
-		p.y -= 0.3
+	# put by while the hands do something else, and taken up again after
+	away = move_toward(away, 1.0 if busy or stowed or use_t > 0.0 else 0.0, dt * (7.0 if busy or stowed or use_t > 0.0 else 4.0))
+	var sunk := away * away * (3.0 - 2.0 * away); p += Vector3(0.16, -0.85, 0.12) * sunk; r.z -= 0.5 * sunk
 	p.z += recoil_k * 0.07; r.x += recoil_k * 0.16
 	holder.position = p
 	holder.rotation = r
 	flash.position = p + Vector3(0.0, 0.05, -0.5)
 	_flash_t -= dt
 	flash_mesh.visible = _flash_t > 0.0
-	holder.visible = model != null and use_t <= 0.0 and not stowed
+	holder.visible = model != null and away < 0.99

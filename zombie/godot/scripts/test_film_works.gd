@@ -32,8 +32,7 @@ func v_guard() -> void:
 
 ## a press bought from the menu, tried this way and that, and put down: every step with its own key
 func v_place2() -> void:
-	var R = film(); reset(); R.prepare(); time_of(16.2); a.quiet = false; R.clear_hands(); give_cost("press"); give_cost("generator"); put("pole", -2, -1); var c := at(0, 0); var y: float = W.height_at(c.x, c.z)
-	R.stand(at(2, 3)); R.face(c + Vector3(3, y + 1.2, 0)); await R.frames(40); R.aim_at = c + Vector3(0, y + 0.1, 0); await R.roll("place", true); await R.sec(0.8); await R.tap("machines"); await R.sec(1.4)
-	g.hud.close_window(); a.placer.select("press"); await R.sec(1.0); await R.tap("rotate"); await R.sec(0.5); await R.tap("rotate"); await R.sec(0.5); print("   ghost ", a.placer.active if "active" in a.placer else "")
-	await R.tap("attack"); await R.sec(0.4); R.aim_at = c + Vector3(0, y + 1.7, 0); await R.sec(3.2); print("   works ", a.works.size()); R.cut(); a.placer.stop()
-
+	var R = film(); reset(); R.prepare(); time_of(16.2); a.quiet = false; R.clear_hands(); give_cost("press"); put("pole", -4, -2); var c := at(0, 0); var y: float = W.height_at(c.x, c.z)
+	R.stand(at(2, 3)); R.face(c + Vector3(3, y + 0.9, 0)); await R.frames(40); R.aim_at = c + Vector3(0, y - 0.35, 0); await R.roll("place", true); await R.sec(0.7); await R.tap("machines"); await R.sec(0.6); a.ui.open_menu("make"); await R.sec(1.0)
+	g.hud.close_window(); Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; a.placer.select("press"); await R.sec(0.9); await R.tap("rotate"); await R.sec(0.5); await R.tap("rotate"); await R.sec(0.5)
+	print("   ghost ", a.placer.valid, " ", a.placer.reason, " ", a.placer.target.get("c")); await R.tap("attack"); await R.sec(0.4); R.aim_at = c + Vector3(0, y + 1.5, 0); await R.sec(4.6); print("   works ", a.works.size()); R.cut(); a.placer.stop()

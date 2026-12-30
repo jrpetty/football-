@@ -144,6 +144,7 @@ func _process(dt: float) -> void:
 		var both2: Array = _hold(vm, dt); rt = both2[0]; lt = both2[1]; mode = vm.current + ("2" if both2[2] else "1")
 	else:
 		var both3: Array = _empty(vm, speed); rt = both3[0]; lt = both3[1]; mode = "empty"
+	vm.busy = mode == "offer" or mode == "haul" or mode.begins_with("job")
 	if job == "": _set_prop("", "")
 	if mode != _mode or not _have:
 		_blend = 0.0 if _have else 1.0; _mode = mode
