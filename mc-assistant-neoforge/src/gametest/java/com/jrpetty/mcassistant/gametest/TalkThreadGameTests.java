@@ -70,6 +70,11 @@ public class TalkThreadGameTests {
         return folk;
     }
 
+    /** What a folk is at, for a failure: its trade, whether its time is its own, and its hours. */
+    private static String state(VillageFolkEntity f) {
+        return f.stationTask() + (f.offWorkNow() ? " off" : " AT WORK") + (f.offWorkNow() && f.onShift() ? " (a break)" : "") + " at " + f.level().getDayTime() % 24000L + " of day " + f.level().getDayTime() / 24000L % 7 + ", hobby " + f.hobbyNow();
+    }
+
     private static ServerPlayer player(GameTestHelper helper, BlockPos at) {
         ServerPlayer p = helper.makeMockServerPlayerInLevel();
         p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
@@ -292,6 +297,7 @@ public class TalkThreadGameTests {
         helper.runAtTickTime(5, () -> {
             VillageFolkEntity a = folk.get(0), b = folk.get(1);
             String n = b.displayNameCap();
+            for (VillageFolkEntity f : folk) f.setJob(StationTask.WOOD);                // (a farmer of a town short of food works its days off)
             level.setDayTime(saturday(a.ownerId()) * 24000L + 7600L);                 // Saturday afternoon: nobody at work
             ServerPlayer p = you[0] = player(helper, new BlockPos(x - 28, a.getBlockY(), Z - 26));
             a.moveTo(x - 26.5, a.getY(), Z - 26.5);
@@ -313,7 +319,7 @@ public class TalkThreadGameTests {
             VillageFolkEntity a = folk.get(0), b = folk.get(1);
             ServerPlayer p = you[0];
             if (!told[0]) {
-                helper.assertTrue(PassItOn.carryingForTests(a) == 0, "not told yet: " + a.blockPosition().toShortString() + " to " + b.blockPosition().toShortString() + " " + a.hobbyNow());
+                helper.assertTrue(PassItOn.carryingForTests(a) == 0, "not told yet: " + a.blockPosition().toShortString() + " to " + b.blockPosition().toShortString() + " " + state(a) + " / " + state(b));
                 told[0] = true;
                 Kit.log("[TT] told after " + helper.getTick() + " ticks; affinity " + was[0] + " -> " + b.persona().affinity(p.getUUID()));
                 helper.assertTrue(b.persona().affinity(p.getUUID()) > was[0], "a little softer");
@@ -324,7 +330,7 @@ public class TalkThreadGameTests {
                 say(a, p, "Ask " + b.displayNameCap() + " to come and see me");
                 helper.assertTrue(PassItOn.carryingForTests(a) == 1, "sent for");
             }
-            helper.assertTrue(b.distanceToSqr(p) < 8 * 8, "on the way: " + b.blockPosition().toShortString() + " to " + p.blockPosition().toShortString() + " " + b.hobbyNow());
+            helper.assertTrue(b.distanceToSqr(p) < 8 * 8, "on the way: " + b.blockPosition().toShortString() + " to " + p.blockPosition().toShortString() + " " + state(b));
             Kit.log("[TT] came to see them after " + helper.getTick() + " ticks");
         });
     }

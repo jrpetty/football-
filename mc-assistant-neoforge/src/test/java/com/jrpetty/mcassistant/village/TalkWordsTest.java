@@ -3,6 +3,7 @@ package com.jrpetty.mcassistant.village;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -101,6 +102,39 @@ class TalkWordsTest {
     }
 
     /** What a player says to "Should I?" */
+    /** What is to be brought, how it was put, and where to. */
+    @Test
+    void broughtToTheDoor() {
+        assertEquals(new TalkWords.Delivery("32 oak logs", true, false), TalkWords.delivery("Bring 32 oak logs to my house"));
+        assertEquals(new TalkWords.Delivery("64 cobblestone", false, true), TalkWords.delivery("could you deliver 64 cobblestone here?"));
+        assertEquals(new TalkWords.Delivery("16 bread", true, false), TalkWords.delivery("Can you have 16 bread sent to my door please"));
+        assertEquals(new TalkWords.Delivery("some torches", true, false), TalkWords.delivery("send some torches round to my place"));
+        assertEquals(new TalkWords.Delivery("", true, true), TalkWords.delivery("deliver to my house"));
+        assertEquals(new TalkWords.Delivery("a cake", true, false), TalkWords.delivery("get a cake sent to my house"));
+        for (String s : new String[]{ "have some cake at my house", "get some sleep at my house", "come to my house", "take me to my house", "bring it here", "meet me at my house tomorrow", "I'm at my house", "bring me 16 bread", "where is my house" })
+            assertNull(TalkWords.delivery(s), s);
+        assertTrue(TalkWords.whereIsIt("Where's my order?") && TalkWords.whereIsIt("is my delivery coming") && !TalkWords.whereIsIt("I want to order a sword"));
+        assertTrue(TalkWords.sendIt("Yes, send it") && TalkWords.sendIt("go on then") && TalkWords.sendIt("that's fine") && !TalkWords.sendIt("how are you"));
+    }
+
+    @Test
+    void howMany() {
+        Object[][] all = { { "32 oak logs", 32 }, { "a cake", 1 }, { "an iron sword", 1 }, { "two stacks of cobblestone", 128 }, { "a stack of stone", 64 }, { "half a stack of planks", 32 }, { "a dozen eggs", 12 }, { "six beds", 6 },
+            { "a couple of buckets", 2 }, { "some torches", 16 }, { "a few torches", 16 }, { "bread", 16 }, { "2 dozen eggs", 24 } };
+        for (Object[] a : all) assertEquals(a[1], TalkWords.howMany((String) a[0], 16), (String) a[0]);
+    }
+
+    /** What is in their hand, for somebody else: one of it, or the lot. */
+    @Test
+    void forSomebodyElse() {
+        for (String s : new String[]{ "Give this to Ada", "could you take this to Ada for me", "bring it over to Ada", "give Ada this", "please hand this flower to Ada" })
+            assertEquals(new TalkWords.Message(TalkWords.Word.GIFT, "one"), TalkWords.message(s, "Ada"), s);
+        for (String s : new String[]{ "give these to Ada", "take all of this to Ada", "Give Ada these from me" })
+            assertEquals(new TalkWords.Message(TalkWords.Word.GIFT, "all"), TalkWords.message(s, "Ada"), s);
+        assertEquals(TalkWords.Word.LOVE, TalkWords.message("give Ada my love", "Ada").word());
+        assertNull(TalkWords.message("give me that", "Ada"));
+    }
+
     @Test
     void aStraightAnswer() {
         for (String y : new String[]{ "Yes", "Go on, tell Ada", "Go and say sorry", "Go for it", "do it", "ask her", "You should say something", "I would", "Yes, take it" }) assertEquals(1, TalkWords.yesNo(y, "Ada"), y);

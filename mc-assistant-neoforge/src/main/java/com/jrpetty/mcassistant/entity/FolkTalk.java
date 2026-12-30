@@ -1394,6 +1394,17 @@ public final class FolkTalk {
         return null;
     }
 
+    /** [carry106] What a present is worth to this folk, as {@link #gift} has it: minus eight for what it can't stand, fifteen for what it loves. */
+    static int giftWorth(VillageFolkEntity f, ItemStack s) {
+        Persona me = f.persona();
+        Persona.Gift kind = kindOf(s);
+        if (kind == Persona.Gift.ROTTEN || kind != null && kind == me.hates()) return -8;
+        if (kind != null && kind == me.loves()) return 15;
+        if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().equals(me.food())) return 12;
+        if (Trades.wants(f.stationTask(), s) != null) return 8;
+        return s.is(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get()) || s.get(DataComponents.FOOD) != null || kind != null || s.is(ItemTags.LOGS) || s.is(Items.IRON_INGOT) || s.is(Items.COAL) || s.is(Items.TORCH) ? 5 : 1;
+    }
+
     static String gift(VillageFolkEntity f, net.minecraft.world.entity.player.Player p) {
         RandomSource r = f.getRandom();
         Persona me = f.persona();

@@ -64,6 +64,8 @@ public final class StoreDeliveries {
         boolean courier;
         Stage stage = Stage.WAITING;
         int carried, delivered;
+        /** [carry106] Its place in its carrier's round. */
+        int leg;
         long taken, progress;
         double best = Double.MAX_VALUE;
         /** [shops-homes] A workshop's chest it goes to instead of the shop's stockroom (WorkStock), and its name. */
@@ -126,8 +128,59 @@ public final class StoreDeliveries {
     static Delivery carriedBy(VillageFolkEntity c) {
         UUID v = c.ownerId();
         if (v == null) return null;
-        for (Delivery d : of(v)) if (c.getUUID().equals(d.carrier) && d.stage != Stage.DONE) return d;
-        return null;
+        Delivery first = null;                                               // [carry106] of a round, the next stop
+        for (Delivery d : of(v)) if (c.getUUID().equals(d.carrier) && d.stage != Stage.DONE && (first == null || d.leg < first.leg)) first = d;
+        return first;
+    }
+
+    /** [carry106] The loads waiting that only a courier will take (a workshop's chest, a day's stock for the shop). */
+    static int loadsWaiting(UUID village) {
+        int n = 0;
+        for (Delivery d : of(village)) if (d.stage == Stage.WAITING && d.carrier == null) n++;
+        return n;
+    }
+
+    /** [carry106] A round's parcels at most, and how near one stop is to the next to be worth going round by. */
+    static final int PARCELS = 5, NEAR_BY = 64;
+
+    /**
+     * [carry106] A round, not a parcel (as the storehouse's own runs, Couriers): a courier crossed the town with twelve wheat seeds for one
+     * farm's chest while eight more lots waited for the farms on either side of it. What else waits for a workshop out that way goes
+     * in the same pack, and is dropped off a stop at a time, the nearest next.
+     */
+    private static void packRound(VillageFolkEntity c, ServerLevel level, Villages.Village vill, Delivery first) {
+        if (first.dest == null || first.back || !first.courier) return;
+        Delivery last = first;
+        for (int leg = 1; leg < PARCELS; leg++) {
+            Delivery next = null;
+            for (Delivery d : of(vill.id())) {
+                if (d.stage != Stage.WAITING || d.carrier != null || d.dest == null || d.back || !d.dest.closerThan(last.dest, NEAR_BY)) continue;
+                if (next == null || d.dest.distSqr(last.dest) < next.dest.distSqr(last.dest)) next = d;
+            }
+            if (next == null) return;
+            int packed = pack(c, level, vill, next);
+            if (packed <= 0) return;                                         // none to spare of it, or no room in the pack: off with what there is
+            next.carrier = c.getUUID();
+            next.carrierName = c.displayNameCap();
+            next.courier = true;
+            next.leg = leg;
+            next.carried = packed;
+            next.taken = next.progress = level.getGameTime();
+            next.best = Double.MAX_VALUE;
+            next.stage = Stage.OUT;
+            last = next;
+        }
+    }
+
+    /** What the stores can spare of it, out of them and into the pack; what does not fit stays in them. Returns how many are packed. */
+    private static int pack(VillageFolkEntity c, ServerLevel level, Villages.Village vill, Delivery d) {
+        int packed = 0;
+        for (ItemStack lot : Store.fromStores(level, vill.id(), d.what, d.count)) {
+            ItemStack left = c.insertGiven(lot.copy());
+            packed += lot.getCount() - left.getCount();
+            if (!left.isEmpty()) TownWork.give(level, vill, left);
+        }
+        return packed;
     }
 
     /** What this carrier is doing for the shop, in words, or null. */
@@ -271,6 +324,7 @@ public final class StoreDeliveries {
                 d.stage = Stage.OUT;
                 d.best = Double.MAX_VALUE;
                 d.progress = level.getGameTime();
+                packRound(c, level, vill, d);                                // [carry106]
                 return true;
             }
             case OUT -> {
@@ -412,6 +466,8 @@ public final class StoreDeliveries {
      *  or the world unloaded under it). */
     static void tick(ServerLevel level, Villages.Village v) {
         long now = level.getGameTime();
+        Couriers.measure(level, v);                                          // [carry106]
+        HomeOrders.tick(level, v);
         List<Delivery> list = of(v.id());
         for (Delivery d : list) {
             if (d.stage == Stage.DONE) { list.remove(d); continue; }
@@ -490,6 +546,11 @@ public final class StoreDeliveries {
         List<String> out = new ArrayList<>();
         for (Delivery d : of(village)) out.add(d.key + ":" + d.count + ":" + d.stage + ":" + d.carrierName + (d.back ? ":back" : ""));
         return out;
+    }
+
+    /** Tests: so many of this sent for from the stores to a workshop's chest. */
+    public static void queueToForTests(ServerLevel level, UUID village, net.minecraft.world.item.Item it, int count, BlockPos dest, String name) {
+        queueTo(level, village, "work:" + dest.asLong() + ":" + it, s -> s.is(it), new ItemStack(it), count, dest, name);
     }
 
     /** Tests: this folk takes the oldest delivery waiting (whatever its wait) and carries it all the way, a beat

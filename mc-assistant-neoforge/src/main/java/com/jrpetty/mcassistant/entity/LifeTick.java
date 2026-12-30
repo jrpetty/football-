@@ -39,6 +39,7 @@ public final class LifeTick {
         Callers.resetForTests();
         Noticing.resetForTests();
         SideBySide.resetForTests();
+        HomeOrders.resetForTests();
     }
 
     /** Once a second a folk (VillageFolkEntity.aiStep): its working hours counted, a fifth of an hour every ten seconds. */

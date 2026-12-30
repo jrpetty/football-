@@ -787,6 +787,7 @@ public final class TownJobs {
         boolean enough = trifle(works) && atTrifles(level, v.id()) >= Math.max(1, adults / FOLK_A_TRIFLER);
         RESTING.values().removeIf(until -> until <= now);
         boolean hungry = hungry(v.id(), works);                      // [growth5]
+        boolean loads = !essential(works) && !MINEWAY.equals(works) && Couriers.neededAtRuns(level, v.id());   // [carry106]
         VillageFolkEntity best = null;
         double bestScore = -Double.MAX_VALUE;
         java.util.Map<String, Integer> passed = new java.util.TreeMap<>();   // [life28] why the idle hands were passed over (the log)
@@ -807,6 +808,7 @@ public final class TownJobs {
             if (enough && !idleHand) continue;                           // [share103]
             if (!kept(level, v.id(), f, works, idleHand, hungry, adults).isEmpty()) continue;   // [folk80] left at its own trade
             AssistantEntity.StationTask trade = f.stationTask();
+            if (trade == AssistantEntity.StationTask.HAUL && !essential(works) && !MINEWAY.equals(works) && (loads || Couriers.carrying(f))) continue;   // [carry106]
             double off = Math.sqrt(f.blockPosition().distSqr(at));
             if (tooFar(works, off, out, idleHand)) continue;                  // [share103]
             if (!MINEWAY.equals(works) && at.getY() - f.getY() > 24 && !f.level().canSeeSky(f.blockPosition())) continue;   // [share103] down the mine: its shift there

@@ -197,7 +197,7 @@ public final class TalkWords {
 
     // ------------------------------------------------------------------ a word passed on
 
-    public enum Word { HELLO, SORRY, THANKS, LOVE, COME, SAYS }
+    public enum Word { HELLO, SORRY, THANKS, LOVE, COME, SAYS, GIFT }
 
     public record Message(Word word, String text) {}
 
@@ -209,6 +209,12 @@ public final class TalkWords {
         if (t.contains(" say hello to " + n) || t.contains(" say hi to " + n) || t.contains(" give " + n + " my regards") || t.contains(" give my regards to " + n)
             || t.contains(" remember me to " + n)) return new Message(Word.HELLO, "");
         if (t.contains(" give " + n + " my love") || t.contains(" give my love to " + n)) return new Message(Word.LOVE, "");
+        Matcher hand = Pattern.compile("^ (?:i want you to |i'd like you to )?(?:give|take|bring|hand|pass|carry|deliver) (?:(this|it|that|these|them|those|all of (?:this|it|these|them))(?: [a-z' ]+?)? (?:over )?to " + Pattern.quote(n)
+            + "|" + Pattern.quote(n) + " (this|it|that|these|them|those|all of (?:this|it|these|them)))(?: [a-z' ]+)? $").matcher(t);
+        if (hand.find()) {                                                    // [carry106] what is in their hand, for somebody else
+            String what = hand.group(1) != null ? hand.group(1) : hand.group(2);
+            return new Message(Word.GIFT, what.matches("these|them|those|all of .*") ? "all" : "one");
+        }
         if (t.contains(" say sorry to " + n)) return new Message(Word.SORRY, "");
         if (t.contains(" say thank you to " + n) || t.contains(" say thanks to " + n) || t.contains(" thank " + n + " for me")) return new Message(Word.THANKS, "");
         Matcher m = Pattern.compile("^ (tell|ask|let) " + Pattern.quote(n) + "(?: know)?(?: that)? (.+?) $").matcher(t);
@@ -221,6 +227,53 @@ public final class TalkWords {
         if (m.group(1).equals("ask")) return null;                          // a question for them is theirs to be asked
         if (said.length() < 3 || said.matches("(?:me|us|a (?:story|joke|secret))\\b.*")) return null;
         return new Message(Word.SAYS, said.length() > 80 ? said.substring(0, 80).trim() : said);
+    }
+
+    /** [carry106] Goods to be brought: what was said of them ("32 oak logs"), to the player's house or to where they stand, and whether it was a plain "deliver". */
+    public record Delivery(String goods, boolean home, boolean plain) {}
+
+    private static final Pattern BRING = Pattern.compile("^ (?:(?:could|can|would|will) (?:you|somebody|someone) (?:please )?|please |i want |i'd like (?:you to )?|have somebody |have someone |get somebody to )*"
+        + "(bring|deliver|send|carry|have|get|take|drop) (.*?) ?(?:(?:brought|delivered|sent|carried|dropped|over|round|off) )*(?:(?:to|at|round to|over to) )?(?:(my|our) (?:house|home|door|place|front door)|(here|to me here|where i am|where i'm standing))(?: please)? $");
+
+    /** "Bring 32 oak logs to my house", "could you deliver 64 cobblestone here?", "have 16 bread sent to my door". Null if it is no such thing. */
+    @javax.annotation.Nullable
+    public static Delivery delivery(String text) {
+        String t = " " + text.toLowerCase(Locale.ROOT).replace('’', '\'').replaceAll("[^a-z0-9' ]", " ").replaceAll("\\s+", " ").trim() + " ";
+        Matcher m = BRING.matcher(t);
+        if (!m.find()) return null;
+        String goods = m.group(2).trim();
+        boolean plain = m.group(1).equals("deliver");
+        if (m.group(1).matches("have|get") && !t.matches(".* (?:brought|delivered|sent|carried|dropped) .*")) return null;   // "have cake at my house" is a party
+        if (!plain && goods.matches("(?:|me|him|her|them|it|this|that|these)")) return null;
+        return new Delivery(goods, m.group(3) != null, plain);
+    }
+
+    private static final java.util.List<String> TO_TWELVE = java.util.List.of("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve");
+
+    /** How many of a thing were asked for: "32 oak logs", "a cake", "two stacks of stone", "half a stack", "a dozen eggs", "six beds"; else the number given. */
+    public static int howMany(String goods, int otherwise) {
+        String t = " " + goods.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim() + " ";
+        int n = 0;
+        Matcher d = Pattern.compile(" (\\d{1,4}) ").matcher(t);
+        if (d.find()) n = Integer.parseInt(d.group(1));
+        for (int i = 0; n == 0 && i < TO_TWELVE.size(); i++) if (t.contains(" " + TO_TWELVE.get(i) + " ")) n = i + 1;
+        if (t.contains(" half a stack ")) return 32;
+        if (t.contains(" stack ") || t.contains(" stacks ")) return 64 * Math.max(1, n);
+        if (t.contains(" half a dozen ")) return 6;
+        if (t.contains(" dozen ")) return 12 * Math.max(1, n);
+        if (n > 0) return n;
+        if (t.startsWith(" a couple ")) return 2;
+        return t.startsWith(" a ") && !t.startsWith(" a few ") && !t.startsWith(" a lot ") && !t.startsWith(" a load ") || t.startsWith(" an ") ? 1 : otherwise;
+    }
+
+    /** "Where's my order?", "is my delivery coming?" */
+    public static boolean whereIsIt(String text) {
+        return norm(text).matches(".*\\b(?:where|how|when|is|has|any news)\\b.*\\bmy (?:order|delivery|things|goods|parcel|stuff)\\b.*");
+    }
+
+    /** "Send it", "do it", "go ahead": a price agreed to. */
+    public static boolean sendIt(String text) {
+        return norm(text).matches("(?:yes |yeah |ok |okay |please |alright |all right )*(?:send it|do it|go ahead|go on|go on then|deal|that s fine|fine|sounds good|i ll take it|i ll have it|bring it)(?: then| please| over)*");
     }
 
     /** "i'm building a bridge" as the one who carries it has it: "they're building a bridge". */

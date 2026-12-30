@@ -113,6 +113,23 @@ public class StorehouseGameTests {
         return atWorkFor(level, f, span, false);
     }
 
+    /**
+     * [carry106] A courier with so long at work clear of its break, the clock put to the start of it. Whose break falls when goes by its id, drawn
+     * afresh each run: one in three or so had it in the middle of the day, and no such stretch either side.
+     */
+    private static VillageFolkEntity courierFor(GameTestHelper helper, ServerLevel level, BlockPos at, UUID village, long span) {
+        for (int i = 0; i < 24; i++) {
+            VillageFolkEntity c = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
+            helper.assertTrue(c != null && village.equals(c.ownerId()), "a courier for the village");
+            c.setJob(StationTask.HAUL);
+            c.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);
+            if (atWorkFor(level, c, span, true)) return c;
+            c.discard();
+        }
+        helper.fail("a courier with " + span + " ticks at work clear of its break");
+        throw new IllegalStateException();
+    }
+
     /** [health] As above; {@code clear} also well clear of its break (st04: its whole test is standing about at work). */
     private static boolean atWorkFor(ServerLevel level, VillageFolkEntity f, long span, boolean clear) {
         // Looked for with its pack set aside: a carrier with a load in hand puts its break off till the
@@ -313,14 +330,10 @@ public class StorehouseGameTests {
         box.setItem(0, new ItemStack(Items.WHEAT, 20));
         box.setItem(5, new ItemStack(Items.WHEAT, 20));
         box.setItem(9, new ItemStack(Items.WHEAT_SEEDS, 12));
-        VillageFolkEntity courier = VillageFolkSpawnerBlock.raise(level, heart.south(3), 0.0F);
-        helper.assertTrue(courier != null && village.equals(courier.ownerId()), "a courier for the village");
-        courier.setJob(StationTask.HAUL);
-        helper.assertTrue(Couriers.employed(courier), "the courier is the storehouse's");
         // [fix78] A hard worker, well clear of its break: an easygoing one's break (up to three thousand ticks and more, once
         // the leader is known) began a moment in, and the farmer had brought the harvest in itself before it was over.
-        courier.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);
-        helper.assertTrue(atWorkFor(level, courier, 4000, true), "a time of day the courier is at work");
+        VillageFolkEntity courier = courierFor(helper, level, heart.south(3), village, 4000);
+        helper.assertTrue(Couriers.employed(courier), "the courier is the storehouse's");
         List<String> runs = Couriers.refreshForTests(level, village);
         Kit.log("st03 the run list: " + runs);
         String at = chest.toShortString();
@@ -388,11 +401,7 @@ public class StorehouseGameTests {
         StorehouseBlockEntity store = storehouse(helper, level, heart, 8, 8);
         noOldChests(level, village);
         store.setItem(3, new ItemStack(Items.TORCH, 64));
-        VillageFolkEntity courier = VillageFolkSpawnerBlock.raise(level, heart.south(3), 0.0F);
-        helper.assertTrue(courier != null && village.equals(courier.ownerId()), "a courier for the village");
-        courier.setJob(StationTask.HAUL);
-        courier.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);
-        helper.assertTrue(atWorkFor(level, courier, 4600, true), "a time of day the courier is at work");
+        VillageFolkEntity courier = courierFor(helper, level, heart.south(3), village, 4600);
         BlockPos chest = farmers.get(1).productionChestForTests();
         Container box = (Container) level.getBlockEntity(chest);
         for (int i = 0; i < 3; i++) box.setItem(i, new ItemStack(Items.WHEAT, 20));
@@ -419,6 +428,107 @@ public class StorehouseGameTests {
             helper.assertTrue(count(box, Items.WHEAT) < 20, "and the full chest came in with it: " + count(box, Items.WHEAT) + " wheat left in it");
             helper.succeed();
         });
+    }
+
+    /**
+     * [carry106] The workshops' lots go round in one trip: seeds for two farms and torches for a third near them, all in the one pack, and
+     * a lot for the far side of the town left for another trip.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sh_st21_parcels")
+    public static void st21_parcels(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 168000, z = 43000;
+        Kit.hold(level, x, z, 80);
+        Kit.prepare(level, x, z, 80);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity courier = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(courier != null, "a village");
+        UUID village = courier.ownerId();
+        StorehouseBlockEntity store = storehouse(helper, level, heart, 8, 8);
+        noOldChests(level, village);
+        courier.setJob(StationTask.HAUL);
+        courier.removeMatching(s -> true, 9999);
+        store.setItem(3, new ItemStack(Items.WHEAT_SEEDS, 64));
+        store.setItem(4, new ItemStack(Items.TORCH, 64));
+        BlockPos[] at = new BlockPos[4];
+        int[][] where = { { 50, 0 }, { 54, 20 }, { 48, -24 }, { -60, 0 } };
+        for (int i = 0; i < 4; i++) {
+            chest(level, heart, where[i][0], where[i][1]);
+            at[i] = Kit.surface(level, heart.getX() + where[i][0], heart.getZ() + where[i][1]).below();
+            if (!(level.getBlockEntity(at[i]) instanceof Container)) at[i] = at[i].above();
+            helper.assertTrue(level.getBlockEntity(at[i]) instanceof Container, "a chest at stop " + i);
+        }
+        com.jrpetty.mcassistant.entity.Store.instantForTests(true);
+        try {
+            com.jrpetty.mcassistant.entity.StoreDeliveries.queueToForTests(level, village, Items.WHEAT_SEEDS, 12, at[0], "Ash's work chest");
+            com.jrpetty.mcassistant.entity.StoreDeliveries.queueToForTests(level, village, Items.WHEAT_SEEDS, 12, at[1], "Bryn's work chest");
+            com.jrpetty.mcassistant.entity.StoreDeliveries.queueToForTests(level, village, Items.TORCH, 16, at[2], "Cress's work chest");
+            com.jrpetty.mcassistant.entity.StoreDeliveries.queueToForTests(level, village, Items.WHEAT_SEEDS, 12, at[3], "Dane's work chest");
+            int first = com.jrpetty.mcassistant.entity.StoreDeliveries.carryForTests(courier, level);
+            List<String> then = com.jrpetty.mcassistant.entity.StoreDeliveries.listForTests(village);
+            int seeds = carried(courier, Items.WHEAT_SEEDS), torches = carried(courier, Items.TORCH);
+            Kit.log("st21 after the first stop: " + then + ", in the pack " + seeds + " seeds, " + torches + " torches");
+            helper.assertTrue(first == 12 && seeds == 12 && torches == 16, "the first stop's twelve put away, the others' still in the pack: " + first + ", " + seeds + ", " + torches);
+            helper.assertTrue(then.stream().filter(s -> s.contains(":OUT:")).count() == 2 && then.stream().filter(s -> s.contains(":WAITING:")).count() == 1, "two more stops, and one left for another trip: " + then);
+            com.jrpetty.mcassistant.entity.StoreDeliveries.carryForTests(courier, level);
+            com.jrpetty.mcassistant.entity.StoreDeliveries.carryForTests(courier, level);
+            helper.assertTrue(count((Container) level.getBlockEntity(at[0]), Items.WHEAT_SEEDS) == 12 && count((Container) level.getBlockEntity(at[1]), Items.WHEAT_SEEDS) == 12
+                && count((Container) level.getBlockEntity(at[2]), Items.TORCH) == 16, "each stop has its own lot");
+            helper.assertTrue(count((Container) level.getBlockEntity(at[3]), Items.WHEAT_SEEDS) == 0, "the far one still waits");
+            helper.assertTrue(carried(courier, Items.WHEAT_SEEDS) == 0 && carried(courier, Items.TORCH) == 0, "nothing left over in the pack");
+            helper.assertTrue(count(store, Items.WHEAT_SEEDS) == 40 && count(store, Items.TORCH) == 48, "and the stores down by just that: " + count(store, Items.WHEAT_SEEDS) + ", " + count(store, Items.TORCH));
+        } finally {
+            com.jrpetty.mcassistant.entity.Store.instantForTests(false);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * [carry106] A load waiting comes before the town's odd jobs: with a farmer's torches to go out, the one courier is not called off to
+     * put up a lamp; with nothing waiting it is the first to be called.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sh_st22_loads_first")
+    public static void st22_loads_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 171000, z = 43000;
+        Kit.hold(level, x, z, 80);
+        Kit.prepare(level, x, z, 80);
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> farmers = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.east(i), 0.0F);
+            helper.assertTrue(f != null, "farmer " + i);
+            BlockPos site = Kit.surface(level, heart.getX() + 60, heart.getZ() - 40 + i * 10);
+            f.setJob(StationTask.FARM);
+            f.assignPlot(WorkZone.around(site, 4, WorkZone.DEFAULT_DEPTH), "Farm");
+            f.moveTo(site.getX() + 0.5, site.getY(), site.getZ() + 0.5, 0.0F, 0.0F);
+            f.setNoAi(true);
+            farmers.add(f);
+        }
+        UUID village = farmers.get(0).ownerId();
+        StorehouseBlockEntity store = storehouse(helper, level, heart, 8, 8);
+        noOldChests(level, village);
+        store.setItem(3, new ItemStack(Items.TORCH, 64));
+        VillageFolkEntity courier = VillageFolkSpawnerBlock.raise(level, heart.south(3), 0.0F);
+        helper.assertTrue(courier != null && village.equals(courier.ownerId()), "a courier for the village");
+        courier.setJob(StationTask.HAUL);
+        courier.setNoAi(true);
+        helper.assertTrue(atWorkFor(level, courier, 600, true), "a time of day the courier is at work");
+        Villages.Village v = Villages.get(village);
+        Couriers.refreshForTests(level, village);
+        boolean idle = Couriers.neededForTests(level, village);
+        VillageFolkEntity before = com.jrpetty.mcassistant.entity.TownJobs.chooseForTests(level, v, "street lamps", heart, level.getGameTime());
+        helper.assertTrue(Couriers.sendOut(farmers.get(0), "torch", 16), "sent for");
+        boolean needed = Couriers.neededForTests(level, village);
+        VillageFolkEntity after = com.jrpetty.mcassistant.entity.TownJobs.chooseForTests(level, v, "street lamps", heart, level.getGameTime());
+        Kit.log("st22 nothing waiting: needed " + idle + ", called " + (before == null ? null : before.stationTask()) + "; a load waiting: needed " + needed + ", called " + (after == null ? null : after.stationTask()));
+        helper.assertTrue(!idle && before == courier, "nothing to carry: the courier is the one called");
+        helper.assertTrue(needed && after != courier, "a load waiting: somebody else, or nobody");
+        helper.succeed();
     }
 
     /**

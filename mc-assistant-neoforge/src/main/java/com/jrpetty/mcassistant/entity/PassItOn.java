@@ -1,5 +1,13 @@
 package com.jrpetty.mcassistant.entity;
 
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import com.jrpetty.mcassistant.McAssistantMod;
 import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +31,7 @@ import com.jrpetty.mcassistant.village.TalkWords.Word;
  * player, a little less for its coming second hand, and remembers who sent it. A folk will not carry a nasty message, nor anything to
  * somebody it does not speak to. Saved with the folk that carries it.
  */
+@EventBusSubscriber(modid = McAssistantMod.MODID)
 public final class PassItOn {
 
     private PassItOn() {}
@@ -41,6 +50,8 @@ public final class PassItOn {
         /** Said; what came of it is waiting for the player. */
         boolean told;
         String how = "";
+        /** [carry106] What it carries for them, out of the player's own hand: it is kept with the word, never in its pack (a pack is banked in the stores). */
+        ItemStack goods = ItemStack.EMPTY;
         int looked;
         long lookDay = -1;
 
@@ -87,6 +98,8 @@ public final class PassItOn {
             t.putLong("Day", c.day);
             t.putBoolean("Told", c.told);
             t.putString("How", c.how);
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (!c.goods.isEmpty() && server != null) t.put("Goods", c.goods.save(server.registryAccess()));
             out.add(t);
         }
         return out;
@@ -101,6 +114,8 @@ public final class PassItOn {
                 Carried c = new Carried(t.getUUID("To"), t.getString("ToName"), t.getUUID("From"), t.getString("FromName"), Word.valueOf(t.getString("Word")), t.getString("Text"), t.getLong("Day"));
                 c.told = t.getBoolean("Told");
                 c.how = t.getString("How");
+                MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+                if (t.contains("Goods") && server != null) c.goods = ItemStack.parseOptional(server.registryAccess(), t.getCompound("Goods"));
                 l.add(c);
             } catch (IllegalArgumentException ignored) {
                 // from a newer version
@@ -122,17 +137,27 @@ public final class PassItOn {
         if (f.persona().affinity(p.getUUID()) <= -15) return FolkTalk.pick(r, "Do I look like the post?", "Tell them yourself.", "I don't run errands for you.");
         if (f.life().affinity(to.getUUID()) <= Social.RIVAL) return FolkTalk.pick(r, "I don't speak to " + n + ". Try somebody who does.", n + "? They'd not hear it from me. They'd not hear anything from me.", "You've picked the one person who won't.");
         if (to.distanceToSqr(f) < 7 * 7 && f.hasLineOfSight(to) && !to.isSleeping()) return FolkTalk.pick(r, "They're right there. You tell them.", n + " can hear you.", "I could, or you could turn round.", "Go on, they don't bite. Much.");
+        if (m.word() == Word.GIFT && p.getMainHandItem().isEmpty()) return FolkTalk.pick(r, "Give them what? Your hand's empty.", "There's nothing there. I can carry nothing, but they'll not thank you.", "Hold it out, then.", "What, exactly?", "I'd need the thing.", "You've to have it in your hand first.");
         List<Carried> l = f.persona().carrying;
         int open = 0;
         for (Iterator<Carried> it = l.iterator(); it.hasNext(); ) {
             Carried c = it.next();
             if (c.told) continue;
-            if (c.to.equals(to.getUUID()) && c.from.equals(p.getUUID()) && c.word == m.word()) it.remove();
+            if (c.to.equals(to.getUUID()) && c.from.equals(p.getUUID()) && c.word == m.word() && c.goods.isEmpty()) it.remove();
             else open++;
         }
         if (open >= MOST) return FolkTalk.pick(r, "I've three of these to remember already. Ask somebody with a better head.", "My head's full. I'll forget one, and it'll be yours.", "Any more and I'll want a satchel.");
         long day = f.level().getDayTime() / 24000L;
-        l.add(new Carried(to.getUUID(), n, p.getUUID(), p.getName().getString(), m.word(), m.text(), day));
+        Carried now = new Carried(to.getUUID(), n, p.getUUID(), p.getName().getString(), m.word(), m.text(), day);
+        l.add(now);
+        if (m.word() == Word.GIFT) {
+            ItemStack held = p.getMainHandItem();
+            now.goods = held.split(m.text().equals("all") ? held.getCount() : 1);
+            f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            String what = goods(now);
+            return FolkTalk.pick(r, FolkTalk.cap(what) + ", for " + n + ". I'll see they get it.", "I'll take it to them. " + FolkTalk.cap(what) + ". I'll not drop it.", "For " + n + "? They'll wonder what they did.", "Give it here. I'll say who it's from.",
+                "I'll put " + what + " in their own hand.", FolkTalk.cap(what) + " for " + n + ". Right.") + (f.isBaby() ? "" : f.onShift() && !f.offWorkNow() ? FolkTalk.pick(r, " When I'm done here.", " After work.", "") : "");
+        }
         if (f.isBaby()) return FolkTalk.pick(r, "I'll run!", "I can do that. I'm very fast.", "Is it a secret?", "I'll say it exactly. What was it?", "Do I get anything?", "I know where they are!");
         boolean later = f.onShift() && !f.offWorkNow();
         String when = later ? FolkTalk.pick(r, " When I'm done here.", " After work.", "") : "";
@@ -152,7 +177,7 @@ public final class PassItOn {
     static boolean hold(ServerLevel level, VillageFolkEntity f) {
         int[] hail = HAILED.get(f.getUUID());                                    // somebody has called after it: it stops, and lets them come up
         if (hail != null) {
-            if (f.tickCount < hail[1] && f.tickCount >= hail[1] - 400 && level.getEntity(hail[0]) instanceof VillageFolkEntity by && by.isAlive() && by.distanceToSqr(f) < 32 * 32) {
+            if (f.tickCount < hail[1] && f.tickCount >= hail[1] - 400 && level.getEntity(hail[0]) instanceof VillageFolkEntity by && by.isAlive() && by.distanceToSqr(f) < 48 * 48) {
                 f.getNavigation().stop();
                 f.getLookControl().setLookAt(by, 30.0F, 30.0F);
                 return true;
@@ -187,8 +212,9 @@ public final class PassItOn {
             c.looked += 4;
             f.hobbyNow = "looking for " + c.toName;
             f.lastLeisureTick = f.tickCount;
-            if (d < 20 * 20) hail(f, g);
-            if (f.getNavigation().isDone() || f.tickCount % 40 < 4) f.walkTo(g.blockPosition(), 1.0D);
+            int call = c.looked > 500 ? 44 : 20;                                 // [carry106] one out for a walk is never caught at a walk: it hurries, and calls from further off
+            if (d < call * call) hail(f, g);
+            if (f.getNavigation().isDone() || f.tickCount % 40 < 4) f.walkTo(g.blockPosition(), c.looked > 300 && d > 8 * 8 ? 1.25D : 1.0D);
             return true;
         }
         return false;
@@ -208,6 +234,16 @@ public final class PassItOn {
         String said, back;
         String n = g.displayNameCap(), me = f.displayNameCap();
         switch (c.word) {
+            case GIFT -> {
+                String what = goods(c);
+                int d = FolkTalk.giftWorth(g, c.goods);
+                said = FolkTalk.pick(r, "This is for you. From " + who + ".", who + " sent you " + what + ".", "I've " + what + " for you. Not from me. " + who + ".", who + " says this is yours now.", "Hold your hand out. " + FolkTalk.cap(what) + ", from " + who + ".", "Delivery. " + who + " thought of you.");
+                handed(level, g, c, who, day, d);
+                back = d < 0 ? FolkTalk.pick(r, "Oh. Is it a joke?", "What did I do to them?", "Tell them... no, don't tell them anything.") : d >= 12 ? FolkTalk.pick(r, "For me? Oh, that's lovely.", "They remembered!", "Tell them I'm very, very pleased. Say it like that.")
+                    : d >= 5 ? FolkTalk.pick(r, "That's kind. Tell them thank you.", "Well! I didn't get them anything.", "That's just what I needed. Say so, will you?") : FolkTalk.pick(r, "Oh. That's... thank you.", "I'll find a use for it.", "What's it for? Never mind. Thank them.");
+                c.how = d < 0 ? FolkTalk.pick(r, "I gave " + n + " what you sent. I don't think it was the present you meant it to be.", n + " held it a long way off. Next time, ask me first.") : d >= 12 ? FolkTalk.pick(r, "You should have seen " + n + "'s face. They loved it.", n + " was so pleased they hugged me. It wasn't even from me.")
+                    : d >= 5 ? FolkTalk.pick(r, n + " says thank you. They meant it.", "I gave it to " + n + ". They were pleased.") : FolkTalk.pick(r, n + " says thank you. They turned it over a few times first.", n + " has it. They're not sure what it's for.");
+            }
             case SORRY -> {
                 said = FolkTalk.pick(r, who + " says they're sorry.", who + " asked me to say sorry for them.", "I've to tell you " + who + " is sorry. I think they are.");
                 g.persona().feelFor(c.from, c.fromName, was < 0 ? 4 : 1);
@@ -254,7 +290,7 @@ public final class PassItOn {
                 if (fact != null) PlayerFacts.learn(g.persona().opinionOf(c.from, c.fromName), fact, day, me);
             }
         }
-        g.persona().remember(day, c.fromName + " sent me word by " + me, c.word == Word.SORRY || c.word == Word.THANKS ? 3 : 2);
+        if (c.word != Word.GIFT) g.persona().remember(day, c.fromName + " sent me word by " + me, c.word == Word.SORRY || c.word == Word.THANKS ? 3 : 2);
         FolkTalk.speak(f, said);
         g.sayLater(back, 45);
         Friends.chatted(f, g, 1);
@@ -267,6 +303,7 @@ public final class PassItOn {
                 && (level.getEntity(c.to) == null || level.getEntity(c.to).distanceToSqr(f) > 6 * 6)) {
             f.getLookControl().setLookAt(p, 30.0F, 30.0F);
             FolkTalk.speak(f, c.how);
+            giveBack(p, c);
             c.how = "";
         }
     }
@@ -279,9 +316,61 @@ public final class PassItOn {
             Carried c = it.next();
             if (!c.told || !c.from.equals(p.getUUID())) continue;
             it.remove();
+            giveBack(p, c);
             if (!c.how.isEmpty()) return c.how;
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ [carry106] a gift by somebody else's hand
+
+    static String goods(Carried c) {
+        return c.goods.getCount() > 1 ? Bench.words(c.goods.getItem(), c.goods.getCount()) : FolkTalk.article(c.goods.getItem().getName(c.goods).getString().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** Into its hands: what a gift is worth to it, a third less than given by the player's own; no more than three a day count for much. */
+    private static void handed(ServerLevel level, VillageFolkEntity g, Carried c, String who, long day, int worth) {
+        Persona.Opinion op = g.persona().opinionOf(c.from, c.fromName);
+        if (op.lastGiftDay != day) { op.lastGiftDay = day; op.giftsToday = 0; }
+        int d = worth < 0 ? worth : op.giftsToday >= 3 ? 1 : Math.max(1, worth * 2 / 3);
+        op.giftsToday++;
+        String what = goods(c);
+        ItemStack all = c.goods;
+        c.goods = ItemStack.EMPTY;
+        if (all.is(McAssistantMod.VILLAGE_COIN.get())) {                      // coins go into its purse
+            int n = all.getCount();
+            g.earn(n);
+            CoinCensus.playerIn(g.ownerId(), n, c.from, PlayerFinance.Cat.GIFTS, "coins sent to " + g.displayNameCap());
+        } else {
+            if (worth >= 5) KeptGifts.received(g, all, who, day);
+            if (worth >= 15 && all.get(net.minecraft.core.component.DataComponents.FOOD) == null) Homes.keepsake(all, g);
+            ItemStack left = g.insertItem(all);
+            if (!left.isEmpty()) g.spawnAtLocation(left);
+        }
+        g.persona().feelFor(c.from, c.fromName, d);
+        if (worth > 0) g.persona().gotAGift(day, who);
+        g.persona().remember(day, c.fromName + " sent me " + what, worth >= 12 ? 5 : 3);
+        if (worth >= 5) level.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, g.getX(), g.getY() + 2.1, g.getZ(), 3, 0.3, 0.2, 0.3, 0.0);
+        g.refreshMood();
+    }
+
+    /** Never handed over: back to the player it came from. */
+    private static void giveBack(Player p, Carried c) {
+        if (c.goods.isEmpty()) return;
+        ItemStack s = c.goods;
+        c.goods = ItemStack.EMPTY;
+        Dealings.give(p, s);
+    }
+
+    /** Dead with somebody's present on it: it lies where it fell. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeath(LivingDeathEvent e) {
+        if (e.isCanceled() || !(e.getEntity() instanceof VillageFolkEntity f) || f.level().isClientSide) return;
+        for (Carried c : f.persona().carrying) {
+            if (c.goods.isEmpty()) continue;
+            f.spawnAtLocation(c.goods);
+            c.goods = ItemStack.EMPTY;
+        }
     }
 
     // ------------------------------------------------------------------ for the tests
@@ -290,6 +379,14 @@ public final class PassItOn {
         int n = 0;
         for (Carried c : f.persona().carrying) if (!c.told) n++;
         return n;
+    }
+
+    /** Tests: it has looked long enough, and found nobody. */
+    public static void giveUpForTests(VillageFolkEntity f) {
+        for (Carried c : f.persona().carrying) {
+            c.told = true;
+            c.how = "I never did catch " + c.toName + ".";
+        }
     }
 
     public static boolean holdForTests(ServerLevel level, VillageFolkEntity f) {

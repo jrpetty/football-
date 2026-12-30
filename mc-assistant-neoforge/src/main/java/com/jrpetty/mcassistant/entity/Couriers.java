@@ -1,6 +1,7 @@
 package com.jrpetty.mcassistant.entity;
 
 import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
+import com.jrpetty.mcassistant.village.CourierLoad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -135,6 +136,7 @@ public final class Couriers {
 
     public static void resetForTests() {
         OFFICES.clear();
+        MEASURED.clear();
     }
 
     static Office office(ServerLevel level, UUID village) {
@@ -162,7 +164,86 @@ public final class Couriers {
     public static boolean onARun(VillageFolkEntity c) {
         UUID v = c.ownerId();
         Office o = v == null ? null : OFFICES.get(v);
-        return o != null && o.taken.containsKey(c.getUUID());
+        // [carry106] (Or for the shop, a workshop or a player: such a one was called home to its plot and off on its break halfway.)
+        return o != null && o.taken.containsKey(c.getUUID()) || c.stationTask() == StationTask.HAUL && (StoreDeliveries.carriedBy(c) != null || HomeOrders.carriedBy(c) != null);
+    }
+
+    /** [carry106] With a load in hand or a run under way: seen through before it is called to anything else. */
+    static boolean carrying(VillageFolkEntity c) {
+        return c.stationTask() == StationTask.HAUL && onARun(c);
+    }
+
+    /** [carry106] The loads waiting on a courier: the storehouse's run list and the workshops' and the shop's deliveries. */
+    static int waiting(UUID village) {
+        Office o = OFFICES.get(village);
+        return (o == null ? 0 : o.queue.size()) + StoreDeliveries.loadsWaiting(village);
+    }
+
+    /** [carry106] The couriers at work and with nothing in hand: neither out on a run, nor at the town's other works, nor the one with the broom. */
+    private static int free(UUID village) {
+        int n = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (a instanceof VillageFolkEntity c && c.stationTask() == StationTask.HAUL && c.isAlive() && employed(c) && c.onShift() && !c.isSleeping()
+                && !carrying(c) && !TownJobs.busy(c) && !Sweepers.appointed(c)) n++;
+        }
+        return n;
+    }
+
+    /**
+     * [carry106] Are there as many loads waiting as couriers free to take them? Then none is called off to the town's other works. The town's
+     * benches, name boards and basketball court had the first call on every courier (TownJobs.choose), and ranchers waited half a
+     * day for their wheat, a woodcutter for an axe, while a third of thirty-two couriers were at them.
+     */
+    static boolean neededAtRuns(ServerLevel level, UUID village) {
+        Office o = OFFICES.get(village);
+        if (o != null) refresh(level, village, o, false);
+        int waiting = waiting(village) + HomeOrders.waiting(level, village);
+        return waiting > 0 && free(village) <= waiting;
+    }
+
+    // ------------------------------------------------------------------ how many couriers there is work for
+
+    /** [carry106] Each town's day so far: {looks, couriers wanted at once, couriers at work, couriers on the books}, and the day it is for. */
+    private static final Map<UUID, long[]> MEASURED = new ConcurrentHashMap<>();
+    /** So many looks (one every ten seconds) make a day to go by: less than that is a day off, or one cut short. */
+    static final int LOOKS = 20;
+
+    /** [carry106] A look at the couriers in working hours: how many are carrying, and how many more there are loads for. Every two hundred ticks. */
+    static void measure(ServerLevel level, Villages.Village v) {
+        long day = level.getDayTime() / 24000L, now = level.getGameTime();
+        long[] m = MEASURED.computeIfAbsent(v.id(), k -> new long[]{ 0, 0, 0, 0, day, now });
+        if (m[4] != day) {
+            if (m[0] >= LOOKS) carried(v.id(), CourierLoad.wanted(m[0], m[1], m[2], m[3]));
+            MEASURED.put(v.id(), new long[]{ 0, 0, 0, 0, day, now });
+            return;
+        }
+        if (now - m[5] < 200 && now >= m[5]) return;
+        m[5] = now;
+        int books = 0, on = 0, carrying = 0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity c) || c.stationTask() != StationTask.HAUL || !c.isAlive() || !employed(c) || Sweepers.appointed(c)) continue;
+            books++;
+            if (c.onShift() || TownJobs.busy(c)) on++;
+            if (carrying(c)) carrying++;
+        }
+        if (on * 3 < books || books == 0) return;                            // early, late, or the day off
+        m[0]++;
+        m[1] += carrying + waiting(v.id()) + HomeOrders.waiting(level, v.id());
+        m[2] += on;
+        m[3] += books;
+    }
+
+    /** A day's figure into the town's own: half of it, so that one slow day is not a lay-off. */
+    private static void carried(UUID village, double wanted) {
+        LabourBook.Town t = LabourBook.town(village);
+        t.couriers = t.couriers < 0 ? wanted : (t.couriers + wanted) / 2.0;
+        LabourBook.changed();
+    }
+
+    /** [carry106] The couriers this town has carrying for, of the most it would have by its workers out on plots; that many till a day has been measured. */
+    static double wanted(UUID village, int producers) {
+        LabourBook.Town t = LabourBook.peek(village);
+        return CourierLoad.hands(t == null ? -1 : t.couriers, producers);
     }
 
     /** What this courier is doing for the storehouse, in words, or null. */
@@ -173,6 +254,8 @@ public final class Couriers {
         if (o == null || c.stationTask() != StationTask.HAUL) return null;
         Run r = o.taken.get(c.getUUID());
         if (r != null) return r.stage.words + ": " + r.what;
+        String order = HomeOrders.doing(c);                                  // [carry106]
+        if (order != null) return order;
         return o.doing.get(c.getUUID());
     }
 
@@ -377,6 +460,11 @@ public final class Couriers {
         return r == null ? null : r.kind + ":" + (r.at == null ? "" : r.at.toShortString()) + ":" + r.stage;
     }
 
+    /** Tests: is every courier needed at the storehouse's runs just now? */
+    public static boolean neededForTests(ServerLevel level, UUID village) {
+        return neededAtRuns(level, village);
+    }
+
     /** Tests: this courier's day, {runs, goods carried}. */
     public static int[] staffForTests(VillageFolkEntity c) {
         UUID v = c.ownerId();
@@ -519,6 +607,8 @@ public final class Couriers {
         // Its business at the far end done, with a horse out (Riding): back to the horse and home on it first.
         if ((r == null || r.stage == Stage.IN || r.stage == Stage.BACK) && Riding.homeFirst(c, level)) return true;
         if (r == null) {
+            // [carry106] What a player has ordered and paid for (HomeOrders), before anything else not yet begun.
+            if (StoreDeliveries.carriedBy(c) == null && HomeOrders.courier(c, level)) return true;
             // [econ-store] The shop's deliveries (StoreDeliveries): one under way carried on, one waiting taken.
             if (StoreDeliveries.courier(c, level, o.queue.isEmpty())) return true;
             // The street sweeper (Sweepers): the storehouse's sweeper sweeps before anything else, and a

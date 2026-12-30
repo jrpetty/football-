@@ -394,6 +394,7 @@ public final class TalkMenu {
                 FOR_SALE,
                 STORES,
                 prompt("bulk", Items.CHEST_MINECART, TalkTopic.BULK, "I'd like to order 64 "),
+                prompt("bring", Items.CHEST_MINECART, TalkTopic.SAY, "Bring 16 oak logs to my house", c -> !c.has("child")),   // [carry106] HomeOrders
                 prompt("make", Items.ANVIL, TalkTopic.ORDER, "Make me an iron sword"),
                 say("made_to_order", Items.ANVIL, "I'd like something made to order"),   // [commissions] any maker, any thing: [glue5] beside its quick cousin
                 REPAIR,

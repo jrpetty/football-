@@ -86,6 +86,8 @@ public final class LabourBook extends SavedData {
         int minimumWage;
         /** The day the council last looked at the minimum wage. */
         long minimumLooked = -1;
+        /** [carry106] The couriers it has carrying for, by its last days' runs (Couriers.measure); -1 till a day has been measured. */
+        double couriers = -1;
         /** Mornings in a row each town trade has been two hands over its share (by trade name): a lay-off after two. */
         final Map<String, Integer> overDays = new HashMap<>();
         /** The last day this town laid a hand off, and the day each firm last did. */
@@ -388,6 +390,7 @@ public final class LabourBook extends SavedData {
             c.put("Days", ds);
             c.putInt("MinimumWage", t.minimumWage);
             c.putLong("MinimumLooked", t.minimumLooked);
+            if (t.couriers >= 0) c.putDouble("Couriers", t.couriers);
             CompoundTag over = new CompoundTag();
             for (Map.Entry<String, Integer> o : t.overDays.entrySet()) over.putInt(o.getKey(), o.getValue());
             c.put("Over", over);
@@ -438,6 +441,7 @@ public final class LabourBook extends SavedData {
             for (int k = 0; k < ds.size(); k++) t.days.add(DayRecord.load(ds.getCompound(k)));
             t.minimumWage = c.getInt("MinimumWage");
             t.minimumLooked = c.contains("MinimumLooked") ? c.getLong("MinimumLooked") : -1;
+            t.couriers = c.contains("Couriers") ? c.getDouble("Couriers") : -1;
             CompoundTag over = c.getCompound("Over");
             for (String k : over.getAllKeys()) t.overDays.put(k, over.getInt(k));
             t.lastLayoff = c.contains("LastLayoff") ? c.getLong("LastLayoff") : -10;

@@ -1224,7 +1224,7 @@ public final class Villages {
         if (slot.trade() == AssistantEntity.StationTask.HAUL && villageId != null) {
             int producers = 0;
             for (AssistantEntity a : folkOf(villageId)) if (VillageFolkEntity.producer(a.stationTask())) producers++;
-            t = Math.max(t, Math.ceil(producers / 5.0));
+            t = Couriers.wanted(villageId, producers) < Math.ceil(producers / 5.0) ? Couriers.wanted(villageId, producers) : Math.max(t, Math.ceil(producers / 5.0));   // [carry106]
         }
         // And the street sweeper (Sweepers): one of the couriers takes up the broom in a town of sixteen with a
         // storehouse, one more for every sixteen after, so a hand more for each, and the runs not left short.

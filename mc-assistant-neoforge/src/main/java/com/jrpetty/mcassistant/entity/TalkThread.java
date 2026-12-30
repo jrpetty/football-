@@ -157,6 +157,11 @@ public final class TalkThread {
         VillageFolkEntity who = FolkTalk.mentioned(f, lower);
         String said = Advice.talk(f, p, text);                                   // [care105] what it asked you to help it decide
         if (said == null) said = PassItOn.talk(f, p, text, who);
+        if (said == null) said = HomeOrders.talk(f, p, text);                    // [carry106] "bring 32 oak logs to my house"
+        if (said != null && HomeOrders.asked(f, p)) {
+            t.chips.add(new String[]{ "Yes, send it", "Yes, send it", "The coins now, and a courier brings it" });
+            t.chips.add(new String[]{ "No, thanks", "No thanks", "Leave it" });
+        }
         if (said == null) said = Meetings.talk(f, p, text);
         if (said == null) said = DayAhead.talk(f, p, lower);
         if (said == null && who != null) said = somebody(f, p, who, lower);

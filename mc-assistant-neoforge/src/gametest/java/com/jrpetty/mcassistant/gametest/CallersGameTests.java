@@ -4,8 +4,10 @@ import com.jrpetty.mcassistant.entity.Advice;
 import com.jrpetty.mcassistant.entity.Callers;
 import com.jrpetty.mcassistant.entity.Courtship;
 import com.jrpetty.mcassistant.entity.FolkTalk;
+import com.jrpetty.mcassistant.entity.HomeOrders;
 import com.jrpetty.mcassistant.entity.Homes;
 import com.jrpetty.mcassistant.entity.Noticing;
+import com.jrpetty.mcassistant.entity.PassItOn;
 import com.jrpetty.mcassistant.entity.QuestRun;
 import com.jrpetty.mcassistant.entity.Social;
 import com.jrpetty.mcassistant.entity.TalkTopic;
@@ -29,7 +31,7 @@ import java.util.List;
 /**
  * [care105] Folk who come to a player: a word and a loaf for one who is hurt, a warning to one on fire, a look at a new sword; a
  * housewarming, a visit and nobody in; somebody to see how they are after a death; and a question, the answer to it acted on and what came
- * of it told. Each on its own ground, x 12,160,000 and on, z 95,000, in a batch of its own.
+ * of it told; goods ordered and brought, and a present sent by somebody's hand. Each on its own ground, x 12,160,000 and on, z 95,000, in a batch of its own.
  */
 @GameTestHolder("mc_assistant")
 @PrefixGameTestTemplate(false)
@@ -321,6 +323,115 @@ public class CallersGameTests {
             ok.that(p.getInventory().countItem(Items.BREAD) == 1 && bread(a) == 5, "its dinner shared, once: " + p.getInventory().countItem(Items.BREAD) + ", " + bread(a));
             Kit.log("[CC] side by side: affinity " + was + " -> " + a.persona().affinity(p.getUUID()));
             PropertyKit.finish(helper, ok);
+        });
+    }
+
+    /** "Bring 32 glass to my house": a price, a yes, a courier packs it and walks it to the door; the coins to the town, the carriage to the courier. */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "cc06_brought")
+    public static void cc06_brought(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 12165000, Z, 3, 40);
+        ServerPlayer[] you = new ServerPlayer[1];
+        VillageFolkEntity courier = t.folk().get(0), other = t.folk().get(1);
+        int[] coins = new int[3];
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            level.setDayTime(24000L * 9 + 3000);
+            for (VillageFolkEntity f : t.folk()) { f.removeMatching(s -> true, 4096); f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM); }
+            ServerPlayer p = you[0] = player(helper, t.heart().offset(30, 0, 10), 200);
+            PropertyKit.friend(t, p);
+            var store = StorehouseGameTests.storehouse(helper, level, t.heart(), 8, 8);
+            for (int i = 0; i < 40; i++) store.setItem(i, new ItemStack(Items.GLASS, 64));   // a glut: a town short of anything parts with nothing less
+            Villages.forgetStores(t.id());
+            com.jrpetty.mcassistant.entity.Budget.resetForTests();
+            Kit.log("[CC] glass in the stores: " + com.jrpetty.mcassistant.entity.Budget.spare(level, t.id(), new ItemStack(Items.GLASS)) + " to spare");
+            open(other, p);
+            ok.that(say(other, p, "Bring 32 glass to my house").matches("(?i).*(house|door|roof|field).*"), "no house yet: said so");
+            ok.that(say(other, p, "Bring 96 glass here").toLowerCase(java.util.Locale.ROOT).contains("courier"), "nobody to carry it: said so");
+            courier.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+            coins[0] = PropertyKit.coins(p);
+            String quote = say(other, p, "Bring 96 glass here");
+            ok.that(quote.contains("glass") && quote.contains("for the carrying") && PropertyKit.coins(p) == coins[0], "a price first, and nothing taken yet: " + quote);
+            ok.that(HomeOrders.orderForTests(t.id(), p) == null, "no order till a yes");
+            String done = say(other, p, "Yes, send it");
+            String order = HomeOrders.orderForTests(t.id(), p);
+            ok.that(order != null && order.startsWith("WAITING:minecraft:glass:96:"), "on the list: " + done + " / " + order);
+            if (order != null) {
+                String[] o = order.split(":");
+                coins[1] = Integer.parseInt(o[4]);
+                coins[2] = Integer.parseInt(o[5]);
+                ok.that(coins[0] - PropertyKit.coins(p) == coins[1] + coins[2], "paid for: " + (coins[0] - PropertyKit.coins(p)) + " of " + order);
+            }
+            HomeOrders.reloadForTests();
+            ok.that(order != null && order.equals(HomeOrders.orderForTests(t.id(), p)), "kept in the town's books");
+            ok.that(say(other, p, "Where's my order?").contains("glass"), "asked after");
+            if (!ok.clean()) { PropertyKit.finish(helper, ok); return; }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(helper.getTick() > 12 && you[0] != null, "begun");
+            ServerPlayer p = you[0];
+            int purse = courier.purse();
+            if (helper.getTick() % 4 == 0 && HomeOrders.orderForTests(t.id(), p) != null) HomeOrders.courierForTests(courier, level);
+            helper.assertTrue(p.getInventory().countItem(Items.GLASS) == 96, "in the player's hands: " + p.getInventory().countItem(Items.GLASS) + ", " + HomeOrders.orderForTests(t.id(), p) + " at " + courier.blockPosition().toShortString());
+            helper.assertTrue(HomeOrders.orderForTests(t.id(), p) == null, "the order done with");
+            helper.assertTrue(courier.countCarried(s -> s.is(Items.GLASS)) == 0, "none kept back");
+            Kit.log("[CC] brought after " + helper.getTick() + " ticks for " + coins[1] + " and " + coins[2] + ", the courier's purse " + purse + " -> " + courier.purse());
+        });
+    }
+
+    /** "Give this to Ada": out of the player's hand, kept through a save, into Ada's, who thinks the better of them; one never delivered comes back. */
+    @GameTest(template = EMPTY, timeoutTicks = 1500, batch = "cc07_by_hand")
+    public static void cc07_by_hand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 12166000, Z, 3, 40);
+        ServerPlayer[] you = new ServerPlayer[1];
+        VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1), c = t.folk().get(2);
+        int[] was = new int[1];
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            level.setDayTime(24000L * 12 + 7000);
+            Villages.ageForTests(t.id(), Villages.Age.STONE);
+            com.jrpetty.mcassistant.entity.WorkHours.forceForTests = true;
+            com.jrpetty.mcassistant.entity.WorkHours.cacheOff = true;
+            for (VillageFolkEntity f : t.folk()) f.removeMatching(s -> true, 4096);
+            BlockPos far = a.blockPosition().offset(24, 0, 0);
+            b.moveTo(far.getX() + 0.5, Kit.surface(level, far.getX(), far.getZ()).getY(), far.getZ() + 0.5);
+            ServerPlayer p = you[0] = player(helper, a.blockPosition().offset(2, 0, 0), 0);
+            PropertyKit.friend(t, p);
+            was[0] = b.persona().affinity(p.getUUID());
+            open(a, p);
+            String n = b.displayNameCap();
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            String none = say(a, p, "Give this to " + n);
+            ok.that(PassItOn.carryingForTests(a) == 0, "nothing in hand, nothing taken on: " + none);
+            ItemStack cake = new ItemStack(Items.CAKE);
+            cake.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Sorry about the goat"));
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, cake);
+            String took = say(a, p, "Give this to " + n);
+            ok.that(PassItOn.carryingForTests(a) == 1 && p.getMainHandItem().isEmpty(), "taken: " + took);
+            ok.that(a.countCarried(s -> s.is(Items.CAKE)) == 0, "not in with its own things");
+            CompoundTag tag = new CompoundTag();
+            a.persona().save(tag);
+            a.persona().load(tag);
+            ok.that(PassItOn.carryingForTests(a) == 1, "kept through a save");
+            // Another, for somebody who can't be found.
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.POPPY, 5));
+            open(c, p);
+            String two = say(c, p, "Give these to " + n);
+            ok.that(p.getMainHandItem().isEmpty() && PassItOn.carryingForTests(c) == 1, "all five taken: " + two);
+            PassItOn.giveUpForTests(c);
+            String back = open(c, p);
+            ok.that(p.getInventory().countItem(Items.POPPY) == 5, "handed back, all five: " + back);
+            if (!ok.clean()) { PropertyKit.finish(helper, ok); return; }
+            p.moveTo(p.getX() - 40, p.getY(), p.getZ());
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(helper.getTick() > 12 && you[0] != null, "begun");
+            helper.assertTrue(b.countCarried(s -> s.is(Items.CAKE) && s.getHoverName().getString().equals("Sorry about the goat")) == 1, "in the other's hands, name and all");
+            helper.assertTrue(b.persona().affinity(you[0].getUUID()) > was[0], "fonder of them: " + was[0] + " -> " + b.persona().affinity(you[0].getUUID()));
+            String how = open(a, you[0]);
+            Kit.log("[CC] by hand after " + helper.getTick() + " ticks: " + how);
+            helper.assertTrue(how.contains(b.displayNameCap()) || how.contains("face") || how.contains("sent"), "and it says how it went: " + how);
         });
     }
 }
