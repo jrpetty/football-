@@ -110,7 +110,7 @@ func _ready() -> void:
 	cam.add_child(flashlight)
 	fx = Fx.new(); add_child(fx)
 	player = Player.new()
-	player.level_up.connect(func(sk: String, lv: int) -> void: hud.notify("%s is now level %d." % [sk.capitalize(), lv], "xp"))
+	player.level_up.connect(func(sk: String, lv: int) -> void: hud.notify("%s is now level %d." % [sk.capitalize(), lv], "xp"); Sfx.play("level_up", {"volume": 0.8}))
 	if ResourceLoader.exists("res://scripts/zombies.gd"):
 		var zs = load("res://scripts/zombies.gd")
 		if zs != null and zs.can_instantiate():
@@ -244,7 +244,7 @@ func new_game(occupation := "unemployed", setup: Dictionary = {}) -> void:
 	if has_save():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	player = Player.new()
-	player.level_up.connect(func(sk: String, lv: int) -> void: hud.notify("%s is now level %d." % [sk.capitalize(), lv], "xp"))
+	player.level_up.connect(func(sk: String, lv: int) -> void: hud.notify("%s is now level %d." % [sk.capitalize(), lv], "xp"); Sfx.play("level_up", {"volume": 0.8}))
 	var p := player
 	p.occupation = occupation
 	p.name = String(setup.get("name", p.name))
@@ -1481,7 +1481,7 @@ func continue_game() -> void:
 	if not (o is Dictionary):
 		new_game(); return
 	player = Player.new()
-	player.level_up.connect(func(sk: String, lv: int) -> void: hud.notify("%s is now level %d." % [sk.capitalize(), lv], "xp"))
+	player.level_up.connect(func(sk: String, lv: int) -> void: hud.notify("%s is now level %d." % [sk.capitalize(), lv], "xp"); Sfx.play("level_up", {"volume": 0.8}))
 	player.from_dict(o.player)
 	game_min = float(o.game_min); objective = int(o.get("objective", 0))
 	for r in o.get("doors", []):

@@ -611,7 +611,7 @@ func _zombie_hits(prey, z, dmg: float) -> void:
 	var d: Vector3 = a.pos - z.pos; d.y = 0.0
 	if a.kind == "wolf" and a.act == "" and rng.randf() < 0.6:
 		_act(a, "bite"); a.yaw = atan2(-d.x, -d.z)
-		Sfx.play("zombie_alert", {"pos": a.pos + Vector3(0, 0.6, 0), "pitch": 1.7})
+		Sfx.play("wolf_snarl", {"pos": a.pos + Vector3(0, 0.6, 0)})
 		game.zombies.damage(z, 24.0, -d.normalized(), {"by_player": false, "knock": 0.8})
 	damage(a, maxf(8.0, dmg), d.normalized(), "zombie", z.pos)
 
@@ -674,6 +674,7 @@ func _think(a: Animal, dt: float, dp: float) -> void:
 func _bolt(a: Animal, from: Vector3) -> void:
 	a.threat = from; a.aware = maxf(a.aware, 1.0)
 	if a.state != "flee":
+		if a.kind == "deer" and a.snd <= 0.0 and a.group.members[0] == a: a.snd = 12.0; Sfx.play("deer_snort", {"pos": a.pos + Vector3(0, 1.2, 0)})      # the first of them warns the rest
 		a.state = "flee"; a.t = 0.0; a.wait = rng.randf_range(5, 9); a.tired = 0.0; a.zig = 0.0; a.steer_t = 0.0
 	var away := atan2(a.pos.x - from.x, a.pos.z - from.z)
 	a.head_yaw = away
@@ -800,7 +801,7 @@ func _pack(g: Group, dt: float, dt_min: float) -> void:
 					for i in 8:
 						var q := mid + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20, 60)
 						if ok_spot(q.x, q.y): g.home = q; break
-					if _night > 0.6 and rng.randf() < 0.4 and alive[0].act == "" and absf(alive[0].speed) < 0.3: _act(alive[0], "howl"); Sfx.play("amb_dog", {"pos": alive[0].pos + Vector3(0, 1, 0), "pitch": 0.55, "volume": 0.9})
+					if _night > 0.6 and rng.randf() < 0.4 and alive[0].act == "" and absf(alive[0].speed) < 0.3: _act(alive[0], "howl"); Sfx.play("wolf_howl", {"pos": alive[0].pos + Vector3(0, 1, 0)})
 			if g.hunger > 0.5 and g.quarry == null:
 				var q2 := nearest(Vector3(mid.x, 0, mid.y), 55.0, "deer")
 				if q2 != null: g.quarry = q2; _mode(g, "hunt")
@@ -844,7 +845,7 @@ func _pack(g: Group, dt: float, dt_min: float) -> void:
 
 func _growl(a: Animal) -> void:
 	if a.snd > 0.0: return
-	a.snd = 2.5; Sfx.play("zombie_alert", {"pos": a.pos + Vector3(0, 0.7, 0), "pitch": 1.6, "volume": 0.8})
+	a.snd = 2.5; Sfx.play("wolf_growl", {"pos": a.pos + Vector3(0, 0.7, 0)})
 
 func _fire_near(at: Vector3) -> bool:
 	var c = game.modules.get("sys_cook")
@@ -932,7 +933,7 @@ func _wolf_attack(a: Animal, _dt: float, dp: float) -> void:
 
 func _bite_lands(a: Animal) -> void:
 	var ahead := Vector2(sin(a.yaw), cos(a.yaw))
-	Sfx.play("zombie_attack", {"pos": a.pos + Vector3(0, 0.6, 0), "pitch": 1.7, "volume": 0.8})
+	Sfx.play("wolf_snarl", {"pos": a.pos + Vector3(0, 0.6, 0)})
 	if a.group.mode == "hunt" and a.group.quarry != null:
 		var h: Animal = a.group.quarry
 		if not h.dead and h.pos.distance_to(a.pos) < 2.2 + float(h.spec.r): damage(h, rng.randf_range(24, 38), Vector3(ahead.x, 0, ahead.y), "animal", a.pos)
@@ -978,7 +979,7 @@ func damage(a: Animal, amount: float, dir: Vector3, by := "world", from = null) 
 			for o in g.members: o.aware = maxf(o.aware, 1.0); o.threat = _P
 			if not g.mode in ["attack", "flee"]: _mode(g, "attack")
 		if a.act != "bite" or amount > 22.0:
-			if amount > 9.0: _act(a, "hit"); a.speed *= 0.3
+			if amount > 9.0: _act(a, "hit"); a.speed *= 0.3; Sfx.play("wolf_yelp", {"pos": mid})
 			if a.state in ["lunge", "bite"]: a.state = "retreat"; a.t = 0.0; a.wait = 1.4
 		if a.hp < a.max_hp * 0.3: _bolt(a, src); a.wait = 14.0
 	else:
@@ -991,7 +992,7 @@ func _die(a: Animal, dir: Vector3, by: String) -> void:
 	a.dead = true; a.state = "dead"; a.hp = 0.0; a.dead_t = 0.0; a.act = ""; a.want = 0.0; a.meat_left = int(a.spec.meat)
 	a.speed = clampf(a.speed, 0.0, 6.0); a.look_at = INF
 	bodies.play(a.body, "die", 0.14, 1.0, true); a.body.blood = maxf(a.body.blood, 0.5)
-	Sfx.play("zombie_death" if a.kind == "wolf" else "hit_flesh", {"pos": a.pos + Vector3(0, 0.5, 0), "pitch": 1.5 if a.kind == "wolf" else 1.3})
+	Sfx.play("wolf_yelp" if a.kind == "wolf" else "hit_flesh", {"pos": a.pos + Vector3(0, 0.5, 0), "pitch": 0.86 if a.kind == "wolf" else 1.3})
 	if a.kind == "wolf":
 		a.group.morale -= 0.42
 		if a.group.quarry != null and a.group.mode == "feed": a.group.quarry = null

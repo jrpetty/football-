@@ -320,4 +320,4 @@ func celebrate(s: Array) -> void:
 		var b := UiKit.body("You can now build:  " + String(s[4]), 15); b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _note_box.add_child(b)
 	if auto.step < D.STEPS.size():
 		var c := UiKit.body(String(D.STEPS[auto.step][1]) + "   [%s]" % key_name(), 14, UiTheme.DIM); c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _note_box.add_child(c)
-	_note_t = 7.0; Sfx.play("level_up" if Sfx.index.has("level_up") else "ui_open")
+	_note_t = 7.0; Sfx.play("level_up")

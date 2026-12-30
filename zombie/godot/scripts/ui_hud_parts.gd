@@ -504,6 +504,7 @@ class Prompt extends Control:
 
 	var more := false                 # there is a list behind it: hold the key
 	var hushed := false               # the list is open, so the words step aside
+	var busy := false                 # hands are full: what they do is written in the same place
 
 	func set_more(m: bool, h: bool) -> void:
 		if m != more:
@@ -511,7 +512,7 @@ class Prompt extends Control:
 		hushed = h
 
 	func tick(dt: float) -> void:
-		var t := 1.0 if _want and not hushed else 0.0
+		var t := 1.0 if _want and not hushed and not busy else 0.0
 		if _a != t:
 			_a = move_toward(_a, t, dt * 9.0)
 			modulate.a = _a

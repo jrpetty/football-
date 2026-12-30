@@ -243,10 +243,14 @@ func _pitch_camp() -> void:
 		n.global_position = q; n.rotation.y = camp.yaw + float(e[3])
 		if e[0] == "crate": n.scale = Vector3.ONE * 0.62; camp["box"] = q
 	var auto = game.modules.get("sys_auto")
-	_smoke = GPUParticles3D.new(); _smoke.amount = 70; _smoke.lifetime = 26.0; _smoke.preprocess = 24.0; _smoke.visibility_aabb = AABB(Vector3(-40, -4, -40), Vector3(80, 110, 80)); _smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# a thread at the fire, a column over the trees: it widens as it climbs and is gone by sixty metres
+	_smoke = GPUParticles3D.new(); _smoke.amount = 150; _smoke.lifetime = 26.0; _smoke.preprocess = 24.0; _smoke.visibility_aabb = AABB(Vector3(-40, -4, -40), Vector3(80, 110, 80)); _smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if auto != null and auto.get("models") != null:
-		var pm: ParticleProcessMaterial = auto.models.smoke_process(true).duplicate(); pm.initial_velocity_min = 2.0; pm.initial_velocity_max = 2.9; pm.damping_min = 0.0; pm.damping_max = 0.03; pm.gravity = Vector3(0.05, 0.02, 0.03); pm.scale_min = 5.0; pm.scale_max = 9.0
-		_smoke.process_material = pm; _smoke.draw_pass_1 = auto.models.smoke_quad(false)
+		var pm: ParticleProcessMaterial = auto.models.smoke_process(true).duplicate(); pm.emission_sphere_radius = 0.10; pm.spread = 3.5; pm.initial_velocity_min = 2.1; pm.initial_velocity_max = 2.6; pm.damping_min = 0.0; pm.damping_max = 0.03
+		pm.gravity = Vector3(0.05, 0.01, 0.03); pm.scale_min = 6.5; pm.scale_max = 10.0
+		var c := Curve.new(); c.add_point(Vector2(0, 0.035)); c.add_point(Vector2(0.10, 0.10)); c.add_point(Vector2(0.45, 0.46)); c.add_point(Vector2(1, 1)); var ct := CurveTexture.new(); ct.curve = c; pm.scale_curve = ct
+		var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.015, 0.25, 0.6, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.34), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.26), Color(1, 1, 1, 0)])
+		var gt := GradientTexture1D.new(); gt.gradient = g; pm.color_ramp = gt; _smoke.process_material = pm; _smoke.draw_pass_1 = auto.models.smoke_quad(false)
 	_node.add_child(_smoke); _smoke.global_position = p + Vector3(0, 0.5, 0)
 	_ember = OmniLight3D.new(); _ember.light_color = Color(1.0, 0.5, 0.2); _ember.omni_range = 9.0; _node.add_child(_ember); _ember.global_position = p + Vector3(0, 0.5, 0)
 

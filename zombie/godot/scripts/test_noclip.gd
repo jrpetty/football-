@@ -37,6 +37,7 @@ const TOL_LIE := 0.10
 const MIN_PAIR := 0.40
 const MIN_PLAYER := 0.50
 const STUCK_T := 4.0
+var sill_t := {}
 
 var W: Node
 var zs
@@ -390,7 +391,9 @@ func audit(dt: float) -> void:
 						print("   TRACE pos ", p, " prev ", prev, " ground ", z.ground, " step_top ", z.step_top, " raised ", z.raised, " climb ", z.climb, " over_sill ", z.over_sill != null, " safe ", Vector2(z.safe_x, z.safe_z), " near ", Vector3(z.near_x, z.near_y, z.near_z), " ver ", z.near_v, "/", W.version, " box top ", pn[1].max.y if is_box(pn[1]) else 0.0, " nb ", z.nb)
 			var uf := under_floor(p)
 			if uf > 0.0: viol("3 zombie under a floor", uf, p, String(st))
-			elif climbing:
+			elif climbing and (z.over_sill != null or absf(p.y - z.ground) >= 0.03):      # (once down again it is judged as any other)
+				sill_t[z] = float(sill_t.get(z, 0.0)) + dt
+				if sill_t[z] > 4.0: viol("5 zombie stuck on a sill", sill_t[z], p, String(st))
 				# over a window sill: there must be a broken window right here
 				var near_win := false
 				for wid in windows:
@@ -398,6 +401,7 @@ func audit(dt: float) -> void:
 					if w.broken and absf(float(w.data.cx) - p.x) < 2.2 and absf(float(w.data.cz) - p.z) < 2.2: near_win = true
 				if not near_win: viol("3 zombie climbing where there is no broken window", z.climb, p, String(st))
 			else:
+				sill_t.erase(z)
 				if not lying:
 					var err := feet_error(p, rb)
 					if absf(err) > TOL_Y: viol("3 zombie feet off the ground" if err > 0.0 else "3 zombie feet in the ground", err, p, "%s speed %.1f" % [st, z.vel.length()])

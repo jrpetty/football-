@@ -171,7 +171,7 @@ func wreck(m, blast: bool) -> void:
 	var at: Vector3 = m.centre() + Vector3(0, 1.0, 0)
 	shake(at, 0.5 if blast else 0.25, 30.0)
 	sound("crash", at, 1.4)
-	if blast: Sfx.play("explosion" if Sfx.index.has("explosion") else "gunshot_shotgun", {"pos": at, "pitch": 0.6, "volume": 1.4})
+	if blast: Sfx.play("explosion", {"pos": at})
 
 ## unbolted piece by piece
 func taken_down(m) -> void:

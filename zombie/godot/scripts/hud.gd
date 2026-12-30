@@ -559,7 +559,7 @@ func update_hud(dt: float) -> void:
 		else:
 			_reload_peak = 0.0
 		crosshair.set_state(_spread, 2 if (_prompt_key != "" and ads < 0.3) else (1 if gun else 0), ads, reload_frac)
-	prompt.tick(dt); actions.tick(dt)
+	prompt.busy = action_box.visible; prompt.tick(dt); actions.tick(dt)
 
 	# five times a second: the things that do not need to be exact to the frame
 	_slow -= dt
