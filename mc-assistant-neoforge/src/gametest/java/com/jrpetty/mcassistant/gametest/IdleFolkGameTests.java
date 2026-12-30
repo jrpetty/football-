@@ -1,0 +1,120 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
+import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
+import com.jrpetty.mcassistant.entity.Stranded;
+import com.jrpetty.mcassistant.entity.TownJobs;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.Villages;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.UUID;
+
+/**
+ * [idle417] Folk who stood about all day, and what had them at it.
+ * <ul>
+ * <li><b>if01</b>: one stopped past the edge of the land that is kept going: the ground round it woken within a few seconds.</li>
+ * <li><b>if02</b>: one called to a job the stores have nothing for: let go within a minute, and nobody called to it again for a while;
+ *     one whose job has its goods is left at it.</li>
+ * </ul>
+ * x 6,100,000, z 98000.
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class IdleFolkGameTests {
+
+    private static final String EMPTY = "empty";
+    private static final int Z = 98000;
+
+    private static UUID town(GameTestHelper helper, ServerLevel level, int x, int n) {
+        Kit.hold(level, x, Z, 48);
+        Kit.prepare(level, x, Z, 48);
+        VillageFolkEntity first = null;
+        for (int i = 0; i < n; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x - 6 + (i % 7) * 2, Z - 2 + (i / 7) * 4), 0.0F);
+            helper.assertTrue(f != null, "a folk");
+            f.setJob(StationTask.HAUL);
+            if (first == null) first = f;
+        }
+        UUID id = first.ownerId();
+        Villages.ageForTests(id, Villages.Age.STONE);
+        return id;
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "if01_woken")
+    public static void if01_woken(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 6100000;
+        UUID id = town(helper, level, x, 3);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        BlockPos out = new BlockPos(x + 320, level.getMinBuildHeight() + 4, Z);
+        ChunkPos c = new ChunkPos(out);
+        int[] before = { -1 };
+        long[] since = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t == 20) {
+                level.getChunkSource().addRegionTicket(TicketType.PORTAL, c, 0, out);        // there, but not going
+                level.getChunk(c.x, c.z);
+            }
+            if (t == 40) {
+                helper.assertTrue(!level.isPositionEntityTicking(out), "the ground out there stands still");
+                before[0] = Stranded.wokenForTests();
+                f.teleportTo(out.getX() + 0.5, Kit.surface(level, out.getX(), out.getZ()).getY(), out.getZ() + 0.5);
+                since[0] = f.tickCount;
+            }
+            if (t < 60) return;
+            if (f.tickCount - since[0] > 20) {
+                Kit.log("[VT] if01 going again by tick " + t + ", " + (Stranded.wokenForTests() - before[0]) + " woken");
+                helper.assertTrue(Stranded.wokenForTests() > before[0], "woken by the look for such");
+                helper.succeed();
+            } else if (t > 400) {
+                helper.fail("still stood there after " + (t - 40) + " ticks: " + f.debugLine());
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if02_nothing_for_it")
+    public static void if02_nothing_for_it(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 6104000;
+        UUID id = town(helper, level, x, 20);
+        TownJobs.instantForTests(false);
+        BlockPos lamp = Kit.surface(level, x + 12, Z), bench = Kit.surface(level, x - 12, Z + 6);
+        long[] there = { -1, -1, -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10 || t % 20 != 0) return;
+            Villages.Village v = Villages.get(id);
+            if (there[2] < 0) {
+                if (TownJobs.atWork(level, v, "if02 lamp", lamp, "putting up a street lamp")) {
+                    TownJobs.askedForTests(level, id, false);
+                    if (there[0] < 0) there[0] = t;
+                } else if (there[0] >= 0 && TownJobs.lackingForTests(level, id, "if02 lamp")) there[2] = t;
+            }
+            if (TownJobs.atWork(level, v, "if02 bench", bench, "mending a bench")) {
+                TownJobs.askedForTests(level, id, false);                              // no stairs to be had,
+                TownJobs.askedForTests(level, id, true);                               // but planks
+                if (there[1] < 0) there[1] = t;
+            }
+            helper.assertTrue(!TownJobs.lackingForTests(level, id, "if02 bench"), "the job with its goods is not left");
+            if (there[2] < 0 || there[1] < 0 || t - there[1] < 900 || t - there[2] < 200) return;
+            Kit.log("[VT] if02 at the lamp from " + there[0] + ", let go at " + there[2] + "; at the bench from " + there[1] + " to " + t);
+            helper.assertTrue(there[2] - there[0] <= 800, "let go inside a minute: " + (there[2] - there[0]));
+            helper.assertTrue(TownJobs.handAt(level, id, "if02 lamp") == null, "nobody stood at the lamp");
+            TownJobs.instantForTests(true);
+            helper.succeed();
+        });
+    }
+}

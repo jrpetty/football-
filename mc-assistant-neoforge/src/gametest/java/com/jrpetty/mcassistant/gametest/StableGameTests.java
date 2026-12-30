@@ -235,6 +235,58 @@ public class StableGameTests {
         });
     }
 
+    /**
+     * [idle417] The same with nobody within sight of it, as a server's town is most of the time, when folk are taken to where they are going
+     * rather than walked there: the rancher still walks every step of the way back, the wild horse at its heels, and brings it home.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 5000, batch = "hs01b_brought_home_unseen")
+    public static void hs01b_brought_home_unseen(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Stables.quickForTests(true);
+        com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
+        level.setDayTime(1500);
+        int x = 270000, z = 50000;
+        Kit.hold(level, x, z, 112);
+        Kit.prepare(level, x, z, 112);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity rancher = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(rancher != null, "a village");
+        UUID village = rancher.ownerId();
+        rancher.setJob(StationTask.RANCH);
+        rancher.assignPlot(WorkZone.around(Kit.surface(level, x - 24, z), 4, WorkZone.DEFAULT_DEPTH), "The Ranch");
+        Container box = stores(level, heart, 3, 3);
+        box.setItem(0, new ItemStack(Items.WHEAT, 40));
+        box.setItem(1, new ItemStack(Items.APPLE, 8));
+        BlockPos wildAt = Kit.surface(level, x + 40, z + 20);
+        Horse wild = EntityType.HORSE.create(level);
+        wild.moveTo(wildAt.getX() + 0.5, wildAt.getY(), wildAt.getZ() + 0.5, 0.0F, 0.0F);
+        wild.finalizeSpawn(level, level.getCurrentDifficultyAt(wildAt), MobSpawnType.NATURAL, null);
+        level.addFreshEntity(wild);
+        final double[] farthest = { 0 };
+        final boolean[] caught = { false };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (level.getDayTime() % 24000L > 8000) level.setDayTime(1500);
+            Villages.noteAttempt(village, level.getGameTime());
+            String chore = Stables.choreForTests(rancher);
+            if (chore == null && !Stables.busy(rancher) && t % 20 == 0) Stables.ranchForTests(rancher, level);
+            if (wild.getTags().contains(Stables.CATCH)) caught[0] = true;
+            if (caught[0]) farthest[0] = Math.max(farthest[0], Math.sqrt(rancher.distanceToSqr(wild)));
+            if (t % 300 == 0) Kit.log("hs01b @" + t + " chore " + chore + "; the horse at " + wild.blockPosition().toShortString()
+                + ", caught " + caught[0] + " — " + rancher.debugLine());
+            double off = Math.sqrt(wild.distanceToSqr(Vec3.atBottomCenterOf(rancher.workZone().center())));
+            if (wild.isTamed() || caught[0] && off < 12) {
+                com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
+                Kit.log("[VT] hs01b home by tick " + t + ", " + Math.round(off) + " from the ranch; never more than " + Math.round(farthest[0]) + " behind");
+                helper.succeed();
+            } else if (t >= 4800) {
+                com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
+                helper.fail("the horse never came home: caught " + caught[0] + ", " + Math.round(off) + " from the ranch — " + rancher.debugLine());
+            }
+        });
+    }
+
     // ============================================================ a courier on horseback
 
     /**

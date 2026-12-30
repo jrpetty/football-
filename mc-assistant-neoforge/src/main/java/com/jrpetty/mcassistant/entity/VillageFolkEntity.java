@@ -4113,6 +4113,9 @@ public class VillageFolkEntity extends AssistantEntity {
         // [growth24] A miner while the age waits on the mine: its next shift, not the logs or the builder's hod (MineHands).
         if (stationTask() == StationTask.MINE && MineHands.kept(server, village)) return false;
         if (SmelterFuel.kept(server, this)) return false;                // [econ32] the smelter at its furnaces while the age's iron waits
+        // [idle417] Nor a woodcutter off holding a builder's ladder while the homes wait on its logs.
+        boolean cutter = stationTask() == StationTask.WOOD && Villages.timberShort(village);
+        if (cutter) helping = null;
         if (helping != null && helpTheBuilder(server, village)) return true;
         if (tickCount - lastHelpTick < 1200) return false;   // one attempt a minute, at most
         for (Villages.Need need : Villages.needs(server, village)) {
@@ -4120,7 +4123,7 @@ public class VillageFolkEntity extends AssistantEntity {
         }
         // Nothing the village is short of that this hand can fetch: it goes and helps whoever is
         // raising the village's building (and the building goes up faster for it).
-        if (helpTheBuilder(server, village)) { lastHelpTick = tickCount; return true; }
+        if (!cutter && helpTheBuilder(server, village)) { lastHelpTick = tickCount; return true; }
         // And failing all of that, whatever its trade, it finds itself something useful.
         if (lendOut(server, village)) { lastHelpTick = tickCount; return true; }
         return false;

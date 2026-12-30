@@ -352,6 +352,7 @@ public final class TownWork {
      *  onto the part stacks of the same in all of them first, then empty slots (Stacking). */
     static void give(ServerLevel level, Villages.Village v, ItemStack stack) {
         if (stack.isEmpty()) return;
+        TownJobs.putBack(level, v.id());                                      // [idle417]
         com.jrpetty.mcassistant.block.StorehouseBlockEntity store = Storehouses.storeFor(level, v.id());
         List<net.minecraft.world.Container> boxes = new ArrayList<>();
         if (store != null) {
@@ -408,6 +409,12 @@ public final class TownWork {
      * night (a ship's safety before the smithy's work, and a single coal).
      */
     static boolean take(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n, boolean reserve) {
+        boolean got = taken(level, v, what, n, reserve);
+        TownJobs.asked(level, v.id(), got);                                  // [idle417]
+        return got;
+    }
+
+    private static boolean taken(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n, boolean reserve) {
         // [harbour5] What is kept in the stores for a ship's deal is not the town's to spend: only what is over it may be taken.
         if (Voyages.reserved(v.id(), what) > 0 && Market.stock(level, v.id(), what) < n) return false;
         if (TownLod.away(v.id())) return TownLod.take(v.id(), what, n);      // [scale] out of a sleeping town's kept stores

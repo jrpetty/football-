@@ -176,6 +176,11 @@ public final class Interviews {
         return hurry ? 12 : LINE;
     }
 
+    /** [idle417] How near a player must be for an interview to go at the pace it is read: at the table, not the far side of the square. */
+    static final double HEARD = 24.0;
+    /** [idle417] Lines got through at a step with nobody by to hear them. */
+    static final int LINES_UNHEARD = 6;
+
     private static long waitMost(long usual) {
         return hurry ? Math.max(40, usual / 6) : usual;
     }
@@ -188,7 +193,7 @@ public final class Interviews {
     private static boolean heard(ServerLevel level, Interview iv) {
         if (iv.table == null) return true;
         BlockPos at = iv.table.cand().pos();
-        return level.getNearestPlayer(at.getX(), at.getY(), at.getZ(), 48.0, false) != null;
+        return level.getNearestPlayer(at.getX(), at.getY(), at.getZ(), HEARD, false) != null;
     }
 
     /** The longest wait for somebody to get to their place: a quarter of it with nobody looking on. */
@@ -1070,7 +1075,10 @@ public final class Interviews {
         if (iv.waitingFor != null && !ready(level, iv, gt)) return;
         iv.waitingFor = null;
         if (iv.step < iv.lines.size()) {
-            say(level, v, iv, iv.lines.get(iv.step++), gt);
+            // [idle417] Nobody by: several lines at a step. A line a second, four candidates for one place on the cave team stood on the
+            // square from the forenoon till past one, and the day's other interviews waited behind them.
+            int at = hurry || iv.playerChairs || heard(level, iv) ? 1 : LINES_UNHEARD;
+            for (int n = 0; n < at && iv.step < iv.lines.size() && iv.waitingFor == null; n++) say(level, v, iv, iv.lines.get(iv.step++), gt);
             return;
         }
         switch (iv.stage) {

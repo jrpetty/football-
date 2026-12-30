@@ -76,6 +76,12 @@ public final class TownJobs {
         /** [0.381.0] When it last did a piece of the work. */
         long workedAt = -1;
 
+        /** [idle417] What its last look at the work came to at the stores: things had, things not to be had, and any put back after. */
+        int had, wanting;
+        boolean putBack;
+        /** [idle417] Since when look after look has come away from the stores with nothing, or -1. */
+        long emptySince = -1;
+
         @Nullable BlockPos window;
 
         /** [share103] The last few ways it was sent, for the log should it never get there. */
@@ -129,6 +135,61 @@ public final class TownJobs {
         if (times == MISSES) LOG_LIFE.info("[MCA-TOWNJOBS] {}: nobody gets to {}: left for a day", key, at.toShortString());
     }
     private static final Map<String, Crew> CREW = new ConcurrentHashMap<>();
+    /** [idle417] The works a hand is doing a piece of at this very moment, by town: {works' key, tick} (what is asked of the stores is for them). */
+    private static final Map<UUID, Map.Entry<String, Long>> AT_IT = new ConcurrentHashMap<>();
+    /** [idle417] Works the stores had nothing for, and till when nobody is called to them. */
+    private static final Map<String, Long> LACKING = new ConcurrentHashMap<>();
+    /** [idle417] A hand stands this long at a job the stores have nothing for, and the job is then left this long. */
+    static final long EMPTY_HANDED = 600L, LEFT_LACKING = 3600L;
+
+    /** [idle417] The hand at the town's work now asked the stores for something, and had it or not (TownWork.take). */
+    static void asked(ServerLevel level, UUID village, boolean got) {
+        Crew c = atIt(level, village);
+        if (c == null) return;
+        if (got) c.had++; else c.wanting++;
+    }
+
+    /** [idle417] And put something back (TownWork.give): a torch had for a lamp there was no post for. */
+    static void putBack(ServerLevel level, UUID village) {
+        Crew c = atIt(level, village);
+        if (c != null && c.wanting > 0) c.putBack = true;
+    }
+
+    @Nullable
+    private static Crew atIt(ServerLevel level, UUID village) {
+        Map.Entry<String, Long> now = AT_IT.get(village);
+        return now == null || now.getValue() != level.getGameTime() ? null : CREW.get(now.getKey());
+    }
+
+    /**
+     * [idle417] Its last look come to nothing for want of goods, and the one before, for half a minute: the job is left a while and its
+     * hand let go. A town in debt, or with no lantern in its stores, had a hand stood at a lamp post all morning with its arms folded.
+     */
+    private static boolean nothingForIt(String key, Crew c, long now) {
+        boolean empty = c.wanting > 0 && (c.had == 0 || c.putBack), did = c.had > 0 && !empty;
+        if (did) c.emptySince = -1;
+        else if (empty && c.emptySince < 0) c.emptySince = now;
+        c.had = c.wanting = 0;
+        c.putBack = false;
+        if (c.emptySince < 0 || now - c.emptySince < EMPTY_HANDED) return false;
+        LACKING.put(key, now + LEFT_LACKING);
+        return true;
+    }
+
+    /** [idle417] Tests: the works whose hand is at it this tick asked the stores for something, and had it or not. */
+    public static void askedForTests(ServerLevel level, UUID village, boolean got) { asked(level, village, got); }
+
+    /** [idle417] Tests: are these works left for now, the stores with nothing for them? */
+    public static boolean lackingForTests(ServerLevel level, UUID village, String works) { return lacking(village, works, level.getGameTime()); }
+
+    /** [idle417] Are these works left for now, the stores with nothing for them? */
+    static boolean lacking(UUID village, String works, long now) {
+        Long until = LACKING.get(village + "/" + works);
+        if (until == null) return false;
+        if (now < until && until - now <= LEFT_LACKING) return true;
+        LACKING.remove(village + "/" + works);
+        return false;
+    }
     private static final Map<UUID, String> ON = new ConcurrentHashMap<>();
     /** Hands resting from the town's work after a turn at it, till when. */
     private static final Map<UUID, Long> RESTING = new ConcurrentHashMap<>();
@@ -219,6 +280,8 @@ public final class TownJobs {
         OWN.clear();
         CREW.clear();
         MISSED.clear();
+        LACKING.clear();                                               // [idle417]
+        AT_IT.clear();
         ON.clear();
         RESTING.clear();
         HOMEWARD.clear();
@@ -254,6 +317,7 @@ public final class TownJobs {
         long now = level.getGameTime();
         String key = id + "/" + works;
         if (outOfTheWay(id, works, at, now)) return false;           // [0.381.0]
+        if (lacking(id, works, now)) return false;                   // [idle417]
         if (small(works)) calledFor(key, works, at, now);            // [share103]
         Crew c = CREW.get(key);
         VillageFolkEntity f = c == null ? null : live(level, c.folk);
@@ -321,6 +385,16 @@ public final class TownJobs {
         boolean stuckNear = (c.unreach || now - c.sentAt > 600L) && f.getNavigation().isDone() && beside(f, at, REACH * 2 + 2)
             && over >= -8 && over <= 20;
         if (near(f, at, REACH) || stuckNear) {
+            if (small(works) && nothingForIt(key, c, now)) {         // [idle417]
+                CREW.remove(key);
+                ON.remove(f.getUUID());
+                OWN.remove(f.getUUID());
+                sendHome(level, f, c);
+                f.brain("nothing in the stores for it: " + what);
+                LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} let go: nothing in the stores for {} at {}", Villages.name(id), f.displayNameCap(), what, at.toShortString());
+                return false;
+            }
+            AT_IT.put(id, Map.entry(key, now));
             f.getLookControl().setLookAt(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             if (c.pieces == 0) c.since = now;                        // [0.381.0] there at last: its turn begins
@@ -735,6 +809,7 @@ public final class TownJobs {
     static boolean fit(VillageFolkEntity f, String works) {
         if (!f.isAlive() || f.isBaby() || f.isSleeping() || f.isHired() || f.getTarget() != null) return false;
         if (f.trip() != null || f.expedition() != null || Nether.away(f) || Drover.busy(f)) return false;
+        if (Interviews.busy(f)) return false;                                   // [idle417] on a panel, or up for the post itself
         if (FriendVisits.away(f) || Visitors.is(f)) return false;               // [batchG] away at a friend's; or nobody's to call on
         if (f.talkPartner() != null || f.companionPlayer() != null || f.guidePlayer() != null) return false;
         if (!works.equals(OWN.get(f.getUUID())) && !essential(works) && Rising.leftAlone(f)) return false;   // [rise86] its day off

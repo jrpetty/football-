@@ -758,6 +758,7 @@ public final class Ferries {
         }
         if (f.getVehicle() == boat) {
             f.getNavigation().stop();
+            if (f.tickCount % 100 == 0) f.brain("sat in the ferry, waiting for somebody to take over");   // [idle417]
             return true;
         }
         BlockPos stand = c.stand(c.boatAt);

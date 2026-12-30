@@ -246,9 +246,13 @@ public final class Tidy {
         return f.lay() ? BuildGoal.bareEarth(st) : BuildGoal.isWildPlant(st);
     }
 
-    /** The worst eyesore nobody is going for, nearest the heart among the worst. */
+    /**
+     * The worst eyesore nobody is going for, nearest the heart among the worst.
+     * [idle417] And one near the hand seeing to it now before one as bad across the town: a hand filled a hole by the north gate, then one by
+     * the south, then one by the north again, and spent the afternoon in the street between them.
+     */
     @Nullable
-    private static Eyesores.Spot pick(ServerLevel level, Villages.Village v, Crew c, @Nullable UUID sweeper) {
+    private static Eyesores.Spot pick(ServerLevel level, Villages.Village v, Crew c, @Nullable UUID sweeper, @Nullable BlockPos from) {
         Eyesores.Walk w = Eyesores.last(v.id());
         if (w == null || w.spots.isEmpty()) return null;
         java.util.Set<Long> taken = new java.util.HashSet<>();
@@ -256,7 +260,8 @@ public final class Tidy {
         for (Map.Entry<UUID, Eyesores.Spot> e : BROOM.entrySet()) if (!e.getKey().equals(sweeper)) taken.add(e.getValue().pos().asLong());
         BlockPos h = v.centre();
         List<Eyesores.Spot> order = new ArrayList<>(w.spots);
-        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> -seen(v, h, s)).thenComparingDouble(s -> s.pos().distSqr(h)));
+        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> (from == null ? 0 : (int) (Math.sqrt(s.pos().distSqr(from)) / 3.0)) - seen(v, h, s))
+            .thenComparingDouble(s -> s.pos().distSqr(h)));
         for (Eyesores.Spot s : order) {
             long k = s.pos().asLong();
             if (taken.contains(k) || c.leave.containsKey(k)) continue;
@@ -284,7 +289,10 @@ public final class Tidy {
     private static boolean eyesore(ServerLevel level, Villages.Village v, Crew c, String works) {
         Eyesores.Spot s = c.going.get(works);
         if (s != null && !Eyesores.still(level, v, s)) s = null;
-        if (s == null) s = pick(level, v, c, null);
+        if (s == null) {
+            VillageFolkEntity hand = TownJobs.handAt(level, v.id(), works);
+            s = pick(level, v, c, null, hand == null ? null : hand.blockPosition());
+        }
         if (s == null) {
             c.going.remove(works);
             return false;
@@ -353,7 +361,7 @@ public final class Tidy {
         Eyesores.Spot s = BROOM.get(f.getUUID());
         if (s != null && !Eyesores.still(level, v, s)) s = null;
         if (s == null) {
-            s = pick(level, v, c, f.getUUID());
+            s = pick(level, v, c, f.getUUID(), f.blockPosition());
             if (s == null) {
                 BROOM.remove(f.getUUID());
                 return false;

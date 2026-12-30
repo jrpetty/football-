@@ -201,6 +201,7 @@ public final class Grow {
                     if (lifted == null) lifted = Settlers.strikeTent(level, id, Villages.bedsClaimed(id));   // [growth5]
                     if (lifted != null) bed = lifted.defaultBlockState();
                 }
+                TownJobs.asked(level, id, bed != null);                               // [idle417] a hand stood over a bed all morning with nothing to make it of
                 if (bed == null) return false;                                        // nothing to make one of
                 final BlockState laid = bed;
                 BuildGoal.stampOnly(level, plan, b.anchor(), b.facing(), 13, x -> laid, x -> x.pos().equals(foot));

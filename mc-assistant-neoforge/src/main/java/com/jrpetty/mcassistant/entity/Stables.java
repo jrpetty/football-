@@ -640,6 +640,14 @@ public final class Stables {
         return WORK.containsKey(f.getUUID()) || Riding.busy(f);
     }
 
+    /** [idle417] Is it walking a wild one or a stray home, the beast near enough behind it to follow? */
+    static boolean coaxing(VillageFolkEntity f) {
+        Work w = WORK.get(f.getUUID());
+        if (w == null || w.chore != Chore.CATCH && w.chore != Chore.STRAY || w.animals.isEmpty() || !(f.level() instanceof ServerLevel level)) return false;
+        AbstractHorse h = animal(level, w.animals.get(0));
+        return h != null && f.distanceToSqr(h) < 12 * 12;
+    }
+
     /** Is this animal in the rancher's hands just now? */
     static boolean handled(UUID animal) {
         for (Work w : WORK.values()) {

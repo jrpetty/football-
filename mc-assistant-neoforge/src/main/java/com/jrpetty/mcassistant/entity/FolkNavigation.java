@@ -305,6 +305,7 @@ public class FolkNavigation extends GroundPathNavigation {
         }
         double d2 = f.distanceToSqr(x, y, z);
         if (d2 < TRAVEL_FROM * TRAVEL_FROM || d2 > REACH * REACH || !FolkLod.unseen(f) || Blink.seen(f)) return false;   // [tp43]
+        if (leading(f)) return false;                                          // [idle417]
         net.minecraft.world.phys.Vec3 goal = new net.minecraft.world.phys.Vec3(x, y, z);
         if (FolkLod.unseenAt(this.level, x, y, z) && !Blink.seenAt(this.level, x, z, FolkLod.EDGE_MARGIN)) {
             BlockPos to = FolkLod.standAt(this.level, BlockPos.containing(x, y, z), f.position());
@@ -312,6 +313,17 @@ public class FolkNavigation extends GroundPathNavigation {
         }
         BlockPos edge = FolkLod.edgeOfSight(this.level, f.position(), goal);
         return edge != null && edge.distToCenterSqr(f.position()) >= TRAVEL_FROM * TRAVEL_FROM && travelTo(edge, goal, speed);
+    }
+
+    /**
+     * [idle417] Has it a beast coming along behind it, on a lead or after what is in its hand? Then every step is walked, seen or not: a
+     * rancher with a wild horse at its heels travelled thirty blocks on, the horse left standing where it was, and went back for it, and
+     * so on till dusk. Towns a week old had not a horse to their name.
+     */
+    private static boolean leading(VillageFolkEntity f) {
+        if (Stables.coaxing(f) || Drover.busy(f)) return true;
+        return !f.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, f.getBoundingBox().inflate(12.0),
+            m -> m.isLeashed() && m.getLeashHolder() == f).isEmpty();
     }
 
     /** Travel to this block, and (goal not null) walk on from it to the goal. */

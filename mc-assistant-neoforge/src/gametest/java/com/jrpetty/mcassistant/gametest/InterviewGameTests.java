@@ -980,4 +980,43 @@ public class InterviewGameTests {
             }
         });
     }
+
+    // ============================================================ iv17: nobody by to hear it
+
+    /** [idle417] Four stand for the smith's place at the real pace, no player by: over and done in a couple of hours, not the whole day. */
+    @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "iv17_brisk_unheard")
+    public static void iv17_brisk_unheard(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        long base = start(level);
+        int x = 1399000;
+        Villages.Village v = town(level, x);
+        VillageFolkEntity elder = folk(level, v, x - 4, Z + 6, StationTask.FARM, 3, 55, Social.Trait.GENEROUS, Social.Trait.EASYGOING);
+        VillageFolkEntity[] four = new VillageFolkEntity[4];
+        for (int i = 0; i < 4; i++) {
+            four[i] = folk(level, v, x - 1 + i * 2, Z + 6, i % 2 == 0 ? StationTask.FARM : StationTask.WOOD, 3, 28 + i, Social.Trait.HARDWORKING, Social.Trait.CHEERFUL);
+            knows(four[i], StationTask.SMITH, 6 + i * 3);
+        }
+        makings(level, x);
+        Villages.electElder(v.id(), elder, base / 24000L);
+        InterviewBook.Interview iv = Interviews.stageForTests(level, v, "smith");
+        helper.assertTrue(iv != null && iv.cands().size() >= 3, "the smith's place set for interview");
+        Kit.log("iv17 " + Interviews.nowForTests(level, v));
+        Interviews.hurryForTests(false);
+        long[] began = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            level.setDayTime(base + HOUR);
+            if (t % 20 == 7) Interviews.stepForTests(level, v);
+            if (began[0] < 0 && iv.stage() == InterviewBook.Stage.GATHERING) began[0] = t;
+            if (iv.stage() == InterviewBook.Stage.DONE) {
+                Kit.log("[VT] iv17 " + iv.cands().size() + " heard and the choice told in " + (t - began[0]) + " ticks");
+                Interviews.hurryForTests(true);
+                helper.assertTrue(t - began[0] <= 2400, "done in a couple of hours: " + (t - began[0]));
+                helper.succeed();
+            } else if (t > 3900) {
+                Interviews.hurryForTests(true);
+                helper.fail("the interview never finished: " + iv.stage());
+            }
+        });
+    }
 }
