@@ -22,7 +22,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from soak import Rcon, say  # noqa: E402
-from smoke import USER, client_alive, position, shot  # noqa: E402
+from smoke import USER, clear_camera, client_alive, position, shot  # noqa: E402
 
 
 def main():
@@ -54,7 +54,9 @@ def main():
             pass
         return
     for c in ("gamerule doDaylightCycle false", "time set 6000", "weather clear 1000000",
-              "gamerule doMobSpawning false", "gamemode creative %s" % USER):
+              "gamerule doMobSpawning false",
+              # A spectator from the first: a player in the flesh is shown the town's welcome card, and it lay over every picture.
+              "gamemode spectator %s" % USER):
         r.cmd(c)
     # Stand on the ground at the heart first, to find how high it is.
     say("moving the player: " + r.cmd("spreadplayers %d %d 0 2 false %s" % (cx, cz, USER)))
@@ -70,6 +72,8 @@ def main():
 
     def look(label, x, y, z, tx, ty, tz, wait=10):
         # A camera: yaw 0 looks south (+z), a positive pitch looks down, eyes 1.62 above the feet.
+        if y < gy + 20:                                  # near the ground: out of the bank and the buildings
+            x, y, z = clear_camera(r, x, y, z, tx, ty, tz)[:3]
         dx, dz = tx - x, tz - z
         yaw = math.degrees(math.atan2(-dx, dz))
         pitch = -math.degrees(math.atan2(ty - (y + 1.62), math.hypot(dx, dz)))

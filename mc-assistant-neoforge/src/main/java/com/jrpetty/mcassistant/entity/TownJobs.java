@@ -186,7 +186,8 @@ public final class TownJobs {
         if (!essential(works) && !paid(works) && !MINEWAY.equals(works) && Villages.settingUp(id)) return true;
         // [homes79] Nor while its homes wait on logs: a town of thirty with seventeen in tents and not a log in its stores had a hand
         // at the bench making rain barrels, and another at the signs.
-        return FOR_SHOW.contains(works) && Villages.timberForHomes(id);
+        // [seen415] But a sapling in the ground takes no timber (and gives some): a town had one tree of its hundred and sixty planted.
+        return FOR_SHOW.contains(works) && !works.equals("greens") && !works.equals("avenues") && Villages.timberForHomes(id);
     }
 
     /** [plain86] Was there nobody to call for these works, when last asked just now? */

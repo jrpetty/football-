@@ -566,6 +566,30 @@ public final class TownPlain extends SavedData {
         return i >= 0 && p.want[i] != NONE && top.getY() != p.target(i);
     }
 
+    /**
+     * [seen415] Where the ground is under a column of the wall round a town's square, if the town made it level: the first
+     * cell over it. MIN_VALUE: no such town, or its ground there is gone. (A wall patched in plain stone was taken for the
+     * hill it stood on, and the next one was built on top of it.)
+     */
+    static int ringGround(Level level, int x, int z) {
+        TownPlain t = current;
+        if (t == null || !(level instanceof ServerLevel)) return Integer.MIN_VALUE;
+        for (Plan p : t.plans.values()) {
+            if (Math.max(Math.abs(x - p.hx), Math.abs(z - p.hz)) != TownPlan.PLAZA || !level.dimension().equals(p.dim)) continue;
+            int i = p.index(x, z);
+            if (!dressed(p, i)) continue;
+            BlockPos top = new BlockPos(x, p.target(i), z);
+            BlockState st = level.getBlockState(top);
+            if (Terraform.earth(st) || SiteWork.townPaving(level, top, st) || SiteWork.wallStuff(st)) return top.getY() + 1;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    /** [seen415] Is this column of the plain one the town made level, and done with? */
+    static boolean dressed(Plan p, int i) {
+        return i >= 0 && i < p.want.length && p.want[i] != NONE && p.done.get(i);
+    }
+
     /** [square78] How often a town's square is looked over for columns off the level (ticks). */
     static final int RECHECK = 2400;
 
@@ -733,6 +757,22 @@ public final class TownPlain extends SavedData {
         }
         Villages.forgetStock();
         return true;
+    }
+
+    /** [seen415] Tests: this town stands on a plain it made, so far round, level and done with. */
+    public static void madeForTests(ServerLevel level, Villages.Village v, int radius) {
+        Plan p = new Plan();
+        p.village = v.id();
+        p.dim = level.dimension();
+        p.hx = v.centre().getX();
+        p.hz = v.centre().getZ();
+        p.outer = p.radius = radius;
+        p.level = v.centre().getY() - 1;
+        p.want = new byte[p.side() * p.side()];
+        p.done.set(0, p.want.length);
+        p.finished = true;
+        p.index();
+        current.plans.put(v.id(), p);
     }
 
     /** [square78] Tests: the square looked over now. */

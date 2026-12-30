@@ -60,7 +60,8 @@ public final class CityGreen {
 
     /** A tree a green can have: one whose crown stands up out of the way. */
     static boolean fitTree(ItemStack s) {
-        return s.is(Items.OAK_SAPLING) || s.is(Items.BIRCH_SAPLING) || s.is(Items.CHERRY_SAPLING);
+        return s.is(Items.OAK_SAPLING) || s.is(Items.BIRCH_SAPLING) || s.is(Items.CHERRY_SAPLING)
+            || s.is(Items.ACACIA_SAPLING);                                      // [seen415] all a town on the savanna has: its crown is flat and high
     }
 
     /** One visit's work on the greens: a bed laid, a tree or a flower planted, low leaves trimmed. True if done. */

@@ -124,6 +124,18 @@ final class OutingLines {
             "My feet thank whoever put this here.", "Nothing to do and a bench to do it on.");
     }
 
+    static String fireside(RandomSource r) {
+        return pick(r, "Mind your boots. That's how I lost the last pair.", "A fire's most of a house. The rest is just walls.",
+            "Whoever put the wet log on: we know.", "You can see the whole town from here. All the bits with roofs.",
+            "I'll miss this when I've a chimney. For about a minute.", "Quiet out here. Apart from us.",
+            "Turn round now and then. You cook even.", "Smoke follows the best-looking. That's what I was told.");
+    }
+
+    static String joinTheFire(RandomSource r) {
+        return pick(r, "Pull up some ground. It's all much the same.", "Room for one more. It's a round fire.", "Come and get warm. No charge, it's nobody's house.",
+            "Sit down, you're letting the dark in.", "Evening. We've fire, and conversation. The fire's better.", "You've a house, haven't you? And you came here. I'm touched.");
+    }
+
     static String[] teens(RandomSource r) {
         String[][] t = {
             { "Nothing ever happens here.", "Something happened once. I missed it." },

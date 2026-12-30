@@ -12,6 +12,7 @@
 CARRIED|com/jrpetty/mcassistant/VillageSpawner.java|level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
 CARRIED|com/jrpetty/mcassistant/VillageSpawner.java|level.setBlockAndUpdate(spot, Blocks.CHEST.defaultBlockState());
 EARTH|com/jrpetty/mcassistant/entity/Bank.java|level.setBlock(q, (dy == -1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+PAID|com/jrpetty/mcassistant/entity/BareGround.java|level.setBlock(q, Blocks.DIRT.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/Battlefields.java|if (st.is(Blocks.COARSE_DIRT) || st.is(Blocks.DIRT)) level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/Battlefields.java|level.setBlock(p, (rng.nextBoolean() ? Blocks.COARSE_DIRT : Blocks.DIRT).defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/CityGreen.java|level.setBlock(g, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
@@ -31,6 +32,7 @@ EARTH|com/jrpetty/mcassistant/entity/SquareDress.java|if ((s.isAir() || s.canBeR
 EARTH|com/jrpetty/mcassistant/entity/SquareMend.java|level.setBlock(at, Blocks.DIRT.defaultBlockState(), 2 | 16);
 EARTH|com/jrpetty/mcassistant/entity/StoneYard.java|if (!edge && (fs.is(Blocks.GRASS_BLOCK) || fs.is(Blocks.DIRT))) level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/StoneYard.java|level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Tents.java|level.setBlock(at, Blocks.CAMPFIRE.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/TidyFixes.java|if (level.getBlockState(ground).is(Blocks.DIRT)) level.setBlockAndUpdate(ground, Blocks.GRASS_BLOCK.defaultBlockState());
 EARTH|com/jrpetty/mcassistant/entity/TidyFixes.java|if (level.getBlockState(top).is(Blocks.DIRT) && level.getBlockState(top.above()).isAir()) level.setBlockAndUpdate(top, Blocks.GRASS_BLOCK.defaultBlockState());
 EARTH|com/jrpetty/mcassistant/entity/TidyFixes.java|level.setBlockAndUpdate(p, Blocks.GRASS_BLOCK.defaultBlockState());

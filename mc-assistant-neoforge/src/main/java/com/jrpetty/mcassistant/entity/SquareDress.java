@@ -589,7 +589,7 @@ public final class SquareDress {
                     || level.getBlockState(new BlockPos(x, lv + 2, z)).getBlock() instanceof VillageBoardBlock) continue;
                 int h = 0;
                 for (int y = lv + 1; y <= lv + 8; y++) if (!level.getBlockState(new BlockPos(x, y, z)).isAir()) h = y - lv;
-                if (h < 3) c.merge("wallGaps", 1, Integer::sum);
+                if (h < 2) c.merge("wallGaps", 1, Integer::sum);
                 else tops.add(h);
             }
         }

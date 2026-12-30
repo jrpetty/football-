@@ -366,7 +366,7 @@ public final class TownLife {
     }
 
     /** A campfire's makings out of the stores: one put by, or three logs and a coal (or charcoal). */
-    private static boolean campfire(ServerLevel level, Villages.Village v) {
+    static boolean campfire(ServerLevel level, Villages.Village v) {
         if (Crafts.take(level, v, s -> s.is(Items.CAMPFIRE), 1)) return true;
         java.util.function.Predicate<ItemStack> coal = s -> s.is(Items.COAL) || s.is(Items.CHARCOAL);
         java.util.function.Predicate<ItemStack> logs = s -> s.is(net.minecraft.tags.ItemTags.LOGS);

@@ -573,7 +573,8 @@ public class RedstoneGameTests {
         helper.succeedWhen(() -> {
             int na = held(level, chests.get(0), a), nb = held(level, chests.get(4), b), nc = held(level, chests.get(9), c);
             int dirt = held(level, door, Items.DIRT) - dirtBefore, flint = held(level, door, Items.FLINT) - flintBefore;
-            helper.assertTrue(dirt == 7 && flint == 3, "what no filter wants carried on into the storehouse: dirt " + dirt + ", flint " + flint);
+            // [seen415] (And the earth the town's own paving digs out meanwhile, which goes to the stores too.)
+            helper.assertTrue(dirt >= 7 && flint == 3, "what no filter wants carried on into the storehouse: dirt " + dirt + ", flint " + flint);
             helper.assertTrue(na >= 39 && nb >= 11 && nc >= 4, "each good in its own chest: " + na + "/40, " + nb + "/12, " + nc + "/5");
             for (int i = 0; i < chests.size(); i++) {
                 for (Item other : sorts) if (other != sorts[i]) helper.assertTrue(held(level, chests.get(i), other) == 0, "nothing in the wrong chest");
@@ -603,7 +604,7 @@ public class RedstoneGameTests {
         int gates = Watch.keep(level, t.v(), true);
         Engineers.Machine site = Engineers.siteForTests(level, t.v(), Engineers.Kind.GATE);
         helper.assertTrue(gates >= 1 && site != null, "the wall's gates hung, and a site for the piston gate: " + gates);
-        BlockState wall = level.getBlockState(Machines.at(site.origin, site.back, -4, 1, 0));
+        BlockState wall = level.getBlockState(Machines.at(site.origin, site.back, -4, 0, 0));       // [seen415] a course and its coping: the course
         fill(t, lot(Items.STONE_BRICKS, 64), lot(wall.getBlock().asItem(), 8), lot(Items.OAK_PLANKS, 32), lot(Items.COBBLESTONE, 32),
             lot(Items.IRON_INGOT, 8), lot(Items.REDSTONE, 16), lot(Items.SLIME_BALL, 4), lot(Items.STICK, 4));
         int doorsBefore = stock(level, t, Items.SPRUCE_DOOR);

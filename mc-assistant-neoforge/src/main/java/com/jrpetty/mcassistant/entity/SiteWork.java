@@ -172,24 +172,41 @@ public final class SiteWork {
 
     /**
      * The ground a column of the square's wall stands on: the first cell over the world's own earth and rock, down through
-     * the wall's own courses, the town's paving and what grows (at most a dozen down). The wall used to be stood on the
+     * the wall's own courses, the town's paving and what grows (at most a score down). The wall used to be stood on the
      * top of whatever was there, and a wall it had begun before was the top: each time its builders came back to finish
      * it, its columns went up on top of the courses already laid, and the square's wall grew into towers forty high.
      * Water is the top of a column (its wall stands on a footing up from the bed: BuildGoal.wetBed); anything else built
      * stops the look where it is, so the gate and the fit see it.
      */
     public static int wallGround(Level level, int x, int z) {
+        int made = TownPlain.ringGround(level, x, z);                          // [seen415] the ground the town itself made level
+        if (made != Integer.MIN_VALUE) return made;
         int top = com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x, z);
         int y = top;
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 20; i++) {
             BlockState below = level.getBlockState(new BlockPos(x, y - 1, z));
             if (!below.getFluidState().isEmpty()) return y;
+            if (proud(level, x, y - 1, z, below)) { y--; continue; }            // [seen415] a course of it patched in rough stone or boards
             if (Terraform.earth(below) && !townPaving(level, new BlockPos(x, y - 1, z), below)) return y;
             if (below.isAir() || below.canBeReplaced() || below.is(BlockTags.LEAVES) || wallStuff(below)
                     || townPaving(level, new BlockPos(x, y - 1, z), below)) { y--; continue; }
             return top;                                              // somebody's building: as it stands
         }
         return top;
+    }
+
+    /**
+     * [seen415] Rough stone or a board standing up out of the ground, open either side of it: a course of a wall, laid of what
+     * there was the day it was laid, not the hill under one. (Taken for the hill, the next wall went up on top of the last.)
+     */
+    private static boolean proud(Level level, int x, int y, int z, BlockState st) {
+        if (!st.is(BlockTags.BASE_STONE_OVERWORLD) && !st.is(BlockTags.PLANKS)) return false;
+        return open(level, x - 1, y, z) && open(level, x + 1, y, z) || open(level, x, y, z - 1) && open(level, x, y, z + 1);
+    }
+
+    private static boolean open(Level level, int x, int y, int z) {
+        BlockState s = level.getBlockState(new BlockPos(x, y, z));
+        return s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty();
     }
 
     /** May the square's wall stand on this column, on its ground {@code g}: open ground, the town's paving, or its own

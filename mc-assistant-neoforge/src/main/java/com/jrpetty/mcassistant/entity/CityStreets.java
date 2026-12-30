@@ -47,6 +47,31 @@ public final class CityStreets {
         return -1;
     }
 
+    /**
+     * [seen415] The world's own rock lying bare where the ground was cut level through a hill: ground to pave like any other.
+     * It was "anything else" and left for good, and half a town's square was raw stone with copper ore showing in it.
+     */
+    static boolean rock(BlockState st) {
+        return st.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || st.is(net.neoforged.neoforge.common.Tags.Blocks.ORES)
+            || st.is(Blocks.CALCITE) || st.is(Blocks.SMOOTH_BASALT) || st.is(Blocks.CLAY) || st.is(Blocks.SANDSTONE);
+    }
+
+    /** [seen415] What a pick gets out of a block of rock (the ore's own yield; cobble out of stone), for the stores. */
+    static void rockUp(ServerLevel level, Villages.Village v, BlockPos at, BlockState was) {
+        for (ItemStack drop : Block.getDrops(was, level, at, null, null, new ItemStack(Items.IRON_PICKAXE))) TownWork.give(level, v, drop);
+    }
+
+    /**
+     * [seen415] The square's floor: cobbles in the Stone Age; from the Iron Age its frame in dressed stone (a border along the
+     * wall, the two roads across it, the middle) with cobbled corners between; stone bricks all over from the Diamond Age.
+     */
+    static int squareDue(int dx, int dz, Villages.Age age) {
+        int all = due(true, false, age);
+        if (all < 4 || age.ordinal() >= Villages.Age.DIAMOND.ordinal()) return all;
+        int ax = Math.abs(dx), az = Math.abs(dz), u = Math.max(ax, az);
+        return u == TownPlan.PLAZA - 1 || ax <= TownPlan.AVENUE || az <= TownPlan.AVENUE || u <= 4 ? 4 : 3;
+    }
+
     /** The surface a cell is due, by its kind and the town's age. */
     static int due(boolean square, boolean avenue, Villages.Age age) {
         int a = age.ordinal();
@@ -65,9 +90,10 @@ public final class CityStreets {
      */
     static int pave(ServerLevel level, Villages.Village v, BlockPos top, BlockState ground, BlockState above,
                     boolean square, boolean avenue, Villages.Age age) {
-        int have = grade(ground);
+        boolean rock = rock(ground) && !PlayerBlocks.placed(level, top);                       // [seen415]
+        int have = rock ? 0 : grade(ground);
         if (have < 0) return 0;
-        int want = due(square, avenue, age);
+        int want = square ? squareDue(top.getX() - v.centre().getX(), top.getZ() - v.centre().getZ(), age) : due(false, avenue, age);
         if (have >= want) return 0;
         // [square78] A wild flower on the paved square is picked for the stores (not one a player set down): each kept its tuft of turf.
         boolean flower = square && want >= 3 && above.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS) && !PlayerBlocks.placed(level, top.above());
@@ -78,6 +104,7 @@ public final class CityStreets {
         // The best the stores can spare, down to the next grade up from what lies there.
         int lay = -1;
         for (int g = want; g > have; g--) {
+            if (square && g == 2) continue;                                                     // [seen415] no gravel on a square: worn earth till there is stone
             if (PAID[g] == null) { lay = g; break; }
             Item it = PAID[g];
             // [steps90] What the town may not have today is as good as none: the next grade down, or its hand is sent out with nothing to lay.
@@ -90,6 +117,7 @@ public final class CityStreets {
             WAITED.put(v.id(), top.immutable());
             return -1;
         }
+        if (rock && PAID[lay] == null && !TownWork.take(level, v, s -> s.is(Items.DIRT), 1)) return 0;   // [seen415] a path is worn in earth
         LAID.merge(v.id(), 1, Integer::sum);
         if (PAID[lay] != null) {
             Item it = PAID[lay];
@@ -99,6 +127,11 @@ public final class CityStreets {
         if (!above.isAir()) level.removeBlock(top.above(), false);       // the grass and flowers in the way
         if (flower) TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(above.getBlock())));   // [square78] picked, and put by
         Item up = have >= 2 ? PAID[have] : null;
+        if (rock) rockUp(level, v, top, ground);
+        // [seen415] The earth dug out for the stone to lie in, into the stores: it was thrown away, hundreds of it under a square.
+        else if (PAID[lay] != null && up == null && (ground.is(net.minecraft.tags.BlockTags.DIRT) || ground.is(Blocks.DIRT_PATH))) {
+            TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(Items.DIRT)));
+        }
         level.setBlockAndUpdate(top, SURFACE[lay].defaultBlockState());
         if (up != null) TownWork.give(level, v, new ItemStack(up));        // what came up, back into the stores
         return 1;

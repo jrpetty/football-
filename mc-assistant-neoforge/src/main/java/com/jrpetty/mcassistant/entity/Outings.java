@@ -85,7 +85,8 @@ public final class Outings {
         SIT("sat out a while"),
         TEENS("hanging about at the edge of the green"),
         BESIDE("sat beside a friend"),
-        TREAT("out on a treat");
+        TREAT("out on a treat"),
+        FIRESIDE("sat round the camp fire");                           // [seen415] the folk in the tents, of an evening
 
         public final String doing;
 
@@ -137,7 +138,7 @@ public final class Outings {
 
         boolean outdoors() {
             return kind == Kind.STROLL || kind == Kind.SHOPS || kind == Kind.FRIENDS || kind == Kind.FAMILY || kind == Kind.COUPLE
-                || kind == Kind.SUN || kind == Kind.SIT || kind == Kind.TEENS;
+                || kind == Kind.SUN || kind == Kind.SIT || kind == Kind.TEENS || kind == Kind.FIRESIDE;
         }
     }
 
@@ -511,6 +512,10 @@ public final class Outings {
         if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 14000L) {
             w.put(Kind.BITE, 3 + (rain ? 3 : 0) + (evening && !rain ? 3 : 0));    // [lifefix] of an evening, a drink at a café table
         }
+        // [seen415] No house of its own to go home to: the fire by the tents, dark or not, with whoever else sleeps out there.
+        if (!rain && evening && f.bedPos() != null && Settlers.isTent(village, f.bedPos()) && Tents.fire(level, village) != null) {
+            w.put(Kind.FIRESIDE, 10);
+        }
         if (forced != null) {
             w.clear();
             w.put(forced, 1);
@@ -573,6 +578,12 @@ public final class Outings {
                     q.leader = false;
                     PLANS.put(k.getUUID(), q);
                 }
+            }
+            case FIRESIDE -> {
+                p.at = fireside(level, v, f);
+                if (p.at == null) return not("no room by the fire");
+                p.where = "by the tents";
+                p.until = f.tickCount + 2400 + r.nextInt(1600);
             }
             case SUN -> {
                 List<Seating.Spot> seats = sunnySeats(level, v, f);
@@ -816,6 +827,7 @@ public final class Outings {
             case FAMILY -> family(f, level, v, p);
             case SUN, SIT -> sun(f, level, v, p);
             case TREAT -> treat(f, level, v, p);
+            case FIRESIDE -> byTheFire(f, level, v, p);
             case TEENS -> false;
         };
     }
@@ -1248,6 +1260,104 @@ public final class Outings {
         return true;
     }
 
+    // ------------------------------------------------------------------ [seen415] round the fire
+
+    /** A place by the camp fire nobody else is sat at or making for. */
+    @Nullable
+    private static BlockPos fireside(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        BlockPos fire = Tents.fire(level, v.id());
+        if (fire == null) return null;
+        java.util.Set<BlockPos> taken = new java.util.HashSet<>();
+        for (Map.Entry<UUID, Plan> e : PLANS.entrySet()) {
+            if (e.getValue().kind == Kind.FIRESIDE && e.getValue().at != null && !e.getKey().equals(f.getUUID())) taken.add(e.getValue().at);
+        }
+        return Tents.byTheFire(level, fire, taken, Math.floorMod(f.getUUID().hashCode(), 8));
+    }
+
+    /** Sat by the fire (VillageFolkEntity.isImmobile, travel: still). */
+    public static boolean heldStill(VillageFolkEntity f) {
+        Plan p = PLANS.get(f.getUUID());
+        return p != null && p.kind == Kind.FIRESIDE && p.stage > 0;
+    }
+
+    /**
+     * On its way to the fire or sat at it: held to it (VillageFolkEntity.aiStep, before the rest of its brain, as a sitter on a
+     * bench is: Seating.hold) till its time is up, it rains, it is bedtime, or it is called away. True while it is.
+     */
+    public static boolean hold(VillageFolkEntity f) {
+        Plan p = PLANS.get(f.getUUID());
+        if (p == null || p.kind != Kind.FIRESIDE || !(f.level() instanceof ServerLevel level)) return false;
+        boolean beat = (f.tickCount + f.getId()) % 20 == 0;
+        boolean away = f.ownerId() == null || f.tickCount > p.until || !f.isAlive() || f.isSleeping() || f.isPassenger() || f.getTarget() != null || f.hurtTime > 0
+            || Raids.underAlarm(f.ownerId()) || f.companionPlayer() != null || f.guidePlayer() != null || f.isHired();
+        if (!away && beat) {
+            long t = level.getDayTime() % 24000L;
+            away = busy(f) || level.isRaining() || t < 12000L || t >= f.bedtimeTick();
+        }
+        Villages.Village v = away ? null : Villages.get(f.ownerId());
+        if (v == null) {
+            end(f, p, p.stage > 0);
+            return false;
+        }
+        f.lastLeisureTick = f.tickCount;
+        f.hobbyNow = p.doing();
+        if (beat || p.stage == 0 && f.tickCount % 5 == 0) byTheFire(f, level, v, p);
+        if (PLANS.get(f.getUUID()) != p) return false;
+        if (p.stage > 0) {
+            f.getNavigation().stop();
+            f.setDeltaMovement(0.0, Math.min(0.0, f.getDeltaMovement().y), 0.0);
+        }
+        return true;
+    }
+
+    /** Sat on the ground by the fire, looking into it: a word now and then with whoever is there, a player who comes up included. */
+    private static boolean byTheFire(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
+        BlockPos fire = Tents.fire(level, v.id());
+        if (fire == null || p.at == null) { end(f, p, p.stage > 0); return false; }
+        if (p.stage == 0) {
+            net.minecraft.world.phys.Vec3 spot = net.minecraft.world.phys.Vec3.atBottomCenterOf(p.at);
+            double off = f.position().distanceToSqr(spot);
+            if (f.tickCount - p.legStart > 900) { end(f, p, false); return false; }
+            if (off > 4.0) {
+                walk(f, p, p.at, 0.8, 0.9);
+                return true;
+            }
+            // The last step or two straight at it: a walk is over a pace short of where it was going.
+            if (p.pauseUntil == 0) p.pauseUntil = f.tickCount + 60;
+            if (off > 0.25 && f.tickCount < p.pauseUntil) {
+                Seats.stepTo(f, spot);
+                return true;
+            }
+            p.stage = 1;
+            p.talkTick = f.tickCount - 200;
+            f.getNavigation().stop();
+        }
+        FolkAction.keep(f, FolkAction.Act.SIT_GROUND, 40);
+        f.setYBodyRot((float) (net.minecraft.util.Mth.atan2(fire.getZ() + 0.5 - f.getZ(), fire.getX() + 0.5 - f.getX()) * net.minecraft.util.Mth.RAD_TO_DEG) - 90.0F);
+        if (f.tickCount - p.talkTick < 100) return true;                 // its head where the talk is
+        f.getLookControl().setLookAt(fire.getX() + 0.5, fire.getY() + 0.4, fire.getZ() + 0.5, 20.0F, 20.0F);
+        if (f.tickCount - p.talkTick < 400 + Math.floorMod(f.getUUID().hashCode(), 200)) return true;
+        p.talkTick = f.tickCount;
+        Player by = level.getNearestPlayer(f, 5.0);
+        if (by != null && !by.isSpectator() && f.getRandom().nextInt(2) == 0) {
+            f.getLookControl().setLookAt(by, 30.0F, 30.0F);
+            if (p.player == null) {
+                p.player = by.getUUID();
+                f.persona().feelFor(by.getUUID(), by.getGameProfile().getName(), 1);
+                FolkTalk.speak(f, OutingLines.joinTheFire(f.getRandom()));
+            } else FolkTalk.speak(f, OutingLines.toPlayer(f, by, level, v, f.getRandom()));
+            return true;
+        }
+        List<VillageFolkEntity> mates = new ArrayList<>();
+        for (Map.Entry<UUID, Plan> e : PLANS.entrySet()) {
+            if (e.getValue().kind == Kind.FIRESIDE && e.getValue().stage > 0 && !e.getKey().equals(f.getUUID())
+                && level.getEntity(e.getKey()) instanceof VillageFolkEntity g && g.distanceToSqr(f) < 49.0) mates.add(g);
+        }
+        if (!mates.isEmpty() && f.getRandom().nextInt(3) > 0) converse(f, mates.get(f.getRandom().nextInt(mates.size())), level, v, p);
+        else if (level.getNearestPlayer(f, 24.0) != null) FolkTalk.speak(f, OutingLines.fireside(f.getRandom()));
+        return true;
+    }
+
     // ------------------------------------------------------------------ the children
 
     /**
@@ -1553,6 +1663,7 @@ public final class Outings {
             if (inv != null && inv.host().equals(f.getUUID())) INVITES.remove(p.with);
         }
         if (p.kind == Kind.TREAT) TREATS.remove(f.getUUID());
+        if (p.kind == Kind.FIRESIDE && p.stage > 0) FolkAction.stop(f);
         if (done && p.kind != Kind.TEENS && f.persona().rolled() && f.tickCount - p.started > 400) {
             String line = switch (p.kind) {
                 case STROLL -> "I took a walk round the town";
@@ -1564,6 +1675,7 @@ public final class Outings {
                 case FAMILY -> "I took the children to the park";
                 case SUN -> "I sat in the sun a while";
                 case SIT -> "I sat out a while " + p.where;
+                case FIRESIDE -> "I sat round the fire by the tents";
                 default -> "";
             };
             if (!line.isEmpty()) f.persona().remember(p.day, line, 1);

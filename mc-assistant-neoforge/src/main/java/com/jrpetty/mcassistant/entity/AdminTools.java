@@ -296,7 +296,7 @@ public final class AdminTools {
     @Nullable
     private static String projectFor(String what) {
         Map<String, String> words = Map.of("somewhere to store things", "storage", "a shelter", "shelter", "houses", "house",
-            "more houses", "house", "a well", "well", "a wall around the village", "fortify", "a meeting hall", "hall",
+            "more houses", "house", "a well", "well", "a wall round the square", "fortify", "a meeting hall", "hall",
             "a smeltery", "smeltery", "a gateway", "gateway");
         String p = words.get(what);
         if (p != null) return p;

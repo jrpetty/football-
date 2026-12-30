@@ -341,7 +341,7 @@ public final class Settlers {
             // [square78] The camp's ground still to be levelled (or full): at the edge, in tents, not in the crew's way.
             if (!camp && edge == null) edge = Square.campEdge(level, town, Newcomers.members(level, p));
             if (camp) laid++;
-            else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; tent(town.id(), at); }
+            else if (edge != null && (at = Tents.lay(level, town, edge, bed)) != null) { laid++; pitched = at; tent(town.id(), at); }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
             else if (Villages.hasStores(level, town.id())
                     && Market.intoStores(level, town.id(), new net.minecraft.world.item.ItemStack(bed.asItem())).isEmpty()) stored++;
@@ -404,17 +404,23 @@ public final class Settlers {
                     if (headGround == null || headGround.getY() != foot.getY()) continue;
                     if (!level.getBlockState(foot.above()).isAir() || !level.getBlockState(head.above()).isAir()) continue;
                     if (town != null && (TownPlain.offLevel(town.id(), foot.below()) || TownPlain.offLevel(town.id(), head.below()))) continue;
-                    net.minecraft.world.level.block.state.BlockState st = bed.defaultBlockState()
-                        .setValue(net.minecraft.world.level.block.BedBlock.FACING, out);
-                    level.setBlock(foot, st.setValue(net.minecraft.world.level.block.BedBlock.PART,
-                        net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3);
-                    level.setBlock(head, st.setValue(net.minecraft.world.level.block.BedBlock.PART,
-                        net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
-                    return head;
+                    return makeUp(level, foot, out, bed);
                 }
             }
         }
         return null;
+    }
+
+    /** A bed set down with its foot here, its head this way: where its head is. (The bed is the caller's: out of the stores, or brought.) */
+    static BlockPos makeUp(ServerLevel level, BlockPos foot, Direction out, Block bed) {
+        BlockPos head = foot.relative(out);
+        net.minecraft.world.level.block.state.BlockState st = bed.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.BedBlock.FACING, out);
+        level.setBlock(foot, st.setValue(net.minecraft.world.level.block.BedBlock.PART,
+            net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3);
+        level.setBlock(head, st.setValue(net.minecraft.world.level.block.BedBlock.PART,
+            net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
+        return head;
     }
 
     // ------------------------------------------------------------------ [ages7] the bedding in the stores
@@ -457,7 +463,7 @@ public final class Settlers {
             BlockPos at = null;
             if (!housed && layBed(level, v.centre(), bed)) at = v.centre();
             else if (edge == null) edge = tentGround(level, v, without);       // [square78]
-            if (at == null && edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) tent(id, at);
+            if (at == null && edge != null && (at = Tents.lay(level, v, edge, bed)) != null) tent(id, at);
             if (at == null) {                                                // no ground for it: back into the stores
                 Market.intoStores(level, id, new ItemStack(bed.asItem()));     // [ages7] the bed just taken out of the stores
                 break;
@@ -510,6 +516,7 @@ public final class Settlers {
             if (!left.isEmpty()) break;                                      // no room in the stores: it stands
             level.setBlock(foot, Blocks.AIR.defaultBlockState(), 2 | 16);
             level.setBlock(head, Blocks.AIR.defaultBlockState(), 3);
+            Tents.strike(level, v, head);                                    // [seen415] and what was over it
             struck++;
         }
         if (struck > 0) {
@@ -540,7 +547,7 @@ public final class Settlers {
     static BlockPos layBedding(ServerLevel level, Villages.Village v, Block bed, java.util.List<VillageFolkEntity> party) {
         if (!Square.housed(v.id()) && layBed(level, v.centre(), bed)) return v.centre();   // [square78] no level ground left there: a tent
         BlockPos edge = tentGround(level, v, party);
-        BlockPos at = edge == null ? null : layNear(level, edge, bed, 1, 7);
+        BlockPos at = edge == null ? null : Tents.lay(level, v, edge, bed);
         if (at != null) tent(v.id(), at);
         return at;
     }
@@ -576,7 +583,7 @@ public final class Settlers {
             for (AssistantEntity a : Villages.folkOf(id)) if (a instanceof VillageFolkEntity f && head.equals(f.bedPos())) { sleeper = f; break; }
             if (sleeper == null || sleeper.isSleeping()) continue;
             BlockPos ground = tentGround(level, v, java.util.List.of());
-            BlockPos at = ground == null ? null : layNear(level, ground, st.getBlock(), 1, 7);
+            BlockPos at = ground == null ? null : Tents.lay(level, v, ground, st.getBlock());
             if (at == null) continue;                                          // no ground out there: it stays where it is for now
             tent(id, at);
             level.setBlock(head.relative(st.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite()), Blocks.AIR.defaultBlockState(), 2 | 16);
@@ -738,7 +745,7 @@ public final class Settlers {
     // ------------------------------------------------------------------ [growth5] the tents at the edge of town
 
     /** Where the town keeps its tents' beds (their heads), in its civic record. */
-    private static final String TENTS = "tents";
+    static final String TENTS = "tents";
 
     static void tent(UUID village, BlockPos head) {
         CompoundTag town = CivicRecord.town(village);
@@ -801,6 +808,8 @@ public final class Settlers {
         BlockPos foot = pick.relative(st.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
         level.setBlock(foot, Blocks.AIR.defaultBlockState(), 2 | 16);
         level.setBlock(pick, Blocks.AIR.defaultBlockState(), 3);
+        Villages.Village town = Villages.get(village);
+        if (town != null) Tents.strike(level, town, pick);                   // [seen415]
         tents(level, village);
         return st.getBlock();
     }

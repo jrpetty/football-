@@ -44,6 +44,8 @@ public final class Watch {
     static final int R = TownPlan.PLAZA;
     /** Where the watch stands on each side of the wall, either side of the gate. */
     static final int[] POSTS = { -7, 7 };
+    /** [seen415] How far along from the middle of a side the piers stand that the watch looks out from (BuildGoal's "fortify"). */
+    public static final int PIER = 7;
     /** Where else along the wall a post may go, if the first place won't do (odd: between the
      *  battlements), nearest first. */
     static final int[] POST_TRIES = { 7, 9, 5, 11 };
@@ -245,6 +247,15 @@ public final class Watch {
 
     // ------------------------------------------------------------------ the gates
 
+    /** [seen415] A gate's pillar in this column: three of its stones one on another, whatever light stands on it. */
+    private static boolean pillar(ServerLevel level, int x, int z, int aroundY) {
+        for (int y = aroundY - 6, run = 0; y <= aroundY + 8; y++) {
+            run = masonry(level.getBlockState(new BlockPos(x, y, z))) ? run + 1 : 0;
+            if (run >= 3) return true;
+        }
+        return false;
+    }
+
     /** The village's gates as they stand: hung once there is wall either side of a gap. */
     public static List<Gate> gates(ServerLevel level, UUID village) {
         List<Gate> g = GATES_OF.get(village);
@@ -298,7 +309,7 @@ public final class Watch {
                 for (int along : new int[]{ -3, 3 }) {
                     BlockPos c = cell(a, side, along);
                     BlockPos t = wallTop(level, c.getX(), c.getZ(), a.getY());
-                    if (t == null) {
+                    if (t == null && !pillar(level, c.getX(), c.getZ(), a.getY())) {
                         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ()) - 1;
                         tops.append(" no-wall@").append(along).append('(')
                             .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(new BlockPos(c.getX(), y, c.getZ())).getBlock()).getPath())
@@ -388,7 +399,7 @@ public final class Watch {
         boolean walled = false;
         for (int along : new int[]{ -3, 3, -4, 4 }) {
             BlockPos c = cell(a, side, along);
-            if (wallTop(level, c.getX(), c.getZ(), a.getY()) != null) walled = true;
+            if (wallTop(level, c.getX(), c.getZ(), a.getY()) != null || pillar(level, c.getX(), c.getZ(), a.getY())) walled = true;
         }
         if (!walled) return null;
         List<BlockPos> floors = new ArrayList<>();

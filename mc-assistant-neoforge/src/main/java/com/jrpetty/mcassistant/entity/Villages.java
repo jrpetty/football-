@@ -1630,8 +1630,8 @@ public final class Villages {
                 stockWant(out, level, v, "Coal", "coal", Task.COAL, com.jrpetty.mcassistant.village.VillageMath.coalWanted(ageFolk));
                 // [ages7] The ring round the square, or the town's own castle wall round all of it, standing (CastleWall.stands).
                 if (built(villageId, "fortify") < 1 && CastleWall.stands(villageId)) out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row(
-                    "A wall around the village", "a wall around the village", com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING, 1, 1, 0, "built"), Task.BUILD));
-                else buildingWant(out, villageId, "fortify", "A wall around the village", "a wall around the village");
+                    "A wall round the square", "a wall round the square", com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING, 1, 1, 0, "built"), Task.BUILD));
+                else buildingWant(out, villageId, "fortify", "A wall round the square", "a wall round the square");
                 // A growing town is always a few beds behind its births, and its houses are planned for them all the
                 // same (projectsWantedInOrder). Asking for five beds to spare before the Iron Age held a town of sixty,
                 // with its wall, smeltery and hall built and stone and coal enough, in the Stone Age from day 23 to
@@ -3083,7 +3083,7 @@ public final class Villages {
             case "house" -> "a house: " + folk + " live here and there is room for " + housing(villageId)
                 + ", and nobody is born without room";
             case "well" -> "a well at the heart, the mark of a village rather than a camp";
-            case "fortify" -> "a wall round the village, against the things that come out at night";
+            case "fortify" -> "a low wall round the square and an arch over each road into it: somewhere to stand together when the bell rings";
             case "smeltery" -> "a smeltery, three furnaces for the ore the mines bring up";
             case "hall" -> "a meeting hall, which a village must have before the Iron Age";
             case "townhall" -> "a hall for whoever leads us: the best and biggest building in the town, where the leader lives and the council sits";

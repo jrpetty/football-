@@ -57,6 +57,9 @@ public final class TownLook {
     /** Everything that is only in memory forgotten (the tests share one JVM). */
     public static void resetForTests() {
         Avenues.resetForTests();
+        SquareWall.resetForTests();
+        BareGround.resetForTests();
+        Tents.resetForTests();
         TownGreens.resetForTests();
         StreetFurniture.resetForTests();
         Allotments.resetForTests();
@@ -75,6 +78,9 @@ public final class TownLook {
         Avenues.tick(level, v);
         TownGreens.tick(level, v);                    // [layout409] the greens its streets bend round
         CityGreen.tick(level, v);                     // [city9] the greens in the square's corners
+        SquareWall.tick(level, v);                    // [seen415] the wall round the square low, whole and of one stone
+        BareGround.tick(level, v);                    // [seen415] the rock the levelling cut down to, turned back to grass
+        Tents.tick(level, v);                         // [seen415] a roof over every bed out at the edge of town
         CityDress.tick(level, v);                     // [city9] each house its own roof and timbers, out of the town's woods
         OneWood.tick(level, v);                       // [wood100] a roof patched in two woods laid in one
         StreetFurniture.tick(level, v);
@@ -363,6 +369,11 @@ public final class TownLook {
         sb.append(" | furniture: ").append(StreetFurniture.line(level, v));
         int[] greens = TownGreens.count(level, v);                                                         // [layout409]
         if (greens[1] > 0) sb.append(" | the greens: ").append(greens[0]).append(" of ").append(greens[1]).append(" trees planted");
+        int[] camp = Tents.count(level, v.id());                               // [seen415]
+        if (camp[0] > 0) sb.append(" | tents: ").append(camp[1]).append(" of ").append(camp[0]).append(" beds at the edge under one");
+        int rock = BareGround.count(level, v);
+        if (rock > 0) sb.append(" | bare rock: ").append(rock).append(" blocks of the town's ground, ")
+            .append(Market.stock(level, v.id(), s -> s.is(Items.DIRT))).append(" of earth in the stores");
         sb.append(" | the square's greens: ").append(CityGreen.trees(level, v)).append(" of 4 planted");   // [city9]
         sb.append(" | houses dressed: ").append(CityDress.line(v.id()));                                   // [city9]
         sb.append(" | streets: ").append(CityStreets.state(v.id()));

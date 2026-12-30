@@ -538,7 +538,7 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** [lifefix] Held still this tick: sat on the furniture or a park bench, or behind its stall on market day. */
     private boolean heldStill() {
-        return Seating.heldStill(this) || MarketDay.heldStill(this) || Park.heldStill(this);
+        return Seating.heldStill(this) || MarketDay.heldStill(this) || Park.heldStill(this) || Outings.heldStill(this);
     }
 
     /** [scale] Out of everybody's sight, the shoving between folk worked out every other tick (FolkLod). */
@@ -600,6 +600,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (Seating.hold(this)) return;
         if (MarketDay.hold(this)) return;                      // [lifefix] market day: behind its stall's counter, or round the stalls
         if (Park.hold(this)) return;                           // [lifefix] sat on a park bench on its visit
+        if (Outings.hold(this)) return;                        // [seen415] round the camp fire by the tents
         Leisure.tick(this);
         if (tickCount % 20 == 11) LifeTick.tick(this);          // [featlife] its week counted; a service, a funeral, a club, a dinner
         Busywork.tick(this);                                   // [life28] stood about with nothing to do: something to do (Busywork)

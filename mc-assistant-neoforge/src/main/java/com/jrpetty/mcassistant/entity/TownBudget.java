@@ -311,6 +311,9 @@ public final class TownBudget {
     public static int mayTake(net.minecraft.server.level.ServerLevel level, @javax.annotation.Nullable UUID village, net.minecraft.world.item.ItemStack st, int n) {
         if (village == null || n <= 0 || st.isEmpty() || !MarketMaker.live(village)) return n;
         if (earning || st.is(net.minecraft.world.item.Items.DIRT)) return n;        // [earn86] (its own earth, dug out of its own ground)
+        // [seen415] Nor a sapling out of its own leaves or a flower off its own grass: a town in debt had a hand stood at every spot on
+        // its avenues for days, a sapling in the stores for each, and planted none.
+        if (st.is(net.minecraft.tags.ItemTags.SAPLINGS) || st.is(net.minecraft.tags.ItemTags.SMALL_FLOWERS)) return n;
         long room = worksRoom(village);
         if (room == Long.MAX_VALUE) return n;
         Accounts.Resolved r = Accounts.resolve(village, st);

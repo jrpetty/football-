@@ -2022,14 +2022,22 @@ public class BuildGoal extends Goal {
                         if (!town && dx == 0 && dz == -r) continue;                                          // the gates
                         BlockPos col = cell(feet, right, facing, dx, dz);
                         boolean pillar = town && Math.abs(along) == gate + 1 && !corner;
+                        // [seen415] A town's is low between its arches and its corner towers: a course and a coping, a block and a
+                        // half, so the square is open to the shops round it and still nothing on legs gets over it. The watch has a
+                        // pier to stand on either side of each gate. (Three courses and battlements all round shut the middle of the
+                        // town up like a yard, and half built or half mended it read as a ruin.)
+                        boolean pier = town && Math.abs(along) == com.jrpetty.mcassistant.entity.Watch.PIER && !corner;
+                        if (town && !corner && !pillar && !pier) {
+                            out.add(new Placement(col, Part.BLOCK, stone, Blueprints.Way.UP));
+                            out.add(new Placement(col.above(), Part.BLOCK, Blueprints.Style.STONE_SLAB, Blueprints.Way.UP));
+                            continue;
+                        }
                         int top = corner ? 4 : pillar ? 4 : 2;
                         for (int h = 0; h <= top; h++) {
                             out.add(new Placement(col.above(h), Part.BLOCK, stone, Blueprints.Way.UP));
                         }
                         if (corner || pillar) {
                             out.add(new Placement(col.above(top + 1), Part.LANTERN, Blueprints.Style.NONE, Blueprints.Way.UP));
-                        } else if (town && Math.floorMod(along, 2) == 0) {
-                            out.add(new Placement(col.above(3), Part.BLOCK, Blueprints.Style.STONE_SLAB, Blueprints.Way.UP));
                         }
                     }
                 }

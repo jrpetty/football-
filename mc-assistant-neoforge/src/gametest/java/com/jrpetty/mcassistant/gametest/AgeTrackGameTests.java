@@ -136,7 +136,7 @@ public class AgeTrackGameTests {
         Kit.log("at01 stone: " + shown(stone) + " | " + stone.waitingLine(0));
         labels.clear();
         for (AgeTrack.Row r : stone.rows()) labels.add(r.label());
-        helper.assertTrue(labels.equals(List.of("Stone", "Coal", "A wall around the village", "Beds", "A smeltery", "A meeting hall", "Food in the stores")),
+        helper.assertTrue(labels.equals(List.of("Stone", "Coal", "A wall round the square", "Beds", "A smeltery", "A meeting hall", "Food in the stores")),
             "every want of the Stone Age, in its order: " + labels);
         helper.assertTrue(stone.next().equals("the Iron Age") && stone.rows().get(0).met() && !stone.rows().get(1).met() && !stone.rows().get(2).met()
                 && stone.rows().get(3).met() && !stone.rows().get(4).met() && !stone.rows().get(5).met() && stone.rows().get(6).met(),

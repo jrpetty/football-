@@ -334,6 +334,7 @@ public final class TownBlocks {
         // waited days for it.
         if (why != Why.TERRAFORM && why != Why.NATURE && why != Why.REPAIR && why != Why.TIDY
                 && TownPlain.waits(v.id(), pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), false)) return false;
+        if (Tents.holds(v.id(), pos)) return false;                           // [seen415] somebody's roof, poor as it is
         Zone z = h.zone;
         switch (z) {
             case OPEN -> { return !onWallRing(v, pos, why); }
