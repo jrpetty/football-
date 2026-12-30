@@ -125,6 +125,9 @@ func set_time(hours: float, season_tilt := 0.0) -> void:
 	env.fog_density = lerpf(0.0011, 0.004, oc) + fog_extra + view_fog
 	env.volumetric_fog_density = (0.004 + oc * 0.012 + fog_extra * 6.0) * lerpf(0.5, 1.0, daylight)
 	env.volumetric_fog_albedo = hor.lerp(Color.WHITE, 0.4)
+	# an overcast sky lights the haze from all sides, and thick weather hides the sky itself: without these the hills go black in rain
+	env.volumetric_fog_ambient_inject = 0.35 * oc
+	env.volumetric_fog_sky_affect = clampf(fog_extra * 250.0, 0.0, 0.85)
 	# indoors the sky reaches you only through windows
 	env.ambient_light_energy *= lerpf(1.0, 0.42, indoor)
 	env.fog_sun_scatter = 0.15 * daylight
@@ -153,7 +156,6 @@ func apply_quality() -> void:
 	env.volumetric_fog_length = 160.0
 	env.volumetric_fog_gi_inject = 0.6
 	env.volumetric_fog_anisotropy = 0.55
-	env.volumetric_fog_sky_affect = 0.0
 	env.glow_enabled = bool(Settings.v("bloom"))
 	var shadows := float(Settings.v("shadow_quality")) >= 1.0
 	# furniture is on layer 2: the lamps in the rooms always see it, the sun through the windows only at the top setting

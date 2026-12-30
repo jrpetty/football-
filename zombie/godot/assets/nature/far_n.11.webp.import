@@ -1,0 +1,27 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://dsmtnstr52fd8"
+path.s3tc="res://.godot/imported/far_n.11.webp-c11a2f4d0589060c17ff5ef4323ee4af.s3tc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/nature/far_n.11.webp"
+dest_files=["res://.godot/imported/far_n.11.webp-c11a2f4d0589060c17ff5ef4323ee4af.s3tc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=11

@@ -3,6 +3,8 @@ extends Node3D
 ## Everything you can see of the world: the ground, the lake, the town, its clutter, the forest and the ore
 ## deposits. All of it is built from the exporter's files, so it is the same place as in the web version.
 
+const Nature := preload("res://scripts/nature.gd")
+
 var town_root: Node3D
 var town_data: Dictionary = {}
 var veg_data: Dictionary = {}
@@ -48,26 +50,10 @@ func _build_terrain() -> void:
 	var simg := Image.create_from_data(sn, sn, false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes("res://data/splat.bin"))
 	simg.generate_mipmaps()
 	terrain_mat.set_shader_parameter("splat", ImageTexture.create_from_image(simg))
-	terrain_mat.set_shader_parameter("noise_tex", Mats.tex(info.noise))
-	var names := {"grass": "grass", "dirt": "dirt", "rock": "rock", "floor": "forestFloor", "asphalt": "asphalt", "sand": "sand"}
-	var photo := {"grass": "grass", "dirt": "dirt", "rock": "rock", "floor": "forest", "asphalt": "asphalt", "sand": "sand"}
-	var photos := true
-	for k in names:
-		var s: Dictionary = info.sets[names[k]]
-		var base := "res://assets/tex/hf_%s" % photo[k]
-		if ResourceLoader.exists(base + "_a.webp"):
-			terrain_mat.set_shader_parameter("t_" + k, load(base + "_a.webp"))
-			terrain_mat.set_shader_parameter("n_" + k, load(base + "_n.webp"))
-			terrain_mat.set_shader_parameter("r_" + k, load(base + "_r.webp"))
-		else:
-			photos = false
-			terrain_mat.set_shader_parameter("t_" + k, Mats.tex(s.map))
-			terrain_mat.set_shader_parameter("n_" + k, Mats.tex(s.normal))
-			terrain_mat.set_shader_parameter("r_" + k, Mats.tex(s.rough))
-	# photographic tiles cover less ground each than the painted ones did
-	terrain_mat.set_shader_parameter("uv_scale", 0.45 if photos else 0.25)
-	terrain_mat.set_shader_parameter("road_scale", 0.3 if photos else 0.18)
-	terrain_mat.set_shader_parameter("grass_tint", Color(0.8, 0.8, 0.6) if photos else Color.WHITE)
+	var himg := Image.create_from_data(WorldData.hn, WorldData.hn, false, Image.FORMAT_RF, WorldData.heights.to_byte_array())
+	height_tex = ImageTexture.create_from_image(himg)
+	Nature.ground_params(terrain_mat, terrain_mat.get_shader_parameter("splat"), height_tex)
+	terrain_mat.set_shader_parameter("tile_a", load("res://assets/nature/ground_a.10.webp")); terrain_mat.set_shader_parameter("tile_n", load("res://assets/nature/ground_n.10.webp"))
 	var n := WorldData.hn
 	var res := WorldData.hres
 	var hs := WorldData.heights
@@ -98,38 +84,18 @@ func _build_terrain() -> void:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			root.add_child(mi)
 
-var grass: MultiMeshInstance3D
+var grass: MultiMeshInstance3D    # one patch of the grass round the camera; all of them share its MultiMesh
 var grass_mat: ShaderMaterial
-func _build_grass(count := 260000) -> void:
-	const S := 70.0
-	var bw := 0.03
-	var pos := PackedVector3Array([Vector3(-bw / 2, 0, 0), Vector3(bw / 2, 0, 0), Vector3(-bw * 0.38, 0.4, 0), Vector3(bw * 0.38, 0.4, 0), Vector3(-bw * 0.2, 0.75, 0), Vector3(bw * 0.2, 0.75, 0), Vector3(0, 1, 0)])
-	var uv := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 0.4), Vector2(1, 0.4), Vector2(0, 0.75), Vector2(1, 0.75), Vector2(0.5, 1)])
-	var nor := PackedVector3Array(); nor.resize(7); nor.fill(Vector3.UP)
-	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = pos; arr[Mesh.ARRAY_NORMAL] = nor; arr[Mesh.ARRAY_TEX_UV] = uv
-	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6])
-	var blade := ArrayMesh.new(); blade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	grass_mat = ShaderMaterial.new(); grass_mat.shader = load("res://shaders/grass.gdshader")
-	var himg := Image.create_from_data(WorldData.hn, WorldData.hn, false, Image.FORMAT_RF, WorldData.heights.to_byte_array())
-	grass_mat.set_shader_parameter("height_tex", ImageTexture.create_from_image(himg))
-	grass_mat.set_shader_parameter("splat", terrain_mat.get_shader_parameter("splat"))
-	grass_mat.set_shader_parameter("patch_size", S)
-	grass_mat.set_shader_parameter("height_n", float(WorldData.hn))
-	grass_mat.set_shader_parameter("water_level", float(WorldData.lake.level))
-	blade.surface_set_material(0, grass_mat)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = blade
-	mm.instance_count = count
-	var r := RandomNumberGenerator.new(); r.seed = 77
-	var ident := Transform3D.IDENTITY
-	for i in count:
-		mm.set_instance_transform(i, ident)
-		mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
-	mm.custom_aabb = AABB(Vector3(-420, -60, -420), Vector3(840, 240, 840))
-	grass = MultiMeshInstance3D.new(); grass.name = "Grass"; grass.multimesh = mm
-	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(grass)
+var height_tex: ImageTexture
+func _build_grass() -> void:
+	_need_nature()
+	var splat: Texture2D = terrain_mat.get_shader_parameter("splat")
+	grass = nature.build_grass(splat, height_tex); grass_mat = nature.grass_mat
+	nature.build_under(splat)
+
+func _need_nature() -> void:
+	if nature == null:
+		nature = Nature.new(); nature.name = "Nature"; nature.world = self; add_child(nature)
 
 func _build_water() -> void:
 	var lake: Dictionary = WorldData.lake
@@ -139,6 +105,7 @@ func _build_water() -> void:
 	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/water.gdshader")
 	mat.set_shader_parameter("normal_tex", Mats.tex(WorldData.info.water.normal))
 	mat.set_shader_parameter("radius", lake.r + 14.0)
+	mat.set_shader_parameter("height_tex", terrain_mat.get_shader_parameter("height_tex")); mat.set_shader_parameter("water_level", lake.level)
 	water_mat = mat
 	water.material_override = mat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -154,6 +121,8 @@ func set_veg_distance(k: float) -> void:
 	for mmi in _ranged:
 		if is_instance_valid(mmi):
 			mmi.visibility_range_end = float(mmi.get_meta("range_base")) * veg_distance
+	if nature != null:
+		nature.set_distance(veg_distance)
 
 func spawn_export(path: String, parent: Node3D, cell := 96.0, range_end := 0.0) -> Node3D:
 	var scene: PackedScene = load(path + ".glb")
@@ -218,7 +187,7 @@ func build_multimeshes(parent: Node3D, lib: Node, by_mesh: Dictionary, cell := 9
 				if list[i].size() > 2 and tag_map != null:
 					if not tag_map.has(list[i][2]):
 						tag_map[list[i][2]] = []
-					tag_map[list[i][2]].append([mm, i])
+					tag_map[list[i][2]].append([mm, i, t2])
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.position = centre
@@ -309,6 +278,8 @@ func kill_veg(i: int) -> void:
 	for it in veg_map.get(i, []):
 		var mm: MultiMesh = it[0]
 		mm.set_instance_transform(int(it[1]), Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -500, 0)))
+	if nature != null:
+		nature.kill(i)
 	var c = veg_circle.get(i)
 	if c != null:
 		WorldData.remove_circle(c)
@@ -372,7 +343,7 @@ func _build_props() -> void:
 		(node.get_child(i) as GeometryInstance3D).layers = 2; furniture.append(node.get_child(i))
 
 var furniture: Array = []             # the multimeshes of what stands indoors; on render layer 2
-var prop_map: Dictionary = {}         # which row of props.json -> [[multimesh, instance], …]
+var prop_map: Dictionary = {}         # which row of props.json -> [[multimesh, instance, where it stands in it], …]
 var _prop_was: Dictionary = {}
 
 ## takes one piece of furniture out of the picture, or puts it back
@@ -388,62 +359,42 @@ func show_prop(i: int, on: bool) -> void:
 		for k in prop_map[i].size(): prop_map[i][k][0].set_instance_transform(prop_map[i][k][1], _prop_was[i][k])
 		_prop_was.erase(i)
 
+var nature                        # trees, bushes, grass and what grows between them
+
 func _build_veg() -> void:
-	var scene: PackedScene = load("res://assets/world/veg.glb")
-	if scene == null:
-		return
-	var node: Node3D = scene.instantiate(); node.name = "Vegetation"; add_child(node)
-	Mats.apply(node)
-	var lib := node.get_node_or_null("__lib")
-	lib.visible = false
 	veg_data = read_json("res://assets/world/veg.json")
 	veg_inst = FileAccess.get_file_as_bytes("res://data/veg.bin").to_float32_array()
-	# trees and bushes get the wind shader (their own copies of the meshes: bark is shared with other things)
-	for variant in veg_data.variants:
-		if String(variant.kind) in ["tree", "bush"]:
-			for part in variant.parts:
-				var mi := lib.get_node_or_null(String(part)) as MeshInstance3D
-				if mi == null or mi.mesh == null or mi.has_meta("windy"):
-					continue
-				var dup: Mesh = mi.mesh.duplicate()
-				for sfc in dup.get_surface_count():
-					var cur := dup.surface_get_material(sfc)
-					if cur != null:
-						var fm := Mats.foliage(cur.resource_name)
-						if fm != null:
-							dup.surface_set_material(sfc, fm)
-				mi.mesh = dup; mi.set_meta("windy", true)
-	var groups := {"tree": {}, "bush": {}, "rock": {}, "log": {}}
+	var grown := {}; var solid := {}      # variant -> what stands where
 	for i in int(veg_data.count):
 		var o := i * 6
 		var v := int(veg_inst[o + 5])
-		var variant: Dictionary = veg_data.variants[v]
 		var t := Transform3D(Basis(Vector3.UP, veg_inst[o + 4]).scaled(Vector3.ONE * veg_inst[o + 3]), Vector3(veg_inst[o], veg_inst[o + 1], veg_inst[o + 2]))
-		var g: Dictionary = groups[String(variant.kind)]
-		for part in variant.parts:
-			if not g.has(part):
-				g[part] = []
-			g[part].append([t, null, i])
-	build_multimeshes(node, lib, groups.tree, 80.0, 520.0, {}, {}, veg_map)
-	build_multimeshes(node, lib, groups.bush, 80.0, 170.0, {}, {}, veg_map)
-	build_multimeshes(node, lib, groups.rock, 80.0, 260.0, {}, {}, veg_map)
-	build_multimeshes(node, lib, groups.log, 80.0, 170.0, {}, {}, veg_map)
+		var group: Dictionary = grown if String(veg_data.variants[v].kind) in ["tree", "bush"] else solid
+		if not group.has(v): group[v] = []
+		group[v].append([t, i, veg_ore(i)])
+	_need_nature()
+	nature.build(self, grown)
+	_solid = solid
 	for c in WorldData._circles.values():
 		if c.kind in ["tree", "bush", "rock", "log"]:
 			veg_circle[int(c.ref)] = c
 
+var _solid := {}
+
+## boulders, fallen trunks and the ore deposits: scanned rock, each kind drawn in one go
 func _build_ores() -> void:
-	var n := spawn_export("res://assets/world/ores", self, 96.0, 320.0)
-	if n != null:
-		n.name = "Ores"
+	_need_nature()
+	nature.build_solids(_solid, read_json("res://assets/world/ores.json").get("ores", []))
+	_solid = {}
+	nature.set_distance(veg_distance)
 
 ## wind (0 calm .. 1 gale), wetness and snow reach every shader that cares
 func set_weather(wind: float, wet: float, snow: float) -> void:
 	if terrain_mat != null:
 		terrain_mat.set_shader_parameter("wet", wet); terrain_mat.set_shader_parameter("snow", snow)
-	if grass_mat != null:
-		grass_mat.set_shader_parameter("wind", wind); grass_mat.set_shader_parameter("snow", snow)
 	if water_mat != null:
 		water_mat.set_shader_parameter("wind", wind)
 	for m in Mats.foliage_mats:
 		m.set_shader_parameter("wind", wind)
+	if nature != null:
+		nature.set_weather(wind, wet, snow)

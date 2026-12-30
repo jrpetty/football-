@@ -1,0 +1,27 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://blc4nhw3l5hew"
+path.s3tc="res://.godot/imported/ground_a.10.webp-b66eba3397470e3f790c7303a9b6c42a.s3tc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/nature/ground_a.10.webp"
+dest_files=["res://.godot/imported/ground_a.10.webp-b66eba3397470e3f790c7303a9b6c42a.s3tc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=2
+slices/vertical=5
