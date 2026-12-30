@@ -57,7 +57,7 @@ var shots_mode := false
 ##   mod_camera(cam, dt) -> bool                      true = this module placed the camera (driving, third person)
 ##   mod_hides_arms() -> bool                         true = no first-person arms or weapon right now
 ##   mod_zombie_host(host: Dictionary)                edit what the dead know this frame (base_center, base_heat…)
-const MODULES := ["sys_build", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_story", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect

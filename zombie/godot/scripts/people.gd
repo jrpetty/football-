@@ -151,6 +151,11 @@ static func weighted(rng: RandomNumberGenerator, rows: Array):
 		if x <= 0.0: return r[0]
 	return rows[0][0]
 
+const WOMEN := ['Elena', 'Priya', 'Hannah', 'Grace', 'Mei', 'Rosa', 'June', 'Ava', 'Nadia', 'Sienna', 'Ingrid', 'Lena', 'Tasha', 'Maggie', 'Yuki', 'Ruth', 'Fatima', 'Noor', 'Dolores', 'Bea', 'Carmen', 'Opal', 'Wren', 'Esther', 'Lucia', 'Kim', 'Ada', 'Tilly', 'Margo', 'Ines']
+## which of the photographed people can play somebody of this name
+static func sex_of(first: String) -> String:
+	return "f" if first in WOMEN else "m"
+
 static func make(rng: RandomNumberGenerator, taken: Array, day := 1) -> Dictionary:
 	var bg: Dictionary = pick(rng, BACKGROUNDS)
 	var age := rng.randi_range(18, 23) if bg.id == "student" else int(round(21.0 + pow(rng.randf(), 1.3) * 46.0))
@@ -199,6 +204,7 @@ static func make(rng: RandomNumberGenerator, taken: Array, day := 1) -> Dictiona
 	for _i in 30:
 		if not first in taken: break
 		first = pick(rng, FIRST)
+	look.sex = sex_of(first); look.age = age
 	return {"first": first, "last": pick(rng, LAST), "age": age, "bg": bg.id, "traits": traits, "loves": loves, "hates": hates, "xp": xp, "bonus_xp": 0.0, "look": look,
 		"wake": (7.6 if owl else (5.2 if lark else 6.3)) + rng.randf_range(-0.3, 0.5), "bed": (23.6 if owl else (21.2 if lark else 22.2)) + rng.randf_range(-0.4, 0.4),
 		"kills": 0, "days_here": 0, "joined_day": day, "harvests": 0, "meals": 0, "repairs": 0, "healed": 0, "runs": 0, "wounds": 0,

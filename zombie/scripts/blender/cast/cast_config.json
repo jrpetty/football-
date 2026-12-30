@@ -1,0 +1,11 @@
+{
+ "walker": {"dead": true, "eyes": [[-0.029, 1.655], [0.031, 1.655]], "mouth": [0.0, 1.59], "hairline": 1.735, "neck": 1.515, "open_x": 0.05, "sleeve": 0.925, "waist": 1.0, "hem": 0.86, "boot": 0.13},
+ "man": {"eyes": [[-0.027, 1.639], [0.034, 1.639]], "mouth": [0.003, 1.5795], "hairline": 1.705, "neck": 1.51, "open_x": 0.05, "sleeve": 0.905, "waist": 0.96, "hem": 0.88, "boot": 0.13, "inner": {"x": 0.075, "l": 0, "c": 7, "bright": false}},
+ "ruth": {"female": true, "eyes": [[-0.029, 1.641], [0.029, 1.641]], "mouth": [-0.001, 1.578], "hairline": 1.705, "neck": 1.5, "open_x": 0.06, "sleeve": 1.12, "waist": 1.02, "hem": 0.93, "boot": 0.17, "inner": {"x": 0.09, "l": 45, "c": 14, "bright": true}},
+ "cole": {"eyes": [[-0.031, 1.6605], [0.029, 1.6625]], "mouth": [0.0, 1.598], "hairline": 1.71, "neck": 1.53, "open_x": 0.04, "sleeve": 0.905, "waist": 0.965, "hem": 0.9, "boot": 0.13, "inner": {"x": 0.05, "l": 0, "c": 7, "bright": false}},
+ "june": {"female": true, "eyes": [[-0.032, 1.631], [0.033, 1.6325]], "mouth": [0.0, 1.5635], "hairline": 1.70, "fringe": true, "bob": true, "neck": 1.5, "open_x": 0.045, "sleeve": 0.925, "waist": 0.985, "hem": 0.93, "boot": 0.11},
+ "walt": {"eyes": [[-0.042, 1.6565], [0.0255, 1.6565]], "mouth": [-0.004, 1.586], "hairline": 1.8, "bald": true, "neck": 1.53, "open_x": 0.045, "sleeve": 1.115, "waist": 1.045, "boot": 0.12},
+ "bloat": {"dead": true, "bare": true, "skin_near": 16, "eyes": [[-0.034, 1.6675], [0.033, 1.668]], "mouth": [0.0, 1.5925], "hairline": 1.8, "bald": true, "neck": 1.5, "open_x": 0.045, "sleeve": 1.35, "waist": 1.0, "hem": 0.86, "boot": 0.0},
+ "howler": {"dead": true, "bare": true, "skin_near": 14, "eyes": [[-0.036, 1.7246], [0.0283, 1.7246]], "mouth": [0.0, 1.6385], "hairline": 1.755, "neck": 1.55, "open_x": 0.05, "sleeve": 1.5, "waist": 1.0, "hem": 1.0, "boot": 0.0},
+ "breaker": {"dead": true, "bare": true, "skin_near": 12, "eyes": [[-0.030, 1.645], [0.030, 1.645]], "mouth": [0.0, 1.584], "hairline": 1.712, "neck": 1.5, "open_x": 0.05, "sleeve": 1.4, "waist": 0.98, "hem": 0.98, "boot": 0.13}
+}

@@ -24,7 +24,7 @@ var _gain := -1.0
 var _noshadow := false
 var _fill := -1.0
 
-const PAGES := ["people", "portraits", "acts", "tools", "walk", "zombies", "zombie_walk", "zombie_attack", "zombie_floor", "decay", "night", "crowd"]
+const PAGES := ["faces", "deadfaces", "crowdmix", "people", "portraits", "acts", "tools", "walk", "zombies", "zombie_walk", "zombie_attack", "zombie_floor", "decay", "night", "crowd"]
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -96,6 +96,17 @@ func show_page(p: int) -> void:
 	_t = 0.0; _frame = 0
 	var H := BodiesScript.KIND_HUMAN
 	match PAGES[page]:
+		"faces":
+			var m := ["man", "ruth", "cole", "june", "walt"]
+			for k in 5: put(H, 3.0 + k * 5.1, (k - 2) * 0.5, 0, 0.15, &"idle", {"stances": false}, {}, {"model": m[k], "height": 1.0, "skin": [0xe4b48c, 0xf0c9a5, 0x6f4429, 0xe4b48c, 0xf0c9a5][k]})
+			look(Vector3(0.0, 1.64, 1.9), Vector3(0, 1.61, 0))
+		"deadfaces":
+			var m := ["man", "ruth", "walker", "june", "walt"]
+			for k in 5: put(0, 3.0 + k * 5.1, (k - 2) * 0.55, 0, 0.1, &"idle", {}, {"decay": [0.05, 0.35, 0.5, 0.6, 0.95][k]}, {"model": m[k], "height": 1.0})
+			look(Vector3(0.0, 1.55, 2.3), Vector3(0, 1.48, 0))
+		"crowdmix":
+			for k in 24: put(0 if k % 2 == 0 else H, 1.3 + k * 3.7, (k % 8 - 3.5) * 0.85, -floorf(k / 8) * 1.4, 0.2, &"idle", {"phase": k * 0.13}, {"decay": hash_f(k)} if k % 2 == 0 else {})
+			look(Vector3(0, 2.0, 8.0), Vector3(0, 1.0, -1.0))
 		"people":
 			for k in 8: put(H, 3.0 + k * 5.1, (k - 3.5) * 0.95, 0, 0.3, &"idle", {"phase": k * 0.13})
 			look(Vector3(0, 1.4, 7.4), Vector3(0, 0.95, 0))
@@ -186,3 +197,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_LEFT: show_page(page - 1)
 			KEY_SPACE: get_tree().paused = not get_tree().paused
 			KEY_N: bodies.night = 1.0 - bodies.night
+
+func hash_f(k: int) -> float:
+	return BodiesScript.hash1(k * 3.3)

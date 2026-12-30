@@ -1,8 +1,9 @@
 class_name Bodies
 extends Node3D
-## Every zombie and person in the game, drawn as one MultiMesh.
+## Every zombie and person in the game: photographed models (characters/cast, made by zombie/scripts/blender/cast) in
+## crowds, one MultiMesh per model and detail level, plus one for what they carry.
 ##
-## The body mesh, its baked animation clips and its shader are exported from the web version
+## The animation clips and the mesh for tools and growths are exported from the web version
 ## (zombie/scripts/godot-export/characters.mjs). Nothing is posed on the CPU: each body owns one row of a small
 ## data texture that says how it is built, what it wears and which clip it is playing; the shader does the rest.
 ## Per frame this node only advances a clock, so cost does not grow with the number of bodies.
@@ -26,7 +27,8 @@ const OUTFIT := {"plain": 0, "jacket": 1, "vest": 2, "rolled": 3}
 const KIND_SCALE := {0: 1.0, 1: 1.0, 2: 1.24, 3: 1.13, 4: 0.98, 5: 1.08, 10: 1.0}
 
 const DATA_DIR := "res://characters/data/"
-const TEX_W := 36            # texels per body row: 10 look, 18 bone scales, 6 animation, 2 spare
+const TEX_W := 40            # texels per body row: 10 look, 18 bone scales, 6 animation, 4 recolouring, 2 spare
+const CAST0 := 34
 const SCALE0 := 10
 const ANIM0 := 28
 const NB := 18
@@ -57,7 +59,25 @@ const STANCES := [&"idle", &"idle_hips", &"idle_cross", &"idle_belt", &"idle_one
 ## soft bounce light on everybody, so shaded faces never fall to black
 @export var fill_light := 0.1: set = set_fill_light
 
+## The photographed models (zombie/scripts/blender/cast): who can be played by whom, and how far away each detail level
+## takes over. A body keeps its model for life and after it.
+const CAST_DIR := "res://characters/cast/"
+const CAST_MEN := ["man", "cole", "walt"]
+const CAST_WOMEN := ["ruth", "june"]
+const LOD_FAR := [9.0, 26.0, 230.0]
+const CAST_GAIN := 1.0
+const CAST_FILL := 0.6
+const EXTRA_FEATS := [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23, 24]      # stumps, tools, growths, pack, belt
+
+## One crowd: every body of one model at one detail level. Slots are kept dense by moving the last into any gap.
+class Crowd:
+	var mm: MultiMesh
+	var mmi: MultiMeshInstance3D
+	var ids: PackedInt32Array = []
+
 class Body:
+	var model := -1; var lod := -1; var slot := -1; var ex_slot := -1; var extras := false
+	var xf := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
 	var kind := 0
 	var human := false
 	var seed := 0.0
@@ -78,9 +98,14 @@ class Body:
 	# the slope it lies on: the body's up axis leans from n_from to n_to over n_dur seconds
 	var normal := Vector3.UP; var n_from := Vector3.UP; var n_to := Vector3.UP; var n_t := 0.0; var n_dur := 0.0
 
-var multimesh: MultiMesh
-var material: ShaderMaterial
-var _mmi: MultiMeshInstance3D
+var material: ShaderMaterial          # the drawn-in-code body: tools, packs, growths, and the player's own arms
+var _cast := {}                       # name -> record from cast.json
+var _cast_names: Array = []
+var _cast_mats: Array[ShaderMaterial] = []
+var _crowds: Array = []               # [model * 3 + lod] -> Crowd
+var _extra: Crowd
+var _lod_i := 0
+var _loaded := false
 var _meta := {}
 var _rigs := {}
 var _img: Image
@@ -101,6 +126,8 @@ func _process(delta: float) -> void:
 	if _time > 3600.0:
 		_rebase()
 	material.set_shader_parameter(&"u_time", _time)
+	for m in _cast_mats: m.set_shader_parameter(&"u_time", _time)
+	_update_lods()
 	_stance_t -= delta
 	if _stance_t <= 0.0:
 		_stance_t = 0.5
@@ -128,7 +155,7 @@ func _process(delta: float) -> void:
 ## 4 tied back, 5 beard), outfit (0 shirt, 1 open jacket, 2 gilet, 3 rolled sleeves), jacket (colour), gear
 ## (bit 1 backpack, bit 2 tool belt). Whatever is missing is chosen from the seed. Returns the body id, or -1.
 func add_body(kind: int, seed: float, look: Dictionary = {}) -> int:
-	if multimesh == null:
+	if not _loaded:
 		_load()
 	var id := -1
 	if _free.size() > 0:
@@ -151,13 +178,11 @@ func add_body(kind: int, seed: float, look: Dictionary = {}) -> int:
 	b.gear = int(look.gear) if look.has("gear") else ((1 if hash1(seed * 43.1) < 0.18 else 0) | (2 if hash1(seed * 44.7) < 0.15 else 0))
 	b.gait = gait_for(kind, seed)
 	b.scale = b.height * float(KIND_SCALE.get(kind, 1.0))
+	b.model = _cast_names.find(String(look.model)) if look.has("model") else -1
+	if b.model < 0:
+		b.model = _cast_names.find(model_for(kind, seed, base))
 	_bodies[id] = b
-	if id >= multimesh.instance_count:
-		_grow()
 	_hi = maxi(_hi, id + 1)
-	multimesh.visible_instance_count = _hi
-	multimesh.set_instance_custom_data(id, Color(float(id), seed, 0.0, 0.0))
-	multimesh.set_instance_transform(id, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	_refresh(id)
 	b.clip = &""
 	set_anim(id, &"idle", {"fade": 0.0, "phase": hash1(seed * 7.9)})
@@ -166,13 +191,12 @@ func add_body(kind: int, seed: float, look: Dictionary = {}) -> int:
 func remove_body(id: int) -> void:
 	if not _valid(id):
 		return
+	_set_lod(id, _bodies[id], -1)
 	_bodies[id] = null
 	_tilting.erase(id)
 	_free.append(id)
-	multimesh.set_instance_transform(id, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	while _hi > 0 and _bodies[_hi - 1] == null:
 		_hi -= 1
-	multimesh.visible_instance_count = _hi
 
 func has_body(id: int) -> bool:
 	return _valid(id)
@@ -193,11 +217,96 @@ func _place(id: int, b: Body) -> void:
 	var c := cos(b.yaw) * s
 	var sn := sin(b.yaw) * s
 	if b.normal.y > 0.9999:
-		multimesh.set_instance_transform(id, Transform3D(Vector3(c, 0.0, -sn), Vector3(0.0, s, 0.0), Vector3(sn, 0.0, c), b.pos))
+		b.xf = Transform3D(Vector3(c, 0.0, -sn), Vector3(0.0, s, 0.0), Vector3(sn, 0.0, c), b.pos)
 	else:
 		# lean the whole body so that its up axis is the ground's normal (it keeps facing the same way)
 		var lean := Basis(Quaternion(Vector3.UP, b.normal))
-		multimesh.set_instance_transform(id, Transform3D(lean * Basis(Vector3(c, 0.0, -sn), Vector3(0.0, s, 0.0), Vector3(sn, 0.0, c)), b.pos))
+		b.xf = Transform3D(lean * Basis(Vector3(c, 0.0, -sn), Vector3(0.0, s, 0.0), Vector3(sn, 0.0, c)), b.pos)
+	if b.lod >= 0 and b.lod < 3:
+		(_crowds[b.model * 3 + b.lod] as Crowd).mm.set_instance_transform(b.slot, b.xf)
+		if b.ex_slot >= 0: _extra.mm.set_instance_transform(b.ex_slot, b.xf)
+	elif b.lod == -1:
+		_choose_lod(id, b)
+
+# ------------------------------------------------------------------ crowds and detail levels
+
+func _join(c: Crowd, id: int, b: Body) -> int:
+	var slot := c.ids.size()
+	c.ids.append(id)
+	if slot >= c.mm.instance_count:
+		# a MultiMesh forgets everything when it grows
+		c.mm.instance_count = maxi(16, c.mm.instance_count * 2)
+		for k in slot:
+			var o: Body = _bodies[c.ids[k]]
+			c.mm.set_instance_custom_data(k, Color(float(c.ids[k]), o.seed, 0.0, 0.0)); c.mm.set_instance_transform(k, o.xf)
+	c.mm.set_instance_custom_data(slot, Color(float(id), b.seed, 0.0, 0.0)); c.mm.set_instance_transform(slot, b.xf)
+	c.mm.visible_instance_count = slot + 1
+	c.mmi.visible = true
+	return slot
+
+func _leave(c: Crowd, slot: int, extra: bool) -> void:
+	var last := c.ids.size() - 1
+	if slot != last:
+		var oid := c.ids[last]
+		var o: Body = _bodies[oid]
+		c.ids[slot] = oid
+		if extra: o.ex_slot = slot
+		else: o.slot = slot
+		c.mm.set_instance_custom_data(slot, Color(float(oid), o.seed, 0.0, 0.0)); c.mm.set_instance_transform(slot, o.xf)
+	c.ids.resize(last)
+	c.mm.visible_instance_count = last
+	c.mmi.visible = last > 0
+
+## lod 0..2, 3 = too far to draw, -1 = not placed yet
+func _set_lod(id: int, b: Body, lod: int) -> void:
+	var shown := lod >= 0 and lod < 3
+	if lod != b.lod:
+		if b.lod >= 0 and b.lod < 3: _leave(_crowds[b.model * 3 + b.lod], b.slot, false); b.slot = -1
+		b.lod = lod
+		if shown: b.slot = _join(_crowds[b.model * 3 + lod], id, b)
+	var want := shown and b.extras
+	if want and b.ex_slot < 0: b.ex_slot = _join(_extra, id, b)
+	elif not want and b.ex_slot >= 0:
+		_leave(_extra, b.ex_slot, true); b.ex_slot = -1
+
+func _choose_lod(id: int, b: Body) -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var lod := 0
+	if cam != null:
+		var d := cam.global_position.distance_to(b.pos) * cam.fov / 75.0          # looking down a scope brings them near
+		# a little give at each border, so nobody flickers between two levels
+		while lod < 3 and d > float(LOD_FAR[lod]) * (1.12 if b.lod == lod else 1.0): lod += 1
+	_set_lod(id, b, lod)
+
+func _update_lods() -> void:
+	# a sixth of the bodies each frame
+	var id := _lod_i
+	while id < _hi:
+		var b := _bodies[id]
+		if b != null and b.placed: _choose_lod(id, b)
+		id += 6
+	_lod_i = (_lod_i + 1) % 6
+
+## Which of the photographed people plays this body. The same seed and look always give the same one, so a survivor
+## who turns gets up again as themselves.
+static func model_for(kind: int, seed: float, look: Dictionary) -> String:
+	var h := hash1(seed * 57.31 + 0.7)
+	match kind:
+		KIND_BRUTE: return "cole"
+		KIND_BLOAT: return "bloat"
+		KIND_HOWLER: return "howler"
+		KIND_BREAKER: return "breaker"
+	if kind != KIND_HUMAN and not look.has("sex") and h < 0.34:
+		return "walker"
+	h = hash1(seed * 23.9 + 4.1)
+	var sex := String(look.get("sex", "f" if hash1(seed * 91.7) < 0.45 else "m"))
+	var si := H_SKIN.find(int(look.get("skin", 0)))
+	var hs := int(look.get("hairStyle", 0))
+	if sex == "f":
+		return "ruth" if (hs == 4 or (hs != 2 and h < 0.55)) else "june"
+	if int(look.get("age", 0)) > 56 or float(look.get("build", 1.0)) > 1.19 or (hs == 1 and h < 0.7): return "walt"
+	if si >= 4: return "cole"
+	return "man" if h < 0.62 else ("cole" if h < 0.82 else "walt")
 
 ## Lay a body along a slope: its up axis eases to `normal` over `seconds` (Vector3.UP stands it straight again).
 ## For bodies on the ground — the dead, the knocked down, crawlers — so they neither float over a hillside nor
@@ -340,16 +449,19 @@ func set_night(v: float) -> void:
 	night = v
 	if material:
 		material.set_shader_parameter(&"night", v)
+	for m in _cast_mats: m.set_shader_parameter(&"night", v)
 
 func set_albedo_gain(v: float) -> void:
 	albedo_gain = v
 	if material:
 		material.set_shader_parameter(&"albedo_gain", v)
+	for m in _cast_mats: m.set_shader_parameter(&"albedo_gain", v * CAST_GAIN)
 
 func set_fill_light(v: float) -> void:
 	fill_light = v
 	if material:
 		material.set_shader_parameter(&"fill_light", v)
+	for m in _cast_mats: m.set_shader_parameter(&"fill_light", v * CAST_FILL)
 
 # ------------------------------------------------------------------ looks (a port of bodyRig.ts makeDef / refreshDef)
 
@@ -627,14 +739,73 @@ func _refresh(id: int) -> void:
 	compute_def(b)
 	b.rig = rig_for(b)
 	b.scale = b.height * float(KIND_SCALE.get(b.kind, 1.0))
+	if b.model >= 0: _cast_def(b, id)
 	for k in 10:
 		_img.set_pixel(k, id, Color(b.look[k * 4], b.look[k * 4 + 1], b.look[k * 4 + 2], b.look[k * 4 + 3]))
 	for k in NB:
 		_img.set_pixel(SCALE0 + k, id, Color(b.shape[k * 3], b.shape[k * 3 + 1], b.shape[k * 3 + 2], 1.0))
 	var rig: Dictionary = _rigs[b.rig]
 	var tilt := 0.0 if b.human else (hash1(b.seed * 3.1) - 0.5) * 0.5
-	_img.set_pixel(ANIM0 + 5, id, Color(SHX * (b.shape[6] - float(rig.chestSx)), HPX * (b.shape[0] - float(rig.hipSx)), tilt, 0.0))
+	var fit: Array = _cast[_cast_names[b.model]].fit if b.model >= 0 else [0.0, 0.0]
+	_img.set_pixel(ANIM0 + 5, id, Color(SHX * (b.shape[6] - float(rig.chestSx)) + float(fit[0]) * b.shape[6], HPX * (b.shape[0] - float(rig.hipSx)) + float(fit[1]) * b.shape[0], tilt, 0.0))
 	_dirty = true
+	if b.placed: _set_lod(id, b, b.lod)          # a tool taken up or a pack put down
+
+## What the photographed model needs on top of compute_def: a gentler build (the models already differ), the colours
+## its clothes, skin and hair are multiplied by, and whether anything from the drawn-in-code body goes with it.
+func _cast_def(b: Body, id: int) -> void:
+	var rec: Dictionary = _cast[_cast_names[b.model]]
+	var mask := int(b.look[3]) | (int(b.look[36]) << 16)
+	if b.kind >= KIND_BRUTE:
+		# the changed ones: what grew on them is part of the model, not an extra
+		b.look[36] = float(int(b.look[36]) & ~0b11110); mask = int(b.look[3]) | (int(b.look[36]) << 16)
+		if b.kind != KIND_BRUTE:
+			for i in NB:
+				b.shape[i * 3] = 1.0; b.shape[i * 3 + 2] = 1.0
+		else:
+			# heavy, not inflated: most of the bulk comes from the size of the whole body
+			for i in NB:
+				b.shape[i * 3] = 1.0 + (b.shape[i * 3] - 1.0) * 0.42; b.shape[i * 3 + 2] = 1.0 + (b.shape[i * 3 + 2] - 1.0) * 0.42
+			b.shape[9] = 1.1; b.shape[10] = 1.04; b.shape[11] = 1.1; b.shape[12] = 1.1; b.shape[13] = 1.04; b.shape[14] = 1.1
+		if b.kind != KIND_BRUTE:
+			if b.burst:
+				b.shape[5] = 0.6; b.shape[2] = 0.78; b.shape[3] = 0.9              # a burst belly hangs empty
+	b.extras = false
+	for f in EXTRA_FEATS:
+		if mask & (1 << int(f)): b.extras = true
+	if b.kind <= KIND_RUNNER or b.human:
+		for i in NB:
+			var soft := 0.4 if i in [5, 6, 8, 9, 11, 12, 14, 15] else 0.55
+			if i == 3 or i == 4:
+				b.shape[i * 3] = 1.0; b.shape[i * 3 + 1] = 1.0; b.shape[i * 3 + 2] = 1.0
+			elif i != 17:
+				b.shape[i * 3] = 1.0 + (b.shape[i * 3] - 1.0) * soft; b.shape[i * 3 + 2] = 1.0 + (b.shape[i * 3 + 2] - 1.0) * soft
+	var sd := b.seed
+	var own := hash1(sd * 71.3)               # some wear exactly what they were photographed in
+	var top: Array = _lin(b.jacket) if b.outfit == 1 or b.outfit == 2 else _lin(b.shirt)
+	_img.set_pixel(CAST0 + 1, id, _mul(top, rec.mean.top, 0.0 if own < 0.25 else 0.8, 0.4, 2.0, 0.5))
+	_img.set_pixel(CAST0 + 2, id, _mul(_lin(b.pants), rec.mean.pants, 0.0 if own < 0.12 else 0.75, 0.5, 2.2, 0.35))
+	# (real hair is brown under any colour: bright dyes multiplied over it go green)
+	_img.set_pixel(CAST0 + 3, id, _mul(_lin(b.hair), rec.mean.hair, 0.8, 0.35, 1.5 if float(rec.mean.hair[0]) < 0.02 else 2.4, 0.45))
+	if b.kind > KIND_BRUTE:
+		for k in 4: _img.set_pixel(CAST0 + k, id, Color(1, 1, 1, 1))           # photographed as they are
+		return
+	# a person's own skin: their colour against the model's (shaded, so darker than the skin really is) average
+	var sk := _lin(b.skin)
+	var pale := b.sick * 0.35 if b.human else 0.0
+	var c := _mul([sk[0] * 0.62, sk[1] * 0.62, sk[2] * 0.62], rec.mean.skin, 0.75, 0.3, 1.6)
+	_img.set_pixel(CAST0, id, Color(c.r * (1.0 - pale * 0.25), c.g * (1.0 + pale * 0.08), c.b * (1.0 + pale * 0.02), 1.0))
+
+static func _mul(want: Array, mean: Array, k: float, lo: float, hi: float, soft := 0.0) -> Color:
+	var o := [1.0, 1.0, 1.0]
+	# dyes fade and dirt dulls: pull the colour toward its own grey, and never brighter than washed cotton
+	if soft > 0.0:
+		var g := float(want[0]) * 0.3 + float(want[1]) * 0.59 + float(want[2]) * 0.11
+		var top := minf(1.0, 0.2 / maxf(g, 0.001))
+		want = [lerpf(want[0], g, soft) * top, lerpf(want[1], g, soft) * top, lerpf(want[2], g, soft) * top]
+	for i in 3:
+		o[i] = 1.0 + (clampf(float(want[i]) / maxf(float(mean[i]), 0.004), lo, hi) - 1.0) * k
+	return Color(o[0], o[1], o[2], 1.0)
 
 func _drift_stances() -> void:
 	for id in _hi:
@@ -668,19 +839,6 @@ func _rebase() -> void:
 			_img.set_pixel(k, id, px)
 	_dirty = true
 
-func _grow() -> void:
-	var n := mini(max_bodies, maxi(64, multimesh.instance_count * 2))
-	multimesh.instance_count = n
-	for id in _bodies.size():
-		var b := _bodies[id]
-		if b == null:
-			multimesh.set_instance_transform(id, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-			continue
-		multimesh.set_instance_custom_data(id, Color(float(id), b.seed, 0.0, 0.0))
-		b.placed = false
-		set_pose(id, b.pos, b.yaw)
-	multimesh.visible_instance_count = _hi
-
 static func _vec3s(f: PackedFloat32Array) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	out.resize(f.size() / 3)
@@ -689,8 +847,9 @@ static func _vec3s(f: PackedFloat32Array) -> PackedVector3Array:
 	return out
 
 func _load() -> void:
-	if multimesh != null:
+	if _loaded:
 		return
+	_loaded = true
 	_meta = JSON.parse_string(FileAccess.get_file_as_string(DATA_DIR + "body.json"))
 	_rigs = _meta.rigs
 	# mesh: positions, normals, the per-vertex (bone A, bone B, weight, region + 64 * feature) and indices
@@ -704,9 +863,16 @@ func _load() -> void:
 	arrays[Mesh.ARRAY_NORMAL] = _vec3s(buf.slice(o, o + nv * 12).to_float32_array()); o += nv * 12
 	arrays[Mesh.ARRAY_CUSTOM0] = buf.slice(o, o + nv * 16).to_float32_array(); o += nv * 16
 	arrays[Mesh.ARRAY_INDEX] = buf.slice(o, o + ni * 4).to_int32_array()
+	# only what the photographed models do not have: tools, packs, stumps and growths
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var tag: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
+	var keep := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		if (int(tag[idx[t] * 4 + 3] + 0.5) >> 6) in EXTRA_FEATS:
+			keep.append(idx[t]); keep.append(idx[t + 1]); keep.append(idx[t + 2])
+	arrays[Mesh.ARRAY_INDEX] = keep
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	mesh.custom_aabb = AABB(Vector3(-2.2, -0.3, -2.2), Vector3(4.4, 2.8, 4.4))
 	# clips: one row per frame, two texels per bone
 	var cw := int(_meta.clipTex.w)
 	var ch := int(_meta.clipTex.h)
@@ -723,14 +889,59 @@ func _load() -> void:
 	material.set_shader_parameter(&"albedo_gain", albedo_gain)
 	material.set_shader_parameter(&"fill_light", fill_light)
 	mesh.surface_set_material(0, material)
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_custom_data = true
-	multimesh.mesh = mesh
-	multimesh.instance_count = 64
-	multimesh.visible_instance_count = 0
-	multimesh.custom_aabb = AABB(Vector3(-4096, -512, -4096), Vector3(8192, 1024, 8192))
-	_mmi = MultiMeshInstance3D.new()
-	_mmi.multimesh = multimesh
-	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(_mmi)
+	_extra = _crowd(mesh, "Extras")
+	# ---- the photographed people
+	_cast = JSON.parse_string(FileAccess.get_file_as_string(CAST_DIR + "cast.json"))
+	_cast_names = _cast.keys()
+	for name: String in _cast_names:
+		var rec: Dictionary = _cast[name]
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://characters/cast.gdshader")
+		for p in [["clip_tex", ctex], ["body_tex", _tex], ["tex_a", load(CAST_DIR + name + "_a.webp")], ["tex_n", load(CAST_DIR + name + "_n.webp")], ["tex_m", load(CAST_DIR + name + "_m.png")],
+				["night", night], ["albedo_gain", albedo_gain * CAST_GAIN], ["fill_light", fill_light * CAST_FILL],
+				["eyes", Vector4(rec.eyes[0][0], rec.eyes[0][1], rec.eyes[1][0], rec.eyes[1][1])], ["eye_r", Vector2(rec.eye_r[0], rec.eye_r[1])], ["mouth", Vector2(rec.mouth[0], rec.mouth[1])],
+				["mean_skin", Vector3(rec.mean.skin[0], rec.mean.skin[1], rec.mean.skin[2])], ["born_dead", 1.0 if rec.get("dead", false) else 0.0]]:
+			mat.set_shader_parameter(StringName(p[0]), p[1])
+		var file := FileAccess.get_file_as_bytes(CAST_DIR + name + ".bin")
+		var at := 0
+		for l in 3:
+			var n := int(rec.lods[l][0]); var m := int(rec.lods[l][1])
+			var ar := []
+			ar.resize(Mesh.ARRAY_MAX)
+			ar[Mesh.ARRAY_VERTEX] = _packed(TYPE_PACKED_VECTOR3_ARRAY, n, file.slice(at, at + n * 12)); at += n * 12
+			ar[Mesh.ARRAY_NORMAL] = _packed(TYPE_PACKED_VECTOR3_ARRAY, n, file.slice(at, at + n * 12)); at += n * 12
+			ar[Mesh.ARRAY_TANGENT] = file.slice(at, at + n * 16).to_float32_array(); at += n * 16
+			ar[Mesh.ARRAY_TEX_UV] = _packed(TYPE_PACKED_VECTOR2_ARRAY, n, file.slice(at, at + n * 8)); at += n * 8
+			ar[Mesh.ARRAY_CUSTOM0] = file.slice(at, at + n * 16).to_float32_array(); at += n * 16
+			ar[Mesh.ARRAY_INDEX] = file.slice(at, at + m * 4).to_int32_array(); at += m * 4
+			var me := ArrayMesh.new()
+			me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+			var lm: ShaderMaterial = mat if l == 0 else mat.duplicate()
+			if l > 0: lm.set_shader_parameter(&"detail", l)
+			_cast_mats.append(lm)
+			me.surface_set_material(0, lm)
+			_crowds.append(_crowd(me, name.capitalize() + str(l)))
+
+## raw floats as a packed vector array, without a loop: a stored Variant is only a type and a count in front of them
+static func _packed(type: int, count: int, raw: PackedByteArray) -> Variant:
+	var head := PackedByteArray(); head.resize(8)
+	head.encode_u32(0, type); head.encode_u32(4, count)
+	head.append_array(raw)
+	return bytes_to_var(head)
+
+func _crowd(mesh: Mesh, label: String) -> Crowd:
+	var c := Crowd.new()
+	c.mm = MultiMesh.new()
+	c.mm.transform_format = MultiMesh.TRANSFORM_3D
+	c.mm.use_custom_data = true
+	c.mm.mesh = mesh
+	c.mm.instance_count = 16
+	c.mm.visible_instance_count = 0
+	c.mm.custom_aabb = AABB(Vector3(-4096, -512, -4096), Vector3(8192, 1024, 8192))
+	c.mmi = MultiMeshInstance3D.new()
+	c.mmi.name = label
+	c.mmi.multimesh = c.mm
+	c.mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	c.mmi.visible = false
+	add_child(c.mmi)
+	return c

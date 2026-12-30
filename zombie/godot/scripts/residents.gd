@@ -177,6 +177,7 @@ func _embody(r: Person) -> void:
 		zs.human_attacked.connect(_on_attacked)
 	var look: Dictionary = r.p.look.duplicate()
 	if not look.has("outfit"): look["outfit"] = 0
+	if not look.has("sex"): look["sex"] = P.sex_of(String(r.p.first)); look["age"] = int(r.p.get("age", 30))
 	if not look.has("gear"): look["gear"] = 0
 	var sd := fmod(r.id * 13.37 + float(r.p.age), 97.0)
 	r.body = zs.bodies.add_body(Bodies.KIND_HUMAN, sd, look)

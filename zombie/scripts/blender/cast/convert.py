@@ -80,12 +80,31 @@ Rw = np.array(ob.matrix_world)[:3, :3]; ln = to_game(ln @ Rw.T); ln /= np.linalg
 def rot_between(a, b):
     a = a / np.linalg.norm(a); b = b / np.linalg.norm(b); v = np.cross(a, b); c = a @ b
     K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + c)
+# where this person's shoulder and hip joints really are; the game carries the difference to its own skeleton (`fit`)
+FREE = opt('free', '')
+SHX = float(opt('shoulder', 0.165)); HPX = float(opt('hip', 0.095))
 limb = {}                                      # bone -> (R, t): x' = R x + t
 for i in range(18): limb[i] = (np.eye(3), np.zeros(3))
 DOWN = np.array([0, -1.0, 0])
 def centre(y0, y1, sel):                        # mean position of the selected vertices in a height band
     m = sel & (g[:, 1] > y0) & (g[:, 1] < y1); return g[m].mean(0)
 info = {}
+_ed = np.empty(len(me.edges) * 2, int); me.edges.foreach_get('vertices', _ed); _ed = _ed.reshape(-1, 2)
+_, _inv = np.unique(np.round(co, 5), axis=0, return_inverse=True); _inv = _inv.ravel()
+_nb = [[] for _ in range(_inv.max() + 1)]
+for _a, _b in _ed:
+    _d = float(np.linalg.norm(g[_a] - g[_b])); _nb[_inv[_a]].append((_inv[_b], _d)); _nb[_inv[_b]].append((_inv[_a], _d))
+def geodesic(seeds):
+    import heapq
+    D = np.full(len(_nb), 9.0); h = []
+    for i in set(_inv[seeds].tolist()): D[i] = 0; h.append((0.0, i))
+    heapq.heapify(h)
+    while h:
+        d0, i = heapq.heappop(h)
+        if d0 > D[i]: continue
+        for j, w in _nb[i]:
+            if d0 + w < D[j]: D[j] = d0 + w; heapq.heappush(h, (d0 + w, j))
+    return D[_inv]
 for side, (ua, fa, hn, s) in {'Left': (5, 6, 7, 1.0), 'Right': (8, 9, 10, -1.0)}.items():
     armw = W[:, [ua, fa, hn]].sum(1) > 0.6
     pts = g[armw]
@@ -97,8 +116,25 @@ for side, (ua, fa, hn, s) in {'Left': (5, 6, 7, 1.0), 'Right': (8, 9, 10, -1.0)}
         q = pts - p; m = np.abs(q @ d) < r; return pts[m].mean(0) if m.sum() > 6 else p
     el = ring(el, d); wr = ring(wr, d)
     # the shoulder joint sits a little under the top of the shoulder; the elbow partway along the arm as a person's is
-    near = g[(np.abs(g[:, 0] * s - 0.175) < 0.03) & (g[:, 1] > 1.2)]
-    sh = np.array([s * 0.165, near[:, 1].max() - 0.05, near[near[:, 1] > near[:, 1].max() - 0.12][:, 2].mean()])
+    near = g[(np.abs(g[:, 0] * s - SHX - 0.008) < 0.03) & (g[:, 1] > 1.2)]
+    # borrowed weights bleed on to the clothes beside an arm and would drag them out like a web when it lifts. The arm's
+    # own skin is reached from the elbow straight along it; the shirt beside it only by way of the shoulder and back down
+    ax0 = np.array([s * SHX, near[:, 1].max() - 0.05, 0.0]); v = ax0 - el; L = np.linalg.norm(v); v = v / L
+    full = W[:, [ua, fa, hn]].sum(1); q = g - el; along = q @ v; off = np.linalg.norm(q - np.outer(along, v), axis=1)
+    r0 = np.median(off[(np.abs(along) < 0.03) & (full > 0.9)])
+    geo = geodesic(np.nonzero((np.abs(along) < 0.03) & (off < r0 * 1.5))[0])
+    out_ = (along > 0.04) & (geo > 1.25 * np.hypot(np.maximum(along, 0), np.maximum(0, off - r0)) + 0.05) & (full > 0)
+    def seg(p0, p1): e_ = p1 - p0; t_ = np.clip((g - p0) @ e_ / (e_ @ e_), 0, 1); return np.linalg.norm(g - p0 - t_[:, None] * e_, axis=1)
+    thick = np.minimum(seg(ax0, el), np.minimum(seg(el, wr), seg(wr, tip + (tip - wr) * 0.3) - 0.04))
+    out_ |= (thick > max(r0 * 1.6, 0.05)) & (full > 0) & (W[:, hn] < 0.25)
+    if side == FREE: out_[:] = False           # an arm grown out of all shape keeps everything that hangs on it
+    # and those are let go gradually toward the shoulder, where cloth and arm really are one
+    keep = np.clip((along - L * 0.72) / (L * 0.4), 0, 1)
+    moved = np.where(out_, full * (1 - keep), 0)
+    for bb in (ua, fa, hn): W[:, bb] = np.where(out_, W[:, bb] * keep, W[:, bb])
+    hi_ = np.clip((g[:, 1] - 1.12) / 0.12, 0, 1); W[:, 2] += moved * hi_; W[:, 1] += moved * (1 - hi_)
+    W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
+    sh = np.array([s * SHX, near[:, 1].max() - 0.05, near[near[:, 1] > near[:, 1].max() - 0.12][:, 2].mean()])
     L1, L2 = np.linalg.norm(el - sh), np.linalg.norm(wr - el); f = 0.532 * (L1 + L2)
     el = sh + (el - sh) * f / L1 if f < L1 else el + (wr - el) * (f - L1) / L2
     d1 = el - sh; d2 = wr - el; d3 = tip - wr
@@ -113,7 +149,7 @@ for side, (ua, fa, hn, s) in {'Left': (5, 6, 7, 1.0), 'Right': (8, 9, 10, -1.0)}
 for side, (ul, ll, ft, s) in {'Left': (11, 12, 13, 1.0), 'Right': (14, 15, 16, -1.0)}.items():
     legw = W[:, [ul, ll, ft]].sum(1) > 0.6
     hip = np.array([s * 0.088, 0.93, 0.0]); kn = centre(0.46, 0.54, legw); an = centre(0.10, 0.16, legw)
-    hp = np.array([s * 0.095, 0.93, kn[2] * 0.3])
+    hp = np.array([s * HPX, 0.93, kn[2] * 0.3])
     d1 = kn - hp; d2 = an - kn
     R1, R2 = rot_between(d1, DOWN), rot_between(d2, DOWN)
     K = np.array([s * 0.088, 0.5, 0.0]); An = np.array([s * 0.088, 0.085, 0.0])
@@ -169,7 +205,7 @@ o = np.argsort(-G, 1); a = o[:, 0]; b = o[:, 1]
 wa = np.take_along_axis(G, o[:, :1], 1)[:, 0]; wb = np.take_along_axis(G, o[:, 1:2], 1)[:, 0]
 wB = wb / np.maximum(wa + wb, 1e-9)
 
-np.savez(os.path.join(out, name + '_rest.npz'), P=P, T=T, lv=lv, uv=uv, N=N, a=a, b=b, w=wB, G=G)
+np.savez(os.path.join(out, name + '_rest.npz'), P=P, T=T, lv=lv, uv=uv, N=N, a=a, b=b, w=wB, G=G, fit=np.array([SHX - 0.168, HPX - 0.088]))
 print('CONVERT', name, 'verts', len(P), 'tris', len(T) // 3, 'fit', info, 'bbox', P.min(0).round(3), P.max(0).round(3))
 
 # ---- textures

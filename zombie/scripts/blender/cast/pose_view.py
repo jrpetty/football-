@@ -12,7 +12,10 @@ def pose(c):
     if c == 'rest': return P
     r, k = c.split('/'); k, f = k.split(':'); i = M['rigs'][r]['clips'][k]; row = tex[i['y'] + int(f) % i['n'], i['x']:i['x'] + 36].reshape(18, 2, 4)
     Q = row[:, 0]; X = row[:, 1, :3]
-    s = lambda B: rot(Q[B], P - piv[B]) + X[B]
+    fx, fy = z['fit'][0], z['fit'][1]
+    dx = np.zeros((18, 3)); dx[5:8, 0] = fx; dx[8:11, 0] = -fx; dx[11:14, 0] = fy; dx[14:17, 0] = -fy
+    for i in range(5, 17): dx[i] = rot(Q[[2 if i < 11 else 0]], dx[[i]])[0]
+    s = lambda B: rot(Q[B], P - piv[B]) + X[B] + dx[B]
     return s(a) * (1 - w) + s(b) * w
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 16; sc.cycles.use_denoising = True
