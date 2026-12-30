@@ -62,6 +62,18 @@ public final class PassItOn {
         HAILED.clear();
     }
 
+    /** Called after across the street, once: it stops, if its time is its own, and lets the other come up. */
+    static void hail(VillageFolkEntity f, VillageFolkEntity g) {
+        if (HAILED.containsKey(g.getUUID()) || !g.isBaby() && !g.offWorkNow() || Meetings.busy(g)) return;
+        HAILED.put(g.getUUID(), new int[]{ f.getId(), g.tickCount + 300 });
+        String n = g.displayNameCap();
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), n + "! A word.", "Oi, " + n + "!", n + ", wait a moment.", n + "! Hold on, I've something to say.", "There you are, " + n + ".", n + "! Got a minute?"));
+    }
+
+    static void letGo(VillageFolkEntity g) {
+        HAILED.remove(g.getUUID());
+    }
+
     static ListTag save(List<Carried> l) {
         ListTag out = new ListTag();
         for (Carried c : l) {
@@ -175,10 +187,7 @@ public final class PassItOn {
             c.looked += 4;
             f.hobbyNow = "looking for " + c.toName;
             f.lastLeisureTick = f.tickCount;
-            if (d < 20 * 20 && !HAILED.containsKey(g.getUUID()) && (g.isBaby() || g.offWorkNow()) && !Meetings.busy(g)) {
-                HAILED.put(g.getUUID(), new int[]{ f.getId(), g.tickCount + 300 });
-                FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), c.toName + "! A word.", "Oi, " + c.toName + "!", c.toName + ", wait a moment.", c.toName + "! Hold on, I've something for you.", "There you are, " + c.toName + ".", c.toName + "! Got a minute?"));
-            }
+            if (d < 20 * 20) hail(f, g);
             if (f.getNavigation().isDone() || f.tickCount % 40 < 4) f.walkTo(g.blockPosition(), 1.0D);
             return true;
         }

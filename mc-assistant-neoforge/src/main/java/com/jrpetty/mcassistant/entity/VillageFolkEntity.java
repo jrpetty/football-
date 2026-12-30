@@ -1717,8 +1717,9 @@ public class VillageFolkEntity extends AssistantEntity {
         addPacePart(parts, FieldTools.paceWord(), FieldTools.workPercent(this));         // [fields] seed at its hip: a field sown a trip
         addPacePart(parts, "their spectacles", Keepsakes.spectaclesPercent(this));         // [individual] old eyes at close work
         addPacePart(parts, "their quirks", Perks.workPercent(this));                       // [perks] an early bird's morning, clumsy hands
+        addPacePart(parts, "good company at the work", SideBySide.workPercent(this));      // [care105]
         addPacePart(parts, "their knacks", skillWorkPercent() - research - Library.workPercent(this) - FieldTools.workPercent(this)
-            - Keepsakes.spectaclesPercent(this) - Perks.workPercent(this));
+            - Keepsakes.spectaclesPercent(this) - Perks.workPercent(this) - SideBySide.workPercent(this));
     }
 
     // ------------------------------ a level in every trade ------------------------
@@ -1809,6 +1810,7 @@ public class VillageFolkEntity extends AssistantEntity {
             + Keepsakes.spectaclesPercent(this)                                                 // [individual] spectacles on old eyes
             + Ethos.workPercent(ownerId(), stationTask())                                       // [identity] a practical town; Golden Fields, Seafarers
             + Perks.workPercent(this)                                                           // [perks] its quirks
+            + SideBySide.workPercent(this)                                                      // [care105] a player at the work beside it
             + IndustryWages.workPercent(this);                                                  // [mayormind] its trade's pay; a strike
     }
 

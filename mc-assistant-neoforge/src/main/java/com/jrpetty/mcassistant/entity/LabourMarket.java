@@ -1028,6 +1028,52 @@ public final class LabourMarket {
         return new Object[]{ best, bw, bu, bAppr, now };
     }
 
+    /** [care105] The best-paid opening it could have, whether or not it would leave its place for it: {vacancy id, employer, trade, wage, wage now}; null for none better paid. */
+    @Nullable
+    static Object[] tempting(VillageFolkEntity f) {
+        UUID village = f.ownerId();
+        if (village == null || !live(village)) return null;
+        LabourBook.Town tw = LabourBook.town(village);
+        Contract c = tw.contracts.get(f.getUUID());
+        if (f.stationTask() == StationTask.NONE || !mayApply(village, f, c)) return null;
+        int now = JobWorth.payOf(f).worthPart();
+        String emp = employerOf(village, f);
+        Object[] best = null;
+        for (Vacancy vac : tw.vacancies) {
+            StationTask t = vac.task();
+            if (vac.state != State.OPEN || t == null || vac.employer.equals(emp) && t == f.stationTask()) continue;
+            for (Application a : vac.apps) if (a.folk.equals(f.getUUID())) return null;                 // it has made up its own mind already
+            if (Fears.shuns(f, t) || Quirks.instead(f, t) != t || t == StationTask.GUARD && f.ageYears() > VillageFolkEntity.OLD_AT) continue;
+            int lv = f.tradeLevel(t);
+            boolean appr = lv < APPRENTICE_BELOW && vac.apprentices;
+            if (lv < vac.minLevel && !vac.apprentices) continue;
+            int w = wageFor(village, t, vac.m, f, lv, appr);
+            if (w > now && (best == null || w > (Integer) best[3])) best = new Object[]{ vac.id, vac.employerName, aNoun(t), w, now };
+        }
+        return best;
+    }
+
+    /** [care105] It puts in for that opening, as it would on any morning; false if it has gone. */
+    static boolean putIn(VillageFolkEntity f, int id, int wage, int now) {
+        UUID village = f.ownerId();
+        if (village == null) return false;
+        Vacancy vac = vacancy(LabourBook.town(village), id);
+        if (vac == null || vac.state != State.OPEN || vac.task() == null) return false;
+        Application a = new Application();
+        a.folk = f.getUUID();
+        a.name = f.displayNameCap();
+        a.from = nameOf(village, employerOf(village, f));
+        a.level = f.tradeLevel(vac.task());
+        a.wage = wage;
+        a.now = now;
+        a.score = score(f, vac.task());
+        a.day = f.level().getDayTime() / 24000L;
+        vac.apps.add(a);
+        LabourBook.town(village).appliedToday++;
+        f.brain("applied to " + vac.employerName + " as " + aNoun(vac.task()) + ": " + wage + " a day against " + now + ", talked into it");
+        return true;
+    }
+
     static void applyAll(ServerLevel level, Villages.Village v, LabourBook.Town tw, List<VillageFolkEntity> folk, long day) {
         UUID id = v.id();
         Set<UUID> waiting = new HashSet<>();
@@ -1948,6 +1994,11 @@ public final class LabourMarket {
         Contract c = terms(tw, f.ownerId(), f, employerOf(f.ownerId(), f), f.stationTask(), m, since);
         c.apprentice = apprentice;
         c.reviewed = since;
+    }
+
+    /** Its name taken off every opening, as if it had never put in. */
+    public static void withdrawForTests(VillageFolkEntity f) {
+        for (Vacancy vac : LabourBook.town(f.ownerId()).vacancies) vac.apps.removeIf(a -> a.folk.equals(f.getUUID()));
     }
 
     public static int[] countsForTests(UUID village) {

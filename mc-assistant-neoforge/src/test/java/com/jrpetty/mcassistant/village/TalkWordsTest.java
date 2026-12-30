@@ -99,4 +99,12 @@ class TalkWordsTest {
         assertNull(TalkWords.message("Ask Ada what the time is", "Ada"));
         assertEquals("they're building a bridge", TalkWords.retold("i'm building a bridge"));
     }
+
+    /** What a player says to "Should I?" */
+    @Test
+    void aStraightAnswer() {
+        for (String y : new String[]{ "Yes", "Go on, tell Ada", "Go and say sorry", "Go for it", "do it", "ask her", "You should say something", "I would", "Yes, take it" }) assertEquals(1, TalkWords.yesNo(y, "Ada"), y);
+        for (String n : new String[]{ "No", "No, leave it be", "No, stay where you are", "don't", "I wouldn't", "Leave it", "Best not", "Don't tell Ada" }) assertEquals(-1, TalkWords.yesNo(n, "Ada"), n);
+        for (String o : new String[]{ "What are your plans?", "I don't know", "Tell Bram I said hello", "Where is Ada?", "Any news?", "", "I'm not sure" }) assertEquals(0, TalkWords.yesNo(o, "Ada"), o);
+    }
 }

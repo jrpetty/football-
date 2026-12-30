@@ -146,6 +146,9 @@ public final class Persona {
     /** [talk104] The one meeting it has agreed to (Meetings), and the words it carries for players (PassItOn). */
     @Nullable Meetings.Meeting meeting;
     final List<PassItOn.Carried> carrying = new ArrayList<>();
+    /** [care105] What it has asked a player to help it decide (Advice), and the day it last asked anybody anything. */
+    @Nullable Advice.Case advice;
+    long adviceDay = -100;
     /** Day on which a hobby was last enjoyed. */
     long hobbyDay = -1;
     long sleptDay = -1;
@@ -495,6 +498,8 @@ public final class Persona {
         tag.put("Players", ops);
         if (meeting != null) tag.put("Meeting", meeting.save());            // [talk104]
         if (!carrying.isEmpty()) tag.put("Carrying", PassItOn.save(carrying));
+        if (advice != null) tag.put("Advice", advice.save());               // [care105]
+        if (adviceDay > -100) tag.putLong("AdviceDay", adviceDay);
         tag.putLong("MendDay", mendDay);
         if (hasErrand()) {
             CompoundTag e = new CompoundTag();
@@ -549,6 +554,8 @@ public final class Persona {
         }
         meeting = tag.contains("Meeting") ? Meetings.Meeting.load(tag.getCompound("Meeting")) : null;   // [talk104]
         PassItOn.load(tag.getList("Carrying", Tag.TAG_COMPOUND), carrying);
+        advice = tag.contains("Advice") ? Advice.Case.load(tag.getCompound("Advice")) : null;           // [care105]
+        adviceDay = tag.contains("AdviceDay") ? tag.getLong("AdviceDay") : -100;
         clearErrand();
         if (tag.contains("Errand")) {
             CompoundTag e = tag.getCompound("Errand");

@@ -45,6 +45,11 @@ public final class Meetings {
         /** It was sent for (PassItOn): it comes to wherever the player is, and who told it. */
         final boolean called;
         final String by;
+        /** [care105] Why it is coming of its own accord (Callers): "visit" and "warming" at the player's door, "care" and "ask" wherever they are; "" for one agreed. */
+        String kind = "";
+        /** What it brings: an item's id, or "". */
+        String gift = "";
+        int knocks;
         boolean met;
         /** The day time it got there; then the one they met. -1 before. */
         long since = -1;
@@ -69,6 +74,8 @@ public final class Meetings {
             t.putLong("When", when);
             t.putBoolean("Called", called);
             t.putString("By", by);
+            if (!kind.isEmpty()) t.putString("Kind", kind);
+            if (!gift.isEmpty()) t.putString("Gift", gift);
             t.putBoolean("Met", met);
             t.putLong("Since", since);
             return t;
@@ -80,6 +87,8 @@ public final class Meetings {
             BlockPos at = NbtUtils.readBlockPos(t, "At").orElse(null);
             if (at == null) return null;
             Meeting m = new Meeting(t.getUUID("Player"), t.getString("Name"), t.getString("Where"), at, t.getLong("When"), t.getBoolean("Called"), t.getString("By"));
+            m.kind = t.getString("Kind");
+            m.gift = t.getString("Gift");
             m.met = t.getBoolean("Met");
             m.since = t.getLong("Since");
             return m;
@@ -234,7 +243,7 @@ public final class Meetings {
         double far = Math.sqrt(m.at.distSqr(f.blockPosition()));
         if (now < m.when - (m.called ? 0 : 200 + (long) Math.min(2400, far * 9))) return false;
         if (Raids.underAlarm(f.ownerId()) || Health.laidUp(f)) return false;
-        if (now > m.when + 12000 || now > Math.max(m.when, m.since) + WAIT && m.since >= 0) {
+        if (now > m.when + 12000 || now > Math.max(m.when, m.since) + (m.kind.isEmpty() ? WAIT : Callers.WAIT) && m.since >= 0) {
             leave(level, f, m, p);
             return false;
         }
@@ -246,7 +255,7 @@ public final class Meetings {
             }
             to = p.blockPosition();
         }
-        f.hobbyNow = m.since >= 0 ? "waiting for " + m.name + " " + m.where : m.called ? "on the way to see " + m.name : "off to meet " + m.name;
+        f.hobbyNow = !m.kind.isEmpty() ? Callers.doing(m) : m.since >= 0 ? "waiting for " + m.name + " " + m.where : m.called ? "on the way to see " + m.name : "off to meet " + m.name;
         f.lastLeisureTick = f.tickCount;
         if (p != null && p.distanceToSqr(f) < NEAR * NEAR && (m.called || m.since >= 0 || far < 12)) {
             meet(level, f, m, p, true);
@@ -261,8 +270,9 @@ public final class Meetings {
         if (m.since < 0) {
             m.since = now;
             f.getNavigation().stop();
-            if (p != null) Friends.toast(p, f, "meeting", "Is " + (m.where.equals("at my house") ? "at home" : m.where) + ", waiting for you.");
+            if (p != null) Friends.toast(p, f, "meeting", m.kind.isEmpty() ? "Is " + (m.where.equals("at my house") ? "at home" : m.where) + ", waiting for you." : "Is at your door.");
         }
+        if (!m.kind.isEmpty()) Callers.knock(level, f, m, now);
         if (f.getNavigation().isDone() && f.tickCount % 80 < 4) {
             f.getLookControl().setLookAt(f.getX() + f.getRandom().nextInt(13) - 6, f.getEyeY(), f.getZ() + f.getRandom().nextInt(13) - 6);
         }
@@ -280,11 +290,15 @@ public final class Meetings {
         RandomSource r = f.getRandom();
         long now = level.getDayTime(), day = now / 24000L;
         String you = Belonging.first(p), said;
+        Persona.Opinion op = f.persona().opinionOf(p.getUUID(), p.getName().getString());
+        if (op.lastTalkDay < 0) op.lastTalkDay = day;                       // [care105] met, if never spoken to: no "A new face!" after coming to their door
         m.met = true;
         m.since = now;
         f.getNavigation().stop();
         f.getLookControl().setLookAt(p, 30.0F, 30.0F);
-        if (m.called) {
+        if (!m.kind.isEmpty()) {
+            said = Callers.met(level, f, m, p, day);
+        } else if (m.called) {
             said = FolkTalk.pick(r, m.by + " said you wanted me.", "You sent for me? I came as I was.", m.by + " found me. What is it?", "Here I am, " + you + ". What's the matter?", "I'm told you're after me.", "Well? " + m.by + " was very mysterious about it.");
         } else {
             said = now > m.when + 900 ? FolkTalk.pick(r, "There you are. I'd started on what I'd say if you didn't come.", "You came. I'd nearly stopped looking.", "I'd given you till the next cloud.", you + ". Late, but here. I'll take it.", "I was about to start talking to the post.", "Better late. Sit down.")
@@ -323,6 +337,7 @@ public final class Meetings {
             if (m.lines == 2 && f.ownerId() != null) {
                 for (Villages.News n : Villages.news(f.ownerId())) if (now / 24000L - n.day() <= 3) { line = "Did you hear? " + FolkTalk.cap(n.text()) + "."; break; }
             }
+            if (line == null && !m.kind.isEmpty()) line = Callers.company(f, p, r);
             if (line == null) line = FolkTalk.pick(r, "It's good to be out of the house.", "I don't get asked places much. Don't make a face.", "This is nicer than " + f.persona().hobby().doing + ". Don't tell anyone.", "You can see everybody from here. That's half the fun.",
                 "I had something to tell you. It's gone.", "So. What have you been up to?", "I could eat.", "Somebody will talk about this. Let them.");
             FolkTalk.speak(f, line);
@@ -333,6 +348,10 @@ public final class Meetings {
     /** The hour is past and it waited: whose fault it was, and what it makes of it. */
     private static void leave(ServerLevel level, VillageFolkEntity f, Meeting m, @Nullable ServerPlayer p) {
         f.persona().meeting = null;
+        if (!m.kind.isEmpty()) {
+            Callers.nobodyIn(level, f, m);
+            return;
+        }
         if (m.called || m.since < 0 || p == null) return;                     // it never got there, or they have left the world: nobody's fault
         long day = level.getDayTime() / 24000L;
         int hurt = f.life().has(Social.Trait.EASYGOING) ? -2 : f.life().has(Social.Trait.GRUMPY) ? -7 : -4;
@@ -348,6 +367,7 @@ public final class Meetings {
         Meeting m = f.persona().meeting;
         if (m == null || m.met || !m.player.equals(p.getUUID()) || !(f.level() instanceof ServerLevel level) || !(p instanceof ServerPlayer sp)) return null;
         long now = level.getDayTime();
+        if (!m.kind.isEmpty() && !m.called && m.since < 0) return null;             // on its way to call: nothing to say of it yet
         if (m.called || now > m.when - 700 && m.at.distSqr(f.blockPosition()) < 12 * 12) return meet(level, f, m, sp, false);
         if (now > m.when) return FolkTalk.pick(f.getRandom(), "I know, I know, I'm on my way.", "I'm coming, I'm coming. Walk with me?", "You've caught me late. Don't tell anyone.");
         String when = Calendar.when(now / 24000L, m.when / 24000L), at = FolkSchedule.clock(m.when);
@@ -362,6 +382,10 @@ public final class Meetings {
     public static String[] forTests(VillageFolkEntity f) {
         Meeting m = f.persona().meeting;
         return m == null ? null : new String[]{ m.where, FolkSchedule.clock(m.when), m.met ? "met" : m.since >= 0 ? "waiting" : "set", m.at.toShortString() };
+    }
+
+    public static void endForTests(VillageFolkEntity f) {
+        f.persona().meeting = null;
     }
 
     public static boolean holdForTests(ServerLevel level, VillageFolkEntity f) {

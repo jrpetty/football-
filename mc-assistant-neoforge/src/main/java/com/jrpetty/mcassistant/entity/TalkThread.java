@@ -155,7 +155,8 @@ public final class TalkThread {
         t.chips.clear();
         String lower = text.toLowerCase(Locale.ROOT);
         VillageFolkEntity who = FolkTalk.mentioned(f, lower);
-        String said = PassItOn.talk(f, p, text, who);
+        String said = Advice.talk(f, p, text);                                   // [care105] what it asked you to help it decide
+        if (said == null) said = PassItOn.talk(f, p, text, who);
         if (said == null) said = Meetings.talk(f, p, text);
         if (said == null) said = DayAhead.talk(f, p, lower);
         if (said == null && who != null) said = somebody(f, p, who, lower);
@@ -220,6 +221,10 @@ public final class TalkThread {
         if (word != null) return word;
         String meeting = Meetings.greeting(f, p);
         if (meeting != null) return meeting;
+        String asks = Advice.greeting(f, p);                                     // [care105] what came of your advice; something it can't decide
+        if (asks != null) return asks;
+        String sees = Noticing.greeting(f, p);                                   // [care105] the state of you
+        if (sees != null) return sees;
         long away = t.since < 0 ? 0 : day - t.since;
         long since = t.since;
         t.since = -2;

@@ -32,6 +32,20 @@ public final class TalkWords {
         return Follow.NONE;
     }
 
+    /** An answer to "Should I?" about somebody (or somewhere) of this name: 1 for do, -1 for don't, 0 for neither. */
+    public static int yesNo(String text, @Nullable String name) {
+        String t = " " + norm(text) + " ";
+        if (t.split(" ").length > 14) return 0;
+        String n = name == null || name.isEmpty() ? "them" : Pattern.quote(norm(name));
+        if (t.matches(" (i m |i am )?(not sure|don t know|no idea|dunno|maybe|perhaps|up to you|your choice|you decide).*")) return 0;
+        if (t.matches(" (no|nope|nah|never|don t|do not|leave|best not|better not|i wouldn t|i would not|not really|absolutely not|stay|forget)\\b.*") || t.contains(" leave it ") || t.contains(" stay put ") || t.contains(" stay where you are ")
+            || t.contains(" don t do it ") || t.contains(" i wouldn t ") || t.contains(" let it go ")) return -1;
+        if (t.matches(" (yes|yeah|yep|yup|aye|sure|of course|definitely|absolutely|do it|go for it|go ahead|why not|you should|i would|i d do it|take it|definitely|certainly|please do)\\b.*") || t.contains(" do it ") || t.contains(" go for it ")
+            || t.contains(" you should ") || t.contains(" take it ") || t.contains(" say sorry ") || t.contains(" make it up ") || t.contains(" say something ")
+            || t.matches(".* (tell|ask|talk to|speak to|apologi[sz]e to|forgive) (" + n + "|them|him|her) .*")) return 1;
+        return 0;
+    }
+
     private static final Pattern THEM = Pattern.compile(
         "\\b((?:where|who|how)(?:\\s+(?:is|are|was|were)|'s)|think of|think about|get on with|like|likes|know|about|tell|ask|thank|with|to|does|do|is|are)\\s+(him|her|them|he|she|they)\\b(?!\\s+(?:say|all|think|like me|sell|have|found|need|want|people))",
         Pattern.CASE_INSENSITIVE);

@@ -326,6 +326,60 @@ public class LabourGameTests {
         helper.succeed();
     }
 
+    // ============================================================ lab16 talked into it
+
+    /**
+     * [care105] A guard who likes a player asks them about a better paid place at a firm; told to go for it, it puts in, gets it, moves,
+     * and says so the next time they speak.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lab16_advised")
+    public static void lab16_advised(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 3040000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 30, StationTask.SMITH, StationTask.GUARD, StationTask.GUARD, StationTask.GUARD,
+            StationTask.GUARD, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
+        VillageFolkEntity bram = folk.get(0), ash = folk.get(1);
+        bram.tradeXpForTests(StationTask.SMITH, 20000);
+        ash.tradeXpForTests(StationTask.SMITH, AssistantEntity.xpForLevel(8));
+        UUID id = bram.ownerId();
+        Villages.Village v = Villages.get(id);
+        Kit.Expect ok = new Kit.Expect();
+        Business b = Enterprise.foundForTests(level, v, "toolsmith", bram);
+        ok.that(b != null, "the toolshop opened");
+        if (b == null) { helper.fail(ok.summary()); return; }
+        int before = LabourMarket.wageForTests(ash);
+        LabourMarket.post(level, id, b, 4 * before);
+        LabourMarket.withdrawForTests(ash);                                    // too settled to have put in for it by itself
+        ash.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.CHEERFUL, com.jrpetty.mcassistant.entity.Social.Trait.EASYGOING);
+        net.minecraft.server.level.ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        p.moveTo(ash.getX() + 1, ash.getY(), ash.getZ());
+        ash.persona().feelFor(p.getUUID(), p.getGameProfile().getName(), 40);
+        String q = com.jrpetty.mcassistant.entity.Advice.askForTests(ash, p);
+        Kit.log("[VT] lab16 " + q);
+        logOpenings("lab16", id);
+        Kit.log("[VT] lab16 ash " + terms(ash) + " paid " + before + ", knows " + ash.tradeLevel(StationTask.SMITH));
+        ok.that(q != null && q.contains(b.name), "asks about the place: " + q);
+        int waiting = 0;
+        for (Object[] o : LabourMarket.openingsForTests(id)) waiting += (Integer) o[5];
+        String said = com.jrpetty.mcassistant.entity.FolkTalk.answer(ash, p, com.jrpetty.mcassistant.entity.TalkTopic.SAY, "Go for it");
+        ash.stopTalking();
+        Kit.log("[VT] lab16 told to: " + said + " (" + waiting + " before)");
+        logOpenings("lab16", id);
+        LabourMarket.morningNow(level, v);
+        nextDay(level);
+        LabourMarket.morningNow(level, v);
+        ok.that(ash.stationTask() == StationTask.SMITH && LabourMarket.wageForTests(ash) > before, "it has the place: " + terms(ash));
+        ash.tickCount = ash.tickCount / 4 * 4;
+        com.jrpetty.mcassistant.entity.Advice.holdForTests(level, ash);
+        int was = ash.persona().affinity(p.getUUID());
+        String back = com.jrpetty.mcassistant.entity.FolkTalk.answer(ash, p, com.jrpetty.mcassistant.entity.TalkTopic.OPEN, "");
+        ash.stopTalking();
+        Kit.log("[VT] lab16 after: " + back);
+        ok.that(com.jrpetty.mcassistant.entity.Advice.forTests(ash) == null && ash.persona().affinity(p.getUUID()) > was, "and says so, the fonder of them: " + back);
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     // ============================================================ lab05 an apprentice
 
     /**

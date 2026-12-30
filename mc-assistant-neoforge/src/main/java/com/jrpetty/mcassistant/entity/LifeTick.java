@@ -36,6 +36,9 @@ public final class LifeTick {
         Clubs.resetForTests();
         TalkThread.resetForTests();
         PassItOn.resetForTests();
+        Callers.resetForTests();
+        Noticing.resetForTests();
+        SideBySide.resetForTests();
     }
 
     /** Once a second a folk (VillageFolkEntity.aiStep): its working hours counted, a fifth of an hour every ten seconds. */
@@ -48,7 +51,7 @@ public final class LifeTick {
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
         boolean b = f.ownerId() != null && !Visitors.is(f) && !f.isSleeping()
             && (Church.hold(level, f) || Friends.hold(level, f)
-            || Meetings.hold(level, f) || PassItOn.hold(level, f)                 // [talk104] a meeting with a player; a word to be passed on
+            || Meetings.hold(level, f) || PassItOn.hold(level, f) || Advice.hold(level, f)                 // [talk104] a meeting with a player; a word to be passed on
             || Clubs.hold(level, f));
         if (b) BUSY.put(f.getUUID(), true);
         else BUSY.remove(f.getUUID());
