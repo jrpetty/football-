@@ -24,7 +24,7 @@ var told := false
 func mod_started(_new_game: bool) -> void:
 	_drop()
 	if _face == null:
-		_face = Ring.new(); _face.sys = self; _face.set_anchors_preset(Control.PRESET_FULL_RECT); _face.mouse_filter = Control.MOUSE_FILTER_IGNORE; game.hud.add_child(_face)
+		_face = Ring.new(); _face.sys = self; _face.mouse_filter = Control.MOUSE_FILTER_IGNORE; game.hud.add_child(_face); _face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func mod_save() -> Dictionary: return {"told": told}
 func mod_load(d) -> void:
@@ -217,16 +217,16 @@ class Ring extends Control:
 	var sys
 	func _draw() -> void:
 		if sys == null or sys.held == null: return
-		var c := Vector2(size.x * 0.5, size.y * 0.76); var f := get_theme_default_font(); var r: float = 34.0 + 3.0 * sys._jolt; var red := Color(0.86, 0.22, 0.16)
+		var c := Vector2(size.x * 0.5, size.y * 0.76); var f := get_theme_default_font(); var u := size.y / 720.0; var r: float = (34.0 + 3.0 * sys._jolt) * u; var red := Color(0.86, 0.22, 0.16)
 		if Settings.v("colorblind"): red = Color(0.95, 0.55, 0.1)
-		draw_circle(c, r + 7.0, Color(0.03, 0.03, 0.03, 0.62)); draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.13), 5.0, true)
-		draw_arc(c, r, -PI / 2, -PI / 2 + TAU * clampf(sys.push, 0.0, 1.0), 48, Color(1.0, 0.72, 0.32), 5.0, true)
-		draw_arc(c, r + 7.0, -PI / 2, -PI / 2 + TAU * clampf(sys.bite, 0.0, 1.0), 48, red, 2.5, true)
-		var k: String = Settings.key_name("aim"); var w := f.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		draw_string(f, c + Vector2(-w * 0.5, 6), k, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 0.96, 0.88))
+		draw_circle(c, r + 7.0 * u, Color(0.03, 0.03, 0.03, 0.62)); draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.13), 5.0 * u, true)
+		draw_arc(c, r, -PI / 2, -PI / 2 + TAU * clampf(sys.push, 0.0, 1.0), 48, Color(1.0, 0.72, 0.32), 5.0 * u, true)
+		draw_arc(c, r + 7.0 * u, -PI / 2, -PI / 2 + TAU * clampf(sys.bite, 0.0, 1.0), 48, red, 2.5 * u, true)
+		var k: String = Settings.key_name("aim"); var w := f.get_string_size(k, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * u)).x
+		draw_string(f, c + Vector2(-w * 0.5, 6 * u), k, HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * u), Color(1, 0.96, 0.88))
 		var line := "Hold to push it off" if Settings.v("hold_struggle") else "Tap to push it off"
 		if sys._armed_hand(): line += "     %s  %s" % [Settings.key_name("attack"), "shoot" if game_gun() else "strike"]
-		var lw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x; var o := c + Vector2(-lw * 0.5, r + 30)
-		draw_string_outline(f, o, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 5, Color(0, 0, 0, 0.75)); draw_string(f, o, line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.96, 0.88))
+		var lw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * u)).x; var o := c + Vector2(-lw * 0.5, r + 30 * u)
+		draw_string_outline(f, o, line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * u), 5, Color(0, 0, 0, 0.75)); draw_string(f, o, line, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * u), Color(1, 0.96, 0.88))
 	func game_gun() -> bool:
 		var w = sys.game._weapon(sys.game.player.equipped_stack()); return w != null and String(w.kind) == "firearm"

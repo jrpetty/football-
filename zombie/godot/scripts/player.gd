@@ -158,6 +158,10 @@ func shed(part := "torso") -> float:
 
 ## Is a movement action held? Asks Settings (which knows the player's own key bindings, and whether sprint is a
 ## toggle); until Settings can answer, the default physical key.
+static func _pad_move() -> Vector2:
+	var tree := Engine.get_main_loop() as SceneTree; var s = tree.root.get_node_or_null("Settings") if tree != null else null
+	return s.pad.move if s != null and s.get("pad") != null and s.pad.using else Vector2.ZERO
+
 static func key_down(action: String, fallback: Key) -> bool:
 	var st = Engine.get_main_loop().root.get_node_or_null("Settings") if Engine.get_main_loop() is SceneTree else null
 	if st != null and st.has_method("key_down"):
@@ -183,9 +187,11 @@ func update(dt: float, control: bool, now: float) -> void:
 		if key_down("back", KEY_S): fz += 1.0
 		if key_down("left", KEY_A): fx -= 1.0
 		if key_down("right", KEY_D): fx += 1.0
-	var l := sqrt(fx * fx + fz * fz)
+	var l := sqrt(fx * fx + fz * fz); var share := 1.0
 	if l > 0.0:
 		fx /= l; fz /= l
+		var st2 := _pad_move()
+		if st2.length() > 0.05: share = clampf(st2.length() * 1.05, 0.3, 1.0); var q := st2.normalized(); fx = q.x; fz = q.y        # a stick goes any way, at any pace
 	var want_sprint := control and key_down("sprint", KEY_SHIFT) and fz < 0.0 and not crouch and st.can_sprint(wr) and load_slow > 0.9
 	var scripted := auto_dir.x != 0.0 or auto_dir.z != 0.0
 	if scripted:
@@ -193,7 +199,7 @@ func update(dt: float, control: bool, now: float) -> void:
 	sprinting = want_sprint and l > 0.0
 	var base := 1.6 if crouch else (6.0 + level("sprinting") * 0.12 + (0.4 if traits.has("athletic") else 0.0) if sprinting else 3.3)
 	if traits.has("obese"): base *= 0.93
-	base *= st.speed_mult(wr) * load_slow
+	base *= st.speed_mult(wr) * load_slow * (1.0 if sprinting else share)
 	var cs := cos(yaw); var sn := sin(yaw)
 	var wx := fx * cs + fz * sn; var wz := -fx * sn + fz * cs
 	if scripted:

@@ -33,7 +33,7 @@ var _sent := 0; var _told := {}; var _fire = null; var _logs: Array = []; var _r
 var _crowd := 0; var _tick := 0.0; var _light: OmniLight3D = null; var _t := 0.0; var _card: Control = null; var _haul_t := 0.0
 
 func mod_started(new_game: bool) -> void:
-	if _card == null: _card = Card.new(); game.hud.add_child(_card); _card.set_anchors_preset(Control.PRESET_FULL_RECT); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _card == null: _card = Card.new(); game.hud.add_child(_card); _card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if new_game: _reset()
 	_t = 0.0
 
@@ -146,25 +146,28 @@ func _place(at: Vector3) -> void:
 	_clear(); site = at; _root = Node3D.new(); add_child(_root); _root.global_position = at
 	if game.modules.has("sys_loot"): game.modules.sys_loot.clearing(at.x, at.z, 2.9)
 	_block = WorldData.add_circle(at.x, at.z, 0.95, 2.4, null, true); _pin = {"x": at.x, "z": at.z}; UiMap.markers.append(_pin)
-	var stone: Mesh = null
-	var path := "res://assets/models/items/stone.glb"
-	if ResourceLoader.exists(path): stone = _mesh_of(load(path).instantiate())
+	var stone := _part_of("res://assets/models/items/stone.glb")
 	if stone != null:
-		var k: float = 0.42 / maxf(0.05, stone.get_aabb().get_longest_axis_size())
+		var k: float = 0.42 / maxf(0.05, stone.mesh.get_aabb().get_longest_axis_size())
 		for i in 15:
-			var a := TAU * i / 15.0; var m := MeshInstance3D.new(); m.mesh = stone; _root.add_child(m); var s := k * (0.8 + 0.5 * fmod(i * 0.618, 1.0))
-			m.position = Vector3(cos(a) * 1.75, 0.0, sin(a) * 1.75); m.position.y = WorldData.height_at(at.x + m.position.x, at.z + m.position.z) - at.y + 0.06; m.rotation = Vector3(i * 1.3, i * 2.1, i * 0.7); m.scale = Vector3.ONE * s
+			var a := TAU * i / 15.0; var m: MeshInstance3D = stone.duplicate(); _root.add_child(m); var s := k * (0.8 + 0.5 * fmod(i * 0.618, 1.0))
+			m.position = Vector3(cos(a) * 1.75, 0.0, sin(a) * 1.75); m.position.y = WorldData.height_at(at.x + m.position.x, at.z + m.position.z) - at.y + 0.06; m.rotation = Vector3(i * 1.3, i * 2.1, i * 0.7); m.scale = Vector3(1.0, 1.3, 1.5) * s
+		stone.free()
 	_restack()
 
-static func _mesh_of(n: Node) -> Mesh:
-	var out: Mesh = null; var q: Array = [n]
+## one part of a model, dressed in its materials, to be copied
+static func _part_of(path: String) -> MeshInstance3D:
+	if not ResourceLoader.exists(path): return null
+	var n: Node = load(path).instantiate(); Mats.apply(n); var out: MeshInstance3D = null; var q: Array = [n]
 	while not q.is_empty():
 		var x: Node = q.pop_back()
-		if x is MeshInstance3D and x.mesh != null: out = x.mesh; break
+		if x is MeshInstance3D and x.mesh != null: out = x.duplicate(); break
 		q.append_array(x.get_children())
 	n.free(); return out
 
-var _log_mesh: Mesh = null
+var _log: MeshInstance3D = null
+func _exit_tree() -> void:
+	if _log != null: _log.free(); _log = null
 ## six rounds of three laid crosswise, and six long ones leaned over them
 static func slot(i: int) -> Transform3D:
 	if i < 18:
@@ -175,10 +178,11 @@ static func slot(i: int) -> Transform3D:
 
 func _restack() -> void:
 	if _root == null: return
-	if _log_mesh == null: _log_mesh = _mesh_of(load("res://assets/models/items/log.glb").instantiate()) if ResourceLoader.exists("res://assets/models/items/log.glb") else CylinderMesh.new()
-	var box := _log_mesh.get_aabb(); var n := wood if left <= 0.0 else maxi(4, int(ceil(LOGS * left / BURN)))
+	if _log == null: _log = _part_of("res://assets/models/items/log.glb")
+	if _log == null: _log = MeshInstance3D.new(); _log.mesh = CylinderMesh.new()
+	var box := _log.mesh.get_aabb(); var n := wood if left <= 0.0 else maxi(4, int(ceil(LOGS * left / BURN)))
 	while _logs.size() < n:
-		var m := MeshInstance3D.new(); m.mesh = _log_mesh; _root.add_child(m); var i := _logs.size(); var t := slot(i); var long := 1.95 if i < 18 else 2.7
+		var m: MeshInstance3D = _log.duplicate(); _root.add_child(m); var i := _logs.size(); var t := slot(i); var long := 1.95 if i < 18 else 2.7
 		m.transform = Transform3D(t.basis * Basis.from_scale(Vector3(long / box.size.x, 0.225 / box.size.y, 0.225 / box.size.z)), t.origin); _logs.append(m)
 	while _logs.size() > n: _logs.pop_back().queue_free()
 
@@ -358,6 +362,7 @@ class Card extends Control:
 	func _draw() -> void:
 		var k := smoothstep(0.0, 1.1, n - t) * smoothstep(0.0, 1.3, t); var f := get_theme_default_font(); var y := size.y * 0.36; var bar := size.y * 0.085 * k
 		draw_rect(Rect2(0, 0, size.x, bar), Color.BLACK); draw_rect(Rect2(0, size.y - bar, size.x, bar), Color.BLACK)
-		_line(f, a, y, 19, Color(1.0, 0.74, 0.38, k), 7.0); _line(f, b, y + 52, 44, Color(1, 0.97, 0.91, k), 1.5)
-		var w := 150.0 * k; draw_rect(Rect2(size.x * 0.5 - w, y + 74, w * 2.0, 1.5), Color(1.0, 0.74, 0.38, k * 0.8))
-		if c != "": _line(f, c, y + 108, 18, Color(1, 0.97, 0.91, k * 0.9), 0.6)
+		var u := size.y / 720.0
+		_line(f, a, y, int(19 * u), Color(1.0, 0.74, 0.38, k), 7.0 * u); _line(f, b, y + 52 * u, int(44 * u), Color(1, 0.97, 0.91, k), 1.5)
+		var w := 150.0 * k * u; draw_rect(Rect2(size.x * 0.5 - w, y + 74 * u, w * 2.0, 1.5 * u), Color(1.0, 0.74, 0.38, k * 0.8))
+		if c != "": _line(f, c, y + 108 * u, int(18 * u), Color(1, 0.97, 0.91, k * 0.9), 0.6)

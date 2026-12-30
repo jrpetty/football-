@@ -808,6 +808,16 @@ func _tab(kind: String, text: String, key: String, on: bool) -> Button:
 			open_tab(kind))
 	return b
 
+## the next window along (the controller's shoulder buttons)
+func step_tab(dir: int) -> void:
+	if window == null or container != null: return
+	var on := -1; var kinds: Array = []
+	for t in TABS:
+		if t[3] != "" and not game.modules.has(t[3]): continue
+		if t[0] == window_kind: on = kinds.size()
+		kinds.append(t[0])
+	if on >= 0: open_tab(kinds[posmod(on + dir, kinds.size())])
+
 func open_tab(kind: String) -> void:
 	match kind:
 		"inv": open_inventory(null)

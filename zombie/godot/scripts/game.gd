@@ -73,7 +73,7 @@ var _hitstop := 0.0
 var _groan_t := 3.0
 
 func _ready() -> void:
-	rng.randomize()
+	rng.randomize(); Settings.pad.game = self
 	state = "loading"
 	sky = SkyRig.new(); add_child(sky)
 	cam = Camera3D.new(); cam.far = 1400.0; cam.near = 0.06; cam.fov = 75.0; add_child(cam)
@@ -346,6 +346,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elif slot >= 0 and hud.window_kind == "inv" and not hud.hover_in_container:
 				_assign_hotbar(hud.hover_uid, slot)
 			return
+		if ev is InputEventMouseButton and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and action == null and not player.sleeping and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or S.pad.force == true):
+			cycle_hotbar(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1); return
 		if esc or S.is_action(ev, "pause"):
 			paused = true
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; hud.show_menu("pause")
@@ -872,6 +874,19 @@ func take_off(slot: String) -> void:
 func give_or_drop(id: String, n: int) -> void:
 	player.inv.add(id, n)
 	hud.notify("+%d %s" % [n, String(Items.def(id).name)], "")
+
+## the wheel: on to the next thing on the belt that can be held, and to empty hands between the last and the first
+func cycle_hotbar(dir: int) -> void:
+	var p := player; var uids: Array = [-1]; var at := 0
+	for i in 8:
+		var s = p.inv.by_uid(p.hotbar[i])
+		if s == null or not (Items.def(s.id).has("weapon") or String(s.id) == "flashlight"): continue
+		if p.equipped != null and int(p.equipped) == int(s.uid): at = uids.size()
+		uids.append(int(s.uid))
+	if uids.size() < 2: return
+	var u: int = uids[posmod(at + dir, uids.size())]
+	p.equipped = null if u < 0 else u
+	Sfx.play("zipper", {"volume": 0.3}); _cancel_reload()
 
 func select_hotbar(i: int) -> void:
 	var p := player

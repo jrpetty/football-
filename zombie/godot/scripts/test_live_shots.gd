@@ -54,3 +54,10 @@ func _beacon() -> void:
 	for i in 7:
 		var z = _put(0, 3.0, 0.0); z.pos = at + Vector3(-4.5 + i * 1.4, 0, -3.0 - (i % 3) * 1.3); z.pos.y = W.height_at(z.pos.x, z.pos.z); z.state = &"idle"; z.pause = 99.0; z.yaw = atan2(at.x - z.pos.x, at.z - z.pos.z)
 	stand(at + Vector3(5.5, 0, 8.0), at.y); aim(at + Vector3(0, 1.5, 0)); await snap("beacon_dead", 10); st._show("REKINDLED", "The valley has a light in it", "Day 23   ·   14 people under one bell   ·   212 of the dead put down", 11.0); await frames(110); await snap("card", 1)
+
+## why the hills glow at night: the same view with one thing after another put out
+func _night() -> void:
+	var at := open(0); hour(23); stand(at + Vector3(1.4, 0, 5.2), at.y); aim(at + Vector3(0, 1.6, 0)); var e: Environment = game.sky.env
+	await snap("night_all", 40); e.volumetric_fog_enabled = false; await snap("night_novol", 6); e.volumetric_fog_enabled = true
+	game.sky.moon.light_volumetric_fog_energy = 0.0; await snap("night_nomoonfog", 12); game.sky.moon.light_volumetric_fog_energy = 1.0
+	e.fog_aerial_perspective = 0.0; await snap("night_noaerial", 6); e.fog_aerial_perspective = 0.6; e.fog_enabled = false; await snap("night_nofog", 6)

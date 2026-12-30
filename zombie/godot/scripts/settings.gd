@@ -71,6 +71,8 @@ const DEFAULTS := {
 	"toggle_crouch": true,
 	"toggle_sprint": false,
 	"toggle_aim": false,
+	"pad_sens": 1.0,            # how fast the right stick turns the head
+	"pad_rumble": true,
 	"hold_struggle": false,     # when one of the dead has hold of you: hold the button instead of tapping it
 	# comfort and accessibility
 	"head_bob": true,
@@ -98,7 +100,7 @@ const PAGES := {
 	"interface": ["hud_scale", "hud_opacity", "show_objective", "minimap", "minimap_rotate", "show_compass", "crosshair", "crosshair_color", "hit_markers"],
 	"display": ["window_mode", "window_size", "vsync", "fps_cap", "quality", "render_scale", "upscaler", "aa", "shadow_quality", "ssao", "gi", "volumetric_fog", "bloom", "grass", "veg_dist", "view_dist", "aniso", "fov", "brightness", "film_grain", "vignette"],
 	"audio": ["master_vol", "music_vol", "sfx_vol", "voice_vol", "ambience_vol", "ui_vol", "mute_unfocused", "audio_device"],
-	"controls": ["mouse_sens", "ads_sens", "invert_y", "toggle_crouch", "toggle_sprint", "toggle_aim", "hold_struggle"],
+	"controls": ["mouse_sens", "ads_sens", "invert_y", "toggle_crouch", "toggle_sprint", "toggle_aim", "hold_struggle", "pad_sens", "pad_rumble"],
 	"comfort": ["head_bob", "cam_shake", "center_dot", "reduce_flash", "colorblind"],
 }
 
@@ -157,8 +159,11 @@ var _save_in := 0.0
 var _focused := true
 var persist := true                 # tests switch this off so their changes never reach the player's file
 
+var pad = null                       # the controller (scripts/pad.gd)
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	pad = preload("res://scripts/pad.gd").new(); add_child.call_deferred(pad)
 	values = DEFAULTS.duplicate()
 	for a in ACTIONS:
 		_info[a[0]] = a
@@ -324,6 +329,9 @@ func _input(ev: InputEvent) -> void:
 
 ## the name to print on a key cap for an action: its first binding, or the second if the first is empty
 func key_name(action: String) -> String:
+	if pad != null and pad.using:
+		var button: String = pad.name_of(action)
+		if button != "": return button
 	var b: Array = binds.get(action, [0, 0])
 	return code_name(int(b[0]) if int(b[0]) != 0 else int(b[1]))
 
