@@ -197,22 +197,28 @@ public class FishGoal extends Goal {
             8, 0.1, 0.05, 0.1, 0.1);
     }
 
-    /** THE YANK: the catch flies out of the water toward the rod, the reel
-     *  clicks, and the loot lands in the pack. */
-    private void catchOne(net.minecraft.server.level.ServerLevel sl) {
+    /** What a line brings up: the fisher's from the bank, and the ferryman's over the side while nobody wants rowing (Ferries). */
+    public static ItemStack haul(net.minecraft.server.level.ServerLevel sl, net.minecraft.util.RandomSource random) {
         // The catch, weighted roughly like vanilla fishing.
-        int roll = assistant.getRandom().nextInt(100);
+        int roll = random.nextInt(100);
         ItemStack loot;
         if (roll < 55) loot = new ItemStack(Items.COD);
         else if (roll < 78) loot = new ItemStack(Items.SALMON);
         else if (roll < 84) loot = new ItemStack(Items.PUFFERFISH);
         else if (roll < 88) loot = new ItemStack(Items.TROPICAL_FISH);
-        else if (roll < 92) loot = new ItemStack(Items.STRING, 1 + assistant.getRandom().nextInt(2));
-        else if (roll < 95) loot = new ItemStack(Items.BONE, 1 + assistant.getRandom().nextInt(2));
+        else if (roll < 92) loot = new ItemStack(Items.STRING, 1 + random.nextInt(2));
+        else if (roll < 95) loot = new ItemStack(Items.BONE, 1 + random.nextInt(2));
         else if (roll < 97) loot = new ItemStack(Items.LEATHER);
         else if (roll < 98) loot = new ItemStack(Items.BOWL);
         else if (roll < 99) loot = new ItemStack(Items.INK_SAC);          // the archive's ink, as a player's line brings it up
-        else loot = com.jrpetty.mcassistant.entity.Museum.treasure(sl, assistant.getRandom());   // treasure: a saddle, a shell, a name tag, a book
+        else loot = com.jrpetty.mcassistant.entity.Museum.treasure(sl, random);   // treasure: a saddle, a shell, a name tag, a book
+        return loot;
+    }
+
+    /** THE YANK: the catch flies out of the water toward the rod, the reel
+     *  clicks, and the loot lands in the pack. */
+    private void catchOne(net.minecraft.server.level.ServerLevel sl) {
+        ItemStack loot = haul(sl, assistant.getRandom());
 
         assistant.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         if (bobber != null) {

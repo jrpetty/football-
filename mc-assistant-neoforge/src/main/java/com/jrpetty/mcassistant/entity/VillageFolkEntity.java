@@ -3555,7 +3555,9 @@ public class VillageFolkEntity extends AssistantEntity {
         // there yet — every morning the whole village walked out from the heart
         // "worked out", and lent itself to a woodpile in a field with no trees.
         WorkZone zone = workZone();
-        if (zone != null && !zone.containsColumn(blockPosition())) return false;
+        // [idle419] (The golem keeper's work is all over the town, never at its bench's few blocks: stood by the stores with not a golem to
+        // see to, it was "on its way to its plot" from morning to night, and never lent a hand to anybody.)
+        if (zone != null && !zone.containsColumn(blockPosition()) && stationTask() != StationTask.GOLEMS) return false;
         return super.workedOut();
     }
 
@@ -4491,7 +4493,7 @@ public class VillageFolkEntity extends AssistantEntity {
         StationTask trade = stationTask();
         // Nor a miner: its "nothing to do" is the walk up its own stairs, and lent out to cut stone
         // at the surface it brought home dirt and cobble all afternoon while the age waited on iron.
-        if (trade.isCraft() || trade == StationTask.STORE || trade == StationTask.GUARD || trade == StationTask.MINE) return false;
+        if (trade.isCraft() && trade != StationTask.GOLEMS || trade == StationTask.STORE || trade == StationTask.GUARD || trade == StationTask.MINE) return false;
         // Timber one time, stone the next, whichever has ground to get it from.
         com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind first = (tickCount / 2400) % 2 == 0
             ? com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS : com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE;
@@ -4759,6 +4761,12 @@ public class VillageFolkEntity extends AssistantEntity {
      * Idle folk used to stand at their plots — "46 of 61 not worked in five minutes" — while one
      * builder raised every house in the town alone.
      */
+    /** [idle419] Off lending a hand: a builder's helper, or lent to the woods or the quarry. */
+    boolean lending() { return helping != null && tickCount <= helpingUntil || lentTo != null && tickCount < lentUntil; }
+
+    /** Tests: at somebody else's work now, or with a job of fetching it took on for the town (not its own pack taken to the stores). */
+    public boolean lendingForTests() { return lending() || peekJob() != null && peekJob().type() == Job.Type.GATHER; }
+
     private boolean helpTheBuilder(net.minecraft.server.level.ServerLevel server, UUID village) {
         UUID lead = Villages.currentLead(village, server.getGameTime());
         if (lead == null || lead.equals(getUUID()) || !(server.getEntity(lead) instanceof VillageFolkEntity builder)) {
@@ -10218,8 +10226,8 @@ public class VillageFolkEntity extends AssistantEntity {
      * rod" in every real-world game: the makings went back into the stores before the rod was
      * ever made of them.
      */
-    private void rodFromTheStores() {
-        if (stationTask() != StationTask.FISH || villageCentre == null || ownerId() == null) return;
+    void rodFromTheStores() {
+        if (stationTask() != StationTask.FISH && stationTask() != StationTask.FERRY || villageCentre == null || ownerId() == null) return;   // [idle419]
         if (tickCount - rodCheckTick < 1200) return;
         rodCheckTick = tickCount;
         if (countCarried(st -> st.is(net.minecraft.world.item.Items.FISHING_ROD)) > 0) return;

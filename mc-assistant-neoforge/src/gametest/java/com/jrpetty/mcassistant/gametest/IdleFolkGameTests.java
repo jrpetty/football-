@@ -24,6 +24,7 @@ import java.util.UUID;
  * <li><b>if02</b>: one called to a job the stores have nothing for: let go within a minute, and nobody called to it again for a while;
  *     one whose job has its goods is left at it.</li>
  * <li><b>if03</b>: one called time and again to a job nothing ever comes of: let go too; one whose wall goes up block by block kept at it.</li>
+ * <li><b>if04</b>: a golem keeper with no golem to see to lends a hand.</li>
  * </ul>
  * x 6,100,000, z 98000.
  */
@@ -151,6 +152,38 @@ public class IdleFolkGameTests {
             Kit.log("[VT] if03 at the tree from " + there[0] + ", let go at " + there[2] + "; " + laid[0] + " blocks of wall laid by " + t);
             helper.assertTrue(there[2] - there[0] <= 1200, "let go inside a minute: " + (there[2] - there[0]));
             TownJobs.instantForTests(true);
+            helper.succeed();
+        });
+    }
+
+    /** [idle419] A golem keeper with not a golem to see to, and off its few blocks of plot: free to lend a hand, and seen doing something for it. */
+    @GameTest(template = EMPTY, timeoutTicks = 5200, batch = "if04_golem_keeper")
+    public static void if04_golem_keeper(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 2000);
+        int x = 6112000;
+        UUID id = town(helper, level, x, 8);
+        VillageFolkEntity k = (VillageFolkEntity) Villages.folkOf(id).get(3);
+        k.setJob(StationTask.GOLEMS);
+        ((VillageFolkEntity) Villages.folkOf(id).get(5)).setStation(Kit.surface(level, x + 30, Z), StationTask.WOOD);    // the woodcutter's ground
+        for (int i = 0; i < 6; i++) {                                           // a stand of trees a little way off
+            BlockPos foot = Kit.surface(level, x + 26 + (i % 3) * 4, Z - 6 + (i / 3) * 6);
+            for (int y = 0; y < 4; y++) level.setBlockAndUpdate(foot.above(y), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+            for (BlockPos p : BlockPos.betweenClosed(foot.offset(-1, 3, -1), foot.offset(1, 5, 1))) {
+                if (level.getBlockState(p).isAir()) level.setBlockAndUpdate(p.immutable(), net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState());
+            }
+        }
+        long[] free = { -1, -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            level.setDayTime(24000L * 2 + 2000 + t % 3000);
+            if (k.stationTask() != StationTask.GOLEMS) k.setJob(StationTask.GOLEMS);
+            if (free[0] < 0 && k.workedOut()) free[0] = t;
+            if (free[1] < 0 && k.lendingForTests()) free[1] = t;
+            if (free[1] < 0 && t < 5000) return;
+            Kit.log("[VT] if04 nothing to do from " + free[0] + ", lending a hand from " + free[1] + ": " + k.debugLine());
+            helper.assertTrue(free[0] >= 0 && free[1] >= 0, "the golem keeper lends a hand: " + free[0] + ", " + free[1]);
             helper.succeed();
         });
     }

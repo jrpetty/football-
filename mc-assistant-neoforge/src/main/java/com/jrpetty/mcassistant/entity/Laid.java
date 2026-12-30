@@ -198,6 +198,11 @@ public final class Laid {
         if (n <= 0 || s.left[0] <= 0) STEPS.remove(s.anchor.asLong(), s);
     }
 
+    /** Is a piece of work that finds its own next block going on at this building now? */
+    static boolean stepping(BlockPos anchor) {
+        return STEPS.containsKey(anchor.asLong());
+    }
+
     /** Is something going in at this building now? */
     static boolean going(BlockPos anchor) {
         return GOING.containsKey(anchor.asLong());
@@ -241,7 +246,11 @@ public final class Laid {
 
     /** The hand at the works goes round to it, looks at it and swings. */
     private static void hand(Batch b, BlockPos at) {
-        VillageFolkEntity f = b.works == null ? null : TownJobs.goesRound(b.level, b.village, b.works, at);
+        if (b.works != null) hand(b.level, b.village, b.works, at);
+    }
+
+    static void hand(ServerLevel level, java.util.UUID village, String works, BlockPos at) {
+        VillageFolkEntity f = TownJobs.goesRound(level, village, works, at);
         if (f == null) return;
         f.getLookControl().setLookAt(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
         f.swing(InteractionHand.MAIN_HAND);

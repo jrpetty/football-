@@ -287,9 +287,38 @@ public final class Grow {
         UUID village = v.id();
         Set<Long> gardened = GARDENED.computeIfAbsent(village, k -> ConcurrentHashMap.newKeySet());
         if (gardened.contains(b.anchor().asLong())) return 0;
+        if (Laid.stepping(b.anchor())) return RING.length;                 // [laid418] the last visit's still going in, piece by piece
         // Fenced and planted by a hand from the village, there at the plot (TownJobs).
         if (!free && (Market.stock(level, village, s -> s.is(ItemTags.PLANKS) || s.is(ItemTags.LOGS) || s.is(ItemTags.FENCES)) < 4
                 || !TownJobs.atWork(level, v, "gardens", b.anchor().relative(b.facing().getOpposite(), 5), "fencing a garden"))) return 0;
+        if (free) return edge(level, v, b, true, 1000);
+        // [laid418] Round the plot from the gate, a post or a length of wall at a time, where somebody can see it.
+        return Laid.each(level, village, "gardens", b.anchor(), RING.length + 6, 300L, n -> edge(level, v, b, false, n));
+    }
+
+    /** A garden's edge, the way it is walked: from beside the gate round the plot and back to it ({right, back} of the house). */
+    private static final int[][] RING = ring();
+
+    private static int[][] ring() {
+        List<int[]> out = new ArrayList<>();
+        for (int a = 1; a <= 5; a++) out.add(new int[]{ a, -5 });
+        for (int c = -4; c <= 5; c++) out.add(new int[]{ 5, c });
+        for (int a = 4; a >= -5; a--) out.add(new int[]{ a, 5 });
+        for (int c = 4; c >= -5; c--) out.add(new int[]{ -5, c });
+        for (int a = -4; a <= 0; a++) out.add(new int[]{ a, -5 });
+        return out.toArray(new int[0][]);
+    }
+
+    /** [laid418] A piece of a garden gone in with somebody looking on: heard, and the hand at it gone round to it. */
+    private static void seenIn(ServerLevel level, UUID village, BlockPos at) {
+        BuildFx.laid(level, at, true);
+        Laid.hand(level, village, "gardens", at);
+    }
+
+    /** The garden's edge and its flowers, up to so many pieces of them: those already there are passed over. Returns the pieces put in. */
+    private static int edge(ServerLevel level, Villages.Village v, Ledger.Building b, boolean free, int limit) {
+        UUID village = v.id();
+        Set<Long> gardened = GARDENED.computeIfAbsent(village, k -> ConcurrentHashMap.newKeySet());
         gardened.add(b.anchor().asLong());
         Direction back = b.facing(), right = back.getClockWise(), front = back.getOpposite();
         int y = b.anchor().getY();
@@ -299,9 +328,10 @@ public final class Grow {
         // [city9] Each plot closed in its own way (CityPlots): a fence, a low wall of stone, or left open.
         CityPlots.Edge edge = free ? CityPlots.Edge.FENCE : CityPlots.edge(b);
         ring:
-        for (int a = -5; a <= 5; a++) {
-            for (int c = -5; c <= 5; c++) {
-                if (Math.max(Math.abs(a), Math.abs(c)) != 5) continue;
+        {
+            for (int[] q : RING) {
+                int a = q[0], c = q[1];
+                if (n >= limit) break ring;
                 if (edge == CityPlots.Edge.OPEN) break ring;                                   // [city9] no edge at all
                 BlockPos at = b.anchor().relative(right, a).relative(back, c).atY(y);
                 if (!plot(level, village, b, at)) continue;
@@ -313,6 +343,7 @@ public final class Grow {
                     level.setBlock(at, w.defaultBlockState(), 3);
                     fences.add(at);
                     n++;
+                    if (limit < 2) seenIn(level, village, at);
                     continue;
                 }
                 if (c == -5 && a == 0) {
@@ -326,6 +357,7 @@ public final class Grow {
                     fences.add(at);
                 }
                 n++;
+                if (limit < 2) seenIn(level, village, at);
             }
         }
         for (BlockPos f : fences) {
@@ -335,7 +367,7 @@ public final class Grow {
         }
         int[][] beds = { { -3, -4 }, { -2, -4 }, { 2, -4 }, { 3, -4 }, { -4, -4 }, { 4, -4 } };
         for (int[] p : beds) {
-            if (unpaid) break;
+            if (unpaid || n >= limit) break;
             // [city9] An open plot's flowers along its front by the street, where a fence would stand (the row before the
             // house is its own ground, and the gate keeps flowers off it).
             BlockPos at = b.anchor().relative(right, p[0]).relative(back, edge == CityPlots.Edge.OPEN ? -5 : p[1]).atY(y);
@@ -361,8 +393,9 @@ public final class Grow {
             }
             level.setBlock(at, plant, 3);
             n++;
+            if (limit < 2) seenIn(level, village, at);
         }
-        if (unpaid) gardened.remove(b.anchor().asLong());              // the rest when the stores have it
+        if (unpaid || n >= limit) gardened.remove(b.anchor().asLong());              // the rest when the stores have it, or the next piece's turn comes
         return n;
     }
 

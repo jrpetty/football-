@@ -1090,6 +1090,7 @@ public final class Golems {
     }
 
     static boolean toBench(VillageFolkEntity f, ServerLevel level, UUID village) {
+        if (f.lending()) return false;                                   // [idle419] helping somebody meanwhile: not called back to stand at the bench
         BlockPos b = bench(f, village);
         if (f.blockPosition().distSqr(b) <= 3 * 3) return false;
         if (f.getNavigation().isDone() || f.tickCount % 60 == 0) f.walkTo(b, 0.9D);

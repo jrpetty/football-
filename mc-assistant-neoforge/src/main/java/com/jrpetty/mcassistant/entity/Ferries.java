@@ -758,7 +758,7 @@ public final class Ferries {
         }
         if (f.getVehicle() == boat) {
             f.getNavigation().stop();
-            if (f.tickCount % 100 == 0) f.brain("sat in the ferry, waiting for somebody to take over");   // [idle417]
+            if (!line(f, level, c, boat) && f.tickCount % 100 == 0) f.brain("sat in the ferry, waiting for somebody to take over");   // [idle417]
             return true;
         }
         BlockPos stand = c.stand(c.boatAt);
@@ -782,6 +782,93 @@ public final class Ferries {
         return true;
     }
 
+    /** [idle419] The ferryman's line over the side: where its float lies, when it gets a bite, and what it has had today. */
+    private static final class Line {
+        BlockPos at;
+        long bite, day;
+        int caught;
+    }
+
+    private static final Map<UUID, Line> LINES = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The time to a bite, ticks: at least so many, and as many more by chance (a fisher at its own water has three to its one). */
+    private static final int BITE = 400, BITE_MORE = 800;
+    private static Integer biteForTests;
+
+    /**
+     * [idle419] Nobody to row: a line over the side meanwhile, with the stores' own rod, and the fish home with it at the end of the day.
+     * (It sat in the boat from dawn to dusk with its hands in its lap, and on most days not one person crossed.)
+     */
+    private static boolean line(VillageFolkEntity f, ServerLevel level, Crossing c, Boat boat) {
+        if (boat.getPassengers().size() > 1) { LINES.remove(f.getUUID()); return false; }
+        if (f.countCarried(s -> s.is(Items.FISHING_ROD)) == 0) {
+            f.rodFromTheStores();
+            if (f.countCarried(s -> s.is(Items.FISHING_ROD)) == 0) return false;
+        }
+        if (!f.getMainHandItem().is(Items.FISHING_ROD) && !rodInHand(f)) return false;
+        long now = level.getGameTime(), day = level.getDayTime() / 24000L;
+        Line l = LINES.computeIfAbsent(f.getUUID(), k -> new Line());
+        if (l.day != day) { l.day = day; l.caught = 0; }
+        if (l.at == null || l.bite - now > 2L * (BITE + BITE_MORE)) {
+            l.at = floatSpot(level, boat);
+            if (l.at == null) return false;
+            l.bite = now + (biteForTests != null ? biteForTests : BITE + f.getRandom().nextInt(BITE_MORE));
+            f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            level.playSound(null, f.blockPosition(), net.minecraft.sounds.SoundEvents.FISHING_BOBBER_THROW, net.minecraft.sounds.SoundSource.NEUTRAL, 0.5F, 0.8F);
+            f.brain("a line over the side of the ferry till somebody wants to cross" + (l.caught == 0 ? "" : ": " + l.caught + " so far"));
+            return true;
+        }
+        f.getLookControl().setLookAt(l.at.getX() + 0.5, l.at.getY() + 0.5, l.at.getZ() + 0.5);
+        if (now < l.bite) {
+            if (f.tickCount % 12 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.FISHING, l.at.getX() + 0.5, l.at.getY() + 0.95, l.at.getZ() + 0.5, 1, 0.05, 0.0, 0.05, 0.0);
+            return true;
+        }
+        level.playSound(null, l.at, net.minecraft.sounds.SoundEvents.FISHING_BOBBER_SPLASH, net.minecraft.sounds.SoundSource.NEUTRAL, 0.5F, 1.0F);
+        level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, l.at.getX() + 0.5, l.at.getY() + 1.0, l.at.getZ() + 0.5, 8, 0.15, 0.1, 0.15, 0.2);
+        l.at = null;
+        f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        ItemStack got = com.jrpetty.mcassistant.entity.goal.FishGoal.haul(level, f.getRandom()), had = got.copy();
+        int n = had.getCount() - f.insertItem(got).getCount();
+        if (n <= 0) return true;                                         // its pack full: that one goes back
+        Economy.gathered(f, had, n);
+        f.note(AssistantEntity.Deed.FISH_CAUGHT, 1);
+        l.caught++;
+        ItemStack rod = f.getMainHandItem();
+        if (rod.is(Items.FISHING_ROD)) rod.hurtAndBreak(1, f, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+        return true;
+    }
+
+    /** The rod out of its pack and into its hand, what it held put by. */
+    private static boolean rodInHand(VillageFolkEntity f) {
+        var pack = f.getInventoryItems();
+        for (int i = 0; i < pack.size(); i++) {
+            if (!pack.get(i).is(Items.FISHING_ROD)) continue;
+            ItemStack old = f.getMainHandItem();
+            f.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, pack.get(i));
+            pack.set(i, old);
+            return true;
+        }
+        return false;
+    }
+
+    /** Open water a cast from the boat, on the side it is easiest to look: none in a boat drawn up high and dry. */
+    @Nullable
+    private static BlockPos floatSpot(ServerLevel level, Boat boat) {
+        BlockPos b = boat.blockPosition();
+        for (int r = 4; r >= 2; r--) {
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL.shuffledCopy(level.getRandom())) {
+                for (int y = 1; y >= -1; y--) {
+                    BlockPos p = b.relative(d, r).above(y);
+                    if (Arrived.at(level, p) && level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER) && level.getBlockState(p.above()).isAir()) return p.immutable();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Tests: a bite every so many ticks (null for its own time), and what this one has caught today. */
+    public static void biteForTests(@Nullable Integer ticks) { biteForTests = ticks; }
+    public static int caughtForTests(VillageFolkEntity f) { Line l = LINES.get(f.getUUID()); return l == null ? 0 : l.caught; }
+
     /** What the ferryman is doing, in its own words (FolkTalk). */
     static String doing(VillageFolkEntity f, RandomSource r) {
         UUID id = f.ownerId();
@@ -795,6 +882,13 @@ public final class Ferries {
         }
         Voyage voy = VOYAGES.get(id);
         if (voy != null) return "Rowing across to the " + (voy.to == 0 ? "town's" : "far") + " landing. Sit still!";
+        Line l = LINES.get(f.getUUID());
+        if (l != null && l.at != null && r.nextInt(3) > 0) {                // [idle419]
+            return l.caught == 0 ? FolkTalk.pick(r, "Fishing till somebody wants to cross. Nothing yet.", "Line's in. The fish know I'm here, I think.",
+                    "Say if you want rowing over. The fish can wait. They have been.")
+                : FolkTalk.pick(r, "Fishing between crossings. " + l.caught + " so far.", l.caught + " out of the river today, and nobody across since.",
+                    "The river pays better than the fares some days. " + l.caught + " today.");
+        }
         return FolkTalk.pick(r, "Waiting at the landing. A coin a crossing; ring the bell if I'm on the far side.",
             "Minding the ferry. " + c.crossings + " crossings so far" + (c.fares > 0 ? ", " + c.fares + " coins in fares" : "") + ".",
             "Sat in the boat, waiting for somebody who needs to cross.");

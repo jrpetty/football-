@@ -406,6 +406,45 @@ public class TransportGameTests {
         });
     }
 
+    /** [idle419] The ferryman in its boat with nobody to row: the stores' rod in its hand, a line over the side, and fish in its pack. */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "tr03b_line_over")
+    public static void tr03b_line_over(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 1165000;
+        Town t = town(helper, x, 100, Villages.Age.STONE, StationTask.NONE, StationTask.NONE);
+        UUID id = t.village();
+        VillageFolkEntity man = t.folk().get(0);
+        river(level, t.heart(), 50);
+        fieldOver(t.folk().get(1), Kit.surface(level, x + 75, Z));
+        fill(t, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.STICK, 16),
+            new ItemStack(Items.COPPER_INGOT, 8), new ItemStack(Items.LANTERN, 4), new ItemStack(Items.OAK_BOAT), new ItemStack(Items.CRAFTING_TABLE),
+            new ItemStack(Items.BREAD, 32), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.FISHING_ROD));
+        Ferries.weatherForTests(false);
+        com.jrpetty.mcassistant.entity.Weather.stormForTests(false);
+        Ferries.Crossing c = Ferries.surveyForTests(level, t.v());
+        helper.assertTrue(c != null, "a crossing found");
+        Ferries.appointForTests(level, t.v(), man);
+        Ferries.buildForTests(level, t.v());
+        helper.assertTrue(c.state() == Ferries.State.RUNNING && Ferries.boatForTests(level, id) != null, "the ferry running: " + c.state());
+        BlockPos stand = c.bankA().relative(c.way(), 3).above();
+        man.moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0.0F, 0.0F);
+        man.removeMatching(s -> s.is(Items.FISHING_ROD), 64);
+        Ferries.biteForTests(80);
+        int rods0 = stock(level, id, Items.FISHING_ROD);
+        helper.onEachTick(() -> {
+            keepAtWork(level, man);
+            int caught = Ferries.caughtForTests(man);
+            if (caught < 4 && helper.getTick() < 2300) return;
+            Ferries.biteForTests(null);
+            Kit.log("[VT] tr03b " + caught + " caught by tick " + helper.getTick() + "; riding " + (man.getVehicle() != null) + "; in hand " + man.getMainHandItem()
+                + "; rods in the stores " + rods0 + " -> " + stock(level, id, Items.FISHING_ROD));
+            helper.assertTrue(caught >= 4, "fish while it waits: " + caught);
+            helper.assertTrue(man.getVehicle() != null && man.getMainHandItem().is(Items.FISHING_ROD), "in the boat, rod in hand");
+            helper.assertTrue(stock(level, id, Items.FISHING_ROD) == rods0 - 1, "the rod out of the stores");
+            helper.succeed();
+        });
+    }
+
     // ================================================================== tr06: a landing under a high bank
 
     /**

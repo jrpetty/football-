@@ -80,7 +80,7 @@ public class LaidGameTests {
         Blink.unwatchAll();
         if (seen) Blink.watch(level, cx + 0.5, Z + 0.5);
         Map<BlockPos, BlockState> was = new HashMap<>();
-        look(level, anchor, was);
+        look(level, anchor, was, new StringBuilder());
         int[] most = { 0 }, all = { 0 }, ticks = { 0 };
         Set<BlockPos> stood = new HashSet<>();
         long[] count0 = Laid.countForTests();
@@ -97,7 +97,9 @@ public class LaidGameTests {
             } else if (t % 20 == 0 && !Grow.raisingNow(id, anchor)) {
                 Grow.storey(level, v, house, 12, Grow.palette(id, Villages.Age.IRON), false);
             }
-            int n = look(level, anchor, was);
+            StringBuilder said = new StringBuilder();
+            int n = look(level, anchor, was, said);
+            if (n > 6 && seen) Kit.log("[VT] la01 tick " + t + ": " + n + " at once:" + said);
             if (n > 0) { most[0] = Math.max(most[0], n); all[0] += n; ticks[0]++; }
             VillageFolkEntity hand = TownJobs.handAt(level, id, "storeys");
             if (hand != null && hand.blockPosition().distSqr(anchor) < 14 * 14) stood.add(hand.blockPosition());
@@ -122,12 +124,14 @@ public class LaidGameTests {
     }
 
     /** How many blocks about the house changed kind since the last look. */
-    private static int look(ServerLevel level, BlockPos anchor, Map<BlockPos, BlockState> was) {
+    private static int look(ServerLevel level, BlockPos anchor, Map<BlockPos, BlockState> was, StringBuilder said) {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(anchor.offset(-7, 0, -7), anchor.offset(7, 14, 7))) {
             BlockState now = level.getBlockState(p), old = was.get(p);
             if (old != null && now.getBlock() == old.getBlock()) continue;
-            if (old != null) n++;
+            if (old != null && n++ < 30) said.append(' ').append(old.getBlock().getDescriptionId().replaceAll(".*\\.", "")).append('>')
+                .append(now.getBlock().getDescriptionId().replaceAll(".*\\.", "")).append('@').append(p.getX() - anchor.getX()).append(',').append(p.getY() - anchor.getY())
+                .append(',').append(p.getZ() - anchor.getZ());
             was.put(p.immutable(), now);
         }
         return n;
