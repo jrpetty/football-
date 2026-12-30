@@ -57,6 +57,8 @@ hammer in hand + E boards up a door or window, or mends what you built · E / Sp
 - Tests (headless): `godot --headless --path zombie/godot -- --selftest` (play-through),
   `-s res://scripts/test_systems.gd` (building, crafting, fire, sleep), `-s res://scripts/zombie_test.gd`,
   `-s res://scripts/test_noclip.gd` (nothing walks through anything), `-s res://scripts/test_ui.gd -- --check`
+- A build in two downloads: export the preset, then `python3 scripts/split_pack.py godot/export/REKINDLE.pck <main.pck> <folder>`
+  (from `zombie/`). `scripts/packs.gd` finds the second pack when the game starts.
 - Photographic textures: `python3 scripts/godot-export/textures.py <dir of source .png>`
 - `scripts/world_data.gd` (autoload `WorldData`) holds terrain, collision and the nav grid;
   `scripts/world.gd` builds what you see; `scripts/game.gd` is the game loop.
