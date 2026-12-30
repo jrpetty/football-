@@ -283,7 +283,7 @@ func _run() -> void:
 			game._resume()
 	if want("tabs"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		for t in ["craft", "build"]:
+		for t in ["craft", "build", "auto_menu"]:
 			hud.open_tab(t)
 			await shot("tab_" + t, 0.5)
 		game._resume()
@@ -630,16 +630,16 @@ func _settings_checks(hud, settings, p) -> void:
 	hud.settings._capture = {"action": "jump", "slot": 0}
 	key(KEY_ESCAPE)
 	ok("Esc cancels without closing the window", S.key_name("jump") == "Space" and hud.window_kind == "settings")
-	S.set_binding("map", 0, KEY_K); S.set_binding("interact", 0, KEY_U); S.set_binding("inventory", 0, KEY_O); S.set_binding("hotbar2", 0, KEY_P)
+	S.set_binding("map", 0, KEY_Y); S.set_binding("interact", 0, KEY_U); S.set_binding("inventory", 0, KEY_O); S.set_binding("hotbar2", 0, KEY_P)
 	key(KEY_O)
 	await wait(0.1)
 	ok("the new inventory key hops to the inventory", hud.window_kind == "inv")
-	key(KEY_K)
+	key(KEY_Y)
 	await wait(0.1)
 	ok("the new map key opens the map", hud.window_kind == "map")
 	key(KEY_M)
 	ok("the old map key does nothing now", hud.window_kind == "map")
-	key(KEY_K)
+	key(KEY_Y)
 	ok("and the new one closes it", hud.window == null)
 	game.target = {"kind": "door", "locked": false, "open": false}
 	hud.set_prompt("[E]  Open door")
@@ -652,7 +652,7 @@ func _settings_checks(hud, settings, p) -> void:
 	ok("a rebound hotbar key selects its slot", p.equipped != null and int(p.equipped) == int(p.inv.find("bat").uid))
 	S.reset_bindings()
 	ok("the HUD's tab bar offers crafting, building and settings", true)
-	for t in ["craft", "build", "settings", "health", "inv"]:
+	for t in ["craft", "build", "auto_menu", "settings", "health", "inv"]:
 		hud.open_tab(t)
 		await wait(0.1)
 		ok("tab: " + t, hud.window_kind == t, hud.window_kind)

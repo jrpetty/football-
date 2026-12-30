@@ -21,7 +21,7 @@ const BAD := UiTheme.BAD
 const GOOD := UiTheme.GOOD
 const EDGE := 28.0                    # the margin every HUD element keeps from the screen edge
 ## the windows that share one tab bar: [kind, title, the action whose key opens it, the module it needs]
-const TABS := [["inv", "Inventory", "inventory", ""], ["health", "Health", "health", ""], ["map", "Map", "map", "sys_map"], ["craft", "Crafting", "craft", "sys_craft"], ["build", "Build", "build", "sys_build"], ["town", "Settlement", "town", "sys_town"], ["settings", "Settings", "", ""]]
+const TABS := [["inv", "Inventory", "inventory", ""], ["health", "Health", "health", ""], ["map", "Map", "map", "sys_map"], ["craft", "Crafting", "craft", "sys_craft"], ["build", "Build", "build", "sys_build"], ["auto_menu", "Works", "machines", "sys_auto"], ["town", "Settlement", "town", "sys_town"], ["settings", "Settings", "", ""]]
 const WINDOW_NEED := Vector2(1300, 770)      # room a tabbed window wants; the interface scale stops short of overflowing it
 const MENU_NEED := Vector2(1470, 810)
 
@@ -830,6 +830,11 @@ func open_tab(kind: String) -> void:
 			if bd != null and bd.get("placer") != null and bd.placer.has_method("open_menu"):
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				bd.placer.open_menu()
+		"auto_menu":
+			var au = game.modules.get("sys_auto") if game.modules is Dictionary else null
+			if au != null and au.get("ui") != null:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				au.ui.open_menu()
 
 ## the settings pages as a tab of the in-game window (the menus show the same pages)
 func open_settings() -> void:
