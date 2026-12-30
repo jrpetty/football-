@@ -58,6 +58,22 @@ func _with(kind: String, need: Array = []):
 		if all and Vector2(q.x - at.x, q.z - at.z).length() < 0.05: return f
 	return home.fix_named(kind)
 
+func _dress() -> void:
+	hour(15); var n := 0
+	for g in [["sofa", 2.6], ["stove", 1.0], ["counter", 1.0], ["dresser", 1.5], ["bed", 1.6], ["desk", 1.3]]:
+		var best = null
+		for f in home.fixtures:
+			if f.kind != g[0] or f.b == 0: continue
+			var score: int = home.dress.by_fix.get(f, []).size(); for w in home.dress.walls: score += 1 if Vector2(w[0].x - f.pos.x, w[0].z - f.pos.z).length() < 1.2 else 0
+			var at: Vector3 = f.pos + f.basis.z.normalized() * (f.size.z * 0.5 + float(g[1])); var q: Vector3 = W.resolve_cylinder(at + Vector3(0, 0.1, 0), 0.32, 1.6)
+			if Vector2(q.x - at.x, q.z - at.z).length() > 0.05 or W.blocked(at + Vector3(0, 1.4, 0), f.pos + Vector3(0, 1.4, 0) + f.basis.z.normalized() * 0.4): continue
+			if best == null or score > best[0]: best = [score, f]
+		var b = best[1]; front(b, g[1]); aim(b.at(Vector3(0, 1.15, 0))); game.hud.visible = false; game.modules.sys_story._card.t = 0.0
+		for l in home.lights.lamps: if l.b == b.b and l.has("table"): l.on = true
+		home.lights.changed(); await snap("d_%s" % g[0], 40); n += 1
+		if g[0] in ["dresser", "sofa"]: hour(22); await snap("d_%s_night" % g[0], 40); hour(15)
+	game.hud.visible = true
+
 func _tap() -> void:
 	hour(13); var f = _with("sink_counter"); front(f, 0.55); aim(f.at(Vector3(0, 0.98, -0.05)))
 	for l in home.lights.lamps: if l.b == f.b: l.on = true

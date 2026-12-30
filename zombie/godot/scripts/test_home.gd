@@ -245,6 +245,24 @@ func _power() -> void:
 	for s in home.lights._pool: near = near or (s.src != null and is_same(s.src, home.lights.lamps[i]) and s.l.light_energy > 0.5)
 	ok("and the room is really lit", near)
 	var b: int = home.lights.lamps[i].b
+	# what stands on the furniture
+	var dr = home.dress; var lamp_g = null; var set_g = null
+	ok("houses are lived in", dr.gear.size() > 60 and dr.walls.size() > 40 and dr.rugs.size() > 20, "%d things, %d pictures, %d rugs" % [dr.gear.size(), dr.walls.size(), dr.rugs.size()])
+	for q in dr.gear:
+		if q.k == "table_lamp" and lamp_g == null and await face(q.f, q.l.origin + Vector3(0, 0.25, 0)) and game.target.get("title", "") == "Lamp": lamp_g = q
+	ok("a lamp on a dresser can be reached", lamp_g != null)
+	if lamp_g != null:
+		await face(lamp_g.f, lamp_g.l.origin + Vector3(0, 0.25, 0)); var was: bool = home.lights.lamps[lamp_g.lamp].on; game._interact(); await frames(2); ok("and switched", home.lights.lamps[lamp_g.lamp].on != was)
+	for q in dr.gear:
+		if q.k == "radio" and set_g == null and await face(q.f, q.l.origin + Vector3(0, 0.12, 0)) and game.target.get("title", "") == "Wireless": set_g = q
+	ok("a wireless can be reached", set_g != null)
+	if set_g != null:
+		await face(set_g.f, set_g.l.origin + Vector3(0, 0.12, 0)); game._interact(); await wait(1.5); ok("and it speaks", set_g.on and home._cap_t > 0.0 and home._cap.text.length() > 10, home._cap.text.left(50))
+		home.lights.breakers[set_g.f.b].off = true; await wait(0.3); ok("until the power is cut", not set_g.on); home.lights.breakers[set_g.f.b].off = false
+	var bad_wall := 0
+	for w in dr.walls:
+		if W.blocked(w[0] + w[3] * 0.05, w[0] + w[3] * 0.3): bad_wall += 1
+	ok("no picture hangs inside anything", bad_wall == 0, str(bad_wall))
 	# television
 	var tvs: Array = home.fixtures.filter(func(f) -> bool: return f.kind == "tv_stand"); var f = null
 	for q in tvs:
@@ -296,11 +314,11 @@ func _move() -> void:
 	calm(); need(["hammer", "saw", "crowbar", "screwdriver", "wrench", "knife"])
 	var f = null
 	for q in home.fixtures:
-		if q.kind == "dresser" and q.b > 0 and q.cont != null and await face(q, Vector3(0, 0.5, 0)) and act("Pick it up") != null: f = q; break
+		if q.kind == "dresser" and q.b > 0 and q.cont != null and home.dress.by_fix.has(q) and await face(q, Vector3(0, 0.5, 0)) and act("Pick it up") != null: f = q; break
 	ok("a dresser", f != null)
 	var inv = game.world.container_inv(f.cont); inv.stacks.clear(); inv.capacity = INF; inv.add("nails", 7)
 	var n0: int = game.world.containers.size(); var at: Vector3 = f.pos
-	var c := Vector2i(int(floor(at.x + 400.0)), int(floor(at.z + 400.0)))
+	var on_it: Array = home.dress.rows(f)
 	act("Pick it up").act.call(); await done(); await frames(3)
 	ok("is lifted", home.carry.busy() and f.gone and game.world.containers.size() == n0 - 1)
 	ok("the floor under it is free", W.query(at.x - 0.1, at.z - 0.1, at.x + 0.1, at.z + 0.1).filter(func(b) -> bool: return "link" in b and b.solid and b.tag == "furniture").is_empty())
@@ -318,6 +336,7 @@ func _move() -> void:
 	var placed = null
 	for q in home.fixtures: if q.i < 0: placed = q
 	ok("stands where it was put", placed != null and placed.pos.distance_to(g) < 0.01 and placed.cont.inv.count("nails") == 7)
+	ok("with what stood on it", placed != null and home.dress.rows(placed).size() == on_it.size() and on_it.size() > 0 and home.dress.by_fix[placed][0].node.global_position.distance_to(placed.pos) < 1.2, str(on_it))
 	ok("and is solid", not W.query(g.x - 0.1, g.z - 0.1, g.x + 0.1, g.z + 0.1).is_empty())
 	var ground: bool = await face(placed, Vector3(0, 0.5, 0)); ok("and can be opened again", ground and game.target.get("kind", "") == "container")
 	# not into a wall, not onto the player
@@ -350,6 +369,7 @@ func _save() -> void:
 	calm()
 	var f = home.fix_named("table"); home.remove_fix(f, false); var gi: int = f.i
 	var chair = home.carry.settle("armchair", Transform3D(Basis(Vector3.UP, 0.4), Vector3(-160, W.ground_y(-160, -188), -188)), null, {"searched": true})
+	home.dress.attach(chair, [["table_lamp", "t:0", 0.0, 0.6, 0.0, 0.0, home.dress.gear.filter(func(q) -> bool: return q.lamp >= 0)[0].lamp]]); var broken: String = home.dress.gear[5].id; home.dress.gone[broken] = true
 	var tub = home.fix_named("bathtub")
 	if tub != null: tub.st["water"] = 80.0
 	home.lights.toggle(3); var lamp: bool = home.lights.lamps[3].on
@@ -365,5 +385,7 @@ func _save() -> void:
 		if q.kind == "armchair" and q.i < 0: n += 1
 	ok("what was broken stays broken", not have); ok("what was moved is there", n >= 1, str(n))
 	ok("lamps, curtains and tanks", home.lights.lamps[3].on == lamp and home.lights.curtains[5].want == 1.0 and float(home.tanks[1]) == 4.0 and home.cleared.has(77))
+	var held := 0; for q in home.dress.gear: held += 1 if q.f.i < 0 else 0
+	ok("things on furniture are kept", held == n and home.dress.gear.all(func(q) -> bool: return q.id != broken), str(held))
 	ok("the grid stays off", not home.grid_on)
 	ok("containers remember their age", float(game.world.containers[0].get("aged", 0.0)) >= 777.0)

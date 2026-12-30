@@ -191,7 +191,7 @@ func _lay_out(f) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash([seed_n, f.i, "laid"])
 	var table: Dictionary = row[2]; var kind := _building(f.b)
 	if LAID_AT.has(kind) and f.kind != "bookshelf": table = LAID_AT[kind]
-	var here: Array = []
+	var here: Array = home().dress.taken(f)
 	for k in int(row[1]):
 		if rng.randf() > float(row[0]): continue
 		var id := _pick(rng, table); var yaw := rng.randf() * TAU; var tip := rng.randf(); var fill := rng.randf()
@@ -298,6 +298,7 @@ func _fits(id: String, at: Vector3, b: Basis, fix, except: Thing = null) -> Stri
 		var y := sh.stand(l.x, l.z, l.y + 0.02, Vector2(turned.x, turned.z) * 0.9, h.y * 2.0)
 		if y == -INF: return "It will not stand there"
 		_stand_y = fix.pos.y + y * fix.basis.y.y
+		if home().dress.in_way(Vector3(at.x, _stand_y + h.y, at.z), h, fix): return "Something is in the way"
 	else:
 		var lo := INF; var hi := -INF; var fixes := _fixes(at, 2.0)
 		for c in [Vector3(h.x, 0, h.z), Vector3(-h.x, 0, h.z), Vector3(h.x, 0, -h.z), Vector3(-h.x, 0, -h.z), Vector3.ZERO]:

@@ -151,6 +151,7 @@ func add_one(i := 0):
 
 # ------------------------------------------------------------------ the rules nobody may break
 func flag(rule: String, r, what: String) -> void:
+	if OS.has_environment("TRACE") and (not bad.has(rule) or int(bad[rule][0]) < 12): print("  ", rule, " ", what, "  ", r.pos, "  goal ", r.goal, "  vel ", r.get("vel"), "  away ", r.away, "  sleeping ", p.sleeping)
 	if not bad.has(rule):
 		bad[rule] = [0, "%s (%s, %s/%s) at %.2f,%.2f,%.2f h%.1f: %s" % [r.p.first, r.doing, r.stage, r.slot.b.type if r.slot != null else "-", r.pos.x, r.pos.y, r.pos.z, game.hours(), what]]
 	bad[rule][0] += 1
@@ -165,7 +166,8 @@ func watch(dt: float) -> void:
 		var was = last.get(r.id)
 		if was != null and not perched:
 			var step := Vector2(q.x - was.x, q.z - was.z).length()
-			if step > 7.0 * dt + 0.12: flag("no jumps", r, "%.2f m in a frame" % step)
+			var pd := Vector2(q.x - p.pos.x, q.z - p.pos.z).length()        # out of sight they are moved every third or sixth frame
+			if step > 7.0 * dt * (1.0 if pd < 58.0 else (3.0 if pd < 138.0 else 6.0)) + 0.12: flag("no jumps", r, "%.2f m in a frame" % step)
 			if step > 0.001:
 				var hit: Dictionary = W.raycast(was + Vector3(0, 1.0, 0), (q - was).normalized(), was.distance_to(q))
 				if hit.obj != null and not _is_door(hit.obj): flag("no walking through walls", r, _what(hit.obj))

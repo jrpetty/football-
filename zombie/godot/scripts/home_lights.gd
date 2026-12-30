@@ -20,6 +20,8 @@ var _pool: Array = []
 var _lamp_mm: MultiMesh
 var _street_mm: MultiMesh
 var _switch_mm: MultiMesh
+var _switch_off: MultiMesh
+var _dome: ShaderMaterial
 var _curtain_mm: MultiMesh
 var _glow: ShaderMaterial
 var _street_glow: ShaderMaterial
@@ -95,6 +97,7 @@ func setup() -> void:
 	if ResourceLoader.exists(tex):
 		_curtain_mat.set_shader_parameter("weave", load(tex)); _curtain_mat.set_shader_parameter("weave_n", load("res://assets/home/linen_n.webp"))
 	_find_lamps(); _find_curtains(); _find_streets()
+	home.dress.setup(); home.dress.lamps_into(lamps)
 	_build()
 	for i in POOL:
 		var l := OmniLight3D.new(); l.visible = false; l.light_energy = 0.0; l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
@@ -250,7 +253,8 @@ func _multi(mesh: Mesh, xforms: Array, mat: Material, custom: bool, far: float, 
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom
 	mm.mesh = mesh; mm.instance_count = xforms.size()
 	for i in xforms.size(): mm.set_instance_transform(i, xforms[i])
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = mat
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm
+	if mat != null: n.material_override = mat
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	return mm
@@ -258,22 +262,43 @@ func _multi(mesh: Mesh, xforms: Array, mat: Material, custom: bool, far: float, 
 static func facing(n: Vector3) -> Basis:
 	return Basis(Vector3.UP.cross(n), Vector3.UP, n)
 
+const DOME := "shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D tex_a : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float flick = 1.0;
+varying vec4 c;
+varying float bowl;
+void vertex() { c = INSTANCE_CUSTOM; bowl = smoothstep(-0.045, -0.052, VERTEX.y); }
+void fragment() {
+	ALBEDO = texture(tex_a, UV).rgb; NORMAL_MAP = texture(tex_n, UV).rgb; ROUGHNESS = 0.34;
+	EMISSION = c.rgb * c.a * flick * (bowl * (0.55 + 0.45 * NORMAL.z) + 0.03);
+}"
+
+## the one mesh of a small thing, dressed
+func _mesh_of(k: String) -> Mesh:
+	var n: Node = (load("res://assets/models/props/%s.glb" % k) as PackedScene).instantiate(); Mats.apply(n)
+	var m: Mesh = null
+	for q in n.find_children("*", "MeshInstance3D", true, false): m = q.mesh; break
+	n.free(); return m
+
+const NOWHERE := Transform3D(Basis(Vector3(0.001, 0, 0), Vector3(0, 0.001, 0), Vector3(0, 0, 0.001)), Vector3(0, -200, 0))
+
 func _build() -> void:
 	var xs: Array = []
-	for l in lamps: xs.append(Transform3D(Basis.IDENTITY, l.pos))
-	var dome := SphereMesh.new(); dome.radius = 0.17; dome.height = 0.2; dome.radial_segments = 20; dome.rings = 8
-	_lamp_mm = _multi(dome, xs, _glow, true, 60.0)
-	var plate := Color(0.86, 0.84, 0.78); var dark := Color(0.4, 0.38, 0.34)
-	var body := StandardMaterial3D.new(); body.vertex_color_use_as_albedo = true; body.roughness = 0.45
+	for l in lamps: xs.append(NOWHERE if l.has("table") else Transform3D(Basis.IDENTITY, l.pos))
+	_dome = _mat(DOME); _dome.set_shader_parameter("tex_a", Mats.tex("obj/prop_ceiling_light_a.webp")); _dome.set_shader_parameter("tex_n", Mats.tex("obj/prop_ceiling_light_n.webp"))
+	_lamp_mm = _multi(_mesh_of("ceiling_light"), xs, _dome, true, 60.0)
+	xs = []
+	for l in lamps: xs.append(NOWHERE)
+	_switch_mm = _multi(_mesh_of("light_switch_open"), xs, null, false, 18.0); _switch_off = _multi(_mesh_of("light_switch"), xs, null, false, 18.0)
 	xs = []
 	for l in lamps:
-		xs.append(Transform3D(facing(l.n), l.sw) if l.sw != Vector3.ZERO else Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), Vector3(0, -200, 0)))
-	_multi(boxes([[Vector3(0, 0, 0.004), Vector3(0.082, 0.124, 0.009), plate], [Vector3(0, 0, 0.0095), Vector3(0.036, 0.062, 0.004), dark]]), xs, body, false, 18.0)
-	_switch_mm = _multi(boxes([[Vector3(0, 0, 0.0), Vector3(0.032, 0.056, 0.009), Color(0.93, 0.91, 0.85)]]), xs, body, false, 18.0)
+		if l.sw != Vector3.ZERO and not l.has("table") and hash1(l.sw.x * 1.3 + l.sw.z) < 0.7: xs.append(Transform3D(facing(l.n), l.sw - Vector3(0, 0.86, 0)))
+	_multi(_mesh_of("wall_socket"), xs, null, false, 14.0)
 	xs = []
 	for b in breakers: xs.append(Transform3D(facing(breakers[b].n), breakers[b].pos))
-	var steel := Color(0.42, 0.45, 0.43); var seam := Color(0.2, 0.21, 0.2)
-	_multi(boxes([[Vector3(0, 0, 0.05), Vector3(0.34, 0.48, 0.1), steel], [Vector3(0, 0, 0.103), Vector3(0.3, 0.44, 0.008), Color(0.47, 0.5, 0.48)], [Vector3(0.12, 0, 0.112), Vector3(0.02, 0.07, 0.014), seam], [Vector3(-0.152, 0.13, 0.108), Vector3(0.012, 0.06, 0.012), seam], [Vector3(-0.152, -0.13, 0.108), Vector3(0.012, 0.06, 0.012), seam], [Vector3(0, 0.62, 0.035), Vector3(0.045, 0.78, 0.045), Color(0.5, 0.5, 0.48)], [Vector3(0, -0.52, 0.035), Vector3(0.045, 0.58, 0.045), Color(0.5, 0.5, 0.48)], [Vector3(-0.02, 0.12, 0.108), Vector3(0.12, 0.075, 0.003), Color(0.85, 0.68, 0.12)]]), xs, body, false, 40.0, true)
+	_multi(_mesh_of("breaker_box"), xs, null, false, 40.0, true)
 	xs = []
 	for s in streets: xs.append(Transform3D(s.basis, s.pos))
 	_street_mm = _multi(boxes([[Vector3.ZERO, Vector3(0.2, 0.03, 0.42), Color.WHITE]]), xs, _street_glow, true, 300.0)
@@ -297,8 +322,10 @@ func refresh() -> void:
 		var lit := lamp_lit(i)
 		_lamp_mm.set_instance_custom_data(i, Color(LAMP_COL.r, LAMP_COL.g, LAMP_COL.b, 5.0 if lit else 0.0))
 		var l: Dictionary = lamps[i]
-		if l.sw != Vector3.ZERO:
-			_switch_mm.set_instance_transform(i, Transform3D(facing(l.n) * Basis(Vector3.RIGHT, 0.2 if l.on else -0.2), l.sw + l.n * 0.014))
+		if l.has("table"): home.dress.lit(l.table, lit)
+		elif l.sw != Vector3.ZERO:
+			var at := Transform3D(facing(l.n), l.sw)
+			_switch_mm.set_instance_transform(i, at if l.on else NOWHERE); _switch_off.set_instance_transform(i, NOWHERE if l.on else at)
 	for i in curtains.size(): _curtain(i)
 	for i in streets.size():
 		var s: Dictionary = streets[i]
@@ -350,7 +377,7 @@ func update(dt: float) -> void:
 		_dark = dark; _dirty = true
 	if _dirty: refresh()
 	_grid = home.grid_level()
-	_glow.set_shader_parameter("flick", _grid); _curtain_mat.set_shader_parameter("flick", _grid); _street_glow.set_shader_parameter("flick", _grid)
+	_glow.set_shader_parameter("flick", _grid); _dome.set_shader_parameter("flick", _grid); _curtain_mat.set_shader_parameter("flick", _grid); _street_glow.set_shader_parameter("flick", _grid)
 	for k in range(_moving.size() - 1, -1, -1):
 		var c: Dictionary = curtains[_moving[k]]
 		c.shut = move_toward(float(c.shut), float(c.want), dt * 1.7)
@@ -377,7 +404,7 @@ func _assign() -> void:
 		var l: Dictionary = lamps[i]
 		if not l.on: continue
 		var d := p.distance_squared_to(l.pos)
-		if d < 1100.0 and home.powered(int(l.b)): want.append([d, l, l.pos - Vector3(0, 0.28, 0), LAMP_COL, 1.9, 7.5, false])
+		if d < 1100.0 and home.powered(int(l.b)): want.append([d, l, l.pos - Vector3(0, 0.28, 0), LAMP_COL, float(l.get("e", 1.9)), float(l.get("r", 7.5)), false])
 	if _dark and home.grid_on:
 		for s in streets:
 			if s.dead: continue

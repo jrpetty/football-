@@ -55,6 +55,18 @@ func _beacon() -> void:
 		var z = _put(0, 3.0, 0.0); z.pos = at + Vector3(-4.5 + i * 1.4, 0, -3.0 - (i % 3) * 1.3); z.pos.y = W.height_at(z.pos.x, z.pos.z); z.state = &"idle"; z.pause = 99.0; z.yaw = atan2(at.x - z.pos.x, at.z - z.pos.z)
 	stand(at + Vector3(5.5, 0, 8.0), at.y); aim(at + Vector3(0, 1.5, 0)); await snap("beacon_dead", 10); st._show("REKINDLED", "The valley has a light in it", "Day 23   ·   14 people under one bell   ·   212 of the dead put down", 11.0); await frames(110); await snap("card", 1)
 
+## bare pictures to paint the ones on people's walls from
+func _walls() -> void:
+	game.hud.visible = false; game.vm.visible = false; hour(16.5); var lk = W.lake
+	for k in [["lake", Vector3(lk.x - lk.r - 9.0, 0, lk.z + 14.0), Vector3(lk.x + 20.0, lk.level + 7.0, lk.z - 20.0), 1.8], ["cabin", Vector3(-176 + 14.0, 0, -206 + 15.0), Vector3(-176, W.height_at(-176, -206) + 2.6, -206), 1.7], ["barn", Vector3(128 - 26.0, 0, -262 + 24.0), Vector3(128, W.height_at(128, -262) + 4.0, -262), 2.2], ["wood", Vector3(-150, 0, -120), Vector3(-190, W.height_at(-150, -120) + 7.0, -170), 1.7]]:
+		var q: Vector3 = k[1]; stand(Vector3(q.x, W.height_at(q.x, q.z), q.z), W.height_at(q.x, q.z)); aim(k[2]); await snap("w_" + k[0], 40)
+	var at := open(0); var P = load("res://scripts/people.gd"); var rng := RandomNumberGenerator.new(); var ppl = game.modules.sys_town.people; var on: Array = []
+	for k in 6:
+		rng.seed = 21 + k * 5; var r = ppl.spawn(at + Vector3(k * 3.0, 0, 0), true, P.make(rng, [], 5)); r.fixed = true; r.greet_t = 999.0; r.yaw = 0.0; on.append(r); await frames(30)
+		stand(r.pos + Vector3(0.10, 0, 1.15), at.y); aim(r.pos + Vector3(0, 1.52, 0)); await snap("w_face%d" % k, 20)
+	for k in 5: on[k + 1].pos = on[0].pos + Vector3([0.62, -0.6, 0.3, -0.3, 0.95][k], 0, [0.0, 0.05, -0.55, -0.5, -0.45][k])
+	await frames(30); stand(on[0].pos + Vector3(0.1, 0, 2.5), at.y); aim(on[0].pos + Vector3(0.1, 1.35, 0)); await snap("w_group", 20)
+
 ## why the hills glow at night: the same view with one thing after another put out
 func _night() -> void:
 	var at := open(0); game.modules.sys_story._card.t = 0.0; hour(23); stand(at + Vector3(1.4, 0, 5.2), at.y); aim(at + Vector3(0, 1.6, 0)); var e: Environment = game.sky.env

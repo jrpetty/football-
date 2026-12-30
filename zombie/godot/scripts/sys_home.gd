@@ -41,6 +41,7 @@ var sizes: Dictionary = {}
 var lights
 var tv
 var carry
+var dress
 var grid_on := true
 var mains_on := true
 var grid_off_at := INF                  # game minutes
@@ -68,7 +69,9 @@ func _ready() -> void:
 	rng.randomize()
 	sizes = World.read_json("res://assets/models/props/index.json")
 	_index()
-	lights = preload("res://scripts/home_lights.gd").new(); lights.home = self; lights.game = game; lights.name = "Lights"; add_child(lights); lights.setup()
+	lights = preload("res://scripts/home_lights.gd").new(); lights.home = self; lights.game = game; lights.name = "Lights"
+	dress = preload("res://scripts/home_dress.gd").new(); dress.home = self; dress.game = game; dress.lights = lights; dress.name = "Dress"; add_child(dress)
+	add_child(lights); lights.setup()
 	tv = preload("res://scripts/home_tv.gd").new(); tv.home = self; tv.game = game; tv.name = "TV"; add_child(tv)
 	carry = preload("res://scripts/home_carry.gd").new(); carry.home = self; carry.game = game; carry.name = "Carry"; add_child(carry)
 	_layer = CanvasLayer.new(); _layer.layer = 3; add_child(_layer)
@@ -524,6 +527,7 @@ func remove_fix(f: Fix, spill: bool) -> void:
 	if f.gone: return
 	if game.modules.has("sys_things"): game.modules.sys_things.unsettle(f.mn, f.mx)
 	if f.kind == "tv_stand": tv.off(f)
+	dress.detach(f, spill)
 	if f.st.has("_mesh"): f.st._mesh.queue_free(); f.st.erase("_mesh")
 	if f.node != null: f.node.queue_free(); f.node = null
 	elif f.i >= 0: game.world.show_prop(f.i, false)
@@ -719,7 +723,7 @@ func _switch_hit(eye: Vector3, fwd: Vector3, reach: float) -> Array:
 	for i in lights.lamps.size():
 		var l: Dictionary = lights.lamps[i]
 		if l.sw == Vector3.ZERO or absf(l.sw.x - p.x) > 3.0 or absf(l.sw.z - p.z) > 3.0: continue
-		var h := Vector3(0.09, 0.11, 0.09)
+		var h := Vector3(0.09, 0.11, 0.09) if not l.has("table") else Vector3(0.14, 0.25, 0.14)
 		var t := U.ray_box(eye, fwd, l.sw - h, l.sw + h, best)
 		if t < best: best = t; hit = [t, "sw", i]
 	for b in lights.breakers:
@@ -728,7 +732,8 @@ func _switch_hit(eye: Vector3, fwd: Vector3, reach: float) -> Array:
 		var h2 := Vector3(0.2, 0.26, 0.2)
 		var t2 := U.ray_box(eye, fwd, q.pos - h2, q.pos + h2, best)
 		if t2 < best: best = t2; hit = [t2, "br", b]
-	return hit
+	var g: Array = dress.hit(eye, fwd, best)
+	return hit if g.is_empty() else [g[0], "gear", g[1]]
 
 func _breaker_acts(b: int) -> Array:
 	var q: Dictionary = lights.breakers[b]; var p = game.player; var out: Array = []
@@ -777,8 +782,11 @@ func mod_interact(eye: Vector3, fwd: Vector3, reach: float, wall_t: float) -> Di
 		var acts: Array = []; var title := "Light switch"; var note := ""; var key := ""
 		if String(sw[1]) == "sw":
 			var i: int = sw[2]; var l: Dictionary = lights.lamps[i]; key = "sw%d" % i
+			if l.has("table"): title = "Lamp"
 			note = "" if powered(int(l.b)) else "No power"
 			acts = [{"label": "Switch the light %s" % ("off" if l.on else "on"), "act": func() -> void: lights.toggle(i); Sfx.play("switch", {"pos": l.sw})}]
+		elif String(sw[1]) == "gear":
+			var g = sw[2]; key = "gear" + g.id; title = dress.GEAR[g.k][2]; acts = dress.acts(g); note = "" if powered(g.f.b) else "No power"
 		else:
 			key = "br%d" % int(sw[2]); title = "Breaker box"; acts = _breaker_acts(int(sw[2]))
 			note = "Live" if powered(int(sw[2])) else "Dead"
@@ -859,7 +867,7 @@ func mod_opened(c: Dictionary) -> void:
 
 func mod_process(dt: float, dt_min: float, ui_open: bool) -> void:
 	_utilities(dt)
-	lights.update(dt); tv.update(dt); carry.update(dt, ui_open)
+	lights.update(dt); dress.update(dt); tv.update(dt); carry.update(dt, ui_open)
 	_stop_taps(false, dt)
 	if not climb.is_empty(): _step_climb(dt)
 	for i in range(_knock_list.size() - 1, -1, -1):
@@ -931,7 +939,7 @@ func mod_save() -> Variant:
 	var tk := {}
 	for b in tanks: tk[str(b)] = tanks[b]
 	return {"grid": grid_on, "mains": mains_on, "grid_at": grid_off_at, "mains_at": mains_off_at, "wired": wired, "plumbed": plumbed.keys(), "tanks": tk, "cleared": cleared.keys(),
-		"fix": st, "gone": gone, "placed": carry.save(), "aged": aged, "lights": lights.save(), "gutted": dead}
+		"fix": st, "gone": gone, "placed": carry.save(), "aged": aged, "lights": lights.save(), "gutted": dead, "dress": dress.save()}
 
 func mod_load(o) -> void:
 	if not (o is Dictionary): return
@@ -950,6 +958,7 @@ func mod_load(o) -> void:
 		if f != null:
 			f.st = o.fix[k].duplicate()
 			if f.kind == "bathtub": _show_bath(f)
+	dress.restore(o.get("dress", []))
 	gone = []
 	for i in o.get("gone", []):
 		if by_i.has(int(i)): remove_fix(by_i[int(i)], false)

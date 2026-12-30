@@ -1514,7 +1514,7 @@ func update(dt: float, dt_game_min: float, host: Dictionary) -> void:
 				var sb = z.over_sill; var along_x: bool = sb.max.x - sb.min.x > sb.max.z - sb.min.z; var mdx: float = (sb.min.x + sb.max.x) * 0.5 - z.pos.x; var mdz: float = (sb.min.z + sb.max.z) * 0.5 - z.pos.z
 				if z.sill_way == 0.0: z.sill_way = signf(mdz if along_x else mdx) if (mdz if along_x else mdx) != 0.0 else 1.0
 				z.sill_t += dt
-				if z.sill_t > 5.0: z.sill_t = 0.0; z.sill_way = -z.sill_way
+				if z.sill_t > 3.5: z.sill_t = 0.0; z.sill_way = -z.sill_way
 				way = Vector3(clampf(mdx * 1.6, -0.6, 0.6), 0.0, z.sill_way) if along_x else Vector3(z.sill_way, 0.0, clampf(mdz * 1.6, -0.6, 0.6))
 				want = maxf(want, 1.3)
 			elif z.over_sill == null: z.sill_t = 0.0; z.sill_way = 0.0
@@ -1884,7 +1884,7 @@ func _think(z: Zombie, dt_game_min: float) -> void:
 					_set_state(z, S_IDLE)
 			else:
 				var blk = _steer(z, z.target.x, z.target.z)
-				if blk != null and z.state == S_INVESTIGATE and (z.horde != 0 or z.type == BREAKER) and _bashable(blk):
+				if blk != null and z.state == S_INVESTIGATE and (z.horde != 0 or z.type == BREAKER) and z.over_sill == null and _bashable(blk):
 					_set_state(z, S_BASH); z.bash_ref = blk; z.after = S_INVESTIGATE
 				else:
 					want = z.speed * (1.25 if z.state == S_INVESTIGATE else 0.7 * pace_day) * (1.0 + _night * 0.1) * rage
@@ -1943,7 +1943,7 @@ func _think(z: Zombie, dt_game_min: float) -> void:
 					else:
 						blk = _steer(z, tgt.x, tgt.z)
 						if d < 2.2: blk = null
-					if blk != null and _bashable(blk) and (h == null or d < 16.0):
+					if blk != null and z.over_sill == null and _bashable(blk) and (h == null or d < 16.0):
 						_set_state(z, S_BASH); z.bash_ref = blk; z.after = S_CHASE
 					elif h != null and seen and dT < 2.2 and absf(T.y - z.pos.y) >= 1.4:
 						# quarry is up on something: tear at whatever it stands on, or give up on it for a while
@@ -1998,7 +1998,7 @@ func _think(z: Zombie, dt_game_min: float) -> void:
 		S_BASH:
 			clip = &"attack"
 			var ref = z.bash_ref
-			if not _bashable(ref) or z.state_t > 20.0:
+			if not _bashable(ref) or z.state_t > 20.0 or z.over_sill != null:        # not with one leg over a sill: through first, or back down
 				_set_state(z, S_INVESTIGATE if z.after == S_INVESTIGATE else S_CHASE)
 			else:
 				# a blow lands only from where the body is: walk up to the thing first, square on to it
@@ -2400,7 +2400,7 @@ func _seek_structure(z: Zombie, e: float) -> void:
 				bd = d; best = ref
 	if best == null:
 		return
-	if bd <= 2.5:
+	if bd <= 2.5 and z.over_sill == null:
 		var after: StringName = S_INVESTIGATE if z.state == S_INVESTIGATE else S_CHASE
 		_set_state(z, S_BASH); z.bash_ref = best; z.after = after
 	elif z.state == S_INVESTIGATE:

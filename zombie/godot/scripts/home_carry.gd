@@ -35,6 +35,7 @@ func lift(f) -> void:
 			if not String(k).begins_with("_"): st[k] = f.st[k]
 		st.erase("water")
 		held = {"kind": f.kind, "inv": inv, "st": st, "label": label, "kind_id": kid, "home": Transform3D(f.basis, f.pos), "node": model(f.kind), "yaw": f.basis.get_euler().y - game.player.yaw, "ok": false, "at": f.pos, "size": f.size, "heavy": heavy}
+		held["gear"] = home.dress.rows(f); home.dress.ride(held.gear, held.node)
 		home.remove_fix(f, false)
 		add_child(held.node); held.node.transform = held.home; _shown_ok = true
 		game.player.gain_xp("strength", 2.0 * heavy, game.game_min)
@@ -62,7 +63,7 @@ func put_down() -> void:
 	var h = held; held = null; game.player.load_slow = 1.0
 	var from: Vector3 = h.node.position
 	h.node.queue_free()
-	var f = settle(h.kind, Transform3D(Basis(Vector3.UP, float(h.turn)), h.at), h.inv, h.st, h.label, h.kind_id)
+	var f = settle(h.kind, Transform3D(Basis(Vector3.UP, float(h.turn)), h.at), h.inv, h.st, h.label, h.kind_id, h.gear)
 	f.node.position = Vector3(h.at.x, from.y, h.at.z)
 	var tw := create_tween(); tw.tween_property(f.node, "position:y", h.at.y, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
@@ -71,15 +72,16 @@ func put_down() -> void:
 func put_back() -> void:
 	if held == null: return
 	var h = held; held = null; game.player.load_slow = 1.0; h.node.queue_free()
-	settle(h.kind, h.home, h.inv, h.st, h.label, h.kind_id); Sfx.play("build_place")
+	settle(h.kind, h.home, h.inv, h.st, h.label, h.kind_id, h.gear); Sfx.play("build_place")
 
 ## a piece of furniture standing in the world for real: model, collision, container, bed
-func settle(kind: String, t: Transform3D, inv, st: Dictionary, label := "", kind_id := ""):
+func settle(kind: String, t: Transform3D, inv, st: Dictionary, label := "", kind_id := "", gear := []):
 	home._placed_n += 1
 	var f = home._add(-home._placed_n, kind, t)
 	f.st = st
 	f.node = model(kind); add_child(f.node); f.node.transform = t
 	f.box = _collide(f)
+	home.dress.attach(f, gear)
 	if inv != null:
 		var c := {"id": 900000 + home._placed_n, "kind": "container", "kind_id": kind_id, "label": label, "pos_v": f.pos + Vector3(0, f.size.y * 0.5, 0), "half_v": Vector3((f.mx.x - f.mn.x) * 0.5, f.size.y * 0.5, (f.mx.z - f.mn.z) * 0.5), "pos": [f.pos.x, f.pos.y, f.pos.z], "building": f.b, "inv": inv, "searched": true, "aged": game.game_min}
 		game.world.containers.append(c); f.cont = c; home.by_cont[int(c.id)] = f
@@ -170,15 +172,15 @@ func save() -> Array:
 	var out: Array = []
 	for f in home.fixtures:
 		if f.i >= 0: continue
-		out.append(_row(f.kind, Transform3D(f.basis, f.pos), f.cont.inv if f.cont != null else null, f.st, f.cont.label if f.cont != null else "", f.cont.kind_id if f.cont != null else ""))
-	if held != null: out.append(_row(held.kind, held.home, held.inv, held.st, held.label, held.kind_id))
+		out.append(_row(f.kind, Transform3D(f.basis, f.pos), f.cont.inv if f.cont != null else null, f.st, f.cont.label if f.cont != null else "", f.cont.kind_id if f.cont != null else "", home.dress.rows(f)))
+	if held != null: out.append(_row(held.kind, held.home, held.inv, held.st, held.label, held.kind_id, held.gear))
 	return out
 
-func _row(kind: String, t: Transform3D, inv, st: Dictionary, label: String, kid: String) -> Dictionary:
+func _row(kind: String, t: Transform3D, inv, st: Dictionary, label: String, kid: String, gear: Array) -> Dictionary:
 	var s := {}
 	for k in st:
 		if not String(k).begins_with("_"): s[k] = st[k]
-	return {"k": kind, "p": [t.origin.x, t.origin.y, t.origin.z], "r": t.basis.get_euler().y, "s": s, "l": label, "c": kid, "i": inv.to_rows() if inv != null else null}
+	return {"k": kind, "p": [t.origin.x, t.origin.y, t.origin.z], "r": t.basis.get_euler().y, "s": s, "l": label, "c": kid, "i": inv.to_rows() if inv != null else null, "g": gear}
 
 func restore(rows: Array) -> void:
 	held = null
@@ -187,4 +189,4 @@ func restore(rows: Array) -> void:
 		if r.get("i") != null:
 			var info = game.world.container_caps.get(String(r.c), {})
 			inv = Inventory.new(float(info.get("cap", 30.0)) if info is Dictionary else 30.0); inv.load_rows(r.i)
-		settle(String(r.k), Transform3D(Basis(Vector3.UP, float(r.r)), Vector3(r.p[0], r.p[1], r.p[2])), inv, r.s, String(r.l), String(r.c))
+		settle(String(r.k), Transform3D(Basis(Vector3.UP, float(r.r)), Vector3(r.p[0], r.p[1], r.p[2])), inv, r.s, String(r.l), String(r.c), r.get("g", []))
