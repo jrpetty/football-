@@ -149,10 +149,11 @@ func season_name() -> String:
 	return SEASONS[season()]
 
 func ambient_temp() -> float:
-	return SEASON_TEMP[season()] + 5.0 * sin((hours() - 9.0) / 24.0 * TAU) + (modules.weather.temp_offset() if modules.has("weather") else 0.0)
+	var t: float = SEASON_TEMP[season()] + 5.0 * sin((hours() - 9.0) / 24.0 * TAU) + (modules.weather.temp_offset() if modules.has("weather") else 0.0)
+	return modules.sys_vehicles.cabin_temp(t) if modules.has("sys_vehicles") else t
 
 func _sheltered() -> bool:
-	return player.inside or (modules.has("sys_build") and modules.sys_build.has_method("under_roof") and modules.sys_build.under_roof(player.pos))
+	return player.inside or (modules.has("sys_vehicles") and modules.sys_vehicles.driving != null) or (modules.has("sys_build") and modules.sys_build.has_method("under_roof") and modules.sys_build.under_roof(player.pos))
 
 func _rain_protect() -> float:
 	return player.shed("torso") * 0.8 + player.shed("head") * 0.2

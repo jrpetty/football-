@@ -101,6 +101,7 @@ func give(inv: Inventory, id: String, n := 1) -> void:
 		if d.weapon.has("ammo"): proto["ammo"] = int(rng.randf() * 0.6 * float(d.weapon.get("mag", 0)))
 	if d.has("spoilDays"): proto["age"] = rng.randf() * 0.8 * float(d.spoilDays)
 	if d.get("light", false): proto["dur"] = rng.randf_range(20.0, 90.0)
+	if d.get("car", false): proto["dur"] = rng.randf_range(25.0, 100.0)
 	inv.add(id, n, proto)
 
 ## what is on a body: decided when somebody first looks

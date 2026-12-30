@@ -156,8 +156,9 @@ func _loot_and_save() -> void:
 	for c in game.world.containers:
 		for s in c.get("stacks", []): seen[String(s.id)] = int(seen.get(String(s.id), 0)) + 1
 	var none: Array = []
-	for k in B.EXTRA: for e in B.EXTRA[k]: if not seen.has(e[0]): none.append(e[0])
+	for k in B.EXTRA: for e in B.EXTRA[k]: if not seen.has(e[0]) and not Items.def(e[0]).get("car", false): none.append(e[0])      # (car parts come off cars)
 	ok("the new things are out there to be found", none.is_empty(), "%s missing" % str(none) if not none.is_empty() else "can openers in %d cupboards" % int(seen.can_opener))
+	none.clear()
 	for id in Items.all(): if String(Items.def(id).cat) == "food" and not Items.def(id).has("nut"): none.append(id)
 	ok("all food has something in it", none.is_empty(), str(none))
 	p.worn.torso["holes"] = 2; p.worn.torso["wet"] = 0.5; st.kg = 71.0; st.feel("Saved", -1.0); st.add_wound("head", "scratch", 2.0, "neck"); p.inv.add("bourbon", 1); p.inv.find("bourbon")["left"] = 0.5

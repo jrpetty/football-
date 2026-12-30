@@ -3,19 +3,19 @@ extends Node3D
 ## the steering wheel turns, the body leans on its springs and the lamps light up.
 ##   setup(statics, variant, tint)   build it
 ##   pose(car, dt)                   put it where the car is
-##   set_lights(head, brake, night)  lamps; set_glass(ok) for the windows; flash(t) for a police bar
+##   set_lights(head, brake, night)  lamps; flash(t) for a police bar
+##   sync(parts, dt)                 what is missing, open, flat or on the jack (veh_parts.gd); true while something moves
 
 const WHEELS := {
 	"sedan": {"r": 0.32, "z": [1.42, -1.33], "track": 1.52}, "hatchback": {"r": 0.31, "z": [1.3, -1.2], "track": 1.48},
 	"pickup": {"r": 0.39, "z": [1.75, -1.65], "track": 1.66}, "van": {"r": 0.36, "z": [1.75, -1.75], "track": 1.7}}
-## the steering wheel's centre (none in the van's cab)
-const HELM := {"sedan": Vector3(0.3, 1.0, 0.4), "hatchback": Vector3(0.2775, 1.0, 0.38), "pickup": Vector3(0.35625, 1.22, 0.57)}
-const VAN_HELM := Vector3(0.45, 1.27, 1.44)          # ours
+## the steering wheel's centre
+const HELM := {"sedan": Vector3(0.3, 1.0, 0.4), "hatchback": Vector3(0.2775, 1.0, 0.38), "pickup": Vector3(0.35625, 1.22, 0.57), "van": Vector3(0.45, 1.27, 1.44)}
 const Cabin := preload("res://scripts/veh_cabin.gd")
-const LAMPS := {"sedan": Vector3(0.63, 0.66, 2.38), "hatchback": Vector3(0.6, 0.66, 2.08), "pickup": Vector3(0.705, 0.85, 2.73), "van": Vector3(0.73, 0.8, 2.68)}
-const TAILS := {"sedan": Vector3(0.68, 0.82, -2.36), "hatchback": Vector3(0.65, 0.82, -2.1), "pickup": Vector3(0.755, 0.95, -0.7), "van": Vector3(0.92, 1.1, -2.7)}
+const LAMPS := {"sedan": Vector3(0.555, 0.622, 2.33), "hatchback": Vector3(0.535, 0.612, 2.03), "pickup": Vector3(0.70, 0.838, 2.67), "van": Vector3(0.645, 0.803, 2.61)}
+const TAILS := {"sedan": Vector3(0.65, 0.77, -2.36), "hatchback": Vector3(0.68, 0.78, -2.08), "pickup": Vector3(0.88, 0.87, -2.72), "van": Vector3(0.91, 0.95, -2.7)}
 
-static var _cut: Dictionary = {}          # variant -> [[mesh, material or null (paint), group], ...]
+static var _cut: Dictionary = {}          # variant -> [[mesh, material, group, paint, which part], ...]
 static var _beam_mesh: Mesh = null
 
 var base := "sedan"
@@ -36,6 +36,30 @@ var _lens_on: StandardMaterial3D
 var _tail_on: StandardMaterial3D
 var _head := false
 var _brake := -1
+var hinges: Dictionary = {}               # hood, boot, door_fl … -> {node, axis, open (radians), now, want}
+var panes: Dictionary = {}                # front, fl … -> its MeshInstance3D
+var _h := [0.0, 0.0, 0.0, 0.0]            # how far each corner stands above or below where it should
+var _lamp_ok := [true, true]
+var _lamp_was := [true, true]
+var _bay: Node3D = null
+var _hubs := [null, null, null, null]
+var _jacks := [null, null, null, null]
+var _tilt := Vector3.ZERO                 # heave, pitch and roll from the corners
+
+static var _index: Dictionary = {}
+## the points and hinges the model says it has (assets/models/cars/index.json, "parts")
+static func points(b: String) -> Dictionary:
+	if _index.is_empty():
+		var f := FileAccess.open("res://assets/models/cars/index.json", FileAccess.READ)
+		var j = JSON.parse_string(f.get_as_text()) if f != null else null
+		_index = {"parts": j.get("parts", {}) if j is Dictionary else {}}
+	var out := {}; var p: Dictionary = _index.parts.get(b, {})
+	for k in p:
+		if p[k] is Array and p[k].size() == 3: out[k] = _v(p[k])
+		elif p[k] is Dictionary: out[k] = p[k]
+	return out
+
+static func _v(a) -> Vector3: return Vector3(float(a[0]), float(a[1]), float(a[2]))
 
 static func base_of(variant: String) -> String:
 	return "sedan" if variant == "police" or variant == "wreck" else variant
@@ -49,33 +73,35 @@ func setup(statics, variant: String, tint: Color) -> void:
 		var st := Node3D.new(); st.position = Vector3(side * float(spec.track) * 0.5, float(spec.r), float(spec.z[i / 2]))
 		var sp := Node3D.new(); st.add_child(sp); add_child(st)
 		wheels.append([st, sp])
-	if HELM.has(base):
-		helm = Node3D.new(); helm.position = HELM[base]
-		body.add_child(helm)
-	elif base == "van": _van_helm()
+	helm = Node3D.new(); helm.position = HELM[base]; body.add_child(helm)
 	var paint: Material = null
+	var pts := points(base)
+	for k in pts:
+		if pts[k] is Dictionary and pts[k].has("at"):
+			var hn := Node3D.new(); hn.position = _v(pts[k].at); body.add_child(hn)
+			hinges[k] = {"node": hn, "axis": _v(pts[k].get("axis", [1, 0, 0])).normalized(), "open": deg_to_rad(float(pts[k].get("open", 60.0))), "now": 0.0, "want": 0.0}
 	for part in _parts(statics, variant):
 		var mat: Material = part[1]
-		var id := mat.resource_name if mat != null else ""
 		if part[3]:
 			if paint == null: paint = _paint(mat, tint)
 			mat = paint
 		var mi := MeshInstance3D.new(); mi.mesh = part[0]; mi.material_override = mat
 		var g := int(part[2])
-		if g == -1:
-			body.add_child(mi)
-			if part[3]: _shell = mi
+		var pn := String(part[4]); var on_hinge: String = pn if hinges.has(pn) else (pn.replace("glass_", "door_") if pn.begins_with("glass_") and hinges.has(pn.replace("glass_", "door_")) else (String(pts.get(pn, {}).get("on", "")) if hinges.has(String(pts.get(pn, {}).get("on", ""))) else ""))
+		if on_hinge != "": hinges[on_hinge].node.add_child(mi); mi.position = -hinges[on_hinge].node.position
+		elif g == -1: body.add_child(mi)
 		elif g == 4: helm.add_child(mi)
 		else: wheels[g][1].add_child(mi)
-		if id.contains("glassDirty"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			glass.append(mi)
-		elif id.ends_with("_glass"):
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			lenses.append(mi)
-		elif id.contains("8a1410"): tails.append(mi)
-		elif id.contains("8a1010"): bar_red = mi
-		elif id.contains("10306a"): bar_blue = mi
+		match String(part[4]):
+			"glass", "glass_front", "glass_rear", "glass_rear2", "glass_fl", "glass_fr", "glass_rl", "glass_rr":
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; glass.append(mi); panes[pn.trim_prefix("glass").trim_prefix("_")] = mi
+			"lens", "lens_l", "lens_r":
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lenses.append(mi)
+				if pn != "lens": mi.set_meta("side", 0 if pn == "lens_l" else 1)
+			"tail": tails.append(mi)
+			"inside": _seats = mi
+			"red": bar_red = mi
+			"blue": bar_blue = mi
 	_lens_on = StandardMaterial3D.new(); _lens_on.albedo_color = Color(1, 0.96, 0.86); _lens_on.emission_enabled = true
 	_lens_on.emission = Color(1.0, 0.93, 0.78); _lens_on.emission_energy_multiplier = 6.0
 	_tail_on = StandardMaterial3D.new(); _tail_on.albedo_color = Color(0.5, 0.03, 0.02); _tail_on.emission_enabled = true
@@ -94,51 +120,16 @@ func setup(statics, variant: String, tint: Color) -> void:
 	body.add_child(tail_light)
 	if bar_red != null:
 		bar_light = OmniLight3D.new(); bar_light.omni_range = 16.0; bar_light.light_energy = 0.0; bar_light.visible = false
-		bar_light.position = Vector3(0, 1.95, -0.35); body.add_child(bar_light)
+		bar_light.position = Vector3(0, 1.8, -0.35); body.add_child(bar_light)
 		bar_red.material_override = bar_red.material_override.duplicate(); bar_blue.material_override = bar_blue.material_override.duplicate()
 	_beams(lp)
 
 func helm_at() -> Vector3:
-	return HELM.get(base, VAN_HELM)
-
-func _van_helm() -> void:
-	helm = Node3D.new(); helm.position = VAN_HELM; body.add_child(helm)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color(0.05, 0.05, 0.05); m.roughness = 0.8
-	var tilt := Basis(Vector3.RIGHT, PI * 0.5 - 0.35)
-	var add := func(mesh: Mesh, b: Basis, at := Vector3.ZERO) -> void:
-		var i := MeshInstance3D.new(); i.mesh = mesh; i.material_override = m; i.transform = Transform3D(b, at); helm.add_child(i)
-	var rim := TorusMesh.new(); rim.inner_radius = 0.182; rim.outer_radius = 0.21; rim.rings = 40; rim.ring_segments = 10
-	add.call(rim, tilt)
-	for a in [0.0, 2.2, -2.2]:
-		var sp := BoxMesh.new(); sp.size = Vector3(0.026, 0.01, 0.19)
-		var turn := tilt * Basis(Vector3.UP, a)
-		add.call(sp, turn, turn * Vector3(0, 0, 0.095))
-	var hub := CylinderMesh.new(); hub.top_radius = 0.045; hub.bottom_radius = 0.045; hub.height = 0.03
-	add.call(hub, tilt)
+	return HELM[base]
 
 ## the inside, for the one looking out from the seat; the panes are clearer from there than from outside
 var _cabin: Node3D = null
-var _shell: MeshInstance3D = null         # the painted body, and the same without the lid the model has at window height
-var _whole_shell: Mesh = null
-static var _open_shell: Dictionary = {}
-func _opened(mesh: Mesh) -> Mesh:
-	if _open_shell.has(base): return _open_shell[base]
-	var belt: float = Cabin.FIT[base][0]; var front: float = Cabin.FIT[base][1]
-	var arr := mesh.surface_get_arrays(0)
-	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	var ix = arr[Mesh.ARRAY_INDEX]
-	if ix == null or ix.is_empty(): ix = PackedInt32Array(range(vs.size()))
-	var keep := PackedInt32Array()
-	for k in range(0, ix.size(), 3):
-		var a := vs[ix[k]]; var b := vs[ix[k + 1]]; var c := vs[ix[k + 2]]
-		var lo := a.min(b).min(c); var hi := a.max(b).max(c)
-		if ns[ix[k]].y > 0.9 and hi.x - lo.x > 1.2 and lo.y > belt - 0.05 and hi.y < belt + 0.06 and lo.z < front - 0.3: continue
-		keep.append_array([ix[k], ix[k + 1], ix[k + 2]])
-	arr[Mesh.ARRAY_INDEX] = keep
-	var out := ArrayMesh.new(); out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_open_shell[base] = out
-	return out
-
+var _seats: MeshInstance3D = null         # the seats and dash seen from outside: the driver's own view has better ones
 var _clear: Array = []
 func cockpit(on: bool, car, lit: bool, day := 1.0) -> void:
 	if on and _cabin == null:
@@ -151,9 +142,7 @@ func cockpit(on: bool, car, lit: bool, day := 1.0) -> void:
 	if _cabin.visible != on or not _cabin.has_meta("set"):
 		_cabin.visible = on; _cabin.set_meta("set", true)
 		for q in _clear: q[0].material_override = q[2] if on else q[1]
-		if _shell != null:
-			if _whole_shell == null: _whole_shell = _shell.mesh
-			_shell.mesh = _opened(_whole_shell) if on else _whole_shell
+		if _seats != null: _seats.visible = not on
 	if on: _cabin.frame(car, lit, day)
 
 ## the light you see in the air in front of the lamps: two soft cones, faded out along their length
@@ -196,15 +185,14 @@ void fragment() {
 	return _bsh
 
 static func _paint(mat: Material, tint: Color) -> Material:
-	# the parked cars multiply the paint by a per-instance colour in linear space: the same sum, once
-	var m := mat.duplicate() as StandardMaterial3D
-	var lin := m.albedo_color.srgb_to_linear() * tint
-	m.albedo_color = Color(lin.r, lin.g, lin.b).linear_to_srgb()
-	m.vertex_color_use_as_albedo = false
+	# the parked cars take their colour from the instance, a driven one from here: the same shader
+	var m := mat.duplicate()
+	if m is ShaderMaterial: m.set_shader_parameter("paint", Vector3(tint.r, tint.g, tint.b))
 	return m
 
 # ------------------------------------------------------------------ taking the model apart
-## [mesh, material, group, paint]: group -1 the body, 0-3 a wheel, 4 the steering wheel
+## [mesh, material, group, paint, part]: group -1 the body, 0-3 a wheel, 4 the steering wheel. The library keeps a car in
+## parts (see scripts/blender/objects/cars.py): only the four wheels come as one mesh, and are told apart by where they are.
 static func _parts(statics, variant: String) -> Array:
 	if _cut.has(variant):
 		return _cut[variant]
@@ -216,59 +204,41 @@ static func _parts(statics, variant: String) -> Array:
 		if src == null or src.mesh == null:
 			continue
 		var mat := src.mesh.surface_get_material(0)
-		var id := mat.resource_name if mat != null else ""
 		var tint := bool(sub.tint)
-		var wheely := id.contains("rubber") or id.contains("a8a8a6") or id.contains("2a2a2a") or id.ends_with("_metalDark")
-		var trim := id.contains("1e1e1e") and HELM.has(b)
-		if not (wheely or trim):
-			out.append([src.mesh, mat, -1, tint])
+		var part := String(sub.get("part", "body"))
+		if part != "wheels" and part != "helm":
+			out.append([src.mesh, mat, -1, tint, part])
 			continue
 		var arr := src.mesh.surface_get_arrays(0)
-		if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
-			out.append([src.mesh, mat, -1, tint])
-			continue
-		var groups := {}
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var us: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-		var ix = arr[Mesh.ARRAY_INDEX]
-		var n: int = ix.size() if ix != null and ix.size() > 0 else vs.size()
-		var k := 0
-		while k < n:
-			var a: int = ix[k] if ix != null and ix.size() > 0 else k
-			var c: int = ix[k + 1] if ix != null and ix.size() > 0 else k + 1
-			var d: int = ix[k + 2] if ix != null and ix.size() > 0 else k + 2
-			k += 3
-			var mid := (vs[a] + vs[c] + vs[d]) / 3.0
-			var g := -1
-			if wheely:
-				if mid.y < 0.95 and absf(mid.x) > 0.5:
-					g = (0 if mid.z > 0.0 else 2) + (0 if mid.x > 0.0 else 1)
-			else:
-				var h: Vector3 = HELM[b]
-				var q := mid - h
-				# the rim lies in a plane tipped back by 0.35 rad
-				if absf(q.dot(Vector3(0, sin(0.35), cos(0.35)))) < 0.03 and absf(q.length() - 0.18) < 0.03: g = 4
-			if not groups.has(g): groups[g] = []
-			groups[g].append_array([a, c, d])
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var groups := {}
+		for k in range(0, ix.size(), 3):
+			var g := 4
+			if part == "wheels":
+				var mid := vs[ix[k]]
+				g = (0 if mid.z > 0.0 else 2) + (0 if mid.x > 0.0 else 1)
+			if not groups.has(g): groups[g] = PackedInt32Array()
+			for q in 3: groups[g].append(ix[k + q])
 		for g in groups:
-			var off := Vector3.ZERO
-			if g == 4: off = HELM[b]
-			elif g >= 0: off = Vector3((1.0 if g % 2 == 0 else -1.0) * float(w.track) * 0.5, float(w.r), float(w.z[g / 2]))
+			var off: Vector3 = HELM[b] if g == 4 else Vector3((1.0 if g % 2 == 0 else -1.0) * float(w.track) * 0.5, float(w.r), float(w.z[g / 2]))
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			for i in groups[g]:
 				st.set_normal(ns[i]); st.set_uv(us[i]); st.add_vertex(vs[i] - off)
 			st.index()
 			st.generate_tangents()
-			out.append([st.commit(), mat, g, tint])
+			out.append([st.commit(), mat, g, tint, part])
 	_cut[variant] = out
 	return out
 
 # ------------------------------------------------------------------ every frame
 func pose(car) -> void:
+	_lean()
 	transform = Transform3D(Basis(Vector3.UP, car.yaw) * Basis(Vector3.RIGHT, -car.pitch) * Basis(Vector3.BACK, car.roll), car.pos)
-	body.transform = Transform3D(Basis(Vector3.RIGHT, -car.body_pitch) * Basis(Vector3.BACK, car.body_roll), Vector3(0, car.heave + car.shudder, 0))
+	body.transform = Transform3D(Basis(Vector3.RIGHT, -car.body_pitch - _tilt.y) * Basis(Vector3.BACK, car.body_roll + _tilt.z), Vector3(0, car.heave + car.shudder + _tilt.x, 0))
 	for i in 4:
 		var w: Array = wheels[i]
-		w[0].position.y = float(spec.r) + car.wheel_y[i]
+		w[0].position.y = float(spec.r) + car.wheel_y[i] + float(_h[i])
 		if i < 2: w[0].rotation.y = car.steer
 		w[1].rotation.x = car.spin_f if i < 2 else car.spin_r
 	if helm != null:
@@ -276,12 +246,12 @@ func pose(car) -> void:
 		helm.basis = Basis(ax, -car.steer * 5.0)
 
 func set_lights(on: bool, brake: bool) -> void:
-	if on != _head:
-		_head = on
-		for m in lenses: m.material_override = _lens_on if on else m.mesh.surface_get_material(0)
-		beam.visible = on
-		for l in heads:
-			l.visible = on; l.light_energy = 20.0 if on else 0.0
+	if on != _head or _lamp_ok != _lamp_was:
+		_head = on; _lamp_was = _lamp_ok.duplicate()
+		for m in lenses: m.material_override = _lens_on if on and _lamp_ok[int(m.get_meta("side", 0))] else m.mesh.surface_get_material(0)
+		beam.visible = on and (_lamp_ok[0] or _lamp_ok[1])
+		for i in heads.size():
+			heads[i].visible = on and _lamp_ok[i]; heads[i].light_energy = 20.0 if on else 0.0
 	var b := (2 if brake else (1 if on else 0))
 	if b != _brake:
 		_brake = b
@@ -290,8 +260,84 @@ func set_lights(on: bool, brake: bool) -> void:
 		tail_light.visible = b > 0
 		tail_light.light_energy = 1.3 if b == 2 else 0.3
 
-func set_glass(ok: bool) -> void:
-	for m in glass: m.visible = ok
+## The corners sink on a flat or a bare hub and rise on the jack: the body leans with them.
+func _lean() -> void:
+	var zf := float(spec.z[0]); var zr := float(spec.z[1]); var tr := float(spec.track)
+	var f := (float(_h[0]) + float(_h[1])) * 0.5; var r := (float(_h[2]) + float(_h[3])) * 0.5
+	_tilt = Vector3(lerpf(r, f, -zr / (zf - zr)), atan2(f - r, zf - zr), atan2(float(_h[0]) + float(_h[2]) - float(_h[1]) - float(_h[3]), tr * 2.0))
+
+func open(part: String, how := 1.0) -> void:
+	if hinges.has(part): hinges[part].want = how
+	if part == "boot" and hinges.has("boot2"): hinges.boot2.want = how          # the van's second rear door
+
+func sync(parts, dt: float, at_once := false) -> bool:
+	var moving := false
+	# ---- wheels
+	for i in 4:
+		var on: bool = parts.has("tire%d" % i); var up: bool = parts.jack[i]
+		wheels[i][1].visible = on
+		if not on and _hubs[i] == null:
+			_hubs[i] = _extra("hub")
+			if _hubs[i] == null: _hubs[i] = Node3D.new()
+			_hubs[i].scale.x = 1.0 if i % 2 == 0 else -1.0; wheels[i][0].add_child(_hubs[i])
+		if _hubs[i] != null: _hubs[i].visible = not on
+		if up and _jacks[i] == null:
+			_jacks[i] = _jack(); add_child(_jacks[i])
+			_jacks[i].position = Vector3((float(spec.track) * 0.5 - 0.06) * (1.0 if i % 2 == 0 else -1.0), 0.0, float(spec.z[i / 2]) - 0.42 * (1.0 if i < 2 else -1.0))
+		if _jacks[i] != null: _jacks[i].visible = up
+		var want: float = 0.055 if up else ((-(float(spec.r) - 0.15) if not on else -0.065 * (1.0 - smoothstep(0.0, 0.5, float(parts.air[i])))))
+		var was: float = _h[i]; _h[i] = want if at_once else move_toward(was, want, dt * (0.35 if want < was and not on else 0.12))
+		if _h[i] != was: moving = true
+	# ---- glass and lamps
+	for k in panes:
+		if k == "": panes[k].visible = parts.shell() > 0.0 or parts.good("pane_rear")
+		else: panes[k].visible = parts.good("pane_" + k.trim_suffix("2"))
+	_lamp_ok = [parts.lamp(0), parts.lamp(1)]
+	for m in lenses:
+		if m.has_meta("side"): m.visible = parts.has("lamp_l" if int(m.get_meta("side")) == 0 else "lamp_r")
+	# ---- what opens
+	if hinges.has("hood"): hinges.hood.want = 1.0 if parts.hood else 0.0
+	if parts.hood and _bay == null: _open_bay()
+	for k in hinges:
+		var h: Dictionary = hinges[k]
+		if float(h.now) == float(h.want): continue
+		moving = true
+		h.now = float(h.want) if at_once else move_toward(float(h.now), float(h.want), dt * 2.1)
+		h.node.basis = Basis(h.axis, float(h.open) * smoothstep(0.0, 1.0, float(h.now)))
+	if _bay != null:
+		_bay.visible = parts.hood or (hinges.has("hood") and float(hinges.hood.now) > 0.0)
+		var bt := _bay.find_child("battery", true, false)
+		if bt is Node3D: bt.visible = parts.has("battery")
+	return moving
+
+## things a car only shows once it is opened up: the engine bay, a bare hub
+static var _loose: Dictionary = {}
+func _extra(which: String) -> Node3D:
+	if not _loose.has(base):
+		var path := "res://assets/models/cars/%s.glb" % base
+		_loose[base] = load(path).instantiate() if ResourceLoader.exists(path) else null
+	var src = _loose[base]
+	var n = src.find_child(which, true, false) if src != null else null
+	if n == null: return null
+	var d: Node3D = n.duplicate(); d.visible = true
+	if d is MeshInstance3D or d.get_child_count() > 0: Mats.apply(d)
+	return d
+
+func _open_bay() -> void:
+	_bay = _extra("bay")
+	if _bay == null: return
+	if _bay.find_child("battery", true, false) == null:
+		var b := _extra("battery")
+		if b != null: b.name = "battery"; _bay.add_child(b)
+	body.add_child(_bay)
+
+func _jack() -> Node3D:
+	if ResourceLoader.exists("res://assets/models/cars/jack.glb"):
+		var j: Node3D = load("res://assets/models/cars/jack.glb").instantiate(); Mats.apply(j); return j
+	var n := Node3D.new(); var red := StandardMaterial3D.new(); red.albedo_color = Color(0.35, 0.06, 0.04); red.metallic = 0.5; red.roughness = 0.55
+	for q in [[Vector3(0.2, 0.02, 0.11), Vector3(0, 0.01, 0), 0.0], [Vector3(0.03, 0.02, 0.17), Vector3(0, 0.08, 0.05), 0.95], [Vector3(0.03, 0.02, 0.17), Vector3(0, 0.08, -0.05), -0.95], [Vector3(0.1, 0.02, 0.06), Vector3(0, 0.155, 0), 0.0]]:
+		var m := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = q[0]; m.mesh = bx; m.material_override = red; m.position = q[1]; m.rotation.x = q[2]; n.add_child(m)
+	return n
 
 ## the police bar: alternating lamps
 func flash(t: float, on: bool) -> void:

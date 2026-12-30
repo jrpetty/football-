@@ -228,6 +228,7 @@ static func cond_of(s: Dictionary, d: Dictionary) -> float:
 	if d.has("uses"): return clampf(float(s.get("uses", d.uses)) / float(d.uses), 0.0, 1.0)
 	if d.has("cloth"): return clampf(1.0 - 0.12 * (int(s.get("holes", 0)) - int(s.get("patch", 0))), 0.1, 1.0)
 	if d.has("weapon") and s.has("dur"): return clampf(float(s.dur) / maxf(1.0, float(d.weapon.durability)), 0.0, 1.0)
+	if d.get("car", false): return clampf(float(s.get("dur", 100.0)) / 100.0, 0.0, 1.0)
 	if d.has("spoilDays"): return clampf(1.0 - float(s.get("age", 0.0)) / maxf(0.01, float(d.spoilDays)), 0.0, 1.0)
 	return -1.0
 
@@ -475,6 +476,10 @@ func _stats(s: Dictionary, d: Dictionary, p: Player) -> Array:
 		if s.has("dur") and not d.get("light", false):
 			var pct := float(s.dur) / maxf(1.0, float(w.durability)) * 100.0
 			out.append(["Condition", "%d%%" % int(round(pct)), UiTheme.condition(pct)])
+	if d.get("car", false):
+		out.append(["Condition", "%d%%" % int(round(float(s.get("dur", 100.0)))), UiTheme.condition(float(s.get("dur", 100.0)))])
+		if s.id == "car_battery": out.append(["Charge", "%d%%" % int(round(float(s.get("chg", 1.0)) * 100.0)), UiTheme.condition(float(s.get("chg", 1.0)) * 100.0)])
+		if s.get("flat", false): out.append(["Tire", "Holed", UiTheme.bad()])
 	if d.get("light", false):
 		out.append(["Battery", "%d%%" % int(round(float(s.get("dur", 0.0)))), UiTheme.condition(float(s.get("dur", 0.0)))])
 		out.append(["Use", "F switches it on. It makes you easy to see."])

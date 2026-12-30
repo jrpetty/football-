@@ -207,7 +207,7 @@ func _collector_near(b: int):
 	var build = U.mod(game, "sys_build")
 	if build == null or not game.world.buildings.has(b): return null
 	var d: Dictionary = game.world.buildings[b].data
-	for p in build.pieces:
+	for p in build.list:
 		if String(p.get("station", "")) == "rain" and Vector2(float(p.cx) - float(d.x), float(p.cz) - float(d.z)).length() < maxf(float(d.w), float(d.d)) * 0.5 + 6.0: return p
 	return null
 

@@ -24,10 +24,11 @@ const EXTRA := {
 	"desk": [["magazine", 0.2, 2], ["cigarettes", 0.1, 1], ["plaster", 0.08, 3], ["novel", 0.08, 1], ["bourbon", 0.05, 1], ["playing_cards", 0.05, 1]],
 	"bookshelf": [["novel", 0.55, 3], ["magazine", 0.3, 2]],
 	"shop_shelf": [["rice", 0.1, 3], ["pasta", 0.12, 3], ["canned_tuna", 0.12, 4], ["canned_peaches", 0.1, 3], ["canned_corn", 0.1, 3], ["dog_food", 0.12, 5], ["crackers", 0.1, 3], ["cereal", 0.08, 2], ["soap", 0.1, 3], ["toilet_paper", 0.1, 6], ["cigarettes", 0.07, 3], ["magazine", 0.08, 3], ["instant_coffee", 0.07, 2], ["can_opener", 0.08, 2], ["sugar", 0.08, 2], ["salt", 0.08, 3]],
-	"garage": [["dust_mask", 0.3, 3], ["rubber_boots", 0.12, 1], ["magazine", 0.06, 1]], "toolbox": [["dust_mask", 0.15, 2], ["tweezers", 0.06, 1]],
+	"garage": [["dust_mask", 0.3, 3], ["rubber_boots", 0.12, 1], ["magazine", 0.06, 1], ["car_battery", 0.1, 1], ["spark_plugs", 0.13, 1], ["fan_belt", 0.12, 1], ["car_tire", 0.14, 1], ["brake_pads", 0.08, 1], ["headlight", 0.09, 1], ["muffler", 0.05, 1], ["radiator", 0.04, 1], ["coolant", 0.14, 1], ["motor_oil", 0.2, 2], ["car_jack", 0.13, 1], ["tire_pump", 0.16, 1], ["patch_kit", 0.13, 1], ["jumper_cables", 0.12, 1]],
+	"toolbox": [["dust_mask", 0.15, 2], ["tweezers", 0.06, 1], ["spark_plugs", 0.09, 1], ["fan_belt", 0.07, 1], ["patch_kit", 0.1, 1]],
 	"hospital": [["plaster", 0.4, 12], ["tweezers", 0.3, 1], ["burn_cream", 0.3, 2], ["vitamins", 0.22, 1], ["dust_mask", 0.5, 4], ["soap", 0.3, 2]],
 	"pharmacy": [["plaster", 0.4, 12], ["burn_cream", 0.25, 2], ["vitamins", 0.35, 2], ["dust_mask", 0.3, 3], ["soap", 0.25, 2], ["tweezers", 0.2, 1]],
-	"car_trunk": [["cigarettes", 0.06, 1], ["denim_jacket", 0.05, 1], ["magazine", 0.05, 1]], "gun_locker": [["hunting_jacket", 0.15, 1], ["bourbon", 0.08, 1]], "corpse": [["cigarettes", 0.1, 1], ["bandana", 0.05, 1], ["plaster", 0.05, 2]],
+	"car_trunk": [["car_tire", 0.34, 1], ["car_jack", 0.3, 1], ["jumper_cables", 0.12, 1], ["tire_pump", 0.07, 1], ["motor_oil", 0.1, 1], ["coolant", 0.07, 1], ["cigarettes", 0.06, 1], ["denim_jacket", 0.05, 1], ["magazine", 0.05, 1]], "gun_locker": [["hunting_jacket", 0.15, 1], ["bourbon", 0.08, 1]], "corpse": [["cigarettes", 0.1, 1], ["bandana", 0.05, 1], ["plaster", 0.05, 2]],
 }
 
 var game
@@ -66,6 +67,7 @@ func _stock() -> void:
 			if r.randf() < float(e[1]):
 				var row := {"id": e[0], "n": r.randi_range(1, int(e[2]))}
 				if Items.def(e[0]).has("spoilDays"): row["age"] = r.randf_range(0.0, 2.0)
+				if Items.def(e[0]).get("car", false): row["dur"] = r.randf_range(30.0, 100.0)
 				rows.append(row)
 				if c.has("inv") and not c.get("searched", false):
 					var keep: float = c.inv.capacity; c.inv.capacity = INF; c.inv.add(String(row.id), int(row.n), row); c.inv.capacity = keep

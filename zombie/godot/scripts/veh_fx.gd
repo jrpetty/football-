@@ -76,10 +76,11 @@ func frame(dt: float, car, w: Dictionary, wet: float) -> void:
 		var c := Color(0.62, 0.62, 0.62, 0.3) if sm else (Color(0.47, 0.42, 0.34, 0.34) if car.surface == "dirt" else Color(0.4, 0.39, 0.31, 0.2))
 		_dust.color = c / Color(0.47, 0.42, 0.34, 0.34)
 		_dust.speed_scale = 1.0
-	_smoke.emitting = car.condition < 30.0
+	var boil: float = clampf((car.parts.temp - 1.12) / 0.35, 0.0, 1.0)
+	_smoke.emitting = (car.condition < 30.0 and car.running()) or boil > 0.0
 	if _smoke.emitting:
 		_smoke.global_position = car.to_world(Vector3(0, float(car.hull.low) + 0.05, float(car.hull.z1) - 0.7))
-		_smoke.color = Color(1, 1, 1, 1.0 if car.condition < 12.0 else 0.55)
+		_smoke.color = Color(5.2, 5.2, 5.2, 0.35 + 0.5 * boil) if boil > 0.0 else Color(1, 1, 1, 1.0 if car.condition < 12.0 else 0.55)
 	# rubber
 	if not loose and car.skid > 0.35 and not car.airborne and sp > 2.0:
 		for i in 2:

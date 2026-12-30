@@ -18,7 +18,8 @@ const JOBS := {
 	"applying": "bandage", "reading": "read", "listening": "listen", "searching": "rummage", "harvesting": "rummage", "planting": "rummage", "pulling weeds": "rummage", "clearing": "rummage",
 	"butchering": "cut", "stripping": "tinker", "unscrewing": "tinker", "feeling for": "pick", "hotwiring": "tinker", "fitting": "tinker", "repairing": "wrench", "mending": "tinker", "picking": "pick", "stitching": "stitch", "unwrapping": "bandage", "rinsing": "wash", "wringing": "wash", "opening the": "tinker", "smoking": "smoke", "playing": "read",
 	"building": "hammer", "barricading": "hammer", "putting up": "hammer", "laying": "rummage", "taking": "pry", "forcing": "pry", "prying": "pry", "pulling": "haul", "getting a grip": "haul",
-	"pumping": "haul", "filling": "pour", "refuelling": "pour", "siphoning": "pour", "beating": "haul", "chipping": "hammer",
+	"unbolting": "wrench", "bolting": "wrench", "letting": "wrench", "cleaning the plugs": "tinker", "patching": "tinker", "taping": "tinker", "splicing": "tinker", "hooking": "tinker", "working the glass": "pry",
+	"pouring": "pour", "pumping": "haul", "filling": "pour", "refuelling": "pour", "siphoning": "pour", "beating": "haul", "chipping": "hammer",
 }
 
 var game

@@ -105,8 +105,9 @@ func frame(dt: float, car, inside: bool, horn_on: bool) -> void:
 	var on := 1.0 if running else 0.0
 	var load_v: float = 0.55 + 0.45 * absf(car.throttle)
 	var big: float = {"van": 0.86, "pickup": 0.84, "police": 1.0, "hatchback": 1.12}.get(car.variant, 1.0)
+	var loud: float = car.parts.loud_k; muf *= lerpf(1.0, 1.35, loud - 1.0)
 	_mix("engine", on * 0.34 * load_v * muf, (0.62 + car.rpm * 1.75) * big, dt)
-	_mix("grit", on * 0.2 * load_v * muf, (0.7 + car.rpm * 0.9) * big, dt)
+	_mix("grit", on * (0.2 + 0.3 * (loud - 1.0)) * load_v * muf, (0.7 + car.rpm * 0.9) * big, dt)
 	var soft: bool = car.surface != "road"
 	_mix("roll", clampf(sp / 26.0, 0.0, 1.0) * (0.42 if soft else 0.3) * (0.8 if inside else 1.0) * (0.0 if car.airborne else 1.0), (0.55 if soft else 0.85) + sp * 0.016, dt)
 	_mix("skid", 0.0 if soft else clampf(car.skid - 0.15, 0.0, 1.0) * clampf(sp / 6.0, 0.0, 1.0) * 0.26, 0.82 + sp * 0.008, dt, 14.0)

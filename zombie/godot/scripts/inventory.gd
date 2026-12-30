@@ -26,7 +26,7 @@ static func make_stack(id: String, n := 1) -> Dictionary:
 			s["ammo"] = 0
 	if d.has("spoilDays"):
 		s["age"] = 0.0
-	if d.get("light", false):
+	if d.get("light", false) or d.get("car", false):
 		s["dur"] = 100.0
 	if d.has("uses"):
 		s["uses"] = int(d.uses)
@@ -97,7 +97,7 @@ func add(id: String, n := 1, proto: Dictionary = {}) -> int:
 	while left > 0:
 		var k2 := mini(left, maxi(1, int(d.stack)))
 		var st := make_stack(id, k2)
-		for key in ["dur", "ammo", "age", "uses", "wet", "dirt", "blood", "holes", "patch"]:
+		for key in ["dur", "ammo", "age", "uses", "wet", "dirt", "blood", "holes", "patch", "chg", "flat"]:
 			if proto.has(key):
 				st[key] = proto[key]
 		stacks.append(st); left -= k2

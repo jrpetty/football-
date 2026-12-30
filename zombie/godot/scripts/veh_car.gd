@@ -7,6 +7,7 @@ extends RefCounted
 
 const G := 9.8
 const STEP := 0.16
+const Parts := preload("res://scripts/veh_parts.gd")
 const MAX_SPEED := {"sedan": 26.0, "hatchback": 24.0, "pickup": 24.0, "van": 20.0, "police": 30.0, "wreck": 0.0}
 ## the solid part: half width, rear and front, roof height, height of the hood (and boot), the cabin's rear and front
 const HULLS := {
@@ -27,7 +28,12 @@ var fuel := 0.3
 var condition := 60.0
 var keys := false
 var hotwired := false
-var glass := 100.0                   # the side windows: what keeps their hands out
+var parts = Parts.new()               # battery, tires, lamps, panes… (veh_parts.gd)
+var started := false                 # the engine is running
+var glass: float:                    # what keeps their hands out (the weakest pane in front and beside the seats)
+	get: return parts.shell()
+	set(v): parts.set_shell(v)
+var own := false                     # drawn as itself, not as part of the street: opened, or something is off it
 var moved := false                   # it has been driven: drawn as itself, not as part of the street
 var ref: Dictionary = {}             # what its colliders point at (kind = "vehicle")
 var container = null
@@ -100,15 +106,19 @@ func setup(v: String) -> void:
 	variant = v; hull = HULLS[v]
 
 func wreck() -> bool: return variant == "wreck"
-func can_start() -> bool: return (keys or hotwired) and fuel > 0.0 and condition > 0.0 and not wreck()
+func can_start() -> bool: return (keys or hotwired) and fuel > 0.0 and condition > 0.0 and not wreck() and parts.why() == ""
+func running() -> bool: return started and can_start()
 
 func why_not() -> String:
 	if condition <= 0.0: return "The engine is wrecked. It needs a repair kit."
+	if keys or hotwired:
+		var w: String = parts.why()
+		if w != "": return w
 	if fuel <= 0.0: return "Out of fuel. Use a gas can beside it."
 	return "No keys."
 
 func top_speed() -> float:
-	return MAX_SPEED[variant] * (0.55 + 0.45 * condition / 100.0)
+	return MAX_SPEED[variant] * (0.55 + 0.45 * condition / 100.0) * parts.top_k
 
 func put(p: Vector3, y: float) -> void:
 	pos = p; yaw = wrapf(y, -PI, PI)
@@ -170,28 +180,29 @@ func drive(dt: float, thr: float, st: float, hand: bool, wet: float) -> void:
 		_tick(dt / n, thr, st, hand, wet)
 
 func _tick(dt: float, thr: float, st: float, hand: bool, wet: float) -> void:
-	var running := can_start()
+	var on := running()
 	var S: Array = SURFACES[surface]
-	var mu: float = float(S[0]) * (1.0 - (0.22 if surface == "road" else 0.3) * wet)
+	var mu: float = float(S[0]) * (1.0 - (0.22 if surface == "road" else 0.3) * wet) * parts.grip_k
 	var top: float = top_speed() * float(S[2])
 	var ff := Vector2(sin(yaw), cos(yaw)); var ll := Vector2(cos(yaw), -sin(yaw))
 	speed = vel.dot(ff); slide = vel.dot(ll)
-	throttle = thr if running else 0.0
+	throttle = thr if on else 0.0
 	braking = hand or (thr < 0.0 and speed > 0.5) or (thr > 0.0 and speed < -0.5)
 	var grip := 0.0 if airborne else mu * G
 	# ---- along
 	var a := 0.0
-	if running and thr > 0.0 and speed >= -0.5:
-		a = minf(float(hull.acc) * thr * maxf(0.0, 1.0 - pow(maxf(speed, 0.0) / top, 1.6)), grip * 0.85)
-	elif running and thr < 0.0 and speed <= 0.5:
+	if on and thr > 0.0 and speed >= -0.5:
+		a = minf(float(hull.acc) * parts.pull_k * thr * maxf(0.0, 1.0 - pow(maxf(speed, 0.0) / top, 1.6)), grip * 0.85)
+	elif on and thr < 0.0 and speed <= 0.5:
 		a = -minf(4.2 * -thr * maxf(0.0, 1.0 - -minf(speed, 0.0) / 7.5), grip * 0.75)
 	if airborne: a = 0.0
 	a -= G * sin(pitch) * (0.0 if airborne else 1.0)
 	speed += a * dt
-	var drag := float(S[1]) + 0.0016 * speed * speed + (0.9 if thr == 0.0 or not running else 0.0)
+	var drag := float(S[1]) + 0.0016 * speed * speed + (0.9 if thr == 0.0 or not on else 0.0)
 	if speed > top: drag += (speed - top) * 1.6
-	if thr != 0.0 and signf(thr) != signf(speed) and absf(speed) > 0.5: drag += minf(12.0, grip * 1.05)      # the foot brake (it works with the engine off)
+	if thr != 0.0 and signf(thr) != signf(speed) and absf(speed) > 0.5: drag += minf(12.0, grip * 1.05) * parts.brake_k      # the foot brake (it works with the engine off)
 	if hand: drag += grip * 0.62
+	if not parts.on_wheels(): drag += 60.0             # on its hubs it goes nowhere
 	var wd := WorldData.water_depth(pos.x, pos.z)
 	if wd > 0.02: drag += wd * 14.0
 	if not airborne: speed = move_toward(speed, 0.0, drag * dt)
@@ -205,7 +216,7 @@ func _tick(dt: float, thr: float, st: float, hand: bool, wet: float) -> void:
 	var lock := lerpf(0.6, 0.075, pow(clampf(sp / 28.0, 0.0, 1.0), 0.62))
 	steer += clampf(st * lock - steer, -dt * (2.6 if st != 0.0 else 3.6), dt * (2.6 if st != 0.0 else 3.6))
 	var wb := float(hull.z1 - hull.z0) * 0.56
-	var turn := speed / wb * tan(steer)
+	var turn := speed / wb * tan(steer + parts.veer * clampf(sp / 6.0, 0.0, 1.0))
 	if hand and sp > 4.0: turn *= 1.7
 	var lim := mu * G * (1.75 if hand else 1.12) / maxf(sp, 2.0)
 	turn = clampf(turn, -lim, lim)
@@ -228,16 +239,16 @@ func _tick(dt: float, thr: float, st: float, hand: bool, wet: float) -> void:
 	heave_v += (-heave * 150.0 - heave_v * 11.0 - ay * 0.35) * dt
 	heave = clampf(heave + heave_v * dt, -0.08, 0.08)
 	var rough: float = {"road": 0.002, "dirt": 0.006, "grass": 0.009, "mud": 0.007}[surface]
-	shudder = (randf() - 0.5) * rough * minf(1.0, sp / 8.0) * 2.0 + (sin(Time.get_ticks_msec() * 0.09) * 0.0012 if running and sp < 1.0 else 0.0)
+	shudder = (randf() - 0.5) * rough * minf(1.0, sp / 8.0) * 2.0 + (sin(Time.get_ticks_msec() * 0.09) * 0.0012 if on and sp < 1.0 else 0.0)
 	var r := 0.33
 	spin_f = fposmod(spin_f + speed / r * dt, TAU)
-	spin_r = fposmod(spin_r + (0.0 if hand else speed / r + (6.0 * thr if running and sp < 3.0 and surface != "road" else 0.0)) * dt, TAU)
+	spin_r = fposmod(spin_r + (0.0 if hand else speed / r + (6.0 * thr if on and sp < 3.0 and surface != "road" else 0.0)) * dt, TAU)
 	# ---- the engine: five gears, so that it sounds like one
 	var u := clampf(sp / maxf(1.0, MAX_SPEED[variant]), 0.0, 1.0) * 5.0 if speed >= 0.0 else 0.4 * sp / 7.0
 	gear = 0 if speed < -0.3 else clampi(int(u) + 1, 1, 5)
 	var tgt := (0.18 + 0.12 * absf(throttle)) if sp < 0.4 else 0.3 + 0.55 * (u - floorf(minf(u, 4.999))) + 0.15 * absf(throttle)
 	rpm = lerpf(rpm, tgt, 1.0 - exp(-dt * 7.0))
-	if running: fuel = maxf(0.0, fuel - dt * (0.00025 + absf(thr) * 0.0011 * (sp / 20.0 + 0.3)))
+	if on: fuel = maxf(0.0, fuel - dt * (0.00025 + absf(thr) * 0.0011 * (sp / 20.0 + 0.3)))
 
 # ------------------------------------------------------------------ the sweep
 func _move(dt: float) -> void:
