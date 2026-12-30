@@ -437,6 +437,83 @@ public class WeatherFuelGameTests {
         });
     }
 
+    /**
+     * [woods2] A town with no wild wood left near it and saplings put by: a woodcutter with no ground takes open grass past the
+     * houses for a new wood, fetches the stores' saplings and plants it, stays by it while it grows, and fells what has grown.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 9000, batch = "wf07_wood_planted")
+    public static void wf07_wood_planted(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        final int x = 413000;
+        Kit.hold(level, x, Z, 100);
+        Kit.prepare(level, x, Z, 100);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null && f.ownerId() != null, "a village");
+        UUID id = f.ownerId();
+        emptyStores(level, id);
+        chestAt(level, Kit.surface(level, x - 3, Z + 3), new ItemStack(Items.OAK_SAPLING, 64));
+        Villages.forgetStock();
+        f.setWorkZone(null);
+        f.setStation(heart, StationTask.WOOD);                        // its trade, and no ground for it
+        f.getInventoryItems().clear();
+        f.insertItem(new ItemStack(Items.STONE_AXE));
+        f.insertItem(new ItemStack(Items.BREAD, 16));
+        f.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);
+        final int had = Woods.plantingsForTests();
+        final BlockPos[] at = { null };
+        final int[] most = { 0 }, stage = { 0 }, logs = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (level.getDayTime() % 24000L > 5000L) level.setDayTime(2000);
+            WorkZone z = f.workZone();
+            int[] g = Woods.groundForTests(f, level);
+            most[0] = Math.max(most[0], g[0] + g[1]);
+            if (t % 400 == 0) {
+                Kit.log("wf07 @" + t + ": wood at " + (z == null ? "none" : z.center().toShortString()) + ", (trunks/saplings/wanted) " + g[0] + "/" + g[1]
+                    + "/" + g[2] + ", saplings carried " + f.countCarried(s -> s.is(ItemTags.SAPLINGS)) + ", in the stores "
+                    + Market.stock(level, id, s -> s.is(ItemTags.SAPLINGS)) + " — " + f.debugLine());
+            }
+            if (z != null && at[0] == null) {
+                at[0] = z.center();
+                int d = Math.max(Math.abs(at[0].getX() - heart.getX()), Math.abs(at[0].getZ() - heart.getZ()));
+                Kit.log("wf07 its wood at " + at[0].toShortString() + ", " + d + " out, by " + t);
+                helper.assertTrue(Woods.plantingsForTests() == had + 1, "a new wood, on open ground: " + (Woods.plantingsForTests() - had));
+                helper.assertTrue(d - z.radius() > Villages.townReach(id), "past the houses: " + d + " against " + Villages.townReach(id));
+            }
+            if (stage[0] == 0) {
+                if (at[0] != null && g[1] >= 12) {
+                    helper.assertTrue(z != null && z.center().equals(at[0]), "it stays by its new wood");
+                    int spare = f.countCarried(s -> s.is(ItemTags.SAPLINGS)) + Market.stock(level, id, s -> s.is(ItemTags.SAPLINGS));
+                    Kit.log("wf07 planted by " + t + ": " + g[1] + " saplings in the ground, " + spare + " left of 64");
+                    helper.assertTrue(g[0] + g[1] + spare <= 64, "nothing from nothing: " + (g[0] + g[1]) + " + " + spare);
+                    // A few days' growing in one go: half of them trees.
+                    int n = 0;
+                    for (BlockPos p : saplingsIn(level, z)) {
+                        if (n++ % 2 != 0) continue;
+                        level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                        Kit.wildTree(level, p.getX(), p.getZ());
+                    }
+                    logs[0] = f.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.TREES_FELLED);
+                    stage[0] = 1;
+                } else if (t > 6000) {
+                    helper.fail("the new wood was not planted: " + most[0] + " in the ground at the most — " + f.debugLine());
+                }
+            } else {
+                int felled = f.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.TREES_FELLED) - logs[0];
+                if (felled >= 2) {
+                    Kit.log("wf07 " + felled + " of its own trees felled by " + t);
+                    helper.assertTrue(z != null && z.center().equals(at[0]), "in the wood it planted");
+                    helper.succeed();
+                } else if (t > 8800) {
+                    helper.fail("it felled " + felled + " of its own trees — " + f.debugLine());
+                }
+            }
+        });
+    }
+
     private static List<BlockPos> saplingsIn(ServerLevel level, WorkZone z) {
         List<BlockPos> out = new ArrayList<>();
         if (z == null) return out;

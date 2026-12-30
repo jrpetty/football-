@@ -17,7 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  * <li>every one of them while the town is fed, but the devout on a Sunday, who go to church first;</li>
  * <li>half of them by turns while its larder is full;</li>
- * <li>the whole of the working day, the fishers and the hunters with them, while it is short of food.</li>
+ * <li>the whole of the working day, the fishers and the hunters with them, while it is short of food; those who go to church go
+ * to it all the same, and back to the field after (a hungry town's chaplain was out hoeing, and nobody took the service).</li>
  * </ul>
  * A hand on an employer's rota keeps the rota (WorkHours), and nobody else's day off is touched.
  */
@@ -60,6 +61,7 @@ public final class Chores {
     static boolean now(VillageFolkEntity f, UUID village, long day, int hour) {
         int till = hour < FROM || hour >= DAY_TILL ? 0 : till(f, village, day);
         if (hour >= till) return false;
+        if (RestDay.serviceNow(village, f.level().getDayTime()) && Church.attends(f, village, day)) return false;   // [hands102] at the service, and back after it
         if (!Long.valueOf(day).equals(SEEN.put(f.getUUID(), day))) {
             LifeLog.note(f, day, till == DAY_TILL ? "Worked the day off through" : "Saw to the " + (f.stationTask() == StationTask.RANCH ? "animals" : "field")
                 + " before the day off", till == DAY_TILL ? "the town is short of food" : null);

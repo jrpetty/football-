@@ -183,6 +183,39 @@ public class DaysWorkGameTests {
         });
     }
 
+    /** [hands102] An envoy in the middle of a working day: heard by the council and whoever has the time, the rest left at their work. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "dw08_envoy_audience")
+    public static void dw08_envoy_audience(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> folk = town(helper, level, X0 + 48000, 20, StationTask.FARM);
+        VillageFolkEntity free = folk.get(19), away = folk.get(18);
+        free.setJob(StationTask.NONE);
+        away.setJob(StationTask.NONE);
+        level.setDayTime(24000L * 8 + 4000);
+        helper.runAtTickTime(20, () -> {
+            UUID id = folk.get(0).ownerId();
+            BlockPos heart = folk.get(0).villageCentre();
+            free.clearQueue();
+            away.clearQueue();
+            away.moveTo(heart.getX() + 60.5, heart.getY(), heart.getZ() + 0.5, 0.0F, 0.0F);
+            java.util.Set<UUID> council = new java.util.HashSet<>(), at;
+            for (VillageFolkEntity m : com.jrpetty.mcassistant.entity.Council.members(id)) council.add(m.getUUID());
+            at = com.jrpetty.mcassistant.entity.Assemblies.audienceForTests(id, heart);
+            int called = 0;
+            StringBuilder who = new StringBuilder();
+            for (VillageFolkEntity f : folk) {
+                if (f == free || f == away || council.contains(f.getUUID()) || !at.contains(f.getUUID())) continue;
+                if (f.offWorkWhy().isEmpty()) { called++; who.append(' ').append(f.debugLine(), 0, 60); }
+            }
+            Kit.log("[VT] dw08 " + at.size() + " of " + folk.size() + " hear it, " + council.size() + " of them the council; at their work and called in: " + called + who);
+            helper.assertTrue(called == 0, "nobody called in from their work: " + called);
+            helper.assertTrue(at.containsAll(council), "the council hears it");
+            helper.assertTrue(at.contains(free.getUUID()), "one with the time to stands by and listens");
+            helper.assertTrue(council.contains(away.getUUID()) || !at.contains(away.getUUID()), "and one sixty blocks off isn't fetched");
+            helper.succeed();
+        });
+    }
+
     /** [work97] Shut in under seven blocks of earth, sent up time and again and never out: a hand up onto the grass. */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw05_hand_up")
     public static void dw05_hand_up(GameTestHelper helper) {

@@ -642,7 +642,7 @@ public final class Couriers {
             int radius = Math.min(112, Math.max(48, Villages.storesRadius(v)));
             int got;
             if (r.kind == Kind.KIT) {
-                got = c.drawFrom(heart, what, Math.max(1, r.count), radius);
+                got = out(c, heart, r.ask, what, Math.max(1, r.count), radius);
             } else {
                 boolean stocked = to.countCarried(AssistantEntity.SMELTABLE_ORE) >= 8;     // [diver] out with kelp blocks alone
                 got = stocked ? 0 : c.drawFrom(heart, OreTrade.worthFiring(level, v), 32, radius);   // [credit91]
@@ -698,13 +698,18 @@ public final class Couriers {
     static final int PARCELS = 4, NEAR_BY = 48;
     private static final double OUT_OF_THE_WAY = 24.0;
 
+    /** What was asked for, out of the stores: rations of cooked food first ([hot] HotFood), anything else as it lies. */
+    private static int out(VillageFolkEntity c, BlockPos heart, String ask, Predicate<ItemStack> what, int n, int radius) {
+        return "ration".equals(ask) ? HotFood.rations(c, heart, what, n, radius) : c.drawFrom(heart, what, n, radius);
+    }
+
     /** [work97] What else has been asked for by folk out by this one, into the same pack: each its own parcel. */
     private static void packMore(VillageFolkEntity c, ServerLevel level, Office o, Run r, VillageFolkEntity to, BlockPos heart, int radius) {
         for (Run m : new ArrayList<>(o.queue)) {
             if (r.more.size() >= PARCELS - 1) return;
             if (m.kind != Kind.KIT || m.folk == null || m.ask == null) continue;
             if (!(level.getEntity(m.folk) instanceof VillageFolkEntity f) || !f.isAlive() || f.distanceToSqr(to) > (double) NEAR_BY * NEAR_BY) continue;
-            int got = c.drawFrom(heart, kit(m.ask), Math.max(1, m.count), radius);
+            int got = out(c, heart, m.ask, kit(m.ask), Math.max(1, m.count), radius);
             if (got <= 0) continue;                                 // (left on the list, for when the stores have some)
             m.count = got;
             o.queue.remove(m);

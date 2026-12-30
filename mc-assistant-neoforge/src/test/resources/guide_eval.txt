@@ -126,6 +126,9 @@ how are villagers paid => jobs_wages
 can i get paid for killing mobs => jobs_bounty
 can i deliver goods between towns for money => jobs_haul
 what are the interviews at the hall => jobs_interviews
+do i get days off => jobs_days_off
+why hasnt my shift started today => jobs_days_off
+can i work on my day off for extra pay => jobs_days_off
 
 # building
 do i have to build the town myself => build_what_town_builds

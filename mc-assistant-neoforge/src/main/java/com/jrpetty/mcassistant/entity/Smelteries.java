@@ -200,6 +200,17 @@ public final class Smelteries {
         return null;
     }
 
+    /** [hot] The spots the drawings of the town's smelteries keep for something: what stands there is not the smelters' to change. */
+    static Set<Long> drawn(UUID village) {
+        Set<Long> out = new HashSet<>();
+        for (Ledger.Building b : Ledger.buildings(village)) {
+            if (!b.structure().equals("smeltery")) continue;
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p
+                    : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) out.add(p.pos().asLong());
+        }
+        return out;
+    }
+
     /** Would something standing here part the floor of this footprint in two? */
     private static boolean cutsOff(ServerLevel level, int[] w, BlockPos spot) {
         BlockPos from = null;

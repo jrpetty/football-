@@ -1116,6 +1116,13 @@ public final class Villages {
         com.jrpetty.mcassistant.village.Ledger.note(villageId, "fish.dry", Long.toString(gameTime));
     }
 
+    /** [hot] How many of the village's hands at this trade have ground of their own to work. */
+    static int placed(UUID villageId, AssistantEntity.StationTask trade) {
+        int n = 0;
+        for (AssistantEntity a : folkOf(villageId)) if (a.stationTask() == trade && !a.isBaby() && a.workZone() != null) n++;
+        return n;
+    }
+
     /** [sf] Has the village found no water for a fisher in the last few days? */
     public static boolean dryForFishers(@Nullable UUID villageId) {
         if (villageId == null) return false;
@@ -1236,6 +1243,10 @@ public final class Villages {
         t *= MarketLean.lean(villageId, slot.trade());     // [market] production follows prices: dear goods want hands
         t *= Collective.shareLean(villageId, slot.trade());   // [eras] a collective's plan: hands to the lines behind their targets
         t = t * SupplyLean.lean(villageId, slot.trade()) + SupplyLean.extra(villageId, slot.trade());   // [econ32] the supply chains' shortfalls
+        // [hot] No more fishers than have found water, and two to look for more: a hungry town kept on taking them till seventeen had none.
+        if (slot.trade() == AssistantEntity.StationTask.FISH && villageId != null) t = Math.min(t, placed(villageId, slot.trade()) + 2);
+        // [woods2] Nor, in a town of sixty and more, more woodcutters than have a wood, and three to look for one or plant one.
+        if (slot.trade() == AssistantEntity.StationTask.WOOD && villageId != null && total >= 60) t = Math.min(t, placed(villageId, slot.trade()) + 3);
         // [fleet] A town with a fishing fleet wants a fisher for every one of its boats (Fleet).
         if (slot.trade() == AssistantEntity.StationTask.FISH) t = Math.max(t, Fleet.handsWanted(villageId));
         // Houses waiting on beds want the wool: twice the ranchers (their sheep) till they are made up.
@@ -1861,11 +1872,49 @@ public final class Villages {
     private static final class Steady {
         final int[] good = new int[Task.values().length];
         final long[] doubted = new long[Task.values().length];
+        /** As it was written down, and no count of this session's own to go by yet. */
+        final boolean[] written = new boolean[Task.values().length];
 
         Steady() {
             java.util.Arrays.fill(doubted, Long.MIN_VALUE);
         }
+
+        /**
+         * [hands102] As the town last wrote it down. A world opened at first light had nothing to check its first count against:
+         * the storehouse wasn't back from the disk yet, a town with eleven thousand meals put by read two thousand, and its
+         * leader called a famine, sent every hand to the fields and put off the children.
+         */
+        static Steady kept(UUID village) {
+            Steady s = new Steady();
+            String was = com.jrpetty.mcassistant.village.Ledger.note(village, STORES_READ);
+            if (was == null) {
+                // A town from before it wrote them down: by its leader's own books, less what its folk had in their packs (Leader.morning).
+                Leader.Books b = Leader.books(village);
+                int i = Task.FOOD.ordinal();
+                s.good[i] = b == null ? 0 : Math.max(0, b.stock() - 16 * headcount(village));
+                s.written[i] = s.good[i] > 0;
+                return s;
+            }
+            for (String part : was.split(",")) {
+                int eq = part.indexOf('=');
+                if (eq <= 0) continue;
+                try {
+                    int i = Task.valueOf(part.substring(0, eq)).ordinal();
+                    s.good[i] = Integer.parseInt(part.substring(eq + 1));
+                    s.written[i] = true;
+                } catch (IllegalArgumentException e) { /* a count this version hasn't got */ }
+            }
+            return s;
+        }
+
+        void keep(UUID village) {
+            StringBuilder b = new StringBuilder();
+            for (Task t : Task.values()) if (good[t.ordinal()] > 0) b.append(b.length() == 0 ? "" : ",").append(t.name()).append('=').append(good[t.ordinal()]);
+            com.jrpetty.mcassistant.village.Ledger.note(village, STORES_READ, b.toString());
+        }
     }
+
+    private static final String STORES_READ = "stores.read";
 
     private static final Map<UUID, Steady> STEADY = new ConcurrentHashMap<>();
     /** [sf] A good reading under this is too small to doubt a fall from: a few loaves either way. */
@@ -1881,21 +1930,36 @@ public final class Villages {
      * in a row: a second low morning is believed.
      */
     public static int steadyStock(net.minecraft.server.level.ServerLevel level, Village v, Task task, long day) {
-        Steady s = STEADY.computeIfAbsent(v.id(), k -> new Steady());
+        Steady s = STEADY.computeIfAbsent(v.id(), Steady::kept);
         int i = task.ordinal();
         synchronized (s) {
             int now = stock(level, v.centre(), task, storesRadius(v.id()));
             int good = s.good[i];
-            boolean low = good >= STEADY_FLOOR && now * 4 < good && Storehouses.stands(v.id());
+            // (The first count since the world was opened: a storehouse still on the disk isn't known to stand, and half the chests
+            // may be back and half not. A quarter gone is doubted.)
+            boolean low = good >= STEADY_FLOOR && (s.written[i] ? now * 4L < good * 3L : now * 4L < good && Storehouses.stands(v.id()));
             if (low && s.doubted[i] == day) return good;               // doubted already this morning
             if (low && s.doubted[i] != day - 1) {
                 s.doubted[i] = day;
-                tell(v.id(), day, "the stores read " + now + " " + task.name().toLowerCase(java.util.Locale.ROOT) + " this morning against "
-                    + good + " at the last good count, with the storehouse standing: the day was planned on the last good count");
+                com.mojang.logging.LogUtils.getLogger().info("[MCA-STORES] {}: the stores read {} {} this morning against {} at the last good count, "
+                    + "with the storehouse standing: the day is planned on the last good count", name(v.id()), now, task, good);
                 return good;
             }
-            s.good[i] = now;
+            s.written[i] = false;
+            if (now != good) {
+                s.good[i] = now;
+                s.keep(v.id());
+            }
             return now;
+        }
+    }
+
+    /** [hands102] Are the stores in off the disk since the world was opened: near what the town last wrote down? */
+    static boolean storesBack(net.minecraft.server.level.ServerLevel level, Village v) {
+        Steady s = STEADY.computeIfAbsent(v.id(), Steady::kept);
+        int i = Task.FOOD.ordinal();
+        synchronized (s) {
+            return !s.written[i] || s.good[i] < STEADY_FLOOR || stock(level, v.centre(), Task.FOOD, storesRadius(v.id())) * 4L >= s.good[i] * 3L;
         }
     }
 

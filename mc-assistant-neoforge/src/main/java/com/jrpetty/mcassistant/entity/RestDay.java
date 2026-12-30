@@ -88,6 +88,12 @@ public final class RestDay {
         return k != null && day - k <= 1;
     }
 
+    /** [hands102] Is it Sunday, and the hour of the service? */
+    static boolean serviceNow(UUID village, long dayTime) {
+        long day = dayTime / 24000L, t = dayTime % 24000L;
+        return Calendar.isRestDay(day) && t >= SERVICE_FROM && t < LawBook.gamesFrom(village, GAMES_FROM) && today(village, day);
+    }
+
     /** What the day is doing now, in a few words (talk). */
     @Nullable
     public static String now(UUID village, long dayTime) {

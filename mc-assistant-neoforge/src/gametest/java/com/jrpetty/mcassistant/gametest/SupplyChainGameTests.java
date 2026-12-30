@@ -549,6 +549,130 @@ public class SupplyChainGameTests {
     }
 
     /**
+     * [hot] A smelter with no ore and three hundred raw potatoes in the stores: left to its own round it fetches potatoes and
+     * charcoal and bakes them, and the baked ones are the stores' in the end; bread and a baked potato give a better day's work
+     * than a raw one; and a hand sent rations is sent the cooked food first.
+     */
+    @GameTest(template = "empty", timeoutTicks = 11000, batch = "hot01_potatoes_baked")
+    public static void hot01_potatoes_baked(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SmelterFuel.resetForTests();
+        com.jrpetty.mcassistant.entity.HotFood.resetForTests();
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, 14224000, 40, 4, StationTask.FARM);
+        helper.assertTrue(folk.size() == 4, "the town");
+        level.setDayTime(24000L * 7 + 2100);
+        UUID v = folk.get(0).ownerId();
+        VillageFolkEntity smelter = folk.get(0);
+        smelter.setJob(StationTask.SMELT);
+        Villages.ageForTests(v, Villages.Age.IRON);
+        clearStores(level, v);
+        for (int i = 0; i < 5; i++) Market.intoStoresForTests(level, v, new ItemStack(Items.POTATO, 64));
+        Market.intoStoresForTests(level, v, new ItemStack(Items.CHARCOAL, 64));
+        Villages.forgetStock();
+        int raw = AssistantEntity.foodQuality(new ItemStack(Items.POTATO)), baked = AssistantEntity.foodQuality(new ItemStack(Items.BAKED_POTATO));
+        helper.assertTrue(baked >= 85 && AssistantEntity.foodQuality(new ItemStack(Items.BREAD)) == baked && raw < 60, "a cooked meal's pace: " + baked + " against " + raw);
+        int waiting = com.jrpetty.mcassistant.entity.HotFood.waiting(level, v);
+        helper.assertTrue(waiting > 8, "potatoes waiting to be baked: " + waiting);
+        smelter.removeMatching(s -> true, 9999);
+        BlockPos furnace = Kit.surface(level, 14224000 - 6, Z);
+        level.setBlock(furnace, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3);
+        com.jrpetty.mcassistant.entity.ZoneChests.mark(level, furnace);
+        smelter.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(furnace, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "The Forge");
+        smelter.moveTo(furnace.getX() + 1.5, furnace.getY(), furnace.getZ() + 0.5, 0.0F, 0.0F);
+        smelter.clearQueue();
+        final int[] tick = { 0 };
+        final String[] last = { "" };
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            if (level.getDayTime() % 24000L > 9000L) level.setDayTime(24000L * 7 + 2100);
+            String now = smelter.peekJob() == null ? "-" : smelter.peekJob().type() + ":" + smelter.peekJob().arg();
+            if (!now.equals(last[0])) Kit.log("[VT] [hot] hot01 at " + tick[0] + ": " + now + "; " + smelter.debugLine());
+            last[0] = now;
+            int hot = smelter.countCarried(s -> s.is(Items.BAKED_POTATO)), put = stock(level, v, s -> s.is(Items.BAKED_POTATO));
+            if (put < 8 && tick[0] < 10500) return false;
+            Kit.log("[VT] [hot] hot01 after " + tick[0] + " ticks: " + put + " baked in the stores, " + hot + " in the smelter's pack, "
+                + stock(level, v, s -> s.is(Items.POTATO)) + " raw left, charcoal " + stock(level, v, s -> s.is(Items.CHARCOAL)));
+            helper.assertTrue(put >= 8, "the town's potatoes baked and put in its stores: " + put + " (" + hot + " in the pack)");
+            VillageFolkEntity hand = folk.get(1);
+            hand.removeMatching(s -> true, 9999);
+            int got = com.jrpetty.mcassistant.entity.HotFood.rations(hand, hand.villageCentre(), s -> s.has(net.minecraft.core.component.DataComponents.FOOD), 6, 48);
+            helper.assertTrue(got == 6 && hand.countCarried(s -> s.is(Items.BAKED_POTATO)) == 6, "rations of the cooked food: " + got);
+            MineWorksGameTests.done(helper);
+            return true;
+        });
+    }
+
+    /**
+     * [hot] A town short of coal, with three hundred raw potatoes and logs to spare, and a forge of six furnaces: its smelters
+     * box one or two of the furnaces in with logs for smokers, saw their fuel into planks, and there is dinner in the stores
+     * within the day, the charcoal made besides. Its first three furnaces stay as they are, for the ore.
+     */
+    @GameTest(template = "empty", timeoutTicks = 11000, batch = "hot02_forge_smokers")
+    public static void hot02_forge_smokers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SmelterFuel.resetForTests();
+        com.jrpetty.mcassistant.entity.HotFood.resetForTests();
+        com.jrpetty.mcassistant.entity.Smelteries.resetForTests();
+        final int x = 14228000;
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, x, 40, 12, StationTask.FARM);
+        helper.assertTrue(folk.size() == 12, "the town");
+        level.setDayTime(24000L * 7 + 2100);
+        UUID v = folk.get(0).ownerId();
+        Villages.ageForTests(v, Villages.Age.IRON);
+        clearStores(level, v);
+        for (int i = 0; i < 12; i++) Market.intoStoresForTests(level, v, new ItemStack(Items.POTATO, 64));
+        for (int i = 0; i < 6; i++) Market.intoStoresForTests(level, v, new ItemStack(Items.OAK_LOG, 64));
+        Villages.forgetStock();
+        BlockPos at = Kit.surface(level, x - 6, Z);
+        for (int i = 0; i < 6; i++) {
+            BlockPos p = Kit.surface(level, x - 6, Z - 3 + i);
+            level.setBlock(p, Blocks.FURNACE.defaultBlockState(), 3);
+            com.jrpetty.mcassistant.entity.ZoneChests.mark(level, p);
+        }
+        final List<VillageFolkEntity> smelters = folk.subList(0, 2);
+        for (VillageFolkEntity f : smelters) {
+            f.setJob(StationTask.SMELT);
+            f.removeMatching(s -> true, 9999);
+            f.insertItem(new ItemStack(Items.BREAD, 8));
+            f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(at, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "The Forge");
+            f.moveTo(at.getX() + 1.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+            f.clearQueue();
+        }
+        final int[] tick = { 0 }, most = { 0 }, had = { 0 }, cooked = { 0 };   // (what is put in the stores is soon eaten: counted as it comes)
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            if (level.getDayTime() % 24000L > 9000L) level.setDayTime(24000L * 7 + 2100);
+            int put = stock(level, v, s -> s.is(Items.BAKED_POTATO));
+            cooked[0] += Math.max(0, put - had[0]);
+            had[0] = put;
+            if (tick[0] % 200 == 0 || cooked[0] >= 32) {
+                int smokers = 0, plain = 0;
+                for (int i = 0; i < 6; i++) {
+                    net.minecraft.world.level.block.state.BlockState st = level.getBlockState(Kit.surface(level, x - 6, Z - 3 + i).below());
+                    if (st.is(Blocks.SMOKER)) smokers++;
+                    if (st.is(Blocks.FURNACE)) plain++;
+                }
+                most[0] = smokers;
+                helper.assertTrue(smokers + plain == 6 && plain >= 3, "the forge's furnaces: " + plain + " and " + smokers + " smokers");
+            }
+            if (tick[0] % 1000 == 0) {
+                Kit.log("[VT] [hot] hot02 at " + tick[0] + ": " + cooked[0] + " baked for the stores, " + put + " there now, " + most[0] + " smokers, charcoal "
+                    + stock(level, v, s -> s.is(Items.CHARCOAL)) + ", logs " + stock(level, v, s -> s.is(Items.OAK_LOG)) + "; " + smelters.get(0).debugLine()
+                    + " | " + smelters.get(1).debugLine());
+            }
+            if ((cooked[0] < 32 || most[0] < 1) && tick[0] < 10500) return false;
+            Kit.log("[VT] [hot] hot02 after " + tick[0] + " ticks: " + cooked[0] + " baked for the stores, " + most[0] + " smokers, "
+                + stock(level, v, s -> s.is(Items.POTATO)) + " raw left, charcoal " + stock(level, v, s -> s.is(Items.CHARCOAL))
+                + ", logs " + stock(level, v, s -> s.is(Items.OAK_LOG)));
+            helper.assertTrue(most[0] >= 1, "a smoker in the forge");
+            helper.assertTrue(cooked[0] >= 32, "dinner in the stores with no coal in the town: " + cooked[0]);
+            MineWorksGameTests.done(helper);
+            return true;
+        });
+    }
+
+    /**
      * Tools between towns: a town with iron to spare, its age asking none, has its smith make iron picks and axes past its
      * rack's spares; a town of miners whose picks are all gone, with no iron and no stone in its stores, is short of tools;
      * the envoys strike a deal for the iron town's picks or axes.

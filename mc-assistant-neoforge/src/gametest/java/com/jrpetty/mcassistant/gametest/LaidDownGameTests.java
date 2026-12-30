@@ -10,7 +10,9 @@ import com.jrpetty.mcassistant.entity.Crafts;
 import com.jrpetty.mcassistant.entity.Economy;
 import com.jrpetty.mcassistant.entity.LaidDown;
 import com.jrpetty.mcassistant.entity.EconomyEra;
+import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.MarketMaker;
+import com.jrpetty.mcassistant.entity.Pails;
 import com.jrpetty.mcassistant.entity.Payroll;
 import com.jrpetty.mcassistant.entity.Privatisation;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
@@ -194,9 +196,46 @@ public class LaidDownGameTests {
         Economy.closeCraft();
         Kit.Expect ok = new Kit.Expect();
         ok.that(did != null, "beds unpicked: " + did);
-        ok.that(com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(ItemTags.WOOL)) >= 12, "the wool in the stores");
+        ok.that(Market.stock(level, id, s -> s.is(ItemTags.WOOL)) >= 12, "the wool in the stores");
         ok.that(shop.till == till && shop.account == account, "the tailor neither billed nor paid: till " + till + " -> " + shop.till + ", account " + account + " -> " + shop.account);
         Kit.log("[chores101] ld03 " + did + "; till " + till + " -> " + shop.till + ", account " + account + " -> " + shop.account);
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    /** The stores' full buckets emptied but for a few, on nobody's bill; one with a household's mark left as it is. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ld04_pails")
+    public static void ld04_pails(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 14222000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 5, StationTask.STORE, StationTask.RANCH, StationTask.MINE, StationTask.WOOD);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        for (int k = 0; k < 2; k++) {
+            BlockPos at = Kit.surface(level, x + 6 + 2 * k, Z + 6);
+            level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+            ZoneChests.mark(level, at);
+            Container c = (Container) level.getBlockEntity(at);
+            if (k == 0) {
+                for (int i = 0; i < 20; i++) c.setItem(i, new ItemStack(Items.WATER_BUCKET));
+                ItemStack named = new ItemStack(Items.WATER_BUCKET);
+                named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("the parson's"));
+                c.setItem(20, named);
+            }
+            c.setChanged();
+        }
+        Villages.forgetStores(id);
+        Ledger.addCoins(id, 200);
+        MarketMaker.openForTests(level, v);
+        long census = CoinCensus.count(id), treasury = Businesses.treasuryPence(id), debts = Accounts.debts(id);
+        int n = Pails.empty(level, id), again = Pails.empty(level, id);
+        int full = Market.stock(level, id, s -> s.is(Items.WATER_BUCKET)), empty = Market.stock(level, id, s -> s.is(Items.BUCKET));
+        Kit.Expect ok = new Kit.Expect();
+        ok.that(n == 20 - Pails.FULL && again == 0, "the spare ones tipped out, once: " + n + ", then " + again);
+        ok.that(full == Pails.FULL + 1 && empty == n, "a few kept full and the one with a name, and every bucket still there: " + full + " full, " + empty + " empty");
+        ok.that(CoinCensus.count(id) == census && Businesses.treasuryPence(id) == treasury && Accounts.debts(id) == debts, "nobody billed: treasury "
+            + treasury + " -> " + Businesses.treasuryPence(id) + ", IOUs " + debts + " -> " + Accounts.debts(id));
+        Kit.log("[pails] ld04 emptied " + n + "; " + full + " full, " + empty + " empty");
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }

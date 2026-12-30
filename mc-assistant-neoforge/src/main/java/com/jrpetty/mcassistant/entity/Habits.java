@@ -543,10 +543,12 @@ public final class Habits {
         st.whittled = 0;
         Villages.Village v = Villages.get(f.ownerId());
         if (v == null) return;
+        VillageFolkEntity child = Keepsakes.childWanting(f, level);
+        // [hot] No child wanting one and a few put by already: it turns its stick for the pleasure of it (a town had 133 in its stores).
+        if (child == null && Crafts.stock(level, v, Keepsakes.PLAIN_TOY) >= 4) return;
         ItemStack toy = QuestItems.make(level, v, f, McAssistantMod.WOODEN_TOY.get());
         if (toy.isEmpty()) return;
         f.removeMatching(s -> s.is(Items.STICK) && "whittle".equals(Keepsakes.role(s)), 1);   // the stick it turned is the toy's
-        VillageFolkEntity child = Keepsakes.childWanting(f, level);
         if (child == null) {
             Crafts.store(level, v, toy);
             FolkTalk.speak(f, "Another toy done. It'll go in the stores for whoever wants it.");

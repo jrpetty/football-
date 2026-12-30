@@ -155,7 +155,7 @@ public final class Perks {
                 m += back;
                 why.add(new Object[]{"remembrance", back});
             }
-            boolean poor = Wealth.tier(f) == Wealth.Tier.POOR;
+            boolean poor = Wealth.tierLately(f) == Wealth.Tier.POOR;
             if (poor && CityTree.alms(v) > 0) { m += CityTree.alms(v); why.add(new Object[]{"alms", CityTree.alms(v)}); }
             if (poor && CityTree.larderPoor(v) > 0) { m -= CityTree.larderPoor(v); why.add(new Object[]{"larders", CityTree.larderPoor(v)}); }
             int led = Reigns.mood(v);

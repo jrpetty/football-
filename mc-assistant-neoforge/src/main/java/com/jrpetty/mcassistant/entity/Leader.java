@@ -492,12 +492,13 @@ public final class Leader {
             inAvg = in;
             useAvg = guess;
         } else {
-            use = Math.max(0, last.stock() + in - stock);
+            // [hands102] No more than they can have eaten twice over: a count of the stores that missed some isn't a day's appetite.
+            use = Math.min((int) Math.round(guess * 2), Math.max(0, last.stock() + in - stock));
             // [births88] [week100] Over the week, its days off as days off (weekly).
             inAvg = weekly(id, last.inAvg(), in, day - 1);
             // What went out of the stores, never much under what the village must eat: a day when
             // everybody ate from their packs is not a day the village stopped eating.
-            useAvg = Math.max(guess * 0.6, (last.useAvg() * 2 + use) / 3.0);
+            useAvg = Math.max(guess * 0.6, (Math.min(last.useAvg(), guess * 2) * 2 + use) / 3.0);
         }
         double days = stock / Math.max(1.0, useAvg);
         double reserve = reserveDays(id);

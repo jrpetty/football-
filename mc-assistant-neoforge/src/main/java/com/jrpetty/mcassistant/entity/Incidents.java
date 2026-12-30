@@ -90,6 +90,7 @@ final class Incidents {
 
     private static final Map<UUID, Task> TASKS = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> PATHED = new ConcurrentHashMap<>();
+    private static final Map<UUID, BlockPos> PATHED_TO = new ConcurrentHashMap<>();
     /** Each town's emergency (a fire, a flood) as last looked at, and where the fire is. */
     private static final Map<UUID, Roster.Duty> EMERGENCY = new ConcurrentHashMap<>();
     private static final Map<UUID, BlockPos> FIRE_AT = new ConcurrentHashMap<>();
@@ -103,6 +104,7 @@ final class Incidents {
     static void resetForTests() {
         TASKS.clear();
         PATHED.clear();
+        PATHED_TO.clear();
         EMERGENCY.clear();
         FIRE_AT.clear();
         QUIET.clear();
@@ -1148,9 +1150,14 @@ final class Incidents {
 
     static void walk(VillageFolkEntity f, BlockPos to, double speed) {
         Integer last = PATHED.get(f.getUUID());
-        if (last == null || f.tickCount - last > 20 || f.tickCount < last || f.getNavigation().isDone()) {
+        BlockPos was = PATHED_TO.get(f.getUUID());
+        // [lag102] Asked again for the same spot the moment it stopped: half a second first. A quarry hand with no way to the next
+        // step of the stair had a whole new route looked for every tick of its shift, a thirtieth of the server's time for one folk.
+        int again = was != null && was.equals(to) ? 10 : 0;
+        if (last == null || f.tickCount - last > 20 || f.tickCount < last || f.getNavigation().isDone() && f.tickCount - last >= again) {
             f.walkTo(to, speed);
             PATHED.put(f.getUUID(), f.tickCount);
+            PATHED_TO.put(f.getUUID(), to.immutable());
         }
     }
 

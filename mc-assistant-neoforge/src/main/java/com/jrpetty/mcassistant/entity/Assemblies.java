@@ -516,6 +516,9 @@ public final class Assemblies {
     /** [lifefix] From how many folk a town's gatherings are not everybody's evening. */
     static final int TURNOUT_FROM = 16;
 
+    /** Tests: who of this town would hear an envoy at this spot now. */
+    public static Set<UUID> audienceForTests(UUID village, BlockPos at) { return audience(village, at); }
+
     /**
      * [lifefix] Is this one of tonight's crowd? A hamlet's wedding or feast is everybody's; a town of forty's is its friends'
      * and family's and about half the rest (the sociable more, the shy less), the others out on their own evening: a bench,
@@ -1039,7 +1042,37 @@ public final class Assemblies {
         Assembly a = new Assembly(id, Kind.ENVOY, from + "|" + guest.getUUID(), day, lectern != null ? lectern : v.centre(),
             facing != null ? facing : Direction.SOUTH, Layout.ARC);
         a.principals.add(guest.getUUID());
+        if (Villages.headcount(id) >= TURNOUT_FROM) a.invited = audience(id, a.focus);
         return a;
+    }
+
+    /** [hands102] Near enough to the board to stroll over and listen, and how many do. */
+    static final int CLOSE_BY = 40, LISTENERS = 24;
+
+    /**
+     * [hands102] Who hears an envoy, in a town past a hamlet: its council, and whoever is close by with the time for it. An envoy
+     * comes in the middle of a working day, and it called in all of a town of three hundred: two hundred folk dropped their work,
+     * walked in from their fields and their furnaces to hear a stranger ask for some wheat, and walked back again.
+     */
+    static Set<UUID> audience(UUID village, BlockPos at) {
+        Set<UUID> in = new HashSet<>();
+        for (VillageFolkEntity m : Council.members(village)) in.add(m.getUUID());
+        int listeners = 0;
+        for (AssistantEntity x : Villages.folkOf(village)) {
+            if (listeners >= LISTENERS) break;
+            if (!(x instanceof VillageFolkEntity f) || in.contains(f.getUUID()) || f.blockPosition().distSqr(at) > (double) CLOSE_BY * CLOSE_BY) continue;
+            if (!atLeisure(f)) continue;
+            in.add(f.getUUID());
+            listeners++;
+        }
+        return in;
+    }
+
+    /** Nothing it should be doing: a child out of school, a hand off its shift or on its break, one with no trade. */
+    private static boolean atLeisure(VillageFolkEntity f) {
+        if (!f.isAlive() || f.isSleeping() || TownJobs.busy(f) || PostStints.busy(f) || !f.errandWords().isEmpty()) return false;
+        if (f.isBaby()) return f.peekJob() == null;
+        return !f.onShift() || f.onBreak() || f.lines().retired() || f.stationTask() == AssistantEntity.StationTask.NONE && f.peekJob() == null;
     }
 
     private static int guards(UUID village) {

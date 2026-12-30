@@ -2083,7 +2083,7 @@ public class VillageFolkEntity extends AssistantEntity {
     private int wealthTick = -100000;
 
     private void showTheWealth() {
-        int tier = Wealth.tier(this).ordinal();
+        int tier = Wealth.tierLately(this).ordinal();
         if (this.entityData.get(DATA_WEALTH) != tier) this.entityData.set(DATA_WEALTH, tier);
     }
 
@@ -3782,7 +3782,8 @@ public class VillageFolkEntity extends AssistantEntity {
                     || st.is(net.minecraft.world.item.Items.POTATO) || st.is(net.minecraft.world.item.Items.BEETROOT_SEEDS))
                     + FieldTools.satchelSeed(this) < 8                                // [fields] and the seed at its hip
                 ? new String[]{ "wheat seeds", "carrot", "potato", "beetroot seeds" } : null;
-            case WOOD -> countCarried(st -> st.is(net.minecraft.tags.ItemTags.SAPLINGS)) < 4 ? new String[]{ "sapling" } : null;
+            case WOOD -> countCarried(st -> st.is(net.minecraft.tags.ItemTags.SAPLINGS)) < (Woods.bare(this) ? 12 : 4)   // [woods2] a new wood to plant
+                ? new String[]{ "sapling" } : null;
             case MINE -> countCarried(st -> st.is(net.minecraft.world.item.Items.TORCH)) < 8 ? new String[]{ "torch" } : null;
             case RANCH -> countCarried(st -> st.is(net.minecraft.world.item.Items.WHEAT)) < 8 ? new String[]{ "wheat" } : null;
             case GUARD -> countCarried(st -> st.is(net.minecraft.world.item.Items.BOW) || st.is(net.minecraft.world.item.Items.CROSSBOW)) > 0
@@ -4097,6 +4098,7 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** The tidy itself: the storehouse, then the store chests round it; how it went, into the books. */
     private void tidyNow(net.minecraft.server.level.ServerLevel server, com.jrpetty.mcassistant.block.StorehouseBlockEntity store) {
+        Pails.empty(server, ownerId());                          // [pails]
         int[] r = store.tidy();
         int chests = 0;
         for (BlockPos p : Villages.storeChests(server, ownerId())) {
@@ -4169,7 +4171,9 @@ public class VillageFolkEntity extends AssistantEntity {
         forgeTick = tickCount;
         java.util.List<BlockPos> bank = forgeBank();
         boolean pressed = Smelteries.pressed(level(), bank);         // [fire86] hands turned away: every furnace taken
-        if (bank.isEmpty() || bank.size() >= (pressed ? Smelteries.MOST : FORGE_MOST)) return;     // the first is the checklist's (setUpMissingFixture)
+        int smokers = smokersAmong(bank);
+        if (smokerForTheForge(bank, smokers)) return;                 // [hot]
+        if (bank.isEmpty() || bank.size() - smokers >= (pressed ? Smelteries.MOST : FORGE_MOST)) return;     // the first is the checklist's (setUpMissingFixture)
         // More furnaces only for more work: a backlog of ore, in the pack or the stores.
         int ore = countMatching(SMELTABLE_ORE);
         if (villageCentre != null) ore += storesHold(villageCentre, Villages.STORE_AREA + 2, SMELTABLE_ORE);
@@ -4204,6 +4208,56 @@ public class VillageFolkEntity extends AssistantEntity {
         swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         forgetChestIndex();
         FolkTalk.speak(this, "Another furnace for the forge — " + (bank.size() + 1) + " going now.");
+    }
+
+    private int smokersAmong(java.util.List<BlockPos> bank) {
+        int n = 0;
+        for (BlockPos p : bank) if (level().getBlockState(p).is(net.minecraft.world.level.block.Blocks.SMOKER)) n++;
+        return n;
+    }
+
+    private int smokersTick = -100000, smokersSeen;
+
+    /** [hot] The smokers in its forge, by its last look (once a minute). */
+    int smokersInTheForge() {
+        if (tickCount - smokersTick >= 1200 || smokersTick > tickCount) {
+            smokersTick = tickCount;
+            smokersSeen = smokersAmong(forgeBank());
+        }
+        return smokersSeen;
+    }
+
+    /**
+     * [hot] A furnace of the forge made over into a smoker, with four logs: food waiting to be cooked, and a smoker cooks it in
+     * half the time. One the smelters set down themselves (never one of the smeltery's own row), cold and empty, nobody at it.
+     */
+    private boolean smokerForTheForge(java.util.List<BlockPos> bank, int smokers) {
+        if (ownerId() == null || villageCentre == null || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        if (!HotFood.wantsSmoker(server, ownerId(), bank.size(), smokers)) return false;
+        java.util.Set<Long> drawn = Smelteries.drawn(ownerId());
+        for (int i = bank.size() - 1; i >= 0; i--) {
+            BlockPos p = bank.get(i);
+            net.minecraft.world.level.block.state.BlockState st = level().getBlockState(p);
+            if (!st.is(net.minecraft.world.level.block.Blocks.FURNACE) || st.getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT)) continue;
+            if (!(level().getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity oven)
+                || !oven.isEmpty() || !ZoneChests.isVillageStore(oven) || drawn.contains(p.asLong()) || Smelteries.anothers(this, p)) continue;
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs = x -> x.is(net.minecraft.tags.ItemTags.LOGS);
+            int have = countCarried(logs);
+            if (have < 4 && logsToSpare(server, ownerId()) >= 4 - have) have += drawFrom(villageCentre, logs, 4 - have, buildStoresRadius());
+            if (have < 4 || removeMatching(logs, 4) < 4) return false;
+            level().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.SMOKER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.FACING, st.getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.FACING)));
+            ZoneChests.mark(level(), p);
+            swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            forgetChestIndex();
+            smokersTick = -100000;
+            brain("boxed one of the forge's furnaces in with logs: a smoker, for the town's dinner");
+            FolkTalk.speak(this, FolkTalk.pick(getRandom(), "That's a smoker now. Potatoes in half the time.", "One smoker. Nobody has to eat it raw any more.",
+                "Four logs round a furnace and it's a smoker. Dinner'll be quicker.", "There. That one's for the food. Keep your ore out of it.",
+                "A smoker for the forge. About time somebody cooked something in here.", "Smoker's done. If it smells of iron, that's not me."));
+            return true;
+        }
+        return false;
     }
 
     /** The smelter's furnaces in its ground, the first one set down first in the list. */
@@ -4734,7 +4788,8 @@ public class VillageFolkEntity extends AssistantEntity {
             // trade — and a whole side of the village was never looked at.
             searchBearing++;
             triedTrades++;
-            if (triedTrades >= 3) {
+            // [hot] Another fisher found there is no more water to be had, this last day or two: no need for each to find it out for itself.
+            if (triedTrades >= 3 || trade == StationTask.FISH && Villages.dryForFishers(ownerId())) {
                 triedTrades = 0;
                 // [sf] Three looks on three bearings and no open water the town can walk to: no fisher is wanted
                 // for a few days, so the next newcomer is not sent to look for it again (Villages.craftReady).
@@ -4764,6 +4819,9 @@ public class VillageFolkEntity extends AssistantEntity {
         setStation(blockPosition(), Fears.steer(this, Villages.needed(ownerId())));   // [individual] not a trade it fears
     }
 
+    /** The trade it gave up before this one, for want of ground. */
+    @Nullable private StationTask lastGaveUp;
+
     /** The next trade worth trying when this one has nowhere to work. Ordered
      *  by how little ground it is fussy about: stone and timber are almost
      *  everywhere, a farm needs water, a forge needs nothing at all. */
@@ -4771,6 +4829,16 @@ public class VillageFolkEntity extends AssistantEntity {
         // Never the forge: it is one trade for the whole village and works on
         // what the others bring it, so a farmer with no water who became a
         // smelter stood at an empty furnace for the rest of its life.
+        // [woods2] In a grown town, to what it is shortest of: its woodcutters with no wood left near went to the mine, the mine's with
+        // no rock to the fields, and thirteen pairs of hands went round and round while its watch and its couriers were short.
+        StationTask gaveUp = lastGaveUp;
+        lastGaveUp = trade;
+        UUID town = ownerId();
+        if (town != null && Villages.headcount(town) >= 40) {
+            StationTask want = Fears.steer(this, Villages.needed(town));
+            if (want != trade && want != gaveUp && want != StationTask.NONE && want != StationTask.SMELT
+                && !(want == StationTask.FISH && Villages.dryForFishers(town))) return want;
+        }
         return switch (trade) {
             case FARM -> StationTask.WOOD;
             case WOOD -> StationTask.MINE;
@@ -5987,12 +6055,24 @@ public class VillageFolkEntity extends AssistantEntity {
             case WOOD -> {
                 Reach walk = town != null && level() instanceof net.minecraft.server.level.ServerLevel sl
                     ? Reach.of(sl, town, heart) : null;
-                BlockPos wood = scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius,
+                // [woods2] Out to where the town's ground is looked over (a grown town's further than a hamlet's), and not looked for
+                // again for a while by each of them when there was none.
+                int far = Math.max(SCAN, (town == null ? Reach.R : Reach.outFor(town)) - radius);
+                boolean none = town != null && Woods.noneWild(town, level().getGameTime());
+                BlockPos wood = none ? null : scan(heart, far, 6, radius,
                     p -> clear.test(p) && canopy(p) && (walk == null || walk.reaches(p, 4)) && woodland(p));
-                Reach now = wood == null && walk != null ? Reach.again((net.minecraft.server.level.ServerLevel) level(), town, heart) : null;
+                Reach now = !none && wood == null && walk != null ? Reach.again((net.minecraft.server.level.ServerLevel) level(), town, heart) : null;
                 if (now != null && now != walk) {                             // more of the ground is in since
-                    wood = scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius,
+                    wood = scan(heart, far, 6, radius,
                         p -> clear.test(p) && canopy(p) && now.reaches(p, 4) && woodland(p));
+                }
+                if (!none && wood == null && walk != null) Woods.noWildNow(town, level().getGameTime());
+                if (wood == null && woodGrowing) yield null;              // its own is coming on: that sooner than another bare one, or one far off
+                // No wild wood left near the town: a new one planted, on open grass past the houses, out of the saplings put by.
+                if (wood == null && walk != null && Woods.saplingsForAnother(this, (net.minecraft.server.level.ServerLevel) level(), town)) {
+                    wood = scan(heart, far, 6, radius, p -> Villages.outsideTown(town, heart, p, radius + 2) && clear.test(p)
+                        && walk.reaches(p, 4) && plantingGround(p, radius));
+                    if (wood != null) Woods.planting(town, displayNameCap(), wood);
                 }
                 if (wood == null) wood = scan(from, SCAN, 6, radius, p -> clear.test(p) && woodland(p));
                 yield wood != null || !Villages.timberShort(town) ? wood : sharedWood(town, heart);
@@ -6020,7 +6100,11 @@ public class VillageFolkEntity extends AssistantEntity {
             case FISH -> {
                 Reach walk = town != null && level() instanceof net.minecraft.server.level.ServerLevel sl
                     ? Reach.of(sl, town, heart) : null;
-                yield scan(from, SCAN, 6, radius, p -> clear.test(p) && (walk == null || walk.reaches(p, radius + 2)) && fishable(p));
+                // [hot] The nearest to the town first, looked for from the heart out, as the woodcutter's timber is: each fisher looked on
+                // a bearing of its own from well past the houses, and seventeen of a grown town's had found no water and stood in the square.
+                java.util.function.Predicate<BlockPos> water = p -> clear.test(p) && (walk == null || walk.reaches(p, radius + 2)) && fishable(p);
+                BlockPos near = walk == null ? null : scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius, water);
+                yield near != null ? near : scan(from, SCAN, 6, radius, water);
             }
             // The hives go out on open grass, where there is room for flowers.
             case BEEKEEP -> scan(from, SCAN, 6, radius, p -> clear.test(p) && meadow(p));
@@ -6294,6 +6378,26 @@ public class VillageFolkEntity extends AssistantEntity {
     @Nullable
     public BlockPos sharedWoodForTests() {
         return ownerId() == null || villageCentre == null ? null : sharedWood(ownerId(), villageCentre);
+    }
+
+    /** [woods2] While it looks for other ground: its own wood is growing back, so only standing timber near the town is better. */
+    private boolean woodGrowing;
+
+    /** [woods2] Open, level, earthy ground all round this spot, a wood's worth of it: somewhere to plant one. */
+    private boolean plantingGround(BlockPos pos, int r) {
+        if (!boxReady(pos, r)) return false;
+        int good = 0, all = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx += 4) {
+            for (int dz = -r; dz <= r; dz += 4) {
+                all++;
+                int x = pos.getX() + dx, z = pos.getZ() + dz, y = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                if (Math.abs(y - pos.getY()) > 6) continue;
+                BlockState g = level().getBlockState(at.set(x, y - 1, z));
+                if (g.is(BlockTags.DIRT) && !g.is(Blocks.FARMLAND) && level().getFluidState(at.set(x, y, z)).isEmpty()) good++;
+            }
+        }
+        return good * 10 >= all * 7;
     }
 
     /** Standing timber, and enough of it to be worth walking to. */
@@ -7692,8 +7796,16 @@ public class VillageFolkEntity extends AssistantEntity {
         // bearing and standing further off is what actually moves them on.
         avoidHere = workZone();
         searchBearing++;
+        // [woods2] A wood it felled and planted again, near the town, is left only for standing timber nearer than the far woods.
+        woodGrowing = trade == StationTask.WOOD && level() instanceof net.minecraft.server.level.ServerLevel sl && Woods.growing(this, sl);
         BlockPos site = findSite(trade, radiusFor(trade));
         avoidHere = null;
+        if (woodGrowing && site == null) {
+            woodGrowing = false;
+            brain("its wood is growing back: not a tree fit to fell in it yet");
+            return false;
+        }
+        woodGrowing = false;
         if (site == null) {
             // Nowhere else yet. The empty galleries are no less empty for that: the very next
             // one looks again (on the next bearing round). Forgetting them meant three more

@@ -71,6 +71,9 @@ public final class Paintings {
         Easel(long day) { this.day = day; }
     }
 
+    /** [hot] So many pictures in the stores and the painters rest their brushes. */
+    private static final int PUT_BY = 12;
+
     private static final Map<UUID, Easel> EASELS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> DUE = new ConcurrentHashMap<>();
 
@@ -108,7 +111,8 @@ public final class Paintings {
         }
         if (e.done || e.none) return false;
         if (!e.makings) {
-            if (!makings(f, level, v, e)) {
+            // [hot] The stores with pictures enough waiting for a wall: no more painted, nor bought by the town, till some are hung or sold.
+            if (!force && Crafts.stock(level, v, s -> s.is(Items.PAINTING)) >= PUT_BY || !makings(f, level, v, e)) {
                 e.none = true;
                 return false;
             }

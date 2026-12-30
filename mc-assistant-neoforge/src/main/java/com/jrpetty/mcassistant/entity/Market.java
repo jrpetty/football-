@@ -537,6 +537,14 @@ public final class Market {
 
     // ------------------------------------------------------------------ the treasury
 
+    /**
+     * [hands102] The world only just opened: its towns are still coming in off the disk, a chest and a hand at a time. The day's
+     * business waits for the stores (Villages.storesBack), a couple of minutes at the most; it read a full storehouse as empty.
+     */
+    private static boolean opening(ServerLevel level, long t) {
+        return t < 5000 && level.getServer().getTickCount() < 2400 && !(level.getServer() instanceof net.minecraft.gametest.framework.GameTestServer);
+    }
+
     /** The morning's business, once a day: the treasury opened (a new village's purse),
      *  coin minted from gold, wages paid, and on market day the bell rung. */
     public static void tick(ServerLevel level, Villages.Village v) {
@@ -547,6 +555,7 @@ public final class Market {
         // [econ-1c] Held late, whatever the hour, when the day was counted on by the world's time with the clock held (TownClock).
         if ((t < 500 || t > 6000) && !TownClock.lateMorning(level, day, Ledger.paidOn(id))) return;
         if (Ledger.paidOn(id) >= day) return;
+        if (opening(level, t) && (level.getServer().getTickCount() < 200 || !Villages.storesBack(level, v))) return;       // [hands102]
         Ledger.paid(id, day);
         Homeland.survey(level, v);                       // a village from before: its land, looked over now
         EconomyEra.morning(level, v, day);               // [eras] the town's economy: the commons, barter, coin, capital; its road

@@ -446,7 +446,21 @@ public final class Policies {
         return -PolicyMath.workDrag(PolicyMath.marginalPct(s, 3), leisureShare(village));
     }
 
+    /** [lag102] The share, counted afresh every ten seconds: each hand's every stroke of work asked it of the whole town. */
+    private static final java.util.Map<UUID, double[]> LEISURE = new java.util.concurrent.ConcurrentHashMap<>();
+
     static double leisureShare(UUID village) {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return countLeisure(village);
+        int now = server.getTickCount(), folk = Villages.headcount(village);
+        double[] had = LEISURE.get(village);
+        if (had != null && had[1] == folk && now >= had[0] && now - had[0] < 200) return had[2];
+        double share = countLeisure(village);
+        LEISURE.put(village, new double[]{ now, folk, share });
+        return share;
+    }
+
+    private static double countLeisure(UUID village) {
         List<VillageFolkEntity> g = CivicLand.grown(village);
         if (g.isEmpty()) return 0;
         int n = 0;

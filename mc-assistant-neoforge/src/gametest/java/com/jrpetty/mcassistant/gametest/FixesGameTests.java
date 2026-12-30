@@ -241,7 +241,13 @@ public class FixesGameTests {
         final int[] tick = { 0 };
         MineSiteGameTests.each(helper, () -> {
             tick[0]++;
-            for (VillageFolkEntity m : r.miners()) { banked(m); MineWorksGameTests.keepAtIt(r, m); }
+            for (VillageFolkEntity m : r.miners()) {
+                banked(m);
+                // Its next pick, as the stores would hand it: eight or nine wore out in a run, and miners with none asked for one 4,832 times.
+                if (m.tickCount % 40 == 0 && m.countCarried(st -> st.is(net.minecraft.tags.ItemTags.PICKAXES)) == 0
+                        && !m.getMainHandItem().is(net.minecraft.tags.ItemTags.PICKAXES)) m.insertItem(new net.minecraft.world.item.ItemStack(Items.IRON_PICKAXE));
+                MineWorksGameTests.keepAtIt(r, m);
+            }
             if (tick[0] < 30000) return false;
             int[] c = WorksGoal.countsForTests();
             int shifts = WorksGoal.SHIFTS;

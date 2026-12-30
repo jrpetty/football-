@@ -278,7 +278,7 @@ public final class TownSnapshot {
         x.wage = w;
         x.employer = x.working ? (emp == null || emp.town() ? TownModel.TOWN : 0) : TownModel.NONE;
         x.purse = f.purse();
-        x.tier = Wealth.tier(f).ordinal();
+        x.tier = Wealth.tierLately(f).ordinal();
         x.tierAtStart = x.tier;
         x.top = Values.top(f).ordinal();
         x.mood = f.persona().mood();

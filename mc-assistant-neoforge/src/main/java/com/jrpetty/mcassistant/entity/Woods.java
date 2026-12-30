@@ -98,7 +98,21 @@ public final class Woods {
     /** Each woodcutter's tally: {saplings from the drops, saplings planted, saplings fed}. */
     private static final Map<UUID, int[]> TALLY = new ConcurrentHashMap<>();
 
+    /** [woods2] How long a town takes it that there is no wild wood left near it, before one of its woodcutters looks again. */
+    static final long NONE_WILD_FOR = 6000L;
+    /** [woods2] How long a woodcutter stays by a wood of saplings that gives it no tree. */
+    static final long GROWS_IN = 4 * 24000L;
+    /** [woods2] When each town's woodcutters last found no wild wood within its ground. */
+    private static final Map<UUID, Long> NONE_WILD = new ConcurrentHashMap<>();
+    /** [woods2] The woodcutters whose wood holds under half the trees it should, at their last look at it. */
+    private static final Set<UUID> BARE = ConcurrentHashMap.newKeySet();
+    /** [woods2] Each woodcutter's wood of saplings: where, and since when it has stood by it with not a tree to fell. */
+    private static final Map<UUID, long[]> WAITING = new ConcurrentHashMap<>();
+
     public static void resetForTests() {
+        NONE_WILD.clear();
+        BARE.clear();
+        WAITING.clear();
         LOOKED.clear();
         ERRANDS.clear();
         STUMPS.clear();
@@ -121,6 +135,64 @@ public final class Woods {
     public static int[] tally(VillageFolkEntity f) {
         int[] t = TALLY.get(f.getUUID());
         return t == null ? new int[3] : t.clone();
+    }
+
+    // ------------------------------------------------------------------ [woods2] a wood planted by the town
+
+    static boolean noneWild(UUID town, long now) {
+        Long at = NONE_WILD.get(town);
+        return at != null && now >= at && now - at < NONE_WILD_FOR;
+    }
+
+    static void noWildNow(UUID town, long now) { NONE_WILD.put(town, now); }
+
+    /** Is this woodcutter's wood half bare or more, by its last look? It fetches saplings enough to plant it. */
+    static boolean bare(VillageFolkEntity f) { return BARE.contains(f.getUUID()); }
+
+    /** Are there saplings for one more new wood: sixteen in the stores for it and for every wood still bare, or eight in its own pack? */
+    static boolean saplingsForAnother(VillageFolkEntity f, ServerLevel level, @Nullable UUID town) {
+        if (town == null) return false;
+        if (f.countCarried(s -> s.is(ItemTags.SAPLINGS) && !s.is(Items.DARK_OAK_SAPLING)) >= 8) return true;
+        int young = 0;
+        for (AssistantEntity a : Villages.folkOf(town)) {
+            if (a != f && a.stationTask() == StationTask.WOOD && a.workZone() != null && a instanceof VillageFolkEntity m && bare(m)) young++;
+        }
+        return Market.stock(level, town, s -> s.is(ItemTags.SAPLINGS) && !s.is(Items.DARK_OAK_SAPLING)) >= 16 * (young + 1);
+    }
+
+    private static volatile int planted;
+
+    /** Tests: how many new woods have been taken up to be planted on this server. */
+    public static int plantingsForTests() { return planted; }
+
+    /** A woodcutter takes open ground to plant a wood on: in the log. */
+    static void planting(UUID town, String who, BlockPos at) {
+        Villages.Village v = Villages.get(town);
+        if (v == null) return;
+        BlockPos c = v.centre();
+        planted++;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WOODS] {}: no wild wood left near the town; {} plants one at {}, {} blocks out",
+            Villages.name(town), who, at.toShortString(), (int) Math.sqrt(at.distSqr(c)));
+    }
+
+    /**
+     * Is its wood, near the town, growing back: a quarter of the saplings it should hold in the ground (or saplings to be had to plant
+     * it with)? Not for ever: after four days by it with not a tree to fell, no.
+     */
+    static boolean growing(VillageFolkEntity f, ServerLevel level) {
+        WorkZone z = f.workZone();
+        BlockPos heart = f.villageCentre();
+        UUID town = f.ownerId();
+        if (z == null || heart == null || town == null) return false;
+        BlockPos c = z.center();
+        if (Math.max(Math.abs(c.getX() - heart.getX()), Math.abs(c.getZ() - heart.getZ())) > Reach.outFor(town)) return false;
+        Ground g = Ground.of(level, f, z);
+        long now = level.getGameTime();
+        long[] w = WAITING.get(f.getUUID());
+        if (w == null || w[0] != c.asLong() || g.trunks > 0) WAITING.put(f.getUUID(), w = new long[]{ c.asLong(), now });
+        if (now - w[1] > GROWS_IN) return false;
+        return g.saplings.size() >= Math.max(4, g.want / 4)
+            || g.thin() && (f.countCarried(s -> s.is(ItemTags.SAPLINGS)) > KEEP || Market.stock(level, town, s -> s.is(ItemTags.SAPLINGS)) >= 16);
     }
 
     // ------------------------------------------------------------------ the errand
@@ -164,6 +236,7 @@ public final class Woods {
             if (crown != null) return new Errand(Doing.SHAKE, crown, now);
         }
         Ground g = Ground.of(level, f, z);
+        if (2 * (g.trunks + g.saplings.size()) < g.want) BARE.add(f.getUUID()); else BARE.remove(f.getUUID());   // [woods2]
         if (saplings > 0) {
             BlockPos spot = plantSpot(level, f, z, g, saplings);
             if (spot != null) return new Errand(Doing.PLANT, spot, now);

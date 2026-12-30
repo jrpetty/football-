@@ -594,7 +594,7 @@ public final class Crafts {
             if (diamond ? savingDiamonds : saving && it != Items.IRON_PICKAXE && it != Items.IRON_SWORD
                     && !WatchKit.ironForTheWatch(level, v, it)) continue;
             // [irontools] What it keeps in the stores, or more while a shop has asked for it and the stores cannot spare it (ShopKit).
-            if (stock(level, v, s -> s.is(it)) >= w.keep() && ShopKit.shortOf(level, v.id(), it) <= 0) continue;
+            if (stock(level, v, s -> s.is(it) || it == Items.BUCKET && s.is(Items.WATER_BUCKET)) >= w.keep() && ShopKit.shortOf(level, v.id(), it) <= 0) continue;
             // [supply] A tool a toolshop of the town's own makes is left to it (the watch's arms are the town's own still).
             if (FirmTrades.leftTo(level, v.id(), Stockroom.key(new ItemStack(it))) && !WatchKit.forTheWatch(level, v, it)) continue;
             Item metal = w.metal();

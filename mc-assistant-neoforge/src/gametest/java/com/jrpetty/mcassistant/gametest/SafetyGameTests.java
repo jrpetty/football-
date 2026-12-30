@@ -657,6 +657,20 @@ public class SafetyGameTests {
                 + doubted + ", " + again);
             helper.assertTrue(believed < 50, "a second low morning is: " + believed);
 
+            // [hands102] The world closed and opened again at first light, the storehouse not back from the disk yet: checked against the
+            // count the town wrote down, and the first full count of the day after taken as it comes.
+            for (int i = 0; i < 4; i++) store.insert(new ItemStack(Items.BREAD, 64));
+            int kept = Villages.steadyStockForTests(level, v, Villages.Task.FOOD, day + 3);
+            store.takeAll();
+            Villages.resetStockForTests();
+            int opened = Villages.steadyStockForTests(level, v, Villages.Task.FOOD, day + 4);
+            for (int i = 0; i < 3; i++) store.insert(new ItemStack(Items.BREAD, 64));
+            int next = Villages.steadyStockForTests(level, v, Villages.Task.FOOD, day + 5);
+            Kit.log("sf06 " + kept + " the last count before the world was closed; opened with the storehouse not back " + opened + "; the day after " + next);
+            helper.assertTrue(kept >= 256 && opened == kept, "the town's own last count stands for the morning the world is opened: " + kept + ", " + opened);
+            helper.assertTrue(next >= 192 && next < kept, "and the next morning's is taken as it is: " + next);
+            store.takeAll();
+
             // 3. A unit taken out of the cube: the goods wait in its door, and are still the village's.
             for (int i = 0; i < 3; i++) store.insert(new ItemStack(Items.BREAD, 64));
             store.insert(new ItemStack(Items.BREAD, 8));

@@ -321,6 +321,22 @@ public final class Wealth {
         return f.isBaby() ? Tier.GETTING_BY : tier(worth(f) + EconomyEra.fairShare(f.ownerId()));
     }
 
+    private static final java.util.Map<java.util.UUID, long[]> LATELY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [lag102] Its tier for the things that ask it over and over (its spirits, its clothes): its whole sheet made up every ten
+     * seconds, or as soon as the coin in its purse changes. For a town of three hundred the sheets were a thirtieth of the server.
+     */
+    public static Tier tierLately(VillageFolkEntity f) {
+        if (f.isBaby()) return Tier.GETTING_BY;
+        long now = f.level().getGameTime(), purse = f.purse();
+        long[] had = LATELY.get(f.getUUID());
+        if (had != null && had[1] == purse && now >= had[0] && now - had[0] < 200L) return Tier.values()[(int) had[2]];
+        Tier t = tier(f);
+        LATELY.put(f.getUUID(), new long[]{ now, purse, t.ordinal() });
+        return t;
+    }
+
     /** Its card line: "Comfortable — 42 coins saved, things worth 18, 2 comforts at home. Paid 3 a day." */
     public static String line(VillageFolkEntity f) {
         if (f.isBaby()) return "A child: their family keeps them.";

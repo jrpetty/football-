@@ -189,6 +189,10 @@ public final class Keepsakes {
         if (v != null) others(f, level, v);
     }
 
+    /** [hot] A toy out of the stores that is nobody's and no quest's. */
+    static final java.util.function.Predicate<ItemStack> PLAIN_TOY = s -> s.is(McAssistantMod.WOODEN_TOY.get())
+        && !s.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+
     private static void comeByNew(VillageFolkEntity f, ServerLevel level, Villages.Village v, Individual.Self s, long day) {
         ItemStack got = switch (s.keepsake) {
             case FEATHER -> ownOrStores(f, level, v, st -> st.is(Items.FEATHER));
@@ -199,7 +203,10 @@ public final class Keepsakes {
             case STONE -> ownOrStores(f, level, v, st -> st.is(Items.FLINT));
             case BOOK -> ownOrStores(f, level, v, st -> st.is(Items.BOOK));
             case COIN -> f.earnedInAll() > 0 && f.spend(1) ? new ItemStack(McAssistantMod.VILLAGE_COIN.get()) : ItemStack.EMPTY;
-            case TOY -> QuestItems.make(level, v, maker(f, level), McAssistantMod.WOODEN_TOY.get());
+            case TOY -> {                                              // [hot] one a whittler put by for whoever wants it, before a new one
+                ItemStack put = Crafts.takeOne(level, v, PLAIN_TOY);
+                yield put.isEmpty() ? QuestItems.make(level, v, maker(f, level), McAssistantMod.WOODEN_TOY.get()) : put;
+            }
             case RING -> f.life().partner() == null && s.keepsakeStory.contains("gave") ? ItemStack.EMPTY
                 : QuestItems.make(level, v, smith(f), McAssistantMod.HEIRLOOM_RING.get());
             case DRAWING -> f.life().children() == 0 ? ItemStack.EMPTY : QuestItems.make(level, v, null, McAssistantMod.CHILDS_DRAWING.get());

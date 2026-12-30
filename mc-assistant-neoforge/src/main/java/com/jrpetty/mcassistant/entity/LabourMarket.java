@@ -764,7 +764,8 @@ public final class LabourMarket {
 
     /** The town's essential work just now: food in a famine (or nobody at it), the watch in a raid (or nobody on it). */
     static boolean essentialNow(UUID id, StationTask t) {
-        if (t == StationTask.FARM || t == StationTask.FISH) return Market.hungry(id);
+        if (t == StationTask.FARM) return Market.hungry(id);
+        if (t == StationTask.FISH) return Market.hungry(id) && Villages.placed(id, t) > 0;   // [hot] fishers with water, that is
         if (t == StationTask.GUARD) return Raids.underAlarm(id);
         return false;
     }
@@ -986,6 +987,15 @@ public final class LabourMarket {
         return !lastAtEssential(village, f);
     }
 
+    /**
+     * [pails] Has the town a place open at this trade? Then it hasn't more hands at it than it needs: a mine advertising for two
+     * miners saw one of its own off to the pens the same morning, for the same pay.
+     */
+    private static boolean wanted(LabourBook.Town tw, StationTask t) {
+        for (Vacancy vac : tw.vacancies) if (vac.state == State.OPEN && vac.task() == t) return true;
+        return false;
+    }
+
     /** The best opening for it and what it would be paid there, or null: {vacancy, wage, utility}. */
     @Nullable
     static Object[] bestFor(UUID village, LabourBook.Town tw, VillageFolkEntity f, boolean outOnly) {
@@ -995,7 +1005,7 @@ public final class LabourMarket {
         int now = out ? 0 : JobWorth.payOf(f).worthPart();
         // A hand at a trade with more hands than the town needs (its place not safe) takes an equal wage (or a little less) where it is wanted;
         // one in a safe place wants a tenth more and its loyalty.
-        boolean surplus = !out && Villages.overStaffed(village, f.stationTask());
+        boolean surplus = !out && Villages.overStaffed(village, f.stationTask()) && !wanted(tw, f.stationTask());
         double u0 = out ? 0 : surplus ? now * 0.9 : now * (1 + loyalty(c, Accounts.dayNow()) + SWITCH);
         Vacancy best = null;
         double bu = 0;
@@ -1181,10 +1191,12 @@ public final class LabourMarket {
         vac.by = join(vac.by, a.name + " (from tomorrow)");
         tw.quitToday++;
         String old = nameOf(id, emp);
-        String line = f.displayNameCap() + " gave notice at " + old + ": " + vac.employerName + " offered " + a.wage + " a day against " + a.now;
+        boolean better = a.wage > a.now;                                      // [open98] a hand at a crowded trade moves for the same pay
+        String line = f.displayNameCap() + " gave notice at " + old + (better
+            ? ": " + vac.employerName + " offered " + a.wage + " a day against " + a.now
+            : " for " + vac.employerName + ", at " + a.wage + " a day: too many hands at the one and not enough at the other");   // [pails]
         note(tw, day, line);
         Villages.tell(id, day, line);
-        boolean better = a.wage > a.now;                                      // [open98] a hand at a crowded trade moves for the same pay
         f.persona().remember(day, "I gave my notice at " + old + ": " + vac.employerName + (better ? " pays better" : " could use me"), 3);
         String there = capital(vac.employerName);
         if (better) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I've given my notice. " + there + " pays " + a.wage + " a day!",

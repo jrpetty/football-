@@ -243,6 +243,7 @@ PAID|com/jrpetty/mcassistant/entity/TownWork.java|level.setBlockAndUpdate(top.ab
 PAID|com/jrpetty/mcassistant/entity/Traditions.java|level.setBlock(spot, (lantern ? Blocks.LANTERN : Blocks.TORCH).defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|level().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState()
 PAID|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|level().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+PAID|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|level().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.SMOKER.defaultBlockState()
 PAID|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|level().setBlockAndUpdate(spot, net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState()
 PAID|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|level.setBlockAndUpdate(spot, Blocks.CHEST.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/Villages.java|level.setBlock(spot, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
