@@ -285,6 +285,7 @@ public final class Individual {
         }
         if (!(f.level() instanceof ServerLevel level) || f.isShowcase()) return;
         if (f.tickCount % 10 == 6) Manner.tick(f, level);
+        if (f.tickCount % 60 == 23) SmallWays.tick(f, level);                    // [alike107]
         if (f.tickCount % 200 == 87) Keepsakes.tick(f, level);
         if (f.tickCount % 400 == 133) {
             Dreams.tick(f, level);

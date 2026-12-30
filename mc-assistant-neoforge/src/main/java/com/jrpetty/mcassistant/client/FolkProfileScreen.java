@@ -565,7 +565,7 @@ public class FolkProfileScreen extends Screen {
         p.heading("Who " + nm() + " is");
         p.fact("Kind", capital(a.getString("kind")));
         p.fact("Nature", a.getString("traits"));
-        p.fact("Quirk", a.getString("quirk"));
+        p.fact("Little ways", a.getString("quirk"));
         p.fact("Hobby", capital(a.getString("hobby")));
         String likes = join("; ", a.getString("loves").isEmpty() ? "" : "loves " + a.getString("loves"),
             a.getString("food").isEmpty() ? "" : "a favourite meal: " + a.getString("food"),

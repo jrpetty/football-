@@ -1267,6 +1267,16 @@ public class VillageFolkEntity extends AssistantEntity {
 
     public void stopTalking() { talkingTo = null; }
 
+    /** [alike107] Its own dice: the game's, knowing whose they are, so that what it picks to say is its own (Tongue). */
+    @Nullable private Tongue tongue;
+
+    @Override
+    public net.minecraft.util.RandomSource getRandom() {
+        if (level() == null || level().isClientSide) return random;
+        Tongue t = tongue;
+        return t != null ? t : (tongue = new Tongue(this, random));
+    }
+
     /** The player this folk is talking to, while it is. */
     @Nullable
     public net.minecraft.world.entity.player.Player talkPartner() {

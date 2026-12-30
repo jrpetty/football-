@@ -84,18 +84,6 @@ public final class Persona {
         Gift(String words) { this.words = words; }
     }
 
-    /** A quirk as others say it, and as the folk says it of itself. */
-    private static final String[][] QUIRKS = {
-        {"hums while working", "hum while I work"}, {"collects pretty stones", "collect pretty stones"},
-        {"never misses a sunrise", "never miss a sunrise"}, {"talks to the chickens", "talk to the chickens"},
-        {"is afraid of the dark", "am afraid of the dark"}, {"counts everything twice", "count everything twice"},
-        {"can't sit still", "can't sit still"}, {"keeps a diary", "keep a diary"},
-        {"names every tool", "name every tool I own"}, {"hates the rain", "hate the rain"},
-        {"loves the rain", "love the rain"}, {"tells terrible jokes", "tell terrible jokes"},
-        {"always knows the time", "always know the time"}, {"whistles badly", "whistle, badly"},
-        {"sings in the bath", "sing in the bath"}, {"remembers every birthday", "remember every birthday"},
-    };
-
     private static final String[] FOODS = {
         "bread", "baked_potato", "cookie", "pumpkin_pie", "apple", "cooked_cod",
         "cooked_salmon", "sweet_berries", "honey_bottle", "golden_carrot", "cake", "mushroom_stew",
@@ -123,6 +111,9 @@ public final class Persona {
         /** [talk104] What the player has told it about themselves (PlayerFacts), and the days it last asked and last brought it up. */
         final List<PlayerFacts.Told> told = new ArrayList<>();
         long lastAskedDay = -1, lastMentionDay = -1;
+        /** [alike107] The day it last gave them its view of something; and where they stood, a bit for each matter in the book (ViewBook). */
+        long lastViewDay = -1;
+        int agreed, differed;
 
         Opinion(String name, int affinity) {
             this.name = name;
@@ -134,6 +125,8 @@ public final class Persona {
     Ambition ambition = Ambition.FRIENDS;
     boolean ambitionMet;
     String quirk = "";
+    /** [alike107] Its own ways (OwnWays): how it starts and ends a sentence, what it calls people, its second little way, its views. Null until given. */
+    int[] ways;
     String food = "bread";
     Gift loves = Gift.FLOWERS;
     Gift hates = Gift.ROTTEN;
@@ -167,11 +160,13 @@ public final class Persona {
     public Ambition ambition() { return ambition; }
     public boolean ambitionMet() { return ambitionMet; }
     public String quirk() { return quirk; }
+    /** Tests: this as its first little way. */
+    public void wayForTests(String seen) { quirk = seen; }
 
     /** The quirk in the folk's own words: "I hum while I work". */
     public String quirkOfMine() {
-        for (String[] q : QUIRKS) if (q[0].equals(quirk)) return q[1];
-        return quirk;
+        int i = com.jrpetty.mcassistant.village.SmallWayBook.byWords(quirk);
+        return i < 0 ? quirk : com.jrpetty.mcassistant.village.SmallWayBook.all().get(i).mine();
     }
 
     // ------------------------------------------------------------- an errand
@@ -252,7 +247,10 @@ public final class Persona {
         if (trade == AssistantEntity.StationTask.FARM && r.nextInt(3) == 0) h = Hobby.GARDENING;
         if (trade == AssistantEntity.StationTask.WOOD && r.nextInt(3) == 0) h = Hobby.WHITTLING;
         hobby = h;
-        quirk = QUIRKS[r.nextInt(QUIRKS.length)][0];
+        // [alike107] One time in three one of the old sixteen (the diary keepers write the books, the dark is feared); else any at all.
+        java.util.List<com.jrpetty.mcassistant.village.SmallWayBook.Way> small = com.jrpetty.mcassistant.village.SmallWayBook.all();
+        quirk = small.get(r.nextInt(r.nextInt(3) == 0 ? com.jrpetty.mcassistant.village.SmallWayBook.OLD : small.size())).seen();
+        ways = null;
         food = FOODS[r.nextInt(FOODS.length)];
         loves = switch (hobby) {
             case GARDENING -> Gift.FLOWERS;
@@ -457,6 +455,7 @@ public final class Persona {
         tag.putString("Ambition", ambition.name());
         tag.putBoolean("AmbitionMet", ambitionMet);
         tag.putString("Quirk", quirk);
+        if (ways != null) tag.putIntArray("Ways", ways);
         tag.putString("Food", food);
         tag.putString("Loves", loves.name());
         tag.putString("Hates", hates.name());
@@ -518,6 +517,7 @@ public final class Persona {
         ambition = parse(Ambition.class, tag.getString("Ambition"), Ambition.FRIENDS);
         ambitionMet = tag.getBoolean("AmbitionMet");
         quirk = tag.getString("Quirk");
+        ways = tag.contains("Ways") ? tag.getIntArray("Ways") : null;
         food = tag.contains("Food") ? tag.getString("Food") : "bread";
         loves = parse(Gift.class, tag.getString("Loves"), Gift.FLOWERS);
         hates = parse(Gift.class, tag.getString("Hates"), Gift.ROTTEN);

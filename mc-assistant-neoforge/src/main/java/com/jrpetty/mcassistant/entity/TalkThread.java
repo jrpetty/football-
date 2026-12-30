@@ -48,6 +48,8 @@ public final class TalkThread {
         final Set<String> said = new HashSet<>();
         /** What it asked the player about themselves, waiting on the answer. */
         @Nullable TalkWords.About asked;
+        /** [alike107] The matter it has given its view of and wants theirs on (ViewBook), or -1. */
+        int view = -1;
         /** The day they last spoke before today: -1 never, -2 not worked out (they have spoken today already). */
         long since = -2;
         /** The last answer leaned on the one before: the topic stands. */
@@ -164,6 +166,8 @@ public final class TalkThread {
         }
         if (said == null) said = Meetings.talk(f, p, text);
         if (said == null) said = DayAhead.talk(f, p, lower);
+        if (said == null && t.view >= 0) said = Views.talk(f, p, t, text);           // [alike107] with it or against it, on what it just said
+        else t.view = -1;
         if (said == null && who != null) said = somebody(f, p, who, lower);
         if (said != null) {
             t.asked = null;
@@ -652,6 +656,12 @@ public final class TalkThread {
         for (String[] c : t.chips) if (room-- > 0) chip(out, c[0], c[1], c[2]);
         if (t.asked != null) {
             for (String[] c : PlayerFacts.answers(f, p, t.asked)) if (room-- > 0) chip(out, c[0], c[1], c[2]);
+            return;
+        }
+        if (t.view >= 0) {                                                      // [alike107]
+            List<String[]> stand = new ArrayList<>();
+            Views.chips(t, stand);
+            for (String[] c : stand) if (room-- > 0) chip(out, c[0], c[1], c[2]);
             return;
         }
         boolean whys = t.person || switch (t.topic) {

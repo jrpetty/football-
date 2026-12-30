@@ -986,7 +986,7 @@ public final class EconomyEra {
     }
 
     static String pick(net.minecraft.util.RandomSource r, String... options) {
-        return options[r.nextInt(options.length)];
+        return FolkTalk.pick(r, options);
     }
 
     static String capital(String s) {

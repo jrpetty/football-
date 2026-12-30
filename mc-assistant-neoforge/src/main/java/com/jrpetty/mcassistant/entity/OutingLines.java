@@ -19,7 +19,7 @@ final class OutingLines {
     private OutingLines() {}
 
     static String pick(RandomSource r, String... options) {
-        return options[r.nextInt(options.length)];
+        return FolkTalk.pick(r, options);
     }
 
     // ------------------------------------------------------------------ out and about

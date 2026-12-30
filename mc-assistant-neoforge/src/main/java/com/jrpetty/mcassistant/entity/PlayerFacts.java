@@ -39,6 +39,9 @@ public final class PlayerFacts {
     static void save(CompoundTag one, Persona.Opinion o) {
         if (o.lastAskedDay >= 0) one.putLong("AskedYou", o.lastAskedDay);
         if (o.lastMentionDay >= 0) one.putLong("Mentioned", o.lastMentionDay);
+        if (o.lastViewDay >= 0) one.putLong("ViewDay", o.lastViewDay);
+        if (o.agreed != 0) one.putInt("Agreed", o.agreed);
+        if (o.differed != 0) one.putInt("Differed", o.differed);
         if (o.told.isEmpty()) return;
         ListTag l = new ListTag();
         for (Told t : o.told) {
@@ -55,6 +58,9 @@ public final class PlayerFacts {
     static void load(CompoundTag one, Persona.Opinion o) {
         o.lastAskedDay = one.contains("AskedYou") ? one.getLong("AskedYou") : -1;
         o.lastMentionDay = one.contains("Mentioned") ? one.getLong("Mentioned") : -1;
+        o.lastViewDay = one.contains("ViewDay") ? one.getLong("ViewDay") : -1;
+        o.agreed = one.getInt("Agreed");
+        o.differed = one.getInt("Differed");
         for (Tag t : one.getList("Told", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
             try {

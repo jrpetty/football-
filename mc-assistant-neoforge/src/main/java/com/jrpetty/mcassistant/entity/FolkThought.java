@@ -69,6 +69,6 @@ public final class FolkThought {
     }
 
     private static String pick(RandomSource r, String... options) {
-        return options[r.nextInt(options.length)];
+        return FolkTalk.pick(r, options);
     }
 }

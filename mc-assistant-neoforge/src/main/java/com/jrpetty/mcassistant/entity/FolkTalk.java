@@ -1,5 +1,6 @@
 package com.jrpetty.mcassistant.entity;
 
+import com.jrpetty.mcassistant.village.ViewBook;
 import com.jrpetty.mcassistant.net.FolkReplyPayload;
 import com.jrpetty.mcassistant.net.FolkSpeechPayload;
 import net.minecraft.core.component.DataComponents;
@@ -131,6 +132,7 @@ public final class FolkTalk {
         }
         f.startTalking(p);
         // [talk104] A talk between people: a time to meet, a word passed on, its plans, where somebody is, what you tell it of yourself, "Why?".
+        if (!typed) TalkThread.of(f, p).view = -1;                       // [alike107] on to something else: it isn't waiting on what they think of cats
         String talk = typed ? TalkThread.talk(f, p, text) : null;
         if (talk != null) return manner(f, talk, true);
         String manners = Manners.heard(f, p, topic, text, typed);       // [mayormind] a kind word or a nasty one, felt, seen and counted
@@ -179,6 +181,10 @@ public final class FolkTalk {
         if (tradeWorld != null) return manner(f, tradeWorld);
         String times = typed ? EconCycle.talk(f, p, text) : null;          // [econ4] prices, trade and the times
         if (times != null) return manner(f, times);
+        // [alike107] "What do you think of cats?" (the war and the taxes have their own answers, where there is one).
+        String view = typed && topic == TalkTopic.SAY || typed && has(text.toLowerCase(Locale.ROOT), "think of", "think about", "make of", "opinion", "your view") && ViewBook.asked(text) >= 0 && topic != TalkTopic.COUNCIL && topic != TalkTopic.RIVALS
+            ? Views.talk(f, p, TalkThread.of(f, p), text) : null;
+        if (view != null) return manner(f, view);
         String lower = text.toLowerCase(Locale.ROOT);
         if (!text.isEmpty() && (lower.contains("sorry") || lower.contains("apolog"))) {
             return manner(f, apology(f, p, op, day));
@@ -326,7 +332,8 @@ public final class FolkTalk {
         said = Individual.mention(f, p, topic, said);         // [individual] "Not this feather — it was my mother's"
         said = PlayerTrades.mention(f, p, topic, said);       // [player-civic] a master speaks of its apprentice
         said = QuestTalk.hint(f, p, topic, said);             // [quests] work to give, let known; the quest buttons sent
-        said += PlayerFacts.ask(f, p, topic);                 // [talk104] "And you? What is it you do?"
+        String asks = PlayerFacts.ask(f, p, topic);           // [talk104] "And you? What is it you do?"
+        said += asks.isEmpty() ? Views.offer(f, p, topic) : asks;            // [alike107] or a view it holds, and "Don't you think?"
         // Somebody who can't stand you says as little as it can.
         if (me.affinity(p.getUUID()) <= -50 && topic != TalkTopic.GIFT && topic != TalkTopic.STAY && topic != TalkTopic.FINE) {
             said = pick(f.getRandom(), "I've nothing to say to you.", "Leave me be.",
@@ -626,6 +633,8 @@ public final class FolkTalk {
         line(sb, "Lettings", Landlords.cardLine(f));        // [wpc-let] a landlord's houses, or its landlord
         line(sb, "Insured", Insurance.cardLine(f));         // [wpc-risk] its cover and what it pays for it
         line(sb, "Nature", life.traitsLabel());
+        line(sb, "Little ways", OwnWays.small(f));          // [alike107] the two things about it that people mention
+        line(sb, "Views", OwnWays.cardLine(f));             // [alike107] what it is for, and what it is against
         line(sb, "Quirks", Quirks.cardLine(f));             // [perks] its quirks and what they do, and whose they are
         for (String[] l : Individual.cardLines(f)) line(sb, l[0], l[1]);   // [individual] Dream, Fears, Habits, Favourite place, Keepsake...
         line(sb, "Knacks", FolkSkills.cardLine(f));         // what it chose for itself: the Skills page has the rest
@@ -706,7 +715,9 @@ public final class FolkTalk {
 
     // ------------------------------------------------------------------ manner
 
+    /** One of these; by a folk's own dice (its getRandom), the one that folk would say (Tongue). */
     public static String pick(RandomSource r, String... options) {
+        if (r instanceof Tongue own) return own.pick(options);
         return options[r.nextInt(options.length)];
     }
 
@@ -720,25 +731,21 @@ public final class FolkTalk {
         Social.Life life = f.life();
         RandomSource r = f.getRandom();
         if (said.isEmpty()) return said;
-        if (life.has(Social.Trait.GRUMPY) && r.nextInt(3) == 0) {
-            said = (answering ? pick(r, "Hmph. ", "Well. ", "If you must know: ") : pick(r, "Hmph. ", "Well. ")) + said;
-        } else if (life.has(Social.Trait.SHY) && r.nextInt(3) == 0) {
-            said = pick(r, "Oh — um. ", "I… well. ", "Oh! Sorry. ") + said;
-        } else if (life.has(Social.Trait.CHEERFUL) && r.nextInt(3) == 0) {
-            said = pick(r, "Ha! ", "Oh, wonderful. ", "Well now! ") + said;
-        }
-        if (life.has(Social.Trait.CHEERFUL) && said.endsWith(".") && r.nextBoolean()) {
+        String plain = said, head = "";
+        if (life.has(Social.Trait.GRUMPY) && r.nextInt(3) == 0) head = OwnWays.line(f, answering ? "GRUMPY.asked" : "GRUMPY");
+        else if (life.has(Social.Trait.SHY) && r.nextInt(3) == 0) head = OwnWays.line(f, "SHY");
+        else if (life.has(Social.Trait.CHEERFUL) && r.nextInt(3) == 0) head = OwnWays.line(f, "CHEERFUL");
+        if (life.has(Social.Trait.CHEERFUL) && said.endsWith(".") && !said.endsWith("..") && r.nextBoolean()) {
             said = said.substring(0, said.length() - 1) + "!";
         }
-        if (life.has(Social.Trait.CURIOUS) && r.nextInt(4) == 0) {
-            said += " " + pick(r, "Where do you come from, anyway?", "Have you been far? Seen the ocean?",
-                "Do you ever wonder what's under the bedrock?", "What's it like, out there?",
-                "Have you ever seen a Nether fortress?");
+        if (head.isEmpty()) said = OwnWays.told(f, said, answering);         // [alike107] how it starts, how it ends, its manner of speech
+        else said = head + " " + OwnWays.manner(f, said);
+        if (said.length() < plain.length() + 12) {                           // one thing on the end is enough
+            if (life.has(Social.Trait.CURIOUS) && !plain.endsWith("?") && r.nextInt(4) == 0) said += " " + OwnWays.line(f, "curious");
+            else if (life.has(Social.Trait.GENEROUS) && !plain.endsWith("?") && r.nextInt(6) == 0) said += " " + OwnWays.line(f, "generous");
+            else return TownSpeech.flavour(f, said, answering);              // [culture2] one of its town's sayings, now and then
         }
-        if (life.has(Social.Trait.GENEROUS) && r.nextInt(5) == 0) {
-            said += " " + pick(r, "If you ever need anything, just ask.", "Have you eaten? There's bread in the stores.");
-        }
-        return TownSpeech.flavour(f, said, answering);       // [culture2] one of its town's sayings, now and then
+        return said;
     }
 
     static String firstSentence(String s) {
@@ -777,17 +784,14 @@ public final class FolkTalk {
                 "You must be " + you + " — " + heard + " speaks well of you. I'm " + f.displayNameCap() + ".",
                 you + "! At last. " + heard + " never stops talking about you. I'm " + f.displayNameCap() + ".");
         }
-        if (aff <= -50) return pick(r, "Oh. You.", "What do you want?", "Stay back.");
-        if (aff <= -15) return pick(r, "Hm. " + you + ".", "Oh. It's you.", "What is it?");
+        if (aff <= -50) return OwnWays.line(f, "hi.cold", "you", you);
+        if (aff <= -15) return OwnWays.line(f, "hi.cool", "you", you);
         if (first) {
             String job = f.stationTask() == AssistantEntity.StationTask.NONE ? "new here"
                 : "the village " + f.stationTask().title.toLowerCase(Locale.ROOT);
             if (f.ownerId() != null) job += ", here in " + Villages.name(f.ownerId());
-            if (life.has(Social.Trait.GRUMPY)) return "Name's " + f.displayNameCap() + ". I'm " + job + ". What do you want?";
-            if (life.has(Social.Trait.SHY)) return "Oh — hello. I'm " + f.displayNameCap() + ". I'm " + job + ".";
-            if (life.has(Social.Trait.SOCIABLE)) return "A new face! Welcome, welcome. I'm " + f.displayNameCap()
-                + ", " + job + ". And you are " + you + "? Lovely.";
-            return "Hello, stranger. I'm " + f.displayNameCap() + ", " + job + ".";
+            return OwnWays.line(f, life.has(Social.Trait.GRUMPY) ? "first.GRUMPY" : life.has(Social.Trait.SHY) ? "first.SHY"
+                : life.has(Social.Trait.SOCIABLE) ? "first.SOCIABLE" : "first", "me", f.displayNameCap(), "job", job, "you", you);
         }
         // What the two of you have done lately.
         long day = f.level().getDayTime() / 24000L;
@@ -814,10 +818,11 @@ public final class FolkTalk {
             String seen = Witness.aboutYou(f, p);
             if (seen != null) return pick(r, "Hello, " + you + ". ", you + ". ", timeOfDay(f) + ". ") + seen;
         }
-        if (aff >= 55) return pick(r, you + "! Good to see you.", "There you are, " + you + "!",
-            "Ah, my friend " + you + ".", you + "! I was hoping you'd come by.");
-        return pick(r, timeOfDay(f) + ", " + you + ".", "Hello again, " + you + ".", "Oh, hello " + you + ".",
-            timeOfDay(f) + ". What can I do for you?");
+        String stand = Views.greeting(f, p, op);                             // [alike107] where you stood on cats
+        if (stand != null) return stand;
+        String call = OwnWays.calls(f, p);                                   // its own word for you, now and then, in place of your name
+        if (aff >= 10 && !call.isEmpty() && r.nextInt(4) == 0) you = call;
+        return cap(OwnWays.line(f, aff >= 55 ? "hi.friend" : "hi", "you", you, "time", timeOfDay(f)));
     }
 
     static String howAreYou(VillageFolkEntity f) {
@@ -825,12 +830,7 @@ public final class FolkTalk {
         RandomSource r = f.getRandom();
         int mood = me.mood();
         String head;
-        if (mood >= 85) head = pick(r, "Never better.", "Wonderful, thank you.", "I could sing.");
-        else if (mood >= 70) head = pick(r, "Grand, thank you.", "Very well.", "Happy, as it happens.");
-        else if (mood >= 55) head = pick(r, "Can't complain.", "Well enough.", "Not bad at all.");
-        else if (mood >= 40) head = pick(r, "So-so.", "Middling.", "I've had better days.");
-        else if (mood >= 25) head = pick(r, "Fed up, if I'm honest.", "Not great.", "Tired of it all.");
-        else head = pick(r, "Miserable.", "Awful. Thanks for asking.", "Don't ask.");
+        head = OwnWays.line(f, mood >= 85 ? "how.5" : mood >= 70 ? "how.4" : mood >= 55 ? "how.3" : mood >= 40 ? "how.2" : mood >= 25 ? "how.1" : "how.0");
         StringBuilder sb = new StringBuilder(head);
         for (String why : me.moodWhy()) {
             String line = reason(f, why);
@@ -838,13 +838,12 @@ public final class FolkTalk {
         }
         int coins = f.purse();
         if (coins >= 3) {
-            sb.append(' ').append(pick(r, "I've " + coins + " coins put by.", "I've saved " + coins + " coins, you know.",
-                coins + " coins in my purse, and more by market day."));
+            sb.append(' ').append(OwnWays.line(f, "how.coins", "n", String.valueOf(coins)));
         }
         String times = Confidence.aside(f, r);                              // [wpb] the times, as it feels them, now and then
         if (!times.isEmpty()) sb.append(' ').append(times);
         List<String> want = needs(f);
-        if (!want.isEmpty()) sb.append(' ').append(pick(r, "What I could do with is ", "What I need is ", "If I'm honest I need "))
+        if (!want.isEmpty()) sb.append(' ').append(OwnWays.line(f, "how.need"))
             .append(want.get(0)).append('.');
         return sb.toString();
     }
@@ -871,12 +870,8 @@ public final class FolkTalk {
     static String reason(VillageFolkEntity f, String why, RandomSource r) {
         Persona me = f.persona();
         return switch (why) {
-            case "slept" -> pick(r, "I slept in my own bed last night.", "A good night's sleep does wonders.");
-            case "rough" -> pick(r, "I didn't get a proper bed last night.", "Slept rough. My back knows it.");
-            case "hungry" -> pick(r, "I'm hungry, and that's the truth.", "My stomach's been growling all day.");
+            case "slept", "rough", "hungry", "friends", "lonely", "busy", "short" -> OwnWays.line(r, "why." + why);   // [alike107]
             case "fed" -> "There's food in my pack.";
-            case "friends" -> pick(r, "I've good friends here.", "The people here are good to me.");
-            case "lonely" -> pick(r, "I don't really have anyone here.", "It's a lonely sort of life, some days.");
             case "partner" -> f.life().partnerName().isEmpty() ? "" : f.life().partnerName() + " and I are doing well.";
             case "gift" -> me.giftFrom.isEmpty() ? "Somebody brought me a present." : me.giftFrom + " brought me a present!";
             case "hurt" -> "Somebody hit me, and I haven't forgotten it.";
@@ -886,11 +881,9 @@ public final class FolkTalk {
                 List<String> missing = f.missingEssentials();
                 yield missing.isEmpty() ? "I can't get on with my work." : "I can't work — I've no " + missing.get(0) + ".";
             }
-            case "hobby" -> "I had time for some " + me.hobby().word + " lately.";
+            case "hobby" -> OwnWays.line(r, "why.hobby", "hobby", me.hobby().word);
             case "aged" -> "The village came of age — did you hear?";
-            case "short" -> "The village is short of food, though.";
             case "dream" -> "And I did it, you know — " + me.ambition().done + ".";
-            case "busy" -> "Busy, mind. Always busy.";
             case "feast" -> pick(r, "What a night that was at the heart of the village!", "I'm still full from the feast.");
             case "grief" -> f.griefFor.isEmpty() ? "We lost somebody dear." : pick(r, "I keep thinking about " + f.griefFor + ".",
                 "It's hard, without " + f.griefFor + ".");
@@ -952,7 +945,7 @@ public final class FolkTalk {
     static String doing(VillageFolkEntity f, net.minecraft.world.entity.player.Player p) {
         RandomSource r = f.getRandom();
         Persona me = f.persona();
-        if (f.isFollowing(p)) return pick(r, "Walking with you, of course!", "Following you. Where are we off to?");
+        if (f.isFollowing(p)) return OwnWays.line(f, "do.follow");
         if (f.isSleeping()) return "Sleeping, until you woke me.";
         String watch = Police.doingLine(f);                     // [police] a chase, a fight, the cells, an escort, walked home
         if (watch != null) return capFirst(watch) + ".";
@@ -984,45 +977,24 @@ public final class FolkTalk {
         String post = PostStints.doing(f);                      // [roles-e] at its post's work: the wagon, the town's plans
         if (post != null) return cap(post) + ".";
         String hobby = f.hobbyNow();
-        if (hobby != null) return pick(r, "My own time now — ", "Day's work's done, so ") + hobby + ".";
+        if (hobby != null) return OwnWays.line(f, "do.own", "hobby", hobby);
         String errand = f.onShift() ? f.errandWords() : "";     // [work97] out on its work, and not resting
         if (!errand.isEmpty()) return cap(errand) + ".";
-        if (f.offWorkNow() && f.onShift()) return pick(r, "Taking a breather. ", "A short break. ") + "Back to work in a bit.";
-        if (!f.onShift()) return pick(r, "The day's done. ", "Work's over for today. ") + "I'll be off to bed soon.";
+        if (f.offWorkNow() && f.onShift()) return OwnWays.line(f, "do.break");
+        if (!f.onShift()) return OwnWays.line(f, "do.done");
         String place = f.patchName().isEmpty() ? "" : " at " + f.patchName();
         String work = switch (f.stationTask()) {
-            case FARM -> pick(r, "Tending the fields" + place + ".", "Farming" + place + " — bread doesn't grow on trees.");
-            case WOOD -> "Felling timber" + place + ".";
+            // [alike107] The trades' own lines, ten or so of each (FolkLines), so that no two at the one work say the same of it.
+            case FARM, WOOD, RANCH, SMELT, STORE, HAUL, NONE, SMITH, TAILOR, BEEKEEP, BREW, ENCHANT -> OwnWays.line(f, "do." + f.stationTask().name(), "place", place);
             case MINE -> {
                 WorkZone z = f.workZone();
-                String depth = z == null ? "" : " — down at height " + z.depth();
-                yield "Digging" + place + depth + ", after " + (Villages.ageOf(f.ownerId()).ordinal() >= Villages.Age.DIAMOND.ordinal()
-                    ? "diamonds" : "iron") + ".";
+                yield OwnWays.line(f, "do.MINE", "place", place, "depth", z == null ? "" : ", down at height " + z.depth(), "after",
+                    Villages.ageOf(f.ownerId()).ordinal() >= Villages.Age.DIAMOND.ordinal() ? "diamonds" : "iron");
             }
-            case RANCH -> "Minding the animals" + place + ".";
             case GUARD -> Police.doing(f);                      // [police] its duty on today's roster (else Patrols.doing)
-            case SMELT -> "Running the furnaces" + place + ".";
-            case FISH -> Fleet.doing(f, r, "Fishing for the village" + place + ".");   // [fleet] or out with the fleet
-            case STORE -> "Keeping the stores in order. You wouldn't believe the mess.";
-            case HAUL -> "Carrying for everyone. My back knows all about it.";
-            case NONE -> "Looking for a trade. The village will tell me what it needs.";
-            case SMITH -> pick(r, "At the forge" + place + ". Picks for the mine, blades for the watch.",
-                "Hammering iron" + place + ". Hear that ring? That's a good blade.");
-            case TAILOR -> pick(r, "At the loom" + place + ". Beds, rugs, banners — whatever the village is short of.",
-                "Sewing" + place + ". Somebody always needs a new bed.");
-            case BEEKEEP -> pick(r, "Seeing to the hives" + place + ". Mind the bees — they know me, not you.",
-                "With the bees" + place + ". Honey's nearly ready.");
-            case BREW -> pick(r, "Brewing" + place + ". Something for the watch's cuts and bruises.",
-                "Minding the brews" + place + ". Don't touch the green one.");
-            case ENCHANT -> pick(r, "At my table" + place + ", putting a little magic into the village's tools.",   // [roles-b] the tower, or the library
-                "Reading, mostly. And enchanting" + place + " — a blade that never dulls.");
-            case COOK -> pick(r, "Cooking at the café" + place + ". Pull up a seat!",
-                "In the café" + place + " — the cider's fresh today.");
-            case SHOP -> Workshop.isHand(f)
-                ? pick(r, "At the shop's bench" + place + ". Whatever the shop's short of, I make it — there's a recipe for everything.",
-                    "Making for the shop" + place + ". Blades for the watch, picks for the mine, pots for the windowsills.")
-                : pick(r, "Minding the shop" + place + ". Have a look round!",
-                    "Behind the counter" + place + ". Tools, potions, beds — what are you after?");
+            case FISH -> Fleet.doing(f, r, OwnWays.line(f, "do.FISH", "place", place));   // [fleet] or out with the fleet
+            case COOK -> OwnWays.line(f, "do.COOK", "place", place.isEmpty() ? " at the café" : place);
+            case SHOP -> OwnWays.line(f, Workshop.isHand(f) ? "do.BENCH" : "do.SHOP", "place", place);
             case SCOUT -> f.expedition() != null
                 ? (f.expedition().returning() ? "On my way home from the " + f.expedition().heading() + ", with news." : "Scouting " + f.expedition().heading() + ". Who knows what's out here?")
                 : pick(r, "Going over the atlas. There's a lot of land out there we've not seen.",
@@ -1054,14 +1026,23 @@ public final class FolkTalk {
         Social.Life life = f.life();
         long day = f.level().getDayTime() / 24000L;
         long days = me.since() < 0 ? 0 : Math.max(0, day - me.since());
-        StringBuilder sb = new StringBuilder("I'm ").append(f.displayNameCap()).append(". ");
-        if (!me.origin().isEmpty()) sb.append("I'm ").append(me.origin()).append(", ");
-        else sb.append("I've been ");
-        sb.append(days <= 1 ? "and I'm new to all this. " : "and I've been here " + days + " days now. ");
-        if (life.rolled()) sb.append("People say I'm ").append(life.traitsLabel().toLowerCase(Locale.ROOT)).append(". ");
-        sb.append("I ").append(me.quirkOfMine()).append(". ");
-        sb.append("When I've time to myself it's ").append(me.hobby().doing).append(", ");
-        sb.append("and I'd do anything for ").append(foodWords(me.food())).append('.');
+        RandomSource r = f.getRandom();
+        String days2 = days <= 1 ? pick(r, "I'm new to all this.", "I only just got here.", "It's all new to me yet.", "I've hardly unpacked.")
+            : pick(r, "I've been here " + days + " days now.", "That's " + days + " days I've been here.", days + " days in, and still here.", "I've had " + days + " days of this place. I'd have more.",
+                days + " days here. I've counted.");
+        StringBuilder sb = new StringBuilder(pick(r, "I'm " + f.displayNameCap() + ".", f.displayNameCap() + ". That's me.", f.displayNameCap() + ", as you know.", "Well. I'm " + f.displayNameCap() + ".",
+            "You want the short of it? " + f.displayNameCap() + ".")).append(' ');
+        if (!me.origin().isEmpty()) sb.append("I'm ").append(me.origin()).append(". ");
+        sb.append(days2).append(' ');
+        String[] traits = life.traitsLabel().toLowerCase(Locale.ROOT).split(",\\s*");
+        String kind = String.join(" and ", traits);
+        if (life.rolled()) sb.append(pick(r, "People say I'm " + kind + ".", "I'm " + kind + ", if you ask the neighbours.", "They'll tell you I'm " + kind + ". They're not wrong.", kind.isEmpty() ? "" : cap(kind) + ", that's me.",
+            "I've been called " + kind + ". I've been called worse.")).append(' ');
+        String own = OwnWays.mine(f);
+        sb.append(pick(r, "I " + own + ".", "You'll notice I " + own + ".", "I " + own + ". Everybody's got something.", "And I " + own + ", since it'll come up.", "I " + own + ". I don't know why. I just do.")).append(' ');
+        String doing = me.hobby().doing, food = foodWords(me.food());
+        sb.append(pick(r, "When I've time to myself it's " + doing + ", and I'd do anything for " + food + ".", "Give me " + food + " and an evening of " + doing + ", and I'll want nothing else.",
+            "What do I like? " + cap(doing) + ". And " + food + ".", "My idea of a good day is " + doing + ", and then " + food + ".", "You'll find me " + doing + ", if you can't find me working. Or near " + food + "."));
         String story = Individual.about(f);                   // [individual] where it came from, the big moments of its life
         if (!story.isEmpty()) sb.append(' ').append(story);
         return sb.toString();
@@ -1069,19 +1050,9 @@ public final class FolkTalk {
 
     static String hobby(VillageFolkEntity f) {
         Persona me = f.persona();
-        RandomSource r = f.getRandom();
-        String base = "For fun? " + cap(me.hobby().doing) + ". Nothing beats " + me.hobby().love + ".";
-        return switch (me.hobby()) {
-            case GARDENING -> base + (me.flowersPlanted() > 0 ? " I've planted " + me.flowersPlanted()
-                + " flowers round the village so far." : " I mean to plant flowers all round the village.");
-            case MUSIC -> base + " Come to the well of an evening and you'll hear me.";
-            case STARGAZING -> base + pick(r, " Clear nights are the best nights.", " I've named half of them.");
-            case FISHING -> base + " Bring me a fish sometime and we'll be friends for life.";
-            case CARDS -> base + " Fancy a hand? I warn you, I cheat.";
-            case READING -> base + " A book makes a lovely present, hint hint.";
-            case WHITTLING -> base + " Give me a stick and an evening and I'll make you something.";
-            case WALKING -> base + " I know every path round here.";
-        };
+        String base = OwnWays.line(f, "fun", "doing", me.hobby().doing, "love", me.hobby().love) + " ";     // [alike107]
+        if (me.hobby() == Persona.Hobby.GARDENING && me.flowersPlanted() > 0) return base + OwnWays.line(f, "fun.planted", "n", String.valueOf(me.flowersPlanted()));
+        return base + OwnWays.line(f, "fun." + me.hobby().name());
     }
 
     static String people(VillageFolkEntity f) {
@@ -1094,11 +1065,11 @@ public final class FolkTalk {
         } else if (life.children() > 0) {
             sb.append("I've ").append(life.children()).append(life.children() == 1 ? " child. " : " children. ");
         } else {
-            sb.append(pick(r, "No partner yet. ", "Nobody special, not yet. "));
+            sb.append(OwnWays.line(f, "alone")).append(' ');
         }
         if (!life.parents().isEmpty()) sb.append("My parents are ").append(life.parents()).append(". ");
         List<Social.Bond> friends = life.friends();
-        if (friends.isEmpty()) sb.append(pick(r, "I've not made many friends yet.", "Friends? Working on it."));
+        if (friends.isEmpty()) sb.append(OwnWays.line(f, "friendless"));
         else if (friends.size() == 1) sb.append("My best friend is ").append(friends.get(0).name).append('.');
         else sb.append("My closest friends are ").append(friends.get(0).name).append(" and ").append(friends.get(1).name)
             .append(friends.size() > 2 ? ", and " + (friends.size() - 2) + " more." : ".");
@@ -1322,14 +1293,16 @@ public final class FolkTalk {
         if (g.life().parents().contains(f.displayNameCap())) return name + " is my child. Growing up so fast.";
         int warmth = life.affinity(g.getUUID());
         StringBuilder sb = new StringBuilder();
-        if (warmth >= Social.CLOSE) sb.append(name).append("? One of my closest friends.");
-        else if (warmth >= Social.FRIEND) sb.append(name).append("'s a good friend.");
+        if (warmth >= Social.CLOSE) sb.append(pick(r, name + "? One of my closest friends.", "I'd trust " + name + " with my house. I have. It's still there.", name + "? Best there is. Who's asking?", "I'd be lost without " + name + ".",
+            name + " knows everything I've ever done. That's why we have to stay friends.", "If you've got " + name + ", you don't need many others."));
+        else if (warmth >= Social.FRIEND) sb.append(pick(r, name + "'s a good friend.", "I like " + name + ". Everybody should.", name + "? We get on.", "Good company, " + name + ".", "You'd not go wrong with " + name + ".", name + " once carried my shopping. I've not forgotten."));
         else if (warmth <= Social.RIVAL) sb.append(life.has(Social.Trait.GRUMPY) ? "Don't talk to me about " + name + "."
             : name + " and I don't get along, I'm afraid.");
-        else if (warmth > 5) sb.append(name).append("? Nice enough. We say hello.");
-        else sb.append(pick(r, "I don't really know " + name + ".", name + "? We've hardly spoken."));
+        else if (warmth > 5) sb.append(pick(r, name + "? Nice enough. We say hello.", "I know " + name + " to nod to.", name + " seems all right. From here.", "We've talked about the weather, " + name + " and I. It went well.", "I've nothing against " + name + ".",
+            name + "? Pleasant. Holds a door."));
+        else sb.append(pick(r, "I don't really know " + name + ".", name + "? We've hardly spoken.", "I couldn't tell you a thing about " + name + ".", "Which one's " + name + "? Oh. I've seen the hat.", "I keep meaning to talk to " + name + ".", "You'd know " + name + " better than I do."));
         if (g.persona().rolled() && r.nextBoolean()) {
-            sb.append(' ').append(pick(r, name + " " + g.persona().quirk() + ", you know.",
+            sb.append(' ').append(pick(r, name + " " + (r.nextBoolean() && OwnWays.live() ? OwnWays.second(g) : g.persona().quirk()) + ", you know.",
                 "Spends every evening " + g.persona().hobby().doing + ".",
                 "Works as the " + g.stationTask().title.toLowerCase(Locale.ROOT) + "."));
         }
@@ -1339,17 +1312,15 @@ public final class FolkTalk {
     static String bye(VillageFolkEntity f, net.minecraft.world.entity.player.Player p) {
         RandomSource r = f.getRandom();
         int aff = f.persona().affinity(p.getUUID());
-        if (aff <= -15) return pick(r, "Good.", "Finally.");
-        if (f.life().has(Social.Trait.GRUMPY)) return pick(r, "Right. Back to it.", "Mm. Bye.");
+        if (aff <= -15) return OwnWays.line(f, "bye.cold");
+        if (f.life().has(Social.Trait.GRUMPY)) return OwnWays.line(f, "bye.GRUMPY");
         String farewell = TownSpeech.bye(f, p);              // [culture2] its town's own farewell ("Fair winds to you!")
         if (farewell != null) return farewell;
-        if (aff >= 55) return pick(r, "Come back soon, " + Belonging.first(p) + "!", "Take care of yourself!");
-        return pick(r, "Goodbye!", "See you around.", "Safe travels.", "Mind how you go.");
+        return OwnWays.called(f, p, OwnWays.line(f, aff >= 55 ? "bye.friend" : "bye", "you", Belonging.first(p)));
     }
 
     static String puzzled(VillageFolkEntity f) {
-        return pick(f.getRandom(), "Hmm? I'm not sure what you mean.", "Sorry — say that again?",
-            "I don't follow. Ask me how I am, what I'm doing, about my friends, or the village news.");
+        return OwnWays.line(f, "puzzled");
     }
 
     static String joke(VillageFolkEntity f) {

@@ -45,7 +45,7 @@ public final class FolkProfile {
 
     /** Which tab each of the card's lines belongs on (anything else: Work). */
     private static final Map<String, String> TAB_OF = Map.ofEntries(
-        Map.entry("Looks", "about"), Map.entry("Nature", "about"), Map.entry("Quirks", "about"), Map.entry("Dream", "about"),
+        Map.entry("Looks", "about"), Map.entry("Little ways", "about"), Map.entry("Views", "about"), Map.entry("Nature", "about"), Map.entry("Quirks", "about"), Map.entry("Dream", "about"),
         Map.entry("Fears", "about"), Map.entry("Habits", "about"), Map.entry("Favourite place", "about"),
         Map.entry("Keepsake", "about"), Map.entry("Learning", "about"), Map.entry("Favourites", "about"),
         Map.entry("Loves", "about"), Map.entry("Feeling", "about"), Map.entry("Style", "about"), Map.entry("Birthday", "about"),
@@ -65,7 +65,7 @@ public final class FolkProfile {
         Map.entry("Comforts", "things"));
 
     /** The labels already drawn as widgets of their own: not repeated as card lines. */
-    private static final Set<String> SHOWN = Set.of("Trade", "Friends", "Family", "Feeling", "Loves", "Remembers", "Needs", "Comforts",
+    private static final Set<String> SHOWN = Set.of("Little ways", "Trade", "Friends", "Family", "Feeling", "Loves", "Remembers", "Needs", "Comforts",
         "Career");                                                         // [careers] drawn on the work tab as its own
 
     /** The most memories sent (newest first), and the most things carried listed. */
@@ -134,7 +134,7 @@ public final class FolkProfile {
         Individual.Self s = f.individual();
         a.putString("kind", f.isBaby() ? "" : Values.describe(f));
         a.putString("traits", f.life().traitsLabel());
-        a.putString("quirk", me.rolled() ? me.quirk() : "");
+        a.putString("quirk", me.rolled() ? OwnWays.small(f) : "");
         a.putString("hobby", me.rolled() ? me.hobby().doing : "");
         a.putString("loves", me.rolled() ? me.loves().words : "");
         a.putString("hates", me.rolled() ? me.hates().words : "");
