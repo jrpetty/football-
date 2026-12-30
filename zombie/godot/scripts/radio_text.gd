@@ -25,6 +25,7 @@ const LOOP := {
 	"wx_fog": ["Outlook for the coming hours. Fog in the valley. If you cannot see them, listen."],
 	"cold": ["Temperatures are below freezing. Exposure kills faster than the infected."],
 	"warm": ["Temperatures are high. Unrefrigerated food will not last the day. Carry water."],
+	"herd": ["Movement on the valley road. Estimate, thirty or more. If you are near the road, go indoors. Put out lights. Do not fire.", "A large group is moving along the valley road. They will pass, if nothing makes them stop. Do not make them stop."],
 	"flight_today": ["A relief flight is scheduled over this district today, around midday. Follow the smoke."],
 	"flight_tomorrow": ["The next relief flight is scheduled for tomorrow, around midday. Follow the smoke."],
 	"flight_down": ["A relief package is on the ground in this district. Others will be looking for it."],
@@ -76,6 +77,7 @@ const BRAVO := {
 		["walt", "Evening. It's Walt. We heard there was a fire. Ines wants to bring the pears."]],
 }
 const RIDGE := {
+	"herd": [["walt", "Before anything else. There's a crowd of them on the road tonight. Ines counted from the top window till she ran out of numbers she liked."], ["ines", "Forty. I stopped at forty."], ["walt", "Get off the road, sit on the floor, and think about something nice. They go by. They always go by."]],
 	"one": [["walt", "Evening, valley. It's Walt. Ines has called me to the window twice tonight. She says there's a new star, low down, over your way."], ["ines", "It is not a star, Walt. Stars do not smoke."]],
 	"two": [["walt", "It's there again. I told her, whoever that is, they've every dead thing in the valley walking at them, and they've lit it anyway."], ["ines", "Then we should not let them do it alone."]],
 }

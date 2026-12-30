@@ -57,19 +57,17 @@ func _beacon() -> void:
 
 ## why the hills glow at night: the same view with one thing after another put out
 func _night() -> void:
-	var at := open(0); hour(23); stand(at + Vector3(1.4, 0, 5.2), at.y); aim(at + Vector3(0, 1.6, 0)); var e: Environment = game.sky.env
-	await snap("night_all", 40); e.volumetric_fog_enabled = false; await snap("night_novol", 6); e.volumetric_fog_enabled = true
-	game.sky.moon.light_volumetric_fog_energy = 0.0; await snap("night_nomoonfog", 12); game.sky.moon.light_volumetric_fog_energy = 1.0
-	e.fog_aerial_perspective = 0.0; await snap("night_noaerial", 6); e.fog_aerial_perspective = 0.6; e.fog_enabled = false; await snap("night_nofog", 6)
+	var at := open(0); game.modules.sys_story._card.t = 0.0; hour(23); stand(at + Vector3(1.4, 0, 5.2), at.y); aim(at + Vector3(0, 1.6, 0)); var e: Environment = game.sky.env
+	await snap("night_all", 40); e.volumetric_fog_enabled = e.volumetric_fog_enabled
 
 ## the opening as it plays, and a lesson
 func _opening() -> void:
 	game._new_from_setup({"occupation": "police"}); var st = game.modules.sys_start; var i := 0
 	for at in [2.4, 11.2, 13.4, 16.2, 18.0, 21.2]:
-		while st.on and st._t < at: await process_frame
+		st._t = at - 0.1; for k in ["wind", "dog", "far", "breath", "creak", "scream", "breath2", "floor"]: st._did[k] = true
+		await frames(5)
 		await snap("open_%d" % i, 1); i += 1
-	while st.on: await process_frame
-	await frames(130); await snap("open_up", 1); st._gap = 0.0; await frames(60); await snap("open_lesson", 1)
+	st.finish(); await frames(40); await snap("open_up", 1); game.modules.sys_story._card.t = 0.0; st._gap = 0.0; await frames(40); await snap("open_lesson", 1)
 
 ## the herd on the road from a house's corner; a car screaming; a camp from far off and near
 func _events() -> void:

@@ -84,9 +84,7 @@ func finish() -> void:
 	on = false; var p = game.player; p.pos = UP; p.yaw = PI + 0.35; p.pitch = -0.04
 	_lids.leave = 0.35 if _lids.open < 0.9 else 0.01
 	var tw := create_tween(); tw.tween_property(game.hud.play, "modulate:a", 1.0, 0.8)
-	var st = game.modules.get("sys_story")
-	if st != null: st._show("DAY 1", "The cabin above the valley", "", 5.5)
-	_gap = 7.0; tell("walk")
+	_gap = 9.0; tell("walk")                       # the first part of the story puts up its title now (sys_story)
 
 func _path(t: float) -> Array:
 	var i := 0
@@ -193,24 +191,17 @@ func _look() -> void:
 	if home != null and not home.grid_on: tell("grid")
 
 # ------------------------------------------------------------------ what is drawn
-## eyelids: two dark curves that meet, soft at the edge, and lines on the dark behind them
+## eyelids (shaders/lids.gdshader), and lines on the dark behind them
 class Lids extends Control:
 	var open := 0.0; var line := ""; var line_a := 0.0; var skip := 0.0; var leave := 0.0
+	var _veil: ColorRect
+	func _ready() -> void:
+		_veil = ColorRect.new(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/lids.gdshader"); _veil.material = m; _veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; _veil.show_behind_parent = true
+		add_child(_veil); _veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	func _process(dt: float) -> void:
 		if leave > 0.0: leave -= dt; open = move_toward(open, 1.0, dt * 3.5); line_a = 0.0; skip = 0.0; queue_redraw()
 	func _draw() -> void:
-		var w := size.x; var h := size.y; var u := h / 720.0; var o := pow(clampf(open, 0.0, 1.0), 0.85)
-		if o < 0.995:
-			var bow := h * 0.30 * o; var mid := h * 0.52; var gap := h * 0.86 * o
-			for side in [-1.0, 1.0]:
-				# soft: a few layers, each a little further into the opening and fainter
-				for k in 9:
-					var push := (float(k) - 1.0) * 13.0 * u * clampf(o * 6.0, 0.0, 1.0); var pts := PackedVector2Array(); var n := 28
-					for i in n + 1:
-						var x := float(i) / n; var c := 1.0 - pow(absf(x * 2.0 - 1.0), 2.2)
-						pts.append(Vector2(x * w, mid + side * (gap * 0.62 + bow * c - push)))
-					pts.append(Vector2(w, h * 0.5 + side * h)); pts.append(Vector2(0, h * 0.5 + side * h))
-					draw_colored_polygon(pts, Color(0.012, 0.006, 0.006, 1.0 if k == 0 or o < 0.004 else 0.26))
+		var w := size.x; var h := size.y; var u := h / 720.0; _veil.material.set_shader_parameter("open", open)
 		if line_a > 0.0: UiKit.text(self, "body", Vector2(0, h * 0.47), line, int(25 * u), Color(0.86, 0.83, 0.76, line_a), HORIZONTAL_ALIGNMENT_CENTER, w)
 		if skip > 0.0: UiKit.text(self, "body", Vector2(0, h - 44 * u), "Any key to get up", int(14 * u), Color(0.6, 0.58, 0.53, 0.7 * skip), HORIZONTAL_ALIGNMENT_RIGHT, w - 36 * u)
 

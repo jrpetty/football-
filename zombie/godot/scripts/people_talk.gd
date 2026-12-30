@@ -39,6 +39,7 @@ const SAY := {
 		"If you've a hall and a bed to spare, people will come. Nobody wants to do this alone.", "Rain fills a tank faster than you'd think.",
 		"The big ones will go through a plank wall. Keep somebody on a post at night.", "Don't leave the dead lying about. Not if they were bitten.",
 		"They've got noses. Watch which way the grass leans before you go in.", "There's a man on the radio, evenings, down at ninety-one. Knows more than he lets on."],
+	"herd": ["Get down. There's a whole crowd of them on the road.", "Lamps out. All of them. Now.", "Don't shoot. Don't even breathe loud.", "Listen to that. That's feet.", "They'll go by. Just let them go by."],
 	"radio_town": ["This is the settlement in the valley. We have walls, clean water, and work. If you can hear this, come by daylight, and come slowly.",
 		"To anybody listening. There are people here. There is a fire lit, and there is a bed. Follow the highway to the crossroads.",
 		"This is the valley. We're still here. Nobody bitten will be shot, but you'll be asked, and you'll tell the truth."],

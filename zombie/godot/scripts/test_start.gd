@@ -15,7 +15,7 @@ func _run() -> void:
 	while not game.booted: await process_frame
 	S = root.get_node("Settings"); S.persist = false; W = root.get_node("WorldData")
 	game._new_from_setup({"occupation": "police"}); st = game.modules.sys_start; p = game.player; await wait(3); game.modules.sys_animals.debug_calm = true
-	print("- waking up"); check("a new life from the menu starts in bed", st.on and st.mod_blocks_control()); await wait(120); check("in the dark, with a line", st._lids.open < 0.01 and st._lids.line != "", st._lids.line)
+	print("- waking up"); check("a new life from the menu starts in bed", st.on and st.mod_blocks_control()); await wait(120); check("in the dark, with a line", st._lids.open < 0.01 and st._lids.line != "", st._lids.line); check("no title over it", game.modules.sys_story._card.t <= 0.0)
 	var last: Vector3 = Vector3.INF; var jump := 0.0; var low := 9.0; var blocked := 0
 	while st.on:
 		await process_frame
@@ -26,7 +26,7 @@ func _run() -> void:
 		last = c; low = minf(low, c.y)
 	check("the head moves without a jump", jump < 0.05, jump); check("and stays above the mattress", low > 1.7, low); check("up in under half a minute", st._t < 28.0, st._t)
 	await wait(4); check("standing by the bed, in the cabin", p.pos.distance_to(st.UP) < 0.25 and p.inside, [p.pos, p.inside]); check("with the hands back and free to walk", not st.mod_blocks_control() and not st.mod_hides_arms())
-	await wait(400); check("the screen is itself again", not st._lids.visible and game.hud.play.modulate.a > 0.98, [st._lids.visible, game.hud.play.modulate.a])
+	await wait(20); check("the first part is named once up", game.modules.sys_story._card.t > 0.0 and game.modules.sys_story._card.b == "Alone", game.modules.sys_story._card.b); await wait(440); check("the screen is itself again", not st._lids.visible and game.hud.play.modulate.a > 0.98, [st._lids.visible, game.hud.play.modulate.a])
 	st.begin(); await wait(60); await key(KEY_W); check("any key gets up at once", not st.on)
 	print("- lessons"); st._gap = 0.0; await wait(30); check("walking first", st._card.t > 0.0 and st._card.a == "Getting about", st._card.a); check("seen but once", st.seen.has("walk"))
 	st.tell("walk"); check("never twice", st._queue.count("walk") == 0)

@@ -109,12 +109,19 @@ func _drive(dt: float) -> void:
 		if near < 125.0 and not herd.told:
 			herd.told = true; game.hud.notify("A great many feet, to the %s. Something is coming along the road." % _dir(at), "bad"); game.player.stats.panic = maxf(game.player.stats.panic, 25.0)
 			var town = game.modules.get("sys_town")
-			if town != null and town.build.hub() != null and town.near_town(at.x, at.z, 90.0): town.note("A herd is going by on the road. Lights out, and nobody shoots.", "bad")
+			if town != null and town.build.hub() != null and town.near_town(at.x, at.z, 90.0): town.note("A herd is going by on the road. Lights out, and nobody shoots.", "bad"); _hush(town, at)
 		if left.size() < 3 or herd.u > herd.len + 220.0: herd = null; _murmur.stop(); return
 	_cry -= dt
 	if _cry <= 0.0 and herd.near < 200.0:
 		_cry = game.rng.randf_range(2.4, 4.6); _murmur.stream = Sfx._stream("amb_horde", game.rng.randi() % 2); _murmur.pitch_scale = game.rng.randf_range(0.82, 1.05)
 		_murmur.volume_db = linear_to_db(maxf(0.001, float(Settings.v("sfx_vol")) * 0.9)); _murmur.play()
+
+## those of the town who are near enough pass the word, one after another
+func _hush(town, at: Vector3) -> void:
+	var l: Array = town.people.P.lines("herd"); var i := 0
+	for r in town.people.folk():
+		if i >= 4 or r.pos.distance_to(at) > 140.0: continue
+		var k := i; i += 1; var who = r; get_tree().create_timer(0.6 + 2.6 * k).timeout.connect(func() -> void: if not who.dead: town.people.say(who, l[(k + int(who.id)) % l.size()], 3.5))
 
 func _dir(at: Vector3) -> String:
 	var d: Vector3 = at - game.player.pos; var names := ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]

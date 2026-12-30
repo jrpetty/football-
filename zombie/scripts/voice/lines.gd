@@ -2,7 +2,7 @@ extends SceneTree
 ## Writes down every line that is spoken in the game, for make.py:
 ##   godot --headless --path zombie/godot -s <abs path>/lines.gd -- --out=lines.json
 const SHOUT := ["alarm", "flee", "fight", "hurt", "noammo", "shot_at", "run_over"]
-const SOFT := ["greet_night", "fever", "grief", "bitten", "bedtime", "pit", "corpse", "healed"]
+const SOFT := ["greet_night", "fever", "grief", "bitten", "bedtime", "pit", "corpse", "healed", "herd"]
 func _init() -> void:
 	var out := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--out="): out = a.trim_prefix("--out=")

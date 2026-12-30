@@ -160,6 +160,9 @@ func on_air(id: String) -> bool:
 		"town": return game.modules.has("sys_town") and not game.modules.sys_town.build.of("radio_tower").is_empty()
 	return true
 
+func _herd() -> bool:
+	var e = game.modules.get("sys_events"); return e != null and e.herd != null
+
 func _story(k: String) -> Array:
 	var s = game.modules.get("sys_story"); return s.on_air(k) if s != null else []
 
@@ -196,6 +199,7 @@ func programme(id: String) -> Array:
 	match id:
 		"loop":
 			out.append(["", _one(T.LOOP.intro)]); out.append(["", _one(T.LOOP[ahead_text()])])
+			if _herd(): out.append(["", _one(T.LOOP.herd)])
 			var c: float = game.ambient_temp()
 			if c < 0.0: out.append(["", T.LOOP.cold[0]])
 			elif c > 26.0: out.append(["", T.LOOP.warm[0]])
@@ -207,7 +211,9 @@ func programme(id: String) -> Array:
 			var l: Array = T.GOLD.duplicate(); l.shuffle()
 			for i in 2: out.append(["", l[i]])
 			out.append(["♪", ""])
-		"walt": out = _lines(_walt())
+		"walt":
+			if _herd(): out = _lines(T.RIDGE.herd)
+			out.append_array(_lines(_walt()))
 		"convoy": out = _lines(_convoy())
 		"town":
 			for x in preload("res://scripts/people_talk.gd").SAY.radio_town: out.append(["", x])

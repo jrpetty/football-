@@ -81,6 +81,8 @@ func _advance() -> void:
 		if id() == "after": break
 		Sfx.play("objective", {"volume": 0.7})
 	var part: int = STEPS[step][1]
+	var waking = game.modules.get("sys_start")
+	if waking != null and waking.on: return
 	if part != shown and (part == 0 or game.objective >= 3):
 		shown = part
 		if part > 0 or game.game_min < 9.0 * 60.0: _show(String(PARTS[part][0]), String(PARTS[part][1]))
