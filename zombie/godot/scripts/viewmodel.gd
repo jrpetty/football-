@@ -82,7 +82,7 @@ static func _mark(marks: Dictionary, k: String, other: Vector3) -> Vector3:
 
 func _no_shadows(n: Node) -> void:
 	if n is GeometryInstance3D:
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.layers = Torch.ARMS
 	for c in n.get_children():
 		_no_shadows(c)
 

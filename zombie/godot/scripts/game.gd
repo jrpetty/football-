@@ -18,7 +18,8 @@ var cam: Camera3D
 var hud: Hud
 var player: Player
 var vm: ViewModel
-var flashlight: SpotLight3D
+var flashlight: SpotLight3D       # (the beam of `torch`)
+var torch: Torch
 var zombies = null                 # Zombies (scripts/zombies.gd), when present
 var state := "menu"                # menu | play | dead
 var game_min := 8.0 * 60.0 + 30.0
@@ -105,9 +106,7 @@ func _ready() -> void:
 		hud.show_loading(0.94, "Waking the dead")
 		await get_tree().process_frame
 	vm = ViewModel.new(); cam.add_child(vm)
-	flashlight = SpotLight3D.new(); flashlight.spot_range = 55.0; flashlight.spot_angle = 30.0; flashlight.spot_attenuation = 0.9; flashlight.spot_angle_attenuation = 0.6
-	flashlight.light_color = Color(1.0, 0.96, 0.88); flashlight.light_energy = 0.0; flashlight.shadow_enabled = true
-	cam.add_child(flashlight)
+	torch = Torch.new(self); cam.add_child(torch); flashlight = torch.beam
 	fx = Fx.new(); add_child(fx)
 	player = Player.new()
 	player.level_up.connect(func(sk: String, lv: int) -> void: hud.notify("%s is now level %d." % [sk.capitalize(), lv], "xp"); Sfx.play("level_up", {"volume": 0.8}))
@@ -1042,8 +1041,7 @@ func _update_flashlight(dt: float) -> void:
 		player.flashlight_on = false
 	if player.flashlight_on and fl != null:
 		fl.dur = maxf(0.0, float(fl.dur) - dt * 0.12)
-	flashlight.light_energy = lerpf(flashlight.light_energy, 36.0 if player.flashlight_on else 0.0, 1.0 - exp(-dt * 20.0))
-	flashlight.visible = flashlight.light_energy > 0.05
+	torch.update(dt, player.flashlight_on, float(fl.dur) if fl != null else 0.0, vm != null and vm.current == "flashlight")
 
 # ------------------------------------------------------------------ combat
 func _weapon(st):

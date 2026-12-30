@@ -66,6 +66,7 @@ func _init(is_right := true) -> void:
 func _part(m: ArrayMesh, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.skin = _skin; mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF          # no shadow of two floating arms in the world
+	mi.layers = Torch.ARMS
 	mi.custom_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
 	skel.add_child(mi); mi.skeleton = NodePath("..")
 	return mi

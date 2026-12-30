@@ -392,7 +392,14 @@ func audit(dt: float) -> void:
 			var uf := under_floor(p)
 			if uf > 0.0: viol("3 zombie under a floor", uf, p, String(st))
 			elif climbing and (z.over_sill != null or absf(p.y - z.ground) >= 0.03):      # (once down again it is judged as any other)
-				sill_t[z] = float(sill_t.get(z, 0.0)) + dt if st != &"attack" else 0.0     # (reaching in at somebody is no trap)
+				var queue: bool = st == &"attack"        # (reaching in at somebody is no trap, nor is pressing on behind one who does)
+				for o in zs.list: if o != z and o.over_sill != null and o.state == &"attack" and Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < 1.0: queue = true
+				sill_t[z] = float(sill_t.get(z, 0.0)) + dt if not queue else 0.0
+				if OS.get_cmdline_user_args().has("--trace") and fposmod(sill_t[z], 0.5) < dt and sill_t[z] > 1.0:
+					var by := ""
+					for o in zs.list:
+						if o != z and Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < 1.0: by += " [%s %.2f,%.2f sill %s]" % [o.state, o.pos.x - p.x, o.pos.z - p.z, o.over_sill != null]
+					print("   SILL %.1f %s %s at %.2f,%.2f,%.2f way %.0f t %.1f moving %s want %.2f vel %.2f,%.2f yaw %.2f push %.2f,%.2f climb %.2f on %s near%s" % [sill_t[z], z.get_instance_id() % 1000, st, p.x, p.y, p.z, z.sill_way, z.sill_t, z.moving, z.want, z.vel.x, z.vel.z, z.yaw, z.push.x, z.push.z, z.climb, z.over_sill != null, by])
 				if sill_t[z] > 6.0:
 					viol("5 zombie stuck on a sill", sill_t[z], p, String(st))
 					if fmod(sill_t[z], 2.0) < dt: print("   SILL " + String(st) + " %.1fs pos %s dir %s vel %s yaw %.2f want %.2f scale %.2f r-type %s jam %s sills %s | nn %s nn2 %s | target %s player %s | knock %s push %s" % [sill_t[z], p, z.dir, z.vel, z.yaw, z.want, z.scale, zs.TYPE_NAMES[z.type], z.jammed, z.sills.map(func(q): return [q.min, q.max]), [z.nn.pos, z.nn.state, z.nn.climb] if z.nn != null else "-", [z.nn2.pos, z.nn2.state] if z.nn2 != null else "-", z.target, host.player_pos, z.knock, z.push])

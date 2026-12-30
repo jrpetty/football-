@@ -566,7 +566,7 @@ func _look_at(t: Thing) -> void:
 func _light_up(t: Thing) -> void:
 	if t.lamp != null: t.lamp.queue_free(); t.lamp = null
 	if not t.on or t.node == null: return
-	t.lamp = SpotLight3D.new(); t.lamp.spot_range = 18.0; t.lamp.spot_angle = 32.0; t.lamp.light_energy = 9.0; t.lamp.light_color = Color(1.0, 0.96, 0.88); t.lamp.shadow_enabled = true; t.lamp.position = Vector3(0, 0, -0.15)
+	t.lamp = SpotLight3D.new(); t.lamp.spot_range = 18.0; t.lamp.spot_angle = 32.0; t.lamp.light_energy = 4.0; t.lamp.spot_attenuation = 0.6; t.lamp.light_color = Color(1.0, 0.96, 0.88); t.lamp.shadow_enabled = true; t.lamp.position = Vector3(0, 0, -0.15)
 	t.node.get_node("body").add_child(t.lamp)
 
 ## more to do with something in the pack

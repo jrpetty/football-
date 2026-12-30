@@ -25,12 +25,20 @@ from the web version by `zombie/scripts/godot-export/`, so both versions share t
 - The dead: the shared character body with its baked animation, six kinds, decay, senses, hordes.
 - A score that follows the danger, ambience for wind, rain, night and rooms, and the web game's effects.
 - Main menu, character creation, settings, loading, pause, map and minimap, compass.
-- Save and load (F5, autosave every three game hours).
+- Save and load (F5, and by itself every three game hours).
 
-## Not ported yet
+- Houses to live in: taps, baths, stoves, fridges, lights, televisions, wirelesses, letters; furniture that can be
+  carried, moved or broken up; every loose thing can be picked up, looked at, placed or thrown.
+- A body in detail: wounds per part treated by hand, layered clothes, wet, cold, dirt, diet, mood.
+- Cars made of parts, with doors, hoods and boots that open; hot-wiring, siphoning, repairs.
+- Town life: people with trades, tempers and voices who join you, work, talk, fight and fall ill.
+- Scrap industry: ore in the ground, bores, furnaces, presses, carts, wiring, turrets.
+- Farming, hens, fishing, trapping, hunting; smoking, salting and jars.
+- What stays behind: blood, bodies, flies, smell; dragging, burying, burning.
+- An opening, a story with an end, and events that happen without you.
+- Controller support and key rebinding.
 
-Machines, belts and power, railways, the settlement and its residents, farming, vehicles, wildlife, snow,
-corpse looting, key rebinding and controller support. See PLAN.md.
+What is left is listed in PLAN.md.
 
 ## Controls
 
