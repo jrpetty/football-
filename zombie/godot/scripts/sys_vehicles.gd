@@ -937,6 +937,21 @@ func _pane_gone(c, part: String) -> void:
 	if c == driving: game.hud.notify("%s is gone." % ("The " + String(Parts.INFO[part][0]).to_lower()), "bad")
 
 ## an explosion (sys_throw.gd): cars near it suffer
+## struck by hand or by a bullet: glass above the doors, metal below
+func mod_struck(ref: Dictionary, at: Vector3, dmg: float, bullet: bool) -> void:
+	if String(ref.get("kind", "")) != "vehicle": return
+	var c = null
+	for o in cars:
+		if is_same(o.ref, ref): c = o; break
+	if c == null: return
+	var high: bool = at.y > c.pos.y + 0.92
+	if high and c.glass > 0.0: _glass(c, dmg * (1.6 if bullet else 1.0), at)
+	if not high or bullet: game.fx.sparks(at, (at - c.pos).normalized() + Vector3.UP * 0.4)
+	Sfx.play("hit_metal", {"pos": at, "volume": 0.9, "pitch": 0.75 if not high else 1.05}); game._noise(at, 24.0)
+	if not c.wreck(): c.condition = maxf(0.0, c.condition - (0.6 if bullet else 0.25))
+	var ev = game.modules.get("sys_events")
+	if ev != null: ev.car_struck(c)
+
 func mod_blast(at: Vector3, radius: float, _dmg: float) -> void:
 	blast(at, radius)
 

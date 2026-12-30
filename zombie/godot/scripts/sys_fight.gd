@@ -185,8 +185,8 @@ func _work(dt: float) -> void:
 	var u := 1.0 - _left / _len
 	if not _done:
 		var to := _to(z); p.yaw = lerp_angle(p.yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 10.0)); p.vel = Vector3.ZERO
-		p.pitch = lerpf(p.pitch, -0.05 if _do == "take" else -0.95, 1.0 - exp(-dt * 8.0))
-		if _do == "take" and z.pos.distance_to(p.pos) > 0.72: p.pos = p.pos.lerp(Vector3(z.pos.x, p.pos.y, z.pos.z) - to * 0.7, 1.0 - exp(-dt * 7.0))
+		p.pitch = lerpf(p.pitch, (-0.05 if u < 0.3 else 0.13) if _do == "take" else -0.95, 1.0 - exp(-dt * 8.0))         # the blade goes in below the middle of the view: that is where the neck has to be
+		if _do == "take" and absf(z.pos.distance_to(p.pos) - 0.84) > 0.02: p.pos = p.pos.lerp(Vector3(z.pos.x, p.pos.y, z.pos.z) - to * 0.84, 1.0 - exp(-dt * 7.0))
 	if u > 0.32 and game.vm.swing_t <= 0.0 and not _done and _stab < 0.0: _stab = 0.0; game.vm.swing(_len * 0.62)
 	if u >= 0.62 and not _done: _done = true; _blow()
 	if _left <= 0.0: _mark = null; _stab = -1.0

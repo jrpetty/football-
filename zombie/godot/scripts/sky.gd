@@ -8,6 +8,7 @@ var env: Environment
 var sky_mat: ShaderMaterial
 var cloud_time := 0.0
 var wind := 0.3
+var _expose := 1.38
 var fog_extra := 0.0          # weather adds to the haze
 var view_fog := 0.0           # a shorter view distance closes in with haze rather than a hard edge
 var quality := ""
@@ -34,7 +35,8 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 7.0
 	# Forward+ and Mobile come out darker and harder than Compatibility for the same lights
-	env.tonemap_exposure = 1.0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.38
+	_expose = 1.0 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.38
+	env.tonemap_exposure = _expose
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.6
@@ -93,13 +95,13 @@ func set_time(hours: float, season_tilt := 0.0) -> void:
 	# moon: opposite the sun
 	var mdir := Vector3(-dir.x, maxf(0.25, -dir.y), -dir.z).normalized()
 	moon.look_at_from_position(mdir * 100.0, Vector3.ZERO, Vector3.UP)
-	moon.light_energy = (1.0 - daylight) * 0.4
+	moon.light_energy = (1.0 - daylight) * lerpf(0.85, 0.3, oc)           # a clear night can be walked in; cloud takes the moon away
 	moon.visible = moon.light_energy > 0.005
 
 	var top_day := _lerp_col(Color(0.3, 0.48, 0.74), Color(0.46, 0.5, 0.54), oc)
 	var hor_day := _lerp_col(Color(0.74, 0.82, 0.9), Color(0.64, 0.66, 0.68), oc)
 	var top_dusk := Color(0.16, 0.2, 0.38); var hor_dusk := Color(0.92, 0.52, 0.3)
-	var top_night := Color(0.018, 0.026, 0.055); var hor_night := Color(0.04, 0.055, 0.09)
+	var top_night := Color(0.040, 0.058, 0.115); var hor_night := Color(0.105, 0.135, 0.205)       # light enough for a treeline to stand out against it
 	var top := _lerp_col(top_night, top_day, daylight); top = _lerp_col(top, top_dusk, twilight * 0.7)
 	var hor := _lerp_col(hor_night, hor_day, daylight); hor = _lerp_col(hor, hor_dusk, twilight * 0.85 * (1.0 - oc))
 	sky_mat.set_shader_parameter("top_color", top)
@@ -131,6 +133,8 @@ func set_time(hours: float, season_tilt := 0.0) -> void:
 	# indoors the sky reaches you only through windows
 	env.ambient_light_energy *= lerpf(1.0, 0.42, indoor)
 	env.fog_sun_scatter = 0.15 * daylight
+	# eyes get used to the dark
+	env.tonemap_exposure = _expose * lerpf(1.5, 1.0, daylight)
 
 func _process(dt: float) -> void:
 	cloud_time += dt * (0.6 + wind * 2.4)

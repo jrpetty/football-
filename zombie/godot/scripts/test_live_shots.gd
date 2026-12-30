@@ -70,3 +70,22 @@ func _opening() -> void:
 		await snap("open_%d" % i, 1); i += 1
 	while st.on: await process_frame
 	await frames(130); await snap("open_up", 1); st._gap = 0.0; await frames(60); await snap("open_lesson", 1)
+
+## the herd on the road from a house's corner; a car screaming; a camp from far off and near
+func _events() -> void:
+	var ev = game.modules.sys_events; hour(17); game.zombies.clear(); ev.start_herd(0, 38); ev.herd.u = 262.0
+	stand(Vector3(-86, 0, 12), W.ground_y(-86, 12)); await frames(30)
+	for m in ev.herd.z: m[0].frozen = true
+	await frames(4)
+	for m in ev.herd.z: m[0].frozen = false; if not game.zombies._active.has(m[0]): game.zombies._active.append(m[0])
+	aim(Vector3(-122, 1.0, 0)); await snap("herd", 50); aim(Vector3(-104, 1.2, 0)); await snap("herd_near", 90)
+	ev.herd = null; ev._murmur.stop(); game.zombies.clear(); hour(12); var at := open(0); ev.make_camp(at, "dead"); ev._smoke.restart(); await frames(30)
+	stand(at + Vector3(3.0, 0, 3.6), at.y); aim(at + Vector3(0, 0.5, 0)); await snap("camp", 20)
+	for z in game.zombies.list.duplicate(): game.zombies.remove(z)
+	stand(at + Vector3(70, 0, 40), W.ground_y(at.x + 70, at.z + 40)); aim(at + Vector3(0, 22, 0)); await snap("camp_far", 40)
+	ev._strike_camp(); hour(22); var car = null
+	for c in game.modules.sys_vehicles.cars:
+		if ev.armed(c): car = c; break
+	var f := Vector3(sin(car.yaw), 0, cos(car.yaw)); var q: Vector3 = car.pos + f * 4.6 + Vector3(f.z, 0, -f.x) * 1.8; stand(q, W.ground_y(q.x, q.z)); aim(car.pos + Vector3(0, 0.8, 0)); await frames(60); ev.sound_alarm(car, true)
+	while fmod(ev._t, 0.9) > 0.3: await process_frame
+	await snap("alarm", 1); ev.stop_alarm()

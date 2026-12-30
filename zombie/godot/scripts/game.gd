@@ -54,6 +54,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##   mod_blocks_attack() -> bool                      true while left / right mouse mean something else
 ##   mod_melee(eye, flat, reach, dmg, w) -> bool      a swing that met none of the dead: true = it hit something here
 ##   mod_shot(eye, dir, max_t) -> Dictionary          {} or {t, hit: Callable(dmg, dir) -> bool killed}: things bullets find
+##   mod_struck(ref, at, dmg, bullet)                 a blow or a bullet that something solid took (a car, so far)
 ##   mod_use(stack, def) -> bool                      an item was used from the pack or hotbar: true = handled
 ##   mod_fire(stack, weapon) -> bool                  attack with this weapon in hand: true = handled (thrown weapons)
 ##   mod_camera(cam, dt) -> bool                      true = this module placed the camera (driving, third person)
@@ -63,7 +64,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_fight", "sys_story", "sys_start", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_fight", "sys_story", "sys_start", "sys_events", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -1161,6 +1162,10 @@ func _melee_hit() -> void:
 			if st != null and w != null: _wear(st, 1.0)
 			return
 		p.cam_shake = maxf(p.cam_shake, 0.08)
+		if hit.obj.ref is Dictionary and String(hit.obj.ref.get("kind", "")) == "vehicle":
+			_mods("mod_struck", [hit.obj.ref, eye + fwd * float(hit.t), base_dmg, false]); _hitstop = 0.04
+			if st != null and w != null: _wear(st, 1.5)
+			return
 		Sfx.play("hit_wood", {"volume": 0.7}); fx.dust(eye + fwd * float(hit.t))
 		_noise(p.pos, 5.0)
 		var ref = hit.obj.ref
@@ -1287,6 +1292,8 @@ func _fire(st) -> void:
 			if killed: p.gain_xp("firearms", 6.0, game_min)
 		elif wh.obj != null and wh.obj is WorldData.Box and wh.obj.ref is Dictionary and String(wh.obj.ref.get("kind", "")) == "window" and float(wh.t) < lim + 0.01 and not wh.obj.ref.broken:
 			_break_window(wh.obj.ref)
+		elif wh.obj != null and wh.obj is WorldData.Box and wh.obj.ref is Dictionary and String(wh.obj.ref.get("kind", "")) == "vehicle":
+			_mods("mod_struck", [wh.obj.ref, eye + d * float(wh.t), float(w.damage), true])
 	if hit_any: hud.hitmark(killed_any)
 	p.gain_xp("firearms", 1.0, game_min)
 	var rc := float(w.get("recoil", 0.02))
