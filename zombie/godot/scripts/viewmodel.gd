@@ -25,6 +25,8 @@ var _aim := Vector3(0, 0.085, 0)          # the sight line of the model in hand:
 var _rest := Vector3.ZERO                 # how far from the usual place it is carried
 var _cache: Dictionary = {}
 var two_handed := false
+var aim_out := 0.32                         # how far out a gun is held when aimed
+var carry := Vector3(-0.55, 0.3, 0.12)      # how a tool or a club leans at rest
 var _flash_t := 0.0
 var firearm := false
 
@@ -68,6 +70,9 @@ func set_item(id: String) -> void:
 		_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	if _cache[path] == null:
 		return
+	# a long one stands up by the shoulder, clear of what is being looked at
+	aim_out = 0.52 if mid == "pistol" else 0.32                # a pistol at arm's length, a stock against the shoulder
+	carry = Vector3(-0.68, 0.02, -0.24) if two_handed else Vector3(-0.56, 0.14, -0.02)
 	model = _cache[path].instantiate()
 	Mats.apply(model)
 	_no_shadows(model)
@@ -118,9 +123,9 @@ func update(dt: float, mouse: Vector2, speed: float, on_ground: bool) -> void:
 	# rest pose: low right; aimed: centred
 	var rest := Vector3(0.24, -0.27, -0.5) if not firearm else Vector3(0.2, -0.17, -0.5)
 	rest += _rest
-	var aim := Vector3(-_aim.x, -_aim.y, -0.32 - _aim.z)
+	var aim := Vector3(-_aim.x, -_aim.y, -aim_out - _aim.z)
 	var p := rest.lerp(aim, ads)
-	var r := Vector3(0.03, 0.1, -0.03).lerp(Vector3.ZERO, ads) if firearm else Vector3(-0.55, 0.3, 0.12)
+	var r := Vector3(0.03, 0.1, -0.03).lerp(Vector3.ZERO, ads) if firearm else carry
 	p += Vector3(sin(_bob) * 0.012, absf(cos(_bob)) * -0.014, 0.0) * amp * (1.0 - ads * 0.8)
 	p += Vector3(_sway.x, _sway.y, 0.0)
 	r += Vector3(_sway.y * 1.5, _sway.x * 2.0, _sway.x * 1.5)

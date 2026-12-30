@@ -4,7 +4,7 @@ extends Node3D
 ## closes down), with light thrown back into the room from the wall it hits, and a battery that gives out by degrees.
 
 const ARMS := 4                    # the render layer of hands and what they hold: behind the lens, so never in the beam
-const FULL := 14.0
+const FULL := 12.0
 
 var beam: SpotLight3D
 var bounce: OmniLight3D
@@ -19,7 +19,7 @@ var _clock := 0.0
 
 func _init(g) -> void:
 	game = g
-	beam = SpotLight3D.new(); beam.spot_range = 55.0; beam.spot_angle = 32.0; beam.spot_attenuation = 0.6; beam.spot_angle_attenuation = 0.75
+	beam = SpotLight3D.new(); beam.spot_range = 55.0; beam.spot_angle = 38.0; beam.spot_attenuation = 0.6; beam.spot_angle_attenuation = 2.6
 	beam.light_color = Color(1.0, 0.96, 0.88); beam.shadow_enabled = true; beam.light_cull_mask = 0xFFFFF & ~ARMS; beam.light_energy = 0.0
 	beam.light_volumetric_fog_energy = 1.6; beam.light_size = 0.02; beam.visible = false
 	add_child(beam)
@@ -39,7 +39,7 @@ func update(dt: float, on: bool, charge: float, right: bool) -> void:
 	beam.rotation = Vector3(atan2(0.17, _aim), atan2(beam.position.x, _aim), 0.0)
 	_t -= dt
 	if _t <= 0.0: _t = 0.08; _d = _reach()
-	_near = lerpf(_near, clampf(pow(_d / 10.0, 1.3), 0.022, 1.0), 1.0 - exp(-dt * 7.0))
+	_near = lerpf(_near, clampf(pow(_d / 10.0, 1.7), 0.016, 1.0), 1.0 - exp(-dt * 7.0))
 	# the last of the battery: dimmer, with short dips
 	_clock += dt
 	var low := clampf(charge / 15.0, 0.0, 1.0); var dip := 1.0
