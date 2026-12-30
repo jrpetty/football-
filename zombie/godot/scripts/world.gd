@@ -362,8 +362,16 @@ func _build_props() -> void:
 			if not by_mesh.has(k):
 				by_mesh[k] = []; shadows[k] = bool(sub.shadow); tints[k] = bool(sub.tint)
 			by_mesh[k].append([t, col, n])
+	# what stands in rooms goes in small blocks of its own: the lamps there throw its shadow, and need only draw what is near
+	var rooms: Dictionary = {}
+	for k in by_mesh.keys():
+		if not shadows[k]: rooms[k] = by_mesh[k]; by_mesh.erase(k); shadows[k] = true
 	build_multimeshes(node, lib, by_mesh, 96.0, 170.0, shadows, tints, prop_map)
+	var first := node.get_child_count(); build_multimeshes(node, lib, rooms, 16.0, 60.0, shadows, tints, prop_map)
+	for i in range(first, node.get_child_count()):
+		(node.get_child(i) as GeometryInstance3D).layers = 2; furniture.append(node.get_child(i))
 
+var furniture: Array = []             # the multimeshes of what stands indoors; on render layer 2
 var prop_map: Dictionary = {}         # which row of props.json -> [[multimesh, instance], …]
 var _prop_was: Dictionary = {}
 

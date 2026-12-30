@@ -97,7 +97,7 @@ func setup() -> void:
 	_find_lamps(); _find_curtains(); _find_streets()
 	_build()
 	for i in POOL:
-		var l := OmniLight3D.new(); l.visible = false; l.light_energy = 0.0; l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+		var l := OmniLight3D.new(); l.visible = false; l.light_energy = 0.0; l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 		l.shadow_bias = 0.06; l.distance_fade_enabled = true; l.distance_fade_begin = 42.0; l.distance_fade_length = 20.0
 		add_child(l); _pool.append({"l": l, "src": null, "want": 0.0})
 

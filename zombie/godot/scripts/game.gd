@@ -50,6 +50,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##   mod_interact(eye, fwd, reach, wall_t) -> Dictionary   {} or {t, prompt, act: Callable}
 ##   mod_blocks_control() -> bool                     true while the player may not move (asleep, placing…)
 ##   mod_save() -> Variant / mod_load(data)           persisted under the module's file name
+##   mod_blocks_target() -> bool                      true while nothing in the world can be reached for
 ##   mod_blocks_attack() -> bool                      true while left / right mouse mean something else
 ##   mod_melee(eye, flat, reach, dmg, w) -> bool      a swing that met none of the dead: true = it hit something here
 ##   mod_shot(eye, dir, max_t) -> Dictionary          {} or {t, hit: Callable(dmg, dir) -> bool killed}: things bullets find
@@ -62,7 +63,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_home", "sys_body", "sys_story", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_home", "sys_things", "sys_body", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -431,7 +432,8 @@ func _process(dt: float) -> void:
 	_update_doors(dt)
 	_age_food(dt_min)
 	if not ui_open:
-		target = _find_interact()
+		target = _find_interact() if not _mod_any("mod_blocks_target") else null
+		hud.crosshair.visible = target != null or not _mod_any("mod_blocks_target")
 		hud.set_prompt(_prompt(target), target != null and _many(target))
 	else:
 		hud.set_prompt("")
@@ -850,10 +852,11 @@ func drop_stack(uid: int, n: int) -> void:
 		return
 	if p.equipped != null and int(p.equipped) == uid and p.inv.by_uid(uid) == null:
 		p.equipped = null
-	var inv := Inventory.new(); inv.add_stack(s)
-	var f := p.forward(); f.y = 0.0
-	world.drop_items(p.pos + f.normalized() * 0.8, inv)
-	Sfx.play("drop")
+	if not (modules.has("sys_things") and modules.sys_things.drop(s)):
+		var inv := Inventory.new(); inv.add_stack(s)
+		var f := p.forward(); f.y = 0.0
+		world.drop_items(p.pos + f.normalized() * 0.8, inv)
+		Sfx.play("drop")
 	hud.refresh()
 
 func take_off(slot: String) -> void:

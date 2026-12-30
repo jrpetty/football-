@@ -156,6 +156,8 @@ func apply_quality() -> void:
 	env.volumetric_fog_sky_affect = 0.0
 	env.glow_enabled = bool(Settings.v("bloom"))
 	var shadows := float(Settings.v("shadow_quality")) >= 1.0
+	# furniture is on layer 2: the lamps in the rooms always see it, the sun through the windows only at the top setting
+	sun.shadow_caster_mask = 0xffffffff if float(Settings.v("shadow_quality")) >= 4.0 else 0xfffffffd
 	sun.shadow_enabled = shadows
 	moon.shadow_enabled = shadows and lvl >= 2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if lvl >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

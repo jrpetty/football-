@@ -522,6 +522,7 @@ func _knocks(secs: float, sound: String, at: Vector3, noise: float) -> void:
 ## out of the world: picture, collision, way-finding and whatever was inside it
 func remove_fix(f: Fix, spill: bool) -> void:
 	if f.gone: return
+	if game.modules.has("sys_things"): game.modules.sys_things.unsettle(f.mn, f.mx)
 	if f.kind == "tv_stand": tv.off(f)
 	if f.st.has("_mesh"): f.st._mesh.queue_free(); f.st.erase("_mesh")
 	if f.node != null: f.node.queue_free(); f.node = null

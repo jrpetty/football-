@@ -126,10 +126,13 @@ func _process(dt: float) -> void:
 	_look_out(dt)
 	_mag.visible = false
 	R.pose_speed = 16.0; L.pose_speed = 16.0
-	var job := _job()
+	var job := _job(); var things = game.modules.get("sys_things") if game.get("modules") != null else null
+	var shown = things.offer() if things != null else null
 	var mode := ""
 	var rt := Transform3D(); var lt := Transform3D()
-	if job != "":
+	if shown != null:
+		var both0: Array = _offer(shown); rt = both0[0]; lt = both0[1]; mode = "offer"
+	elif job != "":
 		var both: Array = _do_job(job, dt); rt = both[0]; lt = both[1]; mode = "job " + job
 	elif vm.model != null and vm.use_t <= 0.0:
 		var both2: Array = _hold(vm, dt); rt = both2[0]; lt = both2[1]; mode = vm.current + ("2" if both2[2] else "1")
@@ -348,6 +351,14 @@ func _reaching(from: Transform3D, dt: float) -> Transform3D:
 		_: b = _aimed(dir + Vector3(0, 0.12, 0), Vector3(-0.35, -0.9, 0.0), true)
 	if k > 0.15: R.goal = ArmRig.named(po)
 	return _ease(from, Transform3D(b, at - b * tip), k)
+
+## something held up between the fingertips of both hands, turned this way and that
+func _offer(o: Dictionary) -> Array:
+	var w := clampf(float(o.w), 0.018, 0.30); var e := smoothstep(0.0, 0.3, float(o.t)); var a := sin(float(o.turn.x)); var v := sin(float(o.turn.y))
+	var c := Vector3(0.10, -0.42, -0.30).lerp(Vector3(0, 0, -float(o.d)), e); var tip := Vector3(0.048, -0.125, 0.012); var low := 0.35 * w
+	var rb := _aimed(Vector3(-0.52 - 0.10 * a, 0.62, -0.42 + 0.14 * v), Vector3(-0.80, -0.30, -0.35 + 0.2 * a), true); var lb := _aimed(Vector3(0.52 - 0.10 * a, 0.62, -0.42 - 0.14 * v), Vector3(0.80, -0.30, -0.35 - 0.2 * a), false)
+	R.goal = ArmRig.mix(ArmRig.named("pinch"), ArmRig.named("cup"), smoothstep(0.03, 0.10, w)); L.goal = R.goal
+	return [Transform3D(rb, c + Vector3(w * 0.92, -low, 0.012 * a) - rb * tip), Transform3D(lb, c + Vector3(-w * 0.92, -low, -0.012 * a) - lb * Vector3(-tip.x, tip.y, tip.z))]
 
 # ------------------------------------------------------------------ jobs
 func _job() -> String:

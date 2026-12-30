@@ -425,10 +425,11 @@ func _detail() -> void:
 
 ## what the body module knows to do with it: eat some of it, mend it, wring it out
 func _more(s: Dictionary, slot: String) -> void:
-	var body = hud.game.modules.get("sys_body")
-	if body == null: return
-	for a in body.item_acts(s, slot):
-		if String(a.get("off", "")) == "": _act(String(a.label), a.act)
+	for mk in ["sys_body", "sys_things"]:
+		var m = hud.game.modules.get(mk)
+		if m == null: continue
+		for a in m.item_acts(s, slot):
+			if String(a.get("off", "")) == "": _act(String(a.label), a.act)
 
 func _act(text: String, cb: Callable, primary := false) -> void:
 	var b := hud.button(text, cb, 0.0)
