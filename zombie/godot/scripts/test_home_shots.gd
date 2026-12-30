@@ -11,12 +11,13 @@ func _initialize() -> void:
 
 ## time passes without drawing the world: only the last frames of a picture are worth the wait
 func frames(n: int) -> void:
-	root.disable_3d = true
+	# nothing is drawn while time passes (run with --fixed-fps 60)
+	root.disable_3d = true; RenderingServer.render_loop_enabled = false
 	for i in n: await process_frame
 
 func snap(name: String, n := 14) -> void:
-	await frames(n); root.disable_3d = false
-	for i in 2:
+	await frames(n); root.disable_3d = false; RenderingServer.render_loop_enabled = true
+	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, name]); print("shot ", name)

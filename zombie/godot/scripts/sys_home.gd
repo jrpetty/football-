@@ -369,7 +369,7 @@ func _sink_acts(f: Fix) -> Array:
 func clean(amount: float, cheer: float) -> void:
 	var p = game.player
 	var was: float = p.bloody
-	if game.modules.has("arms") and game.modules.arms.has_method("clean"): game.modules.arms.clean(amount)
+	if game.modules.has("sys_body"): game.modules.sys_body.st_clean(amount)
 	p.bloody = maxf(0.0, p.bloody - amount); p.stats.feel("Clean hands and face", -cheer)
 	game.hud.notify("The water runs pink, then clear." if was > 0.3 else "You feel a little more like a person.", "good")
 
@@ -388,7 +388,7 @@ func _bath_acts(f: Fix) -> Array:
 						# clean water for the open ones; a dressing that has been in the bath wants changing
 						if wd.bandaged: wd.dirty = true
 						else: wd.dirt = float(wd.get("dirt", 0.0)) * 0.3
-				if game.modules.has("arms"): game.modules.arms.clean(1.0)
+				if game.modules.has("sys_body"): game.modules.sys_body.st_clean(1.0)
 				game.hud.notify("For ten minutes there was nothing wrong with the world." if hot else "It takes your breath away. You are clean.", "good"))})
 	if w < 118.0:
 		out.append({"label": "Fill the bath", "sub": "120 litres to fall back on when the water stops", "off": "There is no water" if have < 2.0 else "", "act": func() -> void:

@@ -14,11 +14,12 @@ const G := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))      # a
 const SKINS := [Vector3(1.0, 1.0, 1.0), Vector3(1.12, 1.06, 1.02), Vector3(0.62, 0.52, 0.47), Vector3(0.40, 0.31, 0.27), Vector3(0.86, 0.8, 0.72)]
 # first word (or part) of an action's label -> what the hands do
 const JOBS := {
-	"wash": "wash", "soaking": "wash", "running the bath": "turn", "drinking": "drink", "eating": "eat", "taking pain": "pill", "taking anti": "pill", "injecting": "inject",
+	"soaking them": "pour", "wash": "wash", "soaking": "wash", "running the bath": "turn", "drinking": "drink", "eating": "eat", "taking pain": "pill", "taking anti": "pill", "injecting": "inject",
 	"applying": "bandage", "reading": "read", "listening": "listen", "searching": "rummage", "harvesting": "rummage", "planting": "rummage", "pulling weeds": "rummage", "clearing": "rummage",
 	"butchering": "cut", "stripping": "tinker", "unscrewing": "tinker", "feeling for": "pick", "hotwiring": "tinker", "fitting": "tinker", "repairing": "wrench", "mending": "tinker", "picking": "pick", "stitching": "stitch", "unwrapping": "bandage", "rinsing": "wash", "wringing": "wash", "opening the": "tinker", "smoking": "smoke", "playing": "read",
 	"building": "hammer", "barricading": "hammer", "putting up": "hammer", "laying": "rummage", "taking": "pry", "forcing": "pry", "prying": "pry", "pulling": "haul", "getting a grip": "haul",
 	"unbolting": "wrench", "bolting": "wrench", "letting": "wrench", "cleaning the plugs": "tinker", "patching": "tinker", "taping": "tinker", "splicing": "tinker", "hooking": "tinker", "working the glass": "pry",
+	"smearing": "wash", "digging": "haul", "scrubbing": "wash", "cutting the clothes": "tinker", "getting hold": "haul",
 	"pouring": "pour", "pumping": "haul", "filling": "pour", "refuelling": "pour", "siphoning": "pour", "beating": "haul", "chipping": "hammer",
 }
 
@@ -133,6 +134,8 @@ func _process(dt: float) -> void:
 	var rt := Transform3D(); var lt := Transform3D()
 	if shown != null:
 		var both0: Array = _offer(shown); rt = both0[0]; lt = both0[1]; mode = "offer"
+	elif _hauled() != null and job == "":
+		var both4: Array = _ankles(_hauled()); rt = both4[0]; lt = both4[1]; mode = "haul"
 	elif job != "":
 		var both: Array = _do_job(job, dt); rt = both[0]; lt = both[1]; mode = "job " + job
 	elif vm.model != null and vm.use_t <= 0.0:
@@ -360,6 +363,24 @@ func _offer(o: Dictionary) -> Array:
 	var rb := _aimed(Vector3(-0.52 - 0.10 * a, 0.62, -0.42 + 0.14 * v), Vector3(-0.80, -0.30, -0.35 + 0.2 * a), true); var lb := _aimed(Vector3(0.52 - 0.10 * a, 0.62, -0.42 - 0.14 * v), Vector3(0.80, -0.30, -0.35 - 0.2 * a), false)
 	R.goal = ArmRig.mix(ArmRig.named("pinch"), ArmRig.named("cup"), smoothstep(0.03, 0.10, w)); L.goal = R.goal
 	return [Transform3D(rb, c + Vector3(w * 0.92, -low, 0.012 * a) - rb * tip), Transform3D(lb, c + Vector3(-w * 0.92, -low, -0.012 * a) - lb * Vector3(-tip.x, tip.y, tip.z))]
+
+## the body held by its ankles, if any
+func _hauled():
+	var rem = game.modules.get("sys_remains") if game.get("modules") != null else null
+	return rem if rem != null and rem.drag != null else null
+
+## a hand closed round each shin, just above the foot
+func _ankles(rem) -> Array:
+	var inv: Transform3D = game.vm.global_transform.affine_inverse(); var g: Array = rem.grips(); var a: Vector3 = inv * (g[0] as Vector3); var b: Vector3 = inv * (g[1] as Vector3)
+	if a.x < b.x: var c := a; a = b; b = c
+	# along the shin, from the knee to the ankle
+	var way: Vector3 = (inv.basis * (g[2] as Vector3)).normalized(); var out: Array = []; var pull := sin(_walk * 2.0) * 0.008
+	for right in [true, false]:
+		var at: Vector3 = (a if right else b) - way * 0.055 + Vector3(0, pull, 0); var s := shoulder_r if right else shoulder_l; var d := at - s; at = s + d.normalized() * minf(d.length(), 0.60)
+		var bs := Basis(Quaternion(Vector3.UP, way)) * _rot(0.0, 0.35 if right else -0.35, 0.0) * G; var rig: ArmRig = R if right else L
+		out.append(Transform3D(bs, rig.wrist_for(at, bs, 0.045)))
+	R.goal = ArmRig.rod(0.042, false); L.goal = R.goal
+	return out
 
 # ------------------------------------------------------------------ jobs
 func _job() -> String:

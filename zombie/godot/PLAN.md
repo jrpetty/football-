@@ -20,6 +20,28 @@ plan spends effort where a player notices it first.
 6. **Finished edges.** Menu, loading, settings, map, compass, tooltips, controller, saves that never break.
 7. **Fast.** 60 fps on a mid-range GPU with a horde on screen.
 
+## Core detail — what the best survival games do, and where we go past them
+
+Studied: **VEIN** (first person, early access since October 2025, widely called "Zomboid in 3D") and **Project Zomboid**
+(build 42). Same rule for all of it: our own look, first person, nothing done from a menu that hands could do.
+
+| What they do best | Where it stands here |
+|---|---|
+| VEIN: everything in a house can be used, not only looted | Taps, stoves, lights, TVs, beds, toilets, washing, books, letters; furniture can be carried and taken apart. Built. |
+| VEIN: your hands are always there | Hands really take hold: doors, bodies, tools, bandages, parts of a car. Built; hands on small items still to do. |
+| Zomboid: the body as a set of parts, each hurt and treated in its own way | Wounds per part, cleaned, stitched, splinted, dressed by hand; clothes in layers with holes, wet and dirt; diet, colds, mood. Built. |
+| Both: cars made of parts | Battery, plugs, belts, tyres, pads, radiator, glass: each worn, taken out and put in by hand. Built; opening models to come. |
+| Zomboid: water and power fail; VEIN: wires and pipes you can follow | House circuits, generators, tanks, and our own line of scrap machines: bore, furnace, press, carts. Built. |
+| Zomboid: the dead stay, rot and make you ill | They lie where they fell, draw flies, rot and stink. Drag them, search them, cut the clothes off, bury or burn them. Built. |
+| VEIN: the dead see, hear **and smell** | Smell rides on the wind and hangs where you walked; bleeding and filth make it stronger; smearing yourself hides it until rain or a wash. Built. |
+| Zomboid: blood on everything | Pools, spatter on the wall behind, drops, boot prints out of it, hand prints on doors they beat at. Dries, soaks into ground, washes off in rain, scrubs off floors. Built. |
+| Zomboid: seasons, trapping, preserving, radio | Seasons run; **trapping, preserving and radio are next**. |
+
+**Their weak spots are our openings.** Players of VEIN complain that the dead are no threat, that there is nobody else, and
+that there is no long goal. Zomboid has no living survivors either. Here people with their own trades, tempers and
+grudges live beside you, the settlement grows out of what you bring home, and they do their share: hauling the dead to a
+pit and burning them without being told.
+
 ## Stage A — now
 
 | Area | Work |

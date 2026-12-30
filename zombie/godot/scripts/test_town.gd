@@ -232,6 +232,7 @@ func _run() -> void:
 		"save": await t_save()
 		"perf": await t_perf()
 		"farm": await t_farm()
+		"dead": await t_dead()
 	done()
 
 # ------------------------------------------------------------------ parts
@@ -712,3 +713,21 @@ func _digest() -> Dictionary:
 	for r in people.list: ps.append([r.id, r.p.first, r.p.last, r.job, r.home, r.work, r.order, int(r.hp), int(r.happy), r.ammo, r.recruited, r.job_lock, "%.2f" % r.infect, P.level(r.p), r.p.traits, r.p.thoughts.size(), r.p.bonds.size()])
 	out["people"] = ps
 	return out
+
+# ------------------------------------------------------------------ the dead in the streets
+func t_dead() -> void:
+	make_town(["shelter_house", "storage"], 4); day_len(24.0); at_hour(9.0); var rem = game.modules.sys_remains
+	ok("somebody has time for it", people.residents().any(func(r) -> bool: return r.job == "idle"), str(people.residents().map(func(r) -> String: return r.job)))
+	var l: Array = []
+	for i in 3:
+		var a := 0.9 + i * 1.7; var z = game.zombies.spawn(hub_at.x + cos(a) * 9.0, hub_at.z + sin(a) * 9.0, 0, 0, {"seed": 60.0 + i, "decay": 0.3}); game.zombies.kill(z, Vector3(0, 0, 1)); l.append(z)
+	stand(hub_at + Vector3(0, 0, 14.0)); rem._town_smell()
+	ok("everybody minds", people.residents().all(func(r) -> bool: return r.p.thoughts.any(func(t) -> bool: return t.id == "corpses")), str(people.residents()[0].p.thoughts).left(160))
+	var most := [0]
+	await run(150.0, func() -> bool:
+		most[0] = maxi(most[0], rem.haulers.size()); return rem.pit != Vector3.INF and l.all(func(z) -> bool: return Vector2(rem._mid(z).x - rem.pit.x, rem._mid(z).z - rem.pit.z).length() < 4.0))
+	ok("they choose a place", rem.pit != Vector3.INF, str(rem.pit)); ok("... away from the houses", rem.pit.distance_to(hub_at) > 14.0, "%.1f" % rem.pit.distance_to(hub_at))
+	ok("... and drag them all there", l.all(func(z) -> bool: return Vector2(rem._mid(z).x - rem.pit.x, rem._mid(z).z - rem.pit.z).length() < 4.0), str(l.map(func(z) -> float: return snappedf(rem._mid(z).distance_to(rem.pit), 0.1))))
+	ok("it says so over their heads", seen.keys().any(func(k) -> bool: return String(k).contains("Dragging the dead")), str(seen.keys())); ok("never more than two at it", most[0] > 0 and most[0] <= 2, str(most[0])); rules("the dead")
+	await run(120.0, func() -> bool: return l.all(func(z) -> bool: return not game.zombies.list.has(z)))
+	ok("then they burn them", l.all(func(z) -> bool: return not game.zombies.list.has(z)), str(l.map(func(z) -> float: return snappedf(z.charred, 0.01))))

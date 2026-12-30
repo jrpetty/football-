@@ -169,6 +169,7 @@ func clear() -> void:
 		_unbarricade(_barricaded[key])
 	list.clear(); _by_id.clear(); _edges.clear(); _tiles.clear(); _moving.clear(); _auto.clear()
 	_next_id = 1
+	_fresh_splat()
 
 # ------------------------------------------------------------------ the grid
 static func tile_of(v: float) -> int:
@@ -1073,6 +1074,11 @@ func _paint_dirt(x: float, z: float, r: float) -> void:
 			c.g = maxf(c.g, 1.0 - dd); c.b = 0.0
 			_splat_img.set_pixel(i, j, c)
 	_splat_dirty = true
+
+## the ground as it was before anybody touched it
+func _fresh_splat() -> void:
+	if _splat_img == null: return
+	var n: int = _splat_img.get_width(); _splat_img = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes("res://data/splat.bin")); _splat_dirty = true
 
 func _push_splat() -> void:
 	_splat_dirty = false

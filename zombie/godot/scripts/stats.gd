@@ -59,6 +59,7 @@ var caffeine_hrs := 0.0
 var craving := 0.0                   # only a smoker's
 var bored := 0.0
 var filth := 0.0                     # hands, face and clothes: told by the body module
+var guts := 0.0                      # smeared with the dead: they take one for theirs (sys_remains keeps it)
 var stink := 0.0                     # the smell of the dead round about, after the mask
 var clothes_wet := 0.0
 var bare_feet := false
@@ -440,6 +441,7 @@ func moodles(weight_ratio: float) -> Array:
 	push.call("strain", "💪", _lvl(maxf(strain_arms, strain_legs), 45, 62, 80, 94), ["Stiff", "Sore Muscles", "Badly Strained", "Seized Up"], "Rest it. Sleep mends muscles fastest.")
 	push.call("dirty", "🧼", _lvl(filth * 100.0, 45, 65, 82, 95), ["Grubby", "Dirty", "Filthy", "Caked in Filth"], "Wash. Dirt gets into wounds.")
 	push.call("smell", "🤢", _lvl(stink * 100.0, 15, 40, 65, 90), ["Bad Smell", "Stench", "Overpowering Stench", "Gagging"], "Bury or burn the dead, or cover your nose.")
+	if guts > 0.02: m.append({"id": "guts", "icon": "🧟", "level": _lvl(guts * 100.0, 2, 25, 50, 75), "bad": false, "label": ["Smell of Them Fading", "Smelling Like Them", "Smeared With the Dead", "Covered in the Dead"][_lvl(guts * 100.0, 2, 25, 50, 75) - 1], "desc": "They take you for one of theirs while you walk calmly. Rain, washing and time take it off."})
 	push.call("unhappy", "😞", _lvl(unhappy, 35, 55, 75, 90), ["Low", "Unhappy", "Miserable", "Despairing"], "See what weighs on you (H).")
 	push.call("bored", "🥱", _lvl(bored, 60, 78, 90, 98), ["Restless", "Bored", "Very Bored", "Climbing the Walls"], "Read, watch something, talk, go out.")
 	push.call("drunk", "🥴", _lvl(drunk * 100.0, 15, 40, 65, 88), ["Tipsy", "Drunk", "Very Drunk", "Blind Drunk"], "It passes. Do not drive.")

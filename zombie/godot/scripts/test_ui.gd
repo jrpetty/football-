@@ -281,6 +281,13 @@ func _run() -> void:
 			m.view.center = Vector2(-70, -40); m.view.zoom = 3.4; m.view.queue_redraw()
 			await shot("map_close", 0.3)
 			game._resume()
+	if want("car"):
+		var cars: Array = game.modules.sys_vehicles.cars.filter(func(q): return not q.wreck() and q.parts.odd())
+		for i in 2:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			load("res://scripts/ui_car.gd").open(game, cars[i * 3])
+			await shot("car_%d" % i, 0.5)
+		game._resume()
 	if want("tabs"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		for t in ["craft", "build", "auto_menu"]:

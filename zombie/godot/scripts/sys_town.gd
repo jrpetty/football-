@@ -31,6 +31,7 @@ var alarm_at := Vector3.ZERO
 var raining := 0.0
 var repair_target := {}
 var log_lines: Array = []           # [day, hour, text, kind]: what has happened in town
+var _mound: Mesh
 var graves: Array = []              # {x, y, z, name, node, post}
 var combat_heat := 0.0
 var recipes: Array = []
@@ -1089,9 +1090,8 @@ func add_grave(r) -> void:
 func _grave(at: Vector3, nm: String, yaw: float) -> void:
 	var n := Node3D.new(); n.position = at; n.rotation.y = yaw
 	add_child(n)
-	var earth := StandardMaterial3D.new(); earth.albedo_color = Color(0.2, 0.15, 0.1); earth.roughness = 1.0
-	var mound := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 14; sm.rings = 7
-	mound.mesh = sm; mound.material_override = earth; mound.scale = Vector3(0.8, 0.32, 1.9); mound.position = Vector3(0, -0.03, 0)
+	if _mound == null: _mound = preload("res://scripts/sys_remains.gd").heap_mesh()
+	var mound := MeshInstance3D.new(); mound.mesh = _mound; mound.scale = Vector3(0.9, 1.0, 0.9)
 	n.add_child(mound)
 	var wood: Material = Mats.get_mat("woodDark")
 	for part in [[Vector3(0.08, 1.0, 0.06), Vector3(0, 0.42, -1.05)], [Vector3(0.5, 0.08, 0.05), Vector3(0, 0.66, -1.05)]]:

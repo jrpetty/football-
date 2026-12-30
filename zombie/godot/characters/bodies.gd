@@ -381,7 +381,7 @@ func set_state(id: int, state: Dictionary) -> void:
 	var was_rig := b.rig
 	for k in state:
 		match k:
-			"decay": b.decay = clampf(float(state[k]), 0.0, 1.0)
+			"decay": b.decay = clampf(float(state[k]), 0.0, 2.0)      # over 1: burnt, black from 1 to 2
 			"sick": b.sick = clampf(float(state[k]), 0.0, 1.0)
 			"tool": b.tool = int(state[k])
 			"arm_loss_l": b.arm_loss_l = bool(state[k])
@@ -605,7 +605,7 @@ static func compute_def(b: Body) -> void:
 	var bare_torso := false; var bare_feet := false
 	var gear := b.gear
 	if not b.human:
-		var dc := b.decay
+		var dc := minf(b.decay, 1.0)
 		var ta: Array = DECAY_TINT[0] if dc < 0.5 else DECAY_TINT[1]
 		var tb: Array = DECAY_TINT[1] if dc < 0.5 else DECAY_TINT[2]
 		var t := dc * 2.0 if dc < 0.5 else dc * 2.0 - 1.0

@@ -453,6 +453,15 @@ func _grass_reach() -> void:
 	far.visible_instance_count = far.instance_count if v < 0 else int(far.instance_count * float(v) / near.instance_count)
 	for g in _grass: g[3] = Vector2i(99999, 0)
 
+## the grass lies flat under these, or is gone: up to 24 of [Vector4(x, z, x, z) from end to end, radius, 0 flat .. 1 gone]
+func press_grass(l: Array) -> void:
+	if grass_mat == null: return
+	var a: Array = []; var k: Array = []
+	for i in 24:
+		a.append(l[i][0] if i < l.size() else Vector4()); k.append(Vector2(l[i][1], l[i][2]) if i < l.size() else Vector2.ZERO)
+	for m in [grass_mat, grass_far_mat]:
+		m.set_shader_parameter("press", a); m.set_shader_parameter("press_k", k); m.set_shader_parameter("press_n", mini(24, l.size()))
+
 func place_grass(c: Vector3) -> void:
 	for li in _grass.size():
 		var g: Array = _grass[li]; var cell: float = g[1]; var n: int = g[2]; var at := Vector2i(int(floor(c.x / cell)), int(floor(c.z / cell)))

@@ -231,6 +231,10 @@ func goal(r) -> Dictionary:
 			if work != null and not bad("b%d" % int(work.id)):
 				var s := _slot(work, "work", r)
 				if not s.is_empty(): return {"slot": s, "want": 1.8, "clip": &"tend" if int(game.game_min / 20.0 + r.id) % 3 == 0 else &"idle", "tool": 6, "doing": "Minding the clinic"}
+	var rem = game.modules.get("sys_remains")
+	if rem != null:
+		var dead: Dictionary = rem.chore(r)
+		if not dead.is_empty(): return dead
 	return _odd_jobs(r, h)
 
 func _meal(r, doing: String, hrs: float) -> Dictionary:

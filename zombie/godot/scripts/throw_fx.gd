@@ -6,6 +6,7 @@ const VFx := preload("res://scripts/veh_fx.gd")
 
 static var _shader: Shader = null
 static var _scorch: Texture2D = null
+static var _scorch_sh: Shader = null
 var _burns: Array = []                 # scorch marks on the ground
 var _bodies: MultiMeshInstance3D       # flames on whoever is alight
 var _blasts: Array = []                # [node, light, age, flash strength, fire material]
@@ -35,6 +36,7 @@ void vertex() {
 	vec3 z = normalize(to + vec3(0.0001, 0.0, 0.0)); vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
 	float sx = length(MODEL_MATRIX[0].xyz); float sy = length(MODEL_MATRIX[1].xyz) * mix(0.25, 1.0, power);
 	vec3 w = at + x * VERTEX.x * sx + vec3(0.0, 1.0, 0.0) * (VERTEX.y + 0.5) * sy + z * 0.12 * sx;
+	w.y += dot(INSTANCE_CUSTOM.zw, w.xz - at.xz);          // its foot follows the slope
 	vec4 v = VIEW_MATRIX * vec4(w, 1.0);
 	if (ball > 0.5) { v = VIEW_MATRIX * vec4(at, 1.0); v.xy += VERTEX.xy * sx; }
 	POSITION = PROJECTION_MATRIX * v;
@@ -61,11 +63,13 @@ void fragment() {
 	float n2 = fbm(vec2(uv.x * 7.5 - seed + (n - 0.5) * 1.2, uv.y * 3.0 - t * 1.9));
 	float side = 1.0 - smoothstep(0.12, 0.47, abs(uv.x) + (n2 - 0.5) * 0.12 + uv.y * 0.12);
 	float f = (n * 0.95 + n2 * 0.65 + 0.12 - pow(uv.y, 0.85) * 1.18) * side - 0.13;
-	f *= smoothstep(0.0, 0.2, uv.y + (n2 - 0.5) * 0.16);
+	f *= smoothstep(0.0, 0.26, uv.y - uv.x * uv.x * 1.1 + (n2 - 0.5) * 0.10);           // the foot of it is round, never a line on the ground
 	f = clamp(f, 0.0, 1.0) * strength * smoothstep(0.0, 0.25, power);
 	float a = smoothstep(0.0, 0.34, f);
-	ALBEDO = heat(f) * a;
-	ALPHA = a * 0.6;
+	// sheets behind one another settle on the colour of the nearest instead of adding up to white
+	float thick = a * mix(0.34, 0.74, smoothstep(0.1, 0.7, f));
+	ALBEDO = heat(f) * thick;
+	ALPHA = thick;
 	}
 }
 """
@@ -74,22 +78,42 @@ void fragment() {
 static func _flame_mesh(n: int, mat: ShaderMaterial) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 	var q := QuadMesh.new(); q.size = Vector2.ONE
+	mat.render_priority = 2          # after everything painted on the ground: scorch, blood, ash
 	q.material = mat; mm.mesh = q; mm.instance_count = n
 	return mm
 
 static func scorch_texture() -> Texture2D:
 	if _scorch == null:
-		var img := Image.create(72, 72, true, Image.FORMAT_RGBA8)
-		var ns := FastNoiseLite.new(); ns.seed = 5; ns.frequency = 0.06
-		for y in 72:
-			for x in 72:
-				var v := Vector2(x - 35.5, y - 35.5) / 35.5
-				var r := v.length() + ns.get_noise_2d(x, y) * 0.35 + ns.get_noise_2d(cos(v.angle()) * 34.0 + 200.0, sin(v.angle()) * 34.0) * 0.22
-				var k := 1.0 - smoothstep(0.35, 0.92, r)
-				img.set_pixel(x, y, Color(0.02, 0.018, 0.015, k * (0.88 + ns.get_noise_2d(x * 3.0, y * 3.0) * 0.25)))
+		const N := 144
+		var img := Image.create(N, N, true, Image.FORMAT_L8)
+		var ns := FastNoiseLite.new(); ns.seed = 5; ns.frequency = 0.03; ns.fractal_octaves = 4
+		for y in N:
+			for x in N:
+				var v := Vector2(x + 0.5, y + 0.5) / (N * 0.5) - Vector2.ONE; var l := v.length()
+				# black in the middle, licked outward in streaks, and nothing at all by the edge of the picture
+				var r := l + ns.get_noise_2d(x, y) * 0.30 + ns.get_noise_2d(cos(v.angle()) * 90.0 + 400.0, sin(v.angle()) * 90.0) * 0.26 * smoothstep(0.2, 0.8, l)
+				var k := (1.0 - smoothstep(0.34, 0.90, r)) * (1.0 - smoothstep(0.82, 0.99, l)) * (0.86 + ns.get_noise_2d(x * 3.0, y * 3.0) * 0.4)
+				img.set_pixel(x, y, Color(clampf(k, 0.0, 1.0), 0, 0))
 		img.generate_mipmaps()
 		_scorch = ImageTexture.create_from_image(img)
 	return _scorch
+
+## it blackens what is there and leaves the grain of it
+static func scorch_shader() -> Shader:
+	if _scorch_sh == null:
+		_scorch_sh = Shader.new(); _scorch_sh.code = """shader_type spatial;
+render_mode blend_mul, unshaded, fog_disabled, shadows_disabled, depth_draw_never, cull_disabled;
+uniform sampler2D burn : filter_linear_mipmap_anisotropic, repeat_disable;
+varying float far;
+void vertex() { far = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; }
+void fragment() {
+	float k = texture(burn, UV).r * (1.0 - smoothstep(60.0, 110.0, far));
+	vec3 c = mix(mix(vec3(1.0), vec3(0.42, 0.38, 0.34), smoothstep(0.0, 0.3, k)), vec3(0.070, 0.066, 0.063), smoothstep(0.2, 0.85, k));
+	if (OUTPUT_IS_SRGB) { c = pow(c, vec3(1.0 / 2.2)); }
+	ALBEDO = c;
+}
+"""
+	return _scorch_sh
 
 func _ready() -> void:
 	var m := ShaderMaterial.new(); m.shader = flame_shader(); m.set_shader_parameter("power", 1.0)
@@ -123,12 +147,11 @@ func scorch(at: Vector3, r: float) -> void:
 			var a := i * (N + 1) + j; var b := a + N + 1
 			for k in [a, b, b + 1, a, b + 1, a + 1]: st.add_index(k)
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit()
-	var m := StandardMaterial3D.new(); m.albedo_texture = scorch_texture(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 1.0; m.render_priority = 1
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := ShaderMaterial.new(); m.shader = scorch_shader(); m.set_shader_parameter("burn", scorch_texture())
 	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); mi.global_position = at
 	_burns.append(mi)
-	if _burns.size() > 12:
+	if _burns.size() > 40:
 		_burns[0].queue_free(); _burns.remove_at(0)
 
 # ------------------------------------------------------------------ a burning patch
@@ -142,7 +165,8 @@ func patch(at: Vector3, r: float, points: Array) -> Node3D:
 		var k := 1.0 - 0.45 * clampf(Vector2(d.x, d.z).length() / r, 0.0, 1.0)
 		var w := randf_range(1.0, 1.7) * (0.75 + 0.5 * k); var h := randf_range(1.1, 2.9) * k + 0.3
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(w, h, w)), d - Vector3(0, 0.05 + h * 0.07, 0)))
-		mm.set_instance_custom_data(i, Color(randf(), randf_range(0.8, 1.0), 0, 0))
+		var up := WorldData.normal_at(points[i].x, points[i].z) if WorldData.floor_at(points[i].x, points[i].z).is_empty() else Vector3.UP
+		mm.set_instance_custom_data(i, Color(randf(), randf_range(0.8, 1.0), clampf(-up.x / maxf(up.y, 0.3), -1.0, 1.0), clampf(-up.z / maxf(up.y, 0.3), -1.0, 1.0)))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.name = "flames"
 	n.add_child(mi)
 	var smoke := VFx.puff(30, 3.2, r * 0.55, 0.9, 3.4, Color(0.09, 0.085, 0.08, 0.5), 1.4); smoke.position.y = 1.5
@@ -157,7 +181,7 @@ func patch(at: Vector3, r: float, points: Array) -> Node3D:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	q.material = m; em.mesh = q; em.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(em)
-	var l := OmniLight3D.new(); l.name = "light"; l.light_color = Color(1.0, 0.52, 0.18); l.omni_range = 15.0; l.omni_attenuation = 1.2; l.position.y = 1.3; l.shadow_enabled = true; l.light_energy = 0.0
+	var l := OmniLight3D.new(); l.name = "light"; l.light_color = Color(1.0, 0.52, 0.18); l.omni_range = 16.0; l.omni_attenuation = 1.0; l.position.y = 2.0; l.shadow_enabled = true; l.light_energy = 0.0
 	n.add_child(l)
 	smoke.emitting = true; em.emitting = true
 	return n

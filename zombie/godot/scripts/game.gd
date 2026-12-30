@@ -63,7 +63,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_home", "sys_things", "sys_body", "sys_story", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -1386,7 +1386,7 @@ func _weighted(list: Array):
 	return list[0][0]
 
 func _on_kill(z, _headshot := false) -> void:
-	fx.blood_pool(z.pos, 1.3)
+	fx.blood_pool(zombies.lie_of(z).mid.lerp(zombies.lie_of(z).head, 0.35), 1.3)
 	Sfx.play("zombie_death", {"pos": z.pos + Vector3(0, 1.2, 0), "pitch": 0.7 if int(z.type) in [2, 5] else (1.4 if int(z.type) == 3 else 1.0)})
 	var by_player: bool = z.get("by_player") == true
 	if by_player: player.kills += 1

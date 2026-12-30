@@ -117,7 +117,7 @@ void fragment() {
 	vec3 c = ta.rgb; float rough = clamp(ta.a, 0.35, 1.0);
 	vec3 nm = vec3(texture(tex_n, UV).xy * 2.0 - 1.0, 0.0); nm.z = sqrt(max(0.05, 1.0 - dot(nm.xy, nm.xy)));
 	vec4 L0 = ROW(0), L4 = ROW(4), L5 = ROW(5);
-	float decay = L4.x, seed = L4.y; float zomb = L4.z < 9.5 ? 1.0 : 0.0;
+	float burnt = clamp(L4.x - 1.0, 0.0, 1.0); float decay = min(L4.x, 1.0), seed = L4.y; float zomb = L4.z < 9.5 ? 1.0 : 0.0;
 	vec3 emit = vec3(0.0);
 	// ---- whose clothes, whose skin
 	c *= mix(vec3(1.0), ROW(CAST0 + 1).rgb, m.g); c *= mix(vec3(1.0), ROW(CAST0 + 2).rgb, m.b); c *= mix(vec3(1.0), ROW(CAST0 + 3).rgb, m.a);
@@ -200,6 +200,13 @@ void fragment() {
 		}
 		// husks have weathered to one dusty colour
 		c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.02, 0.94, 0.8), sm(0.7, 1.0, decay) * 0.5);
+		if (burnt > 0.0) {
+			// fire: it blackens from patches outward, glows in the cracks while it burns, and ends as grey-dusted char
+			vec3 bp = rp * 26.0 + seed; float bn = zn(bp) * 0.6 + zn(bp * 3.1) * 0.4; float k = sm(bn - 0.25, bn + 0.05, burnt * 1.3);
+			float crack = (1.0 - sm(0.0, 0.055, abs(zn(rp * 15.0 + seed + 4.0) - 0.5))) * sm(0.42, 0.74, zn(rp * 5.0 - seed));
+			c = mix(c, mix(vec3(0.012, 0.010, 0.009), vec3(0.05, 0.047, 0.043), sm(0.55, 0.9, bn)), k); rough = mix(rough, 0.92, k);
+			emit += vec3(1.5, 0.21, 0.015) * crack * k * 3.2 * burnt * (1.0 - burnt);
+		}
 	}
 	vec3 al = c * albedo_gain;
 	NORMAL_MAP = nm * 0.5 + 0.5; NORMAL_MAP_DEPTH = 1.0;

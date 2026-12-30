@@ -149,9 +149,8 @@ func _ray_box(o: Vector3, d: Vector3, mn: Vector3, mx: Vector3) -> float:
 
 ## the middle of a body on the ground, and how it lies
 func lie(z) -> Array:
-	var f := Vector3(sin(z.yaw), 0, cos(z.yaw))
-	var off := 0.0 if z.crawler else (-0.55 if int(z.down_face) >= 0 else 0.55)
-	return [z.pos + f * off * z.scale, f]
+	var l: Dictionary = game.zombies.lie_of(z)
+	return [l.mid, l.dir]
 
 func body_at(eye: Vector3, fwd: Vector3, reach: float, wall_t: float):
 	var best = null; var bt := minf(reach + 0.35, wall_t + 0.15)
@@ -177,7 +176,8 @@ func mod_interact(eye: Vector3, fwd: Vector3, reach: float, wall_t: float) -> Di
 		var sub := ""
 		if z.loot is Inventory and z.get_meta("searched", false): sub = "  ·  nothing left" if z.loot.stacks.is_empty() else "  ·  searched"
 		var what := "Search the body" if String(z.name) == "" else "Search %s" % z.name
-		out = {"t": hit[1], "prompt": "[%s]  %s%s" % [Settings.key_name("interact"), what, sub], "act": search.bind(z)}
+		var acts: Array = [{"label": what, "sub": sub.trim_prefix("  ·  "), "act": search.bind(z)}] if z.charred < 0.6 else []
+		out = {"t": hit[1], "key": "corpse%d" % z.id, "corpse": z, "title": label(z), "note": sub.trim_prefix("  ·  ") if z.charred < 0.6 else "Burnt", "actions": acts, "prompt": "[%s]  %s%s" % [Settings.key_name("interact"), what, sub], "act": search.bind(z) if z.charred < 0.6 else func() -> void: pass}
 	if drop != null and drop.phase == "down":
 		var b := Basis(Vector3.UP, -drop.yaw)
 		var h := Vector3(Drop.CRATE.x * 0.5, 0, Drop.CRATE.z * 0.5)

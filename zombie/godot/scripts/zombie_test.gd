@@ -333,10 +333,17 @@ func t_raycast_and_death() -> void:
 	ok(z.body >= 0 and String(zs.bodies.current_clip(z.body)).begins_with("death"), "death clip: %s" % zs.bodies.current_clip(z.body))
 	ok(zs.corpse_near(host.player_pos, 8.0) == z, "corpse_near finds it")
 	ok(not zs.damage(z, 50.0, Vector3(1, 0, 0)), "damage on a corpse is ignored")
-	# corpses rot away after two game days
-	for i in 400:
-		zs.update(1.0 / 30.0, 10.0, host)
-	ok(not zs.list.has(z), "the corpse is gone after two game days")
+	# a corpse lies for six game days, rotting, and is never taken away under the player's eyes
+	var rot0: float = z.decay
+	for i in 400: zs.update(1.0 / 30.0, 10.0, host)
+	ok(zs.list.has(z) and z.decay > rot0 + 0.3, "after two and a half days it still lies there, further gone (%.2f to %.2f)" % [rot0, z.decay])
+	for i in 700: zs.update(1.0 / 30.0, 10.0, host)
+	ok(zs.list.has(z), "after a week it is still there while the player stands by")
+	var here: Vector3 = host.player_pos; host.player_pos = here + Vector3(60, 0, 0); host.camera_pos = host.player_pos + Vector3(0, 1.6, 0) if host.has("camera_pos") else host.player_pos
+	for i in 60: zs.update(1.0 / 30.0, 10.0, host)
+	host.player_pos = here
+	if host.has("camera_pos"): host.camera_pos = here + Vector3(0, 1.6, 0)
+	ok(not zs.list.has(z), "and gone once they have left")
 	ok(zs.bodies.body_count() == 0, "and its body was released (%d bodies)" % zs.bodies.body_count())
 
 func t_limbs() -> void:

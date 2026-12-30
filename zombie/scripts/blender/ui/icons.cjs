@@ -64,7 +64,7 @@ const I = {
   ui_save: `<path ${S} d="M32 6 v28 M20 24 l12 12 12 -12"/><path ${S} d="M8 40 v14 a3 3 0 0 0 3 3 h42 a3 3 0 0 0 3 -3 V40"/>`,
   ui_bandage: `<g transform="rotate(-45 32 32)"><rect ${F} x="2" y="21" width="60" height="22" rx="11"/><path ${K} d="M20 21 h3 v22 h-3Z M41 21 h3 v22 h-3Z"/><circle ${K} cx="28.500" cy="28" r="2"/><circle ${K} cx="35.500" cy="28" r="2"/><circle ${K} cx="28.500" cy="36" r="2"/><circle ${K} cx="35.500" cy="36" r="2"/></g>`,
 }
-I.ui_food = I.m_hunger
+I.ui_food = I.m_hunger; I.m_guts = I.ui_zombie
 ;(async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 96, height: 96 } })
   for (const k in I) {

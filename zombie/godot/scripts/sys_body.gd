@@ -24,7 +24,7 @@ const EXTRA := {
 	"desk": [["magazine", 0.2, 2], ["cigarettes", 0.1, 1], ["plaster", 0.08, 3], ["novel", 0.08, 1], ["bourbon", 0.05, 1], ["playing_cards", 0.05, 1]],
 	"bookshelf": [["novel", 0.55, 3], ["magazine", 0.3, 2]],
 	"shop_shelf": [["rice", 0.1, 3], ["pasta", 0.12, 3], ["canned_tuna", 0.12, 4], ["canned_peaches", 0.1, 3], ["canned_corn", 0.1, 3], ["dog_food", 0.12, 5], ["crackers", 0.1, 3], ["cereal", 0.08, 2], ["soap", 0.1, 3], ["toilet_paper", 0.1, 6], ["cigarettes", 0.07, 3], ["magazine", 0.08, 3], ["instant_coffee", 0.07, 2], ["can_opener", 0.08, 2], ["sugar", 0.08, 2], ["salt", 0.08, 3]],
-	"garage": [["dust_mask", 0.3, 3], ["rubber_boots", 0.12, 1], ["magazine", 0.06, 1], ["car_battery", 0.1, 1], ["spark_plugs", 0.13, 1], ["fan_belt", 0.12, 1], ["car_tire", 0.14, 1], ["brake_pads", 0.08, 1], ["headlight", 0.09, 1], ["muffler", 0.05, 1], ["radiator", 0.04, 1], ["coolant", 0.14, 1], ["motor_oil", 0.2, 2], ["car_jack", 0.13, 1], ["tire_pump", 0.16, 1], ["patch_kit", 0.13, 1], ["jumper_cables", 0.12, 1]],
+	"garage": [["shovel", 0.34, 1], ["dust_mask", 0.3, 3], ["rubber_boots", 0.12, 1], ["magazine", 0.06, 1], ["car_battery", 0.1, 1], ["spark_plugs", 0.13, 1], ["fan_belt", 0.12, 1], ["car_tire", 0.14, 1], ["brake_pads", 0.08, 1], ["headlight", 0.09, 1], ["muffler", 0.05, 1], ["radiator", 0.04, 1], ["coolant", 0.14, 1], ["motor_oil", 0.2, 2], ["car_jack", 0.13, 1], ["tire_pump", 0.16, 1], ["patch_kit", 0.13, 1], ["jumper_cables", 0.12, 1]],
 	"toolbox": [["dust_mask", 0.15, 2], ["tweezers", 0.06, 1], ["spark_plugs", 0.09, 1], ["fan_belt", 0.07, 1], ["patch_kit", 0.1, 1]],
 	"hospital": [["plaster", 0.4, 12], ["tweezers", 0.3, 1], ["burn_cream", 0.3, 2], ["vitamins", 0.22, 1], ["dust_mask", 0.5, 4], ["soap", 0.3, 2]],
 	"pharmacy": [["plaster", 0.4, 12], ["burn_cream", 0.25, 2], ["vitamins", 0.35, 2], ["dust_mask", 0.3, 3], ["soap", 0.25, 2], ["tweezers", 0.2, 1]],
@@ -58,20 +58,32 @@ func mod_started(new_game: bool) -> void:
 
 ## the extra things lie in the cupboards from the start, the same ones for the same cupboard every time
 func _stock() -> void:
-	var r := RandomNumberGenerator.new()
+	var r := RandomNumberGenerator.new(); var fresh := false; var by := {}; var out := {}
 	for c in game.world.containers:
 		if c.has("xtra") or not EXTRA.has(String(c.get("kind_id", ""))): continue
-		c["xtra"] = true; r.seed = int(c.id) * 7919 + 13
+		fresh = true; if not by.has(String(c.kind_id)): by[String(c.kind_id)] = []
+		by[String(c.kind_id)].append(c)
+		c["xtra"] = true; r.seed = hash([int(c.id), "extra"])         # (seeds in a row give first throws in a row)
 		var rows: Array = (c.get("stacks", []) as Array).duplicate()
 		for e in EXTRA[String(c.kind_id)]:
 			if r.randf() < float(e[1]):
 				var row := {"id": e[0], "n": r.randi_range(1, int(e[2]))}
 				if Items.def(e[0]).has("spoilDays"): row["age"] = r.randf_range(0.0, 2.0)
 				if Items.def(e[0]).get("car", false): row["dur"] = r.randf_range(30.0, 100.0)
-				rows.append(row)
+				rows.append(row); out[e[0]] = true
 				if c.has("inv") and not c.get("searched", false):
 					var keep: float = c.inv.capacity; c.inv.capacity = INF; c.inv.add(String(row.id), int(row.n), row); c.inv.capacity = keep
 		c["stacks"] = rows
+	# whatever the dice gave to nobody is still somewhere, once
+	if not fresh: return
+	for k in by:
+		for e in EXTRA[k]:
+			if out.has(e[0]): continue
+			out[e[0]] = true; var c: Dictionary = by[k][absi(hash([e[0], k])) % by[k].size()]; var row := {"id": e[0], "n": 1}
+			if Items.def(e[0]).get("car", false): row["dur"] = 60.0
+			var l: Array = c.stacks; l.append(row)
+			if c.has("inv") and not c.get("searched", false):
+				var keep: float = c.inv.capacity; c.inv.capacity = INF; c.inv.add(e[0], 1, row); c.inv.capacity = keep
 
 # ------------------------------------------------------------------ every frame
 func mod_process(dt: float, dt_min: float, _ui_open: bool) -> void:
@@ -127,7 +139,7 @@ func _smell() -> void:
 		for z in game.zombies.list:
 			if String(z.state) != "dead": continue
 			var d: float = z.pos.distance_to(p.pos)
-			if d < 9.0: sum += (1.0 - d / 9.0) * (0.35 + 0.65 * clampf(float(z.decay), 0.0, 1.0)) * clampf(float(z.state_t) / 60.0, 0.05, 1.0)
+			if d < 9.0 and z.charred < 0.6: sum += (1.0 - d / 9.0) * (0.35 + 0.65 * clampf(float(z.decay), 0.0, 1.0)) * clampf(float(z.state_t) / 60.0, 0.05, 1.0)
 	var mask := 0.0
 	if p.worn.face != null: mask = float(Items.def(p.worn.face.id).get("cloth", {}).get("filter", 0.0))
 	var goal := (1.0 - exp(-sum * 0.38)) * (1.0 - mask)
@@ -413,6 +425,7 @@ func mod_actions(t: Dictionary, list: Array) -> void:
 func st_grime() -> float: return game.modules.arms.grime if game.modules.has("arms") else 0.0
 func st_clean(k: float) -> void:
 	if game.modules.has("arms"): game.modules.arms.clean(k)
+	if game.modules.has("sys_remains"): game.modules.sys_remains.guts = maxf(0.0, game.modules.sys_remains.guts - k)
 
 # ------------------------------------------------------------------ wounds
 const STITCHABLE := ["laceration", "bite", "bullet"]

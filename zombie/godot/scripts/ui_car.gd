@@ -22,7 +22,7 @@ var _k := 1.0
 var _o := Vector2.ZERO
 
 static func open(game, c) -> void:
-	var v: VBoxContainer = U.open(game, "car", 900.0, 640.0, game.modules.sys_vehicles.NAMES[c.variant])
+	var v: VBoxContainer = U.open(game, "car", 900.0, 680.0, game.modules.sys_vehicles.NAMES[c.variant])
 	var me: Control = load("res://scripts/ui_car.gd").new(); me.car = c
 	me.size_flags_vertical = Control.SIZE_EXPAND_FILL; me.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(me)
@@ -42,7 +42,7 @@ func _layout() -> void:
 	_o = PLAN.position + Vector2(PLAN.size.x * 0.5, 0.0)
 	var z1 := float(h.z1); var hw := float(h.hw); var c0 := float(h.c0); var c1 := float(h.c1); var mid := lerpf(c0, c1, 0.42) if pt.panes.has("rl") else c0
 	var box := func(x: float, z: float, sx: float, sz: float) -> Rect2: return Rect2(_o + Vector2(-x - sx * 0.5, z1 - z - sz * 0.5) * _k, Vector2(sx, sz) * _k)
-	for i in 4: _shapes["tire%d" % i] = box.call((float(w.track) * 0.5 + 0.03) * (1.0 if i % 2 == 0 else -1.0), float(w.z[i / 2]), 0.23, float(w.r) * 2.0)
+	for i in 4: _shapes["tire%d" % i] = box.call((hw + 0.07) * (1.0 if i % 2 == 0 else -1.0), float(w.z[i / 2]), 0.25, float(w.r) * 2.0)
 	_shapes["lamp_l"] = box.call(hw - 0.24, z1 - 0.07, 0.34, 0.12); _shapes["lamp_r"] = box.call(-hw + 0.24, z1 - 0.07, 0.34, 0.12)
 	_shapes["radiator"] = box.call(0.0, z1 - 0.3, 0.72, 0.08); _shapes["coolant"] = _shapes.radiator
 	_shapes["belt"] = box.call(0.0, z1 - 0.43, 0.36, 0.07); _shapes["engine"] = box.call(0.0, z1 - 0.78, 0.5, 0.52); _shapes["plugs"] = box.call(0.0, z1 - 0.78, 0.09, 0.42); _shapes["oil"] = box.call(-0.16, z1 - 0.66, 0.1, 0.1)
@@ -81,7 +81,6 @@ func _draw() -> void:
 	var state := {}
 	for r in rows: state[r[0]] = r
 	# ---- the plan
-	for i in 4: _part("tire%d" % i, state)
 	var body := _round(Rect2(_o + Vector2(-wd * 0.5, 0), Vector2(wd, len_)), 0.34 * _k)
 	draw_colored_polygon(body, Color(0.105, 0.11, 0.105)); body.append(body[0]); draw_polyline(body, Color(UiTheme.INK, 0.55), 1.5, true)
 	var line := Color(UiTheme.INK, 0.22); var y1 := (float(h.z1) - float(h.c1)) * _k; var y0 := (float(h.z1) - float(h.c0)) * _k
@@ -89,7 +88,7 @@ func _draw() -> void:
 	var roof := _round(Rect2(_o + Vector2(-wd * 0.37, y1 + 0.5 * _k), Vector2(wd * 0.74, maxf(8.0, minf(y0, len_ - 4.0) - y1 - 0.5 * _k - (0.4 * _k if pt.panes.has("rear") else 0.0)))), 0.1 * _k)
 	roof.append(roof[0]); draw_polyline(roof, line, 1.2, true)
 	if y0 < len_ - 0.4 * _k: draw_polyline(PackedVector2Array([_o + Vector2(-wd * 0.4, y0 + 6.0), _o + Vector2(-wd * 0.38, len_ - 0.12 * _k), _o + Vector2(wd * 0.38, len_ - 0.12 * _k), _o + Vector2(wd * 0.4, y0 + 6.0)]), line, 1.2, true)
-	for k in ["muffler", "engine", "radiator", "belt", "battery", "plugs", "oil", "pane_front", "pane_rear", "pane_fl", "pane_fr", "pane_rl", "pane_rr", "lamp_l", "lamp_r"]: _part(k, state)
+	for k in ["tire0", "tire1", "tire2", "tire3", "muffler", "engine", "radiator", "belt", "battery", "plugs", "oil", "pane_front", "pane_rear", "pane_fl", "pane_fr", "pane_rl", "pane_rr", "lamp_l", "lamp_r"]: _part(k, state)
 	# ---- the list
 	var w := size.x - LIST_X; var y := 0.0
 	for r in rows:

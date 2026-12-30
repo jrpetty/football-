@@ -200,6 +200,9 @@ class Zombie:
 	var anc_t := 0.0
 	var held_by_wall := false
 	var gone := false
+	## a corpse only: 0 .. 1 burnt black, and the last scent it picked up when it still walked (seconds)
+	var charred := 0.0
+	var scent_at := -1.0
 
 ## Something the dead can see and attack: a person, or the player's avatar. Keep pos / yaw / move up to date.
 class Prey:
@@ -285,6 +288,13 @@ var _p_vis := 1.0
 var _p_alive := false
 var _p_inside := false
 var _p_bleed := false
+## how strongly the player smells (0 clean .. about 1.3 bloody and filthy), the wind over the ground (x, z: the way it
+## blows, as long as it is strong), and the trail left behind: [position, strength, when (host.scent_now)], oldest first
+var _p_smell := 0.0
+var _wind := Vector2.ZERO
+var _scent: Array = []
+var _scent_now := 0.0
+const SCENT_LIFE := 170.0
 var _daylight := 1.0
 var _night := 0.0
 var _hours := 12.0
@@ -1139,7 +1149,7 @@ func kill(z: Zombie, dir: Vector3, by_player := true, headshot := false) -> void
 		if q.state == S_DEAD:
 			corpses += 1
 			if oldest == null or q.died_at < oldest.died_at: oldest = q
-	if corpses > 70 and oldest != null and oldest != z:
+	if corpses > MAX_CORPSES and oldest != null and oldest != z:
 		remove(oldest)
 
 ## a bloat going off: gore and gas over everything close
@@ -1249,7 +1259,7 @@ func _make_body(z: Zombie) -> void:
 		return
 	var b = bodies.get_body(z.body)
 	b.gait = z.gait
-	bodies.set_state(z.body, {"decay": z.decay, "arm_loss_l": z.arm_loss_l, "arm_loss_r": z.arm_loss_r})
+	bodies.set_state(z.body, {"decay": z.decay if z.charred <= 0.0 else 1.0 + z.charred, "arm_loss_l": z.arm_loss_l, "arm_loss_r": z.arm_loss_r})
 	bodies.set_pose(z.body, z.pos, z.yaw)
 	if z.normal != Vector3.UP:
 		bodies.set_tilt(z.body, z.normal, 0.0)
@@ -1257,9 +1267,7 @@ func _make_body(z: Zombie) -> void:
 	z.anim = &""
 	if z.state == S_DEAD:
 		# a corpse come back into view: lying as it fell
-		var dc: StringName = StringName("death_%d" % z.death_style)
-		if z.death_style == 5:
-			dc = &"death_crawl" if z.crawler else (clip if String(clip).begins_with("lie_") else &"lie_back0")
+		z.anim = clip; var dc := StringName(_dead_clip(z))
 		bodies.set_anim(z.body, dc, {"phase": 1.0, "speed": 0.0, "fade": 0.0})
 		z.anim = dc
 	elif clip != &"":
@@ -1354,6 +1362,8 @@ func update(dt: float, dt_game_min: float, host: Dictionary) -> void:
 	_pe = host.get("player_eye", _pp + Vector3(0, 1.6, 0))
 	_p_noise = float(host.get("player_noise", 0.0)); _p_vis = float(host.get("player_visibility", 1.0))
 	_p_alive = bool(host.get("player_alive", true)); _p_inside = bool(host.get("player_inside", false)); _p_bleed = bool(host.get("player_bleeding", false))
+	_p_smell = float(host.get("player_smell", 0.6 if _p_bleed else 0.0)); _wind = host.get("wind", Vector2.ZERO)
+	_scent = host.get("scent", []); _scent_now = float(host.get("scent_now", 0.0))
 	_daylight = float(host.get("daylight", 1.0)); _night = 1.0 - _daylight; _hours = float(host.get("hours", 12.0)); _day = int(host.get("day", 1))
 	_base_center = host.get("base_center", null); _base_heat = float(host.get("base_heat", 0.0))
 	_cam = host.get("camera_pos", _pe)
@@ -1619,8 +1629,16 @@ func _rot(z: Zombie) -> void:
 	if nd - z.decay > 0.012:
 		z.decay = nd; _apply_decay(z)
 
+const MAX_CORPSES := 110
+const CORPSE_DAYS := 6.0
+
 func _think_corpse(z: Zombie) -> void:
 	z.corpse_age = _game_min - z.died_at
+	if _game_min - z.age_at > 60.0 and z.charred <= 0.0:
+		# what lies still goes faster than what walks
+		var d := minf(1.0, z.decay + (_game_min - z.age_at) / 1440.0 * 0.22); z.age_at = _game_min
+		if d - z.decay > 0.004:
+			z.decay = d; look_dead(z)
 	var dx := z.pos.x - _pp.x; var dz := z.pos.z - _pp.z
 	var d2 := dx * dx + dz * dz
 	if z.body < 0 and d2 < BODY_IN * BODY_IN:
@@ -1628,8 +1646,58 @@ func _think_corpse(z: Zombie) -> void:
 			_made += 1; _make_body(z)
 	elif z.body >= 0 and d2 > BODY_OUT * BODY_OUT:
 		bodies.remove_body(z.body); z.body = -1
-	if z.corpse_age > 60.0 * 24.0 * 2.0:
+	if z.corpse_age > 60.0 * 24.0 * CORPSE_DAYS and d2 > 900.0:
 		remove(z)
+
+## a corpse's skin as it is now: rotten, or burnt (which is written on top of rotten)
+func look_dead(z: Zombie) -> void:
+	if z.body >= 0: bodies.set_state(z.body, {"decay": z.decay if z.charred <= 0.0 else 1.0 + z.charred})
+
+## How each pose lies about its origin, in its own space (z = the way it faced): ankles x, z, crown x, z, and whether on
+## its back (1), its face (-1) or its side (0). From scripts/clips/lying.py.
+const LIES := {"death_0": [0.02, -0.35, -0.05, 1.26, -1], "death_1": [0.0, 0.10, -0.02, -1.51, 1], "death_2": [-0.27, -0.79, 0.07, 0.60, 0], "death_3": [0.02, 0.05, -0.05, 1.66, -1],
+	"death_4": [0.01, -0.07, -0.02, -1.11, 1], "death_crawl": [0.08, -0.85, -0.13, 0.61, -1], "lie_back": [0.0, 0.30, -0.02, -1.31, 1], "lie_front": [0.02, -0.30, -0.05, 1.31, -1],
+	"lie_back0": [0.0, 0.85, -0.02, -0.76, 1], "lie_front0": [0.02, -0.85, -0.05, 0.76, -1], "drag_back": [0.0, 0.0, 0.0, -1.39, 1], "drag_front": [0.0, 0.0, 0.0, 1.35, -1],
+	"laid_back": [0.0, 0.0, 0.0, -1.62, 1], "laid_front": [0.0, 0.0, 0.0, 1.62, -1]}
+
+func _lies(z: Zombie) -> Array:
+	var a := String(z.anim)
+	if not LIES.has(a): a = _dead_clip(z)
+	return LIES.get(a, LIES.lie_back0)
+
+## where a body on the ground lies: {feet, head (the crown), mid, dir (feet to head, level), up (1 on its back, -1 on its face, 0 on its side)}
+func lie_of(z: Zombie) -> Dictionary:
+	var l := _lies(z); var b := Basis(Vector3.UP, z.yaw).scaled(Vector3.ONE * z.scale); var t := Basis(Quaternion(Vector3.UP, z.normal)) if z.normal.y > -0.9 else Basis.IDENTITY
+	var f: Vector3 = z.pos + t * (b * Vector3(l[0], 0, l[1])); var h: Vector3 = z.pos + t * (b * Vector3(l[2], 0, l[3])); var d := h - f; d.y = 0.0
+	return {"feet": f, "head": h, "mid": (f + h) * 0.5, "dir": d.normalized(), "up": l[4]}
+
+func _dead_clip(z: Zombie) -> String:
+	if z.death_style == 6: return "laid_back" if z.down_face >= 0 else "laid_front"
+	if z.death_style != 5: return "death_%d" % z.death_style
+	if z.crawler: return "death_crawl"
+	return String(z.anim) if String(z.anim).begins_with("lie_") else "lie_back0"
+
+## Taken by the ankles (held) or let go: from now on the ankles are what z.pos means. Returns where z.pos has to glide to
+## within `secs` so that the feet stay where they are while the pose changes ({} when it lay like that already).
+func hold(z: Zombie, held: bool, secs := 0.6) -> Dictionary:
+	var out := {}
+	if z.death_style != 6:
+		var l := lie_of(z); out = {"from": z.pos, "to": Vector3(l.feet.x, z.pos.y, l.feet.z), "t": 0.0, "secs": secs}
+		z.down_face = 1 if int(l.up) >= 0 else -1; z.crawler = false; z.death_style = 6
+		var y := atan2(l.dir.x, l.dir.z) + (PI if z.down_face >= 0 else 0.0); out["yaw"] = [z.yaw, z.yaw + wrapf(y - z.yaw, -PI, PI)]
+	var clip := StringName(("drag_" if held else "laid_") + ("back" if z.down_face >= 0 else "front"))
+	if z.anim != clip:
+		z.anim = clip
+		if z.body >= 0: bodies.set_anim(z.body, clip, {"phase": 1.0, "speed": 0.0, "fade": secs})
+	return out
+
+## A corpse is moved: feet to `at`, head along `away`. The body lies along the ground between the two.
+func lay_along(z: Zombie, at: Vector3, away: Vector3, n: Vector3) -> void:
+	var s := -1.0 if z.down_face >= 0 else 1.0
+	z.pos = at; z.yaw = atan2(away.x * s, away.z * s); z.ground = at.y; z.normal = n
+	z.raised = at.y > _W.height_at(at.x, at.z) + 0.001; z.last_pos = at; z.nb.clear(); z.nc.clear(); z.near_x = 1e9
+	if z.body >= 0:
+		bodies.set_pose(z.body, z.pos, z.yaw); bodies.set_tilt(z.body, n, 0.0)
 
 ## One thought: senses, decisions, where to walk and how fast. Runs every 0.1 - 1 s per zombie.
 func _think(z: Zombie, dt_game_min: float) -> void:
@@ -2178,12 +2246,33 @@ func _sense(z: Zombie, dp: float, dormant: bool, feeding: bool, hunting: bool) -
 	# ---- no sight: sound and smell only draw them in
 	if _p_alive and z.state != S_RISE and z.state != S_STAGGER:
 		var hear := dp < _p_noise * (0.55 if dormant else 0.7 if feeding else 1.0)
-		var smell := _p_bleed and dp < (16.0 + _night * 8.0) * (0.7 if dormant else 1.0)
+		# blood carries furthest, dirt and sweat a little way, and all of it down the wind
+		var far := ((16.0 + _night * 8.0) if _p_bleed else 13.0 * maxf(0.0, _p_smell - 0.25)) * (0.55 if _p_inside else 1.0)
+		if far > 1.0 and _wind != Vector2.ZERO and dp > 0.5: far *= 1.0 + 0.75 * _wind.dot(Vector2(z.pos.x - _pp.x, z.pos.z - _pp.z) / dp)
+		var smell := far > 1.0 and _p_smell > 0.05 and dp < far * (0.7 if dormant else 1.0)
+		if not hear and not smell and not dormant and not feeding and _follow(z): return
 		if hear or smell:
 			var j := 4.0 if (smell and not hear) else 0.0
 			z.target = Vector3(_pp.x + _rng.randf_range(-j, j), _pp.y, _pp.z + _rng.randf_range(-j, j)); z.alerted = maxf(z.alerted, 2.0)
 			if dormant and z.lying: _get_up(z, S_INVESTIGATE, _rng.randf())
 			else: _set_state(z, S_INVESTIGATE)
+
+## nothing seen, nothing heard: has somebody bled or sweated along here? Then on to where the smell is fresher
+func _follow(z: Zombie) -> bool:
+	if _scent.is_empty() or z.type == BREAKER or z.horde != 0 or z.state == S_INVESTIGATE and z.state_t < 1.5: return false
+	var n := _scent.size()
+	for i in range(n - 1, -1, -1):
+		var s: Array = _scent[i]; var p: Vector3 = s[0]
+		if float(s[2]) <= z.scent_at: return false             # nothing newer than what it has followed already
+		if absf(p.x - z.pos.x) > 3.2 or absf(p.z - z.pos.z) > 3.2 or absf(p.y - z.pos.y) > 1.5: continue
+		var k := float(s[1]) * (1.0 - (_scent_now - float(s[2])) / SCENT_LIFE)
+		if k < 0.16: return false
+		var to: Array = _scent[mini(n - 1, i + 3)]
+		z.scent_at = float(s[2]); z.target = to[0]; z.alerted = maxf(z.alerted, 1.5)
+		if z.state != S_INVESTIGATE: _set_state(z, S_INVESTIGATE)
+		else: z.state_t = 0.0
+		return true
+	return false
 
 # ------------------------------------------------------------------ packs, carrion, structures
 
@@ -2324,6 +2413,29 @@ func to_rows() -> Array:
 			row.append(z.look)
 		out.append(row)
 	return out
+
+## the bodies lying about: where, how, since when, how far gone. One Dictionary each, to be given back to lay_out()
+func corpse_row(z: Zombie) -> Dictionary:
+	var row := {"p": [snappedf(z.pos.x, 0.01), snappedf(z.pos.y, 0.01), snappedf(z.pos.z, 0.01)], "yaw": snappedf(z.yaw, 0.01), "type": z.type, "decay": snappedf(z.decay, 0.001), "seed": z.seed,
+		"style": z.death_style, "face": z.down_face, "anim": String(z.anim), "at": snappedf(z.died_at, 0.1), "n": [snappedf(z.normal.x, 0.01), snappedf(z.normal.y, 0.01), snappedf(z.normal.z, 0.01)],
+		"f": (1 if z.crawler else 0) | (2 if z.arm_loss_l else 0) | (4 if z.arm_loss_r else 0) | (8 if z.turned else 0) | (16 if z.by_player else 0)}
+	if z.charred > 0.0: row["char"] = snappedf(z.charred, 0.01)
+	if z.name != "": row["name"] = z.name
+	if not z.look.is_empty(): row["look"] = z.look
+	return row
+
+func lay_out(row: Dictionary) -> Zombie:
+	var p: Array = row.p
+	var z := spawn(float(p[0]), float(p[2]), int(row.type), 0, {"decay": float(row.decay), "seed": float(row.seed), "look": row.get("look", {}), "name": String(row.get("name", "")), "y": float(p[1])})
+	if z == null: return null
+	_drop_active(z)
+	var f := int(row.f); z.crawler = f & 1 != 0; z.arm_loss_l = f & 2 != 0; z.arm_loss_r = f & 4 != 0; z.turned = f & 8 != 0; z.by_player = f & 16 != 0
+	_apply_decay(z, true)
+	z.pos = Vector3(p[0], p[1], p[2]); z.ground = z.pos.y; z.last_pos = z.pos; z.yaw = float(row.yaw); z.raised = z.pos.y > _W.height_at(z.pos.x, z.pos.z) + 0.001
+	z.normal = Vector3(row.n[0], row.n[1], row.n[2]).normalized(); z.death_style = int(row.style); z.down_face = int(row.face); z.anim = StringName(String(row.anim))
+	z.charred = float(row.get("char", 0.0)); z.died_at = float(row.at); z.age_at = _game_min
+	z.state = S_DEAD; z.state_t = 9.0; z.hp = 0.0; z.want = 0.0; z.vel = Vector3.ZERO; z.moving = false; z.gone = false
+	return z
 
 ## Accepts rows from to_rows() and the web game's old saves ([x, z, type, hp]).
 func load_rows(rows: Array) -> void:

@@ -16,6 +16,10 @@ uniform float wide = 1.0;
 uniform float flowers = 0.5;                // set by the game with the season
 uniform vec3 player_pos = vec3(0.0);
 uniform float bright = 1.0;
+// what lies on it or was dug out of it: from xy to zw on the map, how far out, and 0 pressed flat .. 1 nothing grows
+uniform int press_n = 0;
+uniform vec4 press[24];
+uniform vec2 press_k[24];
 
 varying vec3 v_tint;
 varying float v_t;
@@ -30,6 +34,11 @@ void vertex() {
 	vec2 suv = map_uv(p);
 	vec4 m = textureLod(ground_mask, suv, 0.0); vec4 sp = textureLod(splat, suv, 0.0);
 	float grow = m.r * (1.0 - smoothstep(0.35, 0.6, sp.g)) * (1.0 - smoothstep(0.02, 0.2, sp.r)) * (1.0 - smoothstep(0.1, 0.4, sp.a)) * (1.0 - shore_at(p, gy, 0.2));
+	float down = 0.0;
+	for (int i = 0; i < press_n; i++) {
+		vec2 a = p - press[i].xy, b = press[i].zw - press[i].xy; float e = distance(a, b * clamp(dot(a, b) / max(dot(b, b), 1e-4), 0.0, 1.0));
+		float f = 1.0 - smoothstep(press_k[i].x * 0.75, press_k[i].x * 1.25, e); down = max(down, f * 0.86); grow *= 1.0 - f * press_k[i].y;
+	}
 	float keep = smoothstep(range.x, range.y, d) * (1.0 - smoothstep(range.z, range.w, d));
 	if (grow < 0.06 || r3 > (grow * 1.25 + 0.05) * (1.0 - 0.8 * smoothstep(0.2, 0.7, snow)) || r4 > keep) {
 		VERTEX = vec3(org.x, -9999.0, org.z);
@@ -40,7 +49,7 @@ void vertex() {
 		float s = (0.62 + 0.62 * fract(r4 * 5.7 + r3)) * mix(0.50, 1.12, lush) * (1.0 - 0.75 * smoothstep(0.25, 0.7, snow));
 		s *= smoothstep(0.0, 0.25, 1.05 - r4 / max(keep, 0.01));
 		float a = fract(r3 * 17.0) * 6.2832; float ca = cos(a); float sa = sin(a);
-		vec2 sz = size[k] * s; if (k == 3) { sz *= vec2(0.80, 1.45); } float t = 1.0 - UV.y;
+		vec2 sz = size[k] * s; sz.y *= 1.0 - down; if (k == 3) { sz *= vec2(0.80, 1.45); } float t = 1.0 - UV.y;
 		vec3 v = vec3(local.x * sz.x * wide, 0.0, local.z * sz.x * wide); v = vec3(v.x * ca - v.z * sa, 0.0, v.x * sa + v.z * ca);
 		vec2 foot = p + v.xz - vec2(UV2.x * ca - UV2.y * sa, UV2.x * sa + UV2.y * ca) * sz.x * wide * t;     // where this blade is rooted
 		float base = h_at(foot);

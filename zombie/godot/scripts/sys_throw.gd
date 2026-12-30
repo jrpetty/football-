@@ -5,7 +5,7 @@ extends Node
 ## a pipe bomb bounces, rolls and goes off when its fuse runs out.
 ##   toss(id, from, velocity)            throw one from anywhere
 ##   blast(at)                           an explosion (sets off everything that listens)
-##   ignite(at, seconds)                 a burning patch
+##   ignite(at, seconds, wide)                 a burning patch
 ## Other modules may listen: mod_blast(at, radius, damage) and mod_burn(at, radius, damage).
 
 const TFx := preload("res://scripts/throw_fx.gd")
@@ -274,26 +274,27 @@ func _shatter(at: Vector3, n: Vector3) -> void:
 	var p := at + Vector3(n.x, 0, n.z) * 0.35
 	ignite(Vector3(p.x, WorldData.ground_y(p.x, p.z, at.y), p.z))
 
-func ignite(at: Vector3, seconds := FIRE_T) -> Dictionary:
-	var pts: Array = []; var tries := 0
-	while pts.size() < 58 and tries < 190:
+func ignite(at: Vector3, seconds := FIRE_T, wide := FIRE_R) -> Dictionary:
+	var pts: Array = []; var tries := 0; var most := clampi(int(58.0 * wide * wide / (FIRE_R * FIRE_R)), 14, 58)
+	while pts.size() < most and tries < 190:
 		tries += 1
-		var a := tries * 2.39996; var r := sqrt(float(tries % 80 + 0.5) / 80.0) * FIRE_R
+		var a := tries * 2.39996; var r := sqrt(fmod(tries * 0.618034, 1.0)) * wide
 		var q := Vector3(at.x + cos(a) * r, 0, at.z + sin(a) * r)
 		q.y = WorldData.ground_y(q.x, q.z, at.y + 0.3)
 		if absf(q.y - at.y) > 1.2 or WorldData.water_depth(q.x, q.z) > 0.05 or _walled(at, q): continue
 		var res := WorldData.resolve(q, 0.12, 1.0)
 		if res.hit: continue
 		pts.append(q)
-		if tries >= 80 and pts.size() >= 36: break
+		if tries >= 80 and pts.size() >= most * 0.62: break
 	if pts.is_empty(): pts.append(at)
-	var f := {"pos": at, "t": 0.0, "life": seconds, "tick": 0.0, "cells": [], "node": fx.patch(at, FIRE_R, pts), "sound": null}
-	fx.scorch(at, FIRE_R * 1.05)
+	var f := {"pos": at, "t": 0.0, "life": seconds, "tick": 0.0, "r": wide, "cells": [], "node": fx.patch(at, wide, pts), "sound": null}
+	if game.modules.has("sys_remains"): game.modules.sys_remains.char_ground(at, wide)
+	else: fx.scorch(at, wide * 1.25)
 	# the dead go round it if they can
-	for x in range(int(floor(at.x - FIRE_R)), int(floor(at.x + FIRE_R)) + 1):
-		for z in range(int(floor(at.z - FIRE_R)), int(floor(at.z + FIRE_R)) + 1):
+	for x in range(int(floor(at.x - wide)), int(floor(at.x + wide)) + 1):
+		for z in range(int(floor(at.z - wide)), int(floor(at.z + wide)) + 1):
 			var c := Vector3(x + 0.5, at.y, z + 0.5)
-			if Vector2(c.x - at.x, c.z - at.z).length() > FIRE_R + 0.2 or _walled(at, c): continue
+			if Vector2(c.x - at.x, c.z - at.z).length() > wide + 0.2 or _walled(at, c): continue
 			var i := WorldData.nav_index(c.x, c.z)
 			if i >= 0 and (WorldData.nav[i] == WorldData.NAV_FREE or WorldData.nav[i] == FIRE_COST):
 				WorldData.nav[i] = FIRE_COST; f.cells.append(i)
@@ -344,14 +345,14 @@ func _burn(f: Dictionary, dt: float) -> bool:
 		f.tick = 0.25
 		if game.zombies != null:
 			for z in game.zombies._active.duplicate():
-				if z.state == &"dead" or absf(z.pos.x - f.pos.x) > FIRE_R or absf(z.pos.z - f.pos.z) > FIRE_R or absf(z.pos.y - f.pos.y) > 1.6: continue
-				if Vector2(z.pos.x - f.pos.x, z.pos.z - f.pos.z).length() > FIRE_R or _walled(f.pos, z.pos): continue
+				if z.state == &"dead" or absf(z.pos.x - f.pos.x) > float(f.r) or absf(z.pos.z - f.pos.z) > float(f.r) or absf(z.pos.y - f.pos.y) > 1.6: continue
+				if Vector2(z.pos.x - f.pos.x, z.pos.z - f.pos.z).length() > float(f.r) or _walled(f.pos, z.pos): continue
 				burning[z] = 2.5
 				game.zombies.damage(z, 7.0, Vector3(z.pos.x - f.pos.x, 0, z.pos.z - f.pos.z), {"knock": 0.0, "by_player": true, "part": 1})
-		_others(f.pos, f.pos + Vector3(0, 0.45, 0), FIRE_R, 0.0)
-		game._mods("mod_burn", [f.pos, FIRE_R, 7.0])
+		_others(f.pos, f.pos + Vector3(0, 0.45, 0), float(f.r), 0.0)
+		game._mods("mod_burn", [f.pos, float(f.r), 7.0])
 	var p: Player = game.player
-	if absf(p.pos.y - f.pos.y) < 1.5 and Vector2(p.pos.x - f.pos.x, p.pos.z - f.pos.z).length() < FIRE_R and not _walled(f.pos, p.pos) and not _in_car():
+	if absf(p.pos.y - f.pos.y) < 1.5 and Vector2(p.pos.x - f.pos.x, p.pos.z - f.pos.z).length() < float(f.r) and not _walled(f.pos, p.pos) and not _in_car():
 		_burn_acc += dt * 12.0
 		if _burn_acc > 6.0:
 			_burn_acc = 0.0
