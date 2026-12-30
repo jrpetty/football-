@@ -1185,3 +1185,10 @@ func mod_shot(eye: Vector3, dir: Vector3, max_t: float) -> Dictionary:
 		people.say(best, P.pick(people.rng, ["Hey! HEY! It's me!", "Are you out of your mind?!", "Watch where you're shooting!"]), 4.0)
 		P.think(best.p, game.game_min, "shot", "You shot them", -14, 48)
 		return false}
+
+## how many friendly faces are close by
+func company_near(at: Vector3, r: float) -> int:
+	var n := 0
+	for q in people.list:
+		if q.recruited and q.pos.distance_squared_to(at) < r * r: n += 1
+	return n

@@ -6,7 +6,7 @@ class Stub extends RefCounted:
 class Body extends RefCounted:
 	var worn := {"torso": null, "hands": null}; var speed := 0.0; var bloody := 0.0; var moving := false; var stats = null; var pos := Vector3.ZERO
 class Stat extends RefCounted:
-	var wetness := 0.0; var body_temp := 37.0
+	var wetness := 0.0; var body_temp := 37.0; var parts := {"armL": {"wounds": []}, "armR": {"wounds": []}}
 
 var out := ""; var views: Array = ["bare"]; var g; var arms; var vm; var sheet := "arms"; var cols := 3
 func _initialize() -> void:
@@ -16,6 +16,11 @@ func _initialize() -> void:
 		if a.begins_with("--views="): views = Array(a.substr(8).split(","))
 		if a.begins_with("--torso="): g.player.worn.torso = null if a.substr(8) == "" else {"id": a.substr(8)}
 		if a.begins_with("--gloves="): g.player.worn.hands = {"id": a.substr(9)}
+		# --wounds=armL.hand.bite,armR.forearm.laceration.stitched,armL.forearm.scratch.bandaged.0.6
+		if a.begins_with("--wounds="):
+			for q in a.substr(9).split(","):
+				var e := String(q).split("."); var fl := Array(e)
+				g.player.stats.parts[e[0]].wounds.append({"type": e[2], "spot": e[1], "bandaged": fl.has("bandaged") or fl.has("rag"), "stitched": fl.has("stitched"), "splinted": false, "with": "rag" if fl.has("rag") else "bandage", "soak": float(fl[-1]) / 10.0 if String(fl[-1]).is_valid_int() else 0.0, "bandageAge": 2.0})
 		if a.begins_with("--blood="): g.player.bloody = float(a.substr(8))
 		if a.begins_with("--sheet="): sheet = a.substr(8)
 		if a.begins_with("--cols="): cols = int(a.substr(7))
@@ -38,10 +43,12 @@ func _run() -> void:
 			var q := s.substr(4).split("@"); g.action = {"label": q[0], "t": float(q[1]) if q.size() > 1 else 1.0, "dur": 4.0}
 		elif s.begins_with("touch:"): pass
 		elif s == "guard": arms._alert = 99.0
+		elif s == "cough": pass
 		elif s == "punch": arms._alert = 99.0; vm.swing(0.5)
 		elif s == "shove": vm.swing(0.35)
 		elif s != "bare": vm.set_item(part[0]); vm.want_ads = "aim" in s
 		for i in hold:
+			if s == "cough" and i == 14: arms.cover_mouth()
 			if s.begins_with("touch:") and i == 20: arms.touch(cam.global_transform * Vector3(-0.05, -0.05, -0.9), s.substr(6), 0.8)
 			if s == "punch" or s == "shove" or "swing" in s:
 				if i == 20: vm.swing(0.6 if s != "shove" else 0.35)

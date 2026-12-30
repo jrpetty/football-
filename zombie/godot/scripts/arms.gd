@@ -16,7 +16,7 @@ const SKINS := [Vector3(1.0, 1.0, 1.0), Vector3(1.12, 1.06, 1.02), Vector3(0.62,
 const JOBS := {
 	"wash": "wash", "soaking": "wash", "running the bath": "turn", "drinking": "drink", "eating": "eat", "taking pain": "pill", "taking anti": "pill", "injecting": "inject",
 	"applying": "bandage", "reading": "read", "listening": "listen", "searching": "rummage", "harvesting": "rummage", "planting": "rummage", "pulling weeds": "rummage", "clearing": "rummage",
-	"butchering": "cut", "stripping": "tinker", "unscrewing": "tinker", "feeling for": "pick", "hotwiring": "tinker", "fitting": "tinker", "repairing": "wrench", "mending": "hammer",
+	"butchering": "cut", "stripping": "tinker", "unscrewing": "tinker", "feeling for": "pick", "hotwiring": "tinker", "fitting": "tinker", "repairing": "wrench", "mending": "tinker", "picking": "pick", "stitching": "stitch", "unwrapping": "bandage", "rinsing": "wash", "wringing": "wash", "opening the": "tinker", "smoking": "smoke", "playing": "read",
 	"building": "hammer", "barricading": "hammer", "putting up": "hammer", "laying": "rummage", "taking": "pry", "forcing": "pry", "prying": "pry", "pulling": "haul", "getting a grip": "haul",
 	"pumping": "haul", "filling": "pour", "refuelling": "pour", "siphoning": "pour", "beating": "haul", "chipping": "hammer",
 }
@@ -43,6 +43,8 @@ var _have := false
 var _punch_side := 1.0
 var _last_swing := 0.0
 var _worn := "?"
+var _wound_t := 0.0
+var _cough := 0.0
 var _touch: Dictionary = {}
 var _grips: Dictionary = {}
 var _trig := 0.0
@@ -65,6 +67,9 @@ func mod_melee(_a = null, _b = null, _c = null): _alert = 5.0
 func touch(at: Vector3, how := "press", secs := 0.55) -> void:
 	_touch = {"at": at, "how": how, "dur": secs, "t": 0.0}
 
+## a cough: the left fist comes up in front of the mouth
+func cover_mouth() -> void: _cough = 1.0
+
 func clean(k: float) -> void: grime = maxf(0.0, grime - k); _wetness = 1.0
 
 func _build() -> void:
@@ -75,12 +80,19 @@ func _build() -> void:
 func _relook() -> void:
 	var p = game.get("player")
 	if p == null or p.get("worn") == null: return
-	var torso = p.worn.get("torso"); var gl = p.worn.get("hands")
+	var torso = _sleeve_of(p); var gl = p.worn.get("hands")
 	var key := "%s|%s|%d" % [torso.id if torso != null else "", gl.id if gl != null else "", skin]
 	if key == _worn: return
 	_worn = key
 	for a in [R, L]:
 		a.wear(String(torso.id) if torso != null else "", String(gl.id) if gl != null else ""); a.set_skin(SKINS[skin % SKINS.size()])
+
+## the topmost thing worn that has sleeves; a T-shirt or a vest leaves the arms bare
+func _sleeve_of(p):
+	for slot in ["outer", "torso", "vest", "base"]:
+		var s = p.worn.get(slot)
+		if s != null and ArmRig.SLEEVES.has(String(s.id)) and not (slot == "vest" and String(s.id) == "police_vest"): return s
+	return null
 
 ## blood, dirt, water and cold, as the body has them
 func _state(dt: float) -> void:
@@ -91,6 +103,12 @@ func _state(dt: float) -> void:
 	grime = clampf(grime + dt * (0.00025 if p.get("moving") else 0.00008), 0.0, 1.0)
 	var chill := clampf((36.4 - float(p.stats.body_temp)) / 2.0, 0.0, 1.0) if p.stats.get("body_temp") != null else 0.0
 	for a in [R, L]: a.set_state(clampf(float(p.bloody), 0.0, 1.0), grime, maxf(_wetness, rain), chill)
+	var sl = _sleeve_of(p)
+	if sl != null and sl.has("dirt"):
+		for a in [R, L]: a.set_cloth(float(sl.get("blood", 0.0)), float(sl.get("dirt", 0.0)), float(sl.get("wet", 0.0)))
+	_wound_t -= dt
+	if _wound_t <= 0.0 and p.stats.get("parts") != null:
+		_wound_t = 0.4; R.set_wounds(p.stats.parts.armR.wounds); L.set_wounds(p.stats.parts.armL.wounds)
 
 func _process(dt: float) -> void:
 	if game == null or game.get("vm") == null or game.vm == null: return
@@ -125,6 +143,10 @@ func _process(dt: float) -> void:
 	_blend = minf(1.0, _blend + dt * 3.6)
 	var k := 1.0 if _blend >= 1.0 else 1.0 - pow(1.0 - _blend, 2.0) * exp(-dt * 10.0)
 	_r = _ease(_r, rt, k); _l = _ease(_l, lt, k)
+	if _cough > 0.0:
+		_cough = maxf(0.0, _cough - dt * 1.1); var up := smoothstep(0.0, 0.25, _cough) * smoothstep(1.0, 0.72, _cough); var jerk := sin(_cough * 38.0) * 0.012 * up
+		L.goal = ArmRig.named("fist")
+		_l = _ease(_l, Transform3D(_aimed(Vector3(0.82, 0.45, -0.25), Vector3(0.1, 0.1, 1.0), false), Vector3(-0.055, -0.135 + jerk, -0.225)), up)
 	var ro := _r
 	if not _touch.is_empty(): ro = _reaching(_r, dt)
 	R.reach_to(ro.origin, ro.basis, shoulder_r, Vector3(0.55, -0.8, 0.25), dt)
@@ -361,6 +383,16 @@ func _do_job(job: String, dt: float) -> Array:
 			if job == "pill": b = _aimed(Vector3(-0.35, 0.75, 0.25), Vector3(-0.3, 0.5, 0.9), true); R.goal = ArmRig.named("cup"); r = Transform3D(b, low.lerp(Vector3(0.05, -0.26, -0.20), up))
 			else: R.goal = ArmRig.rod(0.030, false); r = Transform3D(b, R.wrist_for(low.lerp(high, up), b, 0.032))
 			l = _mirt(Transform3D(_rot(-0.45, 0.2, 0.35) * G, Vector3(0.22, -0.40, -0.28))); L.goal = ArmRig.named("rest")
+		"smoke":
+			# between two fingers: up for a long draw, down again while the smoke goes
+			var us := fposmod(t / 2.5, 1.0); var ups := smoothstep(0.05, 0.30, us) * (1.0 - smoothstep(0.55, 0.80, us)); held = "cigarette"
+			r = Transform3D(_aimed(Vector3(-0.62, 0.72, 0.05), Vector3(-0.35, -0.15, 0.95), true), Vector3(0.17, -0.27, -0.40).lerp(Vector3(0.095, -0.19, -0.235), ups)); R.goal = ArmRig.mix(ArmRig.named("open"), ArmRig.named("rest"), 0.35)
+			l = _mirt(Transform3D(_rot(-0.45, 0.2, 0.35) * G, Vector3(0.22, -0.40, -0.28))); L.goal = ArmRig.named("rest")
+		"stitch":
+			# the left arm laid across; the right draws the thread through and up, over and over
+			var fs := Vector3(-0.02, -0.125, -0.41); var sb := _aimed(Vector3(0.93, 0.25, -0.18), Vector3(0.05, -0.55, 0.75), false); l = Transform3D(sb, fs + Vector3(0.05, 0.0, 0.0)); L.goal = ArmRig.mix(ArmRig.named("rest"), ArmRig.named("fist"), 0.7)
+			var q := fposmod(t * 0.62, 1.0); var draw := smoothstep(0.25, 0.75, q) * (1.0 - smoothstep(0.86, 1.0, q)); held = "needle"
+			r = Transform3D(_aimed(Vector3(-0.75, -0.35 + 0.35 * draw, -0.5), Vector3(-0.3, -0.85, 0.25), true), l.origin + sb.y.normalized() * (0.10 + 0.02 * floorf(fposmod(t * 0.62, 3.0))) + Vector3(0.105, 0.075 + 0.11 * draw, 0.085 + 0.03 * draw)); R.goal = ArmRig.named("pinch")
 		"bandage", "inject":
 			# the left forearm held across the view, the right hand winding round it
 			var fa := Vector3(-0.02, -0.115, -0.42); var ang := t * 4.4
@@ -435,5 +467,10 @@ func _carry_prop(kind: String, r: Transform3D, l: Transform3D, t: float) -> void
 		"hammer", "wrench": _prop.transform = hold.call(0.0145)
 		"knife", "bar": _prop.transform = hold.call(0.0125)
 		"book": _prop.transform = Transform3D(Basis(Vector3(1, 0, 0), 0.95), (r.origin + l.origin) * 0.5 * Vector3(0, 1, 1) + Vector3(0, 0.085, -0.075))
-		"roll", "syringe", "driver", "pick": _prop.transform = Transform3D(r.basis * Basis(Vector3(1, 0, 0), PI) if kind != "roll" else r.basis, r.origin + r.basis * Vector3(0.048, -0.125, 0.012))
+		"cigarette": _prop.transform = r * Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5) * Basis(Vector3(1, 0, 0), 0.12), Vector3(-0.012, -0.142, 0.010))
+		"roll", "syringe", "driver", "pick", "needle": _prop.transform = Transform3D(r.basis * Basis(Vector3(1, 0, 0), PI) if kind != "roll" else r.basis, r.origin + r.basis * Vector3(0.048, -0.125, 0.012))
+	if kind == "needle":
+		# the thread, from the eye of the needle to the last stitch
+		var th: Node3D = _prop.get_node("thread"); var eye := _prop.transform * Vector3.ZERO; var last := l.origin + l.basis * Vector3(-0.030, 0.085, 0.012); var way := last - eye
+		var up2 := way.normalized(); var side := up2.cross(Vector3(0, 0, 1)).normalized(); th.transform = _prop.transform.affine_inverse() * Transform3D(Basis(side, up2 * way.length(), side.cross(up2)), (eye + last) * 0.5)
 	if kind == "roll": _prop.rotate_object_local(Vector3(0, 0, 1), t * 3.0)

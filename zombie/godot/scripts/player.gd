@@ -17,7 +17,9 @@ var speed := 0.0
 var inv := Inventory.new()
 var equipped = null                 # uid of the stack in hand
 var hotbar: Array = [null, null, null, null, null, null, null, null]
-var worn := {"head": null, "torso": null, "legs": null, "feet": null, "hands": null, "back": null}
+## what is worn, inside out on the body: base, torso, vest, outer; under, legs; socks, feet; head, face, hands, back
+const WEAR := ["head", "face", "base", "torso", "vest", "outer", "hands", "under", "legs", "socks", "feet", "back"]
+var worn := {"head": null, "face": null, "base": null, "torso": null, "vest": null, "outer": null, "hands": null, "under": null, "legs": null, "socks": null, "feet": null, "back": null}
 var stats := Stats.new()
 var xp := {}
 var bonus := {}
@@ -111,21 +113,48 @@ func weight_ratio() -> float:
 func equipped_stack():
 	return inv.by_uid(equipped)
 
+## how much a garment is worth now: wet cloth hardly warms (wool still does), holes let the wind in
+static func garment(s: Dictionary, key: String) -> float:
+	var cl: Dictionary = Items.def(s.id).get("cloth", {}); var v := float(cl.get(key, 0.0)); var holes := maxi(0, int(s.get("holes", 0)) - int(s.get("patch", 0)))
+	if key == "insul": return v * (1.0 - float(s.get("wet", 0.0)) * (0.3 if cl.get("wool", false) else 0.75)) * maxf(0.3, 1.0 - holes * 0.12)
+	return v * maxf(0.25, 1.0 - holes * 0.14)
+
 func insulation() -> float:
 	var i := 0.0
 	for s in worn.values():
-		if s != null:
-			var cl = Items.def(s.id).get("cloth")
-			if cl != null:
-				i += float(cl.get("insul", 0.0))
-	return clampf(i, 0.0, 1.5)
+		if s != null: i += garment(s, "insul")
+	return clampf(i, 0.0, 2.2)
 
-func protection(slot: String) -> Dictionary:
-	var s = worn.get(slot)
-	if s == null:
-		return {"bite": 0.0, "scratch": 0.0}
-	var cl = Items.def(s.id).get("cloth", {})
-	return {"bite": float(cl.get("bite", 0.0)), "scratch": float(cl.get("scratch", 0.0))}
+## the garments that lie over a spot of the body, from the outside in: [slot, stack]
+func cover(part: String, spot := "") -> Array:
+	var slots: Array = []
+	if part == "head": slots = ["face"] if spot in ["face", "neck"] else ["head"]
+	elif part == "torso": slots = ["outer", "vest", "torso", "base"]
+	elif part.begins_with("arm"): slots = ["hands"] if spot == "hand" else ["outer", "torso", "base"]
+	elif part.begins_with("leg"): slots = ["feet", "socks"] if spot == "foot" else ["legs", "under"]
+	var out: Array = []
+	for q in slots:
+		if worn.get(q) != null and not (q == "base" and part.begins_with("arm") and spot != "upper arm" and String(worn[q].id) == "tshirt"): out.append([q, worn[q]])
+	# a helmet's strap and rim are no help at the throat, but it does shield the face a little
+	if part == "head" and spot == "face" and worn.get("head") != null and String(worn.head.id) == "helmet": out.append(["head", worn.head])
+	return out
+
+## the chance that what is worn stops it, layer by layer. Takes a body part ("armL"), or a slot as before ("torso", "legs").
+func protection(slot: String, spot := "") -> Dictionary:
+	var part := {"legs": "legL", "feet": "legL", "hands": "armL"}.get(slot, slot) as String
+	if slot == "feet": spot = "foot"
+	elif slot == "hands": spot = "hand"
+	elif slot == "head" and spot == "": spot = "scalp"
+	var b := 1.0; var c := 1.0
+	for q in cover(part, spot):
+		b *= 1.0 - garment(q[1], "bite"); c *= 1.0 - garment(q[1], "scratch")
+	return {"bite": 1.0 - b, "scratch": 1.0 - c}
+
+## how dry the outer clothes keep a spot: 0 soaks at once, 1 never
+func shed(part := "torso") -> float:
+	var k := 1.0
+	for q in cover(part, "foot" if part == "feet" else ("scalp" if part == "head" else "")): k *= 1.0 - garment(q[1], "rain")
+	return 1.0 - k
 
 ## Is a movement action held? Asks Settings (which knows the player's own key bindings, and whether sprint is a
 ## toggle); until Settings can answer, the default physical key.
@@ -265,7 +294,14 @@ func from_dict(o: Dictionary) -> void:
 	hotbar = []
 	for h in o.hotbar:
 		hotbar.append(null if h == null else int(h))
-	worn = o.worn.duplicate(true)
+	for k in worn: worn[k] = null
+	for k in o.worn:
+		var g = o.worn[k]
+		if g == null: continue
+		g = (g as Dictionary).duplicate(true); g["uid"] = int(g.get("uid", Inventory.new_uid())); g["n"] = 1; Inventory.bump_uid(g.uid)
+		var at := String(Items.def(g.id).get("cloth", {}).get("slot", k))      # an older save knew six places, not twelve
+		if worn.get(at) == null: worn[at] = g
+		else: inv.stacks.append(g)
 	stats.from_dict(o.stats)
 	for k in o.xp: xp[k] = float(o.xp[k])
 	for k in o.bonus: bonus[k] = int(o.bonus[k])

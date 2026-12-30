@@ -942,14 +942,12 @@ func wolf_bite(a: Animal, sure := false) -> bool:
 	for q in [["legL", 30.0], ["legR", 30.0], ["armL", 15.0], ["armR", 15.0], ["torso", 10.0]]:
 		r -= q[1]
 		if r <= 0.0: part = q[0]; break
-	var prot: Dictionary = p.protection("legs" if part.begins_with("leg") else "torso")
-	if not sure and rng.randf() < float(prot.bite):
-		game.hud.notify("The wolf's teeth catch on your clothes.", ""); p.cam_shake = maxf(p.cam_shake, 0.3); return false
-	var pname := part
-	for q in Stats.PARTS:
-		if q[0] == part: pname = String(q[1]).to_lower()
+	var spot := Stats.pick_spot(part); var pname := Stats.place(part, spot)
+	var cloth: Dictionary = game.modules.sys_body.hit_clothes(part, spot, "bite") if game.modules.has("sys_body") and not sure else {"stopped": false}
+	if cloth.stopped:
+		game.hud.notify("The wolf's teeth catch in your %s." % cloth.by, ""); p.cam_shake = maxf(p.cam_shake, 0.3); return false
 	a.group.bites += 1
-	game.hurt_player(part, "laceration" if rng.randf() < 0.6 else "scratch", rng.randf_range(8, 15), a.pos, "A wolf mauls your %s." % pname)
+	game.hurt_player(part, "laceration" if rng.randf() < 0.6 else "scratch", rng.randf_range(8, 15), a.pos, "A wolf mauls your %s." % pname, spot)
 	var push := Vector3(p.pos.x - a.pos.x, 0, p.pos.z - a.pos.z).normalized() * 1.6
 	p.vel += push
 	return true

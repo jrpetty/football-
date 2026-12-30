@@ -42,6 +42,7 @@ var _mouse := Vector2.ZERO
 var _food_tick := 0.0
 var loud_t := 0.0
 var shots_mode := false
+var flat := false                  # interface pictures: the 3D world is never drawn
 ## Optional systems, each a script in this list if it exists. A module is a Node with `var game` and any of:
 ##   mod_started(new_game: bool)                      a game began or was loaded
 ##   mod_input(ev: InputEvent) -> bool                true = consumed (called before the game's own keys)
@@ -61,7 +62,7 @@ var shots_mode := false
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_home", "sys_story", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_home", "sys_body", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -153,12 +154,11 @@ func _sheltered() -> bool:
 	return player.inside or (modules.has("sys_build") and modules.sys_build.has_method("under_roof") and modules.sys_build.under_roof(player.pos))
 
 func _rain_protect() -> float:
-	var r := 0.0
-	for st in player.worn.values():
-		if st != null:
-			var cl = Items.def(st.id).get("cloth")
-			if cl != null: r = maxf(r, float(cl.get("rain", 0.0)))
-	return r
+	return player.shed("torso") * 0.8 + player.shed("head") * 0.2
+
+## friendly people close by: who is alone, and who is not
+func _company() -> int:
+	return int(modules.sys_town.company_near(player.pos, 9.0)) if modules.has("sys_town") and modules.sys_town.has_method("company_near") else 0
 
 func _near_fire() -> bool:
 	return modules.has("sys_cook") and modules.sys_cook.has_method("is_near_fire") and modules.sys_cook.is_near_fire(player.pos)
@@ -229,7 +229,7 @@ func make_noise(pos: Vector3, radius: float) -> void:
 
 func _start_play() -> void:
 	state = "play"
-	get_viewport().disable_3d = false
+	if not flat: get_viewport().disable_3d = false
 	_played = true
 	hud.close_window(); hud.set_playing(true)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -257,7 +257,7 @@ func new_game(occupation := "unemployed", setup: Dictionary = {}) -> void:
 		p.bonus["carpentry"] = int(p.bonus.get("carpentry", 0)) + 1; p.bonus["engineering"] = int(p.bonus.get("engineering", 0)) + 1
 	for k in p.bonus: p.bonus[k] = maxi(0, int(p.bonus[k]))
 	p.inv.add("water_bottle", 1); p.inv.add("chips", 1); p.inv.add("flashlight", 1); p.inv.add("battery", 2); p.inv.add("rag", 2)
-	for id in ["jeans", "hoodie", "sneakers"]:
+	for id in ["tshirt", "jeans", "hoodie", "sneakers"]:
 		if Items.exists(id) and Items.def(id).has("cloth"):
 			p.worn[String(Items.def(id).cloth.slot)] = Inventory.make_stack(id)
 	var hi := 0
@@ -277,7 +277,7 @@ func new_game(occupation := "unemployed", setup: Dictionary = {}) -> void:
 			cs.append(c)
 	if not cs.is_empty():
 		var r := RandomNumberGenerator.new(); r.seed = 5
-		for give in [["bat", 1], ["canned_beans", 2], ["water_bottle", 1], ["saw", 1], ["hammer", 1], ["nails", 24], ["plank", 6], ["lighter", 1], ["apple", 2], ["bandage", 1], ["school_bag", 1]]:
+		for give in [["bat", 1], ["canned_beans", 2], ["water_bottle", 1], ["saw", 1], ["hammer", 1], ["nails", 24], ["plank", 6], ["lighter", 1], ["apple", 2], ["bandage", 1], ["school_bag", 1], ["can_opener", 1], ["soap", 1], ["plaster", 4], ["wool_socks", 1]]:
 			var inv := world.container_inv(cs[r.randi_range(0, cs.size() - 1)])
 			var keep := inv.capacity; inv.capacity = INF
 			inv.add(String(give[0]), int(give[1])); inv.capacity = keep
@@ -419,11 +419,12 @@ func _process(dt: float) -> void:
 	var seen := 0
 	if zombies != null:
 		seen = int(zombies.get("seen_count")) if zombies.get("seen_count") != null else 0
-	var ev: Array = p.stats.update(dt, dt_min / 60.0, {"moving": p.moving, "sprinting": p.sprinting, "exertion": exertion, "ambient_temp": ambient_temp(), "insulation": p.insulation(), "near_fire": _near_fire(), "indoors": _sheltered(), "raining": (modules.weather.rain_on_player() if modules.has("weather") else 0.0), "rain_protect": _rain_protect(), "sleeping": p.sleeping, "fitness": float(p.level("fitness")), "traits": p.traits, "weight_ratio": p.weight_ratio(), "zombies_seen": seen, "in_light": sky.daylight > 0.4 or _near_fire(), "bloody_hands": p.bloody > 0.5, "needs_rate": float(Settings.v("needs_rate"))})
+	var ev: Array = p.stats.update(dt, dt_min / 60.0, {"moving": p.moving, "sprinting": p.sprinting, "exertion": exertion, "ambient_temp": ambient_temp(), "insulation": p.insulation(), "near_fire": _near_fire(), "indoors": _sheltered(), "raining": (modules.weather.rain_on_player() if modules.has("weather") else 0.0), "rain_protect": _rain_protect(), "sleeping": p.sleeping, "fitness": float(p.level("fitness")), "traits": p.traits, "weight_ratio": p.weight_ratio(), "zombies_seen": seen, "in_light": sky.daylight > 0.4 or _near_fire(), "bloody_hands": p.bloody > 0.5, "needs_rate": float(Settings.v("needs_rate")), "busy": action != null or ui_open, "company": _company()})
 	for e in ev:
 		if e == "dead":
 			_die(); return
 		elif e == "cured": hud.notify("The fever has broken. The serum worked.", "good")
+		elif e in ["cough", "sneeze", "cold", "cold_over"] and modules.has("sys_body"): modules.sys_body.body_event(e)
 		elif String(e).begins_with("healed:"): hud.notify("Your %s has healed." % String(e).substr(7).to_lower(), "good")
 	_update_combat(dt, ui_open)
 	_update_action(dt)
@@ -431,7 +432,7 @@ func _process(dt: float) -> void:
 	_age_food(dt_min)
 	if not ui_open:
 		target = _find_interact()
-		hud.set_prompt(_prompt(target), target != null and String(target.get("kind", "")) != "water" and _many(target))
+		hud.set_prompt(_prompt(target), target != null and _many(target))
 	else:
 		hud.set_prompt("")
 	_update_hold(dt, ui_open)
@@ -516,7 +517,7 @@ func _apply_view_settings() -> void:
 func _menu_frame(_dt: float) -> void:
 	_apply_view_settings()
 	# nothing of the valley shows through the key art, so don't spend a graphics card on it
-	get_viewport().disable_3d = _keyart
+	if not flat: get_viewport().disable_3d = _keyart
 	var a := time * 0.03
 	var c := Vector3(0.0, 0.0, 0.0); c.y = WorldData.height_at(0.0, 0.0)
 	var pos := c + Vector3(cos(a) * 150.0, 46.0, sin(a) * 150.0)
@@ -934,7 +935,7 @@ func use_item(uid: int) -> void:
 	if d.has("skillBook"):
 		start_action("Reading %s…" % String(d.name), 8.0, func() -> void:
 			p.book_until[String(d.skillBook)] = game_min + 1440.0
-			p.stats.unhappy = maxf(0.0, p.stats.unhappy - 15.0)
+			p.stats.feel("Learned something", -8.0); p.stats.bored = maxf(0.0, p.stats.bored - 40.0)
 			hud.notify("%s XP ×3 for the next day." % String(d.skillBook).capitalize(), "xp"); p.inv.remove_uid(uid, 1), true)
 		return
 	if id == "battery":
@@ -970,6 +971,8 @@ func _auto_wound(med: String) -> Array:
 	return best
 
 func treat(part: String, wi: int, item_id: String) -> void:
+	if modules.has("sys_body"):
+		modules.sys_body.treat(part, wi, item_id); return
 	var p := player
 	var d := Items.def(item_id)
 	var ws: Array = p.stats.parts[part].wounds
@@ -1072,6 +1075,7 @@ func _start_swing(st) -> void:
 	swing_timer = dur; swing_hit_at = dur * 0.58; swing_hit_done = false; swing_stack = st
 	p.stats.stamina -= cost
 	vm.swing(dur)
+	if modules.has("sys_body"): modules.sys_body.swung(w)
 	Sfx.play("swing_heavy" if (w != null and float(w.speed) < 0.9) else "swing", {"volume": 0.7})
 
 func zombies_in_arc(origin: Vector3, dir: Vector3, reach: float, min_cos: float) -> Array:
@@ -1338,32 +1342,29 @@ func _player_attacked(z, _dmg := 0.0) -> void:
 	p.sleeping = false
 	var parts := [["armL", 22], ["armR", 22], ["torso", 26], ["head", 10], ["legL", 10], ["legR", 10]]
 	var part := String(_weighted(parts))
-	var slot := "head" if part == "head" else ("torso" if part == "torso" or part.begins_with("arm") else "legs")
-	var prot := p.protection(slot)
+	var spot := Stats.pick_spot(part)
 	var type := String(_weighted([["scratch", 55], ["laceration", 30], ["bite", 25 if brute else 15]]))
-	var block: float = prot.bite if type == "bite" else prot.scratch
 	hud.damage_flash(0.6); p.cam_shake = 0.4
 	if hud.has_method("damage_from"): hud.damage_from(z.pos)
 	_hit_fx = 0.25 if Settings.v("reduce_flash") else 1.0
 	Sfx.play("player_hurt")
-	var pname := ""
-	for q in Stats.PARTS:
-		if q[0] == part: pname = String(q[1]).to_lower()
-	if rng.randf() < block + (0.3 if p.traits.has("thick_skin") else 0.0) * (1.0 - block):
+	var pname := Stats.place(part, spot)
+	var cloth: Dictionary = modules.sys_body.hit_clothes(part, spot, type) if modules.has("sys_body") else {"stopped": false}
+	if cloth.stopped or (p.traits.has("thick_skin") and rng.randf() < 0.3):
 		p.stats.parts[part].hp = maxf(0.0, float(p.stats.parts[part].hp) - 3.0)
-		hud.notify("Your clothing stopped a %s to the %s." % [type, pname], ""); return
+		hud.notify("Your %s stopped a %s to the %s." % [String(cloth.get("by", "skin")), type, pname], ""); return
 	var dmg := rng.randf_range(16, 26) if type == "bite" else (rng.randf_range(10, 18) if type == "laceration" else rng.randf_range(5, 9))
-	p.stats.add_wound(part, type, dmg * (1.6 if brute else 1.0) * float(Settings.v("zombie_damage")))
+	p.stats.add_wound(part, type, dmg * (1.6 if brute else 1.0) * float(Settings.v("zombie_damage")), spot)
 	var infect := 1.0 if type == "bite" else (0.25 if type == "laceration" else 0.07)
 	if rng.randf() < infect: p.stats.knox_infected = true
-	hud.notify("%s on the %s!%s" % ["BITTEN" if type == "bite" else ("Lacerated" if type == "laceration" else "Scratched"), pname, " That is not good." if type == "bite" else ""], "bad")
+	hud.notify("%s on %s!%s" % ["BITTEN" if type == "bite" else ("Lacerated" if type == "laceration" else "Scratched"), "your " + pname, " That is not good." if type == "bite" else ""], "bad")
 	var push := Vector3(p.pos.x - z.pos.x, 0.0, p.pos.z - z.pos.z).normalized() * 2.0
 	p.vel += push
 
 ## anything other than a zombie hurting the player: a crash, a wolf, a blast. `from` turns the damage marker.
-func hurt_player(part: String, type: String, dmg: float, from = null, msg := "") -> void:
+func hurt_player(part: String, type: String, dmg: float, from = null, msg := "", spot := "", inside := "") -> void:
 	if state != "play": return
-	player.stats.add_wound(part, type, dmg)
+	player.stats.add_wound(part, type, dmg, spot, inside)
 	hud.damage_flash(0.5); player.cam_shake = maxf(player.cam_shake, 0.4); _hit_fx = 1.0
 	if from != null and hud.has_method("damage_from"): hud.damage_from(from)
 	Sfx.play("player_hurt")

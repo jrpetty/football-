@@ -353,7 +353,11 @@ func _sink_acts(f: Fix) -> Array:
 	var p = game.player
 	out.append({"label": "Wash your hands and face", "sub": "Gets the blood off. 2 litres" if p.bloody > 0.02 else "2 litres", "off": "There is no water" if have < 2.0 else "", "act": func() -> void:
 		run_tap(f, 3.2)
-		_busy("Washing…", 3.0, func() -> void: draw_water(f.b, 2.0); clean(0.85, 4.0))})
+		_busy("Washing…", 3.0, func() -> void:
+			draw_water(f.b, 2.0)
+			var soap: bool = p.inv.remove("soap", 1) if p.inv.count("soap") > 0 else false
+			clean(1.0 if soap else 0.85, 5.0 if soap else 3.0))})
+	if game.modules.has("sys_body"): out.append_array(game.modules.sys_body.wash_acts(have, func(l: float) -> float: return draw_water(f.b, l), func(secs: float) -> void: run_tap(f, secs)))
 	if not mains_on and not plumbed.has(f.b):
 		var c = _collector_near(f.b)
 		out.append({"label": "Plumb in a rain collector", "sub": "Taps will run from it  ·  2 steel pipe, 1 rubber", "off": "Set up a rain collector beside the house first" if c == null else ("Needs a wrench" if not _tool(["wrench"]) else ("Needs 2 steel pipe and 1 rubber" if not U.has_all(p.inv, {"steel_pipe": 2, "rubber": 1}) else "")), "act": func() -> void:
@@ -366,7 +370,7 @@ func clean(amount: float, cheer: float) -> void:
 	var p = game.player
 	var was: float = p.bloody
 	if game.modules.has("arms") and game.modules.arms.has_method("clean"): game.modules.arms.clean(amount)
-	p.bloody = maxf(0.0, p.bloody - amount); p.stats.unhappy = maxf(0.0, p.stats.unhappy - cheer)
+	p.bloody = maxf(0.0, p.bloody - amount); p.stats.feel("Clean hands and face", -cheer)
 	game.hud.notify("The water runs pink, then clear." if was > 0.3 else "You feel a little more like a person.", "good")
 
 func _bath_acts(f: Fix) -> Array:
@@ -376,11 +380,15 @@ func _bath_acts(f: Fix) -> Array:
 		var hot := powered(f.b)
 		out.append({"label": "Take a hot bath" if hot else "Take a cold bath", "sub": "Clean, warm and calm" if hot else "Clean, at least", "act": func() -> void:
 			Sfx.play("splash"); _busy("Soaking…", 9.0 if hot else 4.0, func() -> void:
-				p.bloody = 0.0; p.stats.unhappy = maxf(0.0, p.stats.unhappy - (28.0 if hot else 8.0)); p.stats.panic = 0.0; p.stats.wetness = 0.3; p.stats.pain = maxf(0.0, p.stats.pain - (12.0 if hot else 0.0))
+				p.bloody = 0.0; p.stats.feel("A hot bath" if hot else "A cold bath", -26.0 if hot else -7.0); p.stats.strain_arms *= 0.4 if hot else 0.85; p.stats.strain_legs *= 0.4 if hot else 0.85; p.stats.panic = 0.0; p.stats.wetness = 0.3; p.stats.pain = maxf(0.0, p.stats.pain - (12.0 if hot else 0.0))
 				p.stats.body_temp = maxf(p.stats.body_temp, 37.1) if hot else p.stats.body_temp - 0.5
 				f.st["used"] = true
 				for part in p.stats.parts:
-					for wd in p.stats.parts[part].wounds: wd.dirty = false
+					for wd in p.stats.parts[part].wounds:
+						# clean water for the open ones; a dressing that has been in the bath wants changing
+						if wd.bandaged: wd.dirty = true
+						else: wd.dirt = float(wd.get("dirt", 0.0)) * 0.3
+				if game.modules.has("arms"): game.modules.arms.clean(1.0)
 				game.hud.notify("For ten minutes there was nothing wrong with the world." if hot else "It takes your breath away. You are clean.", "good"))})
 	if w < 118.0:
 		out.append({"label": "Fill the bath", "sub": "120 litres to fall back on when the water stops", "off": "There is no water" if have < 2.0 else "", "act": func() -> void:
@@ -393,6 +401,8 @@ func _bath_acts(f: Fix) -> Array:
 		var more := _water_acts(w, func(l: float) -> float:
 			var got := minf(l, float(f.st.water)); f.st.water = float(f.st.water) - got; _show_bath(f); return got, f, "bottles", raw)
 		out.append_array(more)
+		if game.modules.has("sys_body"): out.append_array(game.modules.sys_body.wash_acts(w, func(l: float) -> float:
+			var got := minf(l, float(f.st.water)); f.st.water = float(f.st.water) - got; f.st["used"] = true; _show_bath(f); return got))
 		out.append({"label": "Pull the plug", "act": func() -> void: f.st.water = 0.0; f.st.erase("used"); _show_bath(f); Sfx.play("splash", {"pos": f.pos})})
 	return out
 
@@ -438,8 +448,8 @@ func acts_for(f: Fix) -> Array:
 		"trash_bags":
 			out.append(_once(f, "searched", "Go through the rubbish", "Filthy work. You might cut yourself", "Rummaging…", 3.0, T.RUBBISH, "search", func() -> void:
 				if p.worn.hands == null and rng.randf() < 0.12:
-					game.hurt_player("armR", "scratch", 3.0, null, "Broken glass in the bag. You've cut your hand.")
-				else: p.stats.unhappy = minf(100.0, p.stats.unhappy + 2.0)))
+					game.hurt_player("armR", "scratch", 3.0, null, "Broken glass in the bag. You've cut your hand.", "hand", "glass" if rng.randf() < 0.5 else "")
+				else: p.stats.feel("Someone else's letters", 2.0)))
 		"medical_cabinet":
 			out.append({"label": "Look at yourself in the mirror", "sub": "Check your wounds", "act": func() -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; game.hud.open_health()})
@@ -447,7 +457,7 @@ func acts_for(f: Fix) -> Array:
 			var again: bool = game.game_min - float(f.st.get("read", -9999.0)) < 1440.0
 			out.append({"label": "Leaf through a book", "sub": "A few quiet minutes", "off": "You've read enough for one day" if again else "", "act": func() -> void:
 				_busy("Reading…", 6.0, func() -> void:
-					f.st["read"] = game.game_min; p.stats.unhappy = maxf(0.0, p.stats.unhappy - 12.0); p.stats.panic = maxf(0.0, p.stats.panic - 20.0)
+					f.st["read"] = game.game_min; p.stats.feel("Words from somewhere kinder", -12.0); p.stats.panic = maxf(0.0, p.stats.panic - 20.0)
 					game.hud.notify("Somebody has written notes in the margins. It helps.", "good"), "paper")})
 		"gas_pump":
 			var left := float(f.st.get("fuel", 60.0 + lights.hash1(f.i * 1.3) * 140.0))
@@ -691,7 +701,7 @@ func _climb(w: Dictionary) -> void:
 	climb = {"from": p.pos, "to": Vector3(free.x, to.y, free.z), "sill": float(w.data.y), "t": 0.0, "secs": 1.1 - p.level("fitness") * 0.05}
 	Sfx.play("footstep_wood"); game.make_noise(p.pos, 5.0)
 	if not cleared.has(id) and p.worn.hands == null and rng.randf() < 0.45:
-		game.hurt_player("armL" if rng.randf() < 0.5 else "legR", "scratch", 5.0, null, "The glass in the frame catches you.")
+		game.hurt_player("armL" if rng.randf() < 0.5 else "legR", "scratch", 5.0, null, "The glass in the frame catches you.", "", "glass" if rng.randf() < 0.4 else "")
 
 func _step_climb(dt: float) -> void:
 	climb.t = minf(1.0, float(climb.t) + dt / float(climb.secs))
@@ -740,7 +750,7 @@ func _breaker_acts(b: int) -> Array:
 	out.append({"label": "Strip it for parts", "sub": "Up to 3 wire, 2 electronics. The house will never have power again", "off": "" if _tool(["screwdriver"]) else "Needs a screwdriver", "act": func() -> void:
 		_busy("Unscrewing the panel…", 5.0, func() -> void:
 			if grid_on and not q.off and rng.randf() < 0.55 - p.level("engineering") * 0.06:
-				Sfx.play("zap"); game.hurt_player("armR", "burn", 12.0, null, "It was live. It was very live."); return
+				Sfx.play("zap"); game.hurt_player("armR", "burn", 12.0, null, "It was live. It was very live.", "hand"); return
 			q.off = true; q["dead"] = true; lights.changed(); tv.power_changed(); game.hud.notify("Got %s." % give({"wire": rng.randi_range(1, 3), "electronics": rng.randi_range(1, 2)}), "good"), "search")})
 	if q.get("dead", false): out = [{"label": "Gutted. There is nothing left in it", "act": func() -> void: pass}]
 	return out
@@ -884,7 +894,7 @@ func _step_sit(dt: float, dt_min: float, ui_open: bool) -> void:
 	sit.t = clampf(float(sit.t) + (dt * 2.4 if not sit.out else -dt * 3.0), 0.0, 1.0)
 	if sit.out and sit.t <= 0.0: sit = {}; return
 	st.stamina = minf(st.max_stamina, st.stamina + dt * 9.0); st.fatigue = maxf(0.0, st.fatigue - dt_min / 60.0 * 2.0)
-	st.unhappy = maxf(0.0, st.unhappy - dt_min / 60.0 * 3.0); st.panic = maxf(0.0, st.panic - dt * 1.5)
+	st.unhappy = maxf(0.0, st.unhappy - dt_min / 60.0 * 3.0); st.bored = maxf(0.0, st.bored - dt_min / 60.0 * 8.0); st.panic = maxf(0.0, st.panic - dt * 1.5)
 	if sit.f.gone: sit.out = true
 	if not ui_open:
 		for a in ["forward", "back", "left", "right", "jump"]:

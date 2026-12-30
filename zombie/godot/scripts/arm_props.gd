@@ -25,6 +25,17 @@ static func make(kind: String, label: String) -> Node3D:
 			_lathe(n, prof, glass); _cyl(n, 0.0300, 0.12, Vector3(0, -0.036, 0), _m(Color(0.75, 0.85, 0.88, 0.25), 0.05, 0.0, true)); _cyl(n, 0.0332, 0.05, Vector3(0, -0.012, 0), _m(Color(0.16, 0.33, 0.5), 0.5, 0.0))
 		"roll": _cyl(n, 0.024, 0.05, Vector3.ZERO, _m(Color(0.80, 0.77, 0.70), 0.95, 0.0), Vector3(PI / 2, 0, 0)); _cyl(n, 0.007, 0.0505, Vector3.ZERO, _m(Color(0.12, 0.11, 0.1), 0.9, 0.0), Vector3(PI / 2, 0, 0))
 		"syringe": _cyl(n, 0.0062, 0.07, Vector3.ZERO, _m(Color(0.8, 0.86, 0.88, 0.5), 0.1, 0.0, true)); _cyl(n, 0.0005, 0.036, Vector3(0, 0.053, 0), _m(Color(0.7, 0.7, 0.72), 0.2, 1.0)); _cyl(n, 0.004, 0.045, Vector3(0, -0.055, 0), _m(Color(0.85, 0.85, 0.85), 0.5, 0.0)); _cyl(n, 0.010, 0.002, Vector3(0, -0.078, 0), _m(Color(0.85, 0.85, 0.85), 0.5, 0.0))
+		"cigarette":
+			# the filter at -y, towards the lips; the coal at the far end, with its thread of smoke
+			_cyl(n, 0.0039, 0.056, Vector3(0, 0.012, 0), _m(Color(0.84, 0.82, 0.77), 0.95, 0.0)); _cyl(n, 0.00395, 0.022, Vector3(0, -0.027, 0), _m(Color(0.62, 0.40, 0.20), 0.9, 0.0))
+			var coal := _m(Color(0.20, 0.17, 0.16), 1.0, 0.0); coal.emission_enabled = true; coal.emission = Color(1.0, 0.28, 0.06); coal.emission_energy_multiplier = 0.9; _cyl(n, 0.0037, 0.006, Vector3(0, 0.043, 0), coal)
+			var g := Gradient.new(); g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); var gt := GradientTexture2D.new(); gt.gradient = g; gt.fill = GradientTexture2D.FILL_RADIAL; gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(0.5, 0.0); gt.width = 32; gt.height = 32
+			var q := QuadMesh.new(); q.size = Vector2(0.018, 0.018); var qm := _m(Color(0.62, 0.62, 0.64, 0.10), 1.0, 0.0, true); qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; qm.albedo_texture = gt; qm.vertex_color_use_as_albedo = true; q.material = qm
+			var sm := CPUParticles3D.new(); sm.mesh = q; sm.amount = 40; sm.lifetime = 1.8; sm.local_coords = false; sm.position = Vector3(0, 0.047, 0); sm.direction = Vector3.UP; sm.spread = 4.0; sm.gravity = Vector3(0, 0.02, 0); sm.initial_velocity_min = 0.045; sm.initial_velocity_max = 0.06
+			sm.scale_amount_min = 0.5; sm.scale_amount_max = 1.2; var fade := Gradient.new(); fade.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)]); sm.color_ramp = fade; n.add_child(sm)
+		"needle":
+			_cyl(n, 0.0006, 0.045, Vector3(0, 0.022, 0), _m(Color(0.75, 0.75, 0.77), 0.25, 1.0))
+			_cyl(n, 0.0004, 1.0, Vector3.ZERO, _m(Color(0.05, 0.05, 0.06), 0.8, 0.0)); n.get_child(-1).name = "thread"
 		"driver", "pick":
 			var steel := _m(Color(0.62, 0.62, 0.63), 0.28, 1.0)
 			if kind == "driver": _cyl(n, 0.0115, 0.085, Vector3(0, -0.03, 0), _m(Color(0.62, 0.10, 0.05), 0.35, 0.0)); _cyl(n, 0.003, 0.10, Vector3(0, 0.06, 0), steel)

@@ -118,7 +118,7 @@ func update(dt: float) -> void:
 		var near: bool = game.player.pos.distance_squared_to(f.pos) < 42.0 and not WorldData.blocked(game.player.eye(), f.at(SCREEN + Vector3(0, 0, 0.3)))
 		if near and not game.hud.is_open(): home.caption(text, s.t - 0.5)
 		if near:
-			game.player.stats.unhappy = maxf(0.0, game.player.stats.unhappy - 0.8)
+			game.player.stats.feel("Something on the television", -0.8); game.player.stats.bored = maxf(0.0, game.player.stats.bored - 5.0)
 			if T.CHANNELS[int(s.ch)].get("skill", false) and int(s.line) == ls.size() - 1: _lesson()
 		s.line = int(s.line) + 1
 		if int(s.line) % ls.size() == 0: s.t += 5.0

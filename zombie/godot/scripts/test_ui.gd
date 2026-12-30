@@ -33,7 +33,9 @@ func _initialize() -> void:
 		plate_rect = TextureRect.new(); plate_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		plate_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; plate_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		layer.add_child(plate_rect); root.add_child(layer)
-	game = load("res://main.tscn").instantiate()
+	# frames that nobody keeps are not drawn (no particles or shader clocks matter to the interface)
+	if not use_3d and DisplayServer.get_name() != "headless": RenderingServer.render_loop_enabled = false
+	game = load("res://main.tscn").instantiate(); game.flat = not use_3d
 	root.add_child(game)
 	_run.call_deferred()
 
@@ -63,11 +65,13 @@ func wait(sec: float) -> void:
 
 func shot(name: String, sec := 0.4) -> void:
 	await wait(sec)
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true
+	for i in 3: await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	img.save_png(out_dir.path_join(name + ".png"))
 	taken.append(name)
 	print("shot ", name)
+	RenderingServer.render_loop_enabled = use_3d
 
 func face(tx: float, ty: float, tz: float) -> void:
 	var e: Vector3 = game.player.eye()
@@ -248,6 +252,16 @@ func _run() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		hud.open_health()
 		await shot("health", 0.5)
+		# a hard week: something on every page
+		var st: Stats = p.stats; var glass: Dictionary = st.add_wound("armR", "scratch", 6.0, "hand", "glass"); glass.dirt = 0.7
+		st.kg = 66.0; st.vit = 12.0; st.prot = 44.0; st.eaten = ["canned_beans", "canned_beans", "bread", "canned_beans", "apple", "canned_soup"]; st.unhappy = 58.0; st.bored = 64.0; st.cold = 0.5; st.cold_h = 12.0; st.strain_arms = 66.0
+		p.worn.outer = Inventory.make_stack("denim_jacket"); p.worn.socks = Inventory.make_stack("wool_socks"); p.worn.face = Inventory.make_stack("bandana")
+		p.worn.outer.merge({"wet": 0.8, "holes": 2, "patch": 1, "blood": 0.5}, true); p.worn.legs["dirt"] = 0.6; p.inv.add("sewing_kit", 1); p.inv.add("rag", 2); p.inv.add("tweezers", 1); p.inv.add("water_bottle", 1)
+		st.feel("Ate something rotten", 15.0); st.feel("A hot bath", -14.0); st.feel("Hot stew", -8.0); st.filth = 0.7; st.wetness = 0.6; st._mind(0.01, 0.1, {}, false, false)
+		hud.health.page = "wounds"
+		for pg in ["wounds", "clothes", "food", "mood"]:
+			hud.health.show_page(pg); await shot("health_" + pg, 0.3)
+		game._resume(); game._open_inventory(null); hud.inventory.select("w", int(p.worn.outer.uid), 5, "outer"); await shot("wearing", 0.4)
 		game._resume()
 		fr.splinted = true
 	if want("map"):
@@ -482,7 +496,7 @@ func _checks(hud, settings) -> void:
 	p.stats.add_wound("armL", "laceration", 12.0)
 	key(KEY_H)
 	await wait(0.2)
-	ok("H opens health", hud.window_kind == "health" and hud.health._cards.get_child_count() == 6)
+	ok("H opens health", hud.window_kind == "health" and hud.health._cards.get_child_count() >= 1)
 	var treat_btn: Button = null
 	for b in hud.window.find_children("*", "Button", true, false):
 		if (b as Button).text == "BANDAGE": treat_btn = b

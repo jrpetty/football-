@@ -28,12 +28,19 @@ static func make_stack(id: String, n := 1) -> Dictionary:
 		s["age"] = 0.0
 	if d.get("light", false):
 		s["dur"] = 100.0
+	if d.has("uses"):
+		s["uses"] = int(d.uses)
 	return s
+
+## what one stack weighs: a half-eaten tin or a half-empty bottle weighs less
+static func stack_weight(s: Dictionary) -> float:
+	var w := float(Items.def(s.id).weight) * int(s.n)
+	return w * (0.2 + 0.8 * float(s.left)) if s.has("left") else w
 
 func weight() -> float:
 	var w := 0.0
 	for s in stacks:
-		w += float(Items.def(s.id).weight) * int(s.n)
+		w += stack_weight(s)
 	return w
 
 func count(id: String) -> int:
@@ -79,7 +86,7 @@ func add(id: String, n := 1, proto: Dictionary = {}) -> int:
 	var stackable: bool = int(d.stack) > 1 and not d.has("weapon") and not d.get("light", false)
 	if stackable:
 		for s in stacks:
-			if s.id != id or int(s.n) >= int(d.stack):
+			if s.id != id or int(s.n) >= int(d.stack) or s.has("left") or s.has("uses"):
 				continue
 			if d.has("spoilDays") and absf(float(s.get("age", 0.0)) - float(proto.get("age", 0.0))) > 0.5:
 				continue
@@ -90,7 +97,7 @@ func add(id: String, n := 1, proto: Dictionary = {}) -> int:
 	while left > 0:
 		var k2 := mini(left, maxi(1, int(d.stack)))
 		var st := make_stack(id, k2)
-		for key in ["dur", "ammo", "age"]:
+		for key in ["dur", "ammo", "age", "uses", "wet", "dirt", "blood", "holes", "patch"]:
 			if proto.has(key):
 				st[key] = proto[key]
 		stacks.append(st); left -= k2
@@ -100,14 +107,30 @@ func add_stack(st: Dictionary) -> bool:
 	var d := Items.def(st.id)
 	if capacity != INF and weight() + float(d.weight) * int(st.n) > capacity + 1e-6:
 		return false
-	if int(d.stack) > 1 and not d.has("weapon") and not d.get("light", false):
+	if int(d.stack) > 1 and not d.has("weapon") and not d.get("light", false) and not st.has("left"):
 		return add(st.id, int(st.n), st) == 0
 	if not st.has("uid"):
 		st["uid"] = new_uid()
 	stacks.append(st)
 	return true
 
+## Things with several uses in them (soap, a sewing kit) lose uses, not pieces: remove() takes one use for each asked.
+func uses_left(id: String) -> int:
+	var c := 0
+	for s in stacks:
+		if s.id == id: c += int(s.get("uses", 1)) * int(s.n)
+	return c
+
 func remove(id: String, n := 1) -> bool:
+	if Items.def(id).has("uses"):
+		if uses_left(id) < n: return false
+		for i in range(stacks.size() - 1, -1, -1):
+			var u: Dictionary = stacks[i]
+			if u.id != id: continue
+			var k0 := mini(n, int(u.get("uses", 1))); u["uses"] = int(u.get("uses", 1)) - k0; n -= k0
+			if int(u.uses) <= 0: stacks.remove_at(i)
+			if n == 0: break
+		return true
 	if count(id) < n:
 		return false
 	var left := n

@@ -23,6 +23,8 @@ const SLEEVES := {
 	"hoodie": ["melange", 0x5c6670, 0.27, 0.95, 1.0, true, 0.25], "leather_jacket": ["leather", 0x4a2f1f, 0.28, 0.48, 1.3, false, 0.0],
 	"police_vest": ["weave", 0x222c42, 0.13, 0.85, 1.4, false, 0.0], "raincoat": ["weave", 0xc79a1e, 0.2, 0.32, 0.35, false, 0.0],
 	"flannel": ["plaid", 0x8c2a24, 0.24, 0.93, 1.0, false, 0.15], "jacket": ["weave", 0x4a5240, 0.13, 0.86, 1.5, false, 0.0],
+	"flannel_shirt": ["plaid", 0x7d2f2a, 0.24, 0.93, 1.0, false, 0.15], "sweater": ["melange", 0x7a6a4e, 0.22, 0.96, 1.5, true, 0.45], "denim_jacket": ["weave", 0x33475f, 0.10, 0.82, 1.7, false, 0.0],
+	"hunting_jacket": ["fleece", 0x4d4a2e, 0.22, 0.92, 1.1, true, 0.3], "thermal_top": ["melange", 0xa9a698, 0.16, 0.95, 0.8, true, 0.2],
 	"winter_coat": ["weave", 0x39463c, 0.16, 0.72, 1.2, true, 0.0], "scrap_armor": ["leather", 0x2c2620, 0.28, 0.55, 1.4, false, 0.0],
 }
 const GLOVES := {"gloves": 0x9a7a4a, "leather_gloves": 0x3a2519}
@@ -52,7 +54,7 @@ func _init(is_right := true) -> void:
 	skel = Skeleton3D.new(); add_child(skel)
 	for i in 20: skel.add_bone("b%d" % i)
 	skin_mat = ShaderMaterial.new(); skin_mat.shader = load("res://shaders/arm_skin.gdshader")
-	for e in [["albedo_tex", "hand_a"], ["normal_tex", "hand_n"], ["orm_tex", "hand_r"], ["glove_a", "leather_a"], ["glove_n", "leather_n"]]:
+	for e in [["albedo_tex", "hand_a"], ["normal_tex", "hand_n"], ["orm_tex", "hand_r"], ["glove_a", "leather_a"], ["glove_n", "leather_n"], ["gauze_n", "weave_n"]]:
 		skin_mat.set_shader_parameter(e[0], load(DIR + e[1] + ".webp"))
 	cloth_mat = ShaderMaterial.new(); cloth_mat.shader = load("res://shaders/arm_cloth.gdshader")
 	var side := "_r" if right else "_l"
@@ -86,9 +88,26 @@ func wear(torso: String, gloves: String) -> void:
 func set_skin(c: Vector3) -> void: skin_mat.set_shader_parameter("tint", c)
 
 func set_state(blood: float, grime: float, wet: float, cold: float) -> void:
-	for m in [skin_mat, cloth_mat]:
-		m.set_shader_parameter("blood", blood); m.set_shader_parameter("grime", grime); m.set_shader_parameter("wet", wet)
+	skin_mat.set_shader_parameter("blood", blood); skin_mat.set_shader_parameter("grime", grime); skin_mat.set_shader_parameter("wet", wet)
 	skin_mat.set_shader_parameter("cold", cold)
+	set_cloth(blood, grime, wet)
+
+func set_cloth(blood: float, dirt: float, wet: float) -> void:
+	cloth_mat.set_shader_parameter("blood", blood); cloth_mat.set_shader_parameter("grime", dirt); cloth_mat.set_shader_parameter("wet", wet)
+
+const OPEN := {"scratch": 1.0, "laceration": 2.0, "bullet": 2.0, "bite": 3.0, "burn": 4.0}
+## the wounds of this arm, as stats.gd keeps them: what is open shows, what is dressed has a dressing on
+func set_wounds(list: Array) -> void:
+	var o := {"wrap": Vector2.ZERO, "soak": Vector2.ZERO, "soil": Vector2.ZERO, "hurt": Vector2.ZERO, "sewn": Vector2.ZERO}
+	for w in list:
+		var spot := String(w.get("spot", "forearm")); var i := 0 if spot == "hand" else (1 if spot == "forearm" else -1)
+		if i < 0 or w.type == "fracture" and not w.get("splinted", false): continue
+		if w.bandaged or w.type == "fracture":
+			o.wrap[i] = 1.0; o.soak[i] = maxf(o.soak[i], float(w.get("soak", 0.0))); o.soil[i] = maxf(o.soil[i], maxf(0.7 if String(w.get("with", "")) == "rag" else 0.0, clampf(float(w.get("bandageAge", 0.0)) / 18.0, 0.0, 1.0)))
+		else:
+			o.hurt[i] = float(OPEN.get(String(w.type), 0.0))
+			if w.get("stitched", false): o.sewn[i] = 1.0
+	for k in o: skin_mat.set_shader_parameter(k, o[k])
 
 # ------------------------------------------------------------------ fingers
 static func _rx(a: float) -> Basis: return Basis(Vector3(1, 0, 0), a)
@@ -253,6 +272,13 @@ static func _load() -> void:
 		var pos: PackedVector3Array = _vecs(d.p, 3); var nor: PackedVector3Array = _vecs(d.n, 3); var tan: PackedFloat32Array = d.t.to_float32_array()
 		var shade: PackedFloat32Array = d.c.to_float32_array(); var col := PackedColorArray(); col.resize(nv)
 		for i in nv: col[i] = Color(shade[i], 1, 1, 1)
+		if part == "hand":
+			# how much of a spot moves with the thumb: a dressing goes round the hand and leaves the thumb out
+			var bi: PackedInt32Array = d.b.to_int32_array(); var bw: PackedFloat32Array = d.w.to_float32_array()
+			for i in nv:
+				var k := 0.0
+				for j in 4: k += bw[i * 4 + j] * (0.55 if bi[i * 4 + j] == 14 else (1.0 if bi[i * 4 + j] in [15, 16] else 0.0))
+				col[i].r = k
 		for side in ["_r", "_l"]:
 			if side == "_l":
 				var flip := Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)

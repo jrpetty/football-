@@ -833,7 +833,7 @@ func _crash(c) -> void:
 		elif ref.get("built", false) or k == "door" or k == "window":
 			game.zombies.last_striker = null
 			game.zombies._hit_structure(ref, (v - 3.0) * 9.0 * float(c.hull.mass))
-	if v > 12.0: game.hurt_player("head", "laceration" if v > 18.0 else "scratch", (v - 12.0) * 2.5, null, "You slam into the wheel!")
+	if v > 12.0: game.hurt_player("head", "laceration" if v > 18.0 else "scratch", (v - 12.0) * 2.5, null, "You slam into the wheel!", "face")
 
 func _glass(c, amt: float) -> void:
 	if c.glass <= 0.0: return

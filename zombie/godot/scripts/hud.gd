@@ -143,6 +143,15 @@ func icon(key: String) -> Texture2D:
 	var img: Image = null
 	# the interface's own drawings (assets/ui/icons) stand in for the weakest of the shared set
 	var own := "res://assets/ui/icons/%s.png" % key
+	# a thing's own picture, taken of its model, comes first
+	var shot := "res://assets/icons/items/%s.png" % key.trim_prefix("item_") if key.begins_with("item_") else ""
+	if shot != "" and ResourceLoader.exists(shot):
+		_icon_cache[key] = load(shot); return _icon_cache[key]
+	if not key.begins_with("item_") and ResourceLoader.exists(own):
+		var pic: Image = load(own).get_image()
+		if pic.is_compressed(): pic.decompress()
+		pic.convert(Image.FORMAT_RGBA8); pic.generate_mipmaps()
+		_icon_cache[key] = ImageTexture.create_from_image(pic); return _icon_cache[key]
 	if ResourceLoader.exists(own):
 		var o = load(own)
 		if o is Texture2D:
@@ -722,7 +731,7 @@ func _moodle_tile(id: String, level: int) -> Control:
 	tile.draw.connect(func() -> void:
 		tile.draw_rect(Rect2(0, 0, 36, 36), Color(0.02, 0.022, 0.02, 0.6))
 		tile.draw_rect(Rect2(0, 0, 36, 36), Color(col, 0.85), false, 1.0)
-		if tex != null: tile.draw_texture_rect(tex, Rect2(5, 3, 26, 26), false)
+		if tex != null: tile.draw_texture_rect(tex, Rect2(6, 3, 24, 24), false, col.lerp(Color.WHITE, 0.25))
 		for i in 4:
 			tile.draw_rect(Rect2(4.0 + i * 7.5, 31.0, 5.5, 2.0), col if i < level else Color(1, 1, 1, 0.14)))
 	return tile
@@ -855,21 +864,6 @@ func refresh() -> void:
 func open_health() -> void:
 	var v := _open("health", 1240.0, 720.0, "")
 	health.build(v)
-
-func _treatments(w: Dictionary) -> Array:
-	var out: Array = []
-	var inv: Inventory = game.player.inv
-	if (not w.bandaged or w.dirty) and w.type != "fracture":
-		if inv.count("bandage") > 0: out.append("bandage")
-		elif inv.count("rag") > 0: out.append("rag")
-	if float(w.infection) > 0.0 or (not w.bandaged and w.type != "fracture"):
-		for id in ["disinfectant", "poultice"]:
-			if inv.count(id) > 0:
-				out.append(id); break
-	if w.type == "fracture" and not w.splinted and inv.count("splint") > 0: out.append("splint")
-	if w.type in ["laceration", "bite", "bullet"] and not w.stitched:
-		if inv.count("suture_kit") > 0: out.append("suture_kit")
-	return out
 
 # ------------------------------------------------------------------ menus, loading
 func show_menu(kind: String, text := "") -> void:
