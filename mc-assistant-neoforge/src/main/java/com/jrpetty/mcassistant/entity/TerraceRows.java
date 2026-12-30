@@ -1711,9 +1711,9 @@ public final class TerraceRows {
                     if (!free) {
                         if (Crafts.stock(level, v, it -> it.is(net.minecraft.tags.ItemTags.WOODEN_FENCES)) < line.size()
                                 || !call(level, v, "yards", line.get(1), "putting up the washing line at " + address(id, s))) continue;
-                        for (int k = 0; k < line.size(); k++) Crafts.takeOne(level, v, it -> it.is(net.minecraft.tags.ItemTags.WOODEN_FENCES));
+                        Crafts.takeThese(level, v, it -> it.is(net.minecraft.tags.ItemTags.WOODEN_FENCES), line.size(), new ArrayList<>());
                     }
-                    BlockState post = Blocks.SPRUCE_FENCE.defaultBlockState();
+                    BlockState post = TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState());   // [wood114]
                     for (BlockPos p : line) if (level.getBlockState(p).isAir()) level.setBlock(p, post, 2 | 16);
                     for (BlockPos p : line) level.setBlock(p, Block.updateFromNeighbourShapes(level.getBlockState(p), level, p), 2 | 16);
                     done++;

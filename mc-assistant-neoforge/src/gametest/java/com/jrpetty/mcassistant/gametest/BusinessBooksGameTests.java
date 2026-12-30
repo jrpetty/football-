@@ -469,7 +469,7 @@ public class BusinessBooksGameTests {
         Businesses.spareAllForTests(true);
         Businesses.storesPriceForTests(new ItemStack(Items.WHEAT), 0.5);
         Businesses.fundForTests(id, cafe, 3000);
-        Businesses.order(level, id, cafe, new ItemStack(Items.WHEAT), 100, false);
+        Kit.log("bb07 " + Businesses.order(level, id, cafe, new ItemStack(Items.WHEAT), 100, false));
         long coin0 = CoinCensus.count(id), stock0 = cafe.stockCost();
         Businesses.fire(level, id, at.east(3), "a fire at the café was put out");
         Business.Day d = cafe.today(level.getDayTime() / 24000L);

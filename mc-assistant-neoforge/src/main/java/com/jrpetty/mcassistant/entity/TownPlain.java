@@ -122,6 +122,8 @@ public final class TownPlain extends SavedData {
         final Map<Integer, Block> lifted = new java.util.HashMap<>();
         int pitX, pitZ, pitY = Integer.MIN_VALUE, pitHalf = 2, pits;
         long cut, laid, borrowed, held, felled;
+        /** Not kept: how many columns left for somebody's have been named in the log. */
+        int named;
         long started;
         // Not kept: the order, how far along it, the hands' columns, what lots asked for.
         int[] order;
@@ -977,7 +979,7 @@ public final class TownPlain extends SavedData {
             // [square78] The town's own paving on its square and streets, no building's floor: taken up and laid again on the level.
             if (y <= g && ours(level, p, i, m, s)) continue;
             if (PlayerBlocks.placed(level, m) || !Terraform.natural(s) && Terraform.madeBy(chunk, m.immutable(), s) != FoundingPlan.MADE_WORLD) {
-                if (p.heldSet.cardinality() < 3) LOG.info("[MCA-PLAIN] {}: {},{},{} left for somebody's: {}", Villages.name(p.village), x, y, z,
+                if (p.heldSet.cardinality() < 3 && p.named++ < 3) LOG.info("[MCA-PLAIN] {}: {},{},{} left for somebody's: {}", Villages.name(p.village), x, y, z,
                     net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath());
                 return HELD;                                                  // somebody's: left exactly as it is
             }

@@ -421,9 +421,8 @@ public final class TownLife {
         if (v != null && (!TownBlocks.mayAll(level, v, TownBlocks.Why.DECOR, fences) || !TownBlocks.mayAll(level, v, TownBlocks.Why.DECOR, wash))) return false;   // [integrity]
         int n = fences.size();
         if (!free && !TownJobs.atWork(level, v, "yards", base, "putting up a washing line")) return false;
-        if (!free && !Crafts.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_FENCES), n)
-                && !Crafts.usePlanks(level, v, 2 * n)) return false;
-        BlockState post = Blocks.SPRUCE_FENCE.defaultBlockState();
+        if (!free && !Crafts.fences(level, v, n)) return false;
+        BlockState post = TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState());
         for (BlockPos p : fences) level.setBlock(p, post, 2 | 16);
         for (BlockPos p : fences) {
             BlockState joined = Block.updateFromNeighbourShapes(post, level, p);
@@ -643,7 +642,7 @@ public final class TownLife {
         }
         if (!free && (v == null || !TownJobs.atWork(level, v, "market", ground, "putting up a market stall"))) return false;
         if (!free && (v == null || !payForStall(level, v))) return false;
-        BlockState post = Blocks.SPRUCE_FENCE.defaultBlockState();
+        BlockState post = TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState());
         for (int d : new int[]{ -1, 1 }) {
             for (int a : new int[]{ -2, 2 }) {
                 BlockPos p = ground.relative(front, d).relative(across, a);
@@ -683,15 +682,12 @@ public final class TownLife {
         if (Crafts.stock(level, v, wool) < 15 || Market.bedsShort(v.id()) > 0) return false;   // the beds' wool first
         if (Crafts.stock(level, v, s -> s.is(net.minecraft.tags.ItemTags.PLANKS))
                 + 4 * Crafts.stock(level, v, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) < planks) return false;
-        if (!Crafts.take(level, v, wool, 15)) return false;
         List<ItemStack> spent = new ArrayList<>();
-        spent.add(new ItemStack(Items.WHITE_WOOL, 15));
-        boolean ok = Crafts.take(level, v, fence, fences);
-        if (ok && fences > 0) spent.add(new ItemStack(Items.SPRUCE_FENCE, fences));
+        boolean ok = Crafts.takeThese(level, v, wool, 15, spent) && Crafts.takeThese(level, v, fence, fences, spent);   // [wood114] each as it was, if it goes back
         ok = ok && Crafts.take(level, v, barrel, barrels);
         if (ok && barrels > 0) spent.add(new ItemStack(Items.BARREL, barrels));
         ok = ok && Crafts.usePlanks(level, v, planks);
-        if (ok && planks > 0) spent.add(new ItemStack(Items.OAK_PLANKS, planks));
+        if (ok && planks > 0) spent.add(new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), planks));
         ok = ok && (hay ? Crafts.take(level, v, s -> s.is(Items.HAY_BLOCK), 1) : Crafts.take(level, v, s -> s.is(Items.WHEAT), 9));
         if (ok) return true;
         for (ItemStack st : spent) Crafts.giveBack(level, v, st.getItem(), st.getCount());
@@ -1273,7 +1269,7 @@ public final class TownLife {
         if (!free && !TownJobs.atWork(level, v, "signs", post, "putting up a street sign")) return false;
         net.minecraft.world.level.block.Block light = free ? Blocks.LANTERN : payForPost(level, v);
         if (light == null) return false;
-        BlockState fence = Blocks.SPRUCE_FENCE.defaultBlockState();
+        BlockState fence = TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState());   // [wood114] of the wood it was paid in
         level.setBlock(post, fence, 3);
         level.setBlock(post.above(), fence, 3);
         level.setBlock(post.above(2), light.defaultBlockState(), 3);
@@ -1308,7 +1304,7 @@ public final class TownLife {
     private static net.minecraft.world.level.block.Block payForPost(ServerLevel level, Villages.Village v) {
         net.minecraft.world.level.block.Block light = Masonry.light(level, v);
         if (light == null) return null;
-        if (!Crafts.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_FENCES), 2) && !Crafts.usePlanks(level, v, 4)) {
+        if (!Crafts.fences(level, v, 2)) {
             Masonry.unlight(level, v, light);
             return null;
         }

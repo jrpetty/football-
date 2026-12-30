@@ -201,7 +201,7 @@ public final class MineSafety {
             if (put >= most) return put;
             if (v != null && !TownBlocks.mayPlace(level, v, s, TownBlocks.Why.MINE)) continue;            // [integrity]
             if (!free && !paid(level, v, head, "fencing the mine stairs", WOODEN_FENCE)) return -put - 1;
-            level.setBlock(s, post(level, s), 3);
+            level.setBlock(s, post(level, v, s), 3);
             put++;
         }
         if (signAt(level, top) == null) sign(level, v, top, free);
@@ -269,8 +269,8 @@ public final class MineSafety {
     }
 
     /** A length of fence here, joined up with the fences beside it. */
-    private static BlockState post(ServerLevel level, BlockPos s) {
-        return Block.updateFromNeighbourShapes(Blocks.SPRUCE_FENCE.defaultBlockState(), level, s);
+    private static BlockState post(ServerLevel level, @javax.annotation.Nullable Villages.Village v, BlockPos s) {
+        return Block.updateFromNeighbourShapes(TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), level, s);   // [wood114]
     }
 
     /**

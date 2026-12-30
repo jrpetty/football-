@@ -172,8 +172,8 @@ public final class BizFronts {
             if (foot == null || planned.contains(foot.asLong())) continue;
             if (v != null && (!TownBlocks.mayPlace(level, v, foot, TownBlocks.Why.SIGN) || !TownBlocks.mayPlace(level, v, foot.above(), TownBlocks.Why.SIGN))) continue;
             if (!pay(level, v, foot, free)) return false;
-            level.setBlock(foot, TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
-            level.setBlock(foot.above(), TownWood.local(level, null, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
+            level.setBlock(foot, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+            level.setBlock(foot.above(), TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
                 RotationSegment.convertToSegment(front)), 3);
             write(level, foot.above(), lines);
             return true;

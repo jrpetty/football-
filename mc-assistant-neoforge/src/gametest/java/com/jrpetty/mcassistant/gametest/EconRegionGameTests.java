@@ -317,6 +317,7 @@ public class EconRegionGameTests {
         Kit.reset(level);
         MarketMaker.liveForTests(true);
         EconCycle.liveForTests(true);
+        com.jrpetty.mcassistant.entity.CivicLand.liveForTests(true);       // the council sits: called on an empty treasury it has taxes to vote on
         level.setDayTime(8 * 24000L + 7000L);
         StationTask[] ts = trades(20, StationTask.GUARD, StationTask.GUARD, StationTask.GUARD, StationTask.GUARD, StationTask.COOK, StationTask.SMITH,
             StationTask.TAILOR, StationTask.FARM, StationTask.FARM, StationTask.MINE, StationTask.MINE, StationTask.WOOD, StationTask.FISH);

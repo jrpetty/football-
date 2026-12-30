@@ -735,7 +735,15 @@ public final class Weave {
         VillageFolkEntity f = head == null ? null : Civics.find(level, head);
         if (QuestMaker.free(f)) return f;
         VillageFolkEntity e = QuestMaker.elder(level, village);
-        return QuestMaker.free(e) ? e : null;
+        if (QuestMaker.free(e)) return e;
+        // [fire114] An elder with another matter already asked of somebody (food for the larder) left a town burning with nobody to call
+        // for water: anybody who is up calls for it, the longest at their trade first.
+        VillageFolkEntity best = null;
+        for (VillageFolkEntity x : QuestMaker.grown(village)) {
+            if (x.level() != level || !QuestMaker.free(x) || x.isSleeping()) continue;
+            if (best == null || x.veteranLevel() > best.veteranLevel()) best = x;
+        }
+        return best;
     }
 
     // ------------------------------------------------------------------ water for the fire

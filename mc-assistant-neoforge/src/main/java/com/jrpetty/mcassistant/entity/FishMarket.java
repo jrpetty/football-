@@ -330,10 +330,7 @@ public final class FishMarket {
         List<ItemStack> spent = new ArrayList<>();
         boolean ok = Crafts.take(level, v, barrel, barrels);
         if (ok && barrels > 0) spent.add(new ItemStack(Items.BARREL, barrels));
-        ok = ok && Crafts.take(level, v, fence, fences);
-        if (ok && fences > 0) spent.add(new ItemStack(Items.SPRUCE_FENCE, fences));
-        ok = ok && Crafts.take(level, v, sign, signs);
-        if (ok && signs > 0) spent.add(new ItemStack(Items.SPRUCE_SIGN, signs));
+        ok = ok && Crafts.takeThese(level, v, fence, fences, spent) && Crafts.takeThese(level, v, sign, signs, spent);   // [wood114]
         ok = ok && Crafts.usePlanks(level, v, planks);
         if (ok) return true;
         for (ItemStack st : spent) Crafts.giveBack(level, v, st.getItem(), st.getCount());

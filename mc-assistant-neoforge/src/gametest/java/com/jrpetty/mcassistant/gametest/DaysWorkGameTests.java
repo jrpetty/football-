@@ -421,8 +421,8 @@ public class DaysWorkGameTests {
         final String[] doing = { "" };
         MineSiteGameTests.each(helper, () -> {
             long t = helper.getTick();
-            farthest[0] = Math.max(farthest[0], Math.sqrt(f.distanceToSqr(pasture.getCenter())));
             if (f.offWorkWhy().equals("on a break")) {
+                farthest[0] = Math.max(farthest[0], Math.sqrt(f.distanceToSqr(pasture.getCenter())));      // (its break: what it does after is its own)
                 rested[0]++;
                 if (doing[0].isEmpty() && String.valueOf(f.hobbyNow()).startsWith("having a break")) doing[0] = f.hobbyNow();
             }

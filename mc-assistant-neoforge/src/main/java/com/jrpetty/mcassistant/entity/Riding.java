@@ -855,6 +855,9 @@ public final class Riding {
         long since;
         int walked = -1000;
         long waited = -1;
+        /** [donkey114] How many times running it has been waited for, or gone back to, where it stands. */
+        int stuck;
+        @Nullable BlockPos stuckAt;
 
         Pack(UUID donkey, UUID village, long now) {
             this.donkey = donkey;
@@ -975,15 +978,61 @@ public final class Riding {
             }
             return true;
         }
-        if (f.distanceToSqr(d) > 6.0 * 6.0) {
-            // It lags: wait for it to come up.
-            f.getNavigation().stop();
+        // [donkey114] The stable's gates kept open till it is out of them: shut behind the carrier, they left it standing in its stall.
+        Stables.Stable out = Stables.stableNow(p.village, now);
+        if (out != null && flat(d.position(), out.door()) < 12 * 12) Stables.openGates(level, p.village, out);
+        if (p.stuckAt != null && p.stuckAt.distSqr(d.blockPosition()) > 16 * 16) {
+            p.stuckAt = null;
+            p.stuck = 0;
+        }
+        // It lags: waited for (stuck even), or gone back to (stuck odd: right up to it, and then on again).
+        double apart = f.distanceToSqr(d);
+        boolean back = p.stuck % 2 == 1;
+        if (p.waited >= 0 && (back ? apart <= 2.5 * 2.5 : apart <= 6.0 * 6.0)) {
+            p.waited = -1;
+            if (back) p.stuck++;
+            return false;
+        }
+        if (p.waited >= 0 || apart > 6.0 * 6.0) {
             f.getLookControl().setLookAt(d);
-            d.getNavigation().moveTo(f, 1.3D);
             if (p.waited < 0) p.waited = now;
+            if (now - p.waited < 80L) {
+                if (!back) {
+                    f.getNavigation().stop();
+                    d.getNavigation().moveTo(f, 1.3D);
+                } else if (f.getNavigation().isDone() || f.tickCount - p.walked > 40) {
+                    f.walkTo(d.blockPosition(), 1.0D);
+                    p.walked = f.tickCount;
+                }
+                return true;
+            }
+            // [donkey114] Four seconds and it has not come (its feet up on the trough, a gate between them): gone back to, and led round.
+            // This had no end to it: a carrier whose donkey was caught in its stall stood outside the stable with the caravan the day long.
+            p.waited = now;
+            p.stuck++;
+            if (p.stuckAt == null) p.stuckAt = d.blockPosition().immutable();
+            if (p.stuck >= 3 && Blink.mayJumpTo(d, f.getX(), f.getZ(), "pack donkey: brought up beside its carrier")) {
+                d.getNavigation().stop();
+                d.teleportTo(f.getX(), f.getY(), f.getZ());
+                return true;
+            }
+            if (p.stuck >= 7) {
+                unpack(f, level);
+                d.dropLeash(true, true);
+                PACKS.remove(f.getUUID());
+                f.brain("the pack donkey would not come: the load on my own back");
+                FolkTalk.speak(f, FolkTalk.pick(f.getRandom(),
+                    "Stay there, then. I'll carry it myself.",
+                    Stables.name(d) + " won't shift. Fine. On my back it goes.",
+                    "I've pulled, I've pushed. The donkey wins.",
+                    "Right. One of us is going, and it isn't " + Stables.name(d) + ".",
+                    "No use arguing with a donkey. I'll take the load.",
+                    "Suit yourself, " + Stables.name(d) + ". Somebody will come for you."));
+                LOG.info("[MCA-CARAVAN] {}'s pack donkey would not come at {}: the load on its own back", f.displayNameCap(), d.blockPosition().toShortString());
+                return false;
+            }
             return true;
         }
-        p.waited = -1;
         return false;
     }
 

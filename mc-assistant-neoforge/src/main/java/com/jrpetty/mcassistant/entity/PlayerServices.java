@@ -923,6 +923,8 @@ public final class PlayerServices {
     public static String lostAndFound(VillageFolkEntity f, Player p) {
         UUID village = f.ownerId();
         if (village == null || !(f.level() instanceof ServerLevel level)) return "Lost something? I wouldn't know where to look.";
+        String fell = WhatFell.asked(f, p);                                     // [fell114] what they dropped when they died
+        if (fell != null) return fell;
         VillageFolkEntity keeper = Services.keeper(village);
         if (keeper != null && keeper != f) return "The Lost and Found is " + keeper.displayNameCap() + "'s to keep — ask them, or look in it yourself, by the storehouse.";
         if (lostAndFoundAt(level, village) == null) {

@@ -472,6 +472,8 @@ public class GatherGoal extends Goal {
     private static final int TIDY_WITHIN = 10;
     private int tidyTicks;
 
+    private int tidyAsked;
+
     /**
      * Down its steps, a block at a time, each back into its pack (Footholds). [tree] A player's assistant then takes
      * back the rest of its own about (a bridge block out of reach from the foot of the pillar, a step left up a trunk):
@@ -489,7 +491,9 @@ public class GatherGoal extends Goal {
         }
         if (near == null) return false;
         tidyTicks++;
-        if (assistant.getNavigation().isDone() || tidyTicks % 40 == 0) {
+        // (Asked again twice a second at most: one it stood beside and could not take was asked for every tick.)
+        if (assistant.getNavigation().isDone() && (tidyTicks - tidyAsked >= 10 || tidyTicks < tidyAsked) || tidyTicks % 40 == 0) {
+            tidyAsked = tidyTicks;
             BlockPos stand = near;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = near.relative(d);

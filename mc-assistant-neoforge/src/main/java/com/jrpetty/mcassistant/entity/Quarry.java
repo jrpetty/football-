@@ -126,6 +126,7 @@ public final class Quarry {
         FENCES.clear();
         SHAPES.clear();
         UNREACHABLE.clear();
+        SHORT.clear();
         SEARCH.clear();
         AWAKE.clear();
         KEPT_OFF.clear();
@@ -1203,11 +1204,15 @@ public final class Quarry {
         BlockPos[] best = null, joined = null;
         double bestD = Double.MAX_VALUE, joinedD = Double.MAX_VALUE;
         Map<Long, Long> skipped = UNREACHABLE.getOrDefault(v.id(), Map.of());
+        long gt = level.getGameTime();
+        boolean noWood = SHORT.getOrDefault("wood " + v.id(), 0L) > gt, noLight = SHORT.getOrDefault("light " + v.id(), 0L) > gt;
+        if (near != null && noWood && noLight) return null;
         List<BlockPos[]> ring = fence(level, s);
         for (int i = 0; i < ring.size(); i++) {
             BlockPos[] f = ring.get(i);
             if (!wantsWork(level, f)) continue;
             if (near != null && skipped.containsKey(f[0].asLong())) continue;
+            if (near != null && (noWood || noLight) && (postWanted(level, f) != null ? noWood : noLight)) continue;
             if (near == null) return f;
             double d = f[0].distSqr(near);
             if (d < bestD) { bestD = d; best = f; }
@@ -1241,6 +1246,25 @@ public final class Quarry {
         return false;
     }
 
+    /**
+     * [fence114] What each town's quarry is short of for its fence ("wood " or "light " and the town), and until when it is left. Short of
+     * planks, a hand tried every post round the rim in turn, and by the time it was round the first was to be tried again: two
+     * haulers walked round and round the pit from morning to night with nothing to put up, and no stone was cut.
+     */
+    private static final Map<String, Long> SHORT = new ConcurrentHashMap<>();
+
+
+    /** The post this piece of the fence still wants (its lower, then its upper), or null if only its light is wanting. */
+    @Nullable
+    private static BlockPos postWanted(ServerLevel level, BlockPos[] f) {
+        return !fenced(level.getBlockState(f[0])) ? f[0] : f[3] != null && !fenced(level.getBlockState(f[3])) ? f[3] : null;
+    }
+
+    private static boolean inTheWay(ServerLevel level, BlockPos at) {
+        return !level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+            new net.minecraft.world.phys.AABB(at).inflate(0.35, 0.0, 0.35).expandTowards(0, 1.0, 0)).isEmpty();
+    }
+
     /** Put up a post (its upper post, or its lantern) out of the stores, unless {@code free}. */
     static boolean putFence(ServerLevel level, Villages.Village v, Site s, BlockPos[] f, boolean free) {
         BlockPos at = !fenced(level.getBlockState(f[0])) ? f[0] : f[3] != null && !fenced(level.getBlockState(f[3])) ? f[3] : null;
@@ -1252,7 +1276,7 @@ public final class Quarry {
                     && !TownWork.take(level, v, x -> x.is(ItemTags.PLANKS), gate ? 4 : 2)) return false;
             BlockState put = gate ? Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, s.away().getOpposite().getClockWise())
                 : Blocks.OAK_FENCE.defaultBlockState();
-            level.setBlock(at, put, 3);
+            level.setBlock(at, TownWood.local(level, v, put), 3);                 // [fence114] of the wood that was taken
             return true;
         }
         if (f[2] == null) return false;
@@ -2031,7 +2055,11 @@ public final class Quarry {
                     if (now - m.lastCut >= CUT_EVERY / 2) {
                         m.lastCut = now;
                         f.swing(InteractionHand.MAIN_HAND);
-                        if (!putFence(level, v, s, fw, false)) skip(id, fw[0], now);   // short of it, or somebody in the way: another post first
+                        if (!putFence(level, v, s, fw, false)) {
+                            BlockPos post = postWanted(level, fw);
+                            if (post != null && inTheWay(level, post)) skip(id, fw[0], now);      // somebody standing there: another post first
+                            else SHORT.put((post != null ? "wood " : "light ") + id, now + 2400L); // short of it: the stone meanwhile
+                        }
                         m.sent = now;
                     }
                     return true;

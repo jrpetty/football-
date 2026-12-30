@@ -154,6 +154,8 @@ public class CallersGameTests {
                 // Another evening: a friend calls, and nobody is in.
                 level.setDayTime(24000L * 14 + 13060);
                 Callers.beatForTests(level, p);                                   // that is that evening's welcome over
+                // (Struck off today if they came too late for it on the night, and nobody calls for two days after a welcome.)
+                level.setDayTime(24000L * 17 + 13060);
                 for (VillageFolkEntity f : t.folk()) com.jrpetty.mcassistant.entity.Meetings.endForTests(f);
                 Callers.soonForTests(true);
                 Callers.beatForTests(level, p);

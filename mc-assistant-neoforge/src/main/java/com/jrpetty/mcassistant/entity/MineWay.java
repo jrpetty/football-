@@ -403,6 +403,12 @@ public final class MineWay {
         return w != null && w.known && w.walkable && w.wasCut;
     }
 
+    /** [ferry114] Has the way to this town's mine been looked at since the world was loaded? */
+    public static boolean known(@Nullable UUID village) {
+        Way w = village == null ? null : WAYS.get(village);
+        return w != null && w.known;
+    }
+
     /** [tp46] Is this town's mine reached on foot (looked at, and the flood finds a way)? */
     public static boolean onFoot(@Nullable UUID village) {
         Way w = village == null ? null : WAYS.get(village);

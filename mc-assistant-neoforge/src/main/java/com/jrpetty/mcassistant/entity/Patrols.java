@@ -588,6 +588,9 @@ public final class Patrols {
         int edge = Villages.townReach(village) + CHASE;
         BlockPos c = v.centre();
         if (out(c, t.getX(), t.getZ()) <= edge && out(c, g.getX(), g.getZ()) <= edge + 8) return;
+        // [side114] One that is on a player in the fields, or that has turned on the guard at arm's length: the fight is seen through.
+        if (t instanceof Mob m && out(c, t.getX(), t.getZ()) <= Villages.townReach(village) + AtYourSide.OUT + 8
+                && (AtYourSide.after(m, village) != null || m.getTarget() == g && m.distanceToSqr(g) < 36.0)) return;
         g.setTarget(null);
         g.getNavigation().stop();
         ANSWERED.remove(t.getUUID());

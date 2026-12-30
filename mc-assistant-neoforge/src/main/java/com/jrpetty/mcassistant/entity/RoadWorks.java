@@ -719,7 +719,7 @@ public final class RoadWorks {
         if (!level.getBlockState(post).isAir() || !level.getBlockState(post.above()).isAir() || !level.getBlockState(post.above(2)).isAir()) return;
         Block light = Masonry.light(level, v);
         if (light == null) return;
-        if (!Crafts.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_FENCES), 2) && !Crafts.usePlanks(level, v, 4)) {
+        if (!Crafts.fences(level, v, 2)) {
             Masonry.unlight(level, v, light);
             return;
         }

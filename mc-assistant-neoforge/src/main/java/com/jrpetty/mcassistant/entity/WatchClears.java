@@ -344,8 +344,9 @@ public final class WatchClears {
         List<VillageFolkEntity> watch = Patrols.watch(id);
         prune(level, watch, now);
         List<Mob> about = about(level, v);
-        if (about.isEmpty()) return;
         boolean bell = Raids.underAlarm(id);
+        if (!bell) about.addAll(AtYourSide.onPlayers(level, v));         // [side114] and what is on a player just outside it
+        if (about.isEmpty()) return;
         BlockPos c = v.centre();
         int reach = Villages.townReach(id);
         // With the bell ringing, a third of the watch keeps the wall's posts (the first of it, in the watch's own
@@ -374,7 +375,7 @@ public final class WatchClears {
                 if (m instanceof Creeper && !yard && f.workZone() != null && f.workZone().containsColumn(m.blockPosition())) yard = true;
             }
             LivingEntity t = m.getTarget();
-            boolean after = t instanceof AssistantEntity a && id.equals(a.ownerId());
+            boolean after = t instanceof AssistantEntity a && id.equals(a.ownerId()) || AtYourSide.after(m, id) != null;   // [side114] or a player
             // With the bell ringing, the hunt is for what is among the folk: what is still out on the town's edge
             // is the wall's, and comes to it.
             if (bell && !after && near > NEAR_FOLK) continue;
@@ -446,7 +447,8 @@ public final class WatchClears {
         if (last != null && now - last < 400L && now >= last) return;
         SAID.put(g.getUUID(), now);
         var r = g.getRandom();
-        FolkTalk.speak(g, folkNear <= 16.0
+        net.minecraft.server.level.ServerPlayer on = AtYourSide.after(m, g.ownerId());   // [side114]
+        FolkTalk.speak(g, on != null ? AtYourSide.coming(g, on, what) : folkNear <= 16.0
             ? FolkTalk.pick(r, "Everybody in! There's " + a(what) + " about.", "Stand back — I'll see to that " + what + ".",
                 "Indoors, all of you! Leave the " + what + " to me.",
                 "Inside! The watch has the " + what + ".", "Stay back, all of you. The " + what + " is mine.",

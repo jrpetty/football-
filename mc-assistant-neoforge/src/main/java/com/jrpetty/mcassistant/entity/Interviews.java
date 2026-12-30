@@ -180,6 +180,22 @@ public final class Interviews {
         return hurry ? Math.max(40, usual / 6) : usual;
     }
 
+    /**
+     * [brisk114] Is there a player by to see and hear this interview? Spoken at the pace it is read, and every place walked to and
+     * waited for, when there is. With nobody by, two candidates kept the panel and themselves at the table from half past eight in the
+     * morning till past one, a second round began on the heels of it, and the cave team never set out.
+     */
+    private static boolean heard(ServerLevel level, Interview iv) {
+        if (iv.table == null) return true;
+        BlockPos at = iv.table.cand().pos();
+        return level.getNearestPlayer(at.getX(), at.getY(), at.getZ(), 48.0, false) != null;
+    }
+
+    /** The longest wait for somebody to get to their place: a quarter of it with nobody looking on. */
+    private static long waitMost(ServerLevel level, Interview iv, long usual) {
+        return hurry || heard(level, iv) ? waitMost(usual) : usual / 4;
+    }
+
     /** The proud sort: wants to be the best at its trade, and is not shy of saying so. */
     static boolean proud(VillageFolkEntity f) {
         if (PROUD_FOR_TESTS.contains(f.getUUID())) return true;
@@ -1078,7 +1094,7 @@ public final class Interviews {
             if (f != null && near(f, InterviewTable.spot(t, bench(iv, c)), 1.6)) seated++;
         }
         long waited = gt - iv.stageAt;
-        if (!(chairReady && seated >= here) && waited < waitMost(900) && !(chairReady && waited > waitMost(600))) return;
+        if (!(chairReady && seated >= here) && waited < waitMost(level, iv, 900) && !(chairReady && waited > waitMost(level, iv, 600))) return;
         iv.stage = Stage.SITTING;
         iv.stageAt = gt;
         iv.lines.clear();
@@ -1605,7 +1621,7 @@ public final class Interviews {
             iv.say(who == null ? null : who.getUUID(), name, l.text());
             LOG.info("[MCA-INTERVIEW] {} | {}: {}", Villages.name(iv.village), name, l.text());
         }
-        iv.nextAt = gt + line() + Math.min(40, l.text().length() / 4) * (hurry ? 0 : 1);
+        iv.nextAt = gt + (hurry || heard(level, iv) ? line() + Math.min(40, l.text().length() / 4) * (hurry ? 0 : 1) : 16);      // [brisk114]
     }
 
     /** Who says a line: the panel's chair, master or councillor, the candidate across the table, or a folk by its id. */
@@ -1644,16 +1660,16 @@ public final class Interviews {
                 if (there) iv.sat.add(f.getUUID());
                 // One still walking in from its work is waited for (a minute at most), however brisk the interview.
                 boolean coming = f != null && f.distanceToSqr(Vec3.atCenterOf(t.cand().pos())) > 6 * 6;
-                return f == null || there || waited > (coming ? Math.max(waitMost(600), 1200) : waitMost(600));
+                return f == null || there || waited > (coming ? Math.max(waitMost(600), 1200) : waitMost(level, iv, 600));
             }
             case "referee" -> {
                 VillageFolkEntity f = iv.referee == null ? null : Civics.find(level, iv.referee);
-                return f == null || near(f, Vec3.atBottomCenterOf(t.aside()), 2.0) || waited > waitMost(500);
+                return f == null || near(f, Vec3.atBottomCenterOf(t.aside()), 2.0) || waited > waitMost(level, iv, 500);
             }
             case "shake" -> {
                 VillageFolkEntity w = iv.winner == null ? null : Civics.find(level, iv.winner);
                 boolean there = w == null || near(w, InterviewTable.spot(t, t.cand()), 1.4);
-                if (there || waited > waitMost(400)) {
+                if (there || waited > waitMost(level, iv, 400)) {
                     shake(level, iv);
                     return true;
                 }
@@ -1970,9 +1986,10 @@ public final class Interviews {
                 f.walkTo(BlockPos.containing(spot), 0.85D);
                 w[2] = f.tickCount;
             }
-            if (f.tickCount - w[1] > (hurry ? 80 : 300) && !Blink.mayJumpTo(f, spot.x, spot.z, "interview: set down at its place")) {
+            int lapse = hurry || f.level().getNearestPlayer(f, 48.0) == null ? 80 : 300;                 // [brisk114]
+            if (f.tickCount - w[1] > lapse && !Blink.mayJumpTo(f, spot.x, spot.z, "interview: set down at its place")) {
                 w[1] = f.tickCount;                                          // [tp43] in sight: it walks on
-            } else if (f.tickCount - w[1] > (hurry ? 80 : 300)) {
+            } else if (f.tickCount - w[1] > lapse) {
                 f.getNavigation().stop();
                 f.moveTo(spot.x, spot.y, spot.z, f.getYRot(), 0.0F);
                 w[0] = 0;

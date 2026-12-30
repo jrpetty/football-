@@ -382,6 +382,32 @@ public final class Crafts {
     }
 
     /**
+     * [wood114] So many lengths of fence, all or nothing: put by, of one wood where the stores have enough of it, else two planks a
+     * length. The wood noted, so that they stand in what was paid (TownWood.local): a birch town's street posts stood in spruce.
+     */
+    static boolean fences(ServerLevel level, Villages.Village v, int n) {
+        for (String w : TownWood.order(level, v.id())) {
+            if (take(level, v, s -> s.is(ItemTags.WOODEN_FENCES) && w.equals(TownWood.of(s.getItem())), n)) {
+                TownWood.used(level, v, w);
+                return true;
+            }
+        }
+        return usePlanks(level, v, 2 * n);
+    }
+
+    /** [wood114] So many of these, one by one, each as it was added to {@code into} (for giving back just what was taken). False if short. */
+    static boolean takeThese(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n, java.util.List<ItemStack> into) {
+        for (int i = 0; i < n; i++) {
+            ItemStack one = takeOne(level, v, what);
+            if (one.isEmpty()) return false;
+            into.add(one);
+            String w = TownWood.of(one.getItem());
+            if (w != null) TownWood.used(level, v, w);
+        }
+        return true;
+    }
+
+    /**
      * A block of stone for a headstone or a plinth, paid for out of the stores, and what it is: chiselled
      * stone bricks if the masons' stone bricks run to it (two slabs a block, Masonry), else a plain block
      * of stone bricks, else a rough block of cobblestone. Null if the stores hold none of them.

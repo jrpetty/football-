@@ -720,6 +720,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // [wf] A thunderstorm: indoors, everybody but the watch, and there till it has passed (Weather).
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel stormLevel
                 && Weather.shelter(this, stormLevel)) return;
+        // [side114] A friend beside a player a monster has set on, till it is done or hurt (AtYourSide).
+        if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel sideLevel && AtYourSide.hold(this, sideLevel)) return;
         // [watch-clears] A monster near, and it not one of the watch: indoors till it has gone (WatchClears).
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel coverLevel
                 && WatchClears.takeCover(this, coverLevel)) return;
@@ -749,6 +751,9 @@ public class VillageFolkEntity extends AssistantEntity {
         // to no good in its own free time (Crime).
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel lawLevel
                 && (tickCount % 4 == 2 ? Crime.hold(this, lawLevel) : Crime.busy(this))) return;
+        // [fell114] What a player dropped when they died: off to gather it up, or taking it back to them (WhatFell).
+        if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel fellLevel
+                && (tickCount % 4 == 0 ? WhatFell.hold(this, fellLevel) : WhatFell.busy(this))) return;
         // [fleet] At the auction on the square (calling it, or in the crowd), or at the fish market on the quay (Auctions).
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel mart && Auctions.hold(this, mart)) return;
         // [batchD] The town's culture (Culture): a minute's silence at the bell, the choir at the morning service, the
@@ -8496,7 +8501,9 @@ public class VillageFolkEntity extends AssistantEntity {
      * start past the end of the day means it waits for the noon bell.
      */
     public long breakStart() {
-        long start = 1000L + Math.floorMod(breakBits(), 8000L);
+        // [ferry114] From half past nine to half past two: one whose hour came at seven had its break before it had done anything, and got
+        // to its work at half past nine.
+        long start = 3500L + Math.floorMod(breakBits(), 5000L);
         // A town that keeps the bell takes its break together, at the noon bell (TownBell).
         return TownBell.breakFrom(ownerId(), level(), start);
     }
@@ -10066,6 +10073,8 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     protected boolean calledAway() {
         return FireBrigade.onIt(this) || Weather.sheltering(this) || Health.laidUp(this) || Neighbourly.busy(this)   // [batchA]
+            || AtYourSide.busy(this)                            // [side114] beside a player in a fight
+            || WhatFell.busy(this)                              // [fell114] a player's things to be fetched, or taken back
             || Inn.lodged(this)                                  // [batchE] asleep in a room at an inn on the road
             || WatchClears.sheltering(this)                      // [watch-clears] indoors out of a monster's way
             || Transport.busy(this)                              // [transport] on a ride, a crossing, or at the ferry

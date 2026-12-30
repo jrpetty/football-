@@ -243,7 +243,7 @@ public final class Roads {
                 clearAbove(level, mother, d, 3);
                 if (Math.abs(side) == 2 && level.getBlockState(d.above()).isAir()) {
                     if (!Crafts.fence(level, mother)) return UNPAID;
-                    level.setBlock(d.above(), TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+                    level.setBlock(d.above(), TownWood.local(level, mother, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
                     // A light on the rail if the stores can spare one (a lantern, or a torch till the smith
                     // makes lanterns: Masonry); the bridge doesn't wait on it.
                     if (index % 8 == 0 && level.getBlockState(d.above(2)).isAir()) {
@@ -338,8 +338,8 @@ public final class Roads {
                 net.minecraft.world.level.block.Block light = null;
                 if (level.getBlockState(post).isAir() && level.getBlockState(post.above()).isAir() && level.getBlockState(post.above(2)).isAir()
                         && (light = lampPost(level, mother)) != null) {
-                    level.setBlock(post, TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
-                    level.setBlock(post.above(), TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+                    level.setBlock(post, TownWood.local(level, mother, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+                    level.setBlock(post.above(), TownWood.local(level, mother, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
                     level.setBlock(post.above(2), light.defaultBlockState(), 3);
                 }
             }
@@ -355,7 +355,7 @@ public final class Roads {
     private static net.minecraft.world.level.block.Block lampPost(ServerLevel level, Villages.Village v) {
         net.minecraft.world.level.block.Block light = Masonry.light(level, v);
         if (light == null) return null;
-        if (Crafts.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_FENCES), 2) || Crafts.usePlanks(level, v, 4)) return light;
+        if (Crafts.fences(level, v, 2)) return light;
         Masonry.unlight(level, v, light);
         return null;
     }

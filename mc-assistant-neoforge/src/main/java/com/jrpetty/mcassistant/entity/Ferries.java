@@ -1134,7 +1134,8 @@ public final class Ferries {
         // And once the town's bridge is across, the miners walk it.
         // [tp46] Nor where the mine is reached on foot at all (a pond across the straight way with a dry way round its end):
         // the walk to the landing put a miner in the water.
-        if (f.stationTask() == AssistantEntity.StationTask.MINE && (MineWay.cutOff(id) || MineWay.bridged(id) || MineWay.onFoot(id))) return;
+        if (f.stationTask() == AssistantEntity.StationTask.MINE && (MineWay.cutOff(id) || MineWay.bridged(id) || MineWay.onFoot(id)
+            || TownMine.siteOf(id) != null && !MineWay.known(id))) return;     // [ferry114] nor before the town has looked: every morning a world was loaded, all of them at the landing
         long now = level.getGameTime();
         if (NEXT_LOOK.getOrDefault(f.getUUID(), 0L) > now) return;
         // [lone111] Nor one raising a building in the town: its own ground can wait (a wall's builder was fetched off it three times in a day).
@@ -1148,13 +1149,19 @@ public final class Ferries {
         if (sideWork == sideHome || !c.near(z.center(), 96)) return;       // its work is on the town's side, or nowhere near
         // [lone111] Nor one with a dry way round to its work not much longer than the straight one: a woodcutter whose wood was a hundred
         // blocks off on foot went to the landing, waited, gave it up, walked to its wood, and did it all again after every walk home.
-        Reach walk = Reach.last(id);
+        // [ferry114] The town's ground is looked over first if it has not been since the world was loaded: with nothing known, fourteen miners
+        // went to the one-seat ferry on the first morning, waited two hours of the day, and walked to a mine they could always walk to.
+        Reach walk = Reach.of(level, id, v.centre());
         int round = walk == null ? -1 : walk.steps(z.center(), 4);
         if (round > 0 && round <= 48 + 1.6 * Math.sqrt(z.center().distSqr(v.centre()))) return;
         long t = level.getDayTime() % 24000L;
         boolean working = f.onShift() && !f.offWorkNow();
         int reach = Villages.townReach(id) + 48;
         boolean inTown = Math.max(Math.abs(here.getX() - v.centre().getX()), Math.abs(here.getZ() - v.centre().getZ())) <= reach;
+        // [ferry114] One seat, and a crossing takes its while: a third in the queue walks.
+        int queue = 0;
+        for (Passage q : PASSAGES.values()) if (q.village.equals(id) && q.from == sideNow && q.stage < 2) queue++;
+        if (queue >= 2) return;
         if (working && t >= 1000L && t < 10000L && sideNow == sideHome && (inTown || c.near(here, 32)) && !z.containsColumn(here)) {
             book(f, level, id, sideNow, true);
         } else if ((!f.onShift() || t >= 11000L) && t < 12600L && sideNow == sideWork && (z.containsColumn(here) || c.near(here, 40))) {
