@@ -144,6 +144,8 @@ public final class Homes {
         TICKED.clear();
         MOVES.clear();
         BED_ERRANDS.clear();
+        Lodgers.resetForTests();
+        HouseShares.forTests(0, 0);
     }
 
     /** What the village builds for living in. */
@@ -423,6 +425,7 @@ public final class Homes {
         Home h = homeAt(village, bed);
         if (h == null) return false;
         if (Tenancy.held(h.anchor)) return !h.members.contains(f.getUUID());   // [home95] a house a player rents is theirs to live in
+        if (!h.members.contains(f.getUUID()) && Lodgers.asking(village, h) > 0) return !Lodgers.may(level, village, h, bed, f);   // [share103] a player who takes lodgers
         if (h.tenure == Tenure.PLAYER) return !h.members.isEmpty() ? !h.members.contains(f.getUUID()) : !h.toLet;
         if (h.members.isEmpty() || h.members.contains(f.getUUID())) return false;
         return !roomForALodger(level, village, h, f);
@@ -652,12 +655,18 @@ public final class Homes {
         // Those with nowhere of their own: couples and families first, then those who have waited longest.
         List<List<VillageFolkEntity>> waiting = waiting(id, folk, day);
         Flats.letFirst(level, v, waiting, day);        // [flats] the young, couples starting out and the hard-up: a flat first
-        for (List<VillageFolkEntity> household : waiting) {
+        waiting = new ArrayList<>(waiting);
+        HouseShares.lodgersIn(level, v, folk, waiting, day);   // [share103] with a queue for houses, folk on their own share one
+        for (List<VillageFolkEntity> household : List.copyOf(waiting)) {
+            if (!waiting.contains(household)) continue;                              // taken in with somebody before it
             Home h = TerraceRows.vacancyFor(level, id, household);   // [house34] a house in the row of its standing first
             if (h == null) h = vacancyFor(level, id, household);
             if (h == null) break;
-            settle(level, v, h, household, day);
+            List<VillageFolkEntity> party = HouseShares.on(id, waiting) ? HouseShares.party(level, id, h, household, waiting, folk) : household;
+            settle(level, v, h, party, day);
+            waiting.removeIf(w -> party.containsAll(w));
         }
+        if (waiting.isEmpty()) HouseShares.movesOut(level, v, folk, day);
         // The builders' list: a house for whoever still waits, with none standing empty.
         Villages.HOUSE_WANTED.put(id, wantsAHouse(level, id));
         Flats.tick(level, v, folk, day);               // [flats] the rest into flats, families out to houses, the blocks' upkeep
@@ -680,6 +689,7 @@ public final class Homes {
         // Anybody with a bed free at home and none there: it is theirs now (and a spare bed out is free again).
         for (Home h : homes.values()) comeHome(level, id, h);
         takeIn(level, v, folk, day);                   // [lodge92] folk in tents under a neighbour's roof, where there is a bed to spare
+        Lodgers.tick(level, v, folk);                  // [share103] and in the spare beds of the players who'll have them
         // The rent, the saving and the buying are payday's (Market.tick, after the wages: payday).
     }
 
@@ -796,6 +806,7 @@ public final class Homes {
                     if (p != null && bornTo(p, o)) { child = p; break; }
                 }
                 grownAtHome = child != null && day - Math.max(0, child.bornDay() + VillageFolkEntity.GROW_DAYS) >= 1;
+                if (!grownAtHome && p != null) grownAtHome = HouseShares.coupleInAShare(village, h, f, p);   // [share103] a couple with housemates: due a house of its own
             }
             if (!homeless && !grownAtHome) continue;
             List<VillageFolkEntity> household = new ArrayList<>();
@@ -1515,6 +1526,7 @@ public final class Homes {
                 case OWNED -> moveUp(level, v, h, household, day);
             }
         }
+        Lodgers.payday(level, v, day);                                          // [share103] the lodgers' board, to whoever's house it is
         if (EconomyEra.capital(v.id())) Landlords.morning(level, v, day);   // [wpc-let] the let houses' week, and the buyers ([eras] from capital)
         if (EconomyEra.capital(v.id())) Insurance.morning(level, v, day);   // [wpc-risk] the adjusters, the premiums, the buyers, the ruins ([eras] from capital)
     }
@@ -1765,6 +1777,7 @@ public final class Homes {
     static Wish wish(UUID village, Home h, List<VillageFolkEntity> household) {
         List<VillageFolkEntity> grown = grown(household);
         if (grown.isEmpty()) return new Wish(false, 0, "nobody grown in the house to buy it", "there's nobody grown here to buy it");
+        if (HouseShares.shared(grown)) return new Wish(false, 0, "housemates: each would sooner save for a place of their own", "we'd each sooner have our own");   // [share103]
         int kids = household.size() - grown.size();
         int rent = Math.max(1, rent(village, h)), price = price(village, h);
         int days = (price + rent - 1) / rent;
@@ -2001,6 +2014,7 @@ public final class Homes {
             + "; rent " + c[9] + coins(c[9]) + " yesterday" + (c[11] > 0 ? ", " + c[11] + " owed" : "")
             + Flats.line(village)                      // [flats] "; flats: 4 of 6 let"
             + TerraceRows.line(village)                // [house34] "; terraces: 7 of 10 houses lived in"
+            + HouseShares.line(village)                // [share103] "; 6 houses shared by 21 folk on their own"
             + "; houses are let, and sold to the tenants who save for them";
     }
 
@@ -2187,7 +2201,7 @@ public final class Homes {
         if (h == null || v == null) {
             String at = lodgingAt(f);
             return at == null ? "I've no house of my own yet. I'm waiting for one."
-                : "I've no house of my own yet: I sleep in a spare bed at " + at + " till there's one for me.";
+                : "I've no house of my own yet: I sleep in a spare bed at " + at + Lodgers.words(f) + ", till there's one for me.";
         }
         List<String> others = new ArrayList<>();
         int kids = 0;
@@ -2216,9 +2230,10 @@ public final class Homes {
         List<VillageFolkEntity> household = loadedMembers(village, h);
         boolean many = household.size() > 1;
         String we = many ? "we" : "I", us = many ? "us" : "me";
-        StringBuilder sb = new StringBuilder(we + " rent it from the village at " + h.rent + coins(h.rent) + " a day");
+        boolean share = HouseShares.shared(household);                        // [share103]
+        StringBuilder sb = new StringBuilder(we + (share ? " share it, and rent it" : " rent it") + " from the village at " + h.rent + coins(h.rent) + " a day");
         if (rentFree(household)) {
-            sb = new StringBuilder(we + " live in it rent-free — " + (many ? "we're" : "I'm") + " one of the founders — till "
+            sb = new StringBuilder(we + (share ? " share it" : " live in it") + " rent-free — " + (many ? "we're" : "I'm") + " one of the founders — till "
                 + we + " can afford the " + h.rent + coins(h.rent) + " a day");
         } else if (!household.isEmpty() && earners(household) == 0) sb.append(", though the village lets ").append(us).append(" off while nobody here earns");
         else if (h.owed > 0) sb.append(", and ").append(we).append(" owe ").append(h.owed).append(coins(h.owed)).append(" of it — ").append(we).append("'ll make it up");
@@ -2320,6 +2335,7 @@ public final class Homes {
             }
             return out.isEmpty() ? "It's yours alone again." : "Your tenants have moved out. It's yours alone again.";
         }
+        if (Lodgers.asking(id, h) > 0) Lodgers.set(level, id, h, 0);            // [share103] the whole house now, not a bed in it
         h.toLet = true;
         h.rent = Math.min(20, rent);
         save(id, h);
@@ -2522,6 +2538,9 @@ public final class Homes {
     public static void paydayForTests(ServerLevel level, Villages.Village v) {
         payday(level, v, level.getDayTime() / 24000L);
     }
+
+    /** [share103] Tests: the lodgers' board, now; what was paid. */
+    public static int boardForTests(ServerLevel level, Villages.Village v) { return Lodgers.payday(level, v, level.getDayTime() / 24000L); }
 
     /** Tests: the same, by its old name (the morning's rent). */
     public static void morningForTests(ServerLevel level, Villages.Village v) {

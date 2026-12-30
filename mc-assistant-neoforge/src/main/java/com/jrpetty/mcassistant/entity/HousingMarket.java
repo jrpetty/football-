@@ -1418,8 +1418,10 @@ public final class HousingMarket {
         if (!force) {
             // [vision27] The town's own building first, but a house paid for is not stopped for it: it goes on at a third of
             // its pace while the crews are at the town's (a villa paid for sat a whole day behind the town's buildings).
+            // [share103] Its builder there already, or folk waiting for houses: at its full pace. (Its hand stood at the site two parts of its
+            // turn in three with its arms folded, for the sake of buildings it was not at.)
             if (!Villages.thriving(id) && !Villages.crewsReport(id, level.getGameTime()).isEmpty()
-                    && (level.getGameTime() / LAY_EVERY) % 3 != 0) {
+                    && (level.getGameTime() / LAY_EVERY) % 3 != 0 && !Villages.homesFirst(id) && !TownJobs.there(level, id, WORKS)) {
                 return note(id, c, "the builders are on the town's own building first (it goes on, a little at a time)");
             }
             if (!storesToSpare(level, v)) return note(id, c, "the stores' stone and timber kept for the town's own next building");

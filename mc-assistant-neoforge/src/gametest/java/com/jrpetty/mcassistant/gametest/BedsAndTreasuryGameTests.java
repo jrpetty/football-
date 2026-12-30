@@ -259,6 +259,63 @@ public class BedsAndTreasuryGameTests {
     }
 
     /**
+     * [share103] Five folk on their own and one house of four beds: with a queue for houses, four friends take it between them,
+     * a bed each, and the fifth, whom one of them can't stand, is not among them. They don't save to buy it. Two of them
+     * marry: that couple is due a house of its own, and has the next one. With the queue gone and a house standing empty, one of
+     * the housemates left moves out into it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "bt07_share")
+    public static void bt07_share(GameTestHelper helper) {
+        int x = 236000, z = 53400;
+        VillageFolkEntity first = founder(helper, x, z);
+        ServerLevel level = helper.getLevel();
+        UUID id = first.ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>(List.of(first));
+        int[][] at = { { 2, 0 }, { -2, 0 }, { 0, 2 }, { 0, -2 } };
+        for (int[] d : at) folk.add(another(helper, heart.offset(d[0], 0, d[1]), id));
+        helper.runAtTickTime(10, () -> {
+            level.setDayTime(24000L * 9 + 1000);
+            com.jrpetty.mcassistant.entity.HouseShares.forTests(2, 2);
+            for (VillageFolkEntity f : folk) f.life().widowed();
+            VillageFolkEntity sour = folk.stream().max(java.util.Comparator.comparing(VillageFolkEntity::getUUID)).get();   // the last on the list: one of the friends gets the key
+            for (VillageFolkEntity f : folk) for (VillageFolkEntity g : folk) if (f != g) f.life().feel(g.getUUID(), g.displayNameCap(), f == sour || g == sour ? -90 : 40);
+            BlockPos one = house(level, id, heart, 0);
+            Homes.tickForTests(level, v);
+            List<VillageFolkEntity> in = new ArrayList<>();
+            for (VillageFolkEntity f : folk) if (Homes.homeOf(f) != null) in.add(f);
+            Kit.log("bt07 shares: " + who(in) + "; " + Homes.line(level, id) + "; " + Homes.talk(folk.get(0)));
+            helper.assertTrue(in.size() == 4 && !in.contains(sour), "four friends to the house, not the one they can't stand: " + who(in));
+            helper.assertTrue(in.stream().map(VillageFolkEntity::bedPos).distinct().count() == 4, "a bed each: " + who(in));
+            helper.assertTrue(Homes.line(level, id).contains("1 house shared by 4 folk"), "the status says so: " + Homes.line(level, id));
+            helper.assertTrue(Homes.talk(in.get(0)).contains("we share it"), "and so do they: " + Homes.talk(in.get(0)));
+            // Two of them marry: a couple with housemates is due a house, and gets the next.
+            VillageFolkEntity a = in.get(0), b = in.get(1);
+            a.life().partnerWith(b.getUUID(), b.displayNameCap());
+            b.life().partnerWith(a.getUUID(), a.displayNameCap());
+            helper.assertTrue(Homes.wantsAHouse(level, id), "a house is wanted for the couple");
+            BlockPos two = house(level, id, heart, 1);
+            Homes.tickForTests(level, v);
+            helper.assertTrue(two.equals(Homes.homeOf(a)) && two.equals(Homes.homeOf(b)),
+                "the couple moved out to their own: " + who(folk));
+            // A house for the one left over, then one standing empty: a housemate moves out into it.
+            house(level, id, heart, 2);
+            Homes.tickForTests(level, v);
+            helper.assertTrue(Homes.homeOf(sour) != null, "the fifth housed: " + who(folk));
+            BlockPos four = house(level, id, heart, 3);
+            Homes.tickForTests(level, v);
+            Homes.tickForTests(level, v);
+            VillageFolkEntity c = in.get(2), d = in.get(3);
+            Kit.log("bt07 at the end: " + Homes.line(level, id));
+            helper.assertTrue(four.equals(Homes.homeOf(c)) != four.equals(Homes.homeOf(d)), "one of the two housemates left has the empty house");
+            helper.assertTrue(!Homes.line(level, id).contains("shared"), "nobody shares now: " + Homes.line(level, id));
+            com.jrpetty.mcassistant.entity.HouseShares.forTests(0, 0);
+            helper.succeed();
+        });
+    }
+
+    /**
      * A grown child who married lives at its parents' with its partner and their baby: they wait for a
      * house of their own (only the unwed used to: this family never moved out, and the waiting list said
      * nobody was waiting), the builders are told a house is wanted, and when one stands empty the three

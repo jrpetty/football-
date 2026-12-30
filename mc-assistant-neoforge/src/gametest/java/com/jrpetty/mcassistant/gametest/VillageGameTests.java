@@ -2058,8 +2058,12 @@ public class VillageGameTests {
         long day = founded + 7;
         while (!com.jrpetty.mcassistant.entity.RestDay.today(village, day)) day++;
         level.setDayTime(day * 24000L + 2000L);
+        com.jrpetty.mcassistant.entity.Church.forceAll = true;       // one of the churchgoers (the rest see to their fields, or stay at home)
+        com.jrpetty.mcassistant.entity.WorkHours.cacheOff = true;
         boolean off = !a.onShift();
         boolean spent = com.jrpetty.mcassistant.entity.RestDay.spend(a);
+        com.jrpetty.mcassistant.entity.Church.forceAll = false;
+        com.jrpetty.mcassistant.entity.WorkHours.cacheOff = false;
         String now = com.jrpetty.mcassistant.entity.RestDay.now(village, level.getDayTime());
         Kit.log("t34 day " + day + " is the day of rest: off work " + off + ", " + now + ", " + a.displayNameCap() + " is " + a.hobbyNow());
         helper.assertTrue(off && spent && "the morning service".equals(now), "on the day of rest folk go to the morning service, not to work");

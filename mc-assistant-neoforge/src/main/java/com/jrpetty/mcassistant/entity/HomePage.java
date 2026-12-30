@@ -136,9 +136,30 @@ public final class HomePage implements PlayerLife.Page {
                     !family && (h.toLet || !h.members.isEmpty()), family ? "Your family lives there" : "Nobody lives there")
                 .button("Sell", "sell", LifePage.args("at", h.anchor.asLong()));
         }
+        lodgers(level, id, page, mine);
         page.choice("letrent", "Let for", new String[]{ "2", "3", "4", "5", "6", "8" }, new String[]{ "2c a day", "3c a day", "4c a day", "5c a day", "6c a day", "8c a day" }, "3");
         page.buttons().button("Let my house", "let", null).button("Collect rent (" + due + "c)", "collect", null, due > 0, "No rent waiting").button("Register a house I built", "register", null)
             .button("Copies of my deeds", "deeds", null);
+    }
+
+    /** [share103] The spare beds of the player's houses: who lodges there, and the asking. */
+    private static void lodgers(ServerLevel level, UUID id, LifePage page, List<Homes.Home> mine) {
+        Villages.Village v = Villages.get(id);
+        boolean any = false;
+        for (Homes.Home h : mine) {
+            if (h.toLet || !h.members.isEmpty() && !PlayerFamily.familyHome(id, h) || !Arrived.at(level, h.anchor)) continue;
+            int ask = Lodgers.asking(id, h), beds = Lodgers.beds(level, id, h);
+            List<VillageFolkEntity> in = ask > 0 ? Lodgers.in(level, id, h) : List.of();
+            if (!any) page.heading("Lodgers");
+            any = true;
+            page.row(new ItemStack(Items.WHITE_BED), capital(Homes.address(id, v, h)), ask <= 0
+                    ? (beds <= 0 ? "No bed to spare: put in another besides your own and somebody without a home will pay for it." : beds + (beds == 1 ? " spare bed." : " spare beds.")
+                        + " Folk without a home will pay to sleep there. Your own bed stays yours.")
+                    : (in.isEmpty() ? "Nobody yet" : names(in)) + " at " + ask + "c a night" + (in.size() < beds ? "; " + (beds - in.size()) + " free" : ""), "")
+                .button(ask > 0 ? "Change price" : "Take lodgers", "lodge", LifePage.args("at", h.anchor.asLong()), beds > 0, "There's no bed to spare")
+                .button("Stop", "nolodge", LifePage.args("at", h.anchor.asLong()), ask > 0, "You take no lodgers there");
+        }
+        if (any) page.choice("lodgeat", "A bed for", new String[]{ "1", "2", "3", "4" }, new String[]{ "1c a night", "2c a night", "3c a night", "4c a night" }, "2");
     }
 
     static String names(List<VillageFolkEntity> in) {
@@ -244,6 +265,11 @@ public final class HomePage implements PlayerLife.Page {
             }
             case "let" -> { return Homes.playerLets(level, p, ShopPage.parse(args.getCompound("f").getString("letrent"), 3)); }
             case "collect" -> { return Homes.playerCollects(level, p); }
+            case "lodge", "nolodge" -> {                                     // [share103] lodgers in the spare beds
+                if (h == null || !me.equals(h.landlord)) return "!That house isn't yours.";
+                if (!Arrived.at(level, h.anchor)) return "!You're too far from it to see to the beds. Go nearer.";
+                return Lodgers.set(level, id, h, action.equals("lodge") ? ShopPage.parse(args.getCompound("f").getString("lodgeat"), 2) : 0);
+            }
             case "buy" -> {
                 if (h == null) return "!That house isn't on the books.";
                 if (Homes.homeAt(id, p.blockPosition()) != h) return PropertyBook.showMe(p, h.anchor, capital(Homes.address(id, v, h))) + " Stand inside it and press Buy outright again.";

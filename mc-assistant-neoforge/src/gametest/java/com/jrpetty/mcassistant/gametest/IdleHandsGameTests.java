@@ -2,6 +2,7 @@ package com.jrpetty.mcassistant.gametest;
 
 import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
 import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
+import com.jrpetty.mcassistant.entity.TownJobs;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import net.minecraft.core.BlockPos;
@@ -132,5 +133,51 @@ public class IdleHandsGameTests {
         helper.assertTrue(!kid.isBaby() && kid.stationTask() != StationTask.NONE, "grown, it takes up a trade: " + kid.stationTask());
         helper.assertTrue(grownUp.contains(" " + kid.stationTask().title + " hp="), "and its line names it: " + grownUp);
         helper.succeed();
+    }
+
+    /**
+     * [share103] Real ticks. One hand goes round the town's small works: called to a field, it is left to it on its way there; its piece
+     * done and nothing more for it, the next work (a game board across the square) takes that same hand, not another off its trade.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "ua03_handed_on")
+    public static void ua03_handed_on(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 604000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int i = 0; i < 14; i++) raise(helper, level, Kit.surface(level, x - 6 + (i % 7) * 2, z - 2 + (i / 7) * 4), "folk " + i).setJob(StationTask.HAUL);
+        UUID id = Villages.nearest(level, heart, 64).id();
+        Villages.ageForTests(id, Villages.Age.STONE);                       // past its first roofs
+        TownJobs.instantForTests(false);
+        BlockPos garden = Kit.surface(level, x + 24, z), board = Kit.surface(level, x - 4, z + 20);
+        VillageFolkEntity[] who = new VillageFolkEntity[1];
+        long[] did = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10 || t % 20 != 0) return;
+            Villages.Village v = Villages.get(id);
+            if (t % 400 == 0) Kit.log("ua03 @" + t + " " + (who[0] == null ? "no hand yet" : who[0].debugLine()));
+            if (did[0] < 0) {
+                boolean done = TownJobs.atWork(level, v, "ua03 field", garden, "setting up a scarecrow");
+                if (who[0] == null) {
+                    who[0] = TownJobs.handAt(level, id, "ua03 field");
+                    if (who[0] == null) return;
+                    TownJobs.atWork(level, v, "ua03 bench", board, "mending a bench");
+                    helper.assertTrue(who[0] == TownJobs.handAt(level, id, "ua03 field"), "one on its way is left to it");
+                }
+                if (done) did[0] = t;
+                return;
+            }
+            if (t - did[0] < 140) return;
+            boolean done = TownJobs.atWork(level, v, "ua03 board", board, "setting out a board");
+            VillageFolkEntity now = TownJobs.handAt(level, id, "ua03 board");
+            if (t - did[0] < 160) Kit.log("ua03 the field done by " + who[0].displayNameCap() + " at " + did[0] + "; the board: " + (now == null ? "nobody" : now.displayNameCap())
+                + "; " + TownJobs.timeLine(id, 9));
+            helper.assertTrue(now == who[0] && TownJobs.handAt(level, id, "ua03 field") == null, "the same hand takes the next: " + (now == null ? "nobody" : now.displayNameCap()));
+            if (done) helper.succeed();
+        });
     }
 }

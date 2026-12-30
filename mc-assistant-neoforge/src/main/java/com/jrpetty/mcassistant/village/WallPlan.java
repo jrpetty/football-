@@ -347,4 +347,39 @@ public final class WallPlan {
     public static int height(int ageOrdinal) {
         return ageOrdinal <= 1 ? 5 : ageOrdinal == 2 ? 6 : 7;
     }
+
+    /** [share103] Water this many columns or more along the line is a lake, and the barrier itself; under it, a river: bridged on piers. */
+    public static final int LAKE = 40;
+    /** What a column of a side is, of those the lakes turn on (CastleWall.WALL and the rest of them). */
+    public static final int OPENING = 2, WATER = 3, GULF = 7;
+    /** The wall goes this far into a lake from each shore, so nobody walks round the end of it. */
+    public static final int INTO_THE_LAKE = 5;
+
+    /**
+     * [share103] A side's columns with its lakes left to themselves (CastleWall.lakes): each run of water {@link #LAKE} long or
+     * longer (a gate out over it counted in) turned to a gulf but for {@link #INTO_THE_LAKE} at each shore, unless a quarter of it
+     * or more stands already. Null if there is nothing to leave.
+     */
+    @Nullable
+    public static int[] openWater(int[] kind, java.util.function.IntPredicate stands) {
+        int n = kind.length;
+        int[] out = null;
+        for (int i0 = 0; i0 < n; ) {
+            if (kind[i0] != WATER) { i0++; continue; }
+            int i1 = i0;
+            for (int j = i0 + 1; j < n; j++) {
+                if (kind[j] == WATER) i1 = j;
+                else if (kind[j] != OPENING || j - i1 > 2 * GATE + 2) break;      // a gate over the water, with more water past it
+            }
+            int up = 0;
+            for (int i = i0; i <= i1; i++) if (stands.test(i)) up++;
+            if (i1 - i0 + 1 >= LAKE && 4 * up < i1 - i0 + 1) {
+                if (out == null) out = kind.clone();
+                int from = i0 == 0 ? 0 : i0 + INTO_THE_LAKE, to = i1 == n - 1 ? n - 1 : i1 - INTO_THE_LAKE;
+                for (int i = from; i <= to; i++) out[i] = GULF;
+            }
+            i0 = i1 + 1;
+        }
+        return out;
+    }
 }

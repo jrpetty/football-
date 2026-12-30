@@ -127,4 +127,65 @@ public class HomeOwnerGameTests {
             PropertyKit.finish(helper, ok);
         });
     }
+
+    /**
+     * [share103] Lodgers: a player with a house takes them in its spare beds from the Home page. Somebody without a home comes for
+     * a bed, never the player's own; the board waits with the rents on payday, out of the lodger's purse; and stopping sends them on.
+     * A lodger with a folk pays that household a coin a day, coin for coin.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "ho05_lodgers")
+    public static void ho05_lodgers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 12140000, Z, 4, 40);
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            level.setDayTime(24000L * 9 + 2000);
+            for (com.jrpetty.mcassistant.entity.VillageFolkEntity f : t.folk()) {
+                f.life().widowed();
+                f.setWorkZone(null);
+                f.setStation(t.heart(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.WOOD);
+            }
+            BlockPos home = PropertyKit.house(level, t.id(), t.heart().offset(0, 0, 18));
+            Tenancy.enrolForTests(t.id());
+            ServerPlayer p = PropertyKit.player(helper, home, 640);
+            PropertyKit.citizen(t, p);
+            String bought = Homes.playerBuys(level, p);
+            ok.that(bought.startsWith("It's yours"), "bought: " + bought);
+            java.util.List<BlockPos> beds = Homes.bedsForTests(level, t.id(), home);
+            Homes.tickForTests(level, t.v());
+            ok.that(lodging(t, beds).isEmpty(), "nobody in a player's house till they're asked");
+            PlayerLife.open(p, "home", LifePage.args("tab", "mine"));
+            ok.that(PropertyKit.button(PlayerLife.pageForTests(p), "Take lodgers") != null, "the page offers lodgers");
+            CompoundTag args = LifePage.args("at", home.asLong());
+            CompoundTag form = new CompoundTag();
+            form.putString("lodgeat", "2");
+            args.put("f", form);
+            PlayerLife.act(p, "home", "lodge", args);
+            Kit.log("[VT] ho05 " + PlayerLife.messageForTests(p));
+            for (int i = 0; i < 5; i++) Homes.tickForTests(level, t.v());
+            java.util.List<com.jrpetty.mcassistant.entity.VillageFolkEntity> in = lodging(t, beds);
+            ok.that(in.size() == beds.size() - 1, "a lodger to each bed but the player's own: " + in.size() + " in " + beds.size());
+            ok.that(in.stream().map(com.jrpetty.mcassistant.entity.AssistantEntity::bedPos).distinct().count() == in.size(), "a bed each");
+            int purses = 0, after = 0;
+            for (com.jrpetty.mcassistant.entity.VillageFolkEntity f : t.folk()) purses += f.purse();
+            int paid = Homes.boardForTests(level, t.v());
+            for (com.jrpetty.mcassistant.entity.VillageFolkEntity f : t.folk()) after += f.purse();
+            ok.that(paid == 2 * in.size() && purses - after == paid, "two coins from each, out of their purses: " + paid + ", " + purses + " -> " + after);
+            int c0 = PropertyKit.coins(p);
+            Homes.playerCollects(level, p);
+            ok.that(PropertyKit.coins(p) - c0 == paid, "collected with the rents: " + (PropertyKit.coins(p) - c0));
+            PlayerLife.open(p, "home", LifePage.args("tab", "mine"));
+            ok.that(PropertyKit.button(PlayerLife.pageForTests(p), "Change price") != null, "the page says who's there");
+            PlayerLife.act(p, "home", "nolodge", LifePage.args("at", home.asLong()));
+            Homes.tickForTests(level, t.v());
+            ok.that(lodging(t, beds).isEmpty(), "stopped: they've moved on");
+            PropertyKit.finish(helper, ok);
+        });
+    }
+
+    private static java.util.List<com.jrpetty.mcassistant.entity.VillageFolkEntity> lodging(PropertyKit.T t, java.util.List<BlockPos> beds) {
+        java.util.List<com.jrpetty.mcassistant.entity.VillageFolkEntity> out = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.VillageFolkEntity f : t.folk()) if (f.bedPos() != null && beds.contains(f.bedPos())) out.add(f);
+        return out;
+    }
 }

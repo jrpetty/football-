@@ -65,6 +65,8 @@ public final class TownJobs {
         int pieces;
         /** [0.381.0] Ticks its way to the work may take, over and above its turn at it. */
         long walk;
+        /** [share103] When it was first called out, the small works it was handed on from and all ({@link #handedOn}). */
+        long out;
         /** [vision27] When it was sent to this spot (the walk there timed: a spot it cannot reach is worked from as near
          *  as it can get). */
         long sentAt;
@@ -75,6 +77,19 @@ public final class TownJobs {
         long workedAt = -1;
 
         @Nullable BlockPos window;
+
+        /** [share103] The last few ways it was sent, for the log should it never get there. */
+        final java.util.ArrayDeque<String> ways = new java.util.ArrayDeque<>();
+        private long wayAt = -1000L;
+
+        void way(VillageFolkEntity f, long now) {
+            if (now - wayAt < 300L) return;
+            wayAt = now;
+            net.minecraft.world.level.pathfinder.Path p = f.getNavigation().getPath();
+            ways.add((now - since) + (unreach ? "u" : "") + " " + f.blockPosition().toShortString() + (p == null ? " no way" : " to " + p.getTarget().toShortString()
+                + (p.canReach() ? "" : " short") + " in " + p.getNodeCount()));
+            while (ways.size() > 8) ways.poll();
+        }
 
         Crew(UUID folk) { this.folk = folk; }
     }
@@ -193,6 +208,11 @@ public final class TownJobs {
     private static volatile boolean instant;
 
     public static void resetForTests() {
+        TIME.clear();
+        OUT.clear();
+        LAST_DONE.clear();
+        CALLED_AGAIN.clear();
+        TIME_DAY.clear();
         UNSTAFFED.clear();                                             // [life28]
         OWN.clear();
         CREW.clear();
@@ -232,6 +252,7 @@ public final class TownJobs {
         long now = level.getGameTime();
         String key = id + "/" + works;
         if (outOfTheWay(id, works, at, now)) return false;           // [0.381.0]
+        if (small(works)) calledFor(key, works, at, now);            // [share103]
         Crew c = CREW.get(key);
         VillageFolkEntity f = c == null ? null : live(level, c.folk);
         if (f != null && least(works) && !key.equals(ON.get(f.getUUID()))) {
@@ -240,7 +261,8 @@ public final class TownJobs {
         }
         if (f == null || !fit(f, works)) {
             if (c != null) ON.remove(c.folk);
-            f = choose(level, v, works, at, prefer, now);
+            f = prefer == null ? handedOn(level, id, works, at, now) : null;           // [share103]
+            if (f == null) f = choose(level, v, works, at, prefer, now);
             if (f == null) {
                 if (!putOff(id, works)) UNSTAFFED.put(key, now);         // [life28] the town's work waiting on a hand
                 return false;
@@ -250,6 +272,8 @@ public final class TownJobs {
             if (back != null) release(level, f, back);
             c = new Crew(f.getUUID());
             c.since = now;
+            Long out = OUT.remove(f.getUUID());                      // [share103]
+            c.out = out == null ? now : out;
             c.walk = walk(f, at);
             CREW.put(key, c);
             ON.put(f.getUUID(), key);
@@ -266,8 +290,8 @@ public final class TownJobs {
         if (!(MINEWAY.equals(works) && c.pieces > 0)
                 && now - c.since > (works.startsWith("road/") ? ROAD_SHIFT : SHIFT) + (c.pieces == 0 ? c.walk : 0L)) {
             // Its turn is done: back to its own work, and the next call sends somebody else.
-            if (c.pieces == 0) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} never got to its work ({}) at {} in {} ticks: it is at {}, {} off", Villages.name(id),
-                f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))));
+            if (c.pieces == 0) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} never got to its work ({}) at {} in {} ticks: it is at {}, {}", Villages.name(id),
+                f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))) + " off; its way: " + c.ways);
             if (c.at != null) noteMissed(key, c.at, c.pieces == 0, now);                                                                   // [0.381.0]
             if (c.pieces == 0 && c.at != null && works.startsWith(GroundCrew.WORKS)) GroundCrew.neverGotThere(level, id, works, c.at);   // [0.381.0]
             CREW.remove(key);
@@ -299,6 +323,7 @@ public final class TownJobs {
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             if (c.pieces == 0) c.since = now;                        // [0.381.0] there at last: its turn begins
             c.workedAt = now;
+            timeOf(id, works)[2]++;                                  // [share103]
             if (c.pieces++ % 4 == 0) {
                 level.playSound(null, at, SoundEvents.WOOD_PLACE, SoundSource.NEUTRAL, 0.6F, 0.9F + level.getRandom().nextFloat() * 0.2F);
             }
@@ -308,6 +333,7 @@ public final class TownJobs {
         if (!atTheChest(f, c, now) && (f.getNavigation().isDone() || f.tickCount - c.walkTick > 60)) {
             f.walkTo(approach(f, c, at, now), 1.0D);
             noteWay(f, c, at);
+            c.way(f, now);
             c.walkTick = f.tickCount;
         }
         return false;
@@ -392,6 +418,158 @@ public final class TownJobs {
     public static VillageFolkEntity handAt(ServerLevel level, UUID village, String works) {
         Crew c = CREW.get(village + "/" + works);
         return c == null ? null : live(level, c.folk);
+    }
+
+    /** [share103] A hand handed on from one small work to the next: when it was first called out. */
+    private static final Map<UUID, Long> OUT = new ConcurrentHashMap<>();
+    /** [share103] How long at the most a hand is out at the small works, one after another; and how far it goes for the next. */
+    static final long OUT_MOST = 2 * SHIFT;
+    static final int HANDED_ON = 128;
+
+    /** [share103] Works done a piece now and a piece then, that one hand can go round: not the ground, the streets, the roads, what is paid for or waited on. */
+    static boolean small(String works) {
+        return !essential(works) && !paid(works) && !streetsWork(works) && !MINEWAY.equals(works) && !TerraceRows.ROWS_WORK.equals(works)
+            && !works.startsWith("road/") && !works.startsWith(TownPlain.WORKS) && !works.startsWith(GroundCrew.WORKS) && !works.endsWith("watch");
+    }
+
+    /** [share103] A hand off its trade for the town's trifles to so many grown folk (and whoever has nothing to do besides). */
+    static final int FOLK_A_TRIFLER = 40;
+
+    /** [share103] Works nobody would miss for a day: the benches, the signs, the games, the scarecrows, a house's new look. */
+    static boolean trifle(String works) {
+        return FOR_SHOW.contains(works) || FOR_SHOW.contains(root(works)) || works.equals("pastimes") || root(works).equals("fields");
+    }
+
+    /**
+     * [share103] Hands at such just now. Each had one always on call, off its trade, for a few pieces a day: two dozen in a town of two hundred
+     * and thirty, more than it had at its houses. A few go round them all now, and the next piece waits for one of those.
+     */
+    private static int atTrifles(ServerLevel level, UUID village) {
+        String of = village + "/";
+        int n = 0;
+        for (Map.Entry<String, Crew> e : CREW.entrySet()) {
+            if (!e.getKey().startsWith(of) || !trifle(e.getKey().substring(of.length()))) continue;
+            VillageFolkEntity f = live(level, e.getValue().folk);
+            if (f != null && busy(f)) n++;
+        }
+        return n;
+    }
+
+    /**
+     * [share103] Too far off for a small work: nobody is called off a trade from the other side of the parish to hang a shop sign, and one with
+     * nothing to do comes only so far. A town whose mine lay three hundred blocks out had a dozen of its miners fetched up the shaft for its
+     * signs, its gate and its basketball court: the climb out and the walk were their whole turn, and the walk back the rest of their shift.
+     */
+    static boolean tooFar(String works, double off, double out, boolean idleHand) {
+        double most = Math.max(HANDED_ON, out + HANDED_ON / 2);       // (a spot out past the houses: the town's hands go out to it)
+        return small(works) && off > (idleHand ? most + HANDED_ON : most);
+    }
+
+    /**
+     * [share103] A hand that has done its piece of some small work and stands there waiting for the next: it takes this one, the nearest such.
+     * Each of the town's small works (its signs, benches, gardens, dressing, games) had a hand of its own called off its trade, for a
+     * piece of work every half a minute or so: a dozen hands a town stood about all day with their arms folded, five ticks in six. Now a
+     * hand or two goes round them.
+     */
+    @Nullable
+    private static VillageFolkEntity handedOn(ServerLevel level, UUID village, String works, BlockPos at, long now) {
+        if (!small(works) || putOff(village, works)) return null;
+        String of = village + "/", from = null;
+        VillageFolkEntity best = null;
+        double near = (double) HANDED_ON * HANDED_ON;
+        for (Map.Entry<String, Crew> e : CREW.entrySet()) {
+            if (!e.getKey().startsWith(of) || !small(e.getKey().substring(of.length()))) continue;
+            Crew c = e.getValue();
+            if (c.at == null || c.workedAt < c.sentAt || now - c.workedAt < IDLE_AFTER || now - c.spotCalledAt < IDLE_AFTER) continue;   // at it, or on its way
+            if (now - c.out > OUT_MOST - 600L) continue;                                    // it has done its turn: home, and somebody else
+            VillageFolkEntity f = live(level, c.folk);
+            if (f == null || !e.getKey().equals(ON.get(f.getUUID())) || !fit(f, works)) continue;
+            double d = f.blockPosition().distSqr(at);
+            if (d < near) { near = d; best = f; from = e.getKey(); }
+        }
+        if (best == null) return null;
+        Crew c = CREW.remove(from);
+        ON.remove(best.getUUID());
+        OUT.put(best.getUUID(), c.out);
+        if (c.window != null) release(level, best, c);
+        return best;
+    }
+
+    /** [share103] How long a hand stands by when its piece of a small work is done, before it goes back to its trade. */
+    static final long STAND_BY = 200L;
+    /** [share103] The spot each small work was last done at and when ({x, y, z, tick}), and how long the next call for the same spot has ever taken. */
+    private static final Map<String, long[]> LAST_DONE = new ConcurrentHashMap<>();
+    private static final Map<String, Long> CALLED_AGAIN = new ConcurrentHashMap<>();
+
+    private static String root(String works) {
+        int cut = works.indexOf('/');
+        return cut > 0 ? works.substring(0, cut) : works;
+    }
+
+    /**
+     * [share103] Has this hand done its piece of a small work, with nothing more called for it there? It goes back to its trade, where it
+     * stood by for half a minute after every scarecrow and shop sign. A work that does call again for the same spot after a longer while
+     * (a renovation, a few blocks every half a minute) is waited for: how long, each work shows for itself the first time.
+     */
+    private static boolean doneWith(String key, Crew c, long now) {
+        String works = key.substring(key.indexOf('/') + 1);
+        if (!small(works) || c.workedAt < c.sentAt) return false;
+        long[] l = LAST_DONE.get(key);
+        if (l == null || l[3] != c.workedAt) LAST_DONE.put(key, new long[]{ c.at.getX(), c.at.getY(), c.at.getZ(), c.workedAt });
+        return now - Math.max(c.workedAt, c.spotCalledAt) > Math.max(STAND_BY, CALLED_AGAIN.getOrDefault(root(works), 0L) + 40L);
+    }
+
+    /** [share103] Called for a spot: how long since the last piece done there. */
+    private static void calledFor(String key, String works, BlockPos at, long now) {
+        long[] l = LAST_DONE.get(key);
+        if (l == null || now - l[3] > HOLD || now < l[3] || at.distSqr(new BlockPos((int) l[0], (int) l[1], (int) l[2])) > REACH * REACH * 4) return;
+        CALLED_AGAIN.merge(root(works), now - l[3], Math::max);
+    }
+
+    /** [share103] Is the hand of this work standing at its spot, ready for the next piece? */
+    static boolean there(ServerLevel level, UUID village, String works) {
+        Crew c = CREW.get(village + "/" + works);
+        VillageFolkEntity f = c == null ? null : live(level, c.folk);
+        return f != null && c.at != null && near(f, c.at, REACH);
+    }
+
+    /**
+     * [share103] What the hands' time on the town's works went on today, by the works: ticks on the way, ticks at the spot with nothing to do
+     * (no piece of it in the last five seconds), and pieces done. Logged when the day turns, the most wasted first.
+     */
+    private static final Map<UUID, Map<String, long[]>> TIME = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> TIME_DAY = new ConcurrentHashMap<>();
+    static final long IDLE_AFTER = 100L;
+
+    private static void time(ServerLevel level, VillageFolkEntity f, String key, Crew c, boolean there) {
+        UUID id = f.ownerId();
+        if (id == null) return;
+        long day = level.getDayTime() / 24000L;
+        Long was = TIME_DAY.put(id, day);
+        if (was != null && was != day) {
+            String line = timeLine(id, 12);
+            if (line != null) LOG_LIFE.info("[MCA-TOWNJOBS] {}: the hands' time on day {} (walking/standing/pieces): {}", Villages.name(id), was, line);
+            TIME.remove(id);
+        }
+        long[] t = timeOf(id, key.substring(key.indexOf('/') + 1));
+        if (!there) t[0]++;
+        else if (level.getGameTime() - c.workedAt > IDLE_AFTER) t[1]++;
+    }
+
+    private static long[] timeOf(UUID village, String works) {
+        return TIME.computeIfAbsent(village, k -> new ConcurrentHashMap<>()).computeIfAbsent(root(works), k -> new long[3]);
+    }
+
+    /** [share103] The day so far, the most wasted first, or null: nobody was called. */
+    @Nullable
+    public static String timeLine(UUID village, int most) {
+        Map<String, long[]> m = TIME.get(village);
+        if (m == null || m.isEmpty()) return null;
+        List<Map.Entry<String, long[]>> l = new java.util.ArrayList<>(m.entrySet());
+        l.sort(java.util.Comparator.comparingLong(e -> -(e.getValue()[0] + e.getValue()[1])));
+        List<String> out = new java.util.ArrayList<>();
+        for (Map.Entry<String, long[]> e : l.subList(0, Math.min(most, l.size()))) out.add(e.getKey() + " " + e.getValue()[0] + "/" + e.getValue()[1] + "/" + e.getValue()[2]);
+        return String.join(", ", out);
     }
 
     /** [tick84] Where the hand of this work is called to just now, or null: nobody at it. */
@@ -497,12 +675,22 @@ public final class TownJobs {
             return false;
         }
         if (c.at == null) return false;
+        if (doneWith(key, c, level.getGameTime())) {                 // [share103] its piece done, and nothing more for it: back to its own work
+            ON.remove(f.getUUID());
+            CREW.remove(key);
+            sendHome(level, f, c);
+            f.brain("back to its own work: " + c.what + " done");
+            return false;
+        }
         keepAwake(level, f, c);
         if (atTheChest(f, c, level.getGameTime())) return true;      // [0.381.0]
-        if (!near(f, c.at, REACH - 1)) {
+        boolean there = near(f, c.at, REACH - 1);
+        time(level, f, key, c, there || near(f, c.at, REACH) && f.getNavigation().isDone());
+        if (!there) {
             if (f.getNavigation().isDone() || f.tickCount - c.walkTick > 60) {
                 f.walkTo(approach(f, c, c.at, level.getGameTime()), 1.0D);   // [vision27] the near side, if the spot cannot be reached
                 noteWay(f, c, c.at);
+                c.way(f, level.getGameTime());
                 c.walkTick = f.tickCount;
             }
         } else {
@@ -595,6 +783,8 @@ public final class TownJobs {
                 if (Villages.overStaffed(v.id(), t)) over.add(t);
             }
         }
+        double out = Math.sqrt(v.centre().distSqr(at));                       // [share103]
+        boolean enough = trifle(works) && atTrifles(level, v.id()) >= Math.max(1, adults / FOLK_A_TRIFLER);
         RESTING.values().removeIf(until -> until <= now);
         boolean hungry = hungry(v.id(), works);                      // [growth5]
         VillageFolkEntity best = null;
@@ -614,8 +804,12 @@ public final class TownJobs {
             if (streetsWork(works) && (f == Wheelwrights.holder(v.id()) || f == TownPlanner.holder(v.id()))) continue;
             if (idleOnly && !idleHand) continue;
             if (over != null && !spare(f, over) && !idleHand) continue;  // past the eighth: only a hand standing idle
+            if (enough && !idleHand) continue;                           // [share103]
             if (!kept(level, v.id(), f, works, idleHand, hungry, adults).isEmpty()) continue;   // [folk80] left at its own trade
             AssistantEntity.StationTask trade = f.stationTask();
+            double off = Math.sqrt(f.blockPosition().distSqr(at));
+            if (tooFar(works, off, out, idleHand)) continue;                  // [share103]
+            if (!MINEWAY.equals(works) && at.getY() - f.getY() > 24 && !f.level().canSeeSky(f.blockPosition())) continue;   // [share103] down the mine: its shift there
             double score = 0;
             if (prefer != null && trade == prefer) score += 60;
             if (MINEWAY.equals(works) && trade == AssistantEntity.StationTask.MINE) {
@@ -653,7 +847,7 @@ public final class TownJobs {
             score += Lamplighter.lean(f, works);                         // [roles-a] a quarter's warden to the street lamps
             score += Windmill.lean(f, works);                            // [roles-c] the miller to the mill
             if (!f.missingEssentials().isEmpty()) score += 20;            // short of its kit: its trade is idle anyway
-            score -= Math.sqrt(f.blockPosition().distSqr(at)) / 4.0;
+            score -= off / 4.0 + Math.max(0.0, off - 96.0) / 4.0;        // [share103] (and the far side of the parish, twice over)
             if (score > bestScore) { bestScore = score; best = f; }
         }
         if (best == null && essential(works) && now - WHY_AT.getOrDefault(v.id(), -6000L) >= 1200L) {
@@ -818,18 +1012,25 @@ public final class TownJobs {
         c.window = null;
     }
 
+    /** [share103] How near a spot a hand must be before it looks for another side to come at it from (blocks). */
+    private static final int CLOSE_BY = 48;
+
     /** [vision27] Where to walk for a spot: the spot; after a minute not there, its near side (the foot of its bank, the
      *  nearer end of a wall), from where it can reach. */
     private static BlockPos approach(VillageFolkEntity f, Crew c, BlockPos at, long now) {
         if (!c.unreach && now - c.sentAt <= 1200L) return at;
         double dx = f.getX() - at.getX(), dz = f.getZ() - at.getZ(), d = Math.sqrt(dx * dx + dz * dz);
         if (d <= REACH * 2) return at;
+        // [share103] Its near side is a thing to try from close by: from across the parish it is the roads that get it there (a hand three
+        // hundred blocks off stood a minute and a half on the bank, asked for a way to a place in the middle of a hill). And if that is no
+        // good either (the near side of a field by a lake is the lake), straight for it again, turn about.
+        if (d > CLOSE_BY || (now / 240L) % 2 == 0) return at;
         return at.offset((int) Math.round(dx / d * REACH * 1.5), 0, (int) Math.round(dz / d * REACH * 1.5));
     }
 
     /** [vision27] Its way laid straight for the spot does not get there (no way at all, or one that stops short). */
     private static void noteWay(VillageFolkEntity f, Crew c, BlockPos at) {
-        if (c.unreach) return;
+        if (c.unreach || !beside(f, at, CLOSE_BY)) return;                      // [share103]
         net.minecraft.world.level.pathfinder.Path way = f.getNavigation().getPath();
         if (way == null) {
             if (f.getNavigation().isDone() && !near(f, at, REACH)) c.unreach = true;

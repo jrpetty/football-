@@ -88,7 +88,7 @@ public final class HomeSites {
     public static int atOnce(UUID village) {
         long[] s = STOCK.get(village);
         if (s == null || !Villages.homesFirst(village)) return 1;
-        return VillageMath.homesAtOnce(Villages.headcount(village), Villages.tented(village), s[1]);
+        return VillageMath.homesAtOnce(Villages.headcount(village), Villages.shortOfHomes(village), s[1]);
     }
 
     /** What the town wants built, with the houses beside the first: each that may be begun now, and each begun already. */

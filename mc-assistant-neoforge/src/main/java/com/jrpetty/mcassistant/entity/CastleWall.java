@@ -398,7 +398,7 @@ public final class CastleWall {
      *  (a gate on an avenue, a postern on a paved cross street); over water (piers and grated arches); round somebody's
      *  work (laid where the placement gate allows, their own walls standing as that part of the ring); a span over a dip
      *  on arches; ground too high (a cliff: the wall ends against it); a gulf too deep and wide to span (left open). */
-    static final int WALL = 0, LEFT_OUT = 1, OPENING = 2, WATER = 3, BUILT = 4, SPAN = 5, CLIFF = 6, GULF = 7;
+    static final int WALL = 0, LEFT_OUT = 1, OPENING = WallPlan.OPENING, WATER = WallPlan.WATER, BUILT = 4, SPAN = 5, CLIFF = 6, GULF = WallPlan.GULF;
 
     /** Is nothing of the wall laid at a column of this kind (the land itself stands as the barrier there)? */
     static boolean open(int kind) {
@@ -505,9 +505,20 @@ public final class CastleWall {
     static Fit fit(ServerLevel level, Villages.Village v, WallPlan.Sides s, int side) {
         String key = fitKey(s, side);
         Fit have = Fit.decode(Ledger.note(v.id(), key));
-        if (have != null) return have;
+        if (have != null) {
+            if (Ledger.note(v.id(), LAKES + key) != null) return have;             // [share103] a fit made before a lake was left to itself
+            Fit eased = lakes(level, v, s, side, have);
+            if (eased == null) return have;                                       // (not all loaded: looked at again)
+            Ledger.note(v.id(), LAKES + key, "1");
+            if (eased != have) Ledger.note(v.id(), key, eased.encode());
+            return eased;
+        }
         Fit made = fitNow(level, v, s, side);
         if (made == null) return null;
+        Fit eased = lakes(level, v, s, side, made);
+        if (eased == null) return null;
+        made = eased;
+        Ledger.note(v.id(), LAKES + key, "1");
         // The same side fitted before the caps: where its walkway stood, so what it raised over them comes down.
         String uncapped = UNCAPPED_FIT + key.substring(FIT.length());
         Fit before = Fit.decode(Ledger.note(v.id(), uncapped));
@@ -517,6 +528,30 @@ public final class CastleWall {
         }
         Ledger.note(v.id(), key, made.encode());
         return made;
+    }
+
+    /** [share103] A side's fit looked over for open water ({@link #lakes}): noted once done. */
+    private static final String LAKES = "wall/lakes/";
+
+    /**
+     * [share103] The stretches of a side that cross open water, left to the water (GULF): no wall, no tower and no gatehouse
+     * stands out in a lake. The line was carried over whatever water it met on piers, however wide, down to the bed: a town by a
+     * lake twenty-five blocks deep sent a hand after a hand, all day and every day, to lay the first stone of its north gatehouse
+     * on the bottom, forty blocks out from the shore, and not one ever got there. What has been laid already stays, and is kept
+     * up: a stretch is only left out while next to nothing of it is over the water. Null while its ground is not all loaded.
+     */
+    @Nullable
+    static Fit lakes(ServerLevel level, Villages.Village v, WallPlan.Sides s, int side, Fit f) {
+        for (int i = 0; i < f.kind().length; i++) {
+            if (f.kind()[i] != WATER) continue;
+            int[] o = WallPlan.offset(side, s.of(side) + 1, f.lo() + i);
+            if (!Arrived.here(level, (v.centre().getX() + o[0]) >> 4, (v.centre().getZ() + o[1]) >> 4)) return null;
+        }
+        int[] out = WallPlan.openWater(f.kind(), i -> {
+            int[] o = WallPlan.offset(side, s.of(side) + 1, f.lo() + i);
+            return !level.getBlockState(new BlockPos(v.centre().getX() + o[0], f.floor()[i] + 2, v.centre().getZ() + o[1])).isAir();
+        });
+        return out == null ? f : new Fit(f.lo(), f.ground(), out, f.floor(), f.natural(), f.was(), f.jogs());
     }
 
     @Nullable
@@ -2437,6 +2472,7 @@ public final class CastleWall {
         if (w == null) return out;
         BlockPos c = v.centre();
         for (int side = 0; side < 4; side++) {
+            if (open(w.fits[side].kind(0))) continue;                             // [share103] out in a lake: no gate, and nobody posted to it
             int floor = w.fits[side].floor(0), line = w.sides.of(side);
             List<BlockPos> doors = new ArrayList<>();
             boolean hung = true;
@@ -2599,7 +2635,7 @@ public final class CastleWall {
             }
             if (span > 0) out.add("Over a dip on arches: " + span + " columns, at the walkway's level");
             if (cliff > 0) out.add("Against high ground: " + cliff + " columns where the wall ends and the rise itself is the barrier");
-            if (gulf > 0) out.add("Over a gulf too deep to bridge: " + gulf + " columns left open, the drop itself the barrier");
+            if (gulf > 0) out.add("Over a gulf too deep to bridge, or open water: " + gulf + " columns left open, the land itself the barrier");
         }
         if (st.wall != null) {
             String[] names = { "north", "east", "south", "west" };

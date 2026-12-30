@@ -325,6 +325,7 @@ TEST|com/jrpetty/mcassistant/entity/LifeTick.java|f.earn(10);|staging or a test 
 PLAYER|com/jrpetty/mcassistant/entity/Lodge.java|f.earn(MAP_PRICE);|paid out of a player's coin items
 TEST|com/jrpetty/mcassistant/entity/Luxuries.java|farmer.earn(150);|staging or a test hook (operator only)
 INFLOW|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(village, purse);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Lodgers.java|host.earn(BOARD);|the lodger's board, out of its purse (f.spend) the line above
 TRANSFER|com/jrpetty/mcassistant/entity/Market.java|Ledger.paid(id, day);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 INFLOW|com/jrpetty/mcassistant/entity/Market.java|else Ledger.addCoins(id, coins);|coin from outside the town, booked in the census
 MINT|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(id, took * COINS_PER_GOLD);|struck from gold the town holds, booked Flow.MINT (a plain town; a town that keeps its eras strikes at its press, CoinPress.struck)

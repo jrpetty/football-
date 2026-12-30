@@ -2042,7 +2042,7 @@ public final class Villages {
      * dozen more while three in four of its folk slept in tents, and seven houses.
      */
     public static boolean homesFirst(UUID villageId) {
-        int tents = tented(villageId), folk = headcount(villageId);
+        int tents = shortOfHomes(villageId), folk = headcount(villageId);
         boolean on = com.jrpetty.mcassistant.village.VillageMath.homesFirst(tents, folk)
             || HOMES_FIRST.containsKey(villageId) && tents > 0
                 && com.jrpetty.mcassistant.village.VillageMath.tentShare(tents, folk) > com.jrpetty.mcassistant.village.VillageMath.HOMES_FIRST_OFF;
@@ -2800,6 +2800,23 @@ public final class Villages {
     /** [ages7] The tents at the edge of town at the last count of its beds (bedsMadeUp): a bed each, its folk not yet housed. */
     public static int tented(UUID villageId) { return TENTED.getOrDefault(villageId, 0); }
 
+    /** [share103] Folk with no home on the books who have the loan of a bed under somebody else's roof, at the same count. */
+    private static final Map<UUID, Integer> LODGING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [share103] How many beds' worth of homes the town is short of: its tents, and in a town of forty or more half of the folk
+     * who lodge. Once its tents were gone a town of three hundred was short of nothing, by its own count: one crew, a house now
+     * and then between a gazebo and a bandstand, and more than half of its folk with no home, some of them sixty days a lodger.
+     * (Half: a house takes in up to four friends who'd have waited for one apiece, HouseShares.)
+     */
+    public static int shortOfHomes(UUID villageId) {
+        return tented(villageId) + (headcount(villageId) >= com.jrpetty.mcassistant.village.VillageMath.HOMES_BESIDE_FOLK
+            ? LODGING.getOrDefault(villageId, 0) / 2 : 0);
+    }
+
+    /** [share103] Tests: so many lodging, as if just counted. */
+    public static void lodgingForTests(UUID villageId, int lodging) { LODGING.put(villageId, lodging); }
+
     /** [tents] Tests: so many tents at the edge, as if just counted. */
     public static void tentedForTests(UUID villageId, int tents) { TENTED.put(villageId, tents); }
 
@@ -2850,6 +2867,7 @@ public final class Villages {
         }
         MADE_UP.put(villageId, new long[]{ now, n, camp });
         TENTED.put(villageId, Settlers.tents(level, villageId));         // [growth5]
+        LODGING.put(villageId, Math.max(0, Lodgers.homeless(villageId) - tented(villageId)));   // [share103]
         return n;
     }
 

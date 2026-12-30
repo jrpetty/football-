@@ -364,8 +364,9 @@ public final class Renovation {
             moving |= waits(BlockPos.of(a)).isEmpty();
         }
         if (open.size() >= (moving ? AT_ONCE : 2 * AT_ONCE)) q = open;
-        int pick = (int) ((level.getGameTime() / TURN_TICKS) % Math.min(AT_ONCE, q.size()));
-        long anchor = q.get(pick);
+        BlockPos hand = TownJobs.calledTo(level, id, "renovating");
+        long anchor = q.get(com.jrpetty.mcassistant.village.TurnAbout.pick(q, AT_ONCE, level.getGameTime() / TURN_TICKS, hand == null ? null : hand.asLong(),
+            x -> waits(BlockPos.of(x)).isEmpty() || !Long.valueOf(x).equals(TRIED.get(id))));     // (what it waited for yesterday may be in by now: the hand gets there and looks)
         Ledger.Building b = building(id, BlockPos.of(anchor));
         if (b == null || !ours(id, b)) {
             remove(id, anchor);
@@ -375,7 +376,10 @@ public final class Renovation {
         if (!Land.areaLoaded(level, b.anchor(), 9) || rebuilding(id, b.anchor())) return 0;
         int n = renovate(level, v, b, STEP, false);
         // Waiting on the stores: to the back of the list, so the next building is not held up behind it.
-        if (n == 0 && !waits(b.anchor()).isEmpty()) toBack(id, anchor);
+        if (n == 0 && !waits(b.anchor()).isEmpty()) {
+            if (TownJobs.instantNow() || TownJobs.there(level, id, "renovating")) TRIED.put(id, anchor);
+            toBack(id, anchor);
+        }
         return Math.max(0, n);
     }
 
@@ -384,6 +388,9 @@ public final class Renovation {
         for (Disasters.Rebuild r : Disasters.town(village).rebuilds) if (r.anchor.equals(anchor)) return true;
         return false;
     }
+
+    /** [share103] The house each town's renovator was last at and found the stores short for: only then is it called to the other. */
+    private static final Map<UUID, Long> TRIED = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static void toBack(UUID village, long anchor) {
         List<Long> q = QUEUE.get(village);

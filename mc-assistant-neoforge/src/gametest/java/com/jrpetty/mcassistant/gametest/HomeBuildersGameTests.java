@@ -32,7 +32,7 @@ public class HomeBuildersGameTests {
     public static void hbd01_builders(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
-        level.setDayTime(2000);
+        level.setDayTime(3600);                                                // well into the morning: at eight on the dot some are yet to start
         int x = 556000, z = 60000;
         Kit.hold(level, x, z, 24);
         Kit.prepare(level, x, z, 24);
@@ -86,6 +86,7 @@ public class HomeBuildersGameTests {
         List<VillageFolkEntity> none = folk.stream().filter(HomeBuilders::is).toList();
         VillageFolkEntity smelter = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
         smelter.setJob(AssistantEntity.StationTask.SMELT);
+        for (int t = 3600; smelter.breakNowForTests() && t < 9000; t += 300) level.setDayTime(t);      // not on its break
         HomeBuilders.lookForTests(level, v);
         boolean its = HomeBuilders.is(smelter);
         long fed = folk.stream().filter(HomeBuilders::is).count();
@@ -93,7 +94,8 @@ public class HomeBuildersGameTests {
         HomeBuilders.lookForTests(level, v);
         long after = folk.stream().filter(HomeBuilders::is).count() + (HomeBuilders.is(smelter) ? 1 : 0);
         Kit.log("hbd01 hungry: set from the fields " + none.size() + ", then the smelter " + its + " and " + fed + "; fed again, " + after + " of " + Villages.crewsAllowed(v));
-        helper.assertTrue(none.isEmpty() && its && fed == 0, "a hungry town's farmers kept at the food, its smelter at the homes: " + none.size() + ", " + its + ", " + fed);
+        helper.assertTrue(none.isEmpty() && its && fed == 0, "a hungry town's farmers kept at the food, its smelter at the homes: " + none.size() + ", " + its + ", " + fed
+            + (smelter.offWorkNow() ? " (the smelter off work: " + smelter.offWorkWhy() + ")" : ""));
         helper.assertTrue(after == Villages.crewsAllowed(v), "with food put by, a hand for every crew again: " + after);
         helper.succeed();
     }
@@ -118,6 +120,7 @@ public class HomeBuildersGameTests {
             folk.add(f);
         }
         UUID v = folk.get(0).ownerId();
+        com.jrpetty.mcassistant.entity.Market.hungryForTests(v, false);        // (an empty larder may read as hungry by now, and its farmers stay at the food)
         Villages.tentedForTests(v, 8);
         HomeBuilders.lookForTests(level, v);
         List<VillageFolkEntity> first = folk.stream().filter(HomeBuilders::is).toList();
@@ -470,9 +473,11 @@ public class HomeBuildersGameTests {
         helper.onEachTick(() -> {
             long now = helper.getTick();
             if (now < 60 || now % 10 != 0) return;
+            if (f.breakNowForTests()) level.setDayTime(level.getDayTime() + 200);
             String free = f.stationForTests();
             boolean leashed = free.startsWith("true: walking back to the plot");
-            if (!leashed && now < 1500) return;
+            if (now % 200 == 0) Kit.log("hbd09 @" + now + " " + free + " | " + f.offWorkWhy() + " | " + f.debugLine());
+            if (!leashed && now < 1490) return;
             f.boundForTests(400L);
             String bound = f.stationForTests();
             Kit.log("hbd09 at " + now + ", " + (int) Math.sqrt(f.blockPosition().distSqr(Kit.surface(level, x + 60, z))) + " blocks off its plot: " + free + "; bound for a building: " + bound);
