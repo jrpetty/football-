@@ -223,7 +223,7 @@ func _list_block(list: ItemsView) -> Control:
 
 # ------------------------------------------------------------------ what the lists show
 static func cond_of(s: Dictionary, d: Dictionary) -> float:
-	if d.get("light", false): return clampf(float(s.get("dur", 0.0)) / 100.0, 0.0, 1.0)
+	if d.get("light", false) or d.get("cell", false): return clampf(float(s.get("dur", 0.0)) / 100.0, 0.0, 1.0)
 	if s.has("left"): return clampf(float(s.left), 0.0, 1.0)
 	if d.has("uses"): return clampf(float(s.get("uses", d.uses)) / float(d.uses), 0.0, 1.0)
 	if d.has("cloth"): return clampf(1.0 - 0.12 * (int(s.get("holes", 0)) - int(s.get("patch", 0))), 0.1, 1.0)
@@ -426,7 +426,7 @@ func _detail() -> void:
 
 ## what the body module knows to do with it: eat some of it, mend it, wring it out
 func _more(s: Dictionary, slot: String) -> void:
-	for mk in ["sys_body", "sys_things"]:
+	for mk in ["sys_body", "sys_things", "sys_radio"]:
 		var m = hud.game.modules.get(mk)
 		if m == null: continue
 		for a in m.item_acts(s, slot):

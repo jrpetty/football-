@@ -180,6 +180,7 @@ func _page_audio() -> void:
 	_slider("Master", "", "master_vol", 0.0, 1.0, 0.05, _pct)
 	_slider("Music", "", "music_vol", 0.0, 1.0, 0.05, _pct)
 	_slider("Effects", "Footsteps, weapons, doors, the dead.", "sfx_vol", 0.0, 1.0, 0.05, _pct)
+	_slider("Voices", "What people say, the radio and the television.", "voice_vol", 0.0, 1.0, 0.05, _pct)
 	_slider("Ambience", "Wind, rain, the night, thunder, far-off sounds.", "ambience_vol", 0.0, 1.0, 0.05, _pct)
 	_slider("Interface", "Clicks and window sounds.", "ui_vol", 0.0, 1.0, 0.05, _pct, true, false, func() -> void: Sfx.play("ui_click"))
 	_section("Output")

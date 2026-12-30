@@ -93,7 +93,7 @@ class Body:
 	var clip := &""; var asked := &""
 	var n := 1.0; var rate := 0.0; var t0 := 0.0; var f0 := 0.0; var loop := true
 	var auto_idle := false; var next_stance := 0.0
-	var look_yaw := 0.0; var look_pitch := 0.0
+	var look_yaw := 0.0; var look_pitch := 0.0; var mouth := 0.0
 	var pos := Vector3.ZERO; var yaw := 0.0; var placed := false
 	# the slope it lies on: the body's up axis leans from n_from to n_to over n_dur seconds
 	var normal := Vector3.UP; var n_from := Vector3.UP; var n_to := Vector3.UP; var n_t := 0.0; var n_dur := 0.0
@@ -365,6 +365,13 @@ func set_anim(id: int, clip: StringName, opts: Dictionary = {}) -> void:
 	_write_fade(id, b, _time, fade if had else 0.0)
 	if b.auto_idle:
 		b.next_stance = _time + 4.0 + hash1(b.seed * 3.3 + _time) * 10.0
+
+## Open the mouth to speak: 0 shut .. 1 wide, on top of whatever the clip does with the jaw.
+func set_mouth(id: int, v: float) -> void:
+	var b := _bodies[id]
+	if absf(v - b.mouth) < 0.03 and (v > 0.0 or b.mouth == 0.0): return
+	b.mouth = v
+	var px := _img.get_pixel(ANIM0 + 5, id); px.a = v; _img.set_pixel(ANIM0 + 5, id, px); _dirty = true
 
 ## Turn the head (radians relative to the body) without touching the animation.
 func set_look(id: int, yaw: float, pitch: float = 0.0) -> void:
@@ -747,7 +754,7 @@ func _refresh(id: int) -> void:
 	var rig: Dictionary = _rigs[b.rig]
 	var tilt := 0.0 if b.human else (hash1(b.seed * 3.1) - 0.5) * 0.5
 	var fit: Array = _cast[_cast_names[b.model]].fit if b.model >= 0 else [0.0, 0.0]
-	_img.set_pixel(ANIM0 + 5, id, Color(SHX * (b.shape[6] - float(rig.chestSx)) + float(fit[0]) * b.shape[6], HPX * (b.shape[0] - float(rig.hipSx)) + float(fit[1]) * b.shape[0], tilt, 0.0))
+	_img.set_pixel(ANIM0 + 5, id, Color(SHX * (b.shape[6] - float(rig.chestSx)) + float(fit[0]) * b.shape[6], HPX * (b.shape[0] - float(rig.hipSx)) + float(fit[1]) * b.shape[0], tilt, b.mouth))
 	_dirty = true
 	if b.placed: _set_lod(id, b, b.lod)          # a tool taken up or a pack put down
 

@@ -17,18 +17,18 @@ const DRY := {"wool": 0.7}
 ## what the valley's cupboards hold besides: container kind -> [item, chance, most]
 const EXTRA := {
 	"wardrobe": [["tshirt", 0.3, 2], ["flannel_shirt", 0.16, 1], ["sweater", 0.12, 1], ["denim_jacket", 0.08, 1], ["hunting_jacket", 0.05, 1], ["scarf", 0.09, 1], ["rubber_boots", 0.05, 1], ["sewing_kit", 0.04, 1]],
-	"dresser": [["tshirt", 0.3, 2], ["wool_socks", 0.26, 2], ["long_johns", 0.13, 1], ["thermal_top", 0.12, 1], ["bandana", 0.1, 1], ["scarf", 0.07, 1], ["novel", 0.08, 1], ["playing_cards", 0.05, 1], ["cigarettes", 0.06, 1], ["sewing_kit", 0.06, 1]],
+	"dresser": [["radio", 0.05, 1], ["earphones", 0.05, 1], ["tshirt", 0.3, 2], ["wool_socks", 0.26, 2], ["long_johns", 0.13, 1], ["thermal_top", 0.12, 1], ["bandana", 0.1, 1], ["scarf", 0.07, 1], ["novel", 0.08, 1], ["playing_cards", 0.05, 1], ["cigarettes", 0.06, 1], ["sewing_kit", 0.06, 1]],
 	"medicine": [["plaster", 0.5, 8], ["tweezers", 0.28, 1], ["soap", 0.4, 1], ["burn_cream", 0.18, 1], ["vitamins", 0.22, 1], ["toilet_paper", 0.2, 2]],
 	"counter": [["can_opener", 0.3, 1], ["rice", 0.2, 1], ["pasta", 0.2, 2], ["oats", 0.12, 1], ["cereal", 0.16, 1], ["crackers", 0.16, 2], ["peanut_butter", 0.1, 1], ["canned_tuna", 0.2, 2], ["canned_peaches", 0.14, 2], ["canned_corn", 0.17, 2], ["sugar", 0.16, 1], ["salt", 0.24, 1], ["instant_coffee", 0.14, 1], ["bourbon", 0.06, 1], ["dog_food", 0.08, 3], ["soap", 0.1, 1]],
 	"fridge": [["milk", 0.25, 1], ["cheese", 0.25, 1]],
-	"desk": [["magazine", 0.2, 2], ["cigarettes", 0.1, 1], ["plaster", 0.08, 3], ["novel", 0.08, 1], ["bourbon", 0.05, 1], ["playing_cards", 0.05, 1]],
+	"desk": [["radio", 0.07, 1], ["earphones", 0.1, 1], ["magazine", 0.2, 2], ["cigarettes", 0.1, 1], ["plaster", 0.08, 3], ["novel", 0.08, 1], ["bourbon", 0.05, 1], ["playing_cards", 0.05, 1]],
 	"bookshelf": [["novel", 0.55, 3], ["magazine", 0.3, 2]],
 	"shop_shelf": [["rice", 0.1, 3], ["pasta", 0.12, 3], ["canned_tuna", 0.12, 4], ["canned_peaches", 0.1, 3], ["canned_corn", 0.1, 3], ["dog_food", 0.12, 5], ["crackers", 0.1, 3], ["cereal", 0.08, 2], ["soap", 0.1, 3], ["toilet_paper", 0.1, 6], ["cigarettes", 0.07, 3], ["magazine", 0.08, 3], ["instant_coffee", 0.07, 2], ["can_opener", 0.08, 2], ["sugar", 0.08, 2], ["salt", 0.08, 3]],
-	"garage": [["shovel", 0.34, 1], ["dust_mask", 0.3, 3], ["rubber_boots", 0.12, 1], ["magazine", 0.06, 1], ["car_battery", 0.1, 1], ["spark_plugs", 0.13, 1], ["fan_belt", 0.12, 1], ["car_tire", 0.14, 1], ["brake_pads", 0.08, 1], ["headlight", 0.09, 1], ["muffler", 0.05, 1], ["radiator", 0.04, 1], ["coolant", 0.14, 1], ["motor_oil", 0.2, 2], ["car_jack", 0.13, 1], ["tire_pump", 0.16, 1], ["patch_kit", 0.13, 1], ["jumper_cables", 0.12, 1]],
+	"garage": [["box_trap", 0.12, 1], ["snare", 0.2, 3], ["fish_trap", 0.12, 1], ["radio", 0.08, 1], ["shovel", 0.34, 1], ["dust_mask", 0.3, 3], ["rubber_boots", 0.12, 1], ["magazine", 0.06, 1], ["car_battery", 0.1, 1], ["spark_plugs", 0.13, 1], ["fan_belt", 0.12, 1], ["car_tire", 0.14, 1], ["brake_pads", 0.08, 1], ["headlight", 0.09, 1], ["muffler", 0.05, 1], ["radiator", 0.04, 1], ["coolant", 0.14, 1], ["motor_oil", 0.2, 2], ["car_jack", 0.13, 1], ["tire_pump", 0.16, 1], ["patch_kit", 0.13, 1], ["jumper_cables", 0.12, 1]],
 	"toolbox": [["dust_mask", 0.15, 2], ["tweezers", 0.06, 1], ["spark_plugs", 0.09, 1], ["fan_belt", 0.07, 1], ["patch_kit", 0.1, 1]],
 	"hospital": [["plaster", 0.4, 12], ["tweezers", 0.3, 1], ["burn_cream", 0.3, 2], ["vitamins", 0.22, 1], ["dust_mask", 0.5, 4], ["soap", 0.3, 2]],
 	"pharmacy": [["plaster", 0.4, 12], ["burn_cream", 0.25, 2], ["vitamins", 0.35, 2], ["dust_mask", 0.3, 3], ["soap", 0.25, 2], ["tweezers", 0.2, 1]],
-	"car_trunk": [["car_tire", 0.34, 1], ["car_jack", 0.3, 1], ["jumper_cables", 0.12, 1], ["tire_pump", 0.07, 1], ["motor_oil", 0.1, 1], ["coolant", 0.07, 1], ["cigarettes", 0.06, 1], ["denim_jacket", 0.05, 1], ["magazine", 0.05, 1]], "gun_locker": [["hunting_jacket", 0.15, 1], ["bourbon", 0.08, 1]], "corpse": [["cigarettes", 0.1, 1], ["bandana", 0.05, 1], ["plaster", 0.05, 2]],
+	"car_trunk": [["snare", 0.05, 2], ["car_tire", 0.34, 1], ["car_jack", 0.3, 1], ["jumper_cables", 0.12, 1], ["tire_pump", 0.07, 1], ["motor_oil", 0.1, 1], ["coolant", 0.07, 1], ["cigarettes", 0.06, 1], ["denim_jacket", 0.05, 1], ["magazine", 0.05, 1]], "gun_locker": [["hunting_jacket", 0.15, 1], ["bourbon", 0.08, 1]], "corpse": [["cigarettes", 0.1, 1], ["bandana", 0.05, 1], ["plaster", 0.05, 2]],
 }
 
 var game

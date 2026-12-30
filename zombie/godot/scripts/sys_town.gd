@@ -885,7 +885,7 @@ func feed(r) -> bool:
 	game.player.inv.remove_uid(int(best.uid), 1)
 	r.trust += 1
 	Sfx.play("eat", {"pos": r.pos + Vector3(0, 1.4, 0)})
-	people.say(r, P.pick(people.rng, ["You'd share that? …Thank you.", "I'd forgotten people did that.", "Slow down, I tell myself. Slow down.", "You're alright, you know that?"]), 5.0)
+	people.say(r, P.pick(people.rng, P.lines("thanks_food")), 5.0)
 	game.hud.notify("%s takes the %s." % [r.p.first, nm.to_lower()], "good")
 	return true
 
@@ -900,8 +900,7 @@ func rumour(r) -> String:
 		var o = P.pick(rng, others); var w: Array = o.p.where
 		var d := Vector2(float(w[0]) - r.pos.x, float(w[1]) - r.pos.z)
 		return "Someone's holed up in %s, about %d metres %s of here. I saw a light move." % [HIDEOUTS.get(o.p.hideout, "a house"), int(round(d.length() / 10.0)) * 10, compass(d.x, d.y)]
-	return P.pick(rng, ["They follow noise. Fire a gun and half the valley comes to look.", "A bite takes a day, maybe a little more. I've watched it. Antiviral serum is the only thing that stops it.",
-		"If you've a hall and a bed to spare, people will come. Nobody wants to do this alone.", "Rain fills a tank faster than you'd think.", "The big ones will go through a plank wall. Keep somebody on a post at night.", "Don't leave the dead lying about. Not if they were bitten."])
+	return P.pick(rng, P.lines("rumour"))
 
 static func compass(x: float, z: float) -> String:
 	return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][int(round(fposmod(atan2(x, -z), TAU) / (TAU / 8.0))) % 8]
@@ -1182,7 +1181,7 @@ func mod_shot(eye: Vector3, dir: Vector3, max_t: float) -> Dictionary:
 		best.hp = maxf(8.0, best.hp - 22.0)
 		game.fx.blood(best.pos + Vector3(0, 1.2, 0), d if d is Vector3 else dir)
 		if not best.fixed: people._strike(best, &"hit", 0.35)
-		people.say(best, P.pick(people.rng, ["Hey! HEY! It's me!", "Are you out of your mind?!", "Watch where you're shooting!"]), 4.0)
+		people.say(best, P.pick(people.rng, P.lines("shot_at")), 4.0)
 		P.think(best.p, game.game_min, "shot", "You shot them", -14, 48)
 		return false}
 

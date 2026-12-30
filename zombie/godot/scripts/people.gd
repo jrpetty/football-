@@ -75,6 +75,7 @@ const SHIRTS := [0x8a3f33, 0x3f6b8a, 0x5b7a4a, 0xb89a4a, 0x7a5a8a, 0x8a8a84, 0x3
 const FIRST := ['Marcus', 'Elena', 'Dwayne', 'Priya', 'Tom', 'Hannah', 'Luis', 'Grace', 'Owen', 'Mei', 'Abdul', 'Rosa', 'Pete', 'June', 'Kofi', 'Ava', 'Walt', 'Nadia', 'Bo', 'Sienna', 'Ray', 'Ingrid', 'Hector', 'Lena', 'Sam', 'Tasha', 'Ivan', 'Maggie', 'Earl', 'Yuki', 'Dev', 'Ruth', 'Cal', 'Fatima', 'Gus', 'Noor', 'Rhys', 'Dolores', 'Theo', 'Bea', 'Jonah', 'Carmen', 'Nils', 'Opal', 'Zeke', 'Wren', 'Arlo', 'Esther', 'Mack', 'Lucia', 'Silas', 'Kim', 'Reggie', 'Ada', 'Booker', 'Tilly', 'Ezra', 'Margo', 'Duke', 'Ines']
 const LAST := ['Hale', 'Okafor', 'Brandt', 'Nakamura', 'Reyes', 'Whitlock', 'Mbeki', 'Castellan', 'Dunmore', 'Varga', 'Pruitt', 'Lindqvist', 'Abara', 'Tolliver', 'Marsh', 'Kowalski', 'Delacroix', 'Haines', 'Osei', 'Ferro', 'Blackwood', 'Yilmaz', 'Greer', 'Santoro', 'Voss', 'Akhtar', 'Mercer', 'Quill', 'Rowe', 'Tanaka', 'Underhill', 'Baptiste', 'Crane', 'Easton', 'Fenn', 'Gallo', 'Hoyt', 'Ibarra', 'Jessup', 'Keane']
 
+const Talk := preload("res://scripts/people_talk.gd")
 const SAY := {
 	"greet": ['Morning.', 'Hey, boss.', 'Still breathing. You?', 'Good to see you in one piece.', 'Need something?', 'Quiet today. I don\'t trust it.'],
 	"greet_cheerful": ['Look at this place! We\'re really doing it.', 'Beautiful day to not be eaten!', 'There you are! Sleep alright?'],
@@ -269,5 +270,10 @@ static func bio(p: Dictionary) -> String:
 static func line(rng: RandomNumberGenerator, kind: String, p = null) -> String:
 	if p is Dictionary:
 		for t in p.traits:
-			if SAY.has(kind + "_" + t) and chance(rng, 0.5): return pick(rng, SAY[kind + "_" + t])
-	return pick(rng, SAY.get(kind, SAY.greet))
+			if (SAY.has(kind + "_" + t) or Talk.SAY.has(kind + "_" + t)) and chance(rng, 0.5): return pick(rng, lines(kind + "_" + t))
+	var l := lines(kind)
+	return pick(rng, l if not l.is_empty() else lines("greet"))
+
+## everything there is to say of one kind
+static func lines(kind: String) -> Array:
+	return (SAY.get(kind, []) as Array) + (Talk.SAY.get(kind, []) as Array)

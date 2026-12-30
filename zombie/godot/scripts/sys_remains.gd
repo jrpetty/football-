@@ -358,7 +358,7 @@ func _grave(at: Vector3, yaw: float) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = _mound; mi.position = at
 	var n := WorldData.normal_at(at.x, at.z); mi.quaternion = Quaternion(Vector3.UP, n) * Quaternion(Vector3.UP, yaw); add_child(mi); _nodes.append(mi); graves.append([at, yaw])
 	var b = U.mod(game, "sys_build")
-	if b != null: b._paint_dirt(at.x, at.z, 1.5)
+	if b != null: b._paint_dirt(at.x, at.z, 1.8, 0.3)
 
 ## a low heap of turned earth, two metres long, lumpy, with clods round it
 static func heap_mesh() -> Mesh:

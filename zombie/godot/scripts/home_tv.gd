@@ -79,7 +79,9 @@ func acts(f) -> Array:
 	if not home.powered(f.b): return [{"label": "Switch it on", "off": "No power", "act": func() -> void: pass}]
 	if not on(f): return [{"label": "Switch it on", "sub": "The dead will hear it too", "act": func() -> void: turn_on(f)}]
 	return [{"label": "Change the channel", "act": func() -> void:
-			var s: Dictionary = sets[f]; s.ch = (int(s.ch) + 1) % T.CHANNELS.size(); s.line = 0; s.t = 1.2; Sfx.play("switch", {"pos": f.at(SCREEN)}); _picture(f)},
+			var s: Dictionary = sets[f]; s.ch = (int(s.ch) + 1) % T.CHANNELS.size(); s.line = 0; s.t = 1.2
+			if game.modules.has("voices"): game.modules.voices.stop(f)
+			Sfx.play("switch", {"pos": f.at(SCREEN)}); _picture(f)},
 		{"label": "Switch it off", "act": func() -> void: Sfx.play("switch", {"pos": f.at(SCREEN)}); off(f)}]
 
 func turn_on(f) -> void:
@@ -95,6 +97,7 @@ func _picture(f) -> void:
 
 func off(f) -> void:
 	if not sets.has(f): return
+	if game.modules.has("voices"): game.modules.voices.stop(f)
 	sets[f].mesh.queue_free(); sets.erase(f); home.stop_loop("tv%d" % f.i)
 
 func power_changed() -> void:
@@ -114,7 +117,7 @@ func update(dt: float) -> void:
 		if s.noise <= 0.0: s.noise = 6.0; game.make_noise(f.pos, 10.0)
 		if s.t > 0.0: continue
 		var ls := lines(int(s.ch)); var text: String = ls[int(s.line) % ls.size()]
-		s.t = 3.2 + text.length() * 0.048
+		s.t = maxf(3.2 + text.length() * 0.048, game.modules.voices.air(f, text, f.at(SCREEN), 0.8) + 0.8 if game.modules.has("voices") else 0.0)
 		var near: bool = game.player.pos.distance_squared_to(f.pos) < 42.0 and not WorldData.blocked(game.player.eye(), f.at(SCREEN + Vector3(0, 0, 0.3)))
 		if near and not game.hud.is_open(): home.caption(text, s.t - 0.5)
 		if near:

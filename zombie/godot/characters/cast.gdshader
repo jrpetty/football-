@@ -61,6 +61,7 @@ void skin_to(int b, int row, int arms, vec3 pos, vec3 nrm, vec3 tan, vec4 ca, fl
 		// the clips hang the jaw on a head of another size: hinge it on this one
 		vec4 q3; vec4 p3; bone_tf(3, ca, fa, cb, fb, wb, q3, p3);
 		p.xyz = p3.xyz + qrot(q3, texelFetch(body_tex, ivec2(SCALE0 + 3, row), 0).xyz * (PIV[4] - PIV[3]));
+		if (fit.w > 0.01) { pos = PIV[4] + rot_x(pos - PIV[4], fit.w * 0.17); nrm = rot_x(nrm, fit.w * 0.17); }    // speech
 	}
 	op = qrot(q, s * (pos - PIV[b])) + p.xyz;
 	on = qrot(q, nrm / max(s, vec3(0.001))); ot = qrot(q, tan * s);
@@ -99,7 +100,7 @@ void vertex() {
 		skin_to(int(CUSTOM0.y + 0.5), row, arms, VERTEX, NORMAL, TANGENT, ca, fa, cb, fb, wb, look, fit, op2, on2, ot2);
 		op = mix(op, op2, CUSTOM0.z); on = mix(on, on2, CUSTOM0.z); ot = mix(ot, ot2, CUSTOM0.z);
 	}
-	vec4 qj; vec4 pj; bone_tf(4, ca, fa, cb, fb, wb, qj, pj); vjaw = pj.w;
+	vec4 qj; vec4 pj; bone_tf(4, ca, fa, cb, fb, wb, qj, pj); vjaw = max(pj.w, fit.w * 0.75);
 	VERTEX = op; NORMAL = normalize(on); TANGENT = normalize(ot - NORMAL * dot(ot, NORMAL)); BINORMAL = cross(NORMAL, TANGENT) * hand;
 }
 

@@ -63,7 +63,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body", "sys_story", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -294,7 +294,7 @@ func new_game(occupation := "unemployed", setup: Dictionary = {}) -> void:
 		_scale_population(float(Settings.v("zombie_count")))
 	_start_play()
 	_mods("mod_started", [true])
-	hud.notify("Day 1. The outbreak was three weeks ago. The radio went silent yesterday.", "good")
+	hud.notify("Day 1. The outbreak was three weeks ago. Yesterday the town went quiet.", "good")
 
 ## the "zombie numbers" difficulty dial: thins the valley's population or thickens it, once, as a game starts
 func _scale_population(k: float) -> void:

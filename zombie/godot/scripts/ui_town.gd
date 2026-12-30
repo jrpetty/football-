@@ -573,7 +573,7 @@ func _talk_page() -> void:
 	acts.add_child(_btn("Share some food", func() -> void:
 		town.feed(r); _fill(), 180, "" if has else "You have nothing fit to eat on you."))
 	acts.add_child(_btn("Trade a word", func() -> void:
-		town.people.say(r, town.rumour(r), 9.0); _fill(), 160))
+		var word: String = town.rumour(r); town.people.say(r, word, 9.0, P.pick(town.people.rng, P.lines("holed_up")) if word.begins_with("Someone's holed up") else ""); _fill(), 160))
 	acts.add_child(_btn("Invite them to town", func() -> void:
 		if town.recruit(r): close()
 		else: _fill(), 210, why))

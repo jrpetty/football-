@@ -60,6 +60,7 @@ const DEFAULTS := {
 	"music_vol": 0.6,
 	"sfx_vol": 1.0,
 	"ambience_vol": 1.0,
+	"voice_vol": 1.0,
 	"ui_vol": 1.0,
 	"mute_unfocused": true,
 	"audio_device": "Default",
@@ -95,7 +96,7 @@ const PAGES := {
 	"game": ["difficulty", "zombie_damage", "needs_rate", "zombie_count", "day_len", "autosave", "autosave_hours", "tips", "temp_unit"],
 	"interface": ["hud_scale", "hud_opacity", "show_objective", "minimap", "minimap_rotate", "show_compass", "crosshair", "crosshair_color", "hit_markers"],
 	"display": ["window_mode", "window_size", "vsync", "fps_cap", "quality", "render_scale", "upscaler", "aa", "shadow_quality", "ssao", "gi", "volumetric_fog", "bloom", "grass", "veg_dist", "view_dist", "aniso", "fov", "brightness", "film_grain", "vignette"],
-	"audio": ["master_vol", "music_vol", "sfx_vol", "ambience_vol", "ui_vol", "mute_unfocused", "audio_device"],
+	"audio": ["master_vol", "music_vol", "sfx_vol", "voice_vol", "ambience_vol", "ui_vol", "mute_unfocused", "audio_device"],
 	"controls": ["mouse_sens", "ads_sens", "invert_y", "toggle_crouch", "toggle_sprint", "toggle_aim"],
 	"comfort": ["head_bob", "cam_shake", "center_dot", "reduce_flash", "colorblind"],
 }

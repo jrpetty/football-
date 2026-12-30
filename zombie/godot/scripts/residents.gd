@@ -285,13 +285,56 @@ func anyone_in(mn: Vector3, mx: Vector3) -> bool:
 	return false
 
 # ------------------------------------------------------------------ talk
+var _told: Array = []                  # conversations had lately, so nobody repeats them
 func speak(r: Person, kind: String, secs := 3.6) -> void:
 	# nobody makes small talk while the bell is ringing
 	if town.attack_t > 0.0 and r.recruited and (kind.begins_with("greet") or kind in ["chat", "argue", "hungry", "thirsty", "homeless", "levelup"] or JOB_TOOL.has(kind)): kind = "alarm"
 	say(r, P.line(rng, kind, r.p), secs)
 
-func say(r: Person, text: String, secs := 3.6) -> void:
+## `spoken` is what the voice says when the words on screen hold something nobody could have recorded
+func say(r: Person, text: String, secs := 3.6, spoken := "") -> void:
 	r.say = text; r.say_t = secs
+	if game.modules.has("voices"): r.say_t = maxf(minf(secs, 3.2) if spoken == "" else secs, game.modules.voices.say(r, spoken if spoken != "" else text) + 0.7)
+
+## what the state of you, the sky or the yard makes them say instead of hello; "" when nothing does
+func _remark(r: Person) -> String:
+	var p = game.player; var st = p.stats
+	if st.health() < 38.0 or st.bleeding() > 0.0: return "you_hurt"
+	if st.guts > 0.3: return "you_reek"
+	if p.bloody > 0.55: return "you_bloody"
+	if rng.randf() < 0.5: return ""
+	for z in game.zombies.list:
+		if z.state == Zombies.S_DEAD and z.pos.distance_squared_to(r.pos) < 36.0: return "corpse"
+	var w = game.modules.get("weather")
+	if w != null and w.rain > 0.3: return "storm" if w.kind == "storm" else ("snow" if w.cold else "rain")
+	if w != null and w.snow > 0.5 and rng.randf() < 0.4: return "snow"
+	if game.modules.has("sys_auto") and rng.randf() < 0.6 and game.modules.sys_auto.machine_near(r.pos, 9.0) != null: return "works"
+	return ""
+
+## two people talking: a written conversation, line by line, each answering the other
+func _converse(r: Person, o: Person, dt: float) -> void:
+	r.chat.gap = float(r.chat.get("gap", 0.5)) - dt
+	if r.say_t > 0.35 or o.say_t > 0.35 or float(r.chat.gap) > 0.0: return
+	var foes := bond_of(r, o) < -30.0
+	if foes or town.attack_t > 0.0:
+		speak(r if rng.randf() < 0.5 else o, "argue", 3.4); r.chat.gap = rng.randf_range(1.0, 3.0); return
+	if not r.chat.has("talk"):
+		var fit: Array = []
+		var h: float = game.hours(); var w = game.modules.get("weather")
+		for i in P.Talk.TALKS.size():
+			if i in _told: continue
+			var when: String = P.Talk.TALKS[i][0]; var night := h >= 21.0 or h < 5.0
+			if when == "" or (when == "night" and night) or (when == "day" and not night) or (when == "winter" and game.season() == 3) or (when == "wolves" and h < 11.0 and h > 5.0) or (when == "rain" and w != null and w.rain > 0.2 and not w.cold):
+				fit.append(i)
+				if when != "" and when != "day": fit.append(i); fit.append(i)
+		var k: int = P.pick(rng, fit); _told.append(k)
+		if _told.size() > 14: _told.pop_front()
+		r.chat.talk = k; r.chat.line = 1; r.chat.first = rng.randf() < 0.5
+	var q: Array = P.Talk.TALKS[int(r.chat.talk)]; var i := int(r.chat.line)
+	if i >= q.size(): r.chat.t = minf(float(r.chat.t), 0.8); o.chat.t = r.chat.t; return
+	say(r if (i % 2 == 1) == bool(r.chat.first) else o, q[i], 3.0)
+	r.chat.line = i + 1; r.chat.gap = rng.randf_range(0.0, 0.5)
+	r.chat.t = maxf(float(r.chat.t), 7.0); o.chat.t = maxf(float(o.chat.t), 7.0)
 
 func bond(a: Person, b: Person, d: float) -> void:
 	a.p.bonds[str(b.id)] = clampf(float(a.p.bonds.get(str(b.id), 0.0)) + d, -100.0, 100.0)
@@ -545,11 +588,7 @@ func _act(r: Person, dt: float, pp: Vector3, mh: float) -> void:
 					dest = Vector3.INF; face = atan2(o.pos.x - r.pos.x, o.pos.z - r.pos.z)
 					clip = &"talk" if r.say_t > 0.0 or (o.say_t <= 0.0 and int(game.time * 0.4 + r.id) % 3 == 0) else &"idle"
 					tool = 0; r.doing = "Talking with %s" % o.p.first
-					if r.chat.lead and r.say_t <= 0.0 and o.say_t <= 0.0:
-						var who: Person = r if rng.randf() < 0.5 else o
-						var other: Person = o if who == r else r
-						speak(who, "argue" if bond_of(r, o) < -30.0 else "chat", 3.4)
-						if rng.randf() < 0.5: say(other, P.line(rng, "chat_reply", other.p), 5.2)
+					if r.chat.lead: _converse(r, o, dt)
 				if float(r.chat.t) <= 0.0:
 					if r.chat.lead and d <= 2.2: _end_chat(r, o)
 					r.chat = {}; r.chat_cd = rng.randf_range(50.0, 160.0)
@@ -565,7 +604,8 @@ func _act(r: Person, dt: float, pp: Vector3, mh: float) -> void:
 		if r.greet_t <= 0.0 and r.say_t <= 0.0 and absf(angle_difference(r.yaw, ty)) < 1.4 and absf(pp.y - r.pos.y) < 1.5:
 			r.greet_t = rng.randf_range(70.0, 160.0)
 			var h: float = game.hours()
-			speak(r, "stranger" if not r.recruited else ("hungry" if r.hungry > 0 else ("thirsty" if r.thirsty > 0 else ("homeless" if r.order == "work" and r.home < 0 else ("fever" if r.infect > 0.35 else ("greet_night" if h >= 22.0 or h < 5.0 else (r.job if rng.randf() < 0.45 and r.order == "work" else "greet")))))), 4.0)
+			var note := _remark(r) if r.recruited else ""
+			speak(r, note if note != "" else "stranger" if not r.recruited else ("hungry" if r.hungry > 0 else ("thirsty" if r.thirsty > 0 else ("homeless" if r.order == "work" and r.home < 0 else ("fever" if r.infect > 0.35 else ("greet_night" if h >= 22.0 or h < 5.0 else (r.job if rng.randf() < 0.45 and r.order == "work" else "greet")))))), 4.0)
 	else: r.look = 0.0
 	# ---- asked to step aside
 	if r.side != Vector3.INF and r.mode == "routine" and dest == Vector3.INF:

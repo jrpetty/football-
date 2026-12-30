@@ -1048,7 +1048,8 @@ func _start_pry(t: Dictionary) -> void:
 		game.hud.notify("The boards come away. Recovered %d plank%s." % [layers, "" if layers == 1 else "s"], ""), true)
 
 # ------------------------------------------------------------------ bare earth under a foundation
-func _paint_dirt(x: float, z: float, r: float) -> void:
+## `most` under 0.35 keeps the soil as it is and only clears the plants
+func _paint_dirt(x: float, z: float, r: float, most := 1.0) -> void:
 	var world = game.world if game != null else null
 	if world == null or world.get("terrain_mat") == null or world.terrain_mat == null:
 		return
@@ -1071,7 +1072,7 @@ func _paint_dirt(x: float, z: float, r: float) -> void:
 			if dd > 1.0:
 				continue
 			var c := _splat_img.get_pixel(i, j)
-			c.g = maxf(c.g, 1.0 - dd); c.b = 0.0
+			c.g = maxf(c.g, 1.0 - dd if most >= 1.0 else minf(most, c.g + 1.0 - dd)); c.b = 0.0 if most >= 1.0 else c.b
 			_splat_img.set_pixel(i, j, c)
 	_splat_dirty = true
 

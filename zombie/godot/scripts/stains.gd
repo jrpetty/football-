@@ -36,7 +36,7 @@ func _ready() -> void:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/stain.gdshader"); m.set_shader_parameter("atlas", load("res://assets/tex/fx/stains.png")); m.render_priority = 1
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = _mm; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-420, -60, -420), Vector3(840, 240, 840)); add_child(mi)
-	_soak = _mm.duplicate(); _soak.visible_instance_count = 0
+	_soak = MultiMesh.new(); _soak.transform_format = MultiMesh.TRANSFORM_3D; _soak.use_custom_data = true; _soak.mesh = q; _soak.instance_count = MAX; _soak.visible_instance_count = 0
 	var m2 := ShaderMaterial.new(); m2.shader = load("res://shaders/soak.gdshader"); m2.set_shader_parameter("atlas", m.get_shader_parameter("atlas")); m2.render_priority = 0
 	var mi2 := MultiMeshInstance3D.new(); mi2.multimesh = _soak; mi2.material_override = m2; mi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi2.custom_aabb = mi.custom_aabb; add_child(mi2)
 

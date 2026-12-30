@@ -11,6 +11,7 @@ var rain := 0.0                    # 0..1
 var wind := 0.3
 var fog := 0.0
 var wet := 0.0
+var _coming := ""                   # what follows, decided ahead so that a forecast can be true
 var snow := 0.0                    # 0 bare ground .. 1 deep snow
 var cold := false                  # what falls now is snow
 var _target := {"cover": 0.1, "rain": 0.0, "wind": 0.3, "fog": 0.0}
@@ -114,6 +115,20 @@ func _for_temp(k: String) -> String:
 	if t > 3.5: return "rain" if k == "snow" else ("storm" if k == "blizzard" else k)
 	return k
 
+## what the next hours bring: the weather to come, or the one that is here if it means to stay
+func ahead() -> String:
+	if _coming == "": _coming = _pick()
+	return _for_temp(kind if next_change - game.game_min > 150.0 or KINDS[kind].rain > KINDS[_coming].rain else _coming)
+
+func _pick() -> String:
+	var opts: Array = NEXT[kind]; var total := 0.0
+	for o in opts: total += float(o[1])
+	var r := _rng.randf() * total; var pick := String(opts[0][0])
+	for o in opts:
+		r -= float(o[1])
+		if r <= 0.0: pick = String(o[0]); break
+	return pick
+
 func mod_started(new_game: bool) -> void:
 	if new_game:
 		set_kind("clear", true); snow = 0.0
@@ -121,16 +136,9 @@ func mod_started(new_game: bool) -> void:
 
 func mod_process(dt: float, dt_game_min: float, _ui_open: bool) -> void:
 	if game.game_min >= next_change:
-		var opts: Array = NEXT[kind]
-		var total := 0.0
-		for o in opts: total += float(o[1])
-		var r := _rng.randf() * total
-		var pick := String(opts[0][0])
-		for o in opts:
-			r -= float(o[1])
-			if r <= 0.0:
-				pick = String(o[0]); break
-		set_kind(_for_temp(pick))
+		if _coming == "" or not NEXT.has(_coming): _coming = _pick()
+		var next := _coming; _coming = ""
+		set_kind(_for_temp(next)); _coming = _pick()
 	elif float(KINDS[kind].rain) > 0.0:
 		var fit := _for_temp(kind)
 		if fit != kind:
@@ -191,12 +199,12 @@ func temp_offset() -> float:
 	return -3.0 * cover - 2.0 * (0.0 if cold else rain)
 
 func mod_save() -> Variant:
-	return {"kind": kind, "next": next_change, "cover": cover, "rain": rain, "wind": wind, "fog": fog, "wet": wet, "snow": snow}
+	return {"coming": _coming, "kind": kind, "next": next_change, "cover": cover, "rain": rain, "wind": wind, "fog": fog, "wet": wet, "snow": snow}
 
 func mod_load(d) -> void:
 	if not (d is Dictionary):
 		return
 	set_kind(String(d.get("kind", "clear")), true)
-	next_change = float(d.get("next", 0.0))
+	next_change = float(d.get("next", 0.0)); _coming = String(d.get("coming", ""))
 	wet = float(d.get("wet", 0.0))
 	snow = float(d.get("snow", 0.0))
