@@ -249,17 +249,18 @@ public final class WorkTools {
             }
         }
         Map<Item, Integer> out = new LinkedHashMap<>();
-        if (miners > 0) out.put(WorkItems.PIT_PROP_ITEM.get(), Math.min(256, 8 * miners));   // [torch99] a big mine's roof takes a big mine's props
+        boolean tight = Villages.timberForHomes(id);                          // [gang112] its homes wait on logs: a prop or two a miner, no crates or window boxes
+        if (miners > 0) out.put(WorkItems.PIT_PROP_ITEM.get(), Math.min(256, (tight ? 2 : 8) * miners));   // [torch99] a big mine's roof takes a big mine's props
         if (ropesShort > 0) out.put(WorkItems.ROPE_COIL.get(), ropesShort + 1);
         if (sacksShort > 0) out.put(WorkItems.ORE_SACK.get(), sacksShort);
         if (sawsShort > 0) out.put(WorkItems.FELLING_SAW.get(), sawsShort);
         int crates = cratesShort + (Crates.caravans(id) ? Crates.CARAVAN : 0);
-        if (crates > 0) out.put(WorkItems.SHIPPING_CRATE_ITEM.get(), crates);
+        if (crates > 0 && !tight) out.put(WorkItems.SHIPPING_CRATE_ITEM.get(), crates);
         if (Thatch.roofing(level, v)) out.put(WorkItems.THATCH_ITEM.get(), Thatch.KEPT);
         int stones = Milestones.wanted(level, v);
         if (stones > 0) out.put(WorkItems.MILESTONE_ITEM.get(), stones);
         int boxes = WindowBoxes.wanted(level, v);
-        if (boxes > 0) out.put(WorkItems.WINDOW_BOX_ITEM.get(), boxes);
+        if (boxes > 0 && !tight) out.put(WorkItems.WINDOW_BOX_ITEM.get(), boxes);
         WANTS.put(id, new Object[]{ now, out });
         return out;
     }

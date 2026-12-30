@@ -32,6 +32,8 @@ public final class LoneTrees {
 
     /** From one tree to the next, at the most; and from the heart. */
     static final int NEXT = 96, OUT = 224;
+    /** [gang112] And to the first of a round, from a field or the square: the trees near a town are the first to go. */
+    static final int FIRST = 224;
     /** The ground is looked over a column in so many each way (a crown is five across). */
     private static final int STEP = 4;
     /** The logs it goes home with, at the least (more from far out: AssistantEntity.logsWorth); and the round is not begun or gone on with past this hour. */
@@ -72,7 +74,8 @@ public final class LoneTrees {
         Reach walk = Reach.of(level, town, heart);
         BlockPos from = f.blockPosition();
         List<BlockPos> crowns = new ArrayList<>();
-        for (int dx = -NEXT; dx <= NEXT; dx += STEP) for (int dz = -NEXT; dz <= NEXT; dz += STEP) {
+        int out = f.oddTree() == null ? FIRST : NEXT;
+        for (int dx = -out; dx <= out; dx += STEP) for (int dz = -out; dz <= out; dz += STEP) {
             int x = from.getX() + dx, z = from.getZ() + dz;
             if (Math.abs(x - heart.getX()) > OUT || Math.abs(z - heart.getZ()) > OUT || !Arrived.here(level, x >> 4, z >> 4)) continue;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
@@ -84,7 +87,7 @@ public final class LoneTrees {
         int looked = 0;
         WHY.clear();
         for (BlockPos c : crowns) {
-            if (++looked > 80) break;
+            if (++looked > (out == FIRST ? 200 : 80)) break;
             BlockPos foot = trunkUnder(level, c);
             if (foot == null || seen.putIfAbsent(foot.asLong(), true) != null) continue;
             if (!mayFell(level, town, heart, f, foot, walk)) continue;

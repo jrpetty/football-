@@ -742,6 +742,7 @@ public final class TownJobs {
         UUID id = f.ownerId();
         // [homes79] The town's builders are at its homes: called to nothing else, but to the ground for the next of them.
         if (HomeBuilders.is(f)) return works.contains(GroundCrew.WORKS) && (f.peekJob() == null || f.peekJob().type() != Job.Type.BUILD);
+        if (TimberGang.is(f)) return false;                              // [gang112] nor one out for the homes' timber: the steps and the levelling wait on the logs, not the other way about
         return id == null || !Villages.holdsTheLead(id, f.getUUID(), f.level().getGameTime())
             || works.equals(OWN.get(f.getUUID()));                                // [0.381.0] at the ground of its own building
     }
@@ -858,7 +859,7 @@ public final class TownJobs {
             java.util.Map<String, Integer> why = new java.util.TreeMap<>();
             for (AssistantEntity a : Villages.folkOf(v.id())) {
                 if (!(a instanceof VillageFolkEntity f) || f.isBaby()) continue;
-                String w = !fit(f, works) ? f.isSleeping() ? "asleep" : HomeBuilders.is(f) ? "a builder" : f.talkPartner() != null ? "talking" : Assemblies.attending(f) ? "assembly"
+                String w = !fit(f, works) ? f.isSleeping() ? "asleep" : HomeBuilders.is(f) ? "a builder" : TimberGang.is(f) ? "out for timber" : f.talkPartner() != null ? "talking" : Assemblies.attending(f) ? "assembly"
                         : f.isHired() ? "hired" : f.trip() != null || f.expedition() != null ? "away" : Sport.busy(f) ? "sport" : f.stationTask() == AssistantEntity.StationTask.GUARD ? "watch" : "unfit"
                     : ON.containsKey(f.getUUID()) && busy(f) ? "at the town's work" : RESTING.containsKey(f.getUUID()) && !Busywork.spare(f) ? "had its turn"
                     : kept(level, v.id(), f, works, Busywork.spare(f), hungry, adults);

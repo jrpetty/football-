@@ -551,6 +551,7 @@ public final class Villages {
         Drover.resetForTests();
         Cafe.resetForTests();
         LoneTrees.resetForTests();          // [lone111] whose tree is whose
+        TimberGang.resetForTests();         // [gang112] and who is out for them
         Woods.resetForTests();              // [wf] the woodcutters' stumps and errands
         FireBrigade.resetForTests();        // [wf] the fires and the hands at them
         Weather.resetForTests();            // [wf] the storm (and a test's storm let go), the rods looked at
@@ -1250,7 +1251,8 @@ public final class Villages {
         // [hot] No more fishers than have found water, and two to look for more: a hungry town kept on taking them till seventeen had none.
         if (slot.trade() == AssistantEntity.StationTask.FISH && villageId != null) t = Math.min(t, placed(villageId, slot.trade()) + 2);
         // [woods2] Nor, in a town of sixty and more, more woodcutters than have a wood, and three to look for one or plant one.
-        if (slot.trade() == AssistantEntity.StationTask.WOOD && villageId != null && total >= 60) t = Math.min(t, placed(villageId, slot.trade()) + 3);
+        // [gang112] But while its homes wait on logs, one in ten more: they need no wood of their own to go round the odd trees (LoneTrees).
+        if (slot.trade() == AssistantEntity.StationTask.WOOD && villageId != null && total >= 60) t = Math.min(t, placed(villageId, slot.trade()) + 3 + (timberForHomes(villageId) ? total / 10 : 0));
         // [fleet] A town with a fishing fleet wants a fisher for every one of its boats (Fleet).
         if (slot.trade() == AssistantEntity.StationTask.FISH) t = Math.max(t, Fleet.handsWanted(villageId));
         // Houses waiting on beds want the wool: twice the ranchers (their sheep) till they are made up.
@@ -1504,6 +1506,8 @@ public final class Villages {
             if (stone <= 2 * stoneMark) cut.put(AssistantEntity.StationTask.MINE, Math.min(2.0, cut.get(AssistantEntity.StationTask.MINE) * Math.min(1.6, more)));
             if (food > 3 * larder / 2 && cut.get(AssistantEntity.StationTask.FARM) >= 1.0) cut.put(AssistantEntity.StationTask.FARM, 0.85);
         }
+        // [gang112] Homes first and no logs to raise them with, on two larders and more of food: fewer at the fields than that.
+        if (logs < timber && food > 2 * larder && homesFirst(villageId) && !Market.hungry(villageId)) cut.put(AssistantEntity.StationTask.FARM, Math.min(0.55, cut.get(AssistantEntity.StationTask.FARM)));
         // [stone91] The pits as the woods are: next to no stone put by, past the Wood Age and with a full larder, half as many hands
         // again go to them, or twice as many.
         boolean stoneShort = age(villageId) != Age.WOOD && food >= 2 * larder && !Market.hungry(villageId) && stone < stoneMark / 4;

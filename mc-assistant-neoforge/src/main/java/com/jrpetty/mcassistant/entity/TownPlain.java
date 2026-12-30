@@ -516,6 +516,8 @@ public final class TownPlain extends SavedData {
                     int hands = Math.min(hands(v), now < p.capUntil ? p.crewCap : MOST_HANDS);
                     // [middle85] A few columns put right are a few hands' work: a dozen were called off their trades to the one hollow,
                     // each waiting for the next to be done with its column.
+                    // [gang112] Homes that have their ground and wait on logs: a few keep at the levelling, the rest are wanted elsewhere.
+                    if (Villages.timberForHomes(v.id())) hands = Math.min(hands, 4);
                     if (p.mending) hands = Math.min(hands, Math.max(1, Math.min(4, (p.workable - p.doneCount) / 30 + 1)));
                     if (now - p.saidAt >= 2400 || now < p.saidAt) {
                         if (p.saidAt != 0) LOG.info("[MCA-PLAIN] {}: {} hands; {}", Villages.name(p.village), hands, status(p.village));

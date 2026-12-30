@@ -3985,12 +3985,14 @@ public class VillageFolkEntity extends AssistantEntity {
         if (movedOnFromDeadField()) return;            // [biz30c] a field that never took is given up (busy or not)
         PutAway.look(this);                            // [economy] midday (and the watch at dusk): the work put away, busy or not
         if (buildsForTheTown()) return;                // [homes79] one of the town's builders: the homes before its own trade
+        if (fellsForTheTown()) return;                 // [gang112] one of its timber gang: the same, to the trees
         if (peekJob() != null) return;                 // already busy
         if (onShift() && Strays.tend(this)) return;    // [economy] the builders' stock it carries, back to the stores
         if (PackedLunch.take(this)) return;            // [economy] a day's meals before it sets out for a far plot
         if (kitFromTheStores()) return;                // seed, saplings, torches, feed, arrows
         if (resting()) return;                         // off the clock for a bit
         if (movedOnFromSpentGround()) return;          // this patch is finished
+        if (stationTask() == StationTask.WOOD && treesBeforeThePlot()) return;   // [gang112] (its work brain may be backed off from the last look)
         if (unstuckFromGround()) return;               // a plot that cannot be set up is given up
         if (fieldOutOfReach()) return;                 // a field nobody can walk to is given up
         if (changedTrade()) return;                    // the village lost a trade
@@ -4064,6 +4066,20 @@ public class VillageFolkEntity extends AssistantEntity {
      * building. The village's plan says what is short; this turns that into
      * a job the folk can actually do.
      */
+    /**
+     * [gang112] Has it enough on it to be worth the walk to the stores? Anything at all from a few steps off, one thing for every eight
+     * blocks further out. A hand with nothing to do set off with whatever it had past its own keep, and a woodcutter with five saplings
+     * and an apple walked a hundred and ten blocks home and a hundred and ten back. (The day's end takes home what is left: PutAway.)
+     */
+    private boolean worthTheWalk() { return worthTheWalk(stashable()); }
+
+    /** [gang112] The same of so many things. */
+    private boolean worthTheWalk(int n) {
+        if (n <= 0) return false;
+        int off = villageCentre == null ? 0 : (int) Math.sqrt(blockPosition().distSqr(villageCentre));
+        return off <= 40 || n >= com.jrpetty.mcassistant.village.VillageMath.loadWorth(off);
+    }
+
     private boolean lendAHand() {
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
         UUID village = ownerId();
@@ -4078,7 +4094,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // only what is ABOVE this hand's own reserve counts (see stashable),
         // else it walked to the far end of the village every five seconds to
         // deliver nothing.
-        if (tickCount - lastCourierTick >= 600 && stashable() > 0 && Supply.routeFor(this) != null) {
+        if (tickCount - lastCourierTick >= 600 && worthTheWalk() && Supply.routeFor(this) != null) {
             lastCourierTick = tickCount;
             sayRoutine("Nothing to do in my own line — running this where it's wanted.");
             enqueue(storesDeposit());
@@ -4452,7 +4468,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // old chest across the village took it off its mine for up to two thousand ticks at a
         // time: t10's miners spent up to a fifth of their first day clearing chests.
         if (stationTask() != StationTask.MINE && retireAChest(server, village)) return true;
-        if (stashable() > 0) {
+        if (worthTheWalk()) {
             sayRoutine("Nothing in my own line — taking this to the stores.");
             enqueue(storesDeposit());
             return true;
@@ -4507,7 +4523,71 @@ public class VillageFolkEntity extends AssistantEntity {
         toTheTree(foot);
         lentToFound = false;
         brain("round the odd trees for timber, the first at " + foot.toShortString());
-        sayRoutine("There's nothing left standing in my wood. I'll go round the odd ones.");
+        if (TimberGang.is(this)) sayRoutine(TimberGang.off(this));
+        else sayRoutine("There's nothing left standing in my wood. I'll go round the odd ones.");
+        return true;
+    }
+
+    /** [gang112] The foot of the odd tree it is on its way to or at, or null. */
+    @Nullable
+    BlockPos oddTree() { return lentTo == null ? null : lentTree; }
+
+    /** [gang112] When its plot was last looked over for a standing tree, and what was found. */
+    private int plotTreesTick = -100000;
+    private boolean plotTrees;
+
+    /** [gang112] Is there a tree standing on its plot? (Yes, where the ground isn't in.) */
+    private boolean plotHasTrees(net.minecraft.server.level.ServerLevel server) {
+        if (tickCount - plotTreesTick < 1200) return plotTrees;
+        plotTreesTick = tickCount;
+        WorkZone z = workZone();
+        BlockPos c = z.center();
+        plotTrees = false;
+        for (int dx = -z.radius(); dx <= z.radius() && !plotTrees; dx++) for (int dz = -z.radius(); dz <= z.radius(); dz++) {
+            int x = c.getX() + dx, y, zz = c.getZ() + dz;
+            if (!Arrived.here(server, x >> 4, zz >> 4)) { plotTrees = true; break; }
+            y = server.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz) - 1;
+            BlockPos p = new BlockPos(x, y, zz);
+            if (server.getBlockState(p).is(net.minecraft.tags.BlockTags.LOGS) && com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(server, p)) { plotTrees = true; break; }
+        }
+        return plotTrees;
+    }
+
+    /**
+     * [gang112] A town short of timber, and this cutter away from its plot with nothing standing on it: to the nearest odd tree from where
+     * it is. It walked back to its stumps first, two hundred blocks of it, looked round, and set off for the trees from there: four parts
+     * in ten of a cutter's day was "walking back to the plot", and one in ten was felling.
+     */
+    @Override
+    protected boolean treesBeforeThePlot() {
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel server) || ownerId() == null || workZone() == null || peekJob() != null) return false;
+        if (workZone().containsColumn(blockPosition()) || !missingEssentials().isEmpty() || heldByAnother()) return false;
+        return Villages.timberShort(ownerId()) && !plotHasTrees(server) && roundOfTheTrees(server, ownerId());
+    }
+
+    /**
+     * [gang112] One of the town's timber gang (TimberGang): its own work put down for the trees, once what it has in hand is done. True
+     * while it is at it.
+     */
+    private boolean fellsForTheTown() {
+        UUID village = ownerId();
+        if (village == null || villageCentre == null || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        TimberGang.look(server, village);
+        if (!TimberGang.is(this) || lentTo != null || breakNow() || !onShift()) return false;
+        Job j = peekJob();
+        if (j != null && !HomeBuilders.ownTrade(j, queued(Job.Type.CRAFT))) return false;
+        if (isPackFull()) {                                                  // the field's crop out of the way first
+            clearQueue();
+            enqueue(storesDeposit());
+            return true;
+        }
+        if (countCarried(s -> s.getItem() instanceof net.minecraft.world.item.AxeItem) == 0)
+            drawFrom(villageCentre, s -> s.getItem() instanceof net.minecraft.world.item.AxeItem, 1, buildStoresRadius());
+        if (!roundOfTheTrees(server, village)) {
+            TimberGang.letGo(this);
+            return false;
+        }
+        if (j != null) clearQueue();
         return true;
     }
 
@@ -4727,7 +4807,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 // the seam can be found at all — which is why no settlement
                 // could ever leave the Diamond Age.
                 if (stationTask() == StationTask.MINE) return deepenShaft();
-                if (stashable() > 0) { enqueue(storesDeposit()); return true; }
+                if (worthTheWalk()) { enqueue(storesDeposit()); return true; }
                 return false;
             }
             case OBSIDIAN -> {
@@ -4736,7 +4816,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 // the pickaxe. It is down there already; the lava is what it
                 // has been walking round for weeks.
                 if (stationTask() != StationTask.MINE) {
-                    if (stashable() > 0) { enqueue(storesDeposit()); return true; }
+                    if (worthTheWalk()) { enqueue(storesDeposit()); return true; }
                     return false;
                 }
                 if (countCarried(st -> st.is(net.minecraft.world.item.Items.DIAMOND_PICKAXE)) == 0) {
@@ -4782,7 +4862,8 @@ public class VillageFolkEntity extends AssistantEntity {
                 // carries its rations and its kit, so "anything in the pack"
                 // was always true, the deposit moved nothing, and the hunt
                 // below could never happen.
-                if (countStashable(st -> st.get(net.minecraft.core.component.DataComponents.FOOD) != null) > 0) {
+                int food = countStashable(st -> st.get(net.minecraft.core.component.DataComponents.FOOD) != null);
+                if (worthTheWalk(ownerId() != null && Market.hungry(ownerId()) ? 4 * food : food)) {      // [gang112] (one apple was walked a hundred and ten blocks: a loaf counts for four in a hungry town, and no more)
                     enqueue(storesDeposit());
                     return true;
                 }
@@ -7643,6 +7724,8 @@ public class VillageFolkEntity extends AssistantEntity {
                 && Math.abs(productionChest.getY() - c.getY()) <= CHEST_RISE + 1;
             boolean standing = level.getBlockEntity(productionChest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity;
             if (near && standing) return productionChest;
+            // [gang112] Not to a plot with nothing left standing on it: the chest stays where it is, and the cutter goes to the trees.
+            if (standing && t == StationTask.WOOD && Villages.timberShort(ownerId()) && !plotHasTrees(level)) return productionChest;
             if (standing && oldProductionChest == null) {
                 // The plot has moved on: the chest comes along to the new one (carryTheOldChest).
                 oldProductionChest = productionChest;

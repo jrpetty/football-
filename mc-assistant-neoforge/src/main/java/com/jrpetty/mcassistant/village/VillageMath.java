@@ -279,6 +279,20 @@ public final class VillageMath {
     /** [tents] Once homes are first, they stay first till the tents are down to this share (Villages.homesFirst). */
     public static final double HOMES_FIRST_OFF = 0.10;
 
+    /** [gang112] The fewest things worth carrying so many blocks to the stores on their own: one from forty blocks or less, one in eight past it. */
+    public static int loadWorth(int blocks) {
+        return blocks <= 40 ? 1 : blocks / 8;
+    }
+
+    /**
+     * [gang112] How many of so many farmers (or fishers) the town can send to the trees for a day, with this many days of food put by: none
+     * under four days, a quarter, a third past six, half past nine; and never the last two.
+     */
+    public static int fieldsCanSpare(int hands, int days) {
+        if (days < 4 || hands <= 2) return 0;
+        return Math.max(0, Math.min(hands - 2, days >= 9 ? hands / 2 : days >= 6 ? hands / 3 : hands / 4));
+    }
+
     /** [homes97] From this many folk a town may have more than one house going up at once. */
     public static final int HOMES_BESIDE_FOLK = 40;
     /** [homes97] The most houses a town has going up at once. */

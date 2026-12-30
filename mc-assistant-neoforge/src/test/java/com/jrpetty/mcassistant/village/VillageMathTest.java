@@ -308,4 +308,28 @@ class VillageMathTest {
             }
         }
     }
+
+    /** [gang112] A handful is carried a few steps, not across the country. */
+    @Test
+    void aLoadIsWorthItsWalk() {
+        assertEquals(1, VillageMath.loadWorth(0));
+        assertEquals(1, VillageMath.loadWorth(40));
+        assertEquals(13, VillageMath.loadWorth(110), "five saplings and an apple stay in the pack");
+        for (int b = 1; b < 400; b++) assertTrue(VillageMath.loadWorth(b) >= VillageMath.loadWorth(b - 1) && VillageMath.loadWorth(b) >= 1);
+    }
+
+    /** [gang112] The hands the fields can spare for the trees: none on a thin larder, never more than half, never the last two. */
+    @Test
+    void fieldsSpareHandsByWhatIsPutBy() {
+        assertEquals(0, VillageMath.fieldsCanSpare(18, 3), "three days of food: nobody leaves the fields");
+        assertEquals(4, VillageMath.fieldsCanSpare(18, 4));
+        assertEquals(6, VillageMath.fieldsCanSpare(18, 7));
+        assertEquals(9, VillageMath.fieldsCanSpare(18, 12));
+        assertEquals(0, VillageMath.fieldsCanSpare(2, 30), "never the last two");
+        assertEquals(1, VillageMath.fieldsCanSpare(3, 30));
+        for (int hands = 0; hands < 60; hands++) for (int days = 0; days < 40; days++) {
+            int n = VillageMath.fieldsCanSpare(hands, days);
+            assertTrue(n >= 0 && n * 2 <= hands && (n == 0 || hands - n >= 2), hands + " hands, " + days + " days: " + n);
+        }
+    }
 }

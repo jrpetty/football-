@@ -498,6 +498,8 @@ public final class FolkTalk {
         if (family != null) return family;
         String park = Park.doing(f);                          // in the park, or on its way there
         if (f.isBaby()) return park != null ? park : "Playing";
+        String timber = TimberGang.doing(f);                  // [gang112] out for timber, tree to tree
+        if (timber != null) return timber;
         Job j = f.peekJob();
         if (j != null) return capFirst(j.label());
         if (f.guidePlayer() != null) return "Showing somebody the way to " + f.guideWhat();

@@ -631,6 +631,7 @@ public class SupplyChainGameTests {
             com.jrpetty.mcassistant.entity.ZoneChests.mark(level, p);
         }
         final List<VillageFolkEntity> smelters = folk.subList(0, 2);
+        Villages.crewForTests(v, folk.get(9).getUUID(), "storage", level.getGameTime());        // (a farmer has the storehouse to raise: one of the smelters led it for two parts in three of the day, some runs)
         for (VillageFolkEntity f : smelters) {
             f.setJob(StationTask.SMELT);
             f.removeMatching(s -> true, 9999);
