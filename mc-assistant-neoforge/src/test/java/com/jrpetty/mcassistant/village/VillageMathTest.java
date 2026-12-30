@@ -49,7 +49,8 @@ class VillageMathTest {
         assertEquals(1, VillageMath.homesAtOnce(226, 0, 40_000), "nobody in a tent: one");
         assertEquals(1, VillageMath.homesAtOnce(226, 4, 40_000), "four in tents: one house does it");
         assertEquals(2, VillageMath.homesAtOnce(226, 5, 40_000), "five: two");
-        assertEquals(2, VillageMath.homesAtOnce(226, 91, 1600), "four houses' worth past the first: two");
+        assertEquals(2, VillageMath.homesAtOnce(226, 91, 800), "two houses' worth past the first: two");
+        assertEquals(3, VillageMath.homesAtOnce(226, 91, 1600), "four houses' worth: three");
         assertEquals(VillageMath.HOMES_AT_ONCE, VillageMath.homesAtOnce(226, 91, 36_800), "Foxford's stores: all four");
         for (long blocks = 0; blocks < 20_000; blocks += 100)
             for (int tents = 0; tents < 60; tents += 3) {

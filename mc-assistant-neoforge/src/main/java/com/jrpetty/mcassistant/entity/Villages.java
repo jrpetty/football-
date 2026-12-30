@@ -1456,6 +1456,7 @@ public final class Villages {
         GLUT_AT.put(villageId, now);
         Village v = get(villageId);
         if (v == null) return;
+        bedsMadeUp(level, villageId);                                  // [wood416] its tents counted before it is asked whether homes come first
         int folk = Math.max(1, headcount(villageId));
         int radius = storesRadius(villageId);
         Map<AssistantEntity.StationTask, Double> cut = new java.util.EnumMap<>(AssistantEntity.StationTask.class);
@@ -1537,6 +1538,11 @@ public final class Villages {
         return villageId != null && (TIMBER_SHORT.contains(villageId) || settingUp(villageId));
     }
 
+    /** [wood416] Has the town had its stores looked over since the server started? Till then nobody knows what it is short of. */
+    static boolean storesLookedAt(@Nullable UUID villageId) {
+        return villageId != null && GLUT_AT.containsKey(villageId);
+    }
+
     /** [stone91] Tests: the hands the pits want for the homes now. */
     public static int picksWantedForTests(UUID villageId) { return picksWanted(villageId, headcount(villageId)); }
 
@@ -1547,6 +1553,7 @@ public final class Villages {
     }
 
     public static void timberShortForTests(UUID villageId, boolean on) {
+        GLUT_AT.putIfAbsent(villageId, -100000L);                      // [wood416] (its stores looked over: storesLookedAt)
         if (on) TIMBER_SHORT.add(villageId); else TIMBER_SHORT.remove(villageId);
     }
 

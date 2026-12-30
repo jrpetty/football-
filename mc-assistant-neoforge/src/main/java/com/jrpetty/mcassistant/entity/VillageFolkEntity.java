@@ -3963,16 +3963,10 @@ public class VillageFolkEntity extends AssistantEntity {
         // Tools from the stores, busy or not: they are made on the spot, and a miner
         // almost always has a mine job queued — so behind the busy check below, a miner
         // whose pickaxe had worn out stood "needing a pickaxe" for days.
-        pickaxeFromTheStores();                        // the iron, and then the diamond, pickaxe
-        toolFromTheRack();                             // a spare off the storehouse's rack, before the last one breaks
-        rationsAhead();                                // rations before they run out: at the counter, or sent out
-        shearsFromTheStores();                         // a rancher's shears, for the wool
-        rodFromTheStores();                            // a fisher's rod, of the stores' string and wood
-        stoneToolFromTheStores();                      // no more wooden tools once there is stone
-        guardKitFromTheStores();                       // the town's best armour and blade, on the watch (WatchKit)
-        betterToolFromTheStores();                     // the smith's iron and the enchanter's work, in use
-        clothesFromTheStores();                        // the tailor's boots
-        WorkTools.kitUp(this);                         // [workitems] a miner's props, rope and sack, a woodcutter's saw, a courier's crates
+        // [wood416] Whatever the town owes: its hands' tools earn the revenue that pays it down, and what they are made OF counts as
+        // they do (TownBudget.mayTake knew a finished axe for a tool, and three cobblestone and a stick for the town's works: a town
+        // in debt with two thousand stone in its chests had its woodcutters fell with their bare hands, and no timber for its homes).
+        TownBudget.earning(() -> { toolsOfItsTrade(); return true; });
         bucketFromTheStores();                         // a farmer's water, when the village is hungry
         obsidianFromLava();                            // the gateway's obsidian, made where the lava is
         growTheForge();                                // a smelter's furnaces: one, and up to four in a row
@@ -5665,6 +5659,37 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     protected void drewFromStorehouse(java.util.List<net.minecraft.world.item.ItemStack> lots) {
         Storekeeping.handedOut(this, lots);
+    }
+
+    /** [wood416] Tests: this done as in its own tick (what it takes charged as it would be then). */
+    public <T> T asItselfForTests(java.util.function.Supplier<T> what) {
+        int depth = Accounts.enter(this);
+        try {
+            return what.get();
+        } finally {
+            Accounts.leave(depth);
+        }
+    }
+
+    /** [wood416] Tests: nothing of this kind left in its pack or its hands. */
+    public void emptyOfForTests(java.util.function.Predicate<net.minecraft.world.item.ItemStack> what) {
+        removeMatching(what, 9999);
+        for (net.minecraft.world.InteractionHand h : net.minecraft.world.InteractionHand.values())
+            if (what.test(getItemInHand(h))) setItemInHand(h, net.minecraft.world.item.ItemStack.EMPTY);
+    }
+
+    /** The tools of its trade out of the stores, or made of what is in them: its pick, its axe, its rod, its kit. */
+    private void toolsOfItsTrade() {
+        pickaxeFromTheStores();                        // the iron, and then the diamond, pickaxe
+        toolFromTheRack();                             // a spare off the storehouse's rack, before the last one breaks
+        rationsAhead();                                // rations before they run out: at the counter, or sent out
+        shearsFromTheStores();                         // a rancher's shears, for the wool
+        rodFromTheStores();                            // a fisher's rod, of the stores' string and wood
+        stoneToolFromTheStores();                      // no more wooden tools once there is stone
+        guardKitFromTheStores();                       // the town's best armour and blade, on the watch (WatchKit)
+        betterToolFromTheStores();                     // the smith's iron and the enchanter's work, in use
+        clothesFromTheStores();                        // the tailor's boots
+        WorkTools.kitUp(this);                         // [workitems] a miner's props, rope and sack, a woodcutter's saw, a courier's crates
     }
 
     /** [organic4] Stone tools made from the stores' cobble and wood, all told (the tests' bootstrap milestone). */
@@ -10097,13 +10122,24 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public boolean fellsWholeTrees() { return true; }
 
+    /** [wood416] The logs worth taking home when there is nothing left to fell. */
+    private static final int HOME_WITH = 12;
+
     /** [wf] The woodcutter's wood kept growing between its fellings (Woods). */
     @Override
     protected boolean woodsWork() {
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
         if (Woods.tend(this, server)) return true;
         // [lone111] Its ground seen to and not a log standing on it: round the odd trees, and home with a load.
-        return ownerId() != null && !resourceNearby(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 16) && roundOfTheTrees(server, ownerId());
+        if (ownerId() == null || resourceNearby(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 16)) return false;
+        if (roundOfTheTrees(server, ownerId())) return true;
+        // [wood416] And none of those to be had either: home with what it has, for a town whose homes wait on it. It stood by its stumps
+        // with forty logs in its pack till it had been there long enough to go home with anything at all: two hours of the day.
+        int logs = countCarried(st -> st.is(net.minecraft.tags.ItemTags.LOGS));
+        if (logs < HOME_WITH || !Villages.timberShort(ownerId()) || peekJob() != null || !onShift() || stashable() <= 0) return false;
+        enqueue(storesDeposit());
+        brain("nothing left standing near its wood: home with " + logs + " logs");
+        return true;
     }
 
     /** The mason's work at the smeltery, when there is no ore to run (Masonry). */

@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * had four thousand seven hundred logs and eighteen thousand stone lying there, and put up a house a day.
  *
  * <ul>
- * <li><b>How many at once.</b> While a sixth of a town of forty or more sleeps in tents: one, and another for every four houses'
+ * <li><b>How many at once.</b> While a sixth of a town of forty or more sleeps in tents: one, and another for every two houses'
  *     worth of timber and stone its stores hold past that, four at most, and never more than there are tents to empty
  *     (VillageMath.homesAtOnce). All of it is out of what the town has cut and dug; each is a lot, a crew and a pack of its own.</li>
  * <li><b>Their names.</b> The first is the "house" it always was. The others are held under "house+2", "house+3" and "house+4"

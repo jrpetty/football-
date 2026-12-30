@@ -157,7 +157,8 @@ public final class TownJobs {
         // [timber78] The homes wait on its logs: a town of eight or more has other hands for its levelling and its benches too.
         // (A new town's three woodcutters spent a quarter of their first day at those, and one part in sixteen felling.)
         if (trade == AssistantEntity.StationTask.WOOD && (adults >= 8 || !essential(works) && !paid(works)) && !MINEWAY.equals(works)
-            && Villages.timberShort(id) && !(idleHand && f.workedOut())) return "the homes' logs first";
+            && (Villages.timberShort(id) || !Villages.storesLookedAt(id))   // [wood416] (nor before the stores have been looked over: the first minute after a start)
+            && !(idleHand && f.workedOut())) return "the homes' logs first";
         if (SmelterFuel.kept(level, f)) return "furnaces kept";      // [econ32] the age's iron raw at the smelters
         // [biz30d] A firm's hand whose firm's shelf is short is at its bench (Enterprise.benchFirst), not the town's works:
         // a bakery's two hands were called out to washing lines, rain barrels and the green on the square eight times in a
@@ -478,6 +479,8 @@ public final class TownJobs {
         String of = village + "/", from = null;
         VillageFolkEntity best = null;
         double near = (double) HANDED_ON * HANDED_ON;
+        boolean hungry = hungry(village, works);
+        int folk = Villages.headcount(village);
         for (Map.Entry<String, Crew> e : CREW.entrySet()) {
             if (!e.getKey().startsWith(of) || !small(e.getKey().substring(of.length()))) continue;
             Crew c = e.getValue();
@@ -485,6 +488,9 @@ public final class TownJobs {
             if (now - c.out > OUT_MOST - 600L) continue;                                    // it has done its turn: home, and somebody else
             VillageFolkEntity f = live(level, c.folk);
             if (f == null || !e.getKey().equals(ON.get(f.getUUID())) || !fit(f, works)) continue;
+            // [wood416] Kept at its own trade by now: back to it, not on to the next. A woodcutter called to the gazebo went from there
+            // to a street lamp and a second storey, and the homes' logs waited on it the whole morning.
+            if (!kept(level, village, f, works, false, hungry, folk).isEmpty()) continue;
             double d = f.blockPosition().distSqr(at);
             if (d < near) { near = d; best = f; from = e.getKey(); }
         }

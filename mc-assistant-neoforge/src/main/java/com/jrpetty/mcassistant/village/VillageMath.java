@@ -298,10 +298,10 @@ public final class VillageMath {
     /** [homes97] The most houses a town has going up at once. */
     public static final int HOMES_AT_ONCE = 4;
     /** [homes97] What a house comes to in blocks of timber and stone, near enough, and how many houses' worth past the last calls for another. */
-    public static final int HOUSE_BLOCKS = 400, HOUSES_A_CREW = 4;
+    public static final int HOUSE_BLOCKS = 400, HOUSES_A_CREW = 2;
 
     /**
-     * [homes97] How many houses a town puts up side by side: one, and another for every four houses' worth of blocks in its
+     * [homes97] How many houses a town puts up side by side: one, and another for every two houses' worth of blocks in its
      * stores; never more than four, nor than it takes to empty its tents (four beds a house). One in a town under forty.
      */
     public static int homesAtOnce(int folk, int tents, long blocks) {

@@ -354,7 +354,7 @@ public class GatherGoal extends Goal {
                 finish("I can't harvest " + request.kind().label + " without " + request.kind().toolHint() + ".");
                 return;
             }
-            workNeeded = assistant.workTicksFor(state);
+            workNeeded = assistant.workBeatsFor(state);
         }
 
         // Player-parity reach: measured eye-to-block-center, 4.5 blocks.
@@ -427,7 +427,7 @@ public class GatherGoal extends Goal {
         com.jrpetty.mcassistant.entity.Footholds.stillUp(assistant);   // [mines] at work up its steps: they stay under it
         if (com.jrpetty.mcassistant.entity.Footholds.climbing(assistant)) assistant.getNavigation().stop();   // [mines] and it stays on them
         if (++workTicks < workNeeded) {
-            if (workTicks % 8 == 0) {
+            if (workTicks % (assistant.isSettler() ? 4 : 8) == 0) {
                 assistant.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 assistant.workHit(targetPos);
             }

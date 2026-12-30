@@ -166,7 +166,10 @@ public final class HomeBuilders {
             // The hands that bring in what the houses are made of.
             // [homes97] Not while the stores hold a street of houses waiting for hands: a city of thirty-six woodcutters and seventy
             // miners had two builders and four thousand logs.
-            case WOOD, MINE -> { if (HomeSites.atOnce(village) < 3) return false; }
+            // [wood416] And never a woodcutter while the homes wait on logs: stores full of stone counted as houses to be raised, and four
+            // of a town's fourteen were set to building with five logs in its chests.
+            case WOOD -> { if (Villages.timberShort(village) || HomeSites.atOnce(village) < 3) return false; }
+            case MINE -> { if (HomeSites.atOnce(village) < 3) return false; }
             default -> { }
         }
         if (SmelterFuel.kept(level, f)) return false;

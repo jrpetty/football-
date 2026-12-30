@@ -18,6 +18,8 @@ public class CleanupGoal extends Goal {
     private final AssistantEntity assistant;
     @Nullable private Job job;
     @Nullable private ItemEntity target;
+    /** [wood416] Where it stood when it began: what it sweeps is round there, not round wherever the last piece led it. */
+    private net.minecraft.core.BlockPos from = net.minecraft.core.BlockPos.ZERO;
     private int pickedUp;
     private int stuckTicks;
     /** [timber78] What it could not get to this time (over a cliff, in deep water): not tried again. The nearest was, for as long
@@ -51,6 +53,7 @@ public class CleanupGoal extends Goal {
         this.stuckTicks = 0;
         this.target = null;
         this.beyond.clear();
+        this.from = assistant.blockPosition();
     }
 
     @Override
@@ -122,7 +125,7 @@ public class CleanupGoal extends Goal {
             // A player's throw is the player's: a village's folk leave it be (Sweepers).
             if (assistant instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity
                 && com.jrpetty.mcassistant.entity.Sweepers.playersOwn(item)) continue;
-            if (beyond.contains(item.getId())) continue;
+            if (beyond.contains(item.getId()) || !assistant.worthSweeping(item, from)) continue;
             double d = item.distanceToSqr(assistant);
             if (d < bestDist) { bestDist = d; best = item; }
         }
