@@ -144,8 +144,9 @@ func tell(k: String) -> void:
 func mod_process(dt: float, _dt_min: float, _ui: bool) -> void:
 	if on: _opening(dt); return
 	if _lids != null and _lids.visible and _lids.leave <= 0.0: _lids.visible = false
+	var fighting: bool = game.modules.has("sys_fight") and game.modules.sys_fight.busy(); _card.hush = fighting       # nobody reads with teeth at their neck
 	_gap = maxf(0.0, _gap - dt)
-	if not _queue.is_empty() and _gap <= 0.0 and _card.t <= 0.0 and not game.hud.is_open():
+	if not _queue.is_empty() and _gap <= 0.0 and _card.t <= 0.0 and not fighting and not game.hud.is_open():
 		_card.show_it(LESSONS[_queue[0]][0], LESSONS[_queue[0]][1], SECS); _queue.remove_at(0); _gap = SECS + 5.0
 	_tick -= dt
 	if _tick <= 0.0: _tick = 0.45; _look()
@@ -207,12 +208,13 @@ class Lids extends Control:
 
 ## one lesson: a rule, a title, and a line or two with the keys drawn as keys
 class Lesson extends Control:
-	var a := ""; var b := ""; var t := 0.0; var n := 0.0
+	var a := ""; var b := ""; var t := 0.0; var n := 0.0; var hush := false
 	func show_it(x: String, y: String, secs: float) -> void: a = x; b = y; t = secs; n = secs; visible = true; Sfx.play("ui_hover", {"volume": 0.5})
 	func stop() -> void: t = 0.0; visible = false
 	func _process(dt: float) -> void:
 		if t <= 0.0: visible = false; return
-		if not get_tree().paused: t -= dt
+		if not get_tree().paused and not hush: t -= dt
+		modulate.a = move_toward(modulate.a, 0.0 if hush else 1.0, dt * 8.0)
 		queue_redraw()
 	static func key_of(act: String) -> String:
 		if act == "move":

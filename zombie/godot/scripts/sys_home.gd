@@ -59,7 +59,7 @@ var _placed_n := 0
 var _loops: Dictionary = {}
 var _layer: CanvasLayer
 var _cap: Label
-var _cap_t := 0.0
+var _cap_t := 0.0; var _cap_at = null        # where the voice is: walk away from it and the words go too
 var _taps: Array = []                   # water running now: {node, t, sound}
 var _bath_mat: StandardMaterial3D
 var _wired_ok: Dictionary = {}
@@ -80,8 +80,8 @@ func _ready() -> void:
 	_bath_mat = StandardMaterial3D.new(); _bath_mat.albedo_color = Color(0.2, 0.3, 0.3, 0.55); _bath_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _bath_mat.roughness = 0.04; _bath_mat.metallic_specular = 0.8
 
 ## a line of speech or sound, low on the screen
-func caption(text: String, secs := 5.0) -> void:
-	_cap.text = text; _cap_t = secs
+func caption(text: String, secs := 5.0, from = null) -> void:
+	_cap.text = text; _cap_t = secs; _cap_at = from
 
 # ------------------------------------------------------------------ what there is
 func _index() -> void:
@@ -578,9 +578,8 @@ func _read_post(f: Fix) -> void:
 	f.st["read"] = true
 	var l: Dictionary = T.LETTERS[int(lights.hash1(f.i * 3.31 + 0.7) * T.LETTERS.size()) % T.LETTERS.size()]
 	Sfx.play("paper")
-	var v: VBoxContainer = U.open(game, "letter", 560.0, 460.0, String(l.who), false)
-	var body := UiKit.body(String(l.body), 17, UiTheme.INK, true); body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(body)
+	var v: VBoxContainer = U.open(game, "letter", 600.0, 0.0, String(l.who), false)
+	var body = load("res://scripts/home_paper.gd").new(); body.setup(String(l.who), String(l.body), lights.hash1(f.i * 1.7 + 3.0), 560.0); v.add_child(body)
 	match String(l.get("does", "")):
 		"key":
 			var best = null; var bd := 30.0
@@ -592,9 +591,9 @@ func _read_post(f: Fix) -> void:
 				var b := int(best.data.building)
 				for id in game.world.doors:
 					if int(game.world.doors[id].data.building) == b: game.world.doors[id].locked = false
-				v.add_child(UiKit.body("You find the key where they said it would be. The house is open to you.", 15, UiTheme.ACCENT2, true))
-		"seeds": v.add_child(UiKit.body("You keep the packet: %s." % give({"seeds_potato": 4, "seeds_pumpkin": 2}), 15, UiTheme.ACCENT2, true))
-		"battery": v.add_child(UiKit.body("There is a small torch taped inside the card, for reading under the covers. You take the batteries: %s." % give({"battery": 2}), 15, UiTheme.ACCENT2, true))
+				body.add_line("You find the key where they said it would be. The house is open to you.")
+		"seeds": body.add_line("You keep the packet: %s." % give({"seeds_potato": 4, "seeds_pumpkin": 2}))
+		"battery": body.add_line("There is a small torch taped inside the card, for reading under the covers. You take the batteries: %s." % give({"battery": 2}))
 
 # ------------------------------------------------------------------ sitting
 func _sit(f: Fix) -> void:
@@ -870,6 +869,7 @@ func mod_process(dt: float, dt_min: float, ui_open: bool) -> void:
 			Sfx.play(k.s, {"pos": k.at, "volume": 0.8}); game.make_noise(k.at, float(k.n)); game.player.cam_shake = maxf(game.player.cam_shake, 0.12); _knock_list.remove_at(i)
 	if _cap_t > 0.0:
 		_cap_t -= dt; _cap.modulate.a = move_toward(_cap.modulate.a, 1.0, dt * 6.0)
+		if _cap_at != null and game.player.pos.distance_squared_to(_cap_at) > 81.0: _cap_t = 0.0
 	else: _cap.modulate.a = move_toward(_cap.modulate.a, 0.0, dt * 2.5)
 	if not sit.is_empty(): _step_sit(dt, dt_min, ui_open)
 	_slow += dt

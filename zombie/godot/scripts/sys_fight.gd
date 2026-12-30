@@ -174,9 +174,10 @@ func _wrestle(dt: float) -> void:
 		if game.state != "play": held = null; return
 	# face to face: it is dragged about, and so are you
 	var to := _to(z); var yaw := atan2(-to.x, -to.z); var sway := sin(_t * 2.3) * 0.5 + sin(_t * 3.7) * 0.3
-	p.yaw = lerp_angle(p.yaw, yaw + sway * 0.10, 1.0 - exp(-dt * 9.0)); p.pitch = lerpf(p.pitch, -0.03 + 0.05 * sin(_t * 2.9), 1.0 - exp(-dt * 7.0))
+	p.yaw = lerp_angle(p.yaw, yaw + sway * 0.10, 1.0 - exp(-dt * 9.0)); p.pitch = lerpf(p.pitch, -0.30 + 0.05 * sin(_t * 2.9) + 0.06 * push, 1.0 - exp(-dt * 7.0))        # eye to eye
 	_roll = lerpf(_roll, sway * 0.07, 1.0 - exp(-dt * 6.0)); p.vel = Vector3(to.z, 0, -to.x) * sway * 0.45 - to * (0.25 - 0.5 * _jolt); p.noise = maxf(p.noise, 9.0)
 	var want: Vector3 = p.pos + to * (0.62 + 0.18 * push + 0.05 * _jolt); game.zombies.hold_at(z, Vector3(want.x, z.pos.y, want.z), dt)
+	if z.body >= 0: game.zombies.bodies.set_look(z.body, 0.10 * sin(_t * 5.3), 0.75 + 0.12 * sin(_t * 7.1))        # the face comes up at yours, snapping
 	p.cam_shake = maxf(p.cam_shake, 0.06 + 0.10 * bite)
 
 func _work(dt: float) -> void:

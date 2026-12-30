@@ -105,4 +105,9 @@ func _carry() -> void:
 	p.pos.x += 0.0; home.carry.put_down(); await snap("placed", 40)
 
 func _letter() -> void:
-	hour(12); var f = home.fix_named("mailbox"); front(f, 0.7); aim(f.at(Vector3(0, 1.1, 0))); await snap("mailbox", 10); home._read_post(f); await snap("letter", 12)
+	hour(12); var f = home.fix_named("mailbox"); front(f, 0.7); aim(f.at(Vector3(0, 1.1, 0))); await snap("mailbox", 10); home._read_post(f); await snap("letter", 40)
+	var T = load("res://scripts/home_text.gd"); var P = load("res://scripts/home_paper.gd"); var U = load("res://scripts/sys_util.gd")
+	for k in [0, 1, 2, 11]:
+		var l: Dictionary = T.LETTERS[k]; var v: VBoxContainer = U.open(game, "letter", 600.0, 0.0, String(l.who), false); var b = P.new(); b.setup(String(l.who), String(l.body), k * 0.31 + 0.2, 560.0); v.add_child(b)
+		if k == 1: b.add_line("You find the key where they said it would be. The house is open to you.")
+		await snap("letter_%d" % k, 40)

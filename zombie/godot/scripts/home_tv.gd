@@ -119,7 +119,7 @@ func update(dt: float) -> void:
 		var ls := lines(int(s.ch)); var text: String = ls[int(s.line) % ls.size()]
 		s.t = maxf(3.2 + text.length() * 0.048, game.modules.voices.air(f, text, f.at(SCREEN), 0.8) + 0.8 if game.modules.has("voices") else 0.0)
 		var near: bool = game.player.pos.distance_squared_to(f.pos) < 42.0 and not WorldData.blocked(game.player.eye(), f.at(SCREEN + Vector3(0, 0, 0.3)))
-		if near and not game.hud.is_open(): home.caption(text, s.t - 0.5)
+		if near and not game.hud.is_open(): home.caption(text, s.t - 0.5, f.pos)
 		if near:
 			game.player.stats.feel("Something on the television", -0.8); game.player.stats.bored = maxf(0.0, game.player.stats.bored - 5.0)
 			if T.CHANNELS[int(s.ch)].get("skill", false) and int(s.line) == ls.size() - 1: _lesson()

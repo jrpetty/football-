@@ -357,6 +357,9 @@ class Card extends Control:
 			return
 		# the rest of the screen steps back for it, unless something is after you
 		var hud = get_parent()
+		if hud.has_method("is_open") and hud.is_open():        # a window has been opened over it: it waits, and comes in again after
+			visible = true; modulate.a = 0.0; hud.veil = 1.0; return
+		modulate.a = move_toward(modulate.a, 1.0, dt * 3.0)
 		if hud.get("veil") != null: hud.veil = 1.0 - 0.9 * smoothstep(0.0, 1.0, n - t) * smoothstep(0.0, 1.2, t) * (1.0 if hud.game.zombies == null or hud.game.zombies.chasing == 0 else 0.0)
 		if not get_tree().paused: t -= dt
 		queue_redraw()

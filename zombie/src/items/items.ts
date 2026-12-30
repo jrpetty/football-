@@ -142,7 +142,7 @@ const I: ItemDef[] = [
   { id: 'book_carpentry', name: 'Carpentry for Beginners', icon: '📕', cat: 'book', weight: 0.4, stack: 1, skillBook: 'carpentry', desc: 'Read to triple Carpentry XP gain for a while.' },
   { id: 'book_engineering', name: 'Electrical Engineering', icon: '📘', cat: 'book', weight: 0.4, stack: 1, skillBook: 'engineering', desc: 'Read to triple Engineering XP gain.' },
   { id: 'book_firstaid', name: 'Field Medicine', icon: '📗', cat: 'book', weight: 0.4, stack: 1, skillBook: 'firstaid', desc: 'Read to triple First Aid XP gain.' },
-  { id: 'book_firearms', name: 'Guns & Ammo Monthly', icon: '📙', cat: 'book', weight: 0.3, stack: 1, skillBook: 'firearms', desc: 'Read to triple Firearms XP gain.' },
+  { id: 'book_firearms', name: 'Steady Hand Monthly', icon: '📙', cat: 'book', weight: 0.3, stack: 1, skillBook: 'firearms', desc: 'Read to triple Firearms XP gain.' },
   { id: 'book_scavenging', name: 'Urban Foraging', icon: '📓', cat: 'book', weight: 0.3, stack: 1, skillBook: 'scavenging', desc: 'Read to triple Scavenging XP gain.' },
   // ---------- misc ----------
   { id: 'radio_parts', name: 'Radio Parts', icon: '📻', cat: 'misc', weight: 0.5, stack: 10, desc: 'Transmitter components.' },
