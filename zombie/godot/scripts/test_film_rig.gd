@@ -42,7 +42,7 @@ func frames(n: int) -> void:
 
 ## the picture settings of the film: "high" but for the soft shading in corners, half the work of a frame for a processor and hardly to be seen outdoors
 func prepare() -> void:
-	S.apply_preset("high"); S.values["music_vol"] = 0.0; S.values["ssao"] = false; S.apply_all()
+	S.apply_preset("high"); S.values["music_vol"] = 0.0; S.values["ssao"] = false; S.values["shadow_quality"] = 2.0; S.values["render_scale"] = 0.85; S.values["upscaler"] = "fsr"; S.apply_all()
 	game.zombies.director_enabled = false
 	var st = game.modules.get("sys_start"); if st != null: st.set("_gap", 1e9)
 	game.modules.sys_events.next_at = 1e12; game.autosave_at = 1e12; RenderingServer.render_loop_enabled = true; tree.root.disable_3d = true

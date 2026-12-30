@@ -10,7 +10,7 @@ func rig():
 func v_walk() -> void:
 	var R = rig(); at_hour(9.6); await live(30.0); R.prepare(); R.clear_hands(); var a: Vector3 = hub_at + Vector3(4.0, 0, 15); R.stand(a); R.face(hub_at + Vector3(-1, 1.6, 0)); await R.frames(30)
 	R.soft = 0.8; await R.roll("walk"); await R.go([a + Vector3(-2.0, 0, -6.5)], func() -> Vector3: return hub_at + Vector3(-1, 1.7, -1), 4.5); R.cut()
-	await R.fly("air", hub_at + Vector3(16, 13, 30), hub_at, hub_at + Vector3(4, 11, 26), hub_at + Vector3(0, 0, 1), 3.8, 55.0)
+	await R.fly("air", hub_at + Vector3(16, 13, 30), hub_at, hub_at + Vector3(4, 11, 26), hub_at + Vector3(0, 0, 1), 3.3, 55.0)
 
 func v_jobs2() -> void:
 	var R = rig(); at_hour(10.4); await live(14.0); R.prepare(); R.clear_hands()
@@ -18,7 +18,7 @@ func v_jobs2() -> void:
 		at_work(j, 3.4); var r = null
 		for q in people.residents(): if q.job == j and people.present(q) and (r == null or q.pos.distance_to(p.pos) < r.pos.distance_to(p.pos)): r = q
 		if r == null: continue
-		var e: Vector3 = p.eye(); var s: Vector3 = (r.pos - e).cross(Vector3.UP).normalized(); await R.fly("job_" + j, e, r.pos + Vector3(0, 1.1, 0), e + s * 0.7, r.pos + Vector3(0, 1.15, 0), 2.5, 48.0)
+		var e: Vector3 = p.eye(); var s: Vector3 = (r.pos - e).cross(Vector3.UP).normalized(); await R.fly("job_" + j, e, r.pos + Vector3(0, 1.1, 0), e + s * 0.7, r.pos + Vector3(0, 1.15, 0), 2.1, 48.0)
 
 ## fourteen of them at the wire after dark
 func v_raid2() -> void:
