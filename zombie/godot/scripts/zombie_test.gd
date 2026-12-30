@@ -122,7 +122,20 @@ func run() -> void:
 	for i in range(-36, 37, 2):
 		for j in range(-36, 37, 2):
 			if i * i + j * j <= 36 * 36 and C != Vector3.ZERO and W.nav_at(C.x + i, C.z + j) != 0: C = Vector3.ZERO
-	if C == Vector3.ZERO: C = find_open(38)
+	if C == Vector3.ZERO:
+		var best := 1 << 30
+		for gx in range(-330, 331, 6):
+			for gz in range(-330, 331, 6):
+				if Vector2(gx + 168.0, gz + 196.0).length() < 80.0: continue
+				var bad := 0
+				for i in range(-38, 39, 2):
+					for j in range(-38, 39, 2):
+						if i * i + j * j <= 38 * 38 and (W.nav_at(gx + i, gz + j) != 0 or (i % 8 == 0 and j % 8 == 0 and W.water_depth(gx + i, gz + j) > 0.0)): bad += 1
+						if bad >= best: break
+					if bad >= best: break
+				if bad < best: best = bad; C = Vector3(gx, 0, gz)
+		print("most open spot has ", best, " blocked samples")
+		if best > 3: C = Vector3.ZERO
 	print("open ground at ", C, "  (nav ", W.nav.size(), " cells, ", W.info.boxes.size(), " boxes)")
 	ok(C != Vector3.ZERO, "found open ground in the real map")
 	t_chase_attack()
@@ -733,7 +746,7 @@ func t_populate() -> void:
 	for z in zs.list:
 		types[z.type] = int(types.get(z.type, 0)) + 1
 		stage[zs.stage(z)] = int(stage.get(zs.stage(z), 0)) + 1
-		if W.nav_at(z.pos.x, z.pos.z) != 0: solid += 1
+		if W.resolve(z.pos, 0.26 * z.scale, 1.7).pos.distance_to(z.pos) > 0.02: solid += 1
 		if z.pos.y > W.height_at(z.pos.x, z.pos.z) + 1.5: upstairs += 1
 		if Vector2(z.pos.x - W.info.spawn.x, z.pos.z - W.info.spawn.z).length() < 55.0: near_spawn += 1
 		if z.pos.x > town.x0 and z.pos.x < town.x1 and z.pos.z > town.z0 and z.pos.z < town.z1: in_town += 1

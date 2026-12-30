@@ -89,6 +89,7 @@ func load_world() -> void:
 	_static_floors = floors.size(); _floors_marked = floors.size()
 	for fl in floors: _index_ground(fl)
 	for d in decks: _index_ground(d)
+	_raster_town()
 
 # ------------------------------------------------------------------ what the exported collision leaves out
 ## Things you can see but the exported boxes do not cover: the foundations and porch decks of the houses, the
@@ -188,6 +189,163 @@ func _derive_props() -> void:
 				var t2 := 0.0 if n == 1 else lerpf(-half, half, i / float(n - 1))
 				var c := add_circle(org.x + axis.x * t2, org.z + axis.z * t2, r, tall, null, r > 0.25)
 				c.kind = "prop"; c.y0 = org.y - 0.2; c.y1 = org.y + tall
+
+## The exported nav grid measures wall heights from sea level, so nearly every wall of the town (which stands higher)
+## is missing from it. Put them in here. A wall is much thinner than a cell: only the row of cells its centre line runs
+## through is closed, which is enough to stop a walk in four directions; doorways and gaps between walls stay open, and
+## doors and windows get their own cost when the town is built (World._build_town).
+func _raster_town() -> void:
+	var lines: Dictionary = {}            # [runs along x?, row of cells] -> [[from, to], ...]
+	var bulky: Array = []
+	var openings: Array = []              # nav cells that must stay passable
+	for b in _boxes.values():
+		if not b.solid: continue
+		var cx: float = (b.min.x + b.max.x) * 0.5; var cz: float = (b.min.z + b.max.z) * 0.5
+		var base := height_at(cx, cz)
+		var fl := floor_at(cx, cz)
+		if not fl.is_empty(): base = float(fl[4])
+		var in_reach: bool = b.max.y > base + 0.6 and b.min.y < base + 1.5
+		match b.tag:
+			"wall", "fence", "window", "window_broken", "door":
+				if not in_reach: continue
+				var along_x: bool = b.max.x - b.min.x >= b.max.z - b.min.z
+				var thick: float = (b.max.z - b.min.z) if along_x else (b.max.x - b.min.x)
+				if thick > 0.8:
+					bulky.append(b); continue
+				var key := Vector2i(1 if along_x else 0, int(floor((cz if along_x else cx) + HALF)))
+				if not lines.has(key): lines[key] = []
+				lines[key].append([(b.min.x if along_x else b.min.z) + HALF, (b.max.x if along_x else b.max.z) + HALF, b.tag])
+			"furniture", "car", "prop":
+				if in_reach: bulky.append(b)
+	for key in lines:
+		var spans: Array = lines[key]
+		spans.sort_custom(func(p, q): return p[0] < q[0])
+		var merged: Array = []
+		for s in spans:
+			if merged.is_empty() or s[0] > merged[-1][1] + 0.05: merged.append([s[0], s[1]])
+			else: merged[-1][1] = maxf(merged[-1][1], s[1])
+		for m in merged:
+			for i in range(int(floor(m[0])), int(floor(m[1] - 0.001)) + 1):
+				var cover: float = minf(m[1], i + 1.0) - maxf(m[0], float(i))
+				if cover >= 0.5 or m[1] - m[0] < 1.0:
+					var c: int = (key.y * NAV_N + i) if key.x == 1 else (i * NAV_N + key.y)
+					if nav[c] == NAV_FREE: nav[c] = NAV_SOLID
+		# an archway: at least the cell nearest its middle is a way through
+		for k in range(1, merged.size()):
+			var g0: float = merged[k - 1][1]; var g1: float = merged[k][0]
+			if g1 - g0 >= 0.75 and g1 - g0 < 6.0:
+				var i := int(floor((g0 + g1) * 0.5))
+				openings.append((key.y * NAV_N + i) if key.x == 1 else (i * NAV_N + key.y))
+	for c in openings: nav[c] = NAV_FREE
+	for b in _boxes.values():
+		if b.tag != "door": continue
+		for ix in range(int(floor(b.min.x + HALF)), int(floor(b.max.x - 0.001 + HALF)) + 1):
+			for iz in range(int(floor(b.min.z + HALF)), int(floor(b.max.z - 0.001 + HALF)) + 1):
+				nav[iz * NAV_N + ix] = NAV_FREE; openings.append(iz * NAV_N + ix)
+	# big things fill the cells whose middle they cover, but never the way in or out of a room
+	var keep := {}
+	for c in openings:
+		for dz in range(-1, 2):
+			for dx in range(-1, 2): keep[c + dz * NAV_N + dx] = true
+	var filled := {}
+	for b in bulky:
+		for ix in range(int(floor(b.min.x + HALF)), int(floor(b.max.x + HALF)) + 1):
+			for iz in range(int(floor(b.min.z + HALF)), int(floor(b.max.z + HALF)) + 1):
+				var mx := ix + 0.5 - HALF; var mz := iz + 0.5 - HALF
+				if mx > b.min.x - 0.12 and mx < b.max.x + 0.12 and mz > b.min.z - 0.12 and mz < b.max.z + 0.12 and not keep.has(iz * NAV_N + ix):
+					if nav[iz * NAV_N + ix] == NAV_FREE: filled[iz * NAV_N + ix] = true
+					nav[iz * NAV_N + ix] = NAV_SOLID
+	for fl in floors: _open_rooms(fl, filled)
+
+## Furniture is coarser on the grid than in the room: where it seals part of a floor off from the doors, take away the
+## one filled cell that joins the two sides, until everything can be walked to again.
+func _open_rooms(fl: Array, filled: Dictionary) -> void:
+	var x0 := int(floor(float(fl[0]) + HALF)) - 2; var x1 := int(floor(float(fl[2]) + HALF)) + 2
+	var z0 := int(floor(float(fl[1]) + HALF)) - 2; var z1 := int(floor(float(fl[3]) + HALF)) + 2
+	if x0 < 1 or z0 < 1 or x1 >= NAV_N - 1 or z1 >= NAV_N - 1: return
+	for pass_i in 12:
+		var seen := {}
+		var q := PackedInt32Array()
+		for x in range(x0, x1 + 1):
+			for z in [z0, z1]:
+				var i: int = z * NAV_N + x
+				if nav[i] != NAV_SOLID and not seen.has(i): seen[i] = true; q.append(i)
+		for z in range(z0, z1 + 1):
+			for x in [x0, x1]:
+				var i: int = z * NAV_N + x
+				if nav[i] != NAV_SOLID and not seen.has(i): seen[i] = true; q.append(i)
+		var hd := 0
+		var edge: Array = []
+		while hd < q.size():
+			var i := q[hd]; hd += 1
+			for d in [1, -1, NAV_N, -NAV_N]:
+				var j: int = i + d
+				var jx := j % NAV_N; var jz := j / NAV_N
+				if jx < x0 or jx > x1 or jz < z0 or jz > z1 or seen.has(j): continue
+				if nav[j] == NAV_SOLID:
+					edge.append(j)
+					continue
+				seen[j] = true; q.append(j)
+		var cut_off := false
+		for z in range(z0 + 2, z1 - 1):
+			for x in range(x0 + 2, x1 - 1):
+				if nav[z * NAV_N + x] != NAV_SOLID and not seen.has(z * NAV_N + x): cut_off = true
+		if not cut_off or _open_by_shape(fl, x0, z0, x1, z1, seen):
+			if not cut_off: return
+			continue
+		# nobody fits through at all: at least let the grid pass a single piece of furniture
+		var opened := false
+		for c in edge:
+			for d in [1, -1, NAV_N, -NAV_N]:
+				var j: int = c + d
+				if filled.has(c) and nav[j] != NAV_SOLID and not seen.has(j):
+					nav[c] = NAV_FREE; filled.erase(c); opened = true; break
+			if opened: break
+		if not opened: return
+
+## The same question asked of the real colliders instead of the grid: walk a body's width through the building in small
+## steps from outside, and open every grid cell along the way into any part the grid still calls unreachable.
+func _open_by_shape(fl: Array, x0: int, z0: int, x1: int, z1: int, seen: Dictionary) -> bool:
+	const R := 0.27; const K := 8
+	var w := (x1 - x0 + 1) * K; var h := (z1 - z0 + 1) * K
+	var fy := float(fl[4])
+	var solid := PackedByteArray(); solid.resize(w * h)
+	var ox := x0 - HALF; var oz := z0 - HALF
+	for o in query(ox, oz, ox + (x1 - x0 + 1), oz + (z1 - z0 + 1)):
+		var r: Array
+		if o is Box:
+			if not o.solid or o.tag == "door" or o.max.y < fy + 0.5 or o.min.y > fy + 1.6: continue
+			r = [o.min.x, o.min.z, o.max.x, o.max.z]
+		else:
+			if o.y1 < fy + 0.5: continue
+			r = [o.x - o.r, o.z - o.r, o.x + o.r, o.z + o.r]
+		for j in range(maxi(0, int(ceil((r[1] - R - oz) * K - 0.5))), mini(h - 1, int(floor((r[3] + R - oz) * K - 0.5))) + 1):
+			for i in range(maxi(0, int(ceil((r[0] - R - ox) * K - 0.5))), mini(w - 1, int(floor((r[2] + R - ox) * K - 0.5))) + 1):
+				solid[j * w + i] = 1
+	var from := PackedInt32Array(); from.resize(w * h); from.fill(-1)
+	var q := PackedInt32Array()
+	for i in w:
+		for j in [0, h - 1]:
+			var p: int = j * w + i
+			if solid[p] == 0 and from[p] < 0: from[p] = p; q.append(p)
+	var hd := 0; var changed := false
+	while hd < q.size():
+		var p := q[hd]; hd += 1
+		var cell: int = (z0 + (p / w) / K) * NAV_N + x0 + (p % w) / K
+		if not seen.has(cell) and nav[cell] != NAV_SOLID:
+			# reached a part the grid had cut off: open the way back
+			var b := p
+			while from[b] != b:
+				var c: int = (z0 + (b / w) / K) * NAV_N + x0 + (b % w) / K
+				if nav[c] == NAV_SOLID: nav[c] = NAV_FREE; changed = true
+				b = from[b]
+			if changed: return true
+		var i := p % w; var j := p / w
+		if i > 0 and solid[p - 1] == 0 and from[p - 1] < 0: from[p - 1] = p; q.append(p - 1)
+		if i < w - 1 and solid[p + 1] == 0 and from[p + 1] < 0: from[p + 1] = p; q.append(p + 1)
+		if j > 0 and solid[p - w] == 0 and from[p - w] < 0: from[p - w] = p; q.append(p - w)
+		if j < h - 1 and solid[p + w] == 0 and from[p + w] < 0: from[p + w] = p; q.append(p + w)
+	return false
 
 func _point_covered(x: float, y: float, z: float) -> bool:
 	for o in query(x - 0.3, z - 0.3, x + 0.3, z + 0.3):

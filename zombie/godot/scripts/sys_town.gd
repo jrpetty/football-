@@ -75,20 +75,12 @@ func _world_changed() -> void:
 	_stat_t = 0.0; _changed = true
 
 # ------------------------------------------------------------------ module hooks
-func _small(n: Node) -> void:
-	if n is CPUParticles3D and n.mesh != null and n.mesh.surface_get_material(0) is BaseMaterial3D: n.mesh.surface_get_material(0).billboard_keep_scale = true
-
 func mod_started(new_game: bool) -> void:
 	if not _wired and game.zombies != null:
 		_wired = true
 		game.zombies.structure_hit.connect(func(ref, dmg) -> void:
 			if ref is Dictionary and String(ref.get("kind", "")) == "town": build.damage(ref, float(dmg)))
 		game.zombies.horde_spawned.connect(_on_horde)
-		# fx.gd's particle material lacks billboard_keep_scale: every spark and drop of blood shows as a square a metre
-		# wide. Set here as each emitter is made; not needed any more once fx.gd sets it itself
-		if game.get("fx") != null:
-			for c in game.fx.get_children(): _small(c)
-			game.fx.child_entered_tree.connect(_small)
 	placer.stop()
 	if new_game:
 		people.clear(); build.clear(); _clear_graves()

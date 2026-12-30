@@ -522,7 +522,7 @@ func lone_zombie(at: Vector3, to: Vector3):
 
 func test_zombie_paths() -> void:
 	var tx0 := tile_of(site.x); var tz0 := tile_of(site.z)
-	stand(site.x - 9.0, site.z - 9.0)
+	stand(site.x - 34.0, site.z - 34.0)
 	# an open door in a run of wall: the way through is the doorway, not the frame
 	var parts: Array = []
 	for i in range(-2, 3):
@@ -538,7 +538,7 @@ func test_zombie_paths() -> void:
 	var t0: float = game.time
 	while game.time - t0 < 25.0 and z.pos.z < dz + 1.5 and String(z.state) != "dead":
 		send_at(goal)
-		p.pos = Vector3(site.x - 9.0, p.pos.y, site.z - 9.0); p.vel = Vector3.ZERO
+		p.pos = Vector3(site.x - 34.0, p.pos.y, site.z - 34.0); p.vel = Vector3.ZERO
 		if absf(z.pos.z - dz) < 0.4:
 			crossed_at = minf(crossed_at, 9.0) if absf(z.pos.x - dx) > 0.31 else minf(crossed_at, absf(z.pos.x - dx))
 			if absf(z.pos.x - dx) > 0.31: clipped = true
@@ -567,7 +567,7 @@ func test_zombie_paths() -> void:
 	t0 = game.time
 	while game.time - t0 < 30.0 and String(z.state) != "dead":
 		send_at(goal)
-		p.pos = Vector3(site.x - 9.0, p.pos.y, site.z - 9.0); p.vel = Vector3.ZERO
+		p.pos = Vector3(site.x - 34.0, p.pos.y, site.z - 34.0); p.vel = Vector3.ZERO
 		if absf(z.pos.z - sz) < 1.0:
 			worst = maxf(worst, absf(z.pos.y - W.ground_y(z.pos.x, z.pos.z, z.pos.y)))
 			wide = maxf(wide, absf(z.pos.x - sx))

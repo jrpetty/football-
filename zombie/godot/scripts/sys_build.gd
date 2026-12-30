@@ -19,7 +19,7 @@ const GRID := 2.0
 const EDGE_KINDS := ["wall", "door_wall", "window_wall", "gate"]
 const LOAD_ORDER := ["foundation", "stairs", "tower", "wall", "window_wall", "door_wall", "gate", "station", "roof"]
 ## pieces that belong to systems this port does not have yet (farming, power)
-const NOT_YET := ["farm_plot", "generator", "chicken_coop"]
+const NOT_YET := ["generator"]
 const STAIR_STEPS := 16
 const STAIR_RISE := 3.15
 const BARRICADE_COST := {"plank": 2, "nails": 3}

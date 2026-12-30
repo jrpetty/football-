@@ -594,11 +594,11 @@ func _settings_checks(hud, settings, p) -> void:
 	if bind_btn != null:
 		bind_btn.pressed.emit()
 		ok("clicking a key waits for the next press", hud.settings.capturing())
-		key(KEY_G)
-		ok("the next key becomes the binding", S.key_name("map") == "G" and not hud.settings.capturing() and hud.window_kind == "settings")
+		key(KEY_J)
+		ok("the next key becomes the binding", S.key_name("map") == "J" and not hud.settings.capturing() and hud.window_kind == "settings")
 	hud.settings._capture = {"action": "craft", "slot": 0}
-	key(KEY_G)
-	ok("a clash asks before taking the key", S.key_name("craft") == "N" and hud.settings._pending.get("action", "") == "craft" and S.key_name("map") == "G")
+	key(KEY_J)
+	ok("a clash asks before taking the key", S.key_name("craft") == "N" and hud.settings._pending.get("action", "") == "craft" and S.key_name("map") == "J")
 	await wait(0.05)
 	var take_btn: Button = null
 	for b in hud.window.find_children("*", "Button", true, false):
@@ -606,7 +606,7 @@ func _settings_checks(hud, settings, p) -> void:
 	ok("the clash offers a choice", take_btn != null)
 	if take_btn != null:
 		take_btn.pressed.emit()
-		ok("taking it moves the key", S.key_name("craft") == "G" and S.key_name("map") == "")
+		ok("taking it moves the key", S.key_name("craft") == "J" and S.key_name("map") == "")
 	hud.settings._capture = {"action": "flashlight", "slot": 1}
 	press(-8)
 	ok("a mouse button can be bound", S.binding("flashlight")[1] == -8 and S.code_name(-8) == "Mouse 4")

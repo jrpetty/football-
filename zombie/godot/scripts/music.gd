@@ -82,7 +82,7 @@ func _process(dt: float) -> void:
 	if game != null:
 		night = 1.0 - game.sky.daylight
 		if game.modules.has("weather"):
-			wind = game.modules.weather.wind; rain = game.modules.weather.rain
+			wind = game.modules.weather.wind; rain = 0.0 if game.modules.weather.cold else game.modules.weather.rain
 		indoor = playing and game.player.inside
 	var out := 0.35 if indoor else 1.0
 	var on := 1.0 if (playing or menu) else 0.0
