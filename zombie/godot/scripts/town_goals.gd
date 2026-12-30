@@ -235,6 +235,10 @@ func goal(r) -> Dictionary:
 	if rem != null:
 		var dead: Dictionary = rem.chore(r)
 		if not dead.is_empty(): return dead
+	var tr = game.modules.get("sys_trap")
+	if tr != null:
+		var walk: Dictionary = tr.chore(r)
+		if not walk.is_empty(): return walk
 	return _odd_jobs(r, h)
 
 func _meal(r, doing: String, hrs: float) -> Dictionary:

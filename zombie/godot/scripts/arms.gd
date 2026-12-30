@@ -19,7 +19,7 @@ const JOBS := {
 	"butchering": "cut", "stripping": "tinker", "unscrewing": "tinker", "feeling for": "pick", "hotwiring": "tinker", "fitting": "tinker", "repairing": "wrench", "mending": "tinker", "picking": "pick", "stitching": "stitch", "unwrapping": "bandage", "rinsing": "wash", "wringing": "wash", "opening the": "tinker", "smoking": "smoke", "playing": "read",
 	"building": "hammer", "barricading": "hammer", "putting up": "hammer", "laying": "rummage", "taking": "pry", "forcing": "pry", "prying": "pry", "pulling": "haul", "getting a grip": "haul",
 	"unbolting": "wrench", "bolting": "wrench", "letting": "wrench", "cleaning the plugs": "tinker", "patching": "tinker", "taping": "tinker", "splicing": "tinker", "hooking": "tinker", "working the glass": "pry",
-	"smearing": "wash", "digging": "haul", "scrubbing": "wash", "cutting the clothes": "tinker", "getting hold": "haul",
+	"smearing": "wash", "setting the": "tinker", "reaching in": "rummage", "pulling up the": "haul", "digging": "haul", "scrubbing": "wash", "cutting the clothes": "tinker", "getting hold": "haul",
 	"pouring": "pour", "pumping": "haul", "filling": "pour", "refuelling": "pour", "siphoning": "pour", "beating": "haul", "chipping": "hammer",
 }
 
@@ -134,6 +134,8 @@ func _process(dt: float) -> void:
 	var rt := Transform3D(); var lt := Transform3D()
 	if shown != null:
 		var both0: Array = _offer(shown); rt = both0[0]; lt = both0[1]; mode = "offer"
+	elif not _fight().is_empty():
+		var both5: Array = _brace(vm, dt); rt = both5[0]; lt = both5[1]; mode = "fight"
 	elif _hauled() != null and job == "":
 		var both4: Array = _ankles(_hauled()); rt = both4[0]; lt = both4[1]; mode = "haul"
 	elif job != "":
@@ -370,6 +372,24 @@ func _hauled():
 	return rem if rem != null and rem.drag != null else null
 
 ## a hand closed round each shin, just above the foot
+func _fight() -> Dictionary:
+	var f = game.modules.get("sys_fight") if game.get("modules") != null else null
+	var h: Dictionary = f.hands() if f != null else {}
+	if game.vm.get("stowed") != null: game.vm.stowed = bool(h.get("free", false))
+	return h
+
+## palms on one of the dead: both of them, or the left while the right does what is in it
+func _brace(vm, dt: float) -> Array:
+	var h := _fight(); var inv: Transform3D = vm.global_transform.affine_inverse(); var palm: Vector3 = (inv.basis * (h.palm as Vector3)).normalized(); var out: Array = []
+	var both: Array = [] if h.free or vm.model == null else _hold(vm, dt)
+	for right in [true, false]:
+		if right and not both.is_empty(): out.append(both[0]); continue
+		var rig: ArmRig = R if right else L; var s := shoulder_r if right else shoulder_l; var at: Vector3
+		if right and h.r == Vector3.ZERO: out.append(Transform3D(_rot(-0.5, -0.2, -0.35) * G, Vector3(0.25, -0.40, -0.27))); R.goal = ArmRig.named("fist"); continue
+		at = inv * (h.r if right else h.l); var d := at - s; at = s + d.normalized() * minf(d.length(), 0.60)
+		var bs := _aimed(Vector3(-0.30 if right else 0.30, 1.0, -0.25), palm, right); out.append(Transform3D(bs, rig.wrist_for(at, bs, 0.012))); rig.goal = ArmRig.named("flat")
+	return out
+
 func _ankles(rem) -> Array:
 	var inv: Transform3D = game.vm.global_transform.affine_inverse(); var g: Array = rem.grips(); var a: Vector3 = inv * (g[0] as Vector3); var b: Vector3 = inv * (g[1] as Vector3)
 	if a.x < b.x: var c := a; a = b; b = c

@@ -28,6 +28,7 @@ var fuel := 0.3
 var condition := 60.0
 var keys := false
 var hotwired := false
+var radio := {"on": false, "freq": 98.5, "vol": 0.85}
 var parts = Parts.new()               # battery, tires, lamps, panes… (veh_parts.gd)
 var started := false                 # the engine is running
 var glass: float:                    # what keeps their hands out (the weakest pane in front and beside the seats)

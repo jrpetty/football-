@@ -63,7 +63,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_story", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_fight", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -1342,12 +1342,17 @@ func _player_attacked(z, _dmg := 0.0) -> void:
 	var hit_chance := 0.72 + (0.1 if brute else 0.0) - (0.15 if facing else 0.0) + (-0.2 if p.sprinting else 0.0)
 	if swing_timer > 0.0 and facing: hit_chance -= 0.15
 	if rng.randf() > hit_chance: return
+	if modules.has("sys_fight") and modules.sys_fight.try_grab(z, facing): return
+	var parts := [["armL", 22], ["armR", 22], ["torso", 26], ["head", 10], ["legL", 10], ["legR", 10]]
+	if wound_by(z, String(_weighted([["scratch", 55], ["laceration", 30], ["bite", 25 if brute else 15]])), String(_weighted(parts))):
+		p.vel += Vector3(p.pos.x - z.pos.x, 0.0, p.pos.z - z.pos.z).normalized() * 2.0
+
+## teeth or nails get through to the player, or are stopped by what they wear (false)
+func wound_by(z, type: String, part: String) -> bool:
+	var p := player; var brute := int(z.type) == 2
 	cancel_action("You were attacked!")
 	p.sleeping = false
-	var parts := [["armL", 22], ["armR", 22], ["torso", 26], ["head", 10], ["legL", 10], ["legR", 10]]
-	var part := String(_weighted(parts))
 	var spot := Stats.pick_spot(part)
-	var type := String(_weighted([["scratch", 55], ["laceration", 30], ["bite", 25 if brute else 15]]))
 	hud.damage_flash(0.6); p.cam_shake = 0.4
 	if hud.has_method("damage_from"): hud.damage_from(z.pos)
 	_hit_fx = 0.25 if Settings.v("reduce_flash") else 1.0
@@ -1356,14 +1361,13 @@ func _player_attacked(z, _dmg := 0.0) -> void:
 	var cloth: Dictionary = modules.sys_body.hit_clothes(part, spot, type) if modules.has("sys_body") else {"stopped": false}
 	if cloth.stopped or (p.traits.has("thick_skin") and rng.randf() < 0.3):
 		p.stats.parts[part].hp = maxf(0.0, float(p.stats.parts[part].hp) - 3.0)
-		hud.notify("Your %s stopped a %s to the %s." % [String(cloth.get("by", "skin")), type, pname], ""); return
+		hud.notify("Your %s stopped a %s to the %s." % [String(cloth.get("by", "skin")), type, pname], ""); return false
 	var dmg := rng.randf_range(16, 26) if type == "bite" else (rng.randf_range(10, 18) if type == "laceration" else rng.randf_range(5, 9))
 	p.stats.add_wound(part, type, dmg * (1.6 if brute else 1.0) * float(Settings.v("zombie_damage")), spot)
 	var infect := 1.0 if type == "bite" else (0.25 if type == "laceration" else 0.07)
 	if rng.randf() < infect: p.stats.knox_infected = true
 	hud.notify("%s on %s!%s" % ["BITTEN" if type == "bite" else ("Lacerated" if type == "laceration" else "Scratched"), "your " + pname, " That is not good." if type == "bite" else ""], "bad")
-	var push := Vector3(p.pos.x - z.pos.x, 0.0, p.pos.z - z.pos.z).normalized() * 2.0
-	p.vel += push
+	return true
 
 ## anything other than a zombie hurting the player: a crash, a wolf, a blast. `from` turns the damage marker.
 func hurt_player(part: String, type: String, dmg: float, from = null, msg := "", spot := "", inside := "") -> void:

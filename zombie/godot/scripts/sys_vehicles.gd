@@ -455,6 +455,8 @@ func mod_input(ev: InputEvent) -> bool:
 	var S := Settings
 	if ev is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: return false
 	if S.is_action(ev, "interact"): leave(); return true
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and not driving.wreck() and game.modules.has("sys_radio"):
+		game.modules.sys_radio.car_dial(driving, 1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else -1); return true
 	if S.is_action(ev, "flashlight"):
 		_lights = not _lit; Sfx.play("ui_click"); return true
 	if S.is_action(ev, "reload"):

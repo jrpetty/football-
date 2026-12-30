@@ -1,0 +1,48 @@
+extends "res://scripts/test_remains_shots.gd"
+## Pictures of traps, the radio and people talking:  -s res://scripts/test_live_shots.gd -- --out=DIR --views=snare,box,fish,radio,talk
+
+func _snare() -> void:
+	var tr = game.modules.sys_trap; var at := open(1); stand(at + Vector3(0, 0, 1.35), at.y); aim(at); p.inv.add("snare", 1); await frames(20); tr.mod_use(p.inv.find("snare"), {"trap": "snare"}); await snap("ghost", 20); tr._stop()
+	var t: Dictionary = tr._put("snare", at, 0.3); t.set = true; await snap("snare", 30); tr._hold(t, "rabbit"); t.set = false; t.at = game.game_min; await snap("snared", 30)
+
+func _box() -> void:
+	var tr = game.modules.sys_trap; var at := open(2); stand(at + Vector3(0.7, 0, 1.3), at.y); aim(at + Vector3(0, 0.15, 0)); var t: Dictionary = tr._put("box", at, 0.5); t.set = true; t.bait = "carrot"; tr._door(t); await snap("box", 30)
+	t.set = false; t.at = game.game_min; tr._hold(t, "live"); await snap("box_live", 30)
+
+func _fish() -> void:
+	rem = game.modules.sys_remains; hour(11); var tr = game.modules.sys_trap; var lk: Dictionary = W.lake; var w := Vector3.ZERO
+	for i in 400:
+		var a := 2.2 + i * 0.05; var r: float = lk.r - i * 0.03; var q := Vector3(lk.x + cos(a) * r, 0, lk.z + sin(a) * r); q.y = W.height_at(q.x, q.z)
+		if tr.fits("fish", q) == "" and W.water_depth(q.x, q.z) < 0.45: w = q; break
+	var out := Vector3(w.x - lk.x, 0, w.z - lk.z).normalized(); var t: Dictionary = tr._put("fish", w, 0.6); t.set = true; t.n = 2; tr._hold(t, "fish"); stand(w + out * 1.5, w.y); aim(w + Vector3(0, 0.15, 0)); await snap("fish", 40)
+
+func _radio() -> void:
+	var at := open(3); stand(at, at.y); aim(at + Vector3(0, 1.0, -4.0)); game.game_min = 3 * 1440.0 + 18.6 * 60.0; var rad = game.modules.sys_radio; p.inv.add("radio", 1); var s = rad.radio(); s["dur"] = 64.0; s["freq"] = 91.3; s["vol"] = 0.7; rad.known = {"loop": true, "gold": true, "walt": true}
+	rad.toggle(); rad.open(); await frames(150); await snap("radio", 6); rad.tune(91.6); await frames(100); await snap("radio_weak", 6); game.hud.close_window(); rad.tune(91.3); await frames(120); await snap("radio_air", 6)
+
+func _talk() -> void:
+	var at := open(0); var P = load("res://scripts/people.gd"); var rng := RandomNumberGenerator.new(); rng.seed = 11; var ppl = game.modules.sys_town.people; var A = P.make(rng, [], 5); var B = P.make(rng, [A.first], 5)
+	var a = ppl.spawn(at + Vector3(-0.8, 0, 0), true, A); var b = ppl.spawn(at + Vector3(0.75, 0, 0.1), true, B); a.fixed = true; b.fixed = true; a.greet_t = 999.0; b.greet_t = 999.0; stand(at + Vector3(0.1, 0, 2.3), at.y); aim(at + Vector3(0, 1.45, 0)); await frames(20)
+	a.chat = {"with": b.id, "t": 30.0, "lead": true}; b.chat = {"with": a.id, "t": 30.0, "lead": false}; await frames(100); await snap("talk", 4); stand(b.pos + Vector3(-0.55, 0, 0.75), at.y); aim(b.pos + Vector3(0, 1.55, 0)); b.fixed = true
+	game.zombies.bodies.set_mouth(b.body, 0.0); await snap("lips_shut", 2)
+	for i in 3:
+		game.modules.voices.say(b, P.lines("greet")[i]); await frames(14 + i * 9); await snap("lips_%d" % i, 1)
+
+## the dead at arm's length: with bare hands, with a knife; a quiet kill; one on the ground
+func _put(type: int, ahead: float, turn: float):
+	var at: Vector3 = p.pos + p.forward() * ahead; var z = game.zombies.spawn(at.x, at.z, type); z.pos.y = W.height_at(at.x, at.z); z.decay = 0.35; z.crawler = false; z.arm_loss_l = false; z.arm_loss_r = false; z.lying = false
+	z.yaw = atan2(p.pos.x - at.x, p.pos.z - at.z) + turn; return z
+
+func _grab() -> void:
+	var at := open(0); var f = game.modules.sys_fight; f.told = true; stand(at, at.y); aim(at + Vector3(0, 1.5, -3)); await frames(20)
+	var z = _put(0, 0.8, 0.0); await frames(6); f.take(z); await frames(40); f.push = 0.5; f.bite = 0.3; await snap("grab_0", 1); f.push = 0.4; f.bite = 0.2; await frames(14); f.push = 0.7; await snap("grab_1", 1)
+	p.inv.add("knife", 1); p.equipped = int(p.inv.find("knife").uid); f.push = 0.4; f.bite = 0.2; await frames(12); f.push = 0.4; f.bite = 0.2; await frames(12); f.bite = 0.2; await snap("grab_knife", 1); f.push = 0.3; f.stab(); await frames(15); await snap("grab_stab", 1)
+	f.held = null; z.pos = Vector3(380, 0, 380); f._drop(); stand(at, at.y); aim(at + Vector3(0, 1.5, -3)); z = _put(0, 1.2, PI); z.state = &"idle"; z.pause = 99.0; f.begin(z, "take"); await frames(24); await snap("quiet_0", 1); await frames(16); await snap("quiet_1", 1)
+	await frames(80); z.pos = Vector3(380, 0, 380); stand(at, at.y); aim(at + Vector3(0, 0.2, -1.2)); z = _put(0, 1.1, 0.0); game.zombies._knock_down(z, 1, &"chase"); await frames(40); f.begin(z, "finish"); await frames(26); await snap("finish_0", 1); await frames(12); await snap("finish_1", 1)
+
+func _mouth() -> void:
+	var at := open(0); var P = load("res://scripts/people.gd"); var rng := RandomNumberGenerator.new(); var ppl = game.modules.sys_town.people
+	for k in 2:
+		rng.seed = 21 + k * 5; var r = ppl.spawn(at + Vector3(k * 3.0, 0, 0), true, P.make(rng, [], 5)); r.fixed = true; r.greet_t = 999.0; r.yaw = 0.0; await frames(30)
+		stand(r.pos + Vector3(0.12, 0, 0.62), at.y); aim(r.pos + Vector3(0, 1.62, 0))
+		for m in [0.0, 0.5, 1.0]: game.zombies.bodies.set_mouth(r.body, m); await snap("mouth_%d_%d" % [k, int(m * 10)], 3)

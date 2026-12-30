@@ -205,6 +205,7 @@ func _page_controls() -> void:
 	_choice("Crouch", "", "toggle_crouch", [[true, "Toggle"], [false, "Hold"]], 96.0)
 	_choice("Sprint", "", "toggle_sprint", [[false, "Hold"], [true, "Toggle"]], 96.0)
 	_choice("Aim", "", "toggle_aim", [[false, "Hold"], [true, "Toggle"]], 96.0)
+	_choice("Struggle", "Pushing off one of the dead that has hold of you", "hold_struggle", [[false, "Tap"], [true, "Hold"]], 96.0)
 	var group := ""
 	for a in Settings.ACTIONS:
 		if String(a[2]) != group:

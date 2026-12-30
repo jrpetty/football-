@@ -83,6 +83,7 @@ const S_SEARCH := &"search"
 const S_SCREAM := &"scream"
 const S_DOWN := &"down"
 const S_RISE := &"rise"
+const S_GRAB := &"grab"       # has hold of the player, or is held itself: sys_fight.gd moves it
 
 class Zombie:
 	var id := 0
@@ -1073,6 +1074,8 @@ func damage(z: Zombie, amount: float, dir: Vector3, opts := {}) -> bool:
 		_set_state(z, S_STAGGER); z.after = nxt2
 		_play_crawl(z, 0.5, 0.4)
 		return false
+	if z.state == S_GRAB:
+		return false                  # it does not let go for that
 	if z.crawler:
 		if not hunting:
 			_set_state(z, nxt2)
@@ -1096,6 +1099,26 @@ func damage(z: Zombie, amount: float, dir: Vector3, opts := {}) -> bool:
 	elif z.state == S_BASH and by_player:
 		z.after = S_CHASE
 	return false
+
+# ------------------------------------------------------------------ close quarters (sys_fight.gd)
+## it takes hold of the player; quiet = it is the one taken hold of, and does not know it yet
+func grab(z: Zombie, quiet := false) -> void:
+	_set_state(z, S_GRAB); z.want = 0.0; z.dir = Vector3.ZERO; z.vel = Vector3.ZERO; z.lying = false
+	if quiet: _play(z, &"idle", 0.4)
+	else: _play(z, &"grab", _rng.randf_range(0.92, 1.12), true)
+	if z.body >= 0: bodies.set_look(z.body, 0.0, 0.0)
+
+func let_go(z: Zombie) -> void:
+	if z.state == S_GRAB: _set_state(z, S_CHASE); z.alerted = 8.0; z.last_seen = _pp; z.think_t = 0.0
+
+## one on the ground stays there a moment longer
+func pin(z: Zombie, secs: float) -> void: z.lie_t = maxf(z.lie_t, secs); z.think_t = secs
+
+## keep it where the hold has it, turned to the player; it goes through nothing
+func hold_at(z: Zombie, at: Vector3, dt: float) -> void:
+	var k := 1.0 - exp(-dt * 10.0); var next := z.pos.lerp(at, k)
+	var free: Vector3 = _W.resolve_cylinder(next, 0.24, 1.7); z.pos = Vector3(free.x, z.pos.y, free.z)
+	z.yaw = lerp_angle(z.yaw, atan2(_pp.x - z.pos.x, _pp.z - z.pos.z), k); z.vel = Vector3.ZERO
 
 func _knock_down(z: Zombie, face: int, after: StringName) -> void:
 	_set_state(z, S_DOWN)
@@ -1308,7 +1331,7 @@ func _alert_neighbours(z: Zombie, p: Prey, tp: Vector3) -> void:
 		if o == z or o.frozen:
 			continue
 		var s := o.state
-		if s == S_CHASE or s == S_ATTACK or s == S_DOWN or s == S_RISE or s == S_SCREAM or s == S_DEAD:
+		if s == S_GRAB or s == S_CHASE or s == S_ATTACK or s == S_DOWN or s == S_RISE or s == S_SCREAM or s == S_DEAD:
 			continue
 		var d2 := o.pos.distance_squared_to(z.pos)
 		if d2 > R * R:
@@ -1334,7 +1357,7 @@ func _howl(z: Zombie) -> void:
 			continue
 		o.enraged = 10.0
 		var s := o.state
-		if s == S_CHASE or s == S_ATTACK or s == S_BASH or s == S_DOWN or s == S_SCREAM:
+		if s == S_GRAB or s == S_CHASE or s == S_ATTACK or s == S_BASH or s == S_DOWN or s == S_SCREAM:
 			continue
 		if s == S_RISE:
 			o.after = S_INVESTIGATE; o.target = tp
@@ -1385,7 +1408,7 @@ func update(dt: float, dt_game_min: float, host: Dictionary) -> void:
 			var ep: Vector3 = ev[0]; var er: float = ev[1]
 			for z in _active:
 				var s := z.state
-				if z.frozen or s == S_CHASE or s == S_ATTACK or s == S_DOWN or s == S_SCREAM or s == S_STAGGER:
+				if z.frozen or s == S_GRAB or s == S_CHASE or s == S_ATTACK or s == S_DOWN or s == S_SCREAM or s == S_STAGGER:
 					continue
 				var r := er * 0.55 if s == S_DORMANT else er * 0.7 if s == S_FEED else er
 				var dx := z.pos.x - ep.x; var dz := z.pos.z - ep.z
@@ -1718,6 +1741,9 @@ func _think(z: Zombie, dt_game_min: float) -> void:
 			_made += 1; _make_body(z)
 	elif z.body >= 0 and dp > BODY_OUT:
 		bodies.remove_body(z.body); z.body = -1
+	if z.state == S_GRAB:                                   # its body is not its own to move just now
+		z.think_t = 0.15; z.t_last = _time; z.want = 0.0; z.face = NAN; z.dir = Vector3.ZERO
+		return
 	var hunting := z.state == S_CHASE or z.state == S_ATTACK or z.state == S_BASH
 	# how long until the next thought (and so how long this one covers)
 	var e := 0.1

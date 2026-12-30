@@ -30,6 +30,7 @@ var _mood_t := 0.0
 var _q := 0.0
 var _key := RefCounted.new()
 var _advice := 0
+var _told := false                      # that cars have one
 
 func _ready() -> void:
 	_hiss = _loop("res://assets/sfx/loop_radio.wav"); _tune = _loop("")
@@ -46,18 +47,18 @@ func _loop(path: String) -> AudioStreamPlayer3D:
 	return p
 
 func mod_started(new_game: bool) -> void:
-	if new_game: known = {}; heard_last = false; paid = false
+	if new_game: _told = false; known = {}; heard_last = false; paid = false
 	_cut()
 	if new_game:                                                       # one is always waiting in the cabin you wake up in
 		var c = _box_near(game.player.pos, ["desk", "dresser", "counter", "toolbox", "wardrobe"])
 		if c != null: _slip(c, {"id": "radio", "n": 1, "dur": 70.0, "freq": 89.4, "vol": 0.7})
 
-func mod_save() -> Variant: return {"known": known.keys(), "last": heard_last, "paid": paid}
+func mod_save() -> Variant: return {"told": _told, "known": known.keys(), "last": heard_last, "paid": paid}
 func mod_load(d) -> void:
 	if not d is Dictionary: return
 	known = {}
 	for k in d.get("known", []): known[String(k)] = true
-	heard_last = bool(d.get("last", false)); paid = bool(d.get("paid", false))
+	_told = bool(d.get("told", false)); heard_last = bool(d.get("last", false)); paid = bool(d.get("paid", false))
 
 ## the container of one of these kinds nearest to a place (kinds in order of liking)
 func _box_near(at: Vector3, kinds: Array, reach := 11.0):
@@ -76,8 +77,31 @@ func _slip(c: Dictionary, row: Dictionary) -> void:
 
 # ------------------------------------------------------------------ the set itself
 func radio(): return game.player.inv.find("radio")
+## the one that is heard: the car's, when it is on and there is a battery to feed it, or the one in the pocket
+func the_one():
+	var v = game.modules.get("sys_vehicles"); var c = v.driving if v != null else null
+	if c != null and c.radio.on:
+		if c.parts.has("battery") and c.parts.charge > 0.03: c.radio["dur"] = 100.0; return c.radio
+		c.radio.on = false
+	return radio()
+
+## the wheel turned at the dashboard: on to the next station, and off past the last
+func car_dial(c, dir: int) -> void:
+	if not c.parts.has("battery") or c.parts.charge <= 0.03: Sfx.play("switch", {"volume": 0.5}); game.hud.notify("The radio stays dark. No battery to feed it.", "bad"); return
+	var stops: Array = []
+	for st in T.STATIONS: if on_air(String(st.id)): stops.append(float(st.freq))
+	var r: Dictionary = c.radio
+	if not r.on: r.on = true; r.freq = stops[0] if dir > 0 else stops[-1]; Sfx.play("radio_click")
+	else:
+		var i := -1
+		for k in stops.size(): if absf(stops[k] - float(r.freq)) < 0.2: i = k
+		i += dir if i >= 0 or dir > 0 else stops.size()
+		if i < 0 or i >= stops.size(): r.on = false; _cut(); Sfx.play("radio_click"); game.hud.notify("Radio off.", ""); return
+		r.freq = stops[i]; Sfx.play("radio_sweep", {"volume": 0.5})
+	var st := station_at(float(r.freq)); game.hud.notify("%.1f  ·  %s" % [float(r.freq), String(st.name) if known.has(st.id) else "somebody"], "")
+
 func playing() -> bool:
-	var s = radio(); return s != null and bool(s.get("on", false)) and float(s.get("dur", 0.0)) > 0.0
+	var s = the_one(); return s != null and bool(s.get("on", false)) and float(s.get("dur", 0.0)) > 0.0
 
 func mod_use(s: Dictionary, _d: Dictionary) -> bool:
 	if String(s.id) != "radio": return false
@@ -90,7 +114,7 @@ func item_acts(s: Dictionary, _slot := "") -> Array:
 	return out
 
 func toggle() -> void:
-	var s = radio()
+	var s = the_one()
 	if s == null: return
 	if float(s.get("dur", 0.0)) <= 0.0: Sfx.play("switch"); game.hud.notify("The radio is dead. It wants a battery.", "bad"); s["on"] = false; return
 	s["on"] = not bool(s.get("on", false)); Sfx.play("radio_click")
@@ -196,13 +220,17 @@ func _cut() -> void:
 # ------------------------------------------------------------------ every frame
 func mod_process(dt: float, dt_min: float, _ui: bool) -> void:
 	if heard_last and not paid: _leave()
+	var veh = game.modules.get("sys_vehicles")
+	if not _told and veh != null and veh.driving != null and not veh.driving.wreck(): _told = true; game.hud.notify("There is a radio in the dash. The mouse wheel turns it.", "")
 	if not playing():
 		if _hiss.playing or _station != "": _cut()
 		return
-	var s = radio(); var p = game.player; var vol := float(s.get("vol", 0.7)); var f := float(s.get("freq", 89.4))
-	s["dur"] = maxf(0.0, float(s.dur) - dt_min * 100.0 / (60.0 * 30.0) * (0.6 + 0.6 * vol))
+	var s = the_one(); var car: bool = s != radio(); var p = game.player; var vol := float(s.get("vol", 0.7)); var f := float(s.get("freq", 89.4))
+	if car: game.modules.sys_vehicles.driving.parts.charge = maxf(0.0, game.modules.sys_vehicles.driving.parts.charge - (0.0 if game.modules.sys_vehicles.driving.started else dt_min / 1500.0))
+	else: s["dur"] = maxf(0.0, float(s.dur) - dt_min * 100.0 / (60.0 * 30.0) * (0.6 + 0.6 * vol))
 	if s.dur <= 0.0: game.hud.notify("The radio dies with a small sigh.", "bad"); s["on"] = false; _cut(); return
 	var at: Vector3 = p.pos + Vector3(0, 1.05, 0) + Basis(Vector3.UP, p.yaw) * Vector3(0.22, 0, -0.1)
+	if car: at = p.eye() + Basis(Vector3.UP, p.yaw) * Vector3(0.25, -0.35, -0.7)
 	var st := station_at(f); _q = signal_at(f)
 	# ---- hiss under everything, loud between stations
 	var amp := float(Settings.v("voice_vol")) * float(Settings.v("sfx_vol")) * vol
@@ -211,7 +239,7 @@ func mod_process(dt: float, dt_min: float, _ui: bool) -> void:
 	_hiss.volume_db = linear_to_db(maxf(0.0001, amp * lerpf(0.5, 0.035, _q))) + 2.0
 	_tune.volume_db = linear_to_db(maxf(0.0001, amp * _q * 0.9)) + 2.0
 	# ---- the dead have ears
-	var phones: bool = p.inv.count("earphones") > 0
+	var phones: bool = not car and p.inv.count("earphones") > 0
 	_noise_t -= dt
 	if _noise_t <= 0.0:
 		_noise_t = 4.0

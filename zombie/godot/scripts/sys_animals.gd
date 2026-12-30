@@ -231,6 +231,15 @@ func spawn(kind: String, x: float, z: float, g: Group = null, model := "") -> An
 	a.group = g; g.members.append(a)
 	_enter(a); return a
 
+## a dead one, lying where it was caught
+func lay(kind: String, at: Vector3, yaw: float) -> Animal:
+	var a := Animal.new(); a.kind = kind; a.spec = SPEC[kind]; a.model = "doe" if kind == "deer" else kind; a.scale = rng.randf_range(0.94, 1.05); a.yaw = yaw
+	a.pos = Vector3(at.x, WorldData.height_at(at.x, at.z), at.z); a.near_v = -1; a.id = _next; _next += 1
+	a.max_hp = float(a.spec.hp); a.hp = 0.0; a.dead = true; a.state = "dead"; a.dead_t = 1.5; a.meat_left = int(a.spec.meat); a.head_yaw = yaw; a.steer = yaw; a.goal = Vector2(at.x, at.z)
+	a.bright = rng.randf_range(0.84, 1.14); a.warm = rng.randf_range(-0.7, 0.7)
+	var g := _group(kind); g.home = a.goal; a.group = g; g.members.append(a); _enter(a); a.body.blood = 0.12
+	return a
+
 func _crowded(a: Animal) -> bool:
 	for o in list:
 		if not o.dead and Vector2(o.pos.x - a.pos.x, o.pos.z - a.pos.z).length() < float(o.spec.r) + float(a.spec.r) + 0.3: return true

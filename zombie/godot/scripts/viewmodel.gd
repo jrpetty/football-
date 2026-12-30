@@ -21,6 +21,8 @@ var flash: OmniLight3D
 var flash_mesh: MeshInstance3D
 var _anchors: Dictionary = {}
 var _muzzle_local := Vector3(0, 0.06, -0.3)
+var _aim := Vector3(0, 0.085, 0)          # the sight line of the model in hand: brought to the eye when aiming
+var _rest := Vector3.ZERO                 # how far from the usual place it is carried
 var _cache: Dictionary = {}
 var two_handed := false
 var _flash_t := 0.0
@@ -70,14 +72,21 @@ func set_item(id: String) -> void:
 	Mats.apply(model)
 	_no_shadows(model)
 	holder.add_child(model)
-	var an = _anchors.get(mid, {}).get("anchors", {}).get("muzzle")
-	_muzzle_local = Vector3(an[0], an[1], an[2]) if an != null else Vector3(0, 0.06, -0.3)
+	var marks: Dictionary = _anchors.get(mid, {}).get("anchors", {})
+	_muzzle_local = _mark(marks, "muzzle", Vector3(0, 0.06, -0.3))
+	_aim = _mark(marks, "aim", Vector3(0, 0.085, 0)); _rest = _mark(marks, "rest", Vector3.ZERO)
+
+static func _mark(marks: Dictionary, k: String, other: Vector3) -> Vector3:
+	var a = marks.get(k)
+	return other if a == null else Vector3(a[0], a[1], a[2])
 
 func _no_shadows(n: Node) -> void:
 	if n is GeometryInstance3D:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in n.get_children():
 		_no_shadows(c)
+
+var stowed := false            # let go of for a moment: both hands are needed
 
 func swing(dur: float) -> void:
 	swing_dur = dur; swing_t = dur
@@ -108,7 +117,8 @@ func update(dt: float, mouse: Vector2, speed: float, on_ground: bool) -> void:
 	flash.light_energy = lerpf(flash.light_energy, 0.0, 1.0 - exp(-dt * 40.0))
 	# rest pose: low right; aimed: centred
 	var rest := Vector3(0.24, -0.27, -0.5) if not firearm else Vector3(0.2, -0.17, -0.5)
-	var aim := Vector3(0.0, -0.085, -0.32)
+	rest += _rest
+	var aim := Vector3(-_aim.x, -_aim.y, -0.32 - _aim.z)
 	var p := rest.lerp(aim, ads)
 	var r := Vector3(0.03, 0.1, -0.03).lerp(Vector3.ZERO, ads) if firearm else Vector3(-0.55, 0.3, 0.12)
 	p += Vector3(sin(_bob) * 0.012, absf(cos(_bob)) * -0.014, 0.0) * amp * (1.0 - ads * 0.8)
@@ -126,7 +136,8 @@ func update(dt: float, mouse: Vector2, speed: float, on_ground: bool) -> void:
 	if reload_dur > 0.0 and reload_t > 0.0:
 		var u2 := 1.0 - reload_t / reload_dur
 		var dip := sin(u2 * PI)
-		p.y -= 0.16 * dip; r.x += 0.5 * dip; r.z += 0.35 * dip
+		# drawn in and rolled over, in plain view: the magazine goes in where the player can see it
+		p += Vector3(-0.09, 0.02, 0.07) * dip; r.x += 0.38 * dip; r.z += 0.42 * dip
 	if use_t > 0.0:
 		p.y -= 0.3
 	p.z += recoil_k * 0.07; r.x += recoil_k * 0.16
@@ -135,4 +146,4 @@ func update(dt: float, mouse: Vector2, speed: float, on_ground: bool) -> void:
 	flash.position = p + Vector3(0.0, 0.05, -0.5)
 	_flash_t -= dt
 	flash_mesh.visible = _flash_t > 0.0
-	holder.visible = model != null and use_t <= 0.0
+	holder.visible = model != null and use_t <= 0.0 and not stowed

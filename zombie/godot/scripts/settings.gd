@@ -71,6 +71,7 @@ const DEFAULTS := {
 	"toggle_crouch": true,
 	"toggle_sprint": false,
 	"toggle_aim": false,
+	"hold_struggle": false,     # when one of the dead has hold of you: hold the button instead of tapping it
 	# comfort and accessibility
 	"head_bob": true,
 	"cam_shake": 1.0,
@@ -97,7 +98,7 @@ const PAGES := {
 	"interface": ["hud_scale", "hud_opacity", "show_objective", "minimap", "minimap_rotate", "show_compass", "crosshair", "crosshair_color", "hit_markers"],
 	"display": ["window_mode", "window_size", "vsync", "fps_cap", "quality", "render_scale", "upscaler", "aa", "shadow_quality", "ssao", "gi", "volumetric_fog", "bloom", "grass", "veg_dist", "view_dist", "aniso", "fov", "brightness", "film_grain", "vignette"],
 	"audio": ["master_vol", "music_vol", "sfx_vol", "voice_vol", "ambience_vol", "ui_vol", "mute_unfocused", "audio_device"],
-	"controls": ["mouse_sens", "ads_sens", "invert_y", "toggle_crouch", "toggle_sprint", "toggle_aim"],
+	"controls": ["mouse_sens", "ads_sens", "invert_y", "toggle_crouch", "toggle_sprint", "toggle_aim", "hold_struggle"],
 	"comfort": ["head_bob", "cam_shake", "center_dot", "reduce_flash", "colorblind"],
 }
 

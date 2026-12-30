@@ -11,12 +11,12 @@ const AMBER := Color(1.0, 0.72, 0.34)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; focus_mode = Control.FOCUS_ALL; custom_minimum_size = Vector2(580, 330); grab_focus.call_deferred()
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); row.offset_top = -40; add_child(row)
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 6); row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); row.offset_top = -40; add_child(row)
 	var hud = game.hud
-	row.add_child(hud.button("On / off", func() -> void: sys.toggle(), 110.0))
-	row.add_child(hud.button("◀  Seek", func() -> void: seek(-1), 96.0)); row.add_child(hud.button("Seek  ▶", func() -> void: seek(1), 96.0))
-	row.add_child(hud.button("Volume −", func() -> void: _vol(-0.15), 96.0)); row.add_child(hud.button("Volume +", func() -> void: _vol(0.15), 96.0))
-	row.add_child(hud.button("Battery", func() -> void: sys.fresh_battery(), 90.0))
+	row.add_child(hud.button("On / off", func() -> void: sys.toggle(), 80.0))
+	row.add_child(hud.button("◀ Seek", func() -> void: seek(-1), 74.0)); row.add_child(hud.button("Seek ▶", func() -> void: seek(1), 74.0))
+	row.add_child(hud.button("Vol −", func() -> void: _vol(-0.15), 66.0)); row.add_child(hud.button("Vol +", func() -> void: _vol(0.15), 66.0))
+	row.add_child(hud.button("Battery", func() -> void: sys.fresh_battery(), 84.0))
 
 func _vol(d: float) -> void:
 	var s = sys.radio()
@@ -80,7 +80,7 @@ func _draw() -> void:
 	for k in range(0, 211, 5):
 		var v := LO + k * 0.1; var x := _x(v); var big := k % 10 == 0
 		draw_line(Vector2(x, r.position.y + 14), Vector2(x, r.position.y + (34 if big else 25)), Color(lit, 0.85 if big else 0.4), 1.0)
-		if big and k % 20 == 10: draw_string(cap, Vector2(x - 12, r.position.y + 54), "%d" % int(round(v)), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, Color(lit, 0.95))
+		if big and k % 20 == 10: draw_string(cap, Vector2(x - 24, r.position.y + 54), "%d" % int(round(v)), HORIZONTAL_ALIGNMENT_CENTER, 48, 14, Color(lit, 0.95))
 	for t in sys.T.STATIONS:                              # pencil marks where somebody has been heard
 		if sys.known.has(t.id):
 			var x := _x(float(t.freq)); draw_line(Vector2(x - 5, r.end.y - 9), Vector2(x, r.end.y - 18), Color(0.86, 0.86, 0.8, 0.75), 1.5); draw_line(Vector2(x, r.end.y - 18), Vector2(x + 5, r.end.y - 9), Color(0.86, 0.86, 0.8, 0.75), 1.5)

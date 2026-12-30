@@ -49,6 +49,15 @@ func _run() -> void:
 	var s = rad.radio(); s["dur"] = 0.02; rad.tune(98.5); at(12, 9.0)
 	for i in 1200: await process_frame; if not rad.playing(): break
 	check("the battery runs out", not rad.playing() and rad._station == ""); p.inv.add("battery", 1); rad.fresh_battery(); check("and is replaced", float(s.dur) == 100.0 and p.inv.count("battery") >= 0)
+	print("- the car's")
+	var veh = game.modules.sys_vehicles; var car = null; s["on"] = false; await wait(3)
+	for x in veh.cars: if not x.wreck() and (car == null or x.pos.distance_to(p.pos) < car.pos.distance_to(p.pos)): car = x
+	car.parts.charge = 0.8; if not car.parts.has("battery"): car.parts.q["battery"] = 80.0
+	p.pos = car.pos + Vector3(2.0, 0, 0); veh.enter(car); await wait(5); check("sitting in it", veh.driving == car); at(6, 12.0); rad.car_dial(car, 1); await secs(2.0)
+	check("the wheel turns it on", rad.playing() and rad.the_one() == car.radio and v.speaking() == 1, car.radio)
+	rad.car_dial(car, 1); await secs(1.0); check("and on to the next station", absf(float(car.radio.freq) - 98.5) < 0.1 or absf(float(car.radio.freq) - 91.3) < 0.1, car.radio.freq)
+	for i in 4: if car.radio.on: rad.car_dial(car, 1)
+	await wait(4); check("and off past the last", not car.radio.on and not rad.playing()); car.parts.charge = 0.0; rad.car_dial(car, 1); check("a dead battery keeps it dark", not car.radio.on); car.parts.charge = 0.6; veh.leave()
 	print("- people")
 	var town = game.modules.sys_town; var P = load("res://scripts/people.gd"); var ppl = town.people; at(5, 12.0); town.attack_t = 0.0
 	for r in ppl.list: r.hidden = true
