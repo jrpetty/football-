@@ -173,7 +173,7 @@ func frame(dt: float, ui_open: bool) -> void:
 		else:
 			_hammer_t -= dt
 			if _hammer_t <= 0.0:
-				_hammer_t = 0.55
+				_hammer_t = 0.57
 				Sfx.play("build_hammer", {"pos": Vector3(float(_pending.cx), float(_pending.y) + 1.0, float(_pending.cz)), "volume": 0.8})
 	if ui_open or g.player.sleeping:
 		return

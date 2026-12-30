@@ -44,8 +44,8 @@ void fragment() {
 	float d = fbm(UV * 38.0);
 	float dm = clamp(grime * (smoothstep(0.35, 0.8, d) + smoothstep(0.09, 0.0, hem) * 0.6), 0.0, 0.8);
 	a = mix(a, a * vec3(0.42, 0.35, 0.27), dm);
-	float bm = smoothstep(0.0, 0.12, blood * 1.1 - fbm(UV * 26.0 + 5.0) - smoothstep(0.02, 0.28, hem) * 0.45) * step(0.01, blood);
-	a = mix(a, vec3(0.055, 0.006, 0.004) * mix(0.7, 1.3, d), bm * 0.9); r = mix(r, 0.55, bm * 0.6);
+	float bm = smoothstep(0.0, 0.12, blood * 0.95 - fbm(UV * 34.0 + 5.0) - smoothstep(0.02, 0.28, hem) * 0.45) * step(0.01, blood);
+	a = mix(a, a * vec3(0.30, 0.05, 0.04) + vec3(0.016, 0.001, 0.001), bm * 0.9); r = mix(r, 0.55, bm * 0.6);
 	a *= 1.0 - 0.45 * wet; r = mix(r, r * 0.55, wet);
 	ALBEDO = a; ROUGHNESS = r; SPECULAR = 0.35;
 	NORMAL_MAP = n; NORMAL_MAP_DEPTH = bump;

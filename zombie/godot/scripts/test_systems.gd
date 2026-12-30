@@ -437,10 +437,30 @@ func test_building() -> void:
 		if q == null or q.node == null or (not q.node is MeshInstance3D and q.node.find_children("*", "MeshInstance3D", true, false).is_empty()):
 			bad.append("%s (%s)" % [id, placer.reason])
 	ok("every piece in the catalogue can be built", bad.is_empty() and build.list.size() == build.defs.size(), "%d pieces%s" % [build.list.size(), "" if bad.is_empty() else ", not " + ", ".join(bad)])
+	# the building show: every model comes apart into boards, and the show leaves every piece standing in plain sight
+	var bfx = game.modules.get("build_fx")
+	var solid: Array = []
+	for id in build.defs:
+		if bfx.parts_of(String(id)).size() < 1: solid.append(id)
+	ok("every piece comes apart into its boards", solid.is_empty(), ", ".join(solid))
+	await wait(4.0, func() -> bool: return bfx._others.is_empty() and bfx._job == null)
+	var hidden: Array = build.list.filter(func(q) -> bool: return not q.node.visible)
+	ok("nothing stays hidden once it is up", bfx._others.is_empty() and hidden.is_empty(), "%d hidden" % hidden.size())
+	var hurt: Dictionary = build.list[0]
+	build.damage(hurt, float(hurt.max_hp) * 0.75); await frames(40)
+	ok("a battered piece looks it", int(hurt.node.get_meta("worn", 0)) == 2 and hurt.node.has_node("Worn") and not hurt.model.visible)
+	hurt.hp = float(hurt.max_hp); await frames(40)
+	ok("and looks whole again once mended", int(hurt.node.get_meta("worn", 0)) == 0 and hurt.model.visible)
+	var auto = game.modules.get("sys_auto")                      # the generator has gone over to the machines by now
+	if auto != null and "list" in auto:
+		for m in auto.list.duplicate(): auto.remove(m, true)
 	for q in build.list.duplicate():
 		build.remove(q)
+	await wait(3.0, func() -> bool: return bfx._taking.is_empty())
+	ok("the boards all find their way back", bfx._taking.is_empty())
 	await frames(3)
-	ok("and removed without a trace", build.list.is_empty() and nav_sum() == nav0 and W.floors.size() == floors0 and W._boxes.size() == boxes0 and W.nav_ref.size() == refs0)
+	ok("and removed without a trace", build.list.is_empty() and nav_sum() == nav0 and W.floors.size() == floors0 and W._boxes.size() == boxes0 and W.nav_ref.size() == refs0,
+		"nav %s floors %d/%d boxes %d/%d refs %d/%d" % [nav_sum() == nav0, W.floors.size(), floors0, W._boxes.size(), boxes0, W.nav_ref.size(), refs0])
 
 # ------------------------------------------------------------------ the dead against walls
 ## keep every horde member heading for a spot (a horde scatters its members' goals around the target)

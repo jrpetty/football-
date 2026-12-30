@@ -50,11 +50,15 @@ void fragment() {
 	float dm = clamp(grime * (smoothstep(0.35, 0.75, dn) * 0.8 + cr * 0.5 + smoothstep(-0.10, -0.17, ht) * 0.45), 0.0, 0.85);
 	a = mix(a, a * vec3(0.33, 0.27, 0.2) + vec3(0.012, 0.009, 0.006), dm); r = mix(r, 0.85, dm);
 	// blood: a wet sheet over the fingers and palm that breaks up into spatter toward the wrist
-	float bn = fbm(q * 0.9) + 0.22 * vn(q * 5.0);
-	float bm = smoothstep(0.0, 0.09, blood * 1.25 - bn - smoothstep(-0.10, 0.10, ht) * 0.3 * (1.3 - blood) + 0.02 * float(blood > 0.01));
-	bm *= step(0.01, blood);
-	vec3 bc = mix(vec3(0.115, 0.006, 0.004), vec3(0.045, 0.006, 0.004), vn(q * 2.0 + 9.0));
-	a = mix(a, bc, bm * 0.93); r = mix(r, 0.3, bm);
+	float bn = fbm(q * vec2(1.3, 1.1)) * 0.8 + 0.2 * vn(q * 6.0) + 0.10 * vn(q * 17.0);
+	float over = blood * 1.02 - bn - smoothstep(-0.12, 0.05, ht) * 0.34 * (1.25 - blood);
+	float bm = smoothstep(-0.02, 0.10, over) * step(0.01, blood);
+	// fine drops flung past the edge of it
+	bm = max(bm, smoothstep(0.80, 0.86, vn(q * 13.0 + 4.0)) * smoothstep(-0.28, -0.02, over) * step(0.01, blood) * 0.9);
+	float clot = smoothstep(0.10, 0.34, over);
+	a = mix(a, a * vec3(0.43, 0.055, 0.045), bm * 0.93);           // a film the skin shows through
+	a = mix(a, vec3(0.040, 0.004, 0.003) * mix(0.7, 1.5, vn(q * 4.0 + 9.0)), clot * 0.8);
+	r = mix(r, mix(0.34, 0.5, vn(q * 8.0)), bm);
 	r = mix(r, 0.13, wet * (0.55 + 0.45 * vn(q * 3.0))); a *= 1.0 - 0.18 * wet;
 	ALBEDO = a; ROUGHNESS = r; SPECULAR = mix(0.42, 0.5, wet);
 	NORMAL_MAP = n; NORMAL_MAP_DEPTH = nd * mix(1.0, 0.6, bm);

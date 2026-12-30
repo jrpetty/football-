@@ -22,7 +22,7 @@ const NP := 26                        # numbers in a pose: 4 fingers x (three jo
 const SLEEVES := {
 	"hoodie": ["melange", 0x5c6670, 0.27, 0.95, 1.0, true, 0.25], "leather_jacket": ["leather", 0x4a2f1f, 0.28, 0.48, 1.3, false, 0.0],
 	"police_vest": ["weave", 0x222c42, 0.13, 0.85, 1.4, false, 0.0], "raincoat": ["weave", 0xc79a1e, 0.2, 0.32, 0.35, false, 0.0],
-	"flannel": ["plaid", 0xa8332b, 0.27, 0.93, 1.0, false, 0.15], "jacket": ["weave", 0x4a5240, 0.13, 0.86, 1.5, false, 0.0],
+	"flannel": ["plaid", 0x8c2a24, 0.24, 0.93, 1.0, false, 0.15], "jacket": ["weave", 0x4a5240, 0.13, 0.86, 1.5, false, 0.0],
 	"winter_coat": ["weave", 0x39463c, 0.16, 0.72, 1.2, true, 0.0], "scrap_armor": ["leather", 0x2c2620, 0.28, 0.55, 1.4, false, 0.0],
 }
 const GLOVES := {"gloves": 0x9a7a4a, "leather_gloves": 0x3a2519}

@@ -10,6 +10,7 @@ extends Node3D
 
 signal piece_placed(piece: Dictionary)
 signal piece_removed(piece: Dictionary)
+signal piece_hit(piece: Dictionary, damage: float)
 signal barricade_changed(target: Dictionary)
 
 const U := preload("res://scripts/sys_util.gd")
@@ -587,6 +588,7 @@ func damage(p: Dictionary, dmg: float) -> void:
 	if p.destroyed:
 		return
 	p.hp = float(p.hp) - dmg
+	piece_hit.emit(p, dmg)
 	var pos := Vector3(float(p.cx), float(p.y) + 1.0, float(p.cz))
 	if _bang_t <= 0.0 and game.player != null and pos.distance_squared_to(game.player.pos) < 2500.0:
 		_bang_t = 0.12
