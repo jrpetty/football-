@@ -1,0 +1,68 @@
+.train { display: flex; flex-direction: column; gap: 12px; }
+.tr-head { display: flex; flex-direction: column; gap: 8px; }
+.tr-head h2 { margin: 0; }
+.tr-head p { margin: 0; }
+.tr-cols { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .tr-cols { grid-template-columns: 1fr; } }
+.tr-side, .tr-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tr-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.tr-card h3 { margin: 0; font-size: 14px; }
+.tr-card p, .tr-card ul { margin: 0; }
+.tr-card summary { cursor: pointer; font-weight: 600; }
+.tr-card ul { padding-left: 18px; }
+.tr-switch { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.tr-switch input { margin-top: 3px; }
+.tr-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-2); }
+.tr-stats b { color: var(--text); font-size: 15px; }
+.tr-said { min-height: 1.2em; color: var(--strong); }
+.tr-warn { color: var(--live); }
+.tr-map { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg-sunken); line-height: 0; }
+.tr-map img { width: 100%; height: auto; display: block; user-select: none; }
+.tr-map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tr-map.picking { outline: 2px solid var(--accent); }
+.tr-tap { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; cursor: crosshair; }
+.tr-dot { stroke: rgba(0, 0, 0, 0.6); stroke-width: 0.15; }
+.tr-taught, .tr-key.tr-taught { fill: #5b93ff; background: #5b93ff; }
+.tr-fix, .tr-key.tr-fix { fill: #2fb3a6; background: #2fb3a6; }
+.tr-path, .tr-key.tr-path { fill: #9aa7b8; background: #9aa7b8; }
+.tr-common, .tr-key.tr-common { fill: #5a4a4a; background: #5a4a4a; }
+.tr-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: middle; }
+.tr-legend { line-height: 1.6; margin: 0; }
+.tr-cand { fill: #f5c542; stroke: #000; stroke-width: 0.15; }
+.tr-ring { fill: rgba(245, 197, 66, 0.12); stroke: #f5c542; stroke-width: 0.4; stroke-dasharray: 1 0.8; }
+.tr-ring.sure { fill: rgba(91, 147, 255, 0.18); stroke: #5b93ff; stroke-dasharray: none; }
+.tr-ring.live { stroke-width: 0.5; }
+.tr-note { stroke: #000; stroke-width: 0.2; opacity: 0.92; }
+.tr-notes, .tr-heard { list-style: none; padding: 0 !important; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.tr-notes li, .tr-heard li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.tr-notes li .link-btn { margin-left: auto; }
+.tr-notes li .link-btn + .link-btn { margin-left: 0; }
+.tr-hk { font-weight: 600; }
+.tr-hk.tr-explosion { color: #ff9f43; }
+.tr-hk.tr-fight { color: var(--live); }
+.tr-hk.tr-heard { color: var(--info); }
+.tr-near { border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 7px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.tr-tell { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.tr-dist { display: flex; gap: 6px; align-items: center; }
+.tr-meter { flex: 1; min-width: 100px; height: 8px; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.tr-meter div { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width 0.12s linear; }
+.tr-quiz { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.chip.tr-right { border-color: var(--accent-2); color: var(--accent-2); }
+.chip.tr-wrong { border-color: var(--live); color: var(--live); }
+.train input[type='text'], .train input:not([type]) { width: 100%; }
+
+.tr-notes li.tr-odd { color: var(--warn); }
+
+/* Forms in a card: one line, the box takes the room (a card is a column, so no flex-basis here: it would be a height). */
+.tr-form { display: flex; gap: 6px; align-items: center; }
+.train .tr-form input { flex: 1; min-width: 0; width: auto; }
+.train .tr-form input.tr-mono { font-family: ui-monospace, monospace; font-size: 12px; }
+.train .btn-row input.tr-m { width: 190px; flex: none; }
+.train .tr-heard .tr-dist input { width: 56px; padding: 1px 6px; font-size: 12px; }
+
+/* Measuring a reference shot on the map. */
+.tr-measure { display: flex; flex-direction: column; gap: 8px; }
+.tr-measure p { margin: 0; }
+.tr-rule { stroke: var(--accent); stroke-width: 0.5; stroke-dasharray: 1.5 1; }
+.tr-rule-a { fill: var(--accent-2); stroke: #000; stroke-width: 0.2; }
+.tr-rule-b { fill: var(--warn); stroke: #000; stroke-width: 0.2; }

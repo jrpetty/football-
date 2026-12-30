@@ -1,0 +1,201 @@
+/* HUNGER expedition log (Progress tab) and where raids ended (Map tab). Uses the app's tokens (styles.css);
+   classes start with hx- (the log) and re- (the map marks). */
+
+.hx-empty {
+  margin-top: 0;
+}
+
+.hx-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hx-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg-sunken);
+}
+
+.hx-stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.hx-stat-label {
+  color: var(--text-2);
+  font-weight: 550;
+}
+
+.hx-stat-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hx-lines {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.hx-table {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.hx-table td,
+.hx-table th[scope='row'] {
+  font-variant-numeric: tabular-nums;
+}
+
+.hx-h3 {
+  margin: 6px 0 8px;
+  font-size: 14px;
+}
+
+.hx-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.hx-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.hx-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.hx-body {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.hx-what,
+.hx-note {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.hx-note {
+  font-style: italic;
+}
+
+.hx-note-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.hx-note-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.hx-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.hx-how {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 1100px) {
+  .hx-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hx-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .hx-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}
+
+/* The marks on the map. */
+.re-mark circle {
+  stroke: #0b0d10;
+  stroke-width: 1.6;
+}
+
+.re-mark.on circle {
+  stroke: #fff;
+  stroke-width: 2.4;
+}
+
+.re-glyph-line {
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.re-glyph-fill {
+  fill: #fff;
+}
+
+.re-key {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+
+.hm-ends .hm-end-pick {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.hm-raid-end {
+  margin-top: 8px;
+}
+
+@media (forced-colors: active) {
+  .re-heat {
+    display: none;
+  }
+}

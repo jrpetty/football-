@@ -1,0 +1,33 @@
+/* The challenge board: three maps side by side, eight squares each. */
+.board { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.board-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.board-head h2 { margin: 0 0 2px; font-size: 18px; }
+.board-head p { margin: 0; }
+.board-score { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.board-n { font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.board-n small { font-size: 15px; font-weight: 600; color: var(--text-3); }
+.board-rank { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-top: 4px; }
+.board-bar { height: 6px; border-radius: 3px; background: var(--bg-sunken); overflow: hidden; }
+.board-bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s; }
+.board-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.board-map { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg-sunken); }
+.board-map.cleared { border-color: var(--accent-2); }
+.board-map h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 4px 8px; font-size: 14px; }
+.board-count { font-size: 12px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.board-map.cleared .board-count { color: var(--accent-2); }
+.board-map ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.board-sq { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 13px; }
+.board-sq:hover { border-color: var(--accent); }
+.board-sq:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.board-i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--bg-sunken); color: var(--text-3); }
+.board-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-hard { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--warn); }
+.board-sq.beaten { color: var(--text-3); }
+.board-sq.beaten .board-i { background: var(--accent-2); color: #06140c; }
+.board-sq.beaten .board-t { text-decoration: line-through; text-decoration-color: var(--line); }
+.board-sq.next { border-color: var(--accent); }
+.board-sq.next .board-i { background: var(--accent); color: var(--accent-ink); }
+.board-sq.now { box-shadow: 0 0 0 2px var(--accent); }
+@media (max-width: 900px) { .board-maps { grid-template-columns: 1fr; } }
+.challenges { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
+.challenges-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }

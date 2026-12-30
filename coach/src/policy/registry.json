@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 1,
+  "reviewMaxAgeDays": 180,
+  "note": "Live-coaching policy status by game and mode. This is a maintained record, not legal advice. Every entry must be re-reviewed by a person before release and at least every reviewMaxAgeDays; stale entries are automatically treated as needs_publisher_review. Tournament and event rules are a separate, stricter layer (the in-app tournament switch disables all coaching output).",
+  "entries": [
+    {
+      "id": "valorant/all",
+      "publisher": "Riot Games",
+      "game": "VALORANT",
+      "gameIds": [
+        "valorant"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "post_match_only",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://support.riotgames.com/en-us/valorant/account/third-party-applications",
+          "title": "Riot's Stance (VALORANT, third-party applications)",
+          "excerpt": "Unacceptable: applications that provide a measurable player advantage, such as exposing information that's intentionally obfuscated, taking actions on your behalf (botting or scripting), drawing conclusions for you during gameplay, and altering your field of intelligence. Riot wants players to review and analyze their games after playing rather than receive real-time analysis.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (automated web research; direct page fetch failed from the build environment - a person must confirm the wording)",
+      "notes": "No live output in any mode, including the practice range. Post-match review only."
+    },
+    {
+      "id": "league-of-legends/all",
+      "publisher": "Riot Games",
+      "game": "League of Legends",
+      "gameIds": [
+        "league-of-legends"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "post_match_only",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://support-leagueoflegends.riotgames.com/hc/en-us/articles/225266848",
+          "title": "Third Party Applications (League of Legends)",
+          "excerpt": "The same Riot list of unacceptable features (including drawing conclusions for you during gameplay) appears on Riot's support pages for League of Legends.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (automated web research; must be confirmed by a person)",
+      "notes": "No game pack ships for this title; the generic pack would run post-match only."
+    },
+    {
+      "id": "ea-fc/offline-vs-cpu",
+      "publisher": "Electronic Arts",
+      "game": "EA SPORTS FC",
+      "gameIds": [
+        "ea-fc"
+      ],
+      "modes": [
+        "kickoff-vs-cpu",
+        "career-mode",
+        "career-player",
+        "practice-arena",
+        "kickoff-house-rules",
+        "tournaments"
+      ],
+      "status": "noncompetitive_only",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Offline modes against the CPU (Kick-Off, House Rules, offline Tournaments, Manager and Player Career, the Practice Arena) with no other players, no ranked ladder and no Ultimate Team rewards. EA has not been asked; this is Sightline's internal judgement that live training tips here cannot disadvantage another player. It is not EA approval.",
+      "reviewedAt": "2026-10-28",
+      "reviewer": "Sightline build (internal policy decision; requires product/legal sign-off)",
+      "notes": "Ultimate Team modes against the AI (Squad Battles, Single Player Draft, Moments, Live Events vs AI) stay post-match: they are online-connected, earn rewards, and Squad Battles is ranked on a weekly leaderboard. If the selected mode is wrong (e.g. actually online), the player bears the risk; the UI asks them to confirm the mode."
+    },
+    {
+      "id": "ea-fc/all-other-modes",
+      "publisher": "Electronic Arts",
+      "game": "EA SPORTS FC",
+      "gameIds": [
+        "ea-fc"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://help.ea.com/help/ea-sports-fc/fc-mobile-know-the-rules",
+          "title": "How to play by the rules in EA SPORTS FC Mobile",
+          "excerpt": "EA lists bots, exploits, cheats and specialized software among prohibited conduct that gives an unfair advantage. No statement about screen-only coaching tools was found, and the console/PC user agreement text was not reviewed.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://tos.ea.com/legalapp/WEBTERMS/US/en/PC/11072022",
+          "title": "Electronic Arts User Agreement (PC, 2022 version)",
+          "excerpt": "The 2022 PC User Agreement describes prohibited third-party programs as ones EA believes enable or facilitate cheating, modify the game interface or experience in unauthorised ways, or intercept or collect information from the game.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://help.ea.com/en/articles/ea-sports-fc/fc-rules/",
+          "title": "How to play EA SPORTS FC by the rules (EA Help)",
+          "excerpt": "EA's FC rules page covers cheating, exploits and third-party coin buying; bans can cover all FC online play. It advises against third-party apps that can expose login details.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://www.ea.com/games/ea-sports-fc/fc-pro/ea-sports-fc-pro-27-official-rules",
+          "title": "EA SPORTS FC Pro 27 Official Rules (EA)",
+          "excerpt": "FC Pro 27 rules list using cheats, hacks or other third-party \"helper\" applications as a violation; an appointed human coach may be present.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://www.ea.com/news/introducing-ea-javelin-anticheat",
+          "title": "Introducing EA Javelin Anticheat (EA)",
+          "excerpt": "EA Javelin Anticheat runs on PC and shuts the game down when it detects software on its denylist.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-10-28",
+      "reviewer": "Sightline build (automated web research; must be confirmed by a person)",
+      "notes": "Online, Ultimate Team (including Squad Battles, Drafts and Live Events against the AI, which earn rewards), Rush, Clubs, co-op and The Grounds: post-match review only until EA's position is documented. Division Rivals feeds FC Pro qualification, whose rules ban helper applications."
+    },
+    {
+      "id": "aoe2-de/offline-vs-ai",
+      "publisher": "Xbox Game Studios / World's Edge",
+      "game": "Age of Empires II: Definitive Edition",
+      "gameIds": [
+        "aoe2-de"
+      ],
+      "modes": [
+        "campaign",
+        "skirmish-vs-ai"
+      ],
+      "status": "noncompetitive_only",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Single-player campaign and skirmish against the AI. No other players are affected. This is Sightline's internal judgement, not Microsoft or World's Edge approval.",
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (internal policy decision; requires product/legal sign-off)",
+      "notes": ""
+    },
+    {
+      "id": "aoe2-de/all-other-modes",
+      "publisher": "Xbox Game Studios / World's Edge",
+      "game": "Age of Empires II: Definitive Edition",
+      "gameIds": [
+        "aoe2-de"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://www.thegamer.com/age-of-empires-2-de-capture-age/",
+          "title": "Capture Age partnership (spectating overlay) - secondary source",
+          "excerpt": "World's Edge partnered with Capture Age, a tournament spectating overlay. No official statement on coaching or analysis tools in ranked or multiplayer play was found.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (automated web research; must be confirmed by a person)",
+      "notes": "Ranked and unranked multiplayer: fail closed to post-match review."
+    },
+    {
+      "id": "synthetic-arena/practice",
+      "publisher": "Sightline (fictional demo game)",
+      "game": "Synthetic Arena",
+      "gameIds": [
+        "synthetic-arena"
+      ],
+      "modes": [
+        "practice"
+      ],
+      "status": "approved_for_scope",
+      "scope": [
+        "live",
+        "round_break",
+        "post_match"
+      ],
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Fictional game drawn by the built-in simulator; Sightline is its 'publisher'.",
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build",
+      "notes": "Demonstrates live training tips."
+    },
+    {
+      "id": "synthetic-arena/ranked",
+      "publisher": "Sightline (fictional demo game)",
+      "game": "Synthetic Arena",
+      "gameIds": [
+        "synthetic-arena"
+      ],
+      "modes": [
+        "ranked"
+      ],
+      "status": "approved_for_scope",
+      "scope": [
+        "round_break",
+        "post_match"
+      ],
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Fictional. Demonstrates a competitive mode where only reflective notes between rounds and after the match are approved.",
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build",
+      "notes": ""
+    },
+    {
+      "id": "synthetic-arena/casual",
+      "publisher": "Sightline (fictional demo game)",
+      "game": "Synthetic Arena",
+      "gameIds": [
+        "synthetic-arena"
+      ],
+      "modes": [
+        "casual"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Fictional. Demonstrates fail-closed behaviour for an unreviewed multiplayer mode.",
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build",
+      "notes": ""
+    },
+    {
+      "id": "cod-mw4/offline",
+      "publisher": "Activision",
+      "game": "Call of Duty: Modern Warfare 4",
+      "gameIds": [
+        "cod-mw4"
+      ],
+      "modes": [
+        "campaign",
+        "private-bots"
+      ],
+      "status": "noncompetitive_only",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Single-player campaign and private matches against bots only: no other players are affected. This is Sightline's internal judgement, not Activision approval.",
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (internal policy decision; requires product/legal sign-off)",
+      "notes": "If a private match includes other players, choose Multiplayer instead."
+    },
+    {
+      "id": "cod-mw4/online",
+      "publisher": "Activision",
+      "game": "Call of Duty: Modern Warfare 4",
+      "gameIds": [
+        "cod-mw4"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://support.activision.com/articles/call-of-duty-security-and-enforcement-policy",
+          "title": "Call of Duty Security and Enforcement Policy",
+          "excerpt": "we look for attempts to manipulate the game, to reveal information that should not be known, or to take automated actions with superhuman speed or accuracy.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://support.activision.com/black-ops-4/articles/call-of-duty-black-ops-4-security-enforcement-policy",
+          "title": "Black Ops 4 Security Enforcement Policy (older title-specific wording)",
+          "excerpt": "Any user who utilizes unauthorized third-party software to gain an unfair advantage, manipulate stats, and/or manipulate game data is subject to penalty.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (automated web research; must be confirmed by a person)",
+      "notes": "Multiplayer, Ranked Play, DMZ and Warzone: post-match review only. Activision's policy on third-party software is broad and no statement on screen-only coaching tools was found; live advice could be read as an unfair advantage."
+    },
+    {
+      "id": "aoe4/offline-vs-ai",
+      "publisher": "Xbox Game Studios / World's Edge",
+      "game": "Age of Empires IV",
+      "gameIds": [
+        "aoe4"
+      ],
+      "modes": [
+        "campaign",
+        "art-of-war",
+        "skirmish-vs-ai",
+        "crucible"
+      ],
+      "status": "noncompetitive_only",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Single-player campaigns, Art of War, The Crucible and skirmish against the AI: no other players are affected. Sightline's internal judgement, not Microsoft or World's Edge approval.",
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (internal policy decision; requires product/legal sign-off)",
+      "notes": ""
+    },
+    {
+      "id": "aoe4/all-other-modes",
+      "publisher": "Xbox Game Studios / World's Edge",
+      "game": "Age of Empires IV",
+      "gameIds": [
+        "aoe4"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://www.xbox.com/en-US/legal/community-standards",
+          "title": "Xbox Community Standards",
+          "excerpt": "Cheating, tampering, and the use of exploits is never acceptable in the XBOX community",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://www.microsoft.com/en-us/servicesagreement",
+          "title": "Microsoft Services Agreement",
+          "excerpt": "may automatically check your device for unauthorized hardware or software that enables cheating or tampering",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (automated web research; must be confirmed by a person)",
+      "notes": "Ranked, Quick Match and lobbies with other players: post-match review only. The game is reported to close when some prohibited tools are running (e.g. a trainer overlay); Sightline never injects into or overlays the game."
+    },
+    {
+      "id": "cs2/offline-practice",
+      "publisher": "Valve",
+      "game": "Counter-Strike 2",
+      "gameIds": [
+        "cs2"
+      ],
+      "modes": [
+        "practice",
+        "workshop",
+        "private-bots"
+      ],
+      "status": "noncompetitive_only",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Practice against bots on a local server, Workshop training maps and the player's own server with bots only: no other players are affected and nothing is ranked. This is Sightline's internal judgement, not Valve approval.",
+      "reviewedAt": "2026-10-28",
+      "reviewer": "Sightline build (internal policy decision; requires product/legal sign-off)",
+      "notes": "If friends or strangers join the server, choose another mode. Sightline never injects into the game, reads its memory, automates input or draws over it; Game State Integration is Valve's own data feed and sends only the player's own state while playing."
+    },
+    {
+      "id": "cs2/all-other-modes",
+      "publisher": "Valve",
+      "game": "Counter-Strike 2",
+      "gameIds": [
+        "cs2"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://help.steampowered.com/en/faqs/view/571A-97DA-70E9-FF74",
+          "title": "Steam Support: Valve Anti-Cheat (VAC) System",
+          "excerpt": "VAC bans accounts for cheats that modify or read the game; bans are permanent. CS2's Trusted Mode blocks third-party code from injecting into the game. No statement about screen-only coaching tools was found.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://store.steampowered.com/subscriber_agreement/",
+          "title": "Steam Subscriber Agreement",
+          "excerpt": "Valve may restrict or terminate accounts for cheating or for using unauthorised third-party software that interferes with games (summary, not quoted).",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://steamcommunity.com/games/CSGO/announcements/detail/532126482488623354",
+          "title": "Counter-Strike 2: 'Guns, Guides, and Games' (Mar 2026)",
+          "excerpt": "Valve added limited in-game map guides for the first rounds of each half in Competitive and Retakes and kept them off in Premier: light built-in guidance, which does not extend to third-party live coaching.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://github.com/antonpup/CounterStrike2GSI/issues/12",
+          "title": "CounterStrike2GSI issue #12 (library maintainer)",
+          "excerpt": "While playing, Game State Integration sends only the player's own state; positions and all-player data are available only while spectating.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-10-28",
+      "reviewer": "Sightline build (automated web research; must be confirmed by a person)",
+      "notes": "Premier, Competitive, Wingman, Rush, Casual, Deathmatch, Arms Race, Retakes, community servers and FACEIT: post-match review only until Valve's position is documented. Tournament and league rules forbid outside help during matches; FACEIT runs its own anti-cheat and rules."
+    },
+    {
+      "id": "default/offline-single-player",
+      "publisher": "(any)",
+      "game": "Any game without its own entry",
+      "gameIds": [
+        "*"
+      ],
+      "modes": [],
+      "modeClass": "offline-single-player",
+      "status": "noncompetitive_only",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "When the player declares an offline, single-player, non-competitive mode of a game with no registry entry, live training tips cannot disadvantage another player. Internal judgement, not publisher approval; a game-specific entry always takes precedence.",
+      "reviewedAt": "2026-10-27",
+      "reviewer": "Sightline build (internal policy decision; requires product/legal sign-off)",
+      "notes": "Any multiplayer or competitive mode of an unlisted game resolves to needs_publisher_review."
+    },
+    {
+      "id": "dayz/offline",
+      "publisher": "Bohemia Interactive",
+      "game": "DayZ",
+      "gameIds": [
+        "dayz"
+      ],
+      "modes": [
+        "offline"
+      ],
+      "status": "noncompetitive_only",
+      "basis": "internal",
+      "sources": [],
+      "rationale": "Community Offline Mode, or a private server with no other players: no one else is affected. This is Sightline's internal judgement, not Bohemia Interactive approval.",
+      "reviewedAt": "2026-11-13",
+      "reviewer": "Sightline build (internal policy decision; requires product/legal sign-off)",
+      "notes": "If other players are on the server, choose Official or Community instead."
+    },
+    {
+      "id": "dayz/online",
+      "publisher": "Bohemia Interactive",
+      "game": "DayZ",
+      "gameIds": [
+        "dayz"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://data.bistudio.com/dayz/Public_PC_DayZ_Server_Hosting_Rules_V11.pdf",
+          "title": "Public PC DayZ Server Hosting Rules (v11)",
+          "excerpt": "Rules for server hosts, including a ban on hosts installing third-party tools, mods or applications on official-listed servers (BEC excepted). Nothing about players' own coaching or map tools.",
+          "verification": "search-excerpt"
+        },
+        {
+          "url": "https://www.bistudio.com/community/game-content-usage-rules",
+          "title": "Bohemia Interactive: game content usage rules",
+          "excerpt": "Tools, plug-ins and utilities may be made for the games as original work that does not use Bohemia's IP and does not look like an official product. No statement on screen-reading coaching tools was found.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-11-13",
+      "reviewer": "Sightline build (automated web research; must be confirmed by a person)",
+      "notes": "Official and community public servers: review after each life or the session only. Community servers set their own rules on third-party tools; Bohemia's position on screen-only coaching was not found.",
+      "lookupsDuringPlay": {
+        "kinds": [
+          "places",
+          "guns",
+          "survival",
+          "items"
+        ],
+        "rationale": "Questions about places (where a town is, the way between two, the nearest water, hospital or fuel to a named place), guns (what one looks like, its round, magazines, range and bullet drop, where it spawns, how two compare), survival mechanics (treating diseases, splints, blood types, gas zones, jamming) and where items spawn (Bohemia's loot table), with directions from a spot the player sets themselves are answered from the app's built-in data: the same public facts as the in-game map, the DayZ Wiki or a map website. Nothing read off the screen goes into them, and nothing is said unless the player asks. Answers that use the screen (\"where am I\", \"how far from here\", \"what gun is this\") and every tip about the survivor's state still wait. This is the player's decision, not Bohemia Interactive approval; community servers may set stricter rules.",
+        "decidedBy": "the player (owner decision: places, guns and survival 2026-11-14; item spawns with the assistant, 2026-11-14)",
+        "decidedAt": "2026-11-14"
+      }
+    },
+    {
+      "id": "hunger/online",
+      "publisher": "Good Fun Corporation",
+      "game": "HUNGER",
+      "gameIds": [
+        "hunger"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://store.steampowered.com/eula/1752080_eula_0",
+          "title": "HUNGER End User Licence Agreement (Steam, version 4)",
+          "excerpt": "4.2.5: you will not \"combine, integrate or align, any third-party software, components or add-on features with the Software, in any manner whatsoever.\" Code of Conduct 18: \"You must not cheat when playing the Game. Examples of cheating include but are not limited to: 18.1 the use of any program, script, macro, or client-side hack\".",
+          "verification": "direct"
+        },
+        {
+          "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+          "title": "HUNGER on Steam",
+          "excerpt": "\"Uses Kernel Level Anti-Cheat\" (Easy Anti-Cheat per SteamDB); online only; no offline, private or practice mode at launch.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "Sightline build (EULA read directly; must be confirmed by a person)",
+      "notes": "The EULA bars combining, integrating or aligning third-party software with the game and counts any program, script or macro as cheating. Sightline never touches the game (screen pixels only, no memory, input or overlay), but live tips during an expedition could still be read as an advantage from a program, so screen reading is for reviewing after each expedition only, and look-ups wait while capturing. Answers from the built-in reference when not capturing are like reading a wiki. Ask Good Fun Corporation before relying on anything live."
+    }
+  ]
+}
