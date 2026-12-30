@@ -209,6 +209,17 @@ void fragment() {
 			emit += vec3(1.5, 0.21, 0.015) * crack * k * 3.2 * burnt * (1.0 - burnt);
 		}
 	}
+	// somebody speaking: the lips part, the upper teeth just show, the tongue lies behind them
+	if (zomb < 0.5 && vjaw > 0.02) {
+		float gp = clamp(vjaw * 1.34, 0.0, 1.0); vec2 mv = vec2(rp.x - mouth.x, rp.y - mouth.y + 0.0012 * gp);
+		vec2 g = vec2(mv.x / mix(0.0225, 0.0185, gp), mv.y / (0.0009 + 0.0078 * gp)); float r2 = length(vec2(g.x * abs(g.x), g.y));
+		float hole = (1.0 - sm(0.72, 1.04, r2)) * step(0.03, rp.z) * sm(0.02, 0.10, vjaw);
+		vec3 inside = mix(vec3(0.030, 0.006, 0.006), vec3(0.16, 0.045, 0.04), sm(0.05, -0.75, g.y) * (1.0 - sm(0.4, 0.8, abs(g.x))) * 0.8);
+		float tooth = sm(0.16, 0.34, g.y) * (1.0 - sm(0.62, 0.80, abs(g.x))) * (0.82 + 0.18 * sm(0.0, 0.16, abs(fract(mv.x * 128.0) - 0.5)));
+		inside = mix(inside, vec3(0.36, 0.31, 0.25) * (1.0 - 0.5 * abs(g.x)), tooth * 0.9);
+		c = mix(c, inside, hole); rough = mix(rough, 0.32, hole);
+		c *= 1.0 - 0.22 * (1.0 - sm(0.0, 0.5, abs(r2 - 1.05))) * gp * step(0.03, rp.z);          // the lips round it draw taut and a shade deeper
+	}
 	vec3 al = c * albedo_gain;
 	NORMAL_MAP = nm * 0.5 + 0.5; NORMAL_MAP_DEPTH = 1.0;
 	ALBEDO = al; ROUGHNESS = rough; SPECULAR = mix(0.35, 0.45, m.r);

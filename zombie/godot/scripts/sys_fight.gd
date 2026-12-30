@@ -142,7 +142,8 @@ func _blow() -> void:
 	Sfx.play("hit_flesh", {"pos": at, "volume": 0.5 if _do == "take" else 0.9}); Sfx.play("bone_crack", {"pos": at, "volume": 0.35 if _do == "take" else 0.8}); game.fx.blood(at, dir if _do == "take" else Vector3.UP); p.bloody = minf(1.0, p.bloody + 0.12)
 	if _do == "finish": game.fx.blood_pool(at, 0.9)
 	if w != null and String(w.kind) != "firearm": game._wear(st, 1.0)
-	var dmg: float = 9999.0 if _do == "take" else (float(w.damage) if w != null and String(w.kind) != "firearm" else 26.0) * (1.6 + 0.1 * p.level(skill))
+	# a boot may need a second go; anything made for it does not
+	var dmg: float = 9999.0 if _do == "take" or (w != null and String(w.kind) != "firearm" and float(w.damage) >= 18.0) else 26.0 * (1.6 + 0.1 * p.level("blunt"))
 	game.zombies.let_go(z); game.hud.hitmark(game.zombies.damage(z, dmg, dir, {"head": true, "knock": 0.0, "by_player": true}))
 	p.gain_xp(skill, 12.0 if _do == "take" else 6.0, game.game_min); game._noise(p.pos, 2.0 if _do == "take" else 6.0); game._hitstop = 0.05; p.cam_shake = maxf(p.cam_shake, 0.2)
 
@@ -173,9 +174,9 @@ func _wrestle(dt: float) -> void:
 		if game.state != "play": held = null; return
 	# face to face: it is dragged about, and so are you
 	var to := _to(z); var yaw := atan2(-to.x, -to.z); var sway := sin(_t * 2.3) * 0.5 + sin(_t * 3.7) * 0.3
-	p.yaw = lerp_angle(p.yaw, yaw + sway * 0.10, 1.0 - exp(-dt * 9.0)); p.pitch = lerpf(p.pitch, 0.02 + 0.05 * sin(_t * 2.9), 1.0 - exp(-dt * 7.0))
+	p.yaw = lerp_angle(p.yaw, yaw + sway * 0.10, 1.0 - exp(-dt * 9.0)); p.pitch = lerpf(p.pitch, -0.03 + 0.05 * sin(_t * 2.9), 1.0 - exp(-dt * 7.0))
 	_roll = lerpf(_roll, sway * 0.07, 1.0 - exp(-dt * 6.0)); p.vel = Vector3(to.z, 0, -to.x) * sway * 0.45 - to * (0.25 - 0.5 * _jolt); p.noise = maxf(p.noise, 9.0)
-	var want: Vector3 = p.pos + to * (0.66 + 0.16 * push + 0.05 * _jolt); game.zombies.hold_at(z, Vector3(want.x, z.pos.y, want.z), dt)
+	var want: Vector3 = p.pos + to * (0.62 + 0.18 * push + 0.05 * _jolt); game.zombies.hold_at(z, Vector3(want.x, z.pos.y, want.z), dt)
 	p.cam_shake = maxf(p.cam_shake, 0.06 + 0.10 * bite)
 
 func _work(dt: float) -> void:
@@ -190,7 +191,8 @@ func _work(dt: float) -> void:
 	if u >= 0.62 and not _done: _done = true; _blow()
 	if _left <= 0.0: _mark = null; _stab = -1.0
 
-func mod_camera(cam: Camera3D, _dt: float) -> bool:
+func mod_camera(cam: Camera3D, dt: float) -> bool:
+	if held != null: cam.fov = lerpf(cam.fov, float(Settings.v("fov")) * (0.80 - 0.08 * bite), 1.0 - exp(-dt * 12.0))
 	if absf(_roll) > 0.0005: cam.rotation.z += _roll
 	if _mark != null and _do == "finish": cam.position.y -= 0.22 * sin(PI * clampf(1.0 - _left / _len, 0.0, 1.0))
 	return false
@@ -215,7 +217,7 @@ class Ring extends Control:
 	var sys
 	func _draw() -> void:
 		if sys == null or sys.held == null: return
-		var c := Vector2(size.x * 0.5, size.y * 0.70); var f := get_theme_default_font(); var r: float = 34.0 + 3.0 * sys._jolt; var red := Color(0.86, 0.22, 0.16)
+		var c := Vector2(size.x * 0.5, size.y * 0.76); var f := get_theme_default_font(); var r: float = 34.0 + 3.0 * sys._jolt; var red := Color(0.86, 0.22, 0.16)
 		if Settings.v("colorblind"): red = Color(0.95, 0.55, 0.1)
 		draw_circle(c, r + 7.0, Color(0.03, 0.03, 0.03, 0.62)); draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.13), 5.0, true)
 		draw_arc(c, r, -PI / 2, -PI / 2 + TAU * clampf(sys.push, 0.0, 1.0), 48, Color(1.0, 0.72, 0.32), 5.0, true)

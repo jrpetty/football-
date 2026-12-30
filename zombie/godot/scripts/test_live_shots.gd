@@ -46,3 +46,11 @@ func _mouth() -> void:
 		rng.seed = 21 + k * 5; var r = ppl.spawn(at + Vector3(k * 3.0, 0, 0), true, P.make(rng, [], 5)); r.fixed = true; r.greet_t = 999.0; r.yaw = 0.0; await frames(30)
 		stand(r.pos + Vector3(0.12, 0, 0.62), at.y); aim(r.pos + Vector3(0, 1.62, 0))
 		for m in [0.0, 0.5, 1.0]: game.zombies.bodies.set_mouth(r.body, m); await snap("mouth_%d_%d" % [k, int(m * 10)], 3)
+
+## the fire on the hill: piled, lit, with some of what it calls; and the title
+func _beacon() -> void:
+	var at := open(0); var st = game.modules.sys_story; st.step = 6; game.objective = 3; st.shown = 2; st._place(at); st.wood = 24; st._restack(); hour(17); stand(at + Vector3(1.4, 0, 5.2), at.y); aim(at + Vector3(0, 1.2, 0)); await snap("beacon_day", 30)
+	hour(21); await frames(20); st.light(); await frames(120); await snap("beacon_lit", 2)
+	for i in 7:
+		var z = _put(0, 3.0, 0.0); z.pos = at + Vector3(-4.5 + i * 1.4, 0, -3.0 - (i % 3) * 1.3); z.pos.y = W.height_at(z.pos.x, z.pos.z); z.state = &"idle"; z.pause = 99.0; z.yaw = atan2(at.x - z.pos.x, at.z - z.pos.z)
+	stand(at + Vector3(5.5, 0, 8.0), at.y); aim(at + Vector3(0, 1.5, 0)); await snap("beacon_dead", 10); st._show("REKINDLED", "The valley has a light in it", "Day 23   ·   14 people under one bell   ·   212 of the dead put down", 11.0); await frames(110); await snap("card", 1)

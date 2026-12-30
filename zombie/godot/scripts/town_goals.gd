@@ -235,6 +235,10 @@ func goal(r) -> Dictionary:
 	if rem != null:
 		var dead: Dictionary = rem.chore(r)
 		if not dead.is_empty(): return dead
+	var st = game.modules.get("sys_story")
+	if st != null:
+		var up: Dictionary = st.chore(r)
+		if not up.is_empty(): return up
 	var tr = game.modules.get("sys_trap")
 	if tr != null:
 		var walk: Dictionary = tr.chore(r)

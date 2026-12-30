@@ -168,6 +168,7 @@ func _near_fire() -> bool:
 func objective_text() -> String:
 	if state != "play" or objective >= OBJECTIVES.size():
 		return ""
+	if objective >= 3 and modules.has("sys_story"): return modules.sys_story.text()
 	return "%s\n%s" % [OBJECTIVES[objective][0], String(OBJECTIVES[objective][1]).replace("Tab opens", Settings.key_name("inventory") + " opens")]
 
 # ------------------------------------------------------------------ menus and game flow

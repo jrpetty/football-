@@ -66,3 +66,16 @@ const CONVOY := [
 	[["lead", "This is Bravo, signing off. We're not a convoy any more. We've eleven trucks in a circle and somebody's put a kettle on."], ["lead", "If you're on your own, stop being on your own. Bravo out."]],
 	["…"],
 ]
+## the long road (sys_story.gd): what the trucks and the ridge say once there is somebody to say it to
+const BRAVO := {
+	"ask": [["lead", "Bravo to anybody. We keep hearing there's a town in the valley that still has people in it. We can't find it. It's nine miles of trees."],
+		["tail", "If you're there, show us something. Something big. We'll be looking after dark, from the quarry road."], ["lead", "Three nights running. One fire is an accident. Then we move on south."]],
+	"one": [["tail", "Lead, do you see that? Up the valley. There's a light."], ["lead", "Somebody left something burning."], ["tail", "Nobody's left something. That's somebody."]],
+	"two": [["tail", "It's there again. Same place. Second night."], ["lead", "Once is a fire. Twice is an address."], ["lead", "Bravo to the light in the valley. Give us one more, and we'll walk to it."]],
+	"three": [["lead", "Bravo to the light in the valley. We see you. We're coming in on foot, at first light. Please don't shoot."], ["tail", "Tell them about the old man."],
+		["walt", "Evening. It's Walt. We heard there was a fire. Ines wants to bring the pears."]],
+}
+const RIDGE := {
+	"one": [["walt", "Evening, valley. It's Walt. Ines has called me to the window twice tonight. She says there's a new star, low down, over your way."], ["ines", "It is not a star, Walt. Stars do not smoke."]],
+	"two": [["walt", "It's there again. I told her, whoever that is, they've every dead thing in the valley walking at them, and they've lit it anyway."], ["ines", "Then we should not let them do it alone."]],
+}

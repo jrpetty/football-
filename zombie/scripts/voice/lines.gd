@@ -24,6 +24,9 @@ func _init() -> void:
 			for l in day:
 				var who: String = l[0] if l is Array else pack[1]; var t: String = l[1] if l is Array else l
 				if t != "…": air[t] = [R.WHO[who], pack[2]]
+	for k in [[R.BRAVO, "cb"], [R.RIDGE, "ham"]]:
+		for part in k[0].values():
+			for l in part: air[l[1]] = [R.WHO[l[0]], k[1]]
 	for c in H.CHANNELS.size():
 		var days: Array = H.CHANNELS[c].days
 		for d in days.size():

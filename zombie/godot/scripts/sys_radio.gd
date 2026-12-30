@@ -160,13 +160,18 @@ func on_air(id: String) -> bool:
 		"town": return game.modules.has("sys_town") and not game.modules.sys_town.build.of("radio_tower").is_empty()
 	return true
 
+func _story(k: String) -> Array:
+	var s = game.modules.get("sys_story"); return s.on_air(k) if s != null else []
+
 func _walt() -> Array:
+	var now := _story("walt"); if not now.is_empty(): return now
 	var d: int = game.day() - 1
 	if game.hours() < 9.0: d -= 1                        # mornings he says last night's again
 	if d < 0: return []
 	var l: Array = T.WALT[mini(d, T.WALT.size() - 1)]
 	return [] if l[0] is String and l[0] == "…" else l
 func _convoy() -> Array:
+	var now := _story("convoy"); if not now.is_empty(): return now
 	var d: int = game.day(); var k := 0 if d <= 2 else (1 if d <= 4 else (2 if d <= 6 else (3 if d <= 9 else (4 if d <= 12 else 5))))
 	var l: Array = T.CONVOY[k]
 	return [] if l[0] is String else l
@@ -258,6 +263,7 @@ func mod_process(dt: float, dt_min: float, _ui: bool) -> void:
 	_t -= dt
 	if _t > 0.0: return
 	if _i >= _prog.size():
+		if _station in ["convoy", "walt"] and _q > 0.4 and not _prog.is_empty() and game.modules.has("sys_story"): game.modules.sys_story.heard(_station)
 		if _station == "walt" and _q > 0.5 and game.day() >= 11 and T.WALT[10] == _walt() and not heard_last:
 			heard_last = true; game.hud.notify("South-west of the town, in the trees. You know the place he means.", "good")
 			UiMap.markers.append({"x": -180.0, "z": 180.0})
