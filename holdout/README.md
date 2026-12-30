@@ -38,6 +38,14 @@ materials sharing one shader per kind, a fixed light rig per scene, no shader
 recompiles between supply runs, an economy stepped ten times a second, and
 integrated graphics starting on Medium.
 
+Its art is made in Blender (`tools/blender`): skin with pores, stubble and
+sunburn, and the dead with real wounds; hair in locks of rendered strands,
+ten styles and three beards fitted to every head; creases from simulated
+cloth; ground, bark, leaves, grass, grown trees and stones; weapons rubbed
+bare along their edges; and a title scene of the crew on the wall with the
+horde out in the fog. It all travels inside the one file. Phones load the
+large pictures at half size.
+
 It is built to be played over weeks and months. A camp day lasts about eight
 real minutes at normal speed, the milestone board runs to tier 8, and a careful
 player reaches the final Signal phase somewhere past day 250.
@@ -1041,6 +1049,7 @@ src/
     levelgen.js      supply-run levels: floor plans, rooms, furniture, loot
     vision.js        line of sight, room reveal, wall sense, memory
     agents.js        survivor and zombie AI and combat
+  art/               pictures and meshes made in Blender (tools/blender)
   models/            procedural models: skinned characters, stations, the
                      mast, furniture, weapons, vehicles, city
   render/            pipeline (AO, bloom, AgX tone mapping, SMAA,
@@ -1067,5 +1076,6 @@ the shipped game differs from the plan.
 The shapes of the people (base mesh, face and body shapes, skin weights) come
 from the [MakeHuman](https://github.com/makehumancommunity/makehuman) data
 files, released as CC0. Clothes, hair, faces' paint, poses and everything else
-in the game are made here. [`tools/human`](tools/human) has the scripts that
+in the game are made here, much of it in Blender with the scripts in
+[`tools/blender`](tools/blender). [`tools/human`](tools/human) has the scripts that
 turn the shapes into `src/models/humandata.js`.

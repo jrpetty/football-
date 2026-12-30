@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Builder } from './kit.js'
 import { lerp, clamp } from '../core/util.js'
-import { BONES, BONE, NB, BIND } from './body.js'
+import { BONES, BONE, NB, BIND, bodyAttr } from './body.js'
+import { bodyMat } from '../render/bodymats.js'
 import { dress } from './dress.js'
 import { POSES } from './viewmodel.js'
 
@@ -18,6 +19,7 @@ class SkinBuilder extends Builder {
     super()
     this.boneIdx = 0
     this.keepIndex = true
+    this.bodyUv = true
   }
   // parts in the bone's local frame
   bone(name) {
@@ -44,6 +46,7 @@ class SkinBuilder extends Builder {
     }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4))
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4))
+    g.setAttribute('bodyUv', bodyAttr(null, n))
   }
   // Merge everything into one geometry with one group per material.
   buildSkinned() {
@@ -55,7 +58,7 @@ class SkinBuilder extends Builder {
       if (geos.length > 1) for (const g of geos) g.dispose()
       if (!merged) continue
       perMat.push(merged)
-      mats.push(material)
+      mats.push(bodyMat(material))
     }
     const geometry = mergeGeometries(perMat, true)
     for (const g of perMat) g.dispose()
@@ -90,6 +93,15 @@ function skinnedMesh(geometry, mats) {
 // ---------------------------------------------------------------- palettes
 export const SKIN_TONES = ['#e8c3a2', '#dcae8b', '#d39d76', '#b47b55', '#8c5a3a', '#663f28', '#4e2f1e']
 export const HAIR_COLORS = ['#1b1612', '#2e221a', '#4a3424', '#6b4a2b', '#9b7444', '#c8a26a', '#8a8a86', '#c9c6c0', '#9a3a26']
+// Fair hair on dark skin reads as a mistake: those come out dark, each in
+// their own shade. Grey stays grey.
+const DARK_HAIR = ['#1b1612', '#241a14', '#2e221a', '#37271c']
+export function hairFor(skin, color, seed = 0) {
+  const t = SKIN_TONES.indexOf(skin)
+  const h = HAIR_COLORS.indexOf(color)
+  if (t < 3 || h < 3 || h === 6 || h === 7 || (t === 3 && h < 5)) return color
+  return DARK_HAIR[(seed + h) % DARK_HAIR.length]
+}
 const ZSKIN = ['#8f9a80', '#7d8a74', '#9a9e8a', '#76826e', '#a0a08e', '#8a9488']
 const pickR = (r, a) => a[Math.floor(r() * a.length)]
 
@@ -367,6 +379,12 @@ function keysAt(ch, t, y, z) {
 }
 
 export const ANIMS = {
+  // Sitting for a portrait: the body a little aside, the eyes on the camera.
+  portrait(ch, t) {
+    ANIMS.idle(ch, t)
+    set('neck', 0.01, 0.2, 0)
+    set('head', 0.02, 0.3, -0.035)
+  },
   // Standing: breathing, the weight on one leg then the other every few
   // seconds, and the head glancing about in looks that hold, not a sway.
   idle(ch, t) {

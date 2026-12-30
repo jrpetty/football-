@@ -26,6 +26,7 @@ const worker = await build({
   write: false,
   legalComments: 'none',
   logLevel: 'warning',
+  loader: { '.webp': 'dataurl', '.bin': 'binary' },
 })
 const res = await build({
   define: { __TEXWORKER__: JSON.stringify(worker.outputFiles[0].text) },
@@ -38,6 +39,7 @@ const res = await build({
   write: false,
   legalComments: 'none',
   logLevel: 'warning',
+  loader: { '.webp': 'dataurl', '.bin': 'binary' },
 })
 // Guard against a literal closing script tag inside the bundle.
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')

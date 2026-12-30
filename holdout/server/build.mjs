@@ -21,6 +21,7 @@ await build({
   target: 'node20',
   outfile: path.join(here, 'dist', 'weekly.mjs'),
   logLevel: 'warning',
+  loader: { '.webp': 'dataurl', '.bin': 'binary' },
 })
 await build({
   entryPoints: [path.join(here, 'camp.mjs')],
@@ -31,5 +32,6 @@ await build({
   outfile: path.join(here, 'dist', 'camp.mjs'),
   alias: { peerjs: path.join(here, 'peer-stub.mjs') },
   logLevel: 'warning',
+  loader: { '.webp': 'dataurl', '.bin': 'binary' },
 })
 console.log('Built server/dist/camp.mjs and weekly.mjs')

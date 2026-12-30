@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { Builder } from './kit.js'
 import { loft, blade } from './loft.js'
+import { wornMat } from '../render/gunmats.js'
 
 const cache = new Map()
 export function weaponModel(id, mods = []) {
@@ -14,7 +15,9 @@ export function weaponModel(id, mods = []) {
   if (MELEE_AT[id]) meleeMods(b, mods, id, MELEE_AT[id])
   const g = b.build({ receive: false })
   g.traverse((o) => {
-    if (o.isMesh) o.castShadow = true
+    if (!o.isMesh) return
+    o.castShadow = true
+    o.material = Array.isArray(o.material) ? o.material.map(wornMat) : wornMat(o.material)
   })
   g.userData.id = id
   cache.set(key, g)

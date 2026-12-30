@@ -2,7 +2,7 @@
 // Used by horde attacks on the camp and by supply runs. Visuals come from the
 // skinned Character; weapons, armor and packs match what each survivor carries.
 import * as THREE from 'three'
-import { Character, OUTFITS, zombieOutfit, rngFrom, hashStr } from '../models/character.js'
+import { Character, hairFor, OUTFITS, zombieOutfit, rngFrom, hashStr } from '../models/character.js'
 import { weaponModel, holdStyle } from '../models/weapons.js'
 import { ZOMBIES, ITEMS } from '../game/data.js'
 import { survivorStats, gainXP, equippedItem, wear, S, researchDone, exposeInfection } from '../game/state.js'
@@ -26,7 +26,7 @@ export function survivorSpec(s, stats = null) {
   const look = s.look
   return {
     skin: look.skin,
-    hair: look.hair,
+    hair: look.hair && { ...look.hair, color: hairFor(look.skin, look.hair.color, look.seed) },
     face: { beard: look.beard },
     build: look.build,
     height: look.height,

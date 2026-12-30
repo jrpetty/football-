@@ -4,6 +4,7 @@
 // atlas so every shop front gets its own painted sign in one draw call.
 import * as THREE from 'three'
 import { Builder } from './kit.js'
+import { pineModel, broadleafModel, deadTreeModel, bushModel, lowDetail } from './nature.js'
 import { mat } from '../render/materials.js'
 import { foliageMaterial } from '../render/terrain.js'
 import { FOLIAGE_KEYS } from '../render/materials.js'
@@ -14,6 +15,10 @@ const TAU = Math.PI * 2
 // ---------------------------------------------------------------- instancing
 // Instanced copies of a template; parts whose material key is listed in
 // `tint` take a per-instance colour (vertex colour × instance colour).
+// Leaf and needle cards are already the colour of leaves, so their tint only
+// leans them towards the colour asked for.
+const CARD_KEYS = { leafCard: ['leaf', '#5f8238'], needleCard: ['needle', '#3d5a34'] }
+const lean = (c, ref) => Math.min(1.7, Math.max(0.55, Math.pow((c + 0.004) / (ref + 0.004), 0.8)))
 export class InstSet {
   constructor(scene, template, max, { tint = [], shadow = true, wind = false } = {}) {
     this.scene = scene
@@ -31,7 +36,9 @@ export class InstSet {
       im.count = 0
       im.castShadow = shadow && o.castShadow
       im.receiveShadow = true
-      im.userData.tinted = tint.includes(key) || tint.includes('*')
+      const card = CARD_KEYS[key]
+      im.userData.tinted = tint.includes(key) || tint.includes('*') || !!(card && tint.includes(card[0]))
+      if (card && im.userData.tinted) this.cardRef = new THREE.Color(card[1])
       if (im.userData.tinted) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3)
       scene.add(im)
       this.parts.push(im)
@@ -76,6 +83,8 @@ export class InstSet {
       m.compose(p.set(it.x, it.y || 0, it.z), q, sc)
       if (it.c) col.set(it.c)
       else col.setRGB(1, 1, 1)
+      const ref = it.c && this.cardRef
+      if (ref) col.setRGB(lean(col.r, ref.r), lean(col.g, ref.g), lean(col.b, ref.b))
       m.toArray(mats, i * 16)
       col.toArray(cols, i * 3)
       rad[i] = this.radius * Math.max(sc.x, sc.y, sc.z)
@@ -137,7 +146,22 @@ export const PLASTER = ['#d8ccb4', '#c8bca8', '#b8b0a0', '#d0c4b0', '#a8a49c', '
 // ---------------------------------------------------------------- trees
 // Trees for the city map and the lots round a supply run. `lite` gives the
 // map's tens of thousands, a few pixels across, plain low-poly crowns.
+const GROWN = {
+  oak: () => broadleafModel(5, { kind: 'oak', h: 7.6 }),
+  maple: () => broadleafModel(11, { kind: 'maple', h: 6.4 }),
+  poplar: () => broadleafModel(17, { kind: 'ash', h: 9 }),
+  pine: () => pineModel(11, { h: 8.6 }),
+  spruce: () => pineModel(23, { h: 9.4 }),
+  dead: () => deadTreeModel(3),
+  bush: () => bushModel(3),
+}
 export function mapTreeModel(kind, { lite = false } = {}) {
+  if (!lite && GROWN[kind]) {
+    const t = lowDetail(GROWN[kind])
+    if (kind === 'poplar') t.scale.set(0.62, 1, 0.62) // a poplar is a slim tree
+    if (kind === 'spruce') t.scale.set(0.8, 1, 0.8)
+    return t
+  }
   const det = lite ? 0 : 1
   const b = new Builder()
   const bark = { mat: 'bark', color: '#86786a' }

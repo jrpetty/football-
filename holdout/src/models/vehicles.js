@@ -600,7 +600,7 @@ export function containerModel(o = {}) {
     }
     b.plane(1.0, 0.25, { material: stencilMat('HLXU 31422 5', '#e8e4dc'), x: 0.55, y: H - 0.42, z: -L / 2 - 0.004, ry: Math.PI, shadow: false })
   }
-  b.plane(1.6, 0.4, { material: stencilMat(pick(rnd, ['MAERSK', 'HAPAG', 'TRITON', 'CMA CGM', 'EVERGREEN', 'SEACO']), '#e8e4dc'), x: W / 2 + 0.03, y: H - 0.6, z: 0.8, ry: Math.PI / 2, shadow: false })
+  b.plane(1.6, 0.4, { material: stencilMat(pick(rnd, ['NORDHAVN', 'KESTREL', 'PORTWAY', 'BLUE ANCHOR', 'TIDELINE', 'CORVO']), '#e8e4dc'), x: W / 2 + 0.03, y: H - 0.6, z: 0.8, ry: Math.PI / 2, shadow: false })
   for (let i = 0; i < 4; i++) {
     const sx = rnd() < 0.5 ? -1 : 1
     blob(b, 0.15 + rnd() * 0.4, 0.1 + rnd() * 0.3, { rnd, x: sx * (W / 2 + 0.005), y: 0.4 + rnd() * 1.6, z: (rnd() - 0.5) * 4.6, ry: (sx * Math.PI) / 2, drip: true })

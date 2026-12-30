@@ -431,3 +431,8 @@ body.fptouch.side .raidbar { top: calc(56px + var(--sat, 0px)); left: calc(8px +
 .upright.fptouch .findcard { top: calc(266px + var(--sat)); width: calc(100vw - 20px); }
 .side.fptouch .findcard { top: calc(60px + var(--sat)); width: min(370px, 48vw); }
 .phone.fptouch:has(.findcard) .fp-note, .phone.fptouch:has(.findcard) .mhud .mtoasts { visibility: hidden; }
+/* the title picture: people above, words below */
+.upright .ka-shade { background: linear-gradient(0deg, rgba(8, 6, 5, 0.96) 38%, rgba(8, 6, 5, 0.5) 62%, transparent 82%); }
+.upright .keyart img, .upright .keyart canvas { height: 72%; object-position: 70% 50%; }
+.upright .keyart ~ .title { background: none; }
+.upright .loading.art { place-items: end start; padding: 0 16px 60px; }

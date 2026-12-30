@@ -618,6 +618,13 @@ function gridNormals(P, N, CT, nr, nc, closed, zax) {
 }
 
 // Turn sink contents into BufferGeometries on a SkinBuilder's batches.
+// The body's own texture coordinates and two packed numbers (see
+// render/bodymats.js); zero on parts not cut from the body.
+export function bodyAttr(list, n) {
+  const a = new Uint16Array(n * 4)
+  if (list) a.set(list.out())
+  return new THREE.BufferAttribute(a, 4, true)
+}
 export function flushSink(sink, builder) {
   for (const [key, s] of sink.m) {
     if (!s.p.length) continue
@@ -628,6 +635,7 @@ export function flushSink(sink, builder) {
     g.setAttribute('color', new THREE.BufferAttribute(s.c.out(), 3))
     g.setAttribute('skinIndex', new THREE.BufferAttribute(s.si.out(), 4))
     g.setAttribute('skinWeight', new THREE.BufferAttribute(s.sw.out(), 4))
+    if (builder.bodyUv) g.setAttribute('bodyUv', bodyAttr(s.b, s.p.length / 3))
     g.setIndex(new THREE.BufferAttribute(s.idx.out(), 1))
     const material = mat(key)
     const shadow = !material.userData.noShadow

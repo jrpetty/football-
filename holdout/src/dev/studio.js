@@ -9,13 +9,13 @@ import { Atmosphere, nightFactor } from '../render/sky.js'
 import { initView, view } from '../render/view.js'
 import { Builder } from '../models/kit.js'
 import { pregenerate } from '../render/texgen.js'
-import { setNightGlow } from '../render/materials.js'
+import { setNightGlow, mat as gameMat } from '../render/materials.js'
 import { stationModel } from '../models/stations.js'
 import { vanModel, carModel, pickupModel, busModel, containerModel, forkliftModel } from '../models/vehicles.js'
 import { containerModel as furnModel, decorModel, openPivots } from '../models/furniture.js'
 import { pineModel, broadleafModel, deadTreeModel, bushModel, boulderModel } from '../models/nature.js'
 import { weaponModel, holdStyle, toolModel } from '../models/weapons.js'
-import { Character, OUTFITS, SKIN_TONES, HAIR_COLORS, zombieOutfit, rngFrom } from '../models/character.js'
+import { Character, hairFor, OUTFITS, SKIN_TONES, HAIR_COLORS, zombieOutfit, rngFrom } from '../models/character.js'
 
 const canvas = document.getElementById('c')
 const q = new URLSearchParams(location.search)
@@ -31,7 +31,7 @@ function charOf(s) {
   const kind = s.zombie === true ? 'walker' : s.zombie
   const spec = kind
     ? { skin: ['#8f9a80', '#7d8a74', '#9a9e8a', '#76826e'][i % 4], hair: { style: s.hair || ['short', 'long', 'bald', 'buzz'][i % 4], color: '#3a3028' }, build: kind === 'brute' ? 1.35 : kind === 'runner' ? 0.88 : 1, female: !!s.female, outfit: zombieOutfit(s.theme || null, rngFrom(i + 11)), seed: i + 20, zombie: { kind } }
-    : { skin: SKIN_TONES[(s.tone ?? i) % 7], hair: { style: s.hair || 'short', color: HAIR_COLORS[(s.hc ?? i) % 9] }, face: { beard: s.beard || null }, build: s.build || 1, height: s.height || 1, female: !!s.female, outfit: OUTFITS[s.occ || 'drifter'], seed: i, age: s.age || 30, armor: s.armor || null, gear: s.gear || null }
+    : { skin: SKIN_TONES[(s.tone ?? i) % 7], hair: { style: s.hair || 'short', color: hairFor(SKIN_TONES[(s.tone ?? i) % 7], HAIR_COLORS[(s.hc ?? i) % 9], i) }, face: { beard: s.beard || null }, build: s.build || 1, height: s.height || 1, female: !!s.female, outfit: OUTFITS[s.occ || 'drifter'], seed: i, age: s.age || 30, armor: s.armor || null, gear: s.gear || null }
   const ch = new Character(spec)
   ch.seed = 3.3
   if (s.zt) ch.zt = s.zt
@@ -126,3 +126,83 @@ window.__stage = (specs, C) => {
   return stats
 }
 window.__ready = true
+// The game's own models, posed and dressed, for Blender (tools/blender/title):
+// every mesh of every spec in the world's space, and the textures they use.
+const b64 = (a) => {
+  const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength)
+  let s = ''
+  for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768))
+  return btoa(s)
+}
+const picture = (t, solid) => {
+  if (!t?.image) return null
+  const { width: w, height: h, data } = t.image
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d')
+  if (data) {
+    const im = new ImageData(new Uint8ClampedArray(data.buffer.slice(data.byteOffset, data.byteOffset + w * h * 4)), w, h)
+    // (roughness and shading packed in with a normal map would be lost to alpha)
+    if (solid) for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255
+    g.putImageData(im, 0, 0)
+  }
+  else g.drawImage(t.image, 0, 0)
+  // rows as Blender wants them: v = 0 at the bottom
+  return { url: c.toDataURL('image/png'), up: !!t.flipY }
+}
+window.__export = (specs, keys = []) => {
+  const mats = {}
+  const note = (m) => {
+    const k = m.userData.key || m.uuid
+    mats[k] ||= { color: m.color?.toArray(), rough: m.roughness ?? 0.8, metal: m.metalness ?? 0, opacity: m.transparent ? m.opacity : 1, alpha: m.alphaTest || 0, emissive: m.emissive?.toArray(), ei: m.emissiveIntensity, map: picture(m.map), normal: picture(m.normalMap, true), packed: !!m.userData.packed }
+    return k
+  }
+  for (const k of keys) note(gameMat(k))
+  const v = new THREE.Vector3()
+  const n = new THREE.Vector3()
+  const N3 = new THREE.Matrix3()
+  const things = specs.map((s) => {
+    const o = MAKE[s.t](s)
+    o.position.set(s.x || 0, s.y || 0, s.z || 0)
+    if (s.ry != null) o.rotation.y = s.ry
+    o.updateMatrixWorld(true)
+    const meshes = []
+    o.traverse((m) => {
+      if (!m.isMesh || !m.visible || m.isInstancedMesh) return
+      const G = m.geometry, A = G.attributes, c = A.position.count
+      if (!c) return
+      const list = Array.isArray(m.material) ? m.material : [m.material]
+      m.skeleton?.update()
+      const P = new Float32Array(c * 3), Nn = new Float32Array(c * 3)
+      N3.getNormalMatrix(m.matrixWorld)
+      for (let i = 0; i < c; i++) {
+        v.fromBufferAttribute(A.position, i)
+        if (m.isSkinnedMesh) m.applyBoneTransform(i, v)
+        v.applyMatrix4(m.matrixWorld).toArray(P, i * 3)
+        if (A.normal) {
+          n.fromBufferAttribute(A.normal, i)
+          if (m.isSkinnedMesh) {
+            // a step along the normal, posed, less the point itself
+            const q = new THREE.Vector3().fromBufferAttribute(A.position, i).addScaledVector(n, 0.001)
+            m.applyBoneTransform(i, q)
+            n.copy(q.applyMatrix4(m.matrixWorld)).sub(v).normalize()
+          } else n.applyMatrix3(N3).normalize()
+          n.toArray(Nn, i * 3)
+        }
+      }
+      const get = (a, k) => {
+        if (!a) return null
+        const out = new Float32Array(c * k)
+        for (let i = 0; i < c; i++) for (let j = 0; j < k; j++) out[i * k + j] = a.getComponent(i, j)
+        return b64(out)
+      }
+      const idx = G.index ? Uint32Array.from(G.index.array) : Uint32Array.from({ length: c }, (_, i) => i)
+      const groups = Array.isArray(m.material) ? G.groups : [{ start: 0, count: idx.length, materialIndex: 0 }]
+      const parts = groups.filter((g) => !list[g.materialIndex].isShaderMaterial).map((g) => ({ mat: note(list[g.materialIndex]), i: b64(idx.slice(g.start, g.start + g.count)) }))
+      if (parts.length) meshes.push({ parts, p: b64(P), n: b64(Nn), uv: get(A.uv, 2), c: get(A.color, 3), b: get(A.bodyUv, 4) })
+    })
+    return { name: s.name || s.t, meshes }
+  })
+  return JSON.stringify({ mats, things })
+}

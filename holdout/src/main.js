@@ -37,6 +37,7 @@ import { weeklyCard, weeklyEnd } from './ui/weekly.js'
 import { startCamp, bank, used, hasLegacy, payShare, payFeat, payWeekly, arrival, justLeft } from './game/legacy.js'
 import { MIN_DAYS } from './game/legacyrules.js'
 import { legacyCard, legacyButton, legacyTab, moveOnTitle, newCampCard } from './ui/legacy.js'
+import { showArt, dropArt, artOn } from './ui/keyart.js'
 import { initPulse, booted, campOpened, reached } from './net/pulse.js'
 import { startWeekly, weeklyFell, weeklyBook, weeklySave, bookRun, weeklyScore } from './game/weeklyrun.js'
 import { weekly, weekNo, tierOf } from './game/weekly.js'
@@ -117,13 +118,15 @@ class Game {
     }
     const hud = document.getElementById('hud')
     const fill = h('i')
-    const note = h('span', 'Preparing textures…')
-    const loading = h('div.loading', h('div.ld-card', h('div.logo.big', 'HOLDOUT'), h('div.ld-bar', fill), note, h('p.ld-tip', 'Tip: give every survivor a job that suits them. A farmer farms half again as fast.')))
+    const note = h('span', 'Laying the ground…')
+    showArt(hud)
+    const loading = h('div.loading.art', h('div.ld-card', h('div.logo.huge', 'HOLDOUT'), h('div.ld-bar', fill), note, h('p.ld-tip', 'Tip: give every survivor a job that suits them. A farmer farms half again as fast.')))
     hud.append(loading)
     await new Promise((r) => setTimeout(r, 30))
-    await pregenerate((f, name) => {
+    const steps = ['Laying the ground', 'Growing the woods', 'Sawing the timber', 'Rusting the steel', 'Hanging the lights', 'Waking the dead']
+    await pregenerate((f) => {
       fill.style.width = `${Math.round(f * 70)}%`
-      note.textContent = `Preparing ${name}…`
+      note.textContent = `${steps[Math.min(steps.length - 1, Math.floor(f * steps.length))]}…`
     })
     note.textContent = 'Building the camp…'
     fill.style.width = '80%'
@@ -343,8 +346,10 @@ class Game {
         h('p.fine', screenIs.touch ? 'Drag to look around, pinch to zoom, hold anything to see what it is. Progress saves in this browser.' : 'Progress saves in this browser.', this.countsNote()),
       ),
     )
+    showArt(document.getElementById('hud'))
     document.getElementById('hud').append(el)
     this.titleEl = el
+    this.artFrames = 0
     booted()
     // the camp behind the title is a backdrop: no name tags over it
     document.body.classList.add('at-title')
@@ -862,6 +867,7 @@ class Game {
     sfx('click')
     this.titleEl?.remove()
     this.titleEl = null
+    dropArt()
     document.body.classList.remove('at-title')
     if (!this.ui) this.ui = new UI(this)
     this.ui.showCamp(true)
@@ -1396,6 +1402,9 @@ class Game {
     if (this.fp.active && this.fp.host !== this.scene) this.fp.exit(true, true)
     if (this.fp.active) this.fp.update(dt)
     else view.rig.update(dt)
+    // the title picture covers the camp: once it has been drawn a few times
+    // (which readies its shaders) there is no need to go on
+    if (this.titleEl && artOn() && this.artFrames++ > 40) return void this.titleMusic(dt)
     const scene = this.scene
     // a moment of slow motion (the last of a horde falling)
     let slow = 1
@@ -1412,6 +1421,9 @@ class Game {
       this.pipe.adapt(dt)
     }
     this.ui?.update(dt)
+    this.titleMusic(dt)
+  }
+  titleMusic(dt) {
     this.moodT = (this.moodT ?? 0) - dt
     if (this.moodT <= 0) {
       this.moodT = 0.5

@@ -55,14 +55,16 @@ export const MAT_DEFS = {
   linoleum: { tex: 'linoleum', scale: 2.5, rough: 0.55 },
   shingles: { tex: 'shingles', scale: 2.5, rough: 0.9 },
   bark: { tex: 'bark', scale: 1.4, rough: 0.95, grain: true },
-  dirt: { tex: 'dirt', scale: 6, rough: 0.95 },
-  grass: { tex: 'grass', scale: 6, rough: 0.96 },
+  dirt: { tex: 'dirt', scale: 5, rough: 0.95 },
+  grass: { tex: 'grass', scale: 4, rough: 0.96 },
   gravel: { tex: 'gravel', scale: 2.5, rough: 0.9 },
+  rock: { tex: 'rock', scale: 1.7, rough: 0.92 },
   leaf: { tex: 'foliage', scale: 0.7, rough: 0.8, normalScale: 0.7 },
   // alpha-cut foliage cards (UVs 0..1 per card)
   leafCard: { tex: 'leafcard', scale: 1, rough: 0.75, normalScale: 0.6, alphaTest: 0.45, side: THREE.DoubleSide },
-  leafCardAutumn: { tex: 'leafcardAutumn', scale: 1, rough: 0.75, normalScale: 0.6, alphaTest: 0.45, side: THREE.DoubleSide },
+  leafCardAutumn: { tex: 'leafcard', scale: 1, rough: 0.75, normalScale: 0.6, alphaTest: 0.45, side: THREE.DoubleSide },
   needleCard: { tex: 'needlecard', scale: 1, rough: 0.8, normalScale: 0.6, alphaTest: 0.4, side: THREE.DoubleSide },
+  weedCard: { tex: 'weeds', scale: 1, rough: 0.85, alphaTest: 0.42, side: THREE.DoubleSide },
   needle: { tex: 'needles', scale: 0.5, rough: 0.82, normalScale: 0.8 },
   mapGlass: { rough: 0.14, metal: 0.55, clean: true },
   curtain: { tex: 'curtain', scale: 6, rough: 1, metal: 0.5, clean: true },
@@ -98,7 +100,7 @@ export function mat(key) {
   if (d.tex) {
     const t = texSet(d.tex)
     p.map = t.map
-    p.normalMap = t.normalMap
+    if (t.normalMap) p.normalMap = t.normalMap
     p.normalScale = new THREE.Vector2(d.normalScale ?? 1, d.normalScale ?? 1)
     if (t.roughnessMap && d.rough != null) p.roughnessMap = t.roughnessMap
   }
@@ -115,6 +117,7 @@ export function mat(key) {
   if (d.alphaTest) p.alphaTest = d.alphaTest
   const m = new THREE.MeshStandardMaterial(p)
   m.userData.key = key
+  m.userData.packed = !!(d.tex && texSet(d.tex).packed)
   m.userData.noShadow = !!d.noShadow
   if (!d.clean) withWeather(m, key)
   if (key === 'skin') skinShader(m)
@@ -126,7 +129,7 @@ export function mat(key) {
   return m
 }
 export const texScale = (key) => MAT_DEFS[key]?.scale ?? 1
-export const FOLIAGE_KEYS = new Set(['leaf', 'needle', 'leafCard', 'leafCardAutumn', 'needleCard'])
+export const FOLIAGE_KEYS = new Set(['leaf', 'needle', 'leafCard', 'leafCardAutumn', 'needleCard', 'weedCard'])
 export const texGrain = (key) => !!MAT_DEFS[key]?.grain
 // 0 = day (lamps off, windows dark), 1 = full night.
 export function setNightGlow(k) {
@@ -312,17 +315,22 @@ function skinShader(m) {
   }
   m.customProgramCacheKey = () => 'skin-v2'
 }
+// A normal picture with height in its blue: z comes from x and y.
+export function unpackNormal(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.z = sqrt(max(0.05, 1.0 - dot(mapN.xy, mapN.xy)));\n\tmapN.xy *= normalScale;'))
+}
 // Give a material the weathering layer; extra patches run after it.
 export function withWeather(m, key, extra = null, cacheKey = '') {
   m.onBeforeCompile = (sh, r) => {
     weatherShader(sh, m.alphaTest > 0, FOLIAGE_KEYS.has(key))
+    if (m.userData.packed) unpackNormal(sh)
     extra?.(sh, r)
   }
   // the patch is the same for every material of a kind: share one program
   // per kind (three's own key still splits by maps, flags and alpha test).
   // A material with an extra patch keeps a key of its own.
   const lite = FOLIAGE_KEYS.has(key)
-  m.customProgramCacheKey = extra ? () => 'wx5-' + key + cacheKey : () => 'wx5-' + (lite ? 'f' : 'n') + (m.alphaTest > 0 ? 'a' : '')
+  m.customProgramCacheKey = extra ? () => 'wx5-' + key + cacheKey : () => 'wx5-' + (lite ? 'f' : 'n') + (m.alphaTest > 0 ? 'a' : '') + (m.userData.packed ? 'p' : '')
   m.userData.weather = true
   return m
 }

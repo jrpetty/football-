@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { Builder } from './kit.js'
 import { weaponModel } from './weapons.js'
 import { arm } from './fphands.js'
+import { closeUp } from '../render/gunmats.js'
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 
@@ -70,6 +71,7 @@ function cleanMat(m) {
     c = m.clone()
     c.userData = { key: m.userData.key, vm: true }
     if (m.userData.key === 'skin') c.color.setScalar(0.86)
+    closeUp(c, m)
     cleanCache.set(m, c)
   }
   return c

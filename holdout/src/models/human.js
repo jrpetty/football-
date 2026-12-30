@@ -27,6 +27,14 @@ function load() {
     get[p.n] = new T(raw.buffer.slice(raw.byteOffset + p.o, raw.byteOffset + p.o + p.l * T.BYTES_PER_ELEMENT))
   }
   S = { ...HEAD, get, N: HEAD.nv + HEAD.nt + 2 + 8, lv: [] }
+  // the ear mask as packed runs on over the temple and jaw: keep the ear
+  {
+    const { pos, ear } = get
+    for (let i = 0; i < ear.length; i++) {
+      const y = pos[S.N + i] / S.q, z = pos[S.N * 2 + i] / S.q
+      if (z < -0.0145 || z > 0.0187 || y < 1.6325 || y > 1.6995) ear[i] = 0
+    }
+  }
   // neighbours of every welded vertex, per detail level, for relaxing cloth
   for (const key of ['L0', 'L1']) {
     const t = get[key]
@@ -348,6 +356,48 @@ const reuse = { c: new THREE.Color() }
 //      off: fn(i) lift in metres, relax: passes of tightening, hem: {t, h},
 //      under: how far the hem turns in, skin: true for the body itself,
 //      cap: drop what a later garment hides (H.cov) }
+// A cut runs corner to corner through the mesh and comes out ragged: slide
+// its points along the cloth until the edge runs true, as if hemmed.
+function evenEdge(pos, hem, wr, n, src, N) {
+  const nb = new Map()
+  const link = (a, b) => {
+    const l = nb.get(a)
+    if (!l) nb.set(a, [b])
+    else if (!l.includes(b)) l.push(b)
+  }
+  for (let e = 0; e < hem.length; e += 2) {
+    const a = wr[hem[e]], b = wr[hem[e + 1]]
+    if (a === b) continue
+    link(a, b)
+    link(b, a)
+  }
+  const at = new Map()
+  for (const a of nb.keys()) at.set(a, [pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2]])
+  for (let it = 0; it < 14; it++) {
+    // out and in by turns, so a neckline does not shrink
+    const k = it % 2 ? -0.36 : 0.55
+    const next = new Map()
+    for (const [a, l] of nb) {
+      if (l.length !== 2) continue
+      const p = at.get(a), u = at.get(l[0]), w = at.get(l[1])
+      next.set(a, p.map((v, q) => v + ((u[q] + w[q]) / 2 - v) * k))
+    }
+    for (const [a, p] of next) at.set(a, p)
+  }
+  for (const [a, p] of at) {
+    const i = src[a * 3] * 3, j = src[a * 3 + 1] * 3, t = src[a * 3 + 2]
+    const m = [0, 1, 2].map((q) => N[i + q] + (N[j + q] - N[i + q]) * t)
+    const d = [0, 1, 2].map((q) => p[q] - pos[a * 3 + q])
+    const s = d[0] * m[0] + d[1] * m[1] + d[2] * m[2]
+    for (let q = 0; q < 3; q++) d[q] -= m[q] * s
+    const g = Math.min(1, 0.011 / (Math.hypot(...d) || 1))
+    for (let q = 0; q < 3; q++) p[q] = pos[a * 3 + q] + d[q] * g
+  }
+  for (let i = 0; i < n; i++) {
+    const p = at.get(wr[i])
+    if (p) pos.set(p, i * 3)
+  }
+}
 export function cut(sink, H, o) {
   const { D, L, P, N, nv } = H
   const G = D.get
@@ -490,6 +540,7 @@ export function cut(sink, H, o) {
     if (v === undefined) wk.set(k, (v = i))
     wr[i] = v
   }
+  if (!o.skin && !o.ragged) evenEdge(pos, hem, wr, nout, src, N)
   const nor = o.skin ? null : normals(pos, idx, wr, nout)
   const matKey = o.mat || 'cloth'
   const ts = texScale(matKey)
@@ -502,10 +553,19 @@ export function cut(sink, H, o) {
   const fixed = typeof o.col === 'function' ? null : new THREE.Color(o.col || '#ffffff')
   const ctx = reuse
   const si = [0, 0, 0, 0], sw = [0, 0, 0, 0]
+  const bz = o.body ? o.body[0] : 0
+  const bw = o.body ? o.body[1] || 0 : 0
+  const SB = (SK.b ||= new SK.si.constructor(Uint16Array))
+  ctx.cut = true
   const emit = (i, x, y, z, nx, ny, nz, dark) => {
     const a = src[i * 3], b = src[i * 3 + 1], t = src[i * 3 + 2]
     SK.p.push3(x, y, z)
     SK.n.push3(nx, ny, nz)
+    // parts laid down since the last cut have no place on the body
+    while (SB.length < SK.p.length / 3 * 4 - 4) SB.push(0, 0, 0, 0)
+    SB.push(G.uv[a] + (G.uv[b] - G.uv[a]) * t, G.uv[nv + a] + (G.uv[nv + b] - G.uv[nv + a]) * t, bz, bw)
+    const bAt = SB.length - 2
+    ctx.hairy = false
     SK.uv.push((G.uv[a] + (G.uv[b] - G.uv[a]) * t) * us, (G.uv[nv + a] + (G.uv[nv + b] - G.uv[nv + a]) * t) * us)
     if (fixed) ctx.c.copy(fixed)
     else {
@@ -519,6 +579,7 @@ export function cut(sink, H, o) {
       ctx.edge = f[a] + (f[b] - f[a]) * t
       where(H, ctx)
       o.col(ctx)
+      if (ctx.hairy) SB.a[bAt] = bz + 8192
     }
     const ao = (G.ao[a] + (G.ao[b] - G.ao[a]) * t) / 255
     const sh = (o.skin ? 0.35 + 0.65 * ao : 0.75 + 0.25 * ao) * dark
@@ -618,6 +679,8 @@ export function cut(sink, H, o) {
   }
   // ---- the cut edge of the cloth turning back to the body
   if (o.hem) {
+    // on torn, bloody clothes the edge is dark and frayed, not a clean fold
+    const rim = (bz >> 1) & 15 ? 0.3 : 1
     const under = o.under ?? 0.001
     const inner = (i) => {
       const a = src[i * 3], b = src[i * 3 + 1], t = src[i * 3 + 2]
@@ -637,7 +700,7 @@ export function cut(sink, H, o) {
       nx /= l
       ny /= l
       nz /= l
-      const q = [emit(u, pos[u * 3], pos[u * 3 + 1], pos[u * 3 + 2], nx, ny, nz, 0.8), emit(w, pos[w * 3], pos[w * 3 + 1], pos[w * 3 + 2], nx, ny, nz, 0.8), emit(w, B[0], B[1], B[2], nx, ny, nz, 0.5), emit(u, A[0], A[1], A[2], nx, ny, nz, 0.5)]
+      const q = [emit(u, pos[u * 3], pos[u * 3 + 1], pos[u * 3 + 2], nx, ny, nz, 0.8 * rim), emit(w, pos[w * 3], pos[w * 3 + 1], pos[w * 3 + 2], nx, ny, nz, 0.8 * rim), emit(w, B[0], B[1], B[2], nx, ny, nz, 0.5 * rim), emit(u, A[0], A[1], A[2], nx, ny, nz, 0.5 * rim)]
       SK.idx.push3(q[0], q[1], q[2])
       SK.idx.push3(q[0], q[2], q[3])
     }
@@ -675,15 +738,19 @@ export function teeth(sink, H, o) {
     const q = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
     for (const i of [a, b, c]) for (let k = 0; k < 3; k++) n[i * 3 + k] += q[k]
   }
-  const K = sink.get('gloss')
+  const K = sink.get('plastic')
   const base = K.p.length / 3
   const c = new THREE.Color(o.color)
   for (let i = 0; i < D.nt; i++) {
     const l = Math.hypot(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]) || 1
-    K.p.push3(sub(i, 0), sub(i, 1), sub(i, 2) - 0.001)
+    K.p.push3(sub(i, 0), sub(i, 1), sub(i, 2) - (o.back ?? 0.001))
     K.n.push3(n[i * 3] / l, n[i * 3 + 1] / l, n[i * 3 + 2] / l)
     K.uv.push(0, 0)
-    K.c.push3(c.r, c.g, c.b)
+    // gaps between them, brown toward the gums
+    const lx = sub(i, 0), ly = sub(i, 1)
+    const mid = o.mid ?? 1.606
+    const k = (0.42 + 0.58 * Math.max(0, 1 - Math.abs(ly - mid) / 0.009)) * (0.7 + 0.3 * Math.abs(Math.cos((lx * PI) / 0.0075)))
+    K.c.push3(c.r * k, c.g * k * (0.55 + 0.45 * k), c.b * k * (0.35 + 0.65 * k))
     K.si.push(...[0, 1, 2, 3].map((k) => G.wi[k * n4 + nv + i]))
     K.sw.push(...[0, 1, 2, 3].map((k) => D.W[(nv + i) * 4 + k]))
   }

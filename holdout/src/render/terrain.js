@@ -4,10 +4,24 @@
 import * as THREE from 'three'
 import { CulledSet } from './instcull.js'
 import { texSet } from './texgen.js'
+import { artTex } from './art.js'
 import { mat, cloneMat, FOLIAGE_KEYS, WEATHER, THIN, THIN_FRAG } from './materials.js'
 import { grassTuftGeometry } from '../models/nature.js'
 
 export const wind = { time: { value: 0 }, strength: { value: 1 } }
+
+const hash2 = (i, j) => {
+  const h = Math.imul(i * 374761393 + j * 668265263, 1274126177)
+  return ((h ^ (h >>> 15)) >>> 0) / 2147483648 - 1
+}
+function vnoise2(x, z) {
+  const i = Math.floor(x), j = Math.floor(z)
+  let u = x - i, v = z - j
+  u = u * u * (3 - 2 * u)
+  v = v * v * (3 - 2 * v)
+  const a = hash2(i, j), b = hash2(i + 1, j), c = hash2(i, j + 1), d = hash2(i + 1, j + 1)
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
+}
 
 // ---------------------------------------------------------------- splat map
 // Channels: 0 dirt, 1 gravel, 2 mud/worn earth, 3 forest floor. Grass = 1 − sum.
@@ -26,6 +40,9 @@ export class Splat {
     this.tex.minFilter = THREE.LinearFilter
     this.tex.wrapS = this.tex.wrapT = THREE.ClampToEdgeWrapping
     this.tex.needsUpdate = true
+    // a dirt road painted across the land: the ground shader presses tyre
+    // ruts into it and on past its end (x, near z, far z, strength)
+    this.ruts = new THREE.Vector4(0, 0, 0, 0)
     this.seed = 1
   }
   clear() {
@@ -50,8 +67,8 @@ export class Splat {
     }
   }
   noiseAt(x, z) {
-    // cheap smooth noise for ragged edges
-    return Math.sin(x * 1.31 + Math.sin(z * 0.73) * 2) * 0.5 + Math.sin(z * 1.17 + Math.sin(x * 0.61) * 2) * 0.5
+    // smooth noise at three sizes, -1 to 1: big bays, then a frayed edge
+    return vnoise2(x * 0.33, z * 0.33) * 0.9 + vnoise2(x * 0.9 + 7, z * 0.9) * 0.6 + vnoise2(x * 1.9, z * 1.9 + 3) * 0.3
   }
   // Signed-distance painters. feather in metres, jitter adds ragged edges.
   paint(x0, z0, x1, z1, distFn, ch, v, feather = 1, jitter = 0.6) {
@@ -79,6 +96,7 @@ export class Splat {
     this.paint(cx - rad, cz - rad, cx + rad, cz + rad, (x, z) => Math.hypot(x - cx, z - cz) - rad, ch, v, feather, jitter)
   }
   line(pts, width, ch, v = 1, feather = 1, jitter = 0.4) {
+    if (ch === 0 && width > 3 && pts.length === 2 && pts[0][0] === pts[1][0]) this.ruts.set(pts[0][0], pts[0][1], pts[1][1], 1)
     for (let k = 0; k < pts.length - 1; k++) {
       const [ax, az] = pts[k]
       const [bx, bz] = pts[k + 1]
@@ -121,6 +139,8 @@ uniform sampler2D tGrass;
 uniform sampler2D tGrassN;
 uniform sampler2D tDirt;
 uniform sampler2D tDirtN;
+uniform sampler2D tMud;
+uniform sampler2D tMudN;
 uniform sampler2D tGravel;
 uniform sampler2D tGravelN;
 uniform sampler2D tForest;
@@ -132,88 +152,151 @@ uniform vec3 uDirtTint;
 uniform vec3 uMudTint;
 uniform float uWet;
 uniform float uSnow;
+uniform float uAutumn;
+uniform vec4 uRut;
 varying vec3 vTW;
 varying vec3 vTN;
 vec4 tw4;
 float twG;
-vec2 trot(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-// Each ground layer is read once, or twice where the anti-tiling blend is
-// partway: k of 0 or 1 needs only one of the two reads. The derivatives come
-// in from outside the branches (textureGrad), so a layer that is skipped in
-// part of the picture cannot upset the mip level of its neighbours.
-vec3 antiTile(sampler2D t, vec2 wp, float sc, vec2 dwx, vec2 dwy, float k) {
-  vec2 uv = wp / sc;
-  vec2 dx = dwx / sc;
-  vec2 dy = dwy / sc;
+vec2 tNxy;
+float tPud;
+float tSnowC;
+vec2 wp;
+vec2 dwx;
+vec2 dwy;
+float kTile;
+// Every ground layer is two pictures: colour, and normal x, y with height in
+// blue. Each is read once, or twice in the narrow seams where the anti-tiling
+// passes from one lay of the picture to the other (turned by TA). The
+// derivatives come in from outside the branches (textureGrad), so a layer that
+// is skipped in part of the picture cannot upset the mip level of its
+// neighbours.
+const mat2 TROT = mat2(-0.4161, 0.9093, -0.9093, -0.4161);
+const vec2 TOFF = vec2(0.37, 0.71);
+vec3 layC(sampler2D t, float sc) {
   vec3 c = vec3(0.0);
-  if (k < 0.999) c += (1.0 - k) * textureGrad(t, uv, dx, dy).rgb;
-  if (k > 0.001) c += k * textureGrad(t, trot(uv, 1.17) * 0.43 + vec2(0.31, 0.77), trot(dx, 1.17) * 0.43, trot(dy, 1.17) * 0.43).rgb;
+  if (kTile < 0.998) c += (1.0 - kTile) * textureGrad(t, wp * sc, dwx * sc, dwy * sc).rgb;
+  if (kTile > 0.002) c += kTile * textureGrad(t, TROT * wp * sc + TOFF, TROT * dwx * sc, TROT * dwy * sc).rgb;
   return c;
 }
-vec3 antiTileN(sampler2D t, vec2 wp, float sc, vec2 dwx, vec2 dwy, float k) {
-  vec2 uv = wp / sc;
-  vec2 dx = dwx / sc;
-  vec2 dy = dwy / sc;
+// how deep a pair of wheels pressed at d metres from the middle of the lane,
+// and which way the side of the rut leans
+vec2 rutAt(float d, float w) {
+  float e = abs(d) - 0.82;
+  float k = 1.0 - smoothstep(0.07, w, abs(e));
+  return vec2(k, sign(d) * sign(e) * k * (1.0 - k) * 4.0);
+}
+vec3 layN(sampler2D t, float sc) {
   vec3 n = vec3(0.0);
-  if (k < 0.999) n += (1.0 - k) * (textureGrad(t, uv, dx, dy).xyz * 2.0 - 1.0);
-  if (k > 0.001) {
-    vec3 b = textureGrad(t, trot(uv, 1.17) * 0.43 + vec2(0.31, 0.77), trot(dx, 1.17) * 0.43, trot(dy, 1.17) * 0.43).xyz * 2.0 - 1.0;
-    b.xy = trot(b.xy, 1.17);
-    n += k * b;
+  if (kTile < 0.998) {
+    vec3 a = textureGrad(t, wp * sc, dwx * sc, dwy * sc).xyz;
+    n += (1.0 - kTile) * vec3(a.xy * 2.0 - 1.0, a.z);
   }
-  return normalize(n);
+  if (kTile > 0.002) {
+    vec3 b = textureGrad(t, TROT * wp * sc + TOFF, TROT * dwx * sc, TROT * dwy * sc).xyz;
+    n += kTile * vec3((b.xy * 2.0 - 1.0) * TROT, b.z);
+  }
+  return n;
 }
 `
 const TERRAIN_MAP = /* glsl */ `
-vec2 wp = vTW.xz;
-vec2 dwx = dFdx(wp);
-vec2 dwy = dFdy(wp);
+wp = vTW.xz;
+dwx = dFdx(wp);
+dwy = dFdy(wp);
 vec4 sp = texture2D(tSplat, (wp - uSplatRect.xy) * uSplatRect.zw);
 vec3 nz = texture2D(tNoise, wp * 0.0085).rgb;
 vec3 nz2 = texture2D(tNoise, wp * 0.041 + 0.37).rgb;
-float kTile = smoothstep(0.32, 0.68, nz.g);
-tw4 = sp;
+kTile = smoothstep(0.47, 0.55, nz2.g + (nz2.r - 0.5) * 0.12);
+// what grows or lies where, before the heights have their say: packed earth
+// wears through to trodden patches and grit of its own accord
+float worn = smoothstep(0.54, 0.76, nz2.b * 0.45 + nz.g * 0.6) * sp.x * 0.42;
+float grit = smoothstep(0.60, 0.78, nz2.r * 0.35 + nz.b * 0.70) * sp.x * 0.4;
+tw4 = vec4(sp.x - worn - grit, sp.y + grit, sp.z + worn, sp.w);
 twG = max(0.0, 1.0 - dot(sp, vec4(1.0)));
-// ragged, noise-driven transitions
-float pn = (nz2.r - 0.5) * 1.3;
-tw4 = clamp(tw4 + pn * tw4 * (1.0 - tw4) * 3.0, 0.0, 1.0);
-twG = clamp(twG - pn * twG * (1.0 - twG) * 3.0, 0.0, 1.0);
-tw4 = pow(tw4, vec4(1.5));
-twG = pow(twG, 1.5);
-float tsum = dot(tw4, vec4(1.0)) + twG + 1e-4;
+float pn = (nz2.r - 0.5) * 0.9;
+tw4 = clamp(tw4 + pn * tw4 * (1.0 - tw4) * 2.0, 0.0, 1.0);
+twG = clamp(twG - pn * twG * (1.0 - twG) * 2.0, 0.0, 1.0);
+// heights: where two layers meet, the stones and tussocks of one stand
+// through the other, and only what shows is read for its colour
+vec3 nD = vec3(0.0), nY = vec3(0.0), nM = vec3(0.0), nF = vec3(0.0), nG = vec3(0.0);
+float eD = 0.0, eY = 0.0, eM = 0.0, eF = 0.0, eG = 0.0;
+#define LAY(e, n, w, t, sc) if (w > 0.02) { n = layN(t, sc); e = w + n.z * 0.42 * min(1.0, w * 5.0); }
+LAY(eD, nD, tw4.x, tDirtN, 0.2)
+LAY(eY, nY, tw4.y, tGravelN, 0.4)
+LAY(eM, nM, tw4.z, tMudN, 0.25)
+LAY(eF, nF, tw4.w, tForestN, 0.25)
+LAY(eG, nG, twG, tGrassN, 0.25)
+float eTop = max(max(max(eD, eY), max(eM, eF)), eG) - 0.16;
+tw4 = max(vec4(eD, eY, eM, eF) - eTop, 0.0);
+twG = max(eG - eTop, 0.0);
+float tsum = dot(tw4, vec4(1.0)) + twG + 1e-5;
 tw4 /= tsum;
 twG /= tsum;
-// only the layers that are actually here are read: most of the ground is one
-// or two of the five
+tNxy = nD.xy * tw4.x + nY.xy * tw4.y + nM.xy * tw4.z + nF.xy * tw4.w + nG.xy * twG;
+float tH = nD.z * tw4.x + nY.z * tw4.y + nM.z * tw4.z + nF.z * tw4.w + nG.z * twG;
 vec3 tcol = vec3(0.0);
-if (twG > 0.004) tcol += twG * antiTile(tGrass, wp, 5.5, dwx, dwy, kTile) * mix(uLush, uDry, smoothstep(0.38, 0.78, nz.r * 0.75 + nz2.b * 0.4));
-if (tw4.x + tw4.z > 0.004) {
-  vec3 cDirtT = antiTile(tDirt, wp, 6.0, dwx, dwy, kTile);
-  tcol += cDirtT * (tw4.x * uDirtTint * (0.9 + nz2.g * 0.2) + tw4.z * uMudTint);
+if (tw4.x > 0.01) tcol += tw4.x * layC(tDirt, 0.2) * uDirtTint * mix(vec3(0.84, 0.82, 0.80), vec3(1.16, 1.13, 1.08), smoothstep(0.3, 0.7, nz.r * 0.8 + nz2.g * 0.2));
+if (tw4.y > 0.01) tcol += tw4.y * layC(tGravel, 0.4) * vec3(1.07, 0.99, 0.86) * mix(vec3(0.86), vec3(1.08, 1.06, 1.02), nz2.b);
+if (tw4.z > 0.01) tcol += tw4.z * layC(tMud, 0.25) * uMudTint * (0.88 + nz2.b * 0.24);
+if (tw4.w > 0.01) tcol += tw4.w * layC(tForest, 0.25) * (0.82 + nz2.b * 0.36);
+if (twG > 0.01) {
+  vec3 gc = layC(tGrass, 0.25) * mix(uLush, uDry, smoothstep(0.38, 0.78, nz.r * 0.75 + nz2.b * 0.4));
+  float gl = dot(gc, vec3(0.3, 0.6, 0.1));
+  gc = mix(gc, gl * vec3(1.5, 1.08, 0.42), min(1.0, uAutumn) * (0.10 + 0.22 * nz2.g));
+  // seen from above the turf is as bright as the tufts on it; at your feet
+  // it is the dark between the stalks
+  gc = mix(vec3(dot(gc, vec3(0.3, 0.6, 0.1))), gc, 0.86);
+  tcol += twG * gc * mix(0.70, 1.16, smoothstep(3.0, 14.0, length(vViewPosition)));
 }
-if (tw4.y > 0.004) tcol += tw4.y * antiTile(tGravel, wp, 1.3, dwx, dwy, kTile) * vec3(0.64, 0.6, 0.54);
-if (tw4.w > 0.004) tcol += tw4.w * antiTile(tForest, wp, 4.0, dwx, dwy, kTile);
+// tyre ruts, up the track and into the yard, where they swing apart
+if (uRut.w > 0.0 && abs(wp.x - uRut.x) < 7.0 && wp.y > uRut.y - 15.0 && wp.y < uRut.z + 1.0) {
+  float rs = max(0.0, uRut.y - 1.0 - wp.y);
+  float rd = wp.x - uRut.x + (nz2.r - 0.5) * 0.9;
+  float rf = smoothstep(uRut.y - 15.0, uRut.y - 7.0, wp.y);
+  vec2 ra = rutAt(rd + rs * rs * 0.030, 0.24) * rf;
+  vec2 rb = rutAt(rd - 0.28 - rs * rs * 0.020, 0.20) * rf * 0.6;
+  vec2 rr = (ra.x > rb.x ? ra : rb) * smoothstep(0.2, 0.5, nz2.b + nz.r * 0.3) * uRut.w;
+  float tread = 0.0;
+  float rl = length(vViewPosition);
+  if (rl < 26.0) tread = sin((wp.y + abs(fract(rd * 3.2) - 0.5) * 0.5) * 44.0) * (1.0 - smoothstep(12.0, 26.0, rl));
+  tcol *= 1.0 - rr.x * (0.30 + 0.07 * tread);
+  tNxy.x += rr.y * 0.75;
+  tNxy.y += tread * rr.x * 0.22;
+  tH -= rr.x * 0.34;
+}
+// the ground at your feet: the grain again, finer
+float tDist = length(vViewPosition);
+if (tDist < 9.0) {
+  float kN = (1.0 - smoothstep(4.0, 9.0, tDist)) * (1.0 - twG * 0.7);
+  vec3 fn = textureGrad(tDirtN, wp * 1.37 + 0.2, dwx * 1.37, dwy * 1.37).xyz;
+  tNxy += (fn.xy * 2.0 - 1.0) * 0.55 * kN;
+  tcol *= 1.0 + (fn.z - 0.5) * 0.45 * kN;
+}
+// wet: hollows fill first, the rest goes dark
+float tLow = 1.0 - smoothstep(0.22, 0.58, tH);
+float tBare = 1.0 - twG - tw4.w * 0.6;
+float tDamp = max(uWet * (0.55 + 0.45 * tLow), tw4.z * 0.35 * smoothstep(0.55, 0.75, nz2.b) * (0.4 + 0.6 * tLow));
+tPud = smoothstep(0.25, 0.75, uWet * tBare * (tLow * 0.7 + tw4.z * 0.35) * smoothstep(0.38, 0.62, nz.g * 0.5 + nz2.r * 0.5) * 2.2);
+tcol *= mix(vec3(1.0), vec3(0.52, 0.5, 0.5), tDamp * (1.0 - twG * 0.5));
+tcol *= 1.0 - tPud * 0.35;
+tSnowC = 0.0;
 if (uSnow > 0.0) {
-  // drifts lie thicker on grass and forest floor than on trodden dirt
-  float sn = nz.g * 0.5 + nz2.r * 0.35 + (twG + tw4.w) * 0.25 - tw4.z * 0.2;
-  float cover = smoothstep(0.56 - uSnow * 0.3, 0.76 - uSnow * 0.25, sn) * min(1.0, uSnow * 1.25);
-  vec3 snowC = vec3(0.5, 0.53, 0.58) * (0.88 + nz2.g * 0.16);
-  tcol = mix(tcol, snowC, clamp(cover, 0.0, 1.0));
+  // drifts lie thicker on grass and forest floor than on trodden dirt, and
+  // fill the hollows before they cover the stones
+  float sn = nz.g * 0.5 + nz2.r * 0.35 + (twG + tw4.w) * 0.25 - tw4.z * 0.2 + (0.5 - tH) * 0.16;
+  tSnowC = clamp(smoothstep(0.56 - uSnow * 0.3, 0.70 - uSnow * 0.25, sn) * min(1.0, uSnow * 1.25), 0.0, 1.0);
+  tcol = mix(tcol, vec3(0.5, 0.53, 0.58) * (0.88 + nz2.g * 0.16), tSnowC);
 }
 diffuseColor.rgb *= tcol;
 `
 const TERRAIN_ROUGH = /* glsl */ `
-float roughnessFactor = roughness * (0.96 * twG + 0.93 * tw4.x + 0.86 * tw4.y + mix(0.75, 0.35, uWet) * tw4.z + 0.95 * tw4.w) * mix(1.0, 0.55, uWet * (1.0 - twG * 0.5));
+float roughnessFactor = roughness * mix(0.97 - tw4.y * 0.08 - tw4.z * 0.06, 0.5, tDamp * tBare);
+roughnessFactor = mix(roughnessFactor, 0.07, tPud * (1.0 - tSnowC));
 `
 const TERRAIN_NORMAL = /* glsl */ `
 {
-  vec3 tn = vec3(0.0);
-  if (twG > 0.004) tn += twG * antiTileN(tGrassN, wp, 5.5, dwx, dwy, kTile);
-  if (tw4.x + tw4.z > 0.004) tn += (tw4.x + tw4.z) * antiTileN(tDirtN, wp, 6.0, dwx, dwy, kTile);
-  if (tw4.y > 0.004) tn += tw4.y * antiTileN(tGravelN, wp, 2.6, dwx, dwy, kTile);
-  if (tw4.w > 0.004) tn += tw4.w * antiTileN(tForestN, wp, 4.0, dwx, dwy, kTile);
-  tn.xy *= 0.9;
-  tn = normalize(tn + vec3(0.0, 0.0, 0.001));
+  vec2 txy = tNxy * 1.15 * (1.0 - tPud * 0.96) * (1.0 - tSnowC * 0.65);
+  vec3 tn = vec3(txy, sqrt(max(0.08, 1.0 - dot(txy, txy))));
   vec3 N = normalize(vTN);
   vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x);
   vec3 B = normalize(cross(T, N));
@@ -231,6 +314,8 @@ export function terrainMaterial(splat) {
     tGrassN: { value: T('grass').normalMap },
     tDirt: { value: T('dirt').map },
     tDirtN: { value: T('dirt').normalMap },
+    tMud: { value: T('mud').map },
+    tMudN: { value: T('mud').normalMap },
     tGravel: { value: T('gravel').map },
     tGravelN: { value: T('gravel').normalMap },
     tForest: { value: T('forest').map },
@@ -239,9 +324,11 @@ export function terrainMaterial(splat) {
     uLush: { value: new THREE.Color('#e6f0c8') },
     uDry: { value: new THREE.Color('#f4e0a8') },
     uDirtTint: { value: new THREE.Color('#ffffff') },
-    uMudTint: { value: new THREE.Color('#9a8a7a') },
+    uMudTint: { value: new THREE.Color('#ffffff') },
     uWet: { value: 0 },
     uSnow: WEATHER.uSnow,
+    uAutumn: WEATHER.uAutumn,
+    uRut: { value: splat.ruts },
   }
   m.userData.uniforms = u
   m.onBeforeCompile = (sh) => {
@@ -255,7 +342,7 @@ export function terrainMaterial(splat) {
       .replace('#include <roughnessmap_fragment>', TERRAIN_ROUGH)
       .replace('#include <normal_fragment_maps>', TERRAIN_NORMAL)
   }
-  m.customProgramCacheKey = () => 'terrain-v2'
+  m.customProgramCacheKey = () => 'terrain-v4'
   return m
 }
 
@@ -305,67 +392,140 @@ uniform float uWindStrength;
 // face: half of every field faced away from the sun and went dark, a speckle
 // of false shadow. Both sides keep the authored (upward or outward) normal.
 const SAME_NORMAL_BOTH_SIDES = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')
-// Sway grass by blade height (colour channel carries base→tip).
+// Far off, a cut-out's thin parts fade below the cut and it goes bald: lift
+// the alpha a little with every mip level.
+export const KEEP_COVER = (map, size, k = '0.28') => `{
+  vec2 cvx = dFdx(${map}) * ${size}, cvy = dFdy(${map}) * ${size};
+  float cvl = 0.5 * log2(max(dot(cvx, cvx), dot(cvy, cvy)) + 1e-6);
+  diffuseColor.a *= 1.0 + clamp(cvl, 0.0, 6.0) * ${k};
+}
+`
+// Seen edge-on a card is a streak of smeared leaves: thin it out as it turns
+// away. Needs vWW; the colour pass and the depth pass must agree.
+const EDGE_ON = `{
+  vec3 edN = normalize(cross(dFdx(vWW), dFdy(vWW)));
+  vec3 edV = cameraPosition - vWW;
+  float edL = length(edV);
+  // and one right in your face, when you walk through a bough, melts away
+  diffuseColor.a *= smoothstep(0.10, 0.34, abs(dot(edN, edV)) / edL) * smoothstep(0.45, 1.5, edL);
+}
+`
+// The grass field's cards, cut from one sheet. Which plant a tuft shows rides
+// in its colour (whole part of red / 2, see GrassField.rebuild): 0 to 3
+// grasses, 4 dock, 5 nettles, 6 clover, 7 litter, which lies flat.
 function grassMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide })
+  const m = new THREE.MeshStandardMaterial({ map: artTex('landGrass'), roughness: 0.92, side: THREE.DoubleSide, alphaTest: 0.4 })
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uWindTime = wind.time
     sh.uniforms.uWindStrength = wind.strength
     sh.uniforms.uSnow = WEATHER.uSnow
+    sh.uniforms.uAutumn = WEATHER.uAutumn
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSnow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.44, 0.41), uSnow * 0.65);')
+      .replace('#include <common>', '#include <common>\nuniform float uSnow;\nuniform float uAutumn;\nvarying float vUp;\nvarying float vPlant;')
+      .replace('#include <alphatest_fragment>', KEEP_COVER('vMapUv', 'vec2(2048.0, 1024.0)') + 'if (vPlant < 6.5) diffuseColor.a *= smoothstep(0.0, 0.05, vUp - 0.10 * abs(sin(vMapUv.x * 260.0) * sin(vMapUv.x * 611.0)));\n#include <alphatest_fragment>')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+// dark among the roots, where the blades shade one another
+diffuseColor.rgb *= mix(0.44, 0.70, smoothstep(0.0, 0.7, vUp));
+if (vPlant < 6.5) {
+  float gL = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+  diffuseColor.rgb = mix(vec3(gL), diffuseColor.rgb, 0.86);
+  diffuseColor.rgb = mix(diffuseColor.rgb, gL * vec3(1.55, 1.08, 0.4), min(1.0, uAutumn) * 0.42);
+}
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.44, 0.41), uSnow * 0.65);`,
+      )
       .replace('#include <normal_fragment_begin>', SAME_NORMAL_BOTH_SIDES)
+      // hardly any sheen, and light through the blades from behind
+      .replace(
+        '#include <aomap_fragment>',
+        `#include <aomap_fragment>
+reflectedLight.indirectSpecular *= 0.15;
+reflectedLight.directSpecular *= 0.3;`,
+      )
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + WIND_PARS + '\nuniform float uSnow;')
+      .replace('#include <common>', '#include <common>\n' + WIND_PARS + '\nuniform float uSnow;\nattribute float aCard;\nvarying float vUp;\nvarying float vPlant;')
+      .replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+#ifdef USE_INSTANCING_COLOR
+  vPlant = floor(instanceColor.r * 0.5);
+  vColor.r = instanceColor.r - vPlant * 2.0;
+#else
+  vPlant = 0.0;
+#endif
+  vUp = vPlant > 6.5 ? 1.0 : uv.y;
+  vMapUv = vec2(mod(vPlant, 4.0) + 0.004 + uv.x * 0.992, (vPlant < 3.5 ? 1.0 : 0.0) + 0.003 + uv.y * 0.99) * vec2(0.25, 0.5);`,
+      )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-transformed.y *= 1.0 - 0.6 * uSnow;
 #ifdef USE_INSTANCING
-  vec3 ip = instanceMatrix[3].xyz;
-  float hk = transformed.y * transformed.y * 3.0;
-  float ph = uWindTime * 1.6 + ip.x * 0.35 + ip.z * 0.27;
-  float gust = 0.6 + 0.4 * sin(uWindTime * 0.37 + ip.x * 0.05);
-  transformed.x += (sin(ph) * 0.07 + sin(ph * 2.3) * 0.025) * hk * uWindStrength * gust;
-  transformed.z += cos(ph * 0.8) * 0.045 * hk * uWindStrength * gust;
+  if (vPlant > 6.5) {
+    // litter: one card on the ground, the other two folded away
+    transformed = aCard > 0.5 ? vec3(0.0) : vec3(uv.x - 0.5, 0.02 + uSnow * -0.03, uv.y - 0.5);
+  } else {
+    transformed.y *= 1.0 - 0.6 * uSnow;
+    vec3 ip = instanceMatrix[3].xyz;
+    float hk = transformed.y * transformed.y;
+    float ph = uWindTime * 1.6 + ip.x * 0.35 + ip.z * 0.27;
+    float gust = 0.6 + 0.4 * sin(uWindTime * 0.37 + ip.x * 0.05);
+    transformed.x += (sin(ph) * 0.09 + sin(ph * 2.3 + aCard) * 0.03) * hk * uWindStrength * gust;
+    transformed.z += cos(ph * 0.8) * 0.06 * hk * uWindStrength * gust;
+  }
 #endif`,
       )
   }
-  m.customProgramCacheKey = () => 'grass-v2'
+  m.customProgramCacheKey = () => 'grass-v4'
   return m
 }
 // Foliage sway for instanced trees (canopy moves more higher up).
 const foliageMats = {}
 export function foliageMaterial(key = 'leaf') {
   if (foliageMats[key]) return foliageMats[key]
-  const broadleaf = key.startsWith('leaf') && key !== 'leafCardAutumn'
+  const broadleaf = key.startsWith('leaf')
+  // a maple that has already turned
+  const early = key === 'leafCardAutumn' ? '0.95' : '0.0'
+  const cards = key.endsWith('Card') || key === 'leafCardAutumn'
   const m = cloneMat(mat(key), (sh) => {
     sh.uniforms.uWindTime = wind.time
     sh.uniforms.uWindStrength = wind.strength
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', SAME_NORMAL_BOTH_SIDES)
+    if (cards) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', KEEP_COVER('vMapUv', '1024.0', '0.1') + EDGE_ON + '#include <alphatest_fragment>')
     if (broadleaf) {
       // seasons: in autumn each tree turns its own gold, orange or red; in
       // winter what is left goes brown under the snow
       sh.uniforms.uAutumn = WEATHER.uAutumn
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uAutumn;')
+        .replace('#include <common>', '#include <common>\nuniform float uAutumn;\nvarying float vTurn;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-  if (uAutumn > 0.0) {
-    float tn = fract(sin(dot(floor(vWW.xz * 0.28), vec2(12.9898, 78.233))) * 43758.5453);
+  float turned = max(uAutumn, ${early});
+  if (turned > 0.0) {
+    float tn = vTurn;
     float ln = fract(sin(dot(floor(vWW.xyz * 2.1), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    vec3 hue = tn < 0.4 ? vec3(0.78, 0.5, 0.1) : tn < 0.75 ? vec3(0.82, 0.32, 0.07) : vec3(0.62, 0.12, 0.06);
-    hue = mix(hue, vec3(0.42, 0.3, 0.16), smoothstep(1.0, 1.8, uAutumn));
+    vec3 hue = tn < 0.45 ? vec3(0.76, 0.53, 0.1) : tn < 0.8 ? vec3(0.76, 0.38, 0.08) : vec3(0.60, 0.17, 0.08);
+    hue = mix(hue, vec3(0.42, 0.3, 0.16), smoothstep(1.0, 1.8, turned));
     float l = dot(diffuseColor.rgb, vec3(0.333));
-    float k = clamp(uAutumn, 0.0, 1.0) * (0.55 + 0.45 * tn) * (0.75 + 0.25 * ln);
-    diffuseColor.rgb = mix(diffuseColor.rgb, hue * (0.55 + 1.4 * l), k);
+    float k = clamp(turned, 0.0, 1.0) * ${cards ? '(0.72 + 0.28 * tn) * (0.86 + 0.14 * ln)' : '(0.55 + 0.45 * tn) * (0.75 + 0.25 * ln)'};
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${cards ? 'hue * hue * (0.06 + 6.0 * l)' : 'hue * hue * (0.16 + 5.0 * l)'}, k);
   }`,
         )
     }
     foliageWind(sh)
-  }, broadleaf ? '-fol-s' : '-fol')
+    if (broadleaf) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTurn;').replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+  vTurn = 0.3;
+#ifdef USE_INSTANCING
+  // each tree turns its own colour
+  vTurn = fract(sin(dot(floor(instanceMatrix[3].xz * 8.0), vec2(12.9898, 78.233))) * 43758.5453);
+#endif`,
+      )
+    }
+  }, (broadleaf ? '-fol-u' : '-fol') + (cards ? 'c' : ''))
   foliageMats[key] = m
   return m
 }
@@ -413,9 +573,9 @@ function foliagePrepass(material, windy) {
   vWW = (modelMatrix * thinP).xyz;
 }`,
     )
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;\nuniform float uThin;\nuniform vec4 uThinBox;').replace('#include <clipping_planes_fragment>', THIN_FRAG + '#include <clipping_planes_fragment>')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;\nuniform float uThin;\nuniform vec4 uThinBox;').replace('#include <clipping_planes_fragment>', THIN_FRAG + '#include <clipping_planes_fragment>').replace('#include <alphatest_fragment>', KEEP_COVER('vMapUv', '1024.0', '0.1') + EDGE_ON + '#include <alphatest_fragment>')
   }
-  m.customProgramCacheKey = () => 'fol-pre2' + (windy ? '-w' : '')
+  m.customProgramCacheKey = () => 'fol-pre4' + (windy ? '-w' : '')
   prepassMats.set(material.uuid, m)
   return m
 }
@@ -451,20 +611,19 @@ export class GrassField {
     this.seed = seed
     this.heightFn = heightFn
     this.avoid = avoid
-    const geos = [grassTuftGeometry(11, { blades: 9, h: 0.5 }), grassTuftGeometry(23, { blades: 12, h: 0.38 }), grassTuftGeometry(37, { blades: 7, h: 0.65 })]
     this.material = grassMaterial()
-    this.meshes = geos.map((g) => {
-      const im = new THREE.InstancedMesh(g, this.material, Math.ceil(this.max / geos.length))
-      im.count = 0
-      im.castShadow = false
-      im.receiveShadow = true
-      im.frustumCulled = false
-      scene.add(im)
-      return im
-    })
-    // each shape keeps its tufts in a grid and draws the ones in view (see
+    const im = new THREE.InstancedMesh(grassTuftGeometry(), this.material, Math.max(1, Math.ceil(this.max * 1.06)))
+    im.count = 0
+    im.castShadow = false
+    im.receiveShadow = true
+    im.frustumCulled = false
+    scene.add(im)
+    this.meshes = [im]
+    // the camp's field also dresses the yard: litter, and weeds by the fence
+    this.yard = count > 0
+    // the tufts sit in a grid and only the ones in view are drawn (see
     // instcull.js); far cells are thinned, where tufts are a few pixels
-    this.sets = this.meshes.map((m) => new CulledSet([m], { colors: true, thin: { near: 55, span: 110, min: 0.35 } }))
+    this.sets = [new CulledSet([im], { colors: true, thin: { near: 55, span: 110, min: 0.35 } })]
     if (count > 0) this.rebuild()
   }
   rebuild() {
@@ -480,35 +639,77 @@ export class GrassField {
     const p = new THREE.Vector3()
     const up = new THREE.Vector3(0, 1, 0)
     const c = new THREE.Color()
-    const lush = new THREE.Color('#5d7a34')
-    const dry = new THREE.Color('#9a9450')
-    const per = this.meshes[0].instanceMatrix.count
-    const counts = this.meshes.map(() => 0)
-    const mats = this.meshes.map(() => new Float32Array(per * 16))
-    const cols = this.meshes.map(() => new Float32Array(per * 3))
-    const rad = this.meshes.map(() => new Float32Array(per))
-    const tries = this.max * 3
-    for (let t = 0; t < tries; t++) {
+    const lush = new THREE.Color('#e8ece0')
+    const dry = new THREE.Color('#f4e6c8')
+    const cap = this.meshes[0].instanceMatrix.count
+    const mats = new Float32Array(cap * 16)
+    const cols = new Float32Array(cap * 3)
+    const rad = new Float32Array(cap)
+    let n = 0
+    const put = (plant, x, z, size, high, tone) => {
+      if (n >= cap) return
+      const y = this.heightFn ? this.heightFn(x, z) : 0
+      q.setFromAxisAngle(up, rnd() * Math.PI * 2)
+      sc.set(size, high, size)
+      m.compose(p.set(x, y, z), q, sc)
+      m.toArray(mats, n * 16)
+      cols[n * 3] = plant * 2 + Math.min(1.9, c.r * tone)
+      cols[n * 3 + 1] = c.g * tone
+      cols[n * 3 + 2] = c.b * tone
+      rad[n] = 1.3 * Math.max(size, high)
+      n++
+    }
+    const H = this.hScale
+    // plants keep company: whole patches gone to seed, nettles in drifts
+    for (let t = 0; t < this.max * 3 && n < this.max; t++) {
       const x = A.x0 + rnd() * (A.x1 - A.x0)
       const z = A.z0 + rnd() * (A.z1 - A.z0)
       const w = this.splat.grassAt(x, z)
       if (w < 0.15 || rnd() > w * w) continue
       if (this.avoid && this.avoid(x, z)) continue
-      const k = Math.floor(rnd() * this.meshes.length)
-      if (counts[k] >= per) continue
-      const y = this.heightFn ? this.heightFn(x, z) : 0
-      q.setFromAxisAngle(up, rnd() * Math.PI * 2)
-      const s0 = 0.7 + rnd() * 0.7
-      sc.set(s0, s0 * (0.75 + w * 0.45) * this.hScale, s0)
-      m.compose(p.set(x, y, z), q, sc)
-      m.toArray(mats[k], counts[k] * 16)
-      const n = Math.sin(x * 0.07) * Math.cos(z * 0.05) * 0.5 + 0.5
-      c.copy(lush).lerp(dry, Math.min(1, n * 0.9 + rnd() * 0.25)).multiplyScalar(0.85 + rnd() * 0.3)
-      c.toArray(cols[k], counts[k] * 3)
-      rad[k][counts[k]] = 1.1 * s0
-      counts[k]++
+      const a = vnoise2(x * 0.09, z * 0.09) + rnd() * 0.5 - 0.25
+      const b = vnoise2(x * 0.16 + 40, z * 0.16) + rnd() * 0.4 - 0.2
+      let plant = rnd() < 0.55 ? 0 : 1
+      if (a > 0.56) plant = 2
+      else if (a < -0.5) plant = 3
+      else if (b > 0.62) plant = rnd() < 0.6 ? 5 : 4
+      else if (b < -0.45) plant = 6
+      else if (rnd() < 0.03) plant = 4
+      const k = 0.55 + rnd() * rnd() * 0.95
+      const size = k * (plant > 3 ? 0.62 : 0.82)
+      const high = k * (0.55 + w * 0.45) * H * [0.62, 0.55, 0.85, 0.6, 0.66, 0.8, 0.42][plant]
+      c.copy(lush).lerp(dry, Math.max(0, Math.min(1, 0.4 - a * 0.7 + rnd() * 0.2)))
+      put(plant, x, z, size, high, 0.86 + rnd() * 0.3)
     }
-    this.sets.forEach((cs, k) => cs.set(mats[k].subarray(0, counts[k] * 16), cols[k].subarray(0, counts[k] * 3), rad[k].subarray(0, counts[k])))
+    if (this.yard) {
+      const out = (x, z) => !this.avoid(x, z)
+      const more = Math.min(cap, n + Math.ceil(this.max * 0.06))
+      for (let t = 0; t < this.max && n < more; t++) {
+        const x = A.x0 + rnd() * (A.x1 - A.x0)
+        const z = A.z0 + rnd() * (A.z1 - A.z0)
+        const bare = 1 - this.splat.grassAt(x, z)
+        if (bare < 0.4) continue
+        const shut = this.avoid && !out(x, z)
+        const r = rnd()
+        if (shut && (out(x + 1.3, z) || out(x - 1.3, z) || out(x, z + 1.3) || out(x, z - 1.3))) {
+          // the strip along the fence that no one walks on
+          if (r < 0.75) {
+            c.copy(r < 0.4 ? dry : lush)
+            const k = 0.55 + rnd() * 0.5
+            put([3, 1, 5, 4, 0, 2][Math.floor(rnd() * 6)], x, z, k * 0.8, k * 0.6 * H, 0.8 + rnd() * 0.25)
+          }
+        } else if (r < 0.16 + this.splat.channelAt(x, z, 3) * 0.5) {
+          const k = 0.45 + rnd() * 0.75
+          c.setRGB(0.8, 0.76, 0.7)
+          put(7, x, z, k, k, 0.8 + rnd() * 0.35)
+        } else if (!shut && r < 0.3) {
+          c.copy(dry)
+          const k = 0.45 + rnd() * 0.4
+          put(rnd() < 0.5 ? 3 : 1, x, z, k * 0.8, k * 0.6 * H, 0.8 + rnd() * 0.25)
+        }
+      }
+    }
+    this.sets[0].set(mats.subarray(0, n * 16), cols.subarray(0, n * 3), rad.subarray(0, n))
   }
   // Draw only the tufts in view (camera, shadow box).
   cull(view, focus) {

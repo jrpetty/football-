@@ -9,12 +9,12 @@ const cache = new Map()
 let P = null
 function setup(renderer) {
   const scene = new THREE.Scene()
-  scene.add(new THREE.HemisphereLight('#e4e9ee', '#3a3028', 1.7))
-  const key = new THREE.DirectionalLight('#fff4e6', 3.1)
-  key.position.set(1.4, 2.6, 2.6)
-  const rim = new THREE.DirectionalLight('#b4c8ff', 2.4)
+  scene.add(new THREE.HemisphereLight('#dfe6ee', '#4a3a2c', 1.25))
+  const key = new THREE.DirectionalLight('#fff3e8', 2.5)
+  key.position.set(2.2, 2.7, 2.3)
+  const rim = new THREE.DirectionalLight('#ffd9b8', 2.4)
   rim.position.set(-2.2, 2, -1.6)
-  const fill = new THREE.DirectionalLight('#ffe2c4', 0.7)
+  const fill = new THREE.DirectionalLight('#ffe9d4', 1.5)
   fill.position.set(-1.5, 1.2, 2)
   scene.add(key, rim, fill)
   const cam = new THREE.PerspectiveCamera(27, 1, 0.1, 20)
@@ -133,7 +133,7 @@ async function draw(s, renderer) {
   if (!P) setup(renderer)
   if (s.make) return shoot(renderer, s.make(), s)
   const ch = makeSurvivorCharacter(s)
-  for (let i = 0; i < 6; i++) ch.update(0.2, 'idle', { snap: true })
+  for (let i = 0; i < 6; i++) ch.update(0.2, 'portrait', { snap: true })
   ch.root.rotation.y = -0.35
   return shoot(renderer, { root: ch.root, dispose: () => ch.dispose() }, { hgt: s.look.height || 1 })
 }

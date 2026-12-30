@@ -5,10 +5,10 @@
 import * as THREE from 'three'
 import { Splat, Terrain, GrassField, Scatter } from '../render/terrain.js'
 import { CullView } from '../render/instcull.js'
-import { pineModel, broadleafModel, deadTreeModel, bushModel, boulderModel, stumpModel, fallenLogModel, flowersModel, reedsModel, lowDetail } from '../models/nature.js'
+import { pineModel, fruitTreeModel, broadleafModel, deadTreeModel, bushModel, boulderModel, stumpModel, fallenLogModel, flowersModel, reedsModel, lowDetail } from '../models/nature.js'
 import { carModel, busModel, containerModel, forkliftModel, pickupModel, vanModel, CAR_COLORS } from '../models/vehicles.js'
 import { Builder, seeded } from '../models/kit.js'
-import { fruitTree, pallet, crate, tireStack, scrapPile, hayBale, barrel, logPile, cableReel, sign, shadeHex, cinderBlocks, plankStack, sack, lampPost, sandbags, tarp, jerrycan, firewood, wheelbarrow, gableRoof, cropRow } from '../models/parts.js'
+import { pallet, crate, tireStack, scrapPile, hayBale, barrel, logPile, cableReel, sign, shadeHex, cinderBlocks, plankStack, sack, lampPost, sandbags, tarp, jerrycan, firewood, wheelbarrow, gableRoof, cropRow } from '../models/parts.js'
 import { windowPane } from '../models/stationkit.js'
 import { S, BASE, bounds, stationSize, gateTiles, campTier } from '../game/state.js'
 import { EXPANSIONS, STATIONS, RES } from '../game/data.js'
@@ -117,8 +117,8 @@ const KINDS = {
   flowers0: { make: () => flowersModel(1), max: 600, shadow: false },
   flowers1: { make: () => flowersModel(4, { colors: ['#f0f0e8', '#e8d040'] }), max: 600, shadow: false },
   reeds: { make: () => reedsModel(2), max: 200, shadow: false, wind: true },
-  fruit0: { make: () => modelOf((b) => fruitTree(b, { seed: 3 })), max: 80, block: 0.5, wind: true },
-  fruit1: { make: () => modelOf((b) => fruitTree(b, { seed: 8, fruitColor: '#e8a020' })), max: 80, block: 0.5, wind: true },
+  fruit0: { make: () => fruitTreeModel(3), max: 80, block: 0.5, wind: true },
+  fruit1: { make: () => fruitTreeModel(8, { fruitColor: '#e8a020' }), max: 80, block: 0.5, wind: true },
   car0: { make: () => carModel({ color: CAR_COLORS[0], wreck: 0.8, seed: 1 }), max: 60, block: 1.4 },
   car1: { make: () => carModel({ color: CAR_COLORS[1], wreck: 0.6, seed: 2, kind: 'wagon' }), max: 60, block: 1.4 },
   car2: { make: () => carModel({ color: CAR_COLORS[2], wreck: 0.9, seed: 3, kind: 'hatch' }), max: 60, block: 1.4 },

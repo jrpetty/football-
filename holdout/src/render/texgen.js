@@ -4,6 +4,21 @@
 // asked for later (or with no workers) is generated here on the spot.
 import * as THREE from 'three'
 import { GEN, SIZES } from './texraw.js'
+import { loadArt, artTex } from './art.js'
+
+// Sets made in Blender instead (see src/art/land.js). packed: the normal
+// picture keeps height in its blue channel.
+const BAKED = {
+  dirt: ['landDirt', true],
+  mud: ['landMud', true],
+  grass: ['landTurf', true],
+  gravel: ['landGravel', true],
+  forest: ['landForest', true],
+  bark: ['landBark', true],
+  rock: ['landRock', true],
+  leafcard: ['landLeaf'],
+  needlecard: ['landNeedle'],
+}
 
 function toTextures(raw) {
   const { n } = raw
@@ -23,6 +38,9 @@ function toTextures(raw) {
 const cache = new Map()
 // Get (and lazily generate) a texture set by name.
 export function texSet(name) {
+  const B = BAKED[name]
+  if (B) return { map: artTex(B[0]), normalMap: artTex(B[0] + 'N'), roughnessMap: null, packed: !!B[1] }
+  if (name === 'weeds') return { map: artTex('landGrass'), normalMap: null, roughnessMap: null }
   if (!cache.has(name)) cache.set(name, toTextures(GEN[name](SIZES[name] || 512)))
   return cache.get(name)
 }
@@ -32,6 +50,8 @@ export const TEX_NAMES = Object.keys(GEN)
 // them (the worker's code is built into the page, see build.mjs), otherwise
 // here, yielding between textures so the loading bar can move.
 export async function pregenerate(onProgress) {
+  // the Blender art decodes off the main thread while the rest is made
+  const art = loadArt()
   const names = TEX_NAMES.filter((n) => !cache.has(n))
   let done = 0
   const step = (name) => onProgress?.(++done / names.length, name)
@@ -82,6 +102,7 @@ export async function pregenerate(onProgress) {
     step(name)
     await new Promise((r) => setTimeout(r, 0))
   }
+  await art
 }
 
 // ---------------------------------------------------------------- canvas helpers
