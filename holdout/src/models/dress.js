@@ -442,7 +442,7 @@ export function dress(b, spec, rnd) {
   if (lk === 'overalls' && !Z) {
     GA.push({
       mat: 'cloth',
-      col: fabric(c.legs?.color || O.legs?.color || '#3e5a7a', { seed: sd + 9, dirt: 0.2 }),
+      col: fabric(legs.color, { seed: sd + 9, dirt: 0.2 }),
       body: clothBits(0, 0, muddy, 30),
       f: field((i, x, y, z) => {
         const a = Math.abs(x)
