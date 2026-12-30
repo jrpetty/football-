@@ -353,11 +353,11 @@ class Card extends Control:
 	func _process(dt: float) -> void:
 		if t <= 0.0:
 			visible = false
-			if get_parent().get("play") != null: get_parent().play.modulate.a = 1.0
+			if get_parent().get("veil") != null: get_parent().veil = 1.0
 			return
 		# the rest of the screen steps back for it, unless something is after you
 		var hud = get_parent()
-		if hud.get("play") != null and hud.play.visible: hud.play.modulate.a = 1.0 - 0.9 * smoothstep(0.0, 1.0, n - t) * smoothstep(0.0, 1.2, t) * (1.0 if hud.game.zombies == null or hud.game.zombies.chasing == 0 else 0.0)
+		if hud.get("veil") != null: hud.veil = 1.0 - 0.9 * smoothstep(0.0, 1.0, n - t) * smoothstep(0.0, 1.2, t) * (1.0 if hud.game.zombies == null or hud.game.zombies.chasing == 0 else 0.0)
 		if not get_tree().paused: t -= dt
 		queue_redraw()
 	func _line(f: Font, s: String, y: float, px: int, col: Color, gap: float) -> void:

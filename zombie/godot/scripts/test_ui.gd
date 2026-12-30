@@ -435,6 +435,9 @@ func _checks(hud, settings) -> void:
 	ok("repeated notes merge", hud.notes.get_child_count() == n0 + 1)
 	hud.damage_flash(0.6); hud.damage_from(p.pos + Vector3(3, 0, 0)); hud.hitmark(true)
 	ok("damage direction is shown", hud.ring.hits.size() == 1)
+	# a new life begins in bed: the first key only gets you up
+	var bed = game.modules.sys_start
+	if bed.on: key(KEY_TAB); await wait(0.2); ok("the first key gets you out of bed", not bed.on and hud.window_kind == "")
 	# inventory by keys
 	p.inv.add("bat", 1); p.inv.add("canned_beans", 2)
 	key(KEY_TAB)
@@ -692,7 +695,7 @@ func _settings_checks(hud, settings, p) -> void:
 	S.set_value("show_compass", false); S.set_value("show_objective", false); S.set_value("minimap", false)
 	ok("compass, objective and minimap hide", not hud.compass.visible and not hud.obj_panel.visible and not hud.minimap_frame.visible)
 	S.set_value("show_compass", true); S.set_value("show_objective", true); S.set_value("minimap", true)
-	S.set_value("hud_opacity", 0.5)
+	S.set_value("hud_opacity", 0.5); game.modules.sys_story._card.t = 0.0
 	await wait(0.6)
 	ok("HUD opacity", absf(hud.play.modulate.a - 0.5) < 0.02, str(hud.play.modulate.a))
 	S.set_value("hud_opacity", 1.0)

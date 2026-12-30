@@ -39,6 +39,12 @@ func _run() -> void:
 		if ev.alarm != null: break
 		game._mods("mod_struck", [car.ref, at, 14.0, false])
 	check("struck, it screams", ev.alarm != null and ev._siren.playing, ev.alarm); check("and the glass took it", car.glass < g0, [g0, car.glass]); await wait(260)
+	var lit := 0; var dark := 0
+	for i in 120:
+		await wait(1)
+		if car.model != null and car.model._head: lit += 1
+		else: dark += 1
+	check("its lamps blink", lit > 30 and dark > 30, [lit, dark])
 	check("the dead come to it", z.state in [&"investigate", &"chase", &"search"], z.state); check("the lights beat", ev._lamp.light_energy > 0.0)
 	var acts: Array = game.actions_for({"kind": "module", "key": "car%dhood" % car.id, "prompt": "x", "act": Callable(), "actions": []}); var pull = null
 	for a in acts:

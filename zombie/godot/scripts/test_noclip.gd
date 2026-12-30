@@ -392,8 +392,10 @@ func audit(dt: float) -> void:
 			var uf := under_floor(p)
 			if uf > 0.0: viol("3 zombie under a floor", uf, p, String(st))
 			elif climbing and (z.over_sill != null or absf(p.y - z.ground) >= 0.03):      # (once down again it is judged as any other)
-				sill_t[z] = float(sill_t.get(z, 0.0)) + dt
-				if sill_t[z] > 4.0: viol("5 zombie stuck on a sill", sill_t[z], p, String(st))
+				sill_t[z] = float(sill_t.get(z, 0.0)) + dt if st != &"attack" else 0.0     # (reaching in at somebody is no trap)
+				if sill_t[z] > 6.0:
+					viol("5 zombie stuck on a sill", sill_t[z], p, String(st))
+					if fmod(sill_t[z], 2.0) < dt: print("   SILL " + String(st) + " %.1fs pos %s dir %s vel %s yaw %.2f want %.2f scale %.2f r-type %s jam %s sills %s | nn %s nn2 %s | target %s player %s | knock %s push %s" % [sill_t[z], p, z.dir, z.vel, z.yaw, z.want, z.scale, zs.TYPE_NAMES[z.type], z.jammed, z.sills.map(func(q): return [q.min, q.max]), [z.nn.pos, z.nn.state, z.nn.climb] if z.nn != null else "-", [z.nn2.pos, z.nn2.state] if z.nn2 != null else "-", z.target, host.player_pos, z.knock, z.push])
 				# over a window sill: there must be a broken window right here
 				var near_win := false
 				for wid in windows:

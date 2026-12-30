@@ -826,7 +826,9 @@ func mod_process(dt: float, _dt_min: float, ui_open: bool) -> void:
 	_lit = lit
 	c.model.sync(c.parts, dt)
 	c.model.pose(c)
-	c.model.set_lights(lit, c.braking and (on or lit))
+	var ev = game.modules.get("sys_events")
+	if ev != null and ev.alarm != null and ev.alarm.car == c: pass          # its own alarm is blinking them
+	else: c.model.set_lights(lit, c.braking and (on or lit))
 	if c.variant == "police": c.model.flash(_t, horn or (lit and on and _lights == true and game.sky.daylight < 0.38 and horn))
 	audio.frame(dt, c, view == "seat", horn)
 	vfx.frame(dt, c, c.model.spec, _wetness)

@@ -106,6 +106,7 @@ var _marks_n := -1
 var _show_map := true
 var _show_obj := true
 var _opacity := 1.0
+var veil := 1.0                    # how much of it shows while a title is up (sys_story)
 var _reduce := false
 var _load_tip := 0
 var _load_t := 0.0
@@ -580,7 +581,7 @@ func update_hud(dt: float) -> void:
 			obj_desc.modulate.a = move_toward(obj_desc.modulate.a, da, dt * 0.8)
 			if obj_desc.modulate.a <= 0.0 and obj_desc.visible: obj_desc.visible = false
 	# the HUD steps back while a window has the floor
-	var pa := (0.22 if open else 1.0) * _opacity
+	var pa := (0.22 if open else 1.0) * _opacity * veil
 	if play.modulate.a != pa:
 		play.modulate.a = move_toward(play.modulate.a, pa, dt * 6.0)
 	if open:

@@ -82,7 +82,7 @@ func _events() -> void:
 	var ev = game.modules.sys_events; hour(17); settle = 24; game.zombies.clear(); ev.start_herd(0, 38); ev.herd.u = 262.0
 	stand(Vector3(-84, 0, 4.0), W.ground_y(-84, 4.0)); await frames(30)
 	for m in ev.herd.z: m[0].frozen = true
-	await frames(4)
+	await frames(60)
 	for m in ev.herd.z: m[0].frozen = false; if not game.zombies._active.has(m[0]): game.zombies._active.append(m[0])
 	await frames(40); var c := Vector3.ZERO; var k := 0
 	for m in ev.herd.z: if m[0].state != &"dead": c += m[0].pos; k += 1

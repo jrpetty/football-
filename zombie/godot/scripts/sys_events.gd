@@ -149,12 +149,17 @@ func sound_alarm(c, struck := false) -> bool:
 	return true
 
 func stop_alarm() -> void:
-	if alarm != null and is_instance_valid(alarm.car): _blink(alarm.car, false)
+	if alarm != null and alarm.car != null:
+		_blink(alarm.car, false)
+		if game.modules.has("sys_vehicles"): game.modules.sys_vehicles.own(alarm.car)
 	alarm = null
 	if _siren != null: _siren.stop(); _lamp.visible = false
 
 func _blink(c, on: bool) -> void:
 	_lamp.visible = on
+	# a parked car is drawn with the street: it becomes itself for as long as its lamps have something to say
+	var v = game.modules.get("sys_vehicles")
+	if v != null and on and not c.own: c.own = true; v._show(c)
 	if c.model != null and is_instance_valid(c.model): c.model.set_lights(on, on)
 
 func _wail(dt: float) -> void:
@@ -246,7 +251,7 @@ func _pitch_camp() -> void:
 	# a thread at the fire, a column over the trees: it widens as it climbs and is gone by sixty metres
 	_smoke = GPUParticles3D.new(); _smoke.amount = 150; _smoke.lifetime = 26.0; _smoke.preprocess = 24.0; _smoke.visibility_aabb = AABB(Vector3(-40, -4, -40), Vector3(80, 110, 80)); _smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if auto != null and auto.get("models") != null:
-		var pm: ParticleProcessMaterial = auto.models.smoke_process(true).duplicate(); pm.emission_sphere_radius = 0.10; pm.spread = 3.5; pm.initial_velocity_min = 2.1; pm.initial_velocity_max = 2.6; pm.damping_min = 0.0; pm.damping_max = 0.03
+		var pm: ParticleProcessMaterial = auto.models.smoke_process(true).duplicate(); pm.turbulence_enabled = false; pm.emission_sphere_radius = 0.10; pm.spread = 4.0; pm.initial_velocity_min = 2.1; pm.initial_velocity_max = 2.6; pm.damping_min = 0.0; pm.damping_max = 0.03
 		pm.gravity = Vector3(0.05, 0.01, 0.03); pm.scale_min = 6.5; pm.scale_max = 10.0
 		var c := Curve.new(); c.add_point(Vector2(0, 0.035)); c.add_point(Vector2(0.10, 0.10)); c.add_point(Vector2(0.45, 0.46)); c.add_point(Vector2(1, 1)); var ct := CurveTexture.new(); ct.curve = c; pm.scale_curve = ct
 		var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.015, 0.25, 0.6, 1.0]); g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.34), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0.26), Color(1, 1, 1, 0)])

@@ -186,6 +186,8 @@ class Zombie:
 	var safe_z := 0.0
 	var sills: Array = []
 	var over_sill = null
+	var sill_t := 0.0                # how long it has been on it, and which way through it is going (+1 or -1 along x or z)
+	var sill_way := 0.0
 	var near_x := 1e9
 	var near_z := 1e9
 	var near_y := 0.0
@@ -647,7 +649,7 @@ func _collide(z: Zombie) -> void:
 		if nb[k + 6] < 0.5 and x > nb[k] and x < nb[k + 2] and zz > nb[k + 1] and zz < nb[k + 3] and nb[k + 4] > under and nb[k + 4] - z.pos.y <= lift and nb[k + 4] - z.pos.y > -0.3: under = nb[k + 4]
 		k += 7
 	for s in z.sills:
-		if x > s.min.x - r - 0.12 and x < s.max.x + r + 0.12 and zz > s.min.z - r - 0.12 and zz < s.max.z + r + 0.12 and s.max.y > under: under = s.max.y
+		if s.max.y > under and _on_sill(s, x, zz, r): under = s.max.y
 	var feet := minf(z.pos.y, under + 0.02)
 	var head := feet + 1.55
 	var top := -INF
@@ -718,8 +720,13 @@ func _collide(z: Zombie) -> void:
 	# (a little way past the sill it is still coming off it, so that whatever stands just inside the window is
 	# met at sill height: stepped onto if it is low enough from there, not sunk into)
 	for s in z.sills:
-		if x > s.min.x - r - 0.12 and x < s.max.x + r + 0.12 and zz > s.min.z - r - 0.12 and zz < s.max.z + r + 0.12:
-			z.over_sill = s
+		if _on_sill(s, x, zz, r): z.over_sill = s
+
+## in front of the opening or in it, not beside it against the wall
+static func _on_sill(s, x: float, zz: float, r: float) -> bool:
+	var ax := -0.02; var az := r + 0.12
+	if s.max.x - s.min.x < s.max.z - s.min.z: ax = az; az = -0.02
+	return x > s.min.x - ax and x < s.max.x + ax and zz > s.min.z - az and zz < s.max.z + az
 
 ## Lay a body along the slope it is on (or stand it straight again).
 func _lay(z: Zombie, flat: bool, secs := 0.45) -> void:
@@ -1501,9 +1508,18 @@ func update(dt: float, dt_game_min: float, host: Dictionary) -> void:
 		# ---- walk the heading chosen at the last thought
 		var mx := 0.0; var mz := 0.0
 		if z.moving:
-			var want := z.want
+			var want := z.want; var way := z.dir
+			if z.over_sill != null and z.state != S_ATTACK and z.state != S_BASH and z.state != S_STAGGER and z.state != S_DEAD:
+				# with a leg over there is one way to go: through, not along it. Nothing gets through in time: back down
+				var sb = z.over_sill; var along_x: bool = sb.max.x - sb.min.x > sb.max.z - sb.min.z; var mdx: float = (sb.min.x + sb.max.x) * 0.5 - z.pos.x; var mdz: float = (sb.min.z + sb.max.z) * 0.5 - z.pos.z
+				if z.sill_way == 0.0: z.sill_way = signf(mdz if along_x else mdx) if (mdz if along_x else mdx) != 0.0 else 1.0
+				z.sill_t += dt
+				if z.sill_t > 5.0: z.sill_t = 0.0; z.sill_way = -z.sill_way
+				way = Vector3(clampf(mdx * 1.6, -0.6, 0.6), 0.0, z.sill_way) if along_x else Vector3(z.sill_way, 0.0, clampf(mdz * 1.6, -0.6, 0.6))
+				want = maxf(want, 1.3)
+			elif z.over_sill == null: z.sill_t = 0.0; z.sill_way = 0.0
 			if want > 0.0:
-				var df := wrapf(atan2(z.dir.x, z.dir.z) - z.yaw, -PI, PI)
+				var df := wrapf(atan2(way.x, way.z) - z.yaw, -PI, PI)
 				var ad := absf(df)
 				if ad > 1.15: z.pivot = true
 				elif ad < 0.35: z.pivot = false
@@ -2124,6 +2140,10 @@ func _think(z: Zombie, dt_game_min: float) -> void:
 			z.push = Vector3(pxs * k, 0.0, pzs * k)
 		else:
 			z.push = Vector3.ZERO
+		if back_out and z.over_sill != null:
+			# the nearer side is the way out for it
+			var ob = z.over_sill
+			z.sill_way = signf(z.pos.z - (ob.min.z + ob.max.z) * 0.5) if ob.max.x - ob.min.x > ob.max.z - ob.min.z else signf(z.pos.x - (ob.min.x + ob.max.x) * 0.5)
 		if back_out and z.dir != Vector3.ZERO:
 			z.dir = -z.dir; want = maxf(z.speed, 0.8); crowd_ahead = true
 		elif sill_busy:
