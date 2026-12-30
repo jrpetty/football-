@@ -23,10 +23,10 @@ public record CivicPagePayload(String title, String text, List<String> buttons) 
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CivicPagePayload> STREAM_CODEC = StreamCodec.of(
         (buf, p) -> {
-            buf.writeUtf(p.title(), 256);
-            buf.writeUtf(p.text(), MAX_TEXT);
+            buf.writeUtf(Wire.fit(p.title(), 256), 256);
+            buf.writeUtf(Wire.fit(p.text(), MAX_TEXT), MAX_TEXT);
             buf.writeVarInt(p.buttons().size());
-            for (String b : p.buttons()) buf.writeUtf(b, 512);
+            for (String b : p.buttons()) buf.writeUtf(Wire.fit(b, 512), 512);
         },
         buf -> {
             String title = buf.readUtf(256);

@@ -1137,6 +1137,8 @@ public final class Ferries {
         if (f.stationTask() == AssistantEntity.StationTask.MINE && (MineWay.cutOff(id) || MineWay.bridged(id) || MineWay.onFoot(id))) return;
         long now = level.getGameTime();
         if (NEXT_LOOK.getOrDefault(f.getUUID(), 0L) > now) return;
+        // [lone111] Nor one raising a building in the town: its own ground can wait (a wall's builder was fetched off it three times in a day).
+        if (Villages.holdsTheLead(id, f.getUUID(), now) || TownJobs.busy(f)) return;
         WorkZone z = f.workZone();
         if (z == null) return;
         Villages.Village v = Villages.get(id);
@@ -1144,6 +1146,11 @@ public final class Ferries {
         BlockPos here = f.blockPosition();
         int sideNow = c.side(here), sideWork = c.side(z.center()), sideHome = c.side(v.centre());
         if (sideWork == sideHome || !c.near(z.center(), 96)) return;       // its work is on the town's side, or nowhere near
+        // [lone111] Nor one with a dry way round to its work not much longer than the straight one: a woodcutter whose wood was a hundred
+        // blocks off on foot went to the landing, waited, gave it up, walked to its wood, and did it all again after every walk home.
+        Reach walk = Reach.last(id);
+        int round = walk == null ? -1 : walk.steps(z.center(), 4);
+        if (round > 0 && round <= 48 + 1.6 * Math.sqrt(z.center().distSqr(v.centre()))) return;
         long t = level.getDayTime() % 24000L;
         boolean working = f.onShift() && !f.offWorkNow();
         int reach = Villages.townReach(id) + 48;

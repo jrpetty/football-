@@ -557,7 +557,8 @@ public class GatherGoal extends Goal {
             BlockState st = assistant.level().getBlockState(p);
             double d = p.distSqr(feet) + Math.abs(p.getY() - feet.getY()) * 4.0;
             if (!request.kind().matches(st) || !rankAllows(request.kind(), st)
-                || unreachable.contains(p) || assistant.isUnreachable(p) || !assistant.inZone(p)
+                || unreachable.contains(p) || assistant.isUnreachable(p)
+                || (!assistant.inZone(p) && !assistant.isSettler())        // [lone111] (a branch over the edge of a cutter's ground is that tree's)
                 || (assistant.sparesBuilds() && assistant.partOfBuild(p))
                 || d > 32 * 32) {                                   // sent off elsewhere since: that tree is not this job's
                 it.remove();
@@ -887,13 +888,37 @@ public class GatherGoal extends Goal {
      * the frames of the buildings the village had just put up.
      */
     private boolean looksLikeATree(BlockPos pos) {
-        net.minecraft.world.level.Level level = assistant.level();
+        return tree(assistant.level(), pos);
+    }
+
+    /**
+     * [lone111] The same, for whoever asks if there is a tree to go to (AssistantEntity.resourceNearby): one log left behind by an
+     * old felling was "logs near by" to a woodcutter, and nothing it could fell to its axe, and it stood by it for three days.
+     */
+    public static boolean tree(net.minecraft.world.level.Level level, BlockPos pos) {
+        if (crownOver(level, pos, false)) return true;
+        // An acacia leans: the trunk goes on one across and one up, and its crown is too far over for the straight look.
+        BlockPos at = pos;
+        for (int i = 0; i < 12; i++) {
+            BlockPos on = null;
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, 1, -1), at.offset(1, 1, 1))) {
+                if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.LOGS) && (on == null || p.distSqr(at) < on.distSqr(at))) on = p.immutable();
+            }
+            if (on == null) break;
+            at = on;
+        }
+        return !at.equals(pos) && crownOver(level, at, true);
+    }
+
+    private static boolean crownOver(net.minecraft.world.level.Level level, BlockPos pos, boolean wildOnly) {
         BlockPos top = pos;
         for (int i = 0; i < 40 && level.getBlockState(top.above()).is(net.minecraft.tags.BlockTags.LOGS); i++) {
             top = top.above();
         }
         for (BlockPos p : BlockPos.betweenClosed(top.offset(-3, -1, -3), top.offset(3, 3, 3))) {
-            if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) {
+            BlockState leaf = level.getBlockState(p);
+            if (leaf.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+                && !(wildOnly && leaf.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) {
                 return true;
             }
         }

@@ -3437,6 +3437,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     protected String breakWords() {
         String errand = errandWords();
+        if (errand.isEmpty() && !breakNow() && Beliefs.keepsTaboo(this)) return "keeping the faith's day";     // [lone111] (it read "on a break", all day)
         return errand.isEmpty() ? "on a break" : errand;
     }
 
@@ -4339,6 +4340,9 @@ public class VillageFolkEntity extends AssistantEntity {
     /** Lent to the heart, to set the village's first stores down there. */
     private boolean lentToFound;
 
+    /** [lone111] On a round of the odd trees: the foot of the one it is at. */
+    @Nullable private BlockPos lentTree;
+
     @Override
     @Nullable
     protected WorkZone lentZone() {
@@ -4473,6 +4477,8 @@ public class VillageFolkEntity extends AssistantEntity {
             // quarry with a hoe stood there saying it couldn't cut stone without one, day after day.
             if (kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE && countCarried(AssistantEntity::isPickaxe) == 0
                 && (villageCentre == null || drawFrom(villageCentre, AssistantEntity::isPickaxe, 1, buildStoresRadius()) <= 0)) continue;
+            // [lone111] No wood near that has a log standing in it: the odd trees, for a town short of timber.
+            if (kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS && trade != StationTask.WOOD && roundOfTheTrees(server, village)) return true;
             WorkZone ground = groundFor(server, village, kind);
             if (ground == null) continue;
             lentTo = ground;
@@ -4487,6 +4493,50 @@ public class VillageFolkEntity extends AssistantEntity {
             sayRoutine("Nothing doing in my own line. I'll fetch " + what + " for the village.");
             return true;
         }
+        return false;
+    }
+
+    /**
+     * [lone111] Off round the odd trees (LoneTrees): the nearest, and on from each to the next till there is a load to carry home. For a
+     * woodcutter whose own ground has nothing left standing, and for a hand with nothing to do, in a town short of timber.
+     */
+    boolean roundOfTheTrees(net.minecraft.server.level.ServerLevel server, UUID village) {
+        if (villageCentre == null || isBaby() || isPackFull() || lentTo != null || !Villages.timberShort(village) || !onShift()) return false;
+        BlockPos foot = LoneTrees.next(server, village, villageCentre, this);
+        if (foot == null) return false;
+        toTheTree(foot);
+        lentToFound = false;
+        brain("round the odd trees for timber, the first at " + foot.toShortString());
+        sayRoutine("There's nothing left standing in my wood. I'll go round the odd ones.");
+        return true;
+    }
+
+    private void toTheTree(BlockPos foot) {
+        lentTree = foot;
+        lentTo = WorkZone.around(foot, 10, 12);
+        lentFor = com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS;
+        lentUntil = tickCount + 4800;
+        lentSetTo = false;
+        lentBest = Double.MAX_VALUE;
+        lentStalls = 0;
+    }
+
+    /** [lone111] That tree seen to: the next, or home with the load. */
+    private boolean nextOddTree() {
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel server) || ownerId() == null || villageCentre == null) { endLending(); return false; }
+        LoneTrees.doneWith(server, lentTree);
+        int logs = countCarried(st -> st.is(net.minecraft.tags.ItemTags.LOGS));
+        if (logs < Math.max(LoneTrees.LOAD, logsWorth(tripToStores())) && !isPackFull() && !isBaby()) {        // (its dinner hour doesn't send it home with half a load; dusk does: LoneTrees.light)
+            BlockPos next = LoneTrees.next(server, ownerId(), villageCentre, this);
+            if (next != null) {
+                toTheTree(next);
+                brain("on to the next tree, with " + logs + " logs");
+                return true;
+            }
+        }
+        if (stashable() > 0) enqueue(storesDeposit());
+        brain("home from the odd trees with " + logs + " logs" + (isPackFull() ? ", the pack full" : logs >= LoneTrees.LOAD ? "" : LoneTrees.light(server) ? ", no other near" : ", the light going"));
+        endLending();
         return false;
     }
 
@@ -4539,7 +4589,12 @@ public class VillageFolkEntity extends AssistantEntity {
      */
     private boolean carryOnLending() {
         WorkZone ground = lentZone();
-        if (ground == null) { endLending(); return false; }
+        if (ground == null) {
+            if (lentTree != null && level() instanceof net.minecraft.server.level.ServerLevel sl) LoneTrees.doneWith(sl, lentTree);
+            endLending();
+            return false;
+        }
+        if (lentSetTo && lentTree != null) return nextOddTree();                 // [lone111]
         if (lentSetTo) {                           // the work and the load home are done
             endLending();
             return false;
@@ -4550,6 +4605,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 double d = Math.sqrt(c.distSqr(blockPosition()));
                 if (d < lentBest - 1.5) { lentBest = d; lentStalls = 0; } else lentStalls++;
                 if (!getNavigation().moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 1.0D)) lentStalls++;
+                if (lentStalls >= 4 && lentTree != null) return nextOddTree();                      // [lone111] that one can't be got at: another
                 if (lentStalls >= 4) { brain("could not get to the ground I was lending a hand on"); endLending(); return false; }
             }
             brain("on the way to lend a hand");
@@ -4566,6 +4622,11 @@ public class VillageFolkEntity extends AssistantEntity {
             return true;
         }
         lentSetTo = true;
+        if (lentTree != null) {
+            enqueue(Job.gather(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 64));      // [lone111] the lot, and home when there is a load
+            brain("felling an odd tree");
+            return true;
+        }
         enqueue(Job.gather(lentFor, lentFor == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS
             ? Math.max(32, Math.min(stationTask() == StationTask.WOOD ? 128 : 64,
                 logsWorth(villageCentre == null ? 0 : (int) Math.sqrt(ground.center().distSqr(villageCentre))))) : 32));   // [logs99]
@@ -4577,6 +4638,7 @@ public class VillageFolkEntity extends AssistantEntity {
     private void endLending() {
         lentTo = null;
         lentFor = null;
+        lentTree = null;
         lentSetTo = false;
         lentToFound = false;
     }
@@ -4692,7 +4754,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 if (!resourceNearby(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 16)) return false;
                 enqueue(Job.gather(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS,
                     Math.max(Math.min(48, Math.max(16, need.amount())), logsWorth(tripToStores()) - countCarried(st -> st.is(net.minecraft.tags.ItemTags.LOGS)))));   // [logs99]
-                enqueue(storesDeposit());
+                if (stationTask() != StationTask.WOOD) enqueue(storesDeposit());      // [lone111] (a woodcutter goes home with a load, not with a tree: keepUp)
                 return true;
             }
             case STONE -> {
@@ -9925,10 +9987,20 @@ public class VillageFolkEntity extends AssistantEntity {
             || ShoppingTrips.underWay(this);                     // [health] to the shop and home with it: the trip has its legs
     }
 
+    /**
+     * [lone111] A tree begun is brought down to the last log, by a town's hand as by a player's assistant (GatherGoal). They took the
+     * nearest log, whichever tree it was on, and stopped at their count: a savanna's acacias were left with an arm hanging in the air.
+     */
+    @Override
+    public boolean fellsWholeTrees() { return true; }
+
     /** [wf] The woodcutter's wood kept growing between its fellings (Woods). */
     @Override
     protected boolean woodsWork() {
-        return level() instanceof net.minecraft.server.level.ServerLevel server && Woods.tend(this, server);
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        if (Woods.tend(this, server)) return true;
+        // [lone111] Its ground seen to and not a log standing on it: round the odd trees, and home with a load.
+        return ownerId() != null && !resourceNearby(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 16) && roundOfTheTrees(server, ownerId());
     }
 
     /** The mason's work at the smeltery, when there is no ore to run (Masonry). */

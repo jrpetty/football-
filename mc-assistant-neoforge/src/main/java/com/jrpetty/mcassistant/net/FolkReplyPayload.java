@@ -50,21 +50,21 @@ public record FolkReplyPayload(int entityId, boolean open, String name, String a
         (buf, p) -> {
             buf.writeVarInt(p.entityId());
             buf.writeBoolean(p.open());
-            buf.writeUtf(p.name(), 64);
-            buf.writeUtf(p.about(), 256);
-            buf.writeUtf(p.said(), 2048);
+            buf.writeUtf(Wire.fit(p.name(), 64), 64);
+            buf.writeUtf(Wire.fit(p.about(), 256), 256);
+            buf.writeUtf(Wire.fit(p.said(), 2048), 2048);
             buf.writeVarInt(p.mood());
-            buf.writeUtf(p.moodWord(), 64);
+            buf.writeUtf(Wire.fit(p.moodWord(), 64), 64);
             buf.writeVarInt(p.affinity());
-            buf.writeUtf(p.standing(), 64);
+            buf.writeUtf(Wire.fit(p.standing(), 64), 64);
             buf.writeBoolean(p.following());
-            buf.writeUtf(p.asked(), 256);
-            buf.writeUtf(p.village(), 256);
-            buf.writeUtf(p.errand(), 256);
+            buf.writeUtf(Wire.fit(p.asked(), 256), 256);
+            buf.writeUtf(Wire.fit(p.village(), 256), 256);
+            buf.writeUtf(Wire.fit(p.errand(), 256), 256);
             buf.writeBoolean(p.canDeliver());
-            buf.writeUtf(p.doing(), 256);
-            buf.writeUtf(p.card(), 2048);
-            buf.writeUtf(p.places(), 1024);
+            buf.writeUtf(Wire.fit(p.doing(), 256), 256);
+            buf.writeUtf(Wire.fit(p.card(), 2048), 2048);
+            buf.writeUtf(Wire.fit(p.places(), 1024), 1024);
             buf.writeUtf(p.skills() == null ? "" : p.skills(), MAX_SKILLS);
             buf.writeUtf(p.context() == null ? "" : p.context(), MAX_CONTEXT);
         },

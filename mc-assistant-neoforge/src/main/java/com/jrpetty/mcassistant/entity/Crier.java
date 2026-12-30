@@ -184,7 +184,10 @@ public final class Crier {
             if (life.has(Social.Trait.CHEERFUL)) score += 15;
             if (life.has(Social.Trait.SHY)) score -= 40;
             if (life.has(Social.Trait.GRUMPY)) score -= 15;
-            score -= Math.sqrt(f.blockPosition().distSqr(square)) / 4.0;
+            double off = Math.sqrt(f.blockPosition().distSqr(square));
+            // [lone111] One out at its work a long way off only if there is nobody nearer: a woodcutter a hundred blocks out came in at
+            // noon with half a load to read four lines, and that was its day.
+            score -= off / 4.0 + (off > 56 ? 80 : 0);
             if (score > bestScore) { bestScore = score; best = f; }
         }
         return best;

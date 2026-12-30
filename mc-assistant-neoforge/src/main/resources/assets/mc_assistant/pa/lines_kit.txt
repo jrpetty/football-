@@ -771,7 +771,7 @@ Errand done: {what} sold ({n}), {need} bought ({spent}).
 Returned. Earned {n} from {what}. Spent {spent} on {need}.
 {item}: sold {what} for {n}; bought {need} for {spent}. Items and change handed over.
 Done. Sales: {what}, {n}. Purchases: {need}, {spent}.
-Errand complete: +{n}, -{spent}. Goods in your pack.
+Errand complete: {what} sold, +{n}; {need} bought, -{spent}. In your pack.
 == kit.er_report_sold
 Back from {item}. Sold {what} for {n} coin(s). It's in your pocket.
 {what} sold in {item} for {n} coin(s). Here's the money.
@@ -791,7 +791,7 @@ Sold {what} in {item} for {n} coin(s).
 Back. Earned {n} from {what}.
 Sale complete: {what}, {n} coin(s).
 {what} sold for {n}. Coins handed over.
-Errand done: +{n} coin(s).
+Errand done: {what} sold, +{n} coin(s).
 Sold {what}. Total {n}.
 == kit.er_report_bought
 Back from {item} with {need}. Cost {spent} coin(s). In your pack.

@@ -154,6 +154,12 @@ public final class Reach {
         return reaches(p.getX(), p.getZ(), 2) && share(p.getX(), p.getZ(), half) >= 0.6;
     }
 
+    /** [lone111] How many steps the walk there from the heart is, to it or to within {@code slack} blocks of it; -1 if there is none known. */
+    public int steps(BlockPos p, int slack) {
+        int i = nearestWalked(p.getX(), p.getZ(), slack);
+        return i < 0 ? -1 : dist[i];
+    }
+
     /** The walked column nearest this one, within {@code slack} blocks; -1 if none. */
     private int nearestWalked(int x, int z, int slack) {
         int cx = x - heart.getX() + out, cz = z - heart.getZ() + out;

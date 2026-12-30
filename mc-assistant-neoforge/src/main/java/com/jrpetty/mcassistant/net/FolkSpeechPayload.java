@@ -18,7 +18,7 @@ public record FolkSpeechPayload(int entityId, String text, int ticks) implements
     public static final StreamCodec<RegistryFriendlyByteBuf, FolkSpeechPayload> STREAM_CODEC = StreamCodec.of(
         (buf, p) -> {
             buf.writeVarInt(p.entityId());
-            buf.writeUtf(p.text(), 256);
+            buf.writeUtf(Wire.fit(p.text(), 256), 256);
             buf.writeVarInt(p.ticks());
         },
         buf -> new FolkSpeechPayload(buf.readVarInt(), buf.readUtf(256), buf.readVarInt()));

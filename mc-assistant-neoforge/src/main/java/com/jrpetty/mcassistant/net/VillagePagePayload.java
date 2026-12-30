@@ -16,7 +16,7 @@ public record VillagePagePayload(String title, String text) implements CustomPac
 
     public static final StreamCodec<RegistryFriendlyByteBuf, VillagePagePayload> STREAM_CODEC = StreamCodec.of(
         (buf, p) -> {
-            buf.writeUtf(p.title(), 256);
+            buf.writeUtf(Wire.fit(p.title(), 256), 256);
             buf.writeUtf(p.text().length() > MAX_TEXT ? p.text().substring(0, MAX_TEXT) : p.text(), MAX_TEXT);
         },
         buf -> new VillagePagePayload(buf.readUtf(256), buf.readUtf(MAX_TEXT)));

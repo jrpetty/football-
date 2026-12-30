@@ -515,7 +515,7 @@ public final class FolkTalk {
             String why = f.offWorkWhy();
             String errand = f.onShift() ? f.errandWords() : "";                // [work97] out on its work: not off it
             if (!errand.isEmpty() && errand.equals(why)) return Character.toUpperCase(errand.charAt(0)) + errand.substring(1);
-            String head = why.equals("on a break") ? "On their break" : why.equals("the day of rest") ? "The day of rest" : "Off work";
+            String head = why.equals("on a break") ? "On their break" : why.equals("keeping the faith's day") ? "Keeping the faith's day" : why.equals("the day of rest") ? "The day of rest" : "Off work";
             return park != null ? head + ": " + park.substring(0, 1).toLowerCase(Locale.ROOT) + park.substring(1) : head;
         }
         String delivery = StoreDeliveries.doing(f);            // [econ-store] a delivery for the shop

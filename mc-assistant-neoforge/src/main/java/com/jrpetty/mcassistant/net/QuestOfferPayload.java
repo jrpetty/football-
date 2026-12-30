@@ -19,7 +19,7 @@ public record QuestOfferPayload(int entityId, String choices) implements CustomP
     public static final StreamCodec<RegistryFriendlyByteBuf, QuestOfferPayload> STREAM_CODEC = StreamCodec.of(
         (buf, p) -> {
             buf.writeVarInt(p.entityId());
-            buf.writeUtf(p.choices(), 4096);
+            buf.writeUtf(Wire.fit(p.choices(), 4096), 4096);
         },
         buf -> new QuestOfferPayload(buf.readVarInt(), buf.readUtf(4096)));
 

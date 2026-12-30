@@ -237,6 +237,7 @@ public final class CraftPlanner {
         }
         GatherGoal.Kind gk = gatherFor(item);
         if (gk != null) {
+            if (noneAbout(a, gk)) { blockers.add(qty + " " + gk.label); return; }
             jobs.add(Job.gather(gk, qty));
             narration.add("gather " + qty + " " + gk.label);
             return;
@@ -257,10 +258,10 @@ public final class CraftPlanner {
                 jobs.add(Job.gather(GatherGoal.Kind.LOGS, qty));
                 narration.add("gather " + qty + " logs");
             }
-            case COBBLE -> { jobs.add(Job.gather(GatherGoal.Kind.STONE, qty)); narration.add("gather " + qty + " stone"); }
-            case COAL -> { jobs.add(Job.gather(GatherGoal.Kind.COAL, qty)); narration.add("gather " + qty + " coal"); }
-            case DIRT -> { jobs.add(Job.gather(GatherGoal.Kind.DIRT, qty)); narration.add("gather " + qty + " dirt"); }
-            case RAW_IRON -> { jobs.add(Job.gather(GatherGoal.Kind.IRON, qty)); narration.add("gather " + qty + " raw iron"); }
+            case COBBLE -> { if (noneAbout(a, GatherGoal.Kind.STONE)) { blockers.add(qty + " stone"); return; } jobs.add(Job.gather(GatherGoal.Kind.STONE, qty)); narration.add("gather " + qty + " stone"); }
+            case COAL -> { if (noneAbout(a, GatherGoal.Kind.COAL)) { blockers.add(qty + " coal"); return; } jobs.add(Job.gather(GatherGoal.Kind.COAL, qty)); narration.add("gather " + qty + " coal"); }
+            case DIRT -> { if (noneAbout(a, GatherGoal.Kind.DIRT)) { blockers.add(qty + " dirt"); return; } jobs.add(Job.gather(GatherGoal.Kind.DIRT, qty)); narration.add("gather " + qty + " dirt"); }
+            case RAW_IRON -> { if (noneAbout(a, GatherGoal.Kind.IRON)) { blockers.add(qty + " raw iron"); return; } jobs.add(Job.gather(GatherGoal.Kind.IRON, qty)); narration.add("gather " + qty + " raw iron"); }
             case PLANKS -> {
                 int crafts = ceil(qty, 4);
                 obtain(a, chests, Items.OAK_LOG, crafts, jobs, narration, blockers, resPack, resChest, path, depth + 1, false);
@@ -291,6 +292,15 @@ public final class CraftPlanner {
                 narration.add("smelt " + qty + " copper");
             }
         }
+    }
+
+    /**
+     * [lone111] The same for a town's hand and anything else that is dug: none it may take within its reach is not a plan. A house's
+     * builder went to "gather 8 stone" for a furnace in the middle of town, where nobody may cut any, got none, planned it again and
+     * went again, half the day, with the stores out of stone.
+     */
+    private static boolean noneAbout(AssistantEntity a, GatherGoal.Kind kind) {
+        return a.isSettler() && !a.resourceNearby(kind, 16);
     }
 
     /** Pick the best concrete item for an ingredient: have-it > base > oak > first. */
