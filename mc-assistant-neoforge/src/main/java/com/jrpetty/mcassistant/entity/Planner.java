@@ -70,6 +70,15 @@ public final class Planner {
         }
     }
 
+    /** [talk104] One entry dropped, whatever its day (a meeting called off). */
+    public static void drop(UUID player, String kind, String text) {
+        List<Entry> l = ENTRIES.get(player);
+        if (l == null) return;
+        synchronized (l) {
+            l.removeIf(e -> e.kind().equals(kind) && e.text().equals(text));
+        }
+    }
+
     public static void resetForTests(UUID player) {
         ENTRIES.remove(player);
     }

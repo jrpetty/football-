@@ -1449,7 +1449,10 @@ public class VillageFolkEntity extends AssistantEntity {
         long last = persona.lastPresent(p.getUUID());
         if (last >= 0 && day - last < 3) return false;
         if (getRandom().nextInt(3) != 0) return false;
-        net.minecraft.world.item.ItemStack gift = presentFor();
+        // [talk104] What the player said they love, if it has one on it; else something of its own.
+        net.minecraft.world.item.Item dear = PlayerFacts.favourite(this, p);
+        boolean meant = dear != null && removeMatching(st -> st.is(dear), 1) == 1;
+        net.minecraft.world.item.ItemStack gift = meant ? new net.minecraft.world.item.ItemStack(dear) : presentFor();
         if (gift.isEmpty()) return false;
         String what = gift.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
         persona.gavePresent(p.getUUID(), day);
@@ -1458,7 +1461,9 @@ public class VillageFolkEntity extends AssistantEntity {
         persona.feelFor(p.getUUID(), p.getName().getString(), 2);
         persona.remember(day, "I gave " + p.getName().getString() + " a present", 3);
         String you = p.getName().getString();
-        FolkTalk.speak(this, FolkTalk.pick(getRandom(),
+        FolkTalk.speak(this, meant ? FolkTalk.pick(getRandom(), "You said you were fond of these, " + you + ". Here.", "I saw this and thought of you, " + you + ". You did say.",
+                cap(FolkTalk.article(what)) + ". I do listen, you know.", "Here, " + you + ". You mentioned it once. Go on.", "For you. You said it was your favourite.", "I kept one back for you, " + you + ".")
+            : FolkTalk.pick(getRandom(),
             you + "! I've something for you — " + FolkTalk.article(what) + ".",
             "Here, " + you + ". " + cap(FolkTalk.article(what)) + ", just for you.",
             "I kept this for you, " + you + ". Go on, take it.",
@@ -2548,7 +2553,9 @@ public class VillageFolkEntity extends AssistantEntity {
         // a folk with nothing of its own to tell says nothing of anybody.
         boolean out = aloud && !isSleeping() && !other.isSleeping() && tickCount - lastChatterTick >= 600
             && level().getNearestPlayer(this, 16.0) != null && getRandom().nextInt(3) == 0;
-        if (Witness.passOn(this, other, trusted, out) && out) lastChatterTick = tickCount;
+        if (Witness.passOn(this, other, trusted, out)) {
+            if (out) lastChatterTick = tickCount;
+        } else if (getRandom().nextInt(4) == 0 && PlayerFacts.passOn(this, other, out) && out) lastChatterTick = tickCount;   // [talk104] "It turns out Alex is a builder"
     }
 
     /** A child's day: play, and stay near its mother or father; bed at dark. */

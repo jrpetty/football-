@@ -315,6 +315,10 @@ public final class TalkMenu {
             group("chat_more", Items.BOOK,
                 ask("doing", Items.CLOCK, TalkTopic.DOING),
                 ask("hobby", Items.FISHING_ROD, TalkTopic.HOBBY),
+                say("plans", Items.SPYGLASS, "What are your plans?"),                       // [talk104] the rest of its day (DayAhead)
+                prompt("meet_me", Items.COMPASS, TalkTopic.SAY, "Meet me at the tavern tonight", c -> !c.has("child")),   // [talk104] Meetings
+                prompt("pass_word", Items.WRITABLE_BOOK, TalkTopic.SAY, "Tell "),           // [talk104] a word for somebody (PassItOn)
+                prompt("about_me", Items.PLAYER_HEAD, TalkTopic.SAY, "I'm a "),             // [talk104] what you tell of yourself (PlayerFacts)
                 ask("fashion", Items.LEATHER_CHESTPLATE, TalkTopic.FASHION),
                 MEAL,
                 say("treat_drink", Items.HONEY_BOTTLE, "Fancy a drink? My treat."),        // [social] Outings: to the tavern together

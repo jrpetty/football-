@@ -751,6 +751,7 @@ public final class QuestRun {
             out.add("I'll do it|SAY|I'll do it.|Take on: " + offer.title + " (" + offer.rewardWords() + ")");
             out.add("Not now|SAY|Not just now.|Leave it for now: somebody else may take it");
         }
+        TalkThread.chips(f, p, out);                                         // [talk104] what is likely to be said next
         return String.join("\n", out);
     }
 

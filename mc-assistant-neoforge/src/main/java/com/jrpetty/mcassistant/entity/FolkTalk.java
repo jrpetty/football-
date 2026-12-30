@@ -50,6 +50,7 @@ public final class FolkTalk {
     public static void handle(VillageFolkEntity f, ServerPlayer p, TalkTopic topic, String text) {
         TalkTopic meant = topic == TalkTopic.SAY ? understand(text) : topic;
         String said = answer(f, p, topic, text);
+        QuestRun.sendChoices(f, p);                          // [talk104] "Why?", "Go on", an answer to what it asked (TalkThread.chips)
         if (meant == TalkTopic.BYE) {
             speak(f, said);
             send(f, p, false, said, "");
@@ -64,6 +65,14 @@ public final class FolkTalk {
      * given, a walk agreed to). Nothing is sent anywhere: {@link #handle} does that.
      */
     public static String answer(VillageFolkEntity f, net.minecraft.world.entity.player.Player p, TalkTopic topic, String text) {
+        // [talk104] "They" is whoever was spoken of last; and what was said is kept for a "Why?" after it (TalkThread).
+        String meant = topic == TalkTopic.SAY ? TalkThread.words(f, p, text) : text;
+        String said = answered(f, p, topic, meant);
+        TalkThread.note(f, p, topic, meant, said);
+        return said;
+    }
+
+    private static String answered(VillageFolkEntity f, net.minecraft.world.entity.player.Player p, TalkTopic topic, String text) {
         f.ensurePersona();
         Persona me = f.persona();
         long day = f.level().getDayTime() / 24000L;
@@ -108,6 +117,7 @@ public final class FolkTalk {
         me.met(p.getUUID());
         // A word a day goes a long way.
         if (op.lastTalkDay != day && topic != TalkTopic.BYE) {
+            TalkThread.of(f, p).since = op.lastTalkDay;                  // [talk104] how long it has been
             op.lastTalkDay = day;
             Witness.dealt(f, p, Witness.Kind.TALKED, "");                // [featfolk] a word passed: it knows them now
             Social.Life life = f.life();
@@ -120,6 +130,9 @@ public final class FolkTalk {
             return bye(f, p);
         }
         f.startTalking(p);
+        // [talk104] A talk between people: a time to meet, a word passed on, its plans, where somebody is, what you tell it of yourself, "Why?".
+        String talk = typed ? TalkThread.talk(f, p, text) : null;
+        if (talk != null) return manner(f, talk, true);
         String manners = Manners.heard(f, p, topic, text, typed);       // [mayormind] a kind word or a nasty one, felt, seen and counted
         if (manners != null) return manner(f, manners);
         // [wpd] Word and road: things at home with a spouse, the fence's offer, the paper and the coach (WordTalk).
@@ -313,6 +326,7 @@ public final class FolkTalk {
         said = Individual.mention(f, p, topic, said);         // [individual] "Not this feather — it was my mother's"
         said = PlayerTrades.mention(f, p, topic, said);       // [player-civic] a master speaks of its apprentice
         said = QuestTalk.hint(f, p, topic, said);             // [quests] work to give, let known; the quest buttons sent
+        said += PlayerFacts.ask(f, p, topic);                 // [talk104] "And you? What is it you do?"
         // Somebody who can't stand you says as little as it can.
         if (me.affinity(p.getUUID()) <= -50 && topic != TalkTopic.GIFT && topic != TalkTopic.STAY && topic != TalkTopic.FINE) {
             said = pick(f.getRandom(), "I've nothing to say to you.", "Leave me be.",
@@ -777,6 +791,8 @@ public final class FolkTalk {
         }
         // What the two of you have done lately.
         long day = f.level().getDayTime() / 24000L;
+        String thread = TalkThread.greeting(f, p, op, day);              // [talk104] the word you sent, your meeting, where you have been
+        if (thread != null) return thread;
         if (Errands.live(f, p.getUUID()) && r.nextBoolean()) {
             return pick(r, "Hello, " + you + ". ", "Ah, " + you + "! ") + "Any luck? I asked you to "
                 + Errands.describe(me) + ".";
@@ -791,6 +807,8 @@ public final class FolkTalk {
             return pick(r, "Hello again, " + you + "! ", you + "! ") + "Thank you again — you " + did + ".";
         }
         if (PlayerFamily.isSpouse(f, p)) return PlayerFamily.spouseLine(f, p);   // [featfolk] its spouse, home
+        String yours = r.nextBoolean() ? PlayerFacts.greeting(f, p, op, day) : null;   // [talk104] what you told it of yourself
+        if (yours != null) return yours;
         // [featfolk] What it saw of you itself, or (said as theirs) what a witness told it: one greeting in three.
         if (r.nextInt(3) == 0) {
             String seen = Witness.aboutYou(f, p);
@@ -1209,7 +1227,7 @@ public final class FolkTalk {
         return sb.toString().trim();
     }
 
-    private static String memoryWords(Persona.Memory m, long today) {
+    static String memoryWords(Persona.Memory m, long today) {
         long ago = today - m.day();
         String when = ago <= 0 ? "today" : ago == 1 ? "yesterday" : ago + " days ago";
         String text = m.text();

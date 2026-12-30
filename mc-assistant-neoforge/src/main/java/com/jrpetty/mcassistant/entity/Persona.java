@@ -120,6 +120,9 @@ public final class Persona {
         long lastPresentDay = -1;
         /** The last day the player told it it was doing a fine job. */
         long lastPraiseDay = -1;
+        /** [talk104] What the player has told it about themselves (PlayerFacts), and the days it last asked and last brought it up. */
+        final List<PlayerFacts.Told> told = new ArrayList<>();
+        long lastAskedDay = -1, lastMentionDay = -1;
 
         Opinion(String name, int affinity) {
             this.name = name;
@@ -140,6 +143,9 @@ public final class Persona {
     String origin = "";
     final Deque<Memory> memories = new ArrayDeque<>();
     final Map<UUID, Opinion> players = new HashMap<>();
+    /** [talk104] The one meeting it has agreed to (Meetings), and the words it carries for players (PassItOn). */
+    @Nullable Meetings.Meeting meeting;
+    final List<PassItOn.Carried> carrying = new ArrayList<>();
     /** Day on which a hobby was last enjoyed. */
     long hobbyDay = -1;
     long sleptDay = -1;
@@ -483,9 +489,12 @@ public final class Persona {
             one.putLong("Sorry", e.getValue().lastSorryDay);
             one.putLong("Present", e.getValue().lastPresentDay);
             if (!e.getValue().heardFrom.isEmpty()) one.putString("Heard", e.getValue().heardFrom);
+            PlayerFacts.save(one, e.getValue());                            // [talk104]
             ops.add(one);
         }
         tag.put("Players", ops);
+        if (meeting != null) tag.put("Meeting", meeting.save());            // [talk104]
+        if (!carrying.isEmpty()) tag.put("Carrying", PassItOn.save(carrying));
         tag.putLong("MendDay", mendDay);
         if (hasErrand()) {
             CompoundTag e = new CompoundTag();
@@ -535,8 +544,11 @@ public final class Persona {
             o.lastSorryDay = one.contains("Sorry") ? one.getLong("Sorry") : -1;
             o.lastPresentDay = one.contains("Present") ? one.getLong("Present") : -1;
             o.heardFrom = one.getString("Heard");
+            PlayerFacts.load(one, o);                                       // [talk104]
             players.put(one.getUUID("Id"), o);
         }
+        meeting = tag.contains("Meeting") ? Meetings.Meeting.load(tag.getCompound("Meeting")) : null;   // [talk104]
+        PassItOn.load(tag.getList("Carrying", Tag.TAG_COMPOUND), carrying);
         clearErrand();
         if (tag.contains("Errand")) {
             CompoundTag e = tag.getCompound("Errand");
