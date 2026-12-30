@@ -26,6 +26,13 @@ public final class Arrived {
         return here(level, p.getX() >> 4, p.getZ() >> 4);
     }
 
+    /** [smooth113] All the ground within so many blocks of a spot. */
+    public static boolean round(Level level, BlockPos p, int r) {
+        for (int cx = p.getX() - r >> 4; cx <= p.getX() + r >> 4; cx++)
+            for (int cz = p.getZ() - r >> 4; cz <= p.getZ() + r >> 4; cz++) if (!here(level, cx, cz)) return false;
+        return true;
+    }
+
     /** [0.381.0] As Level.isLoaded, of ground that has arrived: false over and under the world, too. */
     public static boolean at(Level level, BlockPos p) {
         return !level.isOutsideBuildHeight(p) && here(level, p);

@@ -400,11 +400,16 @@ public final class Droughts {
     static BlockPos water(ServerLevel level, BlockPos near, int reach) {
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
-        for (BlockPos p : BlockPos.betweenClosed(near.offset(-reach, -4, -reach), near.offset(reach, 3, reach))) {
-            if (!level.getBlockState(p).is(Blocks.WATER) || !level.getFluidState(p).isSource()) continue;
-            if (!level.getBlockState(p.above()).isAir()) continue;
-            double d = p.distSqr(near);
-            if (d < bd) { bd = d; best = p.immutable(); }
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = near.getX() - reach; x <= near.getX() + reach; x++) for (int z = near.getZ() - reach; z <= near.getZ() + reach; z++) {
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;             // [smooth113] only the land that is in
+            for (int y = near.getY() - 4; y <= near.getY() + 3; y++) {
+                double d = p.set(x, y, z).distSqr(near);
+                if (d >= bd || !level.getBlockState(p).is(Blocks.WATER) || !level.getFluidState(p).isSource()) continue;
+                if (!level.getBlockState(p.above()).isAir()) continue;
+                bd = d;
+                best = p.immutable();
+            }
         }
         return best;
     }

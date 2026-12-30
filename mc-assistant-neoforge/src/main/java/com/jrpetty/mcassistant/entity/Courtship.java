@@ -231,7 +231,7 @@ public final class Courtship {
             double a = r.nextDouble() * Math.PI * 2;
             int d = 12 + r.nextInt(10);
             int x = centre.getX() + (int) Math.round(Math.cos(a) * d), z = centre.getZ() + (int) Math.round(Math.sin(a) * d);
-            if (!level.hasChunkAt(new BlockPos(x, centre.getY(), z))) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             BlockPos top = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
             if (level.getBlockState(top.below()).getFluidState().isEmpty()) return top;
         }

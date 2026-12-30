@@ -53,6 +53,7 @@ public final class FolkWays {
     static boolean aSide(CollisionGetter level, BlockPos p) {
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos s = p.relative(d);
+            if (level instanceof net.minecraft.world.level.Level l && !Arrived.here(l, s)) continue;       // [smooth113] over the edge of what is loaded
             if (level.getBlockState(s).getCollisionShape(level, s).isEmpty() && level.getBlockState(s.above()).getCollisionShape(level, s.above()).isEmpty()
                 && !level.getBlockState(s.below()).getCollisionShape(level, s.below()).isEmpty()) return true;
         }
@@ -82,26 +83,30 @@ public final class FolkWays {
         CollisionGetter level = ev.level();
         Mob mob = ev.mob();
         if (level == null || mob == null) return n;
-        BlockPos here = new BlockPos(node.x, node.y, node.z);
+        // [smooth113] (Nearly every step of nearly every search: no ladder anywhere by it. Looked for in what the search has read already.)
+        int x = node.x, y = node.y, z = node.z;
         // Up a rung: from a rung, to the rung over it.
-        if (climbable(level, here)) {
-            BlockPos up = here.above();
-            if (climbable(level, up) && room(level, mob, up)) n = add(ev, out, n, node, up);
+        if (ev.ladder(x, y, z) && ev.ladder(x, y + 1, z)) {
+            BlockPos up = new BlockPos(x, y + 1, z);
+            if (room(level, mob, up)) n = add(ev, out, n, node, up);
         }
         // Down a rung: from a rung or the top of the ladder, to the rung under it.
-        BlockPos down = here.below();
-        if (climbable(level, down) && room(level, mob, down)) n = add(ev, out, n, node, down);
+        if (ev.ladder(x, y - 1, z)) {
+            BlockPos down = new BlockPos(x, y - 1, z);
+            if (room(level, mob, down)) n = add(ev, out, n, node, down);
+        }
         // Onto the top of a ladder from beside it, where the game's own search found no step that way (it would drop
         // down the shaft, or not go at all).
         for (Direction d : Direction.Plane.HORIZONTAL) {
-            BlockPos side = here.relative(d);
+            int sx = x + d.getStepX(), sz = z + d.getStepZ();
+            if (!ev.ladder(sx, y, sz) && !ev.ladder(sx, y - 1, sz)) continue;
             boolean found = false;
             for (int i = 0; i < n && !found; i++) {
                 Node o = out[i];
-                found = o.x == side.getX() && o.z == side.getZ() && o.y >= node.y;
+                found = o.x == sx && o.z == sz && o.y >= node.y;
             }
             if (found) continue;
-            if (!climbable(level, side) && !climbable(level, side.below())) continue;
+            BlockPos side = new BlockPos(sx, y, sz);
             if (!room(level, mob, side)) continue;
             n = add(ev, out, n, node, side);
         }

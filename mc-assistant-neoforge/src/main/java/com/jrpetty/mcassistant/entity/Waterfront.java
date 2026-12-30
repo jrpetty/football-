@@ -61,7 +61,7 @@ public final class Waterfront {
             BlockPos c = f.workZone().center();
             if (!Land.areaLoaded(level, c, 20)) continue;
             if (f.stationTask() == AssistantEntity.StationTask.FISH) {
-                Dock d = dockFor(level, id, f);
+                Dock d = ZoneChests.keeping(() -> dockFor(level, id, f));   // [smooth113] one look round the stores for the whole jetty
                 if (d != null) moor(level, v, d, false);
             } else if (f.stationTask() == AssistantEntity.StationTask.FARM
                     && Villages.ageOf(id).ordinal() >= Villages.Age.STONE.ordinal()

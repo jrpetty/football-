@@ -407,8 +407,12 @@ public class GatherGoal extends Goal {
                         abandonTarget();
                         return;
                     }
-                    assistant.getNavigation().moveTo(
-                        targetPos.getX() + 0.5, targetPos.getY(), targetPos.getZ() + 0.5, 1.1D);
+                    // [smooth113] As near as it can get, looked for twice a second: from the same spot every tick's search came out the same.
+                    if ((assistant.tickCount - noWayAt) % 10 == 0) {
+                        double tx = targetPos.getX() + 0.5, ty = targetPos.getY(), tz = targetPos.getZ() + 0.5;
+                        if (assistant.getNavigation() instanceof com.jrpetty.mcassistant.entity.FolkNavigation n) n.toward(tx, ty, tz, 1.1D);
+                        else assistant.getNavigation().moveTo(tx, ty, tz, 1.1D);
+                    }
                 }
             }
             // Hard backstop: ten seconds without getting any nearer, or a minute and a

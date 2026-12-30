@@ -1832,7 +1832,7 @@ public final class CastleWall {
             if (st.wall == null && Ledger.note(id, BEGUN) != null) work(level, v, st, FREE, 0);
             return;
         }
-        work(level, v, st, HAND, BATCH);
+        ZoneChests.keeping(() -> { work(level, v, st, HAND, BATCH); return null; });   // [smooth113] one look round the stores
     }
 
     /** How the works go: by a hand, paid out of the stores (the game); at once, paid (tests); at once, out of

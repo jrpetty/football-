@@ -349,10 +349,37 @@ public final class Bench {
         }
     }
 
+    /**
+     * [smooth113] What is free, kept as the stores' own counts (shared by every try of one plan, never changed) and what this try has put to
+     * or taken from them. Each try of each way of making each part copied the whole of the stores' list first, some hundreds of kinds:
+     * a tailor thinking what to sew stood the server still for a fifth of a second.
+     */
+    private static final class Free {
+        private final Map<Item, Integer> stores;
+        private final Map<Item, Integer> since;
+
+        Free(Map<Item, Integer> stores, Map<Item, Integer> since) {
+            this.stores = stores;
+            this.since = since;
+        }
+
+        int get(Item it) {
+            return stores.getOrDefault(it, 0) + since.getOrDefault(it, 0);
+        }
+
+        void add(Item it, int n) {
+            since.merge(it, n, Integer::sum);
+        }
+
+        Free copy() {
+            return new Free(stores, new HashMap<>(since));
+        }
+    }
+
     /** What a plan is worked out on: what is free (the stores' spare, and what the plan has made and
      *  not used), of that what the plan made itself, what it takes, its steps, and its tools. */
     private static final class State {
-        final Map<Item, Integer> free;
+        final Free free;
         final Map<Item, Integer> spare;
         final Map<Item, Integer> takes;
         final List<Step> steps;
@@ -362,7 +389,7 @@ public final class Bench {
         boolean table, furnace, smithy;
 
         State(Map<Item, Integer> free, boolean table, boolean furnace) {
-            this(new HashMap<>(free), new HashMap<>(), new LinkedHashMap<>(), new ArrayList<>(), new ArrayList<>(), table, furnace);
+            this(new Free(Map.copyOf(free), new HashMap<>()), new HashMap<>(), new LinkedHashMap<>(), new ArrayList<>(), new ArrayList<>(), table, furnace);
         }
 
         State(Map<Item, Integer> free, Hand hand) {
@@ -370,7 +397,7 @@ public final class Bench {
             this.smithy = hand.smithy();
         }
 
-        private State(Map<Item, Integer> free, Map<Item, Integer> spare, Map<Item, Integer> takes, List<Step> steps, List<Item> tools,
+        private State(Free free, Map<Item, Integer> spare, Map<Item, Integer> takes, List<Step> steps, List<Item> tools,
                       boolean table, boolean furnace) {
             this.free = free;
             this.spare = spare;
@@ -382,7 +409,7 @@ public final class Bench {
         }
 
         State copy() {
-            State c = new State(new HashMap<>(free), new HashMap<>(spare), new LinkedHashMap<>(takes), new ArrayList<>(steps),
+            State c = new State(free.copy(), new HashMap<>(spare), new LinkedHashMap<>(takes), new ArrayList<>(steps),
                 new ArrayList<>(tools), table, furnace);
             c.smithy = smithy;
             c.burnt.putAll(burnt);
@@ -390,7 +417,7 @@ public final class Bench {
         }
 
         void set(State o) {
-            free.clear(); free.putAll(o.free);
+            free.since.clear(); free.since.putAll(o.free.since);
             spare.clear(); spare.putAll(o.spare);
             takes.clear(); takes.putAll(o.takes);
             steps.clear(); steps.addAll(o.steps);
@@ -410,6 +437,33 @@ public final class Bench {
         final Map<Item, Integer> held;
         final Map<Item, String> why;
         final Map<Item, ItemStack> samples = new HashMap<>();
+        /** [smooth113] Every kind of thing there is to use: the stores', and what the plan has made or left over; and, of those, the ones each
+         *  ingredient takes (an ingredient is asked for many times over, and was tried against every kind in the stores each time). */
+        final List<Item> about = new ArrayList<>();
+        final java.util.Set<Item> aboutAlready = new HashSet<>();
+        final Map<Object, Takes> takes = new java.util.IdentityHashMap<>();
+        final Map<Ingredient, List<Item>> kinds = new java.util.IdentityHashMap<>();
+
+        private static final class Takes {
+            final List<Item> items = new ArrayList<>();
+            int looked;
+        }
+
+        void about(Item it) {
+            if (aboutAlready.add(it)) about.add(it);
+        }
+
+        /** The kinds of thing there are that will do for this. */
+        List<Item> willDo(Predicate<ItemStack> what) {
+            Takes t = takes.computeIfAbsent(what, k -> new Takes());
+            for (; t.looked < about.size(); t.looked++) if (what.test(sample(about.get(t.looked)))) t.items.add(about.get(t.looked));
+            return t.items;
+        }
+
+        List<Item> kinds(Ingredient ing) {
+            return kinds.computeIfAbsent(ing, Bench::kinds);
+        }
+
         int looks;
         @Nullable Item missing;
         int missingCount;
@@ -422,6 +476,7 @@ public final class Bench {
             this.hand = hand;
             this.held = held;
             this.why = why;
+            for (Item it : held.keySet()) about(it);
         }
 
         ItemStack sample(Item it) {
@@ -506,9 +561,7 @@ public final class Bench {
             words = n == 1 ? "a glass bottle (for water)" : n + " glass bottles (for water)";
         }
         List<Item> have = new ArrayList<>();
-        for (Map.Entry<Item, Integer> e : s.free.entrySet()) {
-            if (e.getValue() > 0 && what.test(c.sample(e.getKey()))) have.add(e.getKey());
-        }
+        for (Item it : c.willDo(what)) if (s.free.get(it) > 0) have.add(it);
         have.sort((a, b) -> {
             int sa = s.spare.getOrDefault(a, 0), sb = s.spare.getOrDefault(b, 0);
             if (sa != sb) return Integer.compare(sb, sa);
@@ -535,7 +588,7 @@ public final class Bench {
     /** So many of a thing used: out of what the plan made first, the rest out of the stores; and what a
      *  crafting leaves behind (a bucket, a bottle) back where it came from. */
     private static void use(Ctx c, State s, Item it, int k, boolean crafting) {
-        s.free.merge(it, -k, Integer::sum);
+        s.free.add(it, -k);
         int fromSpare = Math.min(k, s.spare.getOrDefault(it, 0));
         if (fromSpare > 0) s.spare.merge(it, -fromSpare, Integer::sum);
         if (k - fromSpare > 0) s.takes.merge(it, k - fromSpare, Integer::sum);
@@ -544,7 +597,8 @@ public final class Bench {
             if (one.hasCraftingRemainingItem()) {
                 ItemStack rem = one.getCraftingRemainingItem();
                 if (!rem.isEmpty()) {
-                    s.free.merge(rem.getItem(), rem.getCount() * k, Integer::sum);
+                    c.about(rem.getItem());
+                    s.free.add(rem.getItem(), rem.getCount() * k);
                     s.spare.merge(rem.getItem(), rem.getCount() * k, Integer::sum);
                 }
             }
@@ -578,7 +632,7 @@ public final class Bench {
 
     private static int freeOf(Ctx c, State s, Predicate<ItemStack> what) {
         int n = 0;
-        for (Map.Entry<Item, Integer> e : s.free.entrySet()) if (e.getValue() > 0 && what.test(c.sample(e.getKey()))) n += e.getValue();
+        for (Item it : c.willDo(what)) n += Math.max(0, s.free.get(it));
         return n;
     }
 
@@ -608,7 +662,7 @@ public final class Bench {
                 // or the furnace, made if there is none to hand, then the fuel.
                 boolean all = true;
                 for (RecipeBook.Part p : w.parts()) {
-                    List<Item> kinds = kinds(p.ingredient());
+                    List<Item> kinds = c.kinds(p.ingredient());
                     if (!need(c, t, p.ingredient(), kinds, p.count() * times, depth, path, w.fire() == Fire.NONE, "")) { all = false; break; }
                 }
                 if (!all) continue;
@@ -617,7 +671,8 @@ public final class Bench {
                 if (w.fire() == Fire.SMITHING && !t.smithy && !setUp(c, t, Items.SMITHING_TABLE, depth, path)) continue;
                 if ((w.fire() == Fire.FURNACE || w.fire() == Fire.SMOKER) && !fuel(c, t, times, depth)) continue;
                 int made = times * w.yield();
-                t.free.merge(item, made, Integer::sum);
+                c.about(item);
+                t.free.add(item, made);
                 t.spare.merge(item, made, Integer::sum);
                 t.steps.add(new Step(item, times, w.yield(), w.fire(), w.needsTable()));
                 s.set(t);
@@ -664,7 +719,7 @@ public final class Bench {
                 : tool == Items.SMITHING_TABLE ? "a smithing table" : "a furnace");
             return false;
         }
-        t.free.merge(tool, -1, Integer::sum);
+        t.free.add(tool, -1);
         t.spare.merge(tool, -1, Integer::sum);
         t.tools.add(tool);
         if (tool == Items.CRAFTING_TABLE) t.table = true;
@@ -681,21 +736,20 @@ public final class Bench {
     private static boolean fuel(Ctx c, State s, int firings, int depth) {
         // [diver] The diver's dried kelp blocks first (a block fires twenty); and while the stores have any, no coal at
         // all: the coal is the torches', the forge's and the watch's (FuelBook).
-        boolean kelp = false;
-        for (Map.Entry<Item, Integer> e : s.free.entrySet()) if (e.getValue() > 0 && e.getKey() == Items.DRIED_KELP_BLOCK) kelp = true;
+        boolean kelp = s.free.get(Items.DRIED_KELP_BLOCK) > 0;
         List<Predicate<ItemStack>> kinds = kelp
             ? List.of(x -> x.is(Items.DRIED_KELP_BLOCK), x -> x.is(ItemTags.PLANKS), x -> x.is(ItemTags.LOGS))
             : List.of(x -> x.is(Items.CHARCOAL) || x.is(Items.COAL), x -> x.is(ItemTags.PLANKS), x -> x.is(ItemTags.LOGS));
         for (Predicate<ItemStack> kind : kinds) {
-            for (Map.Entry<Item, Integer> e : new ArrayList<>(s.free.entrySet())) {
-                ItemStack one = c.sample(e.getKey());
-                if (e.getValue() <= 0 || !kind.test(one)) continue;
+            for (Item it : c.willDo(kind)) {
+                ItemStack one = c.sample(it);
+                if (s.free.get(it) <= 0) continue;
                 int burns = one.getBurnTime(RecipeType.SMELTING);
                 if (burns <= 0) continue;
                 int want = (firings * FIRING + burns - 1) / burns;
-                if (e.getValue() < want) continue;
-                use(c, s, e.getKey(), want, false);
-                s.burnt.merge(e.getKey(), want, Integer::sum);                  // [diver] the fuel books
+                if (s.free.get(it) < want) continue;
+                use(c, s, it, want, false);
+                s.burnt.merge(it, want, Integer::sum);                          // [diver] the fuel books
                 return true;
             }
         }

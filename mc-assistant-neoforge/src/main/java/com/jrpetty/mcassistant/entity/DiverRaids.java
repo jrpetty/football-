@@ -76,10 +76,10 @@ final class DiverRaids {
         BlockPos found = monumentForTests;
         if (found == null) {
             try {
-                // [lag88] (In the monuments' own spacing, not in chunks: MapFinds.rings.)
+                // [smooth113] (Only where one could stand within reach: MapFinds.nearest.)
                 var set = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getTag(StructureTags.ON_OCEAN_EXPLORER_MAPS);
-                found = set.isEmpty() ? null : level.findNearestMapStructure(StructureTags.ON_OCEAN_EXPLORER_MAPS, w.middle,
-                    MapFinds.rings(level, set.get(), REACH), false);
+                var at = set.isEmpty() ? null : MapFinds.nearest(level, set.get(), w.middle, REACH);
+                found = at == null ? null : at.getFirst();
             } catch (RuntimeException e) {
                 found = null;
             }

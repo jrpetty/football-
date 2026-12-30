@@ -278,10 +278,10 @@ public final class HomeOrders {
     @Nullable
     private static BlockPos chest(ServerLevel level, Order o) {
         BlockPos at = o.at;
-        if (!level.isLoaded(at)) return null;
+        if (!Arrived.at(level, at)) return null;
         BlockPos best = null;
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-CHEST, -3, -CHEST), at.offset(CHEST, 5, CHEST))) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof ChestBlockEntity || level.getBlockEntity(p) instanceof BarrelBlockEntity)) continue;
+            if (!Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof ChestBlockEntity || level.getBlockEntity(p) instanceof BarrelBlockEntity)) continue;
             if (ZoneChests.isVillageStore(level.getBlockEntity(p)) || !PlayerBlocks.placed(level, p) && !(o.home && p.closerThan(at, 5.0))) continue;
             if (best == null || p.distSqr(at) < best.distSqr(at)) best = p.immutable();
         }

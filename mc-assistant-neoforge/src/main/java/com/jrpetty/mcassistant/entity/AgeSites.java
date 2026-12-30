@@ -136,7 +136,7 @@ public final class AgeSites {
         for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p
                 : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(project, site.anchor(), site.facing(), Math.max(site.radius(), 13))) {
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR || p.pos().getY() <= site.anchor().getY()
-                || !level.hasChunkAt(p.pos())) continue;                // its walls, not the ground it stands on
+                || !Arrived.here(level, p.pos())) continue;                // its walls, not the ground it stands on
             net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p.pos());
             if (st.isAir() || !st.getFluidState().isEmpty() || st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.DIRT)
                 || st.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || st.is(net.minecraft.tags.BlockTags.SAND)

@@ -341,7 +341,7 @@ public final class TownPlan {
     /** [layout409] The same on a town's own layout. */
     public static List<Lot> candidates(TownLayout plan, String structure) {
         String want = placeFor(structure);
-        List<Lot> out = new ArrayList<>();
+        java.util.Set<Lot> out = new java.util.LinkedHashSet<>();          // [smooth113] (a thousand lots, each looked for among the rest)
         if (want.equals("row")) return TerraceLots.places(plan, structure);   // [house34] only a row's ground; [house34c] a corner's, a crescent's
         if (want.equals("well") || want.equals("monument")) {
             for (Lot s : squareSpots()) if (s.use().equals(want)) out.add(s);
@@ -380,11 +380,11 @@ public final class TownPlan {
                 java.util.Set<Long> longs = new java.util.HashSet<>();
                 for (Lot l : all) if (l.kind() == Kind.LONG) for (long c : l.cells()) longs.add(c);
                 for (Lot l : all) if (l.use().equals("home") && !longs.contains(l.cells()[0])) out.add(l);
-                for (Lot l : all) if (l.use().equals("home")) if (!out.contains(l)) out.add(l);
+                for (Lot l : all) if (l.use().equals("home")) out.add(l);
             }
         }
         // Then any ordinary lot at all, nearest first.
-        for (Lot l : all) if (l.kind() == Kind.LOT && !out.contains(l)) out.add(l);
-        return out;
+        for (Lot l : all) if (l.kind() == Kind.LOT) out.add(l);
+        return new ArrayList<>(out);
     }
 }

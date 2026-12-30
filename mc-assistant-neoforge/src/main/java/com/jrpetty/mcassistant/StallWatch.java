@@ -25,7 +25,8 @@ public final class StallWatch {
 
     private static final Logger LOG = LogUtils.getLogger();
 
-    private static final long STALL_MS = 1500;
+    /** (Shorter with -Dmca.stall=<ms>, for looking into the small ones.) */
+    private static final long STALL_MS = Math.max(50L, Long.getLong("mca.stall", 1500L));
     private static final int FRAMES = 40;
 
     private static volatile long lastTick;
@@ -62,7 +63,7 @@ public final class StallWatch {
         int dumps = 0;
         while (true) {
             try {
-                Thread.sleep(500);
+                Thread.sleep(Math.max(20L, STALL_MS / 3L));
             } catch (InterruptedException e) {
                 return;
             }
@@ -78,7 +79,7 @@ public final class StallWatch {
                 continue;
             }
             long now = System.nanoTime();
-            if (dumps > 0 && (now - lastDump) / 1_000_000L < 2000) continue;
+            if (dumps > 0 && (now - lastDump) / 1_000_000L < STALL_MS * 4L / 3L) continue;
             if (dumps >= 6) continue;                    // one stall, six looks, no more
             StackTraceElement[] stack = t.getStackTrace();
             // A server that is waiting for its next tick — or is paused, on a

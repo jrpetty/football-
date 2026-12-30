@@ -112,6 +112,43 @@ public class FolkNavigation extends GroundPathNavigation {
         super.recomputePath();
     }
 
+    /** [smooth113] How far a short look round goes, in steps. */
+    private static final float SHORT_LOOK = 40.0F;
+    private boolean shortLook;
+
+    /**
+     * [smooth113] Toward a place near by that is known to have no way to it (an ore in the rock, a log up in a crown): as near as a short look
+     * round finds. The whole look, a hundred and twelve blocks about, is twice the longest a server's tick ought to be, and finds nothing more.
+     */
+    public boolean toward(double x, double y, double z, double speed) {
+        shortLook = true;
+        try {
+            return moveTo(x, y, z, speed);
+        } finally {
+            shortLook = false;
+        }
+    }
+
+    /** [smooth113] How near a changed block must be to what is left of a walk to have it planned again. */
+    private static final int BESIDE = 2;
+
+    /**
+     * [smooth113] The game re-plans a walk for any block changed in a ball round the middle of it, as wide as the walk is long: a leaf
+     * falling off a tree fifty blocks to one side of a long walk had the whole of it searched for again. Here, only for a block beside the
+     * way still to go. A walk that does not reach is as the game has it: a change anywhere about might open the way.
+     */
+    @Override
+    public boolean shouldRecomputePath(BlockPos pos) {
+        if (!super.shouldRecomputePath(pos)) return false;
+        Path p = this.path;
+        if (p == null || !p.canReach() || p == this.travelPath) return true;
+        for (int i = Math.max(0, p.getNextNodeIndex() - 1); i < p.getNodeCount(); i++) {
+            net.minecraft.world.level.pathfinder.Node n = p.getNode(i);
+            if (Math.abs(n.x - pos.getX()) <= BESIDE && Math.abs(n.z - pos.getZ()) <= BESIDE && pos.getY() >= n.y - 2 && pos.getY() <= n.y + 3) return true;
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------ [scale] walks out of everybody's sight (FolkLod)
 
     /** A walk shorter than this is walked: it costs little, and it is mostly a step about a field or a bench. */
@@ -179,12 +216,74 @@ public class FolkNavigation extends GroundPathNavigation {
     /** Walk to a place: travelled if nobody can see either end (FolkLod), else walked as ever. */
     @Override
     public boolean moveTo(double x, double y, double z, double speed) {
-        return travel(x, y, z, speed) || super.moveTo(x, y, z, speed);
+        if (travel(x, y, z, speed)) return true;
+        sent = true;
+        try {
+            return super.moveTo(x, y, z, speed);
+        } finally {
+            sent = false;
+        }
     }
 
     @Override
     public boolean moveTo(double x, double y, double z, int accuracy, double speed) {
-        return travel(x, y, z, speed) || super.moveTo(x, y, z, accuracy, speed);
+        if (travel(x, y, z, speed)) return true;
+        sent = true;
+        try {
+            return super.moveTo(x, y, z, accuracy, speed);
+        } finally {
+            sent = false;
+        }
+    }
+
+    // ------------------------------------------------------------ [smooth113] sent to the same place over and over
+
+    /** In the middle of being sent somewhere (a way only asked about, to see if there is one, is never held back). */
+    private boolean sent;
+    /** The last few places it was sent (two things that send it two ways turn about are the usual cause of it), how many more times it may look for the way to each at once, and
+     *  when that was last reckoned. */
+    private final BlockPos[] sentTo = new BlockPos[KEPT];
+    private final double[] looks = new double[KEPT];
+    private final long[] looksAt = new long[KEPT];
+    /** So many times at once, and then no more than once in so many ticks. */
+    private static final double AT_ONCE = 6.0, LOOK_AGAIN = 10.0;
+    /** Who sends it, for the log: the mod's own calls that led here, the nearest first. */
+    private static String senders() {
+        return StackWalker.getInstance().walk(w -> w.filter(f -> f.getClassName().startsWith("com.jrpetty.mcassistant.") && !f.getClassName().endsWith(".FolkNavigation"))
+            .limit(4).map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber())
+            .collect(java.util.stream.Collectors.joining(" < ")));
+    }
+
+    private int heldBack;
+    private long heldSaid = Long.MIN_VALUE / 2;
+
+    /**
+     * May it look for the way to this place now? A walk that something else stops the moment it begins is asked for again the next tick, and the
+     * way, which is there every time, is found every time: one folk with a load for the stores was a twentieth of a town's day. It
+     * goes on being asked for; it is looked for twice a second.
+     */
+    private boolean mayLook(BlockPos to, long now) {
+        int at = -1;
+        for (int i = 0; i < KEPT && at < 0; i++) if (sentTo[i] != null && sentTo[i].distSqr(to) <= 2.0) at = i;
+        if (at < 0 || now < looksAt[at]) {
+            if (at < 0) at = spare(sentTo, looksAt);
+            sentTo[at] = to.immutable();
+            looks[at] = AT_ONCE;
+        } else {
+            looks[at] = Math.min(AT_ONCE, looks[at] + (now - looksAt[at]) / LOOK_AGAIN);
+        }
+        looksAt[at] = now;
+        if (looks[at] >= 1.0) {
+            looks[at] -= 1.0;
+            return true;
+        }
+        if (++heldBack >= 100 && now - heldSaid > 2400L) {
+            heldBack = 0;
+            heldSaid = now;
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-SAMEWALK] {} is sent to {} over and over ({} blocks off) by {}", this.mob instanceof VillageFolkEntity f ? f.whoForTheLog() : "somebody",
+                to.toShortString(), Math.round(Math.sqrt(to.distSqr(this.mob.blockPosition()))), senders());
+        }
+        return false;
     }
 
     /**
@@ -354,6 +453,10 @@ public class FolkNavigation extends GroundPathNavigation {
     private final BlockPos[] shortTo = new BlockPos[KEPT], shortFrom = new BlockPos[KEPT];
     private final long[] shortUntil = new long[KEPT];
     private final int[] shortRun = new int[KEPT];
+    /** [smooth113] How far it had still to go to each, when it was last looked for in vain. */
+    private final double[] shortLeft = new double[KEPT];
+    /** [smooth113] How far it may have paced about since, and how much nearer it must have come, for it to be the same ask over again. */
+    private static final double PACED = 6.0, NEARER = 1.5;
 
     /** Which of the places kept in mind this is, or -1. */
     private static int kept(BlockPos[] places, BlockPos to) {
@@ -384,7 +487,10 @@ public class FolkNavigation extends GroundPathNavigation {
     @Nullable
     @Override
     public Path createPath(BlockPos pos, int accuracy) {
-        if (this.mob instanceof AssistantEntity && this.level.isLoaded(pos) && FolkWays.fitting(this.level.getBlockState(pos)) && FolkWays.aSide(this.level, pos))
+        // [smooth113] No looking at ground that is not in the world yet: a miner sent back to its mine in the first seconds after the world was
+        // loaded stopped the whole game for two seconds while the far end was fetched. (The game's own way-finder answers "no way" there.)
+        if (!Arrived.here(this.level, pos)) return null;
+        if (this.mob instanceof AssistantEntity && !this.level.isOutsideBuildHeight(pos) && FolkWays.fitting(this.level.getBlockState(pos)) && FolkWays.aSide(this.level, pos))
             return createPath(Set.of(pos), 8, false, Math.max(1, accuracy));
         return super.createPath(pos, accuracy);
     }
@@ -396,6 +502,9 @@ public class FolkNavigation extends GroundPathNavigation {
      * forty. The search that got it no nearer than where it stands is made again after half a second, then one, two and
      * three, while it stands there and asks for the same place (or one a few blocks from it): a block moved out of its way meanwhile is found within three
      * seconds. Never in a fight, and never where a way was found.
+     * <p>[smooth113] And a way that ends no nearer than it stands now is no way either. A folk with a load for a chest it could not get to had
+     * two places as near to it as each other a few steps apart: it walked from the one to the other and back for a minute and a half, the
+     * whole search made at each end, a twentieth of the server's time for one pair of feet.
      */
     @Nullable
     @Override
@@ -403,17 +512,25 @@ public class FolkNavigation extends GroundPathNavigation {
         BlockPos to = targets.size() == 1 && this.mob instanceof VillageFolkEntity f && f.getTarget() == null ? targets.iterator().next() : null;
         long now = this.level.getGameTime();
         int at = to == null ? -1 : kept(shortTo, to);
-        boolean same = at >= 0 && this.mob.blockPosition().distSqr(shortFrom[at]) <= 2.0;
+        double left = to == null ? 0.0 : Math.sqrt(to.distSqr(this.mob.blockPosition()));
+        double gone = at < 0 ? 0.0 : this.mob.blockPosition().distSqr(shortFrom[at]);
+        boolean same = at >= 0 && (gone <= 2.0 || gone <= PACED * PACED && left > shortLeft[at] - NEARER);
         if (same && now < shortUntil[at] && shortUntil[at] - now <= LONGEST_WAIT) {
             sparedInAll++;
             return null;
+        }
+        if (sent && to != null && !(this.path != null && !this.path.isDone() && targets.contains(getTargetPos())) && !mayLook(to, now)) {
+            sparedInAll++;
+            // The walk it is on, if that is where it goes; else it stands a moment.
+            return this.path != null && !this.path.isDone() && getTargetPos() != null && getTargetPos().distSqr(to) <= 2.0 ? this.path : null;
         }
         searched = false;
         Path was = this.path;
         Path p = search(targets, regionOffset, offsetUpward, accuracy);
         if (to == null || !searched || p != null && p == was) return p;
         net.minecraft.world.level.pathfinder.Node end = p == null ? null : p.getEndNode();
-        boolean noNearer = p == null || !p.canReach() && (end == null || end.asBlockPos().distSqr(this.mob.blockPosition()) <= 4.0);
+        boolean noNearer = p == null || !p.canReach() && (end == null || end.asBlockPos().distSqr(this.mob.blockPosition()) <= 4.0
+            || Math.sqrt(end.asBlockPos().distSqr(to)) > left - NEARER);
         if (!noNearer) {
             if (at >= 0 && p.canReach()) shortTo[at] = null;
             return p;
@@ -422,6 +539,7 @@ public class FolkNavigation extends GroundPathNavigation {
         shortRun[at] = same ? Math.min(shortRun[at] + 1, 4) : 0;
         shortTo[at] = to.immutable();
         shortFrom[at] = this.mob.blockPosition().immutable();
+        shortLeft[at] = left;
         shortUntil[at] = now + Math.min(LONGEST_WAIT, 10L << shortRun[at]);
         return p;
     }
@@ -437,6 +555,7 @@ public class FolkNavigation extends GroundPathNavigation {
         searched = super.canUpdatePath() || FolkWays.onLadder(this.mob);
         long t0 = System.nanoTime();
         planning = true;
+        if (this.mob instanceof AssistantEntity a) a.stepKept(true);
         try {
             Path was = this.path;
             // [tp47] Held off the water a moment ago, from here, for the same place: the same answer.
@@ -511,6 +630,7 @@ public class FolkNavigation extends GroundPathNavigation {
             return p;
         } finally {
             planning = false;
+            if (this.mob instanceof AssistantEntity a) a.stepKept(false);
             spentNanos += System.nanoTime() - t0;
         }
     }
@@ -699,6 +819,7 @@ public class FolkNavigation extends GroundPathNavigation {
     @Nullable
     private Path plan(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy) {
         float range = Math.max(REACH, (float) this.mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE));
+        if (shortLook && !targets.isEmpty() && targets.iterator().next().distSqr(this.mob.blockPosition()) <= 24.0 * 24.0) range = Math.min(range, SHORT_LOOK);
         if (!(this.mob instanceof AssistantEntity a) || !a.plansCarefully()) {
             Path was = this.path;
             Path p = createPath(targets, regionOffset, offsetUpward, accuracy, range);

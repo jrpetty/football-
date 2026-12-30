@@ -274,7 +274,7 @@ public final class Callers {
         if (gift.isEmpty()) return "";
         ResourceLocation key = ResourceLocation.tryParse(gift);
         Item it = key == null ? Items.AIR : BuiltInRegistries.ITEM.get(key);
-        if (it == Items.AIR || f.removeMatching(s -> s.is(it) && !Homes.isKeepsake(s), 1) != 1) return "";
+        if (it == Items.AIR || !Neighbourly.handOver(f, s -> s.is(it) && !Homes.isKeepsake(s))) return "";
         ItemStack one = new ItemStack(it);
         String name = FolkTalk.article(one.getHoverName().getString().toLowerCase(java.util.Locale.ROOT));
         f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);

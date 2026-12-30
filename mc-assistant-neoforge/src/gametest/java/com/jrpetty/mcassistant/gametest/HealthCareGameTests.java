@@ -726,6 +726,9 @@ public class HealthCareGameTests {
             Kit.log("hc06 the evening: " + java.util.Arrays.toString(w) + "; friend " + Neighbourly.errandForTests(friend) + "; hosts "
                 + Neighbourly.companyForTests(h1) + "/" + Neighbourly.companyForTests(h2));
             helper.assertTrue(w[1] == 1 && w[3] == 1 && Neighbourly.errandForTests(friend) != null, "the friend is sent to call");
+            // [gift113] One who has always wanted a flower to keep: not the one it is taking to them.
+            com.jrpetty.mcassistant.entity.Keepsakes.kindForTests(friend, com.jrpetty.mcassistant.entity.Keepsakes.Kind.FLOWER, "picked the day they came here");
+            com.jrpetty.mcassistant.entity.Keepsakes.comeByForTests(friend);
             Container box = (Container) level.getBlockEntity(com.jrpetty.mcassistant.entity.Families.homeChestForTests(level, h1));
             had[0] = carried(h1, s -> s.is(Items.POPPY)) + carried(h2, s -> s.is(Items.POPPY)) + (box == null ? 0 : count(box, s -> s.is(Items.POPPY)));
             phase[0] = 1;

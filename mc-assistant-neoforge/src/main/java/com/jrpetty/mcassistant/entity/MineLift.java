@@ -589,12 +589,12 @@ public final class MineLift {
             for (Villages.Village v : Villages.every()) {
                 if (LIFTS.containsKey(v.id())) continue;
                 MineWorks.Works w = MineWorks.works(level, v.id());
-                if (w != null && w.head && level.hasChunkAt(new BlockPos(w.sx, w.top, w.sz))) upkeep(level, w);
+                if (w != null && w.head && Arrived.here(level, w.sx >> 4, w.sz >> 4)) upkeep(level, w);
             }
         }
         if (LIFTS.isEmpty()) return;
         for (Lift l : LIFTS.values()) {
-            if (l.stops.size() < 2 || !level.hasChunkAt(new BlockPos(l.sx, l.top, l.sz))) continue;
+            if (l.stops.size() < 2 || !Arrived.here(level, l.sx >> 4, l.sz >> 4)) continue;
             if (Villages.get(l.village) == null) continue;
             try {
                 if (l.fresh) { l.fresh = false; clearCage(level, l); watch(level, l); }

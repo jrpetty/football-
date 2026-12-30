@@ -752,7 +752,7 @@ public final class Patrols {
         double d = flat(g, elder.getX(), elder.getZ());
         PathNavigation nav = g.getNavigation();
         if (d > 4.0) {
-            if (nav.isDone() || now - r.pathAt >= 10L || now < r.pathAt) {
+            if (nav.isDone() || now - r.pathAt >= (d > 12.0 ? 30L : 10L) || now < r.pathAt) {   // [smooth113] from well off, on toward where it was
                 r.pathAt = now;
                 Vec3 spot = besideOf(elder);
                 if (!nav.moveTo(spot.x, spot.y, spot.z, d > 12.0 ? 1.15D : 0.9D)) nav.moveTo(elder, 1.0D);

@@ -959,7 +959,7 @@ public final class TownLife {
         for (int[] c : corners(v.id(), TownPlan.RING + TownPlan.PERIOD * (TownPlan.MAX_RINGS + 1))) {
             int[] at = postBy(c);
             int wx = heart.getX() + at[0], wz = heart.getZ() + at[1];
-            if (!level.hasChunk(wx >> 4, wz >> 4)) continue;
+            if (!Arrived.here(level, wx >> 4, wz >> 4)) continue;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz);
             for (int y = top; y >= top - 4; y--) for (Direction d : Direction.Plane.HORIZONTAL) {
                 if (!(level.getBlockEntity(new BlockPos(wx, y, wz).relative(d)) instanceof SignBlockEntity s)) continue;

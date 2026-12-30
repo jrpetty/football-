@@ -797,7 +797,7 @@ public final class Raids {
         for (double turn : new double[]{ 0, 0.6, -0.6, 1.2, -1.2 }) {
             double c = Math.cos(turn), s = Math.sin(turn);
             int x = (int) Math.floor(f.getX() + (ax * c - az * s) / l * 24), z = (int) Math.floor(f.getZ() + (ax * s + az * c) / l * 24);
-            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             BlockPos p = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
             if (level.getFluidState(p.below()).isEmpty() && Math.abs(p.getY() - here.getY()) <= 12) return p;
         }

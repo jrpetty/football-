@@ -602,7 +602,7 @@ public final class NetherWork {
         try {
             var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
             Holder<Structure> fort = reg.getHolderOrThrow(BuiltinStructures.FORTRESS);
-            var found = level.getChunkSource().getGenerator().findNearestMapStructure(level, HolderSet.direct(fort), from, 16, false);
+            var found = MapFinds.nearest(level, HolderSet.direct(fort), from, 16 * 16);       // [smooth113] (sixteen chunks, as it says: the game's own search took it for sixteen times a fortress's spacing, seven thousand blocks each way)
             if (found == null) return null;
             BlockPos at = new BlockPos(found.getFirst().getX(), from.getY(), found.getFirst().getZ());
             int far = (int) Math.sqrt(from.distSqr(at));

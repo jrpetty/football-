@@ -158,7 +158,7 @@ public final class FolkLod {
 
     /** Is this block a place a folk can stand: room for its body, dry, and something firm under its feet? */
     static boolean standable(Level level, BlockPos p) {
-        if (!level.hasChunkAt(p)) return false;
+        if (!Arrived.here(level, p)) return false;
         var at = level.getBlockState(p);
         var head = level.getBlockState(p.above());
         var under = level.getBlockState(p.below());

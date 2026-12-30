@@ -103,18 +103,20 @@ public final class Fields {
             if (level == null) continue;
             for (AssistantEntity a : Villages.folkOf(v.id())) {
                 if (!(a instanceof VillageFolkEntity f) || f.showcaseFolk()) continue;
+                // [smooth113] Each farmer's round in a second of its own: every field of every town was looked over in the one tick of the minute.
+                int turn = t / 20 + Math.floorMod(f.getUUID().hashCode(), 60);
                 if (f.stationTask() == StationTask.FARM && f.workZone() != null && !f.isBaby()) {
                     grow(level, f, f.workZone());
-                    if (t % 100 == 7) boneMeal(level, v, f);
-                    if (t % 1200 == 7) {
+                    if (turn % 5 == 0) boneMeal(level, v, f);
+                    if (turn % 60 == 0) {
                         care(level, f);
                         compost(level, v, f);
                         lightTheField(level, v, f);
                         FieldWater.wet(level, f, f.workZone(), 4);               // [build5] no farmland left dry
-                        FieldEdge.keep(level, v, f, f.workZone());               // [build5] fenced, a gate to the town
+                        ZoneChests.keeping(() -> FieldEdge.keep(level, v, f, f.workZone()));               // [build5] fenced, a gate to the town
                     }
                 }
-                if (t % 1200 == 607) unstick(level, v, f);
+                if (turn % 60 == 30) unstick(level, v, f);
             }
         }
     }

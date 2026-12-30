@@ -175,11 +175,7 @@ public class DepositGoal extends Goal {
             chestPos.getX() + 0.5, chestPos.getY() + 0.5, chestPos.getZ() + 0.5);
 
         if (distSq > assistant.reach() * assistant.reach()) {
-            if (assistant.getNavigation().isDone()) {
-                BlockPos walkTo = com.jrpetty.mcassistant.block.StorehouseBlock.approach(assistant.level(), chestPos);
-                assistant.getNavigation().moveTo(
-                    walkTo.getX() + 0.5, walkTo.getY(), walkTo.getZ() + 0.5, 1.1D);
-            }
+            if (assistant.getNavigation().isDone()) assistant.walkToChest(chestPos, 1.1D);
             // Passing a nearer chest with room? Use that one. A load carried
             // across the base to a remembered chest, past an empty one on the
             // way, is a walk nobody needed to make. Only switches for a chest

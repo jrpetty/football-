@@ -485,6 +485,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public void tick() {
         int accounts = level().isClientSide ? -1 : Accounts.enter(this);   // [econ-1a] whose account its takes are, while it ticks
+        long from = accounts >= 0 ? System.nanoTime() : 0L;                       // [slow113]
         long[] coinBefore = accounts >= 0 && CoinCensus.probingFolk() && ownerId() != null ? CoinCensus.quick(ownerId(), this) : null;
         try {
             if (accounts >= 0 && Blink.on()) Blink.tickCheck(this);       // [tp43] the jump detector
@@ -497,8 +498,16 @@ public class VillageFolkEntity extends AssistantEntity {
                 getName().getString() + " at " + blockPosition().toShortString(), t);
         } finally {
             if (accounts >= 0) Accounts.leave(accounts);                 // [econ-1a]
+            if (accounts >= 0) com.jrpetty.mcassistant.SlowTicks.folk(from, this::whoForTheLog);
             if (coinBefore != null && ownerId() != null) CoinCensus.quickAfter(ownerId(), this, coinBefore, stationTask() + ", " + brainNoteForBooks());
         }
+    }
+
+    /** [slow113] Who this is, what it does and where, for a line in the log (a visitor, or one whose town is gone, is of no town). */
+    public String whoForTheLog() {
+        java.util.UUID town = ownerId();
+        return displayNameCap() + (town == null ? ", of no town" : " of " + Villages.name(town)) + ", " + stationTask() + ", " + brainNoteForBooks()
+            + ", at " + blockPosition().toShortString();
     }
 
     /** [scale] Asleep in its bed, or standing still out of everybody's sight, the game's movement is skipped for the
@@ -3334,7 +3343,7 @@ public class VillageFolkEntity extends AssistantEntity {
     protected boolean bedFit(BlockPos bed) {
         // [emerald] A bed in a village of the game's villagers is a villager's: no folk ever sleeps in one (TwoPeoples).
         if (VanillaVillages.within(level(), bed.getX(), bed.getZ(), 0)) return false;
-        if (!level().hasChunkAt(bed)) return true;                   // out of sight: as it was
+        if (!Arrived.here(level(), bed)) return true;                   // out of sight: as it was
         UUID village = ownerId();
         if (village == null) {
             return bed.getY() >= level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
@@ -5036,6 +5045,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (z == null || id == null || villageCentre == null || z.radius() >= FIELD_MOST) return;
         int r = z.radius();
         BlockPos c = z.center();
+        if (!Arrived.round(level(), c, r)) return;                          // [smooth113] a field out of sight, not in the world yet: next time round
         int ground = 0, field = 0;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) {

@@ -26,12 +26,15 @@ public final class Guard {
 
     /** Run this; if it throws, say so and carry on. */
     public static void run(String what, Runnable body) {
+        long from = System.nanoTime();
         try {
             body.run();
         } catch (VirtualMachineError | ThreadDeath fatal) {
             throw fatal;                                   // out of memory is not ours to swallow
         } catch (Throwable t) {
             struck(what, t);
+        } finally {
+            SlowTicks.work(from, what);                    // [slow113]
         }
     }
 

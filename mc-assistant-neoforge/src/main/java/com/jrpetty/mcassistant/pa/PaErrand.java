@@ -104,7 +104,7 @@ public final class PaErrand {
     static BlockPos marketOf(ServerLevel level, Villages.Village v, BlockPos from) {
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
-        if (level.hasChunkAt(v.centre())) {
+        if (com.jrpetty.mcassistant.entity.Arrived.here(level, v.centre())) {
             for (ItemFrame f : level.getEntitiesOfClass(ItemFrame.class, new AABB(v.centre()).inflate(72, 24, 72),
                     fr -> fr.getTags().contains("mca_stall") || fr.getTags().contains("mca_counter"))) {
                 double d = f.blockPosition().distSqr(from);

@@ -939,7 +939,7 @@ public final class Neighbourly {
         String what = gift.isEmpty() ? "" : Birthdays.a(gift);
         boolean has = !gift.isEmpty() && f.countCarried(s -> ItemStack.isSameItemSameComponents(s, gift)) > 0;   // [health] still in its pack
         if (!has) what = "";                                    // [health] gone meanwhile: it says so, and promises nothing in hand
-        if (has && f.removeMatching(s -> ItemStack.isSameItemSameComponents(s, gift), 1) == 1) {
+        if (has && handOver(f, s -> ItemStack.isSameItemSameComponents(s, gift))) {
             ItemStack one = gift.copyWithCount(1);
             boolean food = one.get(DataComponents.FOOD) != null;
             ItemStack left = one;
@@ -998,6 +998,22 @@ public final class Neighbourly {
             }
         }
         return ItemStack.EMPTY;
+    }
+
+    /**
+     * [gift113] One of these out of its pack, or out of its hand if that is where it has it: a caller with the flower ready in its hand said
+     * "I've brought you a poppy", and walked home with it. (Not what it holds for show.)
+     */
+    static boolean handOver(VillageFolkEntity f, Predicate<ItemStack> what) {
+        if (f.removeMatching(what, 1) == 1) return true;
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
+            ItemStack s = f.getItemInHand(hand);
+            if (s.isEmpty() || !what.test(s) || Leisure.isProp(s)) continue;
+            s.shrink(1);
+            if (s.isEmpty()) f.setItemInHand(hand, ItemStack.EMPTY);
+            return true;
+        }
+        return false;
     }
 
     /** A present bought from the stores out of its own purse, at the market's price (the coin into the treasury). */

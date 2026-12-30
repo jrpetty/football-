@@ -570,6 +570,7 @@ public final class Villages {
         LAST_BIRTH.clear();
         SITES.clear();
         LOT_TAKEN.clear();
+        LOT_BOOKS.clear();
         Layouts.reset();                                                              // [layout409]
         BAD_LOTS.clear();
         WHY_NOT.clear();
@@ -3795,11 +3796,29 @@ public final class Villages {
         java.util.Set<Long> taken = LOT_TAKEN.get(villageId);
         if (taken == null || taken.isEmpty()) return false;
         int half = com.jrpetty.mcassistant.village.TownPlan.LOT / 2;
-        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : Layouts.lots(villageId)) {
-            if (lot.kind() != com.jrpetty.mcassistant.village.TownPlan.Kind.LOT || !taken.contains(lot.key())) continue;
-            if (boxesMeet(dx, dz, hx, hz, lot.x(), lot.z(), half, half, 1)) return true;
+        // [smooth113] The taken lots looked up, not every lot of the plan tried: a green's place was looked for among a thousand lots, a thousand times over.
+        java.util.Map<Long, com.jrpetty.mcassistant.village.TownPlan.Lot> byKey = lotsByKey(villageId);
+        for (Long key : taken) {
+            com.jrpetty.mcassistant.village.TownPlan.Lot lot = byKey.get(key);
+            if (lot != null && boxesMeet(dx, dz, hx, hz, lot.x(), lot.z(), half, half, 1)) return true;
         }
         return false;
+    }
+
+    private record LotBook(List<com.jrpetty.mcassistant.village.TownPlan.Lot> of, java.util.Map<Long, com.jrpetty.mcassistant.village.TownPlan.Lot> byKey) {}
+    private static final Map<UUID, LotBook> LOT_BOOKS = new ConcurrentHashMap<>();
+
+    /** The ordinary lots of the town's plan by their key; made again when the plan is another. */
+    private static java.util.Map<Long, com.jrpetty.mcassistant.village.TownPlan.Lot> lotsByKey(UUID villageId) {
+        List<com.jrpetty.mcassistant.village.TownPlan.Lot> lots = Layouts.lots(villageId);
+        LotBook b = LOT_BOOKS.get(villageId);
+        if (b == null || b.of() != lots) {
+            java.util.Map<Long, com.jrpetty.mcassistant.village.TownPlan.Lot> m = new java.util.HashMap<>();
+            for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : lots) if (lot.kind() == com.jrpetty.mcassistant.village.TownPlan.Kind.LOT) m.putIfAbsent(lot.key(), lot);
+            b = new LotBook(lots, m);
+            LOT_BOOKS.put(villageId, b);
+        }
+        return b.byKey();
     }
 
     /** Is this spot, with a plot this big round it, clear of the town's ground? */

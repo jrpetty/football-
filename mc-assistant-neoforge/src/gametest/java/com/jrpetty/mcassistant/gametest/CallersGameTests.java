@@ -158,6 +158,7 @@ public class CallersGameTests {
                 Callers.soonForTests(true);
                 Callers.beatForTests(level, p);
                 caller[0] = t.folk().stream().filter(f -> Callers.callForTests(f) != null && Callers.callForTests(f)[0].equals("visit")).findFirst().orElse(null);
+                if (caller[0] == null && helper.getTick() % 100 == 0) for (VillageFolkEntity f : t.folk()) Kit.log("[CC] @" + helper.getTick() + " nobody calls: " + Callers.whyForTests(f, p));
                 helper.assertTrue(caller[0] != null, "a friend on the way");
                 Callers.soonForTests(false);
                 p.moveTo(at[0].getX() - 28.5, at[0].getY(), at[0].getZ() + 0.5);

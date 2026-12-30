@@ -166,11 +166,7 @@ public class WithdrawGoal extends Goal {
             chestPos.getX() + 0.5, chestPos.getY() + 0.5, chestPos.getZ() + 0.5);
 
         if (distSq > assistant.reach() * assistant.reach()) {
-            if (assistant.getNavigation().isDone()) {
-                BlockPos walkTo = com.jrpetty.mcassistant.block.StorehouseBlock.approach(assistant.level(), chestPos);
-                assistant.getNavigation().moveTo(
-                    walkTo.getX() + 0.5, walkTo.getY(), walkTo.getZ() + 0.5, 1.1D);
-            }
+            if (assistant.getNavigation().isDone()) assistant.walkToChest(chestPos, 1.1D);
             // Progress-based, not a fixed number of ticks: the village stores
             // can be a long walk from the plot, and a fixed budget gave up on
             // every one of them halfway there.

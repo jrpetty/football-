@@ -93,6 +93,26 @@ public final class HouseShares {
         return false;
     }
 
+    /**
+     * [share113] With folk sharing, the next house among those on their own goes to one who can fill it: the one with the most of the others
+     * waiting it would share with, first (the queue's own order between equals). The key went to whoever stood first, and when that was
+     * the one nobody could stand, it had four beds to itself and four friends stayed in their tents.
+     */
+    static void whoCanFillIt(UUID village, List<List<VillageFolkEntity>> waiting, List<VillageFolkEntity> folk) {
+        if (waiting.size() < 3 || !on(village, waiting)) return;
+        List<List<VillageFolkEntity>> alone = new ArrayList<>();
+        for (List<VillageFolkEntity> w : waiting) if (w.size() == 1 && single(w.get(0), folk) && Homes.homeOf(village, w.get(0).getUUID()) == null) alone.add(w);
+        java.util.Map<List<VillageFolkEntity>, Integer> mates = new java.util.IdentityHashMap<>();
+        for (List<VillageFolkEntity> a : alone) {
+            int n = 0;
+            for (List<VillageFolkEntity> b : alone) if (a != b && getsOn(a.get(0), b)) n++;
+            mates.put(a, Math.min(MOST - 1, n));
+        }
+        List<List<VillageFolkEntity>> best = new ArrayList<>(alone);
+        best.sort((a, b) -> Integer.compare(mates.get(b), mates.get(a)));
+        for (int i = 0, k = 0; i < waiting.size(); i++) if (mates.containsKey(waiting.get(i))) waiting.set(i, best.get(k++));   // each in a place one on its own had
+    }
+
     /** Would these have this one in with them? */
     private static boolean getsOn(VillageFolkEntity f, List<VillageFolkEntity> mates) {
         for (VillageFolkEntity m : mates) {

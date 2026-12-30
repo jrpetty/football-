@@ -20,32 +20,46 @@ import javax.annotation.Nullable;
  * each, a word with the level's path-type cache, then the block read again and asked three or four questions of its tags.
  * The places a search weighs share nearly all their neighbours, so each block round a long walk was read and asked a dozen
  * times and more in one search; in a busy town that was a fifth of the server's tick. Here what a block makes of the
- * places beside it is worked out once a search and kept. The rest is the game's own steps, in its own order: every
- * question it puts to the level's path-type cache is put the same, so the cache (whose answers can depend on what was
- * asked of it before) comes out of each search as it would have. The world cannot change while a search runs (it is
+ * places beside it is worked out once a search and kept, and what kind of block each is asked of the level's path-type
+ * cache once a search. The rest is the game's own steps, in its own order. The world cannot change while a search runs (it is
  * done there and then, on the server thread), and nothing is kept from one search to the next. Outside a search (the
  * game asks its evaluator now and then about a single block) it is the game's own code, as ever.
  */
 public class FolkNodeEvaluator extends WalkNodeEvaluator {
 
     /**
-     * What each block makes of the places beside it, for the search under way: a table with a place for each of 32768
+     * What each block is, and what it makes of the places beside it, for the search under way: a table with a place for each of 32768
      * blocks, a block's place picked by where it is, the newest block to come to a place taking it over (a block put out
-     * is only worked out again when next asked about). For each place: which block, in which search (a search's own
-     * number, so nothing is ever left over from the last search and nothing need be cleared), and the answer: the
-     * cache's path type for the block (ordinal plus one) in the high half, the block's and its fluid's own say
-     * ({@code getAdjacentBlockPathType}; ordinal plus one, nought for none) in the low. One table for each thread.
+     * is only looked at again when next asked about). For each place two numbers, side by side: which block, and in which search (a search's
+     * own number, so nothing is ever left over from the last search and nothing need be cleared) with the answer ({@link #answer}).
+     * One table for each thread.
      */
     private static final class Memo {
         static final int SIZE = 1 << 15, MASK = SIZE - 1;
-        final long[] keys = new long[SIZE];
-        final int[] searches = new int[SIZE];
-        final int[] answers = new int[SIZE];
+        final long[] table = new long[SIZE << 1];
+        /** [smooth113] The answer for each kind of block in each of its states, once it has been worked out: the game's own blocks, and this
+         *  mod's, are the same to walk by wherever they are. */
+        final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<BlockState> states = new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
+        int tags;
         /** The same for the floor under each place (getFloorLevel): which place, in which search, how high. */
         final long[] floorKeys = new long[SIZE];
         final int[] floorSearches = new int[SIZE];
         final double[] floors = new double[SIZE];
         int search;
+    }
+
+    /** How many times the game's lists of blocks have been read in. */
+    private static volatile int tagsRead;
+
+    /** Counts them. */
+    @net.neoforged.fml.common.EventBusSubscriber(modid = com.jrpetty.mcassistant.McAssistantMod.MODID)
+    static final class Tags {
+        private Tags() {}
+
+        @net.neoforged.bus.api.SubscribeEvent
+        public static void read(net.neoforged.neoforge.event.TagsUpdatedEvent event) {
+            tagsRead++;
+        }
     }
 
     private static final ThreadLocal<Memo> MEMO = ThreadLocal.withInitial(Memo::new);
@@ -62,12 +76,16 @@ public class FolkNodeEvaluator extends WalkNodeEvaluator {
         super.prepare(region, mob);
         Memo m = MEMO.get();
         if (++m.search == 0) {                         // once in four thousand million searches: start the count again
-            java.util.Arrays.fill(m.searches, 0);
+            java.util.Arrays.fill(m.table, 0L);
             java.util.Arrays.fill(m.floorSearches, 0);
             m.search = 1;
         }
         search = m.search;
         memo = m;
+        if (m.tags != tagsRead) {                      // [smooth113] the game's lists of what is a fence, a trapdoor and so on read again: every answer with them
+            m.states.clear();
+            m.tags = tagsRead;
+        }
         gates = FolkWays.opensGates(mob);   // [access-3]
         liftWorld = mob.level().dimension() == net.minecraft.world.level.Level.OVERWORLD;   // [tp48]
     }
@@ -114,11 +132,11 @@ public class FolkNodeEvaluator extends WalkNodeEvaluator {
     /** WalkNodeEvaluator.getPathTypeStatic, step for step, its look round the place memoised. */
     private PathType pathTypeStatic(PathfindingContext context, Memo m, int x, int y, int z) {
         if (liftWorld && MineLift.barred(x, y, z)) return PathType.BLOCKED;   // [tp48] a mine's cage well and the doorway to its pool
-        PathType here = context.getPathTypeFromState(x, y, z);
+        PathType here = kind(context, m, x, y, z);
         // [access-3] A shut gate, to one who opens gates, is a way through as a shut door is (FolkWays).
         if (here == PathType.FENCE && gates && FolkWays.shutGate(context.level().getBlockState(at.set(x, y, z)))) return PathType.WALKABLE_DOOR;
         if (here != PathType.OPEN || y < context.level().getMinBuildHeight() + 1) return here;
-        return switch (context.getPathTypeFromState(x, y - 1, z)) {
+        return switch (kind(context, m, x, y - 1, z)) {
             case OPEN, WATER, LAVA, WALKABLE -> PathType.OPEN;
             case DAMAGE_FIRE -> PathType.DAMAGE_FIRE;
             case DAMAGE_OTHER -> PathType.DAMAGE_OTHER;
@@ -133,7 +151,7 @@ public class FolkNodeEvaluator extends WalkNodeEvaluator {
     /** [perch91] On top of a chest, a bench, a fence: no place to walk over where there is a floor to walk on (as dear as honey). */
     private PathType perch(PathfindingContext context, int x, int y, int z, PathType t) {
         if (t != PathType.WALKABLE) return t;
-        PathType under = context.getPathTypeFromState(x, y, z);
+        PathType under = kind(context, memo, x, y, z);
         return under == PathType.FENCE || under == PathType.BLOCKED && FolkWays.fitting(context.level().getBlockState(at.set(x, y, z))) ? PathType.STICKY_HONEY : t;
     }
 
@@ -207,27 +225,56 @@ public class FolkNodeEvaluator extends WalkNodeEvaluator {
         return node;
     }
 
+    /** In an answer: what the block makes of the places beside it (ordinal plus one, nought for nothing) in the low twelve bits, what kind of
+     *  block it is to walk in (ordinal plus one) in the next twelve, and whether it is a ladder. */
+    private static final int BESIDE = 0xFFF, KIND = 12, LADDER = 1 << 24;
+
+    /**
+     * [smooth113] What this block is to one walking: read out of the world once a search, and worked out once for each kind of block. The
+     * game's own cache for it has room for four thousand blocks; a search across a town looks at more than that, and each block, asked for
+     * from a dozen sides, had been turned out again in between and was read and worked out anew. It cannot change while the search runs.
+     */
+    private int answer(PathfindingContext context, Memo m, int x, int y, int z) {
+        long key = BlockPos.asLong(x, y, z);
+        int slot = ((int) it.unimi.dsi.fastutil.HashCommon.mix(key) & Memo.MASK) << 1;
+        long[] t = m.table;
+        if (t[slot] == key && (int) (t[slot + 1] >>> 32) == search) return (int) t[slot + 1];
+        CollisionGetter level = context.level();
+        BlockPos pos = at.set(x, y, z);
+        BlockState state = level.getBlockState(pos);
+        int a = m.states.getInt(state);
+        if (a == 0) {
+            PathType type = getPathTypeFromState(level, pos);
+            PathType adj = state.getAdjacentBlockPathType(level, pos, null, type);
+            if (adj == null) adj = state.getFluidState().getAdjacentBlockPathType(level, pos, null, type);
+            a = (type.ordinal() + 1) << KIND | (adj == null ? 0 : adj.ordinal() + 1) | (state.is(net.minecraft.world.level.block.Blocks.LADDER) ? LADDER : 0);
+            // (Another mod's block may answer by where it is, or what is in it: asked every time.)
+            String from = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace();
+            if (from.equals("minecraft") || from.equals(com.jrpetty.mcassistant.McAssistantMod.MODID)) m.states.put(state, a);
+        }
+        t[slot] = key;
+        t[slot + 1] = (long) search << 32 | a;
+        return a;
+    }
+
+    private PathType kind(PathfindingContext context, Memo m, int x, int y, int z) {
+        return TYPES[(answer(context, m, x, y, z) >>> KIND & 0xFFF) - 1];
+    }
+
+    /** [smooth113] Is there a ladder here (FolkWays asks at every step of a search, for the step's own block and those round it)? */
+    boolean ladder(int x, int y, int z) {
+        Memo m = memo;
+        PathfindingContext context = this.currentContext;
+        if (context == null) return false;
+        if (m == null || m.search != search) return context.level().getBlockState(new BlockPos(x, y, z)).is(net.minecraft.world.level.block.Blocks.LADDER);
+        return (answer(context, m, x, y, z) & LADDER) != 0;
+    }
+
     /** One turn of checkNeighbourBlocks' loop: what this block makes of the place beside it, or null for nothing. */
     @Nullable
     private PathType beside(PathfindingContext context, Memo m, int x, int y, int z) {
-        // Asked of the cache every time, as the game asks it.
-        PathType type = context.getPathTypeFromState(x, y, z);
-        long key = BlockPos.asLong(x, y, z);
-        int slot = (int) it.unimi.dsi.fastutil.HashCommon.mix(key) & Memo.MASK;
-        int own;
-        if (m.keys[slot] == key && m.searches[slot] == search && (m.answers[slot] >>> 16) == type.ordinal() + 1) {
-            own = m.answers[slot] & 0xFFFF;
-        } else {
-            CollisionGetter level = context.level();
-            BlockPos pos = at.set(x, y, z);
-            BlockState state = level.getBlockState(pos);
-            PathType adj = state.getAdjacentBlockPathType(level, pos, null, type);
-            if (adj == null) adj = state.getFluidState().getAdjacentBlockPathType(level, pos, null, type);
-            own = adj == null ? 0 : adj.ordinal() + 1;
-            m.keys[slot] = key;
-            m.searches[slot] = search;
-            m.answers[slot] = ((type.ordinal() + 1) << 16) | own;
-        }
+        int a = answer(context, m, x, y, z), own = a & BESIDE;
+        PathType type = TYPES[(a >>> KIND & 0xFFF) - 1];
         // [access-3] A lit campfire (its own say is "danger: fire", as for any fire): ground to walk round, not barred.
         if (type == PathType.DAMAGE_FIRE && FolkWays.hearth(context.level().getBlockState(at.set(x, y, z)))) {
             hearthBeside = true;

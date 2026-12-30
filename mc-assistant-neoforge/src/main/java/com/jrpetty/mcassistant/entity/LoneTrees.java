@@ -110,11 +110,19 @@ public final class LoneTrees {
         return false;
     }
 
+    /** [smooth113] Is the land in, so many blocks each way of here? A block read past the edge of it has the server stop and fetch the next piece. */
+    private static boolean allIn(ServerLevel level, BlockPos p, int by) {
+        for (int cx = (p.getX() - by) >> 4; cx <= (p.getX() + by) >> 4; cx++)
+            for (int cz = (p.getZ() - by) >> 4; cz <= (p.getZ() + by) >> 4; cz++) if (!Arrived.here(level, cx, cz)) return false;
+        return true;
+    }
+
     /** The foot of the trunk this bit of a crown belongs to: the nearest log with earth under it, down to a dozen below. */
     @Nullable
     private static BlockPos trunkUnder(ServerLevel level, BlockPos crown) {
         BlockPos best = null;
         double nearest = Double.MAX_VALUE;
+        if (!allIn(level, crown, 4)) return null;                             // [smooth113] a crown at the edge of the land that is in: the rest of its tree is not
         for (BlockPos p : BlockPos.betweenClosed(crown.offset(-4, -3, -4), crown.offset(4, 0, 4))) {
             if (!level.getBlockState(p).is(BlockTags.LOGS)) continue;
             double d = p.distSqr(crown);
@@ -127,6 +135,7 @@ public final class LoneTrees {
         // Down it, and across where it leans (an acacia's does): any log one below.
         for (int i = 0; i < 40; i++) {
             BlockPos under = null;
+            if (!allIn(level, best, 1)) return null;
             if (level.getBlockState(best.below()).is(BlockTags.LOGS)) under = best.below();
             else for (BlockPos p : BlockPos.betweenClosed(best.offset(-1, -1, -1), best.offset(1, -1, 1))) if (level.getBlockState(p).is(BlockTags.LOGS)) under = p.immutable();
             if (under == null) break;

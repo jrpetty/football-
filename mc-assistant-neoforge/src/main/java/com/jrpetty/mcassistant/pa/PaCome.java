@@ -171,7 +171,7 @@ public final class PaCome {
     @Nullable
     static Vec3 ground(PlayerAssistantEntity a, Vec3 at) {
         BlockPos col = BlockPos.containing(at);
-        if (!a.level().hasChunkAt(col)) return null;
+        if (!com.jrpetty.mcassistant.entity.Arrived.here(a.level(), col)) return null;
         int y = a.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col.getX(), col.getZ());
         return new Vec3(col.getX() + 0.5, y, col.getZ() + 0.5);
     }

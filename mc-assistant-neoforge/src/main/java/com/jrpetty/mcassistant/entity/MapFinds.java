@@ -240,8 +240,7 @@ public final class MapFinds {
         int reach = reach(level, v);
         if (level.getServer().getWorldData().worldGenOptions().generateStructures()) {
             try {
-                Pair<BlockPos, Holder<Structure>> r = level.getChunkSource().getGenerator()
-                    .findNearestMapStructure(level, set, from, rings(level, set, reach), false);
+                Pair<BlockPos, Holder<Structure>> r = nearest(level, set, from, reach);
                 if (r != null && fits(level, v, p, r.getFirst())) return new Spot(r.getFirst(), r.getSecond());
             } catch (RuntimeException e) {
                 LOG.debug("[MCA-CARTO] the world's search for {} failed: {}", p, e.toString());
@@ -267,6 +266,54 @@ public final class MapFinds {
             }
         }
         return spacing == Integer.MAX_VALUE ? 1 : Math.max(1, Math.ceilDiv(Math.max(0, blocks), 16 * spacing));
+    }
+
+    /**
+     * [smooth113] The nearest of these structures within so many blocks, or null. The game's own search takes the places one might stand ring by ring, a
+     * ring as wide as the structure's own spacing (half a kilometre, for a monument), and has the ground of each looked up, or
+     * made, to see if one does: nine such places for a monument within a hundred and twenty-eight blocks, eight of them too far off to
+     * matter, and the server stood still for it. Where one might stand is the world's own arithmetic, and costs nothing: only those within reach are looked at.
+     */
+    @Nullable
+    static Pair<BlockPos, Holder<Structure>> nearest(ServerLevel level, HolderSet<Structure> set, BlockPos from, int blocks) {
+        net.minecraft.world.level.chunk.ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+        record Spot0(net.minecraft.world.level.ChunkPos at, Holder<Structure> what, net.minecraft.world.level.levelgen.structure.placement.StructurePlacement how, double far) {}
+        List<Spot0> might = new ArrayList<>();
+        for (Holder<Structure> h : set) {
+            for (net.minecraft.world.level.levelgen.structure.placement.StructurePlacement p : state.getPlacementsForStructure(h)) {
+                List<net.minecraft.world.level.ChunkPos> at = new ArrayList<>();
+                if (p instanceof net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement rs && rs.spacing() > 0) {
+                    int s = rs.spacing(), cells = Math.ceilDiv(Math.max(0, blocks), 16 * s);
+                    int cx = from.getX() >> 4, cz = from.getZ() >> 4;
+                    for (int i = -cells; i <= cells; i++) for (int k = -cells; k <= cells; k++) at.add(rs.getPotentialStructureChunk(state.getLevelSeed(), cx + i * s, cz + k * s));
+                } else if (p instanceof net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement cr) {
+                    List<net.minecraft.world.level.ChunkPos> rings = state.getRingPositionsFor(cr);
+                    if (rings != null) at.addAll(rings);
+                }
+                for (net.minecraft.world.level.ChunkPos c : at) {
+                    BlockPos b = p.getLocatePos(c);
+                    double dx = b.getX() - from.getX(), dz = b.getZ() - from.getZ(), far = dx * dx + dz * dz;
+                    if (far <= (double) blocks * blocks) might.add(new Spot0(c, h, p, far));
+                }
+            }
+        }
+        might.sort(java.util.Comparator.comparingDouble(Spot0::far));
+        net.minecraft.world.level.StructureManager books = level.structureManager();
+        for (Spot0 s : might) {
+            net.minecraft.world.level.levelgen.structure.StructureCheckResult r = books.checkStructurePresence(s.at(), s.what().value(), s.how(), false);
+            if (r == net.minecraft.world.level.levelgen.structure.StructureCheckResult.START_NOT_PRESENT) continue;
+            if (r == net.minecraft.world.level.levelgen.structure.StructureCheckResult.START_PRESENT) return Pair.of(s.how().getLocatePos(s.at()), s.what());
+            net.minecraft.world.level.chunk.ChunkAccess c = level.getChunk(s.at().x, s.at().z, net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS);
+            StructureStart start = books.getStartForStructure(net.minecraft.core.SectionPos.bottomOf(c), s.what().value(), c);
+            if (start != null && start.isValid()) return Pair.of(s.how().getLocatePos(start.getChunkPos()), s.what());
+        }
+        return null;
+    }
+
+    /** Tests: {@link #nearest} for a kind of place. */
+    @Nullable
+    public static BlockPos nearestForTests(ServerLevel level, net.minecraft.tags.TagKey<Structure> tag, BlockPos from, int blocks) {
+        return level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getTag(tag).map(s -> nearest(level, s, from, blocks)).map(Pair::getFirst).orElse(null);
     }
 
     /** Tests: the rings searched for a kind of place over this many blocks. */

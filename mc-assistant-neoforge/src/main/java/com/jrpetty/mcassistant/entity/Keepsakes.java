@@ -263,7 +263,11 @@ public final class Keepsakes {
     /** One of these out of its own pack, else (a narrower choice) one of those out of the stores. */
     private static ItemStack ownOrStores(VillageFolkEntity f, ServerLevel level, Villages.Village v, Predicate<ItemStack> what,
                                          Predicate<ItemStack> fromStores) {
+        // [gift113] (Not out of what it is carrying to somebody: one who kept a flower kept the very one it was taking to a housewarming, and
+        // came empty-handed.)
+        boolean carrying = Neighbourly.hasErrand(f);
         for (ItemStack st : f.getInventoryItems()) {
+            if (carrying) break;
             if (!st.isEmpty() && what.test(st) && !Homes.isKeepsake(st)) {
                 ItemStack one = st.copyWithCount(1);
                 st.shrink(1);

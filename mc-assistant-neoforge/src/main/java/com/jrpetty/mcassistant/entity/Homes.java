@@ -657,6 +657,7 @@ public final class Homes {
         Flats.letFirst(level, v, waiting, day);        // [flats] the young, couples starting out and the hard-up: a flat first
         waiting = new ArrayList<>(waiting);
         HouseShares.lodgersIn(level, v, folk, waiting, day);   // [share103] with a queue for houses, folk on their own share one
+        HouseShares.whoCanFillIt(id, waiting, folk);                                // [share113] and the key to one who can fill it
         for (List<VillageFolkEntity> household : List.copyOf(waiting)) {
             if (!waiting.contains(household)) continue;                              // taken in with somebody before it
             Home h = TerraceRows.vacancyFor(level, id, household);   // [house34] a house in the row of its standing first
