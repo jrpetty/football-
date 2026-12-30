@@ -56,6 +56,7 @@ var weapon: UiHudParts.Weapon
 var crosshair: UiHudParts.Crosshair
 var ring: UiHudParts.DamageRing
 var prompt: UiHudParts.Prompt
+var actions: UiActions               # the list that opens while the interact key is held
 var action_box: UiHudParts.ActionBar
 var fx: UiHudParts.ScreenFx
 var notes: VBoxContainer
@@ -274,6 +275,7 @@ func _build_hud() -> void:
 	ring = UiHudParts.DamageRing.new(); place(ring, 0.5, 0.5, 0, 0); play.add_child(ring)
 	crosshair = UiHudParts.Crosshair.new(); place(crosshair, 0.5, 0.5, 0, 0); play.add_child(crosshair)
 	prompt = UiHudParts.Prompt.new(); place(prompt, 0.5, 0.5, 0, 46.0); play.add_child(prompt)
+	actions = UiActions.new(); place(actions, 0.5, 0.5, 0, 0); play.add_child(actions)
 	action_box = UiHudParts.ActionBar.new(); place(action_box, 0.5, 0.5, 0, 118.0); play.add_child(action_box)
 
 	# the hurt edge sits under the HUD, so the read-outs stay clean while the view reddens
@@ -393,8 +395,9 @@ func _tick_notes(dt: float) -> void:
 			c.modulate.a = move_toward(c.modulate.a, want, dt * 5.0)
 
 # ------------------------------------------------------------------ prompt and action
-func set_prompt(text: String) -> void:
+func set_prompt(text: String, more := false) -> void:
 	var tgt = game.get("target") if game != null else null
+	prompt.set_more(more and text != "", actions.is_open())
 	if text == _prompt_raw and is_same(tgt, _prompt_target):
 		return
 	_prompt_raw = text; _prompt_target = tgt
@@ -414,9 +417,13 @@ func set_prompt(text: String) -> void:
 			"container":
 				nm = String(tgt.get("label", ""))
 				if tgt.get("searched", false) and tgt.has("inv") and tgt.inv.stacks.is_empty(): sub = "Empty"
+				else: sub = String(tgt.get("note", ""))
 			"drop": nm = String(tgt.get("label", ""))
 			"door": nm = "Locked door" if (tgt.get("locked", false) and not tgt.get("open", false)) else "Door"
 			"window": nm = "Window"
+			"module":
+				nm = String(tgt.get("title", ""))
+				sub = String(tgt.get("note", ""))
 			"water": nm = "Lake"
 	if nm != "":
 		var low := verb.to_lower()
@@ -543,7 +550,7 @@ func update_hud(dt: float) -> void:
 		else:
 			_reload_peak = 0.0
 		crosshair.set_state(_spread, 2 if (_prompt_key != "" and ads < 0.3) else (1 if gun else 0), ads, reload_frac)
-	prompt.tick(dt)
+	prompt.tick(dt); actions.tick(dt)
 
 	# five times a second: the things that do not need to be exact to the frame
 	_slow -= dt

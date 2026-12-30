@@ -502,8 +502,16 @@ class Prompt extends Control:
 			key = k; verb = v; name_ = n; sub = s
 			queue_redraw()
 
+	var more := false                 # there is a list behind it: hold the key
+	var hushed := false               # the list is open, so the words step aside
+
+	func set_more(m: bool, h: bool) -> void:
+		if m != more:
+			more = m; queue_redraw()
+		hushed = h
+
 	func tick(dt: float) -> void:
-		var t := 1.0 if _want else 0.0
+		var t := 1.0 if _want and not hushed else 0.0
 		if _a != t:
 			_a = move_toward(_a, t, dt * 9.0)
 			modulate.a = _a
@@ -535,6 +543,9 @@ class Prompt extends Control:
 			y += 28.0
 		if sub != "":
 			UiKit.text(self, "body", Vector2(-200, y), sub, 13, UiTheme.DIM, HORIZONTAL_ALIGNMENT_CENTER, 400)
+			y += 20.0
+		if more:
+			UiKit.text(self, "cap", Vector2(-200, y + 3.0), "HOLD FOR MORE", 10, UiTheme.FAINT, HORIZONTAL_ALIGNMENT_CENTER, 400)
 
 class ActionBar extends Control:
 	var label := ""

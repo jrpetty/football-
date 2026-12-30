@@ -57,7 +57,11 @@ var shots_mode := false
 ##   mod_camera(cam, dt) -> bool                      true = this module placed the camera (driving, third person)
 ##   mod_hides_arms() -> bool                         true = no first-person arms or weapon right now
 ##   mod_zombie_host(host: Dictionary)                edit what the dead know this frame (base_center, base_heat…)
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_story", "arms", "music", "weather"]
+##   mod_actions(target: Dictionary, list: Array)     add to what can be done with the thing looked at. An entry is
+##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
+##                                                    does the first one, holding E shows them all
+##   mod_opened(container: Dictionary)                a container is about to be shown
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_home", "sys_story", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -314,6 +318,8 @@ func _die() -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if state != "play":
 		return
+	if hud.actions != null and hud.actions.is_open() and hud.actions.input(ev):
+		return
 	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := 0.0022 * float(Settings.v("mouse_sens")) * lerpf(1.0, float(Settings.v("ads_sens")), vm.ads)
 		player.yaw -= ev.relative.x * sens
@@ -345,7 +351,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif S.is_action(ev, "inventory"): _open_inventory(null)
 		elif S.is_action(ev, "health"):
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; hud.open_health()
-		elif S.is_action(ev, "interact"): _interact()
+		elif S.is_action(ev, "interact"): _press_interact()
 		elif S.is_action(ev, "flashlight"): _toggle_flashlight()
 		elif S.is_action(ev, "bandage"): quick_heal()
 		elif S.is_action(ev, "reload"): _start_reload()
@@ -358,6 +364,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _open_inventory(cont) -> void:
+	if cont is Dictionary and cont.get("ref") is Dictionary: _mods("mod_opened", [cont.ref])
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.open_inventory(cont)
 
@@ -424,9 +431,10 @@ func _process(dt: float) -> void:
 	_age_food(dt_min)
 	if not ui_open:
 		target = _find_interact()
-		hud.set_prompt(_prompt(target))
+		hud.set_prompt(_prompt(target), target != null and String(target.get("kind", "")) != "water" and _many(target))
 	else:
 		hud.set_prompt("")
+	_update_hold(dt, ui_open)
 	if zombies != null:
 		loud_t = maxf(0.0, loud_t - dt * 8.0)
 		_groan_t -= dt
@@ -576,12 +584,19 @@ func _box_ray(origin: Vector3, dir: Vector3, mn: Vector3, mx: Vector3, max_t: fl
 		if tmin > tmax: return INF
 	return tmin
 
+var _frames_near: Array = []
+var _frames_t := -1.0
+var look_hit: Dictionary = {}       # the ray straight ahead this frame: {t, obj}
+
 func _find_interact():
 	var p := player
 	var eye := p.eye(); var fwd := p.forward()
 	const RANGE := 2.6
 	var hit: Dictionary = WorldData.raycast(eye, fwd, RANGE + 0.5)
 	var wall_t: float = hit.t
+	look_hit = hit
+	# furniture may stand a little behind its own box; a wall or a shut door hides whatever is behind it
+	var slack := 0.0 if hit.obj != null and hit.obj is WorldData.Box and String(hit.obj.tag) in ["wall", "door", "window"] else 0.6
 	var best = null
 	var best_t := RANGE
 	if hit.obj != null and hit.obj is WorldData.Box and hit.obj.ref is Dictionary and wall_t < RANGE:
@@ -596,18 +611,29 @@ func _find_interact():
 		var t := _box_ray(eye, fwd, d.box.min - Vector3(0.25, 0, 0.25), d.box.max + Vector3(0.25, 0, 0.25), RANGE)
 		if t < best_t:
 			best = d; best_t = t
+	# so is an empty window frame
+	if time - _frames_t > 0.4:
+		_frames_t = time; _frames_near = []
+		for id in world.windows:
+			var w: Dictionary = world.windows[id]
+			if w.broken and w.box != null and absf(float(w.data.cx) - p.pos.x) < 5.0 and absf(float(w.data.cz) - p.pos.z) < 5.0: _frames_near.append(w)
+	for w in _frames_near:
+		if w.box.solid: continue                 # boarded up: the boards answer the ray themselves
+		var tw := _box_ray(eye, fwd, w.box.min, w.box.max, RANGE)
+		if tw < best_t and tw <= wall_t + 0.05:
+			best = w; best_t = tw
 	for c in world.containers + world.drops:
 		var cp: Vector3 = c.pos_v
 		if absf(cp.x - p.pos.x) > 3.5 or absf(cp.z - p.pos.z) > 3.5 or absf(cp.y - eye.y) > 2.5: continue
 		var h: Vector3 = c.half_v + Vector3(0.12, 0.12, 0.12)
 		var t2 := _box_ray(eye, fwd, cp - h, cp + h, RANGE)
-		if t2 < best_t and t2 <= wall_t + 0.6:
+		if t2 < best_t and t2 <= wall_t + slack:
 			best = c; best_t = t2
 	for mk in modules:
 		if modules[mk].has_method("mod_interact"):
 			var cand: Dictionary = modules[mk].mod_interact(eye, fwd, RANGE, wall_t)
 			if not cand.is_empty() and float(cand.get("t", INF)) < best_t:
-				best = {"kind": "module", "prompt": String(cand.get("prompt", "")), "act": cand.get("act")}; best_t = float(cand.t)
+				best = cand; best["kind"] = "module"; best["prompt"] = String(cand.get("prompt", "")); best_t = float(cand.t)
 	if best == null and p.pitch < -0.25 and WorldData.near_water(p.pos.x + fwd.x * 1.5, p.pos.z + fwd.z * 1.5):
 		best = {"kind": "water"}
 	return best
@@ -619,7 +645,7 @@ func _prompt(t) -> String:
 		"door":
 			if t.locked and not t.open: return "[E]  Force the locked door"
 			return "[E]  Close door" if t.open else "[E]  Open door"
-		"window": return "" if t.broken else "Window"
+		"window": return "" if actions_for(t).is_empty() else "[E]  %s" % String(actions_for(t)[0].label)
 		"container":
 			return "[E]  Search %s" % String(t.label) if not t.get("searched", false) else "[E]  Open %s" % String(t.label)
 		"drop": return "[E]  Pick through the %s" % String(t.label).to_lower()
@@ -627,9 +653,73 @@ func _prompt(t) -> String:
 		"module": return String(t.prompt)
 	return ""
 
+## Everything that can be done with the thing looked at: the plain act first, then what the modules add.
+func actions_for(t) -> Array:
+	var out: Array = []
+	if not (t is Dictionary):
+		return out
+	if t.has("actions"):
+		out = t.actions.duplicate()
+	elif String(t.get("kind", "")) != "window":          # a window's own prompt is the first line of this very list
+		var label := _prompt(t)
+		var cut := label.find("]")
+		label = label.substr(cut + 1).strip_edges() if label.begins_with("[") else label
+		if label != "": out.append({"label": label, "act": _interact})
+	for mk in modules:
+		if modules[mk].has_method("mod_actions"): modules[mk].mod_actions(t, out)
+	return out
+
+var _held = null                   # what the interact key went down on
+var _held_t := 0.0
+
+var _many_for = null
+var _many_is := false
+var _many_t := 0.0
+## is there more than one thing to do with it? (asked anew only when the target changes, or every half second)
+func _many(t) -> bool:
+	if not _same_target(t, _many_for) or time - _many_t > 0.5:
+		_many_for = t; _many_t = time; _many_is = actions_for(t).size() > 1
+	return _many_is
+
+func _press_interact() -> void:
+	if target == null or action != null:
+		return
+	if actions_for(target).size() < 2:
+		_interact(); return
+	_held = target; _held_t = 0.0
+
+func _same_target(a, b) -> bool:
+	if a == null or b == null: return false
+	if a.has("key") and b.has("key"): return a.key == b.key
+	if a.get("kind", "") == "module" and b.get("kind", "") == "module": return a.prompt == b.prompt
+	return is_same(a, b)
+
+## tap: the plain act. Hold: the list opens, and letting go does what is chosen in it.
+func _update_hold(dt: float, ui_open: bool) -> void:
+	if _held == null:
+		return
+	if ui_open or action != null or not (_same_target(target, _held) or hud.actions.is_open()):
+		_held = null; hud.actions.close(); return
+	if Settings.key_down("interact"):
+		_held_t += dt
+		if _held_t > 0.2 and not hud.actions.is_open():
+			hud.actions.open(String(_held.get("title", _held.get("label", "Door" if String(_held.get("kind", "")) == "door" else ("Window" if String(_held.get("kind", "")) == "window" else "")))), String(_held.get("note", "")), actions_for(_held))
+		return
+	var was: bool = hud.actions.is_open()
+	var pick = hud.actions.close()
+	_held = null
+	if not was: _interact()
+	elif pick is Dictionary:
+		if String(pick.get("off", "")) != "": hud.notify(String(pick.off), "bad")
+		elif pick.act is Callable: pick.act.call()
+
 func _interact() -> void:
 	var t = target
 	if t == null or action != null:
+		return
+	if t.get("kind", "") == "window":
+		var ws := actions_for(t)
+		if not ws.is_empty() and String(ws[0].get("off", "")) == "": ws[0].act.call()
 		return
 	match String(t.get("kind", "")):
 		"module":

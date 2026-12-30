@@ -100,6 +100,11 @@ func nav_sum() -> int:
 func stock() -> void:
 	for it in [["plank", 400], ["nails", 600], ["log", 20], ["stone", 30], ["rag", 40], ["sheet_metal", 30], ["scrap_metal", 40], ["concrete", 20], ["rope", 6]]:
 		p.inv.add(String(it[0]), int(it[1]))
+	# and whatever else a piece in the catalogue is made of (other modules add their own pieces to it)
+	for id in build.defs:
+		for need in build.defs[id].get("cost", {}):
+			var short: int = 10 + int(build.defs[id].cost[need]) - p.inv.count(String(need))
+			if short > 0: p.inv.add(String(need), short)
 
 func put(id: String, tx: int, tz: int, rot := 0, edge := -1):
 	var c := tile_centre(tx, tz)
@@ -429,7 +434,7 @@ func test_building() -> void:
 		var kind := String(build.defs[id].kind)
 		var q = put(String(id), tx0 - 5 + (i % 5) * 2, tz0 - 5 + int(i / 5.0) * 2, 0, 0 if build.EDGE_KINDS.has(kind) else -1)
 		i += 1
-		if q == null or q.node == null or q.node.find_children("*", "MeshInstance3D", true, false).is_empty():
+		if q == null or q.node == null or (not q.node is MeshInstance3D and q.node.find_children("*", "MeshInstance3D", true, false).is_empty()):
 			bad.append("%s (%s)" % [id, placer.reason])
 	ok("every piece in the catalogue can be built", bad.is_empty() and build.list.size() == build.defs.size(), "%d pieces%s" % [build.list.size(), "" if bad.is_empty() else ", not " + ", ".join(bad)])
 	for q in build.list.duplicate():

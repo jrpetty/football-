@@ -353,15 +353,32 @@ func _build_props() -> void:
 	lib.visible = false
 	var data: Dictionary = read_json("res://assets/world/props.json")
 	var by_mesh: Dictionary = {}; var shadows: Dictionary = {}; var tints: Dictionary = {}
-	for e in data.entries:
+	for n in data.entries.size():
+		var e: Dictionary = data.entries[n]
 		var t := xform(e.m)
 		var col = null if not e.has("c") or e.c == null else Color(e.c[0], e.c[1], e.c[2])
 		for sub in data.templates[e.t]:
 			var k := String(sub.mesh)
 			if not by_mesh.has(k):
 				by_mesh[k] = []; shadows[k] = bool(sub.shadow); tints[k] = bool(sub.tint)
-			by_mesh[k].append([t, col])
-	build_multimeshes(node, lib, by_mesh, 96.0, 170.0, shadows, tints)
+			by_mesh[k].append([t, col, n])
+	build_multimeshes(node, lib, by_mesh, 96.0, 170.0, shadows, tints, prop_map)
+
+var prop_map: Dictionary = {}         # which row of props.json -> [[multimesh, instance], …]
+var _prop_was: Dictionary = {}
+
+## takes one piece of furniture out of the picture, or puts it back
+func show_prop(i: int, on: bool) -> void:
+	if not prop_map.has(i): return
+	if not on and not _prop_was.has(i):
+		var was: Array = []
+		for r in prop_map[i]:
+			was.append(r[0].get_instance_transform(r[1]))
+			r[0].set_instance_transform(r[1], Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -300, 0)))
+		_prop_was[i] = was
+	elif on and _prop_was.has(i):
+		for k in prop_map[i].size(): prop_map[i][k][0].set_instance_transform(prop_map[i][k][1], _prop_was[i][k])
+		_prop_was.erase(i)
 
 func _build_veg() -> void:
 	var scene: PackedScene = load("res://assets/world/veg.glb")

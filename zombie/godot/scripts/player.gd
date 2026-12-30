@@ -39,9 +39,12 @@ var cam_shake := 0.0
 var landed := 0.0
 var jumped := false
 var stepped := false
+var load_slow := 1.0                 # what is being carried in both arms slows the walk (1 = nothing)
+var lit := 0.0                       # standing in lamplight after dark, 0..1
 var step_surface := "grass"
 var _step_dist := 0.0
 var _stand_y := INF
+var _was := Vector3.INF              # where the last update left the body
 ## scripted walking (tests, cut-scenes): a world-space direction used instead of the keys while it is not zero
 var auto_dir := Vector3.ZERO
 var auto_sprint := false
@@ -139,6 +142,9 @@ func update(dt: float, control: bool, now: float) -> void:
 	var st := stats
 	var wr := weight_ratio()
 	landed = 0.0; jumped = false; stepped = false
+	# put somewhere else since the last frame (out of a car, off a ladder, through a window): the ground there is
+	# what counts, or a raised floor would be taken for a wall and throw the body out of the house
+	if not _was.is_finite() or pos.distance_squared_to(_was) > 0.16: _stand_y = pos.y
 	pitch += recoil_pitch * dt * 12.0
 	recoil_pitch = damp(recoil_pitch, 0.0, 10.0, dt)
 	pitch = clampf(pitch, -1.5, 1.5)
@@ -151,14 +157,14 @@ func update(dt: float, control: bool, now: float) -> void:
 	var l := sqrt(fx * fx + fz * fz)
 	if l > 0.0:
 		fx /= l; fz /= l
-	var want_sprint := control and key_down("sprint", KEY_SHIFT) and fz < 0.0 and not crouch and st.can_sprint(wr)
+	var want_sprint := control and key_down("sprint", KEY_SHIFT) and fz < 0.0 and not crouch and st.can_sprint(wr) and load_slow > 0.9
 	var scripted := auto_dir.x != 0.0 or auto_dir.z != 0.0
 	if scripted:
 		l = 1.0; want_sprint = auto_sprint and not crouch
 	sprinting = want_sprint and l > 0.0
 	var base := 1.6 if crouch else (6.0 + level("sprinting") * 0.12 + (0.4 if traits.has("athletic") else 0.0) if sprinting else 3.3)
 	if traits.has("obese"): base *= 0.93
-	base *= st.speed_mult(wr)
+	base *= st.speed_mult(wr) * load_slow
 	var cs := cos(yaw); var sn := sin(yaw)
 	var wx := fx * cs + fz * sn; var wz := -fx * sn + fz * cs
 	if scripted:
@@ -227,7 +233,8 @@ func update(dt: float, control: bool, now: float) -> void:
 	n *= 1.0 - level("lightfoot") * 0.06
 	if traits.has("clumsy"): n *= 1.5
 	noise = n
-	visibility = clampf((0.45 if crouch else 0.85) + (0.6 if flashlight_on else 0.0) + (0.2 if sprinting else 0.0), 0.0, 1.4)
+	visibility = clampf((0.45 if crouch else 0.85) + (0.6 if flashlight_on else 0.0) + (0.2 if sprinting else 0.0) + lit * 0.35, 0.0, 1.4)
+	_was = pos
 	_bob += moved * (1.6 if sprinting else 2.2)
 	var amp := minf(1.0, speed / 5.0) * (1.0 if on_ground else 0.0)
 	head_bob = Vector3(sin(_bob) * 0.03 * amp, absf(cos(_bob)) * 0.05 * amp, 0.0)

@@ -205,15 +205,16 @@ func mod_interact(eye: Vector3, fwd: Vector3, reach: float, wall_t: float) -> Di
 	var best_t := reach
 	var found := false
 	var hospital := false
+	var at := Vector3.ZERO
 	for i in range(cx - 1, cx + 2):
 		for j in range(cz - 1, cz + 2):
 			for b in beds.get(Vector2i(i, j), []):
 				var t := U.ray_box(eye, fwd, b.min - Vector3(0.05, 0, 0.05), b.max + Vector3(0.05, 0.05, 0.05), reach)
 				if t < best_t and t <= wall_t + 0.6:
-					best_t = t; found = true; hospital = b.hospital
+					best_t = t; found = true; hospital = b.hospital; at = (b.min + b.max) * 0.5
 	if not found:
 		return {}
-	return {"t": best_t, "prompt": bed_prompt("hospital bed" if hospital else "bed"), "act": func() -> void: try_sleep()}
+	return {"t": best_t, "prompt": bed_prompt("hospital bed" if hospital else "bed"), "act": func() -> void: try_sleep(), "title": "Hospital bed" if hospital else "Bed", "key": "bed%d_%d" % [int(at.x * 10.0), int(at.z * 10.0)], "bed_at": at}
 
 # ------------------------------------------------------------------ noises in the night
 func _on_structure_hit(ref, _dmg) -> void:

@@ -50,6 +50,7 @@ func is_near_fire(pos: Vector3) -> bool:
 	return false
 
 func fire_name(p: Dictionary) -> String:
+	if p.get("electric", false): return "Electric stove"
 	return "Wood stove" if String(p.station) == "stove" else "Campfire"
 
 func fire_prompt(p: Dictionary) -> String:
@@ -288,7 +289,8 @@ func _build_window(sound: bool) -> void:
 	# ---- the fire
 	var left := VBoxContainer.new(); left.custom_minimum_size = Vector2(300, 0); left.add_theme_constant_override("separation", 8)
 	cols.add_child(left)
-	left.add_child(U.caption(hud, "Fire"))
+	var mains := bool(p.get("electric", false))
+	left.add_child(U.caption(hud, "Rings" if mains else "Fire"))
 	_status = hud.label("", 20)
 	left.add_child(_status)
 	_fuel_bar = hud._bar(Hud.ACCENT, 300.0, 8.0)
@@ -296,7 +298,8 @@ func _build_window(sound: bool) -> void:
 	_fuel_lbl = hud.label("", 14, Hud.DIM)
 	left.add_child(_fuel_lbl)
 	_lit_shown = bool(p.fire.lit)
-	if not p.fire.lit:
+	_fuel_bar.visible = not mains
+	if not p.fire.lit and not mains:
 		var lb: Button = hud.button("Light it", func() -> void:
 			light(p); _build_window(false), 300.0)
 		lb.focus_mode = Control.FOCUS_NONE
@@ -306,9 +309,9 @@ func _build_window(sound: bool) -> void:
 		elif float(p.fire.fuel) <= 0.0: need = "Lay some fuel first."
 		if need != "":
 			left.add_child(hud.label(need, 13, Hud.BAD))
-	left.add_child(U.caption(hud, "Add fuel"))
-	var any := false
-	for id in fuels():
+	if not mains: left.add_child(U.caption(hud, "Add fuel"))
+	var any := mains
+	for id in (fuels() if not mains else []):
 		any = true
 		var d := Items.def(String(id))
 		var fid := String(id)
@@ -327,7 +330,7 @@ func _build_window(sound: bool) -> void:
 		left.add_child(hud.label("Nothing to burn: logs, planks or biomass.", 14, Hud.DIM))
 	var gap := Control.new(); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(gap)
-	var note: Label = hud.label("A fire keeps you warm and dries you off, cooks food and boils dirty water. Rain may put an open fire out." if at == "campfire" else "A stove cooks proper meals and keeps a room warm. It burns wood like a campfire and is safe indoors.", 12, Hud.DIM)
+	var note: Label = hud.label("Runs as long as the house has power. No smoke, no flame, nothing to see from the street." if mains else "A fire keeps you warm and dries you off, cooks food and boils dirty water. Rain may put an open fire out." if at == "campfire" else "A stove cooks proper meals and keeps a room warm. It burns wood like a campfire and is safe indoors.", 12, Hud.DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; note.custom_minimum_size = Vector2(300, 0)
 	left.add_child(note)
 	# ---- what can be cooked
@@ -389,6 +392,11 @@ func _refresh_window(dt: float) -> void:
 	if _tick < 0.25:
 		return
 	_tick = 0.0
+	if p.get("electric", false):
+		_status.text = "Hot" if p.fire.lit else "No power"
+		_status.add_theme_color_override("font_color", Hud.GOOD if p.fire.lit else Hud.INK)
+		_fuel_lbl.text = "Mains power" if p.fire.lit else ""
+		return
 	_status.text = "Burning" if p.fire.lit else "Cold"
 	_status.add_theme_color_override("font_color", Hud.GOOD if p.fire.lit else Hud.INK)
 	_fuel_bar.value = clampf(float(p.fire.fuel) / 180.0, 0.0, 1.0) * 100.0

@@ -505,6 +505,34 @@ func remove_box(b: Box) -> void:
 	_each_cell(b.min.x, b.min.z, b.max.x, b.max.z, b.id, false)
 	_raster_box(b, NAV_FREE, null, true)
 
+## takes a box out for good, and opens only those cells of the nav grid that nothing else fills (a wall behind a
+## wardrobe stays a wall)
+func clear_box(b: Box) -> void:
+	if not _boxes.has(b.id):
+		return
+	_boxes.erase(b.id)
+	version += 1
+	_each_cell(b.min.x, b.min.z, b.max.x, b.max.z, b.id, false)
+	var x0 := maxi(0, int(floor(b.min.x + HALF))); var x1 := mini(NAV_N - 1, int(floor(b.max.x - 0.001 + HALF)))
+	var z0 := maxi(0, int(floor(b.min.z + HALF))); var z1 := mini(NAV_N - 1, int(floor(b.max.z - 0.001 + HALF)))
+	for x in range(x0, x1 + 1):
+		for z in range(z0, z1 + 1):
+			var i := z * NAV_N + x
+			if nav[i] != NAV_SOLID: continue
+			var cx := x - HALF; var cz := z - HALF
+			var held := false
+			for o in query(cx, cz, cx + 1.0, cz + 1.0):
+				if o is Circle:
+					held = held or Vector2(o.x - cx - 0.5, o.z - cz - 0.5).length() < o.r + 0.2
+				elif o.solid and o.max.y > b.min.y + 0.6 and o.min.y < b.min.y + 1.6:
+					var mx: float = (o.min.x + o.max.x) * 0.5; var mz: float = (o.min.z + o.max.z) * 0.5
+					var thin_x: bool = o.max.x - o.min.x < 0.4; var thin_z: bool = o.max.z - o.min.z < 0.4
+					if thin_x and not (mx >= cx and mx < cx + 1.0): continue
+					if thin_z and not (mz >= cz and mz < cz + 1.0): continue
+					held = true
+				if held: break
+			if not held: nav[i] = NAV_FREE
+
 func add_circle(x: float, z: float, r: float, h: float, ref = null, raster := true) -> Circle:
 	var c := Circle.new()
 	c.id = _next_id; _next_id += 1
