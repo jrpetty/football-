@@ -365,6 +365,7 @@ func _sink_acts(f: Fix) -> Array:
 func clean(amount: float, cheer: float) -> void:
 	var p = game.player
 	var was: float = p.bloody
+	if game.modules.has("arms") and game.modules.arms.has_method("clean"): game.modules.arms.clean(amount)
 	p.bloody = maxf(0.0, p.bloody - amount); p.stats.unhappy = maxf(0.0, p.stats.unhappy - cheer)
 	game.hud.notify("The water runs pink, then clear." if was > 0.3 else "You feel a little more like a person.", "good")
 

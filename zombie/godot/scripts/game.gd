@@ -685,7 +685,7 @@ func _press_interact() -> void:
 	if target == null or action != null:
 		return
 	if actions_for(target).size() < 2:
-		_interact(); return
+		_tap(); return
 	_held = target; _held_t = 0.0
 
 func _same_target(a, b) -> bool:
@@ -708,10 +708,27 @@ func _update_hold(dt: float, ui_open: bool) -> void:
 	var was: bool = hud.actions.is_open()
 	var pick = hud.actions.close()
 	_held = null
-	if not was: _interact()
+	if not was: _tap()
 	elif pick is Dictionary:
 		if String(pick.get("off", "")) != "": hud.notify(String(pick.off), "bad")
-		elif pick.act is Callable: pick.act.call()
+		elif pick.act is Callable:
+			_hand_out(String(pick.get("label", ""))); pick.act.call()
+
+func _tap() -> void:
+	if target != null and action == null: _hand_out(_prompt(target))
+	_interact()
+
+## the player's hand goes out to what is being used; what it does there follows from the words for it
+func _hand_out(label: String) -> void:
+	if not modules.has("arms") or vm.swing_t > 0.0 or vm.reload_t > 0.0: return
+	var s := label.to_lower(); var how := "press"
+	if "knock" in s: how = "knock"
+	elif "door" in s: how = "push" if "close" in s or "shut" in s else "turn"
+	elif "lock" in s or "tap" in s or "valve" in s or "stove" in s or "oven" in s or "ring" in s: how = "turn"
+	elif "push" in s or "climb" in s or "smash" in s or "listen" in s: how = "push"
+	elif "search" in s or "open" in s or "take" in s or "pick" in s or "curtain" in s or "loot" in s or "read" in s or "post" in s: how = "grab"
+	var d: float = float(look_hit.get("t", 1.4)) if not look_hit.is_empty() else 1.4
+	modules.arms.touch(player.eye() + player.forward() * minf(d, 1.6), how, 0.9 if how == "knock" else 0.5)
 
 func _interact() -> void:
 	var t = target

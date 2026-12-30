@@ -1,465 +1,439 @@
 extends Node3D
-## First-person arms: the player's own sleeves and hands on whatever is held, and fists when nothing is.
+## The player's own two arms: on whatever is held, up in a guard when the dead are close, hanging loose otherwise, and
+## doing with their hands whatever the player is doing: opening, knocking, washing, eating, bandaging, reading, building.
 ##
-## The arms are the character's arms: the same mesh and the same shader as every body in the world (so skin,
-## sleeves, jacket and lighting match the people you meet), cut down to the two arms and posed here, every
-## frame, by two-bone IK from a shoulder below the view to a grip on the held model. The pose goes to the shader
-## in a little clip texture of its own (see `clip_size` in characters/body.gdshader).
+## A game module (see MODULES in game.gd): `game` is set by the loader; everything else is found from it. The arms
+## themselves (scanned hands, folded sleeves, finger poses) are ArmRig; this file only decides where they go.
 ##
-## A game module (see MODULES in game.gd): `game` is set by the loader; everything else is found from it.
-## Public knobs, all in camera space (metres): `shoulder_r`, `shoulder_l`, `hand_scale`, and `show` to hide them.
+## Others may call:
+##   touch(at, how, secs)   the right hand goes out to a point in the world and back. how: "press" "push" "grab" "knock" "turn"
+##   show                   false hides them
+## Everything a timed action is called decides what the hands do meanwhile: see JOBS.
 
-const BodiesScript := preload("res://characters/bodies.gd")
-const UAL := 5; const FAL := 6; const HNL := 7; const UAR := 8; const FAR := 9; const HNR := 10
-const L_UP := 0.29           # shoulder to elbow, elbow to wrist: the body's own bone lengths
-const L_FORE := 0.255
-const HOOK := 0.108          # from the wrist to the hook of the curled fingers, where a handle sits
-const PALM := 0.03           # and that hook lies this far to the palm side of the wrist
-# what is worn on the torso -> [sleeve colour, outfit]; anything else is a plain long-sleeved top
-const TORSO := {"hoodie": [0x56606b, 0], "leather_jacket": [0x2b211b, 1], "police_vest": [0x27324a, 0], "raincoat": [0xb99a2c, 1], "tshirt": [0x6d7a86, 3], "flannel": [0x7a2e2a, 0], "jacket": [0x3d4a3a, 1]}
+const G := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))      # a hand closed round something upright in front: fingers forward, thumb up, palm inward (either hand)
+const SKINS := [Vector3(1.0, 1.0, 1.0), Vector3(1.12, 1.06, 1.02), Vector3(0.62, 0.52, 0.47), Vector3(0.40, 0.31, 0.27), Vector3(0.86, 0.8, 0.72)]
+# first word (or part) of an action's label -> what the hands do
+const JOBS := {
+	"wash": "wash", "soaking": "wash", "running the bath": "turn", "drinking": "drink", "eating": "eat", "taking pain": "pill", "taking anti": "pill", "injecting": "inject",
+	"applying": "bandage", "reading": "read", "listening": "listen", "searching": "rummage", "harvesting": "rummage", "planting": "rummage", "pulling weeds": "rummage", "clearing": "rummage",
+	"butchering": "cut", "stripping": "tinker", "unscrewing": "tinker", "feeling for": "pick", "hotwiring": "tinker", "fitting": "tinker", "repairing": "wrench", "mending": "hammer",
+	"building": "hammer", "barricading": "hammer", "putting up": "hammer", "laying": "rummage", "taking": "pry", "forcing": "pry", "prying": "pry", "pulling": "haul", "getting a grip": "haul",
+	"pumping": "haul", "filling": "pour", "refuelling": "pour", "siphoning": "pour", "beating": "haul", "chipping": "hammer",
+}
 
 var game
 var show := true
-var shoulder_r := Vector3(0.21, -0.36, 0.02)
-var shoulder_l := Vector3(-0.21, -0.36, 0.02)
-var hand_scale := 1.0
-var bodies
-var skin := 1
-var seed := 4.2
+var skin := 0
+var shoulder_r := Vector3(0.20, -0.34, 0.03)
+var shoulder_l := Vector3(-0.20, -0.34, 0.03)
+var R: ArmRig
+var L: ArmRig
+var grime := 0.0                     # 0 clean .. 1 filthy; washed off with the blood
 
-var _mmi: MultiMeshInstance3D
-var _mat: ShaderMaterial
-var _clip: Image
-var _clip_tex: ImageTexture
-var _row: Image
-var _row_tex: ImageTexture
-var _own_bodies := false
-var _torso := "?"
 var _t := 0.0
-# eased state
-var _two := 0.0          # 0 one hand on it, 1 both
-var _kind := 0           # 0 empty, 1 firearm, 2 melee, 3 other thing
-var _blend := 0.0
-var _rw := Vector3.ZERO; var _lw := Vector3.ZERO
-var _rb := Basis.IDENTITY; var _lb := Basis.IDENTITY
+var _walk := 0.0
+var _guard := 0.0                    # 0 hands hanging, 1 fists up
+var _alert := 0.0                    # seconds the guard stays up
+var _near_t := 0.0
+var _near := false
+var _mode := ""                      # what the hands are on: when it changes they glide over
+var _blend := 1.0
+var _r := Transform3D.IDENTITY; var _l := Transform3D.IDENTITY      # wrists as last drawn
 var _have := false
 var _punch_side := 1.0
-var _pose_r := -1
-var _pose_l := -1
 var _last_swing := 0.0
+var _worn := "?"
+var _touch: Dictionary = {}
+var _grips: Dictionary = {}
+var _trig := 0.0
+var _mag: MeshInstance3D             # the magazine, or the shell, on its way into the gun
+var _prop: Node3D                    # what a job has in its hands: a can, a bottle, a book
+var _prop_key := ""
+var _wetness := 0.0
+
+func _ready() -> void: set_process(true)
 
 func mod_started(_new_game: bool) -> void:
-	_torso = "?"
+	_worn = "?"; _touch = {}; _have = false
 
-func _ready() -> void:
-	set_process(true)
+func mod_save() -> Dictionary: return {"grime": grime, "skin": skin}
+func mod_load(d: Dictionary) -> void: grime = float(d.get("grime", 0.0)); skin = int(d.get("skin", 0))
 
-func _build() -> bool:
-	var vm = game.vm if game != null else null
-	if vm == null:
-		return false
-	bodies = game.zombies.bodies if (game.get("zombies") != null and game.zombies != null and game.zombies.get("bodies") != null) else null
-	if bodies == null:
-		bodies = BodiesScript.new(); bodies.name = "ArmBodies"; add_child(bodies); _own_bodies = true
-	bodies._load()
-	# the two arms out of the body mesh: every triangle that hangs on an arm bone
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BodiesScript.DATA_DIR + "body.json"))
-	_piv = []
-	for k in range(0, meta.piv.size(), 3): _piv.append(Vector3(meta.piv[k], meta.piv[k + 1], meta.piv[k + 2]))
-	var nv := int(meta.mesh.verts); var ni := int(meta.mesh.indices)
-	var buf := FileAccess.get_file_as_bytes(BodiesScript.DATA_DIR + "body_mesh.bin")
-	var pos := buf.slice(0, nv * 12).to_float32_array()
-	var nrm := buf.slice(nv * 12, nv * 24).to_float32_array()
-	var cus := buf.slice(nv * 24, nv * 40).to_float32_array()
-	var idx := buf.slice(nv * 40, nv * 40 + ni * 4).to_int32_array()
-	var remap := {}
-	var vp := PackedVector3Array(); var vn := PackedVector3Array(); var vc := PackedFloat32Array(); var vi := PackedInt32Array()
-	var hand_tag := [0.0, 0.0]            # the mitt's region + feature word, per side: the new hands carry the same
-	for t in range(0, ni, 3):
-		var ok := true
-		for k in 3:
-			var v0 := idx[t + k]
-			var b := int(cus[v0 * 4] + 0.5)
-			if b < UAL or b > HNR: ok = false
-			# the body's hand is a mitt, fine at ten paces; in the player's own view the hands are built below
-			if b == HNL or b == HNR:
-				ok = false
-				if (int(cus[v0 * 4 + 3] + 0.5) & 63) == 3: hand_tag[0 if b == HNL else 1] = cus[v0 * 4 + 3]
-		if not ok:
-			continue
-		for k in 3:
-			var v := idx[t + k]
-			if not remap.has(v):
-				remap[v] = vp.size()
-				vp.append(Vector3(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])); vn.append(Vector3(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]))
-				for c in 4: vc.append(cus[v * 4 + c])
-			vi.append(remap[v])
-	for side in 2:
-		for pose in POSES.size():
-			_hand(vp, vn, vc, vi, side == 1, pose, hand_tag[1 if side == 1 else 0])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vp; arrays[Mesh.ARRAY_NORMAL] = vn; arrays[Mesh.ARRAY_CUSTOM0] = vc; arrays[Mesh.ARRAY_INDEX] = vi
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	mesh.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
-	# the body's material with a pose texture of our own: 36 texels a row, one row pair per arm
-	_clip = Image.create(BodiesScript.TEX_W, 4, false, Image.FORMAT_RGBAH)          # half floats: filterable on every renderer
-	_clip_tex = ImageTexture.create_from_image(_clip)
-	_row = Image.create(BodiesScript.TEX_W, 2, false, Image.FORMAT_RGBAF)
-	_row_tex = ImageTexture.create_from_image(_row)
-	_mat = bodies.material.duplicate()
-	_mat.set_shader_parameter(&"clip_tex", _clip_tex)
-	_mat.set_shader_parameter(&"clip_size", Vector2(BodiesScript.TEX_W, 4))
-	_mat.set_shader_parameter(&"body_tex", _row_tex)
-	mesh.surface_set_material(0, _mat)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-	mm.mesh = mesh; mm.instance_count = 2
-	for i in 2:
-		mm.set_instance_transform(i, Transform3D.IDENTITY)
-		mm.set_instance_custom_data(i, Color(float(i), seed, 0.0, 0.0))
-	mm.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
-	_mmi = MultiMeshInstance3D.new()
-	_mmi.multimesh = mm
-	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF          # no shadow of floating arms in the world
-	_mmi.name = "Arms"
-	vm.add_child(_mmi)
-	return true
+func mod_melee(_a = null, _b = null, _c = null): _alert = 5.0
 
-# ------------------------------------------------------------------ hands with fingers
-# Each hand is built once per pose and hung on a bone the arms do not use; the pose in use is the one whose bone
-# is given the wrist's transform, the rest are shrunk to nothing.
-#   pose: [index, middle, ring, little] each [knuckle, middle joint, end joint] in radians, then the thumb's
-#   three directions (palm side x, toward fingers -y, toward the index side z)
-const POSES := [
-	# grip: closed round a handle that lies across the palm
-	[[1.05, 1.45, 0.75], [1.1, 1.5, 0.8], [1.15, 1.5, 0.8], [1.2, 1.5, 0.85], [Vector3(0.7, -0.6, 0.35), Vector3(0.75, -0.55, -0.35), Vector3(0.35, -0.5, -0.8)]],
-	# pistol: the same, the index finger laid forward along the frame, off the trigger
-	[[0.25, 0.3, 0.2], [1.1, 1.5, 0.8], [1.15, 1.5, 0.8], [1.2, 1.5, 0.85], [Vector3(0.6, -0.55, 0.55), Vector3(0.75, -0.6, -0.1), Vector3(0.5, -0.8, -0.3)]],
-	# fist
-	[[1.4, 1.75, 1.0], [1.45, 1.75, 1.0], [1.45, 1.75, 1.0], [1.5, 1.75, 1.0], [Vector3(0.55, -0.75, 0.1), Vector3(0.5, -0.6, -0.6), Vector3(0.1, -0.5, -0.85)]],
-	# open: a flat hand, fingers a little spread, to shove with
-	[[0.12, 0.15, 0.1], [0.08, 0.12, 0.1], [0.1, 0.14, 0.1], [0.16, 0.18, 0.12], [Vector3(0.25, -0.45, 0.85), Vector3(0.15, -0.6, 0.78), Vector3(0.1, -0.75, 0.65)]],
-	# support: cupped under a fore-end
-	[[0.85, 1.15, 0.6], [0.9, 1.2, 0.6], [0.95, 1.2, 0.65], [1.0, 1.2, 0.7], [Vector3(0.45, -0.5, 0.74), Vector3(0.6, -0.7, 0.4), Vector3(0.6, -0.78, 0.15)]],
-]
-const POSE_BONE_R := [11, 12, 13, 14, 15]
-const POSE_BONE_L := [16, 0, 1, 3, 4]
-func _pivot_of(b: int) -> Vector3:
-	return _piv[b]
+## the right hand reaches for something: `at` in the world
+func touch(at: Vector3, how := "press", secs := 0.55) -> void:
+	_touch = {"at": at, "how": how, "dur": secs, "t": 0.0}
 
-var _piv: Array = []
+func clean(k: float) -> void: grime = maxf(0.0, grime - k); _wetness = 1.0
 
-func _hand(vp: PackedVector3Array, vn: PackedVector3Array, vc: PackedFloat32Array, vi: PackedInt32Array, right: bool, pose: int, tag: float) -> void:
-	var bone: int = POSE_BONE_R[pose] if right else POSE_BONE_L[pose]
-	var org := _pivot_of(bone)
-	var P: Array = POSES[pose]
-	var base := vp.size()
-	var pts := PackedVector3Array(); var nrs := PackedVector3Array(); var tri := PackedInt32Array()
-	# palm: a rounded slab from inside the cuff down to the knuckles
-	var ring_n := 16
-	var rows := [[0.012, 0.012, 0.022, 0.0], [0.0, 0.0145, 0.027, -0.001], [-0.016, 0.0148, 0.032, -0.002], [-0.034, 0.015, 0.037, -0.003], [-0.052, 0.0145, 0.0405, -0.004], [-0.07, 0.0135, 0.0412, -0.004], [-0.086, 0.0115, 0.04, -0.004], [-0.094, 0.007, 0.034, -0.004]]
-	for r in rows.size():
-		var e: Array = rows[r]
-		for k in ring_n:
-			var a := TAU * k / ring_n
-			var cx := cos(a); var sz := sin(a)
-			# a squarish section: flat palm and back, round edges
-			var ex := signf(cx) * pow(absf(cx), 0.7) * float(e[1]); var ez := signf(sz) * pow(absf(sz), 0.8) * float(e[2])
-			pts.append(Vector3(ex, float(e[0]), ez + float(e[3])))
-			nrs.append(Vector3(cx / float(e[1]), 0.0, sz / float(e[2])).normalized())
-	for r in rows.size() - 1:
-		for k in ring_n:
-			var a0 := r * ring_n + k; var a1 := r * ring_n + (k + 1) % ring_n
-			var b0 := a0 + ring_n; var b1 := a1 + ring_n
-			tri.append_array([a0, a1, b0, a1, b1, b0])
-	var cap := pts.size()
-	pts.append(Vector3(0.0, -0.096, -0.004)); nrs.append(Vector3(0, -1, 0))
-	for k in ring_n:
-		tri.append_array([(rows.size() - 1) * ring_n + k, (rows.size() - 1) * ring_n + (k + 1) % ring_n, cap])
-	# the wrist: a ball in the cuff, so that however the hand is bent there is no gap and nothing pokes out
-	var wb := pts.size()
-	var seg := 10; var lat := 6
-	for a in lat + 1:
-		var th := PI * a / lat
-		for k in seg:
-			var ph := TAU * k / seg
-			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
-			pts.append(Vector3(d.x * 0.0165, 0.006 + d.y * 0.022, d.z * 0.0245)); nrs.append(d)
-	for a in lat:
-		for k in seg:
-			var a0 := wb + a * seg + k; var a1 := wb + a * seg + (k + 1) % seg
-			tri.append_array([a0, a1, a0 + seg, a1, a1 + seg, a0 + seg])
-	# fingers
-	var fz := [0.0275, 0.0095, -0.0085, -0.0255]
-	var fl := [[0.043, 0.026, 0.021], [0.047, 0.029, 0.022], [0.043, 0.027, 0.021], [0.034, 0.02, 0.019]]
-	var fr := [0.0088, 0.0092, 0.0086, 0.0076]
-	for f in 4:
-		var ang := 0.0
-		var p := Vector3(0.001, -0.086 + absf(f - 1.2) * 0.003, float(fz[f]))
-		var path: Array = [p]
-		var spread := (1.5 - f) * (0.05 if pose == 3 else 0.012)
-		for j in 3:
-			ang += float(P[f][j])
-			p += Vector3(sin(ang), -cos(ang), spread).normalized() * float(fl[f][j])
-			path.append(p)
-		_tube(pts, nrs, tri, path, [float(fr[f]), float(fr[f]) * 0.95, float(fr[f]) * 0.88, float(fr[f]) * 0.74], Vector3(0, 0, 1))
-	# thumb
-	var tp := Vector3(0.006, -0.022, 0.03)
-	var tpath: Array = [tp]
-	var tl := [0.04, 0.032, 0.026]
-	for j in 3:
-		tp += (P[4][j] as Vector3).normalized() * float(tl[j])
-		tpath.append(tp)
-	_tube(pts, nrs, tri, tpath, [0.013, 0.0108, 0.0098, 0.0082], Vector3(1, 0, 0))
-	# into the body's own space, hung on this pose's bone
-	var sx := 1.0 if right else -1.0
-	for i in pts.size():
-		var q := pts[i] * hand_scale
-		vp.append(org + Vector3(q.x * sx, q.y, q.z))
-		vn.append(Vector3(nrs[i].x * sx, nrs[i].y, nrs[i].z))
-		vc.append(float(bone)); vc.append(float(bone)); vc.append(0.0); vc.append(tag)
-	for t in range(0, tri.size(), 3):
-		if right: vi.append_array([base + tri[t], base + tri[t + 2], base + tri[t + 1]])
-		else: vi.append_array([base + tri[t], base + tri[t + 1], base + tri[t + 2]])
+func _build() -> void:
+	R = ArmRig.new(true); L = ArmRig.new(false)
+	game.vm.add_child(R); game.vm.add_child(L)
+	_mag = MeshInstance3D.new(); _mag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; game.vm.add_child(_mag); _mag.visible = false
 
-## a finger: a tube along `path`, rounded at the tip; `side` is any direction across it
-func _tube(pts: PackedVector3Array, nrs: PackedVector3Array, tri: PackedInt32Array, path: Array, radii: Array, side: Vector3) -> void:
-	var n := 7
-	var first := pts.size()
-	var rings := 0
-	for i in path.size():
-		var here: Vector3 = path[i]
-		var d_in: Vector3 = (here - path[i - 1]).normalized() if i > 0 else (path[1] - here).normalized()
-		var d_out: Vector3 = (path[i + 1] - here).normalized() if i < path.size() - 1 else d_in
-		# two rings at each joint, so the knuckle is a bend and not a pinch
-		for half in ([0] if (i == 0 or i == path.size() - 1) else [-1, 1]):
-			var t: Vector3 = d_in if half < 0 else (d_out if half > 0 else (d_in + d_out).normalized())
-			var c: Vector3 = here + (d_in * -0.35 if half < 0 else (d_out * 0.35 if half > 0 else Vector3.ZERO)) * float(radii[i])
-			var u := side - t * side.dot(t)
-			u = u.normalized() if u.length() > 1e-4 else t.cross(Vector3.UP).normalized()
-			var w := t.cross(u)
-			var rr := float(radii[i]) * (1.06 if half != 0 else 1.0)
-			for k in n:
-				var a := TAU * k / n
-				var nr := u * cos(a) + w * sin(a)
-				pts.append(c + nr * rr); nrs.append(nr)
-			rings += 1
-	for r in rings - 1:
-		for k in n:
-			var a0 := first + r * n + k; var a1 := first + r * n + (k + 1) % n
-			tri.append_array([a0, a1, a0 + n, a1, a1 + n, a0 + n])
-	var last: Vector3 = path[path.size() - 1]
-	var dir: Vector3 = (last - path[path.size() - 2]).normalized()
-	var tip := pts.size()
-	pts.append(last + dir * float(radii[radii.size() - 1]) * 0.9); nrs.append(dir)
-	for k in n:
-		tri.append_array([first + (rings - 1) * n + k, first + (rings - 1) * n + (k + 1) % n, tip])
-
-## the player's look: skin from the character, sleeves from what is worn
 func _relook() -> void:
-	var worn = null
 	var p = game.get("player")
-	if p != null and p.get("worn") != null and p.worn.get("torso") != null:
-		worn = p.worn.torso
-	var id := String(worn.id) if worn != null else ""
-	if id == _torso:
-		return
-	_torso = id
-	var look := {"skin": BodiesScript.H_SKIN[skin % BodiesScript.H_SKIN.size()], "build": 1.0, "height": 1.0, "gear": 0}
-	if id == "":
-		look["shirt"] = 0x6d7a86; look["outfit"] = 3            # nothing over it: a tee, bare forearms
-	else:
-		var e: Array = TORSO.get(id, [0x5b6470, 0])
-		look["shirt"] = int(e[0]); look["outfit"] = int(e[1]); look["jacket"] = int(e[0])
-	var tmp: int = bodies.add_body(BodiesScript.KIND_HUMAN, seed, look)
-	if tmp < 0:
-		return
-	var px: Array = bodies.row_pixels(tmp)
-	bodies.remove_body(tmp)
-	for arm in 2:
-		for k in BodiesScript.TEX_W:
-			_row.set_pixel(k, arm, px[k])
-		# this instance draws one arm; the other one's bones are shrunk to nothing
-		for b in ([UAL, FAL, HNL] if arm == 0 else [UAR, FAR, HNR]) + POSE_BONE_R + POSE_BONE_L:
-			_row.set_pixel(BodiesScript.SCALE0 + b, arm, Color(0, 0, 0, 1))
-	_pose_r = -1; _pose_l = -1
-	for arm in 2:
-		var a0 := BodiesScript.ANIM0
-		_row.set_pixel(a0, arm, Color(0.0, float(arm * 2), 1.0, 0.0))          # clip: column 0, row 0 or 2, one frame, still
-		_row.set_pixel(a0 + 1, arm, Color(0, 0, 0, 0))
-		_row.set_pixel(a0 + 2, arm, Color(0.0, float(arm * 2), 1.0, 0.0))
-		_row.set_pixel(a0 + 3, arm, Color(0, 0, 0, 0))
-		_row.set_pixel(a0 + 4, arm, Color(0, 0, 0, 0))
-		_row.set_pixel(a0 + 5, arm, Color(0, 0, 0, 0))
-	_row_tex.update(_row)
+	if p == null or p.get("worn") == null: return
+	var torso = p.worn.get("torso"); var gl = p.worn.get("hands")
+	var key := "%s|%s|%d" % [torso.id if torso != null else "", gl.id if gl != null else "", skin]
+	if key == _worn: return
+	_worn = key
+	for a in [R, L]:
+		a.wear(String(torso.id) if torso != null else "", String(gl.id) if gl != null else ""); a.set_skin(SKINS[skin % SKINS.size()])
+
+## blood, dirt, water and cold, as the body has them
+func _state(dt: float) -> void:
+	var p = game.get("player")
+	if p == null or p.get("stats") == null: return
+	var rain := 0.0
+	_wetness = maxf(clampf(float(p.stats.wetness) if p.stats.get("wetness") != null else 0.0, 0.0, 1.0), _wetness - dt * 0.05)
+	grime = clampf(grime + dt * (0.00025 if p.get("moving") else 0.00008), 0.0, 1.0)
+	var chill := clampf((36.4 - float(p.stats.body_temp)) / 2.0, 0.0, 1.0) if p.stats.get("body_temp") != null else 0.0
+	for a in [R, L]: a.set_state(clampf(float(p.bloody), 0.0, 1.0), grime, maxf(_wetness, rain), chill)
 
 func _process(dt: float) -> void:
-	if game == null or game.get("vm") == null or game.vm == null:
-		return
-	if _mmi == null:
-		if not _build():
-			return
+	if game == null or game.get("vm") == null or game.vm == null: return
+	if R == null: _build()
 	var vm = game.vm
 	var playing: bool = String(game.get("state")) == "play" if game.get("state") != null else true
-	_mmi.visible = show and playing and vm.use_t <= 0.0
-	if not _mmi.visible:
-		_have = false
-		return
-	_relook()
-	_t += dt
-	_mat.set_shader_parameter(&"night", bodies.night)
-	_mat.set_shader_parameter(&"u_time", _t)
-	# ---- where the hands go, in camera space
-	var H: Transform3D = vm.holder.transform
-	var kind := 0
-	if vm.model != null:
-		kind = 1 if vm.firearm else (2 if vm.current != "flashlight" and Items.def(vm.current).has("weapon") else 3)
-	var long_gun: bool = kind == 1 and vm.current != "pistol" and String(Items.def(vm.current).weapon.get("model", "")) != "pistol"
-	var two: bool = long_gun or (kind == 2 and vm.two_handed)
-	_two = lerpf(_two, 1.0 if two else 0.0, 1.0 - exp(-dt * 10.0))
-	var rw := Vector3.ZERO; var lw := Vector3.ZERO
-	var rb := Basis.IDENTITY; var lb := Basis.IDENTITY
-	var pose_r := 0; var pose_l := 0           # indices into POSES: 0 grip, 1 pistol, 2 fist, 3 open, 4 support
-	# a right hand closed round something upright in front of it: fingers forward, thumb up, palm to the left
-	var grip_r := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
-	var grip_l := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)).scaled(Vector3(1, 1, 1))
-	if kind == 0:
-		# fists, low in the corners of the view; a swing throws one forward, a shove both
-		var guard_r := Vector3(0.2, -0.27, -0.4); var guard_l := Vector3(-0.2, -0.28, -0.38)
-		var bob := sin(_t * 1.7) * 0.004
-		var sw := 0.0
-		if vm.swing_dur > 0.0 and vm.swing_t > 0.0:
-			if vm.swing_t > _last_swing: _punch_side = -_punch_side
-			var u: float = 1.0 - vm.swing_t / vm.swing_dur
-			sw = sin(clampf(u / 0.45, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.5, 1.0, u))
-		_last_swing = vm.swing_t
-		var both: bool = vm.swing_dur > 0.0 and vm.swing_dur < 0.4            # the quick one is a shove
-		var jr := sw if (both or _punch_side > 0.0) else -0.15 * sw
-		var jl := sw if (both or _punch_side < 0.0) else -0.15 * sw
-		rw = guard_r + Vector3(-0.1 * jr, 0.1 * jr + bob, -0.3 * jr)
-		lw = guard_l + Vector3(0.1 * jl, 0.1 * jl - bob, -0.3 * jl)
-		# fists: knuckles forward and up a little, backs of the hands turned up and out, thumbs inside
-		rb = Basis(Vector3(0, 1, 0), 0.3) * Basis(Vector3(1, 0, 0), 0.45 - 0.4 * jr) * Basis(Vector3(0, 0, 1), 1.0 + 0.35 * jr) * grip_r
-		lb = Basis(Vector3(0, 1, 0), -0.3) * Basis(Vector3(1, 0, 0), 0.45 - 0.4 * jl) * Basis(Vector3(0, 0, 1), -1.0 - 0.35 * jl) * grip_r
-		pose_r = 3 if both else 2; pose_l = pose_r
-		if both:
-			# a shove: open hands, palms forward, fingers up
-			rb = Basis(Vector3(0, 1, 0), 0.15) * Basis(Vector3(1, 0, 0), 1.25 + 0.2 * sw) * Basis(Vector3(0, 0, 1), 1.45) * grip_r
-			lb = Basis(Vector3(0, 1, 0), -0.15) * Basis(Vector3(1, 0, 0), 1.25 + 0.2 * sw) * Basis(Vector3(0, 0, 1), -1.45) * grip_r
-			rw += Vector3(0.07, 0.05, 0.0) * sw; lw += Vector3(-0.07, 0.05, 0.0) * sw          # shoulder width apart
+	var on: bool = show and playing
+	R.visible = on; L.visible = on
+	if not on:
+		_have = false; _mag.visible = false; _set_prop("", ""); return
+	dt = minf(dt, 0.1); _t += dt
+	_relook(); _state(dt)
+	var speed: float = float(game.player.speed) if game.get("player") != null and game.player.get("speed") != null else 0.0
+	_walk += dt * speed * 1.9
+	_look_out(dt)
+	_mag.visible = false
+	R.pose_speed = 16.0; L.pose_speed = 16.0
+	var job := _job()
+	var mode := ""
+	var rt := Transform3D(); var lt := Transform3D()
+	if job != "":
+		var both: Array = _do_job(job, dt); rt = both[0]; lt = both[1]; mode = "job " + job
+	elif vm.model != null and vm.use_t <= 0.0:
+		var both2: Array = _hold(vm, dt); rt = both2[0]; lt = both2[1]; mode = vm.current + ("2" if both2[2] else "1")
 	else:
-		var grip := Vector3(0.0, 0.0, 0.0)             # where the right hand closes, in the held model's space
-		var fore := Vector3(0.0, 0.0, -0.3)
-		var hb := H.basis
-		if kind == 1:
-			grip = Vector3(0.0, -0.022, 0.012) if not long_gun else Vector3(0.0, -0.045, 0.05)
+		var both3: Array = _empty(vm, speed); rt = both3[0]; lt = both3[1]; mode = "empty"
+	if job == "": _set_prop("", "")
+	if mode != _mode or not _have:
+		_blend = 0.0 if _have else 1.0; _mode = mode
+	if not _have: _r = rt; _l = lt; _have = true
+	# glide from one hold to the next, then stay exactly on it: a hand must never swim on a moving weapon
+	_blend = minf(1.0, _blend + dt * 3.6)
+	var k := 1.0 if _blend >= 1.0 else 1.0 - pow(1.0 - _blend, 2.0) * exp(-dt * 10.0)
+	_r = _ease(_r, rt, k); _l = _ease(_l, lt, k)
+	var ro := _r
+	if not _touch.is_empty(): ro = _reaching(_r, dt)
+	R.reach_to(ro.origin, ro.basis, shoulder_r, Vector3(0.55, -0.8, 0.25), dt)
+	L.reach_to(_l.origin, _l.basis, shoulder_l, Vector3(-0.55, -0.8, 0.25), dt)
+
+static func _ease(a: Transform3D, b: Transform3D, k: float) -> Transform3D:
+	if k >= 0.999: return b
+	return Transform3D(Basis(a.basis.orthonormalized().get_rotation_quaternion().slerp(b.basis.orthonormalized().get_rotation_quaternion(), k)), a.origin.lerp(b.origin, k))
+
+## a right hand's frame, for the left one
+static func _mir(b: Basis) -> Basis: return Basis(Vector3(b.x.x, -b.x.y, -b.x.z), Vector3(-b.y.x, b.y.y, b.y.z), Vector3(-b.z.x, b.z.y, b.z.z))
+static func _mirt(t: Transform3D) -> Transform3D: return Transform3D(_mir(t.basis), Vector3(-t.origin.x, t.origin.y, t.origin.z))
+static func _rot(x: float, y: float, z: float) -> Basis: return Basis(Vector3(0, 1, 0), y) * Basis(Vector3(1, 0, 0), x) * Basis(Vector3(0, 0, 1), z)
+## a hand's frame from where its fingers point and which way its palm looks (both in view space)
+static func _aimed(fingers: Vector3, palm: Vector3, right: bool) -> Basis:
+	var y := -fingers.normalized(); var x := (palm - y * palm.dot(y)).normalized() * (1.0 if right else -1.0)
+	return Basis(x, y, x.cross(y))
+
+# ------------------------------------------------------------------ empty hands
+## are the dead close enough to put one's fists up?
+func _look_out(dt: float) -> void:
+	_alert = maxf(0.0, _alert - dt); _near_t -= dt
+	if _near_t <= 0.0:
+		_near_t = 0.3; _near = false
+		var zs = game.get("zombies"); var p = game.get("player")
+		if zs != null and p != null and zs.get("list") != null:
+			for z in zs.list:
+				if String(z.state) in ["chase", "attack", "alert"] and z.pos.distance_squared_to(p.pos) < 49.0: _near = true; break
+	_guard = move_toward(_guard, 1.0 if (_near or _alert > 0.0) else 0.0, dt * 3.5)
+
+func _empty(vm, speed: float) -> Array:
+	var sw := 0.0; var shove: bool = vm.swing_dur > 0.0 and vm.swing_dur < 0.4
+	if vm.swing_dur > 0.0 and vm.swing_t > 0.0:
+		if vm.swing_t > _last_swing: _punch_side = -_punch_side; _alert = 5.0
+		var u: float = 1.0 - vm.swing_t / vm.swing_dur
+		sw = sin(clampf(u / 0.4, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u))
+	_last_swing = vm.swing_t
+	# hanging: low at the edges of the view, swinging with the step
+	var amp := clampf(speed / 5.0, 0.0, 1.0); var st := sin(_walk); var br := sin(_t * 1.6) * 0.004
+	var run := smoothstep(3.6, 5.2, speed)
+	var hang := Transform3D(_rot(-0.55 - 0.3 * run, 0.18, 0.35) * G, Vector3(0.235, -0.40 + 0.06 * run + br, -0.27 - 0.10 * amp * st - 0.05 * run))
+	var hang_l := _mirt(Transform3D(_rot(-0.55 - 0.3 * run, 0.18, 0.35) * G, Vector3(0.235, -0.40 + 0.06 * run - br, -0.27 + 0.10 * amp * st - 0.05 * run)))
+	# the guard: fists up in front of the chin, the left one leading
+	var jr := sw if (shove or _punch_side > 0.0) else -0.2 * sw; var jl := sw if (shove or _punch_side < 0.0) else -0.2 * sw
+	var bob := sin(_t * 2.3) * 0.006
+	var gr := Transform3D(_rot(0.35 - 0.3 * jr, 0.32 - 0.25 * jr, 0.35 + 0.95 * jr) * G, Vector3(0.155 - 0.09 * jr, -0.245 + 0.11 * jr + bob, -0.30 - 0.36 * jr))
+	var gl := _mirt(Transform3D(_rot(0.35 - 0.3 * jl, 0.32 - 0.25 * jl, 0.35 + 0.95 * jl) * G, Vector3(0.145 - 0.08 * jl, -0.215 + 0.09 * jl - bob, -0.36 - 0.32 * jl)))
+	if shove:
+		var s := Transform3D(_aimed(Vector3(-0.18, 0.93, -0.32), Vector3(-0.1, 0.1, -1.0), true), Vector3(0.13, -0.20 + 0.03 * sw, -0.26 - 0.32 * sw))
+		gr = s; gl = _mirt(s)
+	var g := smoothstep(0.0, 1.0, maxf(_guard, 1.0 if sw > 0.0 else 0.0))
+	var po := ArmRig.named("flat" if shove else "fist")
+	R.goal = ArmRig.mix(ArmRig.named("rest"), po, g); L.goal = R.goal
+	return [_ease(hang, gr, g), _ease(hang_l, gl, g), false]
+
+# ------------------------------------------------------------------ holding something
+## How thick the thing is where the hand closes, and where its middle is: measured once from the model itself.
+func _grip_of(vm) -> Dictionary:
+	if _grips.has(vm.current): return _grips[vm.current]
+	var firearm: bool = vm.firearm; var along := 2 if vm.current == "flashlight" else 1
+	var out := {"r": 0.0165, "c": Vector3.ZERO, "r2": 0.0165, "c2": Vector3.ZERO, "low": -0.2}
+	if not firearm:
+		var tris: Array = []; _faces(vm.model, Transform3D.IDENTITY, tris)
+		var lo := INF
+		for f in tris:
+			for v in f: lo = minf(lo, v[along])
+		out.low = lo
+		for w in [["r", "c", 0.02], ["r2", "c2", -0.10]]:
+			var mn := Vector2(INF, INF); var mx := Vector2(-INF, -INF); var h: float = w[2]
+			for f in tris:
+				for i in range(0, f.size(), 3):
+					for e in 3:
+						var a: Vector3 = f[i + e]; var b: Vector3 = f[i + (e + 1) % 3]
+						if (a[along] - h) * (b[along] - h) >= 0.0: continue
+						var q := a.lerp(b, (h - a[along]) / (b[along] - a[along])); var s := Vector2(q.x, q.z if along == 1 else q.y)
+						if s.length() < 0.06: mn = mn.min(s); mx = mx.max(s)
+			if mx.x > mn.x:
+				var c := (mn + mx) * 0.5; var sz := mx - mn
+				out[w[0]] = clampf((sz.x + sz.y) * 0.25, 0.007, 0.026); out[w[1]] = Vector3(c.x, 0.0, c.y) if along == 1 else Vector3(c.x, c.y, 0.0)
+	_grips[vm.current] = out
+	return out
+
+func _faces(n: Node, t: Transform3D, out: Array) -> void:
+	if n is Node3D: t = t * n.transform
+	if n is MeshInstance3D and n.mesh != null: out.append(t * n.mesh.get_faces())
+	for c in n.get_children(): _faces(c, t, out)
+
+func _hold(vm, dt: float) -> Array:
+	var H: Transform3D = vm.holder.transform; var hb := H.basis.orthonormalized()
+	var gi := _grip_of(vm); var rb: Basis; var lb: Basis; var rw: Vector3; var lw: Vector3; var two := false
+	# the free hand hangs low, just in view when one looks down
+	var free := _mirt(Transform3D(_rot(-0.5, 0.2, 0.35) * G, Vector3(0.25, -0.43 + sin(_t * 1.3) * 0.004, -0.27 - 0.05 * sin(_walk) * clampf(float(game.player.speed) / 5.0, 0.0, 1.0))))
+	L.goal = ArmRig.named("rest")
+	if vm.firearm:
+		var pistol: bool = vm.current == "pistol" or String(Items.def(vm.current).weapon.get("model", "")) == "pistol"
+		var reload: float = 1.0 - vm.reload_t / vm.reload_dur if vm.reload_dur > 0.0 and vm.reload_t > 0.0 else -1.0
+		# the grip behind the trigger: raked back, deeper than it is wide
+		var gr := 0.0185
+		rb = hb * Basis(Vector3(1, 0, 0), -0.28) * Basis(Vector3(0, 1, 0), 0.06) * G
+		var at := Vector3(0.0, -0.028, 0.018) if pistol else Vector3(0.0, -0.045, 0.045)
+		rw = R.wrist_for(H * at, rb, gr)
+		_trig = move_toward(_trig, 1.0 if vm.recoil_k > 0.25 else (0.55 if vm.ads > 0.4 else 0.0), dt * (18.0 if vm.recoil_k > 0.25 else 5.0))
+		R.goal = ArmRig.trigger(ArmRig.rod(gr), _trig); R.pose_speed = 40.0
+		if pistol:
+			two = vm.ads > 0.35 or reload >= 0.0
+			# the left hand wrapped round the right one's fingers
+			lb = hb * Basis(Vector3(1, 0, 0), -0.18) * Basis(Vector3(0, 0, 1), 0.10) * Basis(Vector3(0, 1, 0), -0.38) * G
+			lw = L.wrist_for(H * Vector3(-0.006, -0.050, 0.004), lb, 0.030)
+			if two: L.goal = ArmRig.rod(0.030, false)
+		else:
+			two = true
 			var an = vm._anchors.get(String(Items.def(vm.current).weapon.model), {}).get("anchors", {}).get("foreGrip")
-			fore = Vector3(an[0], an[1], an[2]) + Vector3(0, -0.02, 0.04) if an != null else Vector3(0, -0.02, -0.3)
-			rb = hb * Basis(Vector3(1, 0, 0), -0.22) * grip_r                 # the wrist drops a little behind a pistol grip
-			pose_r = 1; pose_l = 4
-			# the left hand under the fore-end: palm up, fingers round it from below, thumb along the barrel
-			lb = hb * Basis(Vector3(0, -1, 0), Vector3(-1, 0, 0), Vector3(0, 0, -1)) * Basis(Vector3(0, 0, 1), 0.35)
-		else:
-			# a handle standing up through the fist; the second hand below the first
-			grip = Vector3(0.0, 0.03 if kind == 2 else 0.0, 0.0)
-			fore = Vector3(0.0, -0.075, 0.0)
-			rb = hb * grip_r
-			lb = hb * _mirror(grip_r)
-			if kind == 3:
-				rb = hb * Basis(Vector3(0, 0, 1), 0.2) * grip_r
-				if vm.current == "flashlight":
-					# a barrel lying forward in the hand: held from below, palm up, thumb along it
-					rb = hb * Basis(Vector3(0, 0, 1), -0.5) * Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1))
-					grip = Vector3(0.0, 0.0, 0.05)
-		rw = H * grip - rb * Vector3(PALM, -HOOK, 0.0)
-		if two:
-			lw = H * fore - lb * Vector3(-PALM, -HOOK, 0.0)
-		else:
-			pose_l = 2
-			# the free hand hangs low and out of the way, just in view when you look down
-			lw = Vector3(-0.24, -0.42, -0.3) + Vector3(0, sin(_t * 1.3) * 0.004, 0)
-			lb = Basis(Vector3(0, 1, 0), 0.3) * Basis(Vector3(1, 0, 0), 0.7) * Basis(Vector3(0, 0, 1), -0.4) * _mirror(grip_r)
-	# ---- ease between grips when the thing in hand changes (never while it is simply moving)
-	if not _have or kind != _kind:
-		if not _have:
-			_rw = rw; _lw = lw; _rb = rb; _lb = lb
-		_blend = 0.0; _kind = kind; _have = true
-	_blend = minf(1.0, _blend + dt * 6.0)
-	if _blend < 1.0:
-		var k := 1.0 - exp(-dt * 14.0)
-		_rw = _rw.lerp(rw, k); _lw = _lw.lerp(lw, k)
-		_rb = Basis(_rb.get_rotation_quaternion().slerp(rb.get_rotation_quaternion(), k)); _lb = Basis(_lb.get_rotation_quaternion().slerp(lb.get_rotation_quaternion(), k))
+			var f := Vector3(an[0], an[1], an[2]) if an != null else Vector3(0, -0.02, -0.3)
+			# under the fore-end: palm up, fingers round it from below, thumb along the barrel, the wrist behind and outside
+			lb = hb * Basis(Vector3(0, 0, 1), 0.42) * Basis(Vector3(0, 1, 0), 0.62) * Basis(Vector3(0, -1, 0), Vector3(-1, 0, 0), Vector3(0, 0, -1))
+			lw = L.wrist_for(H * (f + Vector3(0, 0.012, 0.02)), lb, 0.020)
+			L.goal = ArmRig.named("support")
+		if reload >= 0.0:
+			var q := _reload(H, hb, reload, pistol, Transform3D(lb, lw)); lb = q.basis; lw = q.origin
+		if two: free = Transform3D(lb, lw)
 	else:
-		# the left hand glides to and from a second grip
-		_rw = rw; _rb = rb
-		var kl := 1.0 if two and _two > 0.98 else 1.0 - exp(-dt * 12.0)
-		_lw = _lw.lerp(lw, kl); _lb = Basis(_lb.get_rotation_quaternion().slerp(lb.get_rotation_quaternion(), kl))
-	_solve(1, shoulder_r, _rw, _rb, Vector3(0.55, -0.8, 0.25))
-	_solve(0, shoulder_l, _lw, _lb, Vector3(-0.55, -0.8, 0.25))
-	# which hands: the pose in use gets the wrist's transform, the others stay shrunk away
-	if pose_r != _pose_r or pose_l != _pose_l:
-		for k in POSES.size():
-			_row.set_pixel(BodiesScript.SCALE0 + int(POSE_BONE_R[k]), 0, Color(1, 1, 1, 1) if k == pose_r else Color(0, 0, 0, 1))
-			_row.set_pixel(BodiesScript.SCALE0 + int(POSE_BONE_L[k]), 1, Color(1, 1, 1, 1) if k == pose_l else Color(0, 0, 0, 1))
-		_pose_r = pose_r; _pose_l = pose_l
-		_row_tex.update(_row)
-	_bone(1, int(POSE_BONE_R[pose_r]), _rb.orthonormalized(), _rw)
-	_bone(0, int(POSE_BONE_L[pose_l]), _lb.orthonormalized(), _lw)
-	_clip_tex.update(_clip)
+		if vm.current == "flashlight":
+			# a barrel lying forward in the fist, held from below and outside
+			rb = hb * Basis(Vector3(0, 0, 1), -0.75) * Basis(Vector3(0, 1, 0), -0.5) * Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1))
+			rw = R.wrist_for(H * (Vector3(0, 0, 0.03) + gi.c), rb, gi.r)
+			R.goal = ArmRig.rod(gi.r, false)
+		else:
+			# a handle standing up through the fist, lying a little across the palm as it does in a real one
+			rb = hb * G * Basis(Vector3(1, 0, 0), 0.20)
+			rw = R.wrist_for(H * (Vector3(0, 0.02, 0) + gi.c), rb, gi.r)
+			R.goal = ArmRig.rod(gi.r)
+			if vm.two_handed and vm.model != null:
+				two = true
+				var drop := clampf(gi.low + 0.055, -0.16, -0.088)          # the second fist right below the first, or lower on a long haft
+				lb = hb * G * Basis(Vector3(1, 0, 0), 0.20)
+				lw = L.wrist_for(H * (Vector3(0, drop, 0) + gi.c2), lb, gi.r2); L.goal = ArmRig.rod(gi.r2)
+				free = Transform3D(lb, lw)
+	return [Transform3D(rb, rw), free, two]
 
-## the same grip for the other hand: mirrored left to right
-func _mirror(b: Basis) -> Basis:
-	return Basis(Vector3(-b.x.x, b.x.y, b.x.z) * -1.0, Vector3(-b.y.x, b.y.y, b.y.z), Vector3(-b.z.x, b.z.y, b.z.z))
+## Changing a magazine (or thumbing in shells): the left hand drops the old one, goes to the belt, brings the new one
+## up into the gun, and then pulls the slide or bolt back.
+func _reload(H: Transform3D, hb: Basis, u: float, pistol: bool, home: Transform3D) -> Transform3D:
+	var belt := Transform3D(_mir(_aimed(Vector3(-0.15, -0.95, -0.2), Vector3(-1, 0, 0.2), true)), Vector3(-0.16, -0.52, -0.22))
+	var shells: bool = String(vm_model()) == "shotgun"
+	var well := Vector3(0, -0.105, 0.035) if pistol else (Vector3(0.0, -0.02, -0.08) if shells else Vector3(0.0, -0.075, -0.085))
+	var in_b := hb * _mir(_aimed(Vector3(0.25, 0.9, -0.3), Vector3(0.75, 0.0, -0.6) * Vector3(-1, 1, 1), true)); var in_w: Vector3 = H * well - in_b * Vector3(-0.045, -0.125, 0.0)
+	var into := Transform3D(in_b, in_w)
+	var rack_at := Vector3(0.0, 0.052, 0.03) if pistol else (Vector3(0.0, -0.015, -0.42) if shells else Vector3(0.028, 0.03, -0.02))
+	var rk_b := hb * _mir(_aimed(Vector3(-0.75, 0.1, -0.65), Vector3(-0.1, -1.0, 0.0), true)); var pull := 0.0
+	var res := home; var carry := false
+	if shells:
+		# one after another, as many as there is time for
+		var n := 4.0; var w := fposmod(u * n, 1.0)
+		res = _ease(belt, into, smoothstep(0.15, 0.62, w) * (1.0 - smoothstep(0.78, 1.0, w))); carry = w > 0.12 and w < 0.72
+		if u > 0.96: res = _ease(res, home, (u - 0.96) / 0.04)
+	elif u < 0.30: res = _ease(home, belt, smoothstep(0.05, 0.28, u))
+	elif u < 0.62: res = _ease(belt, into, smoothstep(0.32, 0.56, u)); carry = true
+	elif u < 0.68: res = into
+	else:
+		pull = smoothstep(0.78, 0.85, u) * (1.0 - smoothstep(0.86, 0.89, u))
+		var rack := Transform3D(rk_b, H * (rack_at + Vector3(0, 0, 0.045 * pull)) - rk_b * Vector3(-0.022, -0.115, 0.0))
+		res = _ease(into, rack, smoothstep(0.68, 0.77, u)) if u < 0.88 else _ease(rack, home, smoothstep(0.88, 1.0, u))
+	L.goal = ArmRig.named("pinch") if u < 0.68 or shells else ArmRig.named("cup")
+	if carry:
+		if _mag.mesh == null or bool(_mag.get_meta("shell", false)) != shells: _mag_mesh(shells)
+		_mag.visible = true; _mag.transform = Transform3D(hb * Basis(Vector3(1, 0, 0), -0.28 if pistol else 0.0), res.origin + res.basis * Vector3(-0.045, -0.125, 0.0))
+	return res
 
-## Two-bone IK for one arm. `hand` is the hand bone's frame (columns: across the palm, from fingers to wrist,
-## along the thumb) and `wrist` its position; the elbow swings toward `pole`. arm 1 = right, 0 = left.
-func _solve(arm: int, shoulder: Vector3, wrist: Vector3, hand: Basis, pole: Vector3) -> void:
-	var ua := UAR if arm == 1 else UAL; var fa := ua + 1; var hn := ua + 2
-	var to := wrist - shoulder
-	var d := to.length()
-	var reach := L_UP + L_FORE - 0.004
-	if d > reach:
-		# farther than an arm reaches from the shoulder (a long gun's fore-end): the arm comes up to it from
-		# below the view instead, so its upper end is never in sight
-		var deep := Vector3(0.3 if arm == 1 else -0.3, -0.95, wrist.z + 0.6)
-		shoulder = wrist + (deep - wrist).normalized() * reach
-		to = wrist - shoulder; d = reach
-	d = maxf(d, 0.08)
-	var dir := to / d
-	var a := (L_UP * L_UP - L_FORE * L_FORE + d * d) / (2.0 * d)
-	var h := sqrt(maxf(0.0, L_UP * L_UP - a * a))
-	var side := (pole - dir * pole.dot(dir))
-	side = side.normalized() if side.length() > 1e-4 else Vector3.DOWN
-	var elbow := shoulder + dir * a + side * h
-	# upper arm: its length from elbow up to shoulder is the bone's +Y; it bends toward the forearm (+Z)
-	var uy := (shoulder - elbow).normalized()
-	var fy := (elbow - wrist).normalized()
-	var bend := (wrist - elbow) - uy * (wrist - elbow).dot(uy)
-	# forearm: twisted most of the way to the hand, so the wrist does not candy-wrap
-	var hz := hand.z - fy * hand.z.dot(fy)
-	var hzn := hz.normalized() if hz.length() > 1e-4 else Vector3.UP
-	var bz := bend.normalized() if bend.length() > 1e-4 else hzn
-	var straight := clampf(1.0 - h / 0.12, 0.0, 1.0)             # 1 when the arm is nearly straight
-	var fz0 := bz - fy * bz.dot(fy)
-	var fz := ((fz0.normalized() if fz0.length() > 1e-4 else hzn) * 0.4 * (1.0 - straight) + hzn * (0.6 + 0.4 * straight)).normalized()
-	var fb := Basis(fy.cross(fz).normalized(), fy, fz).orthonormalized()
-	# upper arm: bent toward the forearm; a straight arm has no bend to go by and takes the forearm's twist,
-	# so that the elbow does not pinch
-	var uz0 := fz - uy * fz.dot(uy)
-	var uz := (bz * (1.0 - straight) + (uz0.normalized() if uz0.length() > 1e-4 else bz) * straight).normalized()
-	uz = (uz - uy * uz.dot(uy)).normalized()
-	var ub := Basis(uy.cross(uz).normalized(), uy, uz).orthonormalized()
-	_bone(arm, ua, ub, shoulder)
-	_bone(arm, fa, fb, elbow)
-	_bone(arm, hn, hand.orthonormalized(), wrist)
-	# (the chest carries the top ring of the sleeve: it rides with the upper arm)
-	_bone(arm, 2, ub, shoulder + ub * (Vector3(0.0, 1.27, -0.04) - Vector3(0.168 if arm == 0 else -0.168, 1.45, 0.0)))
+func vm_model() -> String: return String(Items.def(game.vm.current).get("weapon", {}).get("model", ""))
 
-func _bone(arm: int, b: int, basis: Basis, at: Vector3) -> void:
-	var q := basis.get_rotation_quaternion()
-	# (instance 0 draws the right arm from rows 0-1, instance 1 the left from rows 2-3)
-	for r in 2:
-		_clip.set_pixel(b * 2, (1 - arm) * 2 + r, Color(q.x, q.y, q.z, q.w))
-		_clip.set_pixel(b * 2 + 1, (1 - arm) * 2 + r, Color(at.x, at.y, at.z, 1.0))
+func _mag_mesh(shell: bool) -> void:
+	var m := StandardMaterial3D.new()
+	if shell:
+		var c := CylinderMesh.new(); c.top_radius = 0.0101; c.bottom_radius = 0.0101; c.height = 0.066; c.radial_segments = 20; _mag.mesh = c
+		m.albedo_color = Color(0.42, 0.05, 0.04); m.roughness = 0.45
+	else:
+		var b := BoxMesh.new(); b.size = Vector3(0.021, 0.11, 0.031); _mag.mesh = b
+		m.albedo_color = Color(0.03, 0.032, 0.035); m.metallic = 0.85; m.roughness = 0.38
+	_mag.material_override = m; _mag.set_meta("shell", shell)
+
+# ------------------------------------------------------------------ reaching out
+func _reaching(from: Transform3D, dt: float) -> Transform3D:
+	_touch.t = float(_touch.t) + dt
+	var u: float = float(_touch.t) / float(_touch.dur)
+	if u >= 1.0: _touch = {}; return from
+	var at: Vector3 = game.vm.global_transform.affine_inverse() * (_touch.at as Vector3)
+	var s := shoulder_r; var d := at - s; var far := d.length()
+	at = s + d / maxf(far, 0.01) * minf(far, 0.56)           # an arm is only so long: it goes toward what is farther off
+	at.y = maxf(at.y, -0.34)
+	var dir := (at - Vector3(0.12, -0.30, -0.05)).normalized(); var how := String(_touch.how)
+	var b: Basis; var tip := Vector3(0.0, -0.175, 0.012); var k := smoothstep(0.0, 0.38, u) * (1.0 - smoothstep(0.62, 1.0, u)); var po := "point"
+	match how:
+		"push": b = _aimed(Vector3(-0.1, 0.8, -0.45), dir, true); tip = Vector3(0.022, -0.07, 0.0); po = "flat"; at += dir * 0.05 * smoothstep(0.35, 0.6, u)
+		"grab": b = _aimed(dir, Vector3(-0.75, -0.6, 0.0), true); tip = Vector3(0.04, -0.12, 0.02); po = "cup" if u < 0.4 else "pinch"
+		"turn": b = _aimed(dir, Vector3(-0.2, -1.0, 0.0), true); tip = Vector3(0.045, -0.105, 0.0); po = "cup"; b = b * Basis(Vector3(0, 1, 0), 0.7 * smoothstep(0.4, 0.62, u))
+		"knock":
+			b = _aimed(Vector3(-0.1, 0.72, -0.6), Vector3(-0.35, -0.2, 0.9), true); tip = Vector3(-0.012, -0.10, 0.0); po = "fist"
+			at -= dir * 0.075 * absf(cos(clampf((u - 0.25) / 0.5, 0.0, 1.0) * PI * 3.0)); k = smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.78, 1.0, u))
+		_: b = _aimed(dir + Vector3(0, 0.12, 0), Vector3(-0.35, -0.9, 0.0), true)
+	if k > 0.15: R.goal = ArmRig.named(po)
+	return _ease(from, Transform3D(b, at - b * tip), k)
+
+# ------------------------------------------------------------------ jobs
+func _job() -> String:
+	var a = game.get("action")
+	if a == null or not a is Dictionary: return ""
+	var s := String(a.label).to_lower()
+	for k in JOBS:
+		if s.begins_with(k): return JOBS[k]
+	return "tinker"
+
+## both hands for what is being done. Returns [right, left] in view space.
+func _do_job(job: String, dt: float) -> Array:
+	var a: Dictionary = game.action; var t: float = a.t; var left: float = float(a.dur) - t
+	var into := smoothstep(0.0, 0.35, t); var out := smoothstep(0.0, 0.3, left)
+	var w := sin(t * 6.0); var w2 := sin(t * 3.7 + 1.0)
+	var r := Transform3D(); var l := Transform3D(); var held := ""
+	R.goal = ArmRig.named("cup"); L.goal = R.goal
+	match job:
+		"wash":
+			# one hand over the other, turning, under the water
+			var c := Vector3(0.0, -0.20 + 0.01 * w2, -0.40); var f := t * 5.2; _wetness = 1.0
+			r = Transform3D(_aimed(Vector3(-0.85, 0.05 + 0.18 * sin(f), -0.45), Vector3(0.1, -0.8, 0.5 + 0.3 * cos(f)), true), c + Vector3(0.10, 0.025 + 0.012 * cos(f), 0.05) + Vector3(0.03 * sin(f), 0, 0))
+			l = Transform3D(_aimed(Vector3(0.85, 0.05 - 0.18 * sin(f), -0.45), Vector3(-0.1, 0.85, -0.45 - 0.3 * cos(f)), false), c + Vector3(-0.10, -0.022 - 0.012 * cos(f), 0.04) - Vector3(0.03 * sin(f), 0, 0))
+			R.goal = ArmRig.mix(ArmRig.named("cup"), ArmRig.named("open"), 0.5 + 0.4 * sin(f * 0.7)); L.goal = ArmRig.mix(ArmRig.named("cup"), ArmRig.named("open"), 0.5 - 0.4 * sin(f * 0.7))
+		"drink", "eat", "pill":
+			# up to the mouth, a few times; the other hand steadies a can or stays down
+			var n := maxf(1.0, roundf(float(a.dur) / 1.7)) if job == "eat" else 1.0
+			var u := fposmod(t / float(a.dur) * n, 1.0); var up := smoothstep(0.1, 0.42, u) * (1.0 - smoothstep(0.72, 1.0, u))
+			held = "bottle" if job == "drink" else ("" if job == "pill" else "can")
+			var tip := (0.95 if job == "drink" else 0.35) * smoothstep(0.35, 0.6, u) * (1.0 - smoothstep(0.7, 0.9, u))
+			var b := Basis(Vector3(1, 0, 0), 0.15 + tip) * Basis(Vector3(0, 0, 1), 0.18) * G
+			var low := Vector3(0.12, -0.24, -0.42); var high := Vector3(0.015, -0.135, -0.215)
+			if job == "pill": b = _aimed(Vector3(-0.35, 0.75, 0.25), Vector3(-0.3, 0.5, 0.9), true); R.goal = ArmRig.named("cup"); r = Transform3D(b, low.lerp(Vector3(0.05, -0.26, -0.20), up))
+			else: R.goal = ArmRig.rod(0.030, false); r = Transform3D(b, R.wrist_for(low.lerp(high, up), b, 0.032))
+			l = _mirt(Transform3D(_rot(-0.45, 0.2, 0.35) * G, Vector3(0.22, -0.40, -0.28))); L.goal = ArmRig.named("rest")
+		"bandage", "inject":
+			# the left forearm held across the view, the right hand winding round it
+			var fa := Vector3(-0.02, -0.115, -0.42); var ang := t * 4.4
+			var lb := _aimed(Vector3(0.93, 0.25, -0.18), Vector3(0.05, -0.25, 0.9), false); l = Transform3D(lb, fa + Vector3(0.05, 0.0, 0.0)); L.goal = ArmRig.mix(ArmRig.named("rest"), ArmRig.named("fist"), 0.55)
+			var ax := lb.y.normalized(); var at := l.origin + ax * (0.115 + 0.03 * sin(t * 0.9)); held = "roll" if job == "bandage" else "syringe"
+			if job == "bandage":
+				var o := Basis(ax, ang) * (Vector3(0, 1, 0) - ax * ax.y).normalized() * 0.075
+				r = Transform3D(_aimed(Vector3(-0.6, 0.35, -0.55), Vector3(-0.5, -0.7, 0.2), true), at + o + Vector3(0.09, -0.07, 0.10))
+				R.goal = ArmRig.named("pinch")
+			else:
+				var push := smoothstep(0.3, 0.45, t / float(a.dur))
+				r = Transform3D(_aimed(Vector3(-0.75, -0.25, -0.5), Vector3(-0.3, -0.9, 0.2), true), at + Vector3(0.13, 0.12 - 0.05 * push, 0.09)); R.goal = ArmRig.named("pinch")
+		"read":
+			held = "book"
+			var c2 := Vector3(0.0, -0.20 + 0.004 * sin(t * 1.5), -0.40); var turn := fposmod(t, 3.2); var tk := sin(clampf((turn - 2.4) / 0.8, 0.0, 1.0) * PI)
+			r = Transform3D(_aimed(Vector3(-0.25, 0.55, -0.6), Vector3(-0.55, 0.55, 0.45), true), c2 + Vector3(0.150 - 0.12 * tk, -0.088 + 0.11 * tk, 0.035 + 0.05 * tk)); l = Transform3D(_aimed(Vector3(0.30, 0.55, -0.6), Vector3(0.45, 0.62, 0.45), false), c2 + Vector3(-0.150, -0.088, 0.035))
+			L.goal = ArmRig.mix(ArmRig.named("flat"), ArmRig.named("open"), 0.5); R.goal = ArmRig.mix(L.goal, ArmRig.named("pinch"), tk)
+		"listen":
+			l = Transform3D(_aimed(Vector3(0.15, 0.95, -0.1), Vector3(0.05, 0.1, -1.0), false), Vector3(-0.20, -0.17, -0.40)); L.goal = ArmRig.named("flat")
+			r = Transform3D(_rot(-0.45, 0.2, 0.35) * G, Vector3(0.23, -0.40, -0.28)); R.goal = ArmRig.named("rest")
+		"rummage":
+			var s1 := sin(t * 5.1); var s2 := sin(t * 4.3 + 1.7)
+			r = Transform3D(_aimed(Vector3(-0.25, -0.35 + 0.15 * s1, -0.9), Vector3(-0.55, -0.8, 0.1), true), Vector3(0.115 + 0.05 * s2, -0.205 + 0.025 * s1, -0.36 - 0.07 * s1))
+			l = Transform3D(_aimed(Vector3(0.25, -0.35 - 0.15 * s2, -0.9), Vector3(0.55, -0.8, 0.1), false), Vector3(-0.115 - 0.05 * s1, -0.205 - 0.025 * s2, -0.36 + 0.07 * s2))
+			R.goal = ArmRig.mix(ArmRig.named("open"), ArmRig.named("pinch"), 0.5 + 0.5 * sin(t * 7.0)); L.goal = ArmRig.mix(ArmRig.named("open"), ArmRig.named("pinch"), 0.5 + 0.5 * sin(t * 6.1 + 2.0))
+		"pick", "tinker":
+			var c3 := Vector3(0.0, -0.16, -0.44); var tw := 0.35 * w if job == "tinker" else 0.10 * sin(t * 11.0)
+			r = Transform3D(_aimed(Vector3(-0.45, 0.15, -0.85), Vector3(-0.5, -0.8, 0.1), true) * Basis(Vector3(0, 1, 0), tw), c3 + Vector3(0.095, -0.045, 0.14) + Vector3(0, 0, -0.006 * w2)); l = Transform3D(_aimed(Vector3(0.5, 0.15, -0.8), Vector3(0.5, -0.8, 0.1), false), c3 + Vector3(-0.10, -0.055, 0.13)); held = "driver" if job == "tinker" else "pick"
+			R.goal = ArmRig.named("pinch"); L.goal = R.goal
+		"hammer", "wrench":
+			# the left hand steadies the work; the right strikes, and comes back slower than it goes down
+			var hz := fposmod(t * 1.75, 1.0); var hit := smoothstep(0.0, 0.62, hz) * (1.0 - smoothstep(0.62, 0.74, hz)); held = "hammer" if job == "hammer" else "wrench"
+			var ab := _rot(-0.55 + 1.15 * hit, 0.35, 0.15) * G; r = Transform3D(ab, R.wrist_for(Vector3(0.17, -0.26 + 0.17 * hit, -0.42 + 0.09 * hit), ab, 0.0145)); R.goal = ArmRig.rod(0.0145)
+			if job == "wrench": ab = _rot(0.35 + 0.5 * w2, 0.5, 0.5) * G; r = Transform3D(ab, R.wrist_for(Vector3(0.13, -0.19 + 0.03 * w2, -0.42), ab, 0.0145))
+			l = Transform3D(_aimed(Vector3(0.45, 0.35, -0.85), Vector3(0.35, -0.9, -0.1), false), Vector3(-0.17, -0.23, -0.36)); L.goal = ArmRig.named("pinch")
+		"pry":
+			var p := 0.5 + 0.5 * sin(t * 3.0); held = "bar"
+			var pb := _rot(0.25 - 0.55 * p, 0.25, 0.55) * G; r = Transform3D(pb, R.wrist_for(Vector3(0.13, -0.22 - 0.05 * p, -0.38 + 0.07 * p), pb, 0.012)); l = Transform3D(pb, L.wrist_for(Vector3(0.13, -0.22 - 0.05 * p, -0.38 + 0.07 * p) + pb.z * 0.13, pb, 0.012))
+			R.goal = ArmRig.rod(0.012); L.goal = R.goal
+		"haul":
+			var h := 0.5 + 0.5 * sin(t * 4.0); var b3 := _aimed(Vector3(-0.15, 0.15, -0.95), Vector3(-0.8, -0.35, 0.0), true)
+			r = Transform3D(b3, Vector3(0.16, -0.24 - 0.07 * h, -0.42 + 0.12 * h)); l = _mirt(Transform3D(b3, Vector3(0.16, -0.24 - 0.07 * (1.0 - h * 0.6), -0.42 + 0.10 * h))); R.goal = ArmRig.rod(0.016); L.goal = R.goal
+		"turn", "pour":
+			var b4 := _aimed(Vector3(-0.25, 0.1, -0.95), Vector3(-0.3, -0.95, 0.0), true) * Basis(Vector3(0, 1, 0), (0.55 * w2 if job == "turn" else 0.25 + 0.05 * w2))
+			r = Transform3D(b4, Vector3(0.12, -0.20, -0.36)); held = "" if job == "turn" else "bottle"
+			if job == "pour": var b5 := _rot(-0.2 + 0.03 * w2, 0.2, 0.9) * G; r = Transform3D(b5, R.wrist_for(Vector3(0.08, -0.19, -0.42), b5, 0.032)); R.goal = ArmRig.rod(0.030, false)
+			l = _mirt(Transform3D(_rot(-0.45, 0.2, 0.35) * G, Vector3(0.22, -0.40, -0.28))); L.goal = ArmRig.named("rest")
+		"cut":
+			held = "knife"; var c4 := 0.5 + 0.5 * sin(t * 5.0)
+			var kb := _rot(-0.95, 0.35, 0.3) * G; r = Transform3D(kb, R.wrist_for(Vector3(0.10, -0.25, -0.38 + 0.08 * c4), kb, 0.0125)); R.goal = ArmRig.rod(0.0125)
+			l = Transform3D(_aimed(Vector3(0.35, -0.3, -0.9), Vector3(0.3, -0.9, 0.0), false), Vector3(-0.13, -0.27, -0.36))
+	var rest_r := Transform3D(_rot(-0.5, 0.2, 0.35) * G, Vector3(0.25, -0.46, -0.27))
+	var e := into * out
+	r = _ease(rest_r, r, e); l = _ease(_mirt(rest_r), l, e)
+	_set_prop(held, String(a.label)); _carry_prop(held, r, l, t)
+	return [r, l]
+
+# ------------------------------------------------------------------ what a job has in its hands
+func _set_prop(kind: String, label: String) -> void:
+	var key := kind + (label if kind in ["can", "bottle"] else "")
+	if key == _prop_key: return
+	_prop_key = key
+	if _prop != null: _prop.queue_free(); _prop = null
+	if kind == "": return
+	_prop = ArmProps.make(kind, label); game.vm.add_child(_prop)
+
+func _carry_prop(kind: String, r: Transform3D, l: Transform3D, t: float) -> void:
+	if _prop == null: return
+	var hold := func(rr: float) -> Transform3D: return Transform3D(r.basis * G.inverse(), r.origin + r.basis * Vector3(ArmRig.PALM_X + rr, ArmRig.ROD_Y, 0.0))
+	match kind:
+		"bottle", "can": _prop.transform = hold.call(0.032)
+		"hammer", "wrench": _prop.transform = hold.call(0.0145)
+		"knife", "bar": _prop.transform = hold.call(0.0125)
+		"book": _prop.transform = Transform3D(Basis(Vector3(1, 0, 0), 0.95), (r.origin + l.origin) * 0.5 * Vector3(0, 1, 1) + Vector3(0, 0.085, -0.075))
+		"roll", "syringe", "driver", "pick": _prop.transform = Transform3D(r.basis * Basis(Vector3(1, 0, 0), PI) if kind != "roll" else r.basis, r.origin + r.basis * Vector3(0.048, -0.125, 0.012))
+	if kind == "roll": _prop.rotate_object_local(Vector3(0, 0, 1), t * 3.0)
