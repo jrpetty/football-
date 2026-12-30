@@ -259,7 +259,7 @@ public final class Grow {
             if (Beliefs.untouchable(id, b)) continue;                    // [culture2] the founders' first house, as they left it
             done += garden(level, v, b, false);
             if (done >= budget) break;
-            done += reface(level, v, b, age, budget - done, Ledger.grown(id, b.anchor()), false);
+            done += Laid.each(level, id, "walls", b.anchor(), budget - done, 300L, n -> reface(level, v, b, age, n, Ledger.grown(id, b.anchor()), false));   // [laid418]
             if (done >= budget) break;
             if (age.ordinal() >= Villages.Age.IRON.ordinal() && !Ledger.grown(id, b.anchor())) {
                 done += storey(level, v, b, budget - done, palette(v.id(), age), false);
@@ -541,6 +541,7 @@ public final class Grow {
         List<BuildGoal.Placement> was = BuildGoal.plan(from, b.anchor(), b.facing(), 13);
         List<BuildGoal.Placement> will = BuildGoal.plan(to, b.anchor(), b.facing(), 13);
         if (will.isEmpty()) return 0;
+        if (Laid.going(b.anchor())) return Math.max(1, budget);         // [laid418] what the last visit paid for is still going in, block by block
         if (!started.contains(b.anchor().asLong()) && paidFor(id, b.anchor())) started.add(b.anchor().asLong());   // [fixes14]
         if (!started.contains(b.anchor().asLong()) && !Ledger.raising(id, b.anchor())) {
             // The makings for all of it, out of the stores, before the roof comes off: and the storey goes
@@ -613,6 +614,7 @@ public final class Grow {
                 if (paint.apply(p) == null) continue;
                 BlockState now = level.getBlockState(p.pos());
                 if (!now.isAir() && !(now.canBeReplaced() && now.getFluidState().isEmpty())) continue;
+                if (TRIED.getOrDefault(b.anchor().asLong() + ":over:" + p.pos().asLong(), 0) >= 2) continue;   // [idle418]
                 clear.add(p.pos());
             }
             String key = b.anchor().asLong() + ":over";
@@ -622,7 +624,10 @@ public final class Grow {
                 List<BlockPos> order = new ArrayList<>(clear);
                 order.sort(java.util.Comparator.comparingInt(BlockPos::getY));
                 Set<BlockPos> now = new HashSet<>(order.subList(0, Math.min(most, order.size())));
-                return BuildGoal.stampOnly(level, to, b.anchor(), b.facing(), 13, paint, p -> now.contains(p.pos()));
+                // [idle418] A block that will not stay where it is put (a lamp with nothing yet to hang from) is tried twice and left for
+                // after: the hand was kept at the house forty visits over, half a day, for the one lamp.
+                for (BlockPos p : now) TRIED.merge(b.anchor().asLong() + ":over:" + p.asLong(), 1, Integer::sum);
+                return Laid.lay(level, id, free ? null : "storeys", to, b.anchor(), b.facing(), paint, now, free ? 0 : 300L);   // [laid418]
             }
         }
         if (off.isEmpty() && !stripped) Ledger.raising(id, b.anchor(), true);
@@ -632,16 +637,17 @@ public final class Grow {
             // [fixes14] Each block of the old roof swapped for the new storey's block there at once (or taken out where
             // the new storey has none), under the new roof: never a gap to the sky. As many as a visit lays.
             Set<BlockPos> swap = new HashSet<>();
+            List<BlockPos> gone = new ArrayList<>();                    // [laid418] and what the new storey has nothing for, off a piece at a time too
             for (BuildGoal.Placement p : off) {
                 if (n >= most) break;
                 if (!free) back.merge(level.getBlockState(p.pos()).getBlock().asItem(), 1, Integer::sum);
                 BuildGoal.Placement q = next.get(p.pos());
                 boolean laid = q != null && q.part() != BuildGoal.Part.CLEAR && !(!free && q.part() == BuildGoal.Part.BED) && paint.apply(q) != null;
                 if (laid) swap.add(p.pos());
-                else level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 2 | 16);
+                else gone.add(p.pos());
                 n++;
             }
-            if (!swap.isEmpty()) BuildGoal.stampOnly(level, to, b.anchor(), b.facing(), 13, paint, p -> swap.contains(p.pos()));
+            Laid.lay(level, id, free ? null : "storeys", to, b.anchor(), b.facing(), paint, gone, swap, free ? 0 : 300L);   // [laid418]
             for (Map.Entry<net.minecraft.world.item.Item, Integer> e : back.entrySet()) Crafts.giveBack(level, v, e.getKey(), e.getValue());
             return n;
         }
@@ -681,7 +687,7 @@ public final class Grow {
         List<BlockPos> order = new ArrayList<>(missing);
         order.sort(java.util.Comparator.comparingInt(BlockPos::getY));
         for (BlockPos p : order) if (now.size() < most) now.add(p);
-        return BuildGoal.stampOnly(level, to, b.anchor(), b.facing(), 13, paint, p -> now.contains(p.pos()));
+        return Laid.lay(level, id, free ? null : "storeys", to, b.anchor(), b.facing(), paint, now, free ? 0 : 300L);   // [laid418]
     }
 
     /** The ledger's note of what a storey was paid for in, by the building's anchor (Masonry.Look). */

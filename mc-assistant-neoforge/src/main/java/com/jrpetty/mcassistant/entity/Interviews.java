@@ -1665,6 +1665,7 @@ public final class Interviews {
                 Cand c = iv.now();
                 VillageFolkEntity f = c == null ? null : Civics.find(level, c.id);
                 boolean there = f != null && near(f, InterviewTable.spot(t, t.cand()), 1.2);
+                if (!there && byIt(level, iv, f)) there = true;                   // [idle418]
                 if (there) iv.sat.add(f.getUUID());
                 // One still walking in from its work is waited for (a minute at most), however brisk the interview.
                 boolean coming = f != null && f.distanceToSqr(Vec3.atCenterOf(t.cand().pos())) > 6 * 6;
@@ -1672,11 +1673,11 @@ public final class Interviews {
             }
             case "referee" -> {
                 VillageFolkEntity f = iv.referee == null ? null : Civics.find(level, iv.referee);
-                return f == null || near(f, Vec3.atBottomCenterOf(t.aside()), 2.0) || waited > waitMost(level, iv, 500);
+                return f == null || near(f, Vec3.atBottomCenterOf(t.aside()), 2.0) || byIt(level, iv, f) || waited > waitMost(level, iv, 500);
             }
             case "shake" -> {
                 VillageFolkEntity w = iv.winner == null ? null : Civics.find(level, iv.winner);
-                boolean there = w == null || near(w, InterviewTable.spot(t, t.cand()), 1.4);
+                boolean there = w == null || near(w, InterviewTable.spot(t, t.cand()), 1.4) || byIt(level, iv, w);
                 if (there || waited > waitMost(level, iv, 400)) {
                     shake(level, iv);
                     return true;
@@ -1687,6 +1688,14 @@ public final class Interviews {
                 return true;
             }
         }
+    }
+
+    /**
+     * [idle418] With nobody by to see it, whoever is on the bench or about the place is as good as at the table. Each of four walked up
+     * to the chair and back to the bench, and the panel of five and all four of them were off their work for two hours of the morning.
+     */
+    private static boolean byIt(ServerLevel level, Interview iv, @Nullable VillageFolkEntity f) {
+        return f != null && iv.table != null && !heard(level, iv) && f.distanceToSqr(Vec3.atCenterOf(iv.table.cand().pos())) < 24 * 24;
     }
 
     /** The handshake across the table: both arms, the happy faces, a chime. */

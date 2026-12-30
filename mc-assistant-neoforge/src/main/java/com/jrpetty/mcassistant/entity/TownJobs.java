@@ -81,8 +81,19 @@ public final class TownJobs {
         boolean putBack;
         /** [idle417] Since when look after look has come away from the stores with nothing, or -1. */
         long emptySince = -1;
+        /** [idle418] What stood about the spot of its last look, before the piece was done, where and when: is anything any different since? */
+        int stood;
+        @Nullable BlockPos stoodAt;
+        long stoodWhen;
+        /** [idle418] How many looks one upon another; whether the place has still to be looked at again, has been, and was any different. */
+        int quick;
+        boolean toLook, known, changed;
 
         @Nullable BlockPos window;
+
+        /** [laid418] Where about its spot it is at this moment, and since when: the block going in, or the other side of the job. */
+        @Nullable BlockPos round;
+        long roundAt = -1000L;
 
         /** [share103] The last few ways it was sent, for the log should it never get there. */
         final java.util.ArrayDeque<String> ways = new java.util.ArrayDeque<>();
@@ -165,15 +176,54 @@ public final class TownJobs {
      * [idle417] Its last look come to nothing for want of goods, and the one before, for half a minute: the job is left a while and its
      * hand let go. A town in debt, or with no lantern in its stores, had a hand stood at a lamp post all morning with its arms folded.
      */
-    private static boolean nothingForIt(String key, Crew c, long now) {
+    private static boolean nothingForIt(ServerLevel level, String key, Crew c, BlockPos at, long now) {
+        look(level, c, now);
         boolean empty = c.wanting > 0 && (c.had == 0 || c.putBack), did = c.had > 0 && !empty;
+        // [idle418] Nothing asked for, nothing had, and not a block of the place any different for it (a bench whose spot the town's own rules
+        // will not have, a tree with no room for it): nothing came of it either. Work gone on with every tick or two (a thing made, a floor
+        // swept) is not told by its blocks.
+        c.quick = c.stoodAt != null && now - c.stoodWhen <= 20L ? c.quick + 1 : 0;
+        if (!empty && !did && c.known) {
+            if (c.changed || c.quick > 3) did = true; else empty = true;
+        }
         if (did) c.emptySince = -1;
-        else if (empty && c.emptySince < 0) c.emptySince = now;
+        else if (empty && c.emptySince < 0) c.emptySince = c.stoodAt != null ? c.stoodWhen : now;
         c.had = c.wanting = 0;
-        c.putBack = false;
+        c.putBack = c.changed = c.known = false;
+        c.stoodAt = at.immutable();
+        c.stoodWhen = now;
+        c.toLook = c.quick <= 3;
+        if (c.toLook) c.stood = stands(level, at);
         if (c.emptySince < 0 || now - c.emptySince < EMPTY_HANDED) return false;
         LACKING.put(key, now + LEFT_LACKING);
         return true;
+    }
+
+    /** [idle418] A tick or two after its piece: is a block of the place any different for it? (Looked at once, so that nobody else's work is taken for its own.) */
+    private static void look(ServerLevel level, Crew c, long now) {
+        if (!c.toLook || c.stoodAt == null || now <= c.stoodWhen) return;
+        c.toLook = false;
+        c.known = true;
+        if (stands(level, c.stoodAt) != c.stood) c.changed = true;
+    }
+
+    /** [idle418] What stands about a spot, in one number (kinds of block, not how they are turned): a building round it, up to its roof. */
+    private static int stands(ServerLevel level, BlockPos at) {
+        int h = 1;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) {
+            if (!Arrived.here(level, at.getX() + x >> 4, at.getZ() + z >> 4)) continue;
+            for (int y = -3; y <= 14; y++) {
+                h = h * 31 + System.identityHashCode(level.getBlockState(p.set(at.getX() + x, at.getY() + y, at.getZ() + z)).getBlock());
+            }
+        }
+        return h;
+    }
+
+    /** [idle418] Something came off the stores' shelves for the works at hand (MarketMaker.taken: every way there is of taking it). */
+    static void had(ServerLevel level, UUID village) {
+        Crew c = atIt(level, village);
+        if (c != null) c.had++;
     }
 
     /** [idle417] Tests: the works whose hand is at it this tick asked the stores for something, and had it or not. */
@@ -384,14 +434,16 @@ public final class TownJobs {
         double over = f.getY() - at.getY();
         boolean stuckNear = (c.unreach || now - c.sentAt > 600L) && f.getNavigation().isDone() && beside(f, at, REACH * 2 + 2)
             && over >= -8 && over <= 20;
-        if (near(f, at, REACH) || stuckNear) {
-            if (small(works) && nothingForIt(key, c, now)) {         // [idle417]
+        boolean round = sameArea && c.pieces > 0 && c.round != null && now - c.roundAt < 160L && beside(f, c.at, REACH * 2);   // [laid418] at the far side of the job
+        if (near(f, at, REACH) || stuckNear || round) {
+            // [idle418] And a bridge's hand, stood on the bank all morning for want of a plank for it.
+            if ((small(works) || works.startsWith("bridge/")) && nothingForIt(level, key, c, at, now)) {         // [idle417]
                 CREW.remove(key);
                 ON.remove(f.getUUID());
                 OWN.remove(f.getUUID());
                 sendHome(level, f, c);
-                f.brain("nothing in the stores for it: " + what);
-                LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} let go: nothing in the stores for {} at {}", Villages.name(id), f.displayNameCap(), what, at.toShortString());
+                f.brain("nothing to be done there for now: " + what);
+                LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} let go: nothing came of {} ({}) at {}", Villages.name(id), f.displayNameCap(), what, works, at.toShortString());
                 return false;
             }
             AT_IT.put(id, Map.entry(key, now));
@@ -756,6 +808,7 @@ public final class TownJobs {
             return false;
         }
         if (c.at == null) return false;
+        look(level, c, level.getGameTime());                         // [idle418]
         if (doneWith(key, c, level.getGameTime())) {                 // [share103] its piece done, and nothing more for it: back to its own work
             ON.remove(f.getUUID());
             CREW.remove(key);
@@ -767,6 +820,11 @@ public final class TownJobs {
         if (atTheChest(f, c, level.getGameTime())) return true;      // [0.381.0]
         boolean there = near(f, c.at, REACH - 1);
         time(level, f, key, c, there || near(f, c.at, REACH) && f.getNavigation().isDone());
+        if (goingRound(f, level, c, there)) {                        // [laid418]
+            f.hobbyNow = c.what;
+            f.lastLeisureTick = f.tickCount;
+            return true;
+        }
         if (!there) {
             if (f.getNavigation().isDone() || f.tickCount - c.walkTick > 60) {
                 f.walkTo(approach(f, c, c.at, level.getGameTime()), 1.0D);   // [vision27] the near side, if the spot cannot be reached
@@ -780,6 +838,46 @@ public final class TownJobs {
         }
         f.hobbyNow = c.what;
         f.lastLeisureTick = f.tickCount;
+        return true;
+    }
+
+    /** [laid418] A block of these works goes in here now, one of a batch (Laid): the hand at them goes round to it. The hand, or null. */
+    @Nullable
+    static VillageFolkEntity goesRound(ServerLevel level, UUID village, String works, BlockPos at) {
+        Crew c = CREW.get(village + "/" + works);
+        VillageFolkEntity f = c == null ? null : live(level, c.folk);
+        if (f == null || c.at == null || !beside(f, c.at, REACH * 2)) return null;
+        long now = level.getGameTime();
+        c.workedAt = c.spotCalledAt = c.calledAt = now;
+        c.round = new BlockPos(at.getX(), c.at.getY(), at.getZ());
+        c.roundAt = now;
+        c.changed = c.known = true;                                  // [idle418] a block gone in
+        f.note(AssistantEntity.Deed.BLOCKS_BUILT, 1);
+        return f;
+    }
+
+    /**
+     * [laid418] About its job as somebody at work is, where a player can see it: round to the side the block is going in, or, between one
+     * piece and the next, a knock at it now and then and a step along to another part of it. It stood on one spot with its arms folded.
+     */
+    private static boolean goingRound(VillageFolkEntity f, ServerLevel level, Crew c, boolean there) {
+        long now = level.getGameTime();
+        if (c.workedAt < c.sentAt || c.pieces == 0 || now - c.workedAt > 400L || !(there || beside(f, c.at, REACH * 2))) return false;
+        if (instant || !Laid.watched(level, c.at)) return false;
+        if (c.round == null || now - c.roundAt > 100L) {
+            // Nothing going in just now: a turn about the job.
+            c.round = c.at.offset(f.getRandom().nextInt(7) - 3, 0, f.getRandom().nextInt(7) - 3);
+            c.roundAt = now;
+        }
+        if (!beside(f, c.round, 3)) {
+            if (f.getNavigation().isDone() && now - c.roundAt < 60L) f.walkTo(c.round, 0.8D);
+        } else {
+            f.getNavigation().stop();
+            if (now - c.workedAt > 20L) {
+                f.getLookControl().setLookAt(c.round.getX() + 0.5, c.round.getY() + 0.6, c.round.getZ() + 0.5);
+                if (f.getRandom().nextInt(6) == 0) f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            }
+        }
         return true;
     }
 

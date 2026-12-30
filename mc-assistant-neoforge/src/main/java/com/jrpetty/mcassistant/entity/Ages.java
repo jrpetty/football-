@@ -208,7 +208,7 @@ public final class Ages {
             // A house waiting on (or raising) its second storey is Grow's first: its old roof is coming off.
             if (b.structure().equals("house") && age.ordinal() >= Villages.Age.IRON.ordinal()
                     && (!Ledger.grown(id, b.anchor()) || Ledger.raising(id, b.anchor()))) continue;
-            int n = makeOver(level, v, b, age, budget - done, false);
+            int n = Laid.each(level, id, null, b.anchor(), budget - done, 300L, k -> makeOver(level, v, b, age, k, false));   // [laid418]
             done += n;
             if (n > 0) break;                                             // one building at a time
             // Nothing done: finished (not looked at again this age), or waiting on the stores (the

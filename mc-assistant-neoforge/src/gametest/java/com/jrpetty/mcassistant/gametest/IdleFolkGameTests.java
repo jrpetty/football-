@@ -23,6 +23,7 @@ import java.util.UUID;
  * <li><b>if01</b>: one stopped past the edge of the land that is kept going: the ground round it woken within a few seconds.</li>
  * <li><b>if02</b>: one called to a job the stores have nothing for: let go within a minute, and nobody called to it again for a while;
  *     one whose job has its goods is left at it.</li>
+ * <li><b>if03</b>: one called time and again to a job nothing ever comes of: let go too; one whose wall goes up block by block kept at it.</li>
  * </ul>
  * x 6,100,000, z 98000.
  */
@@ -113,6 +114,42 @@ public class IdleFolkGameTests {
             Kit.log("[VT] if02 at the lamp from " + there[0] + ", let go at " + there[2] + "; at the bench from " + there[1] + " to " + t);
             helper.assertTrue(there[2] - there[0] <= 800, "let go inside a minute: " + (there[2] - there[0]));
             helper.assertTrue(TownJobs.handAt(level, id, "if02 lamp") == null, "nobody stood at the lamp");
+            TownJobs.instantForTests(true);
+            helper.succeed();
+        });
+    }
+
+    /** [idle418] A job a round comes to every fifteen seconds and nothing ever comes of: let go; one that lays a block each time: kept on with. */
+    @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "if03_nothing_comes_of_it")
+    public static void if03_nothing_comes_of_it(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 6108000;
+        UUID id = town(helper, level, x, 20);
+        TownJobs.instantForTests(false);
+        BlockPos tree = Kit.surface(level, x + 14, Z), wall = Kit.surface(level, x - 14, Z + 6);
+        long[] there = { -1, -1, -1 };
+        int[] laid = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10 || t % 150 != 0) return;
+            Villages.Village v = Villages.get(id);
+            if (there[2] < 0) {
+                if (TownJobs.atWork(level, v, "if03 tree", tree, "planting a tree")) {
+                    if (there[0] < 0) there[0] = t;
+                } else if (there[0] >= 0 && TownJobs.lackingForTests(level, id, "if03 tree")) there[2] = t;
+            }
+            if (TownJobs.atWork(level, v, "if03 wall", wall, "laying a low wall")) {
+                level.setBlockAndUpdate(wall.offset(laid[0] % 5, 0, laid[0] / 5), net.minecraft.world.level.block.Blocks.COBBLESTONE_WALL.defaultBlockState());
+                laid[0]++;
+                if (there[1] < 0) there[1] = t;
+            }
+            helper.assertTrue(!TownJobs.lackingForTests(level, id, "if03 wall"), "the wall that goes up is not left");
+            if (t > 3600) helper.fail("at the tree from " + there[0] + ", let go " + there[2] + "; at the wall from " + there[1] + ", " + laid[0] + " laid");
+            if (there[2] < 0 || laid[0] < 10) return;
+            Kit.log("[VT] if03 at the tree from " + there[0] + ", let go at " + there[2] + "; " + laid[0] + " blocks of wall laid by " + t);
+            helper.assertTrue(there[2] - there[0] <= 1200, "let go inside a minute: " + (there[2] - there[0]));
             TownJobs.instantForTests(true);
             helper.succeed();
         });

@@ -133,17 +133,18 @@ public class CallersGameTests {
             level.setDayTime(24000L * 9 + 13060);
             at[0] = home;
         });
-        helper.runAtTickTime(16, () -> {
+        helper.onEachTick(() -> {                                                 // one busy at the first asking is asked again at the next
+            if (you[0] != null && helper.getTick() > 14 && helper.getTick() < 200 && helper.getTick() % 20 == 0) Callers.beatForTests(level, you[0]);
+        });
+        helper.runAtTickTime(200, () -> {
             ServerPlayer p = you[0];
-            Callers.beatForTests(level, p);
-            Callers.beatForTests(level, p);
             long sent = t.folk().stream().filter(f -> Callers.callForTests(f) != null && Callers.callForTests(f)[0].equals("warming")).count();
             Kit.log("[CC] warming: " + sent + " sent");
             for (VillageFolkEntity f : t.folk()) Kit.log("[CC] " + Callers.whyForTests(f, p));
             helper.assertTrue(sent >= 3 && sent <= 4, "friends sent to the door: " + sent);
         });
         helper.succeedWhen(() -> {
-            helper.assertTrue(helper.getTick() > 18 && at[0] != null, "begun");
+            helper.assertTrue(helper.getTick() > 202 && at[0] != null, "begun");
             ServerPlayer p = you[0];
             if (stage[0] == 0) {
                 long met = t.folk().stream().filter(f -> f.persona().memories().stream().anyMatch(m -> m.text().contains("at their new house"))).count();
@@ -295,7 +296,7 @@ public class CallersGameTests {
             a.removeMatching(s -> true, 4096);
             a.insertItem(new ItemStack(Items.BREAD, 6));
             ServerPlayer p = player(helper, a.blockPosition().offset(3, 0, 0), 0);
-            for (int h = 0; h < 40 && a.offWorkNow(); h++) level.setDayTime(24000L * 9 + 1000 + h * 250);       // not in its break
+            for (int h = 0; h < 160 && a.offWorkNow(); h++) level.setDayTime(24000L * (9 + h / 40) + 1000 + h % 40 * 250);   // not in its break, nor its faith's day
             ok.that(!a.offWorkNow(), "at its work: " + a.offWorkWhy());
             int was = a.persona().affinity(p.getUUID());
             BlockPos crop = p.blockPosition().offset(1, 0, 0);

@@ -1549,9 +1549,7 @@ public final class HousingMarket {
                 clearCell(level, v, p.relative(lie));
             }
         }
-        BuildGoal.stampOnly(level, c.design.drawing, c.anchor, c.facing, 13, p -> lay.get(p.pos()), p -> lay.containsKey(p.pos()));
-        boolean heard = false;
-        for (BlockPos p : lay.keySet()) { BuildFx.laid(level, p, !heard); heard = true; }   // [vision27] heard and seen going in
+        Laid.lay(level, id, WORKS, c.design.drawing, c.anchor, c.facing, p -> lay.get(p.pos()), lay.keySet(), LAY_EVERY);   // [laid418] one after another
         for (int i : done) c.laid.set(i);
         c.laidCount = c.laid.cardinality();
         pay(level, v, c, hand, false);
@@ -1561,6 +1559,7 @@ public final class HousingMarket {
                 "Paid by the course, this one. Good work, honest coin.", "Mind the mortar — this one's somebody's own house."));
         }
         if (c.laid.nextClearBit(0) >= all.size()) {
+            Laid.finish(c.anchor);                                   // [laid418] the last of it in before the key is handed over
             finish(level, v, c, day);
             return "finished";
         }

@@ -1167,6 +1167,7 @@ public final class Flats {
                 if (!free) Crafts.giveBack(level, v, Items.CAMPFIRE, 1);
             }
         }
+        if (Laid.going(b.anchor())) return Math.max(1, budget);            // [laid418] the last visit's still coming off, or going in, block by block
         List<BuildGoal.Placement> off = new ArrayList<>();
         for (BuildGoal.Placement p : stripped ? List.<BuildGoal.Placement>of() : was) {
             if (p.pos().getY() < roofAt - 3 || p.part() == BuildGoal.Part.CLEAR) continue;
@@ -1180,12 +1181,14 @@ public final class Flats {
             off.sort((x, y) -> y.pos().getY() - x.pos().getY());
             Map<net.minecraft.world.item.Item, Integer> back = new HashMap<>();
             int n = 0;
+            List<BlockPos> gone = new ArrayList<>();
             for (BuildGoal.Placement p : off) {
                 if (n >= budget) break;
                 if (!free) back.merge(level.getBlockState(p.pos()).getBlock().asItem(), 1, Integer::sum);
-                level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 2 | 16);
+                gone.add(p.pos());
                 n++;
             }
+            Laid.lay(level, id, free ? null : "storeys", l.taller(), b.anchor(), b.facing(), p -> null, gone, List.of(), free ? 0 : 300L);   // [laid418]
             if (!free) for (Map.Entry<net.minecraft.world.item.Item, Integer> e : back.entrySet()) Crafts.giveBack(level, v, e.getKey(), e.getValue());
             return n;
         }
@@ -1226,7 +1229,7 @@ public final class Flats {
         TRIED.merge(key + ":" + layer, 1, Integer::sum);
         Set<BlockPos> now = new HashSet<>();
         for (BlockPos p : missing) if (p.getY() == layer && now.size() < Math.max(budget, 12)) now.add(p);
-        return BuildGoal.stampOnly(level, l.taller(), b.anchor(), b.facing(), 13, paint, p -> now.contains(p.pos()));
+        return Laid.lay(level, id, free ? null : "storeys", l.taller(), b.anchor(), b.facing(), paint, now, free ? 0 : 300L);   // [laid418]
     }
 
     /** What the storey is laid in: what was paid for (kept in the ledger), else the Iron Age's look. */

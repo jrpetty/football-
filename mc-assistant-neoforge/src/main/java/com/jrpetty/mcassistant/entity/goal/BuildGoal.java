@@ -463,7 +463,7 @@ public class BuildGoal extends Goal {
     /** Things that hang from, stand on or lie on something else go in last, when it is there. [build-world] A ladder
      *  too: laid before the wall it leans on, it came down the moment the earth in that wall's cell was dug out (the
      *  wall's turn came after it, row by row, at two of the four turns of a lot), and the loft had no way up. */
-    private static boolean finishing(Placement p) {
+    public static boolean finishing(Placement p) {
         return p.part() == Part.LANTERN || p.part() == Part.TORCH || p.part() == Part.FLOWER
             || p.part() == Part.CARPET || p.part() == Part.WATER || p.part() == Part.BELL || p.part() == Part.LADDER;
     }

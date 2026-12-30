@@ -294,6 +294,7 @@ public final class Roadside {
         }
         var paint = look.painter(level);
         List<BuildGoal.Placement> plan = BuildGoal.plan(DRAWING, h.anchor, h.back, 13);
+        if (Laid.going(h.anchor)) return 1;                                 // [laid418] the last visit's still going in, block by block
         List<BuildGoal.Placement> todo = new ArrayList<>();
         for (BuildGoal.Placement p : plan) {
             if (p.part() == BuildGoal.Part.CLEAR) {
@@ -324,7 +325,7 @@ public final class Roadside {
             }
             if (now.isEmpty()) return 0;
             BuildGoal.clearWildPlants(level, DRAWING, h.anchor, h.back, 13);
-            return BuildGoal.stampOnly(level, DRAWING, h.anchor, h.back, 13, paint, p -> now.contains(p.pos()));
+            return Laid.lay(level, v.id(), works, DRAWING, h.anchor, h.back, paint, now, 300L);   // [laid418]
         }
         // The walls up: its beds and casks out of the stores, then open.
         if (!furnish(level, v, h, plan)) return 0;

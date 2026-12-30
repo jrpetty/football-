@@ -552,6 +552,22 @@ public final class Petitions {
         };
         if (k == Kind.ROAD) return road(level, v, c, at, what);
         if (!afford(level, v, k)) return 0;
+        if (k == Kind.BENCH && !(clear(level, at) && TownBlocks.mayPlace(level, v, at, TownBlocks.Why.DECOR))) {
+            // [idle418] Something stands there now, or the town's own ways have it: another spot by the same house, or let go. (A hand stood
+            // before the spot half the morning, and the next day another did.)
+            BlockPos other = benchSpot(level, v, houseAt(v.id(), at), at);
+            if (other != null && !other.equals(at) && clear(level, other) && TownBlocks.mayPlace(level, v, other, TownBlocks.Why.DECOR)) {
+                c.putLong("at", other.asLong());
+                Civics.changed();
+                at = other;
+            } else {
+                c.putString("state", LAPSED);
+                c.putLong("lapsed", Civics.day(level));
+                Civics.changed();
+                Villages.tell(v.id(), Civics.day(level), c.getString("byName") + "'s petition for " + c.getString("words") + " could not be done: no room for it");
+                return 0;
+            }
+        }
         if (!TownJobs.atWork(level, v, "petitions", at, what)) return -1;
         boolean ok = switch (k) {
             case BENCH -> bench(level, v, at);

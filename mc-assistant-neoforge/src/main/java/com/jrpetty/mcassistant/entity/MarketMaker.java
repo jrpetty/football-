@@ -620,6 +620,7 @@ public final class MarketMaker {
      */
     public static void taken(ServerLevel level, @Nullable UUID village, ItemStack st, int k) {
         if (village == null || k <= 0 || st.isEmpty()) return;
+        TownJobs.had(level, village);                                       // [idle418]
         Resolved r = Accounts.resolve(village, st);
         WorkBecame.gone(level, village, st, k, r);                          // [became99] some of it may be what a player brought in
         if (!enabled()) return;

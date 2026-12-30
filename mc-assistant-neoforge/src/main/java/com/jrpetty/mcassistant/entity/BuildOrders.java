@@ -1282,7 +1282,7 @@ public final class BuildOrders {
         if (!lay.isEmpty()) {
             for (BlockPos p : lay.keySet()) clearCell(level, v, p);
             String drawing = o.getString("drawing");
-            BuildGoal.stampOnly(level, drawing, anchor, facing, 13, p -> lay.get(p.pos()), p -> lay.containsKey(p.pos()));
+            Laid.lay(level, id, "commission" + o.getInt("n"), drawing, anchor, facing, p -> lay.get(p.pos()), lay.keySet(), 300L);   // [laid418] one after another
         }
         for (Map.Entry<BlockPos, Cell> e : explicitLay.entrySet()) {
             Cell c = e.getValue();
@@ -1305,7 +1305,10 @@ public final class BuildOrders {
             o.putInt("due", o.getInt("stageAmt"));
             collect(level, id, o);
         }
-        if (laid.nextClearBit(0) >= seq.size()) complete(level, v, o, day);
+        if (laid.nextClearBit(0) >= seq.size()) {
+            Laid.finish(anchor);                                                 // [laid418] the last of it in before it is handed over
+            complete(level, v, o, day);
+        }
     }
 
     /** The next payment falls due early: the stage, or else the balance. */
