@@ -89,6 +89,8 @@ public final class Grow {
         laps.lap("own houses");
         TerraceRows.finish(level, v);                                // [house34] the terraces finished house by house, on the same clock
         laps.lap("terraces");
+        Tents.goOn(level, v);                                        // [slope422] a hand out at the tents: on to the next
+        laps.lap("tents");
         if (now - LAST.getOrDefault(id, -100000L) < Ethos.growEvery(id, 300L)) { laps.end(id); return; }   // [identity] sooner in a forward-looking town
         LAST.put(id, now);
         Luxuries.candles(level, v);                                  // the households' candles, lit at dusk (Luxuries)

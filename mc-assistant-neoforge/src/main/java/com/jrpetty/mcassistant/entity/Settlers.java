@@ -374,7 +374,7 @@ public final class Settlers {
         if (VillageSpawner.campBed(level, heart, bed)) return true;
         // The camp's ground: clear of the lots and streets, and [square78] in a town that levels its ground, only what is level.
         Villages.Village v = Villages.nearest(level, heart, 8);
-        return layNear(level, heart, bed, 3, VillageSpawner.CAMP_REACH - 1, v != null && TownPlain.has(v.id())) != null;
+        return layNear(level, heart, bed, 3, VillageSpawner.CAMP_REACH - 1, v != null && TownPlain.has(v.id()), c -> true) != null;
     }
 
     /**
@@ -383,13 +383,19 @@ public final class Settlers {
      */
     @Nullable
     static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to) {
-        BlockPos at = layNear(level, centre, bed, from, to, true);             // [square78] level ground first
-        return at != null ? at : layNear(level, centre, bed, from, to, false);
+        return layNear(level, centre, bed, from, to, c -> true);
+    }
+
+    /** [slope422] The same, both its blocks only where {@code ok} says. */
+    @Nullable
+    static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to, java.util.function.Predicate<BlockPos> ok) {
+        BlockPos at = layNear(level, centre, bed, from, to, true, ok);         // [square78] level ground first
+        return at != null ? at : layNear(level, centre, bed, from, to, false, ok);
     }
 
     /** The same; {@code ready}: only on ground the town has not still to level (a bed there ends in a pit its own shape). */
     @Nullable
-    private static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to, boolean ready) {
+    private static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to, boolean ready, java.util.function.Predicate<BlockPos> ok) {
         BlockPos heart = centre;
         Villages.Village town = ready ? Villages.nearest(level, centre, 160) : null;
         for (int r = from; r <= to; r++) {
@@ -404,6 +410,7 @@ public final class Settlers {
                     if (headGround == null || headGround.getY() != foot.getY()) continue;
                     if (!level.getBlockState(foot.above()).isAir() || !level.getBlockState(head.above()).isAir()) continue;
                     if (town != null && (TownPlain.offLevel(town.id(), foot.below()) || TownPlain.offLevel(town.id(), head.below()))) continue;
+                    if (!ok.test(foot) || !ok.test(head)) continue;            // [slope422]
                     return makeUp(level, foot, out, bed);
                 }
             }

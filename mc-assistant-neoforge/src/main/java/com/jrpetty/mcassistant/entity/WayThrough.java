@@ -47,6 +47,9 @@ final class WayThrough {
 
     /** What a step costs, and what a thing in the way costs on top (a step is one: so far round it is worth going instead). */
     static final int STEP = 2, HOP = 3, LEAVES = 6, CLUTTER = 14, EARTH = 24, LAY = 30, FIELD = 12;
+    /** [upbank422] Down a bank: what a block of it costs to dig, and a height still to come. It is dug once, and walked by half the town
+     *  every day: cheap, so that the stair is near where they are and not a hundred steps round to save six blocks. */
+    private static final int BANK = 4, DOWN = 14;
     /** The most a way may want doing: more than this is no clearing, it is a road to build. */
     static final int MOST_EDITS = 220;
     /** Cells looked at a go, and in all before it is given up. */
@@ -68,9 +71,14 @@ final class WayThrough {
         final Long2ByteOpenHashMap room = new Long2ByteOpenHashMap(), floor = new Long2ByteOpenHashMap();
         int looked;
         boolean over;
+        /** [upbank422] There only at the place's own height (not at the top of the bank over it, nor two blocks up its side). */
+        boolean level;
         /** The way found, heart first, and what is to be done in it (empty: it is open as it stands); null till found. */
         @Nullable List<BlockPos> path;
         final List<Edit> edits = new ArrayList<>();
+        /** [upbank422] Places a way came back under itself at: not stood on in the next try. */
+        final java.util.Set<Long> barred = new java.util.HashSet<>();
+        long start = Long.MIN_VALUE;
 
         Search(BlockPos from, BlockPos to, int margin, int near) {
             this.from = from;
@@ -84,15 +92,24 @@ final class WayThrough {
             prev.defaultReturnValue(Long.MIN_VALUE);
         }
 
-        int left(int x, int z) {
-            return STEP * Math.max(0, Math.max(Math.abs(x - to.getX()), Math.abs(z - to.getZ())) - near);
+        int left(int x, int y, int z) {
+            int across = STEP * Math.max(0, Math.max(Math.abs(x - to.getX()), Math.abs(z - to.getZ())) - near);
+            // [upbank422] A stair to be cut down a bank is made for, a height at a time: gone over evenly, all the hill round it was
+            // looked at before a second step of it was. (Not the very least of digging, but near it, and found in a second or two.)
+            return level ? across + DOWN * Math.abs(y - to.getY()) : across;
         }
     }
 
     /** A search from the open ground at {@code from} to within {@code near} of {@code to}; null if there is nowhere to start. */
     @Nullable
     static Search begin(ServerLevel level, Villages.Village v, BlockPos from, BlockPos to, int margin, int near) {
+        return begin(level, v, from, to, margin, near, false);
+    }
+
+    @Nullable
+    static Search begin(ServerLevel level, Villages.Village v, BlockPos from, BlockPos to, int margin, int near, boolean downBank) {
         Search s = new Search(from, to, margin, near);
+        s.level = downBank;
         for (int r = 0; r <= 6; r++) {
             for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
@@ -100,8 +117,9 @@ final class WayThrough {
                 if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (room(level, v, s, p) != CLEAR || room(level, v, s, p.above()) != CLEAR || floor(level, v, s, p.below()) != GOOD_FLOOR) continue;
+                s.start = p.asLong();
                 s.cost.put(p.asLong(), 0);
-                s.open.add(new long[]{ s.left(x, z), p.asLong() });
+                s.open.add(new long[]{ s.left(x, p.getY(), z), p.asLong() });
                 return s;
             }
         }
@@ -115,9 +133,10 @@ final class WayThrough {
             if (e == null || s.looked++ > MOST_CELLS) { s.over = true; break; }
             BlockPos p = BlockPos.of(e[1]);
             int c = s.cost.get(e[1]);
-            if (e[0] > (long) c + s.left(p.getX(), p.getZ())) continue;       // come to more cheaply since
+            if (e[0] > (long) c + s.left(p.getX(), p.getY(), p.getZ())) continue;       // come to more cheaply since
             if (Math.max(Math.abs(p.getX() - s.to.getX()), Math.abs(p.getZ() - s.to.getZ())) <= s.near
-                    && p.getY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - CUT) {
+                    && (s.level ? p.getY() == s.to.getY()
+                        : p.getY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - CUT)) {
                 found(level, v, s, p);
                 break;
             }
@@ -127,12 +146,13 @@ final class WayThrough {
                 for (int dy = -1; dy <= 1; dy++) {
                     BlockPos q = new BlockPos(x, p.getY() + dy, z);
                     int add = step(level, v, s, p, q, null);
-                    if (add < 0) continue;
+                    if (add < 0 || !s.barred.isEmpty() && s.barred.contains(q.asLong())) continue;
                     long k = q.asLong();
                     if (c + add >= s.cost.get(k)) continue;
+                    if (add > HOP && underItself(s, p, q)) continue;
                     s.cost.put(k, c + add);
                     s.prev.put(k, e[1]);
-                    s.open.add(new long[]{ (long) c + add + s.left(x, z), k });
+                    s.open.add(new long[]{ (long) c + add + s.left(x, q.getY(), z), k });
                 }
             }
         }
@@ -153,10 +173,47 @@ final class WayThrough {
             byte r = room(level, v, s, w);
             if (r == NEVER) return -1;
             if (r == CLEAR) continue;
-            c += r == LEAF ? LEAVES : r == SHIFT ? CLUTTER : EARTH;
+            c += r == LEAF ? LEAVES : r == SHIFT ? CLUTTER : s.level ? BANK : EARTH;
             if (out != null) out.add(new Edit(w, false));
         }
         return c;
+    }
+
+    private static final int TRIES = 24;
+
+    /** [upbank422] The first place of a way that is dug out from under an earlier one, or whose own ground is dug for one; null if none is. */
+    @Nullable
+    private static BlockPos undercut(List<BlockPos> path) {
+        java.util.Map<Long, List<Integer>> at = new java.util.HashMap<>();
+        for (int i = 0; i < path.size(); i++) {
+            BlockPos q = path.get(i);
+            long column = net.minecraft.world.level.ChunkPos.asLong(q.getX(), q.getZ());
+            List<Integer> stands = at.computeIfAbsent(column, k -> new ArrayList<>());
+            for (int y : stands) if (y != q.getY() && Math.abs(y - q.getY()) <= 3) return q;
+            stands.add(q.getY());
+        }
+        return null;
+    }
+
+    /** How many steps back a way is looked over for the ground a new step would take. */
+    private static final int BACK = 14;
+
+    /**
+     * [upbank422] Would the step to {@code q} be dug out from under one of the last steps of the way to it, or stand where one of them was
+     * dug? (Each step is reckoned on the ground as it lies: a way that turned back on itself down a bank cut its own steps away.)
+     */
+    private static boolean underItself(Search s, BlockPos p, BlockPos q) {
+        long at = p.asLong();
+        for (int n = 0; n < BACK && at != Long.MIN_VALUE; n++, at = s.prev.get(at)) {
+            BlockPos b = BlockPos.of(at);
+            int ground = b.getY() - 1;                                       // what it stands on there
+            // The hop up is dug over where it is made from.
+            if (n > 0 && q.getY() > p.getY() && b.getX() == p.getX() && b.getZ() == p.getZ() && ground == p.getY() + 2) return true;
+            if (b.getX() != q.getX() || b.getZ() != q.getZ()) continue;
+            if (ground >= q.getY() && ground <= q.getY() + 2) return true;                              // dug from under it
+            if (q.getY() - 1 >= b.getY() && q.getY() - 1 <= b.getY() + 2) return true;                  // its own ground dug for it
+        }
+        return false;
     }
 
     private static void found(ServerLevel level, Villages.Village v, Search s, BlockPos end) {
@@ -164,6 +221,20 @@ final class WayThrough {
         List<BlockPos> path = new ArrayList<>();
         for (long k = end.asLong(); k != Long.MIN_VALUE; k = s.prev.get(k)) path.add(BlockPos.of(k));
         java.util.Collections.reverse(path);
+        if (s.level && s.barred.size() < TRIES) {
+            BlockPos under = undercut(path);
+            if (under != null) {                                              // gone over again without that place
+                s.barred.add(under.asLong());
+                s.cost.clear();
+                s.prev.clear();
+                s.open.clear();
+                s.over = false;
+                s.cost.put(s.start, 0);
+                BlockPos p = BlockPos.of(s.start);
+                s.open.add(new long[]{ s.left(p.getX(), p.getY(), p.getZ()), s.start });
+                return;
+            }
+        }
         java.util.Set<BlockPos> stood = new java.util.HashSet<>();
         for (BlockPos p : path) stood.add(p.below());
         java.util.LinkedHashSet<Edit> all = new java.util.LinkedHashSet<>();
@@ -182,7 +253,7 @@ final class WayThrough {
     private static byte room(ServerLevel level, Villages.Village v, Search s, BlockPos p) {
         byte b = s.room.get(p.asLong());
         if (b != UNKNOWN) return b;
-        b = roomOf(level, v, p);
+        b = roomOf(level, v, p, s.level);
         s.room.put(p.asLong(), b);
         return b;
     }
@@ -195,7 +266,7 @@ final class WayThrough {
         return b;
     }
 
-    private static byte roomOf(ServerLevel level, Villages.Village v, BlockPos p) {
+    private static byte roomOf(ServerLevel level, Villages.Village v, BlockPos p, boolean stair) {
         if (!Arrived.at(level, p)) return NEVER;
         BlockState st = level.getBlockState(p);
         if (!st.getFluidState().isEmpty()) return NEVER;
@@ -204,10 +275,17 @@ final class WayThrough {
         if (PlayerBlocks.placed(level, p)) return NEVER;
         if (st.is(BlockTags.LEAVES)) return st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
             && st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) ? NEVER : LEAF;
-        if (BridgeKit.earth(st)) return bank(level, v, p, st) ? DIG : NEVER;
+        if (BridgeKit.earth(st)) return bank(level, v, p, st, stair) ? DIG : NEVER;
         // Something made: on a bridge or a stair of the town's, or a stray block; never a building's.
         if (BridgeBook.byBridge(level, p)) return indoors(level, v, p) ? NEVER : SHIFT;
         return Footways.stray(level, v, p, st) && TownBlocks.allows(level, v, p, TownBlocks.Why.ROAD) ? SHIFT : NEVER;
+    }
+
+    /** Why a cell of a bank can or can't be cut for a stair (tests). */
+    static String why(ServerLevel level, Villages.Village v, BlockPos p) {
+        byte r = roomOf(level, v, p, true);
+        return r + ":" + level.getBlockState(p).getBlock().getDescriptionId().replaceAll(".*[.]", "") + "/" + TownBlocks.zone(level, v, p)
+            + (TownMine.inMine(v.id(), p) ? "/mine" : "") + (sown(level, p) ? "/sown" : "") + (Footways.floor(level, p.below()) ? "" : "/nofloor");
     }
 
     /** A building's own cell, or its door's, or its way in. */
@@ -216,7 +294,7 @@ final class WayThrough {
     }
 
     /** The world's own earth or stone that may be cut: near the open ground, or in the face of a bank, no water behind it. */
-    private static boolean bank(ServerLevel level, Villages.Village v, BlockPos p, BlockState st) {
+    private static boolean bank(ServerLevel level, Villages.Village v, BlockPos p, BlockState st, boolean stair) {
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         boolean face = false;
         for (Direction d : Direction.values()) {
@@ -229,9 +307,20 @@ final class WayThrough {
         }
         if (top - p.getY() > CUT && !face) return false;
         if (TownMine.inMine(v.id(), p)) return false;                          // the mine's own rock is its miners'
-        if (Villages.onFarmland(v.id(), p.getX() - v.centre().getX(), p.getZ() - v.centre().getZ(), 0, 0)) return false;
+        // [upbank422] (A stair up a bank keeps off what is sown; a field only planned for, on the side of a hill, is no field.)
+        if (stair ? sown(level, p) : Villages.onFarmland(v.id(), p.getX() - v.centre().getX(), p.getZ() - v.centre().getZ(), 0, 0)) return false;
         TownBlocks.Zone z = TownBlocks.zone(level, v, p);
+        // (Not a street's: its own levelling fills in what a stair cuts there. The stair goes up beside it.)
         return z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.APPROACH && BridgeBook.byBridge(level, p);
+    }
+
+    /** Is there tilled ground here or beside it? */
+    private static boolean sown(ServerLevel level, BlockPos p) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) {
+            BlockPos q = p.offset(dx, dy, dz);
+            if (Arrived.at(level, q) && level.getBlockState(q).is(Blocks.FARMLAND)) return true;
+        }
+        return false;
     }
 
     private static byte floorOf(ServerLevel level, Villages.Village v, BlockPos p) {
@@ -267,7 +356,9 @@ final class WayThrough {
     }
 
     /** A piece of it done: true, or false if it is not to be (somebody has built there since) or the stores have nothing to lay. */
-    static boolean done(ServerLevel level, Villages.Village v, Edit e) {
+    static boolean done(ServerLevel level, Villages.Village v, Edit e) { return done(level, v, e, false); }
+
+    static boolean done(ServerLevel level, Villages.Village v, Edit e, boolean stair) {
         BlockPos p = e.pos();
         BlockState st = level.getBlockState(p);
         if (e.lay()) {
@@ -277,7 +368,7 @@ final class WayThrough {
             level.setBlock(p, lay, 3);
             return true;
         }
-        byte r = roomOf(level, v, p);
+        byte r = roomOf(level, v, p, stair);
         if (r == NEVER || r == CLEAR) return false;
         Item up = st.is(BlockTags.LEAVES) ? Items.AIR : BridgeKit.back(st);
         level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);

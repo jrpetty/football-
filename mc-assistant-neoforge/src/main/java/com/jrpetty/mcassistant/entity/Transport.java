@@ -42,6 +42,7 @@ public final class Transport {
         RailCarts.resetForTests();
         Ferries.resetForTests();
         Bridges.resetForTests();
+        BankStair.resetForTests();
     }
 
     @SubscribeEvent
@@ -57,6 +58,7 @@ public final class Transport {
                     RailCarts.work(level, v);
                     Ferries.tick(level, v);
                     MineWay.tick(level, v);                                   // [tp43] a way to the mine on foot
+                    BankStair.tick(level, v);                                 // [upbank422] and one up a bank folk get down and not up
                 }
             }
         });

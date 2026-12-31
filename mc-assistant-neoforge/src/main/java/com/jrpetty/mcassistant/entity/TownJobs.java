@@ -1133,7 +1133,8 @@ public final class TownJobs {
     }
 
     static boolean essential(String works) {
-        return works.equals("beds") || works.equals("stores") || works.startsWith(GroundCrew.WORKS)   // [convert] a plot waits on it
+        return works.equals("beds") || works.equals("stores") || works.equals("tents")               // [slope422] a roof over a bed, as a bed is
+            || works.startsWith(GroundCrew.WORKS)                        // [convert] a plot waits on it
             || works.startsWith(TownPlain.WORKS + "/")                   // [ground3] the town's plain: everything waits on it
             || works.equals("rebuild");                                  // [disasters] what a fire burnt put back
     }

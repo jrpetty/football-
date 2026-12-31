@@ -225,6 +225,51 @@ public class SeenGameTests {
         else helper.fail(ok.summary());
     }
 
+    /** [slope422] Tents on a hillside with no level ground on it but a bridge's deck: none on the deck, and a place dug for each. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "sn08_tents_on_a_hill")
+    public static void sn08_tents_on_a_hill(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 6184000, Z, 8, 90);
+        BlockPos h = t.heart(), edge = h.offset(60, 14, 0);
+        stores(level, t.id(), h, Items.OAK_LOG, Items.OAK_FENCE, Items.OAK_STAIRS, Items.OAK_SLAB, Items.OAK_PLANKS);
+        for (int dx = 30; dx <= 92; dx++) for (int dz = -34; dz <= 34; dz++) {
+            int up = 14 + Math.floorDiv(dx - 60, 2) + Math.floorMod(dx, 2) * Math.floorMod(dz, 2) + Math.floorDiv(dz, 3);   // rough, and climbing two ways
+            for (int y = 0; y < up; y++) level.setBlock(h.offset(dx, y, dz), (y == up - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+        }
+        for (int dx = 48; dx <= 72; dx++) for (int dz = -1; dz <= 1; dz++) {                                                // the deck, level all the way
+            for (int y = 8; y < 24; y++) level.setBlock(h.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), 2);   // and nothing under it
+            level.setBlock(h.offset(dx, 13, dz), Blocks.STONE.defaultBlockState(), 2);
+        }
+        Kit.Expect ok = new Kit.Expect();
+        List<BlockPos> laid = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            BlockPos at = SeenForTests.lay(level, t.v(), edge, i % 2 == 0 ? Blocks.RED_BED : Blocks.BLUE_BED);
+            if (at == null) continue;
+            laid.add(at);
+            ok.that(!level.getBlockState(at.below()).is(Blocks.STONE), "a bed on the bridge's deck at " + at.subtract(h).toShortString());
+        }
+        // One from before, on the deck already.
+        BlockPos old = h.offset(56, 14, 0);
+        BlockState bed = Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);
+        level.setBlock(old.west(), bed.setValue(BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+        level.setBlock(old, bed.setValue(BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        Settlers.tentForTests(t.id(), old);
+        for (int dz = -1; dz <= 1; dz += 2) for (int dx = 55; dx <= 56; dx++) level.setBlock(h.offset(dx, 14, dz), Blocks.OAK_FENCE.defaultBlockState(), 2 | 16);
+        SeenForTests.clothForTests(t.v(), old, Direction.EAST);                 // with its tent begun over it, as one was
+        int earth = held(level, t, s -> s.is(Items.DIRT));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try { for (int i = 0; i < 60; i++) SeenForTests.pitch(level, t.v()); }
+        finally { com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false); }
+        int[] camp = SeenForTests.tents(level, t.v());
+        int dug = held(level, t, s -> s.is(Items.DIRT)) - earth;
+        Kit.log("[SEEN] sn08 laid " + laid + "; " + camp[1] + " of " + camp[0] + " under a tent; " + dug + " earth dug");
+        ok.that(!(level.getBlockState(old).getBlock() instanceof BedBlock), "the one on the deck is off it");
+        ok.that(camp[0] == laid.size() + 1 && camp[1] == camp[0], "a tent over every one: " + camp[1] + " of " + camp[0] + " (" + laid.size() + " laid and one there)");
+        ok.that(dug > 0, "their places dug, and the earth in the stores: " + dug);
+        if (ok.clean()) helper.succeed();
+        else helper.fail(ok.summary());
+    }
+
     /** A camp fire laid by the tents out of the stores, two folk who sleep out there sat round it of an evening, and taken up again when the tents are gone. */
     @GameTest(template = EMPTY, timeoutTicks = 1800, batch = "sn04_camp_fire")
     public static void sn04_camp_fire(GameTestHelper helper) {

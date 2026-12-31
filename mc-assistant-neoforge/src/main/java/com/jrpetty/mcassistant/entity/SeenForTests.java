@@ -18,6 +18,8 @@ public final class SeenForTests {
     /** {beds at the edge, how many with a tent over them}; and one visit to them. */
     public static int[] tents(ServerLevel level, Villages.Village v) { return Tents.count(level, v.id()); }
     public static void pitch(ServerLevel level, Villages.Village v) { Tents.tick(level, v); }
+    /** [slope422] As if a tent had been pitched over the bed with its head here. */
+    public static void clothForTests(Villages.Village v, BlockPos head, net.minecraft.core.Direction f) { Tents.clothForTests(v.id(), head, f); }
     @Nullable
     public static BlockPos lay(ServerLevel level, Villages.Village v, BlockPos edge, Block bed) {
         BlockPos at = Tents.lay(level, v, edge, bed);

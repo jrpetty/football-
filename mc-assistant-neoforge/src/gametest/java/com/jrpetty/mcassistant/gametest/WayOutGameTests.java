@@ -231,4 +231,91 @@ public class WayOutGameTests {
         f.setOnGround(true);
         f.getNavigation().stop();
     }
+
+    /**
+     * [upbank422] A town on a height, its bank a drop of three here and three there: four of its folk are down at the foot of it and there is no
+     * way up. The town cuts them a stair, sets its steps in stone out of the stores, and one of them can walk home. (Fifty of the ninety-three
+     * folk of a town over a lake were down at the water's edge.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "wo04_up_the_bank")
+    public static void wo04_up_the_bank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 3000);
+        final int x = X + 2000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        int low = Kit.surface(level, x, Z).getY();
+        // The height: twelve blocks up, its top thirty across the middle; round it ledges three high and two deep.
+        for (int dx = -48; dx <= 48; dx++) for (int dz = -48; dz <= 48; dz++) {
+            int out = Math.max(Math.abs(dx), Math.abs(dz));
+            int up = out <= 30 ? 12 : out <= 32 ? 9 : out <= 34 ? 6 : out <= 36 ? 3 : 0;
+            for (int dy = 0; dy < 14; dy++) {
+                BlockPos p = new BlockPos(x + dx, low + dy, Z + dz);
+                level.setBlock(p, dy < up - 1 ? net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState()
+                    : dy == up - 1 ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState()
+                    : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+        }
+        BlockPos heart = new BlockPos(x, low + 12, Z);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(first != null, "a folk");
+        List<VillageFolkEntity> down = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(2 + i, 0, 2), 0.0F);
+            helper.assertTrue(f != null, "a folk more");
+            down.add(f);
+        }
+        java.util.UUID id = first.ownerId();
+        com.jrpetty.mcassistant.entity.Villages.Village v = com.jrpetty.mcassistant.entity.Villages.get(id);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        first.setNoAi(true);
+        com.jrpetty.mcassistant.entity.BankStair.lookEveryForTests(20);
+        for (VillageFolkEntity f : down) f.setNoAi(true);
+        boolean[] was = { true };
+        BlockPos[] top = { null };
+        helper.runAtTickTime(5, () -> {
+            // Down on a side of the hill the town's mine is not to be in: that ground is its miners'.
+            Direction side = null;
+            for (Direction d : new Direction[]{ Direction.WEST, Direction.SOUTH, Direction.NORTH, Direction.EAST }) {
+                BlockPos ledge = new BlockPos(x, low + 5, Z).relative(d, 33);
+                String may = com.jrpetty.mcassistant.entity.BankStair.mayCutForTests(level, id, ledge);
+                Kit.log("[VT] wo04 " + d + " of the hill: " + may);
+                if (side == null && !may.contains("mine")) side = d;
+            }
+            helper.assertTrue(side != null, "a side of the hill without the mine in it");
+            BlockPos foot = new BlockPos(x, low, Z).relative(side, 39).relative(side.getClockWise(), 4);
+            for (int i = 0; i < 4; i++) down.get(i).moveTo(foot.getX() + 0.5 + i % 2, low, foot.getZ() + 0.5 + i / 2, 0.0F, 0.0F);
+            top[0] = new BlockPos(x, low + 12, Z).relative(side, 28).relative(side.getClockWise(), 4);
+            down.get(0).setOnGround(true);
+            Path p = down.get(0).getNavigation().createPath(top[0], 1);
+            was[0] = p != null && p.canReach();
+        });
+        helper.onEachTick(() -> {
+            if (com.jrpetty.mcassistant.entity.BankStair.cutForTests(id) == 0) return;
+            List<BlockPos> way = com.jrpetty.mcassistant.entity.BankStair.pathForTests(id);
+            int stone = 0, shut = 0, jumps = 0;
+            for (int i = 0; i < way.size(); i++) {
+                BlockPos p = way.get(i);
+                if (level.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.COBBLESTONE_STAIRS)) stone++;
+                if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty() || !level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) shut++;
+                if (i > 0 && Math.abs(p.getY() - way.get(i - 1).getY()) > 1) jumps++;
+            }
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < way.size(); i++) b.append(way.get(i).getX() - x).append(',').append(way.get(i).getY() - low).append(',').append(way.get(i).getZ() - Z).append(' ');
+            Kit.log("[VT] wo04 the way: " + b);
+            down.get(0).setOnGround(true);
+            Path home = down.get(0).getNavigation().createPath(top[0], 1);
+            StringBuilder w = new StringBuilder();
+            for (int i = 0; home != null && i < home.getNodeCount(); i++) w.append(home.getNodePos(i).getX() - x).append(',').append(home.getNodePos(i).getY() - low).append(',').append(home.getNodePos(i).getZ() - Z).append(' ');
+            Kit.log("[VT] wo04 home for " + (top[0].getX() - x) + "," + (top[0].getY() - low) + "," + (top[0].getZ() - Z) + ": " + w);
+            Kit.log("[VT] wo04 at tick " + helper.getTick() + " a way of " + way.size() + " steps, " + stone + " of them stone stairs, " + shut + " shut, " + jumps
+                + " too high; home on foot before " + was[0] + ", now " + (home != null && home.canReach()));
+            helper.assertTrue(!was[0], "no way up at the start");
+            helper.assertTrue(stone >= 5 && shut == 0 && jumps == 0, "a stair a folk can walk: " + stone + " stone, " + shut + " shut, " + jumps + " too high");
+            helper.assertTrue(way.size() <= 75, "and near where they are, not round the hill: " + way.size() + " steps");
+            helper.assertTrue(home != null && home.canReach(), "one down there can walk home");
+            helper.succeed();
+        });
+    }
 }

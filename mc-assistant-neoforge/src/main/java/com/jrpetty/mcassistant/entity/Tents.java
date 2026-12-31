@@ -32,7 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * a hand puts a roof over each out of the stores: four posts and a pitched top, of wool when the town has a flock's worth over
  * what its looms and beds want (each tent the colour there is most of just then), else of boards. When the folk in it move
  * into a house the tent is struck, and every post and board of it goes back into the stores for the next.
- * A bed that lies where no tent will fit over it is carried to a place in the rows while nobody is in it.
+ * A bed that lies where no tent will fit over it is carried to a place in the rows while nobody is in it, and where the hill
+ * has no level ground for one ([slope422]) a place is dug into the bank for it first.
  */
 final class Tents {
 
@@ -54,6 +55,8 @@ final class Tents {
         HELD.clear();
         GOING.clear();
         CURSOR.clear();
+        NOWHERE.clear();
+        TOLD.clear();
     }
 
     // ------------------------------------------------------------------ one tent
@@ -367,7 +370,9 @@ final class Tents {
     @Nullable
     static BlockPos lay(ServerLevel level, Villages.Village v, BlockPos edge, Block bed) {
         BlockPos head = plot(level, v, edge);
-        if (head == null) return Settlers.layNear(level, edge, bed, 1, 7);
+        // [slope422] No room for a row: the nearest level ground there is, and never a street, a field or a bridge's deck (beds
+        // stood in a line down the middle of a bridge, the folk stepping round them). A tent's place is dug for it after (tick).
+        if (head == null) return Settlers.layNear(level, edge, bed, 1, FURTHEST, c -> open(level, v, c) && soil(level, c));
         Settlers.makeUp(level, head.relative(lies(level, v, edge).getOpposite()), lies(level, v, edge), bed);
         return head;
     }
@@ -397,6 +402,100 @@ final class Tents {
         return null;
     }
 
+    /** [slope422] How far out from the tents a bed goes when there is no room in the rows; the most blocks dug for one tent, and the deepest. */
+    private static final int FURTHEST = 20, DUG_MOST = 14, DUG_DEEP = 3;
+    /** [slope422] Beds no place was found for, and when: not looked at again for {@link #AGAIN} ticks. */
+    private static final Map<Long, Long> NOWHERE = new ConcurrentHashMap<>();
+    private static final long AGAIN = 2400L;
+    /** The quarter of a day it last said what the tents wait on. */
+    private static final Map<UUID, Long> TOLD = new ConcurrentHashMap<>();
+
+    /** [slope422] A place for a tent dug into the hillside: where the bed's head goes, and what is dug out for it. */
+    private record Pitch(BlockPos head, List<BlockPos> dig) {}
+
+    /**
+     * [slope422] The nearest place in the rows a tent's floor can be dug level: a town on a hill had fourteen of its folk's beds
+     * lying about its banks with nothing over them, for want of six blocks of flat ground together anywhere near.
+     */
+    @Nullable
+    private static Pitch cut(ServerLevel level, Villages.Village v, BlockPos edge) {
+        Direction f = lies(level, v, edge), s = f.getClockWise();
+        Pitch best = null;
+        for (int r = 0; r <= 6; r++) {
+            for (int j = -r; j <= r; j++) {
+                for (int i = -r; i <= r; i++) {
+                    if (Math.max(Math.abs(i), Math.abs(j)) != r) continue;
+                    BlockPos at = edge.relative(s, i * ACROSS).relative(f, j * DEEP);
+                    Pitch p = cutAt(level, v, at.getX(), at.getZ(), f);
+                    if (p != null && Math.abs(p.head().getY() - edge.getY()) <= 8 && (best == null || p.dig().size() < best.dig().size())) best = p;
+                }
+            }
+            if (best != null) return best;
+        }
+        return null;
+    }
+
+    /** [slope422] What it takes to dig one here, its floor at the lowest of the six columns, or null: too much, or not ours to dig. */
+    @Nullable
+    private static Pitch cutAt(ServerLevel level, Villages.Village v, int x, int z, Direction f) {
+        BlockPos head = new BlockPos(x, 0, z), foot = head.relative(f.getOpposite());
+        Direction s = f.getClockWise();
+        BlockPos[] tops = new BlockPos[6];
+        int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+        for (int k = 0; k < 2; k++) for (int a = -1; a <= 1; a++) {
+            BlockPos c = (k == 0 ? foot : head).relative(s, a), g = Settlers.ground(level, c.getX(), c.getZ());
+            if (g == null || !soil(level, g)) return null;
+            tops[k * 3 + a + 1] = g;
+            low = Math.min(low, g.getY());
+            high = Math.max(high, g.getY());
+        }
+        if (high - low > DUG_DEEP) return null;
+        BlockPos in = foot.relative(f.getOpposite()), lane = Settlers.ground(level, in.getX(), in.getZ());
+        if (lane == null || Math.abs(lane.getY() - low) > 1) return null;
+        List<BlockPos> dig = new ArrayList<>();
+        for (BlockPos g : tops) {
+            if (!open(level, v, g.atY(low)) || PlayerBlocks.placed(level, g.below())) return null;
+            for (int y = g.getY() - 1; y >= low; y--) {
+                BlockPos c = g.atY(y);
+                if (!BuildPlots.natural(level.getBlockState(c)) || PlayerBlocks.placed(level, c) || dig.size() >= DUG_MOST) return null;
+                for (Direction d : Direction.values()) if (!level.getFluidState(c.relative(d)).isEmpty()) return null;
+                dig.add(c);
+            }
+            if (!soil(level, g.atY(low))) return null;                         // a cellar's roof, a hole under it
+            for (int y = 0; y < 3; y++) if (g.getY() <= low + y && !TownLook.open(level.getBlockState(g.atY(low + y)))) return null;
+        }
+        return new Pitch(new BlockPos(x, low, z), dig);
+    }
+
+    /** [slope422] Dug out, the lot of it into the stores, and turf laid by the weather after. */
+    private static void dig(ServerLevel level, Villages.Village v, Pitch p) {
+        for (BlockPos c : p.dig()) {
+            BlockPos up = c.above();
+            if (!level.getBlockState(up).isAir() && TownLook.open(level.getBlockState(up))) level.setBlock(up, Blocks.AIR.defaultBlockState(), 3);
+            Item back = BridgeKit.back(level.getBlockState(c));
+            level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+            if (back != net.minecraft.world.item.Items.AIR) Crafts.giveBack(level, v, back, 1);
+        }
+    }
+
+    /** [slope422] Is it the country's own ground underfoot here (not a deck, a floor or a path)? */
+    private static boolean soil(ServerLevel level, BlockPos c) { return BuildPlots.natural(level.getBlockState(c.below())) && !hung(level, c); }
+
+    /** [slope422] Nothing under what is stood on here: a bridge's deck (of plain stone, as like as not), a thin shelf over a drop. */
+    private static boolean hung(ServerLevel level, BlockPos c) {
+        for (int d = 2; d <= 3; d++) {
+            BlockState st = level.getBlockState(c.below(d));
+            if (st.isAir() || !st.getFluidState().isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** [slope422] From the town's quicker clock (Grow, every five seconds): with a hand out at the tents it goes from one to the next. */
+    static void goOn(ServerLevel level, Villages.Village v) {
+        if (TownJobs.handAt(level, v.id(), "tents") == null || Raids.underAlarm(v.id()) || !Arrived.at(level, v.centre())) return;
+        tick(level, v);
+    }
+
     /** Is there level, open ground here for a bed and its tent, off the streets and nobody's, with room to get in at its foot? */
     private static boolean clear(ServerLevel level, Villages.Village v, BlockPos head, Direction f) {
         BlockPos foot = head.relative(f.getOpposite());
@@ -405,7 +504,7 @@ final class Tents {
             for (int a = -1; a <= 1; a++) {
                 BlockPos c = (k == 0 ? foot : head).relative(s, a);
                 BlockPos g = Settlers.ground(level, c.getX(), c.getZ());
-                if (g == null || g.getY() != head.getY() || !open(level, v, c)) return false;
+                if (g == null || g.getY() != head.getY() || !open(level, v, c) || !soil(level, c.atY(head.getY()))) return false;
                 for (int y = 0; y < 3; y++) if (!TownLook.open(level.getBlockState(c.above(y)))) return false;
             }
         }
@@ -440,7 +539,14 @@ final class Tents {
             if (Arrived.at(level, head) && !(level.getBlockState(head).getBlock() instanceof BedBlock)) strike(level, v, head);
         }
         if (hearth(level, v) || beds.length == 0) return;
-        int cursor = Math.floorMod(CURSOR.getOrDefault(id, 0), beds.length);
+        int cursor = Math.floorMod(CURSOR.getOrDefault(id, 0), beds.length), bare = 0, nowhere = 0;
+        // [slope422] With a hand out at them, the nearest to it first: it had walked from one end of the tents to the other and back.
+        VillageFolkEntity hand = TownJobs.handAt(level, id, "tents");
+        if (hand != null) {
+            BlockPos by = hand.blockPosition();
+            beds = java.util.Arrays.stream(beds).boxed().sorted(java.util.Comparator.comparingDouble(l -> BlockPos.of(l).distSqr(by))).mapToLong(Long::longValue).toArray();
+            cursor = 0;
+        }
         for (int n = 0; n < beds.length; n++) {
             int at = (cursor + n) % beds.length;
             BlockPos head = BlockPos.of(beds[at]);
@@ -453,28 +559,53 @@ final class Tents {
             if (fits == 0) continue;                                             // it has its tent
             if (fits > 0) {
                 Block wool = wool(level, id);
-                if (wool == null && !timber(level, id)) return;                    // nothing to pitch it of yet
+                if (wool == null && !timber(level, id)) { bare++; continue; }      // nothing to pitch it of yet: but a bed in the way is moved
                 CURSOR.put(id, at);
-                if (!TownJobs.atWork(level, v, "tents", head.relative(f.getOpposite(), 2), "pitching a tent")) return;
+                if (!TownJobs.atWork(level, v, "tents", head.relative(f.getOpposite(), 2), "pitching a tent")) { waits(level, id, beds.length, bare, nowhere, "a hand to pitch one"); return; }
                 // A roof over somebody tonight, and out of the stores whatever the town owes: four logs' worth, and it comes back.
                 TownBudget.earning(() -> { pitch(level, v, head, f, wool); return true; });
                 CURSOR.put(id, at + 1);
                 return;
             }
             if (st.getValue(BedBlock.OCCUPIED)) continue;
-            BlockPos to = plot(level, v, head);
-            if (to == null || to.equals(head)) continue;
+            Long none = NOWHERE.get(head.asLong());                              // [slope422] looked for just now
+            if (none != null && level.getGameTime() - none < AGAIN && level.getGameTime() >= none) { nowhere++; continue; }
+            BlockPos level0 = plot(level, v, head);
+            Pitch pit = level0 == null ? cut(level, v, head) : null;             // [slope422] none level: one dug for it
+            BlockPos to = pit != null ? pit.head() : level0;
+            if (to == null || to.equals(head)) { NOWHERE.put(head.asLong(), level.getGameTime()); nowhere++; continue; }
             CURSOR.put(id, at);
-            if (!TownJobs.atWork(level, v, "tents", head, "moving a bed to where a tent will go over it")) return;
+            if (!TownJobs.atWork(level, v, "tents", pit != null ? to : head, pit != null ? "digging a place for a tent into the bank"
+                : "moving a bed to where a tent will go over it")) {
+                waits(level, id, beds.length, bare, nowhere, pit != null ? "a hand to dig a place at " + to.toShortString() : "a hand to move a bed to " + to.toShortString());
+                return;
+            }
+            if (pit != null) dig(level, v, pit);
             carry(level, v, head, f, st.getBlock(), to);
+            // [slope422] And its tent over it while the hand is there: it went off to the next bed, and came back for this one a day on.
+            if (level.getBlockState(to).getBlock() instanceof BedBlock && fits(level, v, to, f, false) > 0) {
+                Block wool = wool(level, id);
+                if (wool != null || timber(level, id)) TownBudget.earning(() -> { pitch(level, v, to, f, wool); return true; });
+            }
             return;
         }
         CURSOR.put(id, cursor + 1);
+        if (bare + nowhere > 0) waits(level, id, beds.length, bare, nowhere, "nothing else");
+    }
+
+    /** Once a morning and once an afternoon, the log: what the beds out at the edge wait on. */
+    private static void waits(ServerLevel level, UUID id, int beds, int bare, int nowhere, String hand) {
+        long half = level.getDayTime() / 6000L;
+        if (Long.valueOf(half).equals(TOLD.put(id, half))) return;
+        LOG.info("[MCA-TENTS] {}: {} beds out at the edge, {} with their tents; {} wait on wood or wool for a tent ({} logs, {} planks), {} have no ground for one; and on {}{}",
+            Villages.name(id), beds, count(level, id)[1], bare, Market.stock(level, id, s -> s.is(ItemTags.LOGS)), Market.stock(level, id, s -> s.is(ItemTags.PLANKS)), nowhere, hand,
+            TownJobs.nobodyFor(id, "tents", level.getGameTime()) ? " (nobody to spare)" : "");
     }
 
     /** Can a tent stand over this bed: 1 if one can and some of it is not there yet, 0 if it is all there, -1 if something is in the way. */
     private static int fits(ServerLevel level, Villages.Village v, BlockPos head, Direction f, boolean ours) {
         int want = 0;
+        if (ours && hung(level, head)) return -1;                                // [slope422] one pitched out on a bridge
         for (Piece p : pieces(head, f, null)) {
             BlockState st = level.getBlockState(p.pos());
             if (ours && stuff(st)) continue;
@@ -482,7 +613,7 @@ final class Tents {
             if (p.want().is(BlockTags.FENCES)) {
                 if (!level.getBlockState(p.pos().below()).isFaceSturdy(level, p.pos().below(), Direction.UP)) return -1;
             }
-            if (!ours && !open(level, v, p.pos().atY(head.getY()))) return -1;
+            if (!ours && (!open(level, v, p.pos().atY(head.getY())) || !soil(level, p.pos().atY(head.getY())))) return -1;
             want++;
         }
         return want > 0 ? 1 : 0;
@@ -517,6 +648,13 @@ final class Tents {
             }
             break;
         }
+    }
+
+    static void clothForTests(UUID village, BlockPos head, Direction f) {
+        CompoundTag mine = new CompoundTag();
+        mine.putInt("f", f.get2DDataValue());
+        CivicRecord.sub(CivicRecord.town(village), CLOTH).put(Long.toString(head.asLong()), mine);
+        HELD.remove(village);
     }
 
     /** So many of these put by, of one wood, else the planks they are made of. */
