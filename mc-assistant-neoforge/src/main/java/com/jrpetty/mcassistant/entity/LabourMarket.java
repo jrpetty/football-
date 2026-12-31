@@ -954,6 +954,15 @@ public final class LabourMarket {
         return 10.0 * f.tradeLevel(t) + 4.0 * JobMarket.knacks(f, t) + Math.min(10, f.veteranLevel() / 2.0);
     }
 
+    /**
+     * [spare440] What the town adds to that for one it can well spare: two points for each hand its trade has over the one more than it needs, a
+     * level's worth and a bit at most. A city with thirty miners and forty farmers too many filled its market's and its pens' places off its
+     * tailors and its beekeepers, two or three hands over.
+     */
+    static double spare(double over) {
+        return Math.min(12.0, 2.0 * Math.max(0.0, over - 1.0));
+    }
+
     static int handsAt(UUID village, StationTask t) {
         int n = 0;
         for (AssistantEntity a : Villages.folkOf(village)) if (a.stationTask() == t && !a.isBaby()) n++;
@@ -1081,6 +1090,7 @@ public final class LabourMarket {
             if (!vac.open()) continue;
             for (Application a : vac.apps) if (a.verdict == Verdict.WAITING || a.verdict == Verdict.SHORTLISTED) waiting.add(a.folk);
         }
+        Map<StationTask, Double> over = new EnumMap<>(StationTask.class);
         for (VillageFolkEntity f : folk) {
             if (waiting.contains(f.getUUID())) continue;
             Contract c = tw.contracts.get(f.getUUID());
@@ -1097,6 +1107,8 @@ public final class LabourMarket {
             a.wage = (Integer) b[1];
             a.now = (Integer) b[4];
             a.score = score(f, t);
+            StationTask own = f.stationTask();
+            if (own != StationTask.NONE && !vac.employer.startsWith("firm:")) a.score += spare(over.computeIfAbsent(own, k -> Villages.share(id, k)));
             a.day = day;
             vac.apps.add(a);
             tw.appliedToday++;

@@ -644,6 +644,11 @@ public class SupplyChainGameTests {
                 if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity e) inside += e.getItem(0).getCount() + e.getItem(2).getCount();
             }
             lit[0] = Math.max(lit[0], now);
+            if (t % 400 == 0 && first[0] < 0) {
+                StringBuilder in = new StringBuilder();
+                for (BlockPos p : row) if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity e) in.append(e.getItem(0)).append('/').append(e.getItem(1)).append('/').append(e.getItem(2)).append(' ');
+                Kit.log("[VT] hot03 at " + t + ": " + now + " lit; " + in + "; " + f.debugLine());
+            }
             boolean done = f.peekJob() == null || f.peekJob().type() != com.jrpetty.mcassistant.entity.Job.Type.SMELT;
             if (!done && t < 8600) return false;
             int hot = f.countCarried(s -> s.is(Items.BAKED_POTATO)), raw = f.countCarried(s -> s.is(Items.POTATO));

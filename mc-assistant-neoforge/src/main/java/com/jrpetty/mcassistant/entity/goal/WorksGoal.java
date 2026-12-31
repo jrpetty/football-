@@ -35,7 +35,7 @@ import java.util.Set;
  */
 public class WorksGoal extends Goal {
 
-    private enum Phase { NEXT, WALK, CUT, OUT, BREAK }
+    private enum Phase { NEXT, WALK, CUT, OUT, BREAK, ASIDE }
 
     private final AssistantEntity a;
     @Nullable private Job job;
@@ -214,6 +214,7 @@ public class WorksGoal extends Goal {
             }
             case CUT -> cut(level);
             case BREAK -> breather(level);                       // [econ32c] at the landing a while
+            case ASIDE -> { if (--aside <= 0 || a.getNavigation().isDone()) finish(tasks == 0 ? NOTHING_FREE : "That's my stint at the works."); }
             case OUT -> {
                 // [bank420] Sent up from under some bank far from the works, and out in the open already: that was the job, not the
                 // walk to a shaft it was never in (a fisher crossed the town's square on its way to it, all morning).
@@ -307,12 +308,24 @@ public class WorksGoal extends Goal {
         if (task == null) {
             MineWorks.rest(a, level.getGameTime());
             if (MineWorks.below(a)) beginOut("Nothing more for me to cut down there just now.");
-            else finish(tasks == 0 ? "Nothing free to cut in the works just now." : "That's my stint at the works.");
+            else if (!stepAside(level)) finish(tasks == 0 ? NOTHING_FREE : "That's my stint at the works.");
             return;
         }
         setRoute(level, MineWorks.route(level, a, task));        // [econ32c] the cage where it saves the stair
         walking = null;
         phase = Phase.WALK;
+    }
+
+    private static final String NOTHING_FREE = "Nothing free to cut in the works just now.";
+    private int aside;
+
+    /** [aside440] Nothing to cut, and standing at the stair's head: a few steps clear of it first, not in the road of those going up and down. */
+    private boolean stepAside(ServerLevel level) {
+        BlockPos to = MineWorks.standOff(level, a);
+        if (to == null || !a.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0)) return false;
+        aside = 80;
+        phase = Phase.ASIDE;
+        return true;
     }
 
     /** Why the shift is over, or null: a full pack, no pick, evening, its stint worked, hurt. */
@@ -1281,6 +1294,7 @@ public class WorksGoal extends Goal {
 
     private void sweep(BlockPos around) {
         for (ItemEntity drop : a.level().getEntitiesOfClass(ItemEntity.class, new AABB(around).inflate(2.5))) {
+            if (com.jrpetty.mcassistant.entity.Rubble.leaves(a, drop.getItem())) { drop.discard(); continue; }   // [rubble440]
             ItemStack picked = drop.getItem().copy();
             ItemStack leftover = a.insertItem(drop.getItem());
             com.jrpetty.mcassistant.entity.Economy.gathered(a, picked, picked.getCount() - leftover.getCount());

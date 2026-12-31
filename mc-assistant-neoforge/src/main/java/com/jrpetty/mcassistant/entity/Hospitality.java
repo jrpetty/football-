@@ -223,6 +223,12 @@ public final class Hospitality {
         return Math.min(KITCHEN_HANDS_MOST, 1 + (folk - KITCHEN_HAND_FROM) / FOLK_PER_KITCHEN_HAND);
     }
 
+    /** [cooks440] Is there anywhere in the town for a cook to work: a café, a tavern, a restaurant or a bakery? */
+    static boolean kitchenStands(@Nullable UUID village) {
+        return village != null && (DiningPlaces.stands(village, "cafe") || DiningPlaces.stands(village, "tavern")
+            || DiningPlaces.stands(village, DiningPlaces.RESTAURANT) || DiningPlaces.stands(village, "bakery"));
+    }
+
     /** [roles-c] The jobs a town wants filled now, the kitchen hands among them (the books: /village hospitality). */
     public static Map<Role, Integer> wanted(UUID village) {
         return want(village);

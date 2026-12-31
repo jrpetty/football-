@@ -1319,6 +1319,29 @@ public final class MineWorks {
         return vv == null || !MineStairs.indoors(level, v, vv.centre(), p);
     }
 
+    /** [aside440] For one up top and within three blocks of the stair's first step: a place of its own to stand, six or seven blocks from it; null
+     *  for anybody else, and where there is none. */
+    @javax.annotation.Nullable
+    public static BlockPos standOff(ServerLevel level, AssistantEntity a) {
+        UUID v = villageOf(a);
+        Works w = v == null ? null : works(level, v);
+        if (w == null || below(a)) return null;
+        BlockPos head = new BlockPos(w.sx - 2, w.top, w.sz - 2);
+        if (a.blockPosition().distSqr(head) > 9 || Math.abs(a.getY() - w.top) > 2) return null;
+        for (int i = 0; i < 16; i++) {
+            double at = Math.PI * 2 * ((a.getId() + i) % 16) / 16;
+            int x = head.getX() + (int) Math.round(Math.cos(at) * 6.5), z = head.getZ() + (int) Math.round(Math.sin(at) * 6.5);
+            for (int y = w.top + 2; y >= w.top - 2; y--) {
+                BlockPos p = new BlockPos(x, y, z);
+                if (!level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)) continue;
+                if (level.getBlockState(p).isAir() && level.getBlockState(p.above()).isAir()
+                    && level.getEntitiesOfClass(AssistantEntity.class, new net.minecraft.world.phys.AABB(p), o -> o != a).isEmpty()) return p;
+                break;
+            }
+        }
+        return null;
+    }
+
     /** [bank420] Out from under the rock, and well away from the shaft. */
     public static boolean clearOf(ServerLevel level, AssistantEntity a) {
         UUID v = villageOf(a);
@@ -2094,6 +2117,7 @@ public final class MineWorks {
             + " steps); " + open + " of " + plan.size() + " levels open" + (w.head ? "; the headframe over it" : "") + ".");
         String pace = level == null ? null : IronPace.report(level, village);                       // [econ32d] why the works moved on
         if (pace != null) out.add(pace);
+        if (Rubble.left(village) > 0) out.add("Waste rock left in the workings since the world was opened: " + Rubble.left(village) + " pieces (the stores hold more than the town has call for).");   // [rubble440]
         String cage = MineLift.report(village);                                                      // [econ32c]
         if (cage != null) out.add(cage);
         String cache = MineCache.report(village);

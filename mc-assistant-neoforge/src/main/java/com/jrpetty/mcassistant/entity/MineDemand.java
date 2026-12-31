@@ -241,6 +241,14 @@ public final class MineDemand {
                 score *= Math.min(1.0, MineLevels.CROWD / (double) (on.getOrDefault(l.id(), 0) + 1));
                 if (score > bestScore) { bestScore = score; best = l; bestOre = most; }
             }
+            if (best == null && miners.size() >= MineLevels.CROWD) {          // [spare440] (a handful keep their mix)
+                best = spare(w, plan, wants, on, tier, mountain, badlands);
+                if (best != null) {
+                    Ore o = shortest(wants, best, tier, mountain, badlands);
+                    why.put(f.getUUID(), o);
+                    sent.merge(o, 1, Integer::sum);
+                }
+            }
             if (best == null) best = roomy(w, plan, byDepth(plan, f), on, tier);
             on.merge(best.id(), 1, Integer::sum);
             out.put(f.getUUID(), best.id());
@@ -256,6 +264,42 @@ public final class MineDemand {
         FOR.put(v, why);
         chronicle(level, v, wants, sent);
         return out;
+    }
+
+    /**
+     * [spare440] A miner none of the wants call for (each has had its hands sent to it), while the town is short of an ore all the same:
+     * with the rest of the hands on that ore, on whichever of its levels has room. A city of three hundred had fifteen of its seventy-four
+     * miners at its coal and its iron, two bars in the stores of the sixty-seven it wants, and most of the others cutting copper, lapis and
+     * redstone it had thousands of; null when nothing is short, or there is no room where it lies.
+     */
+    @Nullable
+    private static MineWorks.Lvl spare(MineWorks.Works w, List<MineWorks.Lvl> plan, Map<Ore, Want> wants, Map<Integer, Integer> on, int tier, boolean mountain, boolean badlands) {
+        MineWorks.Lvl best = null;
+        double most = 0.05;
+        for (MineWorks.Lvl l : plan) {
+            int there = on.getOrDefault(l.id(), 0);
+            if (there >= MineLevels.CROWD || !mayWork(plan, l, tier) || MineLevels.spent(w, l.id())) continue;
+            double s = 0;
+            for (Ore o : Ore.values()) s += called(wants, o, l, tier, mountain, badlands);
+            s *= 1.0 - 0.5 * there / MineLevels.CROWD;                 // (of two as rich, the emptier)
+            if (s > most) { most = s; best = l; }
+        }
+        return best;
+    }
+
+    /** What an ore the town is short of calls for at this level: its shortage by how rich the ground is in it; nothing for one not short. */
+    private static double called(Map<Ore, Want> wants, Ore o, MineWorks.Lvl l, int tier, boolean mountain, boolean badlands) {
+        if (o.tier > Math.max(1, tier) || !wants.get(o).short_()) return 0;
+        return wants.get(o).shortage() * rich(o, l.y(), mountain, badlands);
+    }
+
+    /** The ore that calls the most for a miner at this level. */
+    private static Ore shortest(Map<Ore, Want> wants, MineWorks.Lvl l, int tier, boolean mountain, boolean badlands) {
+        Ore best = Ore.COAL;
+        for (Ore o : Ore.values()) {
+            if (called(wants, o, l, tier, mountain, badlands) > called(wants, best, l, tier, mountain, badlands)) best = o;
+        }
+        return best;
     }
 
     /**

@@ -411,6 +411,40 @@ public class HospitalityGameTests {
         });
     }
 
+    // ============================================================ ho08: a tavern and no café
+
+    /**
+     * [cooks440] A town with a tavern and no café: it wants a cook, and the cook it has is still its cook after the labour market's morning
+     * round, and the next. (It was laid off, "there is no café to work at any more".) With no kitchen at all, it wants none.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ho08_cook_without_a_cafe")
+    public static void ho08_cook_without_a_cafe(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 2098000;
+        StationTask[] trades = { StationTask.FARM, StationTask.COOK, StationTask.MINE, StationTask.WOOD };
+        List<VillageFolkEntity> folk = town(helper, x, DAY + 1000, trades);
+        UUID id = folk.get(0).ownerId();
+        BlockPos heart = Kit.surface(level, x, Z);
+        helper.runAtTickTime(5, () -> {
+            jobs(folk, trades);
+            Villages.ageForTests(id, Villages.Age.STONE);
+            Villages.Village v = Villages.get(id);
+            double none = Villages.share(id, StationTask.COOK);
+            building(level, id, "tavern", heart.offset(14, 0, -14));
+            VillageFolkEntity cook = folk.get(1);
+            StringBuilder says = new StringBuilder();
+            for (int day = 0; day < 3; day++) {
+                com.jrpetty.mcassistant.entity.LabourMarket.morningNow(level, v);
+                says.append(cook.stationTask()).append(' ');
+                level.setDayTime(level.getDayTime() + 24000L);
+            }
+            Kit.log("ho08 share with no kitchen " + none + ", with a tavern " + Villages.share(id, StationTask.COOK) + "; the cook over three mornings: " + says);
+            helper.assertTrue(none == 0.0, "no kitchen, no call for a cook: " + none);
+            helper.assertTrue(cook.stationTask() == StationTask.COOK, "still the town's cook: " + says);
+            helper.succeed();
+        });
+    }
+
     // ============================================================ ho04: a room for the night
 
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ho04_inn")

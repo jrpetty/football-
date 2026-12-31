@@ -287,7 +287,9 @@ public final class AgeSites {
         for (int ring = mine + 28; ring < reach + mine + 4; ring += 6) rings.add(ring);
         for (int n = 0; n < rings.size(); n++) {
             boolean past = n >= among && n < outer;
-            int ring = rings.get(n), ways = past ? 16 : 32;
+            // [gaps440] In a city a place every ten blocks round the ring: at two hundred blocks out, thirty-two of them left forty blocks between
+            // one and the next, and a gap that would have taken the store was never looked at.
+            int ring = rings.get(n), ways = Math.max(past ? 16 : 32, off.size() >= CITY ? Math.min(128, (int) (Math.PI * 2 * ring / 10)) : 0);
             for (int i = 0; i < ways; i++) {
                 double ang = Math.PI * 2 * i / ways;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * ring), z = c.getZ() + (int) Math.round(Math.sin(ang) * ring);
@@ -299,9 +301,7 @@ public final class AgeSites {
                     : (Math.sin(ang) > 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH);
                 boolean turned = back.getAxis() == net.minecraft.core.Direction.Axis.X;
                 int hx = turned ? half[1] : half[0], hz = turned ? half[0] : half[1];
-                int[] slope = sloping ? sloping(level, x, z, hx, hz) : null;
-                BlockPos ground = !sloping ? KnightManors.level(level, x, z, hx, hz) : slope == null ? null : new BlockPos(x, slope[0], z);
-                if (ground == null || sloping && slope[1] + EACH_BLOCK * ring >= least) continue;
+                if (sloping && EACH_BLOCK * ring >= least) continue;
                 boolean clear = true;
                 for (com.jrpetty.mcassistant.village.Ledger.Building b : built) {
                     if (Footways.skip(b.structure())) continue;
@@ -316,8 +316,11 @@ public final class AgeSites {
                 if (!clear) continue;
                 int dx = x - c.getX(), dz = z - c.getZ();
                 if (Villages.onFarmland(id, dx, dz, hx, hz) || MineGround.anyMeets(x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
-                    || CastleWall.onRing(id, dx, dz, hx, hz) || Railways.crosses(id, x - hx, z - hz, x + hx, z + hz)
-                    || Floods.lowGround(id, ground) || PlayerGap.crowds(level, id, ground, hx, hz)) continue;
+                    || CastleWall.onRing(id, dx, dz, hx, hz) || Railways.crosses(id, x - hx, z - hz, x + hx, z + hz)) continue;
+                int[] slope = sloping ? sloping(level, x, z, hx, hz) : null;
+                BlockPos ground = !sloping ? KnightManors.level(level, x, z, hx, hz) : slope == null ? null : new BlockPos(x, slope[0], z);
+                if (ground == null || sloping && slope[1] + EACH_BLOCK * ring >= least) continue;
+                if (Floods.lowGround(id, ground) || PlayerGap.crowds(level, id, ground, hx, hz)) continue;
                 Villages.Village other = Villages.nearest(level, ground, Villages.VILLAGE_RANGE);
                 if (other != null && !other.id().equals(id)) continue;
                 if (VanillaVillages.meets(level, x - hx, z - hz, x + hx, z + hz, VanillaVillages.margin(level, id))) continue;

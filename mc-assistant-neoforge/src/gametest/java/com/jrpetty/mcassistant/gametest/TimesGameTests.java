@@ -389,6 +389,12 @@ public class TimesGameTests {
         SeasonalTrade.dayOfYearForTests(id, 23);                           // winter
         LabourMarket.morningNow(level, v);
         ok.that(farmOpenings(id) == 0, "winter: the fields take nobody on: " + farmOpenings(id));
+        // [harvest440] The next harvest, the stores full of the last one: no more hands for it than the fields' usual.
+        level.setDayTime((day(level) + 1) * 24000L + 7000L);
+        SeasonalTrade.dayOfYearForTests(id, 11);
+        Villages.glutForTests(level, id, StationTask.FARM, 0.35);
+        LabourMarket.morningNow(level, v);
+        ok.that(farmOpenings(id) == 0, "the harvest on and the stores full: nobody taken on for it: " + farmOpenings(id));
         Kit.log("[VT] et04 " + ok.summary());
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();

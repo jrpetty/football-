@@ -611,6 +611,50 @@ public class MineWorksGameTests {
     }
 
     /**
+     * [spare440] Ten miners with iron picks, the town out of iron and with more than it can use of everything else: as many as the iron level
+     * has room for go to it, and none are left to dig what nobody wants while there is room there. (One or two of them went.) And [rubble440]
+     * of a rock the stores are full of, a miner keeps what it needs in hand and leaves the rest, and never the ore, nor anybody not a miner.
+     */
+    @GameTest(template = "empty", timeoutTicks = 300, batch = "mw18_spare_hands")
+    public static void mw18_spare_hands(GameTestHelper helper) {
+        Rig r = rig(helper, 3866000, 10);
+        ServerLevel level = r.level;
+        Villages.ageForTests(r.v, Villages.Age.DIAMOND);
+        for (VillageFolkEntity m : r.miners) {
+            kit(m, Items.IRON_PICKAXE);
+            zone(r, m, -50);
+        }
+        Map<MineDemand.Ore, Integer> stock = plenty();
+        stock.put(MineDemand.Ore.IRON, 2);
+        MineDemand.stockForTests(r.v, stock);
+        int iron = 0;
+        StringBuilder where = new StringBuilder();
+        for (VillageFolkEntity m : r.miners) {
+            int l = MineWorks.levelForTests(level, m);
+            if (l % 5 == MineWorks.IRON) iron++;
+            where.append(l).append(' ');
+        }
+        VillageFolkEntity m = r.miners.get(0);
+        com.jrpetty.mcassistant.entity.Rubble.overForTests(level, r.v, java.util.Set.of(Items.COBBLESTONE));
+        ItemStack cobble = new ItemStack(Items.COBBLESTONE, 2);
+        boolean full = com.jrpetty.mcassistant.entity.Rubble.leaves(m, cobble);
+        boolean ore = com.jrpetty.mcassistant.entity.Rubble.leaves(m, new ItemStack(Items.RAW_IRON));
+        boolean slate = com.jrpetty.mcassistant.entity.Rubble.leaves(m, new ItemStack(Items.COBBLED_DEEPSLATE));
+        m.removeMatching(s -> s.is(Items.COBBLESTONE), 64);
+        boolean bare = com.jrpetty.mcassistant.entity.Rubble.leaves(m, cobble);
+        VillageFolkEntity other = r.miners.get(1);
+        other.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.STORE);
+        boolean keeper = com.jrpetty.mcassistant.entity.Rubble.leaves(other, cobble);
+        com.jrpetty.mcassistant.entity.Rubble.overForTests(level, r.v, null);
+        MineDemand.stockForTests(r.v, null);
+        Kit.log("[VT] mw18 levels " + where + "-> " + iron + " of 10 at the iron; rubble left: with a stack in hand " + full + ", ore " + ore
+            + ", a rock not over " + slate + ", with none in hand " + bare + ", a storekeeper " + keeper);
+        helper.assertTrue(iron >= 7, "the spare miners to the ore the town is out of: " + iron + " (" + where + ")");
+        helper.assertTrue(full && !ore && !slate && !bare && !keeper, "the waste rock left, and nothing else");
+        helper.succeed();
+    }
+
+    /**
      * A drift driven out from the landing by one miner: straight, with branches off it every fourth block, a turn where it
      * met water, all of it inside the mine's ground and none in the town's; the veins it met followed; then kept over a save
      * and a load and carried on from where it stopped.

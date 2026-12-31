@@ -267,6 +267,9 @@ public final class SeasonalTrade {
             int farmers = 0;
             for (VillageFolkEntity f : folk) if (f.stationTask() == StationTask.FARM) farmers++;
             if (farmers == 0 && !Villages.wants(id, StationTask.FARM)) return;
+            // [harvest440] Not for a harvest nobody can eat: a city with a hundred and twenty thousand carrots and potatoes put by, and three times the
+            // farmers its shape called for, took on two more every harvest, off the shop and the tailor's.
+            if (farmers > 0 && Villages.glut(id, StationTask.FARM) <= 0.5) return;
             int target = Math.min(MOST_HANDS, (farmers + 1) / 2 + 1);
             int open = target - handsNow(id);
             if (open > 0) want.merge(farm, open, Integer::sum);

@@ -590,7 +590,8 @@ public class BlinkGameTests {
                 Kit.log("[VT] " + label + " @" + tick[0] + ": sunk " + sh[0] + ", headframe " + (sh[4] == 1) + ", knot at the stair head now " + knot + " (most " + crowd[0]
                     + "), seen jumps " + Blink.seenJumps() + ", leads " + WorksGoal.LEADS);
                 if (tick[0] % 1500 == 0) for (VillageFolkEntity m : r.miners()) Kit.log("[VT] " + label + "   " + m.getAssistantName() + " at " + m.blockPosition().toShortString()
-                    + " job " + (m.peekJob() == null ? "-" : m.peekJob().type() + ":" + m.peekJob().arg()) + " works " + WorksGoal.stateForTests(m) + " | " + m.brainNoteForBooks());
+                    + " job " + (m.peekJob() == null ? "-" : m.peekJob().type() + ":" + m.peekJob().arg()) + " works " + WorksGoal.stateForTests(m) + " | " + m.brainNoteForBooks()
+                    + " | picks " + m.countCarried(st -> st.is(net.minecraft.tags.ItemTags.PICKAXES)) + " | " + m.debugLine());
             }
             if (dusk[0] < 0 && tick[0] >= dayTicks) {
                 dusk[0] = tick[0];

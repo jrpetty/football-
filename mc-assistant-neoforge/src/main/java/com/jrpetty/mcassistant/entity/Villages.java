@@ -1145,6 +1145,10 @@ public final class Villages {
         }
         if (!trade.isCraft() || trade == AssistantEntity.StationTask.BEEKEEP) return true;
         if (WatchKit.beforeItsBuilding(villageId, trade)) return true;     // [guard-kit] the watch's makers, before their buildings
+        // [cooks440] A cook wants a kitchen, and a café is not the only one: a city with a tavern and a bakery and no café yet laid off
+        // each cook its tavern took on, morning after morning ("there is no café to work at any more"), and baked no bread of its wheat.
+        if (trade == AssistantEntity.StationTask.COOK) return Hospitality.kitchenStands(villageId);
+        if (trade == AssistantEntity.StationTask.SHOP && villageId != null && hasBuilt(villageId, Store.STRUCTURE)) return true;
         String building = VillageFolkEntity.buildingFor(trade);
         return building == null || (villageId != null && (hasBuilt(villageId, building) || builtAt(villageId, building) != null));
     }
@@ -1503,8 +1507,9 @@ public final class Villages {
         int food = stock(level, v.centre(), Task.FOOD, radius);
         food -= TradeDeals.spokenFor(villageId, Task.FOOD);              // [econ-trade] promised to a partner: no glut
         int larder = Math.max(64, larderForBirth(villageId));
+        // [cooks440] And past four and twenty, a fifth: a city held a hundred thousand carrots and potatoes, and fifty-nine farmers.
         // [0.380.0] And past eight, a third: a town with ten thousand logs and fourteen thousand meals put by kept half of each at it.
-        cut.put(AssistantEntity.StationTask.FARM, food > 8 * larder ? 0.35 : food > 4 * larder ? 0.5 : food > 2 * larder ? 0.75 : 1.0);
+        cut.put(AssistantEntity.StationTask.FARM, food > 24 * larder ? 0.2 : food > 8 * larder ? 0.35 : food > 4 * larder ? 0.5 : food > 2 * larder ? 0.75 : 1.0);
         int logs = stock(level, v.centre(), Task.LOGS, radius);
         logs -= TradeDeals.spokenFor(villageId, Task.LOGS);              // [econ-trade]
         int timber = com.jrpetty.mcassistant.village.VillageMath.timberMark(folk);   // [work97] no more with every folk of a city
@@ -1518,7 +1523,11 @@ public final class Villages {
         int stone = stock(level, v.centre(), Task.STONE, radius);
         stone -= TradeDeals.spokenFor(villageId, Task.STONE);            // [econ-trade]
         int stoneMark = Math.max(384, com.jrpetty.mcassistant.village.VillageMath.stoneWanted(folk));
-        cut.put(AssistantEntity.StationTask.MINE, deepShort || TownWonders.underWay(villageId) ? 1.0 : stone > 4 * stoneMark ? 0.6 : 1.0);   // [culture-wonders] the wonder's stone
+        // [pits440] And past eight and sixteen marks of stone fewer still, as with the logs; a city drowning in it (a hundred and thirty
+        // thousand, twenty-seven marks) keeps three in five of them even while its age waits on the mine: seventy-four were at it, one in four.
+        double pits = stone > 16 * stoneMark ? 0.3 : stone > 8 * stoneMark ? 0.4 : stone > 4 * stoneMark ? 0.6 : 1.0;
+        if (deepShort) pits = folk >= 120 && stone > 8 * stoneMark ? 0.6 : 1.0;
+        cut.put(AssistantEntity.StationTask.MINE, TownWonders.underWay(villageId) ? 1.0 : pits);   // [culture-wonders] the wonder's stone
         // [soak6] The builders waiting on stone and timber: a home set aside for want of them, or grown folk with no bed, sends
         // hands to the woods and the pits (and, the larder full, a few from the fields). A real town of thirty on rolling
         // ground kept sixteen at its fields and three at its axes while its first house waited two days at "45 of 220".
@@ -1601,6 +1610,12 @@ public final class Villages {
     public static void forgetGlutForTests(UUID villageId) {
         GLUT.remove(villageId);
         GLUT_AT.remove(villageId);
+    }
+
+    /** [harvest440] Tests: a trade's cut for a glut, as if the stores had just been looked over. */
+    public static void glutForTests(net.minecraft.server.level.ServerLevel level, UUID villageId, AssistantEntity.StationTask trade, double cut) {
+        GLUT_AT.put(villageId, level.getGameTime());
+        GLUT.computeIfAbsent(villageId, k -> new java.util.EnumMap<>(AssistantEntity.StationTask.class)).put(trade, cut);
     }
 
     /** The cut a trade's share takes for a glut (Villages.weighGluts). */

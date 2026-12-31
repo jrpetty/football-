@@ -444,9 +444,11 @@ public class SmeltGoal extends Goal {
         //    itself at one furnace leaves the rest to burn out unattended; the
         //    job is keeping the whole bank lit, which means walking it.
         if (furnaces.size() > 1) {
+            // [last440] One that has cooked its last and gone out wants nothing more: a smelter stood a minute before it, waiting for it to burn,
+            // then gave the job up with the next furnace's load still in it.
             boolean servedThisOne = furnace.getItem(2).isEmpty()          // nothing to collect
-                && (!furnace.getItem(0).isEmpty() || remainingToLoad <= 0) // it has work, or we have none
-                && (isLit(furnacePos) || !furnace.getItem(1).isEmpty());   // and it is burning
+                && (furnace.getItem(0).isEmpty() ? remainingToLoad <= 0   // we have nothing more for it
+                    : isLit(furnacePos) || !furnace.getItem(1).isEmpty()); // or it has work, and it is burning
             if (servedThisOne) {
                 furnaceIndex = (furnaceIndex + 1) % furnaces.size();
                 furnacePos = furnaces.get(furnaceIndex);
