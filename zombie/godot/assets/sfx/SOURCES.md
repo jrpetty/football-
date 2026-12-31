@@ -1,0 +1,263 @@
+# The recordings in the game's sounds
+
+Written by `zombie/scripts/sfx/recorded.py`. All of them are CC0 1.0 or in the public domain; the credit is kept anyway.
+The sounds of earshot without a recording named are made by its author's code, and all of them are also under the MIT licence of Leon Lin: see ../CREDITS.md.
+
+## earshot by Leon Lin (npm @storytype/sounds-earshot)
+
+`anvil/strike`, `apple/bite`, `bag/drop`, `bear/growl`, `breath/pant`, `can/drop`, `cap_gun/shot`, `car_door/slam`, `car_engine/start`, `car_horn/honk`, `car_trunk/slam`, `chain/rattle`, `cloth/rustle`, `cloth/tear`, `cough/person`, `crisp_packet/rustle`, `crow/caw`, `curtain/draw`, `dishwasher/run`, `dog/bark`, `dog/small`, `door/creak`, `door/knock`, `door/opening`, `door/shut`, `door/slam`, `drain/gurgle`, `drawer/wood`, `drill/electric`, `drink/pour`, `drop/sack`, `egg/crack`, `explosion/big`, `explosion/chip`, `explosion/far`, `explosion/huge`, `explosion/near`, `explosion/small`, `factory/workshop`, `faucet/run`, `fire/camp`, `fire/whoosh`, `floor/creak`, `fly/buzz`, `fridge/hum`, `gas_stove/ignite`, `gasp/breath`, `glass/break`, `grinder/angle`, `gun/reload`, `gunshot/rifle`, `hammer/nail`, `heart/beat`, `jackhammer/burst`, `knife/chop`, `knock/soft`, `knock/table`, `knock/wood`, `knuckles/crack`, `land/dirt`, `land/wood`, `lawn_mower/run`, `leather/grab`, `lighter/flick`, `lion/roar`, `lock/key`, `lock/latch`, `match/light`, `nail/drop`, `night/crickets`, `note/singing_bowl`, `page/turn`, `paper/card`, `paper/rip`, `pass/car`, `person/fall`, `plate/break`, `pro_sub_drop/soft`, `punch/body`, `ratchet/wrench`, `scissors/cut`, `scream/person`, `screwdriver/screw`, `send/swoosh`, `shot/heavy`, `shot/pistol`, `sigh/person`, `slam/door`, `slide/paper`, `sneeze/person`, `snore/person`, `sofa/sit`, `splash/plunge`, `steam_engine/chuff`, `step/concrete`, `step/lawn`, `step/leaves`, `step/mud`, `step/pebbles`, `step/tile`, `swing/creak`, `switch/industrial`, `switch/lamp`, `switch/light`, `switch/panel`, `switch/push`, `switch/small`, `switch/wall`, `thump/door`, `thunder/crack`, `tick/key`, `tick/soft`, `tick/switch`, `timpani/hit`, `toggle/latch`, `toggle/micro`, `toggle/rocker`, `tractor/idle`, `trap/snap`, `tree/fall`, `twigs/snap`, `tyres/screech`, `velcro/rip`, `washing_machine/spin`, `water/plop`, `whip/crack`, `whoosh/fast`, `whoosh/heavy`, `whoosh/stick`, `whoosh/sweep`, `wolf/howl`, `zipper/jacket`
+
+made from these recordings:
+
+- "mechanical key medium.wav" by bigmonmulgrew (CC0 1.0), <https://freesound.org/people/bigmonmulgrew/sounds/378084>: tick/key
+- "Computer Keyboard - single key - type 1.wav" by yottasounds (CC0 1.0), <https://freesound.org/people/yottasounds/sounds/380142>: tick/key
+- "Pages that Turn #9" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-9-s2216.html>: slide/paper, page/turn
+- "Pages that Turn #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-5-s2212.html>: slide/paper, page/turn
+- "Pages that turn #6" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-6-s2213.html>: slide/paper, page/turn
+- "Door" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/door-s0015.html>: door/knock
+- "Door Knock" by Timmeh515 (CC0 1.0), <https://freesound.org/people/Timmeh515/sounds/413270/>: door/knock
+- "SWOSH-01 44.1kHz.flac" by qubodup (CC0 1.0), <https://freesound.org/people/qubodup/sounds/59988>: send/swoosh, whoosh/fast, whoosh/stick
+- "Whoosh #10" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/whoosh-10-s1798.html>: send/swoosh, whoosh/fast, whoosh/stick
+- "Fast whoosh, bamboo swoosh through air, version 2" by zapsplat.com (CC0 1.0), <https://freesound.org/people/zapsplat.com/sounds/719637>: send/swoosh, whoosh/fast, whoosh/stick
+- "Whoosh #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/whoosh-5-s1797.html>: send/swoosh, whoosh/fast, whoosh/stick
+- "swosh-08.flac - 'stick cutting air'" by qubodup (CC0 1.0), <https://freesound.org/people/qubodup/sounds/59995>: send/swoosh, whoosh/fast, whoosh/stick
+- "Wooden drawer #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/wooden-drawer-2-s1268.html>: drawer/wood
+- "Wooden drawer #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/wooden-drawer-1-s1267.html>: drawer/wood
+- "Wooden drawer, closing" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/wooden-drawer-closing-s1500.html>: drawer/wood
+- "Apartment door, closing #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/apartment-door-closing-3-s2423.html>: thump/door, drop/sack, door/shut
+- "Apartment door, closing #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/apartment-door-closing-4-s2424.html>: thump/door, drop/sack, door/shut
+- "Cutting board, zucchini #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/cutting-board-zucchini-1-s2068.html>: knife/chop
+- "Scissors" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/scissors-s0008.html>: scissors/cut
+- "Straw broom" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/straw-broom-s0163.html>: whoosh/sweep
+- "left mouse click" by Gee-Jay (CC0 1.0), <https://freesound.org/people/Gee-Jay/sounds/172503>: tick/soft
+- "Raspberry Mouse, Single Click" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/raspberry-mouse-single-click-s1735.html>: tick/soft
+- "Electric switch #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/electric-switch-2-s0052.html>: switch/wall
+- "Industrial switch #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/industrial-switch-1-s3061.html>: switch/industrial
+- "Industrial switch #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/industrial-switch-2-s3062.html>: switch/industrial
+- "Industrial Switch #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/industrial-switch-3-s3063.html>: switch/industrial
+- "Switch #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/switch-5-s0321.html>: switch/panel
+- "ui-audio/switch6" by Kenney (kenney.nl) (CC0 1.0), <https://kenney.nl/assets/ui-audio>: switch/small, tick/soft
+- "Light switch" by Lightnessko (CC0 1.0), <https://freesound.org/people/Lightnessko/sounds/390327>: switch/wall
+- "Light Switch On 2" by deleted_user_4772965 (CC0 1.0), <https://freesound.org/people/deleted_user_4772965/sounds/256840>: switch/wall
+- "Old switch" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/old-switch-s0540.html>: switch/wall
+- "Electric switch" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/electric-switch-s0026.html>: switch/wall
+- "Switch desk lamp" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/switch-desk-lamp-s0036.html>: switch/lamp, tick/switch
+- VCSL by Versilian Studios (CC0 1.0), <https://github.com/sgossner/VCSL>: anvil/strike, timpani/hit
+- "Deep Whoosh #6" by Kinoton (CC0 1.0), <https://freesound.org/people/Kinoton/sounds/558826>: slam/door, whoosh/heavy
+- "bdrum_f_1.wav" by vsco (CC0 1.0), <https://github.com/sgossner/VSCO-2-CE>: explosion/huge
+- "whoosh_med_low.wav (by DJT4NN3R)" by DJT4NN3R (CC0 1.0), <https://freesound.org/people/DJT4NN3R/sounds/449995>: slam/door
+- "Deep Whoosh #1 (by Kinoton)" by Kinoton (CC0 1.0), <https://freesound.org/people/Kinoton/sounds/351256>: slam/door
+- "Whoosh Bamboo 1 (by Sadiquecat)" by Sadiquecat (CC0 1.0), <https://freesound.org/people/Sadiquecat/sounds/706676>: slam/door
+- "whoosh+boom.wav (by Capashen)" by Capashen (CC0 1.0), <https://freesound.org/people/Capashen/sounds/118934>: slam/door
+- "Car passing 50km/h #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/car-passage-at-50km-h-s0388.html>: pass/car
+- "Scooter Passage" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/scooter-passage-s0533.html>: pass/car
+- "Small Explosion (by lorenzgillner)" by lorenzgillner (CC0 1.0), <https://freesound.org/people/lorenzgillner/sounds/271979>: slam/door, explosion/huge, explosion/near
+- "Car door #1" by Joseph Sardin (CC0 1.0), <https://bigsoundbank.com/car-door-1-s0971.html>: slam/door, car_door/slam
+- "Car door #3" by Joseph Sardin (CC0 1.0), <https://bigsoundbank.com/car-door-3-s1524.html>: slam/door, car_door/slam
+- "Car Door #4" by Joseph Sardin (CC0 1.0), <https://bigsoundbank.com/car-door-4-s1526.html>: slam/door, car_door/slam
+- "rpg-audio/dropLeather" by Kenney (kenney.nl) (CC0 1.0), <https://kenney.nl/assets/rpg-audio>: drop/sack, cloth/rustle, door/creak, lock/latch, leather/grab, bag/drop
+- "Bag Drop Soft Surface 2" by BenjaminNelan (CC0 1.0), <https://freesound.org/people/BenjaminNelan/sounds/584441>: drop/sack, bag/drop
+- "Canvas bag on floor" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/canvas-bag-on-floor-s0576.html>: drop/sack, bag/drop
+- "Car trunk #1" by Joseph Sardin (CC0 1.0), <https://bigsoundbank.com/car-trunk-1-s1512.html>: slam/door, car_trunk/slam
+- "Car trunk #2" by Joseph Sardin (CC0 1.0), <https://bigsoundbank.com/car-trunk-2-s1525.html>: slam/door, car_trunk/slam
+- "Forest Thunder (by Electroviolence)" by Electroviolence (CC0 1.0), <https://freesound.org/people/Electroviolence/sounds/234536>: explosion/huge
+- "Thunder (by Fission9)" by Fission9 (CC0 1.0), <https://freesound.org/people/Fission9/sounds/465314>: explosion/huge
+- "Freezer closure" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/freezer-closure-s0446.html>: door/slam
+- "Door closures" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/door-closures-s0545.html>: door/slam
+- "Zip #7" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/zip-7-s1862.html>: zipper/jacket
+- "Zip #8" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/zip-8-s1863.html>: zipper/jacket
+- "Fire.ogg (by egomassive)" by egomassive (CC0 1.0), <https://freesound.org/people/egomassive/sounds/536783>: fire/whoosh
+- "ESE - WHOOSH - CALM - Fire Flame.wav (by EpicSoundEffects)" by EpicSoundEffects (CC0 1.0), <https://freesound.org/people/EpicSoundEffects/sounds/475879>: fire/whoosh
+- "red whoosh gladiator 04.wav (by martian)" by martian (CC0 1.0), <https://freesound.org/people/martian/sounds/178886>: fire/whoosh
+- "Match #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/match-s0004.html>: match/light
+- "Velcro tape" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/velcro-tape-s0629.html>: velcro/rip
+- "Cloth" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/cloth-s0013.html>: cloth/tear
+- "Lighter" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/lighter-s0049.html>: lighter/flick
+- "impact-sounds/footstep_grass_001" by Kenney (kenney.nl) (CC0 1.0), <https://kenney.nl/assets/impact-sounds>: step/lawn
+- "Door, opening #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/door-opening-1-s2428.html>: door/opening
+- "Apartment door, opening #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/apartment-door-opening-4-s2419.html>: door/opening
+- "Apartment door, opening #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/apartment-door-opening-3-s2418.html>: door/opening
+- "Creaking Door #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/creaking-door-2-s3205.html>: door/creak
+- "Creaking Door #8" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/creaking-door-8-s3211.html>: door/creak
+- "Squeaking parquet #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/squeaking-parquet-1-s3051.html>: floor/creak
+- "Squeaking parquet #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/squeaking-parquet-2-s3052.html>: floor/creak
+- "Squeaking parquet #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/squeaking-parquet-3-s3053.html>: floor/creak
+- "Interior door lock" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/interior-door-lock-s0037.html>: lock/key
+- "Torn paper #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/torn-paper-2-s3239.html>: paper/rip
+- "Torn paper #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/torn-paper-4-s3241.html>: paper/rip
+- "Torn paper #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/torn-paper-3-s3240.html>: paper/rip
+- "Water Blop #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/water-blop-1-s3427.html>: water/plop
+- "Water Blop #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/water-blop-2-s3428.html>: water/plop
+- "Water Blop #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/water-blop-3-s3429.html>: water/plop
+- "Tiny Splash (by dslrguide)" by dslrguide (CC0 1.0), <https://freesound.org/people/dslrguide/sounds/321490>: splash/plunge
+- "Splash-eau-goudron1.wav (by rombart)" by rombart (CC0 1.0), <https://freesound.org/people/rombart/sounds/186748>: splash/plunge
+- "Tin can #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/tin-can-4-s0249.html>: can/drop
+- "Medium chain #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/medium-chain-2-s0361.html>: chain/rattle
+- "Medium Chain #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/medium-chain-1-s0360.html>: chain/rattle
+- "Small chain #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/small-chain-3-s0357.html>: chain/rattle
+- "Nail falling on tiled floor" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/clou-qui-tombe-sur-carrelage-s0461.html>: nail/drop
+- "Broken twigs #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/broken-twigs-1-s1299.html>: twigs/snap
+- "Broken twigs #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/broken-twigs-2-s1300.html>: twigs/snap
+- "Knock on Wood.wav" by thatkellytrna (CC0 1.0), <https://freesound.org/people/thatkellytrna/sounds/425780/>: knock/table
+- "Nail and Hammer #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/nail-and-hammer-1-s0005.html>: hammer/nail
+- "Drill" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/drill-s0184.html>: drill/electric
+- "Drill" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/drill-s0791.html>: drill/electric
+- "Steps in the Mud" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/steps-in-the-mud-s0495.html>: step/mud
+- "Feet in leaves #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/feet-in-leaves-2-s2889.html>: step/leaves
+- "Mower" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/mower-s1071.html>: lawn_mower/run
+- "Mower: Start with starter" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/mower-start-with-starter-s0763.html>: lawn_mower/run
+- "Tractor #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/tractor-1-s0132.html>: tractor/idle
+- "Small Tractor" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/small-tractor-s0499.html>: tractor/idle
+- "Knuckle Cracking.wav" by suspensiondigital (CC0 1.0), <https://freesound.org/people/suspensiondigital/sounds/389709/>: knuckles/crack
+- "knuckles cracking.wav" by Reitanna (CC0 1.0), <https://freesound.org/people/Reitanna/sounds/217656/>: knuckles/crack
+- "Screwing into wood" by Fwughox_Official (CC0 1.0), <https://freesound.org/people/Fwughox_Official/sounds/747175/>: screwdriver/screw
+- "Electric screwdriver #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/electric-screwdriver-1-s1572.html>: screwdriver/screw
+- "Small ratchet" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/small-ratchet-s0794.html>: ratchet/wrench
+- "Large ratchet" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/large-ratchet-s0795.html>: ratchet/wrench
+- "Grinder (230mm), short using" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/grinder-230mm-short-using-s0851.html>: grinder/angle
+- "Grinder: Cutting" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/grinder-cutting-s1118.html>: grinder/angle
+- "Open Close Curtain.wav" by shelbyshark (CC0 1.0), <https://freesound.org/people/shelbyshark/sounds/521218/>: curtain/draw
+- "Leather Sofa, Sit Down, Stand Up" by Kinoton (CC0 1.0), <https://freesound.org/people/Kinoton/sounds/397847/>: sofa/sit
+- "Trap" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/trap-s1234.html>: trap/snap
+- "Draining a bathtub" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/draining-a-bathtub-s0439.html>: drain/gurgle
+- "Gurgling sink #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/gurgling-sink-1-s1026.html>: drain/gurgle
+- "Jackhammer on concrete #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/jackhammer-on-concrete-s0552.html>: jackhammer/burst
+- "Steam locomotive #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/steam-locomotive-1-s3016.html>: steam_engine/chuff
+- "Steam locomotive, stop" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/steam-locomotive-stop-s3015.html>: steam_engine/chuff
+- "Pack of chips, manipulation #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html>: crisp_packet/rustle
+- "Breathless Man" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/breathless-man-s1103.html>: breath/pant
+- "Breathless Woman" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/breathless-woman-s1345.html>: breath/pant
+- "Swing, very loaded" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/swing-very-loaded-s1093.html>: swing/creak
+- "Bear Angry Growl" by celldroid (CC0 1.0), <https://freesound.org/people/celldroid/sounds/763026/>: bear/growl
+- "Chainsaw and falling tree" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/chainsaw-and-falling-tree-s2750.html>: tree/fall
+- "Footsteps, Shoe on Concrete" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html>: step/concrete
+- "Step, Shoe on Stone Staircase" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/step-shoe-on-stone-staircase-s0606.html>: step/concrete
+- "Footsteps on Gravels #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/footsteps-on-gravels-3-s3202.html>: step/pebbles
+- "Footsteps on gravels #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/steps-on-gravels-s0510.html>: step/pebbles
+- "Footsteps on gravels #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html>: step/pebbles
+- "Footsteps on Gravels #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/footsteps-on-gravels-4-s3216.html>: step/pebbles
+- "R10-05-Footsteps on Hard Tile Floor.wav" by craigsmith (CC0 1.0), <https://freesound.org/people/craigsmith/sounds/480592/>: step/tile
+- "Footsteps, Tile, Male Sneakers, Slow Pace.wav" by SpliceSound (CC0 1.0), <https://freesound.org/people/SpliceSound/sounds/170506>: step/tile
+- "Broken glass" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/broken-glass-s0771.html>: glass/break
+- "Glass breaking_northern87" by northern87 (CC0 1.0), <https://freesound.org/people/northern87/sounds/369987/>: glass/break
+- "Faucet #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/faucet-3-s0652.html>: faucet/run
+- "Gas stove #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/gas-stove-2-s0058.html>: gas_stove/ignite
+- "Gas stove #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/gas-stove-1-s0057.html>: gas_stove/ignite
+- "egg crack1.wav" by Reitanna (CC0 1.0), <https://freesound.org/people/Reitanna/sounds/244723/>: egg/crack
+- "egg crack20.wav" by Reitanna (CC0 1.0), <https://freesound.org/people/Reitanna/sounds/244743/>: egg/crack
+- "Eat a Rusk" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/eat-a-rusk-s0407.html>: apple/bite
+- "Broken plate #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/broken-plate-2-s1644.html>: plate/break
+- "Broken Plate #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/broken-plate-1-s1643.html>: plate/break
+- "Barking Dog #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/barking-dog-2-s2954.html>: dog/bark
+- "Old dog barking #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/old-dog-barking-2-s2353.html>: dog/bark
+- "Single Dog Bark" by kwahmah_02 (CC0 1.0), <https://freesound.org/people/kwahmah_02/sounds/277058/>: dog/bark
+- "LBS_FX DOG Small Alert Bark001.wav" by LittleBigSounds (CC0 1.0), <https://freesound.org/people/LittleBigSounds/sounds/163459/>: dog/small
+- "Barking of a Spitz" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/barking-of-a-spitz-s0682.html>: dog/small
+- "Small dog bark" by giddster (CC0 1.0), <https://freesound.org/people/giddster/sounds/484297/>: dog/small
+- "Carrion Crow #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/carrion-crow-2-s3462.html>: crow/caw
+- "Crow #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/crow-2-s2765.html>: crow/caw
+- "Crow #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/crow-1-s2764.html>: crow/caw
+- "22_Lobo_aullando.wav" by JoseAgudelo (CC0 1.0), <https://freesound.org/people/JoseAgudelo/sounds/472402/>: wolf/howl
+- "LION ROAR" by Podcapocalipsis (CC0 1.0), <https://freesound.org/people/Podcapocalipsis/sounds/559600/>: lion/roar
+- "Big Lion Roar" by _justMonke_ (CC0 1.0), <https://freesound.org/people/_justMonke_/sounds/611721/>: lion/roar
+- "Fly and Glass" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/fly-and-glass-s0759.html>: fly/buzz
+- "Man Snoring" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/man-snoring-s0170.html>: snore/person
+- "Woman sneezing" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/woman-sneezing-s3439.html>: sneeze/person
+- "Sigh by the Mouth" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/sigh-by-the-mouth-s1405.html>: sigh/person
+- "Male Gasp 1.wav" by jawbutch (CC0 1.0), <https://freesound.org/people/jawbutch/sounds/344407/>: gasp/breath
+- "Male Gasp 4.wav" by jawbutch (CC0 1.0), <https://freesound.org/people/jawbutch/sounds/344415/>: gasp/breath
+- "Gasp 4.wav" by jayfrosting (CC0 1.0), <https://freesound.org/people/jayfrosting/sounds/333396/>: gasp/breath
+- "Man cough #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/man-cough-5-s2183.html>: cough/person
+- "Woman cough" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/woman-cough-s0654.html>: cough/person
+- "Man cough #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/man-cough-s0488.html>: cough/person
+- "Heart Beat" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/heart-beat-s0218.html>: heart/beat
+- "Glass of Soda" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/glass-of-soda-s0117.html>: drink/pour
+- "Hot Water in Mug #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/hot-water-in-mug-2-s3312.html>: drink/pour
+- "Cold water in mug #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/cold-water-in-mug-s1156.html>: drink/pour
+- "Woman scream.wav" by Vidrik (CC0 1.0), <https://freesound.org/people/Vidrik/sounds/384213/>: scream/person
+- "Screeching tires #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/screeching-tires-2-s2369.html>: tyres/screech
+- "Recent Car Horn #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/recent-car-horn-2-s0258.html>: car_horn/honk
+- "Horn #12" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/horn-12-s3505.html>: car_horn/honk
+- "Horn #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/horn-3-s3506.html>: car_horn/honk
+- "Car horn #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/car-horn-4-s0260.html>: car_horn/honk
+- "Recent car horn #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/recent-car-horn-1-s0257.html>: car_horn/honk
+- "Big diesel engine" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/big-diesel-engine-s0967.html>: car_engine/start
+- "Car, Starting and Departure" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/car-starting-and-departure-s0189.html>: car_engine/start
+- "Small gasoline engine" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/small-gasoline-engine-s0966.html>: car_engine/start
+- "Dishwasher" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/dishwasher-s1002.html>: dishwasher/run
+- "Washing machine in drying mode" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/washing-machine-in-drying-mode-s0106.html>: washing_machine/spin
+- "Fridge" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/fridge-s1157.html>: fridge/hum
+- "Industry Workshop" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/industry-workshop-s0503.html>: factory/workshop
+- "Big Branching Fire #1" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/big-branching-fire-1-s0987.html>: fire/camp
+- "Campaign at Night #4" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/campaign-at-night-4-s1880.html>: night/crickets
+- "Thunder Clap in May.wav (by captainbenwick)" by captainbenwick (CC0 1.0), <https://freesound.org/people/captainbenwick/sounds/635121>: thunder/crack
+- "Thunder Clap (by DaniloSFX)" by DaniloSFX (CC0 1.0), <https://freesound.org/people/DaniloSFX/sounds/672776>: thunder/crack
+- "Body fall #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/body-fall-4-s2455.html>: person/fall
+- "Body fall #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/body-fall-5-s2456.html>: person/fall
+- "Whip crack #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/whip-crack-4-s2952.html>: whip/crack
+- "Whip crack #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/whip-crack-3-s2951.html>: whip/crack
+- "Firecracker gun #6" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/firecracker-gun-6-s2002.html>: cap_gun/shot
+- "Firecracker gun #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/firecracker-gun-1-s1997.html>: cap_gun/shot
+- "Firecracker gun #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/firecracker-gun-4-s2000.html>: cap_gun/shot
+- "Jumping on dirt road #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/jumping-on-dirt-road-1-s1837.html>: land/dirt
+- "Jumping on wooden pontoon #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/jumping-on-wooden-pontoon-1-s1841.html>: land/wood
+- "Jumping on wooden pontoon #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/jumping-on-wooden-pontoon-2-s1842.html>: land/wood
+- "Shot of Winchester Magnum XTR" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/shot-of-winchester-magnum-xtr-s0397.html>: gunshot/rifle
+- "Punch #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/punches-s0444.html>: punch/body
+- "Punch #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/punch-5-s2460.html>: punch/body
+- "Punch #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/punch-4-s2459.html>: punch/body
+- "Punch #6" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/punch-6-s2461.html>: punch/body
+- "Fist Punch or kick" by rcroller (CC0 1.0), <https://freesound.org/people/rcroller/sounds/424144/>: punch/body
+- "Face Punch, Body Impact, 4x" by Kinoton (CC0 1.0), <https://freesound.org/people/Kinoton/sounds/503277/>: punch/body
+- "Distant Explosion (by BBQGiraffe)" by BBQGiraffe (CC0 1.0), <https://freesound.org/people/BBQGiraffe/sounds/523224>: explosion/far
+- "Explosion far Away #1" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/explosion-far-away-s1023.html>: explosion/far
+- "Huge Explosion - Thunder - Exploding" by dmstudio (CC0 1.0), <https://freesound.org/people/dmstudio/sounds/320782>: explosion/far
+- "OverheadExplosion.wav" by noirenex (CC0 1.0), <https://freesound.org/people/noirenex/sounds/159402>: explosion/far
+- "Pistol, cocking #2" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pistol-cocking-2-s1985.html>: gun/reload
+- "Gun, loading #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/gun-loading-4-s1991.html>: gun/reload
+
+## Freesound, through npm com.mavrodiev.asset-library
+
+- Door-Creak-Short: JarredGibb, <https://freesound.org/people/JarredGibb/sounds/219499/>, CC0 1.0
+- Door-Metal-Slam: Lunardrive, <https://freesound.org/people/Lunardrive/sounds/48980/>, CC0 1.0
+- Door-Wood-Open-Close: amholma, <https://freesound.org/people/amholma/sounds/344360/>, CC0 1.0
+- Footsteps-Concrete-Corridor: cris, <https://freesound.org/people/cris/sounds/167685/>, CC0 1.0
+- Footsteps-Floorboards: conleec, <https://freesound.org/people/conleec/sounds/148466/>, CC0 1.0
+- Glass-Break-Bottle: dasebr, <https://freesound.org/people/dasebr/sounds/212698/>, CC0 1.0
+- Metal-Hit: Anthousai, <https://freesound.org/people/Anthousai/sounds/406562/>, CC0 1.0
+- Rubble-Debris-Crash: xkeril, <https://freesound.org/people/xkeril/sounds/703247/>, CC0 1.0
+- Thud-Heavy-Dirt: leonelmail, <https://freesound.org/people/leonelmail/sounds/504626/>, CC0 1.0
+- Wood-Crack: utsuru, <https://freesound.org/people/utsuru/sounds/183450/>, CC0 1.0
+- Drip-Single: beskhu, <https://freesound.org/people/beskhu/sounds/273870/>, CC0 1.0
+- Spark-Zap-Short: elliott.klein, <https://freesound.org/people/elliott.klein/sounds/189630/>, CC0 1.0
+- Switch-Breaker-Heavy: kyles, <https://freesound.org/people/kyles/sounds/451933/>, CC0 1.0
+- Switch-Breaker-Household: sribubba, <https://freesound.org/people/sribubba/sounds/130153/>, CC0 1.0
+- Thunder-Close-Strike: loganzsound, <https://freesound.org/people/loganzsound/sounds/840628/>, CC0 1.0
+- Thunder-Distant-Rumble: Kragnour, <https://freesound.org/people/Kragnour/sounds/473864/>, CC0 1.0
+- Thunder-Mid-Crack-Rumble: Fission9, <https://freesound.org/people/Fission9/sounds/534023/>, CC0 1.0
+- Wind-Gust-Corridor: joseph.larralde, <https://freesound.org/people/joseph.larralde/sounds/352421/>, CC0 1.0
+- Bed-Crickets-Night: sengjinn, <https://freesound.org/people/sengjinn/sounds/175020/>, CC0 1.0
+- Bed-Drone-Deep-Loop: Fission9, <https://freesound.org/people/Fission9/sounds/567220/>, CC0 1.0
+- Bed-Forest-Birds-Wind: Nox_Sound, <https://freesound.org/people/Nox_Sound/sounds/570492/>, CC0 1.0
+- Bed-Room-Tone: Sheyvan, <https://freesound.org/people/Sheyvan/sounds/570015/>, CC0 1.0
+- Bed-Room-Tone-Electrical-Buzz: Resaural, <https://freesound.org/people/Resaural/sounds/626096/>, CC0 1.0
+- Bed-Wind: keweldog, <https://freesound.org/people/keweldog/sounds/181801/>, CC0 1.0
+- Detail-Fire-Crackles: ahriik, <https://freesound.org/people/ahriik/sounds/508110/>, CC0 1.0
+- Detail-Tube-Buzz: Nox_Sound, <https://freesound.org/people/Nox_Sound/sounds/553075/>, CC0 1.0
+- Mid-Rain-Indoor-Cabin-Roof: PhilllChabbb, <https://freesound.org/people/PhilllChabbb/sounds/232731/>, CC0 1.0
+- Mid-Rain-Steady-Close: loopbasedmusic, <https://freesound.org/people/loopbasedmusic/sounds/157487/>, CC0 1.0
+- Mid-Ventilation-Hum: moai15, <https://freesound.org/people/moai15/sounds/336387/>, CC0 1.0
+
+## npm @nice2dev/assets-audio
+
+- Kenney (Kenney Vleugels) (kenney-foley-sounds), CC0-1.0: foley/drip-1, foley/drip-2, foley/drip-3, foley/drip-4, foley/hit-helmet-1, foley/hit-helmet-2, foley/hit-helmet-3, foley/hit-helmet-4, foley/hit-helmet-5, foley/rock-hit-1, foley/rock-hit-2, foley/stone-drag-1, foley/stone-drag-2, foley/stone-drag-3, foley/stone-drag-4, foley/stone-hit-1, foley/stone-hit-2, foley/stone-hit-3, foley/stone-hit-4, foley/stone-hit-5
+- Kenney (Kenney Vleugels) (kenney-rpg-audio), CC0-1.0: doors/close-1, doors/close-3, doors/close-4, doors/open-1, doors/open-2, footsteps/boots-10, footsteps/boots-6, footsteps/boots-7, footsteps/boots-8
+- NiceToDev (nicetodev), CC0-1.0: building/hammer, weapons/arrow-whoosh
+
+## npm game-sound-effects
+
+Kenney (kenney.nl), CC0 1.0: impact-sounds/footstep_grass_000, impact-sounds/footstep_grass_001, impact-sounds/footstep_grass_002, impact-sounds/footstep_grass_003, impact-sounds/footstep_grass_004, impact-sounds/impactMetal_heavy_000, impact-sounds/impactMetal_heavy_001, impact-sounds/impactMetal_heavy_002, impact-sounds/impactMetal_heavy_003, impact-sounds/impactMetal_heavy_004, impact-sounds/impactMetal_medium_000, impact-sounds/impactMetal_medium_001, impact-sounds/impactMetal_medium_002, impact-sounds/impactMining_000, impact-sounds/impactMining_001, impact-sounds/impactMining_002, impact-sounds/impactMining_003, impact-sounds/impactMining_004, impact-sounds/impactPlank_medium_000, impact-sounds/impactPlank_medium_001, impact-sounds/impactPlank_medium_002, impact-sounds/impactPlank_medium_003, impact-sounds/impactPlank_medium_004, impact-sounds/impactPlate_heavy_000, impact-sounds/impactPlate_heavy_001, impact-sounds/impactPlate_heavy_002, impact-sounds/impactPlate_heavy_003, impact-sounds/impactPlate_heavy_004, impact-sounds/impactPlate_light_000, impact-sounds/impactPlate_light_001, impact-sounds/impactPlate_light_002, impact-sounds/impactPlate_light_003, impact-sounds/impactPlate_light_004, impact-sounds/impactPunch_heavy_000, impact-sounds/impactPunch_heavy_001, impact-sounds/impactPunch_heavy_002, impact-sounds/impactPunch_heavy_003, impact-sounds/impactPunch_heavy_004, impact-sounds/impactPunch_medium_000, impact-sounds/impactPunch_medium_001, impact-sounds/impactPunch_medium_002, impact-sounds/impactPunch_medium_003, impact-sounds/impactPunch_medium_004, impact-sounds/impactSoft_medium_000, impact-sounds/impactSoft_medium_001, impact-sounds/impactSoft_medium_002, impact-sounds/impactSoft_medium_003, impact-sounds/impactSoft_medium_004, impact-sounds/impactTin_medium_000, impact-sounds/impactTin_medium_001, impact-sounds/impactTin_medium_002, impact-sounds/impactTin_medium_003, impact-sounds/impactTin_medium_004, impact-sounds/impactWood_heavy_000, impact-sounds/impactWood_heavy_001, impact-sounds/impactWood_heavy_002, impact-sounds/impactWood_heavy_003, impact-sounds/impactWood_heavy_004, impact-sounds/impactWood_medium_000, impact-sounds/impactWood_medium_001, impact-sounds/impactWood_medium_002, impact-sounds/impactWood_medium_003, impact-sounds/impactWood_medium_004, rpg-audio/beltHandle1, rpg-audio/cloth1, rpg-audio/cloth2, rpg-audio/cloth3, rpg-audio/cloth4, rpg-audio/dropLeather, rpg-audio/handleSmallLeather, rpg-audio/handleSmallLeather2, rpg-audio/metalClick, rpg-audio/metalLatch
+
+Authors on OpenGameArt, CC0 1.0: bird-1, bird-2, bird-3, bird-5, breath-1, breath-2, campfire-1, car_crash-1, car_crash-2, chain-2, chain-3, crow-1, dig-1, dog-1, dog-2, dog-3, dog-4, dog-5, drink-2, drink-4, drink-5, eat-2, eat-3, eat-4, eat-5, electric-1, forest-1, ground_slam-2, ground_slam-4, ground_slam-5, gunshot-1, hammer-2, hammer-4, hammer-5, hiss-1, hiss-2, hiss-3, hiss-4, leaves-4, page_turn-1, page_turn-2, page_turn-5, pour-2, reload-1, reload-2, reload-3, reload-4, roar-4, roar-5, splash-1, splash-3, splash-4, spray-2, squish-1, squish-2, squish-3, squish-4, squish-5, toilet_flush-2, unlock-3, wood_chop-1, wood_chop-2, wood_chop-3, wood_chop-4, wood_chop-5, wrench-2, zipper-1, zombie-1, zombie-2, zombie-3, zombie-4, zombie-5
+
+Authors on Freesound, through the FSD50K dataset (only what it marks CC0 1.0): casing-1, casing-2, firework-4, fridge-1, fridge-2, fridge-3, gate-1, generator-1, generator-2, matchstick-1, owl-1, owl-2, owl-3, pig-1, pig-2, pig-3, pig-4, wolf_howl-2

@@ -7,7 +7,6 @@ extends Node3D
 ##   the camp     smoke over the trees. Somebody is there, or was
 ## (The supply plane is sys_loot's.) One thing at a time; hours between them.
 
-const Audio := preload("res://scripts/veh_audio.gd")
 const FIRST := 9.0                        # hours into the game before the first
 const GAP := [9.0, 21.0]                  # hours from the end of one to the start of the next
 const PACE := 1.05                        # the herd, metres a second
@@ -172,16 +171,11 @@ func _wail(dt: float) -> void:
 		_noise = 3.0; game.zombies.noise(c.pos, ALARM_R)
 		if not alarm.told and c.pos.distance_to(game.player.pos) < 260.0: alarm.told = true; game.hud.notify("A car alarm, to the %s. Every one of them in earshot will be going there." % _dir(c.pos), "")
 
-## two notes, a rising yelp and a rest: worked out once
+## a real horn, sounding on and off
 static func _make_siren() -> AudioStreamWAV:
-	var rate: int = Audio.RATE; var n := int(rate * 1.8); var s := PackedFloat32Array(); s.resize(n); var ph := 0.0; var ph2 := 0.0
-	for i in n:
-		var t := float(i) / rate; var f := 0.0; var a := 0.0
-		if t < 0.9: f = 780.0 if fmod(t, 0.45) < 0.225 else 610.0; a = 1.0 - 0.6 * smoothstep(0.205, 0.225, fmod(t, 0.225))
-		elif t < 1.7: var u := fmod(t - 0.9, 0.2) / 0.2; f = lerpf(620.0, 1180.0, u); a = sin(PI * minf(1.0, u * 1.05)) * 0.5 + 0.5
-		ph += TAU * f / rate; ph2 += TAU * f * 1.012 / rate
-		s[i] = a * (sin(ph) * 0.7 + sin(ph * 3.0) * 0.26 + sin(ph * 5.0) * 0.12 + sin(ph2) * 0.35)
-	return Audio._wave(s)
+	var st: AudioStreamWAV = load("res://assets/sfx/loop_alarm.wav")
+	st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_begin = 0; st.loop_end = int(st.get_length() * st.mix_rate)
+	return st
 
 ## a blow or a bullet that a car takes: told by what struck it
 func car_struck(c) -> void:

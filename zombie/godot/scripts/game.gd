@@ -65,7 +65,7 @@ var flat := false                  # interface pictures: the 3D world is never d
 ##                                                    {label, act: Callable, off?: "why not", sub?: "small print"}; tap E
 ##                                                    does the first one, holding E shows them all
 ##   mod_opened(container: Dictionary)                a container is about to be shown
-const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "sys_radio", "sys_trap", "sys_fight", "sys_story", "sys_start", "sys_events", "arms", "music", "weather"]
+const MODULES := ["sys_build", "build_fx", "sys_auto", "sys_craft", "sys_sleep", "sys_cook", "sys_map", "sys_farm", "sys_town", "sys_vehicles", "sys_animals", "sys_throw", "sys_loot", "sys_remains", "sys_home", "sys_things", "sys_body","voices", "steps", "sys_radio", "sys_trap", "sys_fight", "sys_story", "sys_start", "sys_events", "arms", "music", "weather"]
 var modules: Dictionary = {}
 var fx: Fx
 var post: ColorRect
@@ -451,9 +451,10 @@ func _process(dt: float) -> void:
 			var near: Array = []
 			for z in zombies.list:
 				if String(z.state) != "dead" and String(z.state) != "dormant" and z.pos.distance_squared_to(p.pos) < 1300.0: near.append(z)
+			_groan_t /= 1.0 + 0.3 * mini(near.size(), 10)          # the more of them, the more of it
 			if not near.is_empty():
-				var gz = near[rng.randi() % near.size()]
-				Sfx.play("zombie_alert" if String(gz.state) in ["chase", "attack"] else "zombie_groan", {"pos": gz.pos + Vector3(0, 1.5, 0), "pitch": 0.7 if int(gz.type) in [2, 5] else 1.0})
+				var gz = near[rng.randi() % near.size()]           # each has its own throat
+				Sfx.play("zombie_alert" if String(gz.state) in ["chase", "attack"] else "zombie_groan", {"pos": gz.pos + Vector3(0, 1.5, 0), "pitch": _throat(gz)})
 		var host := {"player_pos": p.pos, "player_eye": p.eye(), "player_noise": maxf(p.noise, loud_t), "player_visibility": p.visibility, "player_alive": true, "player_inside": p.inside, "player_bleeding": p.stats.bleeding() > 0.3, "base_center": null, "base_heat": 0.0, "daylight": sky.daylight, "hours": hours(), "day": day(), "luck": 0.0, "camera_pos": cam.global_position}
 		_mods("mod_zombie_host", [host])
 		zombies.update(dt, dt_min, host)
@@ -470,7 +471,7 @@ func _process(dt: float) -> void:
 	vm.update(dt, _mouse, p.speed, p.on_ground)
 	_mouse = Vector2.ZERO
 	_update_flashlight(dt)
-	Sfx.indoor = p.inside
+	Sfx.indoor = p.inside; Sfx.ears = p.eye(); Sfx.wall = WorldData.blocked
 	_hit_fx = maxf(0.0, _hit_fx - dt * 1.6)
 	post_mat.set_shader_parameter("hit", _hit_fx)
 	post_mat.set_shader_parameter("hurt", clampf((45.0 - p.stats.health()) / 45.0, 0.0, 1.0))
@@ -536,6 +537,10 @@ func _objectives() -> void:
 	if objective == 0 and p.inv.count("bat") + p.inv.count("canned_beans") > 0: objective = 1
 	elif objective == 1 and p.equipped_stack() != null and Items.def(p.equipped_stack().id).has("weapon"): objective = 2
 	elif objective == 2 and p.pos.x > float(WorldData.info.town.x0) - 10.0: objective = 3
+
+## how high a dead one's voice lies: the big ones low, and no two alike
+func _throat(z) -> float:
+	return (0.74 if int(z.type) in [2, 5] else 1.0) * (0.88 + 0.26 * fposmod(float(z.id) * 0.618, 1.0))
 
 func _on_road(pos: Vector3) -> bool:
 	for r in WorldData.info.roads:
@@ -1356,7 +1361,7 @@ func _wire_zombies() -> void:
 
 func _player_attacked(z, _dmg := 0.0) -> void:
 	if state != "play": return
-	Sfx.play("zombie_attack", {"pos": z.pos + Vector3(0, 1.4, 0)})
+	Sfx.play("zombie_attack", {"pos": z.pos + Vector3(0, 1.4, 0), "pitch": _throat(z)})
 	var p := player
 	var to_z := atan2(z.pos.x - p.pos.x, z.pos.z - p.pos.z)
 	var facing := absf(angle_difference(p.yaw + PI, to_z)) < 0.8

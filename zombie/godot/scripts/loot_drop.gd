@@ -128,16 +128,8 @@ func _build_chute() -> Node3D:
 
 ## four big propellers, a little out of step
 static func _drone() -> AudioStreamWAV:
-	const RATE := 22050; const SECS := 4
-	var n := RATE * SECS; var data := PackedByteArray(); data.resize(n * 2)
-	var ns := FastNoiseLite.new(); ns.seed = 11; ns.frequency = 0.05
-	for i in n:
-		var t := float(i) / RATE; var v := 0.0
-		for h in [[52.0, 0.34], [52.5, 0.3], [51.75, 0.26], [104.0, 0.16], [105.25, 0.13], [156.25, 0.08], [208.0, 0.045]]: v += sin(TAU * h[0] * t) * h[1]
-		var w := float(i) / n
-		v += (ns.get_noise_1d(i) * (1.0 - w) + ns.get_noise_1d(i - n) * w) * 0.22
-		data.encode_s16(i * 2, int(clampf(v * 0.62, -1.0, 1.0) * 32000.0))
-	var s := AudioStreamWAV.new(); s.format = AudioStreamWAV.FORMAT_16_BITS; s.mix_rate = RATE; s.data = data; s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = n
+	var s: AudioStreamWAV = load("res://assets/sfx/loop_plane.wav")
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
 	return s
 
 func spin(dt: float) -> void:

@@ -1,7 +1,8 @@
 extends Node
 ## The score and the world's sound bed. Two music layers — calm and threat — cross-fade with how hunted you
-## are; ambience beds (wind, rain, night insects, room tone) mix from the weather, the hour and whether you
-## are indoors; birds by day, owls and distant things by night.
+## are; ambience beds (wind, rain, birds by day, insects by night, the room you are in, rain on its roof, and a low
+## unease after dark) mix from the weather, the hour and whether you are indoors, where all that is outside comes
+## through the walls; single birds by day, owls and distant things by night.
 
 var game
 var calm: AudioStreamPlayer
@@ -12,6 +13,8 @@ var _calm_gap := 20.0             # seconds of quiet before the calm theme comes
 var _calm_on := false
 var _calm_vol := 0.0
 var _spot_t := 6.0
+var _shut: AudioEffectLowPassFilter       # the walls, on everything outdoors
+const OUTSIDE := ["wind", "rain", "night", "day"]
 
 static func ensure_buses() -> void:
 	for b in ["Music", "SFX", "Ambience"]:
@@ -26,7 +29,7 @@ func _player(path: String, bus: String) -> AudioStreamPlayer:
 	p.bus = bus; p.volume_db = -80.0
 	if ResourceLoader.exists(path):
 		var st = load(path)
-		if st is AudioStreamMP3: st.loop = true
+		if st is AudioStreamMP3 or st is AudioStreamOggVorbis: st.loop = true
 		elif st is AudioStreamWAV:
 			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			st.loop_end = int(st.get_length() * st.mix_rate)
@@ -39,9 +42,14 @@ func _ready() -> void:
 	ensure_buses()
 	calm = _player("res://assets/music/calm.mp3", "Music")
 	threat = _player("res://assets/music/threat.mp3", "Music")
-	for b in ["wind", "rain", "night", "room"]:
-		beds[b] = _player("res://assets/sfx/amb_%s.wav" % b, "Ambience")
-		if beds[b].stream != null: beds[b].play()
+	if AudioServer.get_bus_index("Outside") < 0:
+		AudioServer.add_bus(); var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, "Outside"); AudioServer.set_bus_send(i, "Ambience")
+		AudioServer.add_bus_effect(i, AudioEffectLowPassFilter.new())
+	_shut = AudioServer.get_bus_effect(AudioServer.get_bus_index("Outside"), 0); _shut.cutoff_hz = 20000.0; _shut.resonance = 0.3
+	for b in OUTSIDE + ["room", "roof", "dread"]:
+		beds[b] = _player("res://assets/sfx/amb_%s.ogg" % b, "Outside" if b in OUTSIDE else "Ambience")
+		if beds[b].stream != null: beds[b].play(randf() * beds[b].stream.get_length())
 
 static func _fade(p: AudioStreamPlayer, target: float, dt: float, rate := 1.2) -> void:
 	var cur := db_to_linear(p.volume_db)
@@ -84,12 +92,16 @@ func _process(dt: float) -> void:
 		if game.modules.has("weather"):
 			wind = game.modules.weather.wind; rain = 0.0 if game.modules.weather.cold else game.modules.weather.rain
 		indoor = playing and game.player.inside
-	var out := 0.35 if indoor else 1.0
+	var out := 0.55 if indoor else 1.0
 	var on := 1.0 if (playing or menu) else 0.0
-	_fade(beds.wind, (0.12 + wind * 0.75) * out * sv * on, dt)
-	_fade(beds.rain, rain * (0.55 if indoor else 0.9) * sv * on, dt)
-	_fade(beds.night, night * (1.0 - rain) * 0.5 * out * sv * on, dt)
-	_fade(beds.room, (0.5 if indoor else 0.0) * sv * on, dt)
+	_shut.cutoff_hz = lerpf(_shut.cutoff_hz, 700.0 if indoor else 20000.0, 1.0 - exp(-dt * (7.0 if indoor else 2.5)))
+	_fade(beds.wind, (0.3 + wind * 0.9) * out * sv * on, dt)
+	_fade(beds.rain, rain * (0.35 if indoor else 1.1) * sv * on, dt)
+	_fade(beds.roof, (rain * 1.1 if indoor else 0.0) * sv * on, dt)
+	_fade(beds.night, night * (1.0 - rain) * 0.8 * out * sv * on, dt)
+	_fade(beds.day, (1.0 - night) * (1.0 - rain) * (1.0 - danger) * 0.7 * out * sv * on, dt, 0.5)
+	_fade(beds.room, (1.0 if indoor else 0.0) * sv * on, dt)
+	_fade(beds.dread, (night * 0.35 if playing else 0.0) * (1.0 - danger) * sv * on, dt, 0.15)
 	# now and then, something out there
 	if playing:
 		_spot_t -= dt
@@ -98,7 +110,7 @@ func _process(dt: float) -> void:
 			var a := randf() * TAU
 			var pos: Vector3 = game.player.pos + Vector3(cos(a), 0.3, sin(a)) * randf_range(25.0, 60.0)
 			var name := "amb_bird"
-			if night > 0.6: name = ["amb_owl", "amb_owl", "amb_dog", "amb_creak", "amb_scream"][randi() % 5]
+			if night > 0.6: name = ["amb_owl", "amb_owl", "amb_dog", "amb_creak", "amb_scream", "amb_horde", "amb_gunshot"][randi() % 7]
 			elif rain > 0.3: name = "amb_creak"
 			if not (indoor and name == "amb_bird"):
 				Sfx.play(name, {"pos": pos, "volume": 0.8})
