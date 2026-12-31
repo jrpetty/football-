@@ -13,8 +13,8 @@ below onto cards; the rocks, stumps and trunks are the scans themselves, thinned
 
 ## The works: machines, conveyors, wires (assets/auto)
 
-Models built part by part in Blender by `zombie/scripts/blender/auto/make.py` in the same
-folder. Their one shared material is mixed from Poly Haven photographs (https://polyhaven.com), licence CC0 1.0:
+Models built part by part in Blender by `zombie/scripts/blender/auto/make.py`.
+Their one shared material is mixed from Poly Haven photographs (https://polyhaven.com), licence CC0 1.0:
 
 - rusty_metal_sheet, rust_coarse_01, green_metal_rust, rough_wood, factory_brick, concrete_wall_006, concrete_wall_007, garage_floor, rock_face_03, gravel_floor
 
