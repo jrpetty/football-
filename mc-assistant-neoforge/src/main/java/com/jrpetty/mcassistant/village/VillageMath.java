@@ -293,22 +293,39 @@ public final class VillageMath {
         return Math.max(0, Math.min(hands - 2, days >= 9 ? hands / 2 : days >= 6 ? hands / 3 : hands / 4));
     }
 
+    /** [walk425] Under this many blocks nobody thinks twice about the walk to its plot; the ticks a block of it takes over hill and street; the hour the work out there ends. */
+    public static final int A_LONG_WALK = 96, TICKS_A_BLOCK = 8, LIGHT_GOES = 11_000;
+
+    /** [walk425] At this time of day, with its plot so far off: is the walk there longer than the time it would have to work at it? */
+    public static boolean tooFarToday(double blocks, int timeOfDay) {
+        return blocks >= A_LONG_WALK && timeOfDay < 12_000 && LIGHT_GOES - timeOfDay < 2 * blocks * TICKS_A_BLOCK;
+    }
+
     /** [homes97] From this many folk a town may have more than one house going up at once. */
     public static final int HOMES_BESIDE_FOLK = 40;
-    /** [homes97] The most houses a town has going up at once. */
-    public static final int HOMES_AT_ONCE = 4;
+    /** [homes97] The most houses a town has going up at once, [street425] a city: a town under a hundred and sixty, four. */
+    public static final int HOMES_AT_ONCE = 8, HOMES_AT_ONCE_TOWN = 4;
+    /** [street425] And one more past four for every so many folk. */
+    public static final int FOLK_A_HOUSE_CREW = 32;
     /** [homes97] What a house comes to in blocks of timber and stone, near enough, and how many houses' worth past the last calls for another. */
     public static final int HOUSE_BLOCKS = 400, HOUSES_A_CREW = 2;
 
     /**
      * [homes97] How many houses a town puts up side by side: one, and another for every two houses' worth of blocks in its
-     * stores; never more than four, nor than it takes to empty its tents (four beds a house). One in a town under forty.
+     * stores; never more than its size has crews for, nor than it takes to empty its tents (four beds a house). One in a town under forty.
+     * [street425] Four was the most whether the town was forty or four hundred: one of two hundred and fifty-nine, a hundred and twenty-four of
+     * them waiting for a home, had five builders and thirteen thousand blocks of wood and stone in its stores, and put up two houses a day.
      */
     public static int homesAtOnce(int folk, int tents, long blocks) {
         if (folk < HOMES_BESIDE_FOLK) return 1;
         long byStores = 1 + Math.max(0, blocks) / ((long) HOUSE_BLOCKS * HOUSES_A_CREW);
         int byTents = (Math.max(0, tents) + BEDS_PER_HOUSE - 1) / BEDS_PER_HOUSE;
-        return (int) Math.max(1, Math.min(HOMES_AT_ONCE, Math.min(byStores, byTents)));
+        return (int) Math.max(1, Math.min(homesMost(folk), Math.min(byStores, byTents)));
+    }
+
+    /** [street425] The most houses a town of so many has the hands to have going up at once. */
+    public static int homesMost(int folk) {
+        return Math.max(HOMES_AT_ONCE_TOWN, Math.min(HOMES_AT_ONCE, folk / FOLK_A_HOUSE_CREW));
     }
 
     /** [tents] Do the builders put homes ahead of everything but the age's own buildings: a sixth or more of the town in tents. */

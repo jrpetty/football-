@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -42,6 +43,16 @@ class VillageMathTest {
     }
 
     @Test
+    void tooFarToGoAgainToday() {
+        assertFalse(VillageMath.tooFarToday(90, 10_900), "a short walk: always");
+        assertFalse(VillageMath.tooFarToday(400, 1000), "the morning: out to the far wood");
+        assertTrue(VillageMath.tooFarToday(400, 7600), "after dinner, four hundred blocks: no");
+        assertFalse(VillageMath.tooFarToday(120, 7600), "a field a hundred and twenty blocks out: yes");
+        assertTrue(VillageMath.tooFarToday(120, 9600), "but not an hour and a half before dusk");
+        assertFalse(VillageMath.tooFarToday(400, 13_000), "at night nobody is asked");
+    }
+
+    @Test
     @DisplayName("[homes97] houses side by side: as many as the stores and the tents call for, never in a village")
     void housesSideBySide() {
         assertEquals(1, VillageMath.homesAtOnce(39, 30, 100_000), "a village under forty: one at a time");
@@ -51,7 +62,10 @@ class VillageMathTest {
         assertEquals(2, VillageMath.homesAtOnce(226, 5, 40_000), "five: two");
         assertEquals(2, VillageMath.homesAtOnce(226, 91, 800), "two houses' worth past the first: two");
         assertEquals(3, VillageMath.homesAtOnce(226, 91, 1600), "four houses' worth: three");
-        assertEquals(VillageMath.HOMES_AT_ONCE, VillageMath.homesAtOnce(226, 91, 36_800), "Foxford's stores: all four");
+        assertEquals(7, VillageMath.homesAtOnce(226, 91, 36_800), "Foxford's stores: a city's crews");
+        assertEquals(4, VillageMath.homesAtOnce(120, 91, 36_800), "a town of a hundred and twenty: four");
+        assertEquals(VillageMath.HOMES_AT_ONCE, VillageMath.homesAtOnce(900, 400, 1_000_000), "never more than eight");
+        assertEquals(3, VillageMath.homesAtOnce(400, 91, 1600), "and never more than the stores hold: three");
         for (long blocks = 0; blocks < 20_000; blocks += 100)
             for (int tents = 0; tents < 60; tents += 3) {
                 int n = VillageMath.homesAtOnce(120, tents, blocks);

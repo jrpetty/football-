@@ -26,7 +26,7 @@ import java.util.function.Predicate;
  * <li><b>A packed lunch.</b> A hand whose plot lies beyond the stores' reach, in the town and about to
  *     set out on a working day with fewer than a day's meals in its pack (its seed not counted), takes
  *     them out of the stores first: two meals and one over, two more for a trade that eats its
- *     rations at work.</li>
+ *     rations at work. [walk425] Once, as it sets out: not again for the one it has just eaten, and not from half way.</li>
  * <li><b>Out of food, out there.</b> A mealtime come with nothing to eat in reach: the storehouse sends
  *     some out with a courier if it has couriers, and otherwise the hand walks in to the stores for a
  *     day's meals when its work in hand is done. Once a meal, not every few seconds.</li>
@@ -104,11 +104,28 @@ public final class PackedLunch {
         int town = Math.max(48, Villages.townReach(village) + 8);
         if (Math.max(Math.abs(heart.getX() - f.getBlockX()), Math.abs(heart.getZ() - f.getBlockZ())) > town) return false;
         int have = meals(f), want = wanted(f);
-        if (have >= DAY) return false;
+        if (have >= leastNow((int) Math.floorMod(level.getDayTime(), 24000L))) return false;
+        // [walk425] With something in its pack, and nearer its plot than the stores: on it goes.
+        BlockPos plot = f.workZone().center();
+        if (have > 0 && flat(plot, f) < flat(heart, f)) return false;
         if (Market.stock(level, village, RATION) <= 0) return false;
         f.enqueue(Job.withdrawAt("ration", want - have, heart, radius(village)));
         f.brain("a packed lunch: " + (want - have) + " meals from the stores for the day out at the plot");
         return true;
+    }
+
+    /**
+     * [walk425] The meals a hand wants in its pack to go out with at this time of day: a day's in the morning (two will do), one till
+     * the afternoon, and none after it: its supper is at home. A farmer ninety blocks out turned back for "one meal from the stores"
+     * every time it had eaten one, twenty-seven blocks short of its field, five times in a day.
+     */
+    static int leastNow(int timeOfDay) {
+        return timeOfDay < 4000 ? DAY - 1 : timeOfDay < 7500 ? 1 : 0;
+    }
+
+    private static double flat(BlockPos p, VillageFolkEntity f) {
+        double dx = p.getX() + 0.5 - f.getX(), dz = p.getZ() + 0.5 - f.getZ();
+        return dx * dx + dz * dz;
     }
 
     /**

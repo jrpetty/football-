@@ -3556,6 +3556,7 @@ public class VillageFolkEntity extends AssistantEntity {
     public boolean workedOut() {
         if (settingUp()) return false;
         if (workZone() != null && tickCount - plotSince < 1800) return false;
+        if (tooFarToday()) return true;                                  // [walk425]
         // A hand on its way to its plot has not run out of work, it has not got
         // there yet — every morning the whole village walked out from the heart
         // "worked out", and lent itself to a woodpile in a field with no trees.
@@ -3565,6 +3566,28 @@ public class VillageFolkEntity extends AssistantEntity {
         if (zone != null && !zone.containsColumn(blockPosition()) && stationTask() != StationTask.GOLEMS) return false;
         return super.workedOut();
     }
+
+    /**
+     * [walk425] In town with a far plot to go back to, and the walk there as long as the time left to work at it: it stays, a hand for the
+     * town, and goes in the morning. A woodcutter four hundred blocks out was home for its dinner at one, set off again at two, and got
+     * there as the light went. Not a farmer of a hungry town; and one that has set out goes on.
+     */
+    @Override
+    protected boolean tooFarToday() {
+        WorkZone z = workZone();
+        if (z == null || ownerId() == null || z.containsColumn(blockPosition()) || walkingToPlot()) return false;
+        switch (stationTask()) {
+            case WOOD, FARM, HUNT, BEEKEEP, RANCH -> { }
+            default -> { return false; }
+        }
+        BlockPos c = z.center();
+        double dx = getX() - c.getX(), dz = getZ() - c.getZ();
+        return com.jrpetty.mcassistant.village.VillageMath.tooFarToday(Math.sqrt(dx * dx + dz * dz), (int) Math.floorMod(level().getDayTime(), 24000L))
+            && !(TownJobs.feeds(stationTask()) && Market.hungry(ownerId()));
+    }
+
+    /** Tests: whether it would rather stay in town today. */
+    public boolean tooFarForTests() { return tooFarToday(); }
 
     /** A running record of what this hand has been doing — job and status,
      *  newest last — kept so that a hand which is not getting anywhere can be
@@ -4693,16 +4716,23 @@ public class VillageFolkEntity extends AssistantEntity {
         // [mine-safety] Never a miner's ground for stone: a hand lent out to one cut its way down the stairs after
         // the nearest rock, and only a miner at work goes down the mine. Timber instead (lendOut).
         if (kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE) return null;
-        StationTask trade = kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS ? StationTask.WOOD : StationTask.MINE;
-        WorkZone best = null;
-        double bestDist = Double.MAX_VALUE;
+        // [walk425] To a wood with a tree standing in it (its cutter's own look at it), and no further than a short walk unless the town is short of
+        // timber. A farmer whose field was seen to was sent to the nearest cutter's ground whatever was left on it: a hundred and thirty
+        // blocks out, "no logs within sixteen", and all the way back, with fourteen hundred logs in the stores.
+        double far = Villages.timberShort(village) ? 160.0 : LENT_NEAR;
+        java.util.List<VillageFolkEntity> cutters = new java.util.ArrayList<>();
         for (AssistantEntity mate : allFor(village)) {
-            if (mate == this || !mate.isAlive() || mate.stationTask() != trade || mate.workZone() == null) continue;
-            double d = mate.workZone().center().distSqr(blockPosition());
-            if (d < bestDist && d < 160.0 * 160.0) { bestDist = d; best = mate.workZone(); }
+            if (mate == this || !mate.isAlive() || mate.stationTask() != StationTask.WOOD || mate.workZone() == null) continue;
+            if (mate instanceof VillageFolkEntity f && f.workZone().center().distSqr(blockPosition()) < far * far) cutters.add(f);
         }
-        return best;
+        cutters.sort(java.util.Comparator.comparingDouble(f -> f.workZone().center().distSqr(blockPosition())));
+        for (int i = 0; i < Math.min(WOODS_ASKED, cutters.size()); i++) if (cutters.get(i).plotHasTrees(server)) return cutters.get(i).workZone();
+        return null;
     }
+
+    /** [walk425] How far a hand with nothing to do goes for logs the town has plenty of; and the most cutters' woods looked at for a standing tree at once. */
+    private static final double LENT_NEAR = com.jrpetty.mcassistant.village.VillageMath.A_LONG_WALK;
+    private static final int WOODS_ASKED = 4;
 
     /**
      * Lent out: walk to the ground, set to work there (a gather, then the load to the
@@ -4752,10 +4782,26 @@ public class VillageFolkEntity extends AssistantEntity {
         enqueue(Job.gather(lentFor, lentFor == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS
             ? Math.max(32, Math.min(stationTask() == StationTask.WOOD ? 128 : 64,
                 logsWorth(villageCentre == null ? 0 : (int) Math.sqrt(ground.center().distSqr(villageCentre))))) : 32));   // [logs99]
-        enqueue(storesDeposit());
+        enqueue(lentDeposit(ground));
         brain("lending a hand: " + lentFor.label);
         return true;
     }
+
+    /**
+     * [walk425] Where what it gets on that ground goes: a woodcutter's into its own work chest, where that is the nearer (the couriers come for
+     * it); anybody else's to the stores. Sent to its own wood by the rule for idle hands, a cutter walked three hundred blocks home with
+     * the twelve logs that were left there, past its chest, and three hundred back.
+     */
+    private Job lentDeposit(WorkZone ground) {
+        if (stationTask() != StationTask.WOOD) return storesDeposit();
+        if (productionChest == null) return ground.equals(workZone()) ? outputDeposit() : storesDeposit();
+        BlockPos c = ground.center();
+        return villageCentre == null || productionChest.distSqr(c) <= villageCentre.distSqr(c) ? outputDeposit() : storesDeposit();
+    }
+
+    /** [walk425] Tests: the chest what it got on that ground would go into, or null: whichever is nearest. */
+    @Nullable
+    public String lentDepositForTests(WorkZone ground) { return lentDeposit(ground).arg(); }
 
     private void endLending() {
         lentTo = null;
@@ -8067,7 +8113,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // their day felling, on plots felled out the day before, with the stores bare of logs and twenty-two folk in tents.
         boolean barren = (trade == StationTask.MINE && barrenMineRuns >= 3 || trade == StationTask.WOOD && barrenCuts >= 2) && onShift() && !onBreak();
         if (!barren) {
-            if (!onShift() || onBreak() || !workedOut()) { spentSince = 0; return false; }
+            if (!onShift() || onBreak() || !workedOut() || tooFarToday()) { spentSince = 0; return false; }
             if (spentSince == 0) { spentSince = tickCount; return false; }
             // Three solid minutes of finding nothing: long enough that a slow
             // patch is not abandoned, short enough that nobody stands in a

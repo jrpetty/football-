@@ -573,7 +573,7 @@ public class DefenceGameTests {
                     for (Mob m : zombies) if (m.isAlive()) dead = false;
                     if (dead) {
                         for (VillageFolkEntity f : folk) {
-                            helper.assertTrue(f.isAlive() && f.getHealth() >= health.get(f.getUUID()) - 0.01F,
+                            helper.assertTrue(f.isAlive() && f.getHealth() >= Math.min(health.get(f.getUUID()), f.getMaxHealth()) - 0.01F,   // (a frail one has eight hearts)
                                 "nobody of the town hurt: " + f.displayNameCap() + " " + f.getHealth());
                         }
                         Kit.log("dw04 the zombies down at tick " + t + " (" + (t - since[0]) + " ticks)");

@@ -430,6 +430,62 @@ public class DaysWorkGameTests {
         });
     }
 
+    /**
+     * dw17: a woodcutter with nothing left to do but look round its own wood puts what it gets in its own work chest there, not in the stores;
+     * and a hand with nothing to do is sent to a wood with a tree in it, never to a bare one, and not two hundred blocks for logs nobody is short of.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw17_own_chest")
+    public static void dw17_own_chest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 102000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 3, StationTask.WOOD);
+        java.util.UUID id = folk.get(0).ownerId();
+        com.jrpetty.mcassistant.entity.Villages.timberShortForTests(id, false);
+        VillageFolkEntity near = folk.get(0), far = folk.get(1), hand = folk.get(2);
+        hand.setJob(StationTask.FARM);
+        near.assignPlot(WorkZone.around(Kit.surface(level, x + 44, Z), 8, WorkZone.DEFAULT_DEPTH), "the bare wood");
+        far.assignPlot(WorkZone.around(Kit.surface(level, x - 58, Z), 8, WorkZone.DEFAULT_DEPTH), "the wood");
+        BlockPos stump = Kit.surface(level, x - 58, Z + 3);
+        for (int h = 0; h < 5; h++) level.setBlock(stump.above(h), Blocks.OAK_LOG.defaultBlockState(), 2);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int h = 3; h <= 5; h++) {
+            BlockPos leaf = stump.offset(dx, h, dz);
+            if (level.getBlockState(leaf).isAir()) level.setBlock(leaf, Blocks.OAK_LEAVES.defaultBlockState(), 2);
+        }
+        helper.runAtTickTime(20, () -> {
+            WorkZone sent = hand.groundForTests(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS);
+            far.insertItem(new ItemStack(Items.CHEST));
+            far.moveTo(x - 57.5, Kit.surface(level, x - 58, Z).getY(), Z + 0.5);
+            BlockPos chest = far.productionChestForTests();
+            String into = far.lentDepositForTests(far.workZone());
+            Kit.log("[VT] dw17 the hand is sent to " + (sent == null ? "nowhere" : sent.center().toShortString()) + "; the cutter's chest " + chest + ", its logs go into " + into);
+            helper.assertTrue(sent != null && sent.center().equals(far.workZone().center()), "to the wood with the tree in it, though the bare one is nearer");
+            helper.assertTrue(chest != null && (chest.getX() + " " + chest.getY() + " " + chest.getZ()).equals(into), "its own chest: " + chest + ", " + into);
+            for (int h = 0; h < 5; h++) level.setBlock(stump.above(h), Blocks.AIR.defaultBlockState(), 2);
+            helper.succeed();
+        });
+    }
+
+    /** dw18: a cutter with its wood four hundred blocks out sets off in the morning, and not again after its dinner; one near by goes back. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw18_too_far_today")
+    public static void dw18_too_far_today(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 108000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 2, StationTask.WOOD);
+        VillageFolkEntity far = folk.get(0), near = folk.get(1);
+        BlockPos g = Kit.surface(level, x, Z);
+        far.assignPlot(WorkZone.around(g.offset(400, 0, 0), 12, WorkZone.DEFAULT_DEPTH), "the far wood");
+        near.assignPlot(WorkZone.around(g.offset(60, 0, 0), 12, WorkZone.DEFAULT_DEPTH), "the near wood");
+        level.setDayTime(24000L * 8 + 1500);
+        boolean dawn = far.tooFarForTests();
+        level.setDayTime(24000L * 8 + 7600);
+        boolean noon = far.tooFarForTests(), by = near.tooFarForTests();
+        String says = far.stationForTests();
+        Kit.log("[VT] dw18 the far one: in the morning " + dawn + ", after dinner " + noon + " (" + says + "); the near one " + by);
+        helper.assertTrue(!dawn && noon && !by, "out in the morning, not again after dinner; the near one goes: " + dawn + " " + noon + " " + by);
+        level.setDayTime(24000L * 8 + 1500);
+        helper.succeed();
+    }
+
     /** dw09: a sheep the far side of a long cliff with an elbow in it, forty blocks off, led home round the end of it. */
     @GameTest(template = EMPTY, timeoutTicks = 5200, batch = "dw09_round_the_cliff")
     public static void dw09_round_the_cliff(GameTestHelper helper) {

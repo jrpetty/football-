@@ -24,9 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <ul>
  * <li><b>How many at once.</b> While a sixth of a town of forty or more sleeps in tents: one, and another for every two houses'
- *     worth of timber and stone its stores hold past that, four at most, and never more than there are tents to empty
+ *     worth of timber and stone its stores hold past that, four at most (eight in a city), and never more than there are tents to empty
  *     (VillageMath.homesAtOnce). All of it is out of what the town has cut and dug; each is a lot, a crew and a pack of its own.</li>
- * <li><b>Their names.</b> The first is the "house" it always was. The others are held under "house+2", "house+3" and "house+4"
+ * <li><b>Their names.</b> The first is the "house" it always was. The others are held under "house+2", "house+3" and so on
  *     among the town's sites (Villages.SITES), its crews' projects and its ground crew's jobs; what they are drawn from, spoken of
  *     and entered in the town's books as is a house ({@link #drawing}).</li>
  * <li><b>Finished, whatever happens.</b> The lot of each is noted with the world. A town's chosen lots lived only in memory: a
