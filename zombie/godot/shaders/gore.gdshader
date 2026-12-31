@@ -28,6 +28,8 @@ void fragment() {
 	float edge = mix(1.04, 0.70, pow(amount, 0.7));
 	float a = smoothstep(edge, edge + 0.05, wet); float deep = smoothstep(edge + 0.04, edge + 0.30, wet);
 	a = max(a, spot * smoothstep(0.05, 0.4, amount) * smoothstep(-0.8, 0.2, u) * 0.9);
-	ALBEDO = mix(vec3(0.150, 0.011, 0.009), vec3(0.045, 0.003, 0.003), deep);
-	ROUGHNESS = mix(0.42, 0.20, deep); SPECULAR = 0.5; ALPHA = a * mix(0.80, 0.97, deep);
+	// the same blood as on the road: red only where it is thin, nearly black where it is not. It is tacky by the time you
+	// look at it, so the sky does not shine in it (that turned it purple)
+	ALBEDO = mix(vec3(0.066, 0.0042, 0.0034), vec3(0.017, 0.0009, 0.0009), deep);
+	ROUGHNESS = mix(0.62, 0.36, deep); SPECULAR = mix(0.18, 0.30, deep); ALPHA = a * mix(0.80, 0.97, deep);
 }

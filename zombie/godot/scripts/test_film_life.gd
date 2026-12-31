@@ -92,6 +92,12 @@ func _arsenal() -> void:
 		R.aim_at = null; R.face(them[0].pos + Vector3(0, 1.4, 0)); await R.frames(14 if first else 8)
 		await R.roll("arsenal_" + (id if id != "" else "fists")); await R.sec(0.25); await R.brawl(them, 3.4); await R.sec(0.3); R.cut(); first = false
 
+## how blood looks on a weapon and on the hands, under the open sky
+func _stained() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); hour(14.0); R.clear_hands(); R.equip("bat"); var at := Vector3(-100, 3.5, 0.6); R.stand(at, 3.5); R.face(at + Vector3(8, 1.0, 0)); await R.frames(20); await R.roll("stained")
+	for k in [0.2, 0.5, 1.0]: p.inv.find("bat")["gore"] = k; p.bloody = k; await R.sec(0.2)
+	R.cut()
+
 ## a tree cut down
 func _fell() -> void:
 	var R = rig(); R.prepare(); game.zombies.clear(); hour(15.0); R.clear_hands(); p.stats.stamina = 100.0; var at := open(0); var tree = null

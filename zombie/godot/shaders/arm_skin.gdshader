@@ -70,14 +70,14 @@ void fragment() {
 	a = mix(a, a * vec3(0.33, 0.27, 0.2) + vec3(0.012, 0.009, 0.006), dm); r = mix(r, 0.85, dm);
 	// blood: a wet sheet over the fingers and palm that breaks up into spatter toward the wrist
 	float bn = fbm(q * vec2(1.3, 1.1)) * 0.8 + 0.2 * vn(q * 6.0) + 0.10 * vn(q * 17.0);
-	float over = blood * 1.02 - bn - smoothstep(-0.12, 0.05, ht) * 0.34 * (1.25 - blood);
+	float over = blood * (1.10 - 0.30 * blood) - bn - smoothstep(-0.12, 0.05, ht) * 0.34 * (1.25 - blood);
 	float bm = smoothstep(-0.02, 0.10, over) * step(0.01, blood);
 	// fine drops flung past the edge of it
 	bm = max(bm, smoothstep(0.80, 0.86, vn(q * 13.0 + 4.0)) * smoothstep(-0.28, -0.02, over) * step(0.01, blood) * 0.9);
 	float clot = smoothstep(0.10, 0.34, over);
-	a = mix(a, a * vec3(0.43, 0.055, 0.045), bm * 0.93);           // a film the skin shows through
-	a = mix(a, vec3(0.040, 0.004, 0.003) * mix(0.7, 1.5, vn(q * 4.0 + 9.0)), clot * 0.8);
-	r = mix(r, mix(0.34, 0.5, vn(q * 8.0)), bm);
+	a = mix(a, a * vec3(0.20, 0.022, 0.018), bm * 0.92);           // a film the skin shows through
+	a = mix(a, vec3(0.022, 0.0016, 0.0013) * mix(0.7, 1.6, vn(q * 4.0 + 9.0)), clot * 0.85);
+	r = mix(r, mix(0.46, 0.66, vn(q * 8.0)), bm);
 	// open wounds, in metres on the skin round the place
 	for (int i = 0; i < 2; i++) {
 		float kind = i == 0 ? hurt.x : hurt.y;
