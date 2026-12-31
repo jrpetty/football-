@@ -71,6 +71,7 @@ public final class Church {
 
     public static void resetForTests() {
         WENT.clear();
+        GOES.clear();
         CONGREGATION.clear();
         CONGREGATION_DAY.clear();
         PREACHED.clear();
@@ -85,6 +86,21 @@ public final class Church {
 
     /** Tests: everybody goes. */
     public static volatile boolean forceAll = false;
+
+    /** [pews430] {@link #attends}, worked out once a Sunday for each: a folk's hour to be up hangs on it, and is asked every tick. */
+    static boolean goes(VillageFolkEntity f, long day) {
+        if (forceAll) return true;
+        UUID village = f.ownerId();
+        if (village == null) return false;
+        Long had = GOES.get(f.getUUID());
+        if (had != null && had >> 1 == day) return (had & 1L) != 0;
+        boolean goes = attends(f, village, day);
+        GOES.put(f.getUUID(), day << 1 | (goes ? 1L : 0L));
+        return goes;
+    }
+
+    /** Who goes this Sunday, by folk: the day, and a bit for yes. */
+    private static final Map<UUID, Long> GOES = new ConcurrentHashMap<>();
 
     /** Does this folk go to church this Sunday? Its own draw against its character's odds; the chaplain always. */
     public static boolean attends(VillageFolkEntity f, UUID village, long day) {
@@ -142,7 +158,7 @@ public final class Church {
     static boolean stayAway(VillageFolkEntity f) {
         BlockPos home = Homes.homeOf(f);
         f.hobbyNow = "having a quiet Sunday morning at home";
-        if (home != null && f.blockPosition().distSqr(home) > 9 && (f.getNavigation().isDone() || f.tickCount % 100 == 0)) f.walkTo(home, 0.7D);
+        if (home != null && f.blockPosition().distSqr(home) > 9 && (f.getNavigation().isDone() || f.tickCount % 100 == 0)) f.walkByStops(home, 0.7D);
         f.lastLeisureTick = f.tickCount;
         return true;
     }

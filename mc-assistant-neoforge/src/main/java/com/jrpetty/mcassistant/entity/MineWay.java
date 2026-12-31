@@ -1187,7 +1187,7 @@ public final class MineWay {
         return false;
     }
 
-    private static final int NO_WAY = Integer.MIN_VALUE;
+    static final int NO_WAY = Integer.MIN_VALUE;
 
     /**
      * [fix78] The way through a column whose top is over a folk's head: a gate, a doorway or an arch, stood in at the level it

@@ -33,6 +33,10 @@ public final class Rising {
         if (LifeWeights.has(f, LifeWeights.Mark.HARDWORKING) || LifeWeights.has(f, LifeWeights.Mark.AMBITIOUS)) t -= 600L;
         if (LifeWeights.has(f, LifeWeights.Mark.EASYGOING)) t += 600L;
         if (rest && LifeWeights.has(f, LifeWeights.Mark.DEVOUT)) t = Math.min(t, RestDay.SERVICE_FROM - 200L);   // up in time for church
+        // [pews430] And the rest of the congregation, a few of them after the first hymn. (Those with a later hour of their own were called to the
+        // service by the day and home to bed by the clock, and walked between the two till they had slept it out on their feet.)
+        long church = RestDay.SERVICE_FROM - 200L + h * 6L / 10L;
+        if (rest && t > church && Calendar.isRestDay(day) && Church.goes(f, day)) t = church;
         return t;
     }
 

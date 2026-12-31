@@ -195,8 +195,11 @@ public final class Avenues {
             if (q.equals(p) || q.equals(p.above()) || q.equals(p.above(2))) continue;
             BlockState by = level.getBlockState(q);
             // [trees427] The slope beside it is no wall: a step of the ground at its foot. (A hill town had four in ten of its spots turned down for it.)
-            if (q.getY() == p.getY() && (by.is(BlockTags.DIRT) || by.is(BlockTags.BASE_STONE_OVERWORLD) || by.is(BlockTags.SAND)) && !PlayerBlocks.placed(level, q)) continue;
-            if (!TownLook.open(by)) return "hard against something";
+            // [trees430] Nor is a terrace of two, nor the path along the top of it; nor a poppy.
+            if (by.is(BlockTags.FLOWERS)) continue;
+            if (q.getY() <= p.getY() + 1 && (by.is(BlockTags.DIRT) || by.is(BlockTags.BASE_STONE_OVERWORLD) || by.is(BlockTags.SAND) || by.is(net.minecraft.world.level.block.Blocks.DIRT_PATH)
+                || by.is(net.minecraft.world.level.block.Blocks.GRAVEL)) && !PlayerBlocks.placed(level, q)) continue;
+            if (!TownLook.open(by)) return "hard against " + by.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT);
         }
         return TownLook.doorNear(level, p, 2) ? "by a door" : TownLook.postNear(level, p) ? "by a post" : null;
     }

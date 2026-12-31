@@ -293,6 +293,14 @@ public class FolkNavigation extends GroundPathNavigation {
     private int heldBack;
     private long heldSaid = Long.MIN_VALUE / 2;
 
+    /** [way430] What a plain look for the way there finds, in a few words (the log: a walk home that came to nothing). Whatever the budget. */
+    String lookNote(BlockPos to) {
+        Path p = plan(new java.util.LinkedHashSet<>(java.util.List.of(to)), 8, false, 1);
+        if (p == null) return "no way";
+        net.minecraft.world.level.pathfinder.Node end = p.getEndNode();
+        return p.canReach() ? "there in " + p.getNodeCount() : "as far as " + (end == null ? "nowhere" : end.asBlockPos().toShortString()) + " in " + p.getNodeCount();
+    }
+
     /**
      * May it look for the way to this place now? A walk that something else stops the moment it begins is asked for again the next tick, and the
      * way, which is there every time, is found every time: one folk with a load for the stores was a twentieth of a town's day. It

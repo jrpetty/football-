@@ -82,6 +82,7 @@ public final class Square {
         if (now != null) return now;
         if (marketOpen(level, village) && MarketPlace.site(village) == null) return "market day";   // (a market place of its own: there)
         if (Crier.reading(village)) return "the crier";
+        if (Villages.builtAt(village, "chapel") == null && RestDay.serviceNow(village, level.getDayTime())) return "the Sunday service";   // [pews430] (they were sent off out of it, one after another)
         if (camping(level, village)) return "the founders' camp";
         return null;
     }

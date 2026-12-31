@@ -260,4 +260,109 @@ public class IdleFolkGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [way430] A bank twelve blocks high to the north of a town, its stair well to the east, and a house's ground a few blocks in from the edge,
+     * straight up from where the folk stands: it goes round by the stair. (The walk map took the ground nearest the house to be the foot of the
+     * bank under it, and fifty folk stood there of a Sunday morning, sent home.) And the map goes in at a gate, and not over a fence.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if09_home_up_the_bank")
+    public static void if09_home_up_the_bank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 6164000, up = 12;
+        UUID id = town(helper, level, x, 8);
+        Villages.Village v = Villages.get(id);
+        int cx = v.centre().getX(), cz = v.centre().getZ();
+        Kit.hold(level, cx, cz, 72);
+        VillageFolkEntity[] f = { null };
+        BlockPos[] to = { null };
+        int[] best = { -64 };
+        helper.runAfterDelay(40, () -> {
+            int g = Kit.surface(level, cx + 50, cz).getY();
+            net.minecraft.world.level.block.state.BlockState air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), fence = net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState(),
+                gate = net.minecraft.world.level.block.Blocks.OAK_FENCE_GATE.defaultBlockState();
+            for (int dx = -60; dx <= 60; dx++) for (int dz = -70; dz <= -50; dz++) for (int y = 0; y < up; y++) level.setBlock(new BlockPos(cx + dx, g + y, cz + dz), stone, 2);
+            for (int k = 0; k < up; k++) for (int w = 0; w < 3; w++) for (int y = k; y < up; y++) level.setBlock(new BlockPos(cx + 36 + w, g + y, cz - 50 - k), air, 2);
+            BlockPos home = new BlockPos(cx, g + up, cz - 54), foot = new BlockPos(cx, g, cz - 48);
+            // A fenced yard, its one gate on the side away from the town.
+            int yx = cx + 50, yz = cz + 20;
+            for (int d = -4; d <= 4; d++) {
+                level.setBlock(new BlockPos(yx - 4, g, yz + d), fence, 2);
+                level.setBlock(new BlockPos(yx + d, g, yz - 4), fence, 2);
+                level.setBlock(new BlockPos(yx + d, g, yz + 4), fence, 2);
+                level.setBlock(new BlockPos(yx + 4, g, yz + d), d == 0 ? gate : fence, 2);
+            }
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            com.jrpetty.mcassistant.entity.Reach walk = com.jrpetty.mcassistant.entity.Reach.of(level, id, v.centre());
+            helper.assertTrue(walk != null, "a walk map");
+            int in = walk.steps(new BlockPos(yx - 3, g, yz), 0), out = walk.steps(new BlockPos(yx - 5, g, yz), 0);
+            BlockPos via = walk.waypoint(foot, home, 28);
+            Kit.log("[VT] if09 inside the fence " + in + " steps off, outside it " + out + "; from under the house the next stop is " + (via == null ? "none" : via.toShortString()) + " of a heart at " + v.centre().toShortString());
+            helper.assertTrue(out > 0 && in > out + 10, "in at the gate, not over the fence: " + in + " steps in, " + out + " outside");
+            helper.assertTrue(via != null && via.getY() < g + up && walk.steps(home, 0) > walk.steps(foot, 0) + 40, "round by the stair, not up the face: " + via);
+            f[0] = (VillageFolkEntity) Villages.folkOf(id).get(3);
+            f[0].moveTo(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5);
+            f[0].setAutonomous(false);                                            // the walk's own test: no job, no pastime of its own
+            f[0].clearQueue();
+            to[0] = home;
+        });
+        helper.onEachTick(() -> {
+            if (to[0] == null) return;
+            if (helper.getTick() % 20 == 0) f[0].walkTo(to[0], 1.0D);
+            best[0] = Math.max(best[0], f[0].blockPosition().getY());
+            if (helper.getTick() % 200 == 0) {
+                com.jrpetty.mcassistant.entity.Reach walk = com.jrpetty.mcassistant.entity.Reach.of(level, id, v.centre());
+                BlockPos via = walk.waypoint(f[0].blockPosition(), to[0], 28);
+                var p = via == null ? null : f[0].getNavigation().createPath(via, 1);
+                StringBuilder steps = new StringBuilder();
+                for (int k = 0; k <= 13; k++) steps.append(Kit.surface(level, cx + 37, cz - 50 - k).getY()).append(' ');
+                Kit.log("[VT] if09 " + helper.getTick() + ": at " + f[0].blockPosition().toShortString() + " next " + via + " " + (p == null ? "no way" : p.canReach() + " in " + p.getNodeCount())
+                    + ", " + walk.left(f[0].blockPosition(), to[0]) + " steps left, the stair " + steps + "| " + f[0].brainNoteForBooks());
+            }
+            if (f[0].distanceToSqr(to[0].getCenter()) <= 9) helper.succeed();
+            else helper.assertTrue(helper.getTick() < 2900, "up on the bank by the stair: at " + f[0].blockPosition().toShortString() + ", bound for " + to[0].toShortString() + ", as high as " + best[0]);
+        });
+    }
+
+    /** [pews430] Sunday's service in a town with no chapel: a place each, in rows, and nobody in anybody else's. */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "if10_a_place_each_at_the_service")
+    public static void if10_a_place_each_at_the_service(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 6168000;
+        UUID id = town(helper, level, x, 40);
+        Kit.hold(level, x, Villages.get(id).centre().getZ(), 48);
+        com.jrpetty.mcassistant.entity.Church.forceAll = true;
+        long d = level.getDayTime() / 24000L;
+        while (!com.jrpetty.mcassistant.entity.RestDay.today(id, d) || !com.jrpetty.mcassistant.entity.Calendar.isRestDay(d)) d++;
+        final long sunday = d;
+        helper.onEachTick(() -> {
+            level.setDayTime(24000L * sunday + 1400);
+            if (helper.getTick() % 50 != 0) return;
+            var places = com.jrpetty.mcassistant.entity.Congregation.takenForTests(id);
+            for (int i = 4; i < 40; i += 9) {
+                VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(i);
+                BlockPos p = places.get(f.getUUID()), to = f.getNavigation().getTargetPos();
+                Kit.log("[VT] if10 " + helper.getTick() + " " + f.displayNameCap() + " at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - 98000) + " place " + (p == null ? "none" : (p.getX() - x) + "," + (p.getZ() - 98000))
+                    + " walking to " + (to == null || f.getNavigation().isDone() ? "nowhere" : (to.getX() - x) + "," + (to.getZ() - 98000)) + ", " + f.hobbyNow() + ", " + f.brainNoteForBooks());
+            }
+        });
+        helper.runAfterDelay(1600, () -> {
+            var places = com.jrpetty.mcassistant.entity.Congregation.takenForTests(id);
+            java.util.Set<BlockPos> own = new java.util.HashSet<>(places.values());
+            int there = 0;
+            for (var a : Villages.folkOf(id)) if (places.containsKey(a.getUUID()) && a.blockPosition().distSqr(places.get(a.getUUID())) <= 6) there++;
+            for (var a : Villages.folkOf(id)) if (!places.containsKey(a.getUUID()) || a.blockPosition().distSqr(places.get(a.getUUID())) > 6)
+                Kit.log("[VT] if10 not in its place " + places.get(a.getUUID()) + ": " + a.debugLine());
+            Kit.log("[VT] if10 " + places.size() + " at the service in " + own.size() + " places, " + there + " in their own");
+            helper.assertTrue(places.size() >= 30, "most of the town at the service: " + places.size());
+            helper.assertTrue(own.size() == places.size(), "a place each: " + own.size() + " for " + places.size());
+            helper.assertTrue(there >= places.size() * 3 / 4, "and in it: " + there + " of " + places.size());
+            com.jrpetty.mcassistant.entity.Church.forceAll = false;
+            helper.succeed();
+        });
+    }
 }

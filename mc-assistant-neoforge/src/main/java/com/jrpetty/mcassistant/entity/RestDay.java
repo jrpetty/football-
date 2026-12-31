@@ -48,6 +48,7 @@ public final class RestDay {
         SWEET.clear();
         ROUTES.clear();
         WARMED.clear();
+        Congregation.resetForTests();
     }
 
     /** Is today this village's day of rest? */
@@ -142,22 +143,12 @@ public final class RestDay {
         if (chapel != null) {
             for (var x : com.jrpetty.mcassistant.village.Ledger.buildings(village)) if (x.structure().equals("chapel")) { b = x; break; }
         }
-        BlockPos spot, altar;
-        int h = f.getUUID().hashCode();
-        if (b != null) {
-            // In the nave, in the pews, facing the altar at the back.
-            Direction back = b.facing(), right = back.getClockWise();
-            spot = b.anchor().relative(right, Math.floorMod(h, 5) - 2).relative(back, Math.floorMod(h >> 4, 6) - 3);
-            altar = b.anchor().relative(back, 6);
-        } else {
-            // Round the well.
-            double a = Math.floorMod(h, 360) * Math.PI / 180.0;
-            spot = heart.offset((int) Math.round(Math.cos(a) * 4), 0, (int) Math.round(Math.sin(a) * 4));
-            altar = heart;
-        }
+        // In the pews, facing the altar at the back of the nave; with no chapel, in rows by the well.
+        BlockPos altar = b != null ? b.anchor().relative(b.facing(), 6) : heart;
         if (!Church.atService(f, level, village, day, altar, b != null ? b.facing() : null)) return Church.stayAway(f);   // [featlife] the devout go; not all
         BlockPos front = b != null ? altar.relative(b.facing().getOpposite()) : heart.relative(Direction.NORTH);
         if (Church.preach(f, level, village, day, front, b != null ? b.anchor() : heart.offset(0, 0, 4))) return true;   // [featlife] the chaplain at the front
+        BlockPos spot = Congregation.place(level, village, day, f, b != null ? b.anchor() : null, front, b != null ? b.facing() : Direction.SOUTH);   // [pews430]
         if (!arrive(f, spot)) return true;
         f.hobbyNow = b != null ? "at the morning service in the chapel" : "at the morning service by the well";
         f.getLookControl().setLookAt(altar.getX() + 0.5, altar.getY() + 1.5, altar.getZ() + 0.5);

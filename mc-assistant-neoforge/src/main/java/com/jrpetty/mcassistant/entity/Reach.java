@@ -156,24 +156,32 @@ public final class Reach {
 
     /** [lone111] How many steps the walk there from the heart is, to it or to within {@code slack} blocks of it; -1 if there is none known. */
     public int steps(BlockPos p, int slack) {
-        int i = nearestWalked(p.getX(), p.getZ(), slack);
+        int i = nearestWalked(p, slack);
         return i < 0 ? -1 : dist[i];
     }
 
-    /** The walked column nearest this one, within {@code slack} blocks; -1 if none. */
-    private int nearestWalked(int x, int z, int slack) {
-        int cx = x - heart.getX() + out, cz = z - heart.getZ() + out;
-        for (int r = 0; r <= slack; r++) {
+    /**
+     * The walked column nearest this spot, within {@code slack} blocks; -1 if none. [way430] Its height counts, a block of it for a block and a
+     * half across: the ground nearest a house at the top of a bank was as often as not the foot of the bank, the way there led to the foot,
+     * and half a hundred folk stood under their own homes of a Sunday morning.
+     */
+    private int nearestWalked(BlockPos p, int slack) {
+        int cx = p.getX() - heart.getX() + out, cz = p.getZ() - heart.getZ() + out;
+        int best = -1;
+        double cost = Double.MAX_VALUE;
+        for (int r = 0; r <= slack && r < cost; r++) {
             for (int dx = -r; dx <= r; dx++) {
-                for (int dz = -r; dz <= r; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                for (int dz = -r; dz <= r; dz += Math.abs(dx) == r || r == 0 ? 1 : 2 * r) {
                     int ix = cx + dx, iz = cz + dz;
                     if (ix < 0 || iz < 0 || ix >= wide || iz >= wide) continue;
-                    if (dist[ix * wide + iz] != 0) return ix * wide + iz;
+                    int i = ix * wide + iz;
+                    if (dist[i] == 0) continue;
+                    double c = r + 1.5 * Math.max(0, Math.abs(feet[i] - p.getY()) - 1);
+                    if (c < cost) { cost = c; best = i; }
                 }
             }
         }
-        return -1;
+        return best;
     }
 
     /** [0.381.0] Is this spot on the ground the town walks (a step off it at the most, and as high)? */
@@ -202,16 +210,21 @@ public final class Reach {
         return null;
     }
 
-    /** One step nearer the heart: a neighbouring column one step less from it; -1 at the heart. */
+    /** One step nearer the heart: a neighbouring column one step less from it; -1 at the heart. [way430] And a step's height from this one: along
+     *  the lip of a bank the ground at the foot of it is as often as not one step less from the heart too, and the way went off the edge. */
     private int down(int i) {
         int d = dist[i];
         if (d <= 1) return -1;
         int ix = i / wide, iz = i % wide;
-        if (ix + 1 < wide && dist[i + wide] == d - 1) return i + wide;
-        if (ix > 0 && dist[i - wide] == d - 1) return i - wide;
-        if (iz + 1 < wide && dist[i + 1] == d - 1) return i + 1;
-        if (iz > 0 && dist[i - 1] == d - 1) return i - 1;
+        if (ix + 1 < wide && nearer(i, i + wide)) return i + wide;
+        if (ix > 0 && nearer(i, i - wide)) return i - wide;
+        if (iz + 1 < wide && nearer(i, i + 1)) return i + 1;
+        if (iz > 0 && nearer(i, i - 1)) return i - 1;
         return -1;
+    }
+
+    private boolean nearer(int i, int to) {
+        return dist[to] == dist[i] - 1 && Math.abs(feet[to] - feet[i]) <= 1;
     }
 
     private BlockPos at(int i) {
@@ -230,7 +243,7 @@ public final class Reach {
     public BlockPos waypoint(BlockPos from, BlockPos to, int steps) {
         // A mine in a hillside or a wood on a slope is not on walkable ground itself: the way goes
         // to the walkable ground nearest it, and the last few blocks are the pathfinder's.
-        int f = nearestWalked(from.getX(), from.getZ(), 6), t = nearestWalked(to.getX(), to.getZ(), 20);
+        int f = nearestWalked(from, 6), t = nearestWalked(to, 20);
         if (f < 0 || t < 0) return null;
         // The way from the destination in to the heart, a column at a time.
         int[] way = new int[dist[t]];
@@ -259,6 +272,23 @@ public final class Reach {
             c = next;
             taken++;
         }
+    }
+
+    /** [way430] How many steps from one place to another by the way {@link #waypoint} goes; -1 when either is off the walked ground. */
+    public int left(BlockPos from, BlockPos to) {
+        int f = nearestWalked(from, 6), t = nearestWalked(to, 20);
+        if (f < 0 || t < 0) return -1;
+        // Both ways in to the heart, and what they share at the end of them left off.
+        Map<Integer, Integer> way = new HashMap<>();
+        int n = 0;
+        for (int c = t; c >= 0; c = down(c)) way.put(c, n++);
+        int taken = 0;
+        for (int c = f; c >= 0; c = down(c)) {
+            Integer at = way.get(c);
+            if (at != null) return taken + at;
+            taken++;
+        }
+        return taken + n;
     }
 
     /** This near one another, two lanes over open ground are one way. */
@@ -366,19 +396,37 @@ public final class Reach {
                 }
             }
         }
-        while (head < tail) {
-            int i = queue[head++];
-            int ix = i / wide, iz = i % wide, hi = h[i];
-            feet[i] = (short) (hi + 1);
-            char next = (char) Math.min(Character.MAX_VALUE, dist[i] + 1);
-            for (int k = 0; k < 4; k++) {
-                int nx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0);
-                int nz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
-                if (nx < 0 || nz < 0 || nx >= wide || nz >= wide) continue;
-                int n = nx * wide + nz;
-                if (dist[n] != 0 || h[n] == Integer.MIN_VALUE || Math.abs(h[n] - hi) > 1) continue;
-                dist[n] = next;
-                queue[tail++] = n;
+        for (int k = 0; k < tail; k++) feet[queue[k]] = (short) (h[queue[k]] + 1);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        // [way430] First over the open ground, then in and through what stands over it: a gate in the town's wall, a doorway, an arch, a way under a
+        // deck. (After, and only where the open ground had not been: a column is known at one height, and a bridge is for walking over.)
+        for (int pass = 0; pass < 2; pass++) {
+            head = 0;
+            while (head < tail) {
+                int i = queue[head++];
+                int ix = i / wide, iz = i % wide, at = feet[i];
+                char next = (char) Math.min(Character.MAX_VALUE, dist[i] + 1);
+                for (int k = 0; k < 4; k++) {
+                    int nx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0);
+                    int nz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                    if (nx < 0 || nz < 0 || nx >= wide || nz >= wide) continue;
+                    int n = nx * wide + nz;
+                    if (dist[n] != 0 || h[n] == Integer.MIN_VALUE) continue;
+                    int to = h[n] + 1;
+                    if (to == at + 1) {                                  // a step up, or a fence, which is a block and a half, or the gate in it
+                        net.minecraft.world.level.block.state.BlockState top = level.getBlockState(m.set(x0 + nx, h[n], z0 + nz));
+                        if (top.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) to = at;
+                        else if (top.is(net.minecraft.tags.BlockTags.FENCES) || top.is(net.minecraft.tags.BlockTags.WALLS)) continue;
+                    }
+                    if (Math.abs(to - at) > 1) {
+                        if (pass == 0 || to < at) continue;
+                        to = MineWay.through(level, m, x0 + nx, z0 + nz, at);
+                        if (to == MineWay.NO_WAY) continue;
+                    }
+                    dist[n] = next;
+                    feet[n] = (short) to;
+                    queue[tail++] = n;
+                }
             }
         }
         return new Reach(heart.immutable(), out, now, dist, feet, tail);

@@ -361,6 +361,8 @@ jobs:
           echo "[REAL] ---- chunk queue ----" >> real-${{ matrix.scenario }}.txt
           cat first-run.log run/logs/latest.log 2>/dev/null | grep -a "MCA-CHUNKS" | head -60 >> real-${{ matrix.scenario }}.txt || true
           cat first-run.log run/logs/latest.log 2>/dev/null | gzip -c > server-${{ matrix.scenario }}.log.gz || true
+          # 0.430.0: a tick the mod's guard caught and carried on past is a fault too.
+          python3 tools/ci/struck.py first-run.log run/logs/latest.log >> real-${{ matrix.scenario }}.txt || true
           wc -l real-${{ matrix.scenario }}.txt
 
       - name: Stop the server
