@@ -541,10 +541,26 @@ public final class Reigns {
     }
 
     public static List<Legacy> legacies(@Nullable UUID village) {
-        List<Legacy> out = new ArrayList<>();
-        if (village == null) return out;
+        return new ArrayList<>(readLegacies(village));
+    }
+
+    /** [parks445] The same as the note was last read, not to be changed: read afresh for every kind of deed at every price asked, it was
+     *  most of a second's freeze as the town wall went up. */
+    private static List<Legacy> readLegacies(@Nullable UUID village) {
+        if (village == null) return List.of();
         String s = Ledger.note(village, "legacies");
-        if (s == null || s.isEmpty()) return out;
+        if (s == null || s.isEmpty()) return List.of();
+        java.util.Map.Entry<String, List<Legacy>> was = READ_LEGACIES.get(village);
+        if (was != null && was.getKey().equals(s)) return was.getValue();
+        List<Legacy> now = List.copyOf(parseLegacies(s));
+        READ_LEGACIES.put(village, java.util.Map.entry(s, now));
+        return now;
+    }
+
+    private static final java.util.Map<UUID, java.util.Map.Entry<String, List<Legacy>>> READ_LEGACIES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static List<Legacy> parseLegacies(String s) {
+        List<Legacy> out = new ArrayList<>();
         for (String row : s.split("\n")) {
             String[] p = row.split("\t");
             if (p.length < 5) continue;
@@ -569,7 +585,7 @@ public final class Reigns {
     public static int legacy(@Nullable UUID village, Deed d) {
         if (village == null) return 0;
         int n = 0;
-        for (Legacy l : legacies(village)) if (l.deed() == d) n++;
+        for (Legacy l : readLegacies(village)) if (l.deed() == d) n++;
         return Math.min(STACK, n);
     }
 

@@ -1543,7 +1543,7 @@ public final class FolkTalk {
                 .atLeast(Standing.Title.HONOURED)) need -= 15;
         if (aff < need) return pick(r, "Go with you? I hardly know you.", "Where? With a stranger? No, thank you.");
         if (me.mood() < 30) return pick(r, "I'm not in the mood for wandering.", "Not today. I'd be poor company.");
-        if (f.isSleeping() || f.level().isNight() && f.stationTask() != AssistantEntity.StationTask.GUARD) {
+        if (f.isSleeping() || Clock.night(f.level()) && f.stationTask() != AssistantEntity.StationTask.GUARD) {
             return "At this hour? I'm for my bed.";
         }
         if (f.stationTask() == AssistantEntity.StationTask.GUARD && f.onShift()) return "I'm on watch. I can't leave my post.";

@@ -75,22 +75,30 @@ public final class TownLook {
      * of them in turn. Each does at most one thing a visit, and nothing while the bell is ringing.
      */
     public static void tick(ServerLevel level, Villages.Village v) {
-        if (Raids.underAlarm(v.id()) || !Arrived.at(level, v.centre())) return;
-        Avenues.tick(level, v);
-        TownGreens.tick(level, v);                    // [layout409] the greens its streets bend round
-        CityGreen.tick(level, v);                     // [city9] the greens in the square's corners
-        SquareWall.tick(level, v);                    // [seen415] the wall round the square low, whole and of one stone
-        BareGround.tick(level, v);                    // [seen415] the rock the levelling cut down to, turned back to grass
-        Tents.tick(level, v);                         // [seen415] a roof over every bed out at the edge of town
-        CityDress.tick(level, v);                     // [city9] each house its own roof and timbers, out of the town's woods
-        OneWood.tick(level, v);                       // [wood100] a roof patched in two woods laid in one
-        StreetFurniture.tick(level, v);
-        Orchard.tick(level, v);
-        Allotments.tick(level, v);
-        Windmill.tick(level, v);
-        Bakery.tick(level, v);
-        Inn.tick(level, v);
+        if (quiet(level, v)) for (TownWork.Look l : ROUND) l.at(level, v);
     }
+
+    /** No bell ringing, and the town's own ground awake. */
+    static boolean quiet(ServerLevel level, Villages.Village v) {
+        return !Raids.underAlarm(v.id()) && Arrived.at(level, v.centre());
+    }
+
+    /** Each of them, in the order they are looked at. */
+    static final List<TownWork.Look> ROUND = List.of(
+        Avenues::tick,
+        TownGreens::tick,                    // [layout409] the greens its streets bend round
+        CityGreen::tick,                     // [city9] the greens in the square's corners
+        SquareWall::tick,                    // [seen415] the wall round the square low, whole and of one stone
+        BareGround::tick,                    // [seen415] the rock the levelling cut down to, turned back to grass
+        Tents::tick,                         // [seen415] a roof over every bed out at the edge of town
+        CityDress::tick,                     // [city9] each house its own roof and timbers, out of the town's woods
+        OneWood::tick,                       // [wood100] a roof patched in two woods laid in one
+        StreetFurniture::tick,
+        Orchard::tick,
+        Allotments::tick,
+        Windmill::tick,
+        Bakery::tick,
+        Inn::tick);
 
     // ------------------------------------------------------------------ what the builders are asked for
 

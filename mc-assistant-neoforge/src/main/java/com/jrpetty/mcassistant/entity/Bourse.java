@@ -70,8 +70,13 @@ public final class Bourse {
     /** The firms listed: the folk's and players' own firms, open. */
     public static List<Business> listed(UUID village) {
         List<Business> out = new ArrayList<>();
-        for (Business b : Businesses.all(village)) if (b.open && Enterprise.isFirm(b) && !b.town() && !b.mirror()) out.add(b);
+        for (Business b : Businesses.all(village)) if (isListed(b)) out.add(b);
         return out;
+    }
+
+    /** Is this one of them? */
+    static boolean isListed(Business b) {
+        return b.open && Enterprise.isFirm(b) && !b.town() && !b.mirror();
     }
 
     // ------------------------------------------------------------------ worth and price

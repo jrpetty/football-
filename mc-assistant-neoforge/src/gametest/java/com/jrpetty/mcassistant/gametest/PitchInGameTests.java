@@ -11,6 +11,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -157,6 +158,30 @@ public class PitchInGameTests {
             Kit.log("[VT] pi02 " + was + " ripe, the player has " + has(o.p, Items.WHEAT) + " wheat after " + (level.getGameTime() - o.from) + " ticks; " + young + " young, " + bare + " bare");
             Kit.noLeftoverPlayers(level);
         });
+    }
+
+    /** [storm445] A thunderstorm at midday darkens the game's sky to night: a folk out with a player stays out with them, and the day's shift is still the day's. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "pi09_noon_storm")
+    public static void pi09_noon_storm(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Out o = out(helper, 6090000, 0, 44);
+        o.f.startFollowing(o.p);
+        level.setRainLevel(1.0F);
+        level.setThunderLevel(1.0F);
+        level.updateSkyBrightness();
+        boolean dark = level.isNight(), night = com.jrpetty.mcassistant.entity.Clock.night(level);
+        Player with = o.f.companionPlayer();
+        level.setDayTime(24000L * 8 + 14000);
+        boolean late = com.jrpetty.mcassistant.entity.Clock.night(level);
+        level.setDayTime(24000L * 8 + 7000);
+        level.setRainLevel(0.0F);
+        level.setThunderLevel(0.0F);
+        level.updateSkyBrightness();
+        helper.assertTrue(dark, "the storm did not darken the sky: nothing tested");
+        helper.assertTrue(!night && late, "night by the clock: at noon " + night + ", at eight in the evening " + late);
+        helper.assertTrue(with == o.p, "still out with the player in the storm: " + with);
+        Kit.noLeftoverPlayers(level);
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "pi03_digging")

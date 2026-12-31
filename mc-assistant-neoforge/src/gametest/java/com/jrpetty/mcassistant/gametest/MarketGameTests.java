@@ -486,6 +486,45 @@ public class MarketGameTests {
         });
     }
 
+    /** [dawn445] The morning's business done a part at a beat: left off half way it is taken up where it was, everybody is paid once, and once it is through there is no more of it that day. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "mk10_morning_in_parts")
+    public static void mk10_morning_in_parts(GameTestHelper helper) {
+        VillageFolkEntity f = founder(helper, 13462000);
+        ServerLevel level = helper.getLevel();
+        UUID id = f.ownerId();
+        helper.runAtTickTime(10, () -> {
+            Villages.Village v = Villages.get(id);
+            Villages.noteAttempt(id, level.getGameTime() + 4_000_000L);
+            Villages.ageForTests(id, Villages.Age.STONE);
+            List<VillageFolkEntity> folk = new ArrayList<>();
+            folk.add(f);
+            f.setJob(StationTask.FARM);
+            StationTask[] trades = { StationTask.FARM, StationTask.WOOD, StationTask.MINE, StationTask.GUARD, StationTask.FISH };
+            for (int i = 0; i < trades.length; i++) folk.add(hand(level, v, v.centre().getX() - 12 + 3 * i, Z + 9, trades[i], 5));
+            long day = level.getDayTime() / 24000L + 1;
+            level.setDayTime(day * 24000L + 1000L);
+            Market.tick(level, v);                                                  // (a town's first morning: its treasury opened)
+            level.setDayTime((day + 1) * 24000L + 100L);
+            int early = Market.partsForTests(level, v, 1);                          // before it is due
+            level.setDayTime((day + 1) * 24000L + 1000L);
+            int was = 0, half = 0, full = 0;
+            for (VillageFolkEntity x : folk) was += x.purse();
+            int first = Market.partsForTests(level, v, 12);
+            for (VillageFolkEntity x : folk) half += x.purse();
+            int rest = Market.partsForTests(level, v, 1000);
+            for (VillageFolkEntity x : folk) full += x.purse();
+            int again = Market.partsForTests(level, v, 1000);
+            int paid = 0;
+            for (VillageFolkEntity x : folk) if (Market.paidOn(x.getUUID(), day + 1) > 0) paid++;
+            Kit.log("mk10 parts " + first + " and " + rest + " (early " + early + ", again " + again + "); purses " + was + ", " + half + ", " + full + "; paid " + paid + " of " + folk.size()
+                + ", wage bill " + Market.wageBill(id));
+            helper.assertTrue(early == 0 && first == 12 && rest >= 15 && again == 0, "its parts: early " + early + ", " + first + ", " + rest + ", again " + again);
+            helper.assertTrue(half == was, "nobody paid before the wages' turn: " + was + ", " + half);
+            helper.assertTrue(paid >= 4, "paid that morning: " + paid + " of " + folk.size());
+            helper.succeed();
+        });
+    }
+
     // ============================================================ production follows prices
 
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mk06_production_leans")

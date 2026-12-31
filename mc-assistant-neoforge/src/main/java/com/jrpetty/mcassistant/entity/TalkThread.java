@@ -460,7 +460,7 @@ public final class TalkThread {
         int aff = f.persona().affinity(p.getUUID());
         if (Raids.underAlarm(f.ownerId())) return "The bell's going. That's why.";
         if (aff <= -15) return FolkTalk.pick(r, "You know why.", "Think about it.");
-        if (f.level().isNight()) return FolkTalk.pick(r, "Because it's the middle of the night.", "It's dark, and I've a bed.");
+        if (Clock.night(f.level())) return FolkTalk.pick(r, "Because it's the middle of the night.", "It's dark, and I've a bed.");
         if (f.onShift() && !f.offWorkNow() && f.ownerId() != null) return "I'm at work till " + DayAhead.clockOff(f) + ", that's why.";
         if (aff < 10) return FolkTalk.pick(r, "I hardly know you.", "We've only just met, near enough.");
         return null;
@@ -613,7 +613,7 @@ public final class TalkThread {
             case WORK, WATCH -> FolkTalk.pick(r, "At work. ", "Working, this time of day. ") + FolkTalk.cap(far) + ".";
             default -> g.hobbyNow() != null ? FolkTalk.cap(g.hobbyNow()) + ", last I knew. " + FolkTalk.cap(far) + "." : FolkTalk.pick(r, "Out and about. ", "Off work. ") + FolkTalk.cap(far) + ".";
         };
-        if (d <= Guide.FURTHEST && !f.level().isNight()) of(f, p).chips.add(new String[]{ "Take me to " + n, "Take me to " + n, "They walk you over to " + n });
+        if (d <= Guide.FURTHEST && !Clock.night(f.level())) of(f, p).chips.add(new String[]{ "Take me to " + n, "Take me to " + n, "They walk you over to " + n });
         return said;
     }
 
@@ -622,7 +622,7 @@ public final class TalkThread {
         String n = g.displayNameCap(), way = Guide.direction(f.blockPosition(), g.blockPosition());
         RandomSource r = f.getRandom();
         if (!g.isAlive() || g.level() != f.level()) return n + "'s not in town.";
-        if (f.isSleeping() || f.level().isNight() && f.stationTask() != AssistantEntity.StationTask.GUARD) return FolkTalk.pick(r, "At this hour? " + n + "'s in bed, and so should I be.", "It'll keep till morning.", "In the dark? No.");
+        if (f.isSleeping() || Clock.night(f.level()) && f.stationTask() != AssistantEntity.StationTask.GUARD) return FolkTalk.pick(r, "At this hour? " + n + "'s in bed, and so should I be.", "It'll keep till morning.", "In the dark? No.");
         if (f.stationTask() == AssistantEntity.StationTask.GUARD && f.onWatch()) return "I can't leave my post. " + n + "'s " + way + " of here.";
         if (f.persona().affinity(p.getUUID()) < -20) return "Find them yourself. " + FolkTalk.cap(way) + ".";
         double d = Math.sqrt(g.distanceToSqr(f));

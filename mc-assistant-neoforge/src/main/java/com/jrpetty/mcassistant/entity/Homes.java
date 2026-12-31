@@ -1512,7 +1512,7 @@ public final class Homes {
 
     static boolean ownedBy(ItemStack s, VillageFolkEntity f) {
         CustomData d = s.get(DataComponents.CUSTOM_DATA);
-        return d != null && f.getStringUUID().equals(d.copyTag().getString(KEEP));
+        return d != null && d.contains(KEEP) && f.getStringUUID().equals(d.copyTag().getString(KEEP));   // [dawn445] nothing copied for the many that are nobody's
     }
 
     // ------------------------------------------------------------------ payday: rent, saving up, buying, moving up

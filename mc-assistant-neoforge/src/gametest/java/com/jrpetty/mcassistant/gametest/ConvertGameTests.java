@@ -492,7 +492,27 @@ public class ConvertGameTests {
         for (int dy = 1; dy <= 10; dy++) {
             BlockState up = level.getBlockState(p.above(dy));
             if (up.is(BlockTags.LEAVES)) return !up.getValue(LeavesBlock.PERSISTENT);
-            if (!up.is(BlockTags.LOGS)) return false;
+            if (!up.is(BlockTags.LOGS)) return leaning(level, p);
+        }
+        return false;
+    }
+
+    /** [cv445] An acacia leans: up its trunk, or one across and one up, to a leaf the world grew right over the end of it, with nothing built against it on the way. */
+    private static boolean leaning(ServerLevel level, BlockPos p) {
+        BlockPos at = p;
+        for (int i = 0; i < 12; i++) {
+            if (!level.getBlockState(at).is(Blocks.ACACIA_LOG)) return false;
+            BlockPos on = null;
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
+                BlockState by = level.getBlockState(q);
+                if (by.is(BlockTags.PLANKS) || by.is(BlockTags.STAIRS) || by.is(BlockTags.SLABS) || by.is(Blocks.ACACIA_WOOD) || by.is(BlockTags.TERRACOTTA)) return false;
+                if (q.getY() == at.getY() + 1 && by.is(Blocks.ACACIA_LOG) && (on == null || q.distSqr(at) < on.distSqr(at))) on = q.immutable();
+            }
+            if (on == null) {
+                BlockState up = level.getBlockState(at.above());
+                return i > 0 && up.is(BlockTags.LEAVES) && !up.getValue(LeavesBlock.PERSISTENT);
+            }
+            at = on;
         }
         return false;
     }

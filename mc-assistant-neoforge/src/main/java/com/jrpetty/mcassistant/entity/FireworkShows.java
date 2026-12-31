@@ -267,7 +267,7 @@ public final class FireworkShows {
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.isSleeping() || f.isShowcase() || s.crew.contains(f.getUUID())) continue;
             if (w != null && (f.getUUID().equals(w.a()) || f.getUUID().equals(w.b()))) continue;
-            if (f.stationTask() == StationTask.GUARD && level.isNight()) continue;
+            if (f.stationTask() == StationTask.GUARD && Clock.night(level)) continue;
             if (f.blockPosition().distSqr(s.spot) > 48 * 48) continue;
             near.add(f);
         }

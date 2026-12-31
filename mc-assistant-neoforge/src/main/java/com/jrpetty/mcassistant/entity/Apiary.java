@@ -220,7 +220,7 @@ public final class Apiary {
         if (e == null) return false;
         UUID id = f.ownerId();
         Villages.Village v = id == null ? null : Villages.get(id);
-        if (v == null || !level.getBlockState(e.nest).is(Blocks.BEE_NEST) || Raids.underAlarm(id) || !level.isDay()) {
+        if (v == null || !level.getBlockState(e.nest).is(Blocks.BEE_NEST) || Raids.underAlarm(id) || !Clock.day(level)) {
             ERRANDS.remove(f.getUUID());                                       // gone, or not the hour for it: home
             return false;
         }

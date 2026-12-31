@@ -226,7 +226,7 @@ public final class Culture {
         if (f.trip() != null || f.expedition() != null || Nether.away(f) || Drover.busy(f)) return false;
         if (FireBrigade.onIt(f) || Weather.sheltering(f)) return false;
         if (Raids.underAlarm(f.ownerId())) return false;
-        return f.stationTask() != AssistantEntity.StationTask.GUARD || !level.isNight() && !f.onWatch();
+        return f.stationTask() != AssistantEntity.StationTask.GUARD || !Clock.night(level) && !f.onWatch();
     }
 
     /** Taken (or kept) for this, a few seconds from now; returns its hold. */

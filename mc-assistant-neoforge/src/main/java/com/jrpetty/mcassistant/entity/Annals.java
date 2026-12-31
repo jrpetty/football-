@@ -764,16 +764,18 @@ public final class Annals {
             c.putInt("made", Economy.madeYesterday(f));
             c.putInt("mood", f.persona().mood());
             c.putString("type", f.isBaby() ? "" : Values.type(f));
-            c.putString("wealth", f.isBaby() ? "" : Wealth.tier(f).name().toLowerCase(Locale.ROOT).replace('_', ' '));
-            c.putInt("worth", f.isBaby() ? 0 : Wealth.worth(f));
+            int[] sheet = f.isBaby() ? null : Wealth.sheet(f);        // [dawn445] made up once for the whole of its line
+            int worth = sheet == null ? 0 : Wealth.total(sheet);
+            c.putString("wealth", sheet == null ? "" : Wealth.tier(worth + EconomyEra.fairShare(f.ownerId())).name().toLowerCase(Locale.ROOT).replace('_', ' '));
+            c.putInt("worth", worth);
             if (!f.isBaby()) {
                 // Its net worth, laid out: loose money, put by toward a house, a house of its own, what it
                 // carries, the comforts of home; and all it has earned.
-                c.putInt("house_fund", Homes.savedShare(f));
-                c.putInt("house_owned", Homes.ownedShare(f));
-                c.putInt("goods", Wealth.belongings(f));
-                c.putInt("at_home", Possessions.homeWorth(f));      // [homes4] its own things kept at home
-                c.putInt("comforts", f.comforts() * 3);
+                c.putInt("house_fund", sheet[Wealth.HOUSE_FUND]);
+                c.putInt("house_owned", sheet[Wealth.HOUSE]);
+                c.putInt("goods", sheet[Wealth.CARRIED]);
+                c.putInt("at_home", sheet[Wealth.AT_HOME]);      // [homes4] its own things kept at home
+                c.putInt("comforts", sheet[Wealth.COMFORTS]);
                 c.putInt("earned", f.earnedInAll());
                 c.putString("why", JobWorth.cardLine(f));         // [econ-wages] its wage and why
             }

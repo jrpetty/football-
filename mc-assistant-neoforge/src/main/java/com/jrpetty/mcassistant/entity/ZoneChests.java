@@ -206,7 +206,9 @@ public final class ZoneChests {
     /** [lag433] Counted up when a container is given the stores' name: one that was not a store a moment ago is one now. */
     private static int marked;
 
-    private record Whole(long ground, List<Found> found) {}
+    private record Whole(long ground, List<Found> found, int marked, int[] asked) {}
+    /** [round445] So many asks on one tick for each time the ground is gone over again (six hundred chunks of it, for each thing taken). */
+    private static final int ASKS = 16;
 
     /**
      * [lag433] A look over a town's whole stores, made once a tick and kept for the rest of it while nothing has been set down or taken
@@ -223,11 +225,13 @@ public final class ZoneChests {
             wholeTick = tick;
         }
         String key = level.dimension().location() + "|" + origin.asLong() + "|" + radius + "|" + height + "|" + FOR.get();
-        long ground = ground(level, origin, radius);
         Whole w = WHOLE.get(key);
-        if (w == null || w.ground() != ground) {
-            w = new Whole(ground, look(level, origin, radius, height));
-            WHOLE.put(key, w);
+        if (w == null || w.marked() != marked || ++w.asked()[0] % ASKS == 0 || !FolkLod.scaling(level)) {
+            long ground = ground(level, origin, radius);
+            if (w == null || w.ground() != ground) {
+                w = new Whole(ground, look(level, origin, radius, height), marked, new int[1]);
+                WHOLE.put(key, w);
+            }
         }
         List<Found> out = new ArrayList<>(w.found());
         out.removeIf(f -> !f.stillThere() || f.blockEntity() instanceof com.jrpetty.mcassistant.block.StorehouseBlockEntity unit && !unit.isStore());

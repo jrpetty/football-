@@ -789,7 +789,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel rack && FireworkShows.hold(this, rack)) return;
         // No trade yet (a founder, one let go from its trade): it claims one by day even while a gathering holds it,
         // as the founders' first morning assembly does for their first hour. Only the search for ground waits.
-        if (!withAPlayer && tickCount % CLAIM_EVERY == CLAIM_EVERY / 2 && !level().isNight()) claimATrade();
+        if (!withAPlayer && tickCount % CLAIM_EVERY == CLAIM_EVERY / 2 && !Clock.night(level())) claimATrade();
         // The village coming together (Assemblies): the bell rung, it goes, finds a place and takes part.
         if (!withAPlayer && tickCount % 4 == 1 && level() instanceof net.minecraft.server.level.ServerLevel gathering
                 && Assemblies.attend(this, gathering)) {
@@ -1439,7 +1439,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // Hired: it goes where its employer goes, by night as by day, however far.
         if (companion.equals(hiredBy)) return p != null && p.isAlive() ? p : null;
         if (p == null || !p.isAlive() || p.distanceToSqr(this) > 48.0 * 48.0 || tickCount >= companionUntil
-                || level().isNight() && stationTask() != StationTask.GUARD) {
+                || Clock.night(level()) && stationTask() != StationTask.GUARD) {
             if (p != null && p.isAlive()) {
                 FolkTalk.speak(this, FolkTalk.pick(getRandom(), "I'd best get back. Thanks for the walk!",
                     "That's me done — home I go.", "Time I was getting back."));
@@ -2710,7 +2710,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 : FolkTalk.pick(getRandom(), "I'm all grown up!", "Time I learned a trade.", "No more playing — I'm a grown-up now."));
             return;
         }
-        if (level().isNight() || Raids.underAlarm(ownerId())) {
+        if (Clock.night(level()) || Raids.underAlarm(ownerId())) {
             if (!isSleeping() && peekJob() == null) bedtime();
             return;
         }
@@ -3570,7 +3570,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (bell != null) return bell;
         Boolean roster = Police.shift(this);                // [police] a guard's day off on the roster; every guard out to a fire or flood
         if (roster != null) return roster;
-        if (stationTask() != StationTask.GUARD || shift() != Shift.ALWAYS || !level().isNight()) return super.onShift();
+        if (stationTask() != StationTask.GUARD || shift() != Shift.ALWAYS || !Clock.night(level())) return super.onShift();
         return firstWatch() == (level().getDayTime() % 24000L < MIDNIGHT);
     }
 
@@ -3990,7 +3990,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (Militia.muster(this)) return;               // [war-prep] a morning of the war: the militia musters and drills
         if (WeddingDecor.dressing(this)) return;        // [featfolk] dressing the wedding's place (or taking it down): the day waits
         if (lines.retired()) {                          // [featfolk] retired: its trade handed down, its days its own (Lineage)
-            if (!(level() instanceof net.minecraft.server.level.ServerLevel old) || level().isNight() || isSleeping()) {
+            if (!(level() instanceof net.minecraft.server.level.ServerLevel old) || Clock.night(level()) || isSleeping()) {
                 if (!isSleeping() && peekJob() == null) bedtime();
             } else if (!(offWorkNow() && Courtship.walk(this, old))) Lineage.retiredDay(this, old);
             return;
@@ -7268,7 +7268,7 @@ public class VillageFolkEntity extends AssistantEntity {
      *  gate a player left open, or slipping past a folk) is fetched back while it is still near. */
     private boolean mindTheHerd(net.minecraft.server.level.ServerLevel level) {
         if (stationTask() != StationTask.RANCH || ownerId() == null || peekJob() != null || Drover.busy(this)) return false;
-        if (!level.isDay() || Raids.underAlarm(ownerId())) return false;
+        if (!Clock.day(level) || Raids.underAlarm(ownerId())) return false;
         Drover.Pen p = Drover.pen(ownerId());
         WorkZone z = workZone();
         if (p == null || z == null || !z.center().equals(p.centre())) return false;
@@ -8991,12 +8991,12 @@ public class VillageFolkEntity extends AssistantEntity {
         }
         // [0.382.0] The town's engineer is one hand, and nobody else lays its machines: with no builder at hand it spent its day on a
         // storehouse, and not a lamp or a hopper line was laid.
-        if (!builder && stationTask() == StationTask.REDSTONE && level().isDay() && !Villages.holdsTheLead(village, getUUID(), now)) {
+        if (!builder && stationTask() == StationTask.REDSTONE && Clock.day(level()) && !Villages.holdsTheLead(village, getUUID(), now)) {
             buildNote("build: at its machines");
             return;
         }
         // [homes79] By day the town's builders have the crews: a hand that happened by took one, and its builder had none.
-        if (!builder && HomeBuilders.atHand(village, now) && level().isDay() && !Villages.holdsTheLead(village, getUUID(), now)) {
+        if (!builder && HomeBuilders.atHand(village, now) && Clock.day(level()) && !Villages.holdsTheLead(village, getUUID(), now)) {
             buildNote("build: the town's builders have it");
             return;
         }

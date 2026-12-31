@@ -776,7 +776,7 @@ public final class SiegeTrain {
             return;
         }
         if (e.state() != SiegeEngineEntity.State.PACKING) SiegeApi.packUp(e);
-        if (e.crew().size() >= 3 || level.isNight()) return;
+        if (e.crew().size() >= 3 || Clock.night(level)) return;
         List<VillageFolkEntity> near = SiegeTown.folk(level, e.town());
         near.removeIf(f -> f.isBaby() || f.isSleeping() || Armies.inLine(f) || SiegeApi.isCrew(f) || f.talkPartner() != null || f.distanceToSqr(e) > 120 * 120);
         near.sort(Comparator.comparingInt((VillageFolkEntity f) -> f.stationTask() == AssistantEntity.StationTask.GUARD ? 0 : 1).thenComparingDouble(f -> f.distanceToSqr(e)));

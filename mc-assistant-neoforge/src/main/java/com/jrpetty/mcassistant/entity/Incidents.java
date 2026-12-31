@@ -1017,7 +1017,7 @@ final class Incidents {
 
     /** A search party (SearchParties.start): a guard at its head, if one is free by day. */
     static void leadSearch(ServerLevel level, Villages.Village v, List<UUID> party) {
-        if (level.isNight() || !Police.active()) return;
+        if (Clock.night(level) || !Police.active()) return;
         for (UUID u : party) {
             VillageFolkEntity f = Civics.find(level, u);
             if (f != null && f.stationTask() == AssistantEntity.StationTask.GUARD) return;
@@ -1121,20 +1121,20 @@ final class Incidents {
         long day = level.getDayTime() / 24000L;
         BlockPos spot = null;
         String what = null;
-        if (level.isNight() && Bank.cash(id) >= Police.BANK_GUARD) {
+        if (Clock.night(level) && Bank.cash(id) >= Police.BANK_GUARD) {
             Ledger.Building bank = Villages.builtStructure(id, "bank");
             if (bank != null) {
                 spot = WatchHouse.at(bank, 0, 0, -6);
                 what = "guarding the bank's door: its vault holds " + Bank.cash(id) + " coins";
             }
-        } else if (!level.isNight() && Market.marketDay(id, day)) {
+        } else if (!Clock.night(level) && Market.marketDay(id, day)) {
             BlockPos depot = Villages.depot(level, id);
             if (depot != null) {
                 spot = depot.relative(Direction.SOUTH, 3);
                 what = "keeping an eye on the stores on market day";
                 Beats.inspect(level, v, g);
             }
-        } else if (!level.isNight() && (Festivals.today(id, day) != null || Elections.countsToday(id, day) || Referendums.gatheringDue(id, day))) {
+        } else if (!Clock.night(level) && (Festivals.today(id, day) != null || Elections.countsToday(id, day) || Referendums.gatheringDue(id, day))) {
             spot = v.centre().relative(Direction.EAST, 6);
             what = "posted on the square for the day's doings";
         }

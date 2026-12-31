@@ -86,10 +86,11 @@ public final class TownLife {
     public static void tick(ServerLevel level, Villages.Village v) {
         long now = level.getGameTime();
         UUID id = v.id();
-        if (now - LAST.getOrDefault(id, -100000L) < EVERY) return;
+        boolean due = now - LAST.getOrDefault(id, -100000L) >= EVERY;
+        Market.beat(level, v, due);                 // the treasury, the morning's wages, the market bell: [dawn445] a part of it at each beat
+        if (!due) return;
         LAST.put(id, now);
-        Market.tick(level, v);                      // the treasury, the morning's wages, the market bell
-        Commerce.daily(level, v);                   // players' stalls, the bank, dividends, the auction, contracts, letters
+        if (!Market.morningUnderway(id)) Commerce.daily(level, v);   // players' stalls, the bank, dividends, the auction, contracts, letters
         List<Ledger.Building> all = Ledger.buildings(id);
         long time = level.getDayTime() % 24000L;
         for (Ledger.Building b : all) {

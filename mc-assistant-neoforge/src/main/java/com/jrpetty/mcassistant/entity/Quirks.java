@@ -273,7 +273,7 @@ public final class Quirks {
     /** Hawk-eyed, and a Night Owl at night: blocks further a guard picks its mark. */
     static double sight(VillageFolkEntity f) {
         double s = has(f, Quirk.HAWK_EYED) ? 4.0 : 0.0;
-        if (has(f, Quirk.NIGHT_OWL) && f.level().isNight()) s += 4.0;
+        if (has(f, Quirk.NIGHT_OWL) && Clock.night(f.level())) s += 4.0;
         return s;
     }
 
@@ -468,7 +468,7 @@ public final class Quirks {
             AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         CityTree.modifier(f, Attributes.MAX_HEALTH, HEALTH_ID, qs.contains(Quirk.FRAIL) ? -4.0 : 0.0, AttributeModifier.Operation.ADD_VALUE);
         double hit = grown && qs.contains(Quirk.FEARLESS) ? 1.0 : 0.0;
-        if (grown && qs.contains(Quirk.NIGHT_OWL) && f.stationTask() == StationTask.GUARD && f.level().isNight()) hit += 2.0;
+        if (grown && qs.contains(Quirk.NIGHT_OWL) && f.stationTask() == StationTask.GUARD && Clock.night(f.level())) hit += 2.0;
         CityTree.modifier(f, Attributes.ATTACK_DAMAGE, HIT_ID, hit, AttributeModifier.Operation.ADD_VALUE);
         if (f.getHealth() > f.getMaxHealth()) f.setHealth(f.getMaxHealth());
         if (qs.isEmpty() || !(f.level() instanceof ServerLevel level)) return;

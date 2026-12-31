@@ -44,7 +44,7 @@ public final class LifeTick {
 
     /** Once a second a folk (VillageFolkEntity.aiStep): its working hours counted, a fifth of an hour every ten seconds. */
     static void tick(VillageFolkEntity f) {
-        if (f.tickCount % 200 != 11 || f.isBaby() || f.ownerId() == null || f.level().isNight()) return;
+        if (f.tickCount % 200 != 11 || f.isBaby() || f.ownerId() == null || Clock.night(f.level())) return;
         if (f.onShift() && !f.offWorkNow()) LifeLog.worked(f);
     }
 

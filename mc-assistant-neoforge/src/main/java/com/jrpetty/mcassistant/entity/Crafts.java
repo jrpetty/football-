@@ -933,7 +933,7 @@ public final class Crafts {
             }
         }
         // Room in the hives: two bees fed a flower each, and there will be a third.
-        if (bees < 3 * hives.size() && level.isDay()
+        if (bees < 3 * hives.size() && Clock.day(level)
                 && Math.abs(level.getGameTime() - BRED.getOrDefault(f.getUUID(), -100000L)) > 6000L) {
             List<Bee> pair = level.getEntitiesOfClass(Bee.class, new net.minecraft.world.phys.AABB(c).inflate(r + 6),
                 b -> b.isAlive() && !b.isBaby() && b.canFallInLove() && !b.isInLove());

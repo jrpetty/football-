@@ -475,7 +475,7 @@ public final class Elections {
             WALKING.remove(f.getUUID());
             return false;
         }
-        if (f.getNavigation().isDone() || gone % 60L == 0) f.walkTo(board, 0.9D);
+        if (gone == 0 || f.getNavigation().isDone() && gone % 10L == 0) f.walkTo(board, 0.9D);   // [poll445] the board stays where it is: a new way only when the last has run out
         f.hobbyNow = "on the way to vote";
         f.lastLeisureTick = f.tickCount;
         return true;

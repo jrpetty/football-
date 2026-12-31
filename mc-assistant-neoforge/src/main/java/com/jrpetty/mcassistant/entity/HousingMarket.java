@@ -773,7 +773,7 @@ public final class HousingMarket {
         int score = 0;
         String mine = "";
         Wealth.Tier best = Wealth.Tier.POOR;
-        for (VillageFolkEntity f : grown) if (Wealth.tier(f).ordinal() > best.ordinal()) best = Wealth.tier(f);
+        for (VillageFolkEntity f : grown) { Wealth.Tier t = Wealth.tierLately(f); if (t.ordinal() > best.ordinal()) best = t; }   // [dawn445]
         if (best.ordinal() >= Wealth.Tier.WELL_OFF.ordinal()) { score += 2; why.add(best.label); mine = "we've done well enough for a house of our own"; }
         else if (best == Wealth.Tier.COMFORTABLE) { score += 1; why.add("comfortable"); }
         if (home != null && Arrived.at(level, home.anchor) && household.size() > Math.max(1, Homes.bedsIn(level, village, home).size())) {

@@ -152,7 +152,7 @@ public final class Courtship {
      */
     public static boolean walk(VillageFolkEntity f, ServerLevel level) {
         UUID otherId = f.lines().courting;
-        if (otherId == null || f.isSleeping() || level.isNight()) return false;
+        if (otherId == null || f.isSleeping() || Clock.night(level)) return false;
         if (!(level.getEntity(otherId) instanceof VillageFolkEntity other) || !other.isAlive() || other.isSleeping()
                 || !f.getUUID().equals(other.lines().courting)) return false;
         long day = level.getDayTime() / 24000L;

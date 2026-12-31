@@ -262,14 +262,12 @@ public final class Wealth {
         s[DEBTS] += Debts.total(village, me);                            // rates, rent behind, fines, a tab, an IOU
         if (f.level() instanceof net.minecraft.server.level.ServerLevel level) {
             long business = 0, shares = 0, land = 0;
-            java.util.List<Business> listed = Bourse.listed(village);
             net.minecraft.nbt.CompoundTag titles = LandTitles.titles(village);
             for (Business b : Businesses.all(village)) {
-                if (b.mirror()) continue;
                 int parts = 0;
                 for (Business.Stake st : b.owners) if (me.equals(st.who())) parts += st.parts();
-                if (parts <= 0) continue;
-                if (listed.contains(b)) shares += Bourse.last(level, village, b) * parts / Bourse.SHARE;
+                if (parts <= 0 || b.mirror()) continue;                  // [dawn445] (most folk have a part of nothing: that first)
+                if (Bourse.isListed(b)) shares += Bourse.last(level, village, b) * parts / Bourse.SHARE;
                 else business += Businesses.worth(level, village, b) * parts / Business.WHOLE;
                 net.minecraft.nbt.CompoundTag t = titles.getCompound("firm:" + b.id);
                 if ("homestead".equals(t.getString("kind")) && "folk".equals(t.getString("holder"))) land += t.getLong("value") * parts / Business.WHOLE;

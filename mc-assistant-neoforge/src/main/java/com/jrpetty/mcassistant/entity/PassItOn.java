@@ -207,7 +207,7 @@ public final class PassItOn {
                 return false;
             }
             if (c.lookDay != day) { c.lookDay = day; c.looked = 0; }
-            boolean own = f.isBaby() ? !level.isNight() : f.offWorkNow() && dt % 24000L < f.bedtimeTick() - 600;
+            boolean own = f.isBaby() ? !Clock.night(level) : f.offWorkNow() && dt % 24000L < f.bedtimeTick() - 600;
             if (!own || c.looked > LOOK || d > 170 * 170 || Math.abs(g.getY() - f.getY()) > 14 || Raids.underAlarm(f.ownerId()) || Meetings.busy(f)) continue;
             c.looked += 4;
             f.hobbyNow = "looking for " + c.toName;

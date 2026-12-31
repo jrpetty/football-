@@ -968,7 +968,7 @@ public final class TownJobs {
         if (Sport.busy(f)) return false;                                         // [batchC] at a match, a contest, the butts, away
         if (Fleet.out(f) || Auctions.busy(f) || FishMarket.busy(f)) return false;   // [fleet] at sea, at the auction, at the fish market
         if (Engineers.abroad(f)) return false;                                   // [redstone] at a machine, or sent to the gate's lever
-        if (f.stationTask() == AssistantEntity.StationTask.GUARD && (f.level().isNight() || f.onWatch()) && !works.endsWith("watch")) return false;
+        if (f.stationTask() == AssistantEntity.StationTask.GUARD && (Clock.night(f.level()) || f.onWatch()) && !works.endsWith("watch")) return false;
         // [minersdry] A miner whose way to the mine has just opened is back at the mine on its shift, not at the town's other works.
         if (!MINEWAY.equals(works) && f.onShift() && MineWay.justOpened(f)) return false;
         UUID id = f.ownerId();

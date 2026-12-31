@@ -177,10 +177,13 @@ public final class TownDigs {
             // yet to be cut left a column standing (the levelling leaves anything not the world's own), a pillar of earth
             // with the path on top in the middle of a street.
             if (!Founding.settling(level, v.centre(), 16)) {
-                int laid = seal(level, v, FILL_A_LOOK);
-                hollows(level, v, Math.max(16, FILL_A_LOOK * 2 - laid));
-                portals(level, v);
-                path(level, v, PATH_A_LOOK);
+                ZoneChests.keeping(() -> {                                 // [round445] each block out of the stores, on one look round them
+                    int laid = seal(level, v, FILL_A_LOOK);
+                    hollows(level, v, Math.max(16, FILL_A_LOOK * 2 - laid));
+                    portals(level, v);
+                    path(level, v, PATH_A_LOOK);
+                    return null;
+                });
             }
             ZoneChests.keeping(() -> { MineWorks.tick(level, v); return null; });   // [mine8] the headframe, the railings, the spoil heap; [lag442] on one count of the stores
         } catch (RuntimeException e) {

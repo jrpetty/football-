@@ -627,8 +627,38 @@ public final class Market {
     }
 
     /** The morning's business, once a day: the treasury opened (a new village's purse),
-     *  coin minted from gold, wages paid, and on market day the bell rung. */
+     *  coin minted from gold, wages paid, and on market day the bell rung. The whole of it now. */
     public static void tick(ServerLevel level, Villages.Village v) {
+        begin(level, v);
+        while (goOn(level, v)) { }
+    }
+
+    /** [dawn445] The same from the town's beat (TownLife), a second apart: begun when it is due, and a part of it done at each beat. */
+    static void beat(ServerLevel level, Villages.Village v, boolean due) {
+        if (!FolkLod.scaling(level)) {
+            if (due) tick(level, v);
+            return;
+        }
+        if (due) begin(level, v);
+        if (!morningUnderway(v.id())) return;
+        if (opening(level, level.getDayTime() % 24000L) && (level.getServer().getTickCount() < 200 || !Villages.storesBack(level, v))) return;   // (a world closed on it, just opened again)
+        long began = System.nanoTime();
+        while (goOn(level, v) && System.nanoTime() - began < A_BEAT) { }
+    }
+
+    /** Tests: the morning begun if it is due, and so many parts of it done, as at the town's beats. How many were. */
+    public static int partsForTests(ServerLevel level, Villages.Village v, int most) {
+        begin(level, v);
+        int n = 0;
+        while (n < most && morningUnderway(v.id())) { n++; if (!goOn(level, v)) break; }
+        return n;
+    }
+
+    /** What of a tick the morning's business takes before the rest of it waits for the next beat. */
+    private static final long A_BEAT = 8_000_000L;
+
+    /** The day begun, if it is due: from its first quarter of an hour. */
+    private static void begin(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         if (!Ledger.hasTreasury(id)) openTreasury(id, Villages.headcount(id));
         long time = level.getDayTime();
@@ -637,83 +667,144 @@ public final class Market {
         if ((t < 500 || t > 6000) && !TownClock.lateMorning(level, day, Ledger.paidOn(id))) return;
         if (Ledger.paidOn(id) >= day) return;
         if (opening(level, t) && (level.getServer().getTickCount() < 200 || !Villages.storesBack(level, v))) return;       // [hands102]
+        while (goOn(level, v)) { }                       // the day before's, if it was never got through
         Ledger.paid(id, day);
-        Homeland.survey(level, v);                       // a village from before: its land, looked over now
-        EconomyEra.morning(level, v, day);               // [eras] the town's economy: the commons, barter, coin, capital; its road
-        boolean eraCoin = EconomyEra.coin(id), eraMarket = EconomyEra.market(id), eraCapital = EconomyEra.capital(id);   // [eras] what is on today
-        // [sf] The morning's count of the stores, steadied against one that missed the storehouse (Villages.steadyStock).
-        HUNGRY.put(id, Villages.steadyStock(level, v, Villages.Task.FOOD, day) * 2
-            < Villages.larderForBirth(id));
-        Economy.closeTheDay(level, v, day);              // yesterday's output, and what the village is worth
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after Economy.closeTheDay");   // [econ-1a] the drift hunt (tests)
-        PriceIndex.morning(level, v, day);               // [econ-prices] the day's prices, by yesterday's supply and demand
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after PriceIndex.morning");   // [econ-1a] the drift hunt (tests)
-        Annals.record(level, v, day);                    // and the morning written into the town's books
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after Annals.record");   // [econ-1a] the drift hunt (tests)
-        Leader.morning(level, v, day);                   // the leader's books, the plan and the day's pay
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after Leader.morning");   // [econ-1a] the drift hunt (tests)
-        WarFooting.morning(level, v, day);               // [war-prep] the town on a war footing: the watch, the militia, the defences
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after WarFooting.morning");   // [econ-1a] the drift hunt (tests)
-        CityTree.morning(level, v, day);                 // the day's research points, and the leader's next civic
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after CityTree.morning");   // [econ-1a] the drift hunt (tests)
-        Inventions.morning(level, v, day);               // [tech-tree] the scholars' day's learning, and the next invention
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after Inventions.morning");   // [econ-1a] the drift hunt (tests)
-        Identity.morning(level, v, day);                 // [identity] the town's character, government, laws, traits and fame looked at
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after Identity.morning");   // [econ-1a] the drift hunt (tests)
-        JobWorth.morning(level, v, day);                 // [econ-wages] the day's pay scale: what every job is worth
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after JobWorth.morning");   // [econ-1a] the drift hunt (tests)
-        LabourMarket.morning(level, v, day);             // [labour] the labour market: openings, offers, applications, hirings, lay-offs, relief
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after LabourMarket.morning");   // [labour] the drift hunt (tests)
-        Careers.morning(level, v, day);                  // [careers] the ranks: the reviews, the posts filled, the teaching, the old retiring
-        HandOfWeek.morning(level, v, day);               // [work97] Mondays: whoever put in the best week, named
-        // [econ-1a] Each of the morning's jobs on the account of the department it is: the mint's gold, the market's trade
-        // and its wool, the town's works for the rest of the morning.
-        try (Accounts.Scope mint = Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) { mint(level, v); }
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after mint");   // [econ-1a] the drift hunt (tests)
-        int sold;
-        try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) { sold = trade(level, v); }
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after trade");   // [econ-1a] the drift hunt (tests)
-        Pedlars.morning(level, v, day);                  // [coin96] a town flush with coin: its folk spend a little of it on things from away
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after the pedlars");
-        takings(level, v, sold);                         // what the village made yesterday is its revenue
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after takings");   // [econ-1a] the drift hunt (tests)
-        try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) { buyWool(level, v, day); }   // the beds, out of half of it at most
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after buyWool");   // [econ-1a] the drift hunt (tests)
-        if (eraCoin) {
-            try (Accounts.Scope works = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.WORK)) { TerraceRows.buyForFinishing(level, v, day); }   // [house34c] the rows' brick and slate
+        Ledger.note(id, MORNING, day + ":0");
+    }
+
+    /**
+     * [dawn445] Where the town is in its morning ("day:part", kept on the books: a world closed half way through its wages pays the rest of
+     * them when it is opened again). Fifty things to see to, one after another, and in a town of three hundred all of them on the one tick
+     * stopped the server for a second at the start of every day.
+     */
+    private static final String MORNING = "morning.at";
+
+    /** Is the town still at its morning's business (what waits on its wages and its rents waits for it)? */
+    static boolean morningUnderway(UUID village) {
+        String at = Ledger.note(village, MORNING);
+        return at != null && !at.isEmpty();
+    }
+
+    /** The next part of the morning's business done. Whether there is more to do. */
+    private static boolean goOn(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        String s = Ledger.note(id, MORNING);
+        if (s == null || s.isEmpty()) return false;
+        long day;
+        int at;
+        try {
+            int c = s.indexOf(':');
+            day = Long.parseLong(s.substring(0, c));
+            at = Integer.parseInt(s.substring(c + 1));
+        } catch (RuntimeException e) {
+            Ledger.forget(id, MORNING);
+            return false;
         }
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after the rows' imports");
-        MarketMaker.morning(level, v, day);              // [econ-1a] the market's morning: Market Opening Day, store credit, its surplus, the privatisation
-        if (CoinCensus.probing()) CoinCensus.probe("the morning, after MarketMaker.morning");   // [econ-1a] the drift hunt (tests)
-        Businesses.morning(level, v, day);              // [business-books] every business's morning: its stock, rent, credit, drawings, orders
-        if (eraMarket) EconCycle.morning(level, v, day);    // [econ4] the statistics, the treasury's reserve, the merchants between towns, the cycle
-        if (eraCapital) CapitalBook.beforeWages(level, v, day);   // [capital] the bonds the town needs sold: its IOUs funded, its essential wages found
-        if (eraMarket) payWages(level, v);                  // [eras] wages from the market switch; a collective's rations and points instead (Collective)
-        Appropriations.morning(level, v, day);           // [services] what the taxes buy: the departments paid, their levels, the week's need
-        if (eraCapital) Bank.beforeRent(level, v, day);     // the bank: a saver short of the rent draws it out first (Bank)
-        if (eraMarket) {                                    // [eras] rents, the housing and property markets: the market's (a collective allots its homes)
-            Homes.payday(level, v, day);                 // the rent in, and what the households put by to buy their houses
-            HousingMarket.payday(level, v, day);         // [econ-housing] the housing market weighed; a house of its own commissioned
-            PropertyMarket.morning(level, v, day);       // [orders17] offers on the property market, ground rents, premises' rents
-            PropertyDay.morning(level, v, day);          // [wpc] land and house rates, rents, premises, debts, the long absence
-            if (RestDay.today(id, day)) tithe(level, v, day);
+        if (at < 0 || at >= PARTS.size()) {
+            Ledger.forget(id, MORNING);
+            return false;
         }
-        if (eraCapital) Bank.morning(level, v, day);        // the bank: the day's savings in, and on its seventh day its round (Bank)
-        if (eraCapital) CapitalBook.morning(level, v, day); // [capital] the savings club and the loans, the bourse, the land, the bonds' coupons
-        if (eraMarket) upkeep(level, v, day);               // [market] the town's upkeep, out of what it holds over a fortnight's wages
-        Villages.checkRank(level, v, day);
-        News.morning(level, v, day);
-        if (marketDay(id, day)) {
-            if (eraCoin) {
-                try (Accounts.Scope sell = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) { sellSurplus(level, v, day); }   // [econ-1a] the market's glut
-            } else {
-                Barter.traders(level, v, day);           // [eras] no coin: the passing traders deal in kind
-            }
-            level.playSound(null, v.centre(), SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3.0F, 1.0F);
-            for (ServerPlayer p : level.players()) {
-                if (p.blockPosition().closerThan(v.centre(), 96)) {
-                    p.displayClientMessage(Component.literal("Market day in " + Villages.name(id) + "!"), true);
-                }
+        if (at + 1 < PARTS.size()) Ledger.note(id, MORNING, day + ":" + (at + 1));     // before it is done: one that goes wrong is not tried for ever
+        else Ledger.forget(id, MORNING);
+        Part p = PARTS.get(at);
+        long began = System.nanoTime();
+        p.what.at(level, v, day);
+        long ms = (System.nanoTime() - began) / 1_000_000L;
+        if (ms > 40 && FolkLod.scaling(level)) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: the morning's business, {}: {} ms", Villages.name(id), p.name, ms);
+        if (CoinCensus.probing()) CoinCensus.probe("the morning, after " + p.name);       // [econ-1a] the drift hunt (tests)
+        return at + 1 < PARTS.size();
+    }
+
+    private interface Doing { void at(ServerLevel level, Villages.Village v, long day); }
+
+    private record Part(String name, Doing what) {}
+
+    /** The market's own staff at it, on its own account. */
+    private static Accounts.Scope market() { return Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK); }
+
+    /** The morning's business, in the order it is done. [econ-1a] Each on the account of the department it is; the town's works for the rest. */
+    private static final List<Part> PARTS = List.of(
+        new Part("the land", (level, v, day) -> {
+            Homeland.survey(level, v);                       // a village from before: its land, looked over now
+            EconomyEra.morning(level, v, day);               // [eras] the town's economy: the commons, barter, coin, capital; its road
+        }),
+        new Part("Economy.closeTheDay", (level, v, day) -> {
+            // [sf] The morning's count of the stores, steadied against one that missed the storehouse (Villages.steadyStock).
+            Market.HUNGRY.put(v.id(), Villages.steadyStock(level, v, Villages.Task.FOOD, day) * 2 < Villages.larderForBirth(v.id()));
+            Economy.closeTheDay(level, v, day);              // yesterday's output, and what the village is worth
+        }),
+        new Part("PriceIndex.morning", PriceIndex::morning),           // [econ-prices] the day's prices, by yesterday's supply and demand
+        new Part("Annals.record", Annals::record),                     // and the morning written into the town's books
+        new Part("Leader.morning", Leader::morning),                   // the leader's books, the plan and the day's pay
+        new Part("WarFooting.morning", WarFooting::morning),           // [war-prep] the town on a war footing: the watch, the militia, the defences
+        new Part("CityTree.morning", CityTree::morning),               // the day's research points, and the leader's next civic
+        new Part("Inventions.morning", Inventions::morning),           // [tech-tree] the scholars' day's learning, and the next invention
+        new Part("Identity.morning", Identity::morning),               // [identity] the town's character, government, laws, traits and fame looked at
+        new Part("JobWorth.morning", JobWorth::morning),               // [econ-wages] the day's pay scale: what every job is worth
+        new Part("LabourMarket.morning", LabourMarket::morning),       // [labour] the labour market: openings, offers, applications, hirings, lay-offs, relief
+        new Part("Careers.morning", Careers::morning),                 // [careers] the ranks: the reviews, the posts filled, the teaching, the old retiring
+        new Part("HandOfWeek.morning", HandOfWeek::morning),           // [work97] Mondays: whoever put in the best week, named
+        new Part("mint", (level, v, day) -> { try (Accounts.Scope mint = Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) { mint(level, v); } }),
+        new Part("trade", (level, v, day) -> {
+            int sold;
+            try (Accounts.Scope market = market()) { sold = trade(level, v); }
+            Pedlars.morning(level, v, day);                  // [coin96] a town flush with coin: its folk spend a little of it on things from away
+            takings(level, v, sold);                         // what the village made yesterday is its revenue
+        }),
+        new Part("buyWool", (level, v, day) -> { try (Accounts.Scope market = market()) { buyWool(level, v, day); } }),   // the beds, out of half of it at most
+        new Part("the rows' imports", (level, v, day) -> {   // [house34c] the rows' brick and slate
+            if (EconomyEra.coin(v.id())) try (Accounts.Scope works = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.WORK)) { TerraceRows.buyForFinishing(level, v, day); }
+        }),
+        new Part("MarketMaker.morning", MarketMaker::morning),         // [econ-1a] the market's morning: Market Opening Day, store credit, its surplus, the privatisation
+        new Part("Businesses.morning", Businesses::morning),           // [business-books] every business's morning: its stock, rent, credit, drawings, orders
+        // [econ4] the statistics, the treasury's reserve, the merchants between towns, the cycle
+        new Part("EconCycle.morning", (level, v, day) -> { if (EconomyEra.market(v.id())) EconCycle.morning(level, v, day); }),
+        // [capital] the bonds the town needs sold: its IOUs funded, its essential wages found; and [eras] wages from the market switch (a
+        // collective's rations and points instead: Collective)
+        new Part("payWages", (level, v, day) -> {
+            if (EconomyEra.capital(v.id())) CapitalBook.beforeWages(level, v, day);
+            if (EconomyEra.market(v.id())) payWages(level, v);
+        }),
+        new Part("Appropriations.morning", Appropriations::morning),   // [services] what the taxes buy: the departments paid, their levels, the week's need
+        // [eras] rents, the housing and property markets: the market's (a collective allots its homes)
+        new Part("Homes.payday", (level, v, day) -> {
+            if (EconomyEra.capital(v.id())) Bank.beforeRent(level, v, day);    // the bank: a saver short of the rent draws it out first (Bank)
+            if (EconomyEra.market(v.id())) Homes.payday(level, v, day);        // the rent in, and what the households put by to buy their houses
+        }),
+        // [econ-housing] the housing market weighed; a house of its own commissioned
+        new Part("HousingMarket.payday", (level, v, day) -> { if (EconomyEra.market(v.id())) HousingMarket.payday(level, v, day); }),
+        // [orders17] offers on the property market, ground rents, premises' rents
+        new Part("PropertyMarket.morning", (level, v, day) -> { if (EconomyEra.market(v.id())) PropertyMarket.morning(level, v, day); }),
+        // [wpc] land and house rates, rents, premises, debts, the long absence
+        new Part("PropertyDay.morning", (level, v, day) -> {
+            if (!EconomyEra.market(v.id())) return;
+            PropertyDay.morning(level, v, day);
+            if (RestDay.today(v.id(), day)) tithe(level, v, day);
+        }),
+        new Part("Bank.morning", (level, v, day) -> { if (EconomyEra.capital(v.id())) Bank.morning(level, v, day); }),   // the bank: the day's savings in, and on its seventh day its round (Bank)
+        // [capital] the savings club and the loans, the bourse, the land, the bonds' coupons
+        new Part("CapitalBook.morning", (level, v, day) -> { if (EconomyEra.capital(v.id())) CapitalBook.morning(level, v, day); }),
+        new Part("upkeep", (level, v, day) -> { if (EconomyEra.market(v.id())) upkeep(level, v, day); }),   // [market] the town's upkeep, out of what it holds over a fortnight's wages
+        new Part("the news", (level, v, day) -> {
+            Villages.checkRank(level, v, day);
+            News.morning(level, v, day);
+        }),
+        new Part("market day", Market::marketDawn)
+    );
+
+    /** Market day: the market's glut sold, the bell, and word of it. */
+    private static void marketDawn(ServerLevel level, Villages.Village v, long day) {
+        UUID id = v.id();
+        if (!marketDay(id, day)) return;
+        if (EconomyEra.coin(id)) {
+            try (Accounts.Scope sell = market()) { sellSurplus(level, v, day); }   // [econ-1a] the market's glut
+        } else {
+            Barter.traders(level, v, day);           // [eras] no coin: the passing traders deal in kind
+        }
+        level.playSound(null, v.centre(), SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 3.0F, 1.0F);
+        for (ServerPlayer p : level.players()) {
+            if (p.blockPosition().closerThan(v.centre(), 96)) {
+                p.displayClientMessage(Component.literal("Market day in " + Villages.name(id) + "!"), true);
             }
         }
     }
@@ -1015,7 +1106,7 @@ public final class Market {
      * The poor pay none. Never more than the wage.
      */
     static int taxOn(VillageFolkEntity f, int wage) {
-        if (wage <= 0 || Wealth.tier(f) == Wealth.Tier.POOR) return 0;
+        if (wage <= 0 || Wealth.tierLately(f) == Wealth.Tier.POOR) return 0;   // [dawn445]
         if (TAX_CARRY.size() > 8192) TAX_CARRY.clear();               // folk long gone: under a coin each, let go
         int owed = TAX_CARRY.getOrDefault(f.getUUID(), 0) + (int) Policies.wageTaxHundredths(f, wage);   // [identity] the law's tithe; [policylab] or the Lab's schedule
         int tax = Math.min(wage, owed / 100);

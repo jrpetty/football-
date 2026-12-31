@@ -123,7 +123,7 @@ public final class Greetings {
         if (t == null) return false;
         Player p = t.player;
         boolean over = child.tickCount > t.until || !child.isBaby() || child.isSleeping() || !p.isAlive() || p.isRemoved()
-            || p.level() != child.level() || child.distanceToSqr(p) > LOST * LOST || child.level().isNight();
+            || p.level() != child.level() || child.distanceToSqr(p) > LOST * LOST || Clock.night(child.level());
         if (over) {
             TAGS.remove(child.getUUID(), t);
             child.getNavigation().stop();

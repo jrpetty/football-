@@ -126,7 +126,7 @@ public final class Policies {
      */
     public static int wageBite(VillageFolkEntity f) {
         UUID id = f.ownerId();
-        if (id == null || f.isBaby() || f.stationTask() == AssistantEntity.StationTask.NONE || Wealth.tier(f) == Wealth.Tier.POOR) return 0;
+        if (id == null || f.isBaby() || f.stationTask() == AssistantEntity.StationTask.NONE || Wealth.tierLately(f) == Wealth.Tier.POOR) return 0;
         Business emp = Businesses.employer(id, f);
         boolean town = emp == null || emp.town();
         boolean taxed = town ? Market.taxing(id) : everyWage(id);
@@ -143,7 +143,7 @@ public final class Policies {
 
     /** What a firm's hand pays of its day's wage where the firms withhold the tax (Market.payWages), carried as taxOn carries. */
     public static int withhold(ServerLevel level, UUID village, VillageFolkEntity f, int paid) {
-        if (!everyWage(village) || paid <= 0 || Wealth.tier(f) == Wealth.Tier.POOR) return 0;
+        if (!everyWage(village) || paid <= 0 || Wealth.tierLately(f) == Wealth.Tier.POOR) return 0;
         CompoundTag carry = CivicLand.sub(lab(village), "carry");
         String k = f.getUUID().toString();
         // What the firm keeps back and declares: a firm short of scruple pays its hands a little in hand as the rate climbs

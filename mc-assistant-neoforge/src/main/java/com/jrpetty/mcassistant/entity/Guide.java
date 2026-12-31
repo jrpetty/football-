@@ -90,7 +90,7 @@ public final class Guide {
             return "I can show you " + String.join(", ", names.subList(0, Math.min(8, names.size())))
                 + (names.size() > 8 ? " and more" : "") + ". Where to?";
         }
-        if (f.isSleeping() || f.level().isNight() && f.stationTask() != AssistantEntity.StationTask.GUARD) {
+        if (f.isSleeping() || Clock.night(f.level()) && f.stationTask() != AssistantEntity.StationTask.GUARD) {
             return "At this hour? It's " + (to.at().distSqr(f.blockPosition()) < 40 * 40 ? "just over there" : "off that way")
                 + " — " + direction(f.blockPosition(), to.at()) + ". I'm for my bed.";
         }

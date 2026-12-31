@@ -124,10 +124,25 @@ public final class GreatParks {
     }
 
     public static List<Green> greens(@Nullable UUID town) {
-        List<Green> out = new ArrayList<>();
-        if (town == null) return out;
+        return new ArrayList<>(read(town));
+    }
+
+    /** [parks445] What the note says, read once for each time it is written: every lot of a city's plan had it read afresh. Not to be changed. */
+    private static List<Green> read(@Nullable UUID town) {
+        if (town == null) return List.of();
         String s = Ledger.note(town, NOTE);
-        if (s == null || s.isEmpty()) return out;
+        if (s == null || s.isEmpty()) return List.of();
+        Map.Entry<String, List<Green>> was = READ.get(town);
+        if (was != null && was.getKey().equals(s)) return was.getValue();
+        List<Green> now = List.copyOf(parse(s));
+        READ.put(town, Map.entry(s, now));
+        return now;
+    }
+
+    private static final Map<UUID, Map.Entry<String, List<Green>>> READ = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static List<Green> parse(String s) {
+        List<Green> out = new ArrayList<>();
         for (String e : s.split(";")) {
             String[] p = e.split(",");
             if (p.length < 7) continue;
@@ -160,7 +175,7 @@ public final class GreatParks {
 
     /** Is this lot of the plan on a green's ground (kept off for anything else)? */
     public static boolean reserved(UUID town, BlockPos heart, TownPlan.Lot lot) {
-        List<Green> gs = greens(town);
+        List<Green> gs = read(town);
         if (gs.isEmpty()) return false;
         int[] b = box(lot);
         int x0 = heart.getX() + b[0] - b[2], x1 = heart.getX() + b[0] + b[2], z0 = heart.getZ() + b[1] - b[3], z1 = heart.getZ() + b[1] + b[3];

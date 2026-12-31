@@ -257,7 +257,7 @@ public final class Fears {
         long day = level.getDayTime() / 24000L;
         for (Fear fear : List.copyOf(s.fears)) {
             boolean brave = switch (fear) {
-                case DARK -> level.isNight() && level.canSeeSky(f.blockPosition()) && f.getHealth() > f.getMaxHealth() * 0.5F;
+                case DARK -> Clock.night(level) && level.canSeeSky(f.blockPosition()) && f.getHealth() > f.getMaxHealth() * 0.5F;
                 case DEEP_WATER -> f.getVehicle() instanceof Boat || Transport.aboard(f);
                 case HEIGHTS -> f.villageCentre() != null && f.getY() >= f.villageCentre().getY() + 12;
                 case CROWDS -> Assemblies.attending(f);

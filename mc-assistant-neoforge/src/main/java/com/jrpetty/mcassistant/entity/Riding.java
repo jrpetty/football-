@@ -249,7 +249,7 @@ public final class Riding {
 
     static boolean late(ServerLevel level, UUID village) {
         long time = level.getDayTime() % 24000L;
-        return time >= 11500 || !level.isDay() || Raids.underAlarm(village);
+        return time >= 11500 || !Clock.day(level) || Raids.underAlarm(village);
     }
 
     /** Up and away: the ride counted, and on its way. */

@@ -39,29 +39,62 @@ public final class TownWork {
     private static final long EVERY = 300L;
     private static final int LAMP_EVERY = 6;
 
-    /** One visit's work on a village's streets, at most once every fifteen seconds. */
+    /** One of the round's jobs. */
+    interface Look { void at(ServerLevel level, Villages.Village v); }
+
+    /**
+     * [round445] The town's round of its works, in the order it is gone through: a few of them at each beat, so that the whole of it is
+     * gone through once in fifteen seconds. All on the one tick, it stopped a city's server for a sixth of a second four times a minute.
+     */
+    private static final List<Look> ROUND = round();
+
+    private static List<Look> round() {
+        List<Look> r = new ArrayList<>(List.of(
+            TownWork::golem,
+            Weather::rods,                          // [wf] a lightning rod on each tall roof, of the stores' copper
+            DoorWays::tick,                         // a way in a folk can walk at every door
+            Restore::tick,                          // [integrity] the buildings looked over and mended to their drawings
+            MineSafety::tick,                       // [mine-safety] the mine's stair heads fenced, the sign up
+            TownDigs::tick));                       // [mine7] old stairs in the town filled in; the mine's portals and its path
+        // [lag434] One look round the stores for the whole of each: a house's new roof asked after them for every block of it.
+        for (Look l : TownLook.ROUND) r.add((level, v) -> {   // [batchE] the trees, benches, allotments, orchard, mill, bakery and inn
+            if (TownLook.quiet(level, v)) ZoneChests.keeping(() -> { l.at(level, v); return null; });
+        });
+        r.add(CityWater::sweep);                    // [city9] no water left running off a building over the town's ground
+        r.add(Store::tick);                         // [econ-store] the shop's staff, its stock book and its deliveries
+        r.add((level, v) -> ZoneChests.keeping(() -> { WorkTools.rounds(level, v); return null; }));   // [workitems] the milestones, the window boxes, the thatch, the shop's book
+        r.add((level, v) -> StoreRoom.ahead(level, v.id()));   // [econ32] room in the stores made before they are full
+        r.add((level, v) -> streets(level, v, level.getGameTime()));
+        return List.copyOf(r);
+    }
+
+    /** How far through its round each town is (the next of its jobs; none: it is done). */
+    private static final Map<UUID, Integer> AT = new ConcurrentHashMap<>();
+    /** The round is gone through in this much of its fifteen seconds. */
+    private static final long SPREAD = 260L;
+
+    /** One visit's work on a village's streets: the next of its round, a round every fifteen seconds. */
     public static void tick(ServerLevel level, Villages.Village v) {
         long now = level.getGameTime();
         UUID id = v.id();
-        if (now - LAST.getOrDefault(id, -100000L) < EVERY) return;
-        LAST.put(id, now);
+        long began = LAST.getOrDefault(id, -100000L);
+        if (now - began >= EVERY || now < began) {
+            LAST.put(id, began = now);
+            AT.put(id, 0);
+        }
+        Integer at = AT.get(id);
+        if (at == null) return;
         // [city26] The town's works on its ground (the ways in at its doors, its digs, its streets, its trees) wait for the
         // founding to finish making that ground: a big founding on a hillside takes minutes, and work done on a column
         // before the levelling reached it was cut away or buried, or left the column off its terrace.
         if (Founding.settling(level, v.centre(), 16)) return;
-        golem(level, v);
-        Weather.rods(level, v);                     // [wf] a lightning rod on each tall roof, of the stores' copper
-        DoorWays.tick(level, v);                    // a way in a folk can walk at every door
-        Restore.tick(level, v);                     // [integrity] the buildings looked over and mended to their drawings
-        MineSafety.tick(level, v);                  // [mine-safety] the mine's stair heads fenced, the sign up
-        TownDigs.tick(level, v);                    // [mine7] old stairs in the town filled in; the mine's portals and its path
-        // [lag434] One look round the stores for the whole of it: a house's new roof asked after them for every block of it.
-        ZoneChests.keeping(() -> { TownLook.tick(level, v); return null; });   // [batchE] the trees, benches, allotments, orchard, mill, bakery and inn
-        CityWater.sweep(level, v);                  // [city9] no water left running off a building over the town's ground
-        Store.tick(level, v);                       // [econ-store] the shop's staff, its stock book and its deliveries
-        ZoneChests.keeping(() -> { WorkTools.rounds(level, v); return null; });   // [workitems] the milestones, the window boxes, the thatch, the shop's book
-        StoreRoom.ahead(level, v.id());                // [econ32] room in the stores made before they are full
-        streets(level, v, now);
+        // As far through it as the time gone by, and one more; the whole of it at once where the towns' beats are not kept (the game tests).
+        int till = FolkLod.scaling(level) ? (int) Math.min(ROUND.size(), 1 + ROUND.size() * (now - began) / SPREAD) : ROUND.size();
+        for (int i = at; i < till; i++) {
+            AT.put(id, i + 1);
+            ROUND.get(i).at(level, v);
+        }
+        if (till >= ROUND.size()) AT.remove(id);
     }
 
     /** [city9] The streets' own round, every three seconds (its hand walks on as it lays): the town's other works keep

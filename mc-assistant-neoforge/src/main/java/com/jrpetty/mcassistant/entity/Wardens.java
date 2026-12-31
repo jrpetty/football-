@@ -205,7 +205,7 @@ public final class Wardens {
             end(level, f, w, v, false);
             return null;
         }
-        Offices.lantern(f, level, v, level.isNight());                 // [roles-a] a lantern from the stores after dark
+        Offices.lantern(f, level, v, Clock.night(level));                 // [roles-a] a lantern from the stores after dark
         if (w.quarrel != null) return talkRound(f, level, w);
         if (w.at >= w.stops.size()) {
             // Home by the square, with whatever it picked up, into the stores.

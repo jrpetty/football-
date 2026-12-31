@@ -217,7 +217,7 @@ public final class SearchParties {
     private static boolean fit(VillageFolkEntity f, ServerLevel level) {
         if (f.isBaby() || f.isSleeping() || f.isShowcase() || f.isHired() || OUT_FOR.containsKey(f.getUUID())) return false;
         if (f.trip() != null || f.expedition() != null || Nether.away(f) || JobSeekers.busy(f)) return false;
-        return !(f.stationTask() == AssistantEntity.StationTask.GUARD && level.isNight());
+        return !(f.stationTask() == AssistantEntity.StationTask.GUARD && Clock.night(level));
     }
 
     // ------------------------------------------------------------------ out looking

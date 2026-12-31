@@ -87,7 +87,7 @@ public final class Smalltalk {
         // The weather.
         if (level.isRaining()) {
             options.add(() -> new Talk(OwnWays.line(a, "st.wet"), OwnWays.line(b, "st.wet.back"), pick(r, "Mm.", "Well.", "", "I'm going in.", "There's more coming.", "It's only water.")));
-        } else if (!level.isNight()) {
+        } else if (!Clock.night(level)) {
             options.add(() -> new Talk(OwnWays.line(a, "st.dry"), OwnWays.line(b, "st.dry.back"), ""));
         }
         // Tonight.

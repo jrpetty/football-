@@ -142,12 +142,12 @@ public final class FolkSchedule {
         if (f.isBaby()) return School.doing(f) != null ? Kind.SCHOOL : t >= f.bedtimeTick() ? Kind.SLEEP : Kind.PLAY;
         String why = f.offWorkWhy();
         boolean guard = f.stationTask() == StationTask.GUARD;
-        if (why.isEmpty()) return guard && f.level().isNight() ? Kind.WATCH : Kind.WORK;
+        if (why.isEmpty()) return guard && Clock.night(f.level()) ? Kind.WATCH : Kind.WORK;
         if (why.equals("on a break")) return Kind.BREAK;
         if (why.equals(f.errandWords())) return Kind.WORK;                                  // [work97] out on its work, and not resting
         if (why.equals("the day of rest")) return t >= f.bedtimeTick() ? Kind.SLEEP : Kind.REST_DAY;
         if (why.equals("laid up")) return Kind.LAID_UP;
-        if (t >= f.bedtimeTick() || t < 1000L && f.level().isNight()) return Kind.SLEEP;   // turning in, or up before the dawn
+        if (t >= f.bedtimeTick() || t < 1000L && Clock.night(f.level())) return Kind.SLEEP;   // turning in, or up before the dawn
         return Kind.FREE;
     }
 

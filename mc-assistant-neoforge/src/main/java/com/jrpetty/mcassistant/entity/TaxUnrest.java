@@ -229,7 +229,7 @@ public final class TaxUnrest {
         if (f.isBaby() || f.isElder()) return 0;
         int[] w = Values.of(f);
         double g = 0.6 * w[Values.Value.WEALTH.ordinal()] + 0.3 * w[Values.Value.LEISURE.ordinal()] - 0.2 * w[Values.Value.TRADITION.ordinal()];
-        if (Wealth.tier(f) == Wealth.Tier.POOR) g += 25;
+        if (Wealth.tierLately(f) == Wealth.Tier.POOR) g += 25;
         if (TaxBook.arrears(village, f.getUUID()) > 0) g += 25;
         if (f.life().has(Social.Trait.GRUMPY)) g += 15;
         if (f.life().has(Social.Trait.EASYGOING)) g -= 10;
@@ -243,8 +243,12 @@ public final class TaxUnrest {
     /** The angriest, most first, up to so many: those it bites hardest, once the town is grumbling. */
     static List<VillageFolkEntity> angry(UUID village, List<VillageFolkEntity> grown, int most) {
         List<VillageFolkEntity> out = new ArrayList<>();
-        for (VillageFolkEntity f : grown) if (grievance(village, f) >= 30) out.add(f);
-        out.sort(Comparator.comparingInt((VillageFolkEntity f) -> -grievance(village, f)));
+        java.util.Map<UUID, Integer> bite = new java.util.HashMap<>();       // [dawn445] each asked once, not over again for every two set side by side
+        for (VillageFolkEntity f : grown) {
+            int g = grievance(village, f);
+            if (g >= 30) { out.add(f); bite.put(f.getUUID(), g); }
+        }
+        out.sort(Comparator.comparingInt((VillageFolkEntity f) -> -bite.get(f.getUUID())));
         return out.size() > most ? new ArrayList<>(out.subList(0, most)) : out;
     }
 

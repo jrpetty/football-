@@ -696,7 +696,7 @@ public final class Stables {
         if (f.stationTask() != StationTask.RANCH || f.isBaby() || busy(f) || Drover.busy(f)) return false;
         UUID id = f.ownerId();
         Villages.Village v = id == null ? null : Villages.get(id);
-        if (v == null || f.villageCentre() == null || Raids.underAlarm(id) || !level.isDay()) return false;
+        if (v == null || f.villageCentre() == null || Raids.underAlarm(id) || !Clock.day(level)) return false;
         long now = level.getGameTime(), time = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
         plaitLeads(f, level, v);
         List<AbstractHorse> herd = animals(level, id);
@@ -1076,7 +1076,7 @@ public final class Stables {
             stop(f, level, w, "it was gone");
             return;
         }
-        if (!level.isDay()) {
+        if (!Clock.day(level)) {
             if (w.chore == Chore.CATCH) GAVE_UP.put(h.getUUID(), level.getDayTime() / 24000L);
             stop(f, level, w, "dusk: left it for today");
             return;

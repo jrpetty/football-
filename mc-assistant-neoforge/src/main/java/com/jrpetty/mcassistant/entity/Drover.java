@@ -371,7 +371,7 @@ public final class Drover {
     public static boolean consider(VillageFolkEntity f, ServerLevel level) {
         if (f.stationTask() != StationTask.RANCH || busy(f) || f.workZone() == null) return false;
         UUID village = f.ownerId();
-        if (village == null || !level.isDay() || Raids.underAlarm(village)) return false;
+        if (village == null || !Clock.day(level) || Raids.underAlarm(village)) return false;
         BlockPos pen = f.workZone().center();
         if (!Land.areaLoaded(level, pen, RANGE)) return false;
         Pen built = pen(village);
@@ -547,7 +547,7 @@ public final class Drover {
         long patience = a == null ? 0L : d.toPen < Double.MAX_VALUE ? 1200L + (long) (Math.sqrt(a.distanceToSqr(d.pen.getCenter())) * 20.0)
             : 600L + (long) (f.distanceTo(a) * 10.0);
         boolean tooLong = now - d.gained > patience || now - d.started > 9000L;
-        if (a == null || tooLong || !level.isDay() || Raids.underAlarm(f.ownerId())) {
+        if (a == null || tooLong || !Clock.day(level) || Raids.underAlarm(f.ownerId())) {
             if (a == null && d.leading) pickUpLeads(f, level, d.seen);   // it died on the lead: the lead lies there
             if (tooLong || a == null) GAVE_UP.put(d.animal, level.getDayTime() / 24000L);   // one it couldn't get home: not again today
             LOG.info("[MCA-HERD] {}: {} let {} go after {}s: {} from it, it {} from the pasture at {}; {}", Villages.name(f.ownerId()), f.displayNameCap(),

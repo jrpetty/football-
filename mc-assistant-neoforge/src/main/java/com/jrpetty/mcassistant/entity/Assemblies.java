@@ -503,7 +503,7 @@ public final class Assemblies {
         if (!f.isAlive() || f.isSleeping() || f.isHired() || Nether.away(f) || Drover.busy(f)) return false;
         if (f.getTarget() != null) return false;
         if (Scouts.out(f) || f.trip() != null && Envoys.visiting(f) == null) return false;    // away on the land or the road
-        if (f.stationTask() == AssistantEntity.StationTask.GUARD && (f.level().isNight() || Raids.underAlarm(a.village))) return false;
+        if (f.stationTask() == AssistantEntity.StationTask.GUARD && (Clock.night(f.level()) || Raids.underAlarm(a.village))) return false;
         if (f.isBaby() && (a.kind == Kind.COUNCIL || a.kind == Kind.ELECTION || a.kind == Kind.VIGIL)) return false;
         if (a.host != null && a.host.equals(f.getUUID())) return true;
         if (a.principals.contains(f.getUUID())) return true;

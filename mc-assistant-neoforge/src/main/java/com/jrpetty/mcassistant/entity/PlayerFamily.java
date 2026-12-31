@@ -195,7 +195,7 @@ public final class PlayerFamily {
         long day = f.level().getDayTime() / 24000L;
         if (day(village, p.getUUID(), "walkDay") == day) return FolkTalk.pick(f.getRandom(), "We walked today already. My feet remember.",
             "Tomorrow. I've a day to get through.", "Once a day is plenty.", "Again? Tomorrow.", "I'm walked out for today.", "Tomorrow, same time.");
-        if (f.level().isNight()) return "In the dark? Tomorrow.";
+        if (Clock.night(f.level())) return "In the dark? Tomorrow.";
         put(village, p.getUUID(), "walkDay", Long.toString(day));
         if (isCourting(f, p)) put(village, p.getUUID(), "walks", Integer.toString(num(village, p.getUUID(), "walks") + 1));
         f.persona().feelFor(p.getUUID(), p.getName().getString(), 6);
@@ -653,7 +653,7 @@ public final class PlayerFamily {
             roof(level, v, p);                                              // [home95]
             long day = level.getDayTime() / 24000L;
             long t = level.getDayTime() % 24000L;
-            if (trying(village, p.getUUID()) && pregnantDay(village, p.getUUID()) < 0 && level.isNight()
+            if (trying(village, p.getUUID()) && pregnantDay(village, p.getUUID()) < 0 && Clock.night(level)
                     && f.isSleeping() && p.distanceToSqr(f) < 8 * 8) {
                 BlockPos bed = f.getSleepingPos().orElse(f.blockPosition());
                 level.sendParticles(ParticleTypes.HEART, bed.getX() + 0.5, bed.getY() + 1.2, bed.getZ() + 0.5, 3, 0.5, 0.3, 0.5, 0.0);
@@ -661,7 +661,7 @@ public final class PlayerFamily {
             }
             long expecting = pregnantDay(village, p.getUUID());
             if (expecting >= 0) {
-                if (day >= expecting + 1 && get(village, p.getUUID(), "crib").isEmpty() && !level.isNight()) crib(level, f, p, village);
+                if (day >= expecting + 1 && get(village, p.getUUID(), "crib").isEmpty() && !Clock.night(level)) crib(level, f, p, village);
                 if (day >= expecting + CARRY_DAYS && t > 1000 && t < 11000) born(level, f, p, village, day);
             }
         }

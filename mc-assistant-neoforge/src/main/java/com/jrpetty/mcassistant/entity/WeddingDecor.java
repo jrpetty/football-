@@ -442,7 +442,7 @@ public final class WeddingDecor {
         UUID id = f.ownerId();
         Plan p = id == null ? null : PLANS.get(id);
         return p != null && f.getUUID().equals(p.decorator) && (p.down ? !p.placed.isEmpty() : !p.todo.isEmpty())
-            && !f.level().isNight() && (p.down || f.level().getDayTime() % 24000L >= FROM);
+            && !Clock.night(f.level()) && (p.down || f.level().getDayTime() % 24000L >= FROM);
     }
 
     /**

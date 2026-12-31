@@ -384,14 +384,14 @@ public final class Patrols {
         var rnd = g.getRandom();
         String line;
         if (f.isBaby()) {
-            line = level.isNight() ? FolkTalk.pick(rnd, "Off home with you, " + you + " — it's no hour to be playing out.",
+            line = Clock.night(level) ? FolkTalk.pick(rnd, "Off home with you, " + you + " — it's no hour to be playing out.",
                     "Bed, young " + you + ". The street's mine till morning.",
                 "Late, isn't it, " + you + "? Home you go.", you + ", your mum will be wondering. Off you go.",
                 "Dark's for grown-ups and owls, " + you + ". Bed.", "Home, " + you + ". I'll watch you to the door.")
                 : FolkTalk.pick(rnd, "Mind how you go, little one.", "Stay where folk can see you, " + you + ".",
                     "Not too far, " + you + ".", "Careful near the water, " + you + ".",
                     "Stay out of trouble, " + you + ". I'll know.", "Behaving yourself, " + you + "?");
-        } else if (level.isNight()) {
+        } else if (Clock.night(level)) {
             line = FolkTalk.pick(rnd, "Evening, " + you + ". Sleep easy — I'm about.", "Get yourself home, " + you + "; I'll see the street's safe.",
                 "All's well, " + you + ". Go on in.",
                 "Late one, " + you + ". I've the street.", "Night, " + you + ". Bolt the door.",
@@ -716,7 +716,7 @@ public final class Patrols {
         if (!g.isAlive() || g.isSleeping() || away(g) || g.onWatch() || Raids.underAlarm(village)) return false;
         if (Interviews.busy(g)) return false;                         // [interviews] at an interview (on the panel, or a candidate)
         if (Police.engaged(g)) return false;                            // [police] the watch's business comes first
-        if (level.isNight()) return false;                               // the night is the watch's
+        if (Clock.night(level)) return false;                               // the night is the watch's
         if (g.talkPartner() != null || g.companionPlayer() != null || g.guidePlayer() != null) return false;
         if (Elections.dueToVote(g, level)) return false;                // its own vote, and straight back
         if (about(elder, village)) {
@@ -846,7 +846,7 @@ public final class Patrols {
                 if (!beats.isEmpty()) beat = " — " + beatName(v.id(), v.centre(), beats.get(watch.indexOf(g) % beats.size()), beats.size());
             }
         }
-        return g.level().isNight() ? "The night watch" + beat + ". Quiet so far." : "Walking my beat" + beat + ". Nothing gets past me.";
+        return Clock.night(g.level()) ? "The night watch" + beat + ". Quiet so far." : "Walking my beat" + beat + ". Nothing gets past me.";
     }
 
     private static String capital(String s) {

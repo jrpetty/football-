@@ -363,11 +363,11 @@ final class Beats {
         g.getLookControl().setLookAt(f, 30.0F, 30.0F);
         f.getLookControl().setLookAt(g, 30.0F, 30.0F);
         if (f.isBaby()) {
-            FolkTalk.speak(g, level.isNight() ? "Bed, young " + you + ". The street's mine till morning." : FolkTalk.pick(r, "Mind how you go, " + you + ".",
+            FolkTalk.speak(g, Clock.night(level) ? "Bed, young " + you + ". The street's mine till morning." : FolkTalk.pick(r, "Mind how you go, " + you + ".",
                 "Stay where folk can see you, " + you + "."));
             return;
         }
-        String hello = level.isNight() ? "Evening" : level.getDayTime() % 24000L < 6000L ? "Morning" : "Afternoon";
+        String hello = Clock.night(level) ? "Evening" : level.getDayTime() % 24000L < 6000L ? "Morning" : "Afternoon";
         // Asked after its troubles: what is really the matter with it, if anything.
         boolean robbed = Crime.known(f.getUUID()) && day - Crime.folk(f.getUUID()).getLong("robbedDay") <= 3 && Crime.folk(f.getUUID()).contains("robbedDay");
         int mood = f.persona().mood();
@@ -618,7 +618,7 @@ final class Beats {
         int k = Math.max(0, on.indexOf(g));
         lantern(level, v, g, NightLight.dark(level.getDayTime()));
         if (NightWatch.walls(g, level, v)) return true;                 // [featbuild] the town wall's night watch: its rounds and gates
-        if (level.isNight()) {
+        if (Clock.night(level)) {
             List<Watch.Post> posts = Watch.posts(level, id);
             if (!posts.isEmpty()) {
                 Raids.man(level, g, posts.get(k % posts.size()));
@@ -657,7 +657,7 @@ final class Beats {
 
     /** Is this guard on the wall by the roster's leave (Raids.guardDuty keeps it there between the bells)? */
     static boolean onTheWall(VillageFolkEntity g) {
-        return Police.active() && g.level() instanceof ServerLevel level && level.isNight() && Roster.dutyOf(level, g) == Roster.Duty.WALLS;
+        return Police.active() && g.level() instanceof ServerLevel level && Clock.night(level) && Roster.dutyOf(level, g) == Roster.Duty.WALLS;
     }
 
     /** Shut a gate's doors (or open them again), for one the town has barred. */
@@ -665,7 +665,7 @@ final class Beats {
         Set<Long> s = SHUT_FOR.computeIfAbsent(v.id(), k -> ConcurrentHashMap.newKeySet());
         long key = gate.inside().asLong();
         if (shut == s.contains(key)) return;
-        if (!shut && (Watch.isShut(v.id()) || level.isNight() || Raids.underAlarm(v.id()))) {
+        if (!shut && (Watch.isShut(v.id()) || Clock.night(level) || Raids.underAlarm(v.id()))) {
             s.remove(key);
             return;
         }
@@ -682,7 +682,7 @@ final class Beats {
 
     /** A guard's day off (Police.duty): by day at its ease about the town (home, the park, the tavern of an evening). */
     static boolean rest(VillageFolkEntity g, ServerLevel level, Villages.Village v) {
-        if (level.isNight()) return false;
+        if (Clock.night(level)) return false;
         lantern(level, v, g, false);
         BlockPos spot = REST_AT.get(g.getUUID());
         long day = level.getDayTime() / 24000L;

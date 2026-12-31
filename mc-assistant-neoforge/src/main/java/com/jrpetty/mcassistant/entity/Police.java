@@ -664,7 +664,7 @@ public final class Police extends SavedData {
         Roster.Duty d = Roster.dutyOf(level, g);
         if (d == null) return Patrols.doing(g);
         var r = g.getRandom();
-        boolean night = level.isNight();
+        boolean night = Clock.night(level);
         return switch (d) {
             case WALLS -> night ? FolkTalk.pick(r, "The night watch on the walls. Quiet so far.", "On the wall till dawn. Nothing moves out there I don't see.",
                 "Night on the walls. Cold, but you see everything.", "The wall walk tonight. I talk to the stars.",
