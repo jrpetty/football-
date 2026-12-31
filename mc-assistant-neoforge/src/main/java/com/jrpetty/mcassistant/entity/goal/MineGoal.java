@@ -1102,8 +1102,10 @@ public class MineGoal extends Goal {
         BlockState state = ((net.minecraft.world.item.BlockItem) s.getItem()).getBlock().defaultBlockState();
         s.shrink(1);
         if (s.isEmpty()) inv.set(best, ItemStack.EMPTY);
+        boolean source = assistant.level().getFluidState(pos).isSource();
         assistant.level().setBlockAndUpdate(pos, state);
         assistant.placeSound(pos);
+        if (source && assistant instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity folk) folk.stoppedLava(pos);   // [lava436]
         return true;
     }
 

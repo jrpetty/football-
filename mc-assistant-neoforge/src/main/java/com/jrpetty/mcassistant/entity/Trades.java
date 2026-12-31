@@ -639,6 +639,9 @@ public final class Trades {
         if (work > 0) return work;
         int field = FieldTools.keeps(t, s);                    // [fields] its can, sickle and satchel, its smoker, its traps to set
         if (field > 0) return field;
+        // [bind436] The bandages the town issued it: banked with the day's work, they were issued again the next minute, all day long.
+        int bind = Kitchen.keeps(t, s);
+        if (bind > 0) return bind;
         return switch (t) {
             case BEEKEEP -> s.is(Items.BEEHIVE) ? 4 : (s.is(Items.SHEARS) ? 1 : 0);
             case BREW -> s.is(Items.BREWING_STAND) || s.is(Items.BLAZE_POWDER) || s.is(Items.NETHER_WART)

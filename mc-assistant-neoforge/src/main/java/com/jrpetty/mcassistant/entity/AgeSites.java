@@ -149,6 +149,21 @@ public final class AgeSites {
 
     // ------------------------------------------------------------------ [econ32d] the town's edge
 
+    /**
+     * [flats436] What a grown city sets out on ground of its own when no lot of its plan will take it: its flats, and its other big
+     * buildings. (A city of three hundred with eighty-four households waiting for a home had twelve hundred lots, sixty of them big
+     * enough for a block of flats, and every one of those under a field, the mine, the wall's ring or a villagers' house: no block
+     * ever went up. Its jailhouse found no lot either.)
+     */
+    private static final java.util.Set<String> CITYS_OWN = java.util.Set.of(Flats.BLOCK, "jailhouse", "courthouse", "townhall", "inn", "bank", "museum",
+        "theatre", "townlibrary", "academy");
+
+    /** May this building go up on ground off the plan's lots: an age's, or in a grown city its flats and its big buildings? */
+    static boolean asksForGround(UUID village, String project) {
+        if (project.equals("house") || project.equals("well")) return false;
+        return ASKED.contains(project) || CITYS_OWN.contains(project) && com.jrpetty.mcassistant.village.Ledger.buildings(village).size() >= CITY;
+    }
+
     /** Looks with no lot of the plan that would do before an age's building goes up at the town's edge. */
     static final int EDGE_AFTER = 3;
     /** [near435] As many buildings as this, and a gap among them is looked for before the ground past the last of them. */
@@ -164,7 +179,7 @@ public final class AgeSites {
      */
     @javax.annotation.Nullable
     static Villages.Site edge(ServerLevel level, Villages.Village v, String project) {
-        if (!ASKED.contains(project) || project.equals("house") || project.equals("well")) return null;
+        if (!asksForGround(v.id(), project)) return null;
         String k = v.id() + "|" + project;
         // [restart432] The count kept with the town: a world opened for half an hour an evening began it again every time, and a city of three
         // hundred stood in its Iron Age for weeks for want of a lot for its chapel, always five looks short of the edge of the town.
@@ -328,7 +343,7 @@ public final class AgeSites {
      * to on look after look? Its crossing gone, the land cut since, or never to be walked to at all: another lot, then, begun or not.
      */
     static boolean cutOff(ServerLevel level, Villages.Village v, String project, Villages.Site site) {
-        if (site.radius() > 0 || !ASKED.contains(project) || !Villages.usesALot(project)) return false;
+        if (site.radius() > 0 || !asksForGround(v.id(), project) || !Villages.usesALot(project)) return false;
         long now = level.getGameTime();
         long[] c = CUT_OFF.computeIfAbsent(v.id() + "|" + project, k -> new long[]{ now - CUT_OFF_EVERY, 0 });
         if (now >= c[0] && now - c[0] < CUT_OFF_EVERY) return false;

@@ -940,6 +940,10 @@ public class WorksGoal extends Goal {
         if (ci >= t.cells.size()) { report(""); return false; }
         BlockPos cell = t.cells.get(ci);
         String why = MineWorks.ahead(level, t, cell);
+        if ("lava".equals(why) && wantsLava(level)) {             // [lava436] cut through to and quenched, and the drift goes on
+            for (BlockPos p : MineWorks.lavaAt(level, t, cell)) seal(p, true);
+            why = MineWorks.ahead(level, t, cell);
+        }
         if (why != null) {
             if (t.kind == MineWorks.Kind.BRANCH && "tunnel".equals(why)) why = "tunnel";
             report(why);
@@ -1072,7 +1076,7 @@ public class WorksGoal extends Goal {
             if (seal(side, lava)) {
                 SEALED++;
                 // Stopped in the drift's own way ahead: it is not tunnelled through; the drift turns round it after this cell.
-                if (task != null && (task.kind == MineWorks.Kind.FACE || task.kind == MineWorks.Kind.BRANCH) && aheadInTask(side)) {
+                if (task != null && (task.kind == MineWorks.Kind.FACE || task.kind == MineWorks.Kind.BRANCH) && !(lava && wantsLava(level)) && aheadInTask(side)) {
                     fluidAhead = lava ? "lava" : "water";
                 }
                 if (!saidSealed) { saidSealed = true; a.sayRoutine(lava ? "Lava behind the rock — stopped it with cobble." : "Water coming in — walled it off."); }
@@ -1252,10 +1256,15 @@ public class WorksGoal extends Goal {
         BlockState st = ((net.minecraft.world.item.BlockItem) s.getItem()).getBlock().defaultBlockState();
         s.shrink(1);
         if (s.isEmpty()) inv.set(bestI, ItemStack.EMPTY);
+        boolean source = lava && a.level().getFluidState(pos).isSource();
         a.level().setBlockAndUpdate(pos, st);
         a.placeSound(pos);
+        if (source && a instanceof VillageFolkEntity folk) folk.stoppedLava(pos);      // [lava436] its obsidian, for the gateway
         return true;
     }
+
+    /** [lava436] Does the town want what this miner could make of lava (VillageFolkEntity.lavaWanted)? */
+    private boolean wantsLava(ServerLevel level) { return a instanceof VillageFolkEntity folk && folk.lavaWanted(level); }
 
     private void sweep(BlockPos around) {
         for (ItemEntity drop : a.level().getEntitiesOfClass(ItemEntity.class, new AABB(around).inflate(2.5))) {

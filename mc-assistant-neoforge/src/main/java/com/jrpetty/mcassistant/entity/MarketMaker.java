@@ -1130,6 +1130,11 @@ public final class MarketMaker {
         return k;
     }
 
+    /** [credit436] What the market owes this account as store credit, pennies. */
+    static long creditOf(UUID village, Account a) {
+        return Accounts.sub(market(village), "credit").getLong(a.id());
+    }
+
     /** [0.383.0] Whoever the market both owes and is owed by, the one set against the other: no coin moves. Returns the pennies set off. */
     static long clear(UUID village) {
         long all = 0;

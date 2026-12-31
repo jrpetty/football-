@@ -5560,11 +5560,7 @@ public class VillageFolkEntity extends AssistantEntity {
         UUID village = ownerId();
         if (!Villages.gatheringForTheGateway(village)) return;      // [ahead80] the Nether Age, or a Diamond Age waiting only on its builders
         if (pickTierCarried() < 4) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
-        net.minecraft.world.item.Item obsidian = net.minecraft.world.item.Items.OBSIDIAN;
-        int have = Villages.stock(server, villageCentre, Villages.Task.OBSIDIAN, Villages.storesRadius(village))
-            + countCarried(st -> st.is(obsidian));
-        if (have >= com.jrpetty.mcassistant.village.VillageMath.obsidianWanted(Villages.headcount(village))) return;
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel server) || !lavaWanted(server)) return;
         // Only where there is lava to pour on: the bucket is not made for nothing.
         BlockPos me = blockPosition();
         BlockPos lava = null;
@@ -5581,16 +5577,72 @@ public class VillageFolkEntity extends AssistantEntity {
             if (dist < best) { best = dist; lava = p.immutable(); }
         }
         if (lava == null) return;
-        if (countCarried(st -> st.is(net.minecraft.world.item.Items.WATER_BUCKET)) == 0) {
-            if (!ironFromTheStores(3)) return;
-            insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
-            brain("a bucket of water from the stores, for the lava");
-        }
+        if (!bucketForLava(server)) return;
         boolean behind = false;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             if (!level().getFluidState(lava.relative(d)).isEmpty()) { behind = true; break; }
         }
+        // [lava436] (The hole stopped with a stone out of its own pack: it was stopped with one out of nowhere.)
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> rough = st -> st.is(net.minecraft.world.item.Items.COBBLESTONE)
+            || st.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE);
+        if (behind && countCarried(rough) == 0) return;
+        if (behind) removeMatching(rough, 1);
         level().setBlockAndUpdate(lava, behind ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+        quenched(server, lava);
+    }
+
+    private int lavaTick = -100000;
+    private boolean lavaAsked;
+
+    /**
+     * [lava436] Would lava met in the mine be turned to obsidian by this miner: the town gathers for its gateway and is short of it, and it
+     * has a diamond pick? (A miner stopped every lava it dug into with a cobblestone, twenty-six diamond picks in the mine and the
+     * gateway waiting on ten obsidian; and the look for a pool open to the air within six blocks of it, every ten seconds, found none.)
+     */
+    public boolean lavaWanted(net.minecraft.server.level.ServerLevel server) {
+        if (stationTask() != StationTask.MINE || villageCentre == null || ownerId() == null || pickTierCarried() < 4) return false;
+        if (tickCount - lavaTick < 100) return lavaAsked;
+        lavaTick = tickCount;
+        lavaAsked = Villages.gatheringForTheGateway(ownerId())
+            && Villages.stock(server, villageCentre, Villages.Task.OBSIDIAN, Villages.storesRadius(ownerId())) + obsidianCarried()
+                < com.jrpetty.mcassistant.village.VillageMath.obsidianWanted(Villages.headcount(ownerId()));
+        return lavaAsked;
+    }
+
+    /** What the town's miners have on them of it, on its way up. */
+    private int obsidianCarried() {
+        int n = 0;
+        for (AssistantEntity mate : Villages.folkOf(ownerId())) {
+            if (mate.stationTask() == StationTask.MINE) n += mate.countCarried(st -> st.is(net.minecraft.world.item.Items.OBSIDIAN));
+        }
+        return n;
+    }
+
+    /** [lava436] A bucket of water on it for the lava: one out of the stores, or made of their iron, on the town's account. */
+    private boolean bucketForLava(net.minecraft.server.level.ServerLevel server) {
+        if (countCarried(st -> st.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0) return true;
+        Villages.Village home = Villages.get(ownerId());
+        if (home == null) return false;
+        try (Accounts.Scope towns = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.KIT)) {
+            net.minecraft.world.item.ItemStack kept = TownBudget.earning(() -> Crafts.takeOne(server, home,
+                st -> st.is(net.minecraft.world.item.Items.WATER_BUCKET) || st.is(net.minecraft.world.item.Items.BUCKET)));
+            if (kept.isEmpty() && !TownBudget.earning(() -> ironFromTheStores(3))) return false;
+            insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        }
+        brain("a bucket of water from the stores, for the lava");
+        return countCarried(st -> st.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0;
+    }
+
+    /**
+     * [lava436] A lava source this miner has just stopped with a stone from its pack: water on it first, where the town wants obsidian,
+     * and the obsidian out before the stone goes in. Told by whatever stopped it (WorksGoal.seal, MineGoal.seal).
+     */
+    public void stoppedLava(BlockPos lava) {
+        if (level() instanceof net.minecraft.server.level.ServerLevel server && lavaWanted(server) && bucketForLava(server)) quenched(server, lava);
+    }
+
+    private void quenched(net.minecraft.server.level.ServerLevel server, BlockPos lava) {
+        net.minecraft.world.item.Item obsidian = net.minecraft.world.item.Items.OBSIDIAN;
         level().playSound(null, lava, net.minecraft.sounds.SoundEvents.LAVA_EXTINGUISH,
             net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 2.6F);
         server.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
@@ -5600,7 +5652,10 @@ public class VillageFolkEntity extends AssistantEntity {
         swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         damageHeldTool();
         insertItem(new net.minecraft.world.item.ItemStack(obsidian));
-        brain("water on the lava: obsidian for the gateway (" + (have + 1) + ")");
+        lavaTick = -100000;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-LAVA] {}: {} made an obsidian of the lava at {} ({} on the miners, on its way up)",
+            Villages.name(ownerId()), displayNameCap(), lava.toShortString(), obsidianCarried());
+        brain("water on the lava: obsidian for the gateway");
     }
 
     private int stoneToolTick = -100000;

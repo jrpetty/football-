@@ -1223,6 +1223,16 @@ public final class Kitchen {
 
     // ------------------------------------------------------------------ the watch's kit (WatchKit.fit)
 
+    /**
+     * [bind436] The bandages a guard, a cave dweller or a runner keeps in its pack when it puts its day's work away: the three
+     * it is issued. They went into the stores with the rest, as goods it had made, and three more came out on the town's
+     * account: a town of three hundred at peace ran up 3,300 coins of IOUs on bandages in a fortnight, half of all it borrowed.
+     */
+    static int keeps(StationTask t, ItemStack s) {
+        boolean bears = t == StationTask.GUARD || t == StationTask.CAVE || t == StationTask.NETHER;
+        return bears && BANDAGE.test(s) ? BANDAGES_CARRIED : 0;
+    }
+
     /** A guard or a cave dweller fitted out: its bandages topped up to three out of the stores when it has fewer than two. */
     static void bandages(ServerLevel level, Villages.Village v, VillageFolkEntity g, List<ItemStack> given) {
         int have = g.countMatching(BANDAGE);

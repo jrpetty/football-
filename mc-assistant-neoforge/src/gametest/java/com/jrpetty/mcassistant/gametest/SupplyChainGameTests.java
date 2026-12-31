@@ -1771,6 +1771,11 @@ public class SupplyChainGameTests {
         Kit.log("[VT] sc24b the city's chapel " + (int) off + " blocks from the square, at " + at.anchor().toShortString() + "; the nearest house " + (int) nearest + " off");
         helper.assertTrue(off < 130, "among the houses, not past the last of them: " + (int) off);
         helper.assertTrue(nearest > 8, "and clear of them: " + (int) nearest);
+        // [flats436] And its block of flats, when no lot of the plan will take it.
+        com.jrpetty.mcassistant.entity.AgeSites.bareForTests(v, "flats", 5);
+        Villages.Site flats = com.jrpetty.mcassistant.entity.AgeSites.edgeForTests(level, vil, "flats");
+        Kit.log("[VT] sc24b its flats at " + (flats == null ? "none" : flats.anchor().toShortString()));
+        helper.assertTrue(flats != null && Math.sqrt(flats.anchor().distSqr(c)) < 130, "ground for its flats among the houses too");
         com.jrpetty.mcassistant.entity.AgeSites.resetForTests();
         helper.succeed();
     }

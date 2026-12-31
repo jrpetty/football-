@@ -1532,6 +1532,20 @@ public final class MineWorks {
         return null;
     }
 
+    /** [lava436] The lava that stops a drift at this cell (ahead): in it, and beside and over it. */
+    public static List<BlockPos> lavaAt(ServerLevel level, Task t, BlockPos cell) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int h = 0; h < t.height; h++) {
+            BlockPos p = cell.above(h);
+            if (level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA)) out.add(p);
+            for (Direction d : Direction.values()) {
+                BlockPos side = p.relative(d);
+                if (d != Direction.DOWN && level.getFluidState(side).is(net.minecraft.tags.FluidTags.LAVA) && !out.contains(side)) out.add(side);
+            }
+        }
+        return out;
+    }
+
     /** [tp52] The blocks the works' miners have broken lately (cells and the veins they followed), by village; a bounded set. */
     private static final Map<UUID, it.unimi.dsi.fastutil.longs.LongOpenHashSet> DUG = new ConcurrentHashMap<>();
     private static final int DUG_MOST = 50_000;

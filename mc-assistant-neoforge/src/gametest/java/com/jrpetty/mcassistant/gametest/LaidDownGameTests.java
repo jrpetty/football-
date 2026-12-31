@@ -239,4 +239,89 @@ public class LaidDownGameTests {
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }
+
+    /**
+     * [credit436] A miner renting its house, its mine owed a hundred and fifty coins by a market with none to pay it, and the town owing
+     * that market two hundred: the house is its own, for what it had put by and what it was owed. Both debts are down by as much, and not
+     * a penny made or lost. The next one along, owed too little, goes on renting.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ld05_home_for_what_its_owed")
+    public static void ld05_home_for_what_its_owed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 6216000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 0, StationTask.MINE, StationTask.MINE, StationTask.FARM);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        Ledger.addCoins(id, 300);
+        MarketMaker.openForTests(level, v);
+        long day = level.getDayTime() / 24000L;
+        VillageFolkEntity a = folk.get(0), b = folk.get(1);
+        Business mineA = firm(id, "mine", a), mineB = firm(id, "mine", b);
+        helper.assertTrue(mineA != null && mineB != null, "each its own mine");
+        long gave = mineA.till + mineB.till;
+        books(mineA, 1000, day);
+        books(mineB, 1000, day);
+        MarketMaker.cashIn(id, Math.max(0, gave));
+        BlockPos west = v.centre().offset(-14, 0, 0), east = v.centre().offset(14, 0, 0);
+        Ledger.built(id, "house", west, net.minecraft.core.Direction.NORTH);
+        Ledger.built(id, "house", east, net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.Homes.liveForTests(id, west, List.of(a), com.jrpetty.mcassistant.entity.Homes.Tenure.RENTED, null, "");
+        com.jrpetty.mcassistant.entity.Homes.liveForTests(id, east, List.of(b), com.jrpetty.mcassistant.entity.Homes.Tenure.RENTED, null, "");
+        Accounts.Account fa = Accounts.Account.firm(mineA), fb = Accounts.Account.firm(mineB);
+        MarketMaker.oweForTests(id, fa, 15_000);
+        MarketMaker.oweForTests(id, fb, 4_000);
+        Accounts.debtForTests(id, "the works", 20_000, day, "stone");
+        long census = CoinCensus.count(id), treasury = Businesses.treasuryPence(id);
+        boolean sold = com.jrpetty.mcassistant.entity.Homes.buysOnCreditForTests(level, v, west, 120, 20);
+        long after = CoinCensus.count(id);
+        boolean other = com.jrpetty.mcassistant.entity.Homes.buysOnCreditForTests(level, v, east, 120, 0);
+        Kit.Expect ok = new Kit.Expect();
+        ok.that(sold && "OWNED".equals(com.jrpetty.mcassistant.entity.Homes.tenureForTests(id, west)), "its house is its own");
+        ok.that(MarketMaker.creditForTests(id, fa) == 5_000, "a hundred coins of what its mine was owed went on it: " + MarketMaker.creditForTests(id, fa) + " left");
+        ok.that(Accounts.debts(id) == 10_000, "and the town owes its market a hundred less: " + Accounts.debts(id));
+        ok.that(Businesses.treasuryPence(id) - treasury == 2_000, "the twenty it had put by in the treasury: " + (Businesses.treasuryPence(id) - treasury));
+        ok.that(!other && "RENTED".equals(com.jrpetty.mcassistant.entity.Homes.tenureForTests(id, east)) && MarketMaker.creditForTests(id, fb) == 4_000,
+            "the next, owed forty for a house of a hundred and twenty, rents on and is owed it still");
+        Kit.log("[credit436] ld05 sold " + sold + "; the mine is owed " + MarketMaker.creditForTests(id, fa) + ", the town owes " + Accounts.debts(id)
+            + ", census " + census + " -> " + after + ", the other " + other);
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    /** [bind436] A guard's bandages stay in its pack when it puts its day's work away; a farmer's three go into the stores. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ld06_bandages_kept")
+    public static void ld06_bandages_kept(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> folk = town(helper, level, 6220000, 0, StationTask.GUARD, StationTask.FARM, StationTask.GUARD);
+        VillageFolkEntity guard = folk.get(0), farmer = folk.get(1), relief = folk.get(2);
+        ItemStack three = new ItemStack(com.jrpetty.mcassistant.item.KitchenItems.BANDAGE.get(), 3);
+        int g0 = guard.stashable(), f0 = farmer.stashable();
+        guard.insertGiven(three.copy());
+        farmer.insertGiven(three.copy());
+        int g3 = guard.stashable() - g0, f3 = farmer.stashable() - f0;
+        guard.insertGiven(three.copy());
+        int g6 = guard.stashable() - g0;
+        Kit.Expect ok = new Kit.Expect();
+        ok.that(g3 == 0, "the guard keeps its three: " + g3 + " to put away");
+        ok.that(g6 == 3, "and no more than three: " + g6);
+        ok.that(f3 == 3, "the farmer's go into the stores: " + f3);
+        // The change of the watch: what it picked up goes to its relief, its bandages and its arrows stay on it.
+        com.jrpetty.mcassistant.entity.WorkZone beat = com.jrpetty.mcassistant.entity.WorkZone.around(guard.blockPosition(), 6, 8);
+        guard.assignPlot(beat, "the gate");
+        relief.assignPlot(beat, "the gate");
+        guard.insertItem(new ItemStack(Items.ARROW, 20));
+        guard.insertItem(new ItemStack(Items.LEATHER, 5));
+        java.util.function.ToIntFunction<VillageFolkEntity> bound = f -> f.countMatching(s -> s.is(three.getItem()));
+        int r0 = bound.applyAsInt(relief);
+        guard.handOverForTests();
+        int kept = bound.applyAsInt(guard), over = bound.applyAsInt(relief) - r0, arrows = guard.countMatching(s -> s.is(Items.ARROW));
+        int hides = relief.countMatching(s -> s.is(Items.LEATHER));
+        ok.that(kept == 3 && over == 3, "three stay on it and the three too many go on: " + kept + " and " + over);
+        ok.that(arrows >= 20, "its arrows stay on it: " + arrows);
+        ok.that(hides == 5, "the hides it picked up go to its relief: " + hides);
+        Kit.log("[bind436] ld06 guard " + g3 + " then " + g6 + ", farmer " + f3 + "; at the change of the watch it keeps " + kept + " and hands on " + over
+            + ", " + arrows + " arrows kept, " + hides + " hides handed on");
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
 }

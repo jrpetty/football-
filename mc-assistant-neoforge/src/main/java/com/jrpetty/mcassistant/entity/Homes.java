@@ -1626,6 +1626,7 @@ public final class Homes {
             // The town's Housing Fund (CityTree): the treasury adds a coin for every ten put by.
             h.saved += CityTree.housingFund(id, h.saved - was, h.price - h.saved);
         }
+        if (w.yes() && h.owed == 0 && HomeCredit.buys(level, v, h, household, day)) return;   // [credit436] what the market owes it, against the price
         // The bank (Bank): its savings there toward the price, and with a fifth put by, a mortgage for the rest.
         if (w.yes() && h.owed == 0 && h.price > 0 && h.saved < h.price) Bank.lend(level, v, h, household, day);
         if (w.yes() && h.price > 0 && h.saved >= h.price) {
@@ -1724,11 +1725,16 @@ public final class Homes {
 
     /** Saved up: the household buys the house it rents from the village, for its price, into the treasury. No more rent. */
     static void buy(ServerLevel level, Villages.Village v, Home h, List<VillageFolkEntity> household, long day) {
+        buy(level, v, h, household, day, 0);
+    }
+
+    /** @param owed [credit436] how much of the price is set against what the market owes them (HomeCredit): the rest is coin. */
+    static void buy(ServerLevel level, Villages.Village v, Home h, List<VillageFolkEntity> household, long day, int owed) {
         UUID id = v.id();
-        int price = h.price;
-        h.saved -= price;
-        Ledger.addCoins(id, price);
-        Economy.houseSold(id, price);
+        int price = h.price, coin = price - owed;
+        h.saved -= coin;
+        if (coin > 0) Ledger.addCoins(id, coin);
+        Economy.houseSold(id, coin);
         giveBack(household, h);                            // the change
         h.tenure = Tenure.OWNED;
         h.rent = 0;
@@ -1736,9 +1742,18 @@ public final class Homes {
         save(id, h);
         String where = address(id, v, h);
         Villages.tell(id, day, names(household) + " bought " + where + ", the house they rented, for " + price + coins(price)
-            + Bank.howPaid(id, h));                    // " put by out of their wages", or part of it on a mortgage
+            + (owed > 0 ? ": " + (coin > 0 ? coin + " put by, and " : "") + owed + " the market owed them for their work"   // [credit436]
+                : Bank.howPaid(id, h)));               // " put by out of their wages", or part of it on a mortgage
         List<VillageFolkEntity> grown = grown(household);
-        for (VillageFolkEntity f : grown) f.persona().remember(day, "we bought " + where + " for " + price + " coins, saved up out of our wages", 7);
+        for (VillageFolkEntity f : grown) f.persona().remember(day, "we bought " + where + " for " + price + " coins, "
+            + (owed > 0 ? "against what the market owed us" : "saved up out of our wages"), 7);
+        if (owed > 0 && !grown.isEmpty()) {                 // [credit436]
+            FolkTalk.speak(grown.get(0), FolkTalk.pick(level.getRandom(), "The market couldn't pay me, so the town gave me the house. I'll call that square.",
+                "All that work on the slate, and it turned out to be a house.", "They owed me. Now I've got a front door.",
+                "I stopped asking for my money and asked for my house. That worked.", "No coin changed hands. Four walls did.",
+                "It's ours. Paid for before I knew I was paying.", "The clerk crossed out two lines and handed me a key."));
+            return;
+        }
         if (!grown.isEmpty()) FolkTalk.speak(grown.get(0), FolkTalk.pick(level.getRandom(), "It's ours now — every brick of it!",
             "Paid for! No more rent for us.", "Our own house at last. Saved for every coin of it."));
     }
@@ -2580,6 +2595,15 @@ public final class Homes {
     }
 
     /** Tests: the homes' payday (rent, saving up, buying, moving up), now. */
+    /** [credit436] Tests: the household at this house buys it for what it has put by and what the market owes it, if it can. */
+    public static boolean buysOnCreditForTests(ServerLevel level, Villages.Village v, BlockPos anchor, int price, int saved) {
+        Home h = homes(v.id()).get(anchor.asLong());
+        if (h == null) return false;
+        h.price = price;
+        h.saved = saved;
+        return HomeCredit.buys(level, v, h, loadedMembers(v.id(), h), level.getDayTime() / 24000L);
+    }
+
     public static void paydayForTests(ServerLevel level, Villages.Village v) {
         payday(level, v, level.getDayTime() / 24000L);
     }

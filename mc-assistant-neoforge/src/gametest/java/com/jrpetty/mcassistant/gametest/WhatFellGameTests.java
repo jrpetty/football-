@@ -153,10 +153,12 @@ public class WhatFellGameTests {
             helper.assertTrue(WhatFell.forTests(you[0].getUUID()).equals("nobody yet"), "a friend waits while a monster stands by it: " + WhatFell.forTests(you[0].getUUID()));
             z[0].discard();
         });
-        helper.runAtTickTime(300, () -> {
+        // Whoever goes is looked for each second (WhatFell.tick), and has it home in a few more.
+        helper.onEachTick(() -> {
+            if (helper.getTick() <= 240) return;
             String who = WhatFell.forTests(you[0].getUUID());
-            helper.assertTrue(who.equals(t.folk().get(1).getUUID().toString()), "the monster gone, the friend goes: " + who);
-            helper.succeed();
+            if (who.equals(t.folk().get(1).getUUID().toString())) helper.succeed();
+            else if (helper.getTick() > 900) helper.fail("the monster gone, the friend goes: " + who);
         });
     }
 

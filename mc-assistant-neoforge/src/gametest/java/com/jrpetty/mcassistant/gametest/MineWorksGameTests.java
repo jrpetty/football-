@@ -292,6 +292,62 @@ public class MineWorksGameTests {
     }
 
     /**
+     * [lava436] A town gathering for its gateway, its level cut through rock with lava pockets all through it: the miner with the
+     * diamond pick puts water on what it meets, brings out the obsidian, stops each hole with a stone from its pack and goes on, and
+     * no lava stands open to its tunnels. The miner with an iron pick stops it with cobblestone as before.
+     */
+    @GameTest(template = "empty", timeoutTicks = 7000, batch = "mw12_lava")
+    public static void mw12_lava(GameTestHelper helper) {
+        Rig r = rig(helper, 3834000, 1);
+        ServerLevel level = r.level;
+        VillageFolkEntity m = r.miners.get(0);
+        Villages.ageForTests(r.v, Villages.Age.NETHER);
+        Map<MineDemand.Ore, Integer> stock = plenty();
+        stock.put(MineDemand.Ore.IRON, 0);
+        MineDemand.stockForTests(r.v, stock);
+        kit(m, Items.DIAMOND_PICKAXE);
+        m.insertItem(new ItemStack(Items.WATER_BUCKET));
+        m.insertItem(new ItemStack(Items.COBBLESTONE, 64));
+        zone(r, m, -50);
+        int id = MineWorks.levelForTests(level, m), y = level(r, id, Blocks.IRON_ORE, 60, m);
+        int pockets = 0;
+        for (int dx = -34; dx <= 34; dx += 3) {
+            for (int dz = -34; dz <= 34; dz += 3) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) < 11) continue;
+                BlockPos p = new BlockPos(r.sx + dx, y + Math.floorMod(dx + dz, 2), r.sz + dz);
+                if (level.getBlockState(p).isAir()) continue;
+                level.setBlock(p, Blocks.LAVA.defaultBlockState(), 2);
+                pockets++;
+            }
+        }
+        int[] mid = MineWorks.shaftForTests(level, r.v);
+        int side = ((TOP - y) / 3) % 4, ox = side == 0 || side == 3 ? -1 : 1, oz = side < 2 ? -1 : 1;
+        m.teleportTo(mid[2] + 6 * ox + 0.5, y, mid[3] + 6 * oz + 0.5);
+        int laid = pockets;
+        fast(level);
+        final int[] tick = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            keepAtIt(r, m);
+            int had = carried(m, s -> s.is(Items.OBSIDIAN));
+            if (had < 6 && tick[0] < 6000 && m.isAlive()) return false;
+            int open = 0, left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(r.sx - 35, y - 2, r.sz - 35, r.sx + 35, y + 3, r.sz + 35)) {
+                if (!level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+                left++;
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (level.getBlockState(p.relative(d)).isAir()) { open++; break; }
+            }
+            Kit.log("[VT] mw12 " + had + " obsidian on the miner after " + tick[0] + " ticks; lava " + laid + " -> " + left + ", " + open
+                + " of it open to the works; bucket still on it " + carried(m, s -> s.is(Items.WATER_BUCKET)) + ", health " + m.getHealth() + " | "
+                + String.join(" | ", MineWorks.report(level, r.v)));
+            helper.assertTrue(m.isAlive() && had >= 6, "obsidian brought out of the lava it met: " + had);
+            helper.assertTrue(open == 0, "and none of it left open to the tunnels: " + open);
+            done(helper);
+            return true;
+        });
+    }
+
+    /**
      * The levels by tools and by want: a wooden pick on the top level only; a stone pick never on the deep level; short of
      * redstone, an iron pick to the deep level; with nothing short, where the age sends it (the depth of its plot).
      */
@@ -655,7 +711,11 @@ public class MineWorksGameTests {
             if (!on && tick[0] - fell[0] < 4000) return false;
             List<BlockPos> cells = MineWorks.cellsForTests(level, r.v, MineWorks.COAL);
             int shut = 0;
-            for (int i = 4; i < 10; i++) if (!clear(level, cells.get(i)) || !clear(level, cells.get(i).above())) shut++;
+            // (Shut: no way through on foot. One block of it left on the floor with the roof gone over it is stepped over, and was, one run in ten.)
+            for (int i = 4; i < 10; i++) {
+                BlockPos c = cells.get(i);
+                if (!clear(level, c.above()) || !clear(level, c) && !clear(level, c.above(2))) shut++;
+            }
             StringBuilder left = new StringBuilder();
             for (int i = 3; i < 11; i++) for (int h = 0; h < 4; h++) {
                 net.minecraft.world.level.block.state.BlockState bs = level.getBlockState(cells.get(i).above(h));
