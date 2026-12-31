@@ -699,6 +699,53 @@ public class TidyGameTests {
     }
 
     /**
+     * [out441] A building past the town's growth line has the ground round it looked after as well: a pool of lava open by the inn's
+     * door is found, and filled in, though nobody walks the open country between; one a long way from anything of the town's is left.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3600, batch = "tdy08_lava_by_the_inn")
+    public static void tdy08_lava_by_the_inn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3874000;
+        Kit.hold(level, x, Z, 176);
+        Kit.prepare(level, x, Z, 176);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        UUID village = f.ownerId();
+        Villages.Village v = Villages.get(village);
+        stores(level, heart, 2, new ItemStack(Items.DIRT, 64), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.BREAD, 16));
+        int line = com.jrpetty.mcassistant.entity.LandUse.growthReach(village), out = line + 40;
+        helper.assertTrue(out < 150, "the ground laid for the test goes far enough: " + out);
+        BlockPos inn = Kit.surface(level, x, Z - out);
+        Ledger.built(village, "house", inn, Direction.SOUTH);
+        java.util.List<BlockPos> pool = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) for (int k = 0; k < 2; k++) pool.add(ground(level, inn, 14 + i, k));
+        BlockPos far = ground(level, heart, 100, -out);
+        pool.forEach(p -> level.setBlock(p, Blocks.LAVA.defaultBlockState(), 2 | 16));
+        level.setBlock(far, Blocks.LAVA.defaultBlockState(), 2 | 16);
+        Eyesores.Walk w = Eyesores.walkNow(level, v);
+        long found = w.spots.stream().filter(sp -> sp.kind() == Eyesores.Kind.SPILL && pool.contains(sp.pos())).count();
+        Kit.log("tdy08 line " + line + ", the building " + out + " out; lava found " + found + " of " + pool.size() + "; in all " + w.spots.size());
+        helper.assertTrue(found == pool.size(), "the pool by the building found: " + found);
+        helper.assertTrue(w.spots.stream().noneMatch(sp -> sp.pos().equals(far)), "the one out in the open country is nobody's");
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t % 20 != 0) return;
+            Tidy.tickForTests(level, v);
+            if (t % 100 == 0) Eyesores.walkNow(level, v);
+            long left = pool.stream().filter(p -> !level.getBlockState(p).getFluidState().isEmpty()).count();
+            if (left == 0) {
+                Kit.log("tdy08 filled in by tick " + t);
+                helper.assertTrue(!level.getBlockState(far).getFluidState().isEmpty(), "the other left alone");
+                helper.succeed();
+            } else if (t >= 3400) helper.fail("lava still open by the building: " + left + ", the hand at " + f.blockPosition().subtract(heart).toShortString());
+        });
+    }
+
+    /**
      * [foot92] A building's ground dug away from under its footing long after the town's one mend: three days on from the last
      * round the footing is propped again, down to the ground, out of the stores' stone; not a day before.
      */

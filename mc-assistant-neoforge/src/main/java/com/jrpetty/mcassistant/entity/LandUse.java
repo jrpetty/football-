@@ -90,6 +90,9 @@ public final class LandUse {
     public static void resetForTests() {
         STANDS.clear();
         WANTED.clear();
+        SPARE.clear();
+        SPARE_DAY.clear();
+        TANGLE_DAY.clear();
     }
 
     /** [land100] The last day a building of each town's looked for a lot and there was none (CityGrowth.looked). */
@@ -167,6 +170,203 @@ public final class LandUse {
         return from > 0 && along - VillageFolkEntity.FIELD_MOST <= from;
     }
 
+    // ------------------------------------------------------------------ [spare441] farmland nobody farms
+
+    /** Buildings from which a town may take up farmland nobody farms. */
+    static final int SPARE_FROM = 40;
+    /** Farming's share cut to this for a glut of its goods (Villages.weighGluts) before any of its ground is given up. */
+    static final double SPARE_GLUT = 0.5;
+    /** The squares given over in a day, and in all: past that the rest is kept, however full the barns. */
+    static final int SPARE_A_DAY = 4, SPARE_MOST = 20;
+
+    /** A town's spare squares as read from its note (kept beside the note they were read from). */
+    private record Spare(String note, java.util.Set<Long> squares) {}
+
+    private static final java.util.Map<UUID, Spare> SPARE = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The day each town last looked for farmland to give over. */
+    private static final java.util.Map<UUID, Long> SPARE_DAY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static long square(int dx, int dz) {
+        return ((long) dx << 32) ^ (dz & 0xffffffffL);
+    }
+
+    private static java.util.Set<Long> spare(UUID town) {
+        String n = Ledger.note(town, "land.spare");
+        if (n == null || n.isEmpty()) return java.util.Set.of();
+        Spare was = SPARE.get(town);
+        if (was != null && was.note().equals(n)) return was.squares();
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (String one : n.split(";")) {
+            int c = one.indexOf(',');
+            if (c <= 0) continue;
+            try {
+                out.add(square(Integer.parseInt(one.substring(0, c).trim()), Integer.parseInt(one.substring(c + 1).trim())));
+            } catch (NumberFormatException e) {
+                // a word nobody can read: that square is farmland still
+            }
+        }
+        SPARE.put(town, new Spare(n, out));
+        return out;
+    }
+
+    /** Is this field square (an offset from the heart, of Villages.fieldSquares) the town's to build on now: inside its rings
+     *  ({@link #released}), or given over because nobody farmed it and the barns were full? */
+    public static boolean given(@Nullable UUID town, int side, int[] f) {
+        if (town == null) return false;
+        return released(town, Villages.along(side, f[0], f[1])) || spare(town).contains(square(f[0], f[1]));
+    }
+
+    /**
+     * [spare441] A city with more grown than it can eat, and a building with nowhere to stand, takes up the farmland nobody farms:
+     * the nearest squares first, a couple a day. Willowplain had seventy thousand carrots in its stores and two hundred and thirty of its
+     * lots kept for fields nobody was going to sow, and its general store went without a plot for three weeks; and what was kept for
+     * a field was nobody's to tidy either (a pool of lava lay open beside the inn). Not one with anything sown on it, anybody's plot
+     * on it or a player's land; and all that has not been built on goes back to the farmers the day the town is short of food.
+     */
+    static int giveOver(ServerLevel level, Villages.Village v, int most) {
+        UUID id = v.id();
+        int side = Villages.fieldsSide(id);
+        if (side < 0) return 0;
+        java.util.Set<Long> already = spare(id);
+        java.util.List<String> now = new java.util.ArrayList<>();
+        for (int[] f : Villages.fieldSquares(side)) {
+            if (now.size() >= most || already.size() + now.size() >= SPARE_MOST) break;
+            if (given(id, side, f) || !idle(level, v, f)) continue;
+            now.add(f[0] + "," + f[1]);
+        }
+        if (now.isEmpty()) return 0;
+        String was = Ledger.note(id, "land.spare");
+        Ledger.note(id, "land.spare", (was == null || was.isEmpty() ? "" : was + ";") + String.join(";", now));
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {} gives {} of its farmland nobody farms over to the town ({}): the barns are full, and a building wants a lot",
+            Villages.name(id), now.size() == 1 ? "a square" : now.size() + " squares", String.join("; ", now));
+        return now.size();
+    }
+
+    /** Is nobody farming this square: no plot of anybody's on it, no player's land, and next to nothing sown? (Not till it has been seen.) */
+    private static boolean idle(ServerLevel level, Villages.Village v, int[] f) {
+        int r = VillageFolkEntity.FIELD_MOST, x = v.centre().getX() + f[0], z = v.centre().getZ() + f[1];
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            WorkZone w = a.workZone();
+            if (w != null && outdoor(a.stationTask()) && Villages.boxesMeet(x, z, r, r, w.center().getX(), w.center().getZ(), w.radius(), w.radius(), 0)) return false;
+        }
+        int sown = 0;
+        for (int i = -r; i <= r; i += 3) {
+            for (int k = -r; k <= r; k += 3) {
+                if (!Arrived.here(level, x + i >> 4, z + k >> 4) || LandPlots.at(v.id(), x + i, z + k) != null) return false;
+                int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + i, z + k) - 1;
+                if (level.getBlockState(new BlockPos(x + i, y, z + k)).is(net.minecraft.world.level.block.Blocks.FARMLAND) && ++sown > 4) return false;
+            }
+        }
+        return true;
+    }
+
+    /** The day's look at the farmland nobody farms: some of it given over, or, with food short, what is left of it given back. */
+    private static void spareRound(ServerLevel level, UUID id, Villages.Village v, long day) {
+        Long last = SPARE_DAY.get(id);
+        if (last != null && last == day) return;
+        boolean some = !spare(id).isEmpty();
+        if (some && Leader.foodFactor(id, StationTask.FARM) > 1.0 && Villages.glut(id, StationTask.FARM) >= 1.0) {
+            SPARE_DAY.put(id, day);
+            Ledger.note(id, "land.spare", "");
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {} is short of food: its farmland is farmland again", Villages.name(id));
+            return;
+        }
+        long hour = level.getDayTime() % 24000L;
+        if (hour < 1500 || hour > 11000) return;                 // by day, when the ground out there is loaded
+        if (!wanted(id, day) || Villages.glut(id, StationTask.FARM) > SPARE_GLUT || Ledger.buildings(id).size() < SPARE_FROM) return;
+        SPARE_DAY.put(id, day);
+        giveOver(level, v, SPARE_A_DAY);
+    }
+
+    /**
+     * [tangle441] Two plots laid over one another: a field grown full while the next one's keeper was away at other work, a pen set down by
+     * it, and there were sheep standing in the wheat beside Willowplain's school. One a day is put right: the farmer with the less standing
+     * takes clear ground elsewhere, once there is some to be had. A pen or a hive never moves for a field (its animals are there), and hands
+     * who share one field (a farm's) are left to it. Returns how many moved.
+     */
+    static int untangle(ServerLevel level, Villages.Village v, int most) {
+        java.util.List<VillageFolkEntity> keepers = new java.util.ArrayList<>();
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (a instanceof VillageFolkEntity f && !f.isBaby() && f.isAlive() && f.workZone() != null
+                && (f.stationTask() == StationTask.FARM || f.stationTask() == StationTask.RANCH || f.stationTask() == StationTask.BEEKEEP)) keepers.add(f);
+        }
+        keepers.sort(java.util.Comparator.comparingInt((VillageFolkEntity f) -> f.tradeLevel(f.stationTask())).thenComparing(VillageFolkEntity::getUUID));
+        int moved = 0, looks = 0;
+        for (VillageFolkEntity f : keepers) {
+            if (moved >= most || looks >= 2) break;               // (a look for new ground is a long one)
+            if (f.stationTask() != StationTask.FARM) continue;
+            VillageFolkEntity by = null;
+            boolean shares = false;
+            for (VillageFolkEntity o : keepers) {
+                if (o == f) continue;
+                int apart = distance(f.workZone().center(), o.workZone().center());
+                if (o.stationTask() == StationTask.FARM && apart <= 2) { shares = true; break; }
+                if (by == null && deep(f.workZone(), o.workZone())) by = o;
+            }
+            if (shares || by == null) continue;
+            looks++;
+            WorkZone next = f.elsewhere();
+            if (next == null || deep(next, by.workZone())) {
+                if (giveUpFarming(level, v, f, by)) moved++;
+                continue;
+            }
+            BlockPos at = f.workZone().center();
+            f.dropPlotKeepTrade();
+            f.takeGround(next);
+            f.brain("my field ran into " + by.displayNameCap() + "'s: I've taken clear ground instead");
+            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Turns out " + by.displayNameCap() + " and I were working the same ground. I'll start again elsewhere.",
+                "My furrows were half in " + by.displayNameCap() + "'s plot. I've found some of my own.",
+                "Two of us on one patch was never going to last. " + by.displayNameCap() + " can have it."));
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {}: {}'s field at {} lay over {}'s at {}; moved to {}", Villages.name(v.id()), f.displayNameCap(),
+                at.toShortString(), by.displayNameCap(), by.workZone().center().toShortString(), next.center().toShortString());
+            moved++;
+        }
+        return moved;
+    }
+
+    /**
+     * [tangle441] No clear ground to be had, and the town with twice the farmers it needs: the one with the less standing leaves the field to
+     * the other and looks for other work. Not a firm's owner or hand, nor one a player has hired.
+     */
+    private static boolean giveUpFarming(ServerLevel level, Villages.Village v, VillageFolkEntity f, VillageFolkEntity by) {
+        UUID id = v.id();
+        if (Villages.glut(id, StationTask.FARM) > SPARE_GLUT || foodFirst(id) || f.isHired() || Enterprise.keepsTrade(f)) return false;
+        long day = level.getDayTime() / 24000L;
+        f.clearQueue();
+        f.setJob(StationTask.NONE);
+        f.setWorkZone(null);
+        String line = f.displayNameCap() + " has left the field to " + by.displayNameCap() + " and is looking for other work: there are farmers enough";
+        Villages.tell(id, day, line);
+        f.persona().remember(day, "I gave up farming: my field ran into " + by.displayNameCap() + "'s, and the town had farmers enough", -1);
+        f.brain("no clear ground for a field, and farmers enough: looking for other work");
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "There's more wheat than mouths in this town. " + by.displayNameCap() + " can have the field.",
+            "One field, two farmers, and a barn that won't shut. I'll find something else.", "I've hung up the hoe. The town's not short of turnips.",
+            "No ground left worth the walk. Time I learned another trade.", "I'd sooner be useful than be the fortieth farmer.",
+            "The field's " + by.displayNameCap() + "'s now. I'm open to offers."));
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {}: {}", Villages.name(id), line);
+        return true;
+    }
+
+    /** Do these two plots share more than an edge: three blocks and more each way? */
+    private static boolean deep(WorkZone a, WorkZone b) {
+        int x = Math.min(a.max().getX(), b.max().getX()) - Math.max(a.min().getX(), b.min().getX()) + 1;
+        int z = Math.min(a.max().getZ(), b.max().getZ()) - Math.max(a.min().getZ(), b.min().getZ()) + 1;
+        return x >= 3 && z >= 3;
+    }
+
+    /** The day each town last looked for plots laid over one another. */
+    private static final java.util.Map<UUID, Long> TANGLE_DAY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Tests: plots laid over one another put right now. */
+    public static int untangleForTests(ServerLevel level, Villages.Village v, int most) {
+        return untangle(level, v, most);
+    }
+
+    /** Tests: up to so many squares nobody farms given over now. */
+    public static int giveOverForTests(ServerLevel level, Villages.Village v, int most) {
+        return giveOver(level, v, most);
+    }
+
     /** The out-of-doors trades whose ground the town keeps its growth room clear of. [fix4] Not a woodlot: felling wild wood
      *  inside the line clears it for the town (and a woodlot keeps no lot off the plan: Villages.lotKeptOff). */
     static boolean outdoor(StationTask t) {
@@ -218,6 +418,13 @@ public final class LandUse {
     public static int tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;
+        long hour = level.getDayTime() % 24000L;
+        Long looked = TANGLE_DAY.get(id);
+        if ((looked == null || looked != day) && hour >= 1500 && hour <= 9000) {
+            TANGLE_DAY.put(id, day);
+            untangle(level, v, 1);                              // [tangle441]
+        }
+        spareRound(level, id, v, day);                          // [spare441]
         String was = Ledger.note(id, "land.day");
         if (Long.toString(day).equals(was) || !wanted(id, day)) return 0;
         if (foodFirst(id)) {

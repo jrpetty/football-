@@ -448,6 +448,18 @@ public final class VillageMath {
         return 10;
     }
 
+    /** [allot441] Plots to a block of allotments, the most blocks a town lays out, and the folk to each after the first. */
+    public static final int ALLOTMENT_PLOTS = 4, ALLOTMENT_BLOCKS = 4, ALLOTMENT_FOLK = 50;
+
+    /**
+     * [allot441] Another block of allotments, once every plot is let and as many households again as a block has plots are waiting for one:
+     * a city of three hundred had four plots, and close on ninety households with no garden. The first is asked for elsewhere.
+     */
+    public static boolean anotherAllotment(int blocks, int free, int gardenless, int folk) {
+        return blocks > 0 && blocks < Math.min(ALLOTMENT_BLOCKS, folk / ALLOTMENT_FOLK) && free == 0
+            && gardenless >= (blocks + 1) * ALLOTMENT_PLOTS;
+    }
+
     /** Index of the watch and the mine in {@link #SLOTS}. */
     public static final int GUARD = 4;
     public static final int MINE = 1;

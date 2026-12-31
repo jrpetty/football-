@@ -433,11 +433,17 @@ public final class Hospitality {
             case WAITER, HOST, POT_WASHER, HEAD_COOK, LINE_COOK, KITCHEN_HAND -> {
                 ServiceRole served = f.ownerId() == null ? ServiceRole.CAFE : DiningPlaces.servedBy(f.ownerId());
                 boolean open = served.hours.isOpen(Math.floorMod(t + PREP, 24000L)) || served.hours.isOpen(Math.floorMod(t - PREP, 24000L));
+                // [bread441] The kitchen shuts before the bar does: past last orders the head cook and one at the tables stay for whoever is
+                // still up, and the rest are home to bed (eight of a city's cooks stood in an empty tavern till one in the morning).
+                if (open && t >= LAST_ORDERS && t < 22000L && role(f) != Role.HEAD_COOK && f != first(f.ownerId(), Role.WAITER)) yield null;
                 yield open ? Boolean.TRUE : null;
             }
             default -> null;
         };
     }
+
+    /** [bread441] When a tavern's kitchen shuts (ten at night). */
+    static final long LAST_ORDERS = 16000L;
 
     /** Half an hour before opening to set the tables and stock the pass; half an hour after closing to clear. */
     static final long PREP = 500L;

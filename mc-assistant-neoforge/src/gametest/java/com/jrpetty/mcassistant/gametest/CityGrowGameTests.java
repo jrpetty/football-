@@ -591,4 +591,106 @@ public class CityGrowGameTests {
         helper.assertTrue(housed == 0 && waiting == 1, "a near field given up for homes, with food put by: housed " + housed + ", waiting " + waiting);
         helper.succeed();
     }
+
+    /** [spare441] Farmland nobody farms goes to a town that wants the ground: the nearest squares, never one that is farmed. */
+    @GameTest(template = EMPTY, batch = "cg12_spare_farmland", timeoutTicks = 600)
+    public static void cg12_spare_farmland(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3000);
+        int x = 3870000;
+        int reach = TownPlan.reach(6) + 40;
+        Kit.hold(level, x, Z, reach);
+        Kit.prepare(level, x, Z, reach);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, Z), 0.0F);
+        helper.assertTrue(f != null && f.ownerId() != null, "a village");
+        UUID id = f.ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = v.centre();
+        int side = TownPlan.NORTH;
+        Villages.setFieldsSide(id, side);
+        CityGrowth.setRings(id, 6);
+        com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, 5);
+        List<int[]> kept = new ArrayList<>();
+        for (int[] sq : Villages.fieldSquares(side)) if (!com.jrpetty.mcassistant.entity.LandUse.given(id, side, sq)) kept.add(sq);
+        helper.assertTrue(kept.size() > 6, "squares kept for fields: " + kept.size());
+        int[] farmed = kept.get(0), sown = kept.get(1);
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, heart.getX() + farmed[0], heart.getZ() + farmed[1]), 8,
+            com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Its Field");
+        // (a patch with something sown on it, nobody's plot: left alone as well)
+        for (int i = -7; i <= 7; i++) for (int k = -7; k <= 7; k++) {
+            level.setBlockAndUpdate(Kit.surface(level, heart.getX() + sown[0] + i, heart.getZ() + sown[1] + k).below(),
+                net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState());
+        }
+        int[] before = com.jrpetty.mcassistant.entity.LandUse.numbers(id);
+        int gave = com.jrpetty.mcassistant.entity.LandUse.giveOverForTests(level, v, 4);
+        int[] after = com.jrpetty.mcassistant.entity.LandUse.numbers(id);
+        List<String> now = new ArrayList<>();
+        for (int[] sq : kept) if (com.jrpetty.mcassistant.entity.LandUse.given(id, side, sq)) now.add(sq[0] + "," + sq[1]);
+        Kit.log("[VT] cg12 kept " + kept.size() + " squares, farmed " + farmed[0] + "," + farmed[1] + ", sown " + sown[0] + "," + sown[1] + "; gave " + gave + ": " + now
+            + "; lots {built, kept off, free, all} " + java.util.Arrays.toString(before) + " -> " + java.util.Arrays.toString(after));
+        helper.assertTrue(gave == 4 && now.size() == 4, "four squares given over: " + now);
+        helper.assertTrue(Villages.onFarmland(id, farmed[0], farmed[1], 0, 0), "the farmed square is farmland still");
+        helper.assertTrue(Villages.onFarmland(id, sown[0], sown[1], 0, 0), "and the sown one");
+        helper.assertTrue(!Villages.onFarmland(id, kept.get(2)[0], kept.get(2)[1], 0, 0), "the next one is the town's");
+        helper.assertTrue(after[1] < before[1] && after[2] > before[2], "and there are more lots to build on");
+        com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, null);
+        helper.succeed();
+    }
+
+    /** [tangle441] A field laid over a pen, and one over another field: the farmer with the less standing takes clear ground, the pen stays. */
+    @GameTest(template = EMPTY, batch = "cg13_tangled_plots", timeoutTicks = 600)
+    public static void cg13_tangled_plots(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3000);
+        int x = 3882000;
+        int reach = TownPlan.reach(4) + 40;
+        Kit.hold(level, x, Z, reach);
+        Kit.prepare(level, x, Z, reach);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, Z), 0.0F);
+        helper.assertTrue(first != null && first.ownerId() != null, "a village");
+        UUID id = first.ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = v.centre();
+        Villages.setFieldsSide(id, TownPlan.NORTH);
+        List<com.jrpetty.mcassistant.entity.VillageFolkEntity> folk = new ArrayList<>();
+        folk.add(first);
+        for (int i = 0; i < 4; i++) {
+            com.jrpetty.mcassistant.entity.VillageFolkEntity f = McAssistantMod.VILLAGE_FOLK.get().create(level);
+            BlockPos s = Kit.surface(level, heart.getX() + 3 + i, heart.getZ() + 3);
+            f.moveTo(s.getX() + 0.5, s.getY(), s.getZ() + 0.5, 0.0F, 0.0F);
+            f.rename(com.jrpetty.mcassistant.entity.Names.freeFor(id));
+            com.jrpetty.mcassistant.VillageSpawner.starterKit(f);
+            f.joinVillage(id, heart);
+            level.addFreshEntity(f);
+            Villages.recordBirth(id);
+            folk.add(f);
+        }
+        com.jrpetty.mcassistant.entity.AssistantEntity.StationTask farm = com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM,
+            ranch = com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.RANCH;
+        // A pen with a big field half over it; two that share one field; and one on its own.
+        int[][] at = { { 100, 0 }, { 112, 6 }, { -100, 40 }, { -100, 40 }, { 0, 110 } };
+        int[] r = { 6, 13, 13, 13, 13 };
+        com.jrpetty.mcassistant.entity.AssistantEntity.StationTask[] trade = { ranch, farm, farm, farm, farm };
+        List<BlockPos> was = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            com.jrpetty.mcassistant.entity.VillageFolkEntity f = folk.get(i);
+            f.setJob(trade[i]);
+            BlockPos c = Kit.surface(level, heart.getX() + at[i][0], heart.getZ() + at[i][1]);
+            f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(c, r[i], com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Plot " + i);
+            was.add(f.workZone().center());
+        }
+        int moved = com.jrpetty.mcassistant.entity.LandUse.untangleForTests(level, v, 5);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 5; i++) sb.append(folk.get(i).workZone() == null ? "none" : folk.get(i).workZone().center().subtract(heart).toShortString()).append("; ");
+        Kit.log("[VT] cg13 moved " + moved + "; now: " + sb);
+        helper.assertTrue(moved == 1, "one moved: " + moved);
+        for (int i : new int[]{ 0, 2, 3, 4 }) helper.assertTrue(was.get(i).equals(folk.get(i).workZone().center()), "plot " + i + " stays where it was");
+        com.jrpetty.mcassistant.entity.WorkZone now = folk.get(1).workZone();
+        helper.assertTrue(now != null && !now.overlaps(folk.get(0).workZone()), "the farmer's on clear ground");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.LandUse.untangleForTests(level, v, 5) == 0, "and there is nothing more to put right");
+        helper.succeed();
+    }
 }

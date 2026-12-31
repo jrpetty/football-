@@ -50,6 +50,17 @@ public final class FirmTrades {
         return w.isEmpty() ? "none" : String.join(", ", new java.util.TreeSet<>(w)).replace("minecraft:", "");
     }
 
+    /**
+     * [bread441] Bread is every household's, and one firm of two hands is not enough for a city: with less in the town than half a loaf a
+     * head (in a village, a loaf among six), the town's own cooks, its bakehouse and its idle hands bake as well. Willowplain, three hundred
+     * folk, had eight thousand wheat in its stores and no bread to be had: it was all left to a bakery whose baker was seldom at the bench.
+     */
+    static boolean tooBig(ServerLevel level, UUID village, String key) {
+        if (!key.equals("minecraft:bread")) return false;
+        int folk = Villages.headcount(village);
+        return Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.BREAD)) < (folk < 60 ? folk / 6 : folk / 2);
+    }
+
     /** The wares the town's firms have taken up, looked at again every ten seconds. */
     static Set<String> wares(ServerLevel level, UUID village) {
         long now = level.getGameTime();
@@ -64,7 +75,7 @@ public final class FirmTrades {
             Business.Day recent = b.last(day, DAYS + 1);
             for (String key : t.wares()) {
                 Business.Line l = recent.lines.get(key);
-                if (Enterprise.held(b, key) > 0 || (l != null && l.made > 0)) out.add(key);
+                if ((Enterprise.held(b, key) > 0 || (l != null && l.made > 0)) && !tooBig(level, village, key)) out.add(key);
             }
         }
         LEFT.put(village, out);

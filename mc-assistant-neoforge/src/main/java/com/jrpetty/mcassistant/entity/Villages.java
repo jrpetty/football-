@@ -3975,7 +3975,7 @@ public final class Villages {
         int reachOut = Math.max(hx, hz);
         if (al + reachOut < FIRST_BLOCK || ac - reachOut > al + reachOut + most) return false;
         for (int[] f : fieldSquares(side)) {
-            if (LandUse.released(villageId, along(side, f[0], f[1]))) continue;   // [econ51] given over to the town as it grew
+            if (LandUse.given(villageId, side, f)) continue;   // [econ51] given over to the town as it grew
             if (boxesMeet(dx, dz, hx, hz, f[0], f[1], most, most, 0)) return true;
         }
         return false;

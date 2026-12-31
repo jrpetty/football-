@@ -102,6 +102,16 @@ public final class Allotments {
         return gardenless(village) >= 2;
     }
 
+    /** [allot441] Another block of them (VillageMath.anotherAllotment): every plot let, and more households waiting for one. */
+    static boolean more(UUID village, int folk) {
+        int blocks = 0, free = 0;
+        for (Ledger.Building b : allotments(village)) {
+            blocks++;
+            for (int i = 0; i < PLOTS.length; i++) if (holder(village, b, i) == -1L) free++;
+        }
+        return com.jrpetty.mcassistant.village.VillageMath.anotherAllotment(blocks, free, gardenless(village), folk);
+    }
+
     private static String key(Ledger.Building b, int plot) {
         return "allot/" + b.anchor().asLong() + "/" + plot;
     }

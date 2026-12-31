@@ -6172,7 +6172,7 @@ public class VillageFolkEntity extends AssistantEntity {
         neighbours = Villages.folkOf(town);
         try {
             for (int[] f : Villages.fieldSquares(side)) {
-                if (LandUse.released(town, Villages.along(side, f[0], f[1]))) continue;   // [econ51] the town's now: further out
+                if (LandUse.given(town, side, f)) continue;   // [econ51] the town's now: further out
                 // A square the farmer cannot walk to from the town is no field of the town's.
                 if (walk != null && !walk.fieldReaches(heart.offset(f[0], 0, f[1]), FIELD_MOST / 2)) continue;   // [fixes14] most of it
                 BlockPos p = surfaceAt(heart.getX() + f[0], heart.getZ() + f[1]);
@@ -6215,7 +6215,7 @@ public class VillageFolkEntity extends AssistantEntity {
             for (int[] f : Villages.fieldSquares(side)) {
                 if (k++ >= most) break;
                 BlockPos p = surfaceAt(heart.getX() + f[0], heart.getZ() + f[1]);
-                String why = LandUse.released(town, Villages.along(side, f[0], f[1])) ? "released"
+                String why = LandUse.given(town, side, f) ? "released"
                     : walk != null && !walk.fieldReaches(heart.offset(f[0], 0, f[1]), FIELD_MOST / 2) ? "not walked to"
                     : p == null ? "not loaded"
                     : Math.abs(p.getY() - heart.getY()) > Fields14.climb(town) ? "a climb of " + Math.abs(p.getY() - heart.getY())

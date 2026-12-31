@@ -177,6 +177,49 @@ public class SupplyChainGameTests {
         helper.succeed();
     }
 
+    // ============================================================ sc2_25 a city's bread
+
+    /**
+     * [bread441] The same bakery, with the same four loaves, in a town of a hundred: one firm cannot feed it, so the town's cook bakes as
+     * well, in bigger batches, and means to keep twice what a village's would.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sc2_25_city_bread")
+    public static void sc2_25_city_bread(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 3878000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 20, StationTask.COOK, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
+        VillageFolkEntity cook = folk.get(0);
+        UUID id = cook.ownerId();
+        Villages.Village v = Villages.get(id);
+        stores(level, id, x, new ItemStack(Items.WHEAT, 64), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.BREAD, 4));
+        Kit.Expect ok = new Kit.Expect();
+        Business bakery = Enterprise.foundForTests(level, v, "baker", folk.get(1));
+        helper.assertTrue(bakery != null, "a bakery opened");
+        Business.Lot lot = new Business.Lot();
+        lot.qty = 4;
+        lot.cost = 400;
+        bakery.stock.put("minecraft:bread", lot);
+        FirmTrades.offForTests(false);
+        ok.that(FirmTrades.leftTo(level, id, "minecraft:bread"), "a village leaves its bread to the bakery");
+        int village = com.jrpetty.mcassistant.entity.Stockroom.target(level, id, new ItemStack(Items.BREAD));
+        while (Villages.headcount(id) < 100) Villages.recordBirth(id);
+        FirmTrades.offForTests(false);
+        ok.that(!FirmTrades.leftTo(level, id, "minecraft:bread"), "a town of a hundred with four loaves does not");
+        int city = com.jrpetty.mcassistant.entity.Stockroom.target(level, id, new ItemStack(Items.BREAD));
+        int before = stock(level, id, s -> s.is(Items.BREAD));
+        List<String> made = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            String m = Cafe.cook(level, v, cook);
+            if (m != null) made.add(m);
+        }
+        int after = stock(level, id, s -> s.is(Items.BREAD));
+        Kit.log("sc2_25 bread kept by: a village's cook " + village + ", a town of a hundred's " + city + "; made " + made + "; bread " + before + " -> " + after);
+        ok.that(city == 2 * village, "twice as much kept by: " + village + " -> " + city);
+        ok.that(after >= before + 4, "and the cook bakes: " + before + " -> " + after);
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     // ============================================================ sc2_02 the town leaves the baking to the bakery
 
     /**

@@ -119,6 +119,10 @@ public final class Eyesores {
         /** [tidy6] Kept off only as the margin round a building's lot: a street or the square there is still the town's to
          *  mend (a pothole in the street before a house's door stood all game, two blocks inside its lot's margin). */
         boolean[] margin;
+        /** [out441] How far out the town itself is walked; past it only round the buildings that stand out there ({@link #out}). */
+        int core;
+        boolean[] out;
+        final List<BlockPos> outlying = new ArrayList<>();
         int cursor;
         Walk walking = new Walk(), last;
         boolean housed, storehouse;
@@ -149,8 +153,10 @@ public final class Eyesores {
             begin(level, v, s);
         }
         int n = s.side * s.side;
-        for (int i = 0; i < columns && s.cursor < n; i++, s.cursor++) {
+        for (int i = 0; i < columns && s.cursor < n; s.cursor++) {
             int dx = s.cursor % s.side - s.reach, dz = s.cursor / s.side - s.reach;
+            if (!walked(s, dx, dz)) continue;                     // (nobody's ground: passed over, and not counted as a look)
+            i++;
             column(level, v, s, dx, dz, s.walking);
         }
         if (s.cursor >= n) {
@@ -182,13 +188,31 @@ public final class Eyesores {
         // tomorrow's street), its looks measured on the town as it stands.
         int built = Villages.townReach(id);
         int reach = Math.max(built, Quarry.growthReach(id));
+        // [out441] And round every building past that line: a big town finds its last lots out beyond it, and what lay about those
+        // was nobody's to see to. (Willowplain's inn stood two hundred blocks out with a pool of lava open twelve blocks from its door.)
+        s.core = reach;
+        s.outlying.clear();
+        BlockPos c = v.centre();
+        for (Ledger.Building b : Ledger.buildings(id)) {
+            int d = Math.max(Math.abs(b.anchor().getX() - c.getX()), Math.abs(b.anchor().getZ() - c.getZ()));
+            if (d + OUT <= s.core || d > s.core + OUT_MOST || b.structure().equals("colony") || b.structure().equals("fortify")) continue;
+            s.outlying.add(b.anchor());
+            reach = Math.max(reach, d + OUT);
+        }
         s.built = built;
         s.reach = reach;
         s.plan = Layouts.of(v);
         s.side = 2 * reach + 1;
         s.keptOff = new boolean[s.side * s.side];
         s.margin = new boolean[s.side * s.side];
-        BlockPos c = v.centre();
+        s.out = s.outlying.isEmpty() ? null : new boolean[s.side * s.side];
+        for (BlockPos b : s.outlying) {
+            for (int x = b.getX() - c.getX() - OUT; x <= b.getX() - c.getX() + OUT; x++) {
+                for (int z = b.getZ() - c.getZ() - OUT; z <= b.getZ() - c.getZ() + OUT; z++) {
+                    if (Math.abs(x) <= s.reach && Math.abs(z) <= s.reach) s.out[(z + s.reach) * s.side + x + s.reach] = true;
+                }
+            }
+        }
         for (Ledger.Building b : Ledger.buildings(id)) {
             if (b.structure().equals("fortify")) {
                 ring(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), Watch.R, 2);
@@ -226,6 +250,25 @@ public final class Eyesores {
         }
         s.housed = Villages.bedsMadeUp(level, id) >= Villages.headcount(id);
         s.storehouse = Storehouses.stands(id);
+    }
+
+    /** [out441] The ground walked round a building past the town's growth line, and how far past it such a building is looked for. */
+    static final int OUT = 24, OUT_MOST = 160;
+
+    /** [out441] Is this column walked at all: the town's own ground, or round a building that stands past it? */
+    private static boolean walked(Survey s, int dx, int dz) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) <= s.core) return true;
+        return s.out != null && Math.abs(dx) <= s.reach && Math.abs(dz) <= s.reach && s.out[(dz + s.reach) * s.side + dx + s.reach];
+    }
+
+    /** [out441] Is ground this high the town's at this column: within sixteen blocks of the heart's, or of a building's out there? */
+    private static boolean level16(Villages.Village v, Survey s, int x, int y, int z) {
+        BlockPos c = v.centre();
+        if (Math.abs(y - c.getY()) <= 16) return true;                                 // (else up a mountain or down a ravine)
+        for (BlockPos b : s.outlying) {
+            if (Math.abs(x - b.getX()) <= OUT && Math.abs(z - b.getZ()) <= OUT && Math.abs(y - b.getY()) <= 16) return true;
+        }
+        return false;
     }
 
     /** Half the width and depth of a building's lot as it stands (its drawing's whole, porches and eaves). */
@@ -288,7 +331,7 @@ public final class Eyesores {
         if (!Arrived.here(level, x >> 4, z >> 4)) return;       // [0.380.0] (asked for and not made yet: next time round)
         boolean kept = keptOff(s, dx, dz);
         int y = top(level, x, z);
-        if (Math.abs(y - c.getY()) > 16) return;                  // up a mountain or down a ravine: not the town's ground
+        if (!level16(v, s, x, y, z)) return;                      // up a mountain or down a ravine: not the town's ground
         BlockPos at = new BlockPos(x, y, z);
         if (LandPlots.at(v.id(), x, z) != null) return;           // [tidy6] a player's land title: nothing on it is the town's to tidy
         if (Math.max(Math.abs(dx), Math.abs(dz)) <= s.built) Overhangs.look(level, v, x, y, z);   // [hang427] made ground with nothing under it

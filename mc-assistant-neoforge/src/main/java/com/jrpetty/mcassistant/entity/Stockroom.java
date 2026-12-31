@@ -497,15 +497,25 @@ public final class Stockroom {
     private static int booked(ServerLevel level, UUID village, Seller maker, Ware w) {
         Book b = book(level, village, maker);
         int closed = (int) Math.min(WEEK - 1, Math.max(0, b.day - b.opened));
-        if (closed < 2) return w.usual();
+        int k = many(village, maker, w);                                   // [bread441] what a city eats, not what a village does
+        if (closed < 2) return w.usual() * k;
         int[] d = demand(level, village, maker, w.key());
         int past = 0;
         for (int i = 1; i <= closed; i++) past += d[i];
         double rate = Math.max(past / (double) closed, d[0]);
-        int t = past + d[0] == 0 ? w.fewest() : (int) Math.ceil(rate * DAYS_KEPT - 1e-9);
-        t = Math.max(w.fewest(), Math.min(w.most(), t));
-        if (w.staple()) t = Math.max(t, w.usual());
+        int t = past + d[0] == 0 ? w.fewest() * k : (int) Math.ceil(rate * DAYS_KEPT - 1e-9);
+        t = Math.max(w.fewest() * k, Math.min(w.most() * k, t));
+        if (w.staple()) t = Math.max(t, w.usual() * k);
         return t;
+    }
+
+    /** [bread441] Folk to each helping of the kitchen's staples kept, and the most helpings. */
+    private static final int HELPING = 48, HELPINGS_MOST = 6;
+
+    /** [bread441] How many times over the kitchen keeps this ware in a town of this size: the staples alone (bread, potatoes, the roasts), a
+     *  helping for every four dozen folk. A city's cooks kept a dozen loaves by for three hundred, and stood at the hearth all day. */
+    static int many(UUID village, Seller maker, Ware w) {
+        return maker == Seller.CAFE && w.staple() ? Math.max(1, Math.min(HELPINGS_MOST, Villages.headcount(village) / HELPING)) : 1;
     }
 
     /** As target, for whatever ware this is (the tests and the screens): 0 if no seller makes it. */
@@ -602,7 +612,9 @@ public final class Stockroom {
                 continue;
             }
             l.triedAt = now;
-            Bench.Plan p = w.own() != null ? Bench.plan(level, v, w.own().wants(), hand) : Bench.plan(level, v, w.make(), w.batch(), hand);
+            Bench.Plan p = w.own() != null ? Bench.plan(level, v, w.own().wants(), hand)
+                : Bench.plan(level, v, w.make(), w.batch() * Math.min(4, many(v.id(), s, w)), hand);   // [bread441] a bigger town, a bigger batch
+            if (!p.ok() && w.own() == null && many(v.id(), s, w) > 1) p = Bench.plan(level, v, w.make(), w.batch(), hand);
             if (!p.ok()) {
                 l.shortOf = p.shortOf == null ? "" : p.shortOf;
                 l.why = p.why;

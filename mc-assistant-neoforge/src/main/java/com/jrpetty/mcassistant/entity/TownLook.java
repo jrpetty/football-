@@ -104,7 +104,7 @@ public final class TownLook {
         if (farming && folk >= InventionWorks.millFrom(village, Windmill.FROM) && notBuilt.test(WINDMILL)) extras.add(WINDMILL);   // [tech-tree] the millstones known, from eight
         if (farming && folk >= Bakery.FROM && notBuilt.test(BAKERY)) extras.add(BAKERY);
         if (farming && folk >= Orchard.FROM && notBuilt.test(ORCHARD)) extras.add(ORCHARD);
-        if (folk >= Allotments.FROM && Allotments.wanted(village) && notBuilt.test(ALLOTMENTS)) extras.add(ALLOTMENTS);
+        if (folk >= Allotments.FROM && Allotments.wanted(village) && (notBuilt.test(ALLOTMENTS) || Allotments.more(village, folk))) extras.add(ALLOTMENTS);   // [allot441]
         if ((at.ordinal() >= Villages.Age.IRON.ordinal() || folk >= Inn.FROM_FOLK) && folk >= Inn.FROM_FOLK_IRON
                 && Inn.keeper(village) != null && notBuilt.test(INN)) {
             extras.add(INN);

@@ -702,14 +702,16 @@ public final class LabourMarket {
             if (c == null || c.leaving >= 0 || !c.employer.startsWith("town:") && !c.employer.equals("market") && !c.employer.equals("watch")) continue;
             at.computeIfAbsent(f.stationTask(), k -> new ArrayList<>()).add(f);
         }
-        boolean laid = day <= tw.lastLayoff;
+        // [surplus441] One more a day for every hundred folk, never two of one trade: at one a day a city of three hundred with forty farmers too
+        // many was six weeks about it.
+        int may = day <= tw.lastLayoff ? 0 : 1 + folk.size() / 100;
         for (StationTask t : StationTask.values()) {
             if (t == StationTask.NONE || APPOINTED.contains(t)) continue;
             double over = Villages.share(id, t);
             String k = t.name();
             if (over >= 2.0) tw.overDays.merge(k, 1, Integer::sum);
             else tw.overDays.remove(k);
-            if (laid || tw.overDays.getOrDefault(k, 0) < 2) continue;
+            if (may <= 0 || tw.overDays.getOrDefault(k, 0) < 2) continue;
             if (essentialNow(id, t)) continue;
             if (SeasonalTrade.keepsHands(id, t, day)) continue;             // [wpb] not the fields while the harvest is on
             List<VillageFolkEntity> hands = at.get(t);
@@ -724,7 +726,7 @@ public final class LabourMarket {
             if (newest == null) continue;
             layOff(level, v, tw, newest, employerFor(t), capital(JobWorth.at(t)) + " have more hands than the town needs", day);
             tw.overDays.remove(k);
-            laid = true;
+            may--;
         }
     }
 

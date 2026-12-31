@@ -356,4 +356,15 @@ class VillageMathTest {
         assertEquals(16, VillageMath.sundayPlayers(108));
         assertEquals(20, VillageMath.sundayPlayers(300));
     }
+
+    @Test
+    void aBigTownHasMoreThanOneBlockOfAllotments() {
+        assertFalse(VillageMath.anotherAllotment(0, 0, 90, 300), "the first is asked for elsewhere");
+        assertTrue(VillageMath.anotherAllotment(1, 0, 89, 298));
+        assertFalse(VillageMath.anotherAllotment(1, 1, 89, 298), "a plot still free");
+        assertFalse(VillageMath.anotherAllotment(1, 0, 7, 298), "too few waiting");
+        assertFalse(VillageMath.anotherAllotment(1, 0, 40, 90), "a town of ninety has its one");
+        assertTrue(VillageMath.anotherAllotment(3, 0, 89, 298));
+        assertFalse(VillageMath.anotherAllotment(4, 0, 89, 298), "four and no more");
+    }
 }
