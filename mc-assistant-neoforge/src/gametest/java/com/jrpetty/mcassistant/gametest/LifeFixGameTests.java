@@ -692,6 +692,41 @@ public class LifeFixGameTests {
         });
     }
 
+    // ============================================================ lf12: work in a building is on its floor
+
+    /**
+     * [roof435] A cook whose plot is the town's tavern, put on it because it could not walk there: on the tavern's floor, not on the ridge
+     * of its roof; and one up on the roof with nothing doing is helped down. Two of a city's cooks slept up there.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "lf12_the_tavern_floor")
+    public static void lf12_the_tavern_floor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 6_204_000, 2, Villages.Age.STONE, 2000L);
+        BlockPos heart = t.v().centre();
+        VillageFolkEntity f = t.folk().get(0);
+        for (String what : List.of("tavern", "house")) {
+            Ledger.Building b = building(level, t.id(), what, heart.offset(what.equals("house") ? -30 : 30, 0, 24));
+            int[] box = BuildGoal.box(b.structure(), b.anchor(), b.facing(), false);
+            BlockPos mid = new BlockPos((box[0] + box[1]) / 2, b.anchor().getY(), (box[2] + box[3]) / 2);
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, mid.getX(), mid.getZ());
+            BlockPos floor = com.jrpetty.mcassistant.entity.WorkFloor.forTests(level, t.id(), mid);
+            Kit.log("[VT] lf12 the " + what + " at " + b.anchor().toShortString() + ", middle " + mid.toShortString() + ": the top of its roof " + top + ", its floor "
+                + (floor == null ? "none" : floor.toShortString()));
+            helper.assertTrue(floor != null && floor.getY() <= b.anchor().getY() + 1 && floor.getY() < top - 2, "a place on the floor of the " + what + ": " + floor);
+            helper.assertTrue(top >= b.anchor().getY() + 4, "and its roof well over it: " + top);
+            f.getNavigation().stop();
+            f.moveTo(mid.getX() + 0.5, top, mid.getZ() + 0.5, 0F, 0F);
+            f.setOnGround(true);
+            f.clearQueue();
+            boolean down = com.jrpetty.mcassistant.entity.WorkFloor.downForTests(f);
+            Kit.log("[VT] lf12 up on the roof of the " + what + ": helped down " + down + ", now at " + f.blockPosition().toShortString());
+            helper.assertTrue(down && f.getY() < b.anchor().getY() + 1.6, "helped down off the roof of the " + what + ": " + f.blockPosition());
+            helper.assertTrue(!com.jrpetty.mcassistant.entity.WorkFloor.downForTests(f), "and left be on its floor");
+        }
+        helper.assertTrue(com.jrpetty.mcassistant.entity.WorkFloor.forTests(level, t.id(), heart.offset(0, 0, -30)) == null, "no floor where there is no building");
+        helper.succeed();
+    }
+
     private static net.minecraft.world.item.ItemStack own(VillageFolkEntity f, net.minecraft.world.item.Item it) {
         net.minecraft.world.item.ItemStack s = new net.minecraft.world.item.ItemStack(it);
         Homes.keepsake(s, f, Homes.Source.BOUGHT);
@@ -732,9 +767,9 @@ public class LifeFixGameTests {
             starts.add(at);
         }
         Kit.log("[VT] lf10 room for " + city + "% of three hundred, " + hamlet + "% of twenty; a hundred set off over ticks " + first + " to " + last + ", on " + starts.size() + " different ones");
-        // [late433] And home afterwards: whoever would be in bed by midnight walks on; at midnight, or from the far end of a city, a floor.
-        helper.assertTrue(!Bedside.tooFar(17000, 300) && Bedside.tooFar(17000, 400) && !Bedside.tooFar(18100, 200) && Bedside.tooFar(19800, 120) && !Bedside.tooFar(20000, 39)
-            && Bedside.tooFar(20000, 41), "home by two");
+        // [late433] And home afterwards: whoever would be in bed by midnight walks on; late in the night, or from the far end of a city, a floor.
+        helper.assertTrue(!Bedside.tooFar(17000, 450) && Bedside.tooFar(17000, 550) && !Bedside.tooFar(18100, 350) && Bedside.tooFar(21000, 120) && !Bedside.tooFar(21500, 39)
+            && Bedside.tooFar(21500, 41), "home by half past three");
         helper.assertTrue(city == 33 && hamlet > 100, "as many as there is room for: " + city + ", " + hamlet);
         helper.assertTrue(last < 200 && starts.size() > 50 && Assemblies.setsOffAfter(20, 300, UUID.randomUUID()) == 0, "a crowd sets off over a few seconds: " + starts.size());
         helper.assertTrue(p != null && p[2] > grown / 3 && p[2] < t.folk().size(), "most of the town, not all of it: " + (p == null ? -1 : p[2]) + " of " + t.folk().size());

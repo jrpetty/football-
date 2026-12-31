@@ -612,7 +612,7 @@ public final class Villages {
         Layouts.reset();                                                              // [layout409]
         BAD_LOTS.clear();
         WHY_NOT.clear();
-        LAPS.clear();
+        LAPS.clear(); FAR_LAND.clear();
         DEFERRED.clear();
         DEFER_WHY.clear();
         Elections.resetForTests();
@@ -2162,6 +2162,19 @@ public final class Villages {
      *  says nothing about whether this one succeeds. */
     public static void noteAttempt(UUID villageId, long gameTime) {
         LAST_PROJECT.put(villageId, gameTime);
+    }
+
+    /** [far435] By the town and the building: when its looks for a lot first found land still loading, and the last that did. */
+    private static final Map<String, long[]> FAR_LAND = new ConcurrentHashMap<>();
+    /** How long a lot's land is waited for, and how long between looks before the waiting starts again (the town left and come back to). */
+    private static final long LAND_WAIT = 3600L, LAND_AGAIN = 9600L;
+
+    /** [far435] Has this building's look for a lot found land still loading for minutes on end: land that isn't coming? */
+    static boolean notComing(UUID village, String project, long now) {
+        long[] t = FAR_LAND.computeIfAbsent(village + "|" + project, k -> new long[]{ now, now });
+        if (now - t[1] > LAND_AGAIN || now < t[1]) t[0] = now;
+        t[1] = now;
+        return now - t[0] >= LAND_WAIT;
     }
 
     /** Somebody looked, and the stores were not yet up to it. That is not a
@@ -4157,6 +4170,7 @@ public final class Villages {
             int free = 0;
             int index = 0;
             boolean waiting = false, arriving = false;                  // (arriving: [home421] a lot's land still loading)
+            boolean levelling = false;                                  // [far435] (a lot's ground still being levelled)
             // The great lot behind the board is the leader's hall's: kept for it, and offered it first.
             com.jrpetty.mcassistant.village.TownPlan.Lot seat = built(villageId, "townhall") < 1 ? seatLot(villageId) : null;
             // The plan's lots for it, its own quarter's first (Quarters: the market round the square,
@@ -4228,7 +4242,7 @@ public final class Villages {
                 if (project.equals("storage") && Math.max(Math.abs(lot.x()), Math.abs(lot.z())) <= Storehouses.REACH
                         && !TownPlain.onSlope(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
                         && TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
-                    waiting = true;
+                    waiting = levelling = true;
                     SiteWhy.count("its ground still being levelled");
                     int work = plainWork(level, villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
                         + 4 * Math.max(Math.abs(lot.x()), Math.abs(lot.z()));
@@ -4247,7 +4261,7 @@ public final class Villages {
                 // by ring, and no lot was anybody's to finish.)
                 if (home && !TownPlain.onSlope(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
                         && TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
-                    waiting = true;
+                    waiting = levelling = true;
                     SiteWhy.count("its ground still being levelled");
                     int work = plainWork(level, villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
                         + 4 * Math.max(Math.abs(lot.x()), Math.abs(lot.z()));
@@ -4279,7 +4293,7 @@ public final class Villages {
                 // [ground3] Never on the plain's graded edge; on the plain itself, not till its patch is levelled (asked for next).
                 if (TownPlain.onSlope(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)) { SiteWhy.count("the plain's graded edge"); continue; }
                 if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
-                    waiting = true;
+                    waiting = levelling = true;
                     SiteWhy.count("its ground still being levelled");
                     continue;
                 }
@@ -4325,6 +4339,12 @@ public final class Villages {
             // [home421] A look for a house counts though some lot's ground is still to be levelled (that takes days): it counted for nothing,
             // so nobody was let onto the lots a few steps cut in a bank would open, nor the next ring laid out, and sixty folk with
             // five houses waited on six lots of the plain.
+            // [far435] And land that has been loading for minutes isn't on its way: it lies past what the world keeps awake. (Two lots of a
+            // city's twelve hundred always did, so not one look for its chapel ever counted, and it stood in its Iron Age for good.)
+            if (arriving && notComing(villageId, project, level.getGameTime())) {
+                arriving = false;
+                waiting = levelling;
+            } else if (!arriving) FAR_LAND.remove(villageId + "|" + project);
             boolean uncounted = home ? arriving : waiting;
             CityPlan.looked(villageId, site != null, offWalk && !uncounted);   // [city9]
             // [econ32b] an age's building keeps its own count; [econ32d] a look with a lot still loading counts all the same (a

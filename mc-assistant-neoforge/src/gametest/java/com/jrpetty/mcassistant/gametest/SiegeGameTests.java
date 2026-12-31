@@ -649,11 +649,17 @@ public class SiegeGameTests {
             helper.assertTrue(helper.getTick() > 0 && level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
                 new net.minecraft.world.phys.AABB(wx - 20, Y - 2, Z - 12, wx + 12, Y + 12, Z + 12)).isEmpty(), "the rubble still falling");
             WallSections.Breach b = WallSections.lastBreaches().get(0);
-            int open = 0;
+            int open = 0, clear = 0;
             for (int dz = -1; dz <= 3; dz++) {
-                boolean through = true;                         // (a block of rubble come to rest on the bottom course is climbed over)
-                for (int dx = 0; dx < 2; dx++) for (int y = Y + 2; y < Y + 6; y++) if (!level.getBlockState(new BlockPos(wx + dx, y, Z + dz)).isAir()) through = false;
-                if (through) open++;
+                // [breach435] A block of rubble come to rest on the bottom course is climbed over; where one more has landed on that one the way
+                // is over the rubble beside it, and the wall over it is down all the same (where the rubble lands is chance: 1 run in 20 or so).
+                boolean through = true, down = true;
+                for (int dx = 0; dx < 2; dx++) for (int y = Y + 2; y < Y + 6; y++) if (!level.getBlockState(new BlockPos(wx + dx, y, Z + dz)).isAir()) {
+                    through = false;
+                    if (y > Y + 2) down = false;
+                }
+                if (down) open++;
+                if (through) clear++;
             }
             int rubble = 0;
             for (int dx = 1; dx <= 9; dx++) for (int dz = -4; dz <= 6; dz++) for (int y = Y; y <= Y + 2; y++) {
@@ -665,7 +671,7 @@ public class SiegeGameTests {
             helper.assertTrue(breachAt[0] >= 3 && breachAt[0] <= 8, "it wore down over several shots, not at once: breach at shot " + breachAt[0]);
             for (int i = 1; i < worn.size(); i++) helper.assertTrue(worn.get(i) >= worn.get(i - 1) || worn.get(i) < 0 && i == worn.size() - 1, "wear only climbs: " + worn);
             helper.assertTrue(crackedOffLine[0], "cracks spread over the stretch before it gave");
-            helper.assertTrue(open >= 3, "a breach a few blocks wide, through the whole wall: " + open + " open columns");
+            helper.assertTrue(open >= 3 && clear >= 2, "a breach a few blocks wide, through the whole wall: " + open + " columns down, " + clear + " clear");
             helper.assertTrue(!floor.is(Blocks.STONE_BRICKS), "its bottom course broken (rubble to climb, or knocked out): " + floor);
             helper.assertTrue(rubble >= 6, "its courses toppled out onto the ground before it: " + rubble);
             helper.assertTrue(level.getBlockState(new BlockPos(wx, Y + 3, Z - 4)).is(Blocks.STONE_BRICKS) || level.getBlockState(new BlockPos(wx, Y + 3, Z - 4)).is(Blocks.CRACKED_STONE_BRICKS),

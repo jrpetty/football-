@@ -323,6 +323,7 @@ public final class Housekeeping {
         CHORES.clear();
         NEXT_LOOK.clear();
         WATER_AT.clear();
+        WATER_LOOK.clear();
         BREAKFAST.clear();
         SEASON_FOR_TESTS = null;
         INSTANT = false;
@@ -351,7 +352,8 @@ public final class Housekeeping {
         for (VillageFolkEntity f : household) if (f.isBaby()) children++; else grown++;
         int use = grown + (children + 1) / 2;
         int got = drink(level, id, h, b, use);
-        if (got < use) {
+        // [water435] A cup short is not a dry house: a bucket goes round three, and a family of four that had fetched one had "no water at home".
+        if (got < (use + 1) / 2) {
             b.dry = day;
             for (VillageFolkEntity f : HomeMaking.grown(household)) { f.brain("no water at home tonight"); break; }
         }
@@ -384,8 +386,8 @@ public final class Housekeeping {
         save(id, h, b);
     }
 
-    /** The hour the evening's water is waited for till (ten at night). */
-    private static final long WATER_BY = 16000L;
+    /** The hour the evening's water is waited for till (eleven at night; [water435] ten, and the ones from the far streets came in just after). */
+    private static final long WATER_BY = 17000L;
 
     /** [water434] Less water in the house than its evening takes, and a bucket or a hand on its way that will see to it. */
     private static boolean waterStillToCome(ServerLevel level, UUID village, Homes.Home h, List<VillageFolkEntity> household) {
@@ -811,6 +813,12 @@ public final class Housekeeping {
         return step(level, v, h, f, d);
     }
 
+    /** [water435] Is it out for its household's water now (and may see it through before the evening's other business)? */
+    static boolean underWay(VillageFolkEntity f) {
+        Doing d = CHORES.get(f.getUUID());
+        return d != null && (d.chore == Chore.WATER || d.chore == Chore.BUCKET) && !f.isSleeping() && f.level().getDayTime() % 24000L < WATER_BY + 500L;
+    }
+
     /** The chore it is for, if any (and no other of its household at it). */
     @Nullable
     private static Doing choose(ServerLevel level, Villages.Village v, Homes.Home h, VillageFolkEntity f) {
@@ -818,14 +826,8 @@ public final class Housekeeping {
         for (UUID m : h.members) if (!m.equals(f.getUUID()) && CHORES.containsKey(m)) return null;   // one of them at a chore at a time
         Levels l = levels(level, id, h);
         long now = level.getGameTime();
-        List<VillageFolkEntity> household = Homes.loadedMembers(id, h);
-        if (l.shortOf(Stock.WATER) && waterFor(level, id, h) != null) {
-            if (buckets(level, id, h, household) > 0) return new Doing(Chore.WATER, now);
-            // [water434] No bucket in the house: one to be had of the stores first. (It was on their shopping list and nothing more: half a
-            // city had less in its purse than one costs, the shop was shut by the time the rest were off work, and ninety-seven homes in
-            // ninety-seven went dry every night with eighty buckets lying in the storehouse.)
-            if (mayHaveABucket(level, id, f)) return new Doing(Chore.BUCKET, now);
-        }
+        Doing water = water(level, id, h, f, l);
+        if (water != null) return water;
         Seasons.Season s = season(id, level.getDayTime() / 24000L);
         if (f.stationTask() == AssistantEntity.StationTask.WOOD && l.stove() && (s == Seasons.Season.AUTUMN || s == Seasons.Season.WINTER)
             && l.shortOf(Stock.FUEL) && f.countCarried(x -> x.getItem() instanceof AxeItem) > 0) return new Doing(Chore.FIREWOOD, now);
@@ -839,6 +841,41 @@ public final class Housekeeping {
             }
         }
         return null;
+    }
+
+    /** Its house short of water: the trip to the well with its bucket, or a bucket got first; null if it wants none, or there is none to be had. */
+    @Nullable
+    private static Doing water(ServerLevel level, UUID id, Homes.Home h, VillageFolkEntity f, Levels l) {
+        if (!l.shortOf(Stock.WATER) || waterFor(level, id, h) == null) return null;
+        long now = level.getGameTime();
+        if (buckets(level, id, h, Homes.loadedMembers(id, h)) > 0) return new Doing(Chore.WATER, now);
+        // [water434] No bucket in the house: one to be had of the stores first. (It was on their shopping list and nothing more: half a
+        // city had less in its purse than one costs, the shop was shut by the time the rest were off work, and ninety-seven homes in
+        // ninety-seven went dry every night with eighty buckets lying in the storehouse.)
+        return mayHaveABucket(level, id, f) ? new Doing(Chore.BUCKET, now) : null;
+    }
+
+    /** When each home was last looked over for its water, of an evening. */
+    private static final Map<Long, Long> WATER_LOOK = new ConcurrentHashMap<>();
+
+    /**
+     * [water435] Off work, and the house short of water: the first of its household who is free sees to it, before anybody's supper out or drink.
+     * (It came after company, the market, the walk out and the favourite bench: two homes in five had an empty bucket by the door, some of
+     * them ten blocks from the well, and nobody had got round to it by bedtime.)
+     */
+    static boolean waterFirst(VillageFolkEntity f, ServerLevel level) {
+        if (underWay(f)) return chores(f, level);
+        UUID village = f.ownerId();
+        if (village == null || f.isBaby() || f.isSleeping() || f.isShowcase() || f.isHired() || level.getDayTime() % 24000L > WATER_BY - 2000L || CHORES.containsKey(f.getUUID())) return false;
+        Homes.Home h = Homes.homeOf(village, f.getUUID());
+        long now = level.getGameTime();
+        if (h == null || now < WATER_LOOK.getOrDefault(h.anchor.asLong(), 0L) || Homes.lodging(f) || !Arrived.at(level, h.anchor)) return false;
+        WATER_LOOK.put(h.anchor.asLong(), now + 300L);
+        for (UUID m : h.members) if (CHORES.containsKey(m)) return false;
+        Doing d = water(level, village, h, f, levels(level, village, h));
+        if (d == null) return false;
+        CHORES.put(f.getUUID(), d);
+        return chores(f, level);
     }
 
     /** The most a folk may owe already and still be let have a bucket on the slate; and the buckets the stores keep back for the farms. */
@@ -938,17 +975,23 @@ public final class Housekeeping {
     static BlockPos waterFor(ServerLevel level, UUID village, Homes.Home h) {
         long day = level.getDayTime() / 24000L;
         Object[] seen = WATER_AT.get(h.anchor.asLong());
-        if (seen != null && (long) seen[0] == day) return (BlockPos) seen[1];
+        // [water435] None found is looked for again in a minute, not tomorrow: asked while the well's ground was not loaded, a home had none all day.
+        if (seen != null && (long) seen[0] == day && (seen[1] != null || level.getGameTime() - (long) seen[2] < 1200L)) return (BlockPos) seen[1];
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
         for (com.jrpetty.mcassistant.village.Ledger.Building b : Ledger.buildings(village)) {
             String s = b.structure();
             if (!(s.equals("well") || s.equals("fountain") || s.equals("aqueduct") || s.equals("watermill"))) continue;
             for (BlockPos p : BlockPos.betweenClosed(b.anchor().offset(-4, -4, -4), b.anchor().offset(4, 3, 4))) {
-                if (!Arrived.at(level, p) || !lasting(level, p)) continue;
+                if (!Arrived.at(level, p) || !(s.equals("well") ? level.getFluidState(p).isSource() && level.getFluidState(p).is(FluidTags.WATER) : lasting(level, p))) continue;
                 double dd = p.distSqr(h.anchor);
                 if (dd < bestD) { bestD = dd; best = p.immutable(); }
             }
+        }
+        // [water435] And the wells its people petitioned for: theirs more than anybody's.
+        for (BlockPos p : Petitions.wells(level, village)) {
+            double dd = p.distSqr(h.anchor);
+            if (dd < bestD) { bestD = dd; best = p; }
         }
         // [water434] The town's well a long walk off: a pond or a river nearer home does as well.
         if (best == null || bestD > 48.0 * 48.0) {
@@ -963,8 +1006,20 @@ public final class Housekeeping {
                 }
             }
         }
-        WATER_AT.put(h.anchor.asLong(), new Object[]{ day, best });
+        WATER_AT.put(h.anchor.asLong(), new Object[]{ day, best, level.getGameTime() });
         return best;
+    }
+
+    /**
+     * [water435] The water of a well of the town's: the one block of it, that the ground fills again. (It was asked for two more beside it, as
+     * a pond is, and a well has none: no home ever drew from the well it stood by, and all but the few near a pond went dry every night.)
+     */
+    private static boolean ofAWell(ServerLevel level, UUID village, BlockPos p) {
+        if (!level.getFluidState(p).is(FluidTags.WATER) || !level.getFluidState(p).isSource()) return false;
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : Ledger.buildings(village)) {
+            if (b.structure().equals("well") && Math.abs(b.anchor().getX() - p.getX()) <= 4 && Math.abs(b.anchor().getZ() - p.getZ()) <= 4) return true;
+        }
+        return Petitions.wells(level, village).contains(p);
     }
 
     /** Water that a bucket can be filled at without running it dry: a source with two more beside it, as the game has it. */
@@ -979,7 +1034,7 @@ public final class Housekeeping {
 
     /** At the water: its household's empty buckets (taken out of the house as it left) filled. */
     private static boolean fill(ServerLevel level, UUID village, Homes.Home h, VillageFolkEntity f, BlockPos water) {
-        if (!lasting(level, water)) return false;
+        if (!lasting(level, water) && !ofAWell(level, village, water)) return false;
         // The buckets from home, if it did not have them on it.
         if (f.countCarried(s -> s.is(Items.BUCKET) && HomeMaking.ours(s, h)) == 0) {
             HomeMaking.takeFromBoxes(level, village, h, f, s -> s.is(Items.BUCKET), 1);
@@ -1341,6 +1396,9 @@ public final class Housekeeping {
         book(v.id(), h).evening = -1;
         evening(level, v, h, level.getDayTime() / 24000L);
     }
+
+    /** Tests: does it see to its home's water first thing off work? */
+    public static boolean waterFirstForTests(ServerLevel level, VillageFolkEntity f) { return waterFirst(f, level); }
 
     /** Tests: a chore done now, the walking left out (null: none wanted). */
     @Nullable

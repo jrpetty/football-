@@ -633,7 +633,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // Lost underground with no way up it can walk (a mine run cut short, a fall into a cave): sent up
         // the nearest stairs, or to cut its own (MineStairs).
         if (tickCount % 100 == 71 && level() instanceof net.minecraft.server.level.ServerLevel below) MineStairs.lookForAWayUp(this, below);
-        if (tickCount % 20 == 7 && level() instanceof net.minecraft.server.level.ServerLevel roof) MineRoof.check(this, roof);   // [econ32d] off the headframe
+        if (tickCount % 20 == 7 && level() instanceof net.minecraft.server.level.ServerLevel roof) { MineRoof.check(this, roof); WorkFloor.check(this, roof); }   // [econ32d] off the headframe
         if (tickCount % 20 == 17) Footholds.passBy(this);      // [mines] its own steps and pillars taken down as it passes
         Park.tick(this);                                       // sat on a park bench, or on its way round the park
         Seats.tick(this);                                      // [townlife] sat down on its break or at a gathering (Seats)
@@ -878,6 +878,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // the legs every tick, and the trip ran out of time halfway with nothing bought). Only its own time starts one.
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel shopping
                 && ShoppingTrips.underWay(this) && ShoppingTrips.errand(this, shopping)) return;
+        // [water435] A chore for its home likewise: a bucket was fetched and put down again halfway to the well, for the evening's company.
+        if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel home && Housekeeping.underWay(this) && Housekeeping.chores(this, home)) return;
         ownTick = tickCount;                                   // [0.381.0] nothing has it: its day is its own (heldByAnother)
         if (tickCount - agendaTick < 100) return;   // folk think slowly, on purpose
         agendaTick = tickCount;
@@ -3201,6 +3203,9 @@ public class VillageFolkEntity extends AssistantEntity {
         if (TownCalendar.busy(this)) return true;             // ringing the bell, home at the dusk bell, a birthday present (TownCalendar)
         if (Culture.busy(this)) return true;                  // [batchD] the silence, the play, the band, a toast, a picture (Culture)
         if (Raids.underAlarm(ownerId())) return false;       // the bell is ringing: no evening out
+        // [water435] The water in for the house first, by whoever of it is off work first, whatever the hour; then the evening, or bed. (Those
+        // who live a way off were sent home to bed at half past six, past the well, and the house dry when they got there.)
+        if (level() instanceof net.minecraft.server.level.ServerLevel home && Housekeeping.waterFirst(this, home)) return true;
         long t = level().getDayTime() % 24000L;
         long bedtime = bedtimeTick();
         // [tp46] Off home in time to be in bed at its hour, however far its bed is (a walk across a town of thirty is a minute
@@ -8767,7 +8772,7 @@ public class VillageFolkEntity extends AssistantEntity {
     private boolean restsOut(net.minecraft.server.level.ServerLevel server) {
         WorkZone zone = workZone();
         if (zone == null || villageCentre == null || flat(villageCentre) < REST_OUT || flat(zone.center()) > REST_OUT) return false;
-        if (ShoppingTrips.underWay(this) || Outings.underWay(this)) return false;                     // begun before the bell: seen through
+        if (ShoppingTrips.underWay(this) || Outings.underWay(this) || Housekeeping.underWay(this)) return false;                     // begun before the bell: seen through
         lastLeisureTick = tickCount;
         if (isInWater()) {
             if (getNavigation().isDone()) walkTo(zone.center(), 1.0D);

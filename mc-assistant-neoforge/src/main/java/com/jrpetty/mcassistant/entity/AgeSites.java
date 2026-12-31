@@ -151,6 +151,8 @@ public final class AgeSites {
 
     /** Looks with no lot of the plan that would do before an age's building goes up at the town's edge. */
     static final int EDGE_AFTER = 3;
+    /** [near435] As many buildings as this, and a gap among them is looked for before the ground past the last of them. */
+    private static final int CITY = 40;
     private static final String LOOKED = "age.looked.";
     private static final Map<String, Integer> BARE = new ConcurrentHashMap<>();
 
@@ -202,12 +204,14 @@ public final class AgeSites {
             ? com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(project) : com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(project);
         int mine = Math.max(half[0], half[1]);
         int reach = 16;
+        List<Integer> off = new java.util.ArrayList<>();
         List<com.jrpetty.mcassistant.village.Ledger.Building> built = com.jrpetty.mcassistant.village.Ledger.buildings(id);
         for (com.jrpetty.mcassistant.village.Ledger.Building b : built) {
             if (Footways.skip(b.structure())) continue;                   // the wall, the storehouse in its shed, the colonies far off
             int[] h = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(BigPremises.drawingOf(b));
             double d = Math.sqrt(b.anchor().distSqr(new BlockPos(c.getX(), b.anchor().getY(), c.getZ())));
             if (d > 3 * Villages.VILLAGE_RANGE) continue;
+            off.add((int) d);
             reach = Math.max(reach, (int) Math.ceil(d) + Math.max(h[0], h[1]));
         }
         Map<String, Villages.Site> others = Villages.sitesOf(id);
@@ -217,17 +221,25 @@ public final class AgeSites {
         // its square and its streets.
         Reach walk = Reach.again(level, id, c);
         List<Integer> rings = new java.util.ArrayList<>();
+        // [near435] A city: a gap among its buildings first, from the half of them outwards, the nearest the square of all. (The last house of a
+        // city of three hundred stood two hundred and twenty blocks out, and its chapel went up past it: five minutes' walk of a Sunday.)
+        if (off.size() >= CITY) {
+            java.util.Collections.sort(off);
+            for (int ring = Math.max(mine + 28, off.get(off.size() / 2)); ring < reach + mine + 4; ring += 6) rings.add(ring);
+        }
+        int among = rings.size();
         for (int ring = reach + mine + 4; ring <= reach + mine + 40; ring += 6) rings.add(ring);
         int outer = rings.size();
         for (int ring = mine + 28; ring < reach + mine + 4; ring += 6) rings.add(ring);
         for (int n = 0; n < rings.size(); n++) {
-            int ring = rings.get(n), ways = n < outer ? 16 : 32;
+            boolean past = n >= among && n < outer;
+            int ring = rings.get(n), ways = past ? 16 : 32;
             for (int i = 0; i < ways; i++) {
                 double ang = Math.PI * 2 * i / ways;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * ring), z = c.getZ() + (int) Math.round(Math.sin(ang) * ring);
                 if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 if (walk != null && walk.covers(x, z) && !walk.reaches(x, z, mine + 2)) continue;
-                if (n >= outer && onAStreet(v, x, z, mine)) continue;
+                if (!past && onAStreet(v, x, z, mine)) continue;
                 net.minecraft.core.Direction back = Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))
                     ? (Math.cos(ang) > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST)
                     : (Math.sin(ang) > 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH);

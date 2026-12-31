@@ -601,7 +601,7 @@ public class HomeMakingGameTests {
             helper.assertTrue(count(store, s -> s.is(Items.BUCKET)) == 9, "one bucket out of the stores: " + count(store, s -> s.is(Items.BUCKET)));
             helper.assertTrue(com.jrpetty.mcassistant.entity.Purchases.slate(f) > 0, "to be paid for out of its wages");
             helper.assertTrue(money(id) == coin, "no coin made or lost: " + coin + " -> " + money(id));
-            // The bucket drunk dry in three evenings; the fourth waits for somebody to fetch more, till ten at night.
+            // The bucket drunk dry in three evenings; the fourth waits for somebody to fetch more, till eleven at night.
             long day = level.getDayTime() / 24000L;
             for (int k = 0; k < 3; k++) {
                 level.setDayTime((day + k) * 24000L + 13000L);
@@ -611,13 +611,63 @@ public class HomeMakingGameTests {
             level.setDayTime((day + 3) * 24000L + 13000L);
             Housekeeping.eveningForTests(level, t.v(), h);
             boolean early = Housekeeping.cardLine(f).contains("Went short of water");
-            level.setDayTime((day + 3) * 24000L + 16500L);
+            level.setDayTime((day + 3) * 24000L + 17500L);
             Housekeeping.eveningForTests(level, t.v(), h);
             boolean late = Housekeeping.cardLine(f).contains("Went short of water");
-            Kit.log("hm39 after three evenings " + left + " left; short of water at seven " + early + ", at half past ten " + late);
+            Kit.log("hm39 after three evenings " + left + " left; short of water at seven " + early + ", at half past eleven " + late);
             helper.assertTrue(left == 0 && !early && late, "the evening waits for the water, and not for ever: " + left + ", " + early + ", " + late);
             helper.succeed();
         });
+    }
+
+    // ============================================================ hm40: the town's own well
+
+    /** [water435] A well has one block of water in it, and a home beside it draws from it (asked for a pond's three, none ever did); the well stays full. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm40_the_towns_well")
+    public static void hm40_the_towns_well(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2480000, true, 6000);
+        VillageFolkEntity f = folk(helper, level, t, 0, StationTask.FARM);
+        helper.runAtTickTime(10, () -> {
+            UUID id = t.id();
+            fill(id, t.store(), new ItemStack(Items.BUCKET, 10), new ItemStack(Items.BREAD, 40));
+            house(level, id, t.heart(), -16, 20);
+            house(level, id, t.heart(), 16, 20);                               // (one for the shopkeeper too)
+            Homes.tickForTests(level, t.v());
+            BlockPos h = Homes.homeOf(f);
+            helper.assertTrue(h != null, "it has a house");
+            BlockPos at = Kit.surface(level, h.getX() + 14, h.getZ() - 12);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "well", at, net.minecraft.core.Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            com.jrpetty.mcassistant.village.Ledger.built(id, "well", at, net.minecraft.core.Direction.NORTH);
+            int before = sources(level, at);
+            String chore = Housekeeping.choreForTests(level, f);
+            int[] w = Housekeeping.stockForTests(level, id, h, Housekeeping.Stock.WATER);
+            Kit.log("hm40 a well of " + before + " block of water: " + chore + "; water " + w[0] + "/" + w[1] + ", the well has " + sources(level, at));
+            helper.assertTrue(before >= 1 && before < 3, "a well, not a pond: " + before);
+            helper.assertTrue("water".equals(chore) && w[0] >= 3, "the water fetched from the well: " + chore + ", " + w[0]);
+            helper.assertTrue(sources(level, at) == before, "and the well as full as it was");
+            // Drunk dry again, and somebody of the house just off work: off to the well before anything else of its evening; not in the small hours.
+            long day = level.getDayTime() / 24000L;
+            for (int k = 0; k < 3; k++) {
+                level.setDayTime((day + k) * 24000L + 13000L);
+                Housekeeping.eveningForTests(level, t.v(), h);
+            }
+            level.setDayTime((day + 3) * 24000L + 17000L);
+            boolean late = Housekeeping.waterFirstForTests(level, f);
+            level.setDayTime((day + 3) * 24000L + 12300L);
+            boolean first = Housekeeping.waterFirstForTests(level, f), going = Housekeeping.waterFirstForTests(level, f);
+            Kit.log("hm40 dry again: at eleven at night " + late + ", just off work " + first + ", and still at it " + going + " (" + f.hobbyNow() + ")");
+            helper.assertTrue(!late && first && going, "the water in first: " + late + ", " + first + ", " + going);
+            helper.succeed();
+        });
+    }
+
+    private static int sources(ServerLevel level, BlockPos at) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-4, -4, -4), at.offset(4, 3, 4)))
+            if (level.getFluidState(p).isSource() && level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) n++;
+        return n;
     }
 
     // ============================================================ hm32: a bare larder

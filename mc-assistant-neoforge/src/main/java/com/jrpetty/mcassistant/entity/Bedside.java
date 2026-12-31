@@ -87,12 +87,12 @@ public final class Bedside {
      *  half past (and a bed nearer that the walk gets no nearer to as well): the floor walked to and lain on before one. */
     public static final long TOO_LATE = 17000L;
     public static final int TOO_FAR = 40;
-    /** [late434] The hour a walk home may still take it to: two in the morning. (It was midnight: the watch comes off its beat at midnight, and
+    /** [late434] The hour a walk home may still take it to: half past three in the morning ([late435]; two, and guards lay down half way up the hill). (It was midnight: the watch comes off its beat at midnight, and
      *  two dozen of a city's hands lay down on floors, some of them fifty blocks from their own doors.) */
-    private static final long HOME_BY = 20000L;
+    private static final long HOME_BY = 21500L;
 
     /**
-     * [late433] Is a bed so many blocks off too far to go home to at this hour? Not if it would be in it by two, at a walk (ten ticks a
+     * [late433] Is a bed so many blocks off too far to go home to at this hour? Not if it would be in it by half past three, at a walk (ten ticks a
      * block, the way round and up the hill counted). At eleven sharp everybody forty blocks from home gave it up and lay down where it
      * was: one in ten of a city of three hundred, most of them a minute from their own door.
      */

@@ -70,7 +70,7 @@ public final class Petitions {
 
     static final String OPEN = "open", APPROVED = "approved", DONE = "done", LAPSED = "lapsed";
     /** How far from home a seat, a lit street or a well still counts as near. */
-    static final int SEAT_NEAR = 8, WELL_NEAR = 40;
+    static final int SEAT_NEAR = 8, WELL_NEAR = 40, WELL_WALK = 90;
     /** Block light under which a street counts as dark. */
     static final int DARK = 8;
 
@@ -291,11 +291,23 @@ public final class Petitions {
         return true;
     }
 
+    /** [water435] The water of every well its people asked for and got: dug down to the water in the ground, so it fills again by itself. */
+    static List<BlockPos> wells(ServerLevel level, UUID village) {
+        List<BlockPos> out = new ArrayList<>();
+        for (CompoundTag c : in(village, DONE)) {
+            BlockPos water = kind(c) == Kind.WELL ? BlockPos.of(c.getLong("at")).below() : null;
+            if (water != null && Arrived.at(level, water) && level.getFluidState(water).isSource()) out.add(water);
+        }
+        return out;
+    }
+
     /** A well, a fountain or a park's water in this quarter of the town, or near enough home. */
     static boolean wellNear(ServerLevel level, Villages.Village v, BlockPos home, Districts.District d) {
         for (Ledger.Building b : Ledger.buildings(v.id())) {
             if (!b.structure().equals("well") && !b.structure().equals("fountain") && !b.structure().equals(Park.STRUCTURE)) continue;
-            if (b.anchor().distSqr(home) < WELL_NEAR * WELL_NEAR || Quarters.districtOf(v.id(), v.centre(), b.anchor()) == d) return true;
+            double far = b.anchor().distSqr(home);
+            // [water435] In the same quarter, and a walk of a minute at most: a quarter of a big city is three hundred blocks from end to end.
+            if (far < WELL_NEAR * WELL_NEAR || far < WELL_WALK * WELL_WALK && Quarters.districtOf(v.id(), v.centre(), b.anchor()) == d) return true;
         }
         for (CompoundTag c : in(v.id(), DONE)) {
             if (kind(c) == Kind.WELL && BlockPos.of(c.getLong("at")).distSqr(home) < WELL_NEAR * WELL_NEAR) return true;

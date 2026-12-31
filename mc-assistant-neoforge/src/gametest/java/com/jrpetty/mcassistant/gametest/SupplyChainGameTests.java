@@ -1742,6 +1742,40 @@ public class SupplyChainGameTests {
     }
 
     /**
+     * [near435] A city with houses out past two hundred blocks: its chapel goes up in a gap among them, not past the last one (a city of three
+     * hundred had to walk two hundred and seventy blocks to it), and off its streets.
+     */
+    @GameTest(template = "empty", timeoutTicks = 300, batch = "sc24b_chapel_in_a_gap")
+    public static void sc24b_chapel_in_a_gap(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        com.jrpetty.mcassistant.entity.AgeSites.resetForTests();
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, 6212000, 150, 12, StationTask.FARM);
+        helper.assertTrue(!folk.isEmpty(), "the town");
+        UUID v = folk.get(0).ownerId();
+        Villages.ageForTests(v, Villages.Age.DIAMOND);
+        Villages.Village vil = Villages.get(v);
+        BlockPos c = vil.centre();
+        for (int i = 0; i < 44; i++) {                                                  // two rings of houses, and one a long way out
+            double ang = Math.PI * 2 * (i % 22) / 22, r = i < 22 ? 46 : 62;
+            com.jrpetty.mcassistant.village.Ledger.built(v, "house", c.offset((int) Math.round(Math.cos(ang) * r), 0, (int) Math.round(Math.sin(ang) * r)),
+                net.minecraft.core.Direction.NORTH);
+        }
+        com.jrpetty.mcassistant.village.Ledger.built(v, "house", c.offset(220, 0, 0), net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.AgeSites.bareForTests(v, "chapel", 5);
+        Villages.Site at = com.jrpetty.mcassistant.entity.AgeSites.edgeForTests(level, vil, "chapel");
+        helper.assertTrue(at != null, "a place for it");
+        double off = Math.sqrt(at.anchor().distSqr(c));
+        double nearest = Double.MAX_VALUE;
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(v))
+            if (b.structure().equals("house")) nearest = Math.min(nearest, Math.sqrt(b.anchor().distSqr(at.anchor())));
+        Kit.log("[VT] sc24b the city's chapel " + (int) off + " blocks from the square, at " + at.anchor().toShortString() + "; the nearest house " + (int) nearest + " off");
+        helper.assertTrue(off < 130, "among the houses, not past the last of them: " + (int) off);
+        helper.assertTrue(nearest > 8, "and clear of them: " + (int) nearest);
+        com.jrpetty.mcassistant.entity.AgeSites.resetForTests();
+        helper.succeed();
+    }
+
+    /**
      * [econ32d] While the age waits on the mine, a fifth of the town is kept at it (at most sixteen): the miners are not the
      * trade with hands to spare for the infirmary, the diving or the kitchens. Not once the age asks nothing of the mine.
      */
