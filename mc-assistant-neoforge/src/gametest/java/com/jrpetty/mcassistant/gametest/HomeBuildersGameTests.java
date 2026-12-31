@@ -163,6 +163,7 @@ public class HomeBuildersGameTests {
         }
         UUID v = folk.get(0).ownerId();
         Villages.tentedForTests(v, 8);
+        Kit.stockForGrowth(level, Villages.get(v));                       // [ci434] (a hungry town leaves its fishers to their fishing)
         HomeBuilders.lookForTests(level, v);
         List<VillageFolkEntity> builders = folk.stream().filter(HomeBuilders::is).toList();
         helper.assertTrue(!builders.isEmpty(), "a builder");

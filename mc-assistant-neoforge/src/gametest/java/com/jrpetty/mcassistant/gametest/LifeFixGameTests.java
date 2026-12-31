@@ -13,6 +13,7 @@ import com.jrpetty.mcassistant.entity.Businesses;
 import com.jrpetty.mcassistant.entity.Cafe;
 import com.jrpetty.mcassistant.entity.EconomyEra;
 import com.jrpetty.mcassistant.entity.Gatherings;
+import com.jrpetty.mcassistant.entity.Homes;
 import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.MarketDay;
 import com.jrpetty.mcassistant.entity.MarketPlace;
@@ -645,6 +646,70 @@ public class LifeFixGameTests {
         helper.succeed();
     }
 
+    // ============================================================ lf11 neighbours who change houses
+
+    /**
+     * [swap434] Two tenants, each living by the other's field: they change houses, on the books and on foot, each with its own things and
+     * what it has put by; what the other has unpacked already is left where it is. Asked again, nobody moves back.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "lf11_house_swap")
+    public static void lf11_house_swap(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 6_196_000, 2, Villages.Age.STONE, 2000L);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        BlockPos heart = t.v().centre();
+        BlockPos west = Kit.surface(level, heart.getX() - 34, heart.getZ()), east = Kit.surface(level, heart.getX() + 34, heart.getZ());
+        for (BlockPos at : List.of(west, east)) {
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, net.minecraft.core.Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            com.jrpetty.mcassistant.village.Ledger.built(t.id(), "house", at, net.minecraft.core.Direction.NORTH);
+        }
+        VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1);
+        for (VillageFolkEntity f : t.folk()) f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        a.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(east.offset(4, 0, 12), 3, 6), "Field");
+        b.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(west.offset(-4, 0, 12), 3, 6), "Field");
+        Homes.liveForTests(t.id(), west, List.of(a), Homes.Tenure.RENTED, null, "");
+        Homes.liveForTests(t.id(), east, List.of(b), Homes.Tenure.RENTED, null, "");
+        int swaps = Homes.swapsForTests(level, t.v());
+        BlockPos inEast = Homes.movingToForTests(a.getUUID()), inWest = Homes.movingToForTests(b.getUUID());
+        Kit.log("[VT] lf11 " + swaps + " pair changed over; " + a.displayNameCap() + "'s things to " + inEast + ", " + b.displayNameCap() + "'s to " + inWest);
+        helper.assertTrue(swaps == 1 && Homes.membersForTests(t.id(), east).equals(List.of(a.getUUID())) && Homes.membersForTests(t.id(), west).equals(List.of(b.getUUID())),
+            "each in the other's house: " + swaps);
+        helper.assertTrue(inEast != null && inWest != null, "their things to be carried over");
+        helper.assertTrue(Homes.swapsForTests(level, t.v()) == 0, "and nobody moves back");
+        put(level, inWest, own(a, net.minecraft.world.item.Items.CLOCK));
+        put(level, inEast, own(b, net.minecraft.world.item.Items.COMPASS));
+        put(level, inWest, own(b, net.minecraft.world.item.Items.PAINTING));                      // unpacked there already
+        helper.succeedWhen(() -> {
+            String where = "clock west " + in(level, inWest, net.minecraft.world.item.Items.CLOCK) + " east " + in(level, inEast, net.minecraft.world.item.Items.CLOCK)
+                + ", compass west " + in(level, inWest, net.minecraft.world.item.Items.COMPASS) + " east " + in(level, inEast, net.minecraft.world.item.Items.COMPASS)
+                + ", painting west " + in(level, inWest, net.minecraft.world.item.Items.PAINTING);
+            if (helper.getTick() % 400 == 0) Kit.log("[VT] lf11 @" + helper.getTick() + " " + where + " | " + a.debugLine());
+            helper.assertTrue(in(level, inEast, net.minecraft.world.item.Items.CLOCK) == 1 && in(level, inWest, net.minecraft.world.item.Items.COMPASS) == 1
+                && in(level, inWest, net.minecraft.world.item.Items.PAINTING) == 1, "each one's things in its new house: " + where);
+            Kit.log("[VT] lf11 moved in by " + helper.getTick() + ": " + where);
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(true, level.getServer());
+        });
+    }
+
+    private static net.minecraft.world.item.ItemStack own(VillageFolkEntity f, net.minecraft.world.item.Item it) {
+        net.minecraft.world.item.ItemStack s = new net.minecraft.world.item.ItemStack(it);
+        Homes.keepsake(s, f, Homes.Source.BOUGHT);
+        return s;
+    }
+
+    private static void put(ServerLevel level, BlockPos chest, net.minecraft.world.item.ItemStack s) {
+        net.minecraft.world.Container c = (net.minecraft.world.Container) level.getBlockEntity(chest);
+        for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).isEmpty()) { c.setItem(i, s); return; }
+    }
+
+    private static int in(ServerLevel level, BlockPos chest, net.minecraft.world.item.Item it) {
+        int n = 0;
+        if (level.getBlockEntity(chest) instanceof net.minecraft.world.Container c)
+            for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(it)) n += c.getItem(i).getCount();
+        return n;
+    }
+
     // ============================================================ lf10 a big town's gathering is not everybody's evening
 
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "lf10_turnout")
@@ -668,8 +733,8 @@ public class LifeFixGameTests {
         }
         Kit.log("[VT] lf10 room for " + city + "% of three hundred, " + hamlet + "% of twenty; a hundred set off over ticks " + first + " to " + last + ", on " + starts.size() + " different ones");
         // [late433] And home afterwards: whoever would be in bed by midnight walks on; at midnight, or from the far end of a city, a floor.
-        helper.assertTrue(!Bedside.tooFar(17000, 120) && Bedside.tooFar(17000, 240) && Bedside.tooFar(17900, 120) && !Bedside.tooFar(20000, 39)
-            && Bedside.tooFar(20000, 41), "home by midnight");
+        helper.assertTrue(!Bedside.tooFar(17000, 300) && Bedside.tooFar(17000, 400) && !Bedside.tooFar(18100, 200) && Bedside.tooFar(19800, 120) && !Bedside.tooFar(20000, 39)
+            && Bedside.tooFar(20000, 41), "home by two");
         helper.assertTrue(city == 33 && hamlet > 100, "as many as there is room for: " + city + ", " + hamlet);
         helper.assertTrue(last < 200 && starts.size() > 50 && Assemblies.setsOffAfter(20, 300, UUID.randomUUID()) == 0, "a crowd sets off over a few seconds: " + starts.size());
         helper.assertTrue(p != null && p[2] > grown / 3 && p[2] < t.folk().size(), "most of the town, not all of it: " + (p == null ? -1 : p[2]) + " of " + t.folk().size());

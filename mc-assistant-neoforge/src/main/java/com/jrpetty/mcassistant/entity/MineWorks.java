@@ -1794,7 +1794,7 @@ public final class MineWorks {
         ShaftStair.drain(level, w);                          // [tp47] and the drifts kept dry
         clearMouths(level, w);                               // [way91] and its landings' mouths clear
         if (spoil > 0) { w.dug += spoil; changed = true; }
-        MineLift.upkeep(level, w);                           // [econ32c] the cage, once the works are deep enough
+        ZoneChests.keeping(() -> { MineLift.upkeep(level, w); return null; });   // [lag434] [econ32c] the cage, once the works are deep enough
         fittings(level, w);                                  // [fix80] what a landing went without the day it was cut
         IronPace.tick(level, w);                             // [econ32d] poor iron levels left for the next, while the age waits on iron
         int want = Math.min(60, w.dug / 96);

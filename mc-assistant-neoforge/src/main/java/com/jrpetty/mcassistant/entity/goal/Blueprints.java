@@ -458,14 +458,19 @@ public final class Blueprints {
 
     /** Half the width and half the depth of the building on the ground (its footing). */
     public static int[] groundHalf(String name) {
-        int w = 0, d = 0;
-        for (Cell c : cells(name)) {
-            if (c.h() > 0) continue;
-            w = Math.max(w, Math.abs(c.dx()));
-            d = Math.max(d, Math.abs(c.dz()));
-        }
-        return new int[]{ w, d };
+        // [lag434] Reckoned once: every count of the stores asked it of every house for every chest, and walked the whole drawing each time.
+        return HALVES.computeIfAbsent(name, k -> {
+            int w = 0, d = 0;
+            for (Cell c : cells(name)) {
+                if (c.h() > 0) continue;
+                w = Math.max(w, Math.abs(c.dx()));
+                d = Math.max(d, Math.abs(c.dz()));
+            }
+            return new int[]{ w, d };
+        }).clone();
     }
+
+    private static final Map<String, int[]> HALVES = new ConcurrentHashMap<>();
 
     private static final Map<String, int[]> EXTENTS = new ConcurrentHashMap<>();
 

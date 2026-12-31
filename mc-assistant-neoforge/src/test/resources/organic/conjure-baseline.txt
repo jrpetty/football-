@@ -130,6 +130,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Golems.java|Crafts.store(level,
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Healers.java|if (use.bottle()) Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE)); // the bottle back to the stores
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Health.java|if (used.bottle()) Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE)); // the bottle back
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Housekeeping.java|if (!left.isEmpty()) { f.insertItem(new ItemStack(Items.BUCKET)); break; }
+RETURN|com/jrpetty/mcassistant/entity/Housekeeping.java|if (v != null) TownWork.give(level, v, new ItemStack(Items.BUCKET)); // no room for it: back it goes
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/HousingMarket.java|if (it != Items.AIR) Crafts.store(level, v, new ItemStack(it));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Incidents.java|if (remedy.is(Items.HONEY_BOTTLE)) Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Interiors.java|Crafts.store(level, v, new ItemStack(Items.FLOWER_POT));

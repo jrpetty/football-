@@ -8916,7 +8916,10 @@ public class VillageFolkEntity extends AssistantEntity {
         long hour = level().getDayTime() % 24000L;
         if (!loaded && hour >= 12500L && hour < 23500L && !GroundCrew.lotReady(server, Villages.get(village), project, site)) {
             buildNote("build: the ground for the " + project + " wants making ready first, by daylight");
+            // [night434] Till the morning, then, and its lead to its supper: two of them asked again every five seconds till midnight.
+            Villages.defer(village, project, now + 23500L - hour, "its ground is to be made ready, by daylight");
             Villages.retrySoon(village, now);
+            boundTill = 0;
             return;
         }
         // Load up FIRST. The builder places real items out of its own pack —

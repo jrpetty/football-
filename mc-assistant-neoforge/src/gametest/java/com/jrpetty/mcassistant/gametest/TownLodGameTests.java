@@ -441,6 +441,7 @@ public class TownLodGameTests {
         // The readings at the start and at each day's end, watched and asleep.
         final java.util.List<Map<String, Integer>> watched = new java.util.ArrayList<>(), asleep = new java.util.ArrayList<>();
         final Map<String, Double> could = new HashMap<>();
+        final Map<String, Integer> carried = new HashMap<>();
         found(helper, 1850000, 20, true, v -> {
             UUID id = v.id();
             level.getServer().tickRateManager().setTickRate(10000.0F);
@@ -483,6 +484,12 @@ public class TownLodGameTests {
                         at[0] = t;
                     }
                     default -> {                                // awake: what it did asleep in its chests
+                        // [ci434] What its folk had on them when it woke may be banked by now (a miner home with seventy cobblestone).
+                        Map<String, Integer> packs = new HashMap<>();
+                        for (com.jrpetty.mcassistant.entity.AssistantEntity f : Villages.folkOf(id)) {
+                            for (String k : KINDS) packs.merge(k, f.countMatching(s -> s.isComponentsPatchEmpty() && k.equals(kindOf(s))), Integer::sum);
+                        }
+                        packs.forEach((k, n) -> carried.merge(k, n, Math::max));
                         if (!TownLod.settledForTests(id) || ran < 200) {
                             if (ran > 6000) helper.fail("the woken town's goods were not settled in 6000 ticks");
                             return false;
@@ -490,7 +497,7 @@ public class TownLodGameTests {
                         pic[2] = picture(level, id);
                         Kit.log("lod02 craft in the chests awake: " + craftItems(level, id));
                         level.getServer().tickRateManager().setTickRate(20.0F);
-                        compare(helper, pic, trend(watched), noise(watched), trend(asleep), asleep.get(asleep.size() - 1), could);
+                        compare(helper, pic, trend(watched), noise(watched), trend(asleep), asleep.get(asleep.size() - 1), could, carried);
                         TownLod.forceForTests(level.getServer(), null);
                         pass(helper);
                         return true;
@@ -522,7 +529,7 @@ public class TownLodGameTests {
      */
     private static void compare(GameTestHelper helper, Map<String, Integer>[] pic, Map<String, Double> watched,
                                 Map<String, Double> noise, Map<String, Double> asleep, Map<String, Integer> kept,
-                                Map<String, Double> could) {
+                                Map<String, Double> could, Map<String, Integer> carried) {
         java.util.Set<String> kinds = new java.util.TreeSet<>(watched.keySet());
         kinds.addAll(asleep.keySet());
         StringBuilder report = new StringBuilder();
@@ -545,7 +552,8 @@ public class TownLodGameTests {
         StringBuilder lost = new StringBuilder();
         for (String k : KINDS) {
             int was = kept.getOrDefault(k, 0), now = pic[2].getOrDefault(k, 0);
-            if (Math.abs(now - was) > Math.max(FEW, TOLERANCE * was)) lost.append(k).append(' ').append(was).append(" -> ").append(now).append("; ");
+            double few = Math.max(FEW, TOLERANCE * was);
+            if (now < was - few || now > was + few + carried.getOrDefault(k, 0)) lost.append(k).append(' ').append(was).append(" -> ").append(now).append("; ");
         }
         Kit.log("lod02 kept asleep " + kept + ", in the chests awake " + pic[2]);
         helper.assertTrue(lost.isEmpty(), "what the sleeping town kept is in its chests when it wakes: " + lost);

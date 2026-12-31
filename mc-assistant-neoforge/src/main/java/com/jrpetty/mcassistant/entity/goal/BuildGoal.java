@@ -197,6 +197,8 @@ public class BuildGoal extends Goal {
     private int leastLeft = Integer.MAX_VALUE;
     /** Cells given up on since the last block went down. */
     private int skipped;
+    /** [ledge434] The cell it was last set down beside (not waited for twice). */
+    private BlockPos putFor;
     /** Cells given up on the way through (out of reach, or stood in once too often): each gets one
      *  more look when the rest is down. A frame a block short, a floor with a hole, is no building. */
     private final java.util.List<Placement> missed = new java.util.ArrayList<>();
@@ -1170,7 +1172,15 @@ public class BuildGoal extends Goal {
                 // is set down beside it, as a hand that cannot reach its plot is. Only when that
                 // too is impossible is the cell given up.
                 // [0.380.0] Or on the ground over it, a lot cut into a bank.
+                // [ledge434] Set down somewhere a moment ago (fetched up out of a hole in the hill): its turn again in a few seconds, and no
+                // lot is given up meanwhile. The tavern's builder stood on a ledge ten blocks over a lot as flat as a table, three cells of it
+                // "out of reach" inside those seconds, and the town went and dug another for it across the river.
+                if (assistant.isSettler() && assistant.putDownLately() && !pos.equals(putFor)) {
+                    stuckTicks--;
+                    return;
+                }
                 if (assistant.isSettler() && (assistant.putBeside(pos) || assistant.putOver(pos))) {
+                    putFor = pos.immutable();
                     if (gstat != null) gstat[5]++;                                    // [growth22] set down beside it
                     stuckTicks = 0;
                     nearest = Double.MAX_VALUE;

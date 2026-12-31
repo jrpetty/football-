@@ -342,6 +342,9 @@ public final class Housekeeping {
         b.evening = day;
         List<VillageFolkEntity> household = Homes.loadedMembers(id, h);
         if (household.isEmpty()) { save(id, h, b); return; }
+        // [water434] Somebody's out for the water, or has yet to go: the evening at home waits for them. (It was drunk at six o'clock, before
+        // anybody was home from work to fetch any, and a house with a bucket in it went dry every night like the rest.)
+        if (level.getDayTime() % 24000L < WATER_BY && waterStillToCome(level, id, h, household)) { b.evening = day - 1; return; }
         spoil(level, id, h, day);
         // Water: a share a head, drawn from the butt first, then the buckets in the larder.
         int grown = 0, children = 0;
@@ -379,6 +382,21 @@ public final class Housekeeping {
         dose(level, v, h, household, day);
         repay(level, v, h, b, household);
         save(id, h, b);
+    }
+
+    /** The hour the evening's water is waited for till (ten at night). */
+    private static final long WATER_BY = 16000L;
+
+    /** [water434] Less water in the house than its evening takes, and a bucket or a hand on its way that will see to it. */
+    private static boolean waterStillToCome(ServerLevel level, UUID village, Homes.Home h, List<VillageFolkEntity> household) {
+        int use = 0;
+        for (VillageFolkEntity f : household) use += f.isBaby() ? 1 : 2;
+        if (levels(level, village, h).have().get(Stock.WATER) >= (use + 1) / 2) return false;
+        for (UUID m : h.members) {
+            Doing d = CHORES.get(m);
+            if (d != null && (d.chore == Chore.WATER || d.chore == Chore.BUCKET)) return true;
+        }
+        return buckets(level, village, h, household) > 0 && waterFor(level, village, h) != null;
     }
 
     /** Water drawn for the evening: so many shares. Returns how many there were. */
@@ -743,7 +761,7 @@ public final class Housekeeping {
     // ------------------------------------------------------------------ the chores
 
     /** A chore a folk does for its household, in its own time. */
-    enum Chore { WATER, FIREWOOD, PRODUCE, BORROW }
+    enum Chore { BUCKET, WATER, FIREWOOD, PRODUCE, BORROW }
 
     private static final class Doing {
         final Chore chore;
@@ -801,7 +819,13 @@ public final class Housekeeping {
         Levels l = levels(level, id, h);
         long now = level.getGameTime();
         List<VillageFolkEntity> household = Homes.loadedMembers(id, h);
-        if (l.shortOf(Stock.WATER) && buckets(level, id, h, household) > 0 && waterFor(level, id, h) != null) return new Doing(Chore.WATER, now);
+        if (l.shortOf(Stock.WATER) && waterFor(level, id, h) != null) {
+            if (buckets(level, id, h, household) > 0) return new Doing(Chore.WATER, now);
+            // [water434] No bucket in the house: one to be had of the stores first. (It was on their shopping list and nothing more: half a
+            // city had less in its purse than one costs, the shop was shut by the time the rest were off work, and ninety-seven homes in
+            // ninety-seven went dry every night with eighty buckets lying in the storehouse.)
+            if (mayHaveABucket(level, id, f)) return new Doing(Chore.BUCKET, now);
+        }
         Seasons.Season s = season(id, level.getDayTime() / 24000L);
         if (f.stationTask() == AssistantEntity.StationTask.WOOD && l.stove() && (s == Seasons.Season.AUTUMN || s == Seasons.Season.WINTER)
             && l.shortOf(Stock.FUEL) && f.countCarried(x -> x.getItem() instanceof AxeItem) > 0) return new Doing(Chore.FIREWOOD, now);
@@ -817,10 +841,40 @@ public final class Housekeeping {
         return null;
     }
 
+    /** The most a folk may owe already and still be let have a bucket on the slate; and the buckets the stores keep back for the farms. */
+    private static final int BUCKET_SLATE = 12, BUCKETS_KEPT = 4;
+
+    /** [water434] May it have a bucket of the stores for its home: a wage to pay it out of, no great slate, and buckets to spare? */
+    static boolean mayHaveABucket(ServerLevel level, UUID village, VillageFolkEntity f) {
+        return f.stationTask() != AssistantEntity.StationTask.NONE && Purchases.slate(f) < BUCKET_SLATE
+            && Market.stock(level, village, s -> s.is(Items.BUCKET) && !Homes.isKeepsake(s)) > BUCKETS_KEPT;
+    }
+
+    /** [water434] At the stores: a bucket for its home, bought as the tool of its trade is (on the slate, if it is short), and its own. */
+    private static boolean buyBucket(ServerLevel level, Homes.Home h, VillageFolkEntity f) {
+        if (!mayHaveABucket(level, f.ownerId(), f)) return false;
+        Predicate<ItemStack> empty = s -> s.is(Items.BUCKET) && !Homes.isKeepsake(s);
+        if (Purchases.get(level, f, empty, 1, Purchases.Need.TOOL) <= 0) return false;
+        if (f.removeMatching(empty, 1) <= 0) return false;
+        ItemStack mine = new ItemStack(Items.BUCKET);
+        Homes.keepsake(mine, f, Homes.Source.BOUGHT);
+        if (!f.insertItem(mine).isEmpty()) {
+            Villages.Village v = Villages.get(f.ownerId());
+            if (v != null) TownWork.give(level, v, new ItemStack(Items.BUCKET));                       // no room for it: back it goes
+            return false;
+        }
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "A bucket at last. No more going dry of an evening.", "One bucket. That's the water sorted.",
+            "We've been a house without a bucket. Never again.", "That'll do for the water. Now to fill it.", "Holds water, I take it? Good.",
+            "Everybody asks who'll fetch the water. Nobody asked what in."));
+        f.brain("got a bucket for its home's water");
+        return true;
+    }
+
     /** One look at a chore: walk on, or, there, do it. True while it is about it. */
     private static boolean step(ServerLevel level, Villages.Village v, Homes.Home h, VillageFolkEntity f, Doing d) {
         UUID id = v.id();
         BlockPos dest = switch (d.chore) {
+            case BUCKET -> Neighbourly.storesSpot(level, v);
             case WATER -> d.phase == 0 ? waterFor(level, id, h) : homeSpot(level, id, h);
             case FIREWOOD -> {
                 if (d.phase == 0 && d.to == null) d.to = tree(level, v, h);
@@ -842,6 +896,7 @@ public final class Housekeeping {
                 d.walked = f.tickCount;
             }
             f.hobbyNow = switch (d.chore) {
+                case BUCKET -> "off to get a bucket for the house";
                 case WATER -> d.phase == 0 ? "off to fetch water" : "carrying water home";
                 case FIREWOOD -> d.phase == 0 ? "off to cut firewood" : "carrying firewood home";
                 case BORROW -> d.phase == 0 ? "going to borrow a bite to eat" : "taking borrowed food home";
@@ -852,12 +907,17 @@ public final class Housekeeping {
         }
         if (!INSTANT) f.getNavigation().stop();
         boolean ok = switch (d.chore) {
+            case BUCKET -> buyBucket(level, h, f);
             case WATER -> d.phase == 0 ? fill(level, id, h, f, dest) : pour(level, id, h, f);
             case FIREWOOD -> d.phase == 0 ? fell(level, v, f, dest) : putAwayOwn(level, id, h, f, FUEL) > 0;
             case BORROW -> d.phase == 0 ? borrow(level, v, h, f, d.lender) : putAwayOwn(level, id, h, f, FOOD) > 0;
             case PRODUCE -> d.phase == 0 ? fetchProduce(level, v, h, f) : putAwayOwn(level, id, h, f, FOOD) > 0;
         };
         if (!ok) { CHORES.remove(f.getUUID()); return false; }
+        if (d.chore == Chore.BUCKET) {                                    // [water434] and straight on to the water with it
+            CHORES.put(f.getUUID(), new Doing(Chore.WATER, level.getGameTime()));
+            return true;
+        }
         d.phase++;
         d.walked = -1000;
         if (d.phase >= 2) CHORES.remove(f.getUUID());
@@ -890,7 +950,8 @@ public final class Housekeeping {
                 if (dd < bestD) { bestD = dd; best = p.immutable(); }
             }
         }
-        if (best == null) {
+        // [water434] The town's well a long walk off: a pond or a river nearer home does as well.
+        if (best == null || bestD > 48.0 * 48.0) {
             for (int dx = -40; dx <= 40; dx += 2) {
                 for (int dz = -40; dz <= 40; dz += 2) {
                     int x = h.anchor.getX() + dx, z = h.anchor.getZ() + dz;
@@ -1294,7 +1355,10 @@ public final class Housekeeping {
         INSTANT = true;
         try {
             CHORES.put(f.getUUID(), d);
-            for (int i = 0; i < 4 && CHORES.containsKey(f.getUUID()); i++) step(level, v, h, f, d);
+            for (int i = 0; i < 4 && CHORES.containsKey(f.getUUID()); i++) {
+                d = CHORES.get(f.getUUID());                              // (a bucket got, and on to the water with it)
+                step(level, v, h, f, d);
+            }
             boolean done = d.phase >= 2;
             CHORES.remove(f.getUUID());
             return done ? d.chore.name().toLowerCase(java.util.Locale.ROOT) : "failed " + d.chore.name().toLowerCase(java.util.Locale.ROOT);

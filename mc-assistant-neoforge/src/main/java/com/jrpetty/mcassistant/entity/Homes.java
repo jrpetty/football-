@@ -266,6 +266,8 @@ public final class Homes {
     @Nullable
     static Home homeAt(UUID village, BlockPos p) {
         for (Home h : homes(village).values()) {
+            // [lag434] One the far side of the town is not this one (a player's own may be any size: always looked at).
+            if ((Math.abs(p.getX() - h.anchor.getX()) > 80 || Math.abs(p.getZ() - h.anchor.getZ()) > 80) && !OwnHomes.isOwn(h)) continue;
             if (Flats.isFlat(h)) { if (Flats.inside(village, h, p)) return h; continue; }   // [flats] its own room, not the block
             if (TerraceRows.isHouse(h)) { if (TerraceRows.inside(village, h, p)) return h; continue; }   // [house34] its own house of the row
             if (OwnHomes.isOwn(h)) { if (OwnHomes.inside(village, h, p)) return h; continue; }           // [home95] within its walls
@@ -672,6 +674,7 @@ public final class Homes {
         Villages.HOUSE_WANTED.put(id, wantsAHouse(level, id));
         Flats.tick(level, v, folk, day);               // [flats] the rest into flats, families out to houses, the blocks' upkeep
         TerraceRows.tick(level, v, day);               // [house34] the terraces finished house by house; households moving up
+        HomeSwaps.tick(level, v, day);                 // [swap434] neighbours who'd each be nearer their work in the other's house
         // A bed for every child (and any fetched from the shop that never came: delivered).
         for (BedErrand e : List.copyOf(BED_ERRANDS.values())) {
             if (!e.village().equals(id) || level.getGameTime() - e.started() < 6000L) continue;
@@ -1052,6 +1055,41 @@ public final class Homes {
                 level.getGameTime(), new boolean[]{ from == null }));
         }
         save(id, h);
+    }
+
+    /** [swap434] Is this one carrying its things from house to house, or a child's bed home, now? */
+    static boolean busyMoving(VillageFolkEntity f) {
+        return MOVES.containsKey(f.getUUID()) || BED_ERRANDS.containsKey(f.getUUID());
+    }
+
+    /** [swap434] Two households in each other's house from now on (HomeSwaps): on the books, their beds, and each its own things to carry over. */
+    static void changeOver(ServerLevel level, Villages.Village v, Home a, List<VillageFolkEntity> as, Home b, List<VillageFolkEntity> bs) {
+        UUID id = v.id();
+        BlockPos ca = chestOf(level, id, a), cb = chestOf(level, id, b);
+        List<UUID> was = new ArrayList<>(a.members);
+        a.members.clear();
+        a.members.addAll(b.members);
+        b.members.clear();
+        b.members.addAll(was);
+        long now = level.getGameTime();
+        for (VillageFolkEntity f : as) f.forgetBed();
+        for (VillageFolkEntity f : bs) f.forgetBed();
+        for (VillageFolkEntity f : as) if (!f.isBaby() && ca != null && cb != null) MOVES.put(f.getUUID(), new Move(ca, cb, true, now, new boolean[]{ false }));
+        for (VillageFolkEntity f : bs) if (!f.isBaby() && ca != null && cb != null) MOVES.put(f.getUUID(), new Move(cb, ca, true, now, new boolean[]{ false }));
+        save(id, a);
+        save(id, b);
+    }
+
+    /** [swap434] The thing of somebody who lives in the house it is in: a household's that has moved in already, not the one's fetching its own. */
+    private static boolean livesHere(UUID village, ItemStack s, BlockPos at) {
+        CustomData d = s.get(DataComponents.CUSTOM_DATA);
+        if (d == null) return false;
+        try {
+            Home h = homeOf(village, UUID.fromString(d.copyTag().getString(KEEP)));
+            return h != null && h == homeAt(village, at);
+        } catch (IllegalArgumentException e) {
+            return false;                                                       // nobody's name on it
+        }
     }
 
     /** Two folk who are together live together: in the better of their houses; the other goes back to the village. */
@@ -1439,6 +1477,7 @@ public final class Homes {
                     if (s.isEmpty()) continue;
                     // [shops-homes] Only what is the household's own goes with it: the house's own things stay with the house.
                     if (!isKeepsake(s) || !m.whole() && !ownedBy(s, f)) continue;
+                    if (m.whole() && !ownedBy(s, f) && livesHere(village, s, target)) continue;   // [swap434]
                     ItemStack carried = s.copy();                        // its owner and how it came by it go with it
                     ItemStack left = f.insertItem(carried);
                     box.setItem(i, left.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(left.getCount()));
@@ -2495,6 +2534,11 @@ public final class Homes {
     }
 
     // ------------------------------------------------------------------ tests
+
+    /** [swap434] Tests: the neighbours who would both be nearer their work change houses, now; how many pairs did. */
+    public static int swapsForTests(ServerLevel level, Villages.Village v) {
+        return HomeSwaps.look(level, v, level.getDayTime() / 24000L + 10L, 3);
+    }
 
     /** Tests: the empty house these folk would be given, or null. */
     @Nullable

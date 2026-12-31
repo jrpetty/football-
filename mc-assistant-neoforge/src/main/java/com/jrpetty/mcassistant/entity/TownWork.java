@@ -55,10 +55,11 @@ public final class TownWork {
         Restore.tick(level, v);                     // [integrity] the buildings looked over and mended to their drawings
         MineSafety.tick(level, v);                  // [mine-safety] the mine's stair heads fenced, the sign up
         TownDigs.tick(level, v);                    // [mine7] old stairs in the town filled in; the mine's portals and its path
-        TownLook.tick(level, v);                    // [batchE] the trees, benches, allotments, orchard, mill, bakery and inn
+        // [lag434] One look round the stores for the whole of it: a house's new roof asked after them for every block of it.
+        ZoneChests.keeping(() -> { TownLook.tick(level, v); return null; });   // [batchE] the trees, benches, allotments, orchard, mill, bakery and inn
         CityWater.sweep(level, v);                  // [city9] no water left running off a building over the town's ground
         Store.tick(level, v);                       // [econ-store] the shop's staff, its stock book and its deliveries
-        WorkTools.rounds(level, v);                 // [workitems] the milestones, the window boxes, the thatch, the shop's book
+        ZoneChests.keeping(() -> { WorkTools.rounds(level, v); return null; });   // [workitems] the milestones, the window boxes, the thatch, the shop's book
         StoreRoom.ahead(level, v.id());                // [econ32] room in the stores made before they are full
         streets(level, v, now);
     }
@@ -382,9 +383,16 @@ public final class TownWork {
             java.util.Set<Long> inUse = VillageFolkEntity.chestsInUse(v.id());
             boolean before = ZoneChests.askAs(true);
             try {
+                // [stores434] The stores' own chests first, and never a household's: before a town had its storehouse, the stone off its
+                // wall went into whichever chest came first on the map, somebody's bedroom as often as not, and was the town's no more.
+                java.util.Set<Long> own = new java.util.HashSet<>();
+                for (BlockPos p : Villages.storeChests(level, v.id())) {
+                    if (level.getBlockEntity(p) instanceof net.minecraft.world.Container c && own.add(p.asLong())) boxes.add(c);
+                }
                 for (ZoneChests.Found f : ZoneChests.around(level, v.centre(), Villages.storesRadius(v.id()), 32)) {
                     if (!f.stillThere() || !ZoneChests.isStashable(f)) continue;
-                    if (inUse.contains(f.pos().asLong())) continue;           // a worker's own, not the stores'
+                    if (inUse.contains(f.pos().asLong()) || own.contains(f.pos().asLong())) continue;   // a worker's own, not the stores'
+                    if (Homes.inAHome(v.id(), f.pos())) continue;
                     boxes.add(f.container());
                 }
             } finally {
@@ -455,7 +463,8 @@ public final class TownWork {
     }
 
     /** Take so many of a thing out of the stores proper; all or nothing. */
-    private static boolean takeFromStores(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n) {
+    private static boolean takeFromStores(ServerLevel level, Villages.Village v, Predicate<ItemStack> asked, int n) {
+        Predicate<ItemStack> what = st -> asked.test(st) && !Homes.isKeepsake(st);   // [stores434] never a household's own, wherever its chest stands
         boolean before = ZoneChests.askAs(true);
         try {
             List<ZoneChests.Found> stores = ZoneChests.around(level, v.centre(), Villages.storesRadius(v.id()), 32);

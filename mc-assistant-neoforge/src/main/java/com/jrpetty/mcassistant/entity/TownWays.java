@@ -117,7 +117,7 @@ public final class TownWays {
         TownFeast.tick(level, v, day, t);
         if (tick % 600 == 13) {
             Cuisine.tick(level, v, day, t);
-            Architecture.dressTurn(level, v);
+            ZoneChests.keeping(() -> Architecture.dressTurn(level, v));   // [lag434] one look round the stores for the turn
         }
     }
 

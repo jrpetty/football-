@@ -569,6 +569,57 @@ public class HomeMakingGameTests {
         });
     }
 
+    // ============================================================ hm39: no bucket, and no coin for one
+
+    /** [water434] A household with no bucket and an empty purse: one had of the stores on the slate, and the water in the same evening. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm39_a_bucket_on_the_slate")
+    public static void hm39_a_bucket_on_the_slate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2478000, true, 6000);
+        VillageFolkEntity f = folk(helper, level, t, 0, StationTask.FARM);
+        helper.runAtTickTime(10, () -> {
+            UUID id = t.id();
+            fill(id, t.store(), new ItemStack(Items.BUCKET, 4), new ItemStack(Items.BREAD, 40));
+            house(level, id, t.heart(), -16, 20);
+            house(level, id, t.heart(), 16, 20);
+            Homes.tickForTests(level, t.v());
+            BlockPos h = Homes.homeOf(f);
+            helper.assertTrue(h != null, "it has a house");
+            Kit.pond(level, h.getX() + 9, h.getZ() - 10, 3);
+            f.spend(f.purse());
+            Container store = t.store();
+            String none = Housekeeping.choreForTests(level, f);
+            Kit.log("hm39 with four in the stores: " + none);
+            helper.assertTrue(none == null && count(store, s -> s.is(Items.BUCKET)) == 4, "the farms' own few are left alone: " + none);
+            fill(id, t.store(), new ItemStack(Items.BUCKET, 6));
+            long coin = money(id);
+            String chore = Housekeeping.choreForTests(level, f);
+            int[] w = Housekeeping.stockForTests(level, id, h, Housekeeping.Stock.WATER);
+            Kit.log("hm39 with ten: " + chore + "; water " + w[0] + "/" + w[1] + ", " + count(store, s -> s.is(Items.BUCKET)) + " left in the stores, "
+                + com.jrpetty.mcassistant.entity.Purchases.slate(f) + " on the slate");
+            helper.assertTrue("water".equals(chore) && w[0] >= 3, "a bucket got and the water in: " + chore + ", " + w[0]);
+            helper.assertTrue(count(store, s -> s.is(Items.BUCKET)) == 9, "one bucket out of the stores: " + count(store, s -> s.is(Items.BUCKET)));
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Purchases.slate(f) > 0, "to be paid for out of its wages");
+            helper.assertTrue(money(id) == coin, "no coin made or lost: " + coin + " -> " + money(id));
+            // The bucket drunk dry in three evenings; the fourth waits for somebody to fetch more, till ten at night.
+            long day = level.getDayTime() / 24000L;
+            for (int k = 0; k < 3; k++) {
+                level.setDayTime((day + k) * 24000L + 13000L);
+                Housekeeping.eveningForTests(level, t.v(), h);
+            }
+            int left = Housekeeping.stockForTests(level, id, h, Housekeeping.Stock.WATER)[0];
+            level.setDayTime((day + 3) * 24000L + 13000L);
+            Housekeeping.eveningForTests(level, t.v(), h);
+            boolean early = Housekeeping.cardLine(f).contains("Went short of water");
+            level.setDayTime((day + 3) * 24000L + 16500L);
+            Housekeeping.eveningForTests(level, t.v(), h);
+            boolean late = Housekeeping.cardLine(f).contains("Went short of water");
+            Kit.log("hm39 after three evenings " + left + " left; short of water at seven " + early + ", at half past ten " + late);
+            helper.assertTrue(left == 0 && !early && late, "the evening waits for the water, and not for ever: " + left + ", " + early + ", " + late);
+            helper.succeed();
+        });
+    }
+
     // ============================================================ hm32: a bare larder
 
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm32_bare_larder_borrows")
