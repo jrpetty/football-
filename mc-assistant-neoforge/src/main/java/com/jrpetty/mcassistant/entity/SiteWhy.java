@@ -24,7 +24,7 @@ public final class SiteWhy {
     /** Each town's last look that found nothing, by building. */
     private static final Map<UUID, Map<String, String>> LAST = new ConcurrentHashMap<>();
     /** Towns whose walk has been put in the log once (sitewhy). */
-    private static final java.util.Set<UUID> WALKED = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Long> WALKED = new ConcurrentHashMap<>();      // when its walk was last written out: once a day
 
     public static void resetForTests() {
         LAST.clear();
@@ -63,8 +63,12 @@ public final class SiteWhy {
         }
         LAST.computeIfAbsent(village, k -> new ConcurrentHashMap<>()).put(project, line);
         if (LOG) com.mojang.logging.LogUtils.getLogger().info("[MCA-SITEWHY] {}: no lot for the {} {}", Villages.name(village), project, line);
-        if (LOG && now.containsKey("street not walked") && WALKED.add(village)) {
+        if (LOG && now.containsKey("street not walked")) {
             net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            long at = server == null ? 0L : server.overworld().getGameTime();
+            Long last = WALKED.get(village);
+            if (last != null && at >= last && at - last < 24000L) return;
+            WALKED.put(village, at);
             Villages.Village v = Villages.get(village);
             if (server != null && v != null) com.mojang.logging.LogUtils.getLogger().info("[MCA-SITEWHY] {}: {}", Villages.name(village),
                 CityPlan.walkWords(server.overworld(), v));

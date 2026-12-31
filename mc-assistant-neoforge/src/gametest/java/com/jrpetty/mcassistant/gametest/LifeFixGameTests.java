@@ -508,6 +508,20 @@ public class LifeFixGameTests {
             helper.assertTrue(closest >= 1.0, layout + ": a block or more apart: " + closest);
             helper.assertTrue(atBehind <= 1, layout + ": not all at the spot behind the rows: " + atBehind);
         }
+        // [stand421] Ovens and chests about the place: nobody is stood on top of one (the bell had half a dozen up on the furnaces by the board).
+        int things = 0;
+        for (int dx = -18; dx <= 18; dx++) for (int dz = -18; dz <= 18; dz++) {
+            if (Math.floorMod(dx + 2 * dz, 5) != 0) continue;
+            BlockPos p = Kit.surface(level, focus.getX() + dx, focus.getZ() + dz);
+            level.setBlock(p, (dx & 1) == 0 ? Blocks.FURNACE.defaultBlockState() : Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+            things++;
+            helper.assertTrue(Assemblies.standableForTests(level, p, p.getY()) == null, "nobody stands on it: " + p.toShortString());
+        }
+        List<BlockPos> among = Assemblies.edgeSpotsForTests(level, t.id(), focus, Direction.SOUTH, "RING", t.folk());
+        among.remove(among.size() - 1);
+        long up = among.stream().filter(p -> level.getBlockState(p.below()).is(Blocks.FURNACE) || level.getBlockState(p.below()).is(Blocks.CRAFTING_TABLE)).count();
+        Kit.log("[VT] lf06 among " + things + " ovens and benches: " + among.size() + " places, " + up + " on top of one");
+        helper.assertTrue(up == 0, "stood on the ovens: " + up);
         helper.succeed();
     }
 

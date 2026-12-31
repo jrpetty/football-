@@ -898,6 +898,10 @@ public final class Assemblies {
         return out;
     }
 
+    /** [stand421] Tests: {@link #standable}. */
+    @Nullable
+    public static BlockPos standableForTests(ServerLevel level, BlockPos col, int y) { return standable(level, col, y); }
+
     /** Somewhere a folk can stand on this column, near this height: a floor, room for its head, dry. */
     @Nullable
     static BlockPos standable(ServerLevel level, BlockPos col, int y) {
@@ -909,6 +913,9 @@ public final class Assemblies {
             if (!level.getFluidState(p).isEmpty()) continue;
             BlockPos floor = p.below();
             if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) continue;
+            // [stand421] Nor on top of the furnaces, a chest, a bench or a stall's counter: round the board the bell had half a dozen of them stood
+            // up on the ovens over everybody's heads.
+            if (FolkWays.fitting(level.getBlockState(floor))) return null;
             return p;
         }
         return null;

@@ -608,6 +608,58 @@ public class WatchClearsGameTests {
         });
     }
 
+    // ============================================================ wc10: the last of a band, down a hole
+
+    /**
+     * [strays421] A band whose last raider has gone down a hole under the hill: nobody can get at it and it gets no nearer. It gives up after a
+     * while, the bell stops and the town goes to bed. (It rang till daylight, sixty-nine folk stood in the square all night.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1400, batch = "wc10_lost_raider")
+    public static void wc10_lost_raider(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 939500;
+        Kit.hold(level, x, Z, 72);
+        Kit.prepare(level, x, Z, 72);
+        BlockPos heart = flat(level, x, Z, 40);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 15600L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        VillageFolkEntity g = guard(level, heart.offset(-4, 0, -3));
+        helper.assertTrue(a != null && g != null, "a town of two");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        long[] rang = { -1 };
+        final Mob[] stray = { null };
+        helper.runAtTickTime(10, () -> {
+            Raids.givesUpForTests(400);
+            Raids.raidNow(level, v);
+            Mob last = null;
+            for (UUID u : Raids.band(village)) if (level.getEntity(u) instanceof Mob m) { if (last == null) last = m; else m.discard(); }
+            helper.assertTrue(last != null && Raids.underAlarm(village), "a raider, and the bell");
+            // Its hole: thirty blocks out, stone all round it. (Above the ground: the test world has four blocks of it and then nothing.)
+            BlockPos hole = new BlockPos(heart.getX() + 30, heart.getY() + 1, heart.getZ());
+            for (BlockPos p : BlockPos.betweenClosed(hole.offset(-2, -2, -2), hole.offset(2, 3, 2))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2 | 16);
+            level.setBlock(hole, Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(hole.above(), Blocks.AIR.defaultBlockState(), 2 | 16);
+            last.moveTo(hole.getX() + 0.5, hole.getY(), hole.getZ() + 0.5, 0.0F, 0.0F);
+            rang[0] = helper.getTick();
+            stray[0] = last;
+        });
+        helper.onEachTick(() -> {
+            if (rang[0] < 0) return;
+            if (helper.getTick() - rang[0] == 300) helper.assertTrue(stray[0].isAlive() && Raids.underAlarm(village), "still in its hole, and the bell still ringing");
+            long on = helper.getTick() - rang[0];
+            if (Raids.underAlarm(village)) {
+                if (on > 1200) helper.fail("the bell still ringing for one down a hole, " + on + " ticks on");
+                return;
+            }
+            Kit.log("wc10 the bell stopped " + on + " ticks after it rang");
+            Raids.givesUpForTests(0);
+            helper.assertTrue(on >= 400, "not before it had given it up: " + on);
+            helper.succeed();
+        });
+    }
+
     // ============================================================ wc06: a creeper and the crowd on the square
 
     /**

@@ -3950,7 +3950,7 @@ public final class Villages {
             int valid = 0;
             int free = 0;
             int index = 0;
-            boolean waiting = false;
+            boolean waiting = false, arriving = false;                  // (arriving: [home421] a lot's land still loading)
             // The great lot behind the board is the leader's hall's: kept for it, and offered it first.
             com.jrpetty.mcassistant.village.TownPlan.Lot seat = built(villageId, "townhall") < 1 ? seatLot(villageId) : null;
             // The plan's lots for it, its own quarter's first (Quarters: the market round the square,
@@ -4003,7 +4003,7 @@ public final class Villages {
                 // A lot whose ground has not arrived yet has not been found wanting. The ring
                 // of chunks round a new village comes in over its first minute, and every lot
                 // looked at before that used to be written off for good.
-                if (!lotLoaded(level, x, z, hx, hz)) { waiting = true; SiteWhy.count("not loaded"); continue; }
+                if (!lotLoaded(level, x, z, hx, hz)) { waiting = true; arriving = true; SiteWhy.count("not loaded"); continue; }
                 // [ages7] The storehouse shed's lots by the heart, on the plain still to be levelled there, are judged by the level
                 // the plain cuts them to, not by the slope they lie on today: on a hillside every lot by the heart big enough for
                 // the shed read "built on or rocky" (the hill's earth above the floor) before the plain's hands got to it, and the
@@ -4108,11 +4108,15 @@ public final class Villages {
             if (homeWaits != null && site == null && !TownPlain.campWaits(villageId)) TownPlain.waits(villageId, homeWaits[0], homeWaits[1], homeWaits[2], homeWaits[3], true);   // [home420] its ground next (everybody's beds before it)
             if (project.equals("storage") && site == null) SHED_LOOKING.putIfAbsent(villageId, level.getGameTime());
             SiteWhy.end(villageId, project, site != null, places.size());     // [econ32b]
-            CityPlan.looked(villageId, site != null, offWalk && !waiting);     // [city9]
+            // [home421] A look for a house counts though some lot's ground is still to be levelled (that takes days): it counted for nothing,
+            // so nobody was let onto the lots a few steps cut in a bank would open, nor the next ring laid out, and sixty folk with
+            // five houses waited on six lots of the plain.
+            boolean uncounted = home ? arriving : waiting;
+            CityPlan.looked(villageId, site != null, offWalk && !uncounted);   // [city9]
             // [econ32b] an age's building keeps its own count; [econ32d] a look with a lot still loading counts all the same (a
             // Diamond Age town's far lots were forever loading, and its chapel looked forty times without its count moving)
             AgeSites.looked(villageId, project, site != null, offWalk);
-            CityGrowth.looked(level, v, project, site != null, waiting);       // [city26] full: the next ring laid out
+            CityGrowth.looked(level, v, project, site != null, uncounted);       // [city26] full: the next ring laid out
             if (site != null) {
                 for (long cell : best.cells()) taken.add(cell);
             } else if (!waiting && free > 0) {

@@ -270,7 +270,10 @@ public class CrimeFixAGameTests {
             java.util.Random r = new java.util.Random(11);
             int total = 0;
             for (EvidencePlan.Profile prof : EvidencePlan.Profile.values()) {
-                for (int s = 0; s < 8; s++) {
+                // [flake421] Faint leads need a town whose folk differ enough (a dozen drawn at random do not always: the plan comes out with
+                // one lead then, as it should), so that profile is given more goes at it.
+                for (int s = 0; s < (prof == EvidencePlan.Profile.SUBTLE ? 40 : 8); s++) {
+                    if (s >= 8 && by.keySet().stream().anyMatch(k -> k.endsWith("/" + prof))) break;
                     for (Mystery.Kind kind : new Mystery.Kind[]{ Mystery.Kind.PICKPOCKET, Mystery.Kind.ASSAULT }) {
                         VillageFolkEntity culprit = folk.get(r.nextInt(folk.size())), victim = folk.get(r.nextInt(folk.size()));
                         if (culprit == victim) continue;

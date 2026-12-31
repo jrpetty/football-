@@ -81,6 +81,9 @@ public final class Raids {
         final Set<UUID> helpers = new HashSet<>();
         boolean raid;
         int size, killed, lost;
+        /** [strays421] The nearest each raider has come to the heart, and when it last came nearer or was in a fight; how many gave up. */
+        final Map<UUID, long[]> pace = new java.util.HashMap<>();
+        int gaveUp;
         long lastRing = -100000L;
         long quietSince = -1L;
         /** [war-scouting] A war alarm (warAlarm) is kept up till then, monsters or none. */
@@ -104,6 +107,7 @@ public final class Raids {
 
     public static void resetForTests() {
         ALARMS.clear();
+        givesUp = 2400L;
         RAIDED.clear();
         KEPT.clear();
         QUIETED.clear();
@@ -242,9 +246,10 @@ public final class Raids {
         // a stray one or two left (the watch deals with those on its rounds, and the day's work
         // does not wait on a creeper in the shade), or when the bell has rung for five minutes
         // of daylight without a band to fight.
+        // [strays421] By night the same, two minutes on: fewer than would have set it ringing are the watch's to find, and the town goes to bed.
         // (A raid's band gone, the monsters it leaves behind are the same as any others.)
         boolean quiet = left == 0 && !bigRaid && now >= a.holdUntil         // [war-scouting] (a war alarm's least length)
-            && (inside == 0 || (daylight && inside < TOO_MANY) || (daylight && now - a.since > 6000L));
+            && (inside == 0 || ((daylight || now - a.since > givesUp) && inside < TOO_MANY) || (daylight && now - a.since > 6000L));
         if (!quiet) { a.quietSince = -1L; return; }
         if (a.quietSince < 0) a.quietSince = now;
         else if (now - a.quietSince >= 200L) {
@@ -444,8 +449,39 @@ public final class Raids {
         return m;
     }
 
+    /** [strays421] So long with no way nearer and nobody to fight, and a raider gives it up. */
+    private static volatile long givesUp = 2400L;
+
+    /** Tests: how long that is (0: as it is). */
+    public static void givesUpForTests(long ticks) { givesUp = ticks > 0 ? ticks : 2400L; }
+
+    /**
+     * [strays421] A raider that gets no nearer the town and is in no fight for two minutes slinks off, as what is left of a band does at dawn.
+     * (The last of a band, a skeleton, went down a hole into a cave under the hill on its way in; the bell rang on for it till daylight
+     * and sixty-nine folk stood in the square all night.)
+     */
+    static void strays(ServerLevel level, Villages.Village v, Alarm a) {
+        long now = level.getGameTime();
+        for (UUID u : a.band) {
+            if (!(level.getEntity(u) instanceof Mob m) || !m.isAlive()) continue;
+            long d = (long) Math.sqrt(m.blockPosition().distSqr(v.centre()));
+            long[] p = a.pace.get(u);
+            LivingEntity t = m.getTarget();
+            boolean fighting = m.hurtTime > 0 || t != null && t.isAlive() && t.distanceToSqr(m) < 24 * 24 && m.getSensing().hasLineOfSight(t);
+            if (p == null || d <= p[0] - 2 || fighting) {
+                a.pace.put(u, new long[]{ p == null ? d : Math.min(d, p[0]), now });
+                continue;
+            }
+            if (now - p[1] < givesUp) continue;
+            level.sendParticles(ParticleTypes.POOF, m.getX(), m.getY() + 0.8, m.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+            m.discard();
+            a.gaveUp++;
+        }
+    }
+
     /** The band goes for the nearest of the village's people, or makes for the heart. */
     static void drive(ServerLevel level, Villages.Village v, Alarm a) {
+        strays(level, v, a);
         for (UUID u : a.band) {
             if (!(level.getEntity(u) instanceof Mob m) || !m.isAlive()) continue;
             LivingEntity target = m.getTarget();
@@ -503,6 +539,7 @@ public final class Raids {
         if (a.raid) {
             String line = a.size + " raiders came at the " + (a.from == null ? "" : a.from.getName() + " ")
                 + "gate in the night; the watch " + (a.killed > 0 ? "killed " + a.killed + " of them" : "held them off")
+                + (a.gaveUp > 0 ? " (" + (a.gaveUp == 1 ? "one" : Integer.toString(a.gaveUp)) + " never found a way in)" : "")
                 + (a.lost > 0 ? ", and " + a.lost + " of the village fell" : " and nobody was lost");
             Villages.tell(v.id(), day, line);
             for (AssistantEntity f : Villages.folkOf(v.id())) {
