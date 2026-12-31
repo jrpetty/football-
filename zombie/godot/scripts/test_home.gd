@@ -351,7 +351,7 @@ func _move() -> void:
 	for q in home.fixtures.duplicate():
 		if not T.APART.has(q.kind) or kinds.has(q.kind) or q.i < 0: continue
 		if not await face(q, Vector3(0, minf(0.6, q.size.y * 0.6), 0)): continue
-		var a = act("Take the")
+		var a = act("Take the %s apart" % String(T.APART[q.kind].name).to_lower())      # (not "Take the" what lies on it)
 		if a == null or String(a.get("off", "")) != "": continue
 		var before := {}
 		for id in T.APART[q.kind].get: before[id] = p.inv.count(id)

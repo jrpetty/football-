@@ -709,6 +709,11 @@ func _collide(z: Zombie) -> void:
 		if jam:
 			# two things closer together than it is wide: it does not go in there
 			x = z.safe_x; zz = z.safe_z
+			# (and what it stood on there still holds it up, or it would sink into it a little with every try)
+			k = 0
+			while k < nbn:
+				if nb[k + 6] < 0.5 and nb[k + 4] > top and x > nb[k] and x < nb[k + 2] and zz > nb[k + 1] and zz < nb[k + 3] and nb[k + 4] - z.pos.y <= lift and nb[k + 4] - z.pos.y > -0.3: top = nb[k + 4]
+				k += 7
 		else:
 			z.safe_x = x; z.safe_z = zz
 		z.jammed = jam
