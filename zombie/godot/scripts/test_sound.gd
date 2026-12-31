@@ -69,9 +69,17 @@ func _run() -> void:
 	if z != null:
 		steps.set_process(false); sfx._last.clear(); var seen := {}; var p0: Vector3 = main.player.pos + Vector3(4, 0, 0); var n := 0
 		for i in 60:
-			var was = sfx._si; steps._walk("test", p0 + Vector3(0, 0, i * 0.12), seen, 0.62, 0.66, 0.84); steps._at = seen
-			if sfx._si != was: n += 1
+			steps._due.clear(); steps._walk("test", p0 + Vector3(0, 0, i * 0.12), seen, 0.62, 0.3, 0.84); steps._at = seen; n += steps._due.size()
 		ok(n >= 5 and n <= 12, "7 m at 1.2 m/s made %d steps" % n); print("  7 m of shuffling: %d steps" % n)
+		# the queue plays them, and a crowd on the move stays a shuffle
+		steps._due.clear(); steps._t = 0.0; steps._due.append({"on": "footstep_road", "pos": p0, "vol": 0.3, "pitch": 1.0, "at": 0.03}); var was: int = sfx._si
+		steps.mod_process(0.02, 0.0, false); ok(sfx._si == was, "a step came before its moment"); steps.mod_process(0.02, 0.0, false); ok(sfx._si != was, "a step due was not heard")
+		var near: Array = []; var most := 0; var heard := 0
+		for q in main.zombies.list: if q.hp > 0.0 and not q.crawler and near.size() < 20: near.append(q)
+		for i in 30:
+			for k in near.size(): near[k].pos = p0 + Vector3(k * 0.4, 0, i * 0.35)
+			steps._t = 0.0; steps.mod_process(0.1, 0.0, false); most = maxi(most, steps._due.size()); heard += steps._due.size()
+		ok(near.size() >= 10 and most <= steps.MOST and heard > 20, "%d running made %d steps, %d at once" % [near.size(), heard, most]); print("  a crowd of %d: %d steps in 3 s, never more than %d in a tenth" % [near.size(), heard, most])
 	ok(main.modules.music.beds.size() == 7, "beds: %d" % main.modules.music.beds.size())
 	for b in main.modules.music.beds: ok(main.modules.music.beds[b].stream != null and main.modules.music.beds[b].stream.loop, "bed %s does not loop" % b)
 	print("==== SOUND: %d ok, %d bad" % [good, bad])

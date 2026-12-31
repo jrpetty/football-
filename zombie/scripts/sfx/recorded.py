@@ -126,21 +126,18 @@ def pick(l, n):                                   # n of them, the strongest sta
     if len(l) <= n: return l
     return [l[int(i)] for i in np.linspace(0, len(l) - 1, n)]
 
-@lru_cache(maxsize=None)
-def _ir(t, bright, taps, seed):                   # an outdoor answer: a few late slaps, then a wash
-    r = np.random.RandomState(seed); n = int(t * SR)
-    w = r.randn(n) * np.exp(-np.arange(n) / SR / (t * 0.22)); w = lp(w, bright, 1); w[:int(0.02 * SR)] = 0
-    for k in range(taps):
-        a = int(r.uniform(0.06, 0.38 * t) * SR); m = int(0.05 * SR)
-        w[a:a + m] += lp(r.randn(m), bright * 0.8, 1) * np.exp(-np.arange(m) / (0.012 * SR)) * r.uniform(1.0, 3.0) * np.exp(-a / SR / (t * 0.3))
-    return w / np.sqrt((w ** 2).sum())
+def answer(x, t, bright, seed):
+    """the open valley's answer to a sound, at its own peak: one smooth tail, the high end gone first (a few separate echoes make a shot bounce like a ball)"""
+    r = np.random.default_rng(seed); n = int(t * SR); u = np.arange(n) / SR; h = np.zeros(n)
+    for a, b, k in ((90, 500, 1.0), (500, 1600, 1.7), (1600, bright, 3.0)):
+        if b > a: z = hp(lp(r.standard_normal(n), b), a); h += z / (np.sqrt((z ** 2).mean()) + 1e-9) * np.exp(-u * 6.9 / t * k) / k
+    w = signal.fftconvolve(x, h * np.clip(u / 0.012, 0, 1)); return w * np.abs(x).max() / (np.abs(w).max() + 1e-9)
 
-def air(x, t=1.6, db=-12, bright=2200, taps=5, seed=1):  # the same sound, answered by the valley
-    y = signal.fftconvolve(x, _ir(t, bright, taps, seed)); y /= max(np.abs(y).max(), 1e-6)
-    return mix((x, 0), (y, db))
+def air(x, t=2.2, db=-20, bright=4000, seed=1):   # the same sound, out in the open
+    w = answer(x, t, bright, seed) * g(db); w[:len(x)] += x; return w
 
 def far(x, bright=900, t=2.4, seed=3):            # heard from the other side of the valley
-    y = lp(x, bright, 2); return mix((y / np.abs(y).max(), -5), (signal.fftconvolve(y, _ir(t, bright, 8, seed)) / 3.0, 0))
+    y = lp(x, bright, 2); y /= np.abs(y).max(); return mix((y, -5), (answer(y, t, max(bright, 1700), seed), -9))
 
 def loop(x, t, over=0.6):
     """about t seconds that join their own beginning without a seam: equal blend, at the length where the ends agree"""
@@ -207,22 +204,22 @@ def brass(k):
 def _():
     a = hits("G:gunshot-1", 0.5, 0.3, 0.8)[:3]; w = S("E:whip-crack"); b = S("E:shot-pistol"); r = S("E:gunshot-rifle", 0.28); n = S("E:explosion-near")
     v = [(a[0], 1.0), (a[1], 1.0), (a[2], 1.0), (a[0], 1.07), (a[1], 0.95)]
-    return [mix((air(blow((drive(bell(pit(c, p), 2800, 3), 1.8), 0), (cut(pit(w, 0.96 + 0.04 * i), 0.11), -9), (cut(b, 0.2), -5), (cut(hush(pit(r, 1.15 * p), 0.15, 0.24), 0.6), -9), (cut(pit(n, 1.25), 0.5), -10)), 1.7, -13, 2600, 5, 10 + i), 0), (brass(i), -31, 0.52 + 0.05 * i)) for i, (c, p) in enumerate(v)]
+    return [mix((air(blow((drive(bell(pit(c, p), 2800, 3), 1.8), 0), (cut(pit(w, 0.96 + 0.04 * i), 0.11), -9), (cut(b, 0.2), -5), (cut(hush(pit(r, 1.15 * p), 0.15, 0.24), 0.6), -9), (cut(pit(n, 1.25), 0.5), -10)), 2.2, -20, 5000, 10 + i), 0), (brass(i), -31, 0.52 + 0.05 * i)) for i, (c, p) in enumerate(v)]
 
 @snd("gunshot_rifle", -7, 0.03)
 def _():
     r = S("E:gunshot-rifle", 0.28); a = hits("G:gunshot-1", 0.5, 0.3, 1.2)[:3]; w = S("E:shot-heavy"); e = S("E:explosion-chip"); k = S("E:whip-crack")
-    return [mix((air(blow((drive(hush(pit(r, q), 0.17 / q, 0.27 / q), 1.8), 0), (pit(a[i % 3], 0.9 + 0.04 * i), -3), (cut(e, 0.4), -9), (cut(k, 0.11), -8), (cut(w, 0.35), -6)), 2.4, -11, 3000, 8, 20 + i), 0), (brass(i + 1), -32, 0.62)) for i, q in enumerate((0.92, 0.97, 1.02, 0.88, 0.94))]
+    return [mix((air(blow((drive(hush(pit(r, q), 0.17 / q, 0.27 / q), 1.8), 0), (pit(a[i % 3], 0.9 + 0.04 * i), -3), (cut(e, 0.4), -9), (cut(k, 0.11), -8), (cut(w, 0.35), -6)), 2.8, -19, 5000, 20 + i), 0), (brass(i + 1), -32, 0.62)) for i, q in enumerate((0.92, 0.97, 1.02, 0.88, 0.94))]
 
 @snd("gunshot_shotgun", -6.5, 0.03)
 def _():
     n = S("E:explosion-near"); a = hits("G:gunshot-1", 0.5, 0.3, 1.2); w = S("E:shot-heavy"); f = S("G:freesound/firework-4", 0, 1.2)
-    return [air(mix((drive(pit(c, 0.8), 1.8), -1), (cut(pit(n, 0.92 + 0.06 * i), 0.9), -1), (cut(pit(w, 0.85), 0.5), -4), (cut(f, 0.5), -8)), 2.2, -13, 2200, 7, 30 + i) for i, c in enumerate(pick(a, 4))]
+    return [air(mix((drive(pit(c, 0.8), 1.8), -1), (cut(pit(n, 0.92 + 0.06 * i), 0.9), -1), (cut(pit(w, 0.85), 0.5), -4), (cut(f, 0.5), -8)), 2.6, -19, 4500, 30 + i) for i, c in enumerate(pick(a, 4))]
 
 @snd("turret_fire", -11, 0.05)
 def _():
     w = S("E:shot-heavy"); a = hits("G:gunshot-1", 0.5, 0.3, 0.5)[:3]; k = S("E:whip-crack"); r = S("E:gunshot-rifle", 0.28)
-    return [air(blow((drive(cut(pit(a[i % 3], 1.1), 0.35), 1.6), 0), (cut(pit(k, 1.1), 0.09), -7), (cut(pit(w, 1.2), 0.25), -6), (cut(hush(pit(r, 1.25), 0.13, 0.22), 0.45), -5)), 1.1, -15, 2400, 5, 40 + i) for i in range(5)]
+    return [air(blow((drive(cut(pit(a[i % 3], 1.1), 0.35), 1.6), 0), (cut(pit(k, 1.1), 0.09), -7), (cut(pit(w, 1.2), 0.25), -6), (cut(hush(pit(r, 1.25), 0.13, 0.22), 0.45), -5)), 1.6, -22, 5000, 40 + i) for i in range(5)]
 
 @snd("reload", -17, 0.03)
 def _():
@@ -236,7 +233,7 @@ def _():
 @snd("explosion", -6, 0.04)
 def _():
     big, huge, near, far_ = S("E:explosion-big"), S("E:explosion-huge"), S("E:explosion-near"), S("E:explosion-far"); d = debris()
-    return [mix((air(mix((near, 0), (pit(huge, p), 0), (big, -3)), 3.2, -10, 1500, 9, 50 + i), 0), (d, -17, 0.45)) for i, p in enumerate((1.0, 0.86, 1.12))]
+    return [mix((air(mix((near, 0), (pit(huge, p), 0), (big, -3)), 4.0, -16, 3000, 50 + i), 0), (d, -17, 0.45)) for i, p in enumerate((1.0, 0.86, 1.12))]
 
 def debris(): return S("M:" + find("Rubble-Debris-Crash"))
 
@@ -511,7 +508,7 @@ def _(): return [cut(S("E:chain-rattle"), 0.8), S("G:chain-3"), S("G:chain-2")]
 
 # ---- animals
 @snd("wolf_howl", -15, 0.03)
-def _(): return [air(fade(S(FS + "wolf_howl-2"), 0.05, 0.8), 2.6, -11, 1500, 6, 60), air(fade(S("E:wolf-howl"), 0.05, 0.6), 2.6, -11, 1500, 6, 61), air(fade(pit(S(FS + "wolf_howl-2"), 0.88), 0.05, 0.8), 2.6, -11, 1500, 6, 62)]
+def _(): return [air(fade(S(FS + "wolf_howl-2"), 0.05, 0.8), 2.8, -17, 2400, 60), air(fade(S("E:wolf-howl"), 0.05, 0.6), 2.8, -17, 2400, 61), air(fade(pit(S(FS + "wolf_howl-2"), 0.88), 0.05, 0.8), 2.8, -17, 2400, 62)]
 @snd("wolf_growl", -16, 0.05)
 def _(): b = S("E:bear-growl", 2.2, 4.9); l = S("E:lion-roar", 0.5, 1.7); return [fade(pit(b, 1.35), 0.1, 0.3), mix((fade(pit(b, 1.55), 0.1, 0.3), 0), (fade(pit(snore(), 1.3), 0.05, 0.2), -8, 0.2)), fade(pit(l, 1.3), 0.08, 0.2)]
 @snd("wolf_snarl", -13, 0.05)
@@ -526,9 +523,9 @@ def _(): x = S(FS + "pig-1", 0.0, 0.2); b = S("G:breath-1"); return [mix((hp(pit
 # ---- far things
 @snd("amb_bird", -20, 0.05)
 def _(): return [far_b(S("G:bird-5")), far_b(S("G:bird-1")), far_b(S("G:bird-3")), far_b(S("G:crow-1")), far_b(S("E:crow-caw")), far_b(S("G:bird-2"))]
-def far_b(x): return air(hp(x, 300), 1.4, -13, 3500, 4, 70)
+def far_b(x): return air(hp(x, 300), 1.8, -19, 4000, 70)
 @snd("amb_owl", -20, 0.03)
-def _(): return [air(hp(S(FS + "owl-2"), 160), 2.0, -11, 1200, 5, 71), air(hp(S(FS + "owl-1", 0.0, 4.6), 160), 2.0, -11, 1200, 5, 72), air(hp(S(FS + "owl-3", 0.0, 4.6), 160), 2.0, -11, 1200, 5, 73)]
+def _(): return [air(hp(S(FS + "owl-2"), 160), 2.2, -17, 2200, 71), air(hp(S(FS + "owl-1", 0.0, 4.6), 160), 2.2, -17, 2200, 72), air(hp(S(FS + "owl-3", 0.0, 4.6), 160), 2.2, -17, 2200, 73)]
 @snd("amb_dog", -21, 0.05)
 def _():
     d = [S("G:dog-%d" % i) for i in range(1, 6)] + [S("E:dog-bark")]
@@ -540,7 +537,7 @@ def _(): a = hits("G:gunshot-1", 0.5, 0.3, 1.2); return [far(seq((a[0], 0, 0), (
 @snd("amb_creak", -23, 0.05)
 def _():
     a, b, c = S(FS + "gate-1", 0.3, 2.2), S(FS + "gate-1", 1.8, 4.6), S("E:door-creak", 0.05, 1.5)
-    n = lambda x, f, k: air(lp(x, f), 1.3, -13, 1800, 4, k)
+    n = lambda x, f, k: air(lp(x, f), 1.8, -18, 2600, k)
     return [n(a, 4200, 88), n(b, 4200, 89), n(pit(c, 0.85), 3200, 90), n(pit(a, 0.8), 3600, 91)]
 @snd("amb_horde", -20, 0.04)
 def _():
@@ -653,7 +650,7 @@ BEDS = {
 
 # how loud each is in the game, against the rest (Sfx adds 6 dB), and how far it carries in metres
 VOL = {
-    "gunshot_pistol": (0.85, 150), "gunshot_rifle": (0.95, 180), "gunshot_shotgun": (0.95, 160), "explosion": (1.1, 420), "turret_fire": (0.65, 120),
+    "gunshot_pistol": (0.62, 150), "gunshot_rifle": (0.72, 180), "gunshot_shotgun": (0.78, 160), "explosion": (1.1, 420), "turret_fire": (0.5, 120),
     "chop": (0.6, 40), "wood_break": (0.6, 40), "mine_hit": (0.62, 40), "hit_wood": (0.6, 35), "build_hammer": (0.6, 40), "bone_crack": (0.6, 25),
     "zombie_groan": (0.75, 40), "zombie_alert": (0.8, 60), "zombie_attack": (0.75, 32), "zombie_death": (0.75, 35), "zombie_bang": (0.7, 45),
     "footstep_grass": (0.45, 18), "footstep_road": (0.42, 22), "footstep_wood": (0.42, 20), "breath": (0.6, 8), "sleep": (0.9, 5),

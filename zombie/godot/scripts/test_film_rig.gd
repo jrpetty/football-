@@ -217,8 +217,9 @@ func fight(z, most: float) -> void:
 func _head(z) -> Vector3: return z.pos + Vector3(0, 1.52 if not z.state in [&"down", &"dead"] else 0.25, 0)
 
 ## shoot the nearest of them, one aimed round at a time
-func shoot(them: Array, most: float, gap := 0.32) -> void:
-	var t := 0.0; var next := 0.7; var held := false; key("aim", true)
+const PACE := [0.62, 0.4, 0.88, 0.58, 0.72, 0.42, 0.95, 0.6]          # nobody shoots like a clock
+func shoot(them: Array, most: float) -> void:
+	var t := 0.0; var next := 0.7; var held := false; var shots := 0; key("aim", true)
 	var near := func():
 		var best = null
 		for z in them: if z.state != &"dead" and (best == null or z.pos.distance_to(p.pos) < best.pos.distance_to(p.pos)): best = z
@@ -228,7 +229,7 @@ func shoot(them: Array, most: float, gap := 0.32) -> void:
 		if z == null: break
 		aim_at = _head(z); var d: Vector3 = _head(z) - p.eye(); var off: float = (-game.cam.global_basis.z).angle_to(d)
 		if held: key("attack", false); held = false
-		elif t >= next and off < 0.012 + 0.16 / maxf(1.0, d.length()): key("attack", true); held = true; next = t + gap
+		elif t >= next and off < 0.012 + 0.16 / maxf(1.0, d.length()): key("attack", true); held = true; next = t + float(PACE[shots % PACE.size()]); shots += 1
 		await step(); t += 1.0 / fps
 	key("attack", false); key("aim", false); var n := 0
 	for z in them: n += int(z.state == &"dead")

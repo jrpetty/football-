@@ -17,7 +17,7 @@ var wall: Callable                    # (from, to) -> bool: something solid betw
 var ears := Vector3.ZERO
 var _last: Dictionary = {}            # name -> the take played last, so that none comes twice running
 var _duck := 0.0
-const LOUD := {"gunshot_pistol": 0.6, "gunshot_rifle": 0.8, "gunshot_shotgun": 0.9, "explosion": 1.0, "turret_fire": 0.35}
+const LOUD := {"gunshot_pistol": 0.75, "gunshot_rifle": 0.85, "gunshot_shotgun": 0.9, "explosion": 1.0, "turret_fire": 0.35}
 
 func _process(dt: float) -> void:
 	master = float(Settings.v("sfx_vol"))
@@ -37,12 +37,13 @@ func _ready() -> void:
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 	# rooms answer back: a short reverb on effects, mixed in only while indoors
 	_reverb = AudioEffectReverb.new()
-	_reverb.room_size = 0.35; _reverb.damping = 0.6; _reverb.wet = 0.0; _reverb.dry = 1.0; _reverb.spread = 0.6
+	_reverb.room_size = 0.28; _reverb.damping = 0.75; _reverb.wet = 0.0; _reverb.dry = 1.0; _reverb.spread = 0.8; _reverb.hipass = 0.12
+	_reverb.predelay_msec = 20.0; _reverb.predelay_feedback = 0.0      # (left alone it is a slap echo 150 ms late, as in a gym)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("SFX"), _reverb)
 	AudioServer.add_bus(); var wb := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(wb, "Walls"); AudioServer.set_bus_send(wb, "SFX")
 	var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 850.0; lp.resonance = 0.4; AudioServer.add_bus_effect(wb, lp)
-	var top := AudioEffectHardLimiter.new(); top.ceiling_db = -0.6; top.release = 0.12; AudioServer.add_bus_effect(0, top)
+	var top := AudioEffectHardLimiter.new(); top.ceiling_db = -0.6; top.release = 0.06; AudioServer.add_bus_effect(0, top)
 	var f := FileAccess.open("res://assets/sfx/index.json", FileAccess.READ)
 	if f != null:
 		index = JSON.parse_string(f.get_as_text())

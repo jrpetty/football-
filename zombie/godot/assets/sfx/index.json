@@ -67,25 +67,25 @@
  },
  "gunshot_pistol": {
   "vars": 5,
-  "vol": 0.85,
+  "vol": 0.62,
   "maxDist": 150,
   "jitter": 0.03
  },
  "gunshot_shotgun": {
   "vars": 4,
-  "vol": 0.95,
+  "vol": 0.78,
   "maxDist": 160,
   "jitter": 0.03
  },
  "gunshot_rifle": {
   "vars": 5,
-  "vol": 0.95,
+  "vol": 0.72,
   "maxDist": 180,
   "jitter": 0.03
  },
  "turret_fire": {
   "vars": 5,
-  "vol": 0.65,
+  "vol": 0.5,
   "maxDist": 120,
   "jitter": 0.05
  },
