@@ -2142,7 +2142,9 @@ public final class Villages {
         // [econ-1d] a town short of money: one building at a time. [0.381.0] Two in a town of forty with folk in tents: its homes
         // go up out of what it has cut and dug, and the hall its next age waits on is not kept behind them.
         // [homes97] And one for each house it has the timber and stone to put up beside the first (HomeSites.atOnce).
-        if (TownBudget.oneCrew(villageId)) return folk >= 40 && homesFirst(villageId) ? 1 + HomeSites.atOnce(villageId) : 1;
+        // [due431] And one for the building it has coming to it (townsDue).
+        if (TownBudget.oneCrew(villageId)) return (folk >= 40 && homesFirst(villageId) ? 1 + HomeSites.atOnce(villageId) : 1)
+            + (folk >= 40 && DUE.containsKey(villageId) ? 1 : 0);
         if (folk < 12 || !buildsFast(villageId)) return 1;
         // [growth5] And a crew more for every thirty past forty, six at most: a town of a hundred and twenty growing by
         // a family a day kept three crews at its houses and fell further behind every week.
@@ -2516,7 +2518,8 @@ public final class Villages {
         if (raisingForTheAge(villageId, me, now)) return true;
         Map<UUID, Crew> m = CREWS.get(villageId);
         Crew c = m == null ? null : m.get(me);
-        return c != null && c.project != null && now - c.since < LEAD_TERM && isHome(c.project) && homeOnCredit(villageId, me, now);
+        if (c == null || c.project == null || now - c.since >= LEAD_TERM) return false;
+        return due(villageId, c.project) || isHome(c.project) && homeOnCredit(villageId, me, now);
     }
 
     /** [0.382.0] Tests: this hand leading this project, begun then. */
@@ -2785,6 +2788,7 @@ public final class Villages {
      * game's, at seventy-four — never got past them to its smithy, café or tavern at all.
      */
     private static void homesAndAmenities(UUID villageId, int folk, List<String> out, List<String> extras) {
+        String due = townsDue(villageId, extras);                      // [due431]
         // [tents] With a sixth of the town in tents the homes come first and the amenities wait (a graveyard wanted for the
         // dead excepted): every one of them drew on the timber and stone the next house waited for.
         if (homesFirst(villageId)) {
@@ -2797,7 +2801,7 @@ public final class Villages {
             // and the plots kept for them round its square stood empty.
             boolean few = com.jrpetty.mcassistant.village.VillageMath.tentShare(tented(villageId), folk)
                 < com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST;
-            String next = grown(villageId) && (few || homesInARow(villageId) >= HOMES_TO_ONE)
+            String next = due != null ? due : grown(villageId) && (few || homesInARow(villageId) >= HOMES_TO_ONE)
                 ? nextAmenity(villageId, yard ? extras.subList(1, extras.size()) : extras) : null;
             if (next != null && isHome(lastBuilt(villageId)) && crewsAllowed(villageId) == 1) { out.add(next); next = null; }
             housesForBeds(villageId, folk, out);
@@ -2806,6 +2810,7 @@ public final class Villages {
             return;
         }
         List<String> amenities = voted(villageId, extras);
+        if (due != null) { out.add(due); amenities.remove(due); }
         if (!amenities.isEmpty() && "house".equals(lastBuilt(villageId))) {
             out.addAll(amenities);
             housesForBeds(villageId, folk, out);
@@ -2813,6 +2818,42 @@ public final class Villages {
             housesForBeds(villageId, folk, out);
             out.addAll(amenities);
         }
+    }
+
+    /** [due431] What a town in debt puts up first when its turn comes: what gives folk work and pays the town its rents and taxes back. */
+    private static final List<String> DUE_FIRST = List.of("shop", "tavern", "smithy", "bakery", "school", "inn", "cafe", "library", "bank", "townhall", "infirmary");
+
+    /** [due431] The one building each town in debt has coming to it now (townsDue). */
+    private static final Map<UUID, String> DUE = new ConcurrentHashMap<>();
+
+    /** [due431] Is this the building a town in debt has coming to it: put up on credit, as its homes are, and not put off for what it owes? */
+    static boolean due(@Nullable UUID villageId, @Nullable String project) {
+        return villageId != null && project != null && project.equals(DUE.get(villageId));
+    }
+
+    /**
+     * [due431] The one building of its own a town in debt puts up after every four homes, whatever it owes: booked, owed and paid down
+     * like them, and one at a time, so the debt it makes is bounded. A town that borrows to house its folk is never out of debt, and
+     * all that was not a home was put off for as long as it owed: a city of three hundred with eighty-six houses had no shop, no
+     * tavern, no school and no inn. The kept lots round its square stood empty.
+     */
+    @Nullable
+    private static String townsDue(UUID villageId, List<String> extras) {
+        String was = DUE.get(villageId), now = null;
+        if (grown(villageId) && TownBudget.pressure(villageId) >= 1 && homesInARow(villageId) >= HOMES_TO_ONE) {
+            if (was != null && extras.contains(was) && mayBeDue(villageId, was)) now = was;
+            for (String s : DUE_FIRST) if (now == null && extras.contains(s) && mayBeDue(villageId, s)) now = s;
+            if (now == null) for (String s : voted(villageId, extras)) if (now == null && mayBeDue(villageId, s)) now = s;
+        }
+        if (now == null) { DUE.remove(villageId); return null; }
+        if (!now.equals(was)) DUE.put(villageId, now);
+        if (!open(villageId, now)) DEFERRED.getOrDefault(villageId, Map.of()).remove(now);      // put off for the debt alone
+        return now;
+    }
+
+    /** [due431] Not set aside, or only for what the town owes. */
+    private static boolean mayBeDue(UUID villageId, String project) {
+        return open(villageId, project) || DEFER_WHY.getOrDefault(villageId, Map.of()).getOrDefault(project, "").startsWith(TownBudget.PUT_OFF);
     }
 
     /** [ahead80] The next amenity the town would put up, of these, in the council's order: the first not set aside; or null. */

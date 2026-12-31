@@ -465,7 +465,7 @@ public final class Settlers {
         int pitched = 0;
         for (VillageFolkEntity f : without) {
             if (pitched >= 4) break;
-            Block bed = bedFromTheStores(level, v);
+            Block bed = TownBudget.earning(() -> bedFromTheStores(level, v));      // [beds431]
             if (bed == null) break;
             BlockPos at = null;
             if (!housed && layBed(level, v.centre(), bed)) at = v.centre();

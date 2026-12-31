@@ -173,12 +173,15 @@ public class HomeBuildersGameTests {
         }
         final int[] home = { 0 }, bound = { 0 };
         final boolean[] raising = { false };
+        final java.util.Set<UUID> ever = new java.util.HashSet<>();
         helper.onEachTick(() -> {
             long t = helper.getTick();
             Villages.tentedForTests(v, 8);
             if (t % 200 == 1) Kit.stockForGrowth(level, Villages.get(v));
             // (Whoever has the post now: it goes to another when one is away from it a while.)
-            List<VillageFolkEntity> all = Villages.folkOf(v).stream().filter(a -> a instanceof VillageFolkEntity && HomeBuilders.is(a)).map(a -> (VillageFolkEntity) a).toList();
+            // [reload431] And whoever has had it: the town counts its tents itself now and then, finds none and lets its builders go for a moment.
+            for (AssistantEntity a : Villages.folkOf(v)) if (HomeBuilders.is(a)) ever.add(a.getUUID());
+            List<VillageFolkEntity> all = Villages.folkOf(v).stream().filter(a -> a instanceof VillageFolkEntity && ever.contains(a.getUUID())).map(a -> (VillageFolkEntity) a).toList();
             for (VillageFolkEntity b : all) {
                 if (b.boundForTests()) {
                     bound[0]++;
@@ -608,6 +611,8 @@ public class HomeBuildersGameTests {
         UUID v = any.ownerId();
         Villages.tentedForTests(v, 14);
         Villages.timberShortForTests(v, true);
+        for (VillageFolkEntity f : axes) f.firstLookAtTheLarderForTests();
+        helper.assertTrue(axesOf(axes) == 6, "[reload431] a larder found bare at one look, as when a world is opened, sends nobody to the fields: " + axesOf(axes));
         for (VillageFolkEntity f : axes) f.turnedToTheFieldsForTests();
         int kept = axesOf(axes);
         Villages.timberShortForTests(v, false);
@@ -622,6 +627,46 @@ public class HomeBuildersGameTests {
         Villages.tentedForTests(v, 0);
         helper.assertTrue(Villages.vacancy(v) != AssistantEntity.StationTask.WOOD, "everybody housed: the trades nobody does first, as ever");
         helper.succeed();
+    }
+
+    /**
+     * [reload431] Sixteen farmers of twenty-one and nobody at the trees, three of them woodcutters by trade: with the larder bare they
+     * stay in the fields, with sacks of bread put by they go back to the axe, and a farmer who never held one does not.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "hbd03b_back_to_the_axe")
+    public static void hbd03b_back_to_the_axe(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 564000, z = 60600;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos at = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        for (int i = 0; i < 21; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
+            helper.assertTrue(f != null, "a folk");
+            f.setJob(i < 16 ? AssistantEntity.StationTask.FARM : AssistantEntity.StationTask.FISH);
+            f.tradeXpForTests(AssistantEntity.StationTask.WOOD, i < 3 ? 5000 : 0);
+            f.tradeXpForTests(AssistantEntity.StationTask.FARM, 40);
+            folk.add(f);
+        }
+        UUID v = folk.get(0).ownerId();
+        Villages.timberShortForTests(v, false);
+        var bare = folk.get(0).goesBackToForTests();
+        AgeTrackGameTests.chestAt(level, Villages.get(v).centre().offset(3, 0, 3));
+        if (level.getBlockEntity(Villages.get(v).centre().offset(3, 0, 3)) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c)
+            for (int i = 0; i < 27; i++) c.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 64));
+        helper.runAfterDelay(30, () -> {
+            var plenty = folk.get(0).goesBackToForTests();
+            var farmer = folk.get(5).goesBackToForTests();
+            Kit.log("hbd03b level " + folk.get(0).tradeLevel(AssistantEntity.StationTask.WOOD) + " woodcutter in the fields: larder bare " + bare + ", full " + plenty
+                + "; a farmer born " + farmer + "; farmers over " + Villages.share(v, AssistantEntity.StationTask.FARM) + ", axes " + Villages.share(v, AssistantEntity.StationTask.WOOD));
+            helper.assertTrue(bare == null, "with nothing put by it stays in the fields: " + bare);
+            helper.assertTrue(plenty == AssistantEntity.StationTask.WOOD, "with plenty it goes back to the axe: " + plenty);
+            helper.assertTrue(farmer == null, "a farmer by trade stays: " + farmer);
+            helper.succeed();
+        });
     }
 
     private static int axesOf(List<VillageFolkEntity> folk) {

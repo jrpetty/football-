@@ -323,10 +323,28 @@ public final class TownBudget {
         // [0.382.0] The second half of the day's money is its buildings' (worksWait: its homes and its food), and not for the street
         // lamps, the signs and the paintings: they had it all, some mornings, before a builder came to the stores.
         long day = allowanceToday(village);
-        if (day != Long.MAX_VALUE && r.purpose() != Accounts.Purpose.BUILD) room -= day / 2;
+        if (day != Long.MAX_VALUE && r.purpose() != Accounts.Purpose.BUILD) room = Math.max(room - day / 2, TownJobs.smallNow() ? smallRoom(village) : 0);
         if (room <= 0) return 0;
         double each = Math.max(1.0, MarketMaker.ask(level, village, st.copyWithCount(1)) * 100.0);
         return com.jrpetty.mcassistant.village.DebtBrake.fits(room, each, n);
+    }
+
+    /**
+     * [purse431] What is left today of the small works' own purse, pennies: half of the least a town spends in a day, whatever it owes,
+     * and nobody else's. (The homes a growing city must have are never held back, and take the whole of a day's allowance and more
+     * by the forenoon: what was kept for the lamps, the benches and the streets was kept out of nothing, and a city of three hundred had
+     * four benches and no money for a fifth in a fortnight.)
+     */
+    static long smallRoom(UUID village) {
+        if (ROOM_FOR_TESTS.containsKey(village)) return 0;
+        return Math.max(0, Math.max(LEAST_DAY, LEAST_DAY_A_HEAD * grown(village)) / 2 - today(village).getLong("small"));
+    }
+
+    /** [purse431] So many pennies gone out on the small works (Accounts.deptPays). */
+    static void smallSpent(UUID village, long p) {
+        if (village == null || p <= 0) return;
+        Accounts.add(today(village), "small", p);
+        Accounts.dirty();
     }
 
     /**
@@ -340,7 +358,8 @@ public final class TownBudget {
         long now = level.getGameTime();
         long[] c = SMALL_WAIT.get(village);
         if (c != null && now >= c[0] && now - c[0] < 100) return c[1] != 0;
-        boolean wait = mayTake(level, village, net.minecraft.world.item.Items.OAK_PLANKS.getDefaultInstance(), 1) < 1;
+        boolean wait = smallRoom(village) < 50                          // [purse431] (half a coin: a post, a bench's planks)
+            && mayTake(level, village, net.minecraft.world.item.Items.OAK_PLANKS.getDefaultInstance(), 1) < 1;
         SMALL_WAIT.put(village, new long[]{ now, wait ? 1 : 0 });
         return wait;
     }
@@ -458,7 +477,7 @@ public final class TownBudget {
         // each an age, so the debt it makes is bounded. Held to the day's allowance with the streets, the lamps and the houses
         // (29 coins a day for a town of a hundred and sixteen that had hardly struck one), a hall stood half laid for days with
         // a thousand logs in the stores: "the town has spent what it can on its works today".
-        if (Villages.agesOwn(village, project)) return false;
+        if (Villages.agesOwn(village, project) || Villages.due(village, project)) return false;      // [due431] (and the one it has coming to it)
         if (worksRoom(village) <= 0) return true;                           // [econ51] the day's allowance spent: tomorrow
         return worksWait(village) && !core(project);
     }
@@ -500,7 +519,7 @@ public final class TownBudget {
 
     /** Is this project put off for want of money? Never an essential one, never in a town whose market is not open. */
     public static boolean defers(UUID village, String project) {
-        return !essential(project) && pressure(village) >= 1;               // [econ-1d] careful, not only short
+        return !essential(project) && !Villages.due(village, project) && pressure(village) >= 1;               // [econ-1d] careful, not only short
     }
 
     /** [econ-1d] The last pressure each town was at (the works put off the moment it tightens, not the next morning). */
@@ -517,19 +536,25 @@ public final class TownBudget {
         if (now >= 1) putOff(village);
     }
 
+    /** How a project put off for what the town owes is said to be. */
+    static final String PUT_OFF = "put off: the town owes its market ";
+
     /** The works that can wait put off for a day. Returns what was put off. */
     static List<String> putOff(UUID village) {
         List<String> put = new ArrayList<>();
         net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         long until = (server == null ? 0 : server.overworld().getGameTime()) + 24000L;
         for (String p : Villages.projectsWanted(village)) {
-            if (essential(p)) continue;
-            Villages.defer(village, p, until, "put off: the town owes its market " + Businesses.pence(Accounts.debts(village))
+            if (essential(p) || Villages.due(village, p)) continue;
+            Villages.defer(village, p, until, PUT_OFF + Businesses.pence(Accounts.debts(village))
                 + " and keeps its money for its essentials");
             put.add(p);
         }
         return put;
     }
+
+    /** [due431] Tests: what can wait put off now. */
+    public static List<String> putOffForTests(UUID village) { return putOff(village); }
 
     public static void resetForTests() {
         LAST.clear();

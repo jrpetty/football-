@@ -310,11 +310,13 @@ public final class Accounts {
             STACK.clear();
         }
         STACK.push(new Frame(Account.dept(Dept.WORKS), Purpose.WORK, null, true));
+        TownJobs.nobodyAtWork();
     }
 
     private static void closeRound() {
         if (STACK.size() > 1) LOG.warn("[econ-1a] {} account scope(s) left open at the end of a tick's round; cleared", STACK.size() - 1);
         STACK.clear();
+        TownJobs.nobodyAtWork();
     }
 
     @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
@@ -512,6 +514,7 @@ public final class Accounts {
     static long deptPays(ServerLevel level, UUID village, Dept d, long p, Purpose why, String what) {
         long got = Businesses.fromTreasury(village, p);
         deptBook(village, d, p, 0);
+        if (d == Dept.WORKS && why != Purpose.BUILD && TownJobs.smallNow()) TownBudget.smallSpent(village, p);      // [purse431]
         if (got < p) debt(village, d.words, p - got, today(level), what + (why == Purpose.REQUISITION ? " (requisitioned)" : ""));
         return got;
     }

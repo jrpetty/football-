@@ -33,6 +33,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>[streetup423] And with nobody kept down there, the same for a street that stops at a cliff, when the town's houses wait on the lots past
  * it (StreetLinks).
+ *
+ * <p>[home431] And before those, a building somebody uses whose door nobody can walk to: a house on a terrace, its way in a ledge along two
+ * walls that ended in the air three blocks from the ground, was let to one household after another for ten days, and each of them was
+ * found at its back wall of a night and set down beside its bed. A few buildings are looked at in turn, all day.
  */
 public final class BankStair {
 
@@ -70,6 +74,9 @@ public final class BankStair {
         long next, nextLink;
         /** [streetup423] It is for the streets past a cliff (the lots for a house along them), not for folk kept down below: nought if so. */
         int lots;
+        /** [home431] It is for this building's door; null if it is not for a door. */
+        @Nullable String home;
+        int homeAt;
     }
 
     private static final Map<UUID, Town> TOWNS = new ConcurrentHashMap<>();
@@ -81,6 +88,7 @@ public final class BankStair {
         StreetLinks.resetForTests();
         lookEvery = 200L;
         linkEvery = LINKS;
+        onlyHome = null;
     }
 
     /** Tests: a look every so many ticks. */
@@ -146,8 +154,12 @@ public final class BankStair {
             at = f;
             folk = n;
         }
-        if (at == null || most < ENOUGH * 2) { streets(level, v, t, now); return; }
+        if (at == null || most < ENOUGH * 2) {
+            if (!homes(level, v, t, now)) streets(level, v, t, now);
+            return;
+        }
         t.lots = 0;
+        t.home = null;
         BlockPos p = at.blockPosition();
         t.seen.put(p.asLong(), now);
         BlockPos foot = stands(level, p) ? p : StepOutOfWater.nearestBank(level, p, 12, 3);
@@ -164,6 +176,7 @@ public final class BankStair {
     private static void streets(ServerLevel level, Villages.Village v, Town t, long now) {
         if (t.nextLink > 0 && now < t.nextLink && t.nextLink - now <= linkEvery || !StreetLinks.wanted(v.id())) return;
         t.nextLink = now + linkEvery;
+        t.home = null;
         StreetLinks.Part p = StreetLinks.best(level, v, q -> seen(t, q));
         if (p == null) return;
         t.seen.put(p.at().asLong(), now);
@@ -173,6 +186,46 @@ public final class BankStair {
         t.search = stands(level, p.at()) ? WayThrough.begin(level, v, v.centre(), p.at(), MARGIN, AT_FOOT, true) : null;
         LOG.info("[MCA-BANKSTAIR] {}: {} lots for a house along {} cells of street nobody can walk to, by {}: {}", Villages.name(v.id()), p.lots(), p.cells(),
             p.at().toShortString(), t.search == null ? "nowhere to start from" : "looking for a way");
+    }
+
+    /** Buildings looked at in a look. */
+    private static final int HOMES = 4;
+    /** Tests: only this one is looked at. */
+    private static volatile BlockPos onlyHome;
+
+    public static void homeForTests(@Nullable BlockPos anchor) { onlyHome = anchor; }
+
+    /** [home431] The next few buildings: is there one whose doorstep the town cannot walk to? True if a way to it is being looked for. */
+    private static boolean homes(ServerLevel level, Villages.Village v, Town t, long now) {
+        List<com.jrpetty.mcassistant.village.Ledger.Building> all = com.jrpetty.mcassistant.village.Ledger.buildings(v.id());
+        BlockPos only = onlyHome;
+        if (only != null) all = all.stream().filter(b -> b.anchor().equals(only)).toList();
+        if (all.isEmpty() || Raids.underAlarm(v.id())) return false;
+        Reach ground = only != null ? Reach.again(level, v.id(), v.centre()) : Reach.of(level, v.id(), v.centre());
+        if (ground == null) return false;
+        for (int n = 0; n < Math.min(HOMES, all.size()); n++) {
+            com.jrpetty.mcassistant.village.Ledger.Building b = all.get(Math.floorMod(t.homeAt++, all.size()));
+            BlockPos a = b.anchor();
+            if (!Arrived.at(level, a) || Math.max(Math.abs(a.getX() - v.centre().getX()), Math.abs(a.getZ() - v.centre().getZ())) > REACH * 3 / 2) continue;
+            BlockPos step = null;
+            boolean walked = false;
+            for (DoorWays.Door d : DoorWays.doorsOf(level, b)) {
+                BlockPos out = d.pos().relative(d.out());
+                if (ground.stands(out)) { walked = true; break; }
+                if (step == null && stands(level, out)) step = out;
+            }
+            if (walked || step == null || seen(t, step)) continue;
+            t.seen.put(step.asLong(), now);
+            t.foot = step;
+            t.folk = 0;
+            t.lots = 0;
+            t.home = b.structure().replaceAll("[+].*", "").replace('_', ' ');
+            t.search = WayThrough.begin(level, v, v.centre(), step, MARGIN, 0, true, true);
+            LOG.info("[MCA-BANKSTAIR] {}: nobody can walk to the door of the {} at {}: {}", Villages.name(v.id()), t.home, step.toShortString(),
+                t.search == null ? "nowhere to start from at the square" : "looking for a way");
+            return t.search != null;
+        }
+        return false;
     }
 
     private static final long LINKS = 1200L;
@@ -196,7 +249,7 @@ public final class BankStair {
 
     /** What it is for, in the log. */
     private static String who(Town t) {
-        return t.lots > 0 ? t.lots + " lots for a house past the cliff" : t.folk + " folk below the town";
+        return t.home != null ? "the door of the " + t.home : t.lots > 0 ? t.lots + " lots for a house past the cliff" : t.folk + " folk below the town";
     }
 
     private static boolean seen(Town t, BlockPos p) {
@@ -243,7 +296,9 @@ public final class BankStair {
         t.steps0 = List.copyOf(t.steps);
         LOG.info("[MCA-BANKSTAIR] {}: {} at {}: a stair of {} steps to cut, {} blocks, from {} ({} places looked at)", name, who(t),
             t.foot.toShortString(), t.steps.size(), t.toCut, t.cuts.get(0).pos().toShortString(), s.looked);
-        if (t.lots > 0) Villages.tell(v.id(), level.getDayTime() / 24000L, "the street stops at a cliff by " + t.foot.getX() + ", " + t.foot.getZ()
+        if (t.home != null) Villages.tell(v.id(), level.getDayTime() / 24000L, "nobody can walk to the door of the " + t.home + " at " + t.foot.getX() + ", "
+            + t.foot.getZ() + ": steps are to be made up to it");
+        else if (t.lots > 0) Villages.tell(v.id(), level.getDayTime() / 24000L, "the street stops at a cliff by " + t.foot.getX() + ", " + t.foot.getZ()
             + ": a stair is to be cut round it, for the houses there's room for beyond");
         else Villages.tell(v.id(), level.getDayTime() / 24000L, "folk are getting down the bank at " + t.foot.getX() + ", " + t.foot.getZ()
             + " and can't get back up: a stair is to be cut");
@@ -266,10 +321,10 @@ public final class BankStair {
     private static void cut(ServerLevel level, Villages.Village v, Town t) {
         while (!t.cuts.isEmpty() && !WayThrough.wanted(level, t.cuts.get(0))) t.cuts.remove(0);
         if (t.cuts.isEmpty() || t.path == null) return;
-        if (!TownJobs.atWork(level, v, WORKS, by(t, t.cuts.get(0).pos()), "cutting a stair up the bank", AssistantEntity.StationTask.MINE)) return;
+        if (!TownJobs.atWork(level, v, WORKS, by(t, t.cuts.get(0).pos()), t.home != null ? "making the way to a door" : "cutting a stair up the bank", AssistantEntity.StationTask.MINE)) return;
         for (int n = 0; n < CUTS && !t.cuts.isEmpty(); n++) {
             WayThrough.Edit e = t.cuts.get(0);
-            if (WayThrough.wanted(level, e) && !WayThrough.done(level, v, e, true) && e.lay()) return;       // waiting for a block to lay in it
+            if (WayThrough.wanted(level, e) && !WayThrough.done(level, v, e, true, t.home != null) && e.lay()) return;       // waiting for a block to lay in it
             t.cuts.remove(0);
             TownJobs.had(level, v.id());                                       // [hang427] something came of it: its hand is not sent home
         }
@@ -285,7 +340,7 @@ public final class BankStair {
             BlockPos high = a.getY() > b.getY() ? a : b, low = high == a ? b : a;
             Direction up = Direction.fromDelta(high.getX() - low.getX(), 0, high.getZ() - low.getZ());
             if (up != null && TownBlocks.allows(level, v, high.below(), TownBlocks.Why.ROAD) && !PlayerBlocks.placed(level, high.below())) {
-                if (!TownJobs.atWork(level, v, WORKS, a, "setting the steps of the stair up the bank", AssistantEntity.StationTask.MINE)) return;
+                if (!TownJobs.atWork(level, v, WORKS, a, t.home != null ? "setting the steps up to a door" : "setting the steps of the stair up the bank", AssistantEntity.StationTask.MINE)) return;
                 if (StepKit.set(level, v, high.below(), up, Blocks.COBBLESTONE_STAIRS, false)) { t.set++; TownJobs.had(level, v.id()); }
             }
             t.steps.remove(0);
@@ -313,7 +368,8 @@ public final class BankStair {
             t.nextLink = 0;
         }
         CUT.merge(v.id(), 1, Integer::sum);
-        Villages.tell(v.id(), level.getDayTime() / 24000L, "there's a stair up the bank now" + (t.foot == null ? "" : " at " + t.foot.getX() + ", " + t.foot.getZ()));
+        if (t.home != null && t.foot != null) Villages.tell(v.id(), level.getDayTime() / 24000L, "there are steps up to the door of the " + t.home + " at " + t.foot.getX() + ", " + t.foot.getZ() + " now");
+        else Villages.tell(v.id(), level.getDayTime() / 24000L, "there's a stair up the bank now" + (t.foot == null ? "" : " at " + t.foot.getX() + ", " + t.foot.getZ()));
     }
 
     /** The stair's ground kept from the town's builders, a few steps of it at a time (its whole length in one box would be half the bank). */

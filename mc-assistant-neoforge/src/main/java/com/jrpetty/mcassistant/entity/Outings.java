@@ -112,6 +112,8 @@ public final class Outings {
         @Nullable UUID player;
         boolean leader = true;
         int stage;
+        /** [rest431] Times it has sat down on the way. */
+        int rests;
         int drinks;
         boolean bought;
         int walkTick = -1000, legStart, pauseUntil, talkTick, driven;
@@ -745,7 +747,24 @@ public final class Outings {
             out.add(best);
             from = best;
         }
+        byABench(level, v, f, out);
         return out;
+    }
+
+    /** [rest431] A walk takes in a free bench, where there is one a street or so off the way: the corners picked blind never came by one. */
+    private static void byABench(ServerLevel level, Villages.Village v, VillageFolkEntity f, List<BlockPos> route) {
+        BlockPos bench = null;
+        int after = 0;
+        double bd = Double.MAX_VALUE;
+        for (int i = 0; i < route.size(); i++) {
+            for (Seating.Spot s : StreetAmenities.freeSeats(level, v, route.get(i), 28, f)) {
+                if (!offSquare(v, s.pos())) continue;
+                double d = Math.sqrt(s.pos().distSqr(route.get(i))) + i * 10;       // early in the walk: few of them are walked to the end
+                if (d < bd) { bd = d; bench = s.pos(); after = i; }
+                break;                                                        // (the nearest first)
+            }
+        }
+        if (bench != null) route.add(after + 1, bench);
     }
 
     private static int TownPlan_reach(Villages.Village v) {
@@ -898,7 +917,10 @@ public final class Outings {
 
     /** Along its route, a pause at each waypoint: a word with whoever is by, the fountain, the pillar, a shop window. */
     private static boolean stroll(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
-        if (Seating.sitting(f)) return true;                          // a sit on a bench at the end of the walk
+        if (Seating.sitting(f)) {                                     // a sit on a bench on the way, or at the end of the walk
+            p.legStart = f.tickCount;
+            return true;
+        }
         if (p.leg >= p.route.size()) {
             // The walk done: a sit on a bench near by, some days (every evening, and till the evening's out is over), else
             // home; of an evening with time in hand and no seat free, a few more corners first, once.
@@ -942,6 +964,16 @@ public final class Outings {
     private static void waypoint(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
         RandomSource r = f.getRandom();
         BlockPos at = f.blockPosition();
+        // [rest431] A free seat by the way and time in hand: a while on it, and on. (Only a walk that was done with an hour of the evening
+        // left ended on a bench: of twelve folk out of an evening among six benches, one sat down.)
+        boolean evening = level.getDayTime() % 24000L >= 12000L;
+        if (p.rests < 2 && p.until - f.tickCount > 260 && (f.isOld() || r.nextInt(4) < (evening ? 3 : 1))) {
+            for (Seating.Spot s : StreetAmenities.freeSeats(level, v, at, 12, f)) {
+                if (!offSquare(v, s.pos()) || !Seating.sit(f, level, s, Math.min(p.until - 40, f.tickCount + 400 + r.nextInt(500)), "on its walk")) continue;
+                p.rests++;
+                return;
+            }
+        }
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-5, -1, -5), at.offset(5, 2, 5))) {
             BlockState st = level.getBlockState(q);
             if (st.getBlock() instanceof DrinkingFountainBlock && (warm(level, v) || r.nextInt(3) == 0)) {

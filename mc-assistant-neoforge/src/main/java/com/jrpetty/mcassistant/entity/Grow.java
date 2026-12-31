@@ -62,8 +62,12 @@ public final class Grow {
     /** How many times each layer of a rising storey has been laid (anchor:y). */
     private static final Map<String, Integer> TRIED = new ConcurrentHashMap<>();
 
+    /** [beds431] When each town last had a bed made up. */
+    private static final Map<UUID, Long> BEDDED = new ConcurrentHashMap<>();
+
     public static void resetForTests() {
         LAST.clear();
+        BEDDED.clear();
         FURNISHED.clear();
         GARDENED.clear();
         STARTED.clear();
@@ -91,6 +95,10 @@ public final class Grow {
         laps.lap("terraces");
         Tents.goOn(level, v);                                        // [slope422] a hand out at the tents: on to the next
         laps.lap("tents");
+        if (now - LAST.getOrDefault(id, -100000L) >= 100L && now - BEDDED.getOrDefault(id, -100000L) < 400L) {
+            furnish(level, v);                                       // [beds431] its hand in a house of bare bedsteads: on to the next bed
+            laps.lap("the next bed");
+        }
         if (now - LAST.getOrDefault(id, -100000L) < Ethos.growEvery(id, 300L)) { laps.end(id); return; }   // [identity] sooner in a forward-looking town
         LAST.put(id, now);
         Luxuries.candles(level, v);                                  // the households' candles, lit at dusk (Luxuries)
@@ -197,7 +205,9 @@ public final class Grow {
                     || Settlers.tents(level, id) > 0;                            // [growth5] or a tent at the edge
                 if (Market.stock(level, id, s -> s.is(ItemTags.BEDS)) == 0 && Market.stock(level, id, s -> s.is(ItemTags.WOOL)) < 3 && !camp) return false;
                 if (!TownJobs.atWork(level, v, "beds", foot, "making up a bed")) return false;
-                BlockState bed = bedFromTheStores(level, v);
+                // [beds431] A bed is part of the home it goes in, and on the same credit. A city with twenty-seven beds in its stores
+                // and a hundred and eighty-eight bed places empty sent a hand to one of them all day, and the stores would not let one go.
+                BlockState bed = TownBudget.earning(() -> bedFromTheStores(level, v));
                 if (bed == null && camp) {
                     Block lifted = com.jrpetty.mcassistant.VillageSpawner.liftCampBed(level, v.centre(), Villages.bedsClaimed(id));
                     if (lifted == null) lifted = Settlers.strikeTent(level, id, Villages.bedsClaimed(id));   // [growth5]
@@ -207,6 +217,7 @@ public final class Grow {
                 if (bed == null) return false;                                        // nothing to make one of
                 final BlockState laid = bed;
                 BuildGoal.stampOnly(level, plan, b.anchor(), b.facing(), 13, x -> laid, x -> x.pos().equals(foot));
+                BEDDED.put(id, level.getGameTime());
                 return true;
             }
             FURNISHED.put(b.anchor().asLong(), level.getGameTime());                // every bed in: not looked at again for a while

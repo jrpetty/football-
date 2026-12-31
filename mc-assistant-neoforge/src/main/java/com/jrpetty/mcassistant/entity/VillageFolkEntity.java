@@ -4023,6 +4023,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (seekTheSeam()) return;                     // dig where the village's metal is
         growTheField();                                // a full field breaks new ground
         if (turnedToTheFields()) return;               // a hungry village needs farmers (busy or not)
+        if (backFromTheFields()) return;               // [reload431] and gives them back when it is not
         if (movedOnFromDeadField()) return;            // [biz30c] a field that never took is given up (busy or not)
         PutAway.look(this);                            // [economy] midday (and the watch at dusk): the work put away, busy or not
         if (buildsForTheTown()) return;                // [homes79] one of the town's builders: the homes before its own trade
@@ -9049,6 +9050,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // comes in. Waiting for three parts in four of its four hundred and fifty blocks at once, the hall lost every pile the
         // miners raised to the next house or terrace, which wanted fewer, and a town was held in the Stone Age for it.
         if (village != null && Villages.agesOwn(village, project)) return 1;
+        if (village != null && Villages.due(village, project)) return 2;          // [due431] on credit, as a home is
         boolean row = project.startsWith("terrace") || project.equals(Flats.BLOCK);
         if (village == null || !Homes.isHome(project) && !project.equals("shelter") && !row) return 3;
         // [tents] A row of terraces or a block of flats, with a sixth of the town in tents, begins on a quarter: it is four and
@@ -10115,7 +10117,60 @@ public class VillageFolkEntity extends AssistantEntity {
     /** [homes79] Tests: the look a miner or a woodcutter takes at the larder, now; true if it took up farming. */
     public boolean turnedToTheFieldsForTests() {
         fieldsCheckTick = -100000;
+        fieldsHungry = tickCount - HUNGRY_FOR;
         return turnedToTheFields();
+    }
+
+    /** [reload431] Tests: the first look only, as after a world is opened. */
+    public boolean firstLookAtTheLarderForTests() {
+        fieldsCheckTick = -100000;
+        fieldsHungry = NEVER;
+        return turnedToTheFields();
+    }
+
+    /**
+     * [reload431] When it first found the larder low (NEVER: at its last look it was not), and how long it must stay so before anybody
+     * leaves a trade for it. The moment a world is opened the stores have not been counted and hold nothing: a city with sixteen thousand
+     * meals put by was starving for a second, and fifty-seven miners and twenty-four woodcutters took up farming in it.
+     */
+    private static final int NEVER = Integer.MIN_VALUE / 2, HUNGRY_FOR = 1200;
+    private int fieldsHungry = NEVER;
+    private int backCheckTick = NEVER;
+
+    /** [reload431] Tests: the trade a farmer would go back to now, or null. */
+    @Nullable
+    public StationTask goesBackToForTests() { return goesBackTo(); }
+
+    /**
+     * [reload431] And back again. A miner or a woodcutter who took to the fields goes back to the trade it knows best once there is twice
+     * the food the town asks for, more farmers than it has a use for and too few at that trade.
+     */
+    private boolean backFromTheFields() {
+        if (stationTask() != StationTask.FARM || tickCount - backCheckTick < 6000) return false;
+        if (backCheckTick == NEVER && tickCount < HUNGRY_FOR) return false;                 // a world just opened: the stores counted first
+        backCheckTick = tickCount;
+        StationTask best = goesBackTo();
+        if (best == null || !takeUpTrade(best)) return false;
+        brain("plenty in the larder: back to " + best.label);
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-FARM] {}: {} back from the fields to {}", Villages.name(ownerId()), displayNameCap(), best.label);
+        FolkTalk.speak(this, FolkTalk.pick(getRandom(), "Larder's full. I'm back to what I'm good at.", "That's enough hoeing. My own tools have missed me.",
+            "They've more farmers than fields now. I'm off back to " + best.label + ".", "Nobody's going hungry, so I'm done with turnips.",
+            "I was only ever lending a hand out here. Back to it.", "Good soil, that. Somebody else can have it.",
+            "Back to " + best.label + " for me. My back never did like a hoe."));
+        return true;
+    }
+
+    /** [reload431] The trade a farmer goes back to from the fields, or null to stay in them. */
+    @Nullable
+    private StationTask goesBackTo() {
+        UUID village = ownerId();
+        if (village == null || villageCentre == null || !Villages.storesLookedAt(village)
+                || !(level() instanceof net.minecraft.server.level.ServerLevel server)) return null;
+        StationTask best = tradeXp.getOrDefault(StationTask.MINE, 0) >= tradeXp.getOrDefault(StationTask.WOOD, 0) ? StationTask.MINE : StationTask.WOOD;
+        if (tradeLevel(best) < 3 || tradeXp.getOrDefault(best, 0) <= tradeXp.getOrDefault(StationTask.FARM, 0)) return null;
+        if (Larder.fieldsWanted(village) || Market.hungry(village)) return null;
+        if (Villages.stock(server, villageCentre, Villages.Task.FOOD, Villages.storesRadius(village)) < 2 * Villages.larderForBirth(village)) return null;
+        return Villages.share(village, StationTask.FARM) >= 1 && Villages.share(village, best) <= -1 ? best : null;
     }
 
     private boolean turnedToTheFields() {
@@ -10131,7 +10186,9 @@ public class VillageFolkEntity extends AssistantEntity {
         int food = Villages.stock(server, villageCentre, Villages.Task.FOOD, r);
         // [economy] ...or the forecast has turned: short commons, with more eaten than grown by a quarter
         // (Larder.fieldsWanted). New fields take days to come in, so the hands go before the larder is low.
-        if (food * 2 >= Villages.larderForBirth(village) && !Larder.fieldsWanted(village)) return false;
+        if (food * 2 >= Villages.larderForBirth(village) && !Larder.fieldsWanted(village)) { fieldsHungry = NEVER; return false; }
+        if (fieldsHungry == NEVER) fieldsHungry = tickCount;                        // [reload431] short at one look: seen again in a minute
+        if (tickCount - fieldsHungry < HUNGRY_FOR) { fieldsCheckTick = tickCount - 6000 + HUNGRY_FOR; return false; }
         // Next to nothing put by is famine: hands go to the fields whatever the stone or timber
         // wants (a town raising its walls had never any to spare, and starved with three farmers).
         boolean famine = food < Math.max(8, 2 * folk);

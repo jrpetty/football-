@@ -366,6 +366,21 @@ public final class TownJobs {
      */
     public static boolean atWork(ServerLevel level, Villages.Village v, String works, BlockPos at, String what,
                                  @Nullable AssistantEntity.StationTask prefer) {
+        boolean on = handAt(level, v, works, at, what, prefer);
+        doing = on ? works : null;
+        return on;
+    }
+
+    /** [purse431] The works a hand has just been found at: what is taken from the stores next is for it. Nought between the town's rounds. */
+    @Nullable private static String doing;
+
+    /** [purse431] Is it one of the small works (outOfPocket) that is being done now? */
+    static boolean smallNow() { return doing != null && outOfPocket(doing); }
+
+    static void nobodyAtWork() { doing = null; }
+
+    private static boolean handAt(ServerLevel level, Villages.Village v, String works, BlockPos at, String what,
+                                  @Nullable AssistantEntity.StationTask prefer) {
         if (instant) return true;
         long t = level.getDayTime() % 24000L;
         if (t >= 12500L && t < 23500L) return false;                 // by day

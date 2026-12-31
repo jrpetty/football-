@@ -73,6 +73,8 @@ final class WayThrough {
         boolean over;
         /** [upbank422] There only at the place's own height (not at the top of the bank over it, nor two blocks up its side). */
         boolean level;
+        /** [home431] To a house's own door: under its eaves and on its way in too, and a hollow built up under a step (DoorWays.MOST_FILL). */
+        boolean door;
         /** The way found, heart first, and what is to be done in it (empty: it is open as it stands); null till found. */
         @Nullable List<BlockPos> path;
         final List<Edit> edits = new ArrayList<>();
@@ -108,8 +110,14 @@ final class WayThrough {
 
     @Nullable
     static Search begin(ServerLevel level, Villages.Village v, BlockPos from, BlockPos to, int margin, int near, boolean downBank) {
+        return begin(level, v, from, to, margin, near, downBank, false);
+    }
+
+    @Nullable
+    static Search begin(ServerLevel level, Villages.Village v, BlockPos from, BlockPos to, int margin, int near, boolean downBank, boolean door) {
         Search s = new Search(from, to, margin, near);
         s.level = downBank;
+        s.door = door;
         for (int r = 0; r <= 6; r++) {
             for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
@@ -164,7 +172,11 @@ final class WayThrough {
         byte under = floor(level, v, s, q.below());
         if (under == NO_FLOOR) return -1;
         int c = q.getY() == p.getY() ? STEP : HOP;
-        if (under == FILLABLE) { c += LAY; if (out != null) out.add(new Edit(q.below(), true)); }
+        if (under == FILLABLE) {
+            int deep = s.door ? Math.max(1, hollow(level, q.below())) : 1;
+            c += LAY * deep;
+            if (out != null) for (int k = deep; k >= 1; k--) out.add(new Edit(q.below(k), true));      // from the bottom of it up
+        }
         else if (under == CROP_FLOOR) c += FIELD;
         // Room for its feet and its head there; and over the lower of the two stands, for the hop up (or down, coming home).
         BlockPos[] want = q.getY() > p.getY() ? new BlockPos[]{ p.above(2), q.above(), q }
@@ -253,7 +265,7 @@ final class WayThrough {
     private static byte room(ServerLevel level, Villages.Village v, Search s, BlockPos p) {
         byte b = s.room.get(p.asLong());
         if (b != UNKNOWN) return b;
-        b = roomOf(level, v, p, s.level);
+        b = roomOf(level, v, p, s.level, s.door);
         s.room.put(p.asLong(), b);
         return b;
     }
@@ -261,12 +273,12 @@ final class WayThrough {
     private static byte floor(ServerLevel level, Villages.Village v, Search s, BlockPos p) {
         byte b = s.floor.get(p.asLong());
         if (b != UNKNOWN) return b;
-        b = floorOf(level, v, p);
+        b = floorOf(level, v, p, s.door);
         s.floor.put(p.asLong(), b);
         return b;
     }
 
-    private static byte roomOf(ServerLevel level, Villages.Village v, BlockPos p, boolean stair) {
+    private static byte roomOf(ServerLevel level, Villages.Village v, BlockPos p, boolean stair, boolean door) {
         if (!Arrived.at(level, p)) return NEVER;
         BlockState st = level.getBlockState(p);
         if (!st.getFluidState().isEmpty()) return NEVER;
@@ -275,7 +287,7 @@ final class WayThrough {
         if (PlayerBlocks.placed(level, p)) return NEVER;
         if (st.is(BlockTags.LEAVES)) return st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
             && st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) ? NEVER : LEAF;
-        if (BridgeKit.earth(st)) return bank(level, v, p, st, stair) ? DIG : NEVER;
+        if (BridgeKit.earth(st)) return bank(level, v, p, st, stair, door) ? DIG : NEVER;
         // Something made: on a bridge or a stair of the town's, or a stray block; never a building's.
         if (BridgeBook.byBridge(level, p)) return indoors(level, v, p) ? NEVER : SHIFT;
         return Footways.stray(level, v, p, st) && TownBlocks.allows(level, v, p, TownBlocks.Why.ROAD) ? SHIFT : NEVER;
@@ -283,7 +295,7 @@ final class WayThrough {
 
     /** Why a cell of a bank can or can't be cut for a stair (tests). */
     static String why(ServerLevel level, Villages.Village v, BlockPos p) {
-        byte r = roomOf(level, v, p, true);
+        byte r = roomOf(level, v, p, true, false);
         return r + ":" + level.getBlockState(p).getBlock().getDescriptionId().replaceAll(".*[.]", "") + "/" + TownBlocks.zone(level, v, p)
             + (TownMine.inMine(v.id(), p) ? "/mine" : "") + (sown(level, p) ? "/sown" : "") + (Footways.floor(level, p.below()) ? "" : "/nofloor");
     }
@@ -294,7 +306,7 @@ final class WayThrough {
     }
 
     /** The world's own earth or stone that may be cut: near the open ground, or in the face of a bank, no water behind it. */
-    private static boolean bank(ServerLevel level, Villages.Village v, BlockPos p, BlockState st, boolean stair) {
+    private static boolean bank(ServerLevel level, Villages.Village v, BlockPos p, BlockState st, boolean stair, boolean door) {
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         boolean face = false;
         for (Direction d : Direction.values()) {
@@ -314,7 +326,7 @@ final class WayThrough {
         if (stair && Layouts.street(v, p.getX() - v.centre().getX(), p.getZ() - v.centre().getZ())) return false;
         TownBlocks.Zone z = TownBlocks.zone(level, v, p);
         // (Not a street's: its own levelling fills in what a stair cuts there. The stair goes up beside it.)
-        return z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.APPROACH && BridgeBook.byBridge(level, p);
+        return z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.APPROACH && (door || BridgeBook.byBridge(level, p));
     }
 
     /** Is there tilled ground here or beside it? */
@@ -326,12 +338,29 @@ final class WayThrough {
         return false;
     }
 
-    private static byte floorOf(ServerLevel level, Villages.Village v, BlockPos p) {
+    /** [home431] How many blocks it takes to build up a step's floor here from the ground under it; nought if it is no such place. */
+    private static int hollow(ServerLevel level, BlockPos p) {
+        for (int k = 0; k < DoorWays.MOST_FILL; k++) {
+            BlockPos at = p.below(k), under = at.below();
+            BlockState st = level.getBlockState(at);
+            if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || PlayerBlocks.placed(level, at) || !Arrived.at(level, under)) return 0;
+            if (level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) return k + 1;
+        }
+        return 0;
+    }
+
+    /** [home431] May a step of a way to a door be laid here: as a doorstep may, and under the eaves along the wall. */
+    private static boolean byADoor(ServerLevel level, Villages.Village v, BlockPos p) {
+        return TownBlocks.zone(level, v, p) == TownBlocks.Zone.EAVES || TownBlocks.allows(level, v, p, TownBlocks.Why.DOORWAY);
+    }
+
+    private static byte floorOf(ServerLevel level, Villages.Village v, BlockPos p, boolean door) {
         if (!Arrived.at(level, p)) return NO_FLOOR;
         BlockState st = level.getBlockState(p);
         if (st.is(Blocks.FARMLAND)) return CROP_FLOOR;
         if (st.is(Blocks.MAGMA_BLOCK) || st.is(Blocks.CACTUS) || st.is(Blocks.CAMPFIRE)) return NO_FLOOR;
         if (Footways.floor(level, p)) return st.is(BlockTags.LEAVES) ? NO_FLOOR : GOOD_FLOOR;
+        if (door) return hollow(level, p) > 0 && byADoor(level, v, p) ? FILLABLE : NO_FLOOR;
         // A hole a block deep, dry: something laid in it.
         if (st.canBeReplaced() && st.getFluidState().isEmpty() && Arrived.at(level, p.below()) && !PlayerBlocks.placed(level, p)
             && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)
@@ -359,19 +388,19 @@ final class WayThrough {
     }
 
     /** A piece of it done: true, or false if it is not to be (somebody has built there since) or the stores have nothing to lay. */
-    static boolean done(ServerLevel level, Villages.Village v, Edit e) { return done(level, v, e, false); }
+    static boolean done(ServerLevel level, Villages.Village v, Edit e) { return done(level, v, e, false, false); }
 
-    static boolean done(ServerLevel level, Villages.Village v, Edit e, boolean stair) {
+    static boolean done(ServerLevel level, Villages.Village v, Edit e, boolean stair, boolean door) {
         BlockPos p = e.pos();
         BlockState st = level.getBlockState(p);
         if (e.lay()) {
-            if (floorOf(level, v, p) != FILLABLE) return false;
+            if (floorOf(level, v, p, door) != FILLABLE) return false;
             BlockState lay = DoorWays.takeFill(level, v, true);
             if (lay == null) return false;
             level.setBlock(p, lay, 3);
             return true;
         }
-        byte r = roomOf(level, v, p, stair);
+        byte r = roomOf(level, v, p, stair, door);
         if (r == NEVER || r == CLEAR) return false;
         Item up = st.is(BlockTags.LEAVES) ? Items.AIR : BridgeKit.back(st);
         level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);

@@ -364,4 +364,59 @@ public class WayOutGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [home431] A house on a ledge three blocks over the ground, and no way up to it. The town looks at its doors in turn, sees that nobody can walk
+     * to this one, and a hand builds steps up to it. (A household lived ten days in a house whose way in ended in the air.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "wo06_steps_to_a_door")
+    public static void wo06_steps_to_a_door(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 2000);
+        final int x = X + 3300;
+        Kit.hold(level, x, Z, 80);
+        Kit.prepare(level, x, Z, 80);
+        int low = Kit.surface(level, x, Z).getY();
+        BlockPos heart = new BlockPos(x, low, Z), house = new BlockPos(x + 62, low + 3, Z + 10);
+        for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int dy = 0; dy < 3; dy++)
+            level.setBlock(new BlockPos(house.getX() + dx, low + dy, house.getZ() + dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2 | 16);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(first != null, "a folk");
+        for (int i = 0; i < 3; i++) VillageFolkSpawnerBlock.raise(level, heart.offset(2 + i, 0, 2), 0.0F);
+        java.util.UUID id = first.ownerId();
+        com.jrpetty.mcassistant.entity.Villages.Village v = com.jrpetty.mcassistant.entity.Villages.get(id);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", house, Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", house, Direction.NORTH);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.BankStair.lookEveryForTests(20);
+        com.jrpetty.mcassistant.entity.BankStair.homeForTests(house);
+        List<BlockPos> doors = new ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.DoorWays.Door d : com.jrpetty.mcassistant.entity.DoorWays.doorsOf(level, new com.jrpetty.mcassistant.village.Ledger.Building("house", house, Direction.NORTH)))
+            doors.add(d.pos().relative(d.out()));
+        first.setNoAi(true);
+        BlockPos out = heart.offset(40, 0, 8);
+        java.util.function.BooleanSupplier walks = () -> {
+            BlockPos was = first.blockPosition();
+            first.moveTo(out.getX() + 0.5, low, out.getZ() + 0.5, 0.0F, 0.0F);
+            first.setOnGround(true);
+            boolean yes = false;
+            for (BlockPos d : doors) { Path p = first.getNavigation().createPath(d, 0); yes |= p != null && p.canReach(); }
+            first.moveTo(was.getX() + 0.5, was.getY(), was.getZ() + 0.5, 0.0F, 0.0F);
+            return yes;
+        };
+        boolean before = walks.getAsBoolean();
+        Kit.log("[VT] wo06 doorsteps " + doors.stream().map(d -> d.subtract(house).toShortString()).toList() + "; walked to at the start " + before);
+        helper.onEachTick(() -> {
+            if (com.jrpetty.mcassistant.entity.BankStair.cutForTests(id) == 0) return;
+            List<BlockPos> way = com.jrpetty.mcassistant.entity.BankStair.pathForTests(id);
+            boolean now = walks.getAsBoolean();
+            Kit.log("[VT] wo06 at tick " + helper.getTick() + " a way of " + way.size() + " steps, its last ones " + way.subList(Math.max(0, way.size() - 8), way.size()).stream()
+                .map(p -> p.subtract(house).toShortString()).toList() + "; walked to now " + now);
+            helper.assertTrue(!before, "no way up to it at the start");
+            helper.assertTrue(now, "a folk can walk to its door");
+            helper.succeed();
+        });
+    }
 }

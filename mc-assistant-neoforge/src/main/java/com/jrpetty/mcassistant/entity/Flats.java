@@ -973,7 +973,7 @@ public final class Flats {
             if (!level.getBlockState(foot.below()).isSolid() || !level.getBlockState(head.below()).isSolid()) continue;
             if (Market.stock(level, id, s -> s.is(ItemTags.BEDS)) == 0 && Market.stock(level, id, s -> s.is(ItemTags.WOOL)) < 3) return false;
             if (!TownJobs.atWork(level, v, "beds", foot, "making up a bed in " + name(id, b))) return false;
-            BlockState bed = bedFromTheStores(level, v);
+            BlockState bed = TownBudget.earning(() -> bedFromTheStores(level, v));      // [beds431] on the home's credit
             if (bed == null) return false;
             final BlockState laid = bed;
             BuildGoal.stampOnly(level, plan, b.anchor(), b.facing(), 13, x -> laid, x -> x.pos().equals(foot));

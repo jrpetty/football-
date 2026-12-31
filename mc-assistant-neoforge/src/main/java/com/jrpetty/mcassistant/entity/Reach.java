@@ -184,6 +184,17 @@ public final class Reach {
         return best;
     }
 
+    /** [home431] Is this very stand on the ground the town walks, or a step from it (a block up or down at the most)? */
+    boolean stands(BlockPos p) {
+        int cx = p.getX() - heart.getX() + out, cz = p.getZ() - heart.getZ() + out;
+        for (int[] c : new int[][]{ { cx, cz }, { cx + 1, cz }, { cx - 1, cz }, { cx, cz + 1 }, { cx, cz - 1 } }) {
+            if (c[0] < 0 || c[1] < 0 || c[0] >= wide || c[1] >= wide) return true;             // past what was looked over: not known
+            int i = c[0] * wide + c[1];
+            if (dist[i] != 0 && Math.abs(feet[i] - p.getY()) <= 1) return true;
+        }
+        return false;
+    }
+
     /** [0.381.0] Is this spot on the ground the town walks (a step off it at the most, and as high)? */
     public boolean on(BlockPos p) {
         int cx = p.getX() - heart.getX() + out, cz = p.getZ() - heart.getZ() + out;

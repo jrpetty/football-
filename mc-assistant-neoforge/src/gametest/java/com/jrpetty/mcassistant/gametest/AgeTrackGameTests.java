@@ -34,7 +34,7 @@ public class AgeTrackGameTests {
     private static final String EMPTY = "empty";
 
     /** A marked store chest at this spot, filled with these. */
-    private static void chestAt(ServerLevel level, BlockPos at, ItemStack... goods) {
+    static void chestAt(ServerLevel level, BlockPos at, ItemStack... goods) {
         level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3);
         ZoneChests.mark(level, at);
         Container box = (Container) level.getBlockEntity(at);
@@ -482,6 +482,46 @@ public class AgeTrackGameTests {
             helper.assertTrue(soon.contains("house") && soon.stream().allMatch(own), "a third in tents, three homes since the café: no amenity yet: " + soon);
             Villages.tentedForTests(other, 0);
             Villages.tentedForTests(id, 0);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * [due431] A Diamond Age town of sixty in debt, everybody housed. Three homes up since its last building: all but its homes and
+     * its age's own put off for what it owes. Four homes: its shop comes round, on credit, with a crew for it beside the homes', and
+     * the rest still put off. The shop up: put off again.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at09b_a_town_in_debt_gets_its_shop")
+    public static void at09b_a_town_in_debt_gets_its_shop(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 158400, z = 40600;
+        Kit.hold(level, x, z, 8);
+        Kit.prepare(level, x, z, 8);
+        BlockPos heart = Kit.surface(level, x, z);
+        long now = level.getGameTime();
+        for (int homes : new int[]{ 3, 4, 5 }) {
+            List<String> built = new java.util.ArrayList<>(List.of("storage", "storehouse", "shelter", "house", "well", "fortify", "smeltery", "hall",
+                "workshop", "watchtower", "market", "lighthouse", "chapel"));
+            for (int i = 0; i < homes; i++) built.add("house");
+            if (homes == 5) built.add("shop");
+            UUID id = UUID.randomUUID();
+            Villages.restore(level, id, heart, Villages.Age.DIAMOND, built, 60);
+            Villages.storehouseFirstDoneForTests(id);
+            Villages.bedsForTests(id, now, 80);
+            Villages.tentedForTests(id, 0);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, 2);
+            com.jrpetty.mcassistant.entity.TownBudget.putOffForTests(id);
+            List<String> wanted = Villages.projectsWanted(id);
+            String next = Villages.nextProject(id);
+            int crews = Villages.crewsAllowed(id);
+            boolean waits = com.jrpetty.mcassistant.entity.TownBudget.worksWait(id, "shop"), tavern = Villages.setAsideNow(id, "tavern");
+            Kit.log("at09b " + homes + " homes" + (homes == 5 ? " and the shop" : "") + " since: next " + next + ", crews " + crews + ", the shop waits on money " + waits
+                + ", the tavern put off " + tavern + "; wanted " + wanted);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, null);
+            helper.assertTrue(tavern, homes + ": the tavern waits on what the town owes");
+            if (homes == 4) helper.assertTrue("shop".equals(next) && crews == 2 && !waits, "its shop comes round: " + next + ", " + crews + " crews, waits " + waits);
+            else helper.assertTrue(!"shop".equals(next) && crews == 1, homes + ": nothing but homes: " + next + ", " + crews + " crews");
         }
         helper.succeed();
     }
