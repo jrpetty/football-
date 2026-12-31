@@ -683,10 +683,8 @@ func find_tree_for(r, yard: Dictionary) -> Dictionary:
 	return {}
 
 func fell(r, i: int, at: Vector3) -> void:
-	game.world.kill_veg(i)
-	Sfx.play("wood_break", {"pos": at + Vector3(0, 1.5, 0), "pitch": 0.75})
-	if game.get("fx") != null:
-		for k in 3: game.fx.dust(at + Vector3(0, 0.4 + k * 0.9, 0))
+	if game.world.felling != null: game.world.felling.fell(i, at - r.pos, Callable(), "town")
+	else: game.world.kill_veg(i)
 	people.xp(r, "labour", 6)
 
 func logs_in(r, yard: Dictionary, n: int) -> void:

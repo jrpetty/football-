@@ -92,6 +92,16 @@ func _arsenal() -> void:
 		R.aim_at = null; R.face(them[0].pos + Vector3(0, 1.4, 0)); await R.frames(14 if first else 8)
 		await R.roll("arsenal_" + (id if id != "" else "fists")); await R.sec(0.25); await R.brawl(them, 3.4); await R.sec(0.3); R.cut(); first = false
 
+## a tree cut down
+func _fell() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); hour(15.0); R.clear_hands(); p.stats.stamina = 100.0; var at := open(0); var tree = null
+	for c in W.query(at.x - 40, at.z - 40, at.x + 40, at.z + 40): if c is WorldData.Circle and String(c.kind) == "tree" and (tree == null or Vector2(c.x - at.x, c.z - at.z).length() < Vector2(tree.x - at.x, tree.z - at.z).length()): tree = c
+	if tree == null: print("   nobody grew a tree here"); return
+	R.equip("axe"); var t := Vector3(tree.x, 0, tree.z); var d: Vector3 = (at - t); d.y = 0.0; R.stand(t + d.normalized() * (float(tree.r) + 1.0)); t.y = p.pos.y; R.face(t + Vector3(0, 1.25, 0)); game.world.veg_hp[int(tree.ref)] = 60.0; await R.frames(20)
+	await R.roll("fell"); await R.sec(0.3); R.key("attack", true); var n := 0
+	while not game.world.veg_dead.has(int(tree.ref)) and n < 260: await R.step(); n += 1
+	R.key("attack", false); R.soft = 0.5; await R.sec(0.5); R.aim_at = t + Vector3(0, 9.0, 0) - d.normalized() * 3.0; await R.sec(1.6); R.aim_at = t - d.normalized() * 9.0 + Vector3(0, 1.6, 0); await R.sec(3.6); R.aim_at = t - d.normalized() * 1.0; await R.sec(1.6); R.cut()
+
 ## an axe in a tree, a crowbar on a wall
 func _tools() -> void:
 	var R = rig(); R.prepare(); game.zombies.clear(); hour(14.0); R.clear_hands(); p.stats.stamina = 100.0; var at := open(0); var tree = null

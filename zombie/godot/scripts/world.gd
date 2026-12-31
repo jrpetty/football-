@@ -4,6 +4,8 @@ extends Node3D
 ## deposits. All of it is built from the exporter's files, so it is the same place as in the web version.
 
 const Nature := preload("res://scripts/nature.gd")
+const Felling := preload("res://scripts/felling.gd")
+var felling: Node3D            # trees coming down, and their stumps
 
 var town_root: Node3D
 var town_data: Dictionary = {}
@@ -20,6 +22,7 @@ var veg_map: Dictionary = {}      # vegetation index -> [[MultiMesh, instance], 
 var veg_circle: Dictionary = {}   # vegetation index -> its collision cylinder
 var veg_hp: Dictionary = {}       # vegetation index -> hit points left (only once it has been hit)
 var veg_dead: Dictionary = {}
+var felled: Dictionary = {}       # the trees among them that were cut down and left a stump
 var container_caps: Dictionary = {}
 var drops: Array = []             # bags on the ground: {pos, inv, node, label}
 
@@ -96,6 +99,7 @@ func _build_grass() -> void:
 func _need_nature() -> void:
 	if nature == null:
 		nature = Nature.new(); nature.name = "Nature"; nature.world = self; add_child(nature)
+	if felling == null: felling = Felling.new(); felling.name = "Felling"; felling.world = self; add_child(felling)
 
 func _build_water() -> void:
 	var lake: Dictionary = WorldData.lake

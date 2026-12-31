@@ -1567,6 +1567,14 @@ func update(dt: float, dt_game_min: float, host: Dictionary) -> void:
 				var hd := sqrt(h2)
 				nxp = px + hx / hd * hold; nzp = pz + hz / hd * hold
 				mx = nxp - z.pos.x; mz = nzp - z.pos.z
+		if nb2 != null or hold > 0.0:
+			# held off by one of them (or by the player) it must not end up in another: then that step is not taken
+			for oi in 2:
+				var by: Zombie = z.nn if oi == 0 else z.nn2
+				if by == null or by.state == S_DEAD: continue
+				var ax := nxp - by.pos.x; var az := nzp - by.pos.z; var a2 := ax * ax + az * az
+				if a2 < 0.1764 and a2 < (z.pos.x - by.pos.x) * (z.pos.x - by.pos.x) + (z.pos.z - by.pos.z) * (z.pos.z - by.pos.z):
+					nxp = z.pos.x; nzp = z.pos.z; mx = 0.0; mz = 0.0; break
 		var ix := int(floor(nxp + HALF)); var iz := int(floor(nzp + HALF))
 		if ix < 0 or iz < 0 or ix >= NAV_N or iz >= NAV_N:
 			continue
@@ -2087,6 +2095,7 @@ func _think(z: Zombie, dt_game_min: float) -> void:
 		var pxs := 0.0; var pzs := 0.0
 		var slow := 1.0; var side := 0.0; var lead := 0.0
 		var nn_d2 := 1.7; var nn2_d2 := 1.7
+		var soon_x := z.vel.x * 0.08; var soon_z := z.vel.z * 0.08
 		var sill_busy := false; var back_out := false
 		z.nn = null; z.nn2 = null
 		var dirx := z.dir.x; var dirz := z.dir.z
@@ -2106,11 +2115,13 @@ func _think(z: Zombie, dt_game_min: float) -> void:
 					if d2 < 1e-6 or absf(z.pos.y - o.pos.y) > 1.7:          # (a body is that tall: anything nearer in height is in the way)
 						continue
 					if o.crawler or not _flat(o):
-						if d2 < nn_d2:
+						# nearest now, or by the next thought: a runner covers half a metre in between
+						var e2 := minf(d2, (sx + soon_x) * (sx + soon_x) + (sz + soon_z) * (sz + soon_z))
+						if e2 < nn_d2:
 							nn2_d2 = nn_d2; z.nn2 = z.nn
-							nn_d2 = d2; z.nn = o
-						elif d2 < nn2_d2:
-							nn2_d2 = d2; z.nn2 = o
+							nn_d2 = e2; z.nn = o
+						elif e2 < nn2_d2:
+							nn2_d2 = e2; z.nn2 = o
 					if d2 < rr * rr:
 						var d := sqrt(d2); var push := (rr - d) * 0.5 / d
 						pxs += sx * push; pzs += sz * push

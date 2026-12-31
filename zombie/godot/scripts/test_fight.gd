@@ -86,6 +86,9 @@ func _run() -> void:
 	p.bloody = 0.0; await wait(3); check("until it is washed", float(bat.get("gore", 0.0)) < red); hold(""); await wait(40); var threw: Array = []
 	for i in 4: p.stats.stamina = 100.0; game._start_swing(null); threw.append(int(vm.punch)); await wait(32)
 	check("left, right, and round the side", threw == [0, 1, 2, 0], threw)
+	print("- where it goes in"); clear(); z = put(1.2); p.pitch = 0.0; var w1: Vector3 = game._wound_at(z, p.eye(), p.forward(), true, false); check("the head is at the head", w1.y - z.pos.y > 1.4 and w1.y - z.pos.y < 1.7 and Vector2(w1.x - z.pos.x, w1.z - z.pos.z).length() < 0.3, w1 - z.pos)
+	p.pitch = -0.9; w1 = game._wound_at(z, p.eye(), p.forward(), false, true); check("one that lies bleeds on the ground", w1.y - z.pos.y < 0.3 and Vector2(w1.x - p.pos.x, w1.z - p.pos.z).length() < 1.8, w1 - p.pos); p.pitch = 0.0
+	z.state = &"chase"; z.hp = 100.0; p.stats.stamina = 100.0; game.shove_cd = 0.0; var hp2: float = z.hp; game._shove(); check("a shove is not felt at once", z.hp == hp2); await wait(16); check("but when the hands are there", z.hp < hp2); await wait(40)
 	print("- what is dropped"); hold(""); var pile := Inventory.new(); pile.add("log", 4); pile.add("canned_beans", 2); pile.add("hammer", 1); var dr: Dictionary = game.world.drop_items(p.pos + Vector3(0, 0, 2), pile, "Bag"); await wait(2)
 	check("is seen as what it is", dr.node.get_child_count() == 6, "%d things" % dr.node.get_child_count()); dr.inv.remove("log", 4); game.world.lay_out(dr); await wait(2); check("and what is taken is gone", dr.node.get_child_count() == 3, "%d things" % dr.node.get_child_count())
 	game.world.remove_drop(dr)

@@ -287,6 +287,15 @@ func set_distance(k: float) -> void:
 	if _impostor != null:
 		var b := MID * k; _impostor.set_shader_parameter("lod_in", Vector2(b * (1.0 - FADE), b))
 
+## the tree itself, to be laid down by hand: [mesh, its transform, height, a surface of its own], or nothing
+func lift(veg: int) -> Array:
+	var e = _of.get(veg)
+	if e == null: return []
+	var g: Dictionary = e[0]; var b: PackedFloat32Array = g.buf; var o: int = int(e[1]) * int(g.stride)
+	var t := Transform3D(Basis(Vector3(b[o], b[o + 4], b[o + 8]), Vector3(b[o + 1], b[o + 5], b[o + 9]), Vector3(b[o + 2], b[o + 6], b[o + 10])), Vector3(b[o + 3], b[o + 7], b[o + 11]))
+	var m: ShaderMaterial = g.m0.duplicate(); m.set_shader_parameter("lod_in", Vector2(-2.0, -1.0)); m.set_shader_parameter("lod_out", Vector2(100000.0, 100001.0))
+	return [g.l0.multimesh.mesh, t, float(g.h) * 2.0 * t.basis.y.length(), m]
+
 func kill(veg: int) -> void:
 	var e = _of.get(veg)
 	if e != null:
