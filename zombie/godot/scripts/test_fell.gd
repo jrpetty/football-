@@ -27,7 +27,7 @@ func _run() -> void:
 	check("a handful of strokes", strokes >= 4 and strokes <= 6, "%d" % strokes); check("each leaves its cut", grew, cut0); check("it does not just vanish", w.felling._down.size() == 1)
 	var f: Dictionary = w.felling._down[0] if w.felling._down.size() > 0 else {}
 	if f.is_empty(): print("==== FELL: %d ok, %d bad" % [ok, bad + 1]); quit(1); return
-	check("it falls away from the axe", f.dir.dot(Vector3(-1, 0, 0)) > 0.4, f.dir); var at: Vector3 = f.base + f.dir * 4.0; var z = zs.spawn(at.x, at.z, 0); z.pos = Vector3(at.x, W.ground_y(at.x, at.z), at.z); z.pause = 99.0; z.idle_act = &""; z.state = &"idle"
+	check("the cut goes with it", f.node.get_children().any(func(c) -> bool: return c is Decal)); check("it falls away from the axe", f.dir.dot(Vector3(-1, 0, 0)) > 0.4, f.dir); var at: Vector3 = f.base + f.dir * 4.0; var z = zs.spawn(at.x, at.z, 0); z.pos = Vector3(at.x, W.ground_y(at.x, at.z), at.z); z.pause = 99.0; z.idle_act = &""; z.state = &"idle"
 	var side: Vector3 = at + f.dir.rotated(Vector3.UP, PI * 0.5) * 5.0; var y = zs.spawn(side.x, side.z, 0); y.pos = Vector3(side.x, W.ground_y(side.x, side.z), side.z); y.pause = 99.0; y.state = &"idle"
 	var n := 0; var drops: int = w.drops.size(); var th := 0.0; var back := false
 	while not f.hit and n < 900: await process_frame; n += 1; z.pos = Vector3(at.x, z.pos.y, at.z); y.pos = Vector3(side.x, y.pos.y, side.z); back = back or f.th < th - 0.001; th = f.th

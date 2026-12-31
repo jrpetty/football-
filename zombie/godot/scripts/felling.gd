@@ -36,14 +36,16 @@ func cut(i: int, at: Vector3, from: Vector3, share: float) -> void:
 
 func fell(i: int, dir: Vector3, done := Callable(), who := "player") -> void:
 	var c = world.veg_circle.get(i); var r: float = c.r if c != null else 0.3; var base: Vector3 = world.veg_pos(i); var got: Array = world.nature.lift(i) if world.nature != null else []
-	if _cuts.has(i): _cuts[i].queue_free(); _cuts.erase(i)
+	var notch: Decal = _cuts.get(i); _cuts.erase(i)
 	world.kill_veg(i)
 	if got.is_empty():
+		if notch != null: notch.queue_free()
 		if done.is_valid(): done.call(base + dir * 2.0)
 		return
 	var h: float = got[2]; var mat: ShaderMaterial = got[3]; dir = _clear_way(base, dir, h)
 	var piv := Node3D.new(); add_child(piv); piv.global_position = base
 	var mi := MeshInstance3D.new(); mi.mesh = got[0]; mi.material_override = mat; mi.transform = Transform3D((got[1] as Transform3D).basis, Vector3.ZERO); piv.add_child(mi)
+	if notch != null: notch.reparent(piv); notch.size = Vector3(0.54, 0.6, 0.21)          # the cut goes down with it
 	Sfx.play("wood_break", {"pos": base + Vector3(0, 0.8, 0), "pitch": 0.8}); Sfx.play("amb_creak", {"pos": base + Vector3(0, 2.0, 0), "pitch": 0.7, "volume": 1.0})
 	_down.append({"i": i, "node": piv, "mesh": mi, "mat": mat, "dir": dir, "h": h, "r": r, "th": 0.012, "om": 0.05, "end": _rest(base, dir, h), "hit": false, "lain": 0.0, "base": base, "done": done, "posts": [], "cells": [], "who": who})
 
