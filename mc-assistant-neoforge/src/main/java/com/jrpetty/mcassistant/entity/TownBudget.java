@@ -359,7 +359,39 @@ public final class TownBudget {
      */
     static long smallRoom(UUID village) {
         if (ROOM_FOR_TESTS.containsKey(village)) return 0;
-        return Math.max(0, Math.max(LEAST_DAY, LEAST_DAY_A_HEAD * grown(village)) / 2 - today(village).getLong("small"));
+        long[] by = PUT_BY.get(village);
+        long kept = by == null || itsOwn || by[0] != Accounts.dayNow() ? 0 : by[1];
+        return Math.max(0, Math.max(LEAST_DAY, LEAST_DAY_A_HEAD * grown(village)) / 2 - today(village).getLong("small") - kept);
+    }
+
+    /** [dress443] Out of today's small purse, what is put by for a work whose hand is on the way to it: the day, and pennies. */
+    private static final java.util.Map<UUID, long[]> PUT_BY = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean itsOwn;
+
+    /** [dress443] So many pennies of today's small purse put by for the house whose roof is next, nought when it is done with (a lamp here
+     *  and a bench there had it all while the hand was still walking: nine houses in a city had a hand come to them and go away again). */
+    static void putBy(UUID village, long pennies) {
+        if (pennies <= 0) PUT_BY.remove(village);
+        else PUT_BY.put(village, new long[]{ Accounts.dayNow(), pennies });
+    }
+
+    /** Tests: what is left today of the small works' purse, less what is put by, pennies. */
+    public static long smallRoomForTests(UUID village) { return smallRoom(village); }
+
+    /** [dress443] The work it was put by for, being paid for. */
+    static <T> T outOfWhatIsPutBy(java.util.function.Supplier<T> work) {
+        boolean was = itsOwn;
+        itsOwn = true;
+        try {
+            return work.get();
+        } finally {
+            itsOwn = was;
+        }
+    }
+
+    /** [dress443] What so many of this would cost the works at the market's ask, pennies. */
+    static long costs(net.minecraft.server.level.ServerLevel level, UUID village, net.minecraft.world.item.ItemStack st, int n) {
+        return n <= 0 || !MarketMaker.live(village) ? 0 : (long) Math.ceil(n * Math.max(1.0, MarketMaker.ask(level, village, st.copyWithCount(1)) * 100.0));
     }
 
     /** [purse431] So many pennies gone out on the small works (Accounts.deptPays). */

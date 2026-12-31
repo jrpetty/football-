@@ -226,10 +226,13 @@ public abstract class SportBall extends Entity {
 
     // ------------------------------------------------------------------ a tick
 
+    /** [shot443] How much of the wind this ball feels where it is played (BallWorld). */
+    protected double windShare() { return 1.0; }
+
     @Override
     public void tick() {
         super.tick();
-        if (world == null) world = new BallWorld(level());
+        if (world == null) world = new BallWorld(level(), windShare());
         Entity holder = holder();
         if (holder != null && holder.isAlive()) {
             spinO.set(spin);

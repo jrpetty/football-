@@ -28,6 +28,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -189,9 +190,13 @@ public final class TownLook {
     }
 
     /** A post of the town's within a block of here: a lamp post, a street sign, a fence, a light. */
-    static boolean postNear(ServerLevel level, BlockPos at) {
+    static boolean postNear(ServerLevel level, BlockPos at) { return postNear(level, at, false); }
+
+    /** The same; {@code torches} [torch443]: a torch the town stood in the turf is no post (a tree goes in beside it, and it is taken up). */
+    static boolean postNear(ServerLevel level, BlockPos at, boolean torches) {
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 3, 1))) {
             BlockState st = level.getBlockState(p);
+            if (torches && Avenues.strayTorch(level, p, st)) continue;
             if (st.is(BlockTags.FENCES) || st.is(BlockTags.WALLS) || st.is(Blocks.LANTERN) || st.is(Blocks.TORCH)
                     || st.is(Blocks.WALL_TORCH) || st.is(BlockTags.ALL_SIGNS)) return true;
         }
@@ -220,12 +225,15 @@ public final class TownLook {
     static final int MADE_KEPT = 64;
 
     /**
-     * Planks of this wood a maker may use: what the stores hold past what the village keeps back from any
-     * maker (Bench: the builders' working timber, or all of it while the age is short of timber).
+     * So many planks of this wood to make a thing for the streets of: those the stores hold past what the village keeps back from any maker
+     * (Bench: the builders' working timber, or all of it while the age is short of timber); [boards443] else sawn for it from the town's own
+     * logs, past the timber it keeps by for its houses (TownWood.sawn), and the planks kept back left as they are. The woodcutters bank
+     * logs, and a city with five thousand of them and a dozen planks had not a window box in it: only planks ready sawn were ever looked for.
      */
-    static int sparePlanks(ServerLevel level, Villages.Village v, Item plank) {
-        int[] book = Bench.keepBook(level, v, new java.util.HashMap<>()).get(plank);
-        return book == null ? 0 : book[1];
+    private static boolean boards(ServerLevel level, Villages.Village v, Map<Item, int[]> book, String wood, Item plank, int planks, boolean doIt) {
+        int[] line = book.get(plank);
+        if (line != null && line[1] >= planks) return true;
+        return TownWood.sawn(level, v, wood, (line == null ? 0 : line[0]) + planks, doIt);
     }
 
     /**
@@ -244,10 +252,11 @@ public final class TownLook {
                 Crafts.store(level, v, one);
             }
         }
+        Map<Item, int[]> book = Bench.keepBook(level, v, new java.util.HashMap<>());
         for (String wood : WOODS) {
             Item plank = ofWood(wood, "planks"), it = ofWood(wood, thing);
             if (plank == null || it == null) continue;
-            if (sparePlanks(level, v, plank) < planks) continue;                       // the builders' boards first
+            if (!boards(level, v, book, wood, plank, planks, true)) continue;          // the builders' boards first
             if (!Crafts.take(level, v, s -> s.is(plank), planks)) continue;
             if (makes > 1) Crafts.store(level, v, new ItemStack(it, makes - 1));
             return Block.byItem(it);
@@ -258,9 +267,10 @@ public final class TownLook {
     /** Could the stores run to one of these wooden things (wooden, above)? */
     static boolean canWooden(ServerLevel level, Villages.Village v, net.minecraft.tags.TagKey<Item> made, String thing, int planks) {
         if (Market.stock(level, v.id(), s -> s.is(made)) > MADE_KEPT) return true;
+        Map<Item, int[]> book = Bench.keepBook(level, v, new java.util.HashMap<>());
         for (String wood : WOODS) {
             Item plank = ofWood(wood, "planks"), it = ofWood(wood, thing);
-            if (plank != null && it != null && sparePlanks(level, v, plank) >= planks) return true;
+            if (plank != null && it != null && boards(level, v, book, wood, plank, planks, false)) return true;
         }
         return false;
     }
@@ -268,9 +278,10 @@ public final class TownLook {
     /** A sign out of the stores for the town's notices: a sign put by, else two of the planks the builders can spare. */
     static boolean sign(ServerLevel level, Villages.Village v) {
         if (Crafts.take(level, v, s -> s.is(ItemTags.SIGNS), 1)) return true;
+        Map<Item, int[]> book = Bench.keepBook(level, v, new java.util.HashMap<>());
         for (String wood : WOODS) {
             Item plank = ofWood(wood, "planks");
-            if (plank != null && sparePlanks(level, v, plank) >= 2 && Crafts.take(level, v, s -> s.is(plank), 2)) return true;
+            if (plank != null && boards(level, v, book, wood, plank, 2, true) && Crafts.take(level, v, s -> s.is(plank), 2)) return true;
         }
         return false;
     }
@@ -279,9 +290,10 @@ public final class TownLook {
     static boolean canSign(ServerLevel level, Villages.Village v, int n) {
         int have = Market.stock(level, v.id(), s -> s.is(ItemTags.SIGNS));
         if (have >= n) return true;
+        Map<Item, int[]> book = Bench.keepBook(level, v, new java.util.HashMap<>());
         for (String wood : WOODS) {
             Item plank = ofWood(wood, "planks");
-            if (plank != null && sparePlanks(level, v, plank) >= 2 * (n - have)) return true;
+            if (plank != null && boards(level, v, book, wood, plank, 2 * (n - have), false)) return true;
         }
         return false;
     }

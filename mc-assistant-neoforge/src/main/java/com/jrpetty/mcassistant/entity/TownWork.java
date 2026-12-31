@@ -409,12 +409,25 @@ public final class TownWork {
     /** [organic] One of this thing for the town's works: out of its stores, else made at the bench of the stores' makings
      *  (Bench), then taken. False (nothing taken, nothing laid) if neither. */
     public static boolean makeOrTake(ServerLevel level, Villages.Village v, net.minecraft.world.item.Item item) {
+        String key = v.id() + "|" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(item);
+        Long tried = NOT_MADE.get(key);
+        long now = level.getGameTime();
+        if (tried != null && now >= tried && now - tried < 100L) return false;
         if (take(level, v, s -> s.is(item) && s.isComponentsPatchEmpty(), 1)) return true;
         Bench.Hand hand = Bench.handOf(level, v, null, "workshop");
         Bench.Plan plan = Bench.plan(level, v, item, 1, hand);
-        if (!plan.ok() || Bench.make(level, v, plan, null, hand).isEmpty()) return false;
+        if (!plan.ok() || Bench.make(level, v, plan, null, hand).isEmpty()) {
+            NOT_MADE.put(key, now);
+            return false;
+        }
         return take(level, v, s -> s.is(item) && s.isComponentsPatchEmpty(), 1);
     }
+
+    /** [vote443] When a thing was last asked for that the town had not, nor the makings of: not looked for again for five seconds. (A city with no
+     *  paper had every voter of polling day ask for a ballot box over and over, a tenth of a second of the game each.) */
+    private static final java.util.Map<String, Long> NOT_MADE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void forgetNotMade() { NOT_MADE.clear(); }
 
     /** [organic] The same, for code outside this package (a builder's goal): so many of a thing out of the town's stores,
      *  all or nothing. */

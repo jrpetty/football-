@@ -118,6 +118,7 @@ public final class Polls {
         NOTICE.clear();
         COUNTING.clear();
         SWEPT.clear();
+        TownWork.forgetNotMade();
     }
 
     // ------------------------------------------------------------------ the polling station

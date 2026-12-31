@@ -754,6 +754,12 @@ public class LifeFixGameTests {
         Assemblies.resetForTests();
         helper.assertTrue(Assemblies.startNow(level, t.v(), Assemblies.Kind.FEAST), "the feast is called");
         int[] p = Assemblies.progress(t.id());
+        for (int day = 1; day <= 3 && p != null && p[2] == t.folk().size(); day++) {       // [ci443] one evening in a hundred or so all twenty mean to come: another day, then
+            Assemblies.resetForTests();
+            level.setDayTime(12200L + 24000L * day);
+            helper.assertTrue(Assemblies.startNow(level, t.v(), Assemblies.Kind.FEAST), "the feast is called again");
+            p = Assemblies.progress(t.id());
+        }
         int grown = 0;
         for (VillageFolkEntity f : t.folk()) if (!f.isBaby()) grown++;
         Kit.log("[VT] lf10 a town of " + t.folk().size() + ": " + (p == null ? "no feast" : p[2] + " expected at the feast of " + grown + " grown"));
@@ -852,6 +858,73 @@ public class LifeFixGameTests {
         } finally {
             com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
         }
+        helper.succeed();
+    }
+
+    /**
+     * lf13 [dress443]: a town with no money left today sends nobody to a house whose roof it can't pay for, and takes nothing for it; one roofed
+     * out of a heap of stone nobody will buy goes ahead. With money, what the roof costs is put by out of the small purse while its hand walks there.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf13_roofs_and_the_purse")
+    public static void lf13_roofs_and_the_purse(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_438_000, 3, Villages.Age.IRON, 2000);
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope works = com.jrpetty.mcassistant.entity.Accounts.as(
+                com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS, com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {   // as the town's round runs it
+            Ledger.Building wood = null, stone = null;
+            for (int i = 0; i < 24 && (wood == null || stone == null); i++) {
+                BlockPos q = t.heart().offset(-44 + 12 * (i % 8), 0, i < 8 ? -40 : i < 16 ? 40 : 28);
+                int roof = com.jrpetty.mcassistant.entity.CityDress.roofChoice(q);
+                if (roof == 0 || roof == 1 && wood != null || roof == 2 && stone != null) continue;
+                com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", q, Direction.NORTH, 13,
+                    com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+                Ledger.built(t.id(), "house", q, Direction.NORTH);
+                Ledger.Building b = new Ledger.Building("house", q, Direction.NORTH);
+                if (roof == 1) wood = b; else stone = b;
+            }
+            helper.assertTrue(wood != null && stone != null, "a house due a wooden roof and one due a stone one");
+            stock(t, join(many(Items.SPRUCE_PLANKS, 256), many(Items.STONE, 1300)));
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), 0L);
+            int none = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), wood, false), planks0 = have(level, t, Items.SPRUCE_PLANKS);
+            int heap = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), stone, false), left = have(level, t, Items.STONE);
+            Kit.log("[VT] lf13 no money: the wooden roof " + none + " (" + planks0 + " planks), the stone one " + heap + " (stone 1300 -> " + left + ")");
+            helper.assertTrue(none == 0 && planks0 == 256, "no money, no wooden roof and nothing taken: " + none + ", " + planks0);
+            helper.assertTrue(heap == 1 && left < 1300, "the stone lying in a heap, laid all the same: " + heap + ", " + left);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            long purse = com.jrpetty.mcassistant.entity.TownBudget.smallRoomForTests(t.id());
+            int sent = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), wood, false);
+            long meanwhile = com.jrpetty.mcassistant.entity.TownBudget.smallRoomForTests(t.id());
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            int done = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), wood, false), planks = have(level, t, Items.SPRUCE_PLANKS);
+            Kit.log("[VT] lf13 with money: " + sent + " while its hand walks (the small purse " + purse + " -> " + meanwhile + "), then " + done + ", planks " + planks);
+            helper.assertTrue(sent == -1 && meanwhile < purse, "put by while its hand walks there: " + sent + ", " + purse + " -> " + meanwhile);
+            helper.assertTrue(done == 1 && planks < 256, "and the roof laid: " + done + ", " + planks);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        helper.succeed();
+    }
+
+    /** lf14 [vote443]: a town with wood and not a sheet of paper has its ballot box made and set out for polling day. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf14_a_box_to_vote_in")
+    public static void lf14_a_box_to_vote_in(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_442_000, 3, Villages.Age.IRON, 2000);
+        com.jrpetty.mcassistant.entity.Polls.resetForTests();
+        stock(t, new ItemStack(Items.STICK, 4));
+        BlockPos none = com.jrpetty.mcassistant.entity.Polls.station(level, t.v(), true);
+        com.jrpetty.mcassistant.entity.Polls.resetForTests();                    // (as five seconds on)
+        stock(t, join(many(Items.OAK_LOG, 192), many(Items.CRAFTING_TABLE, 1)));
+        BlockPos box = com.jrpetty.mcassistant.entity.Polls.station(level, t.v(), true);
+        Kit.log("[VT] lf14 with sticks alone: " + none + "; with logs: " + box + ", logs left " + have(level, t, Items.OAK_LOG));
+        helper.assertTrue(none == null, "no box out of nothing: " + none);
+        helper.assertTrue(box != null && level.getBlockState(box).is(com.jrpetty.mcassistant.McAssistantMod.BALLOT_BOX.get()), "a box out of its wood: " + box);
         helper.succeed();
     }
 

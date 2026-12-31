@@ -36,8 +36,14 @@ public final class BallWorld implements BallPhysics.World {
     /** Most blocks a side of the region looked at in a tick (a hard-struck golf ball's tick and its margin). */
     private static final int MOST = 14;
 
-    public BallWorld(Level level) {
+    /** [shot443] How much of the wind gets to the ball: all of it out on a pitch or a links, little on a court down among the houses. */
+    private final double open;
+
+    public BallWorld(Level level) { this(level, 1.0); }
+
+    BallWorld(Level level, double open) {
         this.level = level;
+        this.open = open;
     }
 
     @Override
@@ -133,7 +139,7 @@ public final class BallWorld implements BallPhysics.World {
             out[0] = 0; out[1] = 0; out[2] = 0;
             return;
         }
-        double toward = Math.toRadians(Wind.toward(level)), speed = 0.12 * Wind.strength(level);
+        double toward = Math.toRadians(Wind.toward(level)), speed = 0.12 * Wind.strength(level) * open;
         out[0] = Math.cos(toward) * speed;
         out[1] = 0;
         out[2] = Math.sin(toward) * speed;

@@ -55,6 +55,10 @@ public class BasketballEntity extends SportBall {
         return BallPhysics.BASKETBALL;
     }
 
+    /** [shot443] A fifth of it: a gust nobody at the line could see had a shot thrown just right come off the rim, three times running. */
+    @Override
+    protected double windShare() { return 0.2; }
+
     @Override
     protected ItemStack defaultItem() {
         return new ItemStack(SportsItems.BASKETBALL.get());

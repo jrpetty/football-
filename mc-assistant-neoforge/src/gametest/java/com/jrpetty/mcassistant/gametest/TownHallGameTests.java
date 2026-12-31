@@ -500,8 +500,8 @@ public class TownHallGameTests {
             com.jrpetty.mcassistant.entity.Identity.seedForTests(level, v);       // the town's first morning: its law-book
             com.jrpetty.mcassistant.entity.LawBook.resetLawsForTests(level, v);
             com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.CURFEW, 0);
-            act(p, "law", LifePage.args("law", "CURFEW", "n", 1));
-            helper.assertTrue(PlayerLife.ctx(p).args.contains("ask"), "a law asked first");
+            String asked = act(p, "law", LifePage.args("law", "CURFEW", "n", 1));
+            helper.assertTrue(PlayerLife.ctx(p).args.contains("ask"), "a law asked first: " + asked + "; leads " + PlayerLeader.leads(id, p.getUUID()));
             String law = act(p, "confirm", null);
             Kit.log("[VT] th09 law: " + law);
             // (A test's town reads the plain laws, Identity.neutral(): the book itself holds the decree.)

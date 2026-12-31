@@ -1226,7 +1226,9 @@ public class DetectiveGameTests {
             helper.assertTrue(countTrace(level, k, com.jrpetty.mcassistant.block.ClueBlock.Trace.BLOOD) >= 1, "and blood");
             // The window.
             Mystery w = ms[2];
-            helper.assertTrue(level.getBlockState(hc.offset(-3, 1, 0)).isAir(), "the window is smashed");
+            // [ci443] (Its glass on the sill, where the traces of the other crimes lie both sides of it.)
+            net.minecraft.world.level.block.state.BlockState pane = level.getBlockState(hc.offset(-3, 1, 0));
+            helper.assertTrue(pane.isAir() || pane.getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock, "the window is smashed: " + pane);
             helper.assertTrue(countTrace(level, w, com.jrpetty.mcassistant.block.ClueBlock.Trace.SHARDS) >= 1, "glass on the ground under it");
             helper.assertTrue(countTrace(level, ms[3], com.jrpetty.mcassistant.block.ClueBlock.Trace.SCUFF) >= 1, "the assault scuffed the ground");
             // The watch's tape.

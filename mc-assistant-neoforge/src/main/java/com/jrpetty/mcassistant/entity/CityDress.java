@@ -119,6 +119,7 @@ public final class CityDress {
             java.util.Map<Long, String> waits = WHY.computeIfAbsent(id, x -> new java.util.concurrent.ConcurrentHashMap<>());
             if (r == 0 && !lastWhy.isEmpty() && !lastWhy.equals("dressed")) waits.put(b.anchor().asLong(), lastWhy);
             else waits.remove(b.anchor().asLong());
+            if (r == 0) TownBudget.putBy(id, 0);                             // [dress443] nothing to be done there now: its money free again
             if (r < 0) { CURSOR.put(id, start + k); return false; }          // its hand on the way: this house next visit
             if (r > 0) { CURSOR.put(id, start + k + 1); return true; }
         }
@@ -212,7 +213,7 @@ public final class CityDress {
             if (payIn == Items.STONE_BRICKS && Market.stock(level, id, s -> s.is(Items.STONE_BRICKS)) < planks + KEEP
                 && Market.stock(level, id, s -> s.is(Items.STONE)) >= planks + TownBudget.KEEP_STONE) payIn = Items.STONE;
             Item plankItem = payIn;
-            if (planks > 0 && (plankItem == null || Market.stock(level, id, s -> s.is(plankItem)) < planks + KEEP)) return no("short of planks or stone");
+            if (planks > 0 && (plankItem == null || Market.stock(level, id, s -> s.is(plankItem)) < planks + KEEP)) return no("short of " + (plankItem == null ? "roofing" : plankItem.getDescription().getString().toLowerCase(java.util.Locale.ROOT)));
             if (logs > 0 && (logItem == null || Market.stock(level, id, s -> s.is(logItem)) < logs + KEEP)) {
                 // Short of the timber: the frame stays as built and the roof goes ahead (the frame never holds it up).
                 int roofCells = stairs + slabs;
@@ -222,10 +223,25 @@ public final class CityDress {
                 if (at.isEmpty()) return no("short of logs");
             }
             for (BlockPos p : at) if (!TownBlocks.mayBuild(level, v, p, b.anchor(), TownBlocks.Why.RENOVATE)) return no("the gate");   // its own cells
+            // [dress443] The money for it first, out of the small works' purse as a lamp's is (a stone roof off a heap nobody will buy waits for none):
+            // a hand was sent with none to be had, stood by the house, and went home again; and what it costs put by while it walks there.
+            boolean heap = planks > 0 && TownBudget.stoneInAHeap(level, id, new ItemStack(plankItem));
+            int nPlanks = planks, nLogs = logs;
+            Item logOf = logItem;
+            boolean paid = TownBudget.outOfWhatIsPutBy(() -> TownJobs.asSmall(() -> (heap || nPlanks == 0
+                    || TownBudget.mayTake(level, id, new ItemStack(plankItem), nPlanks) >= nPlanks)
+                && (nLogs == 0 || TownBudget.mayTake(level, id, new ItemStack(logOf), nLogs) >= nLogs)));
+            if (!paid) return no("the day's money");
             // The gardens' hand (it is at the houses already): a crew of its own went without a hand in a town of ninety.
-            if (!TownJobs.atWork(level, v, "gardens", b.anchor(), "giving a house its own roof and timbers")) return -1;
-            if (planks > 0 && !Crafts.take(level, v, s -> s.is(plankItem), planks)) return no("the stores");
-            if (logs > 0 && !Crafts.take(level, v, s -> s.is(logItem), logs)) {
+            if (!TownJobs.atWork(level, v, "gardens", b.anchor(), "giving a house its own roof and timbers")) {
+                TownBudget.putBy(id, (heap ? 0 : TownBudget.costs(level, id, new ItemStack(plankItem == null ? Items.STONE : plankItem), planks))
+                    + (logs == 0 ? 0 : TownBudget.costs(level, id, new ItemStack(logItem), logs)));
+                return -1;
+            }
+            TownBudget.putBy(id, 0);
+            java.util.function.Supplier<Boolean> roofing = () -> Crafts.take(level, v, s -> s.is(plankItem), nPlanks);
+            if (planks > 0 && !(heap ? TownBudget.earning(roofing) : TownJobs.asSmall(roofing))) return no("the stores");
+            if (logs > 0 && !TownJobs.asSmall(() -> Crafts.take(level, v, s -> s.is(logOf), nLogs))) {
                 if (planks > 0) Crafts.store(level, v, new ItemStack(plankItem, planks));
                 return no("the stores");
             }
@@ -248,20 +264,27 @@ public final class CityDress {
     @Nullable
     static String altWood(ServerLevel level, Villages.Village v, Ledger.Building b, boolean free) {
         String own = null;
+        int stairs = 0, slabs = 0;
         for (BuildGoal.Placement p : BuildGoal.plan(drawing(v.id(), b), b.anchor(), b.facing(), 13)) {
-            if (p.style() != Blueprints.Style.ROOF_STAIR) continue;
-            String path = BuiltInRegistries.BLOCK.getKey(level.getBlockState(p.pos()).getBlock()).getPath();
-            if (path.endsWith("_stairs")) { own = path.substring(0, path.length() - 7); break; }
+            if (!BuildGoal.isRoof(p.style())) continue;
+            BlockState st = level.getBlockState(p.pos());
+            if (st.getBlock() instanceof StairBlock) stairs++; else if (st.getBlock() instanceof SlabBlock) slabs++;
+            if (own != null || p.style() != Blueprints.Style.ROOF_STAIR) continue;
+            String path = BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+            if (path.endsWith("_stairs")) own = path.substring(0, path.length() - 7);
         }
+        // [dress443] What this roof will want, not a cottage's: thirteen houses of a city were to have birch, which the stores ran to ninety-six
+        // planks of and their roofs wanted half as many again, and never had any other wood.
+        int want = Math.max(96, (stairs * 3 + 1) / 2 + (slabs + 1) / 2) + KEEP;
         for (int k = 0; k < 6; k++) {
             String w = roofWood(v.id(), k);
             if (w == null || w.equals(own)) continue;
             if (free) return w;
             Item planks = item(w + "_planks");
-            if (planks != null && Market.stock(level, v.id(), s -> s.is(planks)) >= 96 + KEEP) return w;   // a two-storey roof's worth besides
+            if (planks != null && Market.stock(level, v.id(), s -> s.is(planks)) >= want) return w;   // a two-storey roof's worth besides
             // [work97] Or sawn for it out of logs of that wood: nobody saws planks to lay them by, and a town with four thousand
             // logs had "no roofing wood to spare" for twenty-nine of its houses.
-            if (TownWood.sawn(level, v, w, 96 + KEEP, false)) return w;
+            if (TownWood.sawn(level, v, w, want, false)) return w;
         }
         return null;
     }

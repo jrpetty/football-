@@ -193,7 +193,7 @@ public final class StreetFurniture {
     static boolean wellOff(UUID village, Homes.Home h) {
         if (Architecture.boxesEverywhere(village)) return true;          // [culture2] a timbered town boxes every house's windows
         for (VillageFolkEntity f : Homes.loadedMembers(village, h)) {
-            if (Wealth.tier(f).ordinal() >= Wealth.Tier.WELL_OFF.ordinal()) return true;
+            if (Wealth.tierLately(f).ordinal() >= Wealth.Tier.WELL_OFF.ordinal()) return true;
         }
         return false;
     }
@@ -255,7 +255,7 @@ public final class StreetFurniture {
             if (b == null || !Arrived.at(level, b.anchor())) continue;
             if (boxedCount(level, b) >= BOXES) continue;
             for (Box box : boxes(b)) {
-                if (boxed(level, box) || !boxFits(level, box)) continue;
+                if (boxed(level, box) || !boxFits(level, box) || !TownBlocks.mayAll(level, v, TownBlocks.Why.WINDOW_BOX, box.ledge(), box.pot())) continue;
                 // [workitems] A window box of the household's own, carried home and hung by its gardener (WindowBoxes).
                 if (WindowBoxes.hang(level, v, h, box.ledge(), box.out())) return true;
                 if (!canFurnish(level, v)) return false;
@@ -311,6 +311,27 @@ public final class StreetFurniture {
         ResourceLocation key = BuiltInRegistries.BLOCK.getKey(flower);
         Block b = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath(key.getNamespace(), "potted_" + key.getPath()));
         return b == Blocks.AIR ? null : b;
+    }
+
+    /** [boards443] What the window boxes wait on, for the town's report: the households, the houses, the windows, the stores. */
+    static String boxesWait(ServerLevel level, Villages.Village v) {
+        int poor = 0, full = 0, noRoom = 0, refused = 0, free = 0;
+        for (Homes.Home h : Homes.homes(v.id()).values()) {
+            if (Flats.isFlat(h) || h.members.isEmpty()) continue;
+            Ledger.Building b = Homes.building(v.id(), h.anchor);
+            if (b == null || !Arrived.at(level, b.anchor())) continue;
+            if (!wellOff(v.id(), h)) { poor++; continue; }
+            if (boxedCount(level, b) >= BOXES) { full++; continue; }
+            int fits = 0, may = 0;
+            for (Box box : boxes(b)) {
+                if (boxed(level, box) || !boxFits(level, box)) continue;
+                fits++;
+                if (TownBlocks.mayAll(level, v, TownBlocks.Why.WINDOW_BOX, box.ledge(), box.pot())) may++;
+            }
+            if (fits == 0) noRoom++; else if (may == 0) refused++; else free++;
+        }
+        return "{no money to spare for one=" + poor + ", done=" + full + ", no window with room under it=" + noRoom + ", not the town's to hang=" + refused
+            + ", wanting one=" + free + (free > 0 && !canFurnish(level, v) ? ", the stores short" : "") + "}";
     }
 
     static int boxes(ServerLevel level, Villages.Village v) {
@@ -453,7 +474,7 @@ public final class StreetFurniture {
     static String line(ServerLevel level, Villages.Village v) {
         BlockPos[] at = board(level, v);
         boolean up = at != null && isNotice(level, at[0]);
-        return benches(level, v) + " benches on the corners, " + boxes(level, v) + " window boxes, the notice board "
+        return benches(level, v) + " benches on the corners, " + boxes(level, v) + " window boxes " + boxesWait(level, v) + ", the notice board "
             + (up ? "up by the square" : "not up yet");
     }
 

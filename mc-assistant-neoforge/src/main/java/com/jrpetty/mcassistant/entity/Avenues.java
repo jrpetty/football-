@@ -196,12 +196,18 @@ public final class Avenues {
             BlockState by = level.getBlockState(q);
             // [trees427] The slope beside it is no wall: a step of the ground at its foot. (A hill town had four in ten of its spots turned down for it.)
             // [trees430] Nor is a terrace of two, nor the path along the top of it; nor a poppy.
-            if (by.is(BlockTags.FLOWERS)) continue;
+            if (by.is(BlockTags.FLOWERS) || strayTorch(level, q, by)) continue;
             if (q.getY() <= p.getY() + 1 && (by.is(BlockTags.DIRT) || by.is(BlockTags.BASE_STONE_OVERWORLD) || by.is(BlockTags.SAND) || by.is(net.minecraft.world.level.block.Blocks.DIRT_PATH)
                 || by.is(net.minecraft.world.level.block.Blocks.GRAVEL)) && !PlayerBlocks.placed(level, q)) continue;
             if (!TownLook.open(by)) return "hard against " + by.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT);
         }
-        return TownLook.doorNear(level, p, 2) ? "by a door" : TownLook.postNear(level, p) ? "by a post" : null;
+        return TownLook.doorNear(level, p, 2) ? "by a door" : TownLook.postNear(level, p, true) ? "by a post" : null;
+    }
+
+    /** [torch443] A torch somebody of the town's stood in the ground, no player's: taken up when the tree goes in beside it (plant). (One spot in
+     *  ten along a city's streets stood empty for one, and two in ten on its greens.) */
+    static boolean strayTorch(ServerLevel level, BlockPos q, BlockState by) {
+        return by.is(Blocks.TORCH) && !PlayerBlocks.placed(level, q);
     }
 
     /** [trees427] However far above or below the square, level with the street it stands beside (a hill town's streets climb past the ten). */
@@ -294,6 +300,9 @@ public final class Avenues {
         }
         if (!level.getBlockState(p).isAir()) level.destroyBlock(p, false);
         level.setBlock(p, grows.defaultBlockState(), 3);
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, 0, -1), p.offset(1, 2, 1))) {
+            if (strayTorch(level, q, level.getBlockState(q))) TidyFixes.takeUp(level, v, q.immutable());      // [torch443] into the stores
+        }
         TownTrees.set(v.id(), p, true);                                                  // [trees3] booked, and spent off the gathered
         level.playSound(null, p, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
         return true;

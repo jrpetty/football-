@@ -207,10 +207,14 @@ public class TownLookGameTests {
             level.setBlock(post.above(2), Blocks.LANTERN.defaultBlockState(), 2 | 16);
             BlockPos bySlope = spots.get(2);                                     // [trees427] the ground a step up beside it: a tree all the same
             level.setBlock(bySlope.offset(1, 0, 1), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            BlockPos byTorch = spots.get(3), torch = byTorch.offset(-1, 0, 1);   // [torch443] a hand's torch in the turf beside it: taken up, and the tree in
+            level.setBlock(torch, Blocks.TORCH.defaultBlockState(), 2 | 16);
             int before = count(box, s -> s.is(Items.OAK_SAPLING));
             int rounds = Avenues.roundsForTests(level, v, 40);
             List<BlockPos> planted = new ArrayList<>();
             for (BlockPos p : spots) if (level.getBlockState(p).getBlock() instanceof SaplingBlock) planted.add(p);
+            helper.assertTrue(planted.contains(byTorch) && level.getBlockState(torch).isAir() && Market.stock(level, id, s -> s.is(Items.TORCH)) == 1,
+                "a tree where a torch was in the way, and the torch in the stores: " + planted.contains(byTorch) + ", " + level.getBlockState(torch));
             int after = count(box, s -> s.is(Items.OAK_SAPLING));
             Kit.log("tl01 " + rounds + " rounds: " + planted.size() + " of " + spots.size() + " verge spots planted; saplings "
                 + before + " -> " + after + "; by the door " + level.getBlockState(byDoor).getBlock() + ", by the post "
@@ -327,6 +331,51 @@ public class TownLookGameTests {
             helper.assertTrue("Town News".equals(text(level, notice[0], 0)), "headed with the town's news: " + text(level, notice[0], 0));
             helper.assertTrue(!text(level, notice[1], 0).isEmpty(), "and the latest of it on the second sign");
             helper.assertTrue(count(box, s -> s.is(Items.OAK_SIGN)) == 0, "both signs out of the stores");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ tl08: benches and window boxes sawn from logs
+
+    /**
+     * [boards443] A town with its timber by in logs and not enough planks sawn for a stool: its benches and window boxes are sawn for, out of
+     * the logs past what it keeps for its houses, and the planks kept for the builders are left as they were.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "tl08_boards_from_logs")
+    public static void tl08_boards_from_logs(GameTestHelper helper) {
+        int x = 3890000, z = 50000;
+        VillageFolkEntity first = founder(helper, x, z);
+        ServerLevel level = helper.getLevel();
+        UUID id = first.ownerId();
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>(more(helper, heart.offset(6, 0, 6), id, 5));
+        folk.add(first);
+        helper.runAtTickTime(5, () -> {
+            Villages.Village v = Villages.get(id);
+            Villages.ageForTests(id, Villages.Age.STONE);
+            building(level, id, "house", heart.offset(-24, 0, 24));
+            Villages.recountBeds(id);
+            Homes.tickForTests(level, v);
+            for (VillageFolkEntity f : folk) f.earn(200);
+            emptyStores(level, id);
+            int keep = com.jrpetty.mcassistant.village.VillageMath.timberMark(Villages.headcount(id));
+            stores(level, heart, 6, -6, new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64),
+                new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_PLANKS, 12), new ItemStack(Items.FLOWER_POT, 3), new ItemStack(Items.POPPY, 6));
+            int before = Market.stock(level, id, s -> s.is(ItemTags.LOGS));
+            StreetFurniture.roundsForTests(level, v, 24);
+            int[] counts = StreetFurniture.countsForTests(level, v);
+            int logs = Market.stock(level, id, s -> s.is(ItemTags.LOGS)), planks = Market.stock(level, id, s -> s.is(ItemTags.PLANKS));
+            int stairs = Market.stock(level, id, s -> s.is(ItemTags.WOODEN_STAIRS)) + counts[0], traps = Market.stock(level, id, s -> s.is(ItemTags.WOODEN_TRAPDOORS)) + counts[1];
+            int signs = Market.stock(level, id, s -> s.is(ItemTags.SIGNS));
+            Kit.log("tl08 " + counts[0] + " benches, " + counts[1] + " window boxes; logs " + before + " to " + logs + " (keeps " + keep + "), planks 12 to " + planks
+                + ", stairs made " + stairs + ", trapdoors " + traps);
+            helper.assertTrue(counts[0] >= 4 && counts[1] >= 1, "benches and a window box out of the logs: " + counts[0] + ", " + counts[1]);
+            helper.assertTrue(logs >= keep, "the houses' timber left alone: " + logs + " of " + keep);
+            helper.assertTrue(planks >= 12, "and the builders' planks: " + planks);
+            BlockPos[] notice = StreetFurniture.noticeForTests(level, v);
+            int posted = notice == null ? 0 : 2;
+            helper.assertTrue(12 + 4 * (before - logs) - planks == 6 * (stairs / 4 + traps / 2) + 2 * (posted + signs), "every plank of it accounted for: "
+                + (12 + 4 * (before - logs) - planks) + " used, " + stairs + " stairs, " + traps + " trapdoors, " + posted + " signs up");
             helper.succeed();
         });
     }

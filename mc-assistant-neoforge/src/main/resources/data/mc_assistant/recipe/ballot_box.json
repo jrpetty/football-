@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "P": { "tag": "minecraft:planks" },
-    "X": { "item": "minecraft:paper" }
+    "X": { "tag": "minecraft:wooden_slabs" }
   },
   "pattern": [
     "PXP",

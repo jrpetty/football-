@@ -492,6 +492,7 @@ public class SportsGameTests {
         ServerLevel level = helper.getLevel();
         final int x = 23_424_000;
         start(level, x, 24);
+        level.setDayTime(160L * 24000L);                                // [shot443] the wind full across the court that morning (Wind.toward: due east)
         BlockPos at = Kit.surface(level, x, Z);
         SportsStage.place(level, VenueKitItem.Venue.BALL_COURT, at, Direction.NORTH, null);
         Ledger.Building court = new Ledger.Building(SportVenues.COURT, SportsStageSurface(level, at), Direction.NORTH);
@@ -512,7 +513,8 @@ public class SportsGameTests {
         // [idle419] (And again from the same spot if the first is missed, with where it got to: CI had one in a dozen runs that never went in.)
         for (int go = 0; go < 3; go++) helper.runAtTickTime(helper.getTick() + 3 + go * 90L, () -> {
             if (Basketball.basketsForTests > baskets0) return;
-            Kit.log("[VT] ss05c the shot at tick " + helper.getTick() + "; the ball " + (ball.isRemoved() ? "gone" : "at " + ball.position()) + ", " + ball.tickCount + " ticks old");
+            Kit.log("[VT] ss05c the shot at tick " + helper.getTick() + ", the wind " + String.format("%.2f toward %.0f", com.jrpetty.mcassistant.entity.Wind.strength(level),
+                com.jrpetty.mcassistant.entity.Wind.toward(level)) + "; the ball " + (ball.isRemoved() ? "gone" : "at " + ball.position()) + ", " + ball.tickCount + " ticks old");
             ball.setPos(from.x, from.y - BallPhysics.BASKETBALL.radius, from.z);       // from the hand, as solved
             ball.release(new Vec3(dx / d * v * Math.cos(angle), v * Math.sin(angle), dz / d * v * Math.cos(angle)), 0.4, null);
         });

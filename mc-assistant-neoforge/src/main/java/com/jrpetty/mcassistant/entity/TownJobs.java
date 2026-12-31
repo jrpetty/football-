@@ -379,6 +379,17 @@ public final class TownJobs {
 
     static void nobodyAtWork() { doing = null; }
 
+    /** [dress443] Asked, or taken, as one of the small works: a house's new roof is, though its hand is the gardens' own (who costs nothing). */
+    static <T> T asSmall(java.util.function.Supplier<T> work) {
+        String was = doing;
+        doing = "dressing";
+        try {
+            return work.get();
+        } finally {
+            doing = was;
+        }
+    }
+
     private static boolean handAt(ServerLevel level, Villages.Village v, String works, BlockPos at, String what,
                                   @Nullable AssistantEntity.StationTask prefer) {
         if (instant) return true;
@@ -787,7 +798,7 @@ public final class TownJobs {
      * walked out, the stores would not let the post go, and it was sent home with nothing done.
      */
     static boolean outOfPocket(String works) {
-        return NO_COST.contains(works) ? false : FOR_SHOW.contains(works) || works.equals("wardens") || works.equals("rails") || works.equals("fields");
+        return NO_COST.contains(works) ? false : FOR_SHOW.contains(works) || works.equals("dressing") || works.equals("wardens") || works.equals("rails") || works.equals("fields");
     }
 
     /** Works for the look of the town that cost it nothing: its own saplings and flowers, a tale written up, the stone it has to spare. */
