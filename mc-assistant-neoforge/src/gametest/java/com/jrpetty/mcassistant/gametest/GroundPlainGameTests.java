@@ -735,7 +735,7 @@ public class GroundPlainGameTests {
             for (int n = 1; n <= 2; n++) Villages.siteFor(level, v.id(), "house+" + (90 + n));
             String counted = com.jrpetty.mcassistant.entity.CityGrowth.report(v.id());
             Kit.log("[VT] gp17 " + counted + "; homes first: " + Villages.homesFirst(v.id()));
-            expect.that(!Villages.homesFirst(v.id()) || counted.contains("2 looks with nothing free") || !counted.startsWith("3 of"), "the looks counted: " + counted);
+            expect.that(!Villages.homesFirst(v.id()) || counted.contains("nothing free: house 2") || !counted.startsWith("3 of"), "the looks counted: " + counted);
             expect.that(early[0] == 0, "nothing asked for while the camp's own ground waits: " + early[0] + " columns");
             expect.that(asked[0] >= 30, "the house's ground asked for: " + asked[0] + " columns");
             expect.that(left <= asked[0] / 2, "its ground first: " + left + " of " + asked[0] + " columns still to be got to");

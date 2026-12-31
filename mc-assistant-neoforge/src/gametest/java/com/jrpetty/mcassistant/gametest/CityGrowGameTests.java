@@ -235,6 +235,38 @@ public class CityGrowGameTests {
         helper.succeed();
     }
 
+    // ============================================================ cg07: a cottage's corner does not wipe out the flats' want
+
+    /** [street426] A grown town whose flats find no lot, with a cottage finding one between looks: the next ring is laid out all the same. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cg07_each_its_own_count")
+    public static void cg07_each_its_own_count(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        CityGrowth.resetForTests();
+        int x = 5864000, z = Z;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity f = null;
+        for (int k = 0; k < 6; k++) f = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raise(level, heart.offset(k * 2, 0, 0), 0.0F);
+        UUID id = f.ownerId();
+        Villages.Village v = Villages.get(id);
+        Kit.Expect ok = new Kit.Expect();
+        Villages.tentedForTests(id, 4);
+        for (int k = 0; k < 2; k++) {
+            CityGrowth.looked(level, v, "house+2", false, false);
+            CityGrowth.looked(level, v, "house+3", true, false);
+        }
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS, "houses that find a lot want no ring: " + CityGrowth.rings(id));
+        for (int k = 0; k < 3; k++) {
+            CityGrowth.looked(level, v, com.jrpetty.mcassistant.entity.Flats.BLOCK, false, false);
+            CityGrowth.looked(level, v, "house+3", true, false);
+        }
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 1, "one for the flats, a cottage found between looks or not: " + CityGrowth.rings(id) + " (" + CityGrowth.report(id) + ")");
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     /** Three looks for a lot for this, with none found. */
     private static void look(ServerLevel level, Villages.Village v, String project) {
         for (int k = 0; k < 3; k++) CityGrowth.looked(level, v, project, false, false);
@@ -543,6 +575,20 @@ public class CityGrowGameTests {
         helper.assertTrue(idle == 0, "no field taken with nothing to put on it: " + idle);
         helper.assertTrue(fed == 1 && farmer.workZone() != null && !com.jrpetty.mcassistant.entity.WorkZone.around(near, 4,
             com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH).center().equals(farmer.workZone().center()), "the same field bought out once the town is fed: " + fed);
+        // [homes426] Bringing in a little less than it eats: kept, till folk wait for homes and there is a week put by.
+        farmer.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(near, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Farm");
+        com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, 1);
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(300, 5, 6, 5.0, 6.0, 50.0,
+            com.jrpetty.mcassistant.entity.Leader.Plan.STEADY, day));
+        Ledger.addCoins(id, 20);
+        Ledger.note(id, "land.day", "");
+        Villages.tentedForTests(id, 0);
+        int housed = com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        Villages.tentedForTests(id, 30);
+        int waiting = com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, null);
+        Kit.log("[VT] cg06 eating a little more than it grows, fifty days put by: housed " + housed + ", folk waiting for homes " + waiting + " (homes first " + Villages.homesFirst(id) + ")");
+        helper.assertTrue(housed == 0 && waiting == 1, "a near field given up for homes, with food put by: housed " + housed + ", waiting " + waiting);
         helper.succeed();
     }
 }

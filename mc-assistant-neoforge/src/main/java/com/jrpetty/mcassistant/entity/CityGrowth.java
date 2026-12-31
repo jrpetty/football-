@@ -42,7 +42,12 @@ public final class CityGrowth {
     /** At most one new ring in this many ticks (a day). */
     static final long GAP = 24000L;
 
-    private static final Map<UUID, Integer> MISSES = new ConcurrentHashMap<>();
+    /** [street426] By town, then by building: the looks in a row that found it no lot. A town of three hundred with flats, a jailhouse
+     *  and a chapel that none of its five rings had room for never laid out its sixth: the next cottage found a corner, and that one
+     *  find wiped out the whole count. A building's own find clears its own count now, and no other's. */
+    private static final Map<UUID, Map<String, Integer>> MISSES = new ConcurrentHashMap<>();
+    /** A new ring for a big building that is not a home waits this long after the last one (three days): it is one building's want, not the town's. */
+    static final long GAP_BIG = 72000L;
     private static final Map<UUID, Long> LAST = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
@@ -88,8 +93,10 @@ public final class CityGrowth {
      */
     public static void looked(ServerLevel level, Villages.Village v, String project, boolean found, boolean waiting) {
         UUID id = v.id();
+        String what = kind(project);
+        Map<String, Integer> counts = MISSES.computeIfAbsent(id, k -> new ConcurrentHashMap<>());
         if (found) {
-            MISSES.remove(id);
+            counts.remove(what);
             return;
         }
         if (waiting) return;
@@ -105,11 +112,11 @@ public final class CityGrowth {
         boolean home = project != null && (project.startsWith("house") || project.startsWith("terrace") || project.equals(Flats.BLOCK));
         if (built < LEAST_BUILT && (have > TownPlan.RINGS || !forTheAge(level, id, project))
             && !(home && have <= TownPlan.RINGS + 1 && Villages.homesFirst(id))) return;
-        int misses = MISSES.merge(id, 1, Integer::sum);
-        if (misses < FULL_AFTER) return;
+        if (counts.merge(what, 1, Integer::sum) < FULL_AFTER) return;
         long now = level.getGameTime();
         Long last = LAST.get(id);
-        if (last != null && now - last < GAP && now >= last) return;
+        long gap = home || have <= TownPlan.RINGS + 1 ? GAP : GAP_BIG;
+        if (last != null && now - last < gap && now >= last) return;
         if (!Layouts.readyFor(level, v, have)) return;                           // [layout409] its ground is walked first, and the ring laid out then
         open(level, v, have + 1, project);
     }
@@ -129,6 +136,12 @@ public final class CityGrowth {
         return false;
     }
 
+    /** Every size of cottage is one kind of building here, and a terrace; the rest go by their own names. */
+    private static String kind(@Nullable String project) {
+        if (project == null) return "";
+        return project.startsWith("house") ? "house" : project.startsWith("terrace") ? "terrace" : Themes.structure(project);
+    }
+
     /** Lay the plan out to this many rings, and say so. */
     static void open(ServerLevel level, Villages.Village v, int rings, String why) {
         UUID id = v.id();
@@ -144,7 +157,9 @@ public final class CityGrowth {
 
     /** For the status line: the rings laid out, and the misses toward the next. */
     public static String report(UUID village) {
-        return rings(village) + " of " + TownPlan.MAX_RINGS + " rings laid out" + (MISSES.getOrDefault(village, 0) > 0
-            ? " (" + MISSES.get(village) + " looks with nothing free)" : "");
+        Map<String, Integer> counts = MISSES.getOrDefault(village, Map.of());
+        String none = counts.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+            .limit(4).map(e -> e.getKey() + " " + e.getValue()).collect(java.util.stream.Collectors.joining(", "));
+        return rings(village) + " of " + TownPlan.MAX_RINGS + " rings laid out" + (none.isEmpty() ? "" : " (looks with nothing free: " + none + ")");
     }
 }

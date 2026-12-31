@@ -3432,6 +3432,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (OutdoorWeather.keepsIn(this)) return "the rain";                 // [roles-d]
         if (id != null && RestDay.now(id, level().getDayTime()) != null && !onShift())        // [chores101] unless at its chores
             return Calendar.isRestDay(level().getDayTime() / 24000L) ? "the day of rest" : "a holiday";
+        if (Beliefs.keepsTaboo(this) && errandWords().isEmpty()) return "keeping the faith's day";
         Boolean bell = TownBell.shift(this);
         if (bell != null && !bell) return "the town bell";
         if (!onShift()) return "off shift";
@@ -3498,6 +3499,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (TaxUnrest.striking(this)) return false;          // [civic-land] on strike against the taxes: the picket, not the work
         if (Dissent.striking(this)) return false;            // [featcivic] on strike against the government
         if (OutdoorWeather.keepsIn(this)) return false;     // [roles-d] the woodcutter and the hunter in out of the rain
+        if (Beliefs.keepsTaboo(this) && errandWords().isEmpty()) return false;      // [faith426] the faith's day off: its own to spend (WeekendLife)
         Boolean serving = Hospitality.shift(this);            // [dining] the bar's, the floor's and the baker's own hours
         if (serving != null) return serving;
         Boolean hours = WorkHours.shift(this);              // [featlife] its employer's opening days and working hours

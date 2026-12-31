@@ -240,6 +240,9 @@ public final class WorkHours {
     public static boolean dayOff(VillageFolkEntity f) {
         UUID village = f.ownerId();
         if (village == null || f.isBaby() || f.isHired() || f.stationTask() == AssistantEntity.StationTask.GUARD) return false;
+        // [faith426] Its trade rests for the faith today: a day off like any other, its own to spend (ninety farmers of a Harvest town
+        // stood about their doors from morning to night, neither at work nor off it).
+        if (Beliefs.keepsTaboo(f)) return true;
         long day = f.level().getDayTime() / 24000L;
         if (!kept(village, day)) return false;
         if (f.stationTask() == AssistantEntity.StationTask.NONE) return Calendar.isWeekend(day);

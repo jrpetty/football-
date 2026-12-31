@@ -21,10 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
  *     the chapel, or gathers round the well if there is none, and the elder gives thanks
  *     for the week — the things in the village's history;</li>
  * <li><b>games on the square</b> (late morning to the afternoon): tag, chasing each other
- *     round the square, the children in it with the grown-ups;</li>
- * <li><b>walking out</b> (the afternoon): couples walk together, and the unattached walk
- *     out with whoever they are sweet on — how sweethearts become partners, and partners
- *     raise children;</li>
+ *     round the square, the children in it with the grown-ups; as many as a game is any
+ *     good with ({@link #players}), the rest about their own Sunday (WeekendLife);</li>
+ * <li><b>walking out</b> (the afternoon): couples walk the town's streets together, and the
+ *     unattached walk out with whoever they are sweet on, if it is mutual — how sweethearts
+ *     become partners, and partners raise children;</li>
  * <li>and the evening as any other.</li>
  * </ul>
  * A village that keeps its day of rest is the happier for it (Contentment).
@@ -43,6 +44,10 @@ public final class RestDay {
         KEPT.clear();
         RUNG.clear();
         SERMON.clear();
+        PLAYERS.clear();
+        SWEET.clear();
+        ROUTES.clear();
+        WARMED.clear();
     }
 
     /** Is today this village's day of rest? */
@@ -120,8 +125,8 @@ public final class RestDay {
         if (!Calendar.isRestDay(day) && t < GAMES_FROM) return false;
         if (Calendar.isRestDay(day) && t < LawBook.gamesFrom(village, GAMES_FROM)) return service(f, level, village, heart, day);   // [identity] a strict day, a longer service
         if (t < WALKING_FROM && Militia.drill(f)) return true;      // [war-prep] the militia drills instead of the games
-        if (t < WALKING_FROM) return games(f, level, heart);
-        return walkingOut(f, level, day);
+        if (t < WALKING_FROM) return players(level, village, day).contains(f.getUUID()) && games(f, level, heart);
+        return walkingOut(f, level, day, t);
     }
 
     // ------------------------------------------------------------------ the service
@@ -174,6 +179,32 @@ public final class RestDay {
 
     // ------------------------------------------------------------------ the games
 
+    // [sunday426] Everybody in the place was sent to play tag on seventeen blocks of the square from the end of the service to the
+    // afternoon: right for a hamlet of ten, and two hundred of a town of three hundred shoulder to shoulder round the well till noon.
+    // So many play now, picked afresh each Sunday: the children first, the sociable before the shy.
+
+    /** Who is in this Sunday's games, by town: the day they were picked for, and they. */
+    private static final Map<UUID, Players> PLAYERS = new ConcurrentHashMap<>();
+
+    private record Players(long day, java.util.Set<UUID> folk) {}
+
+    static java.util.Set<UUID> players(ServerLevel level, UUID village, long day) {
+        Players was = PLAYERS.get(village);
+        if (was != null && was.day == day) return was.folk;
+        java.util.List<VillageFolkEntity> all = new java.util.ArrayList<>();
+        for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity f && f.isAlive() && !f.isShowcase() && !f.isOld()) all.add(f);
+        Map<UUID, Integer> keen = new java.util.HashMap<>();
+        for (VillageFolkEntity f : all) {
+            keen.put(f.getUUID(), (f.isBaby() ? 60 : 0) + (f.life().has(Social.Trait.SOCIABLE) ? 30 : 0) + (f.life().has(Social.Trait.CHEERFUL) ? 20 : 0)
+                - (f.life().has(Social.Trait.SHY) ? 40 : 0) + (int) Math.floorMod(f.getUUID().getLeastSignificantBits() * 31L + day * 7919L, 60L));
+        }
+        all.sort(java.util.Comparator.comparingInt((VillageFolkEntity f) -> -keen.get(f.getUUID())).thenComparing(VillageFolkEntity::getUUID));
+        java.util.Set<UUID> in = new java.util.HashSet<>();
+        for (VillageFolkEntity f : all) if (in.size() < com.jrpetty.mcassistant.village.VillageMath.sundayPlayers(all.size())) in.add(f.getUUID());
+        PLAYERS.put(village, new Players(day, in));
+        return in;
+    }
+
     static boolean games(VillageFolkEntity f, ServerLevel level, BlockPos heart) {
         f.hobbyNow = "playing tag on the square";
         if (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 80) {
@@ -193,36 +224,99 @@ public final class RestDay {
 
     // ------------------------------------------------------------------ walking out
 
-    static boolean walkingOut(VillageFolkEntity f, ServerLevel level, long day) {
-        VillageFolkEntity other = sweetheart(f, level);
-        if (other == null) return false;
+    // [sunday426] Each went after the one it was fondest of, who was after another: a town's singles in one long chain, wound up in the
+    // middle of the square with nobody's hand held. A pair now is two who would each pick the other; one leads and the other keeps at
+    // its side, along the streets and by the park (the square is not a walk), half the pairs early and half late.
+
+    /** The one a folk would walk out with, looked for once a minute: {game time, who (null: nobody)}. */
+    private record Sweet(long at, @Nullable UUID who) {}
+    private static final Map<UUID, Sweet> SWEET = new ConcurrentHashMap<>();
+    /** The walk of the one that leads, by it: the corners still to come. */
+    private static final Map<UUID, java.util.ArrayDeque<BlockPos>> ROUTES = new ConcurrentHashMap<>();
+    /** When each last grew the fonder for it (its own ticks). */
+    private static final Map<UUID, Integer> WARMED = new ConcurrentHashMap<>();
+
+    /** Who it walks out with today: the one it picks, if that one picks it. Null: nobody. */
+    @Nullable
+    static VillageFolkEntity walksWith(VillageFolkEntity f, ServerLevel level) {
+        UUID who = picks(f, level);
+        if (who == null || !(level.getEntity(who) instanceof VillageFolkEntity o) || !o.isAlive() || o.isSleeping()) return null;
+        return f.getUUID().equals(picks(o, level)) ? o : null;
+    }
+
+    @Nullable
+    private static UUID picks(VillageFolkEntity f, ServerLevel level) {
+        long now = level.getGameTime();
+        Sweet was = SWEET.get(f.getUUID());
+        if (was != null && now - was.at < 1200L && now >= was.at) return was.who;
+        VillageFolkEntity o = sweetheart(f, level);
+        SWEET.put(f.getUUID(), new Sweet(now, o == null ? null : o.getUUID()));
+        return o == null ? null : o.getUUID();
+    }
+
+    /** The half of the afternoon this pair walks in: early, or late, turn about. */
+    static boolean theirHour(UUID a, UUID b, long day, long t) {
+        boolean early = Math.floorMod(a.getLeastSignificantBits() + b.getLeastSignificantBits() + day / 7, 2L) == 0L;
+        return early == t < (WALKING_FROM + EVENING) / 2;
+    }
+
+    static boolean walkingOut(VillageFolkEntity f, ServerLevel level, long day, long t) {
+        VillageFolkEntity other = walksWith(f, level);
+        if (other == null || !theirHour(f.getUUID(), other.getUUID(), day, t)) {
+            ROUTES.remove(f.getUUID());
+            return false;
+        }
         f.hobbyNow = f.life().partner() != null ? "walking out with " + other.displayNameCap()
             : "walking out with " + other.displayNameCap() + ", who I'm sweet on";
         f.lastLeisureTick = f.tickCount;
-        if (f.distanceToSqr(other) > 9.0) {
-            if (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 40) {
-                f.walkTo(other.blockPosition(), 0.8D);
-                f.hobbyTick = f.tickCount;
+        boolean leads = f.getUUID().compareTo(other.getUUID()) < 0, together = f.distanceToSqr(other) <= 9.0;
+        if (!leads) {
+            // At its side: after the other, wherever that goes.
+            if (!together) {
+                if (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 40) {
+                    f.walkTo(other.blockPosition(), 0.8D);
+                    f.hobbyTick = f.tickCount;
+                }
+                return true;
             }
-            return true;
+        } else {
+            java.util.ArrayDeque<BlockPos> route = ROUTES.get(f.getUUID());
+            Villages.Village v = Villages.get(f.ownerId());
+            if ((route == null || route.isEmpty()) && v != null) {
+                route = new java.util.ArrayDeque<>(Outings.route(level, v, f, 6));
+                BlockPos park = route.isEmpty() ? Park.strollSpot(f) : null;
+                if (park != null) route.add(park);
+                ROUTES.put(f.getUUID(), route);
+            }
+            // The one that leads waits for the other to come up with it, a while; then on to the next corner.
+            boolean waits = f.distanceToSqr(other) > 7.0 * 7.0 && f.tickCount - f.hobbyTick < 300;
+            if (waits) {
+                if (!f.getNavigation().isDone() && f.distanceToSqr(other) > 12.0 * 12.0) f.getNavigation().stop();
+            } else if (route != null && !route.isEmpty()) {
+                BlockPos next = route.peek();
+                if (f.blockPosition().distSqr(next) <= 6.0) {
+                    route.poll();
+                    f.hobbyTick = f.tickCount;
+                } else if (f.getNavigation().isDone()) {
+                    f.walkTo(next, 0.6D);
+                    if (f.tickCount - f.hobbyTick > 600) route.poll();        // a corner it cannot get to: the next
+                    if (f.tickCount - f.hobbyTick > 600) f.hobbyTick = f.tickCount;
+                }
+            }
         }
+        if (!together) return true;
         // Together: a slow stroll, side by side, and fondness grows.
         f.getLookControl().setLookAt(other, 30.0F, 30.0F);
-        if (f.tickCount - f.hobbyTick > 120) {
-            f.hobbyTick = f.tickCount;
-            BlockPos heart = f.villageCentre();
-            RandomSource r = f.getRandom();
-            if (heart != null) {
-                // Round the park's paths, now and then, if the town has one (Park).
-                BlockPos to = r.nextBoolean() ? Park.strollSpot(f) : null;
-                if (to == null) to = f.surfaceAt(heart.getX() + r.nextInt(41) - 20, heart.getZ() + r.nextInt(41) - 20);
-                if (to != null) f.walkTo(to, 0.6D);
-            }
-            f.life().feel(other.getUUID(), other.displayNameCap(), 3);
+        RandomSource r = f.getRandom();
+        int last = WARMED.getOrDefault(f.getUUID(), -1000);
+        if (f.tickCount - last >= 120 || f.tickCount < last) {
+            WARMED.put(f.getUUID(), f.tickCount);
+            f.life().feel(other.getUUID(), other.displayNameCap(), 5);
             level.sendParticles(ParticleTypes.HEART, f.getX(), f.getEyeY() + 0.4, f.getZ(), 1, 0.2, 0.1, 0.2, 0.0);
             if (r.nextInt(6) == 0) {
                 FolkTalk.speak(f, FolkTalk.pick(r, "Lovely day for it.", "I'm glad we did this.",
-                    "Shall we walk down to the fields?", "You look well today."));
+                    "Shall we walk down to the fields?", "You look well today.", "Nobody after either of us for an hour. Bliss.",
+                    "The long way round, I think.", "My feet hurt. Keep going."));
             }
         }
         return true;

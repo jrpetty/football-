@@ -3768,19 +3768,26 @@ public final class Villages {
      * a pen or the hives: the town builds round its fields and pastures, never over them.
      */
     public static boolean lotKeptOff(UUID villageId, BlockPos heart, com.jrpetty.mcassistant.village.TownPlan.Lot lot) {
+        return keptOffBy(villageId, heart, lot) != null;
+    }
+
+    /** [street426] What keeps this lot off the plan, in a word or two (null: nothing does). The report of why a building found no lot
+     *  said "fields or mine" for seven different things. */
+    @Nullable
+    static String keptOffBy(UUID villageId, BlockPos heart, com.jrpetty.mcassistant.village.TownPlan.Lot lot) {
         boolean turned = lot.back() == com.jrpetty.mcassistant.village.TownPlan.EAST
             || lot.back() == com.jrpetty.mcassistant.village.TownPlan.WEST;
         int hx = turned ? lot.halfDeep() : lot.halfAcross();
         int hz = turned ? lot.halfAcross() : lot.halfDeep();
-        if (lot.kind() == com.jrpetty.mcassistant.village.TownPlan.Kind.SQUARE) return false;
-        if (GreatParks.reserved(villageId, heart, lot)) return true;   // [featbuild] set aside for a park
-        if (MarketPlace.reserved(villageId, heart, lot)) return true;  // [square6] the market place's ground
-        if (SportVenues.reserved(villageId, heart, lot)) return true;  // [sports6] the big pitch, the court, the golf course
+        if (lot.kind() == com.jrpetty.mcassistant.village.TownPlan.Kind.SQUARE) return null;
+        if (GreatParks.reserved(villageId, heart, lot)) return "kept for a park";   // [featbuild] set aside for a park
+        if (MarketPlace.reserved(villageId, heart, lot)) return "kept for the market place";  // [square6] the market place's ground
+        if (SportVenues.reserved(villageId, heart, lot)) return "kept for sport";  // [sports6] the big pitch, the court, the golf course
         // [mine7] The mine's ground, this town's or a neighbour's: set aside for the mine for good.
-        if (MineGround.anyMeets(heart.getX() + lot.x() - hx, heart.getZ() + lot.z() - hz, heart.getX() + lot.x() + hx, heart.getZ() + lot.z() + hz)) return true;
-        if (onFarmland(villageId, lot.x(), lot.z(), hx, hz)) return true;
+        if (MineGround.anyMeets(heart.getX() + lot.x() - hx, heart.getZ() + lot.z() - hz, heart.getX() + lot.x() + hx, heart.getZ() + lot.z() + hz)) return "the mine's ground";
+        if (onFarmland(villageId, lot.x(), lot.z(), hx, hz)) return "the farmland";
         if (Railways.crosses(villageId, heart.getX() + lot.x() - hx, heart.getZ() + lot.z() - hz,
-                heart.getX() + lot.x() + hx, heart.getZ() + lot.z() + hz)) return true;   // [transport] a railway runs there
+                heart.getX() + lot.x() + hx, heart.getZ() + lot.z() + hz)) return "a railway";   // [transport] a railway runs there
         for (AssistantEntity a : folkOf(villageId)) {
             AssistantEntity.StationTask t = a.stationTask();
             if (t != AssistantEntity.StationTask.FARM && t != AssistantEntity.StationTask.RANCH
@@ -3788,9 +3795,9 @@ public final class Villages {
             WorkZone z = a.workZone();
             if (z == null) continue;
             if (boxesMeet(lot.x(), lot.z(), hx, hz, z.center().getX() - heart.getX(), z.center().getZ() - heart.getZ(),
-                    z.radius(), z.radius(), 1)) return true;
+                    z.radius(), z.radius(), 1)) return t == AssistantEntity.StationTask.FARM ? "a farmer's field" : "pens or hives";
         }
-        return false;
+        return null;
     }
 
     /** [econ51] Is this lot of the plan built on or spoken for? */
@@ -3985,7 +3992,8 @@ public final class Villages {
                 if (court != null && lot.kind() == com.jrpetty.mcassistant.village.TownPlan.Kind.SQUARE
                         && overlaps(court, v.centre().getX() + lot.x(), v.centre().getZ() + lot.z(), lot.halfAcross(), lot.halfDeep())) { SiteWhy.count("courtyard"); continue; }
                 // The farmland and the pastures are kept off: the town grows round them.
-                if (lotKeptOff(villageId, v.centre(), lot)) { SiteWhy.count("fields or mine kept off"); continue; }
+                String keptOff = keptOffBy(villageId, v.centre(), lot);
+                if (keptOff != null) { SiteWhy.count(keptOff); continue; }
                 if (CastleWall.keptOff(villageId, lot)) { SiteWhy.count("the wall's ring"); continue; }      // [defence] the town wall's ring
                 int x = v.centre().getX() + lot.x();
                 int z = v.centre().getZ() + lot.z();

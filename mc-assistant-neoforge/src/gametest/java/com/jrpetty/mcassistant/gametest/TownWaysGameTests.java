@@ -975,6 +975,8 @@ public class TownWaysGameTests {
             Kit.log("cw07 day " + sacred + " is the Sea's: the fisher " + taboo + ", off work " + fisher.offWorkNow() + "; the fleet: "
                 + Beliefs.keptIn(level, id, sacred) + "; the farmer " + Beliefs.tabooForTests(farmer));
             helper.assertTrue(taboo != null && taboo.contains("Sea's day") && fisher.offWorkNow(), "no fishing on the Sea's day: " + taboo);
+            helper.assertTrue(!fisher.onShift() && com.jrpetty.mcassistant.entity.WeekendLife.free(fisher) && "keeping the faith's day".equals(fisher.offWorkWhy()),
+                "a day off, its own to spend: " + fisher.offWorkWhy());
             helper.assertTrue("the Sea's day".equals(Beliefs.keptIn(level, id, sacred)), "the fleet kept in");
             helper.assertTrue(Beliefs.tabooForTests(farmer) == null && Beliefs.tabooForTests(guard) == null, "the farmer and the watch at work");
             // The morning's rite: the first fish to the sea, the fishers blessed.

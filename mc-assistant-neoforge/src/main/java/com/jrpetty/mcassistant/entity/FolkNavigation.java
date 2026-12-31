@@ -216,6 +216,7 @@ public class FolkNavigation extends GroundPathNavigation {
     /** Walk to a place: travelled if nobody can see either end (FolkLod), else walked as ever. */
     @Override
     public boolean moveTo(double x, double y, double z, double speed) {
+        counted(x, z);
         if (travel(x, y, z, speed)) return true;
         sent = true;
         try {
@@ -227,6 +228,7 @@ public class FolkNavigation extends GroundPathNavigation {
 
     @Override
     public boolean moveTo(double x, double y, double z, int accuracy, double speed) {
+        counted(x, z);
         if (travel(x, y, z, speed)) return true;
         sent = true;
         try {
@@ -252,6 +254,40 @@ public class FolkNavigation extends GroundPathNavigation {
         return StackWalker.getInstance().walk(w -> w.filter(f -> f.getClassName().startsWith("com.jrpetty.mcassistant.") && !f.getClassName().endsWith(".FolkNavigation"))
             .limit(4).map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber())
             .collect(java.util.stream.Collectors.joining(" < ")));
+    }
+
+    // [street426] For the log, with -Dmca.walks=x,z,r: who sends folk to within r of there from outside it, and who stops those setting out
+    // from it. (Two hundred of a town of three hundred stood in the middle of its square of a Sunday, sent off it over and over.)
+    private static final int[] TRACED = watched();
+    private static final java.util.Map<String, Integer> CALLS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static long callsSaid;
+
+    @Nullable
+    private static int[] watched() {
+        String s = System.getProperty("mca.walks");
+        if (s == null || s.isEmpty()) return null;
+        String[] p = s.split(",");
+        return new int[] { Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()), Integer.parseInt(p[2].trim()) };
+    }
+
+    private static boolean near(double x, double z) {
+        return Math.abs(x - TRACED[0]) <= TRACED[2] && Math.abs(z - TRACED[1]) <= TRACED[2];
+    }
+
+    private void counted(double x, double z) {
+        if (TRACED == null || this.level.isClientSide) return;
+        boolean here = near(this.mob.getX(), this.mob.getZ()), there = near(x, z);
+        if (here != there) CALLS.merge((there ? "in: " : "out: ") + senders(), 1, Integer::sum);
+        saySoFar();
+    }
+
+    private void saySoFar() {
+        long now = this.level.getGameTime();
+        if (now - callsSaid < 600L && now >= callsSaid) return;
+        callsSaid = now;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WALKS] {}", CALLS.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed())
+            .limit(14).map(e -> e.getValue() + " " + e.getKey()).collect(java.util.stream.Collectors.joining(" | ")));
+        CALLS.clear();
     }
 
     private int heldBack;
@@ -448,6 +484,7 @@ public class FolkNavigation extends GroundPathNavigation {
         if (travelling()) {
             this.stoppedTo = this.travelTo;
             this.stoppedAt = this.level.getGameTime();
+            if (TRACED != null && near(this.mob.getX(), this.mob.getZ())) CALLS.merge("stop: " + senders(), 1, Integer::sum);
         }
         this.travelTo = null;
         this.travelGoal = null;

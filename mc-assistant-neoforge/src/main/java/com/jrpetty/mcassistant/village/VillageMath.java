@@ -464,4 +464,9 @@ public final class VillageMath {
         }
         return have;
     }
+
+    /** [sunday426] How many play at tag on the square of a Sunday, of so many folk: all of a hamlet, and in a city no more than a game is any good with. */
+    public static int sundayPlayers(int folk) {
+        return folk <= 12 ? Math.max(0, folk) : Math.min(20, 12 + (folk - 12) / 24);
+    }
 }

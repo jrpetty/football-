@@ -102,6 +102,9 @@ public final class LandUse {
         WANTED.put(town, day);
     }
 
+    /** The day each town last said it kept its near fields for the food's sake (the log). */
+    private static final java.util.Map<UUID, Long> KEPT_FOR_FOOD = new java.util.concurrent.ConcurrentHashMap<>();
+
     static boolean wanted(UUID town, long day) {
         Long d = WANTED.get(town);
         return d != null && day - d <= WANTED_DAYS && day >= d;
@@ -186,6 +189,9 @@ public final class LandUse {
         return !(trade == StationTask.FARM && Villages.onFarmland(town, dx, dz, 0, 0));
     }
 
+    /** [homes426] Days of food put by with which a town short of homes gives up a near field though it brings in less than it eats. */
+    static final double PUT_BY = 7.0;
+
     /**
      * [fix78] Is the town in no state to give up food ground: no books made up yet (it has grown and eaten nothing to go by),
      * or its leader calling more hands to food (short commons, and the few days after)? A keeper sent off to break new ground
@@ -194,7 +200,12 @@ public final class LandUse {
     static boolean foodFirst(UUID town) {
         Leader.Books b = Leader.books(town);
         // [land100] Nor while it brings in less than it eats, however much is in the stores: that is the week it eats them down.
-        return b == null || Leader.foodFactor(town, StationTask.FARM) > 1.0 || b.inAvg() < b.useAvg();
+        if (b == null || Leader.foodFactor(town, StationTask.FARM) > 1.0) return true;
+        // [homes426] But with folk waiting for homes and a week's food put by, a field a day may go: a town of three hundred with
+        // eight thousand meals in store had a hundred and thirty households waiting and fifty lots under its farmers' near fields,
+        // and brought in a little less than it ate.
+        if (b.days() >= PUT_BY && Villages.homesFirst(town)) return false;
+        return b.inAvg() < b.useAvg();
     }
 
     /**
@@ -208,7 +219,14 @@ public final class LandUse {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;
         String was = Ledger.note(id, "land.day");
-        if (Long.toString(day).equals(was) || foodFirst(id) || !wanted(id, day)) return 0;
+        if (Long.toString(day).equals(was) || !wanted(id, day)) return 0;
+        if (foodFirst(id)) {
+            Long said = KEPT_FOR_FOOD.put(id, day);
+            Leader.Books b = Leader.books(id);
+            if (said == null || said != day) com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {} keeps its near fields though a building found no lot: food first ({})",
+                Villages.name(id), b == null ? "no books yet" : Math.round(b.inAvg()) + " in, " + Math.round(b.useAvg()) + " eaten a day, " + Math.round(b.days()) + " days put by");
+            return 0;
+        }
         Ledger.note(id, "land.day", Long.toString(day));
         return buyOut(level, v, day, builtRings(id) <= 1 || builtRings(id) > 2 ? 1 : MOVES_A_DAY);   // [near78] a young town's farms one at a time: it eats off them
     }

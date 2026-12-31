@@ -112,8 +112,10 @@ public final class WeekendLife {
         UUID village = f.ownerId();
         if (village == null || f.isBaby() || f.isSleeping() || Health.laidUp(f) || Visitors.is(f)) return false;
         long dt = f.level().getDayTime(), day = dt / 24000L, t = dt % 24000L;
-        if (t < FROM || t >= TO || !WorkHours.kept(village, day)) return false;
-        if (RestDay.now(village, dt) != null) return t >= RestDay.WALKING_FROM;       // Sunday afternoon, after the games
+        if (t < FROM || t >= TO) return false;
+        if (Beliefs.keepsTaboo(f) && !f.isHired()) return true;     // [faith426] its trade's rest for the faith
+        if (!WorkHours.kept(village, day)) return false;
+        if (RestDay.now(village, dt) != null) return true;          // [sunday426] a Sunday: whoever is not at the service, in the games or walking out
         if (WorkHours.dayOff(f)) return true;
         if (f.stationTask() == AssistantEntity.StationTask.GUARD || f.isHired()) return false;
         return WorkHours.hour(dt) >= WorkHours.endsAt(village, f);                   // its employer shut early, or its rota's shift done

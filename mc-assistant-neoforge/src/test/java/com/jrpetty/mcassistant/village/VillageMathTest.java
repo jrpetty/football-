@@ -347,4 +347,13 @@ class VillageMathTest {
             assertTrue(n >= 0 && n * 2 <= hands && (n == 0 || hands - n >= 2), hands + " hands, " + days + " days: " + n);
         }
     }
+
+    @Test
+    void sundayGameIsAGameAndNotACrowd() {
+        assertEquals(0, VillageMath.sundayPlayers(0));
+        assertEquals(10, VillageMath.sundayPlayers(10));
+        assertEquals(12, VillageMath.sundayPlayers(20));
+        assertEquals(16, VillageMath.sundayPlayers(108));
+        assertEquals(20, VillageMath.sundayPlayers(300));
+    }
 }

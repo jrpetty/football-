@@ -636,4 +636,71 @@ public class LifeWeekGameTests {
         }
         helper.runAtTickTime(5 + 700 + 4 + 595, helper::succeed);
     }
+
+    // ============================================================ su01: a Sunday, and not a scrum
+
+    /** [sunday426] The games of a Sunday: thirty folk in the town and a game's worth of them at tag, the rest about their own day. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "su01_games")
+    public static void su01_games(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> folk = town(helper, level, 13894000, 30, 48);
+        RestDay.resetForTests();
+        UUID id = folk.get(0).ownerId();
+        long sun = next(founded(id) + 7, Calendar.Day.SUNDAY);
+        level.setDayTime(sun * 24000L + RestDay_GAMES + 400L);
+        int playing = 0, about = 0;
+        for (VillageFolkEntity f : folk) {
+            if (RestDay.spend(f)) playing++;
+            if (com.jrpetty.mcassistant.entity.WeekendLife.free(f)) about++;
+        }
+        int most = com.jrpetty.mcassistant.village.VillageMath.sundayPlayers(30);
+        Kit.log("[VT] su01 of 30: " + playing + " at the games (" + most + " wanted), " + about + " free to be about their own Sunday");
+        helper.assertTrue(playing == most && most < 20, "a game's worth of them: " + playing + " of " + most);
+        helper.assertTrue(about == 30, "and none held back from its own day: " + about);
+        helper.succeed();
+    }
+
+    private static final long RestDay_GAMES = 3600L, RestDay_WALKING = 8000L;
+
+    // ============================================================ su02: walking out is for two
+
+    /** [sunday426] Two fond of each other walk out, in one half of the afternoon; the third, fond of one who is fonder of the other, does not go after them. */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "su02_walking_out")
+    public static void su02_walking_out(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 13897000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 6, 48);
+        RestDay.resetForTests();
+        UUID id = folk.get(0).ownerId();
+        long sun = next(founded(id) + 7, Calendar.Day.SUNDAY);
+        VillageFolkEntity a = folk.get(0), b = folk.get(1), c = folk.get(2);
+        a.life().feel(b.getUUID(), b.displayNameCap(), 60);
+        b.life().feel(a.getUUID(), a.displayNameCap(), 60);
+        c.life().feel(a.getUUID(), a.displayNameCap(), 70);
+        a.life().feel(c.getUUID(), c.displayNameCap(), 35);
+        level.setDayTime(sun * 24000L + RestDay_WALKING + 100L);
+        boolean early = RestDay.spend(a), earlyB = RestDay.spend(b), chased = RestDay.spend(c);
+        level.setDayTime(sun * 24000L + RestDay_WALKING + 2600L);
+        boolean late = RestDay.spend(a), lateB = RestDay.spend(b);
+        chased |= RestDay.spend(c);
+        Kit.log("[VT] su02 early " + early + "/" + earlyB + ", late " + late + "/" + lateB + ", the third after them " + chased + "; " + a.hobbyNow());
+        helper.assertTrue(early != late && early == earlyB && late == lateB, "the pair in one half of the afternoon, both: " + early + "/" + earlyB + " " + late + "/" + lateB);
+        helper.assertTrue(!chased, "nobody trails after a pair");
+        // And they are at each other's side a while on.
+        level.setDayTime(sun * 24000L + RestDay_WALKING + (early ? 100L : 2600L));
+        b.moveTo(x + 14.5, a.getY(), Z + 14.5);
+        int[] near = new int[2];
+        helper.onEachTick(() -> {
+            RestDay.spend(a);
+            RestDay.spend(b);
+            long t = helper.getTick();
+            if (t < 500) return;
+            near[1]++;
+            if (a.distanceToSqr(b) <= 8.0 * 8.0) near[0]++;
+            if (t < 900) return;
+            Kit.log("[VT] su02 side by side " + near[0] + " of " + near[1] + " ticks, " + Math.round(Math.sqrt(a.distanceToSqr(b))) + " apart, at " + a.blockPosition().toShortString());
+            helper.assertTrue(near[0] * 10 >= near[1] * 7, "side by side: " + near[0] + " of " + near[1]);
+            helper.succeed();
+        });
+    }
 }
