@@ -5,6 +5,11 @@ void fragment() {
 	float dn = ign(FRAGCOORD.xy);
 	if (dn >= v_id.z || dn < v_id.w) { discard; }
 #endif
+#if defined(CUT)
+	vec3 cz = cross(v_side, v_axis); vec3 off = v_w - v_mid; vec2 round_ = normalize(vec2(dot(off, v_side), dot(off, cz)) + 1e-5);
+	float torn = (vnoise(round_ * 2.3 + 5.0) - 0.5) * 0.09 + (vnoise(round_ * 9.0 + 2.0) - 0.5) * 0.045 + (vnoise(round_ * 31.0) - 0.5) * 0.02;      // it does not break level
+	if ((v_h - cut_at - torn) * part < 0.0) { discard; }
+#endif
 	vec3 T; vec3 B; frame_of(VERTEX, UV, T, B);
 	vec3 Ns = normalize(NORMAL);
 	vec3 c; vec3 n; float ao; float rough; float leaf = 0.0;
@@ -55,6 +60,19 @@ void fragment() {
 		c = mix(c, vec3(0.036, 0.043, 0.014) * (0.45 + 1.1 * t.a) * (0.7 + 0.6 * vnoise(UV * 70.0)), ms * 0.85);
 		n = normalize(mix(n, Ns, ms * 0.35));
 		ao = v_c.r * m.a; rough = mix(m.b, 0.95, ms);
+#if defined(CUT)
+		if (!FRONT_FACING) {
+			// looking into it: there is wood in there. Where the eye meets the cut, its rings and its splinters
+			vec3 face = v_axis * -part; vec3 ray = normalize(v_w - CAMERA_POSITION_WORLD); float dn2 = dot(ray, face);
+			vec3 at = dn2 < -0.02 ? CAMERA_POSITION_WORLD + ray * (dot(v_mid - CAMERA_POSITION_WORLD, face) / dn2) - v_mid : off;
+			vec2 q2 = vec2(dot(at, v_side), dot(at, cz)); float far = length(q2 + (vec2(vnoise(q2 * 6.0), vnoise(q2 * 6.0 + 9.0)) - 0.5) * 0.05);
+			float ring = 0.5 + 0.5 * sin(far * 210.0 + vnoise(q2 * 11.0) * 2.5); float rough_ = vnoise(q2 * vec2(70.0, 24.0)) * 0.6 + vnoise(q2 * 160.0) * 0.4;
+			float split = smoothstep(0.90, 1.0, 1.0 - abs(vnoise(normalize(q2 + 1e-5) * 3.0 + far * 0.6) - 0.5) * 6.0);
+			c = mix(vec3(0.31, 0.205, 0.108), vec3(0.185, 0.108, 0.050), ring * 0.55) * (0.62 + 0.62 * rough_); c = mix(c, c * 0.35, split * 0.7); c *= mix(0.72, 1.0, smoothstep(0.0, 0.16, far));
+			vec3 lean = v_side * (vnoise(q2 * 45.0) - 0.5) + cz * (vnoise(q2 * 45.0 + 7.0) - 0.5);
+			n = normalize((VIEW_MATRIX * vec4(normalize(face + lean * 0.7), 0.0)).xyz); ao = 0.9; rough = 0.88;
+		}
+#endif
 	}
 #if !defined(BAKE)
 	c *= mix(vec3(0.88 + 0.24 * v_id.y), vary(v_id.xy), leaf);

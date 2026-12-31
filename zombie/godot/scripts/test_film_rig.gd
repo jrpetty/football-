@@ -236,7 +236,7 @@ func shoot(them: Array, most: float) -> void:
 	print("   shot %d of %d" % [n, them.size()])
 
 ## club whoever is nearest until all are down
-func brawl(them: Array, most: float, after := false) -> void:
+func brawl(them: Array, most: float, after := false, near := 1.85) -> void:
 	var t := 0.0
 	while t < most:
 		var best = null
@@ -244,6 +244,6 @@ func brawl(them: Array, most: float, after := false) -> void:
 		if best == null: break
 		aim_at = best.pos + Vector3(0, 1.42 if best.state != &"down" else 0.25, 0); var d := Vector2(best.pos.x - p.pos.x, best.pos.z - p.pos.z).length()
 		if after: key("forward", d > 1.6 and not best.state in [&"chase", &"attack"])
-		key("attack", d < 1.85 and game.swing_timer <= 0.0 and not _down.get("attack", false)); await step(); t += 1.0 / fps
+		key("attack", d < near and game.swing_timer <= 0.0 and not _down.get("attack", false)); await step(); t += 1.0 / fps
 	key("attack", false)
 	if after: key("forward", false)

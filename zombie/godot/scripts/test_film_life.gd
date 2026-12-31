@@ -92,11 +92,24 @@ func _arsenal() -> void:
 		R.aim_at = null; R.face(them[0].pos + Vector3(0, 1.4, 0)); await R.frames(14 if first else 8)
 		await R.roll("arsenal_" + (id if id != "" else "fists")); await R.sec(0.25); await R.brawl(them, 3.4); await R.sec(0.3); R.cut(); first = false
 
+## the broken ends of a tree: a stump, the butt of the trunk, both at once
+func _butt() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); hour(15.0); R.clear_hands(); var at := open(0); var tree = null
+	for c in W.query(at.x - 40, at.z - 40, at.x + 40, at.z + 40): if c is WorldData.Circle and String(c.kind) == "tree" and (tree == null or Vector2(c.x - at.x, c.z - at.z).length() < Vector2(tree.x - at.x, tree.z - at.z).length()): tree = c
+	var i := int(tree.ref); var t: Vector3 = game.world.veg_pos(i); var d: Vector3 = at - t; d.y = 0.0; d = d.normalized(); var side := d.cross(Vector3.UP)
+	game.world.felling.cut(i, t + d * float(tree.r) + Vector3(0, 1.1, 0), t + d * 3.0, 1.0); game.world.felling.fell(i, -d); R.stand(t + d * 2.2); await R.frames(170)
+	R.face(t + Vector3(0, 0.9, 0)); await R.roll("butt"); await R.sec(0.14); R.stand(t + side * 3.4 + d * 0.4); R.face(t + Vector3(0, 0.6, 0) - d * 0.8); await R.sec(0.14); R.stand(t + side * 1.6 + d * 0.9); R.face(t - d * 1.4 + Vector3(0, 0.3, 0)); await R.sec(0.14); R.cut()
+
 ## how blood looks on a weapon and on the hands, under the open sky
 func _stained() -> void:
 	var R = rig(); R.prepare(); game.zombies.clear(); hour(14.0); R.clear_hands(); R.equip("bat"); var at := Vector3(-100, 3.5, 0.6); R.stand(at, 3.5); R.face(at + Vector3(8, 1.0, 0)); await R.frames(20); await R.roll("stained")
 	for k in [0.2, 0.5, 1.0]: p.inv.find("bat")["gore"] = k; p.bloody = k; await R.sec(0.2)
 	R.cut()
+
+## the sledgehammer: slow, so it has to start before they are there
+func _sledge() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); hour(16.2); R.clear_hands(); R.equip("sledgehammer"); p.stats.stamina = 100.0; var at := Vector3(-100, 3.5, 0.6); R.stand(at, 3.5); R.face(at + Vector3(8, 1.4, 0)); await R.frames(20); R.soft = 0.16
+	var them: Array = [R.dead_at(at + Vector3(3.4, 0, 0.1)), R.dead_at(at + Vector3(6.2, 0, -0.6))]; await R.roll("sledge"); await R.sec(0.2); await R.brawl(them, 4.4, false, 2.15); await R.sec(0.3); R.cut()
 
 ## a tree cut down
 func _fell() -> void:
@@ -106,7 +119,7 @@ func _fell() -> void:
 	R.equip("axe"); var t := Vector3(tree.x, 0, tree.z); var d: Vector3 = (at - t); d.y = 0.0; R.stand(t + d.normalized() * (float(tree.r) + 1.0)); t.y = p.pos.y; R.face(t + Vector3(0, 1.25, 0)); game.world.veg_hp[int(tree.ref)] = 60.0; await R.frames(20)
 	await R.roll("fell"); await R.sec(0.3); R.key("attack", true); var n := 0
 	while not game.world.veg_dead.has(int(tree.ref)) and n < 260: await R.step(); n += 1
-	R.key("attack", false); R.soft = 0.5; await R.sec(0.5); R.aim_at = t + Vector3(0, 9.0, 0) - d.normalized() * 3.0; await R.sec(1.6); R.aim_at = t - d.normalized() * 9.0 + Vector3(0, 1.6, 0); await R.sec(3.6); R.aim_at = t - d.normalized() * 1.0; await R.sec(1.6); R.cut()
+	R.key("attack", false); R.soft = 0.5; await R.sec(0.5); R.aim_at = t + Vector3(0, 9.0, 0) - d.normalized() * 3.0; await R.sec(1.6); R.aim_at = t - d.normalized() * 9.0 + Vector3(0, 1.6, 0); await R.sec(3.6); R.aim_at = t - d.normalized() * 1.2 + Vector3(0, 0.5, 0); await R.sec(1.8); R.cut()
 
 ## an axe in a tree, a crowbar on a wall
 func _tools() -> void:

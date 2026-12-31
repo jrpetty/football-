@@ -300,6 +300,7 @@ func _obstruction(mn: Vector3, mx: Vector3) -> String:
 				"tree": return "A tree is in the way"
 				"rock": return "A boulder is in the way"
 				"log": return "A fallen log is in the way"
+				"stump": return "A stump is in the way — chop it out"
 				"ore": return "An ore seam is in the way"
 			return "Something is in the way"
 	return ""

@@ -502,6 +502,7 @@ func obstruction(mn: Vector3, mx: Vector3, ore, floor_y := -INF) -> String:
 			"tree": return "A tree is in the way — fell it first"
 			"rock": return "A boulder is in the way"
 			"log": return "A fallen log is in the way"
+			"stump": return "A stump is in the way — chop it out"
 		return "Something is in the way"
 	return ""
 

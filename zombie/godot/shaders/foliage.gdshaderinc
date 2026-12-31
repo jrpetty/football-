@@ -21,6 +21,16 @@ uniform sampler2D splat : filter_linear_mipmap, repeat_disable;
 uniform sampler2D splat0 : filter_linear_mipmap, repeat_disable;      // before anybody built here
 #endif
 
+#if defined(CUT)
+uniform vec2 root = vec2(0.0);                  // where it grew: it keeps its looks wherever it ends up
+uniform float cut_at = 0.5;                     // metres up the trunk
+uniform float part = 1.0;                       // 1 what is above the cut, -1 what is below
+varying float v_h;
+varying flat vec3 v_axis;
+varying flat vec3 v_side;
+varying flat vec3 v_mid;                        // the middle of the cut
+#endif
+
 varying vec4 v_c;
 varying float v_moss;
 varying flat vec4 v_id;       // two numbers per plant, fade in, fade out
@@ -29,7 +39,14 @@ varying vec3 v_w;
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
 	float d = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, org);
+#if defined(CUT)
+	v_axis = normalize(MODEL_MATRIX[1].xyz); v_side = normalize(MODEL_MATRIX[0].xyz); v_mid = org + v_axis * cut_at; v_h = dot(VERTEX - org, v_axis);
+#endif
+#if defined(CUT)
+	v_id = vec4(hash22(root * 3.7), smoothstep(lod_in.x, lod_in.y, d), smoothstep(lod_out.x, lod_out.y, d));
+#else
 	v_id = vec4(hash22(org.xz * 3.7), smoothstep(lod_in.x, lod_in.y, d), smoothstep(lod_out.x, lod_out.y, d));
+#endif
 #if defined(GROUNDED)
 	vec2 suv = (org.xz + 400.0) / 800.0;
 	if (textureLod(splat, suv, 0.0).g > textureLod(splat0, suv, 0.0).g + 0.25) { v_id.w = 1.0; }

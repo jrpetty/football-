@@ -1181,11 +1181,13 @@ func _melee_hit() -> void:
 		if hit.obj is WorldData.Circle:
 			var c: WorldData.Circle = hit.obj
 			var at := eye + fwd * maxf(0.2, float(hit.t)); var back := -flat + Vector3(0, 0.55, 0)
-			_struck_nature(String(c.kind) if c.kind == "ore" else (world.veg_kind(int(c.ref)) if c.kind != "" else "log"), w, at, back)
+			var grows: bool = c.kind in ["tree", "bush", "rock", "log"]          # (the rest are posts, props and trunks just felled)
+			_struck_nature(world.veg_kind(int(c.ref)) if grows else String(c.kind) if c.kind in ["ore", "stump", "post", "prop"] else "log", w, at, back)
 			if c.kind == "ore": _hit_ore(int(c.ref), w)
-			elif c.kind != "": _hit_veg(int(c.ref), w, at)
+			elif c.kind == "stump": _hit_stump(int(c.ref), w)
+			elif grows: _hit_veg(int(c.ref), w, at)
 			if st != null and w != null: _wear(st, 1.0)
-			var bites: bool = c.kind == "tree" and w != null and w.has("tree"); vm.struck("stick" if bites else "hard"); _hitstop = 0.05 if bites else 0.03; p.cam_shake = maxf(p.cam_shake, 0.10)
+			var bites: bool = c.kind in ["tree", "stump"] and w != null and w.has("tree"); vm.struck("stick" if bites else "hard"); _hitstop = 0.05 if bites else 0.03; p.cam_shake = maxf(p.cam_shake, 0.10)
 			return
 		p.cam_shake = maxf(p.cam_shake, 0.12); vm.struck("hard")
 		if hit.obj.ref is Dictionary and String(hit.obj.ref.get("kind", "")) == "vehicle":
@@ -1235,15 +1237,25 @@ var _felled: Array = []          # timber still on its way down: saved with the 
 func _struck_nature(kind: String, w, at: Vector3, back: Vector3) -> void:
 	var steel: bool = w != null and not String(w.model) in ["bat", "generic"]
 	match kind:
-		"tree", "log":
+		"post", "prop":
+			Sfx.play("hit_wood", {"pos": at, "volume": 0.7}); fx.dust(at)
+			if steel: Sfx.play("hit_metal", {"pos": at, "volume": 0.35}); fx.sparks(at, back)
+		"tree", "log", "stump":
 			var bites: bool = w != null and w.has("tree"); fx.chips(at, back, bites)
 			if not bites: Sfx.play("hit_wood", {"pos": at, "volume": 0.8, "pitch": 0.85})
-			elif kind == "log": Sfx.play("chop", {"pos": at})
+			elif kind != "tree": Sfx.play("chop", {"pos": at})
 		"rock", "ore":
 			fx.grit(at, back)
 			if steel: fx.sparks(at, back)
 			if w == null or not w.has("mine"): Sfx.play("hit_metal" if steel else "hit_wood", {"pos": at, "volume": 0.7, "pitch": 1.15 if steel else 0.7})
 		"bush": Sfx.play("footstep_grass", {"pos": at, "volume": 1.0, "pitch": 0.9})
+
+## a stump is in the way until it is chopped out
+func _hit_stump(i: int, w) -> void:
+	if w == null or not w.has("tree"): return
+	var hp: float = float(world.veg_hp.get(i, 0.0)); hp = (60.0 if hp <= 0.0 else hp) - 20.0 * (1.0 + player.level("strength") * 0.05); _noise(player.pos, 14.0)
+	if hp <= 0.0: world.felling.grub(i); give_or_drop("log", 1); fx.dust(world.veg_pos(i) + Vector3(0, 0.3, 0))
+	world.veg_hp[i] = maxf(0.0, hp)
 
 func _hit_veg(i: int, w, at := Vector3.INF) -> void:
 	var p := player
@@ -1262,7 +1274,7 @@ func _hit_veg(i: int, w, at := Vector3.INF) -> void:
 			var logs := 2 + int(floor(s * 2.0))
 			var inv := Inventory.new(); inv.add("log", logs); inv.add("leaves", 6 + rng.randi_range(0, 6))
 			var pile := func(where: Vector3) -> void: world.drop_items(where, inv, "Felled timber")
-			var row := [pos + dir * 2.0, inv]; _felled.append(row); world.felling.fell(i, dir, func(where: Vector3) -> void: _felled.erase(row); pile.call(where)); world.felled[i] = true
+			var row := [pos + dir * 2.0, inv]; _felled.append(row); world.felling.fell(i, dir, func(where: Vector3) -> void: _felled.erase(row); pile.call(where))
 			p.gain_xp("strength", 4.0, game_min)
 			hud.notify("Timber! %d logs once it is down." % logs, "")
 		elif at != Vector3.INF: world.felling.cut(i, at, p.eye(), 1.0 - hp / 100.0)
@@ -1533,7 +1545,7 @@ func save_game(auto: bool) -> void:
 	var broken: Array = []
 	for id in world.windows:
 		if world.windows[id].broken: broken.append(id)
-	var o := {"v": 1, "game_min": game_min, "objective": objective, "player": player.to_dict(), "doors": door_rows, "containers": cont_rows, "drops": drop_rows, "windows": broken, "veg_dead": world.veg_dead.keys(), "felled": world.felled.keys(), "veg_hp": world.veg_hp}
+	var o := {"v": 1, "game_min": game_min, "objective": objective, "player": player.to_dict(), "doors": door_rows, "containers": cont_rows, "drops": drop_rows, "windows": broken, "veg_dead": world.veg_dead.keys(), "felled": world.felled.keys().map(func(i) -> Array: return [i, snappedf(float(world.felled[i]), 0.01)]), "veg_hp": world.veg_hp}
 	if zombies != null and zombies.has_method("to_rows"): o["zombies"] = zombies.to_rows()
 	var md := {}
 	for k in modules:
@@ -1574,8 +1586,10 @@ func continue_game() -> void:
 	for id in o.get("windows", []):
 		var w = world.windows.get(int(id))
 		if w != null: _structure_hit(w, 1.0)
+	var thick := {}
+	for e in o.get("felled", []): var i := int(e[0]) if e is Array else int(e); var c = world.veg_circle.get(i); thick[i] = [float(e[1]) if e is Array else world.felling.LOW, c.r if c != null else 0.3]
 	for i in o.get("veg_dead", []): world.kill_veg(int(i))
-	for i in o.get("felled", []): world.felled[int(i)] = true; world.felling.stump(int(i))
+	for i in thick: world.felled[i] = thick[i][0]; world.felling.stump(i, thick[i][0], thick[i][1])
 	var vh: Dictionary = o.get("veg_hp", {})
 	for k in vh: world.veg_hp[int(k)] = float(vh[k])
 	if zombies != null and zombies.has_method("load_rows") and o.has("zombies"): zombies.load_rows(o.zombies)
