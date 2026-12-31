@@ -82,6 +82,7 @@ public final class Square {
         if (now != null) return now;
         if (marketOpen(level, village) && MarketPlace.site(village) == null) return "market day";   // (a market place of its own: there)
         if (Crier.reading(village)) return "the crier";
+        if (camping(level, village)) return "the founders' camp";
         return null;
     }
 
@@ -101,6 +102,7 @@ public final class Square {
 
     public static void resetForTests() {
         LOITER.clear();
+        LATE.clear();
         STANDING.clear();
         ELSEWHERE.clear();
     }
@@ -182,6 +184,32 @@ public final class Square {
         f.walkTo(to, 0.7D);
         f.brain("off out of the square: nothing on");
         return true;
+    }
+
+    /**
+     * [camp419] The founders of an evening, before there is a house to go home to: the square is their camp, their beds and their fire are in
+     * it, and there is nowhere else. (A third of them were sent off up the hill in the dark, one after another, for standing about by their beds.)
+     */
+    static boolean camping(ServerLevel level, UUID village) {
+        return level.getDayTime() % 24000L >= 11500L && !housed(village);
+    }
+
+    /** [camp419] Is there a founders' camp with its fire lit, looked at every ten seconds: {game time, 1 or 0}. */
+    private static final Map<UUID, long[]> LATE = new ConcurrentHashMap<>();
+
+    /**
+     * [camp419] The founders sit up an hour longer round their fire: home from the fields at a quarter to eight and in bed by eight, there was
+     * never more than one or two of the sixty by it.
+     */
+    static boolean upLate(net.minecraft.world.level.Level at, @Nullable UUID village) {
+        if (village == null || !(at instanceof ServerLevel level)) return false;
+        long now = level.getGameTime();
+        long[] was = LATE.get(village);
+        if (was == null || now - was[0] >= 200L || now < was[0]) {
+            was = new long[] { now, !housed(village) && Tents.fire(level, village) != null ? 1L : 0L };
+            LATE.put(village, was);
+        }
+        return was[1] == 1L;
     }
 
     /** Has this town houses of its own yet (its first families in, or a house standing)? The founders' camp is the camp till then. */

@@ -117,6 +117,9 @@ public final class Founding extends SavedData {
         @Nullable Layouts.Survey land;
         @Nullable com.jrpetty.mcassistant.village.TownLayout layout;
         int surveyed, waited;
+        /** [camp419] The plan's sums, being done aside (aside), and how many lots of them are done. */
+        @Nullable java.util.concurrent.CompletableFuture<int[]> sums;
+        int summed;
         /** Columns of the square left as they were for something built in the way, and the first of them. */
         int blocked;
         String blockedFirst = "";
@@ -679,6 +682,8 @@ public final class Founding extends SavedData {
                     s.ground = new FoundingPlan.Ground(s.outer);
                     s.tops = new byte[s.ground.side * s.ground.side];
                     s.surveyed = 0;
+                    s.sums = null;
+                    s.summed = 0;
                 }
             }
             case SURVEY -> {
@@ -775,26 +780,57 @@ public final class Founding extends SavedData {
         }
         if (s.surveyed < n) return;
         g.plain = true;                                                    // [ground3] one plain, never terraced
+        int sea = SiteFinder.seaLevel(level);                              // [city26] the world's own sea level
         if (s.level == UNSET) {
             // [ground3] As wide as its gentle edge meets the land within the ground walked; at its own middle height.
-            s.radius = FoundingPlan.plainRadius(g, s.radius, Math.max(TownPlain.CAMP + 4, FoundingPlan.BARE), SiteFinder.seaLevel(level));
-            s.level = FoundingPlan.level(g, s.radius, SiteFinder.seaLevel(level));   // [city26] the world's own sea level
+            int from = s.radius, least = Math.max(TownPlain.CAMP + 4, FoundingPlan.BARE);
+            int[] fits = aside(level, s, () -> {
+                int r = FoundingPlan.plainRadius(g, from, least, sea);
+                return new int[]{ r, FoundingPlan.level(g, r, sea) };
+            });
+            if (fits == null) return;
+            s.radius = fits[0];
+            s.level = fits[1];
             s.soil = Terraform.name(Terraform.dominant(level, g, s.tops, s.radius));
             LOG.info("[MCA-FOUND] the ground at {} is levelled to y={} in {}", s.heart.toShortString(), s.level, s.soil);
         }
-        s.surface = Terraform.byName(s.soil, Blocks.GRASS_BLOCK);
-        builtSeen(level, s, g);                                            // [terra10] what was taken for built, for the log
-        long t0 = System.nanoTime();
-        FoundingPlan.make(g, s.radius, s.level, FoundingPlan.campRadius(s.count), s.seed);
+        if (s.summed == 0) {
+            s.surface = Terraform.byName(s.soil, Blocks.GRASS_BLOCK);
+            builtSeen(level, s, g);                                        // [terra10] what was taken for built, for the log
+            s.summed = 1;
+        }
+        int wide = s.radius, high = s.level, camp = FoundingPlan.campRadius(s.count);
+        long seed = s.seed;
+        int[] took = aside(level, s, () -> {
+            long t0 = System.nanoTime();
+            FoundingPlan.make(g, wide, high, camp, seed);
+            return new int[]{ (int) ((System.nanoTime() - t0) / 1_000_000L) };
+        });
+        if (took == null) return;
         LOG.info("[MCA-FOUND] planned {} columns in {} ms: {} ponds filled, {} columns of water kept ({} above the level"
                 + " let out of the square), {} left round buildings; {} columns to the camp, from column {}",
-            g.order.length, (System.nanoTime() - t0) / 1_000_000L, g.filledPonds, g.keptWater, g.drained, g.protectedColumns,
+            g.order.length, took[0], g.filledPonds, g.keptWater, g.drained, g.protectedColumns,
             g.campIndex, s.cursor);
         if (g.terrace != null) LOG.info("[MCA-FOUND] [city26] a hillside: {} columns terraced round the heart at y={}; down the avenues "
             + "(every four blocks out, north/east/south/west): {}", g.terraced, s.level, avenues(g));
         LOG.info("[MCA-FOUND] [terra10] {} columns built over down holes, {} of holes left for what is in them, {} of shallow or"
             + " enclosed water filled, {} of lava covered", g.buried, g.keptHoles, g.shallows, g.lava);
         s.phase = SHAPE;
+    }
+
+    /**
+     * [camp419] The plan's sums done aside, off the game's own thread: forty thousand columns' heights took the better part of a second, and
+     * everything in the world stood still for it whenever a town was founded. They read nothing but the ground as it was walked, which
+     * nobody touches while they are done. Null while they are still going. (The game tests wait for them: their ticks go by with no time between.)
+     */
+    @Nullable
+    private static int[] aside(ServerLevel level, Site s, java.util.function.Supplier<int[]> sums) {
+        if (!Layouts.live(level)) return sums.get();
+        if (s.sums == null) s.sums = java.util.concurrent.CompletableFuture.supplyAsync(sums, net.minecraft.Util.backgroundExecutor());
+        if (!s.sums.isDone()) return null;
+        java.util.concurrent.CompletableFuture<int[]> done = s.sums;
+        s.sums = null;                                                     // (whatever comes of it: gone wrong, it is done again)
+        return done.join();
     }
 
     /** [city26] The planned heights down the four avenues from the heart, every four blocks: for the log. */

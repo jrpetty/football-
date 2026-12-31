@@ -53,8 +53,9 @@ public final class Ladder {
                 new Rung(40, "Sergeant", "escort duty · netherite kit"),
                 new Rung(50, "Captain", "teaches the young"));
             case SMELT -> List.of(
-                new Rung(1, "Furnace hand", "one furnace"),
-                new Rung(10, "Fireman", "three furnaces"),
+                new Rung(1, "Furnace hand", "two furnaces"),
+                new Rung(3, "", "three furnaces"),
+                new Rung(10, "Fireman", "four furnaces"),
                 new Rung(20, "Founder", "the whole bank"),
                 new Rung(30, "Cook", "cooks for the crew"),
                 new Rung(50, "Master Smelter", "teaches the young"));

@@ -164,6 +164,7 @@ public final class LoneTrees {
         BlockPos top = foot;
         for (int i = 0; i < 40 && level.getBlockState(top.above()).is(BlockTags.LOGS); i++) top = top.above();
         int wild = 0;
+        if (!allIn(level, top, 4)) return false;                             // [smooth419] a tree at the edge of the land that is in: left for when the rest of it is (the server stopped 238 ms to fetch it)
         for (BlockPos p : BlockPos.betweenClosed(top.offset(-4, -1, -4), top.offset(4, 5, 4))) {
             BlockState s = level.getBlockState(p);
             if (!s.is(BlockTags.LEAVES)) continue;

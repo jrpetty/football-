@@ -521,7 +521,10 @@ public class EconSoakGameTests {
                 table.add(row);
                 Kit.log("[ES] ROW " + row);
                 if (pd != null && pd.day == level.getDayTime() / 24000L && pa[0] < o[0]) shortDays.add("d" + fd + ":" + pa[0] + "/" + o[0]);
-                if (coinDay < 0 && com.jrpetty.mcassistant.entity.EconomyEra.coin(id)) coinDay = fd;
+                if (coinDay < 0 && com.jrpetty.mcassistant.entity.EconomyEra.coin(id)) {
+                    coinDay = fd;
+                    CoinCensus.probeForTests(id);                              // [idle419] coin that comes or goes unbooked is named in the log as it happens
+                }
                 if (barterDay < 0 && !com.jrpetty.mcassistant.entity.EconomyEra.commons(id)) barterDay = fd;   // [econ8]
                 struckAtEnd = struck;
                 return "day " + fd + " money: era " + era + " (" + com.jrpetty.mcassistant.entity.EconomyEra.daysLine(id) + "); gold stored " + gold + ", struck in all " + struck
@@ -620,6 +623,7 @@ public class EconSoakGameTests {
         }
 
         void finish(int d) {
+            CoinCensus.probeForTests(null);
             Kit.log("[ES] CURVE");
             for (String c : curve) Kit.log("[ES] | " + c);
             Kit.log("[ES] TABLE day  pop hse tent  era                 coin  rsv/mark  minted gold  treas paidT/owedT paidF/owedF paidM/owedM hT  hF  pmed  p90  wmed  wp90  townW   idx wage");

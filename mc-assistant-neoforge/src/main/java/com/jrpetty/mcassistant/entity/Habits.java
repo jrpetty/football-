@@ -317,8 +317,12 @@ public final class Habits {
                 st.until = f.tickCount + 1400;
             }
             case FEED_BIRDS -> {
-                if (!seed(f, level)) return false;
-                st.spot = doorstep(f, level, home != null ? home : centre);
+                // [camp419] Its break taken where its work is, a long way out (VillageFolkEntity.restsOut): the birds out there, then, not
+                // the ones on its doorstep. A rancher a hundred blocks out set off for home with a handful of seed when its break began, was
+                // near enough the town by the time its hour was up to go on to the square, and had the whole way back to walk after it.
+                boolean out = f.onShift() && centre.distSqr(f.blockPosition()) > 64.0 * 64.0;
+                if (out && !level.canSeeSky(f.blockPosition()) || !seed(f, level)) return false;
+                st.spot = out ? f.blockPosition() : doorstep(f, level, home != null ? home : centre);
                 st.until = f.tickCount + 420;
             }
             case PIPE, WHITTLING -> {

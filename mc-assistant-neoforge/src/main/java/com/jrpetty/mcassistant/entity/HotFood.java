@@ -144,7 +144,8 @@ public final class HotFood {
 
     /** How much this hand puts on at once: by the furnaces it can keep (the smelter's ladder: SmeltGoal), twice as much on a smoker. */
     static int load(VillageFolkEntity f) {
-        return LOAD * (f.veteranLevel() >= 20 ? 4 : f.veteranLevel() >= 10 ? 3 : f.smokersInTheForge() > 0 ? 2 : 1);
+        int l = f.veteranLevel();                                          // [bank419] a furnace's worth for each it keeps now, one more with smokers
+        return LOAD * ((l >= 20 ? 6 : l >= 10 ? 4 : l >= 3 ? 3 : 2) + (f.smokersInTheForge() > 0 ? 1 : 0));
     }
 
     // ------------------------------------------------------------------ the forge's smokers
@@ -181,6 +182,10 @@ public final class HotFood {
         UUID village = f.ownerId();
         BlockPos heart = f.villageCentre();
         if (village == null || heart == null || Villages.get(village) == null) return false;
+        // [bank419] The forge looked to between one load and the next, while it is still stood at it: with a load on all day there was never
+        // a minute with nothing on, and a forge with three hundred potatoes waiting never got its smoker.
+        f.growTheForge();
+        if (f.peekJob() != null) return true;
         // The last load to the stores before the next goes on: the town's dinner is no use to it in the smelter's pack till dusk.
         if (f.countCarried(HOT) >= OWN + FEW && f.stashable() > 0) {
             Job out = f.villageDepositJob();

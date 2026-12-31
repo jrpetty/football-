@@ -837,6 +837,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // [library] The library (Library): a writer at its desk with its book and quill, a reader in one of its chairs.
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel library
                 && (tickCount % 4 == 2 ? Library.hold(this, library) : Library.busy(this))) return;
+        // [camp419] Asked over to see to the camp fire (Tents): straight there, and nothing else till it is lit.
+        if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel camp && Tents.errand(this, camp)) return;
         // The family's own (Families): its pet walked; a pet, a garden or a grave to see to; supper at home; a story
         // at bedtime; the children's games of an afternoon. Between its looks, nothing else takes the folk away.
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel family
@@ -3528,6 +3530,7 @@ public class VillageFolkEntity extends AssistantEntity {
     /** This folk's own hour for bed: a sociable one stays up, a hard worker turns in early. */
     public long bedtimeTick() {
         return LawBook.bedtime(ownerId(), 14000L + Math.floorMod(getUUID().getMostSignificantBits(), 600L)   // [identity] a curfew
+            + (Square.upLate(level(), ownerId()) ? 1200L : 0L)          // [camp419] the founders, round their fire
             + (life.has(Social.Trait.SOCIABLE) ? 1500L : 0L) - (life.has(Social.Trait.HARDWORKING) ? 800L : 0L)
             - (FolkNeeds.low(this, FolkNeeds.REST) ? TIRED_EARLY : 0L));     // [folk-ui] worn out: early to bed (FolkNeeds)
     }
@@ -4218,7 +4221,7 @@ public class VillageFolkEntity extends AssistantEntity {
      * same way. Each one is made of eight of the village's own stone: carried, else made
      * from cobble in the pack, else the cobble is fetched from the stores first.
      */
-    private void growTheForge() {
+    void growTheForge() {
         if (stationTask() != StationTask.SMELT || tickCount - forgeTick < 1200) return;
         WorkZone zone = workZone();
         if (zone == null || !zone.containsColumn(blockPosition()) || peekJob() != null) return;
@@ -4281,6 +4284,9 @@ public class VillageFolkEntity extends AssistantEntity {
         return smokersSeen;
     }
 
+    /** [bank419] Logs in the stores that will bear four taken for a smoker. */
+    private static final int A_FEW_LOGS = 16;
+
     /**
      * [hot] A furnace of the forge made over into a smoker, with four logs: food waiting to be cooked, and a smoker cooks it in
      * half the time. One the smelters set down themselves (never one of the smeltery's own row), cold and empty, nobody at it.
@@ -4297,7 +4303,9 @@ public class VillageFolkEntity extends AssistantEntity {
                 || !oven.isEmpty() || !ZoneChests.isVillageStore(oven) || drawn.contains(p.asLong()) || Smelteries.anothers(this, p)) continue;
             java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs = x -> x.is(net.minecraft.tags.ItemTags.LOGS);
             int have = countCarried(logs);
-            if (have < 4 && logsToSpare(server, ownerId()) >= 4 - have) have += drawFrom(villageCentre, logs, 4 - have, buildStoresRadius());
+            // [bank419] Four logs, once, for every dinner after: out of any stores that have a few, not only what the builders can spare. (The
+            // charcoal took the spare ones first, and a town with four hundred logs that morning cooked all day with no smoker.)
+            if (have < 4 && Market.stock(server, ownerId(), logs) >= A_FEW_LOGS) have += drawFrom(villageCentre, logs, 4 - have, buildStoresRadius());
             if (have < 4 || removeMatching(logs, 4) < 4) return false;
             level().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.SMOKER.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.FACING, st.getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.FACING)));
@@ -4395,6 +4403,13 @@ public class VillageFolkEntity extends AssistantEntity {
         if (lentTo != null || villageCentre == null || !onShift() || isBaby()) return false;
         if (countMatching(st -> st.is(net.minecraft.world.item.Items.CHEST)) == 0) return false;
         if (Villages.hasStores(server, village)) return false;
+        // [camp419] One of them, not every founder with a chest in its pack: twenty-nine of sixty set out together, and set down a slab
+        // of twenty-nine empty chests in the middle of the camp.
+        long at = server.getGameTime();
+        Object[] going = FIRST_CHEST.get(village);
+        if (going != null && !getUUID().equals(going[0]) && at >= (Long) going[1] && at - (Long) going[1] < 2400L
+                && server.getEntity((UUID) going[0]) instanceof VillageFolkEntity other && other.isAlive() && other.lentToFound) return false;
+        FIRST_CHEST.put(village, new Object[]{ getUUID(), at });
         // [convert] Set down on good ground by the heart (CivicSites): off the paths, out of the doorways, nothing built
         // against it; the heart itself was a villager's spot inside a house in a village the folk took over.
         Villages.Village home = Villages.get(village);
@@ -4412,6 +4427,9 @@ public class VillageFolkEntity extends AssistantEntity {
         return true;
     }
 
+    /** [camp419] Who is taking a town's first chest to its heart, and since when. */
+    private static final java.util.Map<UUID, Object[]> FIRST_CHEST = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** [convert] The groundwork key of a town's first stores chest's plot. */
     static String storesKey(@Nullable UUID village) {
         return "stores:" + village;
@@ -4423,6 +4441,14 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** Set the chest down here, at the heart, as the village's stores. */
     private void setDownTheFirstChest() {
+        // [camp419] Somebody has set one down since it set out: it keeps its own (its production chest, by and by).
+        if (ownerId() != null && level() instanceof net.minecraft.server.level.ServerLevel there) {
+            Villages.forgetStores(ownerId());
+            if (Villages.hasStores(there, ownerId())) {
+                firstChestPlot = null;
+                return;
+            }
+        }
         BlockPos feet = blockPosition();
         CivicSites.Plot plot = firstChestPlot;
         firstChestPlot = null;
@@ -6761,6 +6787,17 @@ public class VillageFolkEntity extends AssistantEntity {
         return super.respondToDistress(ally, attacker);
     }
 
+    /**
+     * [camp419] The red sign is for a folk kept standing by what its trade is short of. On the town's work, or on a job, it is at work all
+     * the same, and off work it is short of nothing: half the founders levelled the ground of their camp under a no-entry sign, for the
+     * sword or the furnace they had not made yet.
+     */
+    @Override
+    protected String needsWord() {
+        if (offWorkNow()) return "Off work (short of ";
+        return TownJobs.busy(this) || peekJob() != null ? "Working (short of " : super.needsWord();
+    }
+
     @Override
     protected boolean watchDuty() {
         return Raids.guardDuty(this);
@@ -6793,6 +6830,8 @@ public class VillageFolkEntity extends AssistantEntity {
 
     @Override
     public void startSleeping(BlockPos pos) {
+        // [idle419] Into the bed it stands beside, up over its edge: a step as anybody takes to bed, not a jump.
+        if (distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) < 2.5 * 2.5) Blink.note(this, "~into the bed beside it");
         super.startSleeping(pos);
         long now = level().getDayTime();
         // Up a while in the night and back to bed: one night, broken, reckoned from when it first lay down.
@@ -10181,13 +10220,19 @@ public class VillageFolkEntity extends AssistantEntity {
         charcoalCheckTick = tickCount;
         // [economy] Wanted when the age asks for coal, as it always was, and now too when the stores are
         // under the floor in any age (save the Wood Age while it still wants timber): Fuel.charcoalWanted.
-        if (!Fuel.charcoalWanted(server, village)) return false;
+        boolean hearth = Tents.fireWantsCoal(server, village);              // [camp419] a lump for the founders' fire, whatever the timber is wanted for
+        if (!hearth && !Fuel.charcoalWanted(server, village)) return false;
+        growTheForge();                                                     // [bank419] its smoker first: the forge is not idle again for a good while
+        if (peekJob() != null) return true;
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs =
             st -> st.is(net.minecraft.tags.ItemTags.LOGS);
-        int spare = Math.min(16, logsToSpare(server, village));
+        // [bank419] Two furnaces' worth, with timber in plenty: eight logs in one was all a smelter had on at a time.
+        int toSpare = logsToSpare(server, village), load = toSpare >= 96 ? 32 : 16;
+        if (hearth && toSpare < 4) toSpare = Math.min(4, Market.stock(server, village, st -> st.is(net.minecraft.tags.ItemTags.LOGS)));
+        int spare = Math.min(load, toSpare);
         int have = countCarried(logs);
         if (have < 4 && spare < 4) return false;
-        if (have < 16 && spare > 0) have += drawFrom(villageCentre, logs, Math.min(16 - have, spare), buildStoresRadius());
+        if (have < load && spare > 0) have += drawFrom(villageCentre, logs, Math.min(load - have, spare), buildStoresRadius());
         if (have < 4) return false;
         enqueue(Job.smelt("logs", have / 2));
         brain("burning " + have / 2 + " logs into charcoal for the village");

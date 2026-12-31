@@ -446,6 +446,14 @@ public final class Outings {
         }
         long key = day * 4 + slot(f, t);
         Kind forced = FORCED.remove(id);
+        // [camp419] The founders' evenings, before there is a house or a tavern in the place: the fire, for whoever is home, as long as there
+        // is a place at it. (Half of sixty were told it was a night in, with nowhere to be in, and stood about between the beds.)
+        if (forced == null && t >= 12000L && t < f.bedtimeTick() - 300L && !level.isRaining() && Square.camping(level, v.id())
+                && Tents.fire(level, v.id()) != null && Tents.sleepsByTheFire(level, v, f)) {
+            BlockPos fire = Tents.fire(level, v.id());
+            if (fire.distSqr(f.blockPosition()) > 32.0 * 32.0 || Math.abs(fire.getY() - f.getBlockY()) > 5) return null;     // not home yet
+            forced = Kind.FIRESIDE;
+        }
         if (forced == null) {
             Long was = DECIDED.put(id, key);
             if (was != null && was == key) return null;
@@ -512,8 +520,8 @@ public final class Outings {
         if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 14000L) {
             w.put(Kind.BITE, 3 + (rain ? 3 : 0) + (evening && !rain ? 3 : 0));    // [lifefix] of an evening, a drink at a café table
         }
-        // [seen415] No house of its own to go home to: the fire by the tents, dark or not, with whoever else sleeps out there.
-        if (!rain && evening && f.bedPos() != null && Settlers.isTent(village, f.bedPos()) && Tents.fire(level, village) != null) {
+        // [seen415] No house of its own to go home to: the fire by the tents, dark or not, with whoever else sleeps out there. [camp419] Or the founders' own.
+        if (!rain && evening && Tents.fire(level, village) != null && Tents.sleepsByTheFire(level, v, f)) {
             w.put(Kind.FIRESIDE, 10);
         }
         if (forced != null) {
@@ -582,7 +590,7 @@ public final class Outings {
             case FIRESIDE -> {
                 p.at = fireside(level, v, f);
                 if (p.at == null) return not("no room by the fire");
-                p.where = "by the tents";
+                p.where = "by the fire";
                 p.until = f.tickCount + 2400 + r.nextInt(1600);
             }
             case SUN -> {
@@ -1344,7 +1352,7 @@ public final class Outings {
             if (p.player == null) {
                 p.player = by.getUUID();
                 f.persona().feelFor(by.getUUID(), by.getGameProfile().getName(), 1);
-                FolkTalk.speak(f, OutingLines.joinTheFire(f.getRandom()));
+                FolkTalk.speak(f, Tents.founders(v.id()) ? OutingLines.joinTheFounders(f.getRandom()) : OutingLines.joinTheFire(f.getRandom()));
             } else FolkTalk.speak(f, OutingLines.toPlayer(f, by, level, v, f.getRandom()));
             return true;
         }
@@ -1354,7 +1362,7 @@ public final class Outings {
                 && level.getEntity(e.getKey()) instanceof VillageFolkEntity g && g.distanceToSqr(f) < 49.0) mates.add(g);
         }
         if (!mates.isEmpty() && f.getRandom().nextInt(3) > 0) converse(f, mates.get(f.getRandom().nextInt(mates.size())), level, v, p);
-        else if (level.getNearestPlayer(f, 24.0) != null) FolkTalk.speak(f, OutingLines.fireside(f.getRandom()));
+        else if (level.getNearestPlayer(f, 24.0) != null) FolkTalk.speak(f, Tents.founders(v.id()) ? OutingLines.foundersFire(f.getRandom()) : OutingLines.fireside(f.getRandom()));
         return true;
     }
 
@@ -1675,7 +1683,7 @@ public final class Outings {
                 case FAMILY -> "I took the children to the park";
                 case SUN -> "I sat in the sun a while";
                 case SIT -> "I sat out a while " + p.where;
-                case FIRESIDE -> "I sat round the fire by the tents";
+                case FIRESIDE -> "I sat round the camp fire";
                 default -> "";
             };
             if (!line.isEmpty()) f.persona().remember(p.day, line, 1);

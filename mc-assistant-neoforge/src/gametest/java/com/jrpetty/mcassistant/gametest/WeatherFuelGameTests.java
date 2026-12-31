@@ -239,7 +239,7 @@ public class WeatherFuelGameTests {
         boolean smelting = false;
         for (Job j : smelter.queuedJobs()) if (j.type() == Job.Type.SMELT) smelting = true;
         Kit.log("wf01 the smelter: burning " + burning + ", drew " + drawn + " logs, a smelt queued " + smelting + " — " + smelter.debugLine());
-        helper.assertTrue(burning && smelting && drawn > 0 && drawn <= 16, "charcoal out of the spare logs: drew " + drawn);
+        helper.assertTrue(burning && smelting && drawn > 0 && drawn <= 32, "charcoal out of the spare logs, two furnaces' worth at the most: drew " + drawn);   // [bank419]
 
         // Three miners, their mines on ground at a hundred, down at the iron (out beyond the town's whole plan: a plot
         // in the town's ground is moved out to the town's mine, TownMine; [mine7] TownDigs).

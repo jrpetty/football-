@@ -153,6 +153,8 @@ public class AgeGameTests {
             + coalWanted + ", food " + foodWanted);
         Villages.forgetStock();
 
+        // [idle419] Its houses are only in its books here: their beds as good as counted (a town counts the real ones first, [wood416]).
+        Villages.bedsForTests(id, now, room);
         List<String> wanted = Villages.projectsWanted(id);
         String next = Villages.nextProject(id);
         List<String> shortOf = new ArrayList<>();
@@ -194,6 +196,7 @@ public class AgeGameTests {
 
         // The hall goes up: room for six more, nothing left on the list, and the Iron Age.
         Villages.noteProject(id, "hall", now);
+        Villages.bedsForTests(id, now, room + 6);
         List<Villages.Need> after = Villages.needs(level, id);
         Kit.log("ag01 the hall stands: room for " + Villages.housing(id) + ", needs " + after + ", " + Villages.ageOf(id));
         helper.assertTrue(Villages.ageOf(id) == Villages.Age.IRON,

@@ -604,6 +604,66 @@ public class SupplyChainGameTests {
     }
 
     /**
+     * [bank419] A smelter new to the trade and a row of three furnaces: thirty-two potatoes go on in two of them at once and are done in
+     * half the time one takes; and with coal for half of the next load only, what is cooked comes out, and what is not comes back raw.
+     */
+    @GameTest(template = "empty", timeoutTicks = 9000, batch = "hot03_two_furnaces")
+    public static void hot03_two_furnaces(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14232000;
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, x, 40, 3, StationTask.HAUL);
+        level.setDayTime(24000L * 7 + 2100);
+        VillageFolkEntity f = folk.get(0);
+        BlockPos at = Kit.surface(level, x - 6, Z);
+        List<BlockPos> row = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            BlockPos p = Kit.surface(level, x - 6, Z - 1 + i);
+            level.setBlock(p, Blocks.FURNACE.defaultBlockState(), 3);
+            com.jrpetty.mcassistant.entity.ZoneChests.mark(level, p);
+            row.add(p);
+        }
+        f.setJob(StationTask.SMELT);
+        f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(at, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "The Forge");
+        f.moveTo(at.getX() + 1.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+        java.util.function.IntConsumer give = coal -> {
+            f.clearQueue();
+            f.removeMatching(s -> true, 9999);
+            f.insertItem(new ItemStack(Items.POTATO, 32));
+            f.insertItem(new ItemStack(Items.COAL, coal));
+            f.insertItem(new ItemStack(Items.BREAD, 8));                         // (with none of its own it ate one of them raw, and one was missing)
+            f.enqueue(com.jrpetty.mcassistant.entity.Job.smelt("potato", 32));
+        };
+        give.accept(4);
+        final int[] at0 = { -1 }, lit = { 0 }, first = { -1 };
+        MineSiteGameTests.each(helper, () -> {
+            int t = (int) helper.getTick();
+            if (level.getDayTime() % 24000L > 6000L) level.setDayTime(24000L * 7 + 2100);
+            int now = 0, inside = 0;
+            for (BlockPos p : row) {
+                if (level.getBlockState(p).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT)) now++;
+                if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity e) inside += e.getItem(0).getCount() + e.getItem(2).getCount();
+            }
+            lit[0] = Math.max(lit[0], now);
+            boolean done = f.peekJob() == null || f.peekJob().type() != com.jrpetty.mcassistant.entity.Job.Type.SMELT;
+            if (!done && t < 8600) return false;
+            int hot = f.countCarried(s -> s.is(Items.BAKED_POTATO)), raw = f.countCarried(s -> s.is(Items.POTATO));
+            if (first[0] < 0) {
+                first[0] = t;
+                Kit.log("[VT] hot03 the first load done at " + t + ": " + hot + " baked, " + raw + " raw, " + inside + " in the furnaces, at most " + lit[0] + " lit at once");
+                helper.assertTrue(lit[0] == 2, "two furnaces at once, new to the trade: " + lit[0]);
+                helper.assertTrue(hot == 32 && raw == 0 && inside == 0 && t < 4200, "all of it baked in half the time: " + hot + " by " + t);
+                give.accept(2);
+                at0[0] = t;
+                return false;
+            }
+            Kit.log("[VT] hot03 the second, short of coal, over in " + (t - at0[0]) + ": " + hot + " baked, " + raw + " raw, " + inside + " in the furnaces, " + f.countCarried(b -> b.is(Items.BREAD)) + " of its 8 bread left");
+            helper.assertTrue(hot >= 16 && hot + raw == 32 && inside == 0, "what there was coal for baked, the rest back in its pack: " + hot + " and " + raw + ", " + inside + " left behind");
+            helper.runAfterDelay(1, helper::succeed);
+            return true;
+        });
+    }
+
+    /**
      * [hot] A town short of coal, with three hundred raw potatoes and logs to spare, and a forge of six furnaces: its smelters
      * box one or two of the furnaces in with logs for smokers, saw their fuel into planks, and there is dinner in the stores
      * within the day, the charcoal made besides. Its first three furnaces stay as they are, for the ore.

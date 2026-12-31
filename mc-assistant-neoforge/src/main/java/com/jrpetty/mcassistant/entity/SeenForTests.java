@@ -26,6 +26,12 @@ public final class SeenForTests {
     }
     @Nullable
     public static BlockPos fire(ServerLevel level, Villages.Village v) { return Tents.fire(level, v.id()); }
+    /** [camp419] A place by this fire not among those taken; and may this one sit by the town's fire? */
+    @Nullable
+    public static BlockPos seat(ServerLevel level, BlockPos fire, java.util.Set<BlockPos> taken, int first) { return Tents.byTheFire(level, fire, taken, first); }
+    @Nullable
+    public static BlockPos campPlace(ServerLevel level, Villages.Village v) { return Tents.campPlace(level, v); }
+    public static boolean fireside(ServerLevel level, Villages.Village v, VillageFolkEntity f) { return Tents.sleepsByTheFire(level, v, f); }
     public static boolean holds(Villages.Village v, BlockPos pos) { return Tents.holds(v.id(), pos); }
     public static int due(int dx, int dz, Villages.Age age) { return CityStreets.squareDue(dx, dz, age); }
 }

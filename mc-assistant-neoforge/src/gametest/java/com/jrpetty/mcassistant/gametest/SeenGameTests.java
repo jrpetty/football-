@@ -273,4 +273,126 @@ public class SeenGameTests {
             Kit.log("[SEEN] sn04 sat " + sat[0] + ": " + a.hobbyNow() + "; " + b.hobbyNow());
         });
     }
+
+    /**
+     * [camp419] The founders' own fire: with their beds out round the heart, one is lit out of the stores clear of the beds, with room for
+     * sixteen; those with no bed yet and those who sleep out there may sit by it, and nobody with a house does; and it is taken up again
+     * when the last of the beds is gone.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "sn05_founders_fire")
+    public static void sn05_founders_fire(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 6180000, Z, 8, 90);
+        BlockPos h = t.heart();
+        stores(level, t.id(), h.offset(2, 0, 0), Items.OAK_LOG, Items.COAL);
+        int beds = com.jrpetty.mcassistant.VillageSpawner.pitchCamp(level, h, 12);
+        int coal = held(level, t, s -> s.is(Items.COAL));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try { for (int i = 0; i < 4; i++) SeenForTests.pitch(level, t.v()); }
+        finally { com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false); }
+        BlockPos fire = SeenForTests.fire(level, t.v());
+        int burnt = coal - held(level, t, s -> s.is(Items.COAL));
+        helper.assertTrue(beds >= 8, "a camp of beds: " + beds);
+        helper.assertTrue(fire != null && burnt == 1, "a fire at the camp, one coal spent: " + fire + " " + burnt + "; coal " + coal + ", "
+            + com.jrpetty.mcassistant.VillageSpawner.campBeds(level, h).size() + " beds out, a place " + SeenForTests.campPlace(level, t.v()));
+        int off = Math.max(Math.abs(fire.getX() - h.getX()), Math.abs(fire.getZ() - h.getZ()));
+        java.util.Set<BlockPos> seats = new java.util.HashSet<>();
+        for (int i = 0; i < 20; i++) { BlockPos p = SeenForTests.seat(level, fire, seats, 3); if (p == null) break; seats.add(p); }
+        List<BlockPos> camp = com.jrpetty.mcassistant.VillageSpawner.campBeds(level, h);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity a = t.folk().get(2), b = t.folk().get(3), c = t.folk().get(4);
+        a.takeBedForTests(camp.get(0));
+        b.forgetBed();
+        c.takeBedForTests(h.offset(40, 0, 0));
+        Kit.log("[SEEN] sn05 " + beds + " beds, the fire " + fire + " (" + off + " from the heart), " + seats.size() + " places by it");
+        helper.assertTrue(off >= 6 && off <= 18 && seats.size() >= 12, "by the beds, with room round it: " + off + ", " + seats.size());
+        helper.assertTrue(SeenForTests.fireside(level, t.v(), a) && SeenForTests.fireside(level, t.v(), b) && !SeenForTests.fireside(level, t.v(), c),
+            "for those who sleep at the camp or nowhere yet, not for one with a house");
+        helper.assertTrue(SeenForTests.holds(t.v(), fire), "nobody builds on it");
+        // The last of the beds carried off into the houses.
+        for (BlockPos p : BlockPos.betweenClosed(h.offset(-14, -3, -14), h.offset(14, 3, 14)))
+            if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) level.setBlock(p.immutable(), Blocks.AIR.defaultBlockState(), 2 | 16);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try { SeenForTests.pitch(level, t.v()); }
+        finally { com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false); }
+        helper.assertTrue(SeenForTests.fire(level, t.v()) == null && level.getBlockState(fire).isAir(), "taken up with the last of the beds");
+        helper.assertTrue(held(level, t, s -> s.is(Items.CAMPFIRE)) == 1, "and put by in the stores");
+        // The next lot of beds, and the evening come before anybody saw to the fire: whoever is by lights it, though the town's works are over.
+        com.jrpetty.mcassistant.VillageSpawner.pitchCamp(level, h, 12);
+        level.setDayTime(level.getDayTime() / 24000L * 24000L + 13000L);
+        level.setWeatherParameters(100000, 0, false, false);
+        int[] visits = { 0 };
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 60 != 0 || SeenForTests.fire(level, t.v()) != null) return;
+            visits[0]++;
+            SeenForTests.pitch(level, t.v());
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(SeenForTests.fire(level, t.v()) != null, "lit after dark by whoever was near: not after " + visits[0] + " visits");
+            Kit.log("[SEEN] sn05 lit at " + level.getDayTime() % 24000L + " after " + visits[0] + " visits");
+        });
+    }
+
+    /** sn06: logs in the stores and not one coal, and the smelter off for its evening with the charcoal it burned in its pack: it brings some to the fire. */
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "sn06_coal_in_a_pocket")
+    public static void sn06_coal_in_a_pocket(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 6200000, Z, 8, 90);
+        BlockPos h = t.heart();
+        stores(level, t.id(), h.offset(2, 0, 0), Items.OAK_LOG);
+        com.jrpetty.mcassistant.VillageSpawner.pitchCamp(level, h, 12);
+        level.setDayTime(level.getDayTime() / 24000L * 24000L + 13000L);
+        level.setWeatherParameters(100000, 0, false, false);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity smelter = t.folk().get(1);
+        for (var f : t.folk()) f.removeMatching(s -> s.is(net.minecraft.tags.ItemTags.COALS), 999);
+        helper.assertTrue(held(level, t, s -> s.is(net.minecraft.tags.ItemTags.COALS)) == 0, "no coal in the stores");
+        SeenForTests.pitch(level, t.v());
+        helper.assertTrue(SeenForTests.fire(level, t.v()) == null, "no fire without any");
+        smelter.insertItem(new ItemStack(Items.CHARCOAL, 4));
+        int[] visits = { 0 };
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 60 != 0 || SeenForTests.fire(level, t.v()) != null) return;
+            visits[0]++;
+            SeenForTests.pitch(level, t.v());
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(SeenForTests.fire(level, t.v()) != null, "lit with the smelter's own: not after " + visits[0] + " visits; " + smelter.debugLine());
+            int left = smelter.countMatching(s -> s.is(Items.CHARCOAL)), stored = held(level, t, s -> s.is(Items.CHARCOAL));
+            Kit.log("[SEEN] sn06 lit at " + level.getDayTime() % 24000L + " after " + visits[0] + " visits; it holds " + left + ", the stores " + stored);
+            helper.assertTrue(left + stored == 3, "one of the four burnt, the others where they were: " + left + " + " + stored);
+        });
+    }
+
+    /** sn07: an evening at the founders' camp, nobody told to do anything: most of them end up sat round the fire. */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "sn07_round_the_fire")
+    public static void sn07_round_the_fire(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 6220000, Z, 12, 90);
+        BlockPos h = t.heart();
+        stores(level, t.id(), h.offset(2, 0, 0), Items.OAK_LOG, Items.COAL, Items.BREAD);
+        com.jrpetty.mcassistant.VillageSpawner.pitchCamp(level, h, 12);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try { for (int i = 0; i < 4; i++) SeenForTests.pitch(level, t.v()); }
+        finally { com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false); }
+        BlockPos fire = SeenForTests.fire(level, t.v());
+        helper.assertTrue(fire != null, "a fire at the camp");
+        level.setDayTime(level.getDayTime() / 24000L * 24000L + 12600L);
+        level.setWeatherParameters(100000, 0, false, false);
+        Outings.standDownForTests(false);
+        for (var f : t.folk()) {
+            com.jrpetty.mcassistant.entity.Diners.staysInForTests(f);
+            f.insertItem(new ItemStack(Items.BREAD, 6));
+        }
+        int[] most = { 0 };
+        helper.onEachTick(() -> {
+            int sat = 0;
+            StringBuilder what = new StringBuilder();
+            for (var f : t.folk()) {
+                if (FolkAction.now(f) == FolkAction.Act.SIT_GROUND && f.position().distanceTo(fire.getCenter()) < 7.0) sat++;
+                else what.append(' ').append(f.clientName()).append(':').append(f.hobbyNow() == null || f.hobbyNow().isEmpty() ? f.offWorkWhy() : f.hobbyNow());
+            }
+            most[0] = Math.max(most[0], sat);
+            if (helper.getTick() % 200 == 1) Kit.log("[SEEN] sn07 @" + level.getDayTime() % 24000L + " " + sat + " of " + t.folk().size() + " round the fire; else" + what);
+        });
+        helper.succeedWhen(() -> helper.assertTrue(most[0] >= 7, "most of the camp sat round the fire of an evening: at most " + most[0] + " of " + t.folk().size()));
+    }
 }

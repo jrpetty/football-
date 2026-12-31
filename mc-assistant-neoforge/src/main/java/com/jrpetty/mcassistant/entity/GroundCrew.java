@@ -579,11 +579,17 @@ public final class GroundCrew {
             holes.add(BlockPos.asLong(o.pos().getX(), 0, o.pos().getZ()));
             more.add(o);
         }
+        // [camp419] And the tops that came out bare: grass laid with a block still over it for a while goes back to dirt, and was left so.
+        for (Op o : List.copyOf(j.ops)) {
+            if (o.kind() != Kind.DRESS && o.kind() != Kind.FILL || !o.state().is(Blocks.GRASS_BLOCK) || !Arrived.at(level, o.pos())) continue;
+            if (level.getBlockState(o.pos()).is(Blocks.DIRT) && !level.getBlockState(o.pos().above()).isSolidRender(level, o.pos().above())
+                    && !holes.contains(BlockPos.asLong(o.pos().getX(), 0, o.pos().getZ()))) more.add(new Op(Kind.DRESS, o.pos(), o.state()));
+        }
         if (more.isEmpty()) return false;
         for (Op o : j.ops) {
             if ((o.kind() == Kind.DRESS || o.kind() == Kind.SNOW) && holes.contains(BlockPos.asLong(o.pos().getX(), 0, o.pos().getZ()))) more.add(o);
         }
-        LOG.info("[MCA-GROUND] back over {} holes there was no earth for, for {} at {}", holes.size(), j.what, j.centre.toShortString());
+        LOG.info("[MCA-GROUND] back over {} holes there was no earth for and {} pieces in all, for {} at {}", holes.size(), more.size(), j.what, j.centre.toShortString());
         j.ops.clear();
         j.ops.addAll(more);
         j.next = 0;

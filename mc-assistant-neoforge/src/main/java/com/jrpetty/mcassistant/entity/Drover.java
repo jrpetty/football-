@@ -339,6 +339,14 @@ public final class Drover {
         return d == null || d.lure == null ? null : d.animal;
     }
 
+    /** [idle419] Has it the animal with it now, on the lead or coming after its feed? On its way out to one it has not. */
+    static boolean leads(VillageFolkEntity f) {
+        Drive d = DRIVES.get(f.getUUID());
+        if (d == null) return false;
+        if (d.leading) return true;
+        return d.lure != null && f.level() instanceof ServerLevel level && level.getEntity(d.animal) instanceof Animal a && f.distanceToSqr(a) < 9.0 * 9.0;
+    }
+
     /** Out fetching an animal: the day's work waits. */
     public static boolean busy(VillageFolkEntity f) {
         return DRIVES.containsKey(f.getUUID());

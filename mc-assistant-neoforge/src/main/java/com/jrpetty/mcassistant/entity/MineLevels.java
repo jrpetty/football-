@@ -270,7 +270,10 @@ public final class MineLevels {
         // reach run out over the mine: MineWorks.inGround), and the next of their ore opened on top of them.
         int dug = 0;
         for (MineWorks.Drift d : here) dug += d.path.length();
-        if (dug == 0) return false;
+        // [idle419] But one begun from every wall of the landing, and each of them stopped before a block of it was cut (water, a cave or
+        // the edge of the ground on every side), has nothing in it: not marked, the next level of its ore was never opened, and the
+        // town's miners sank the shaft past it for something else.
+        if (dug == 0 && here.size() < 4) return false;
         for (MineWorks.Drift d : here) {
             if (d.closed == '-') return false;
             if (MineWorks.pendingBranches(level, w, d, l) > 0) return false;

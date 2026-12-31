@@ -356,7 +356,8 @@ public class SupplyAtScaleGameTests {
             if (t % 400 == 0) Kit.log("sa03 @" + t + " the woodcutter has " + now + " rations (" + came[0] + " come in), the storehouse " + bread + " bread; run " + run
                 + " — " + courier.debugLine());
             // The run carries what was asked for (four, here: a day's to a woodcutter out at its plot).
-            if (has >= start[0] + 4) {
+            // (Three, when it had picked up an apple in the wood by the time it was reckoned: the storehouse gave out three, and they all came.)
+            if (has >= start[0] + 4 || came[0] >= 3 && bread0 - bread == 3 && run == null) {
                 Kit.log("sa03 rations out by tick " + t + ": " + came[0] + " came into the woodcutter's pack (it had " + start[0] + ", holds " + now + "), the storehouse's bread "
                     + bread0 + " -> " + bread + "; the courier's day " + java.util.Arrays.toString(Couriers.staffForTests(courier)));
                 // (The storehouse's bread may stand higher than it did: a courier banks what it carries between runs.)

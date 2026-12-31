@@ -264,13 +264,17 @@ public class LifeFilmGameTests {
             }
             helper.assertTrue(idle != null, "a folk not on the town's work");
             Busywork.idleForTests(idle);
+            java.util.Set<java.util.UUID> stoodIdle = new java.util.HashSet<>();      // (others may have been standing idle of their own accord)
+            for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(v.id())) {
+                if (a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity f && Busywork.spare(f)) stoodIdle.add(f.getUUID());
+            }
             TownJobs.atWork(level, v, "lf06_more", spot.offset(0, 0, 4), "testing more");
             com.jrpetty.mcassistant.entity.VillageFolkEntity got = TownJobs.handAt(level, v.id(), "lf06_more");
             Kit.log("[VT] lf06 the work posted past the town's share: " + (got == null ? "no hand" : got.clientName()) + "; the idle one " + idle.clientName()
                 + "; waiting " + TownJobs.unstaffed(v.id(), level.getGameTime()));
             Kit.Expect expect = new Kit.Expect();
             expect.that(got != null, "the work given a hand though the town's share was taken");
-            expect.that(got == idle, "the hand stood idle, first: " + (got == null ? "none" : got.clientName()));
+            expect.that(got != null && stoodIdle.contains(got.getUUID()), "a hand that stood idle, first: " + (got == null ? "none" : got.clientName()));
             expect.that(!TownJobs.unstaffed(v.id(), level.getGameTime()).contains("lf06_more"), "not left waiting on a hand");
             TownJobs.instantForTests(true);
             if (expect.clean()) helper.succeed();

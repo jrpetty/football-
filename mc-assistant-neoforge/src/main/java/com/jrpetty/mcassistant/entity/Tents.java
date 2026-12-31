@@ -52,6 +52,7 @@ final class Tents {
 
     static void resetForTests() {
         HELD.clear();
+        GOING.clear();
         CURSOR.clear();
     }
 
@@ -127,6 +128,10 @@ final class Tents {
 
     /** Where a town keeps its camp fire among the tents. */
     private static final String FIRE = "tentfire";
+    /** [camp419] The fire is the founders' own, at their camp (gone with the last of its beds), and not the tents'. */
+    private static final String CAMPS = "tentfirecamp";
+    /** [camp419] Beds out in the founders' camp that are worth a fire. */
+    private static final int A_CAMP = 4;
 
     /** The camp fire the folk in the tents sit round of an evening, or null: none laid. */
     @Nullable
@@ -140,6 +145,7 @@ final class Tents {
     /**
      * One visit: a fire laid in the open by the tents once two of them are up (one put by, or three logs and a coal), and
      * taken up again when the last tent is struck. True while a hand is about it.
+     * [camp419] And one at the founders' camp from its first evening, by their beds, taken up when the last of them has a house.
      */
     private static boolean hearth(ServerLevel level, Villages.Village v) {
         CompoundTag town = CivicRecord.town(v.id());
@@ -148,52 +154,190 @@ final class Tents {
             BlockPos p = BlockPos.of(town.getLong(FIRE));
             if (!Arrived.at(level, p)) return false;
             boolean there = level.getBlockState(p).is(Blocks.CAMPFIRE);
-            if (there && !tents.isEmpty()) return false;
+            if (there && (town.getBoolean(CAMPS) ? !campBeds(level, v).isEmpty() : !tents.isEmpty())) return false;
             if (there) {
                 if (!TownJobs.atWork(level, v, "tents", p, "taking up the camp fire")) return true;
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
                 TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(Blocks.CAMPFIRE)));
             }
             town.remove(FIRE);
+            town.remove(CAMPS);
             HELD.remove(v.id());
             CivicRecord.changed();
             return there;
         }
-        if (tents.size() < 2) return false;
-        BlockPos near = BlockPos.of(Long.parseLong(tents.stream().sorted().skip(tents.size() / 2).findFirst().orElseThrow()));
-        BlockPos at = Arrived.at(level, near) ? firePlace(level, v, near) : null;
+        boolean camp = campBeds(level, v).size() >= A_CAMP;
+        if (!camp && tents.size() < 2) return false;
+        BlockPos near = camp ? v.centre() : BlockPos.of(Long.parseLong(tents.stream().sorted().skip(tents.size() / 2).findFirst().orElseThrow()));
+        BlockPos at = Arrived.at(level, near) ? firePlace(level, v, near, camp) : null;
         if (at == null || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.CAMPFIRE)) == 0
-            && (Market.stock(level, v.id(), s -> s.is(ItemTags.LOGS)) < LOGS_KEPT || Market.stock(level, v.id(), s -> s.is(ItemTags.COALS)) < 1)) return false;
-        if (!TownJobs.atWork(level, v, "tents", at.north(2), "laying a camp fire by the tents")) return true;
+            && (Market.stock(level, v.id(), s -> s.is(ItemTags.LOGS)) < LOGS_KEPT
+                || Market.stock(level, v.id(), s -> s.is(ItemTags.COALS)) < 1 && !bringsCoal(level, v, at, camp))) return false;
+        if (dusk(level) ? !lights(level, v, at) : !TownJobs.atWork(level, v, "tents", at.north(2), camp ? "laying the camp fire" : "laying a camp fire by the tents")) return true;
         if (!TownBudget.earning(() -> TownLife.campfire(level, v))) return false;
         Mint.placed("Tents", true);
         level.setBlock(at, Blocks.CAMPFIRE.defaultBlockState(), 3);
         town.putLong(FIRE, at.asLong());
+        if (camp) {
+            town.putBoolean(CAMPS, true);
+            LOG.info("[MCA-CAMP] {}: the founders' fire is lit at {}", Villages.name(v.id()), at.toShortString());
+        }
         HELD.remove(v.id());
         CivicRecord.changed();
         return true;
     }
 
-    /** The nearest level, open ground by the tents with room to sit all round. */
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
+    /** [camp419] The evening, when the town's own works are over for the day and a fire is wanted most. */
+    private static boolean dusk(ServerLevel level) {
+        long t = level.getDayTime() % 24000L;
+        return t >= 12500L && t < 16000L && !TownJobs.instantNow();
+    }
+
+    /**
+     * [camp419] After dark nobody is called to the town's works: whoever is up and about nearest the place sees to the fire, and is asked
+     * over if it is a few steps off. (The founders' first charcoal came out of the furnace at dusk, and they sat their first night in the
+     * dark beside it.) True once somebody is there.
+     */
+    private static boolean lights(ServerLevel level, Villages.Village v, BlockPos at) {
+        if (Raids.underAlarm(v.id()) || level.isRaining() || onTheWay(level, v.id())) return false;
+        VillageFolkEntity best = null;
+        double near = 40.0 * 40.0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f) || !TownJobs.fit(f, "tents") || Seating.sitting(f)) continue;
+            double d = f.blockPosition().distSqr(at);
+            if (d < near) { near = d; best = f; }
+        }
+        if (best == null) return false;
+        if (near > 6.0 * 6.0) {
+            send(best, v, at, "off to light the camp fire");
+            return false;
+        }
+        best.getLookControl().setLookAt(at.getX() + 0.5, at.getY() + 0.3, at.getZ() + 0.5);
+        best.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        best.brain("lighting the camp fire");
+        return true;
+    }
+
+    /** [camp419] Asked over to the camp fire: by whose town, where to, until when, and what for. */
+    private record Going(UUID village, BlockPos at, int until, String what) {}
+    private static final Map<UUID, Going> GOING = new ConcurrentHashMap<>();
+
+    private static void send(VillageFolkEntity f, Villages.Village v, BlockPos at, String what) {
+        GOING.put(f.getUUID(), new Going(v.id(), at, f.tickCount + 900, what));
+        f.walkTo(at.north(2), 0.9D);
+        f.brain(what);
+    }
+
+    private static boolean onTheWay(ServerLevel level, UUID village) {
+        GOING.keySet().removeIf(id -> !(level.getEntity(id) instanceof VillageFolkEntity f) || !f.isAlive() || f.tickCount > GOING.get(id).until);
+        for (Going g : GOING.values()) if (g.village.equals(village)) return true;
+        return false;
+    }
+
+    /**
+     * [camp419] From the folk's tick: asked over to the camp fire, it goes there and sees to it when it arrives. (Only told to walk there, it
+     * was off on its stroll again a moment later: a fire waited an hour of the evening with a new hand asked every quarter of a minute.)
+     * True while it is on its way.
+     */
+    static boolean errand(VillageFolkEntity f, ServerLevel level) {
+        if (GOING.isEmpty()) return false;
+        Going g = GOING.get(f.getUUID());
+        if (g == null) return false;
+        Villages.Village v = Villages.get(g.village);
+        if (v == null || !g.village.equals(f.ownerId()) || f.tickCount > g.until || f.isSleeping() || Raids.underAlarm(g.village)) {
+            GOING.remove(f.getUUID());
+            return false;
+        }
+        if (f.blockPosition().distSqr(g.at) <= 4.0 * 4.0) {
+            GOING.remove(f.getUUID());
+            f.getNavigation().stop();
+            hearth(level, v);
+            return true;
+        }
+        if (f.getNavigation().isDone() && f.tickCount % 10 == 0) f.walkTo(g.at.north(2), 0.9D);
+        f.brain(g.what);
+        return true;
+    }
+
+    /**
+     * [camp419] Not a coal in the stores, and somebody about the camp with one in its pack (the smelter that burned the first charcoal,
+     * off for its evening stroll with it): it is asked over, and gives one for the fire. True once that one is in the stores.
+     */
+    private static boolean bringsCoal(ServerLevel level, Villages.Village v, BlockPos at, boolean camp) {
+        if (!camp || Raids.underAlarm(v.id()) || onTheWay(level, v.id())) return false;
+        VillageFolkEntity best = null;
+        double near = 64.0 * 64.0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f) || !TownJobs.fit(f, "tents") || f.countMatching(s -> s.is(ItemTags.COALS)) < 1) continue;
+            double d = f.blockPosition().distSqr(at);
+            if (d < near) { near = d; best = f; }
+        }
+        if (best == null) return false;
+        if (near > 6.0 * 6.0) {
+            send(best, v, at, "off to the camp with some coal for the fire");
+            return false;
+        }
+        ItemStack one = best.splitMatching(s -> s.is(ItemTags.COALS), 1);
+        if (one.isEmpty()) return false;
+        TownWork.give(level, v, one);
+        best.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        best.brain("giving some coal for the camp fire");
+        return Market.stock(level, v.id(), s -> s.is(ItemTags.COALS)) >= 1;
+    }
+
+    /** [camp419] The founders' beds still out round the heart. */
+    private static List<BlockPos> campBeds(ServerLevel level, Villages.Village v) {
+        return com.jrpetty.mcassistant.VillageSpawner.campBeds(level, v.centre());
+    }
+
+    /** [camp419] Is the fire that is lit the founders' own? */
+    static boolean founders(UUID village) {
+        CompoundTag town = CivicRecord.town(village);
+        return town.contains(FIRE) && town.getBoolean(CAMPS);
+    }
+
+    /** [camp419] Does this folk sleep where the fire is: under one of the tents, or out at the founders' camp (or nowhere yet)? */
+    static boolean sleepsByTheFire(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        BlockPos bed = f.bedPos();
+        if (!CivicRecord.town(v.id()).getBoolean(CAMPS)) return bed != null && Settlers.isTent(v.id(), bed);
+        int by = com.jrpetty.mcassistant.VillageSpawner.CAMP_REACH + 1;
+        return bed == null || Settlers.isTent(v.id(), bed)
+            || Math.max(Math.abs(bed.getX() - v.centre().getX()), Math.abs(bed.getZ() - v.centre().getZ())) <= by;
+    }
+
+    /** [camp419] A camp with its beds out and no fire, and not a coal in the stores to make one of: the first charcoal is for that. */
+    static boolean fireWantsCoal(ServerLevel level, UUID village) {
+        Villages.Village v = Villages.get(village);
+        return v != null && !CivicRecord.town(village).contains(FIRE) && Market.stock(level, village, s -> s.is(ItemTags.COALS)) < 1
+            && Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.CAMPFIRE)) == 0 && campBeds(level, v).size() >= A_CAMP;
+    }
+
+    /** Tests: where the founders' fire would go. */
     @Nullable
-    private static BlockPos firePlace(ServerLevel level, Villages.Village v, BlockPos near) {
-        for (int r = 3; r <= 14; r++) {
+    static BlockPos campPlace(ServerLevel level, Villages.Village v) { return firePlace(level, v, v.centre(), true); }
+
+    /** The nearest level, open ground by the tents (or, [camp419], past the founders' beds) with room to sit all round. */
+    @Nullable
+    private static BlockPos firePlace(ServerLevel level, Villages.Village v, BlockPos near, boolean camp) {
+        for (int r = camp ? 6 : 3; r <= (camp ? 18 : 14); r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                     BlockPos g = Settlers.ground(level, near.getX() + dx, near.getZ() + dz);
-                    if (g != null && Math.abs(g.getY() - near.getY()) <= 3 && round(level, v, g)) return g;
+                    if (g != null && Math.abs(g.getY() - near.getY()) <= 3 && round(level, v, g, camp)) return g;
                 }
             }
         }
         return null;
     }
 
-    private static boolean round(ServerLevel level, Villages.Village v, BlockPos fire) {
+    private static boolean round(ServerLevel level, Villages.Village v, BlockPos fire, boolean camp) {
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 BlockPos c = fire.offset(dx, 0, dz), g = Settlers.ground(level, c.getX(), c.getZ());
-                if (g == null || g.getY() != fire.getY() || !open(level, v, c)) return false;
+                if (g == null || g.getY() != fire.getY() || !open(level, v, c, camp)) return false;
                 for (int y = 0; y < 3; y++) if (!TownLook.open(level.getBlockState(c.above(y)))) return false;
             }
         }
@@ -203,9 +347,12 @@ final class Tents {
     /** Somewhere to sit round the fire that nobody has: two blocks off it, or null (it is full). */
     @Nullable
     static BlockPos byTheFire(ServerLevel level, BlockPos fire, java.util.Set<BlockPos> taken, int first) {
-        int[][] ring = { { 2, 0 }, { 0, 2 }, { -2, 0 }, { 0, -2 }, { 2, 1 }, { -1, 2 }, { -2, -1 }, { 1, -2 } };
+        // [camp419] Eight close in, eight more behind them between their shoulders, and a dozen behind those: a founding party is sixty.
+        int[][] ring = { { 2, 0 }, { 0, 2 }, { -2, 0 }, { 0, -2 }, { 2, 1 }, { -1, 2 }, { -2, -1 }, { 1, -2 },
+            { 3, -1 }, { 1, 3 }, { -3, 1 }, { -1, -3 }, { 3, 2 }, { -2, 3 }, { -3, -2 }, { 2, -3 },
+            { 4, 0 }, { 0, 4 }, { -4, 0 }, { 0, -4 }, { 5, 2 }, { -2, 5 }, { -5, -2 }, { 2, -5 }, { 5, -2 }, { 2, 5 }, { -5, 2 }, { -2, -5 } };
         for (int k = 0; k < ring.length; k++) {
-            int[] o = ring[Math.floorMod(first + k, ring.length)];
+            int[] o = k < 8 ? ring[Math.floorMod(first + k, 8)] : k < 16 ? ring[8 + Math.floorMod(first + k, 8)] : ring[16 + Math.floorMod(first + k, 12)];
             BlockPos p = fire.offset(o[0], 0, o[1]);
             if (!taken.contains(p) && level.getBlockState(p).getCollisionShape(level, p).isEmpty()
                 && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) return p;
@@ -269,8 +416,13 @@ final class Tents {
 
     /** Ground of nobody's in particular: no street, square, building, field, mine or player's land, and level already. */
     private static boolean open(ServerLevel level, Villages.Village v, BlockPos c) {
+        return open(level, v, c, false);
+    }
+
+    /** ([camp419] {@code camp}: the square will do, while the founders are living on it.) */
+    private static boolean open(ServerLevel level, Villages.Village v, BlockPos c, boolean camp) {
         int dx = c.getX() - v.centre().getX(), dz = c.getZ() - v.centre().getZ();
-        return !TownPlan.isSquare(dx, dz) && !Layouts.street(v, dx, dz) && !TownPlain.offLevel(v.id(), c.below())
+        return (camp || !TownPlan.isSquare(dx, dz)) && !Layouts.street(v, dx, dz) && !TownPlain.offLevel(v.id(), c.below())
             && !Villages.onFarmland(v.id(), dx, dz, 0, 0) && TownBlocks.allows(level, v, c, TownBlocks.Why.CIVIC);
     }
 

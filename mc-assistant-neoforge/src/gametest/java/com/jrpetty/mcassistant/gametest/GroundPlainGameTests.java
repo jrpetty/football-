@@ -626,6 +626,51 @@ public class GroundPlainGameTests {
         });
     }
 
+    // ============================================================ gp16: a crew cut down
+
+    /**
+     * [camp419] A founding party with its crew at the ground, cut down to two hands: the columns the others were at are let go of the
+     * same moment, for the two to get to. (They were spoken for by nobody there from then on: fifteen of the camp's, and the founders'
+     * beds waited on them for good.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "gp16_crew_cut")
+    public static void gp16_crew_cut(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        TownJobs.instantForTests(false);
+        level.setDayTime(1000);
+        int cx = 9898000, cz = Z, folk = 24, half = FoundingPlan.coreRadius(folk) + FoundingPlan.BAND_MAX + 14;
+        Kit.hold(level, cx, cz, half + 16);
+        Kit.prepare(level, cx, cz, half + 16);
+        lay(level, "rolling", cx, cz, half);
+        Founding.Outcome o = Founding.foundNow(level, Kit.surface(level, cx, cz), folk, 0F, null);
+        helper.assertTrue(o.ok(), "founded: " + o.message());
+        int[] most = { 0 };
+        long[] cut = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            Villages.Village v = Villages.nearest(level, new BlockPos(cx, level.getSeaLevel(), cz), 4096);
+            if (level.getDayTime() % 24000L > 6000L) level.setDayTime(1000);
+            if (v == null || !TownPlain.has(v.id())) return;
+            int n = TownPlain.spokenForTests(level, v.id(), -1);
+            if (cut[0] < 0) {
+                most[0] = Math.max(most[0], n);
+                if (n < 5) {
+                    if (t > 3600) helper.fail("no crew at the ground to cut: " + n + " columns spoken for; " + TownPlain.status(v.id()));
+                    return;
+                }
+                TownPlain.spokenForTests(level, v.id(), 2);
+                cut[0] = t;
+                return;
+            }
+            if (t - cut[0] < 60) return;
+            Kit.log("[VT] gp16 " + most[0] + " columns spoken for by the crew; cut to two hands, " + n + " after " + (t - cut[0]) + " ticks");
+            if (n <= 4) helper.succeed();
+            else helper.fail("the columns of the hands let go are free: " + n + " still spoken for by two");
+        });
+    }
+
     // ============================================================ gp15: a town by the sea, a corner of its square in the water
 
     /**

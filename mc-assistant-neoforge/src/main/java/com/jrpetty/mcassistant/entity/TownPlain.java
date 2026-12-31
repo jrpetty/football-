@@ -78,7 +78,10 @@ public final class TownPlain extends SavedData {
     /** A block a swing, this many ticks apart. */
     static final int SWING = 8;
     /** The most hands at the plain at once. */
-    public static final int MOST_HANDS = 12;
+    public static final int MOST_HANDS = 24;
+    /** [camp419] ...and at the rest of the plain, once the camp is up (the camp's own ground has half the grown folk: a dozen had
+     *  sixty founders' beds down on the second morning, and they spent the first night on the bare hill). */
+    private static final int A_CREW = 12;
     /** A column not worked (outside, kept water, somebody's). */
     static final byte NONE = Byte.MIN_VALUE;
     /** How far round the heart the camp's ground reaches (its beds, its stores, its board on the square's edge). */
@@ -515,12 +518,19 @@ public final class TownPlain extends SavedData {
                     // town has none to spare, no more are asked for a while (the town's work is never left calling for
                     // hands it cannot give).
                     long now = level.getGameTime();
-                    int hands = Math.min(hands(v), now < p.capUntil ? p.crewCap : MOST_HANDS);
+                    // [camp419] Till the camp is pitched nobody has anywhere to lie down: half of them at it, and the full crew whatever
+                    // the timber (four hands of a founding party of sixty had a seventh of the ground done by dark, and all sixty slept
+                    // on the bare hillside).
+                    boolean camp = p.camp > 0 && p.campLeft > 0;
+                    int hands = Math.min(hands(v, camp), now < p.capUntil ? p.crewCap : MOST_HANDS);
                     // [middle85] A few columns put right are a few hands' work: a dozen were called off their trades to the one hollow,
                     // each waiting for the next to be done with its column.
                     // [gang112] Homes that have their ground and wait on logs: a few keep at the levelling, the rest are wanted elsewhere.
-                    if (Villages.timberForHomes(v.id())) hands = Math.min(hands, 4);
+                    if (!camp && Villages.timberForHomes(v.id())) hands = Math.min(hands, 4);
                     if (p.mending) hands = Math.min(hands, Math.max(1, Math.min(4, (p.workable - p.doneCount) / 30 + 1)));
+                    // [camp419] Whoever is off the crew lets go of the columns they were at: a crew cut from twelve to four left fifteen
+                    // of the camp's spoken for by nobody there, the founders' beds waited on them for good, and the square kept its pits.
+                    letGo(p, hands);
                     if (now - p.saidAt >= 2400 || now < p.saidAt) {
                         if (p.saidAt != 0) LOG.info("[MCA-PLAIN] {}: {} hands; {}", Villages.name(p.village), hands, status(p.village));
                         p.saidAt = now;
@@ -544,11 +554,15 @@ public final class TownPlain extends SavedData {
         });
     }
 
-    /** Hands at the plain: a third of the grown folk, a dozen at most (the town's other works and trades keep the rest). */
+    /** Hands at the plain: a third of the grown folk, a dozen at most (the town's other works and trades keep the rest); half of them for the camp's ground. */
     static int hands(Villages.Village v) {
+        return hands(v, false);
+    }
+
+    static int hands(Villages.Village v, boolean camp) {
         int adults = 0;
         for (AssistantEntity a : Villages.folkOf(v.id())) if (!a.isBaby()) adults++;
-        return Math.max(1, Math.min(MOST_HANDS, adults / 3));
+        return Math.max(1, camp ? Math.min(MOST_HANDS, adults / 2) : Math.min(A_CREW, adults / 3));
     }
 
     private record Op(char kind, BlockPos pos) {}
@@ -775,6 +789,19 @@ public final class TownPlain extends SavedData {
         current.plans.put(v.id(), p);
     }
 
+    /** [camp419] Tests: how many of the plain's columns are spoken for by a hand, and (a cap over -1) the crew cut to so many. */
+    public static int spokenForTests(ServerLevel level, UUID village, int cap) {
+        Plan p = plan(village);
+        if (p == null) return -1;
+        if (cap >= 0) {
+            p.crewCap = cap;
+            p.capUntil = level.getGameTime() + 100000L;
+        }
+        int n = 0;
+        for (int h = 0; h < MOST_HANDS; h++) n += (p.at[h] >= 0 ? 1 : 0) + (p.cutFor[h] >= 0 ? 1 : 0);
+        return n;
+    }
+
     /** [square78] Tests: the square looked over now. */
     public static int recheckForTests(ServerLevel level, UUID village) {
         Plan p = plan(village);
@@ -914,6 +941,15 @@ public final class TownPlain extends SavedData {
             if (!p.done.get(i) && !claimed(p, i, k)) return i;
         }
         return -1;
+    }
+
+    /** The columns of every hand from this one on let go of. */
+    private static void letGo(Plan p, int from) {
+        for (int h = Math.max(0, from); h < MOST_HANDS; h++) {
+            p.at[h] = -1;
+            p.cutFor[h] = -1;
+            p.dug[h] = 0;
+        }
     }
 
     private static boolean claimed(Plan p, int i, int k) {

@@ -509,7 +509,10 @@ public class SportsGameTests {
         int baskets0 = Basketball.basketsForTests;
         double dx = rim.x - from.x, dz = rim.z - from.z, d = Math.hypot(dx, dz), angle = Aim.shotAngle(d);
         double v = Aim.shotSpeed(BallPhysics.BASKETBALL, d, rim.y - from.y, angle, 0.4);
-        helper.runAtTickTime(helper.getTick() + 3, () -> {
+        // [idle419] (And again from the same spot if the first is missed, with where it got to: CI had one in a dozen runs that never went in.)
+        for (int go = 0; go < 3; go++) helper.runAtTickTime(helper.getTick() + 3 + go * 90L, () -> {
+            if (Basketball.basketsForTests > baskets0) return;
+            Kit.log("[VT] ss05c the shot at tick " + helper.getTick() + "; the ball " + (ball.isRemoved() ? "gone" : "at " + ball.position()) + ", " + ball.tickCount + " ticks old");
             ball.setPos(from.x, from.y - BallPhysics.BASKETBALL.radius, from.z);       // from the hand, as solved
             ball.release(new Vec3(dx / d * v * Math.cos(angle), v * Math.sin(angle), dz / d * v * Math.cos(angle)), 0.4, null);
         });

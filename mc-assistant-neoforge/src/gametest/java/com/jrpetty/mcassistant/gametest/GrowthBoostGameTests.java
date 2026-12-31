@@ -480,7 +480,8 @@ public class GrowthBoostGameTests {
                 Kit.log("[VT] gb05 taken in at " + in[0] + ", the party in the pit round by another way at " + round[0] + " (" + (int) early[0] + " blocks before that); the town "
                     + Villages.headcount(id));
                 helper.assertTrue(early[0] < 12.0, "it gives the first way its half a day: " + early[0] + " blocks off by then");
-                helper.assertTrue(round[0] <= 200, "and then goes round: " + round[0]);
+                // (At the look after its half a day, or at the next, half a minute on, when there was no way in to be had at the first.)
+                helper.assertTrue(round[0] <= 900, "and then goes round: " + round[0]);
                 helper.assertTrue(in[0] <= 1400, "the lake swum, not waited at: in at " + in[0]);
                 helper.succeed();
             } else if (t == 5900) {

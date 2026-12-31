@@ -136,6 +136,21 @@ final class OutingLines {
             "Sit down, you're letting the dark in.", "Evening. We've fire, and conversation. The fire's better.", "You've a house, haven't you? And you came here. I'm touched.");
     }
 
+    /** [camp419] At the founders' own fire, before there is a house in the place. */
+    static String foundersFire(RandomSource r) {
+        return pick(r, "This'll be a town, they said. So far it's mud and opinions.", "Somebody's going to have to build a wall. Not looking at anyone.",
+            "My back's never been so sure I moved house today.", "In ten years we'll all say we enjoyed this.",
+            "I can hear an owl. I hope it's an owl.", "Dug all day and I've a bed under the stars. I'd have liked a ceiling.",
+            "There's the square. You have to squint. And imagine it.", "We've a fire, a chest and an argument about where the well goes. That's a town.",
+            "I left a perfectly good roof for this. It leaked, mind.", "Whoever gets the first house, I'm visiting. For about a year.");
+    }
+
+    static String joinTheFounders(RandomSource r) {
+        return pick(r, "Sit yourself down. There's no best seat, we've checked.", "You're early. The town's not here yet.", "Room for one more. There's nothing but room.",
+            "Evening. Mind the bed. And that one. They're all beds.", "Come to help, or to watch? Both start with sitting down.",
+            "Pull up some ground. We levelled that bit specially.");
+    }
+
     static String[] teens(RandomSource r) {
         String[][] t = {
             { "Nothing ever happens here.", "Something happened once. I missed it." },

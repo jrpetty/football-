@@ -321,7 +321,7 @@ public class FolkNavigation extends GroundPathNavigation {
      * so on till dusk. Towns a week old had not a horse to their name.
      */
     private static boolean leading(VillageFolkEntity f) {
-        if (Stables.coaxing(f) || Drover.busy(f)) return true;
+        if (Stables.coaxing(f) || Drover.leads(f)) return true;
         return !f.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, f.getBoundingBox().inflate(12.0),
             m -> m.isLeashed() && m.getLeashHolder() == f).isEmpty();
     }

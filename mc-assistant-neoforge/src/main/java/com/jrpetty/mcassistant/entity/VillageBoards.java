@@ -630,7 +630,7 @@ public final class VillageBoards {
                 String what = HomeSites.drawing(j.arg().split("\\|", 2)[0]);
                 building.computeIfAbsent(what, k -> new ArrayList<>()).add(a.displayNameCap());
             }
-            if ("Working".equals(a.clientStatus())) working++;
+            if (a.clientStatus().startsWith("Working")) working++;
         }
         if (building.isEmpty()) {
             String next = Villages.nextProject(id);

@@ -422,7 +422,10 @@ public class DaysWorkGameTests {
         MineSiteGameTests.each(helper, () -> {
             long t = helper.getTick();
             if (f.offWorkWhy().equals("on a break")) {
-                farthest[0] = Math.max(farthest[0], Math.sqrt(f.distanceToSqr(pasture.getCenter())));      // (its break: what it does after is its own)
+                double off = Math.sqrt(f.distanceToSqr(pasture.getCenter()));      // (its break: what it does after is its own)
+                if ((int) (off / 10.0) > (int) (farthest[0] / 10.0)) Kit.log("[VT] dw10 @" + t + " " + Math.round(off) + " off its pasture: " + f.hobbyNow() + "; on shift " + f.onShift() + ", out " + com.jrpetty.mcassistant.entity.Outings.now(f) + ", trip " + com.jrpetty.mcassistant.entity.ShoppingTrips.stageForTests(f)
+                    + ", " + Math.round(Math.sqrt(f.blockPosition().distSqr(f.villageCentre()))) + " from the heart, the plot at " + (f.workZone() == null ? null : f.workZone().center().toShortString()) + "; " + f.brainNoteForBooks() + "; " + f.goalNow() + "; at " + f.blockPosition().toShortString());
+                farthest[0] = Math.max(farthest[0], off);
                 rested[0]++;
                 if (doing[0].isEmpty() && String.valueOf(f.hobbyNow()).startsWith("having a break")) doing[0] = f.hobbyNow();
             }
@@ -431,6 +434,44 @@ public class DaysWorkGameTests {
                 + Math.round(farthest[0]) + "; " + doing[0] + "; its status now " + f.offWorkWhy());
             helper.assertTrue(rested[0] > length / 2, "it had its break: " + rested[0] + " of " + length);
             helper.assertTrue(farthest[0] < 40.0, "by its pasture: " + farthest[0]);
+            helper.runAfterDelay(1, helper::succeed);
+            return true;
+        });
+    }
+
+    /** dw14: a town with no stores, and a chest in every pack: one of them takes one to the heart, and the town has one, not eight side by side. */
+    @GameTest(template = EMPTY, timeoutTicks = 5200, batch = "dw14_one_first_chest")
+    public static void dw14_one_first_chest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 72000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 8, StationTask.FARM);
+        // The chest the spawner set down for them taken up again, and each of them sent to a field of its own, well out from the heart.
+        BlockPos middle = folk.get(0).villageCentre();
+        for (BlockPos p : BlockPos.betweenClosed(middle.offset(-20, -3, -20), middle.offset(20, 4, 20))) {
+            if (level.getBlockState(p).is(Blocks.CHEST)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        }
+        com.jrpetty.mcassistant.entity.Villages.forgetStores(folk.get(0).ownerId());
+        for (int i = 0; i < folk.size(); i++) {
+            VillageFolkEntity f = folk.get(i);
+            f.assignPlot(WorkZone.around(Kit.surface(level, x + (i % 2 == 0 ? -40 : 40), Z - 40 + i * 11), 4, WorkZone.DEFAULT_DEPTH), "a field");
+            f.removeMatching(s -> s.is(Items.CHEST), 64);
+            f.insertItem(new ItemStack(Items.CHEST));
+        }
+        final long[] first = { -1 };
+        final int[] most = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            if (t % 20 != 0) return false;
+            int chests = 0;
+            BlockPos heart = folk.get(0).villageCentre();
+            if (heart == null) return false;
+            for (BlockPos p : BlockPos.betweenClosed(heart.offset(-14, -3, -14), heart.offset(14, 4, 14))) if (level.getBlockState(p).is(Blocks.CHEST)) chests++;
+            most[0] = Math.max(most[0], chests);
+            if (chests > 0 && first[0] < 0) first[0] = t;
+            if (first[0] < 0 ? t < 5000 : t < Math.min(5100, first[0] + 900)) return false;
+            Kit.log("[VT] dw14 the first chest down at " + first[0] + "; " + most[0] + " at the heart by " + t);
+            helper.assertTrue(first[0] >= 0, "a chest taken to the heart");
+            helper.assertTrue(most[0] == 1, "one of them, not one each: " + most[0]);
             helper.runAfterDelay(1, helper::succeed);
             return true;
         });

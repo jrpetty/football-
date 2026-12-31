@@ -154,6 +154,11 @@ public class SmeltGoal extends Goal {
         return c.equals("iron") || c.equals("gold") || c.equals("copper");
     }
 
+    /** What a piece of coal smelts. */
+    private static final int A_COAL = 8;
+    /** [bank419] The most fuel put on a fire at once. */
+    private static final int FUEL_MOST = 8;
+
     private final AssistantEntity assistant;
     @Nullable private Job job;
     @Nullable private Predicate<ItemStack> input;
@@ -224,10 +229,12 @@ public class SmeltGoal extends Goal {
             finish("Every furnace here has somebody at it.");
             return;
         }
-        // The smelter's ladder: one furnace to start, three at 10, the
-        // whole bank at 20.
+        // The smelter's ladder: two furnaces to start, three at 3, four at 10, the whole bank at 20. [bank419] (It was one till ten,
+        // which a town's smelter is weeks in coming to: six furnaces, two of them lit, and three hundred raw potatoes in the stores.)
         int bank = assistant.veteranLevel() >= 20 ? Integer.MAX_VALUE
-            : assistant.veteranLevel() >= 10 ? 3 : 1;
+            : assistant.veteranLevel() >= 10 ? 4 : assistant.veteranLevel() >= 3 ? 3 : 2;
+        // No more of them than the load fills with a coal's worth each: a coal lit under two potatoes is three parts wasted.
+        bank = Math.min(bank, Math.max(1, Math.min(job.amount(), have) / A_COAL));
         if (assistant.isSettler() && com.jrpetty.mcassistant.entity.Smelteries.pressed(assistant.level(), furnaces)) bank = 1;   // [fire86] others waiting: one each
         while (furnaces.size() > bank) furnaces.remove(furnaces.size() - 1);
         for (BlockPos p : furnaces) com.jrpetty.mcassistant.entity.Smelteries.hold(assistant, p);
@@ -389,7 +396,9 @@ public class SmeltGoal extends Goal {
                     // FUEL_PRIORITY only lists guaranteed burnables (coal,
                     // charcoal, planks, sticks, logs), so no extra fuel check.
                     if (s.isEmpty() || !fuelType.test(s)) continue;
-                    int mv = Math.min(4, s.getCount());
+                    // [bank419] As much as what is in it needs, not four whatever it is: three coal in four lay in the furnace afterwards.
+                    double each = Math.max(0.25, s.getBurnTime(null) / 200.0);
+                    int mv = Math.min(s.getCount(), Math.max(1, Math.min(FUEL_MOST, (int) Math.ceil(furnace.getItem(0).getCount() / each))));
                     furnace.setItem(1, s.copyWithCount(mv));
                     com.jrpetty.mcassistant.entity.FuelBook.burnt(assistant, s.copyWithCount(mv));   // [diver] the town's fuel books
                     // A smelter's Fire Tender (FolkSkills): the fire well kept, a piece of the load goes further.
@@ -409,6 +418,7 @@ public class SmeltGoal extends Goal {
                 // more fuel before letting a furnace go cold.
                 if (countFuel() > 0 || assistant.topUpKit()) return;
                 reclaim(furnace);
+                if (leaveThisOne()) return;
                 finish("Out of fuel and the furnace went cold — smelted " + collected + " so far.");
                 return;
             }
@@ -442,6 +452,18 @@ public class SmeltGoal extends Goal {
                 furnacePos = furnaces.get(furnaceIndex);
             }
         }
+    }
+
+    /** [bank419] No fuel for this furnace, and others of the bank with something in them yet: on with those. False: this was the last. */
+    private boolean leaveThisOne() {
+        if (furnaces.size() < 2 || bankIsIdle()) return false;
+        com.jrpetty.mcassistant.entity.Smelteries.letGo(assistant, furnacePos);
+        furnaces.remove(furnacePos);
+        remainingToLoad = 0;                                              // (what came back out of it stays in the pack for another time)
+        furnaceIndex %= furnaces.size();
+        furnacePos = furnaces.get(furnaceIndex);
+        lastProgressTick = assistant.tickCount;
+        return true;
     }
 
     /** Pull our input (and any output) back out so nothing is lost. */
