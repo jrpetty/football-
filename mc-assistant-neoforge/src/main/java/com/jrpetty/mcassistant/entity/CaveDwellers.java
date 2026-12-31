@@ -2468,6 +2468,11 @@ public final class CaveDwellers {
         return null;
     }
 
+    /** Is this in the miners' own tunnels? */
+    private static boolean inTunnel(Party p, BlockPos at) {
+        return p.tunnels != null && p.tunnels.contains(at.asLong());
+    }
+
     /** Is the one a few plain steps from the other? */
     private static boolean aFewSteps(ServerLevel level, BlockPos from, BlockPos to) {
         java.util.ArrayDeque<BlockPos> next = new java.util.ArrayDeque<>();
@@ -2549,14 +2554,17 @@ public final class CaveDwellers {
             int n = steps.get(at.asLong());
             if (n >= 4) {
                 long c = cell(at);
-                if (!p.visited.contains(c) && !p.cutOff.contains(c) && MineStairs.underground(level, at) && !lavaNear(level, at, 2)) best = at;
+                if (!inTunnel(p, at) && !p.visited.contains(c) && !p.cutOff.contains(c) && MineStairs.underground(level, at) && !lavaNear(level, at, 2)) best = at;
                 if (best != null && n >= FLOOR_FAR) break;
             }
             if (n >= FLOOR_MOST) continue;
             for (Direction dir : Direction.Plane.HORIZONTAL) {
                 BlockPos to = stepTo(level, at, dir);
                 if (to == null || to.distSqr(mouth) > (double) DEEPEST * DEEPEST) continue;
-                if (steps.containsKey(to.asLong()) || p.tunnels != null && p.tunnels.contains(to.asLong())) continue;
+                if (steps.containsKey(to.asLong())) continue;
+                // [mouth442] The miners' tunnel is no part of the cave; but a leader still standing in it walks on out of it. (Every step from
+                // there was tunnel: "no more of it", and the team went home from the cave's mouth.)
+                if (inTunnel(p, to) && !inTunnel(p, at)) continue;
                 steps.put(to.asLong(), n + 1);
                 back.put(to.asLong(), at);
                 next.add(to);

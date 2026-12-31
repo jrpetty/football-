@@ -30,6 +30,7 @@ public final class SlowTicks {
     public static void onTickBegins(ServerTickEvent.Pre event) {
         began = System.nanoTime();
         cleared = clearing();
+        com.jrpetty.mcassistant.entity.AssistantEntity.rollTurns();              // [lag442] who is alive: counted afresh once a tick
         folkMost = folkAll = workMost = workAll = 0L;
         folkWho = workWhat = "";
     }

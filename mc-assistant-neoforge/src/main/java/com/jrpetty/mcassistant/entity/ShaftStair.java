@@ -286,6 +286,25 @@ public final class ShaftStair {
         return cx.spoil;
     }
 
+    /** [lag442] The cells of a town's works as last reckoned, and how far along them the look for water has got. */
+    private static final class Dry {
+        final long sign;
+        final Map<Long, Integer> cells;
+        final long[] order;
+        int next;
+
+        Dry(long sign, Map<Long, Integer> cells, long[] order) {
+            this.sign = sign;
+            this.cells = cells;
+            this.order = order;
+        }
+    }
+
+    private static final Map<java.util.UUID, Dry> DRY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** [lag442] Cells of tunnel looked over for water at a visit (a small mine's all of them). */
+    private static final int DRY_A_VISIT = 2500;
+
     /** [tp47] Water let into the drifts stopped, and the drifts let drain, all told (the tests, the soak). */
     static int drained;
 
@@ -304,13 +323,30 @@ public final class ShaftStair {
      */
     static boolean drain(ServerLevel level, MineWorks.Works w) {
         if (w.drifts.isEmpty() && w.rooms == 0) return false;
-        Map<Long, Integer> cells = MineWorks.tunnels(level, w);
+        // [lag442] The cells kept while the works are as they were, and so many walked a visit: a big mine's (every drift and branch of
+        // eight rings, on every level) all reckoned and all looked at in the one tick was a quarter of a second, every half minute.
+        long sign = MineWorks.tunnelSign(level, w);
+        Dry dry = DRY.get(w.village);
+        if (dry == null || dry.sign != sign) {
+            int from = dry == null ? 0 : dry.next;
+            Map<Long, Integer> all = MineWorks.tunnels(level, w);
+            long[] order = new long[all.size()];
+            int k = 0;
+            for (long l : all.keySet()) order[k++] = l;
+            dry = new Dry(sign, all, order);
+            dry.next = from;
+            DRY.put(w.village, dry);
+        }
+        Map<Long, Integer> cells = dry.cells;
         Ctx cx = null;
         boolean any = false;
         BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
-        for (Map.Entry<Long, Integer> e : cells.entrySet()) {
-            BlockPos c = BlockPos.of(e.getKey());
-            int high = e.getValue();
+        int walk = Math.min(DRY_A_VISIT, dry.order.length);
+        for (int turn = 0; turn < walk; turn++) {
+            if (dry.next >= dry.order.length) dry.next = 0;
+            long at = dry.order[dry.next++];
+            BlockPos c = BlockPos.of(at);
+            int high = cells.get(at);
             if (!Arrived.at(level, c)) continue;
             boolean wet = false;
             for (int h = 0; h < high && !wet; h++) wet = !level.getFluidState(q.set(c.getX(), c.getY() + h, c.getZ())).isEmpty();

@@ -259,7 +259,7 @@ public final class ZoneChests {
         if (KEPT.get() != null) return work.get();
         KEPT.set(new java.util.HashMap<>());
         try {
-            return work.get();
+            return Market.counting(work);                                 // [lag442] and on one count of what is in them
         } finally {
             KEPT.remove();
         }

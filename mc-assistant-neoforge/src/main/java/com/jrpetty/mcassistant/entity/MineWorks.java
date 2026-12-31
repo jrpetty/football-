@@ -2334,6 +2334,19 @@ public final class MineWorks {
         return out;
     }
 
+    /** [lag442] What the works' tunnels come to, in a number: another whenever a cell more is cut or a level opened. */
+    static long tunnelSign(ServerLevel level, Works w) {
+        long h = w.sx * 31L + w.sz;
+        h = h * 31 + w.rooms;
+        for (Lvl l : plan(level, w)) h = (h * 31 + l.id()) * 31 + l.y();
+        for (Drift d : w.drifts) {
+            h = (h * 31 + d.id) * 31 + d.path.length();
+            h = h * 31 + d.level;
+            for (int[] b : d.branches) h = ((h * 31 + b[0]) * 31 + b[1]) * 31 + b[2];
+        }
+        return h;
+    }
+
     /**
      * [tp47] Every cell of tunnel the works have cut on every level opened (drifts, their branches, the landing rooms), at its
      * floor height, with how high it is cut (two, a room three): the works' own ground, for keeping them dry (ShaftStair.drain).

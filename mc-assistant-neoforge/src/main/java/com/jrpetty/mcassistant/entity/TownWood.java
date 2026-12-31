@@ -107,12 +107,15 @@ public final class TownWood {
         Held h = HELD.get(town);
         if (h != null && now - h.at() < 20L && now >= h.at()) return h.woods();
         Map<String, Integer> n = new LinkedHashMap<>();
-        for (String w : WOODS) {
-            int k = Market.stock(level, town, s -> (s.is(ItemTags.PLANKS) || s.is(ItemTags.LOGS)) && w.equals(of(s.getItem())));
-            if (k <= 0) continue;
-            int logs = Market.stock(level, town, s -> s.is(ItemTags.LOGS) && w.equals(of(s.getItem())));
-            n.put(w, k + 3 * logs);
-        }
+        Market.counting(() -> {                                             // [lag442] one count of the stores for all eleven
+            for (String w : WOODS) {
+                int k = Market.stockOf(level, town, it -> (in(it, ItemTags.PLANKS) || in(it, ItemTags.LOGS)) && w.equals(of(it)));
+                if (k <= 0) continue;
+                int logs = Market.stockOf(level, town, it -> in(it, ItemTags.LOGS) && w.equals(of(it)));
+                n.put(w, k + 3 * logs);
+            }
+            return null;
+        });
         List<String> out = new ArrayList<>(n.keySet());
         out.sort((a, b) -> Integer.compare(n.get(b), n.get(a)));
         HELD.put(town, new Held(now, List.copyOf(out)));
@@ -175,7 +178,16 @@ public final class TownWood {
      */
     @Nullable
     public static BlockState pay(ServerLevel level, @Nullable Villages.Village v, BlockState want, String where) {
-        if (v == null) return null;
+        return v == null ? null : Market.counting(() -> paid(level, v, want, where));   // [lag442] on one count of the stores, whatever wood it comes in
+    }
+
+    @SuppressWarnings("deprecation")
+    private static boolean in(Item it, net.minecraft.tags.TagKey<Item> tag) {
+        return it.builtInRegistryHolder().is(tag);
+    }
+
+    @Nullable
+    private static BlockState paid(ServerLevel level, Villages.Village v, BlockState want, String where) {
         if (wooden(want)) {
             // The town's own woods first (most first), then whatever else of the kind it holds put by (bought, or given).
             for (String w : order(level, v.id())) {
@@ -216,7 +228,10 @@ public final class TownWood {
 
     /** As pay, for a block's own kind: could the stores pay for one now (nothing taken)? */
     public static boolean can(ServerLevel level, @Nullable Villages.Village v, BlockState want) {
-        if (v == null) return false;
+        return v != null && Market.counting(() -> canPay(level, v, want));     // [lag442]
+    }
+
+    private static boolean canPay(ServerLevel level, Villages.Village v, BlockState want) {
         if (wooden(want)) {
             for (String w : order(level, v.id())) {
                 BlockState c = as(want, w);

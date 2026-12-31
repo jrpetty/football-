@@ -507,6 +507,7 @@ public final class TownWork {
                     }
                     st.shrink(k);
                     if (st.isEmpty()) c.setItem(i, ItemStack.EMPTY);
+                    Market.tallied(v.id(), one.getItem(), -k);                  // [lag442]
                     MarketMaker.taken(level, v.id(), one, k);                   // [econ-1a] bought of the market, by whoever's account it is
                     left -= k;
                 }

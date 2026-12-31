@@ -156,7 +156,7 @@ public final class Masonry {
             this.spare = new LinkedHashMap<>();
             int held = Villages.stoneHeldBack(village);
             this.stone = held <= 0 ? Integer.MAX_VALUE
-                : Math.max(0, Market.stock(level, village, s -> plain(s.getItem())) - held);
+                : Math.max(0, Market.stockOf(level, village, Masonry::plain) - held);
         }
 
         private Plan(Plan p) {
@@ -180,7 +180,7 @@ public final class Masonry {
 
         /** How many of this the plan can still have out of the stores. */
         int held(Item it) {
-            int n = stock.computeIfAbsent(it, k -> seen.computeIfAbsent(k, j -> Market.stock(level, village, s -> s.is(j))));
+            int n = stock.computeIfAbsent(it, k -> seen.computeIfAbsent(k, j -> Market.stockOf(level, village, j)));   // [lag442]
             return plain(it) ? Math.min(n, stone) : n;
         }
     }
@@ -222,7 +222,7 @@ public final class Masonry {
     /** Could the stores pay so many of this, made from its makings there and then if need be? */
     public static boolean can(ServerLevel level, Villages.Village v, Item want, int n) {
         if (v == null || n <= 0) return n <= 0;
-        return need(new Plan(level, v.id()), want, n, 0);
+        return Market.counting(() -> need(new Plan(level, v.id()), want, n, 0));
     }
 
     /** Could the stores pay for a block of this? */
@@ -234,9 +234,11 @@ public final class Masonry {
     /** Could the stores pay for all of these at once? */
     public static boolean canAll(ServerLevel level, Villages.Village v, Map<Item, Integer> bill) {
         if (v == null) return false;
-        Plan p = new Plan(level, v.id());
-        for (Map.Entry<Item, Integer> e : bill.entrySet()) if (!need(p, e.getKey(), e.getValue(), 0)) return false;
-        return true;
+        return Market.counting(() -> {
+            Plan p = new Plan(level, v.id());
+            for (Map.Entry<Item, Integer> e : bill.entrySet()) if (!need(p, e.getKey(), e.getValue(), 0)) return false;
+            return true;
+        });
     }
 
     /**
@@ -246,9 +248,10 @@ public final class Masonry {
     public static boolean take(ServerLevel level, Villages.Village v, Item want, int n) {
         if (n <= 0) return true;
         if (v == null) return false;
-        Plan p = new Plan(level, v.id());
-        if (!need(p, want, n, 0)) return false;
-        return settle(level, v, p);
+        return Market.counting(() -> {                                      // [lag442] one count of the stores for all it may be made of
+            Plan p = new Plan(level, v.id());
+            return need(p, want, n, 0) && settle(level, v, p);
+        });
     }
 
     /** Take a block of this out of the stores (made if need be). */
@@ -260,9 +263,11 @@ public final class Masonry {
     /** Take all of these at once, or none of them. */
     public static boolean takeAll(ServerLevel level, Villages.Village v, Map<Item, Integer> bill) {
         if (v == null) return false;
-        Plan p = new Plan(level, v.id());
-        for (Map.Entry<Item, Integer> e : bill.entrySet()) if (!need(p, e.getKey(), e.getValue(), 0)) return false;
-        return settle(level, v, p);
+        return Market.counting(() -> {
+            Plan p = new Plan(level, v.id());
+            for (Map.Entry<Item, Integer> e : bill.entrySet()) if (!need(p, e.getKey(), e.getValue(), 0)) return false;
+            return settle(level, v, p);
+        });
     }
 
     /** Carry a plan out: what it takes out of the stores, and what was left of its batches back in. */
@@ -274,6 +279,7 @@ public final class Masonry {
             Item it = e.getKey();
             if (!Crafts.take(level, v, s -> s.is(it), e.getValue())) {
                 for (Map.Entry<Item, Integer> g : got) Crafts.giveBack(level, v, g.getKey(), g.getValue());
+                Market.recount();                                           // [lag442] (not there after all, or not to be had: looked at afresh)
                 return false;
             }
             got.add(e);

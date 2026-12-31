@@ -182,7 +182,7 @@ public final class TownDigs {
                 portals(level, v);
                 path(level, v, PATH_A_LOOK);
             }
-            MineWorks.tick(level, v);                                    // [mine8] the headframe, the railings, the spoil heap
+            ZoneChests.keeping(() -> { MineWorks.tick(level, v); return null; });   // [mine8] the headframe, the railings, the spoil heap; [lag442] on one count of the stores
         } catch (RuntimeException e) {
             com.mojang.logging.LogUtils.getLogger().warn("[MCA-DIGS] {}: {}", Villages.name(id), e.toString());
         }

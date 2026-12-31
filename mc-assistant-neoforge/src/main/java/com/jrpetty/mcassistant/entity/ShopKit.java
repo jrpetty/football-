@@ -152,8 +152,22 @@ public final class ShopKit {
 
     /** What a hand keeps back of its purse when it buys a tool that can wait: three days' living, four coins at the least. */
     static double reserve(ServerLevel level, UUID village) {
-        return Math.max(4.0, Math.ceil(3 * Purchases.costOfLiving(level, village)));
+        long now = level.getGameTime();
+        Living l = LIVING.get(village);
+        if (l == null || now < l.at() || now - l.at() >= LIVING_FOR) {
+            l = new Living(now, Purchases.costOfLiving(level, village));
+            LIVING.put(village, l);
+        }
+        return Math.max(4.0, Math.ceil(3 * l.cost()));
     }
+
+    /** [lag442] A town's cost of living as last reckoned: every home's rent and every food's price gone through, for every folk that looked at a
+     *  tool on the rack. It does not change while they stand there. */
+    private record Living(long at, double cost) {}
+
+    private static final Map<UUID, Living> LIVING = new java.util.concurrent.ConcurrentHashMap<>();
+    /** How long it holds: ten seconds. */
+    private static final int LIVING_FOR = 200;
 
     /** What this tool would cost this buyer at the seller it would go to (the counter, or a firm that has it). */
     static double priceAt(ServerLevel level, Villages.Village v, ItemStack one, VillageFolkEntity buyer) {

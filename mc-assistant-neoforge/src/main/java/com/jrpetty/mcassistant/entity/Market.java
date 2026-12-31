@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -327,6 +328,86 @@ public final class Market {
         int kept = Voyages.reserved(village, what);                          // [harbour5] a deal's load kept for its ship: not the town's to use
         if (TownLod.away(village)) return Math.max(0, TownLod.stock(village, what) - kept);   // [scale] a sleeping town's stores, kept
         return Math.max(0, rawStock(level, village, what) - kept);
+    }
+
+    // ---- [lag442] the stores counted once for a stretch of work
+
+    /** What a town's stores hold of everything, counted in one go. */
+    private record Tally(UUID town, Map<Item, Integer> n) {}
+
+    /** The count kept while one stretch of work goes on (counting), put right as things go in and out; and how deep in such stretches we are. */
+    @Nullable
+    private static Tally tally;
+    private static int counting;
+
+    /**
+     * [lag442] A stretch of work done in one tick that pays for block after block out of the stores, on one count of them: the mine's lift
+     * paid for each block it laid by counting every chest in the town once for the thing itself and again for each thing it could be made
+     * of, and a city of three hundred stood still for a quarter of a second. What the town's own takings and puttings do meanwhile is put
+     * right in the count (tallied); what goes in or out by any other way is seen at the next stretch, and a thing found gone is not paid for.
+     */
+    static <T> T counting(java.util.function.Supplier<T> work) {
+        counting++;
+        try {
+            return work.get();
+        } finally {
+            if (--counting <= 0) {
+                counting = 0;
+                tally = null;
+            }
+        }
+    }
+
+    /** So many of a thing just put into (or taken out of) a town's stores: the count kept put right. */
+    static void tallied(UUID village, Item it, int more) {
+        Tally t = tally;
+        if (t != null && more != 0 && t.town().equals(village)) t.n().merge(it, more, (a, b) -> Math.max(0, a + b));
+    }
+
+    /** The count kept was wrong (a thing it had was gone): counted afresh when next asked. */
+    static void recount() {
+        tally = null;
+    }
+
+    private static Map<Item, Integer> tally(ServerLevel level, UUID village) {
+        Tally t = tally;
+        if (counting > 0 && t != null && t.town().equals(village)) return t.n();
+        Map<Item, Integer> n = new java.util.IdentityHashMap<>();
+        for (BlockPos p : Villages.storeChests(level, village)) {
+            if (!(level.getBlockEntity(p) instanceof net.minecraft.world.Container c)) continue;
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.getItem(i);
+                if (!s.isEmpty()) n.merge(s.getItem(), s.getCount(), Integer::sum);
+            }
+        }
+        if (counting > 0) tally = new Tally(village, n);
+        return n;
+    }
+
+    /** [lag442] As stock, for a want that goes by the kind of thing alone: many asked for off one count (counting). */
+    static int stockOf(ServerLevel level, UUID village, Predicate<Item> kind) {
+        Predicate<ItemStack> what = s -> kind.test(s.getItem());
+        if (TownLod.away(village)) return stock(level, village, what);
+        int n = WorkStock.own(what);
+        for (Map.Entry<Item, Integer> e : tally(level, village).entrySet()) if (kind.test(e.getKey())) n += e.getValue();
+        return Math.max(0, n - Voyages.reserved(village, what));
+    }
+
+    /** [lag442] As stock, of one thing. */
+    static int stockOf(ServerLevel level, UUID village, Item it) {
+        Predicate<ItemStack> what = s -> s.is(it);
+        if (TownLod.away(village)) return stock(level, village, what);
+        return Math.max(0, tally(level, village).getOrDefault(it, 0) + WorkStock.own(what) - Voyages.reserved(village, what));
+    }
+
+    /** Tests: a stretch of work on one count of the stores. */
+    public static <T> T countingForTests(java.util.function.Supplier<T> work) {
+        return counting(work);
+    }
+
+    /** Tests: what the count has of a thing. */
+    public static int stockOfForTests(ServerLevel level, UUID village, Item it) {
+        return stockOf(level, village, it);
     }
 
     /** [harbour5] What the stores hold of this, all of it (a ship's deal's load kept in them too). */
@@ -1650,6 +1731,7 @@ public final class Market {
             }
         }
         if (stack.getCount() > left.getCount()) MarketMaker.given(level, village, stack, stack.getCount() - left.getCount());   // [econ-1a]
+        tallied(village, stack.getItem(), stack.getCount() - left.getCount());   // [lag442]
         return left;
     }
 

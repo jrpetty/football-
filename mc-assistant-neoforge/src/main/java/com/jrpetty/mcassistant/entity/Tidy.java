@@ -271,12 +271,17 @@ public final class Tidy {
         return null;
     }
 
+    /** [out442] An open pool of lava comes before anything else there is to tidy, however far out: the one by an inn at a town's edge was
+     *  marked down for lying two hundred blocks off, and waited its turn behind every torch in the turf. */
+    private static final int LAVA_FIRST = 240;
+
     /**
      * [tidy6] How much an eyesore spoils the town: how bad it is, and how much it is seen. The square and the streets
      * first, the town's core before its edges: a torch in the turf by the well is seen to before a stump out past the
      * last house, though a pit anywhere comes before either.
      */
     static int seen(Villages.Village v, BlockPos heart, Eyesores.Spot s) {
+        if (s.kind() == Eyesores.Kind.SPILL && s.note().equals("lava")) return LAVA_FIRST;   // [out442] somebody's death, wherever it lies: before any of it
         int dx = s.pos().getX() - heart.getX(), dz = s.pos().getZ() - heart.getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
         int n = s.kind().worst - d / 4;
         if (TownPlan.isSquare(dx, dz)) n += 20;

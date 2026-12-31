@@ -220,6 +220,48 @@ public class SupplyChainGameTests {
         helper.succeed();
     }
 
+    // ============================================================ sc2_26 one count of the stores
+
+    /**
+     * [lag442] A stretch of work paid for on one count of the stores: what it takes, makes and puts back is right in the count all the way
+     * through, and at the end the chests say the same; a thing gone from the chests behind its back is not paid for.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sc2_26_one_count")
+    public static void sc2_26_one_count(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 3886000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 20, StationTask.FARM, StationTask.FARM);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        Villages.ageForTests(id, Villages.Age.IRON);                            // (in the Stone Age its plain stone is kept back for the next)
+        stores(level, id, x, new ItemStack(Items.STONE_BRICKS, 3), new ItemStack(Items.STONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+            new ItemStack(Items.OAK_PLANKS, 6), new ItemStack(Items.BIRCH_FENCE, 3));
+        Kit.Expect ok = new Kit.Expect();
+        int[] paid = new int[3];
+        Item[] kinds = { Items.STONE_BRICKS, Items.STONE, Items.COBBLESTONE, Items.OAK_PLANKS, Items.BIRCH_FENCE };
+        com.jrpetty.mcassistant.entity.Market.countingForTests(() -> {
+            for (int i = 0; i < 9; i++) if (com.jrpetty.mcassistant.entity.Masonry.take(level, v, net.minecraft.world.level.block.Blocks.STONE_BRICKS)) paid[0]++;
+            for (int i = 0; i < 4; i++) {
+                if (com.jrpetty.mcassistant.entity.TownWood.pay(level, v, net.minecraft.world.level.block.Blocks.SPRUCE_FENCE.defaultBlockState(), "a test") != null) paid[1]++;
+            }
+            for (Item it : kinds) {
+                int kept = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, it), there = stock(level, id, s -> s.is(it));
+                ok.that(kept == there, "the count of " + it + ": " + kept + ", and in the chests " + there);
+            }
+            for (BlockPos at : Villages.storeChests(level, id)) {                     // somebody else takes the planks out by hand
+                if (!(level.getBlockEntity(at) instanceof net.minecraft.world.Container c)) continue;
+                for (int i = 0; i < c.getContainerSize(); i++) if (com.jrpetty.mcassistant.entity.TownWood.of(c.getItem(i).getItem()) != null) c.setItem(i, ItemStack.EMPTY);
+            }
+            if (com.jrpetty.mcassistant.entity.Masonry.take(level, v, net.minecraft.world.level.block.Blocks.OAK_PLANKS)) paid[2]++;
+            return null;
+        });
+        Kit.log("sc2_26 on one count: " + paid[0] + " stone bricks of 9, " + paid[1] + " fences of 4; the wood gone, " + paid[2] + " planks");
+        ok.that(paid[0] == 9 && paid[1] == 3, "each paid for that there was: " + paid[0] + " bricks, " + paid[1] + " fences");
+        ok.that(paid[2] == 0, "and nothing paid for with what is not there");
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     // ============================================================ sc2_02 the town leaves the baking to the bakery
 
     /**
