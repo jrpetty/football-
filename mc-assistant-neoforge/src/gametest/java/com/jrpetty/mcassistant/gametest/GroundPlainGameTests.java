@@ -80,6 +80,7 @@ public class GroundPlainGameTests {
                         if (dx < -34) { h = b - 8 + Math.max(0, (dx + 60) / 6); sea = b - 1; top = sand; }
                         else { h = b + (int) Math.round(1.5 * Math.sin(dz / 10.0) + Math.max(0, dx - 10) / 8.0); if (dx < -28) top = sand; }
                     }
+                    case "ridges" -> h = b + Math.abs(Math.floorMod(dx, 16) - 8);         // eight up and eight down, all the way: nowhere for a house
                     case "valley" -> h = b + (int) Math.round(Math.max(0, Math.abs(dx) - 26) * 0.7 + Math.sin(dz / 12.0));
                     default -> {                                                      // swamp: low and wet
                         h = b + (int) Math.round(Math.sin(dx / 6.0) * Math.cos(dz / 7.0));
@@ -674,7 +675,7 @@ public class GroundPlainGameTests {
     // ============================================================ gp17: the ground for the first house
 
     /**
-     * [home420] A town founded on a mountainside, its plain hardly begun: a look for the first house's lot finds none level, asks for the ground
+     * [home420] A town founded among steep ridges, its plain hardly begun: a look for the first house's lot finds none level, asks for the ground
      * of the best of them next, and the hands at the plain are at that ground first. (Sixty founders with six
      * hundred logs put by had no house begun on their second evening: the levelling went round the heart ring by ring.)
      */
@@ -688,10 +689,10 @@ public class GroundPlainGameTests {
         int cx = 9906000, cz = Z, folk = 24, half = FoundingPlan.coreRadius(folk) + FoundingPlan.BAND_MAX + 30;
         Kit.hold(level, cx, cz, half + 16);
         Kit.prepare(level, cx, cz, half + 16);
-        lay(level, "mountainside", cx, cz, half);
+        lay(level, "ridges", cx, cz, half);
         Founding.Outcome o = Founding.foundNow(level, Kit.surface(level, cx, cz), folk, 0F, null);
         helper.assertTrue(o.ok(), "founded: " + o.message());
-        int[] asked = { -1, 0 };
+        int[] asked = { -1 }, early = { 0 };
         long[] at = { 0 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
@@ -716,15 +717,19 @@ public class GroundPlainGameTests {
                     if (t > 3000) helper.fail("no lot waits on its ground: " + why + "; " + TownPlain.status(v.id()));
                     return;
                 }
+                early[0] = TownPlain.wantedForTests(v.id());                         // not before everybody's beds; then, those down:
+                TownPlain.noCampForTests(v.id());
+                Villages.siteFor(level, v.id(), key);
                 asked[0] = TownPlain.wantedForTests(v.id());
                 at[0] = t;
-                Kit.log("[VT] gp17 the first look: " + before + " columns asked for before it, " + asked[0] + " after; " + why + "; " + TownPlain.status(v.id()));
+                Kit.log("[VT] gp17 the first look: " + before + " columns asked for before it, " + early[0] + " while the camp waits, " + asked[0] + " after; " + why + "; " + TownPlain.status(v.id()));
                 return;
             }
             int left = TownPlain.wantedForTests(v.id());
             if (left > asked[0] / 2 && t - at[0] < 2500) return;
             Kit.log("[VT] gp17 " + (t - at[0]) + " ticks on: " + left + " of " + asked[0] + " still to be got to; " + TownPlain.status(v.id()));
             Kit.Expect expect = new Kit.Expect();
+            expect.that(early[0] == 0, "nothing asked for while the camp's own ground waits: " + early[0] + " columns");
             expect.that(asked[0] >= 30, "the house's ground asked for: " + asked[0] + " columns");
             expect.that(left <= asked[0] / 2, "its ground first: " + left + " of " + asked[0] + " columns still to be got to");
             if (expect.clean()) helper.succeed();

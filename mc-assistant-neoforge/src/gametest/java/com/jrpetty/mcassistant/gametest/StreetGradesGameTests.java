@@ -74,8 +74,18 @@ public class StreetGradesGameTests {
 
     @GameTest(template = "empty", timeoutTicks = 600, batch = "sg01_street_up_a_hill")
     public static void sg01_street_up_a_hill(GameTestHelper helper) {
+        upAHill(helper, "sg01", 9_870_000, 0);
+    }
+
+    /** [street421] The same hill with three more hands at it, each at its own patch: the same street comes of it. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sg03_many_hands")
+    public static void sg03_many_hands(GameTestHelper helper) {
+        upAHill(helper, "sg03", 9_874_000, 3);
+    }
+
+    private static void upAHill(GameTestHelper helper, String name, int where, int beside) {
         ServerLevel level = helper.getLevel();
-        VillageFolkEntity first = CityLookGameTests.founder(helper, 9_870_000, Z);
+        VillageFolkEntity first = CityLookGameTests.founder(helper, where, Z);
         UUID id = first.ownerId();
         helper.runAtTickTime(5, () -> {
             com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
@@ -85,13 +95,17 @@ public class StreetGradesGameTests {
                 int reach = Villages.townReach(id);
                 // Three blocks up at 18, three more at 20, and level from there on.
                 hill(level, cx, cz, y, 18, reach + 8, dx -> dx < 20 ? 3 : 6);
+                TownWork.gradeHandsForTests(beside > 0 ? beside : -1);
                 String at = "";
                 for (int k = 0; k < 6; k++) {
                     at = TownWork.gradesForTests(level, v, 400);
                     for (int n = 0; n < 40; n++) TownWork.pavingForTests(level, v);
                 }
-                Kit.log("[VT] sg01 reach " + reach + ": " + at);
+                Kit.log("[VT] " + name + " reach " + reach + ": " + at);
+                int others = TownWork.gradeHandsForTests(-1);
+                Kit.log("[VT] " + name + " " + others + " of it by the hands beside the first");
                 Kit.Expect expect = new Kit.Expect();
+                expect.that(beside > 0 == others > 0, "the hands beside the first: " + others + " pieces");
                 StringBuilder line = new StringBuilder();
                 int stairs = 0, laid = 0, most = 0;
                 for (int dx = TownPlan.PLAZA; dx < reach; dx++) {
@@ -107,7 +121,7 @@ public class StreetGradesGameTests {
                         if (st.is(Blocks.GRAVEL) || st.is(Blocks.DIRT_PATH)) laid++;
                     }
                 }
-                Kit.log("[VT] sg01 heights from the square: " + line + "| " + stairs + " stairs, " + laid + " laid");
+                Kit.log("[VT] " + name + " heights from the square: " + line + "| " + stairs + " stairs, " + laid + " laid");
                 expect.that(most <= 1, "no step of more than one along the street: " + most);
                 expect.that(stairs >= 6 * 4, "a stair where it climbs: " + stairs);
                 expect.that(laid >= (reach - TownPlan.PLAZA) * 5 * 9 / 10, "the street is laid: " + laid);
@@ -117,6 +131,7 @@ public class StreetGradesGameTests {
                 expect.that(walked, "walked up to " + end.toShortString());
                 if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
             } finally {
+                TownWork.gradeHandsForTests(-1);
                 com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
             }
         });

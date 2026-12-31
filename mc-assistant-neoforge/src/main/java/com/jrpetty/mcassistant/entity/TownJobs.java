@@ -288,6 +288,9 @@ public final class TownJobs {
      */
     private static boolean hungry(UUID id, String works) {
         Leader.Plan plan = Leader.plan(id);
+        // [street421] A street nobody can walk up, with houses waiting on the lots along it: seen to all the same, short of a famine. (A town in
+        // its first week is always a little short.)
+        if (plan == Leader.Plan.SHORT && streetsWork(works) && SiteWhy.homesWaitOnStreets(id)) return false;
         return (plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE) && !essential(works) && !MINEWAY.equals(works);
     }
 
@@ -756,7 +759,8 @@ public final class TownJobs {
 
     /** [city9] The streets' works: the paving, and the doors' ways and lamps (a works key, or a crew's "village/works"). */
     static boolean streetsWork(String works) {
-        return works != null && (works.equals("streets") || works.equals("paving") || works.endsWith("/streets") || works.endsWith("/paving"));
+        return works != null && (works.equals("streets") || works.equals("paving") || works.endsWith("/streets") || works.endsWith("/paving")
+            || works.startsWith("paving/") || works.contains("/paving/"));     // [street421] the hands beside the first
     }
 
     /** Works that wait for all the others. */

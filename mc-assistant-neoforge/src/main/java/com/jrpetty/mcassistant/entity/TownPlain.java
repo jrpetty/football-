@@ -811,6 +811,12 @@ public final class TownPlain extends SavedData {
         return n;
     }
 
+    /** [home420] Tests: the camp not waited for. */
+    public static void noCampForTests(UUID village) {
+        Plan p = plan(village);
+        if (p != null) p.camp = 0;
+    }
+
     /** [home420] Tests: how many columns a lot has asked for that no hand has got to yet. */
     public static int wantedForTests(UUID village) {
         Plan p = plan(village);

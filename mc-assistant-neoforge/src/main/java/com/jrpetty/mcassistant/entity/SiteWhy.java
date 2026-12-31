@@ -73,11 +73,18 @@ public final class SiteWhy {
 
     /** [home420] Did the last look for a house (the first, or one of those beside it) find no lot, for want of ground levelled for it? */
     public static boolean homesWaitOnGround(UUID village) {
+        return homesWait(village, "still being levelled");
+    }
+
+    /** [street421] The same, for want of a street anybody can walk up to it? */
+    public static boolean homesWaitOnStreets(UUID village) {
+        return homesWait(village, "street not walked");
+    }
+
+    private static boolean homesWait(UUID village, String on) {
         Map<String, String> m = LAST.get(village);
         if (m == null) return false;
-        for (Map.Entry<String, String> e : m.entrySet()) {
-            if (HomeSites.isHouse(e.getKey()) && e.getValue().contains("still being levelled")) return true;
-        }
+        for (Map.Entry<String, String> e : m.entrySet()) if (HomeSites.isHouse(e.getKey()) && e.getValue().contains(on)) return true;
         return false;
     }
 

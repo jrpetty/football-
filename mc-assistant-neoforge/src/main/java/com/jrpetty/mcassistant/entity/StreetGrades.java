@@ -88,6 +88,9 @@ final class StreetGrades {
         @Nullable Job waiting;
         long since;
         final ArrayDeque<Job> jobs = new ArrayDeque<>();
+        /** [street421] The hands beside the first, each at a patch of its own: the job each is waited for at, and since when. */
+        final Job[] beside = new Job[MOST_BESIDE];
+        final long[] besideSince = new long[MOST_BESIDE];
 
         Survey(Villages.Village v, int reach, List<int[]> cells) {
             this.heart = v.centre();
@@ -486,15 +489,98 @@ final class StreetGrades {
 
     /** So many blocks of it done, if its hand is there. True while the hand is wanted for it. */
     private static boolean work(ServerLevel level, Villages.Village v, Survey s, long now) {
+        int beside = 0, more = TownJobs.instantNow() && besideForTests < 0 ? 0 : handsBeside(v);
+        for (int k = 0; k < more; k++) beside += workBeside(level, v, s, k, now);
+        return first(level, v, s, now) || beside > 0;
+    }
+
+    /** [street421] The most hands beside the first at the streets' slopes. */
+    private static final int MOST_BESIDE = 3;
+
+    /**
+     * [street421] While houses find no lot because nobody can walk up the street to it, a hand more for each fifteen grown folk, three at most,
+     * each at its own patch. (One hand, a block at a time, had a hundred and eighty-seven places to see to on a hillside with sixty
+     * folk in tents, and forty lots waited on it.)
+     */
+    private static int handsBeside(Villages.Village v) {
+        if (besideForTests >= 0) return Math.min(MOST_BESIDE, besideForTests);
+        if (!SiteWhy.homesWaitOnStreets(v.id()) || Market.hungry(v.id())) return 0;
+        int adults = 0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) if (!a.isBaby()) adults++;
+        return Math.min(MOST_BESIDE, adults / 15);
+    }
+
+    /** [street421] Tests: so many hands beside the first, whatever the houses wait on (-1: as the town has it). */
+    static volatile int besideForTests = -1;
+    /** Blocks moved and steps set by the hands beside the first (the tests). */
+    static volatile int movedBeside;
+
+    /** The works a hand is called to just now: the first hand's, or one beside it. */
+    private static String crew = "paving";
+
+    /** [street421] One of the hands beside the first: the nearest patch in the queue nobody else is at, a block of it. The blocks it moved. */
+    private static int workBeside(ServerLevel level, Villages.Village v, Survey s, int k, long now) {
+        Job j = null;
+        if (s.beside[k] != null && s.jobs.contains(s.beside[k]) && free(s, k, s.beside[k])) j = s.beside[k];
+        if (j == null) for (Job o : s.jobs) if (free(s, k, o)) { j = o; break; }
+        if (j == null) { s.beside[k] = null; return 0; }
+        int r;
+        crew = "paving/" + (k + 2);
+        try { r = one(level, v, s, j); } finally { crew = "paving"; }
+        if (r == HAND) {
+            if (!j.equals(s.beside[k])) {
+                if (s.beside[k] == null || !together(s.beside[k], j)) s.besideSince[k] = now;
+                s.beside[k] = j;
+            }
+            if (now - s.besideSince[k] >= CityStreets.PATIENCE) {                     // nobody gets to it: to the back, and another patch
+                s.beside[k] = null;
+                s.jobs.remove(j);
+                s.jobs.addLast(j);
+            }
+            return 0;
+        }
+        s.besideSince[k] = now;
+        List<Job> all = new ArrayList<>(s.jobs);
+        int at = all.indexOf(j);
+        all.remove(at);
+        Job next = null;
+        int end = at;
+        while (end < all.size() && together(all.get(end), j)) { if (next == null) next = all.get(end); end++; }
+        if (r == MORE) { all.add(end, j); if (next == null) next = j; }               // a layer at a time over the patch
+        s.jobs.clear();
+        s.jobs.addAll(all);
+        s.beside[k] = next;
+        if (r > 0) { s.worked = true; movedBeside++; return 1; }
+        return 0;
+    }
+
+    /** Is nobody else at this job's patch (the first hand, or another beside it)? */
+    private static boolean free(Survey s, int k, Job j) {
+        Job first = s.jobs.peek();
+        if (first != null && near(first, j)) return false;
+        for (int o = 0; o < MOST_BESIDE; o++) if (o != k && s.beside[o] != null && near(s.beside[o], j)) return false;
+        return true;
+    }
+
+    private static boolean near(Job a, Job b) {
+        return Math.floorDiv(a.dx(), 10) == Math.floorDiv(b.dx(), 10) && Math.floorDiv(a.dz(), 10) == Math.floorDiv(b.dz(), 10);
+    }
+
+    /** A job seen to, if its hand is there. */
+    private static int one(ServerLevel level, Villages.Village v, Survey s, Job j) {
+        return switch (j.what()) {
+            case 'c', 'b' -> move(level, v, s, j);
+            case 'g' -> grass(level, v, s, j);
+            case '-' -> lift(level, v, s, j);
+            default -> stair(level, v, s, j);
+        };
+    }
+
+    private static boolean first(ServerLevel level, Villages.Village v, Survey s, long now) {
         int moved = 0;
         for (int looked = 0; looked < 60 && moved < BLOCKS && !s.jobs.isEmpty(); looked++) {
             Job j = s.jobs.peek();
-            int r = switch (j.what()) {
-                case 'c', 'b' -> move(level, v, s, j);
-                case 'g' -> grass(level, v, s, j);
-                case '-' -> lift(level, v, s, j);
-                default -> stair(level, v, s, j);
-            };
+            int r = one(level, v, s, j);
             if (r == HAND) {
                 if (j != s.waiting) { s.waiting = j; s.since = now; }
                 if (now - s.since < CityStreets.PATIENCE) return true;
@@ -528,8 +614,8 @@ final class StreetGrades {
 
     /** The streets' own hand (its paving's), there or sent for. False where nobody gets to it. */
     private static int hand(ServerLevel level, Villages.Village v, BlockPos at, String what) {
-        if (TownJobs.outOfTheWay(v.id(), "paving", at, level.getGameTime())) return NOTHING;
-        return TownJobs.atWork(level, v, "paving", at, what) ? DONE : HAND;
+        if (TownJobs.outOfTheWay(v.id(), crew, at, level.getGameTime())) return NOTHING;
+        return TownJobs.atWork(level, v, crew, at, what) ? DONE : HAND;
     }
 
     /** Cut or bank a place by a block. */

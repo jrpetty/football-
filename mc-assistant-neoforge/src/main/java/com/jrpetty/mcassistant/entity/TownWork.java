@@ -89,6 +89,14 @@ public final class TownWork {
         return BankFace.nowForTests(level, v, visits);
     }
 
+    /** [street421] Tests: so many hands at the streets' slopes beside the first (-1: as the town has it); what those have done since the last call. */
+    public static int gradeHandsForTests(int beside) {
+        StreetGrades.besideForTests = beside;
+        int done = StreetGrades.movedBeside;
+        StreetGrades.movedBeside = 0;
+        return done;
+    }
+
     /** Tests: the streets' slopes looked at now, and so many visits of the work of them. */
     public static String gradesForTests(ServerLevel level, Villages.Village v, int visits) {
         int reach = Villages.townReach(v.id());

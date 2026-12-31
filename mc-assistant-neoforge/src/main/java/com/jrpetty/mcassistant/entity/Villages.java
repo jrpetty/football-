@@ -4105,7 +4105,7 @@ public final class Villages {
                     best = shedLot;
                 }
             }
-            if (homeWaits != null && site == null) TownPlain.waits(villageId, homeWaits[0], homeWaits[1], homeWaits[2], homeWaits[3], true);   // [home420] its ground next
+            if (homeWaits != null && site == null && !TownPlain.campWaits(villageId)) TownPlain.waits(villageId, homeWaits[0], homeWaits[1], homeWaits[2], homeWaits[3], true);   // [home420] its ground next (everybody's beds before it)
             if (project.equals("storage") && site == null) SHED_LOOKING.putIfAbsent(villageId, level.getGameTime());
             SiteWhy.end(villageId, project, site != null, places.size());     // [econ32b]
             CityPlan.looked(villageId, site != null, offWalk && !waiting);     // [city9]
