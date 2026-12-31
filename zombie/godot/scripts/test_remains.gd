@@ -159,17 +159,21 @@ func _coat() -> void:
 	var plain: Dictionary = _host(); aim(rem._mid(z) + Vector3(0, 0.12, 0)); await frames(2); act("Smear").act.call(); await done(); ok("covered in it", rem.guts > 0.95 and p.bloody > 0.9)
 	var h := _host(); ok("the dead look past you", float(h.player_visibility) < float(plain.player_visibility) * 0.3 and float(h.player_smell) == 0.0, "%.2f → %.2f" % [plain.player_visibility, h.player_visibility])
 	p.sprinting = true; ok("... unless you run", float(_host().player_visibility) == 1.0); p.sprinting = false
-	var seen := 0; var seen0 := 0
-	for k in 2:
-		rem.guts = 1.0 if k == 0 else 0.0; game.zombies.clear(); p.crouch = false
+	var seen := 0; var seen0 := 0; var heard := 0          # quiet and covered in it; clean; covered in it, but with a cough
+	for k in 3:
+		rem.guts = 0.0 if k == 1 else 1.0; p.stats.cold = 0.0; p.stats.soothe_hrs = 1.0; game.loud_t = 0.0; game.zombies.clear(); p.crouch = false
 		var zs: Array = []
 		for i in 6:
 			var q = game.zombies.spawn(p.pos.x + cos(i * 1.05) * 6.0, p.pos.z + sin(i * 1.05) * 6.0, 0, 0, {"seed": 30.0 + i, "decay": 0.4}); q.yaw = atan2(p.pos.x - q.pos.x, p.pos.z - q.pos.z); zs.append(q)
+		if k == 2: await wait(0.4); game.modules.sys_body.body_event("cough")
 		await wait(2.5)
 		for q in zs:
-			if String(q.state) in ["chase", "attack"]: (func() -> void: pass).call(); seen += 1 if k == 0 else 0; seen0 += 1 if k == 1 else 0
+			if String(q.state) in ["chase", "attack"]: 
+				if k == 0: seen += 1
+				elif k == 1: seen0 += 1
+			if k == 2 and String(q.state) in ["chase", "attack", "investigate"]: heard += 1
 		for k2 in p.stats.parts: p.stats.parts[k2].wounds.clear(); p.stats.parts[k2].hp = 100.0
-	ok("among six of them", seen <= 1 and seen0 >= 4, "%d came with it on, %d without" % [seen, seen0]); calm(); rem.guts = 0.5
+	ok("among six of them", seen <= 1 and seen0 >= 4, "%d came with it on, %d without" % [seen, seen0]); ok("a cough gives you away", heard >= 4, "%d of 6" % heard); calm(); rem.guts = 0.5
 	for i in 3: rem.mod_process(0.016, 40.0, false)
 	ok("it wears off", rem.guts == 0.0)
 
