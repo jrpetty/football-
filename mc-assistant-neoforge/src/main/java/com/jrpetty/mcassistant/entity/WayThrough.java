@@ -309,6 +309,9 @@ final class WayThrough {
         if (TownMine.inMine(v.id(), p)) return false;                          // the mine's own rock is its miners'
         // [upbank422] (A stair up a bank keeps off what is sown; a field only planned for, on the side of a hill, is no field.)
         if (stair ? sown(level, p) : Villages.onFarmland(v.id(), p.getX() - v.centre().getX(), p.getZ() - v.centre().getZ(), 0, 0)) return false;
+        // [streetup423] Nor in the line of a street too steep to be laid: with a stair cut in it, it looked to be worth a slope after all,
+        // and was filled in at the foot as fast as it was cut.
+        if (stair && Layouts.street(v, p.getX() - v.centre().getX(), p.getZ() - v.centre().getZ())) return false;
         TownBlocks.Zone z = TownBlocks.zone(level, v, p);
         // (Not a street's: its own levelling fills in what a stair cuts there. The stair goes up beside it.)
         return z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.APPROACH && BridgeBook.byBridge(level, p);

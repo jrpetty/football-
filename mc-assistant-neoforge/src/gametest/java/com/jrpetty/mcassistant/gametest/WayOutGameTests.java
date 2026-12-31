@@ -318,4 +318,50 @@ public class WayOutGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [streetup423] A town whose streets on one side stop at a cliff nine blocks high, with room for houses all along on top of it. A stair is
+     * cut round it, and its streets are walked to: the lots up there are the town's to build on.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "wo05_streets_past_a_cliff")
+    public static void wo05_streets_past_a_cliff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 2000);
+        final int x = X + 2600, up = 9;
+        Kit.hold(level, x, Z, 112);
+        Kit.prepare(level, x, Z, 112);
+        int low = Kit.surface(level, x, Z).getY();
+        // Everything from thirty-six blocks west of the heart on, nine blocks up, its face sheer.
+        for (int dx = -108; dx <= -36; dx++) for (int dz = -108; dz <= 108; dz++) for (int dy = 0; dy < up; dy++)
+            level.setBlock(new BlockPos(x + dx, low + dy, Z + dz), (dy < up - 1 ? net.minecraft.world.level.block.Blocks.DIRT
+                : net.minecraft.world.level.block.Blocks.GRASS_BLOCK).defaultBlockState(), 2 | 16);
+        BlockPos heart = new BlockPos(x, low, Z);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(first != null, "a folk");
+        for (int i = 0; i < 3; i++) VillageFolkSpawnerBlock.raise(level, heart.offset(2 + i, 0, 2), 0.0F);
+        java.util.UUID id = first.ownerId();
+        com.jrpetty.mcassistant.entity.Villages.Village v = com.jrpetty.mcassistant.entity.Villages.get(id);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.BankStair.lookEveryForTests(20);
+        int[] before = com.jrpetty.mcassistant.entity.BankStair.lotsForTests(level, id);
+        Kit.log("[VT] wo05 lots for a house: " + before[0] + " walked to, " + before[1] + " not");
+        com.jrpetty.mcassistant.entity.BankStair.streetsForTests(id, 40);
+        helper.onEachTick(() -> {
+            if (com.jrpetty.mcassistant.entity.BankStair.cutForTests(id) == 0) return;
+            int[] now = com.jrpetty.mcassistant.entity.BankStair.lotsForTests(level, id);
+            List<BlockPos> way = com.jrpetty.mcassistant.entity.BankStair.pathForTests(id);
+            BlockPos end = way.get(way.size() - 1);
+            first.setOnGround(true);
+            Path p = first.getNavigation().createPath(end, 1);
+            Kit.log("[VT] wo05 at tick " + helper.getTick() + " a way of " + way.size() + " steps to " + end.subtract(heart).toShortString() + "; lots for a house now "
+                + now[0] + " walked to, " + now[1] + " not; on foot " + (p == null ? "no path" : p.canReach() + " from " + first.blockPosition().subtract(heart).toShortString()));
+            helper.assertTrue(before[1] >= 4, "lots past the cliff at the start: " + before[1]);
+            helper.assertTrue(end.getY() == low + up, "its far end up on top: " + end.getY());
+            // (Fewer lots in all by now: its fields have been laid out over some.)
+            helper.assertTrue(now[1] == 0 && now[0] > before[0], "the lots up there walked to: " + now[0] + " after " + before[0] + ", " + now[1] + " not");
+            helper.assertTrue(way.size() <= 90, "and by the near end of the cliff: " + way.size() + " steps");
+            helper.succeed();
+        });
+    }
 }

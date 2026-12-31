@@ -4398,6 +4398,23 @@ public final class Villages {
         return groundFor(level, x, z, 3, 3, needsClearance, heartGround, laps, 2, why);
     }
 
+    /** [streetup423] Would a house go up on this lot, were there a street to it anybody could walk? (siteFor's own questions, the street aside.) */
+    static boolean takesAHouse(net.minecraft.server.level.ServerLevel level, Village v, com.jrpetty.mcassistant.village.TownPlan.Lot lot) {
+        UUID id = v.id();
+        if (!CityGrowth.laidOut(id, lot) || lotKeptOff(id, v.centre(), lot) || CastleWall.keptOff(id, lot)) return false;
+        int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint("house");
+        if (half[0] > lot.halfAcross() || half[1] > lot.halfDeep()) return false;
+        int x = v.centre().getX() + lot.x(), z = v.centre().getZ() + lot.z(), lh = Math.max(lot.halfAcross(), lot.halfDeep());
+        if (VanillaVillages.meets(level, x - lh, z - lh, x + lh, z + lh, VanillaVillages.MARGIN)) return false;
+        net.minecraft.core.Direction back = direction(lot.back());
+        if (Footways.crowds(id, "house", x, z, back, HomeSites.begun(id))) return false;
+        boolean turned = back.getAxis() == net.minecraft.core.Direction.Axis.X;
+        int hx = turned ? half[1] : half[0], hz = turned ? half[0] : half[1];
+        if (!lotLoaded(level, x, z, hx, hz) || TownPlain.onSlope(id, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)) return false;
+        BlockPos ground = groundFor(level, x, z, hx, hz, true, Integer.MIN_VALUE, LAPS.getOrDefault(id, 0), homesClimb(id, "house") ? 4 : 2, null);
+        return ground != null && !Floods.lowGround(id, ground);
+    }
+
     /** As above, for a footprint {@code hx} blocks each side across x and {@code hz} across z. */
     @Nullable
     private static BlockPos groundFor(net.minecraft.server.level.ServerLevel level, int x, int z, int hx, int hz,

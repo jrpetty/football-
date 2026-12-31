@@ -114,7 +114,7 @@ public final class CityPlan {
         long now = level.getGameTime();
         Net n = NETS.get(v.id());
         if (n != null && now - n.at() < EVERY && now >= n.at() && n.r() == radius(v.id())) return n;
-        n = walk(level, Layouts.of(v), v.centre(), now, UP, DOWN, radius(v.id()));
+        n = walk(level, Layouts.of(v), v.centre(), now, UP, DOWN, radius(v.id()), StreetLinks.open(level, v));
         NETS.put(v.id(), n);
         return n;
     }
@@ -126,7 +126,7 @@ public final class CityPlan {
         long now = level.getGameTime();
         Net n = DRY.get(v.id());
         if (n != null && now - n.at() < EVERY && now >= n.at() && n.r() == radius(v.id())) return n;
-        n = walk(level, Layouts.of(v), v.centre(), now, 4, 6, radius(v.id()));
+        n = walk(level, Layouts.of(v), v.centre(), now, 4, 6, radius(v.id()), StreetLinks.open(level, v));
         DRY.put(v.id(), n);
         return n;
     }
@@ -160,6 +160,12 @@ public final class CityPlan {
     }
 
     static Net walk(ServerLevel level, com.jrpetty.mcassistant.village.TownLayout plan, BlockPos heart, long now, int up, int down, int R) {
+        return walk(level, plan, heart, now, up, down, R, java.util.List.of());
+    }
+
+    /** [streetup423] The same, and on over the town's ways round the cliffs in its streets ({@code links}: each from its near end to its far). */
+    static Net walk(ServerLevel level, com.jrpetty.mcassistant.village.TownLayout plan, BlockPos heart, long now, int up, int down, int R,
+                    java.util.List<java.util.List<BlockPos>> links) {
         final int SIDE = 2 * R + 1;
         int[] floor = new int[SIDE * SIDE];
         java.util.Arrays.fill(floor, NONE);
@@ -194,6 +200,19 @@ public final class CityPlan {
                 floor[i] = f;
                 reached++;
                 queue.add(new int[]{ nx, nz });
+            }
+            if (!queue.isEmpty()) continue;
+            for (java.util.List<BlockPos> way : links) {                        // [streetup423] nothing more on foot along the streets
+                BlockPos a = way.get(0), b = way.get(way.size() - 1);
+                int ax = a.getX() - heart.getX(), az = a.getZ() - heart.getZ(), bx = b.getX() - heart.getX(), bz = b.getZ() - heart.getZ();
+                if (Math.max(Math.abs(ax), Math.abs(az)) > R || Math.max(Math.abs(bx), Math.abs(bz)) > R) continue;
+                int from = floor[(ax + R) * SIDE + (az + R)], j = (bx + R) * SIDE + (bz + R);
+                if (from == NONE || Math.abs(from + 1 - a.getY()) > 2 || floor[j] != NONE) continue;
+                int f = floorNear(level, b.getX(), b.getZ(), b.getY() - 1, 3, 4);       // (the street there may have been levelled since)
+                if (f == NONE || f == WET) continue;
+                floor[j] = f;
+                reached++;
+                queue.add(new int[]{ bx, bz });
             }
         }
         return new Net(now, floor, reached, cells, R);

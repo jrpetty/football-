@@ -30,6 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * the place is left be; if there is none, the least that would make one is cut out of the bank by a hand, from the top down, what comes
  * out going into the stores, and the steps are set with the stores' stone. Never through a player's blocks, a building, a field or the
  * mine, and never with water behind it.
+ *
+ * <p>[streetup423] And with nobody kept down there, the same for a street that stops at a cliff, when the town's houses wait on the lots past
+ * it (StreetLinks).
  */
 public final class BankStair {
 
@@ -64,7 +67,9 @@ public final class BankStair {
         final List<Integer> steps = new ArrayList<>();
         List<Integer> steps0 = List.of();
         int toCut, set, again;
-        long next;
+        long next, nextLink;
+        /** [streetup423] It is for the streets past a cliff (the lots for a house along them), not for folk kept down below: nought if so. */
+        int lots;
     }
 
     private static final Map<UUID, Town> TOWNS = new ConcurrentHashMap<>();
@@ -73,7 +78,9 @@ public final class BankStair {
     public static void resetForTests() {
         TOWNS.clear();
         CUT.clear();
+        StreetLinks.resetForTests();
         lookEvery = 200L;
+        linkEvery = LINKS;
     }
 
     /** Tests: a look every so many ticks. */
@@ -139,7 +146,8 @@ public final class BankStair {
             at = f;
             folk = n;
         }
-        if (at == null || most < ENOUGH * 2) return;
+        if (at == null || most < ENOUGH * 2) { streets(level, v, t, now); return; }
+        t.lots = 0;
         BlockPos p = at.blockPosition();
         t.seen.put(p.asLong(), now);
         BlockPos foot = stands(level, p) ? p : StepOutOfWater.nearestBank(level, p, 12, 3);
@@ -150,6 +158,45 @@ public final class BankStair {
         t.search = WayThrough.begin(level, v, heart, foot, MARGIN, AT_FOOT, true);
         LOG.info("[MCA-BANKSTAIR] {}: {} folk kept down below the town at {}: {}", Villages.name(v.id()), folk, foot.toShortString(),
             t.search == null ? "nowhere to start from at the square" : "looking for a way up");
+    }
+
+    /** [streetup423] Nobody is kept down below. Are there streets past a cliff, and lots on them the town's houses are waiting for? */
+    private static void streets(ServerLevel level, Villages.Village v, Town t, long now) {
+        if (t.nextLink > 0 && now < t.nextLink && t.nextLink - now <= linkEvery || !StreetLinks.wanted(v.id())) return;
+        t.nextLink = now + linkEvery;
+        StreetLinks.Part p = StreetLinks.best(level, v, q -> seen(t, q));
+        if (p == null) return;
+        t.seen.put(p.at().asLong(), now);
+        t.foot = p.at();
+        t.folk = 0;
+        t.lots = p.lots();
+        t.search = stands(level, p.at()) ? WayThrough.begin(level, v, v.centre(), p.at(), MARGIN, AT_FOOT, true) : null;
+        LOG.info("[MCA-BANKSTAIR] {}: {} lots for a house along {} cells of street nobody can walk to, by {}: {}", Villages.name(v.id()), p.lots(), p.cells(),
+            p.at().toShortString(), t.search == null ? "nowhere to start from" : "looking for a way");
+    }
+
+    private static final long LINKS = 1200L;
+    private static volatile long linkEvery = LINKS;
+
+    /** Tests: the town's houses wait on its streets, and those are looked at every so many ticks. */
+    public static void streetsForTests(UUID village, long every) {
+        StreetLinks.wantedForTests(village);
+        linkEvery = every;
+    }
+
+    /** Tests: the lots that would take a house whose street is walked to, and those whose street is not. */
+    public static int[] lotsForTests(ServerLevel level, UUID village) {
+        Villages.Village v = Villages.get(village);
+        CityPlan.forget(village);
+        int[] n = new int[2];
+        for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : Quarters.candidates(village, "house"))
+            if (Villages.takesAHouse(level, v, lot)) n[CityPlan.reaches(level, v, lot) ? 0 : 1]++;
+        return n;
+    }
+
+    /** What it is for, in the log. */
+    private static String who(Town t) {
+        return t.lots > 0 ? t.lots + " lots for a house past the cliff" : t.folk + " folk below the town";
     }
 
     private static boolean seen(Town t, BlockPos p) {
@@ -170,19 +217,35 @@ public final class BankStair {
         if (s == null || t.foot == null) return;
         String name = Villages.name(v.id());
         if (s.path == null) {
-            LOG.info("[MCA-BANKSTAIR] {}: {} folk below the town at {} and no way up to be made ({} places looked at)", name, t.folk, t.foot.toShortString(), s.looked);
+            LOG.info("[MCA-BANKSTAIR] {}: {} at {} and no way there to be made ({} places looked at)", name, who(t), t.foot.toShortString(), s.looked);
+            t.nextLink = 0;                                                  // [streetup423] another part of the streets, at the next look
             return;
         }
         for (WayThrough.Edit e : s.edits) if (WayThrough.wanted(level, e)) t.cuts.add(e);
-        if (t.cuts.isEmpty()) return;                                       // a way there already: they are only down there
+        if (t.cuts.isEmpty()) {                                              // a way there already: they are only down there
+            if (t.lots > 0) {
+                StreetLinks.keep(level, v, s.path);                          // [streetup423] over the open ground, off the street
+                LOG.info("[MCA-BANKSTAIR] {}: {} at {}: a way there over the open ground, {} steps", name, who(t), t.foot.toShortString(), s.path.size());
+                t.nextLink = 0;
+            }
+            if (t.again > 0) {                                               // the stair was cut, and what shut it (a street half levelled) is done with
+                t.again = 0;
+                t.path = s.path;
+                LOG.info("[MCA-BANKSTAIR] {}: the stair up the bank at {} is open now", name, t.foot.toShortString());
+                CUT.merge(v.id(), 1, Integer::sum);
+            }
+            return;
+        }
         t.path = s.path;
         t.toCut = t.cuts.size();
         t.set = 0;
         steps(t);
         t.steps0 = List.copyOf(t.steps);
-        LOG.info("[MCA-BANKSTAIR] {}: {} folk below the town at {}: a stair of {} steps to cut, {} blocks, from {} ({} places looked at)", name, t.folk,
+        LOG.info("[MCA-BANKSTAIR] {}: {} at {}: a stair of {} steps to cut, {} blocks, from {} ({} places looked at)", name, who(t),
             t.foot.toShortString(), t.steps.size(), t.toCut, t.cuts.get(0).pos().toShortString(), s.looked);
-        Villages.tell(v.id(), level.getDayTime() / 24000L, "folk are getting down the bank at " + t.foot.getX() + ", " + t.foot.getZ()
+        if (t.lots > 0) Villages.tell(v.id(), level.getDayTime() / 24000L, "the street stops at a cliff by " + t.foot.getX() + ", " + t.foot.getZ()
+            + ": a stair is to be cut round it, for the houses there's room for beyond");
+        else Villages.tell(v.id(), level.getDayTime() / 24000L, "folk are getting down the bank at " + t.foot.getX() + ", " + t.foot.getZ()
             + " and can't get back up: a stair is to be cut");
     }
 
@@ -234,6 +297,7 @@ public final class BankStair {
         String name = Villages.name(v.id());
         LOG.info("[MCA-BANKSTAIR] {}: the stair up the bank at {} is cut: {} blocks out, {} steps of stone{}", name,
             t.foot == null ? "?" : t.foot.toShortString(), t.toCut, t.set, open ? "" : "; and it is still shut at " + shutAt(level, t));
+        claim(v.id(), t);
         if (!open) {
             // Something moved under it meanwhile (a street's levelling, a house): gone over again as it is now, a time or two.
             if (++t.again <= 3 && t.foot != null) {
@@ -243,7 +307,10 @@ public final class BankStair {
             return;
         }
         t.again = 0;
-        claim(v.id(), t);
+        if (t.lots > 0) {                                                    // [streetup423] and its streets walked to from now on
+            StreetLinks.keep(level, v, t.path);
+            t.nextLink = 0;
+        }
         CUT.merge(v.id(), 1, Integer::sum);
         Villages.tell(v.id(), level.getDayTime() / 24000L, "there's a stair up the bank now" + (t.foot == null ? "" : " at " + t.foot.getX() + ", " + t.foot.getZ()));
     }

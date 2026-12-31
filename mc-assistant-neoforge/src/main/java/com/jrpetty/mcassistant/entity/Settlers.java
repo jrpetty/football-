@@ -677,7 +677,7 @@ public final class Settlers {
         double size = 1.0 + Math.max(0, Villages.headcount(village) - Villages.tented(village)) / 80.0;
         double fed = Leader.plan(village) == Leader.Plan.PLENTY ? 0.6 : 1.0;   // a town with food to spare is talked of further
         double habitat = Attractiveness.drawScale(village);                  // [social] why people want to live here
-        double tents = tentScale(village);                                   // [ages7] word of a town in tents
+        double tents = com.jrpetty.mcassistant.village.VillageMath.tentScale(unhoused(village), Villages.headcount(village));   // [ages7] word of a town in tents
         return Math.max(600L, (long) (DRAW_EVERY * mood * fed * habitat * tents / size / GrowthPace.speed()));
     }
 
@@ -689,6 +689,44 @@ public final class Settlers {
     /** [tents] The share of the town in tents at the edge, at the last count of its beds (VillageMath.tentShare). */
     public static double tentShare(UUID village) {
         return com.jrpetty.mcassistant.village.VillageMath.tentShare(Villages.tented(village), Villages.headcount(village));
+    }
+
+    /** [housefirst423] The share of the town the road asks about: in tents, or with no bed at all. */
+    private static double roofless(UUID village) {
+        return com.jrpetty.mcassistant.village.VillageMath.tentShare(unhoused(village), Villages.headcount(village));
+    }
+
+    /** [housefirst423] Grown folk with no bed at all, by town, and the ten seconds they were counted in. */
+    private static final java.util.Map<UUID, long[]> BEDLESS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** So many of them may be between one bed and the next. */
+    private static final int BETWEEN_BEDS = 3;
+
+    /**
+     * [housefirst423] Those in tents, and those with not so much as a tent (but a few between one bed and the next). A hill town of a hundred
+     * and fifty-four had thirty in tents, short of the quarter that stops the road, and twenty-six more asleep on the floor whom nobody
+     * had counted: eighteen came to it in a day. The count is the night's (kept with the town through the day after): folk new to a town
+     * have no bed of their own till their first evening, and a town founded that morning is short of nothing yet.
+     */
+    static int unhoused(UUID village) {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        long at = server == null ? -1L : server.getTickCount() / 200;
+        long[] n = BEDLESS.get(village);
+        if (n == null || at < 0 || n[0] != at) {
+            int none = 0;
+            for (AssistantEntity a : Villages.folkOf(village)) {
+                if (a instanceof VillageFolkEntity f && !f.isBaby() && !f.isShowcase() && !Newcomers.is(f) && f.bedPos() == null) none++;
+            }
+            net.minecraft.nbt.CompoundTag town = CivicRecord.town(village);
+            long hour = server == null ? 0L : Math.floorMod(server.overworld().getDayTime(), 24000L);
+            if (hour >= 16000L && hour < 22500L) {
+                if (town.getInt("bedlessNight") != none) {
+                    town.putInt("bedlessNight", none);
+                    CivicRecord.changed();
+                }
+            } else none = Math.min(none, town.getInt("bedlessNight"));          // by day: those of last night's who have none still
+            BEDLESS.put(village, n = new long[]{ at, none });
+        }
+        return Villages.tented(village) + Math.max(0, (int) n[1] - BETWEEN_BEDS);
     }
 
     /** [tents] Ticks between the lone hands that still come while more than a quarter of the town is in tents: two days. */
@@ -711,16 +749,18 @@ public final class Settlers {
     @Nullable
     static String tentGate(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        double share = tentShare(id);
+        double share = roofless(id);
         if (share <= com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST) return null;
-        String in = Villages.tented(id) + " of its " + Villages.headcount(id) + " folk are in tents at the edge, and houses come first";
+        int bare = unhoused(id) - Villages.tented(id);
+        String in = Villages.tented(id) + " of its " + Villages.headcount(id) + " folk are in tents at the edge" + (bare > 0 ? " and " + bare
+            + " more have no bed at all" : "") + ", and houses come first";
         if (share > com.jrpetty.mcassistant.village.VillageMath.TRICKLE_TENTS_MOST) return in;
         return trickleDue(level, id) ? null : in + " (a lone hand comes now and then)";
     }
 
     /** [tents] Is the road down to the trickle (more than a quarter in tents): one lone hand at a time. */
     static boolean trickling(UUID village) {
-        return tentShare(village) > com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST;
+        return roofless(village) > com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST;
     }
 
     /**
