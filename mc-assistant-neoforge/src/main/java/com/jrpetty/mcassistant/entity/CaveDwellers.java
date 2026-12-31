@@ -297,6 +297,16 @@ public final class CaveDwellers {
         String why = "";
         /** The cave it is making for or in, where it went in, and the report's spot for it (its veins' list). */
         @Nullable BlockPos cave, mouth, caveKey;
+        /** [caves437] Its way down the mine to the cave (MineCaves), how far along it is, for which cave; the works' own tunnels. */
+        @Nullable List<BlockPos> down;
+        @Nullable BlockPos downFor;
+        @Nullable Set<Long> tunnels;
+        int downAt, downStuck;
+        long headTick = -1;
+        boolean byMine, gathered, up;
+        /** [pools437] A lava pool in hand for the gateway's obsidian (CavePools), and when to look for one next. */
+        @Nullable CavePools.Pour pour;
+        long pourLook;
         /** The leader's marks, from home; the one it is walking back to; the one where it went into the cave. */
         final List<BlockPos> trail = new ArrayList<>();
         int crumb = -1, mouthCrumb = -1;
@@ -420,6 +430,8 @@ public final class CaveDwellers {
         double reachBest = Double.MAX_VALUE;
         @Nullable UUID foe;
         int foeTick, ateTick = -1000, torchTick = -1000, spokeTick = -1000, followTick = -1000, climbs;
+        /** [trail437] The leader's mark it is by, or was last by (Party.trail); -1 for none yet. */
+        int mark = -1;
         /** [mines] Its look round for ore that shows (OreSight), and where it last began one. */
         final OreSight.Look look = new OreSight.Look(OreSight.CAVE_SIGHT, st -> oreOf(st) != null);
         @Nullable BlockPos lookedFrom;
@@ -458,7 +470,7 @@ public final class CaveDwellers {
     /** When each town was last looked at for its team; when its team last waited on the makers for torches. */
     private static final Map<UUID, Long> TICKED = new ConcurrentHashMap<>(), WAITED = new ConcurrentHashMap<>();
     /** Tests: a block dug in two seconds, whatever the pick; the ore the town wants, whatever its age asks. */
-    private static boolean quick;
+    static boolean quick;
     @Nullable private static String wantedForTests;
 
     public static void resetForTests() {
@@ -578,6 +590,7 @@ public final class CaveDwellers {
         }
         // A day past its plan and not home: a search party (CaveTrips).
         CaveTrips.checkOverdue(level, v);
+        if (have(id) > 0) MineCaves.look(level, v);              // [caves437] what the miners broke into, by day while they are at it
         // [caves] The lodge's walls kept by the team at home: the map wall, the trophies, the log (Lodge).
         Lodge.tick(level, v, day);
     }
@@ -1081,6 +1094,7 @@ public final class CaveDwellers {
         long now = level.getGameTime();
         VillageFolkEntity first = team.get(0);
         int range = range(id);
+        MineCaves.look(level, v);                                                      // [caves437] what the miners broke into
         BlockPos dest = cave != null ? cave : knownCave(level, first, v, range, day, null);
         // The plan.
         CaveTrips.Plan plan = CaveTrips.plan(level, v, team, dest);
@@ -1123,6 +1137,7 @@ public final class CaveDwellers {
             going.add(m);
         }
         if (going.isEmpty()) return null;
+        CavePools.fit(level, v, going);                                                // [pools437] a bucket of water, for the gateway's obsidian
         VillageFolkEntity lead = going.get(0);
         int bearing;
         BlockPos target;
@@ -1245,7 +1260,8 @@ public final class CaveDwellers {
         for (Find x : report(v.id())) {
             if (bearing >= 0 && !CaveGuests.thatWay(v.centre(), x.at(), bearing)) continue;
             if (x.kind() != Kind.CAVE && x.kind() != Kind.RAVINE) continue;
-            if (Scouts.flat(x.at(), v.centre()) > (double) range * range) continue;
+            // [caves437] (A cave off the mine is as far as the mine is.)
+            if (Scouts.flat(x.at(), v.centre()) > (double) range * range && MineCaves.way(level, v.id(), x.at()) == null) continue;
             if (not != null && key(x.at()) == key(not)) continue;
             if (done(v.id(), x.at()) && !waitingFor(level, v.id(), x.at(), f)) continue;
             String went = Ledger.note(v.id(), "caves.went/" + key(x.at()));
@@ -1500,6 +1516,7 @@ public final class CaveDwellers {
             if (f.expedition() != e) return true;
         }
         if (leading) crumbs(level, f, p, below);
+        byTheMarks(d, p, feet);
         if (p.phase == Party.Phase.STORE) return toTheStores(level, f, e, d, p);
         // The night's camp on a long trip (CaveTrips): pitched at dusk, broken at first light.
         if (p.phase == Party.Phase.CAMP) return CaveTrips.camp(level, f, d, p, leading) || follow(level, f, d, lead);
@@ -1507,6 +1524,8 @@ public final class CaveDwellers {
             CaveTrips.pitch(level, f, p);
             return true;
         }
+        // [caves437] To the mine and home from it each by its own feet, as the miners walk.
+        if (MineCaves.toThePithead(level, f, e, p, leading) || MineCaves.homeFromThePithead(level, f, e, p, leading)) return true;
         if (unstick(level, f, d, p, lead)) return true;
         if (p.homeward) return leading ? walkHome(level, f, e, d, p) : follow(level, f, d, lead);
         if (leading) return leadOn(level, f, e, d, p);
@@ -1903,7 +1922,11 @@ public final class CaveDwellers {
         double gap = ahead == lead ? 2.5 : 2.0;
         if (toAhead > (gap + 1.0) * (gap + 1.0) || toLead > CLOSE * CLOSE) {
             if (f.getNavigation().isDone() || f.tickCount - d.followTick > 15) {
-                f.getNavigation().moveTo(ahead, toLead > 10 * 10 ? 1.3D : toLead > CLOSE * CLOSE ? 1.2D : 1.05D);
+                double pace = toLead > 10 * 10 ? 1.3D : toLead > CLOSE * CLOSE ? 1.2D : 1.05D;
+                Path path = f.getNavigation().createPath(ahead, 1);
+                BlockPos mark = path != null && path.canReach() ? null : nextMark(d, p);
+                if (mark != null) f.getNavigation().moveTo(mark.getX() + 0.5, mark.getY(), mark.getZ() + 0.5, pace);
+                else f.getNavigation().moveTo(path, pace);
                 d.followTick = f.tickCount;
             }
         } else if (toAhead < gap * gap) {
@@ -1911,6 +1934,31 @@ public final class CaveDwellers {
         }
         f.hobbyNow = p.homeward ? "on the way home from the caves with the team" : "with the cave dwellers, behind " + ahead.displayNameCap();
         return true;
+    }
+
+    /**
+     * [trail437] No plain way to the one ahead (it has gone down and round, and is under their feet by now): on by the marks the leader
+     * leaves, one to the next, each as near the last as anybody can walk. Three of a team of four stood on a ledge at the end of a drift
+     * for a minute, right over their leader's head and nine blocks up, till it gave them up for lost and turned the whole trip for home.
+     * Null when it is by the last of them, or has never been by one.
+     */
+    @Nullable
+    private static BlockPos nextMark(Delve d, Party p) {
+        int last = p.trail.size() - 1;
+        if (d.mark < 0 || last < 0) return null;
+        int at = Math.min(d.mark, last), goal = p.homeward || p.phase == Party.Phase.LEAVING ? Math.max(0, Math.min(last, p.crumb)) : last;
+        return at == goal ? null : p.trail.get(at + Integer.signum(goal - at));
+    }
+
+    /** Which of the leader's marks this one stands by, the newest first; as it was if none. */
+    private static void byTheMarks(Delve d, Party p, BlockPos feet) {
+        for (int i = p.trail.size() - 1; i >= 0; i--) {
+            BlockPos t = p.trail.get(i);
+            if (Math.abs(t.getY() - feet.getY()) <= 2 && t.distSqr(feet) <= 3.5 * 3.5) {
+                d.mark = i;
+                return;
+            }
+        }
     }
 
     /** The one it walks behind: the next of the team ahead of it in the order they set out in, the leader first. */
@@ -1937,6 +1985,9 @@ public final class CaveDwellers {
         double far = WAIT * WAIT;
         for (VillageFolkEntity m : members(level, p)) {
             if (m == lead) continue;
+            // [trail437] On the way out, one further along the marks than the leader is no straggler: it is caught up with, not waited for.
+            if ((p.homeward || p.phase == Party.Phase.LEAVING) && p.crumb >= 0 && m.expedition() != null && m.expedition().delve != null
+                && m.expedition().delve.mark >= 0 && m.expedition().delve.mark <= p.crumb) continue;
             double dd = m.distanceToSqr(lead);
             if (dd > far) { far = dd; behind = m; }
         }
@@ -2011,6 +2062,7 @@ public final class CaveDwellers {
         if (p.veinOf != null) finishVein(level, p, null);
         if (Footholds.comeDown(f)) return true;                        // [mines] down its steps before it moves on
         if (waiting(level, f, p)) return true;
+        if (CavePools.lead(level, f, e, p)) return true;                // [pools437] water on a lava pool, for the gateway
         Vein v = nextVein(level, f, p);
         if (v != null) return toVein(level, f, e, p, v);
         return explore(level, f, e, p);
@@ -2024,6 +2076,7 @@ public final class CaveDwellers {
             if (b != null) return dig(level, f, e, d, p, b);
         }
         release(f, p);
+        if (p.phase == Party.Phase.IN && CavePools.digs(level, f, e, p)) return true;      // [pools437] the obsidian, if its pick takes it
         if (Footholds.comeDown(f)) return true;                        // [mines] down its steps before it follows on
         return follow(level, f, d, lead);
     }
@@ -2067,12 +2120,14 @@ public final class CaveDwellers {
     static boolean walkOut(ServerLevel level, VillageFolkEntity f, Scouts.Expedition e, Party p) {
         BlockPos feet = f.blockPosition();
         int reach = Villages.townReach(p.village);
-        if (MineStairs.underground(level, feet) && depth(level, feet) >= 4 && !p.visited.contains(cell(feet))
+        MineCaves.find(level, f, p);                                                   // [caves437] a cave the miners broke into: down the mine
+        if (MineCaves.onTheWay(p)) return MineCaves.walkDown(level, f, e, p);
+        if (p.down == null && MineStairs.underground(level, feet) && depth(level, feet) >= 4 && !p.visited.contains(cell(feet))
                 && Scouts.flat(feet, e.home) > (double) reach * reach) {
             enter(level, f, e, p);
             return true;
         }
-        if (p.cave != null && feet.distSqr(p.cave) <= 40 * 40) {
+        if (p.down == null && p.cave != null && feet.distSqr(p.cave) <= 40 * 40) {
             // Near enough to see the way in: the path-finder's way, all the way down.
             if (feet.distSqr(p.cave) <= 2.5 * 2.5) {
                 enter(level, f, e, p);
@@ -2290,6 +2345,8 @@ public final class CaveDwellers {
         if (p.target != null) {
             double dist = feet.distSqr(p.target);
             if (dist <= 2.5 * 2.5) {
+                // [trail437] Near enough to see is been to: stopping a step short of a corner left it unseen, to be walked to over and over.
+                p.visited.add(cell(p.target));
                 p.target = null;
             } else {
                 if (dist < p.targetBest - 1.0) {
@@ -2344,6 +2401,7 @@ public final class CaveDwellers {
                 if (!standable(level, q)) continue;
                 long c = cell(q);
                 if (!MineStairs.underground(level, q) || p.visited.contains(c) || p.passedCells.contains(c)) break;
+                if (p.tunnels != null && p.tunnels.contains(q.asLong())) break;         // [caves437] the miners' tunnel, and no part of it
                 if (q.distSqr(mouth) > (double) DEEPEST * DEEPEST || lavaNear(level, q, 2)) break;
                 found.add(q);
                 break;
@@ -2361,7 +2419,130 @@ public final class CaveDwellers {
             }
             p.passedCells.add(cell(q));
         }
+        // [trail437] Nothing among the spots it happened to look at: its own way felt along the floor before it says there is no more of it.
+        BlockPos on = alongTheFloor(level, feet, mouth, p);
+        if (on == null) return null;
+        Path path = f.getNavigation().createPath(on, 1);
+        if (path == null || !path.canReach()) {
+            p.passedCells.add(cell(on));
+            return null;
+        }
+        f.getNavigation().moveTo(path, 1.0D);
+        e.walkTick = f.tickCount;
+        return on;
+    }
+
+    /** How many steps of a cave's floor are felt along in one look, and how far off. */
+    private static final int FLOOR_STEPS = 900, FLOOR_FAR = 26;
+
+    /** [trail437] Where one step that way comes down: level, one up or as much as three down; null for no step to take. */
+    @Nullable
+    private static BlockPos stepTo(ServerLevel level, BlockPos at, Direction dir) {
+        BlockPos side = at.relative(dir);
+        if (!loaded(level, side.getX(), side.getZ())) return null;
+        if (standable(level, side)) return side;
+        if (standable(level, side.above()) && level.getBlockState(at.above(2)).isAir()) return side.above();
+        if (!level.getBlockState(side).isAir() || !level.getBlockState(side.above()).isAir()) return null;
+        for (int down = 1; down <= 3; down++) {
+            BlockPos q = side.below(down);
+            if (standable(level, q)) return q;
+            if (!level.getBlockState(q).isAir()) return null;
+        }
         return null;
+    }
+
+    /** Is the one a few plain steps from the other? */
+    private static boolean aFewSteps(ServerLevel level, BlockPos from, BlockPos to) {
+        java.util.ArrayDeque<BlockPos> next = new java.util.ArrayDeque<>();
+        Map<Long, Integer> steps = new HashMap<>();
+        next.add(from);
+        steps.put(from.asLong(), 0);
+        while (!next.isEmpty()) {
+            BlockPos at = next.poll();
+            if (at.distSqr(to) <= 2) return true;
+            int n = steps.get(at.asLong());
+            if (n >= 9) continue;
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos on = stepTo(level, at, dir);
+                if (on != null && steps.putIfAbsent(on.asLong(), n + 1) == null) next.add(on);
+            }
+        }
+        return false;
+    }
+
+    /**
+     * [trail437] The leader's marks with the loops taken out, for the way home: where a later mark is a few steps from an earlier one, all the
+     * going about between the two is left out. (They went home by every mark there was: up and down each hall as often as they had been.)
+     */
+    private static void straighten(ServerLevel level, Party p) {
+        int n = p.trail.size();
+        if (n < 4) return;
+        List<Integer> kept = new ArrayList<>();
+        int at = n - 1;
+        kept.add(at);
+        while (at > 0) {
+            BlockPos from = p.trail.get(at);
+            int to = at - 1;
+            for (int i = 0; i < at - 1; i++) {
+                BlockPos t = p.trail.get(i);
+                if (t.distSqr(from) <= 6 * 6 && Math.abs(t.getY() - from.getY()) <= 4 && loaded(level, t.getX(), t.getZ()) && aFewSteps(level, from, t)) {
+                    to = i;
+                    break;
+                }
+            }
+            at = to;
+            kept.add(at);
+        }
+        if (kept.size() == n) return;
+        java.util.Collections.reverse(kept);
+        List<BlockPos> marks = new ArrayList<>();
+        for (int i : kept) marks.add(p.trail.get(i));
+        for (VillageFolkEntity m : members(level, p)) {
+            Delve d = m.expedition() == null ? null : m.expedition().delve;
+            if (d != null && d.mark >= 0) d.mark = keptBy(kept, d.mark);
+        }
+        if (p.mouthCrumb > 0) p.mouthCrumb = Math.max(1, keptBy(kept, p.mouthCrumb));
+        p.trail.clear();
+        p.trail.addAll(marks);
+    }
+
+    /** Where the last mark kept at or before this one stands now. */
+    private static int keptBy(List<Integer> kept, int mark) {
+        int at = 0;
+        for (int i = 0; i < kept.size() && kept.get(i) <= mark; i++) at = i;
+        return at;
+    }
+
+    /**
+     * [trail437] The furthest spot the team has not been that can be walked to from here, a step at a time along the floor (one up, three
+     * down), no more than two dozen steps off. Two dozen spots taken at random in thirty blocks of rock hit a hall every time and a
+     * passage three wide hardly ever: a team came to the end of a drift, saw no way on out of a cave that wound down thirty blocks past
+     * the first bend, and went home with the ore at the bottom of it.
+     */
+    @Nullable
+    private static BlockPos alongTheFloor(ServerLevel level, BlockPos from, BlockPos mouth, Party p) {
+        java.util.ArrayDeque<BlockPos> next = new java.util.ArrayDeque<>();
+        Map<Long, Integer> steps = new HashMap<>();
+        next.add(from);
+        steps.put(from.asLong(), 0);
+        BlockPos best = null;
+        while (!next.isEmpty() && steps.size() < FLOOR_STEPS) {
+            BlockPos at = next.poll();
+            int n = steps.get(at.asLong());
+            if (n >= 4) {
+                long c = cell(at);
+                if (!p.visited.contains(c) && !p.passedCells.contains(c) && MineStairs.underground(level, at) && !lavaNear(level, at, 2)) best = at;
+            }
+            if (n >= FLOOR_FAR) continue;
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos to = stepTo(level, at, dir);
+                if (to == null || to.distSqr(mouth) > (double) DEEPEST * DEEPEST) continue;
+                if (steps.containsKey(to.asLong()) || p.tunnels != null && p.tunnels.contains(to.asLong())) continue;
+                steps.put(to.asLong(), n + 1);
+                next.add(to);
+            }
+        }
+        return best;
     }
 
     /**
@@ -2390,6 +2571,7 @@ public final class CaveDwellers {
             key == null ? "?" : key.toShortString(), waiting, todo);
         if (level.getDayTime() < p.turnAt - 2000 && p.caves < 3 && p.mouthCrumb > 0) {
             p.phase = Party.Phase.LEAVING;
+            straighten(level, p);
             p.crumb = p.trail.size() - 1;
             p.target = null;
             e.best = Double.MAX_VALUE;
@@ -2419,6 +2601,12 @@ public final class CaveDwellers {
                 p.phase = Party.Phase.OUT;
                 BlockPos was = p.caveKey;
                 p.cave = knownCave(level, f, Villages.get(p.village), range(p.village), p.day, was);
+                // [caves437] Down the mine: on to another the miners broke into, or home. (Not the mine itself for a cave.)
+                if (p.byMine && (p.cave == null || MineCaves.way(level, p.village, p.cave) == null)) {
+                    p.cave = null;
+                    turnBack(level, f, p, "the cave was worked out");
+                    return true;
+                }
                 p.mouth = null;
                 p.caveKey = null;
                 p.work.clear();
@@ -3400,6 +3588,7 @@ public final class CaveDwellers {
         if (p.homeward) return;
         p.homeward = true;
         p.why = why;
+        straighten(level, p);
         p.crumb = p.trail.size() - 1;
         p.target = null;
         p.chest = null;

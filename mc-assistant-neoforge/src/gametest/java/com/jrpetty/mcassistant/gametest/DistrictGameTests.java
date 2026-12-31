@@ -506,7 +506,9 @@ public class DistrictGameTests {
     private static int firstFree(ServerLevel level, int x, int z, int from) {
         for (int y = from; y > level.getMinBuildHeight(); y--) {
             BlockState st = level.getBlockState(new BlockPos(x, y, z));
-            if (st.blocksMotion() && !st.is(BlockTags.LEAVES) && !st.is(BlockTags.LOGS) && !(st.getBlock() instanceof SaplingBlock)) return y + 1;
+            // (One oak in twenty by the flowers grows with a bees' nest on its trunk: no more the ground than its leaves are.)
+            if (st.blocksMotion() && !st.is(BlockTags.LEAVES) && !st.is(BlockTags.LOGS) && !st.is(BlockTags.BEEHIVES)
+                && !(st.getBlock() instanceof SaplingBlock)) return y + 1;
         }
         return level.getMinBuildHeight();
     }

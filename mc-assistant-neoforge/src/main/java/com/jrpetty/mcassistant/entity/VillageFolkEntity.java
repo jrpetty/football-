@@ -5613,13 +5613,14 @@ public class VillageFolkEntity extends AssistantEntity {
     private int obsidianCarried() {
         int n = 0;
         for (AssistantEntity mate : Villages.folkOf(ownerId())) {
-            if (mate.stationTask() == StationTask.MINE) n += mate.countCarried(st -> st.is(net.minecraft.world.item.Items.OBSIDIAN));
+            if (mate.stationTask() == StationTask.MINE || mate.stationTask() == StationTask.CAVE)
+                n += mate.countCarried(st -> st.is(net.minecraft.world.item.Items.OBSIDIAN));
         }
         return n;
     }
 
     /** [lava436] A bucket of water on it for the lava: one out of the stores, or made of their iron, on the town's account. */
-    private boolean bucketForLava(net.minecraft.server.level.ServerLevel server) {
+    boolean bucketForLava(net.minecraft.server.level.ServerLevel server) {
         if (countCarried(st -> st.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0) return true;
         Villages.Village home = Villages.get(ownerId());
         if (home == null) return false;

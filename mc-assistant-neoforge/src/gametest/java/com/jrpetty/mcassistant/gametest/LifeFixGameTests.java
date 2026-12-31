@@ -823,6 +823,38 @@ public class LifeFixGameTests {
         helper.succeed();
     }
 
+    /** lf12 [dress437]: a house due a stone roof has it out of the town's plain stone, cut to brick as it goes on, with hardly a brick put by. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf12_roofs_of_plain_stone")
+    public static void lf12_roofs_of_plain_stone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_434_000, 3, Villages.Age.IRON, 2000);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try {
+            BlockPos a = null;
+            for (int i = 0; i < 24 && a == null; i++) {
+                BlockPos q = t.heart().offset(-44 + 12 * (i % 8), 0, i < 8 ? -40 : i < 16 ? 40 : 28);
+                if (com.jrpetty.mcassistant.entity.CityDress.roofChoice(q) == 2) a = q;
+            }
+            helper.assertTrue(a != null, "a lot due a stone roof");
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", a, Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            Ledger.built(t.id(), "house", a, Direction.NORTH);
+            Ledger.Building b = new Ledger.Building("house", a, Direction.NORTH);
+            stock(t, join(many(Items.STONE, 1200), many(Items.STONE_BRICKS, 32)));
+            int stone0 = have(level, t, Items.STONE), r = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), b, false);
+            int stone = have(level, t, Items.STONE), bricks = have(level, t, Items.STONE_BRICKS), roof = 0;
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement q : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", a, Direction.NORTH, 13)) {
+                if (level.getBlockState(q.pos()).is(Blocks.STONE_BRICK_STAIRS)) roof++;
+            }
+            Kit.log("[VT] lf12 dressed " + r + ": " + roof + " stairs of stone brick, stone " + stone0 + " -> " + stone + ", bricks " + bricks);
+            helper.assertTrue(r == 1 && roof > 10, "the roof in stone brick: " + r + ", " + roof);
+            helper.assertTrue(stone0 - stone >= roof && bricks == 32, "paid for in plain stone: " + stone0 + " -> " + stone + ", bricks " + bricks);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        helper.succeed();
+    }
+
     private static int have(ServerLevel level, Town t, Item it) {
         return com.jrpetty.mcassistant.entity.Market.stock(level, t.id(), s -> s.is(it));
     }

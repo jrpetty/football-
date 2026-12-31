@@ -659,6 +659,7 @@ public final class WatchKit {
         for (Kind k : SUIT) {
             ItemStack worn = g.getItemBySlot(k.slot);
             if (NetherRunners.keepsGold(g, worn)) continue;                // [nether] a runner's one piece of gold stays on
+            if (makesDo(id, k, worn)) continue;
             Workshop.Found f = Workshop.bestInStores(level, id, st -> fits(k, st), st -> score(k, st), held(k, worn));
             if (f == null) continue;
             ItemStack got = mark(Workshop.takeOut(level, id, f, who));
@@ -693,6 +694,17 @@ public final class WatchKit {
         return given;
     }
 
+    /**
+     * [watch437] A town short of money (TownBudget.pressure 2) buys its guards nothing better than the sound iron they have: a city
+     * fifteen thousand coins in its market's debt put seventeen hundred of diamond swords on the slate in two days, while its jail, its
+     * inn and seventy houses' roofs waited on the money. An empty slot, or a piece worn past use, is seen to whatever it owes.
+     */
+    static boolean makesDo(UUID village, Kind k, ItemStack has) {
+        if (has.isEmpty() || !fits(k, has) || TownBudget.pressure(village) < 2) return false;
+        if (held(k, has) < score(k, has)) return false;                       // (worn past use)
+        return worth(k, has) >= worth(k, piece(k, Metal.IRON).getDefaultInstance());
+    }
+
     /** The best blade the stores hold, if it bites harder than its own: where its own was (in its hand or its
      *  pack), its own back into the stores if it is iron or better; else into its pack. */
     private static void blade(ServerLevel level, Villages.Village v, VillageFolkEntity g, List<ItemStack> given) {
@@ -704,6 +716,7 @@ public final class WatchKit {
             int sc = held(Kind.SWORD, pack.get(i));
             if (sc > mine) { mine = sc; at = i; }
         }
+        if (at != -2 && makesDo(id, Kind.SWORD, at == -1 ? main : pack.get(at))) return;
         Workshop.Found f = Workshop.bestInStores(level, id, st -> fits(Kind.SWORD, st), st -> score(Kind.SWORD, st), mine);
         if (f == null) return;
         ItemStack old = at == -1 ? main : at >= 0 ? pack.get(at) : ItemStack.EMPTY;

@@ -1268,7 +1268,7 @@ public final class Fleet {
             t.cameIn = t.decided;
             t.today = "in with " + t.caught + " fish";
             book(t.village, t.decided, t.out, t.caught, "");
-            Villages.tell(t.village, t.decided, "the fishing fleet came in with " + t.caught + " fish");
+            if (t.caught > 0) Villages.tell(t.village, t.decided, "the fishing fleet came in with " + t.caught + " fish");
         }
         LOG.info("[MCA-FLEET] {} done with the fleet for the day ({}): {} caught", h.name, why, h.caught);
     }

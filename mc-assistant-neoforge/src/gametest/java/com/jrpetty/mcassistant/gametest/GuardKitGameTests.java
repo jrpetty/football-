@@ -249,6 +249,38 @@ public class GuardKitGameTests {
         helper.succeed();
     }
 
+    // ============================================================ a town short of money
+
+    /**
+     * [watch437] A guard in sound iron with an empty head, and a diamond suit and sword in the stores: a town deep in its market's debt gives
+     * it the helmet it has not got and leaves it its iron; at ease again, the town puts it in the rest.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "gk11_iron_will_do")
+    public static void gk11_iron_will_do(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 866500, Villages.Age.DIAMOND, StationTask.FARM, StationTask.GUARD);
+        VillageFolkEntity guard = t.folk().get(1);
+        bare(guard);
+        guard.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        guard.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        guard.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        guard.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        fill(t, new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS),
+            new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_SWORD));
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.village(), 2);
+        WatchKit.fit(level, t.v(), guard);
+        String poor = suit(guard) + ", " + guard.getMainHandItem();
+        boolean made = guard.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET) && wearing(guard, "iron") == 3 && guard.getMainHandItem().is(Items.IRON_SWORD);
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.village(), 0);
+        WatchKit.fit(level, t.v(), guard);
+        String rich = suit(guard) + ", " + guard.getMainHandItem();
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.village(), null);
+        Kit.log("[VT] gk11 in debt: " + poor + "; at ease: " + rich);
+        helper.assertTrue(made, "in debt, the bare head seen to and the iron left on: " + poor);
+        helper.assertTrue(wearing(guard, "diamond") == 4 && guard.getMainHandItem().is(Items.DIAMOND_SWORD), "at ease, the best the stores have: " + rich);
+        helper.succeed();
+    }
+
     // ============================================================ the Iron Age: iron replaces the leather
 
     /**

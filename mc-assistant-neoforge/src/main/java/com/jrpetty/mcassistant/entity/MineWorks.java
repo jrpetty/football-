@@ -1193,9 +1193,11 @@ public final class MineWorks {
     }
 
     /** The way from where this folk stands to the stand of its task's first cell. */
-    public static List<BlockPos> route(ServerLevel level, AssistantEntity a, Task t) {
+    public static List<BlockPos> route(ServerLevel level, AssistantEntity a, Task t) { return route(level, a, t.route); }
+
+    /** From where this folk stands to the end of a way down the works (surface first). */
+    static List<BlockPos> route(ServerLevel level, AssistantEntity a, List<BlockPos> down) {
         List<BlockPos> up = wayUp(level, a);
-        List<BlockPos> down = t.route;                       // surface first
         if (up == null || up.isEmpty()) return new ArrayList<>(down);
         Map<Long, Integer> at = new HashMap<>();
         for (int i = 0; i < down.size(); i++) at.put(down.get(i).asLong(), i);
@@ -2221,6 +2223,27 @@ public final class MineWorks {
         w.rooms |= 1 << id;
         furnish(level, w, l);
         save(w);
+    }
+
+    /** [caves437] Tests: a drift cut this way from the landing's wall, so many cells, that ended at a cave. Its last cell. */
+    @Nullable
+    public static BlockPos caveDriftForTests(ServerLevel level, UUID village, int id, Direction way, int cells) {
+        Works w = works(level, village);
+        Lvl l = w == null ? null : lvl(plan(level, w), id);
+        if (l == null) return null;
+        BlockPos r = roomMiddle(w, l);
+        Drift d = new Drift();
+        d.id = w.nextId++;
+        d.level = id;
+        d.ox = r.getX() + 2 * way.getStepX();
+        d.oz = r.getZ() + 2 * way.getStepZ();
+        d.heading = way.get2DDataValue();
+        for (int i = 0; i < cells; i++) d.path.append(letter(way));
+        d.closed = 'c';
+        w.drifts.add(d);
+        for (BlockPos c : d.cells(l.y())) for (int h = 0; h < 2; h++) level.setBlock(c.above(h), Blocks.AIR.defaultBlockState(), 2);
+        save(w);
+        return d.cell(cells - 1, l.y());
     }
 
     /** Tests: the levels planned, as "id:name:y". */

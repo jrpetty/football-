@@ -206,6 +206,8 @@ public final class Villages {
         all.add(who);
         java.util.List<String> named = all.size() <= 4 ? all : new ArrayList<>(all.subList(0, 3));
         if (all.size() > 4) named.add((all.size() - 3) + " others");
+        named = new ArrayList<>(named);                                    // ("The woodcutters, The miners and The hunters")
+        for (int i = 1; i < named.size(); i++) if (named.get(i).startsWith("The ")) named.set(i, "the " + named.get(i).substring(4));
         String text = com.jrpetty.mcassistant.village.Quill.list(named) + " " + more;
         TOGETHER.put(key, new Together(day, all, text));
         java.util.Deque<News> d = NEWS.get(villageId);

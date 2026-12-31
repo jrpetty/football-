@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -342,6 +343,114 @@ public class MineWorksGameTests {
                 + String.join(" | ", MineWorks.report(level, r.v)));
             helper.assertTrue(m.isAlive() && had >= 6, "obsidian brought out of the lava it met: " + had);
             helper.assertTrue(open == 0, "and none of it left open to the tunnels: " + open);
+            done(helper);
+            return true;
+        });
+    }
+
+    /**
+     * [caves437] A drift of the coal level that ended at a cave, ore in the cave's walls: the cave is put on the cave team's report
+     * (a drift's end with no cave by it is not), and a team of two goes down the shaft's stair and along the drift to it, together, and
+     * brings out the ore.
+     */
+    @GameTest(template = "empty", timeoutTicks = 14000, batch = "mw13_cave_off_the_mine")
+    public static void mw13_cave_off_the_mine(GameTestHelper helper) { caveOffTheMine(helper, "mw13", 3838000, 0); }
+
+    /**
+     * [pools437] The same, in a town gathering for its gateway, a pool of lava two deep in the cave's floor: a bucket of water out of the
+     * stores goes down with the team, and the pool's top comes up as the ten obsidian the gateway wants, no lava left running.
+     */
+    @GameTest(template = "empty", timeoutTicks = 14000, batch = "mw14_obsidian_from_a_pool")
+    public static void mw14_obsidian_from_a_pool(GameTestHelper helper) { caveOffTheMine(helper, "mw14", 3842000, 1); }
+
+    /**
+     * [trail437] A cave that goes down and round and comes back in under the drift it opens off, the ore at the bottom of it: the leader goes
+     * down it, and the other comes after by the leader's marks. (It stood at the drift's end, right over the leader's head, for lost.)
+     */
+    @GameTest(template = "empty", timeoutTicks = 14000, batch = "mw15_down_and_round")
+    public static void mw15_down_and_round(GameTestHelper helper) { caveOffTheMine(helper, "mw15", 3846000, 2); }
+
+    private static void caveOffTheMine(GameTestHelper helper, String tag, int x, int kind) {
+        final boolean pool = kind == 1, winding = kind == 2;
+        Rig r = rig(helper, x, 3);
+        ServerLevel level = r.level;
+        Villages.ageForTests(r.v, pool ? Villages.Age.NETHER : Villages.Age.IRON);
+        VillageFolkEntity a = r.miners.get(0), b = r.miners.get(1), miner = r.miners.get(2);
+        int y = level(r, MineWorks.COAL, Blocks.STONE, 0, miner);
+        stone(level, r.sx - 36, y + 4, r.sz - 36, r.sx - 7, y + 9, r.sz + 36);                       // a thick roof over the cave
+        BlockPos blind = MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.SOUTH, 6);     // (into solid rock)
+        BlockPos end = MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.NORTH, 9);
+        helper.assertTrue(end != null && blind != null, "the two drifts");
+        int ore = 0;
+        if (winding) {
+            stone(level, end.getX() - 26, y - 18, end.getZ() - 22, end.getX() + 12, y + 6, end.getZ() - 1);
+            stone(level, end.getX() - 26, y - 18, end.getZ() - 1, end.getX() + 12, y - 3, end.getZ() + 5);
+            List<BlockPos> way = new ArrayList<>();
+            for (int i = 1; i <= 8; i++) way.add(end.offset(0, 0, -i));                         // on from the drift
+            for (int i = 1; i <= 12; i++) way.add(end.offset(-i, -i, -8));                       // down to the west
+            for (int i = 1; i <= 6; i++) way.add(end.offset(-12, -12, -8 - i));                  // round
+            for (int i = 1; i <= 12; i++) way.add(end.offset(-12 + i, -12, -14));                // back to the east
+            for (int i = 1; i <= 14; i++) way.add(end.offset(0, -12, -14 + i));                  // and in under the drift
+            for (BlockPos c : way) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int h = 0; h < 3; h++)
+                if (c.getZ() + dz < end.getZ() || c.getY() < y - 3) level.setBlock(c.offset(dx, h, dz), Blocks.AIR.defaultBlockState(), 2);
+            for (int dx = -1; dx <= 1; dx++) for (int h = 0; h < 2; h++) {
+                level.setBlock(end.offset(dx, -12 + h, 2), Blocks.IRON_ORE.defaultBlockState(), 2);
+                ore++;
+            }
+        } else {
+            for (int dx = -5; dx <= 5; dx++) for (int dz = -11; dz <= -1; dz++) for (int h = 0; h < 5; h++)
+                level.setBlock(end.offset(dx, h, dz), Blocks.AIR.defaultBlockState(), 2);
+            for (int dz = -8; dz <= -4; dz++) for (int h = 0; h < 2; h++) {
+                level.setBlock(end.offset(-6, h, dz), Blocks.IRON_ORE.defaultBlockState(), 2);
+                ore++;
+            }
+        }
+        final List<BlockPos> lava = new ArrayList<>();
+        if (pool) {
+            for (int dx = 0; dx <= 3; dx++) for (int dz = -9; dz <= -6; dz++) for (int h = -2; h <= -1; h++) {
+                level.setBlock(end.offset(dx, h, dz), Blocks.LAVA.defaultBlockState(), 2);
+                if (h == -1) lava.add(end.offset(dx, h, dz));
+            }
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, Villages.get(r.v), new ItemStack(Items.WATER_BUCKET));
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, Villages.get(r.v), new ItemStack(Items.COBBLESTONE, 64));
+        }
+        for (VillageFolkEntity f : List.of(a, b)) {
+            kit(f, pool ? Items.DIAMOND_PICKAXE : Items.IRON_PICKAXE);
+            f.insertItem(new ItemStack(Items.IRON_SWORD));
+            f.insertItem(new ItemStack(Items.BREAD, 32));
+            f.setJob(StationTask.CAVE);
+        }
+        BlockPos head = MineWorks.stepForTests(level, r.v, 0).get(0);
+        com.jrpetty.mcassistant.entity.CaveDwellers.Party p = com.jrpetty.mcassistant.entity.CaveDwellers.setOutForTests(level, Villages.get(r.v));
+        List<com.jrpetty.mcassistant.entity.CaveDwellers.Find> report = com.jrpetty.mcassistant.entity.CaveDwellers.report(r.v);
+        Kit.log("[VT] " + tag + " the drift's end " + end.toShortString() + "; on the report: " + report + "; " + (p == null ? "nobody went" : p.plan().words()));
+        helper.assertTrue(report.size() == 1 && report.get(0).at().distSqr(end) <= 9, "the cave the miners broke into on the team's report, and the blind drift not: " + report);
+        helper.assertTrue(p != null && p.members().size() == 2, "the team off to it");
+        // (Fitted out at home; the mine of the test stands on a pillar with no road to it: set down at its head.)
+        a.teleportTo(head.getX() + 0.5, head.getY(), head.getZ() + 0.5);
+        b.teleportTo(head.getX() + 0.5, head.getY(), head.getZ() + 0.5);
+        fast(level);
+        final int[] tick = { 0 }, into = { -1 };
+        final int laid = ore;
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            if (level.getDayTime() % 24000L > 6000L) level.setDayTime(1000);
+            if (into[0] < 0 && !"out".equals(p.phase())) into[0] = tick[0];
+            if (tick[0] % 400 == 0) Kit.log("[VT] " + tag + " @" + tick[0] + " " + p.phase() + " at " + a.blockPosition().toShortString() + " and " + b.blockPosition().toShortString()
+                + ", mined " + p.mined() + "; " + a.hobbyNow());
+            int obsidian = a.countMatching(s -> s.is(Items.OBSIDIAN)) + b.countMatching(s -> s.is(Items.OBSIDIAN));
+            if (p.mined() < laid + (pool ? 10 : 0) && !p.homeward() && tick[0] < 9000) return false;
+            if (pool) {
+                int running = 0;
+                for (BlockPos q : BlockPos.betweenClosed(end.offset(-5, 0, -11), end.offset(5, 3, -1))) if (!level.getFluidState(q).isEmpty()) running++;
+                Kit.log("[VT] mw14 obsidian " + obsidian + ", lava over the cave's floor " + running);
+                helper.assertTrue(obsidian == 10, "the gateway's ten obsidian out of the pool: " + obsidian);
+                helper.assertTrue(running == 0, "no lava let run over the floor: " + running);
+            }
+            Kit.log("[VT] " + tag + " in the cave after " + into[0] + " ticks; " + p.mined() + " of " + laid + " ore mined in " + tick[0] + "; most apart "
+                + String.format(java.util.Locale.ROOT, "%.1f", p.spread()) + "; " + p.phase() + " " + p.why());
+            helper.assertTrue(into[0] > 0 && p.mined() >= laid - 2 + (pool ? 10 : 0), "down the mine to the cave, and its ore brought out: " + p.mined() + " of " + laid + ", " + p.phase() + " " + p.why());
+            helper.assertTrue(p.spread() <= 20, "together on the way down: " + p.spread());
             done(helper);
             return true;
         });

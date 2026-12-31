@@ -72,9 +72,14 @@ public final class CityDress {
         return 0;
     }
 
+    /** [dress437] Why each house still waits, as of the last look at it. */
+    private static final java.util.Map<UUID, java.util.Map<Long, String>> WHY = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** The board's line: how many of the town's houses are dressed, kept as built, or waiting (and why, the first). */
     public static String line(UUID id) {
         int dressed = 0, kept = 0, waiting = 0;
+        java.util.Map<String, Integer> why = new java.util.TreeMap<>();
+        for (String w : WHY.getOrDefault(id, java.util.Map.of()).values()) why.merge(w, 1, Integer::sum);
         for (Ledger.Building b : Ledger.buildings(id)) {
             if (!house(b.structure())) continue;
             String n = Ledger.note(id, noteKey(b));
@@ -82,7 +87,7 @@ public final class CityDress {
             else if (n.endsWith(":kept")) kept++;
             else dressed++;
         }
-        return dressed + " dressed, " + kept + " kept as built, " + waiting + " to see to" + (waiting > 0 && !lastWhy.isEmpty() ? " (last: " + lastWhy + ")" : "");
+        return dressed + " dressed, " + kept + " kept as built, " + waiting + " to see to" + (waiting > 0 && !why.isEmpty() ? " " + why : "");
     }
 
     /** Which roof this house has: 0 as built, 1 another of the town's roofing woods, 2 stone. */
@@ -109,7 +114,11 @@ public final class CityDress {
         int start = CURSOR.getOrDefault(id, 0);
         for (int k = 0; k < Math.min(6, homes.size()); k++) {
             Ledger.Building b = homes.get(Math.floorMod(start + k, homes.size()));
+            lastWhy = "";
             int r = dress(level, v, b, false);
+            java.util.Map<Long, String> waits = WHY.computeIfAbsent(id, x -> new java.util.concurrent.ConcurrentHashMap<>());
+            if (r == 0 && !lastWhy.isEmpty() && !lastWhy.equals("dressed")) waits.put(b.anchor().asLong(), lastWhy);
+            else waits.remove(b.anchor().asLong());
             if (r < 0) { CURSOR.put(id, start + k); return false; }          // its hand on the way: this house next visit
             if (r > 0) { CURSOR.put(id, start + k + 1); return true; }
         }
@@ -193,11 +202,16 @@ public final class CityDress {
             return 0;
         }
         int planks = (stairs * 3 + 1) / 2 + (slabs + 1) / 2;
-        Item plankItem = roofWood == null ? null : roofWood.equals("stone_brick") ? Items.STONE_BRICKS
+        Item payIn = roofWood == null ? null : roofWood.equals("stone_brick") ? Items.STONE_BRICKS
             : roofWood.equals("cobblestone") ? Items.COBBLESTONE : item(roofWood + "_planks");
         Item logItem = logWood == null ? null : item(logWood + "_log");
         if (!free) {
-            if (planks > 0 && plankItem != null && roofChoice == 1) TownWood.sawn(level, v, roofWood, planks + KEEP, true);   // [work97]
+            if (planks > 0 && payIn != null && roofChoice == 1) TownWood.sawn(level, v, roofWood, planks + KEEP, true);   // [work97]
+            // [dress437] A stone roof out of the town's plain stone, cut to brick as it goes on: a city with ninety thousand stone kept two
+            // hundred bricks by it, a roof wants near that and more, and a third of its houses waited for ever, "short of planks or stone".
+            if (payIn == Items.STONE_BRICKS && Market.stock(level, id, s -> s.is(Items.STONE_BRICKS)) < planks + KEEP
+                && Market.stock(level, id, s -> s.is(Items.STONE)) >= planks + TownBudget.KEEP_STONE) payIn = Items.STONE;
+            Item plankItem = payIn;
             if (planks > 0 && (plankItem == null || Market.stock(level, id, s -> s.is(plankItem)) < planks + KEEP)) return no("short of planks or stone");
             if (logs > 0 && (logItem == null || Market.stock(level, id, s -> s.is(logItem)) < logs + KEEP)) {
                 // Short of the timber: the frame stays as built and the roof goes ahead (the frame never holds it up).
