@@ -369,7 +369,7 @@ public class CultureWondersGameTests {
             for (int i = 0; i < you.getInventory().getContainerSize(); i++) if (you.getInventory().getItem(i).is(Items.WRITTEN_BOOK)) programme = true;
             helper.assertTrue(programme, "the programme in hand");
 
-            String name = you.getName().getString();
+            String name = com.jrpetty.mcassistant.entity.Belonging.asKnown(you.getName().getString(), true);
             String none = Playbill.request(level, v, you);
             helper.assertTrue(none.contains("found nothing"), "no deeds yet, no play: " + none);
             long day = level.getDayTime() / 24000L;
@@ -509,7 +509,7 @@ public class CultureWondersGameTests {
             String goods = TownWonders.giveGoods(level, v, you, stone);
             Kit.log("cw06 and stone: " + goods);
             helper.assertTrue(goods.contains("64") && Market.stock(level, id, x -> x.is(Items.STONE_BRICKS)) >= 120, "sixty-four stone into the stores");
-            helper.assertTrue(told(id, you.getName().getString() + " gave 64"), "named for it");
+            helper.assertTrue(told(id, com.jrpetty.mcassistant.entity.Belonging.asKnown(you.getName().getString(), true) + " gave 64"), "named for it");
 
             String state = TownWonders.stateForTests(id);
             TownWonders.reloadForTests(level);

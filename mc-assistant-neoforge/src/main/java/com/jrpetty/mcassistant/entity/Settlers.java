@@ -677,8 +677,16 @@ public final class Settlers {
         double size = 1.0 + Math.max(0, Villages.headcount(village) - Villages.tented(village)) / 80.0;
         double fed = Leader.plan(village) == Leader.Plan.PLENTY ? 0.6 : 1.0;   // a town with food to spare is talked of further
         double habitat = Attractiveness.drawScale(village);                  // [social] why people want to live here
-        double tents = com.jrpetty.mcassistant.village.VillageMath.tentScale(unhoused(village), Villages.headcount(village));   // [ages7] word of a town in tents
+        // [ages7] Word of a town in tents. [lodge424] And of one where folk sleep under other people's roofs: the word goes out by the town's size, so
+        // the bigger it was the faster they came, and a town of a hundred and ninety with homes for a hundred and forty took in fifty in a day.
+        int shortOf = homesWanted(village);
+        double tents = com.jrpetty.mcassistant.village.VillageMath.tentScale(shortOf, Villages.headcount(village));
         return Math.max(600L, (long) (DRAW_EVERY * mood * fed * habitat * tents / size / GrowthPace.speed()));
+    }
+
+    /** [lodge424] The places in homes the town is short of, as the road hears of it: tents, folk with no bed, and half of those who lodge. */
+    private static int homesWanted(UUID village) {
+        return Math.max(unhoused(village), Villages.shortOfHomes(village));
     }
 
     /** [ages7] How much slower households are drawn for the folk in tents at the edge of town (VillageMath.tentScale). */
@@ -915,7 +923,8 @@ public final class Settlers {
         String why = drawGate(level, v);
         if (why == null) return "newcomers drawn by the work: " + road + " on the road, one household every "
             + String.format(java.util.Locale.ROOT, "%.1f", drawGap(v.id()) / 1000.0) + " hours"
-            + (tentScale(v.id()) > 1.0 ? " (fewer while " + Villages.tented(v.id()) + " of its beds are tents at the edge)" : "");
+            + (com.jrpetty.mcassistant.village.VillageMath.tentScale(homesWanted(v.id()), Villages.headcount(v.id())) > 1.0
+                ? " (fewer while the town is short of homes for " + homesWanted(v.id()) + ")" : "");
         return "no newcomers drawn: " + why + (road > 0 ? " (" + road + " still on the road)" : "");
     }
 

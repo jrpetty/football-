@@ -333,6 +333,31 @@ public class GrowthBoostGameTests {
 
     // ============================================================ gb04: [growth5] drawn by the work
 
+    /** gb08: a town where half the folk lodge under other people's roofs is slower to draw more: the builders catch up first. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "gb08_lodgers_slow_the_road")
+    public static void gb08_lodgers_slow_the_road(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Blink.unwatchAll();
+        level.setDayTime(1000);
+        int cx = 12_744_000;
+        Kit.hold(level, cx, Z, 100);
+        Kit.prepare(level, cx, Z, 100);
+        BlockPos heart = Kit.surface(level, cx, Z);
+        int stood = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raiseParty(level, heart, 0F, 44);
+        Villages.Village v = Villages.nearest(level, heart, 64);
+        helper.assertTrue(v != null && stood == 44, "a town of forty-four: " + stood);
+        UUID id = v.id();
+        Villages.tentedForTests(id, 0);
+        Villages.lodgingForTests(id, 0);
+        long housed = Settlers.drawGap(id);
+        Villages.lodgingForTests(id, 22);
+        long lodging = Settlers.drawGap(id);
+        Kit.log("[VT] gb08 the gap with everybody housed " + housed + ", with half of them lodging " + lodging + "; " + Settlers.drawLine(level, v));
+        helper.assertTrue(lodging >= housed * 2, "slower while half of them lodge: " + housed + " -> " + lodging);
+        helper.succeed();
+    }
+
     /**
      * Past the base, households come of their own accord, and only when the town has what draws them: closed borders
      * keep them away, and so do folk going hungry; a household drawn by the work carries only its own (no chest, no

@@ -173,10 +173,15 @@ public final class Playbill {
     /** Every line of the chronicle with this name in it, the weightiest first. */
     static List<Chronicle.Entry> deeds(UUID village, String name) {
         List<Chronicle.Entry> out = new ArrayList<>();
-        String n = name.toLowerCase(Locale.ROOT);
+        // [names424] Under the name they gave the town, and the username they had there before it: a player who had signed as Jane Miller
+        // was told the chronicle had nothing of theirs.
+        List<String> names = new ArrayList<>();
+        for (String n : Belonging.namesFor(name)) names.add(n.toLowerCase(Locale.ROOT));
         for (Chronicle.Entry e : Chronicle.of(village)) {
             String t = e.text().toLowerCase(Locale.ROOT);
-            if (t.contains(n) && Playwright.kind(e.text()) != null) out.add(e);
+            boolean theirs = false;
+            for (String n : names) if (t.contains(n)) theirs = true;
+            if (theirs && Playwright.kind(e.text()) != null) out.add(e);
         }
         out.sort((a, b) -> Integer.compare(FoundingDay.weight(b.text()), FoundingDay.weight(a.text())));
         return out;
@@ -185,7 +190,7 @@ public final class Playbill {
     /** A player asks the company for a play of their own deeds. What they are told. */
     public static String request(ServerLevel level, Villages.Village v, Player p) {
         UUID id = v.id();
-        String name = p.getName().getString();
+        String name = Belonging.asKnown(p.getName().getString(), true);
         if (!Theatre.anyHouse(id)) return Villages.name(id) + " has no theatre yet to put a play on in.";
         List<Chronicle.Entry> deeds = deeds(id, name);
         if (deeds.isEmpty()) {

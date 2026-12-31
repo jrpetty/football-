@@ -255,6 +255,17 @@ public final class Belonging {
         return text;
     }
 
+    /** [names424] Every name the town's books may have this one under: the one asked by, and the username it signed up from. */
+    static List<String> namesFor(String name) {
+        List<String> out = new ArrayList<>();
+        out.add(name);
+        for (String[] one : known()) {
+            if (one[2].equals(name) && !out.contains(one[0])) out.add(one[0]);
+            if (one[0].equals(name) && !out.contains(one[2])) out.add(one[2]);
+        }
+        return out;
+    }
+
     private static boolean letter(char c) {
         return Character.isLetterOrDigit(c) || c == '_';
     }

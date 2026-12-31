@@ -294,8 +294,10 @@ public class WarBowsGameTests {
                 if (e.getMainHandItem().getItem() instanceof CrossbowItem && CrossbowItem.isCharged(e.getMainHandItem())) left++;
                 if (e.getOffhandItem().is(Items.ARROW)) left += e.getOffhandItem().getCount();
                 boolean dry = left == 0;
+                if (dry && f.down()) continue;                          // struck down with an empty quiver: it lies where it fell
                 if (dry) emptied++;
-                helper.assertTrue(!dry || f.role() == BattleModel.Role.RESERVE, e.displayNameCap() + " is out of arrows and not in the reserve: " + f.role());
+                helper.assertTrue(!dry || f.role() == BattleModel.Role.RESERVE, e.displayNameCap() + " is out of arrows and not in the reserve: " + f.role()
+                    + (f.crossbow() ? ", a crossbow" : ", a bow") + " with " + e.getMainHandItem() + " in hand");
                 helper.assertTrue(dry || f.role() != BattleModel.Role.RESERVE, e.displayNameCap() + " still has arrows but went to the reserve");
                 if (f.role() == BattleModel.Role.RESERVE) {
                     out++;

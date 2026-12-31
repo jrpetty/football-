@@ -3306,7 +3306,9 @@ public class VillageFolkEntity extends AssistantEntity {
                 return false;
             }
         }
-        BlockPos from = near != null ? near : blockPosition();
+        // [bedwork424] With no family to be by, the bed nearest its day's work, and not the one nearest where it stands at dusk: woodcutters
+        // with a wood a hundred and forty blocks west slept the far side of town from it, and walked the length of the place twice a day.
+        BlockPos from = near != null ? near : workZone() != null && stationTask() != StationTask.NONE ? workZone().center() : blockPosition();
         int heads = 0, offered = 0, fit = 0;
         for (int x = cx - reach; x <= cx + reach; x++) {
             for (int z = cz - reach; z <= cz + reach; z++) {
@@ -6336,6 +6338,20 @@ public class VillageFolkEntity extends AssistantEntity {
             // both trades were a silent no-op for the life of the settlement.
             // A pasture with animals on it; failing that, open meadow to bring them home to (Drover).
             case RANCH -> {
+                // [wool424] The nearest to the town there is, looked for from its edge out, where it can be walked to: with a herd on it, if that
+                // is not much further than open meadow (what is wild about it is led home: Drover). Each rancher looked on a bearing of its
+                // own from well past the houses, and a hill town's four had their pastures two hundred to two hundred and fifty blocks from
+                // the square, moved every other day, with sheep grazing ninety blocks from it.
+                if (town != null && level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    Reach walk = Reach.of(sl, town, heart);
+                    java.util.function.Predicate<BlockPos> foot = p -> clear.test(p)
+                        && (walk == null || !walk.covers(p.getX(), p.getZ()) || walk.reaches(p, radius + 2));
+                    int edge = (near78 ? LandUse.fieldLine(town) : LandUse.growthReach(town)) + radius;
+                    BlockPos open = scan(heart, edge, edge + PASTURE_BELT, 6, radius, p -> foot.test(p) && meadow(p));
+                    BlockPos herd = scan(heart, edge, open == null ? edge + PASTURE_BELT : (int) Math.sqrt(open.distSqr(heart)) + 24, 6, radius,
+                        p -> foot.test(p) && pasture(p));
+                    if (herd != null || open != null) yield herd != null ? herd : open;
+                }
                 BlockPos grazed = scan(from, SCAN, 6, radius, p -> clear.test(p) && pasture(p));
                 yield grazed != null ? grazed : scan(from, SCAN, 6, radius, p -> clear.test(p) && meadow(p));
             }
@@ -6382,12 +6398,22 @@ public class VillageFolkEntity extends AssistantEntity {
     @Nullable
     private BlockPos scan(BlockPos from, int radius, int stride, int plotRadius,
                           java.util.function.Predicate<BlockPos> good) {
+        return scan(from, 0, radius, stride, plotRadius, good);
+    }
+
+    /** [wool424] How far past the line fields keep to a pasture is looked for from the town's edge out. */
+    private static final int PASTURE_BELT = 72;
+
+    /** [wool424] The same, from a ring so far out: nothing nearer is looked at. */
+    @Nullable
+    private BlockPos scan(BlockPos from, int inner, int radius, int stride, int plotRadius,
+                          java.util.function.Predicate<BlockPos> good) {
         // Fetched ONCE, not once per candidate. The overlap test runs for
         // every square of every ring, and in a town of a hundred that was
         // building a hundred-element list a few hundred times per search.
         neighbours = Villages.folkOf(ownerId());
         try {
-            return scanRings(from, radius, stride, plotRadius, good);
+            return scanRings(from, inner, radius, stride, plotRadius, good);
         } finally {
             neighbours = null;
         }
@@ -6396,9 +6422,9 @@ public class VillageFolkEntity extends AssistantEntity {
     @Nullable private java.util.List<AssistantEntity> neighbours;
 
     @Nullable
-    private BlockPos scanRings(BlockPos from, int radius, int stride, int plotRadius,
+    private BlockPos scanRings(BlockPos from, int inner, int radius, int stride, int plotRadius,
                                java.util.function.Predicate<BlockPos> good) {
-        for (int r = stride; r <= radius; r += stride) {
+        for (int r = Math.max(stride, inner); r <= radius; r += stride) {
             for (int dx = -r; dx <= r; dx += stride) {
                 for (int dz = -r; dz <= r; dz += stride) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;   // ring only
@@ -6495,6 +6521,10 @@ public class VillageFolkEntity extends AssistantEntity {
         }
     }
 
+    /** Tests: where a rancher of this town would have its pasture. */
+    @Nullable
+    public BlockPos pastureForTests() { return findSite(StationTask.RANCH, radiusFor(StationTask.RANCH)); }
+
     /** Where this folk would put a field now (the tests). */
     @Nullable
     public BlockPos fieldSiteForTests() {
@@ -6544,7 +6574,7 @@ public class VillageFolkEntity extends AssistantEntity {
             new net.minecraft.world.phys.AABB(
                 pos.getX() - 8, pos.getY() - 5, pos.getZ() - 8,
                 pos.getX() + 8, pos.getY() + 5, pos.getZ() + 8),
-            a -> a.isAlive() && !a.isBaby()).size() >= 2;
+            a -> a.isAlive() && !a.isBaby() && Drover.farmed(a)).size() >= 2;           // [wool424] (two horses are no herd)
     }
 
     /** Open grass, room for hives and the flowers round them. */

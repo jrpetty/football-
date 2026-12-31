@@ -365,6 +365,71 @@ public class DaysWorkGameTests {
         });
     }
 
+    /**
+     * dw15: a town with folk who have no bed of their own, a pig twenty blocks from the pasture and the only sheep eighty off: the sheep is
+     * what its rancher goes for, all that way, and brings home; the pig is let be till then.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 5200, batch = "dw15_sheep_from_afar")
+    public static void dw15_sheep_from_afar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = town(helper, level, X0 + 84000, 1, StationTask.RANCH).get(0);
+        Kit.hold(level, X0 + 84000, Z + 40, 120);
+        Kit.prepare(level, X0 + 84000, Z + 40, 120);
+        BlockPos pasture = Kit.surface(level, X0 + 84000 + 16, Z + 6);
+        for (net.minecraft.world.entity.animal.Animal a : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+            new net.minecraft.world.phys.AABB(pasture).inflate(130, 60, 130))) a.discard();
+        f.assignPlot(WorkZone.around(pasture, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        f.insertItem(new ItemStack(Items.WHEAT, 8));
+        f.insertItem(new ItemStack(Items.CARROT, 8));
+        com.jrpetty.mcassistant.entity.Villages.tentedForTests(f.ownerId(), 5);
+        net.minecraft.world.entity.animal.Pig pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        pig.moveTo(pasture.getX() + 0.5, pasture.getY(), pasture.getZ() - 19.5, 0.0F, 0.0F);
+        pig.setNoAi(true);
+        level.addFreshEntity(pig);
+        var there = sheep(level, Kit.surface(level, pasture.getX(), pasture.getZ() + 80), false);
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            if (t < 5) return false;
+            if (t % 100 == 0) com.jrpetty.mcassistant.entity.Villages.tentedForTests(f.ownerId(), 5);
+            if (t == 5) helper.assertTrue(com.jrpetty.mcassistant.entity.Drover.busy(f) || com.jrpetty.mcassistant.entity.Drover.consider(f, level),
+                "off after the sheep (or gone of its own accord already)");
+            boolean home = there.getTags().contains("mca_herd");
+            if (!home && t < 5000) return false;
+            Kit.log("[VT] dw15 at " + t + ": the sheep home " + home + ", " + Math.round(off(there, pasture)) + " from the pasture; the pig taken "
+                + pig.getTags().contains("mca_herd") + "; now " + f.debugLine());
+            helper.assertTrue(home && off(there, pasture) < 9.0, "the sheep eighty blocks off brought home");
+            helper.assertTrue(!pig.getTags().contains("mca_herd"), "and the pig not first");
+            helper.runAfterDelay(1, helper::succeed);
+            return true;
+        });
+    }
+
+    /**
+     * dw16: the pasture is by the town and not out in the country: four ranchers looking on four bearings of their own all find ground
+     * just past the line the fields keep to.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw16_pasture_by_the_town")
+    public static void dw16_pasture_by_the_town(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 96000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 4, StationTask.RANCH);
+        Kit.hold(level, x, Z, 170);
+        Kit.prepare(level, x, Z, 170);
+        BlockPos heart = com.jrpetty.mcassistant.entity.Villages.get(folk.get(0).ownerId()).centre();
+        int line = com.jrpetty.mcassistant.entity.LandUse.fieldLine(folk.get(0).ownerId());
+        helper.runAtTickTime(20, () -> {
+            for (net.minecraft.world.entity.animal.Animal a : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(heart).inflate(170, 60, 170))) a.discard();
+            for (VillageFolkEntity f : folk) {
+                BlockPos at = f.pastureForTests();
+                int out = at == null ? -1 : Math.max(Math.abs(at.getX() - heart.getX()), Math.abs(at.getZ() - heart.getZ()));
+                Kit.log("[VT] dw16 " + f.displayNameCap() + "'s pasture " + at + ", " + out + " out; the line " + line);
+                helper.assertTrue(at != null && out > line && out <= line + 30, "by the town: " + out + " out, the line " + line);
+            }
+            helper.succeed();
+        });
+    }
+
     /** dw09: a sheep the far side of a long cliff with an elbow in it, forty blocks off, led home round the end of it. */
     @GameTest(template = EMPTY, timeoutTicks = 5200, batch = "dw09_round_the_cliff")
     public static void dw09_round_the_cliff(GameTestHelper helper) {

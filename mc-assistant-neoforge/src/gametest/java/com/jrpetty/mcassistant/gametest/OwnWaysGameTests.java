@@ -183,8 +183,12 @@ public class OwnWaysGameTests {
                 helper.assertTrue(told, "and it says so, next time, of " + ViewBook.all().get(k).name());
                 // Asked about anything in the book; and told it is wrong.
                 String cats = ask(b, p, TalkTopic.SAY, "What do you think of beetroot?");
-                helper.assertTrue(cats.toLowerCase().contains("beetroot") || java.util.Arrays.stream(ViewBook.all().get(ViewBook.asked("do you like beetroot")).yes()).anyMatch(cats::contains)
-                    || java.util.Arrays.stream(ViewBook.all().get(ViewBook.asked("do you like beetroot")).no()).anyMatch(cats::contains), "it has a view on beetroot: " + cats);
+                // (Said in its own way: a slow talker's stops and pauses are not the book's.)
+                java.util.function.UnaryOperator<String> bare = w -> w.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", " ").trim();
+                String said = bare.apply(cats);
+                var beet = ViewBook.all().get(ViewBook.asked("do you like beetroot"));
+                helper.assertTrue(said.contains("beetroot") || java.util.stream.Stream.concat(java.util.Arrays.stream(beet.yes()), java.util.Arrays.stream(beet.no()))
+                    .anyMatch(w -> said.contains(bare.apply(w))), "it has a view on beetroot: " + cats);
                 String no = ask(b, p, TalkTopic.SAY, "Not at all, I disagree");
                 Kit.log("[OW] " + cats + " -> " + no);
                 helper.assertTrue(!no.contains("not sure what you mean") && Views.waitingForTests(b, p) < 0, "taken as an answer: " + no);

@@ -354,6 +354,14 @@ public final class Drover {
 
     /** How far the rancher looks for wild animals. */
     static final int RANGE = 48;
+    /**
+     * [wool424] How far it goes when there is nothing nearer, and how far up or down the ground may lie. A hill town had a dozen sheep in the
+     * country round it, the nearest fifty and seventy blocks from its two pastures or a bank below them, two ranchers with empty
+     * ground, and a bed wanting in two dozen places of its new houses for want of wool.
+     */
+    static final int FAR = 112, RISE = 40;
+    /** A long fetch sets out by the early afternoon, so it is home by dark. */
+    private static final long FAR_BY = 7000L;
 
     /**
      * The rancher's look round: if the pen has no breeding pair, go and fetch an animal (with a
@@ -386,7 +394,15 @@ public final class Drover {
         boolean hens = Fletchers.keeps(village) && herd.getOrDefault(EntityType.CHICKEN, 0) < 2;
         if (pair && herd.getOrDefault(EntityType.SHEEP, 0) >= 2 && !hens) return false;
         long today = level.getDayTime() / 24000L;
-        Animal wild = wild(level, pen, herd, today, !pair ? null : herd.getOrDefault(EntityType.SHEEP, 0) < 2 ? EntityType.SHEEP : EntityType.CHICKEN);
+        boolean sheep = herd.getOrDefault(EntityType.SHEEP, 0) < 2;
+        EntityType<?> only = !pair ? null : sheep ? EntityType.SHEEP : EntityType.CHICKEN;
+        // [wool424] Sheep before anything else while the town has folk with no bed of their own.
+        boolean woolFirst = sheep && (only == null || only == EntityType.SHEEP) && Settlers.unhoused(village) > 0;
+        Animal wild = woolFirst ? wild(level, pen, herd, today, EntityType.SHEEP, RANGE) : null;
+        boolean longWay = Math.floorMod(level.getDayTime(), 24000L) < FAR_BY;
+        if (wild == null && woolFirst && longWay) wild = wild(level, pen, herd, today, EntityType.SHEEP, FAR);
+        if (wild == null) wild = wild(level, pen, herd, today, only, RANGE);
+        if (wild == null && longWay && !pair) wild = wild(level, pen, herd, today, null, FAR);
         // Feed held out is how anybody fetches a sheep home: a lead only when there is none to hand.
         if (wild != null) {
             java.util.function.Predicate<ItemStack> feed = feedFor(wild);
@@ -782,7 +798,7 @@ public final class Drover {
         return pick;
     }
 
-    private static boolean farmed(Animal a) {
+    static boolean farmed(Animal a) {
         return a instanceof Sheep || a instanceof Cow || a instanceof Pig || a instanceof Chicken;
     }
 
@@ -794,7 +810,13 @@ public final class Drover {
     @Nullable
     static Animal wild(ServerLevel level, BlockPos pen, Map<EntityType<?>, Integer> herd, long today,
                        @Nullable EntityType<?> only) {
-        List<Animal> about = level.getEntitiesOfClass(Animal.class, new AABB(pen).inflate(RANGE, 16, RANGE),
+        return wild(level, pen, herd, today, only, RANGE);
+    }
+
+    @Nullable
+    private static Animal wild(ServerLevel level, BlockPos pen, Map<EntityType<?>, Integer> herd, long today, @Nullable EntityType<?> only,
+                               int range) {
+        List<Animal> about = level.getEntitiesOfClass(Animal.class, new AABB(pen).inflate(range, RISE, range),
             a -> a.isAlive() && !a.isBaby() && farmed(a) && !a.isLeashed() && (only == null || a.getType() == only)
                 && !a.hasCustomName() && !a.isPersistenceRequired()
                 && GAVE_UP.getOrDefault(a.getUUID(), -1L) != today

@@ -99,6 +99,42 @@ public class BedsAndTreasuryGameTests {
     // ============================================================ beds
 
     /**
+     * bt08: two free beds, one a few steps from where a woodcutter stands and one by its wood forty blocks off: it takes the one by its
+     * wood; one with no plot of its own takes the one it stands by.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "bt08_bed_by_the_work")
+    public static void bt08_bed_by_the_work(GameTestHelper helper) {
+        int x = 268000, z = 52000;
+        VillageFolkEntity cutter = founder(helper, x, z);
+        ServerLevel level = helper.getLevel();
+        UUID id = cutter.ownerId();
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity idle = another(helper, heart.offset(2, 0, 0), id);
+        helper.runAtTickTime(10, () -> {
+            for (VillageFolkEntity f : List.of(cutter, idle)) {
+                f.life().widowed();
+                f.forgetBed();
+            }
+            BlockPos here = Kit.surface(level, x + 6, z + 6), there = Kit.surface(level, x - 40, z);
+            for (BlockPos b : List.of(here, there)) {
+                level.setBlock(b, net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH)
+                    .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 18);
+                level.setBlock(b.north(), net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH)
+                    .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 18);
+            }
+            cutter.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.WOOD);
+            cutter.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, x - 48, z), 6, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "the wood");
+            idle.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.NONE);
+            helper.assertTrue(Homes.findABedForTests(cutter), "a bed for the woodcutter");
+            helper.assertTrue(Homes.findABedForTests(idle), "and one for the other");
+            Kit.log("bt08 the woodcutter's bed " + cutter.bedPos() + ", the other's " + idle.bedPos() + "; by the wood " + there + ", by the heart " + here);
+            helper.assertTrue(cutter.bedPos().closerThan(there, 3), "the one by its wood: " + cutter.bedPos());
+            helper.assertTrue(idle.bedPos().closerThan(here, 3), "the one it stands by: " + idle.bedPos());
+            helper.succeed();
+        });
+    }
+
+    /**
      * One house of four beds, six folk with nowhere to live. One household moves in and takes its own
      * bed; under the old rule every other bed in the house was "someone else's", and the other five
      * slept on their feet. Now three of them lodge in the three beds it has no need of, and the other
