@@ -456,7 +456,7 @@ public class RoadsRanksGameTests {
             helper.assertTrue(top.getUUID().equals(WatchRanks.captainForTests(id)), "the most seasoned guard captains the watch");
             helper.assertTrue(sergeants.size() == 2 && sergeants.contains(second.getUUID()) && sergeants.contains(third.getUUID()),
                 "twelve guards: two sergeants, the most seasoned after the captain");
-            helper.assertTrue(told(id, second.displayNameCap() + " was made a sergeant of the watch"), "the chronicle has it: " + history(id));
+            helper.assertTrue(told(id, second.displayNameCap() + " and " + third.displayNameCap() + " were made sergeants of the watch"), "the chronicle has it: " + history(id));
             Offices.forgetForTests(id);
             Kit.log("re04 pay: captain " + Wealth.breakdown(top) + "; sergeant " + Wealth.breakdown(second) + "; guard " + Wealth.breakdown(low));
             helper.assertTrue(Wealth.breakdown(second).contains("as a sergeant of the watch") && Wealth.breakdown(top).contains("as the captain of the watch")

@@ -880,6 +880,20 @@ public final class TownLife {
         return null;
     }
 
+    /** [news429] The street this ground lies on or nearest to, within a plot's depth of it ("Mill Lane"); null with none so near. */
+    @Nullable
+    static String streetBy(UUID village, BlockPos at) {
+        Villages.Village v = Villages.get(village);
+        if (v == null) return null;
+        int dx = at.getX() - v.centre().getX(), dz = at.getZ() - v.centre().getZ();
+        for (int r = 0; r <= 14; r++) for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            if (Math.max(Math.abs(x), Math.abs(z)) != r) continue;
+            String s = nameAt(village, dx + x, dz + z);
+            if (s != null) return s;
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------ [belong94] a street named after somebody
 
     private static final Map<UUID, Map<Long, String>> HONOURED = new ConcurrentHashMap<>();

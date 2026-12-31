@@ -1195,7 +1195,7 @@ public final class MineWay {
      * Over the tops alone a town whose square was walled had no way out of its own gates: its mine read as cut off, its miners
      * were kept home, and any river on the straight line out was bridged again beside the bridge already there.
      */
-    private static int through(ServerLevel level, BlockPos.MutableBlockPos m, int x, int z, int from) {
+    static int through(ServerLevel level, BlockPos.MutableBlockPos m, int x, int z, int from) {
         for (int y : new int[]{ from, from + 1, from - 1 }) {
             if (!passable(level, m.set(x, y, z)) || !passable(level, m.set(x, y + 1, z))) continue;
             BlockState floor = level.getBlockState(m.set(x, y - 1, z));

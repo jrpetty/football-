@@ -123,6 +123,8 @@ public final class WorkShifts {
             found = Droughts.water(level, a.workZone().center(), 8);
             if (found != null) break;
         }
+        BlockPos bank = found == null ? Shores.near(level, v) : null;                     // [shore429] by the bank a player can walk to, first
+        if (bank != null) found = Droughts.water(level, bank, 4);
         if (found == null) found = Droughts.water(level, v.centre(), 40);
         WATER.put(v.id(), new Object[]{ now, found });
         return found;

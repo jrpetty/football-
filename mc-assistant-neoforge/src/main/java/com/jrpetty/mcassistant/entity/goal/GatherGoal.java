@@ -904,6 +904,7 @@ public class GatherGoal extends Goal {
      * old felling was "logs near by" to a woodcutter, and nothing it could fell to its axe, and it stood by it for three days.
      */
     public static boolean tree(net.minecraft.world.level.Level level, BlockPos pos) {
+        if (worked(level.getBlockState(pos)) || inAWall(level, pos)) return false;                    // [walls429]
         if (crownOver(level, pos, false)) return true;
         // An acacia leans: the trunk goes on one across and one up, and its crown is too far over for the straight look.
         BlockPos at = pos;
@@ -916,6 +917,28 @@ public class GatherGoal extends Goal {
             at = on;
         }
         return !at.equals(pos) && crownOver(level, at, true);
+    }
+
+    /**
+     * [walls429] Timber somebody has worked: bark on every side of it, or stripped. No tree has any, only what was built. (A hunter out
+     * for logs took the bark blocks out of a house in a village of villagers, one after another: a savanna tree's leaves hung over its roof.)
+     */
+    public static boolean worked(BlockState st) {
+        if (!st.is(net.minecraft.tags.BlockTags.LOGS)) return false;
+        String n = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+        return n.endsWith("_wood") || n.endsWith("_hyphae") || n.startsWith("stripped_");
+    }
+
+    /** [walls429] A log with planks, stairs, a door, a pane or worked timber hard against it: a house's post, whatever leaves hang over it. */
+    static boolean inAWall(net.minecraft.world.level.Level level, BlockPos pos) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            BlockState by = level.getBlockState(pos.relative(d));
+            if (by.isAir()) continue;
+            if (by.is(net.minecraft.tags.BlockTags.PLANKS) || by.is(net.minecraft.tags.BlockTags.STAIRS) || by.is(net.minecraft.tags.BlockTags.SLABS)
+                || by.is(net.minecraft.tags.BlockTags.DOORS) || by.is(net.minecraft.tags.BlockTags.IMPERMEABLE)
+                || by.getBlock() instanceof net.minecraft.world.level.block.IronBarsBlock || worked(by)) return true;
+        }
+        return false;
     }
 
     private static boolean crownOver(net.minecraft.world.level.Level level, BlockPos pos, boolean wildOnly) {

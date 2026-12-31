@@ -288,7 +288,7 @@ public final class Gazette {
                     if (low.contains("had a child") || low.contains(" had twins") || low.contains(" had triplets") || low.contains(" had quadruplets")
                             || low.contains(" was born")) born.add(s);
                     else if (low.contains(" died") || low.contains(" was lost")) died.add(s);
-                    else if ((low.endsWith("went up") || low.contains(" was raised") || low.contains(" was finished") || low.contains(" was hung")
+                    else if ((Villages.toldRaised(low) || low.contains(" was raised") || low.contains(" was finished") || low.contains(" was hung")
                             || low.contains("built ")) && !low.contains("notice")) built.add(s);
                     else other.add(s);
                 }

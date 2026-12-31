@@ -87,7 +87,7 @@ public class FolkNavigation extends GroundPathNavigation {
         long budget = com.jrpetty.mcassistant.AssistantConfig.pathBudgetMs() * 1_000_000L;
         if (budget <= 0 || spentNanos < budget) return true;
         if (!scaling()) return true;
-        if (this.path != null && !this.path.isDone() && targets.contains(getTargetPos())) return true;
+        if (this.path != null && !this.path.isDone() && getTargetPos() != null && targets.contains(getTargetPos())) return true;
         if (deferredAt == tick - 1 && deferredRun >= MOST_DEFERRED_TICKS) return true;
         if (this.level.getNearestPlayer(this.mob, WATCHED) != null || Blink.seen(this.mob)) return true;   // [tp43] in sight: never put off
         deferredRun = deferredAt == tick - 1 ? deferredRun + 1 : 1;
@@ -568,10 +568,11 @@ public class FolkNavigation extends GroundPathNavigation {
             sparedInAll++;
             return null;
         }
-        if (sent && to != null && !(this.path != null && !this.path.isDone() && targets.contains(getTargetPos())) && !mayLook(to, now)) {
+        BlockPos on = getTargetPos();                                 // [kept429] null with a path that was handed to it ready made
+        if (sent && to != null && !(this.path != null && !this.path.isDone() && on != null && targets.contains(on)) && !mayLook(to, now)) {
             sparedInAll++;
             // The walk it is on, if that is where it goes; else it stands a moment.
-            return this.path != null && !this.path.isDone() && getTargetPos() != null && getTargetPos().distSqr(to) <= 2.0 ? this.path : null;
+            return this.path != null && !this.path.isDone() && on != null && on.distSqr(to) <= 2.0 ? this.path : null;
         }
         searched = false;
         Path was = this.path;

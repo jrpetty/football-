@@ -143,6 +143,7 @@ public final class Clubs {
         MATCHES.clear();
         QUIZZES.clear();
         GREENS.clear();
+        Shores.resetForTests();
         WATER.clear();
         DRY.clear();
         forceForTests.clear();
@@ -281,12 +282,16 @@ public final class Clubs {
         };
     }
 
-    private static final Map<UUID, BlockPos> WATER = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> DRY = new ConcurrentHashMap<>();
-
-    /** The water's edge nearest the town: a dry block beside water, within forty-eight blocks of the heart. */
+    /** The water's edge nearest the town on foot: a dry block beside water, one that can be walked to and walked home from (Shores). */
     @Nullable
     static BlockPos water(ServerLevel level, Villages.Village v) {
+        BlockPos bank = Shores.near(level, v);
+        return bank != null ? bank : waterAcross(level, v);
+    }
+
+    /** No shore to walk to: the nearest dry block beside water as the crow flies, within forty-eight blocks of the heart (a swim, or a scramble). */
+    @Nullable
+    private static BlockPos waterAcross(ServerLevel level, Villages.Village v) {
         BlockPos known = WATER.get(v.id());
         if (known != null && Arrived.at(level, known) && waterBeside(level, known)) return known;
         Long looked = DRY.get(v.id());
@@ -308,6 +313,9 @@ public final class Clubs {
         }
         return null;
     }
+
+    private static final Map<UUID, BlockPos> WATER = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> DRY = new ConcurrentHashMap<>();
 
     static boolean waterBeside(ServerLevel level, BlockPos p) {
         for (Direction d : Direction.Plane.HORIZONTAL) if (level.getFluidState(p.relative(d).below()).is(net.minecraft.tags.FluidTags.WATER)) return true;

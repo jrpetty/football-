@@ -89,7 +89,7 @@ public final class TownMeeting {
             String low = e.text().toLowerCase(Locale.ROOT);
             if (low.contains("had a child") || low.contains(" had twins") || low.contains(" was born")) born.add(e.text());
             else if (low.contains(" died") || low.contains(" was lost")) died.add(e.text());
-            else if ((low.endsWith("went up") || low.contains(" was opened")) && !low.startsWith("a new house")) built.add(e.text());
+            else if ((Villages.toldRaised(low) || low.contains(" was opened")) && !low.startsWith("a new house")) built.add(e.text());
         }
         return new Week(built, born, died);
     }

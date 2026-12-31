@@ -707,6 +707,7 @@ public final class FolkTalk {
         }
         if (!heard) return;
         text = Health.cough(f, text);                        // [batchA] a cough in it, with a cold
+        text = com.jrpetty.mcassistant.village.Wording.tidy(text);   // [words429]
         text = TownSpeech.local(f, text);                    // [culture2] its town's own words for the stores, the board, the coin
         Manner.blip(f);                                      // [individual] the sound of its own voice
         FolkAction.spoke(f);                                 // [anim] its hands as it speaks

@@ -211,4 +211,20 @@ class TownLayoutTest {
             }
         }
     }
+
+    /** [kept429] What is kept with a plan may be worked out of other things kept with it, whichever is asked for first. */
+    @Test
+    void keptOutOfWhatIsKept() {
+        TownLayout t = TownLayout.of(409L, 1);
+        for (int i = 0; i < 200; i++) {
+            int n = i;
+            Object got = t.kept.computeIfAbsent("outer" + i, k -> {
+                int sum = 0;
+                for (int j = 0; j < 40; j++) sum += (Integer) t.kept.computeIfAbsent("inner" + n + "/" + j, q -> 1);
+                return sum + (t.isPark(0, 0) ? 1 : 0);
+            });
+            assertEquals(40, got);
+            assertSame(got, t.kept.computeIfAbsent("outer" + i, k -> fail("worked out twice")));
+        }
+    }
 }

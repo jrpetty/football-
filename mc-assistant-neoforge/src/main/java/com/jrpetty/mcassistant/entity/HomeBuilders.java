@@ -149,7 +149,8 @@ public final class HomeBuilders {
             mine.put(best.getUUID(), now);
             LOG.info("[MCA-BUILDERS] {}: {} ({}) set to building till the town is housed ({} of {})", Villages.name(village),
                 best.displayNameCap(), best.stationTask().label, mine.size(), want);
-            Villages.tell(village, level.getDayTime() / 24000L, best.displayNameCap() + " was set to building until everyone is out of the tents");
+            Villages.tellTogether(village, level.getDayTime() / 24000L, best.displayNameCap(), "was set to building until everyone is out of the tents",
+                "were set to building until everyone is out of the tents");
         }
     }
 

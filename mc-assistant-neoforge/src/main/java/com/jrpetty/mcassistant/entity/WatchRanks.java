@@ -67,7 +67,7 @@ public final class WatchRanks {
             ids.add(StringTag.valueOf(g.getStringUUID()));
             names.putString(g.getStringUUID(), g.displayNameCap());
             if (!before.contains(g.getUUID())) {
-                Villages.tell(village, day, g.displayNameCap() + " was made a sergeant of the watch");
+                Villages.tellTogether(village, day, g.displayNameCap(), "was made a sergeant of the watch", "were made sergeants of the watch");
                 if (g.persona().rolled()) g.persona().remember(day, "I was made a sergeant of the watch", 6);
             }
         }

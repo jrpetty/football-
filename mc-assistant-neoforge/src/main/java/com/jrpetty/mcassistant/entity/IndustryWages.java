@@ -689,7 +689,7 @@ public final class IndustryWages implements PlayerLife.Page {
                 Market.assemblyNews(id, capital(p.ind().hands) + " are out on strike over their pay.");
             } else if (IndustryMath.grumbles(p.pct(), p.morale(), p.supply())) {
                 st.put("grumble", Integer.toString(grumbled + 1));
-                Villages.tell(id, day, capital(p.ind().hands) + " grumbled at their pay");
+                Villages.tellTogether(id, day, capital(p.ind().hands), "grumbled at their pay", "grumbled at their pay");
                 NEWS.add("grumble:" + p.ind().name());
                 for (VillageFolkEntity f : hands(id, p.ind())) {
                     if (f.isSleeping()) continue;

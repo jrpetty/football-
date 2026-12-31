@@ -230,4 +230,34 @@ public class IdleFolkGameTests {
             helper.succeed();
         });
     }
+
+    /** [shore429] A lake under the town's bank, and a ledge the far side of it nobody can climb home from; a pond further off, level with the
+     *  grass. The fishing club meets at the pond. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if08_a_shore_to_walk_home_from")
+    public static void if08_a_shore_to_walk_home_from(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 6156000;
+        UUID id = town(helper, level, x, 8);
+        Villages.Village v = Villages.get(id);
+        Kit.hold(level, v.centre().getX(), v.centre().getZ(), 72);
+        int cx = v.centre().getX(), cz = v.centre().getZ();
+        helper.runAfterDelay(40, () -> {
+            int g = Kit.surface(level, cx + 30, cz).getY();                       // where feet stand on the grass
+            net.minecraft.world.level.block.state.BlockState air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                water = net.minecraft.world.level.block.Blocks.WATER.defaultBlockState();
+            for (int dx = 18; dx <= 27; dx++) for (int dz = -60; dz <= 60; dz++) {
+                for (int y = g - 1; y >= g - 2; y--) level.setBlock(new BlockPos(cx + dx, y, cz + dz), air, 2);
+                if (dx < 27) level.setBlock(new BlockPos(cx + dx, g - 3, cz + dz), water, 2);       // (the last row a ledge at the water's edge)
+            }
+            for (int dx = -44; dx <= -38; dx++) for (int dz = -4; dz <= 4; dz++) level.setBlock(new BlockPos(cx + dx, g - 1, cz + dz), water, 2);
+            com.jrpetty.mcassistant.entity.Clubs.resetForTests();
+            BlockPos at = com.jrpetty.mcassistant.entity.Clubs.place(level, v, com.jrpetty.mcassistant.entity.Clubs.Club.FISHING);
+            Kit.log("[VT] if08 the club meets at " + (at == null ? null : at.toShortString()) + ", the heart " + v.centre().toShortString() + ", grass at " + g);
+            helper.assertTrue(at != null, "a place to fish");
+            helper.assertTrue(at.getX() < cx && at.getY() == g, "at the pond, not the ledge under the bank: " + at.toShortString());
+            helper.succeed();
+        });
+    }
 }

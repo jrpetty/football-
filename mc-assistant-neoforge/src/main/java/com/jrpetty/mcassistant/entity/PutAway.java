@@ -162,6 +162,10 @@ public final class PutAway {
             f.brain("nothing to put the morning's work in near enough: it keeps it till the evening");
             return false;
         }
+        // [dusk429] An order for so many logs isn't filled by nightfall: it stood at the head of the queue all evening with the put-away behind
+        // it, and was let go with it at bedtime. Seven of a town's woodcutters slept on ninety logs apiece, and over the weekend with them, and
+        // the town was short of timber for its homes. The shift is over: so is the order (the morning gives another).
+        if (w == When.DUSK) f.dayIsDone();
         f.enqueue(Job.putAway(at));
         m.sentTick = f.tickCount;
         f.brain("putting the day's work away: " + n + " things" + (at == null ? "" : " into " + where(f, at)));

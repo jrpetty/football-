@@ -879,6 +879,7 @@ public final class StreetAmenities {
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     BlockPos bank = w.relative(d).above();
                     if (!level.getFluidState(bank.below()).isEmpty() || !Seating.standable(level, bank)) continue;
+                    if (!Shores.walkedTo(level, v, bank)) continue;                       // [shore429] and home again
                     double dist = bank.distSqr(centre);
                     if (dist < bd) { bd = dist; best = bank.immutable(); }
                 }

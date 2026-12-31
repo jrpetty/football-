@@ -631,7 +631,8 @@ public final class GroundCrew {
         j.done = true;
         Villages.Village v = j.village == null ? null : Villages.get(j.village);
         if (v != null && j.byFolk + j.atOnce > 0) {
-            Villages.tell(v.id(), level.getDayTime() / 24000L, "a plot was cleared and levelled for " + j.what
+            // [news429] Not for a home's plot: the house going up on it is the news, and the ground of every one of them was told as well.
+            if (!j.what.startsWith("a new house")) Villages.tell(v.id(), level.getDayTime() / 24000L, "a plot was cleared and levelled for " + j.what
                 + (j.byFolk > 0 ? ", dug by hand" : ""));
             LOG.info("[MCA-GROUND] {}: the ground for {} is ready ({} blocks by hand, {} at once)", Villages.name(v.id()), j.what,
                 j.byFolk, j.atOnce);

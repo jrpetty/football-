@@ -236,6 +236,17 @@ public final class TownTrees {
         return ours(level, log);
     }
 
+    /** Tests: whose tree this is, and by which rule. */
+    public static String whoseForTests(ServerLevel level, BlockPos log) {
+        BlockPos foot = foot(level, log);
+        Villages.Village v = TownBlocks.townAt(level, foot);
+        if (v == null) return ours(level, log) ? "booked" : "wild, out of town";
+        if (!ours(level, v, foot)) return "wild";
+        int dx = foot.getX() - v.centre().getX(), dz = foot.getZ() - v.centre().getZ();
+        return booked(v.id(), foot) ? "booked" : Avenues.verge(v.id(), dx, dz) ? "the avenue's" : LandPlots.at(v.id(), foot.getX(), foot.getZ()) != null ? "a land plot's"
+            : "a " + TownBlocks.zone(level, v, foot) + "'s ground";
+    }
+
     public static void resetForTests() {
         CACHE.clear();
     }

@@ -168,13 +168,49 @@ public final class Villages {
     private static final Map<UUID, Long> AGED_ON = new ConcurrentHashMap<>();
 
     public static void tell(UUID villageId, long day, String text) {
-        text = Belonging.asKnown(text, true);                               // [belong94] a player by the name they gave the town
+        text = com.jrpetty.mcassistant.village.Wording.tidy(Belonging.asKnown(text, true));                               // [belong94] a player by the name they gave the town
         java.util.Deque<News> d = NEWS.computeIfAbsent(villageId, k -> new java.util.concurrent.ConcurrentLinkedDeque<>());
         d.addFirst(new News(day, text));
         while (d.size() > 12) d.pollLast();
         com.jrpetty.mcassistant.village.Chronicle.record(villageId, day, text);
         Identity.heard(villageId, day, text);                      // [identity] what happened to it, toward its traits and its ethos
         TownMind.heard(villageId, day, text);                      // [mayormind] the hall's doings, for the leader's style
+    }
+
+    /** Is this line of the news a building that went up (its street told after it, for a home)? Not a notice, a stall or an experiment. */
+    static boolean toldRaised(String line) {
+        String low = line.toLowerCase(java.util.Locale.ROOT);
+        return low.endsWith("went up") || low.contains(" went up on ") && !low.contains("stall went up") && !low.contains("notice went up");
+    }
+
+    private record Together(long day, java.util.List<String> who, String text) {}
+
+    private static final Map<String, Together> TOGETHER = new ConcurrentHashMap<>();
+
+    /**
+     * [news429] The same thing told of one folk after another, as one line that grows with them: "Willow, Dune and Calla were set to building ...".
+     * Told apart they were 59 of the last 400 lines of a town's history, and the news of the day was all of it that. The words are what comes
+     * after the name of one, and after the names of more.
+     */
+    public static void tellTogether(UUID villageId, long day, String who, String one, String more) {
+        String key = villageId + "/" + one;
+        Together had = TOGETHER.get(key);
+        if (had == null || had.day() != day || had.who().contains(who)) {
+            if (had != null && had.day() == day) return;
+            String text = who + " " + one;
+            TOGETHER.put(key, new Together(day, java.util.List.of(who), text));
+            tell(villageId, day, text);
+            return;
+        }
+        java.util.List<String> all = new ArrayList<>(had.who());
+        all.add(who);
+        java.util.List<String> named = all.size() <= 4 ? all : new ArrayList<>(all.subList(0, 3));
+        if (all.size() > 4) named.add((all.size() - 3) + " others");
+        String text = com.jrpetty.mcassistant.village.Quill.list(named) + " " + more;
+        TOGETHER.put(key, new Together(day, all, text));
+        java.util.Deque<News> d = NEWS.get(villageId);
+        if (d != null && d.remove(new News(day, had.text()))) d.addFirst(new News(day, text));
+        if (!com.jrpetty.mcassistant.village.Chronicle.retell(villageId, day, had.text(), text)) tell(villageId, day, text);
     }
 
     // ------------------------------ a village's name --------------------------
@@ -2161,7 +2197,12 @@ public final class Villages {
         String structure = HomeSites.drawing(project);                // [homes97] a second house beside the first: a house, on its own lot
         HomeSites.letGo(villageId, project);
         REQUESTED.remove(villageId, structure);                       // what was asked for is up
-        if (!"colony".equals(structure) && !"guesthouse".equals(structure)) tell(villageId, gameTime / 24000L, spoken(structure) + " went up");
+        if (!"colony".equals(structure) && !"guesthouse".equals(structure)) {
+            Map<String, Site> sites = SITES.get(villageId);
+            Site on = sites == null ? null : sites.get(project);
+            String street = on == null || !Homes.isHome(structure) ? null : TownLife.streetBy(villageId, on.anchor());   // [news429] which street a home is on
+            tell(villageId, gameTime / 24000L, spoken(structure) + " went up" + (street == null ? "" : " on " + street));
+        }
         LAST_PROJECT.put(villageId, gameTime);
         BUILT.computeIfAbsent(villageId, k -> new ArrayList<>()).add(structure);
         AgeSites.forget(villageId, structure);                        // [econ32c] up: its ground's note let go

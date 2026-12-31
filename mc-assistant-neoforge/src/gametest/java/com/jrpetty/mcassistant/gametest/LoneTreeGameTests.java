@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import com.jrpetty.mcassistant.entity.Market;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -165,5 +166,71 @@ public class LoneTreeGameTests {
         for (int i = 0; i < 40 && !level.getBlockState(p).is(Blocks.OAK_LOG); i++) p = p.below();
         while (level.getBlockState(p.below()).is(Blocks.OAK_LOG)) p = p.below();
         return p;
+    }
+
+    /** [walls429] A house under a tree's leaves: its bark blocks, its stripped posts and the post its planks are nailed to are nobody's timber.
+     *  The tree itself, a step off, is. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "lt03_no_house_for_a_tree")
+    public static void lt03_no_house_for_a_tree(GameTestHelper helper) {
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        net.minecraft.core.BlockPos at = Kit.surface(level, 6152000, 98000), tree = at.offset(6, 0, 0);
+        net.minecraft.world.level.block.state.BlockState log = net.minecraft.world.level.block.Blocks.ACACIA_LOG.defaultBlockState(),
+            bark = net.minecraft.world.level.block.Blocks.ACACIA_WOOD.defaultBlockState(), bare = net.minecraft.world.level.block.Blocks.STRIPPED_ACACIA_LOG.defaultBlockState(),
+            planks = net.minecraft.world.level.block.Blocks.ACACIA_PLANKS.defaultBlockState(), leaves = net.minecraft.world.level.block.Blocks.ACACIA_LEAVES.defaultBlockState();
+        for (int y = 0; y < 4; y++) {
+            level.setBlock(tree.above(y), log, 2 | 16);
+            level.setBlock(at.above(y), log, 2 | 16);                          // the house's corner post, a plank wall on one side of it
+            level.setBlock(at.offset(0, y, 1), planks, 2 | 16);
+            level.setBlock(at.offset(0, y, 4), bare, 2 | 16);
+        }
+        for (int z = 0; z <= 4; z++) level.setBlock(at.offset(0, 4, z), bark, 2 | 16);
+        for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(tree.offset(-6, 4, -3), tree.offset(3, 6, 5))) {
+            if (level.getBlockState(p).isAir()) level.setBlock(p.immutable(), leaves, 2 | 16);
+        }
+        for (int y = 0; y < 4; y++) {
+            helper.assertTrue(com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(level, tree.above(y)), "the tree is a tree, " + y + " up");
+            helper.assertFalse(com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(level, at.above(y)), "the house's post is not, " + y + " up");
+            helper.assertFalse(com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(level, at.offset(0, y, 4)), "nor its stripped post, " + y + " up");
+        }
+        for (int z = 0; z <= 4; z++) helper.assertFalse(com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(level, at.offset(0, 4, z)), "nor the bark along its roof, " + z);
+        helper.succeed();
+    }
+
+    /** [dusk429] The bell goes with a woodcutter at the trees, an order for logs in hand and ninety of them in its pack: they go into the stores
+     *  that evening, not home to bed with it. */
+    @GameTest(template = EMPTY, timeoutTicks = 7000, batch = "lt04_logs_in_by_night")
+    public static void lt04_logs_in_by_night(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 6160000;
+        PropertyKit.T t = PropertyKit.town(helper, level, x, Z, 4, 60);
+        Kit.hold(level, x, Z, 152);
+        Kit.prepare(level, x, Z, 152);
+        WorkHours.forceForTests = true;
+        WorkHours.cacheOff = true;
+        level.setDayTime(24000L * 8 + 11000);
+        BlockPos wood = new BlockPos(x + 110, t.heart().getY(), Z);
+        VillageFolkEntity f = t.folk().get(1);
+        helper.onEachTick(() -> {
+            Market.hungryForTests(t.id(), false);
+            long now = helper.getTick();
+            if (now == 700) {
+                for (VillageFolkEntity o : t.folk()) if (o != f) o.setJob(o == t.folk().get(0) ? StationTask.STORE : StationTask.GUARD);
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) Kit.wildTree(level, wood.getX() + 7 * dx, wood.getZ() + 7 * dz);
+                f.setJob(StationTask.WOOD);
+                f.assignPlot(WorkZone.around(wood, 14, WorkZone.DEFAULT_DEPTH), "wood");
+                f.insertItem(new ItemStack(Items.IRON_AXE));
+                f.insertItem(new ItemStack(Items.BREAD, 12));
+                f.insertItem(new ItemStack(Items.OAK_LOG, 64));
+                f.insertItem(new ItemStack(Items.OAK_LOG, 26));
+                f.clearQueue();
+                f.teleportTo(wood.getX() + 3.5, wood.getY(), wood.getZ() + 3.5);
+                f.requestGather(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 64);
+            }
+            if (now > 700 && now % 500 == 0) Kit.log("[VT] lt04 @" + now + " (" + level.getDayTime() % 24000L + ") " + f.countCarried(s -> s.is(ItemTags.LOGS)) + " logs in hand; " + f.debugLine());
+        });
+        helper.succeedWhen(() -> {
+            int left = f.countCarried(s -> s.is(ItemTags.LOGS));
+            helper.assertTrue(helper.getTick() > 1000 && left < 16, "its day's timber put away the same evening: " + left + " logs in hand at " + level.getDayTime() % 24000L);
+        });
     }
 }

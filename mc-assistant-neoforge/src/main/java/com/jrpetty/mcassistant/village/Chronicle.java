@@ -127,6 +127,20 @@ public final class Chronicle extends SavedData {
         c.setDirty();
     }
 
+    /** [news429] A line of today's said again with more in it: put in the old one's place. False when the old one isn't there (then it is a new line). */
+    public static boolean retell(UUID village, long day, String was, String now) {
+        Chronicle c = of();
+        List<Entry> lines = c == null ? null : c.history.get(village);
+        if (lines == null) return false;
+        for (int i = lines.size() - 1; i >= 0 && lines.get(i).day() >= day; i--) {
+            if (lines.get(i).day() != day || !lines.get(i).text().equals(was)) continue;
+            lines.set(i, new Entry(day, now));
+            c.setDirty();
+            return true;
+        }
+        return false;
+    }
+
     public static List<Entry> of(UUID village) {
         Chronicle c = of();
         if (c == null) return List.of();

@@ -247,7 +247,27 @@ public final class TownLayout {
 
     private volatile Map<Long, TownPlan.Lot> byMiddle;
     /** Kept with a layout by what is worked out from it (the rows for terraces: TerraceLots; the cells in paving order). */
-    public final Map<String, Object> kept = new java.util.concurrent.ConcurrentHashMap<>();
+    public final Map<String, Object> kept = new Kept();
+
+    /**
+     * [kept429] Worked out once and kept, and what is being worked out may ask for something else that is kept: the street trees ask where the
+     * parks are. The game's own map doesn't allow that ("Recursive update") when the two land in the same drawer, and whether they did hung on
+     * which was asked for first: a curved town came back from a restart with its small works failing twenty times a second. Two that work the
+     * same thing out at once both do, and the first to finish is the one that is kept.
+     */
+    private static final class Kept extends java.util.concurrent.ConcurrentHashMap<String, Object> {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Object computeIfAbsent(String key, java.util.function.Function<? super String, ? extends Object> how) {
+            Object had = get(key);
+            if (had != null) return had;
+            Object made = how.apply(key);
+            if (made == null) return null;
+            Object first = putIfAbsent(key, made);
+            return first == null ? made : first;
+        }
+    }
 
     public List<TownPlan.Lot> lots() { return lots; }
 

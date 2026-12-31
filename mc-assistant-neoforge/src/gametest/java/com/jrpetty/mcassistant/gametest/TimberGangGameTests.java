@@ -148,7 +148,6 @@ public class TimberGangGameTests {
         WorkHours.cacheOff = true;
         level.setDayTime(24000L * 8 + 2100);
         BlockPos wood = new BlockPos(x + 110, t.heart().getY(), Z);
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) Kit.wildTree(level, wood.getX() + 7 * dx, wood.getZ() + 7 * dz);
         VillageFolkEntity f = t.folk().get(1);
         final int[] st = { 0, 0, 0 };                                             // begun; the least it set off home with (or -1); the most logs in hand
         final boolean[] was = { false };
@@ -158,6 +157,8 @@ public class TimberGangGameTests {
             long now = helper.getTick();
             if (now == 700) {
                 for (VillageFolkEntity o : t.folk()) if (o != f) o.setJob(o == t.folk().get(0) ? StationTask.STORE : StationTask.GUARD);
+                // The wood grown now: the others, with nothing of their own and the town short of timber, had half of it down before this one set foot in it.
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) Kit.wildTree(level, wood.getX() + 7 * dx, wood.getZ() + 7 * dz);
                 f.setJob(StationTask.WOOD);
                 f.assignPlot(WorkZone.around(wood, 12, WorkZone.DEFAULT_DEPTH), "wood");
                 f.insertItem(new ItemStack(Items.IRON_AXE));
