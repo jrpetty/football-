@@ -540,6 +540,7 @@ public final class Villages {
         CityStreets.resetForTests();                                // [city9] the paving's waits
         StreetGrades.resetForTests();                               // [grades85] the streets' slopes
         BankFace.resetForTests();                                   // [face90] the square's bank
+        Overhangs.resetForTests();                                  // [hang427] the ground left hanging
         EdgeRails.resetForTests();                                  // [edge96] the rails along its drops
         Court.resetForTests();
         School.resetForTests();

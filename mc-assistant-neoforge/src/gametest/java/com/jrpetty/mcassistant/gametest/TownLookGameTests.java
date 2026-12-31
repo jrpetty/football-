@@ -205,6 +205,8 @@ public class TownLookGameTests {
             level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), 2 | 16);
             level.setBlock(post.above(), Blocks.SPRUCE_FENCE.defaultBlockState(), 2 | 16);
             level.setBlock(post.above(2), Blocks.LANTERN.defaultBlockState(), 2 | 16);
+            BlockPos bySlope = spots.get(2);                                     // [trees427] the ground a step up beside it: a tree all the same
+            level.setBlock(bySlope.offset(1, 0, 1), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
             int before = count(box, s -> s.is(Items.OAK_SAPLING));
             int rounds = Avenues.roundsForTests(level, v, 40);
             List<BlockPos> planted = new ArrayList<>();
@@ -217,6 +219,7 @@ public class TownLookGameTests {
             helper.assertTrue(before - after == planted.size(), "every one of them a sapling out of the stores: " + (before - after) + " for " + planted.size());
             helper.assertFalse(level.getBlockState(byDoor).getBlock() instanceof SaplingBlock, "no tree in front of a door");
             helper.assertFalse(level.getBlockState(byPost).getBlock() instanceof SaplingBlock, "no tree against a lamp post");
+            helper.assertTrue(level.getBlockState(bySlope).getBlock() instanceof SaplingBlock, "a tree where the ground steps up beside it: " + level.getBlockState(bySlope).getBlock());
             for (BlockPos p : planted) {
                 int dx = p.getX() - heart.getX(), dz = p.getZ() - heart.getZ();
                 helper.assertFalse(TownPlan.isStreet(dx, dz), "never on the avenue itself: " + dx + ", " + dz);

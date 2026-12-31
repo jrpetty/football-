@@ -266,4 +266,31 @@ public class LayoutGameTests {
             helper.succeed();
         });
     }
+
+    /** [trees427] A town of bent streets has its trees along them and not along the avenues alone: each on ground kept green, off every
+     *  street and path, on no lot and no park's green, and none on top of another. A town of the old grid has the avenues' as ever. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ly03_trees_along_the_lanes")
+    public static void ly03_trees_along_the_lanes(GameTestHelper helper) {
+        Kit.Expect expect = new Kit.Expect();
+        int reach = TownPlan.reach(5), grid = com.jrpetty.mcassistant.entity.Avenues.spots(com.jrpetty.mcassistant.village.TownLayout.grid(), reach).size();
+        for (long seed : new long[]{ 7L, 409L, 5150L }) {
+            com.jrpetty.mcassistant.village.TownLayout plan = com.jrpetty.mcassistant.village.TownLayout.of(seed, 1);
+            java.util.List<int[]> all = com.jrpetty.mcassistant.entity.Avenues.spots(plan, reach);
+            int lanes = 0, bad = 0, close = 0;
+            for (int i = 0; i < all.size(); i++) {
+                int[] c = all.get(i);
+                for (int k = 0; k < i; k++) if (Math.max(Math.abs(all.get(k)[0] - c[0]), Math.abs(all.get(k)[1] - c[1])) < 5) { close++; break; }
+                if (Math.abs(c[0]) == TownPlan.AVENUE + 1 || Math.abs(c[1]) == TownPlan.AVENUE + 1) continue;      // the avenues' own
+                lanes++;
+                boolean by = false;
+                for (int d = 1; d <= 3 && !by; d++) by = plan.isStreet(c[0] + d, c[1]) || plan.isStreet(c[0] - d, c[1]) || plan.isStreet(c[0], c[1] + d) || plan.isStreet(c[0], c[1] - d);
+                if (plan.isStreet(c[0], c[1]) || !plan.isGreen(c[0], c[1]) || plan.isPark(c[0], c[1]) || !by) bad++;
+            }
+            Kit.log("[VT] ly03 seed " + seed + ": " + all.size() + " spots, " + lanes + " along the lanes (" + grid + " on the grid's avenues), " + bad + " out of place, " + close + " too close");
+            expect.that(lanes >= 25, "trees along the lanes of town " + seed + ": " + lanes);
+            expect.that(bad == 0, "every one on green ground beside its street, town " + seed + ": " + bad + " are not");
+            expect.that(close == 0, "none on top of another, town " + seed + ": " + close);
+        }
+        if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+    }
 }

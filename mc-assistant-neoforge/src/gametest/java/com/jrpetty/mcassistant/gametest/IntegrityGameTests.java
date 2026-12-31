@@ -427,6 +427,32 @@ public class IntegrityGameTests {
         });
     }
 
+    /** [hang427] A building given up over ground since cut away from under it: its footing comes down with the rest, no earth and turf
+     *  put back where it hung. */
+    @GameTest(template = "empty", timeoutTicks = 2400, batch = "ti04b_no_lawn_in_the_air")
+    public static void ti04b_no_lawn_in_the_air(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1627000);
+        BlockPos at = Kit.surface(level, t.heart().getX() - 30, t.heart().getZ() - 30).above(8);
+        int laid = com.jrpetty.mcassistant.entity.goal.BuildGoal.stampOnly(level, "house", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK), p -> p.pos().getY() <= at.getY() + 1);
+        helper.assertTrue(laid > 10, "half a house laid: " + laid);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, t.v(), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+        Restore.abandoned(t.id(), new Ledger.Building("house", at, net.minecraft.core.Direction.NORTH), level.getGameTime());
+        Restore.standDownForTests(false);
+        helper.onEachTick(() -> {
+            long tick = helper.getTick();
+            if (tick % 20 != 0) return;
+            Restore.tick(level, t.v());
+            if (!Restore.scaffolds(t.id()).isEmpty() && tick < 2300) return;
+            Restore.standDownForTests(true);
+            int left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-9, -7, -9), at.offset(9, 6, 9))) if (!level.getBlockState(p).isAir()) left++;
+            Kit.log("[VT] ti04b at tick " + tick + ": " + laid + " laid, " + left + " blocks left in the air");
+            if (left == 0) helper.succeed(); else helper.fail(left + " blocks left in the air");
+        });
+    }
+
     /** A town's builder raises a well where a torch stands in one of its curb's cells and the ground is grass under
      *  its footing: the torch comes out and the curb's stone goes in, the footing is laid of stone, not left as grass. */
     @GameTest(template = "empty", timeoutTicks = 6000, batch = "ti05_builder_to_the_drawing")

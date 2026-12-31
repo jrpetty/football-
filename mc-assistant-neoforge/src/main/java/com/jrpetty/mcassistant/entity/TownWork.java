@@ -77,6 +77,15 @@ public final class TownWork {
         if (Founding.settling(level, v.centre(), 16)) return;
         BankFace.tick(level, v, now);                                          // [face90] the bank under the square faced with stone
         EdgeRails.tick(level, v, now);                                         // [edge96] a rail along a deep drop by its houses and paths
+        Overhangs.tick(level, v, now);                                         // [hang427] made ground left hanging in the air, taken down
+    }
+
+    /** [hang427] Tests: the town walked over whole for ground left hanging, then so many visits of the hand taking it down. */
+    public static String hangingForTests(ServerLevel level, Villages.Village v, int visits) {
+        Eyesores.walkNow(level, v);
+        CityStreets.beginRound();
+        for (int k = 0; k < visits; k++) Overhangs.tick(level, v, level.getGameTime());
+        return Overhangs.state(v.id());
     }
 
     /** Tests: the edges of the town's drops railed, so many visits. */

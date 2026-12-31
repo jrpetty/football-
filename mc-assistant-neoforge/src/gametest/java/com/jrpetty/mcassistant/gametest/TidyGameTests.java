@@ -444,6 +444,13 @@ public class TidyGameTests {
         BlockPos lotPillar = ground(level, heart, -24, -24 + 6);
         for (int h = 1; h <= 3; h++) level.setBlockAndUpdate(lotPillar.above(h), Blocks.COBBLESTONE.defaultBlockState());
 
+        // [hang427] And a crown left hanging on the last log of its trunk, over that same lot: the crew's, whoever's ground it hangs over.
+        BlockPos crown = ground(level, heart, -24, -26).above(14);
+        for (BlockPos p : BlockPos.betweenClosed(crown.offset(-1, 0, -1), crown.offset(1, 1, 1))) {
+            level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 2 | 16);
+        }
+        level.setBlock(crown, Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
+
         TownLooks.measureNow(level, v);
         Eyesores.Walk w = Eyesores.last(village);
         Kit.log("tdy03 found: " + census(w));
@@ -451,6 +458,7 @@ public class TidyGameTests {
         Eyesores.Kind[] want = { Eyesores.Kind.PILLAR, Eyesores.Kind.STRAY, Eyesores.Kind.HOLE, Eyesores.Kind.SCAR, Eyesores.Kind.HALF_TREE,
             Eyesores.Kind.TORCH, Eyesores.Kind.SPILL, Eyesores.Kind.LEAVES, Eyesores.Kind.ROAD };
         for (Eyesores.Kind k : want) helper.assertTrue(w.count(k) >= 1, "found " + k + ": " + census(w));
+        helper.assertTrue(w.spots.stream().anyMatch(sp -> sp.pos().equals(crown)), "the crown hanging over the lot found: " + census(w));
         for (Eyesores.Spot sp : w.spots) {
             helper.assertTrue(!sp.pos().equals(players.above(3)) && !sp.pos().equals(lotPillar.above(3)), "not a player's or a lot's: " + sp);
         }
@@ -488,6 +496,7 @@ public class TidyGameTests {
                 helper.assertTrue(level.getBlockState(lava).getFluidState().isEmpty() && !level.getBlockState(torch).is(Blocks.TORCH)
                     && level.getBlockState(leaves).isAir(), "the lava, the torch and the leaves gone");
                 helper.assertTrue(level.getBlockState(pothole).isSolidRender(level, pothole), "the pothole mended: " + level.getBlockState(pothole));
+                helper.assertTrue(level.getBlockState(crown).isAir(), "the log in the hanging crown taken down: " + level.getBlockState(crown));
                 helper.assertTrue(level.getBlockState(players.above(3)).is(Blocks.COBBLESTONE) && level.getBlockState(lotPillar.above(3)).is(Blocks.COBBLESTONE),
                     "the player's pillar and the lot's left standing");
                 // (The town's other works draw on the same stores, cobble and torches for its streets: the trunk's logs are

@@ -291,6 +291,7 @@ public final class Eyesores {
         if (Math.abs(y - c.getY()) > 16) return;                  // up a mountain or down a ravine: not the town's ground
         BlockPos at = new BlockPos(x, y, z);
         if (LandPlots.at(v.id(), x, z) != null) return;           // [tidy6] a player's land title: nothing on it is the town's to tidy
+        if (Math.max(Math.abs(dx), Math.abs(dz)) <= s.built) Overhangs.look(level, v, x, y, z);   // [hang427] made ground with nothing under it
         BlockState st = level.getBlockState(at);
         BlockState above = level.getBlockState(at.above());
         boolean street = s.plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
@@ -333,6 +334,9 @@ public final class Eyesores {
                 }
             }
         }
+        // [hang427] A crown left up in the air on a log or two, its trunk felled from under it: over a field or a garden as over the street
+        // (one hung for good over Willowplain's allotments: the log in it kept its leaves alive, and nobody looks for litter on a farm).
+        if (danglingCrown(level, at, st)) { w.add(new Spot(Kind.HALF_TREE, at, "a crown hanging in the air")); return; }
         if (kept || Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
         Spot spot = classify(level, s.storehouse, at, st, above, street);
         if (spot != null) w.add(spot);
@@ -349,6 +353,26 @@ public final class Eyesores {
     }
 
     /** Is this column's top an eyesore, and which? (The ground kept off is not asked.) */
+    /** [hang427] The top of a column a log with its own tree's leaves about it, no more than six of them, three blocks and more of air under
+     *  the last, and nothing beside them to hold them up but leaves and other logs hanging the same way. */
+    static boolean danglingCrown(ServerLevel level, BlockPos at, BlockState st) {
+        if (!st.is(BlockTags.LOGS) || PlayerBlocks.placed(level, at)) return false;
+        int x = at.getX(), z = at.getZ(), base = at.getY();
+        while (base > at.getY() - 6 && level.getBlockState(new BlockPos(x, base - 1, z)).is(BlockTags.LOGS)) base--;
+        for (int k = 1; k <= 3; k++) {
+            BlockState under = level.getBlockState(new BlockPos(x, base - k, z));
+            if (!under.isAir() && !(under.getBlock() instanceof LeavesBlock)) return false;
+        }
+        int leaves = 0;
+        for (BlockPos p : BlockPos.betweenClosed(x - 1, base - 1, z - 1, x + 1, at.getY() + 1, z + 1)) {
+            if (p.getX() == x && p.getZ() == z && p.getY() <= at.getY()) continue;
+            BlockState by = level.getBlockState(p);
+            if (by.getBlock() instanceof LeavesBlock) { if (!by.getValue(LeavesBlock.PERSISTENT)) leaves++; }
+            else if (!by.isAir() && !by.canBeReplaced()) return false;       // a branch still on its tree, or part of something built
+        }
+        return leaves >= 4;
+    }
+
     @Nullable
     private static Spot classify(ServerLevel level, boolean storehouse, BlockPos at, BlockState st, BlockState above, boolean street) {
         int x = at.getX(), y = at.getY(), z = at.getZ();
@@ -524,6 +548,7 @@ public final class Eyesores {
         if (s == null || s.keptOff == null) return false;
         BlockPos c = v.centre();
         int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ();
+        if (spot.kind() == Kind.HALF_TREE && danglingCrown(level, p, level.getBlockState(p))) return true;   // [hang427]
         if (keptOff(s, dx, dz)) return false;
         int y = top(level, p.getX(), p.getZ());
         BlockPos at = new BlockPos(p.getX(), y, p.getZ());

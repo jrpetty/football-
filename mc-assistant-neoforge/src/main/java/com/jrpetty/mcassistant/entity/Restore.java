@@ -518,6 +518,9 @@ public final class Restore {
                 boolean ground = p.getY() < b.anchor().getY();
                 if (TownJobs.outOfTheWay(v.id(), "repairs", p, level.getGameTime())) break;          // [0.381.0] nobody gets to it: the next
                 // [tick84] No earth to be had: the rest of the footing waits, and is not asked for block by block.
+                // [hang427] Nothing under it (the hill cut away from beneath since): down with the rest, no lawn on a slab in the air.
+                boolean hangs = ground && Overhangs.nothingUnder(level, p);
+                if (hangs) ground = false;
                 if (ground && noEarth) continue;
                 if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) { noEarth = true; continue; }
                 if (!TownJobs.atWork(level, v, "repairs", p, "taking down a building given up")) return done;

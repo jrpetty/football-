@@ -271,6 +271,7 @@ public final class BankStair {
             WayThrough.Edit e = t.cuts.get(0);
             if (WayThrough.wanted(level, e) && !WayThrough.done(level, v, e, true) && e.lay()) return;       // waiting for a block to lay in it
             t.cuts.remove(0);
+            TownJobs.had(level, v.id());                                       // [hang427] something came of it: its hand is not sent home
         }
         if (t.cuts.isEmpty() && t.steps.isEmpty()) finished(level, v, t);
     }
@@ -285,7 +286,7 @@ public final class BankStair {
             Direction up = Direction.fromDelta(high.getX() - low.getX(), 0, high.getZ() - low.getZ());
             if (up != null && TownBlocks.allows(level, v, high.below(), TownBlocks.Why.ROAD) && !PlayerBlocks.placed(level, high.below())) {
                 if (!TownJobs.atWork(level, v, WORKS, a, "setting the steps of the stair up the bank", AssistantEntity.StationTask.MINE)) return;
-                if (StepKit.set(level, v, high.below(), up, Blocks.COBBLESTONE_STAIRS, false)) t.set++;
+                if (StepKit.set(level, v, high.below(), up, Blocks.COBBLESTONE_STAIRS, false)) { t.set++; TownJobs.had(level, v.id()); }
             }
             t.steps.remove(0);
         }

@@ -93,6 +93,73 @@ public final class Avenues {
         });
     }
 
+    /**
+     * [trees427] As spots, for this town: along its bent streets too, where it has them. The avenues alone had trees, so a town of
+     * curved lanes was bare but for four lines of them. One every nine blocks along a lane, a crescent or a street round the town,
+     * on one side and then the other, on the first ground off it, and only on ground the plan keeps green: never on a lot, where the
+     * next house would have it down again, nor on a park's green, whose trees are its own (TownGreens).
+     */
+    static List<int[]> spots(UUID village, int reach) {
+        return spots(Layouts.of(village), reach);
+    }
+
+    /** Public for the tests. */
+    public static List<int[]> spots(com.jrpetty.mcassistant.village.TownLayout plan, int reach) {
+        List<int[]> straight = spots(reach);
+        if (!plan.bent()) return straight;
+        @SuppressWarnings("unchecked")
+        List<int[]> all = (List<int[]>) plan.kept.computeIfAbsent("streettrees/" + reach, k -> {
+            List<int[]> out = new ArrayList<>(straight);
+            for (com.jrpetty.mcassistant.village.TownLayout.Street s : plan.streets()) {
+                if (s.way() == com.jrpetty.mcassistant.village.TownLayout.Way.AVENUE) continue;
+                List<int[]> line = s.line();
+                int side = 1, since = ALONG / 2;
+                for (int i = 2; i < line.size() - 2; i++) {
+                    if (++since < ALONG) continue;
+                    int[] was = line.get(i - 2), is = line.get(i), to = line.get(i + 2);
+                    int tx = to[0] - was[0], tz = to[1] - was[1];                     // the way the street runs here; its side is across that
+                    boolean acrossX = Math.abs(tz) >= Math.abs(tx);
+                    for (int turn = 0; turn < 2; turn++, side = -side) {
+                        int[] c = off(plan, is, acrossX, side);
+                        if (c == null || Math.max(Math.abs(c[0]), Math.abs(c[1])) > reach || !plan.isGreen(c[0], c[1]) || plan.isPark(c[0], c[1])
+                            || plan.old(c[0], c[1])) continue;
+                        boolean close = false;
+                        for (int[] o : out) if (Math.abs(o[0] - c[0]) < 5 && Math.abs(o[1] - c[1]) < 5) { close = true; break; }
+                        if (close) continue;
+                        out.add(c);
+                        since = 0;
+                        side = -side;
+                        break;
+                    }
+                }
+            }
+            out.sort(Comparator.comparingInt(c -> Math.max(Math.abs(c[0]), Math.abs(c[1]))));
+            return List.copyOf(out);
+        });
+        return all;
+    }
+
+    /** How far apart the trees stand along a bent street. */
+    static final int ALONG = 9;
+
+    /** The first ground off the street from its middle here, to this side, or null (a crossing, another street hard by). */
+    private static int[] off(com.jrpetty.mcassistant.village.TownLayout plan, int[] from, boolean acrossX, int side) {
+        for (int k = 2; k <= 3; k++) {
+            int x = from[0] + (acrossX ? k * side : 0), z = from[1] + (acrossX ? 0 : k * side);
+            if (!plan.isStreet(x, z)) return new int[]{ x, z };
+        }
+        return null;
+    }
+
+    /** [trees427] Is this offset a street tree's spot in this town, or a block either side of one? */
+    static boolean verge(UUID village, int dx, int dz) {
+        if (verge(dx, dz)) return true;
+        com.jrpetty.mcassistant.village.TownLayout plan = Layouts.of(village);
+        if (!plan.bent()) return false;
+        for (int[] c : spots(village, Villages.townReach(village))) if (Math.abs(c[0] - dx) <= 1 && Math.abs(c[1] - dz) <= 1) return true;
+        return false;
+    }
+
     /** The world's spot for a tree at this offset (the first free block over the ground there). */
     static BlockPos at(ServerLevel level, Villages.Village v, int[] c) {
         return TownLook.ground(level, v.centre().getX() + c[0], v.centre().getZ() + c[1]);
@@ -106,17 +173,35 @@ public final class Avenues {
 
     /** Could a tree be planted here: earth under it, room to grow, and in nobody's way? */
     static boolean fit(ServerLevel level, Villages.Village v, int[] c, BlockPos p) {
-        if (Villages.onFarmland(v.id(), c[0], c[1], 1, 1)) return false;
-        if (Layouts.street(v, c[0], c[1]) || TownPlan.isSquare(c[0], c[1])) return false;
-        if (Math.abs(p.getY() - v.centre().getY()) > 10) return false;
-        if (!level.getBlockState(p.below()).is(BlockTags.DIRT)) return false;
-        for (int h = 0; h <= 5; h++) if (!TownLook.open(level.getBlockState(p.above(h)))) return false;
+        return unfit(level, v, c, p) == null;
+    }
+
+    /** [trees427] Why no tree can be planted here, in a word or two for the town's report; null where one can. */
+    @javax.annotation.Nullable
+    static String unfit(ServerLevel level, Villages.Village v, int[] c, BlockPos p) {
+        if (Villages.onFarmland(v.id(), c[0], c[1], 1, 1)) return "a field";
+        if (Layouts.street(v, c[0], c[1]) || TownPlan.isSquare(c[0], c[1])) return "on a street";
+        if (Math.abs(p.getY() - v.centre().getY()) > 10 && !byStreet(level, v, c, p)) return "up or down a bank";
+        if (!level.getBlockState(p.below()).is(BlockTags.DIRT)) return "no earth: " + level.getBlockState(p.below()).getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT);
+        for (int h = 0; h <= 5; h++) if (!TownLook.open(level.getBlockState(p.above(h)))) return "no room over it";
         // Not hard against anything built: a wall, a post, a stall beside the trunk.
         for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, 0, -1), p.offset(1, 2, 1))) {
             if (q.equals(p) || q.equals(p.above()) || q.equals(p.above(2))) continue;
-            if (!TownLook.open(level.getBlockState(q))) return false;
+            BlockState by = level.getBlockState(q);
+            // [trees427] The slope beside it is no wall: a step of the ground at its foot. (A hill town had four in ten of its spots turned down for it.)
+            if (q.getY() == p.getY() && (by.is(BlockTags.DIRT) || by.is(BlockTags.BASE_STONE_OVERWORLD) || by.is(BlockTags.SAND)) && !PlayerBlocks.placed(level, q)) continue;
+            if (!TownLook.open(by)) return "hard against something";
         }
-        return !TownLook.doorNear(level, p, 2) && !TownLook.postNear(level, p);
+        return TownLook.doorNear(level, p, 2) ? "by a door" : TownLook.postNear(level, p) ? "by a post" : null;
+    }
+
+    /** [trees427] However far above or below the square, level with the street it stands beside (a hill town's streets climb past the ten). */
+    private static boolean byStreet(ServerLevel level, Villages.Village v, int[] c, BlockPos p) {
+        for (int k = 1; k <= 3; k++) for (int[] d : new int[][]{ { k, 0 }, { -k, 0 }, { 0, k }, { 0, -k } }) {
+            if (!Layouts.street(v, c[0] + d[0], c[1] + d[1])) continue;
+            if (Math.abs(at(level, v, new int[]{ c[0] + d[0], c[1] + d[1] }).getY() - p.getY()) <= 2) return true;
+        }
+        return false;
     }
 
     /**
@@ -126,7 +211,7 @@ public final class Avenues {
     static boolean tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         if (Villages.headcount(id) < TownJobs.SETTLED) return false;
-        List<int[]> spots = spots(Villages.townReach(id));
+        List<int[]> spots = spots(id, Villages.townReach(id));
         if (spots.isEmpty()) return false;
         int cursor = CURSOR.getOrDefault(id, 0);
         boolean saplings = Market.stock(level, id, TownLook::plantable) > SAPLINGS_KEPT && TownTrees.mayShow(id);   // [trees3] gathered, not founders'
@@ -236,7 +321,7 @@ public final class Avenues {
         Villages.Village v = Villages.get(village);
         if (v == null || !Arrived.at(level, v.centre())) return 0;
         int n = 0;
-        for (int[] c : spots(Villages.townReach(village))) {
+        for (int[] c : spots(village, Villages.townReach(village))) {
             BlockPos p = at(level, v, c);
             if (Arrived.at(level, p) && (planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS))) n++;
         }
@@ -244,8 +329,16 @@ public final class Avenues {
     }
 
     static String line(ServerLevel level, Villages.Village v) {
-        int spots = spots(Villages.townReach(v.id())).size(), trees = trees(level, v.id());
-        return trees + " of " + spots + " spots on the verges planted; " + Market.stock(level, v.id(), TownLook::plantable) + " saplings in the stores, "
+        List<int[]> all = spots(v.id(), Villages.townReach(v.id()));
+        int spots = all.size(), trees = trees(level, v.id());
+        Map<String, Integer> why = new java.util.TreeMap<>();                  // [trees427] the empty spots, and what keeps them so
+        for (int[] c : all) {
+            BlockPos p = at(level, v, c);
+            if (!Arrived.at(level, p) || planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS)) continue;
+            String no = unfit(level, v, c, p);
+            why.merge(no == null ? "free" : no, 1, Integer::sum);
+        }
+        return trees + " of " + spots + " spots on the verges planted " + why + "; " + Market.stock(level, v.id(), TownLook::plantable) + " saplings in the stores, "
             + TownTrees.spare(v.id()) + " of them gathered off the town's own leaves to plant";
     }
 
@@ -254,7 +347,7 @@ public final class Avenues {
     /** Tests: every spot on the verges, in the world, nearest first. */
     public static List<BlockPos> spotsForTests(ServerLevel level, Villages.Village v) {
         List<BlockPos> out = new ArrayList<>();
-        for (int[] c : spots(Villages.townReach(v.id()))) out.add(at(level, v, c));
+        for (int[] c : spots(v.id(), Villages.townReach(v.id()))) out.add(at(level, v, c));
         return out;
     }
 

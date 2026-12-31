@@ -235,6 +235,56 @@ public class StreetGradesGameTests {
         Villages.forgetStores(id);
     }
 
+    /** [hang427] A lawn on a slab of cobble with nothing under it, the footing of a building given up: taken down whole into the stores. A
+     *  ledge of rock the world made, a flat stone roof and a player's own slab are all left as they are. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sg94_nothing_left_hanging")
+    public static void sg94_nothing_left_hanging(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity first = CityLookGameTests.founder(helper, 9_920_000, Z);
+        UUID id = first.ownerId();
+        helper.runAtTickTime(5, () -> {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            try {
+                Villages.Village v = town(level, id);
+                int cx = v.centre().getX(), cz = v.centre().getZ(), y = v.centre().getY() - 1;
+                slab(level, cx + 19, cz - 14, y, Blocks.COBBLESTONE, Blocks.GRASS_BLOCK, false);
+                slab(level, cx + 19, cz, y, Blocks.STONE, Blocks.GRASS_BLOCK, false);
+                slab(level, cx - 26, cz - 14, y, Blocks.COBBLESTONE, Blocks.COBBLESTONE, false);
+                slab(level, cx - 26, cz, y, Blocks.COBBLESTONE, Blocks.GRASS_BLOCK, true);
+                int earth = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.DIRT));
+                String at = TownWork.hangingForTests(level, v, 200);
+                Villages.forgetStores(id);
+                int got = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.DIRT)) - earth;
+                int made = left(level, cx + 19, cz - 14, y), rock = left(level, cx + 19, cz, y), roof = left(level, cx - 26, cz - 14, y), theirs = left(level, cx - 26, cz, y);
+                Kit.log("[VT] sg94 " + at + " | left: the footing " + made + ", the ledge " + rock + ", the roof " + roof + ", the player's " + theirs + " of 384; earth in the stores +" + got);
+                Kit.Expect expect = new Kit.Expect();
+                expect.that(made == 0, "the footing left in the air is down: " + made + " blocks left");
+                expect.that(rock == 384, "a ledge of the world's own is left: " + rock);
+                expect.that(roof == 384, "a flat stone roof is left: " + roof);
+                expect.that(theirs == 384, "a player's slab is left: " + theirs);
+                expect.that(got == 256, "its earth in the stores: " + got);
+                if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+            } finally {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            }
+        });
+    }
+
+    /** Eight by eight, six thick, its underside six up: two of stone, three of earth (or more of the stone, under a stone top), and its top. */
+    private static void slab(ServerLevel level, int x0, int z0, int y, net.minecraft.world.level.block.Block under, net.minecraft.world.level.block.Block top, boolean players) {
+        for (int x = x0; x < x0 + 8; x++) for (int z = z0; z < z0 + 8; z++) for (int k = 6; k <= 11; k++) {
+            BlockPos p = new BlockPos(x, y + k, z);
+            level.setBlock(p, (k == 11 ? top : k < 8 || top != Blocks.GRASS_BLOCK ? under : Blocks.DIRT).defaultBlockState(), 2 | 16);
+            if (players) com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, p, true);
+        }
+    }
+
+    private static int left(ServerLevel level, int x0, int z0, int y) {
+        int n = 0;
+        for (int x = x0; x < x0 + 8; x++) for (int z = z0; z < z0 + 8; z++) for (int k = 6; k <= 11; k++) if (!level.getBlockState(new BlockPos(x, y + k, z)).isAir()) n++;
+        return n;
+    }
+
     /** [steps90] The same in a town with nothing left to spend on its works today: two hundred of the stone lying by, and no more, and
      *  each one owed for. */
     @GameTest(template = "empty", timeoutTicks = 600, batch = "sg92_a_broke_towns_stone")

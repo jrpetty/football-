@@ -211,7 +211,7 @@ public final class TownTrees {
         if (booked(v.id(), foot)) return true;
         int dx = foot.getX() - v.centre().getX(), dz = foot.getZ() - v.centre().getZ();
         if (TownPlan.isSquare(dx, dz) || CityGreen.bed(dx, dz)) return true;               // the square and its greens
-        if (Avenues.verge(dx, dz)) return true;                                            // a tree of the avenues
+        if (Avenues.verge(v.id(), dx, dz)) return true;                                            // a tree of the avenues
         // [layout409] The trees on the greens, the wild ones that stood there first with them: a town keeps some of its trees.
         if (Layouts.of(v).isPark(dx, dz) && Math.max(Math.abs(dx), Math.abs(dz)) <= CityGrowth.reach(v.id())) return true;
         for (com.jrpetty.mcassistant.village.Ledger.Building b : Park.parks(v.id())) {

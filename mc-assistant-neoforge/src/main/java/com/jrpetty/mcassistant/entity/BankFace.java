@@ -176,6 +176,7 @@ final class BankFace {
                 }
                 if (out == null) continue;
                 Column c = new Column(x, z, least + 1, g - 1, new BlockPos(x + out.getStepX(), least + 1, z + out.getStepZ()));
+                if (level.getBlockState(new BlockPos(x, Math.max(least + 1, level.getMinBuildHeight()), z)).isAir()) continue;   // [hang427] a slab in the air is no bank: it comes down (Overhangs)
                 int n = 0;
                 for (int y = c.low(); y <= c.high(); y++) if (bare(level, new BlockPos(x, y, z))) n++;
                 if (n == 0) continue;
