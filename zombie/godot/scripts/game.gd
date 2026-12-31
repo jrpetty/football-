@@ -296,7 +296,6 @@ func new_game(occupation := "unemployed", setup: Dictionary = {}) -> void:
 		_scale_population(float(Settings.v("zombie_count")))
 	_start_play()
 	_mods("mod_started", [true])
-	hud.notify("Day 1. The outbreak was three weeks ago. Yesterday the town went quiet.", "good")
 
 ## the "zombie numbers" difficulty dial: thins the valley's population or thickens it, once, as a game starts
 func _scale_population(k: float) -> void:
@@ -461,13 +460,14 @@ func _process(dt: float) -> void:
 	# camera
 	var shake := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0.0) * p.cam_shake * 0.03 * float(Settings.v("cam_shake"))
 	cam.position = p.eye() + (Basis(Vector3.UP, p.yaw) * p.head_bob if Settings.v("head_bob") else Vector3.ZERO) + shake
-	cam.rotation = Vector3(p.pitch, p.yaw, 0.0)
+	cam.rotation = Vector3(p.pitch, p.yaw, 0.0) + vm.view * float(Settings.v("cam_shake"))          # the head goes along with a blow
 	cam.fov = lerpf(cam.fov, (float(Settings.v("fov")) + (6.0 if p.sprinting else 0.0)) * (1.0 - 0.22 * vm.ads), 1.0 - exp(-dt * 8.0))
 	_mod_any("mod_camera", [cam, dt])
 	vm.visible = not _mod_any("mod_hides_arms")
 	var es = p.equipped_stack()
 	vm.set_item(String(es.id) if es != null else "")
 	vm.want_ads = not ui_open and Settings.key_down("aim")
+	vm.running = p.sprinting; vm.chain = not ui_open and Settings.key_down("attack"); vm.wall = float(WorldData.raycast(p.eye(), p.forward(), 1.8).t)
 	vm.update(dt, _mouse, p.speed, p.on_ground)
 	_mouse = Vector2.ZERO
 	_update_flashlight(dt)
@@ -852,6 +852,7 @@ func transfer(from: Inventory, to: Inventory, uid: int, n: int, quiet := false) 
 		world.remove_drop(cont.ref)
 		hud.close_window(); Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return true
+	if cont != null and cont.get("ref") != null and String(cont.ref.get("kind", "")) == "drop": world.lay_out(cont.ref)
 	if not quiet: hud.refresh()
 	return true
 
@@ -1059,6 +1060,9 @@ func _update_combat(dt: float, ui_open: bool) -> void:
 	fire_cooldown = maxf(0.0, fire_cooldown - dt); shove_cd = maxf(0.0, shove_cd - dt)
 	if swing_timer > 0.0:
 		swing_timer -= dt
+		if _whoosh != "" and swing_timer <= swing_hit_at + (0.18 if _whoosh == "swing_heavy" else 0.09):
+			# the air is loudest where the blow is fastest: just before it lands
+			Sfx.play(_whoosh, {"volume": 0.8}); _whoosh = ""
 		if not swing_hit_done and swing_timer <= swing_hit_at:
 			swing_hit_done = true; _melee_hit()
 	if reloading > 0.0:
@@ -1083,6 +1087,7 @@ func _update_combat(dt: float, ui_open: bool) -> void:
 	if rmb and not _rmb_was and (w == null or String(w.kind) != "firearm") and shove_cd <= 0.0:
 		_shove()
 	_lmb_was = lmb; _rmb_was = rmb
+var _whoosh := ""
 var _lmb_was := false
 var _rmb_was := false
 
@@ -1099,9 +1104,11 @@ func _start_swing(st) -> void:
 	var dur := 1.0 / spd
 	swing_timer = dur; swing_hit_at = dur * 0.58; swing_hit_done = false; swing_stack = st
 	p.stats.stamina -= cost
-	vm.swing(dur)
+	# what is it aimed at? A tree is cut from the side, what lies on the ground is struck from above
+	var met: Dictionary = WorldData.raycast(p.eye(), p.forward(), (float(w.range) if w != null else 1.4) + 0.3)
+	vm.swing(dur, vm.next_move(p.pitch < -0.62, met.obj is WorldData.Circle and String(met.obj.kind) == "tree"))
 	if modules.has("sys_body"): modules.sys_body.swung(w)
-	Sfx.play("swing_heavy" if (w != null and float(w.speed) < 0.9) else "swing", {"volume": 0.7})
+	_whoosh = "swing_heavy" if (w != null and float(w.speed) < 0.9) else "swing"
 
 func zombies_in_arc(origin: Vector3, dir: Vector3, reach: float, min_cos: float) -> Array:
 	var out: Array = []
@@ -1139,11 +1146,14 @@ func _melee_hit() -> void:
 			var dmg: float = (float(w.damage) if w != null else 9.0) * (1.0 + skill * 0.07) * (1.0 + p.level("strength") * 0.04) * p.stats.melee_mult() * rng.randf_range(0.85, 1.15) * (0.5 if i > 0 else 1.0)
 			if w != null and String(w.kind) == "blade" and head: dmg *= 1.3
 			var dir := Vector3(z.pos.x - p.pos.x, 0.0, z.pos.z - p.pos.z).normalized()
+			if w != null:                        # they go the way the blow was going
+				var across: Vector3 = Basis(Vector3.UP, p.yaw) * vm.blow(); across.y = 0.0; dir = (dir + across * 0.9).normalized()
 			var killed: bool = zombies.damage(z, dmg, dir, {"head": head, "knock": (float(w.knock) if w != null else 0.5) * 1.5, "by_player": true})
 			hud.hitmark(killed)
-			Sfx.play("headshot" if head else "hit_flesh", {"pos": z.pos + Vector3(0, 1.3, 0)})
+			_flesh(w, z.pos + Vector3(0, 1.3, 0), head)
 			fx.blood(z.pos + Vector3(0, 1.6 if head else 1.2, 0), dir)
-			_hitstop = 0.07 if killed else 0.045
+			_hitstop = (0.07 if killed else 0.045) + (0.03 if w != null and float(w.knock) >= 2.0 else 0.0)
+			if i == 0: vm.struck("flesh")
 			if rng.randf() < 0.4: fx.blood_pool(z.pos + dir * 0.5, 0.8)
 			p.gain_xp(skill_id, 8.0 if killed else 3.0, game_min); p.gain_xp("strength", 1.0, game_min)
 			p.bloody = minf(1.0, p.bloody + 0.1)
@@ -1154,7 +1164,7 @@ func _melee_hit() -> void:
 	var base_dmg: float = (float(w.damage) if w != null else 9.0) * (1.0 + skill * 0.07) * (1.0 + p.level("strength") * 0.04) * p.stats.melee_mult() * rng.randf_range(0.85, 1.15)
 	if _mod_any("mod_melee", [eye, flat, reach, base_dmg, w]):
 		if st != null and w != null: _wear(st, 1.0)
-		_hitstop = 0.045; p.cam_shake = maxf(p.cam_shake, 0.12)
+		_hitstop = 0.045; p.cam_shake = maxf(p.cam_shake, 0.12); vm.struck("flesh")
 		return
 	var hit: Dictionary = WorldData.raycast(eye, fwd, reach + 0.3)
 	if hit.obj != null:
@@ -1163,17 +1173,26 @@ func _melee_hit() -> void:
 			if c.kind == "ore": _hit_ore(int(c.ref), w)
 			elif c.kind != "": _hit_veg(int(c.ref), w)
 			if st != null and w != null: _wear(st, 1.0)
+			var bites: bool = c.kind == "tree" and w != null and w.has("tree"); vm.struck("stick" if bites else "hard"); _hitstop = 0.05 if bites else 0.03; p.cam_shake = maxf(p.cam_shake, 0.10)
 			return
-		p.cam_shake = maxf(p.cam_shake, 0.08)
+		p.cam_shake = maxf(p.cam_shake, 0.12); vm.struck("hard")
 		if hit.obj.ref is Dictionary and String(hit.obj.ref.get("kind", "")) == "vehicle":
 			_mods("mod_struck", [hit.obj.ref, eye + fwd * float(hit.t), base_dmg, false]); _hitstop = 0.04
 			if st != null and w != null: _wear(st, 1.5)
 			return
-		Sfx.play("hit_wood", {"volume": 0.7}); fx.dust(eye + fwd * float(hit.t))
+		Sfx.play("hit_wood", {"volume": 0.7}); fx.dust(eye + fwd * float(hit.t)); _hitstop = 0.03
+		if w != null and not String(w.model) in ["bat", "generic"]: Sfx.play("hit_metal", {"volume": 0.35}); fx.sparks(eye + fwd * (float(hit.t) - 0.03), -fwd + Vector3(0, 0.4, 0))
 		_noise(p.pos, 5.0)
 		var ref = hit.obj.ref
 		if ref is Dictionary and String(ref.get("kind", "")) == "window" and not ref.broken:
 			_break_window(ref)
+
+## a blow that went into somebody: a blade sounds of the cut, the heavy things of what is under it
+func _flesh(w, at: Vector3, head: bool) -> void:
+	var blade: bool = w != null and String(w.kind) == "blade"
+	Sfx.play("headshot" if head else "hit_flesh", {"pos": at, "pitch": 1.12 if blade and not head else 1.0})
+	if blade: Sfx.play("squelch", {"pos": at, "volume": 0.7, "pitch": 1.15})
+	elif w != null and float(w.knock) >= 2.0: Sfx.play("bone_crack", {"pos": at, "volume": 0.9})
 
 func _break_window(w: Dictionary) -> void:
 	if float(w.get("barricade", 0)) > 0.0:
@@ -1334,7 +1353,7 @@ func _cancel_reload() -> void:
 func _shove() -> void:
 	var p := player
 	if p.stats.stamina < 4.0: return
-	shove_cd = 0.6; p.stats.stamina -= 4.0; vm.swing(0.35)
+	shove_cd = 0.6; p.stats.stamina -= 4.0; vm.swing(0.42, "shove")
 	Sfx.play("swing", {"volume": 0.4})
 	var eye := p.eye(); var fwd := p.forward(); var flat := Vector3(fwd.x, 0.0, fwd.z).normalized()
 	var ts := zombies_in_arc(eye, flat, 1.7, 0.4)

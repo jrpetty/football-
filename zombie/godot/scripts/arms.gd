@@ -63,7 +63,7 @@ func mod_started(_new_game: bool) -> void:
 func mod_save() -> Dictionary: return {"grime": grime, "skin": skin}
 func mod_load(d: Dictionary) -> void: grime = float(d.get("grime", 0.0)); skin = int(d.get("skin", 0))
 
-func mod_melee(_a = null, _b = null, _c = null): _alert = 5.0
+func mod_melee(_eye, _flat, _reach, _dmg, _w) -> bool: _alert = 5.0; return false
 
 ## the right hand reaches for something: `at` in the world
 func touch(at: Vector3, how := "press", secs := 0.55) -> void:
@@ -159,8 +159,10 @@ func _process(dt: float) -> void:
 		_l = _ease(_l, Transform3D(_aimed(Vector3(0.82, 0.45, -0.25), Vector3(0.1, 0.1, 1.0), false), Vector3(-0.055, -0.135 + jerk, -0.225)), up)
 	var ro := _r
 	if not _touch.is_empty(): ro = _reaching(_r, dt)
-	R.reach_to(ro.origin, ro.basis, shoulder_r, Vector3(0.55, -0.8, 0.25), dt)
-	L.reach_to(_l.origin, _l.basis, shoulder_l, Vector3(-0.55, -0.8, 0.25), dt)
+	# the shoulders turn with a blow, and the elbows come up into it
+	var tw := Basis(Vector3.UP, float(vm.twist)); var up_k := absf(float(vm.twist)) * 1.1
+	R.reach_to(ro.origin, ro.basis, tw * shoulder_r, Vector3(0.55 + 0.3 * up_k, -0.8 + 0.6 * up_k, 0.25), dt)
+	L.reach_to(_l.origin, _l.basis, tw * shoulder_l, Vector3(-0.55 - 0.3 * up_k, -0.8 + 0.6 * up_k, 0.25), dt)
 
 static func _ease(a: Transform3D, b: Transform3D, k: float) -> Transform3D:
 	if k >= 0.999: return b
@@ -186,9 +188,10 @@ func _look_out(dt: float) -> void:
 			for z in zs.list:
 				if String(z.state) in ["chase", "attack", "alert"] and z.pos.distance_squared_to(p.pos) < 49.0: _near = true; break
 	_guard = move_toward(_guard, 1.0 if (_near or _alert > 0.0) else 0.0, dt * 3.5)
+	game.vm.on_guard = smoothstep(0.0, 1.0, _guard)
 
 func _empty(vm, speed: float) -> Array:
-	var sw := 0.0; var shove: bool = vm.swing_dur > 0.0 and vm.swing_dur < 0.4
+	var sw := 0.0; var shove: bool = vm.swing_dur > 0.0 and String(vm.move).begins_with("shove")
 	if vm.swing_dur > 0.0 and vm.swing_t > 0.0:
 		if vm.swing_t > _last_swing: _punch_side = -_punch_side; _alert = 5.0
 		var u: float = 1.0 - vm.swing_t / vm.swing_dur
@@ -207,6 +210,11 @@ func _empty(vm, speed: float) -> Array:
 	if shove:
 		var s := Transform3D(_aimed(Vector3(-0.18, 0.93, -0.32), Vector3(-0.1, 0.1, -1.0), true), Vector3(0.13, -0.20 + 0.03 * sw, -0.26 - 0.32 * sw))
 		gr = s; gl = _mirt(s)
+	if vm.swinging() and String(vm.move) == "throw":
+		# it has left the hand: the arm goes on over and down across the body
+		var SW = vm.Swings; var u2: float = 1.0 - vm.swing_t / vm.swing_dur; var end := [1.0, hang.origin, Vector3(0.1, 0.9, -0.4), Vector3(0.0, -0.4, -0.9)]
+		var q: Array = SW.along([[0.0, Vector3(0.24, -0.06, -0.30), Vector3(0.2, 0.8, 0.5), Vector3(-0.1, 0.5, -0.8)]] + SW.MOVES["throw"].keys + [end], u2)
+		var thr := Transform3D(SW.frame(q[1], q[2]) * G, q[0]); R.goal = ArmRig.named("open"); L.goal = ArmRig.named("rest"); return [_ease(thr, hang, smoothstep(0.6, 1.0, u2)), hang_l, false]
 	var g := smoothstep(0.0, 1.0, maxf(_guard, 1.0 if sw > 0.0 else 0.0))
 	var po := ArmRig.named("flat" if shove else "fist")
 	R.goal = ArmRig.mix(ArmRig.named("rest"), po, g); L.goal = R.goal
@@ -243,6 +251,18 @@ func _faces(n: Node, t: Transform3D, out: Array) -> void:
 	if n is Node3D: t = t * n.transform
 	if n is MeshInstance3D and n.mesh != null: out.append(t * n.mesh.get_faces())
 	for c in n.get_children(): _faces(c, t, out)
+
+## A hand on a shaft, turned so that its wrist is not broken: it rolls round the shaft toward where the forearm comes
+## from, and past that the shaft lies slantwise through the palm, as it does in a real one.
+func _eased_wrist(b: Basis, shaft: Vector3, at: Vector3, sh: Vector3, side: float) -> Basis:
+	var fore := (at - (sh + Vector3(0.13 * side, -0.06, -0.08))).normalized(); var fingers := -b.y
+	var a := fingers - shaft * fingers.dot(shaft); var f := fore - shaft * fore.dot(shaft)
+	if f.length() > 0.08 and a.length() > 0.1:
+		var th := a.normalized().signed_angle_to(f.normalized(), shaft); var over := maxf(0.0, absf(th) - 0.55) * smoothstep(0.08, 0.35, f.length())
+		b = Basis(shaft, signf(th) * over) * b
+	fingers = -b.y; var ax := fingers.cross(fore); var ph := fingers.angle_to(fore)
+	if ax.length() > 0.05: b = Basis(ax.normalized(), clampf(ph - 0.7, 0.0, 0.42)) * b
+	return b
 
 func _hold(vm, dt: float) -> Array:
 	var H: Transform3D = vm.holder.transform; var hb := H.basis.orthonormalized()
@@ -285,15 +305,26 @@ func _hold(vm, dt: float) -> Array:
 			R.goal = ArmRig.rod(gi.r, false)
 		else:
 			# a handle standing up through the fist, lying a little across the palm as it does in a real one
-			rb = hb * G * Basis(Vector3(1, 0, 0), 0.20)
-			rw = R.wrist_for(H * (Vector3(0, 0.02, 0) + gi.c), rb, gi.r)
+			var tw := Basis(Vector3.UP, float(vm.twist))
+			rb = _eased_wrist(hb * G * Basis(Vector3(1, 0, 0), 0.20), hb.y, H.origin, tw * shoulder_r, 1.0)
+			rw = R.wrist_for(H * (Vector3(0, 0.02 + float(vm.slide), 0) + gi.c), rb, gi.r)
 			R.goal = ArmRig.rod(gi.r)
 			if vm.two_handed and vm.model != null:
 				two = true
 				var drop := clampf(gi.low + 0.055, -0.16, -0.088)          # the second fist right below the first, or lower on a long haft
-				lb = hb * G * Basis(Vector3(1, 0, 0), 0.20)
+				if vm.holds == "spear": drop = 0.34                         # well forward on a spear
+				lb = _eased_wrist(hb * G * Basis(Vector3(1, 0, 0), 0.20), hb.y, H * Vector3(0, drop, 0), tw * shoulder_l, -1.0)
 				lw = L.wrist_for(H * (Vector3(0, drop, 0) + gi.c2), lb, gi.r2); L.goal = ArmRig.rod(gi.r2)
 				free = Transform3D(lb, lw)
+		if not two and vm.holds != "":
+			# the other hand is up as well when the dead are near, and shoves when it has to
+			var g := smoothstep(0.0, 1.0, _guard); var u: float = 1.0 - vm.swing_t / vm.swing_dur if vm.swinging() else 1.0
+			var bal := sin(clampf(u / 0.8, 0.0, 1.0) * PI) if vm.swinging() else 0.0
+			var up := _mirt(Transform3D(_rot(0.15, 0.42, 0.45) * G, Vector3(0.175 + 0.03 * bal, -0.262 + sin(_t * 2.1) * 0.005 - 0.03 * bal, -0.345 + 0.06 * bal)))
+			free = _ease(free, up, g * 0.9); L.goal = ArmRig.mix(ArmRig.named("rest"), ArmRig.named("fist"), g * 0.8)
+			if vm.swinging() and String(vm.move) == "shove1":
+				var k := smoothstep(0.0, 0.36, u) * (1.0 - smoothstep(0.5, 1.0, u))
+				free = _ease(free, _mirt(Transform3D(_aimed(Vector3(-0.18, 0.93, -0.32), Vector3(-0.1, 0.1, -1.0), true), Vector3(0.05, -0.17 + 0.03 * k, -0.26 - 0.34 * k))), smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.6, 1.0, u))); L.goal = ArmRig.named("flat")
 	return [Transform3D(rb, rw), free, two]
 
 ## Changing a magazine (or thumbing in shells): the left hand drops the old one, goes to the belt, brings the new one

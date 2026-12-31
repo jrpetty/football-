@@ -45,13 +45,13 @@ func _run() -> void:
 		elif s == "guard": arms._alert = 99.0
 		elif s == "cough": pass
 		elif s == "punch": arms._alert = 99.0; vm.swing(0.5)
-		elif s == "shove": vm.swing(0.35)
+		elif s == "shove": vm.swing(0.35, "shove")
 		elif s != "bare": vm.set_item(part[0]); vm.want_ads = "aim" in s
 		for i in hold:
 			if s == "cough" and i == 14: arms.cover_mouth()
 			if s.begins_with("touch:") and i == 20: arms.touch(cam.global_transform * Vector3(-0.05, -0.05, -0.9), s.substr(6), 0.8)
 			if s == "punch" or s == "shove" or "swing" in s:
-				if i == 20: vm.swing(0.6 if s != "shove" else 0.35)
+				if i == 20: vm.swing(0.6 if s != "shove" else 0.35, "shove" if s == "shove" else vm.next_move())
 			if "reload" in s and i == 10: vm.reload(2.0)
 			vm.update(1.0 / 60.0, Vector2.ZERO, 0.0, true); arms._process(1.0 / 60.0)
 			if s.begins_with("touch:") and i == 20 + 23: break

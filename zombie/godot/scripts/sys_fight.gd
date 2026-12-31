@@ -75,7 +75,7 @@ func stab() -> void:
 	var st = game.player.equipped_stack(); var w = game._weapon(st)
 	if w == null or bool(w.get("twoHanded", false)) or (String(w.kind) == "firearm" and String(w.model) != "pistol"): shove(); return
 	_stab = 0.0
-	if String(w.kind) != "firearm": game.vm.swing(0.55)
+	if String(w.kind) != "firearm": game.vm.swing(0.55, "kill")
 
 func _stabbed() -> void:
 	var p = game.player; var st = p.equipped_stack(); var w = game._weapon(st); var z = held
@@ -93,7 +93,7 @@ func _to(z) -> Vector3:
 
 func _off() -> void:
 	var z = held; held = null; _cd = REST; push = 0.0
-	Sfx.play("swing_heavy", {"volume": 0.6}); Sfx.play("breath", {"volume": 0.8}); game.player.cam_shake = 0.3; game.vm.swing(0.35)
+	Sfx.play("swing_heavy", {"volume": 0.6}); Sfx.play("breath", {"volume": 0.8}); game.player.cam_shake = 0.3; game.vm.swing(0.42, "shove")
 	game.zombies.let_go(z); game.zombies.damage(z, 3.0, _to(z), {"head": false, "knock": 3.4, "by_player": true}); game.player.gain_xp("strength", 6.0, game.game_min); game._noise(game.player.pos, 9.0)
 
 func mod_input(ev: InputEvent) -> bool:
@@ -188,7 +188,7 @@ func _work(dt: float) -> void:
 		var to := _to(z); p.yaw = lerp_angle(p.yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 10.0)); p.vel = Vector3.ZERO
 		p.pitch = lerpf(p.pitch, (-0.05 if u < 0.3 else 0.13) if _do == "take" else -0.95, 1.0 - exp(-dt * 8.0))         # the blade goes in below the middle of the view: that is where the neck has to be
 		if _do == "take" and absf(z.pos.distance_to(p.pos) - 0.84) > 0.02: p.pos = p.pos.lerp(Vector3(z.pos.x, p.pos.y, z.pos.z) - to * 0.84, 1.0 - exp(-dt * 7.0))
-	if u > 0.32 and game.vm.swing_t <= 0.0 and not _done and _stab < 0.0: _stab = 0.0; game.vm.swing(_len * 0.62)
+	if u > 0.32 and game.vm.swing_t <= 0.0 and not _done and _stab < 0.0: _stab = 0.0; game.vm.swing(_len * 0.62, "kill" if _do == "take" or game.vm.holds in ["knife", "light", ""] else game.vm.next_move(true))
 	if u >= 0.62 and not _done: _done = true; _blow()
 	if _left <= 0.0: _mark = null; _stab = -1.0
 

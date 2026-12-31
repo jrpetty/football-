@@ -62,4 +62,25 @@ func _run() -> void:
 		if f.try_grab(z, true): n += 1; f._drop(); zs.let_go(z)
 	check("a hit in four or so becomes a hold", n > 60 and n < 150, "%d of 400" % n)
 	var b = put(1.0, 0.0, 2); check("the big ones do not", not f.try_grab(b, true))
+	print("- the swing in the hand and the one that counts"); clear(); hold("bat"); p.pitch = 0.0; await wait(50); var vm = game.vm; var moves: Array = []; var late := 0.0; var air := 0.0
+	for i in 3:
+		z = put(1.2); z.hp = 500.0; z.max_hp = 500.0; p.stats.stamina = 100.0; game._start_swing(p.equipped_stack()); moves.append(String(vm.move)); var blown := -1.0; var hp0: float = z.hp; var u := -1.0; n = 0
+		while game.swing_timer > 0.0 and n < 200:
+			await process_frame; n += 1; z.pos = p.pos + p.forward() * 1.2
+			if blown < 0.0 and game._whoosh == "": blown = game.swing_timer - game.swing_hit_at
+			if u < 0.0 and z.hp < hp0: u = 1.0 - vm.swing_t / vm.swing_dur
+		late = maxf(late, absf(u - 0.42)); air = maxf(air, absf(blown - 0.09)); await wait(2)
+	check("three blows, three different ones", moves[0] != moves[1] and moves[1] != moves[2], moves); check("it hurts when it arrives", late < 0.05, "%.3f of a blow off" % late); check("the air is heard just before", air < 0.03, "%.3f s off" % air)
+	await wait(60); clear(); hold("bat"); await wait(50); game.vm._since = 9.0; z = put(1.2); z.hp = 900.0; z.max_hp = 900.0; game._start_swing(p.equipped_stack()); var bl: Vector3 = game.vm.blow(); check("the first comes from the right", bl.x < -0.5, "%s %s" % [game.vm.move, bl])
+	while not game.swing_hit_done: await process_frame
+	await wait(12); var off: Vector3 = Basis(Vector3.UP, -p.yaw) * (z.pos - p.pos); check("and sends them to the left", off.x < -0.02, "%.2f m" % off.x); await wait(60)
+	check("and the bat is home again", not vm.swinging()); clear(); p.pitch = -0.95; p.stats.stamina = 100.0; game._start_swing(p.equipped_stack()); check("looking down it comes from above", String(vm.move) in ["chop", "slam"], vm.move)
+	await wait(80); p.pitch = 0.0; hold("bat"); await wait(50); game._shove(); check("a shove is a shove", String(vm.move).begins_with("shove"), vm.move); await wait(60)
+	for id in ["axe", "sledgehammer", "pickaxe", "shovel", "knife", "machete", "hammer", "crowbar", "pipe", "bat_nails", "flashlight", "spear", "steel_axe"]:
+		hold(id); await wait(40); z = put(1.2); z.hp = 900.0; z.max_hp = 900.0; p.stats.stamina = 100.0; game._start_swing(p.equipped_stack()); var hp1: float = z.hp; n = 0
+		while game.swing_timer > 0.0 and n < 240: await process_frame; n += 1; z.pos = p.pos + p.forward() * 1.2
+		check("%s lands" % id, z.hp < hp1, vm.move); clear()
+	print("- what is dropped"); hold(""); var pile := Inventory.new(); pile.add("log", 4); pile.add("canned_beans", 2); pile.add("hammer", 1); var dr: Dictionary = game.world.drop_items(p.pos + Vector3(0, 0, 2), pile, "Bag"); await wait(2)
+	check("is seen as what it is", dr.node.get_child_count() == 6, "%d things" % dr.node.get_child_count()); dr.inv.remove("log", 4); game.world.lay_out(dr); await wait(2); check("and what is taken is gone", dr.node.get_child_count() == 3, "%d things" % dr.node.get_child_count())
+	game.world.remove_drop(dr)
 	print("fight: %d ok, %d bad" % [ok, bad]); quit(1 if bad else 0)

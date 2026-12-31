@@ -112,7 +112,7 @@ func throw_item(stack) -> void:
 	if p.inv.by_uid(int(stack.uid)) == null and p.equipped != null and int(p.equipped) == int(stack.uid): p.equipped = null
 	p.stats.stamina = maxf(0.0, p.stats.stamina - 2.0)
 	game.fire_cooldown = 0.8
-	game.vm.swing(0.45)
+	game.vm.swing(0.45, "throw")
 	Sfx.play("swing", {"volume": 0.8, "pitch": 0.85})
 	toss(id, from, v)
 

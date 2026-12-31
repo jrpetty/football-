@@ -46,7 +46,8 @@ func run() -> void:
 			if pose == "aim": game.set_process(false)          # frames are slow here: it would lower the gun again at once
 			for i in 3:
 				if pose == "aim": vm.want_ads = true; vm.ads = 1.0; vm.update(0.001, Vector2.ZERO, 0.0, true)
-				if pose == "swing": vm.swing_dur = 0.6; vm.swing_t = 0.4
+				if pose == "swing": if vm.move == "": vm.swing(0.6, vm.next_move())
+				if pose == "swing": vm.swing_t = 0.37
 				await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, it, pose]); vm.want_ads = false; vm.ads = 0.0; game.set_process(true)

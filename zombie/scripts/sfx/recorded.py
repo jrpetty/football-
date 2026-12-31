@@ -342,11 +342,14 @@ def _():
 @snd("splash", -16, 0.06)
 def _(): return [mix((S("G:splash-1"), 0), (cut(S("E:splash-plunge"), 0.7), -3)), mix((cut(S("G:splash-3"), 1.1), 0), (S("G:splash-4"), -5)), cut(S("E:splash-plunge"), 0.7), mix((S("G:splash-4"), -2), (cut(S("E:water-plop"), 0.9), 0))]
 
+def crest(x, at):                                  # its loudest moment exactly `at` seconds in: the game plays it to land with the blow
+    n = int(0.02 * SR); e = np.convolve(x * x, np.ones(n) / n, "same"); k = int(e.argmax()) - int(at * SR)
+    return fade(x[k:], min(0.03, at * 0.4), 0.06) if k >= 0 else np.concatenate([np.zeros(-k), x])
 @snd("swing", -19, 0.08)
 def _():
-    return [cut(pit(S("E:" + n), r), 0.42) for n, r in (("whoosh-fast", 1.0), ("whoosh-stick", 1.0), ("whoosh-fast", 0.88), ("whoosh-sweep", 0.95), ("whoosh-stick", 0.88), ("send-swoosh", 0.85))] + [S("N:weapons/arrow-whoosh"), pit(S("N:weapons/arrow-whoosh"), 0.88)]
+    return [crest(x, 0.07) for x in [cut(pit(S("E:" + n), r), 0.42) for n, r in (("whoosh-fast", 1.0), ("whoosh-stick", 1.0), ("whoosh-fast", 0.88), ("whoosh-sweep", 0.95), ("whoosh-stick", 0.88), ("send-swoosh", 0.85))] + [S("N:weapons/arrow-whoosh"), pit(S("N:weapons/arrow-whoosh"), 0.88)]]
 @snd("swing_heavy", -16.5, 0.07)
-def _(): return [cut(S("E:whoosh-heavy"), 0.8), cut(pit(S("E:whoosh-fast"), 0.7), 0.6), cut(pit(S("E:whoosh-heavy"), 0.86), 0.9), blow((pit(S("E:whoosh-sweep"), 0.72), 0), (cut(S("E:whoosh-heavy"), 0.6), -6))]
+def _(): return [crest(x, 0.16) for x in [cut(S("E:whoosh-heavy"), 0.8), cut(pit(S("E:whoosh-fast"), 0.7), 0.6), cut(pit(S("E:whoosh-heavy"), 0.86), 0.9), blow((pit(S("E:whoosh-sweep"), 0.72), 0), (cut(S("E:whoosh-heavy"), 0.6), -6))]]
 
 # ---- feet
 def boards(): return pick([x for x in hits("M:" + find("Footsteps-Floorboards"), 0.25, 0.14, 0.42) if len(x) > 0.1 * SR], 10)

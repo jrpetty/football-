@@ -74,6 +74,22 @@ func _brawl() -> void:
 	var them: Array = []; for q in [Vector3(0.3, 0, -4.2), Vector3(-1.9, 0, -6.6), Vector3(1.6, 0, -8.4)]: them.append(R.dead_at(at + q))
 	R.soft = 0.16; await R.roll("brawl"); await R.brawl(them, 4.0); await R.sec(0.2); R.cut()
 
+## a bat and four of them in the middle of the day
+func _bats() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); hour(14.0); R.clear_hands(); R.equip("bat"); p.stats.stamina = 100.0; var at := Vector3(-100, 3.5, 0.6); R.stand(at, 3.5); R.face(at + Vector3(8, 1.4, 0)); await R.frames(20)
+	var them: Array = []; for q in [Vector3(4.0, 0, 0.3), Vector3(6.6, 0, -1.6), Vector3(8.6, 0, 1.4), Vector3(10.5, 0, -0.2)]: them.append(R.dead_at(at + q))
+	R.soft = 0.16; await R.roll("bats"); await R.sec(0.5); await R.brawl(them, 9.0); await R.sec(0.8); R.cut()
+
+## an axe in a tree, a crowbar on a wall
+func _tools() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); hour(14.0); R.clear_hands(); p.stats.stamina = 100.0; var at := open(0); var tree = null
+	for c in W.query(at.x - 25, at.z - 25, at.x + 25, at.z + 25): if c is WorldData.Circle and String(c.kind) == "tree" and (tree == null or Vector2(c.x - at.x, c.z - at.z).length() < Vector2(tree.x - at.x, tree.z - at.z).length()): tree = c
+	if tree == null: print("   nobody grew a tree here"); return
+	R.equip("axe"); var t := Vector3(tree.x, 0, tree.z); var d: Vector3 = (at - t); d.y = 0.0; R.stand(t + d.normalized() * (float(tree.r) + 1.0)); t.y = p.pos.y; R.face(t + Vector3(0, 1.2, 0)); await R.frames(20)
+	await R.roll("tools"); await R.sec(0.3); R.key("attack", true); await R.sec(3.4); R.key("attack", false); await R.sec(0.4)
+	R.equip("crowbar"); await R.sec(0.7); R.key("attack", true); await R.sec(2.2); R.key("attack", false); await R.sec(0.4)
+	R.equip("knife"); await R.sec(0.6); R.key("attack", true); await R.sec(1.4); R.key("attack", false); R.key("sprint", true); R.cut()
+
 ## a pistol in a dark street
 func _guns() -> void:
 	var R = rig(); R.prepare(); game.zombies.clear(); hour(21.4); R.clear_hands(); p.inv.add("ammo_9mm", 90); p.inv.add("flashlight", 1); p.inv.add("battery", 2); R.equip("pistol"); p.inv.find("pistol")["ammo"] = 15

@@ -202,9 +202,10 @@ func reach_to(wrist: Vector3, hand: Basis, shoulder: Vector3, pole: Vector3, dt:
 	hand = hand.orthonormalized()
 	var to := wrist - shoulder; var d := to.length(); var reach := L_UP + L_FORE - 0.004
 	if d > reach:
-		# farther than the arm is long: it comes up from below the view instead, so that its end is never in sight
+		# farther than the arm is long: the shoulder goes with it, and when that is not enough the arm comes up from below
+		# the view instead, so that its end is never in sight
 		var deep := Vector3(0.3 if right else -0.3, -0.95, wrist.z + 0.6)
-		shoulder = wrist + (deep - wrist).normalized() * reach
+		shoulder = wrist - (to / d).slerp(-(deep - wrist).normalized(), smoothstep(0.07, 0.24, d - reach)) * reach
 		to = wrist - shoulder; d = reach
 	if d < 0.12: to = (to if d > 1e-4 else Vector3(0, 0, -1)).normalized() * 0.12; d = 0.12; shoulder = wrist - to
 	var dir := to / d

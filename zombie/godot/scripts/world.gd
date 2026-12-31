@@ -289,18 +289,41 @@ func drop_items(pos: Vector3, inv: Inventory, label := "Bag") -> Dictionary:
 		if d.pos.distance_to(pos) < 1.2:
 			for s in inv.stacks:
 				d.inv.add_stack(s)
-			return d
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new(); sm.radius = 0.22; sm.height = 0.3; sm.radial_segments = 10; sm.rings = 5
-	mi.mesh = sm
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.2, 0.17, 0.13); mat.roughness = 0.95
-	mi.material_override = mat
+			lay_out(d); return d
+	var mi := Node3D.new(); mi.name = "Dropped"
 	var y := WorldData.ground_y(pos.x, pos.z, pos.y + 1.0)
-	mi.position = Vector3(pos.x, y + 0.12, pos.z)
+	mi.position = Vector3(pos.x, y, pos.z)
 	add_child(mi)
 	var d2 := {"kind": "drop", "label": label, "pos": Vector3(pos.x, y, pos.z), "inv": inv, "node": mi, "pos_v": Vector3(pos.x, y + 0.15, pos.z), "half_v": Vector3(0.3, 0.2, 0.3)}
-	drops.append(d2)
+	drops.append(d2); lay_out(d2)
 	return d2
+
+## what lies there is what is in it: the things themselves, a few of each, the big ones in the middle
+func lay_out(d: Dictionary) -> void:
+	var sig := ""
+	for s in d.inv.stacks: sig += "%s%d " % [s.id, mini(3, int(s.n))]
+	if d.get("sig", "-") == sig: return
+	d["sig"] = sig; var root: Node3D = d.node
+	for c in root.get_children(): c.queue_free()
+	var lot: Array = []
+	for s in d.inv.stacks:
+		for k in mini(3, int(s.n)): lot.append([s, ItemModel.size(String(s.id)), k])
+	lot.sort_custom(func(a, b) -> bool: return a[2] < b[2] or (a[2] == b[2] and a[1].x * a[1].z > b[1].x * b[1].z))          # one of each before a second of any
+	if lot.size() > 10: lot.resize(10)
+	lot.sort_custom(func(a, b) -> bool: return a[1].x * a[1].z > b[1].x * b[1].z)
+	var laid: Array = []; var wide := 0.0
+	for i in lot.size():
+		var sz: Vector3 = lot[i][1]; var r := clampf(maxf(sz.x, sz.z) * 0.5, 0.04, 0.5); var a := float(i) * 2.4 + float(hash(String(lot[i][0].id)) % 100) * 0.03; var far := 0.0; var at := Vector2.ZERO
+		while far < 1.1:                       # outwards until it lies clear of the others
+			at = Vector2(cos(a), sin(a)) * far; var free := true
+			for q in laid: if at.distance_to(q[0]) < (r + float(q[1])) * 0.62: free = false; break
+			if free: break
+			far += 0.05
+		laid.append([at, r]); wide = maxf(wide, far + r * 0.7)
+		var n := ItemModel.make(String(lot[i][0].id), lot[i][0]); root.add_child(n)
+		var x: float = root.position.x + at.x; var z: float = root.position.z + at.y; var y := WorldData.ground_y(x, z, root.position.y + 0.6)
+		n.position = Vector3(at.x, clampf(y - root.position.y, -0.35, 0.35), at.y); n.rotation.y = a * 1.7
+	d.half_v = Vector3(clampf(wide, 0.25, 0.6), 0.2, clampf(wide, 0.25, 0.6))
 
 func remove_drop(d: Dictionary) -> void:
 	if d.node != null:
