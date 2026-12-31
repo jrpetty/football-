@@ -423,6 +423,12 @@ public final class VillageMath {
     /** [work97] The most timber a town's share of woodcutters is measured by: what every crew it may have lays in a few days. */
     public static final int TIMBER_MARK_MOST = 1200;
 
+    /** [again444] How many times slower a folk that has not got off the spot looks for the same way again, by how many looks running have left it
+     *  there: as before for the first six, then slower and slower, to six times. */
+    public static int lookSlower(int noNearer) {
+        return Math.max(1, Math.min(6, noNearer - 5));
+    }
+
     /**
      * [work97] The logs a town puts by before it can spare an axe. The timber for its houses while it is small; a town of two
      * hundred goes on building four or five at a time, not two hundred, and its mark went on growing with its folk: thirty-seven

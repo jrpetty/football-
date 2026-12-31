@@ -431,6 +431,50 @@ public class DaysWorkGameTests {
     }
 
     /**
+     * dw19: hunters and beekeepers have their grounds by the town, wherever the bearing they are looking on points, and none over a lake
+     * there is no way round; one staked on the far side of it is found grounds on this side.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw19_grounds_this_side")
+    public static void dw19_grounds_this_side(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 3_240_000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 5, StationTask.HUNT);
+        folk.get(3).setJob(StationTask.BEEKEEP);
+        folk.get(4).setJob(StationTask.BEEKEEP);
+        Kit.hold(level, x, Z, 170);
+        Kit.prepare(level, x, Z, 170);
+        java.util.UUID id = folk.get(0).ownerId();
+        BlockPos heart = com.jrpetty.mcassistant.entity.Villages.get(id).centre();
+        // A lake right across, from thirty-six blocks east of the square to forty-six, deeper than a folk wades.
+        for (int dz = -168; dz <= 168; dz++) {
+            for (int dx = 36; dx <= 46; dx++) {
+                BlockPos top = Kit.surface(level, heart.getX() + dx, heart.getZ() + dz).below();
+                for (int h = 0; h < 3; h++) level.setBlock(top.below(h), Blocks.WATER.defaultBlockState(), 2);
+            }
+        }
+        helper.runAtTickTime(20, () -> {
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            int line = com.jrpetty.mcassistant.entity.LandUse.growthReach(id);
+            for (VillageFolkEntity f : folk) {
+                BlockPos at = f.groundsForTests(f.stationTask());
+                int out = at == null ? -1 : Math.max(Math.abs(at.getX() - heart.getX()), Math.abs(at.getZ() - heart.getZ()));
+                Kit.log("[VT] dw19 " + f.displayNameCap() + " (" + f.stationTask() + "): " + (at == null ? "no ground" : at.subtract(heart).toShortString()) + ", " + out + " out; the town's line " + line);
+                helper.assertTrue(at != null && at.getX() < heart.getX() + 36, "on this side of the water: " + at);
+                helper.assertTrue(out <= line + 60, "by the town: " + out + " out, the line " + line);
+            }
+            VillageFolkEntity h = folk.get(0);
+            BlockPos over = Kit.surface(level, heart.getX() + 90, heart.getZ() + 10);
+            h.assignPlot(WorkZone.around(over, 20, WorkZone.DEFAULT_DEPTH), "Hunting Grounds");
+            boolean moved = h.nearerGroundsForTests();
+            BlockPos now = h.workZone().center();
+            Kit.log("[VT] dw19 staked over the water, moved " + moved + " to " + now.subtract(heart).toShortString());
+            helper.assertTrue(moved && now.getX() < heart.getX() + 36, "found grounds on this side");
+            helper.assertTrue(!h.nearerGroundsForTests(), "and it keeps those");
+            helper.succeed();
+        });
+    }
+
+    /**
      * dw17: a woodcutter with nothing left to do but look round its own wood puts what it gets in its own work chest there, not in the stores;
      * and a hand with nothing to do is sent to a wood with a tree in it, never to a bare one, and not two hundred blocks for logs nobody is short of.
      */

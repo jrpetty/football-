@@ -293,8 +293,7 @@ public final class TownWood {
             if (pl == null) continue;
             int have = Crafts.stock(level, v, s -> s.is(ItemTags.LOGS) && w.equals(of(s.getItem())));
             int k = Math.min(have, left);
-            if (k <= 0 || !Crafts.take(level, v, s -> s.is(ItemTags.LOGS) && w.equals(of(s.getItem())), k)) continue;
-            Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(pl, k * 4)));
+            if (k <= 0 || !sawnUp(level, v, s -> s.is(ItemTags.LOGS) && w.equals(of(s.getItem())), pl, k)) continue;
             left -= k;
         }
         HELD.remove(v.id());
@@ -316,10 +315,23 @@ public final class TownWood {
         int keep = com.jrpetty.mcassistant.village.VillageMath.timberMark(Villages.headcount(v.id()));
         if (Crafts.stock(level, v, s -> s.is(ItemTags.LOGS)) - logs < keep) return false;
         if (!doIt) return true;
-        if (!Crafts.take(level, v, its, logs)) return false;
-        Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(pl, logs * 4)));
+        if (!sawnUp(level, v, its, pl, logs)) return false;
         HELD.remove(v.id());
         return true;
+    }
+
+    /**
+     * [boards444] So many of these logs out of the stores and their planks back into them: the market's own stock worked up on its own books, as
+     * a spare bed's wool is (Crafts.unpick), and whoever uses the planks pays for the planks. Charged to the town's works, it bought its logs to
+     * saw them and its planks again to lay them; and with the day's money spent not a log could be sawn at all, and thirty-two houses of a city
+     * with nine hundred birch logs by were "short of birch planks".
+     */
+    private static boolean sawnUp(ServerLevel level, Villages.Village v, java.util.function.Predicate<ItemStack> which, Item planks, int logs) {
+        try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) {
+            if (!Crafts.take(level, v, which, logs)) return false;
+            Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(planks, logs * 4)));
+            return true;
+        }
     }
 
     /** Is this a block a builder sets down that the town must pay for (not air, water, fire, light, nor a crop's growth)? */

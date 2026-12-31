@@ -565,6 +565,7 @@ public class ConvertGameTests {
                     boolean houseEarth = s.is(Blocks.SANDSTONE) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.PACKED_ICE) || s.is(BlockTags.TERRACOTTA);
                     if (Terraform.earth(s) && !(houseEarth && y >= floor)) continue;
                     if (plant(s) && !s.is(BlockTags.CROPS)) continue;
+                    if (treePart(level, p)) continue;                       // a spruce growing by the houses: its woodcutters may fell it, and plant it again
                     out.put(p.asLong(), s.getBlock());
                 }
             }

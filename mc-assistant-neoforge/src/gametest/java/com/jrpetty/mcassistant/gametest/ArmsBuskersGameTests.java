@@ -513,4 +513,40 @@ public class ArmsBuskersGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ ab08: one busker to a pitch
+
+    /** [pitch444] More musicians than pitches: no two of them sent to the one spot, and every one of them has its turn as the days go by. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "ab08_a_pitch_each")
+    public static void ab08_a_pitch_each(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, level, 1162000, 14, 5000L);
+        helper.runAtTickTime(10, () -> {
+            Villages.Village v = village(helper, t.id());
+            for (VillageFolkEntity f : t.folk()) {
+                f.setJob(StationTask.WOOD);
+                Culture.hobbyForTests(f, Persona.Hobby.MUSIC);
+            }
+            int pitches = Buskers.pitchesForTests(level, v), worst = 0, least = 99;
+            java.util.Set<UUID> had = new java.util.HashSet<>();
+            long day0 = level.getDayTime() / 24000L;
+            for (int d = 0; d < 14; d++) {
+                level.setDayTime((day0 + d) * 24000L + 5000L);
+                Map<BlockPos, Integer> at = new java.util.HashMap<>();
+                for (VillageFolkEntity f : t.folk()) {
+                    BlockPos p = Buskers.pitchForTests(level, v, f);
+                    if (p == null) continue;
+                    had.add(f.getUUID());
+                    worst = Math.max(worst, at.merge(p, 1, Integer::sum));
+                }
+                least = Math.min(least, at.size());
+            }
+            level.setDayTime(day0 * 24000L + 5000L);
+            Kit.log("ab08 14 musicians, " + pitches + " pitches: at most " + worst + " to a pitch, at least " + least + " pitches played, " + had.size() + " had a turn");
+            helper.assertTrue(pitches >= 2 && pitches < 14, "a few pitches: " + pitches);
+            helper.assertTrue(worst == 1 && least == pitches, "one to a pitch, and none left empty: " + worst + ", " + least);
+            helper.assertTrue(had.size() == 14, "every one has its turn: " + had.size());
+            helper.succeed();
+        });
+    }
 }

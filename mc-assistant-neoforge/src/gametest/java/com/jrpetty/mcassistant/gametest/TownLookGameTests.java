@@ -380,6 +380,97 @@ public class TownLookGameTests {
         });
     }
 
+    // ============================================================ tl09: flowers picked for the window boxes
+
+    /** [posies444] A town with pots and wood by and not a flower: somebody picks a handful out in the country, the last of them left, and a box goes up. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "tl09_posies")
+    public static void tl09_posies(GameTestHelper helper) {
+        int x = 3894000, z = 50000;
+        VillageFolkEntity first = founder(helper, x, z);
+        ServerLevel level = helper.getLevel();
+        UUID id = first.ownerId();
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>(more(helper, heart.offset(6, 0, 6), id, 5));
+        folk.add(first);
+        helper.runAtTickTime(5, () -> {
+            Villages.Village v = Villages.get(id);
+            Villages.ageForTests(id, Villages.Age.STONE);
+            building(level, id, "house", heart.offset(-24, 0, 24));
+            Villages.recountBeds(id);
+            Homes.tickForTests(level, v);
+            for (VillageFolkEntity f : folk) f.earn(200);
+            emptyStores(level, id);
+            stores(level, heart, 6, -6, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.FLOWER_POT, 4));
+            BlockPos meadow = heart.offset(0, 0, -(Villages.townReach(id) + 4));
+            List<BlockPos> wild = new ArrayList<>();
+            for (int i = 0; i < 7; i++) {
+                BlockPos p = Kit.surface(level, meadow.getX() + i % 4, meadow.getZ() + i / 4);
+                level.setBlock(p.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+                level.setBlock(p, Blocks.POPPY.defaultBlockState(), 2 | 16);
+                wild.add(p);
+            }
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            try {
+                StreetFurniture.roundsForTests(level, v, 16);
+                int none = StreetFurniture.countsForTests(level, v)[1];
+                com.jrpetty.mcassistant.entity.Fashion.tick(level, v);
+                int in = Market.stock(level, id, s -> s.is(Items.POPPY)), left = 0;
+                for (BlockPos p : wild) if (level.getBlockState(p).is(Blocks.POPPY)) left++;
+                StreetFurniture.roundsForTests(level, v, 16);
+                int boxes = StreetFurniture.countsForTests(level, v)[1];
+                Kit.log("tl09 " + none + " window boxes with no flower by; " + in + " poppies picked, " + left + " left growing; then " + boxes + " boxes");
+                helper.assertTrue(none == 0 && in == 6 && left == 1, "a handful picked and the last left: " + in + ", " + left);
+                helper.assertTrue(boxes >= 1, "and a window box up: " + boxes);
+            } finally {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            }
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ tl10: and sown where none grow
+
+    /** [near444] Not a wild flower anywhere, and the town in debt: with bone meal in its stores they are sown on the grass by the square, and picked. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "tl10_sown")
+    public static void tl10_sown(GameTestHelper helper) {
+        int x = 6240000, z = 50000;
+        VillageFolkEntity first = founder(helper, x, z);
+        ServerLevel level = helper.getLevel();
+        UUID id = first.ownerId();
+        BlockPos heart = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>(more(helper, heart.offset(6, 0, 6), id, 5));
+        folk.add(first);
+        helper.runAtTickTime(5, () -> {
+            Villages.Village v = Villages.get(id);
+            Villages.ageForTests(id, Villages.Age.STONE);
+            building(level, id, "house", heart.offset(-24, 0, 24));
+            Villages.recountBeds(id);
+            Homes.tickForTests(level, v);
+            for (VillageFolkEntity f : folk) f.earn(200);
+            emptyStores(level, id);
+            stores(level, heart, 6, -6, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.FLOWER_POT, 4), new ItemStack(Items.BONE_MEAL, 16));
+            int grass = 0, edge = Villages.townReach(id) + 8;
+            for (BlockPos q : BlockPos.betweenClosed(heart.offset(-edge, 0, -edge), heart.offset(edge, 0, edge))) {
+                BlockPos p = Kit.surface(level, q.getX(), q.getZ());
+                if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.FLOWERS)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                if (level.getBlockState(p.below()).is(Blocks.GRASS_BLOCK)) grass++;
+            }
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            try {
+                StreetFurniture.roundsForTests(level, v, 16);
+                com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, 0L);         // and nothing left to spend, from here on
+                for (int i = 0; i < 24; i++) com.jrpetty.mcassistant.entity.Fashion.tick(level, v);
+                int in = Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.SMALL_FLOWERS)), meal = Market.stock(level, id, s -> s.is(Items.BONE_MEAL));
+                Kit.log("tl10 " + grass + " columns of grass; " + (16 - meal) + " bone meal used, " + in + " flowers in the stores");
+                helper.assertTrue(meal < 16 && in >= 1, "sown and picked: " + in + " for " + (16 - meal) + " bone meal");
+            } finally {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+                com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, null);
+            }
+            helper.succeed();
+        });
+    }
+
     // ============================================================ tl03: the allotments
 
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "tl03_allotments")

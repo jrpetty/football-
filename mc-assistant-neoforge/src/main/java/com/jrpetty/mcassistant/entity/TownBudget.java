@@ -394,6 +394,13 @@ public final class TownBudget {
         return n <= 0 || !MarketMaker.live(village) ? 0 : (long) Math.ceil(n * Math.max(1.0, MarketMaker.ask(level, village, st.copyWithCount(1)) * 100.0));
     }
 
+    /** [timber444] Does the day's money run to these two together, and not to each of them alone? (The second counted as so many more of the first.) */
+    static boolean mayTakeBoth(net.minecraft.server.level.ServerLevel level, UUID village, net.minecraft.world.item.ItemStack a, net.minecraft.world.item.ItemStack b) {
+        if (a.isEmpty() || b.isEmpty() || !MarketMaker.live(village)) return true;
+        int more = (int) Math.min(100_000L, (costs(level, village, b, b.getCount()) + costs(level, village, a, 1) - 1) / Math.max(1, costs(level, village, a, 1)));
+        return mayTake(level, village, a, a.getCount() + more) >= a.getCount() + more;
+    }
+
     /** [purse431] So many pennies gone out on the small works (Accounts.deptPays). */
     static void smallSpent(UUID village, long p) {
         if (village == null || p <= 0) return;

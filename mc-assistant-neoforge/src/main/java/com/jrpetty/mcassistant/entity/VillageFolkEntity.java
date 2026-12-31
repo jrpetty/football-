@@ -6541,14 +6541,11 @@ public class VillageFolkEntity extends AssistantEntity {
                 BlockPos near = walk == null ? null : scan(heart, Math.max(SCAN, Reach.R - radius), 6, radius, water);
                 yield near != null ? near : scan(from, SCAN, 6, radius, water);
             }
-            // The hives go out on open grass, where there is room for flowers.
-            case BEEKEEP -> scan(from, SCAN, 6, radius, p -> clear.test(p) && meadow(p));
+            // The hives go out on open grass, where there is room for flowers. [near444] The nearest there is (outAlong).
+            case BEEKEEP -> outAlong(heart, town, trade, radius, 6, clear, java.util.List.of(this::meadow), from);
             // Hunting grounds: wild country with game on it, out past the fields and pastures; failing
             // that, open grass or woodland, where game wanders through.
-            case HUNT -> {
-                BlockPos game = scan(from, SCAN, 8, radius, p -> clear.test(p) && gameAround(p));
-                yield game != null ? game : scan(from, SCAN, 8, radius, p -> clear.test(p) && (meadow(p) || woodland(p)));
-            }
+            case HUNT -> outAlong(heart, town, trade, radius, 8, clear, java.util.List.of(this::gameAround, p -> meadow(p) || woodland(p)), from);
             // [diver] The bank of the town's diving water (Divers); none, and no ground for the trade.
             case DIVER -> {
                 Divers.Waterside w = Divers.water(town);
@@ -6567,6 +6564,31 @@ public class VillageFolkEntity extends AssistantEntity {
                     : surfaceAt(heart.getX(), heart.getZ());
             }
         };
+    }
+
+    /**
+     * [near444] The nearest ground of the first of these kinds to the town that it can walk to, looked for from its edge out (as the rancher's
+     * pasture is, [wool424]). Each hunter and beekeeper looked on a bearing of its own from well past the houses, and whether there was a way
+     * there on foot was never asked: a city's five hunters had their grounds two hundred and ninety to four hundred blocks from its square, one
+     * of them over a lake, and that one stood out its Sundays on the far shore, in and out of the water, with nothing in its pack to eat.
+     * Past the survey's edge, the old look, but never across water it is known not to get over.
+     */
+    @Nullable
+    private BlockPos outAlong(BlockPos heart, @Nullable UUID town, StationTask trade, int radius, int stride, java.util.function.Predicate<BlockPos> clear,
+                              java.util.List<java.util.function.Predicate<BlockPos>> kinds, BlockPos from) {
+        Reach walk = town != null && level() instanceof net.minecraft.server.level.ServerLevel sl ? Reach.of(sl, town, heart) : null;
+        if (walk != null) {
+            int edge = Math.max(0, LandUse.growthReach(town) + radius);
+            for (java.util.function.Predicate<BlockPos> kind : kinds) {
+                BlockPos at = scan(heart, edge, edge + PASTURE_BELT, stride, radius, p -> clear.test(p) && walk.reaches(p, 4) && kind.test(p));
+                if (at != null) return at;
+            }
+        }
+        for (java.util.function.Predicate<BlockPos> kind : kinds) {
+            BlockPos at = scan(from, SCAN, stride, radius, p -> clear.test(p) && (walk == null || !walk.covers(p.getX(), p.getZ()) || walk.reaches(p, 4)) && kind.test(p));
+            if (at != null) return at;
+        }
+        return null;
     }
 
     /** A spiral-ish coarse scan on the surface, nearest ring first. */
@@ -7178,6 +7200,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (peekJob() != null) return true;
         WorkZone z = workZone();
         if (z == null) return false;
+        if (nearerGrounds(server, z)) return true;
         bowFromTheStores();
         if (OutdoorBases.hunterDuty(this, server)) return true;       // [roles-d] the lodge: the smoker loaded, the smoked meat home
         BlockPos party = OutdoorTalk.huntingWith(this, server);      // [roles-d] out with a player: its grounds are where it leads
@@ -7421,18 +7444,65 @@ public class VillageFolkEntity extends AssistantEntity {
         return fishWork();
     }
 
-    /** New hunting grounds, somewhere else round the village: the game has gone from the old. */
-    private void newGrounds() {
+    /**
+     * [near444] Once a day: grounds the town has no way to on foot (over a lake), or a good way further out than any it need go to, are changed
+     * for nearer ones, if there are any.
+     */
+    private boolean nearerGrounds(net.minecraft.server.level.ServerLevel server, WorkZone z) {
+        long day = Math.floorDiv(server.getDayTime(), 24000L);
+        if (groundsLooked == day || villageCentre == null) return false;
+        groundsLooked = day;
+        Reach walk = Reach.of(server, ownerId(), villageCentre);
+        if (walk == null) return false;
+        BlockPos c = z.center();
+        double out = Math.sqrt(Visitors.flat(c, villageCentre));
+        boolean cut = walk.covers(c.getX(), c.getZ()) && !walk.reaches(c, z.radius());
+        if (!cut && out <= LandUse.growthReach(ownerId()) + z.radius() + PASTURE_BELT + 24) return false;
+        BlockPos site = otherGrounds(z);
+        if (site == null || !cut && Math.sqrt(Visitors.flat(site, villageCentre)) > out - 48) return false;
+        huntAt(site);
+        FolkTalk.speak(this, FolkTalk.pick(getRandom(), "I've been walking half the day to get to my grounds. There's game nearer than that.",
+            "Nearer grounds from today. My boots will thank me.", "All that way out for a rabbit. I'll hunt closer to home."));
+        brain(cut ? "new hunting grounds, on this side of the water" : "new hunting grounds, nearer home");
+        return true;
+    }
+
+    private long groundsLooked = Long.MIN_VALUE;
+
+    /** Grounds for a hunter other than these; null if there are none. */
+    @Nullable
+    private BlockPos otherGrounds(@Nullable WorkZone z) {
+        avoidHere = z;
         searchBearing += 3;
-        BlockPos site = findSite(StationTask.HUNT, radiusFor(StationTask.HUNT));
-        if (site == null || workZone() != null && site.distSqr(workZone().center()) < 32 * 32) {
-            brain("no better grounds to be had; staying put");
-            return;
+        try {
+            return findSite(StationTask.HUNT, radiusFor(StationTask.HUNT));
+        } finally {
+            avoidHere = null;
         }
+    }
+
+    private void huntAt(BlockPos site) {
         WorkZone zone = WorkZone.around(site, radiusFor(StationTask.HUNT), WorkZone.DEFAULT_DEPTH);
         setStation(site, StationTask.HUNT);
         assignPlot(zone, "Hunting Grounds");
         setAutonomous(true);
+    }
+
+    /** Tests: the grounds a hunter would be given now, or a beekeeper; and a hunter's own look at the ones it has. */
+    public BlockPos groundsForTests(StationTask trade) { return findSite(trade, radiusFor(trade)); }
+    public boolean nearerGroundsForTests() {
+        groundsLooked = Long.MIN_VALUE;
+        return workZone() != null && level() instanceof net.minecraft.server.level.ServerLevel sl && nearerGrounds(sl, workZone());
+    }
+
+    /** New hunting grounds, somewhere else round the village: the game has gone from the old. */
+    private void newGrounds() {
+        BlockPos site = otherGrounds(workZone());
+        if (site == null || workZone() != null && site.distSqr(workZone().center()) < 32 * 32) {
+            brain("no better grounds to be had; staying put");
+            return;
+        }
+        huntAt(site);
         FolkTalk.speak(this, FolkTalk.pick(getRandom(), "The game's gone from round here. I'll try further out.",
             "Nothing but tracks for a day. New grounds, I think."));
         brain("new hunting grounds");

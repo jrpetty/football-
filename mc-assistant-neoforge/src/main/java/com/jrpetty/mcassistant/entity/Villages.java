@@ -1840,6 +1840,7 @@ public final class Villages {
     /** Count the stores afresh at the next asking (tests, and anything that just filled them). */
     public static void forgetStock() {
         STOCK_TICK.clear();
+        TownWork.forgetNotMade();                                // [till444] and what could not be made of what was in them before
     }
 
     public static int stock(net.minecraft.server.level.ServerLevel level, BlockPos centre, Task task) {

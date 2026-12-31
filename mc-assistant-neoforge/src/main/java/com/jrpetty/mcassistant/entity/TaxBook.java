@@ -113,6 +113,7 @@ public final class TaxBook {
     static void resetForTests() {
         TOLL_CARRY.clear();
         AIMED.clear();
+        NOBODY.clear();
     }
 
     // ------------------------------------------------------------------ the rates
@@ -362,6 +363,7 @@ public final class TaxBook {
                 case BANK -> s += 40;
                 case STORE, SHOP -> s += 30;
                 case HAUL -> s += 15;
+                case MINE, WOOD, HUNT, DIVER -> s -= 40;                        // [round444] at the bottom of the mine when the day of it begins
                 default -> { }
             }
             if (f.life().has(Social.Trait.HARDWORKING)) s += 8;
@@ -396,6 +398,7 @@ public final class TaxBook {
         if (v == null) return false;
         ListTag round = CivicLand.list(tag, "round");
         while (!round.isEmpty()) {
+            if (!AIMED.containsKey(f.getUUID()) && !nearestFirst(level, v, f, round)) return false;
             String next = round.getString(0);
             BlockPos at = null;
             Player p = null;
@@ -443,6 +446,50 @@ public final class TaxBook {
         closeRound(level, v, false);
         return false;
     }
+
+    /**
+     * [round444] The next on its round put first: the nearest of those about the town, not whoever was nearest when the morning's round was drawn up.
+     * False with nobody about to call on: they are out at their work, and it goes on with its own and looks again in ten seconds. (A collector
+     * walked the bottom of the mine after miners four hundred blocks off, looking for the way to them twice a second.) Whoever is not met pays at
+     * the hall.
+     */
+    private static boolean nearestFirst(ServerLevel level, Villages.Village v, VillageFolkEntity f, ListTag round) {
+        long now = level.getGameTime();
+        Long wait = NOBODY.get(f.getUUID());
+        if (wait != null && now < wait && wait - now <= 200L) return false;
+        int best = -1;
+        double least = Double.MAX_VALUE;
+        for (int i = 0; i < round.size(); i++) {
+            String s = round.getString(i);
+            UUID who = CivicLand.uuid(s.startsWith("p:") ? s.substring(2) : s);
+            net.minecraft.world.entity.Entity e = who == null ? null : s.startsWith("p:") ? level.getPlayerByUUID(who) : CivicLand.find(level, who);
+            if (e == null || !about(level, v, e)) continue;
+            double d = e.distanceToSqr(f);
+            if (d < least) { least = d; best = i; }
+        }
+        if (best < 0) {
+            NOBODY.put(f.getUUID(), now + 200L);
+            return false;
+        }
+        NOBODY.remove(f.getUUID());
+        if (best > 0) {
+            net.minecraft.nbt.Tag first = round.remove(best);
+            round.add(0, first);
+            CivicLand.changed();
+        }
+        return true;
+    }
+
+    /** [round444] About the town and up out of the ground, where a collector calls? */
+    static boolean about(ServerLevel level, Villages.Village v, net.minecraft.world.entity.Entity e) {
+        BlockPos at = e.blockPosition(), c = v.centre();
+        int reach = Math.min(160, Math.max(64, Villages.townReach(v.id()) + 16));
+        if (Math.abs(at.getX() - c.getX()) > reach || Math.abs(at.getZ() - c.getZ()) > reach) return false;
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()) - at.getY() <= 16;
+    }
+
+    /** [round444] When a collector with nobody about looks again. */
+    private static final Map<UUID, Long> NOBODY = new ConcurrentHashMap<>();
 
     enum Outcome { NONE, PAID, SHORT, LET_OFF, REFUSED, CHASED }
 

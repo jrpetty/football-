@@ -928,6 +928,111 @@ public class LifeFixGameTests {
         helper.succeed();
     }
 
+    /** lf15 [boards444]: logs sawn on the market's own books: a town with no money left today still has its boards sawn, pays for them only once
+     *  they are used, and roofs the house when it has the money. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf15_boards_before_the_money")
+    public static void lf15_boards_before_the_money(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_446_000, 3, Villages.Age.IRON, 2000);
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope works = com.jrpetty.mcassistant.entity.Accounts.as(
+                com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS, com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+            Ledger.Building wood = null;
+            for (int i = 0; i < 24 && wood == null; i++) {
+                BlockPos q = t.heart().offset(-44 + 12 * (i % 8), 0, i < 8 ? -40 : i < 16 ? 40 : 28);
+                if (com.jrpetty.mcassistant.entity.CityDress.roofChoice(q) != 1) continue;
+                com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", q, Direction.NORTH, 13,
+                    com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+                Ledger.built(t.id(), "house", q, Direction.NORTH);
+                wood = new Ledger.Building("house", q, Direction.NORTH);
+            }
+            helper.assertTrue(wood != null, "a house due a wooden roof");
+            stock(t, many(Items.SPRUCE_LOG, 448));
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), 0L);
+            int none = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), wood, false);
+            int planks = have(level, t, Items.SPRUCE_PLANKS), logs = have(level, t, Items.SPRUCE_LOG);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            int done = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), wood, false), after = have(level, t, Items.SPRUCE_PLANKS);
+            Kit.log("[VT] lf15 no money: " + none + ", logs 448 -> " + logs + ", planks sawn " + planks + "; with money: " + done + ", planks " + after);
+            helper.assertTrue(none == 0 && planks > 0 && planks == (448 - logs) * 4, "no money, and the boards sawn: " + none + ", " + planks + " of " + (448 - logs));
+            helper.assertTrue(done == 1 && after < planks, "and the roof laid with the money: " + done + ", " + after);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        helper.succeed();
+    }
+
+    /** lf16 [herd444]: a herd nobody is near stands at rest, a turn in four; its young grow up and its hens lay to the same day as ever, and one
+     *  that is hurt or shorn is wide awake. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf16_the_herd_at_rest")
+    public static void lf16_the_herd_at_rest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_450_000, 3, Villages.Age.IRON, 2000);
+        List<net.minecraft.world.entity.animal.Animal> pigs = new ArrayList<>();
+        for (int i = 0; i < 12; i++) pigs.add(beast(level, net.minecraft.world.entity.EntityType.PIG, t.heart().offset(-22 + 4 * i, 0, 26)));
+        net.minecraft.world.entity.animal.Animal piglet = beast(level, net.minecraft.world.entity.EntityType.PIG, t.heart().offset(-20, 0, 32));
+        net.minecraft.world.entity.animal.Chicken hen = (net.minecraft.world.entity.animal.Chicken) beast(level, net.minecraft.world.entity.EntityType.CHICKEN, t.heart().offset(0, 0, 32));
+        net.minecraft.world.entity.animal.Sheep shorn = (net.minecraft.world.entity.animal.Sheep) beast(level, net.minecraft.world.entity.EntityType.SHEEP, t.heart().offset(20, 0, 32));
+        helper.runAtTickTime(40, () -> {
+            piglet.setAge(-3000);
+            hen.setAge(0);
+            hen.eggTime = 5000;
+            shorn.setSheared(true);
+            int[] idle = pigs.stream().mapToInt(net.minecraft.world.entity.LivingEntity::getNoActionTime).toArray();
+            boolean still = com.jrpetty.mcassistant.entity.HerdRest.resting(shorn);
+            helper.runAfterDelay(100, () -> {
+                int turns = 0;
+                for (int i = 0; i < idle.length; i++) turns += pigs.get(i).getNoActionTime() - idle[i];
+                Kit.log("[VT] lf16 twelve pigs over 100 ticks took " + turns + " turns of 1200; the piglet " + piglet.getAge() + ", the hen's egg in " + hen.eggTime);
+                helper.assertTrue(!still, "the shorn one is awake");
+                helper.assertTrue(turns >= 240 && turns <= 800, "at rest most of the time: " + turns);
+                helper.assertTrue(piglet.getAge() == -2900 && hen.eggTime == 4900, "and no slower to grow or to lay: " + piglet.getAge() + ", " + hen.eggTime);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** lf17 [timber444]: a house whose frame is due a dark timber, in a town with birch and no dark oak: its frame is picked out in the birch. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "lf17_a_frame_of_what_there_is")
+    public static void lf17_a_frame_of_what_there_is(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_454_000, 3, Villages.Age.IRON, 2000);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try {
+            BlockPos at = null;
+            for (int i = 0; i < 160 && at == null; i++) {
+                BlockPos q = t.heart().offset(-44 + 4 * (i % 20), 0, i / 20 % 2 == 0 ? -40 - i / 40 : 40 + i / 40);
+                if (com.jrpetty.mcassistant.entity.CityDress.roofChoice(q) == 0 && com.jrpetty.mcassistant.entity.CityDress.frameChoice(q) == 2) at = q;
+            }
+            helper.assertTrue(at != null, "a house due a frame of another wood");
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            Ledger.built(t.id(), "house", at, Direction.NORTH);
+            stock(t, many(Items.BIRCH_LOG, 448));
+            int done = com.jrpetty.mcassistant.entity.CityDress.dress(level, t.v(), new Ledger.Building("house", at, Direction.NORTH), false);
+            int birch = 0;
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-8, -1, -8), at.offset(8, 9, 8))) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.BIRCH_LOG)) birch++;
+            int left = have(level, t, Items.BIRCH_LOG);
+            Kit.log("[VT] lf17 " + done + ": " + birch + " birch timbers in the frame, birch logs 448 -> " + left);
+            helper.assertTrue(done == 1 && birch > 0 && 448 - left == birch, "its frame in birch, out of the stores: " + done + ", " + birch + ", " + left);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        helper.succeed();
+    }
+
+    private static net.minecraft.world.entity.animal.Animal beast(ServerLevel level, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.animal.Animal> kind, BlockPos at) {
+        BlockPos p = Kit.surface(level, at.getX(), at.getZ());
+        net.minecraft.world.entity.animal.Animal a = kind.create(level);
+        a.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0.0F, 0.0F);
+        level.addFreshEntity(a);
+        return a;
+    }
+
     private static int have(ServerLevel level, Town t, Item it) {
         return com.jrpetty.mcassistant.entity.Market.stock(level, t.id(), s -> s.is(it));
     }

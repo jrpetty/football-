@@ -247,6 +247,9 @@ public class FolkNavigation extends GroundPathNavigation {
     private final BlockPos[] sentTo = new BlockPos[KEPT];
     private final double[] looks = new double[KEPT];
     private final long[] looksAt = new long[KEPT];
+    /** [again444] Where it stood when it last looked for each, and how many looks running have left it there. */
+    private final BlockPos[] lookedFrom = new BlockPos[KEPT];
+    private final int[] noNearer = new int[KEPT];
     /** So many times at once, and then no more than once in so many ticks. */
     private static final double AT_ONCE = 6.0, LOOK_AGAIN = 10.0;
     /** Who sends it, for the log: the mod's own calls that led here, the nearest first. */
@@ -290,6 +293,9 @@ public class FolkNavigation extends GroundPathNavigation {
         CALLS.clear();
     }
 
+    /** [again444] Is it still where it last looked for this one from? */
+    private boolean still(int at) { return lookedFrom[at] != null && lookedFrom[at].distSqr(this.mob.blockPosition()) <= 2.0; }
+
     private int heldBack;
     private long heldSaid = Long.MIN_VALUE / 2;
 
@@ -304,7 +310,8 @@ public class FolkNavigation extends GroundPathNavigation {
     /**
      * May it look for the way to this place now? A walk that something else stops the moment it begins is asked for again the next tick, and the
      * way, which is there every time, is found every time: one folk with a load for the stores was a twentieth of a town's day. It
-     * goes on being asked for; it is looked for twice a second.
+     * goes on being asked for; it is looked for twice a second. [again444] And one that has stood on the same spot through half a dozen looks (a place
+     * somebody else is standing on, a step it cannot take), less and less often, down to once in three seconds, till it has moved.
      */
     private boolean mayLook(BlockPos to, long now) {
         int at = -1;
@@ -313,12 +320,16 @@ public class FolkNavigation extends GroundPathNavigation {
             if (at < 0) at = spare(sentTo, looksAt);
             sentTo[at] = to.immutable();
             looks[at] = AT_ONCE;
+            lookedFrom[at] = null;
+            noNearer[at] = 0;
         } else {
-            looks[at] = Math.min(AT_ONCE, looks[at] + (now - looksAt[at]) / LOOK_AGAIN);
+            looks[at] = Math.min(AT_ONCE, looks[at] + (now - looksAt[at]) / (LOOK_AGAIN * com.jrpetty.mcassistant.village.VillageMath.lookSlower(still(at) ? noNearer[at] : 0)));
         }
         looksAt[at] = now;
         if (looks[at] >= 1.0) {
             looks[at] -= 1.0;
+            noNearer[at] = still(at) ? noNearer[at] + 1 : 0;
+            lookedFrom[at] = this.mob.blockPosition();
             return true;
         }
         if (++heldBack >= 100 && now - heldSaid > 2400L) {

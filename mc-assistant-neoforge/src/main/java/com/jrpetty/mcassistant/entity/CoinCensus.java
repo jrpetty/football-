@@ -167,6 +167,11 @@ public final class CoinCensus {
             for (Map.Entry<UUID, Integer> e : probePurses.entrySet()) {
                 if (!purses.containsKey(e.getKey())) sb.append(" | gone from the town's folk: ").append(probeNames.get(e.getKey())).append(" purse ").append(e.getValue());
             }
+            // [drift444] Coin spent by somebody whose purse is no different for it, or is not in the count at all: that is whose it was.
+            for (Map.Entry<UUID, String> e : SPENT.entrySet()) {
+                Integer has = purses.get(e.getKey()), had = probePurses.get(e.getKey());
+                if (has == null || has.equals(had)) sb.append(has == null ? " | spent by one not in the town's folk " : " | spent by one with as much as before ").append(e.getKey()).append(": ").append(e.getValue());
+            }
             if (!TOOK.isEmpty()) sb.append(" | the treasury drawn on ").append(TOOK);
             LOG.info("[econ-1a] coin drift {} in {} at {}: count {} -> {}, flows {} -> {}{}", Businesses.pence((c - probeCount) - (n - probeNet)),
                 Villages.name(id), where, probeCount, c, probeNet, n, sb);
@@ -203,7 +208,7 @@ public final class CoinCensus {
         String where = StackWalker.getInstance().walk(fr -> fr.skip(2).limit(6)
             .map(x -> x.getClassName().substring(x.getClassName().lastIndexOf('.') + 1) + "." + x.getMethodName() + ":" + x.getLineNumber())
             .collect(java.util.stream.Collectors.joining(" < ")));
-        SPENT.put(f.getUUID(), coins + " from " + where);
+        SPENT.put(f.getUUID(), coins + " by " + f.displayNameCap() + (f.isBaby() ? " (a child)" : "") + " from " + where);
     }
 
     private static final List<String> TOOK = new java.util.ArrayList<>();

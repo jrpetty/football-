@@ -711,7 +711,10 @@ public final class TownBell {
             Crafts.store(level, v, left);
             return null;
         }
-        f.spend(price);
+        if (!f.spend(price)) {                                   // [drift444] nor a dish it turns out it cannot pay for
+            if (f.removeMatching(s -> ItemStack.isSameItemSameComponents(s, pick), 1) > 0) Crafts.store(level, v, pick.copyWithCount(1));
+            return null;
+        }
         Ledger.addCoins(v.id(), price);
         Economy.spentInTown(v.id(), price);                     // [econ-prices] it was left out of the town's books
         PriceIndex.bought(v.id(), pick, 1);

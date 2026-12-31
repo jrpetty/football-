@@ -733,7 +733,12 @@ public final class Weave {
     static VillageFolkEntity chief(ServerLevel level, UUID village) {
         UUID head = BucketChain.head(village);
         VillageFolkEntity f = head == null ? null : Civics.find(level, head);
-        if (QuestMaker.free(f)) return f;
+        return QuestMaker.free(f) ? f : asker(level, village);
+    }
+
+    /** Who asks a passer-by for the town: the elder, if there is no other matter of theirs out already, else whoever is up. */
+    @Nullable
+    private static VillageFolkEntity asker(ServerLevel level, UUID village) {
         VillageFolkEntity e = QuestMaker.elder(level, village);
         if (QuestMaker.free(e)) return e;
         // [fire114] An elder with another matter already asked of somebody (food for the larder) left a town burning with nobody to call
@@ -1045,8 +1050,9 @@ public final class Weave {
             if (m != null && m[0].equals(mat[0])) need += num(m[1]);
         }
         int count = Math.max(4, Math.min(64, need));
-        VillageFolkEntity elder = QuestMaker.elder(level, id);
-        if (!QuestMaker.free(elder)) return null;
+        // [ask444] A house stood burnt out for want of a dozen planks, and nobody said so to anybody: the elder had asked for eggs that morning.
+        VillageFolkEntity elder = asker(level, id);
+        if (elder == null) return null;
         String what = QuestItems.words(mat[0], count), e = elder.displayNameCap();
         Item it = sample(mat[0]);
         int worth = (int) Math.max(6, Math.min(40, Math.round(Prices.each(it) * count * 1.3)));

@@ -367,4 +367,14 @@ class VillageMathTest {
         assertTrue(VillageMath.anotherAllotment(3, 0, 89, 298));
         assertFalse(VillageMath.anotherAllotment(4, 0, 89, 298), "four and no more");
     }
+
+    /** [again444] The same way looked for from the same spot: at the old pace for six looks, then slower, never past six times. */
+    @Test
+    void looksLessOftenWhenItGetsNoNearer() {
+        assertEquals(1, VillageMath.lookSlower(0));
+        assertEquals(1, VillageMath.lookSlower(6));
+        assertEquals(2, VillageMath.lookSlower(7));
+        assertEquals(6, VillageMath.lookSlower(11));
+        assertEquals(6, VillageMath.lookSlower(500));
+    }
 }

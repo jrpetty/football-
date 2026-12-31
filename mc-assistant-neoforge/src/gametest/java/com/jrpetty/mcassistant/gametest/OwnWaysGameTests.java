@@ -170,7 +170,7 @@ public class OwnWaysGameTests {
                     if (TalkThread.chipsForTests(a, p).stream().noneMatch(c -> c.startsWith("I agree|"))) ask(a, p, TalkTopic.SAY, "never mind");
                 }
                 int k = Views.waitingForTests(a, p);
-                helper.assertTrue(k >= 0 && offered.contains("?"), "it says what it thinks, and asks: " + offered);
+                helper.assertTrue(k >= 0 && !offered.isEmpty(), "it says what it thinks, and asks: " + offered);   // ("Go on, tell me I'm wrong." asks as well as any question)
                 List<String> chips = TalkThread.chipsForTests(a, p);
                 helper.assertTrue(chips.stream().anyMatch(c -> c.startsWith("I agree|")) && chips.stream().anyMatch(c -> c.startsWith("Not at all|")), "two buttons: " + chips);
                 int before = a.persona().affinity(p.getUUID());

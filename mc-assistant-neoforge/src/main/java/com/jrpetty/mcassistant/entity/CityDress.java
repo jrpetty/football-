@@ -186,15 +186,19 @@ public final class CityDress {
             }
         }
         if (frame > 0) {
+            String timber = null;                                            // [timber444] the other wood its frame is to have, once its own is known
             for (BuildGoal.Placement p : posts) {
                 BlockState st = level.getBlockState(p.pos());
                 if (!(st.getBlock() instanceof RotatedPillarBlock) || !st.is(net.minecraft.tags.BlockTags.LOGS)) continue;
                 String wood = woodOf(st.getBlock());
                 if (wood == null) continue;
-                Block to = frame == 1 ? block("stripped_" + wood.replace("stripped_", "") + "_log")
-                    : block(wood.contains("dark_oak") ? "spruce_log" : "dark_oak_log");
+                if (frame == 2 && timber == null) {
+                    timber = otherTimber(level, id, wood.replace("stripped_", ""), posts.size(), free);
+                    if (timber == null) frame = 1;                           // none to be had: its own wood, stripped
+                }
+                Block to = frame == 1 ? block("stripped_" + wood.replace("stripped_", "") + "_log") : block(timber + "_log");
                 if (to == null || to == st.getBlock()) continue;
-                logWood = frame == 1 ? wood.replace("stripped_", "") : (wood.contains("dark_oak") ? "spruce" : "dark_oak");
+                logWood = frame == 1 ? wood.replace("stripped_", "") : timber;
                 at.add(p.pos()); put.add(copy(st, to.defaultBlockState())); logs++;
             }
         }
@@ -226,12 +230,20 @@ public final class CityDress {
             // [dress443] The money for it first, out of the small works' purse as a lamp's is (a stone roof off a heap nobody will buy waits for none):
             // a hand was sent with none to be had, stood by the house, and went home again; and what it costs put by while it walks there.
             boolean heap = planks > 0 && TownBudget.stoneInAHeap(level, id, new ItemStack(plankItem));
-            int nPlanks = planks, nLogs = logs;
+            int nPlanks = planks;
             Item logOf = logItem;
-            boolean paid = TownBudget.outOfWhatIsPutBy(() -> TownJobs.asSmall(() -> (heap || nPlanks == 0
+            java.util.function.IntPredicate paid = k -> TownBudget.outOfWhatIsPutBy(() -> TownJobs.asSmall(() -> (heap || nPlanks == 0
                     || TownBudget.mayTake(level, id, new ItemStack(plankItem), nPlanks) >= nPlanks)
-                && (nLogs == 0 || TownBudget.mayTake(level, id, new ItemStack(logOf), nLogs) >= nLogs)));
-            if (!paid) return no("the day's money");
+                && (k == 0 || TownBudget.mayTake(level, id, new ItemStack(logOf), k) >= k
+                    && TownBudget.mayTakeBoth(level, id, heap || nPlanks == 0 ? ItemStack.EMPTY : new ItemStack(plankItem, nPlanks), new ItemStack(logOf, k)))));
+            if (!paid.test(logs)) {
+                // [timber444] The roof alone, if the money runs to that: its frame stays as built.
+                if (logs == 0 || planks == 0 || !paid.test(0)) return no("the day's money");
+                at = new ArrayList<>(at.subList(0, stairs + slabs));
+                put = new ArrayList<>(put.subList(0, stairs + slabs));
+                logs = 0;
+            }
+            int nLogs = logs;
             // The gardens' hand (it is at the houses already): a crew of its own went without a hand in a town of ninety.
             if (!TownJobs.atWork(level, v, "gardens", b.anchor(), "giving a house its own roof and timbers")) {
                 TownBudget.putBy(id, (heap ? 0 : TownBudget.costs(level, id, new ItemStack(plankItem == null ? Items.STONE : plankItem), planks))
@@ -257,6 +269,27 @@ public final class CityDress {
         }
         Ledger.note(id, noteKey(b), drawing + ":" + (roofWood == null ? "frame" : roofWood));
         return 1;
+    }
+
+    /** [timber444] The woods a frame is picked out in, the darkest first. */
+    private static final String[] TIMBERS = { "dark_oak", "spruce", "mangrove", "oak", "acacia", "jungle", "birch", "cherry" };
+
+    /**
+     * [timber444] A wood for a frame that is not the house's own: the darkest the stores can spare, or null if they have none. (It was dark oak or
+     * nothing, and a dozen houses of a town with four thousand logs and no dark oak within a day's walk were "short of logs" for ever.)
+     */
+    @Nullable
+    private static String otherTimber(ServerLevel level, UUID id, String own, int logs, boolean free) {
+        for (String w : TIMBERS) {
+            Item log = item(w + "_log");
+            if (w.equals(own) || log == null) continue;
+            if (free) return w;
+            if (Market.stock(level, id, s -> s.is(log)) < logs + KEEP) continue;
+            if (Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) - logs
+                < com.jrpetty.mcassistant.village.VillageMath.timberMark(Villages.headcount(id))) return null;     // the builders' timber first
+            return w;
+        }
+        return null;
     }
 
     /** The first wood of the town's roofing list that is not this house's roof and that the stores can spare enough

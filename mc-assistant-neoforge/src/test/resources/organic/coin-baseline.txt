@@ -503,7 +503,8 @@ TRANSFER|com/jrpetty/mcassistant/entity/TaxBook.java|Ledger.addCoins(id, pay);|o
 PLAYER|com/jrpetty/mcassistant/entity/TaxBook.java|Ledger.addCoins(village, paid);|paid out of a player's coin items
 TRANSFER|com/jrpetty/mcassistant/entity/TaxBook.java|Ledger.addCoins(village, toll);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 TRANSFER|com/jrpetty/mcassistant/entity/TaxBook.java|if (CityTree.has(village, w.civic) && !Wonders.paid(village, w) && Wonders.claim(w) == null) return true;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
-TRANSFER|com/jrpetty/mcassistant/entity/Theatre.java|for (UUID u : s.paid) if (level.getEntity(u) instanceof VillageFolkEntity f) f.earn(TICKET);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Theatre.java|Ledger.addCoins(v.id(), TICKET);|out of a counted holder (purse, treasury, till, vault, escrow), whose taker does not name it on the line
+TRANSFER|com/jrpetty/mcassistant/entity/Theatre.java|for (UUID u : s.paid) if (level.getEntity(u) instanceof VillageFolkEntity f && Ledger.takeCoins(v.id(), TICKET) == TICKET) f.earn(TICKET);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 TEST|com/jrpetty/mcassistant/entity/Theatre.java|for (VillageFolkEntity f : actors) f.earn(share);|staging or a test hook (operator only)
 TEST|com/jrpetty/mcassistant/entity/Theatre.java|if (house > 0) Ledger.addCoins(id, house);|staging or a test hook (operator only)
 PLAYER|com/jrpetty/mcassistant/entity/TillShops.java|Ledger.addCoins(v.id(), l[1]);|paid out of a player's coin items

@@ -197,6 +197,7 @@ public final class Buskers {
         SHORT.clear();
         PITCHES.clear();
         PITCHES_UNTIL.clear();
+        TURNS.clear();
     }
 
     /** May this folk busk at all: one of the town's musicians (grown, music its pastime, not the watch)? */
@@ -242,17 +243,64 @@ public final class Buskers {
         if (floor != null) out.add(new Pitch(floor, words));
     }
 
-    /** Its own pitch: the town's buskers in a fixed order, a pitch each, round again when there are more of them. */
+    /** Its own pitch: the town's buskers in a fixed order, a pitch each; with more of them than pitches, turn and turn about by the day (null when it
+     *  is not this one's). */
     @Nullable
     static Pitch pitchFor(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         List<Pitch> all = pitches(level, v);
         if (all.isEmpty()) return null;
-        List<UUID> buskers = new ArrayList<>();
-        for (AssistantEntity a : Villages.folkOf(v.id())) if (a instanceof VillageFolkEntity g && busker(g)) buskers.add(g.getUUID());
-        buskers.sort(Comparator.naturalOrder());
-        int i = Math.max(0, buskers.indexOf(f.getUUID()));
-        return all.get(i % all.size());
+        Integer i = turns(level, v, all.size(), f).get(f.getUUID());
+        return i == null || i < 0 ? null : all.get(i);
     }
+
+    /** [pitch444] Whose turn it is at which pitch (the number of it, or -1 for a day off), worked out every five seconds: the day, whether the evening. */
+    private record Turns(long day, boolean evening, int pitches, long until, Map<UUID, Integer> at) {}
+    private static final Map<UUID, Turns> TURNS = new ConcurrentHashMap<>();
+
+    /**
+     * [pitch444] A pitch is one busker's. A city of three hundred has two dozen musicians and six pitches, and they went round again: four of them
+     * on the one flagstone by the well, each shoving the last off it and looking for the way back to it twice a second, which was a twentieth of
+     * the whole server's time on a market day.
+     */
+    private static Map<UUID, Integer> turns(ServerLevel level, Villages.Village v, int pitches, VillageFolkEntity f) {
+        long now = level.getGameTime(), day = level.getDayTime() / 24000L;
+        boolean evening = level.getDayTime() % 24000L >= EVENING_FROM;
+        Turns t = TURNS.get(v.id());
+        if (t != null && t.day == day && t.evening == evening && t.pitches == pitches && now < t.until && t.at.containsKey(f.getUUID())) return t.at;
+        List<UUID> buskers = new ArrayList<>();
+        Map<UUID, Integer> at = new java.util.HashMap<>();
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity g) || !busker(g)) continue;
+            at.put(g.getUUID(), -1);
+            Record r = record(v.id(), g.getUUID());
+            if (r.gaveUp >= 0 && day - r.gaveUp < GIVE_UP_DAYS || evening && !outTonight(g.getUUID(), day)) continue;
+            buskers.add(g.getUUID());
+        }
+        buskers.sort(Comparator.naturalOrder());
+        int n = buskers.size(), from = n <= pitches ? 0 : (int) Math.floorMod(day * pitches, (long) n);
+        for (int k = 0; k < Math.min(n, pitches); k++) at.put(buskers.get((from + k) % n), k);
+        at.putIfAbsent(f.getUUID(), -1);
+        TURNS.put(v.id(), new Turns(day, evening, pitches, now + 100L, at));
+        return at;
+    }
+
+    /** [pitch444] Is somebody else standing on this very spot? Then beside it will do. */
+    private static boolean taken(VillageFolkEntity f, BlockPos p) {
+        return f.distanceToSqr(p.getX() + 0.5, p.getY(), p.getZ() + 0.5) < 6.0
+            && !f.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p), e -> e != f).isEmpty();
+    }
+
+    /** Two evenings in three. */
+    private static boolean outTonight(UUID folk, long day) { return Math.floorMod(day * 31 + folk.hashCode(), 3) != 0; }
+
+    /** Tests: the pitch a folk has now, and whether it is anybody's turn there. */
+    @Nullable
+    public static BlockPos pitchForTests(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        Pitch p = pitchFor(level, v, f);
+        return p == null ? null : p.at();
+    }
+
+    public static int pitchesForTests(ServerLevel level, Villages.Village v) { return pitches(level, v).size(); }
 
     /** Where this busker should be playing now, or null for nowhere: the tavern on its night, else its pitch. */
     @Nullable
@@ -268,7 +316,7 @@ public final class Buskers {
             return new Stint(f.getUUID(), id, Bard.stage(tav), "at the tavern", true);
         }
         if (!f.offWorkNow() || level.isRaining()) return null;
-        boolean evening = t >= EVENING_FROM && t < EVENING_TO && Math.floorMod(day * 31 + f.getUUID().hashCode(), 3) != 0;
+        boolean evening = t >= EVENING_FROM && t < EVENING_TO && outTonight(f.getUUID(), day);
         boolean market = Market.marketDay(id, day) && t >= MARKET_FROM && t < MARKET_TO;
         if (!evening && !market) return null;
         Pitch p = pitchFor(level, v, f);
@@ -302,7 +350,7 @@ public final class Buskers {
         long now = level.getGameTime();
         s.lastHeld = now;
         Culture.mark(f, Culture.Role.BUSK, s.tavern ? "playing the tavern for the day of rest" : "busking " + s.where);
-        if (Culture.arrive(f, s.pitch, 1.0, 0.9)) {
+        if (Culture.arrive(f, s.pitch, taken(f, s.pitch) ? 2.3 : 1.0, 0.9)) {
             // Facing the street (the heart of the town), or down the tavern's room to its door.
             Ledger.Building tav = s.tavern ? Tavern.of(v.id()) : null;
             BlockPos look = tav != null ? tav.anchor().relative(tav.facing().getOpposite(), 3) : v.centre();
@@ -502,7 +550,7 @@ public final class Buskers {
         int slot = Math.floorMod(o.getUUID().hashCode(), 8);
         double a = slot * Math.PI / 4.0;
         BlockPos stand = s.pitch.offset((int) Math.round(Math.cos(a) * 3.0), 0, (int) Math.round(Math.sin(a) * 3.0));
-        if (Culture.arrive(o, stand, 1.4, 0.8)) {
+        if (Culture.arrive(o, stand, taken(o, stand) ? 2.4 : 1.4, 0.8)) {
             o.getLookControl().setLookAt(b, 30.0F, 30.0F);
             if (s.heard.add(o.getUUID()) && o.persona().rolled()) {
                 o.persona().remember(level.getDayTime() / 24000L, "stopped to hear " + b.displayNameCap() + " play " + s.where, 1);

@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -70,6 +71,7 @@ public final class StreetFurniture {
     private static final Map<UUID, Long> PINNED = new ConcurrentHashMap<>();
 
     static void resetForTests() {
+        POSIES.clear();
         TURN.clear();
         PINNED.clear();
     }
@@ -258,7 +260,9 @@ public final class StreetFurniture {
                 if (boxed(level, box) || !boxFits(level, box) || !TownBlocks.mayAll(level, v, TownBlocks.Why.WINDOW_BOX, box.ledge(), box.pot())) continue;
                 // [workitems] A window box of the household's own, carried home and hung by its gardener (WindowBoxes).
                 if (WindowBoxes.hang(level, v, h, box.ledge(), box.out())) return true;
-                if (!canFurnish(level, v)) return false;
+                String shortOf = shortOf(level, v);
+                if (shortOf.equals("flowers")) POSIES.put(id, level.getGameTime()); else POSIES.remove(id);
+                if (!shortOf.isEmpty()) return false;
                 if (!TownJobs.atWork(level, v, "furniture", box.ledge(), "putting a window box up")) return false;
                 return putUp(level, v, box);
             }
@@ -267,13 +271,32 @@ public final class StreetFurniture {
     }
 
     /** Whether the stores run to a window box: a trapdoor or the planks, a pot or the bricks, and a flower. */
-    static boolean canFurnish(ServerLevel level, Villages.Village v) {
+    static boolean canFurnish(ServerLevel level, Villages.Village v) { return shortOf(level, v).isEmpty(); }
+
+    /** [posies444] What the stores want for the next window box: the wood of its ledge, a pot, flowers; nothing, if they run to one. */
+    static String shortOf(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        boolean ledge = TownLook.canWooden(level, v, ItemTags.WOODEN_TRAPDOORS, "trapdoor", 6);
-        boolean pot = Market.stock(level, id, s -> s.is(Items.FLOWER_POT)) > POTS_KEPT
-            || Market.stock(level, id, s -> s.is(Items.BRICK)) >= BRICKS_KEPT + 3;
-        boolean flower = Market.stock(level, id, s -> s.is(ItemTags.SMALL_FLOWERS)) > FLOWERS_KEPT;
-        return ledge && pot && flower;
+        if (!TownLook.canWooden(level, v, ItemTags.WOODEN_TRAPDOORS, "trapdoor", 6)) return "wood";
+        if (Market.stock(level, id, s -> s.is(Items.FLOWER_POT)) <= POTS_KEPT && Market.stock(level, id, s -> s.is(Items.BRICK)) < BRICKS_KEPT + 3) return "pots";
+        return Market.stock(level, id, s -> s.is(ItemTags.SMALL_FLOWERS)) <= FLOWERS_KEPT ? "flowers" : "";
+    }
+
+    /** [posies444] The towns with a window waiting on nothing but a flower for its box, and when that was last seen: somebody is sent to pick some
+     *  (Tailoring.tick). (A city of ninety houses had pots, bricks and five thousand logs by, not a flower in its stores, and never a box.) */
+    private static final Map<UUID, Long> POSIES = new ConcurrentHashMap<>();
+
+    static boolean wantsPosies(ServerLevel level, UUID village) {
+        Long at = POSIES.get(village);
+        return at != null && level.getGameTime() >= at && level.getGameTime() - at < 2400L;
+    }
+
+    /** The flowers that go in a pot. */
+    static java.util.Set<Item> posies() {
+        java.util.Set<Item> out = new java.util.LinkedHashSet<>();
+        for (net.minecraft.core.Holder<Item> h : BuiltInRegistries.ITEM.getTagOrEmpty(ItemTags.SMALL_FLOWERS)) {
+            if (h.value() != Items.WITHER_ROSE && potted(Block.byItem(h.value())) != null) out.add(h.value());
+        }
+        return out;
     }
 
     /** The box made and put up: the ledge, the pot on it, the flower in the pot. All of it, or none. */
@@ -331,7 +354,7 @@ public final class StreetFurniture {
             if (fits == 0) noRoom++; else if (may == 0) refused++; else free++;
         }
         return "{no money to spare for one=" + poor + ", done=" + full + ", no window with room under it=" + noRoom + ", not the town's to hang=" + refused
-            + ", wanting one=" + free + (free > 0 && !canFurnish(level, v) ? ", the stores short" : "") + "}";
+            + ", wanting one=" + free + (free > 0 && !canFurnish(level, v) ? ", the stores short of " + shortOf(level, v) : "") + "}";
     }
 
     static int boxes(ServerLevel level, Villages.Village v) {

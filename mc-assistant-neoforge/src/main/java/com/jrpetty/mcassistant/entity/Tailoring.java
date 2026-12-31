@@ -309,8 +309,9 @@ public final class Tailoring {
         FashionShow.rosetteDue(level, v, day);
         // An order a fortnight old that nothing has come of is let go: its folk wants afresh, or has gone off the idea.
         if (book(id).removeIf(o -> day - o.day > 14)) save(id);
-        Map<Item, Long> wanted = DYES_WANTED.get(id);
-        if (wanted == null || wanted.isEmpty()) return;
+        Map<Item, Long> wanted = DYES_WANTED.computeIfAbsent(id, k -> new ConcurrentHashMap<>());
+        boolean posies = StreetFurniture.wantsPosies(level, id);                    // [posies444] and for the town's window boxes
+        if (wanted.isEmpty() && !posies) return;
         long now = level.getGameTime();
         wanted.entrySet().removeIf(e -> e.getValue() < now);
         Set<Item> flowers = new LinkedHashSet<>();
@@ -318,6 +319,8 @@ public final class Tailoring {
             if (Crafts.stock(level, v, s -> s.is(dye)) > 0) continue;            // in the stores now
             flowers.addAll(flowersFor(level, dye));
         }
+        Set<Item> dyes = Set.copyOf(flowers);
+        if (posies) flowers.addAll(StreetFurniture.posies());
         if (flowers.isEmpty()) return;
         BlockPos at = FLOWER_AT.get(id);
         if (at == null || !Arrived.at(level, at) || !wanted(level, at, flowers)) {
@@ -325,36 +328,64 @@ public final class Tailoring {
             if (looked != null && now - looked < 600L && now >= looked) return;     // looked lately, and none
             FLOWER_LOOKED.put(id, now);
             at = findFlower(level, v, flowers);
-            if (at == null) at = grassToSow(level, v);
+            // [near444] A place to sow in town sooner than a flower a long walk out of it.
+            BlockPos sow = at != null && at.distSqr(v.centre()) < 48 * 48 ? null : grassToSow(level, v);
+            if (at == null || sow != null && Math.sqrt(Visitors.flat(at, v.centre())) > Math.sqrt(Visitors.flat(sow, v.centre())) + 48) at = sow;
             if (at == null) return;
             FLOWER_AT.put(id, at);
         }
         BlockState st = level.getBlockState(at);
         boolean flower = st.is(BlockTags.FLOWERS);
         String what = flower ? "picking " + Bench.plural(st.getBlock().asItem().getDescription().getString().toLowerCase(Locale.ROOT))
-            + " for the tailor's dyes" : "sowing flowers with bone meal for the tailor's dyes";
+            + (dyes.contains(st.getBlock().asItem()) ? " for the tailor's dyes" : " for the window boxes")
+            : "sowing flowers with bone meal " + (dyes.isEmpty() ? "for the window boxes" : "for the tailor's dyes");
         if (!TownJobs.atWork(level, v, "dyeflowers", at, what, AssistantEntity.StationTask.FARM)) return;
         if (flower) {
-            Item it = st.getBlock().asItem();
-            level.destroyBlock(at, false);
-            Crafts.store(level, v, new ItemStack(it));
-            PICKED.merge(id, 1, Integer::sum);
+            // [posies444] A handful while it is there, and not one flower to a walk: those growing round it that are wanted, the last of them left.
+            List<BlockPos> bunch = new ArrayList<>();
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-5, -2, -5), at.offset(5, 2, 5))) {
+                BlockState by = level.getBlockState(q);
+                if (by.is(BlockTags.FLOWERS) && flowers.contains(by.getBlock().asItem()) && !q.equals(at) && !PlayerBlocks.placed(level, q)
+                    && !Land.inABuilding(id, q)) bunch.add(q.immutable());
+            }
+            BlockPos first = at;
+            bunch.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(first)));
+            if (!bunch.isEmpty()) bunch.remove(bunch.size() - 1);
+            bunch.add(0, at);
+            for (BlockPos q : bunch.subList(0, Math.min(HANDFUL, bunch.size()))) {
+                Item it = level.getBlockState(q).getBlock().asItem();
+                level.destroyBlock(q, false);
+                Crafts.store(level, v, new ItemStack(it));
+                PICKED.merge(id, 1, Integer::sum);
+            }
             FLOWER_AT.remove(id);
             return;
         }
         // Bone meal on the grass: the stores' (a bone makes three), and whatever the meadow brings up.
-        if (Crafts.stock(level, v, s -> s.is(Items.BONE_MEAL)) < 1 && Crafts.take(level, v, s -> s.is(Items.BONE), 1)) {
+        // [near444] Whatever the town owes, as its saplings are (TownBudget.mayTake): one bone meal, and what comes up is its own. A town in debt
+        // sent a hand to sow and let it have nothing to sow with, with sixty-three bone meal in the storehouse.
+        if (Crafts.stock(level, v, s -> s.is(Items.BONE_MEAL)) < 1 && TownBudget.earning(() -> Crafts.take(level, v, s -> s.is(Items.BONE), 1))) {
             Crafts.store(level, v, new ItemStack(Items.BONE_MEAL, 3));
         }
         BlockPos ground = at.below();
         BlockState g = level.getBlockState(ground);
-        if (g.getBlock() instanceof BonemealableBlock m && Crafts.take(level, v, s -> s.is(Items.BONE_MEAL), 1)) {
+        if (g.getBlock() instanceof BonemealableBlock m && TownBudget.earning(() -> Crafts.take(level, v, s -> s.is(Items.BONE_MEAL), 1))) {
             m.performBonemeal(level, level.getRandom(), ground, g);
             level.levelEvent(1505, ground, 15);
         }
         FLOWER_AT.remove(id);
         FLOWER_LOOKED.remove(id);
+        // [near444] What has come up of it, picked while the hand is there.
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-7, -3, -7), at.offset(7, 3, 7))) {
+            if (level.getBlockState(q).is(BlockTags.FLOWERS) && wanted(level, q, flowers) && !PlayerBlocks.placed(level, q) && !Land.inABuilding(id, q)) {
+                FLOWER_AT.put(id, q.immutable());
+                break;
+            }
+        }
     }
+
+    /** [posies444] So many flowers picked at one place. */
+    static final int HANDFUL = 8;
 
     private static boolean wanted(ServerLevel level, BlockPos at, Set<Item> flowers) {
         BlockState st = level.getBlockState(at);
@@ -366,7 +397,10 @@ public final class Tailoring {
     @Nullable
     static BlockPos findFlower(ServerLevel level, Villages.Village v, Set<Item> flowers) {
         BlockPos c = v.centre();
-        int from = Math.max(8, Villages.townReach(v.id()) - 4), to = from + 40;
+        // [near444] A belt at a time, the next one out at the next look: six thousand columns were four rings of a city's, always the same four.
+        int first = Math.max(8, Villages.townReach(v.id()) - 4), to = first + 40;
+        int from = RING.getOrDefault(v.id(), first);
+        if (from < first || from > to) from = first;
         int looked = 0;
         for (int ring = from; ring <= to; ring++) {
             for (int dx = -ring; dx <= ring; dx++) {
@@ -374,33 +408,47 @@ public final class Tailoring {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                     int x = c.getX() + dx, z = c.getZ() + dz;
                     if (!Arrived.here(level, x >> 4, z >> 4)) continue;
-                    if (++looked > 6000) return null;
+                    if (++looked > 6000) {
+                        RING.put(v.id(), ring);
+                        return null;
+                    }
                     BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                     BlockState st = level.getBlockState(p);
                     if (!st.is(BlockTags.FLOWERS) || !flowers.contains(st.getBlock().asItem())) continue;
-                    if (Land.inABuilding(v.id(), p)) continue;
+                    if (Land.inABuilding(v.id(), p) || PlayerBlocks.placed(level, p)) continue;     // [posies444] nor one a player planted
+                    RING.remove(v.id());
                     return p;
                 }
             }
         }
+        RING.remove(v.id());
         return null;
     }
 
-    /** A patch of open grass at the town's edge to sow flowers on, if the stores have bone meal (or bones) for it. */
+    /** [near444] The ring out from the town the last look for flowers had got to. */
+    private static final Map<UUID, Integer> RING = new ConcurrentHashMap<>();
+
+    /** A patch of open grass to sow flowers on, the nearest the square of those tried ([near444]: it was always out at the town's edge), if the stores have bone meal (or bones) for it. */
     @Nullable
     static BlockPos grassToSow(ServerLevel level, Villages.Village v) {
         if (Crafts.stock(level, v, s -> s.is(Items.BONE_MEAL) || s.is(Items.BONE)) <= 0) return null;
         BlockPos c = v.centre();
-        int r = Villages.townReach(v.id()) + 6;
-        for (int i = 0; i < 24; i++) {
+        int edge = Villages.townReach(v.id()) + 6;
+        Reach walk = Reach.last(v.id());
+        BlockPos best = null;
+        for (int i = 0; i < 40; i++) {
             double a = level.getRandom().nextDouble() * Math.PI * 2;
+            int r = i < 24 ? 20 + level.getRandom().nextInt(Math.max(1, edge - 20)) : edge;
             int x = c.getX() + (int) (Math.cos(a) * r), z = c.getZ() + (int) (Math.sin(a) * r);
             if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            if (best != null && Visitors.flat(p, c) >= Visitors.flat(best, c)) continue;
             if (level.getBlockState(p.below()).is(Blocks.GRASS_BLOCK) && level.getBlockState(p).canBeReplaced()
-                    && !Villages.onFarmland(v.id(), x - c.getX(), z - c.getZ(), 2, 2)) return p;
+                    && !Land.inABuilding(v.id(), p) && !PlayerBlocks.placed(level, p.below())
+                    && (walk == null || !walk.covers(x, z) || walk.reaches(p, 1))
+                    && !Villages.onFarmland(v.id(), x - c.getX(), z - c.getZ(), 2, 2)) best = p;
         }
-        return null;
+        return best;
     }
 
     // ------------------------------------------------------------------ the books

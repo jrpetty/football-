@@ -708,7 +708,7 @@ public final class Theatre {
         if (s.rehearsal) return;
         long day = level.getDayTime() / 24000L;
         // The seats paid for are paid back.
-        for (UUID u : s.paid) if (level.getEntity(u) instanceof VillageFolkEntity f) f.earn(TICKET);
+        for (UUID u : s.paid) if (level.getEntity(u) instanceof VillageFolkEntity f && Ledger.takeCoins(v.id(), TICKET) == TICKET) f.earn(TICKET);
         Villages.tell(v.id(), day, "the play “" + s.play.title() + "” was stopped half way: " + why);
     }
 
@@ -769,9 +769,11 @@ public final class Theatre {
         portrayed(level, s, day, r);
         level.playSound(null, s.venue.mark(0), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.8F, 1.2F);
         // The takings: half into the treasury, half shared among the players.
-        int share = actors.isEmpty() ? 0 : s.takings / 2 / actors.size();
+        // [drift444] The coin has been in the treasury since each seat was sold: a show broken off, or the world closed on it, lost all it had taken.
+        int pot = Ledger.takeCoins(id, s.takings);
+        int share = actors.isEmpty() ? 0 : pot / 2 / actors.size();
         for (VillageFolkEntity f : actors) f.earn(share);
-        int house = s.takings - share * actors.size();
+        int house = pot - share * actors.size();
         if (house > 0) Ledger.addCoins(id, house);
         Businesses.service(level, id, Business.Type.THEATRE, net.minecraft.world.item.ItemStack.EMPTY, Math.max(1, s.takings / Math.max(1, TICKET)),
             house * 100L, true);                                                                        // [business-books] the house's share, its till
@@ -867,6 +869,7 @@ public final class Theatre {
             if (f.purse() >= TICKET + 3 && f.spend(TICKET)) {
                 s.paid.add(me);
                 s.takings += TICKET;
+                Ledger.addCoins(v.id(), TICKET);
             }
         }
         BlockPos stage = venue.mark(0);
