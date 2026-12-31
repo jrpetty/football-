@@ -234,4 +234,41 @@ public class MineStairsGameTests {
             }
         });
     }
+
+    /**
+     * [bank420] A folk under a ledge at the foot of a cliff, its town up on top and no way there it can walk, but open ground before
+     * it: not lost, and never sent up out of a mine it was not in (a fisher on the river's bank was, four times in an afternoon).
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "ms05_under_the_bank")
+    public static void ms05_under_the_bank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int x = 526000, z = 60000;
+        Kit.hold(level, x, z, 40);
+        Kit.prepare(level, x, z, 40);
+        int top = rock(level, x, z, 22, 22);
+        int foot = top - 9;
+        for (int dx = -6; dx <= 6; dx++) for (int dz = 4; dz <= 18; dz++) for (int y = foot; y <= top + 1; y++) {
+            level.setBlock(new BlockPos(x + dx, y, z + dz), Blocks.AIR.defaultBlockState(), 2);                       // the open ground below
+        }
+        BlockPos ledge = new BlockPos(x, foot, z + 2);
+        for (int dz = 0; dz <= 2; dz++) for (int h = 0; h < 2; h++) level.setBlock(ledge.offset(0, h, dz - 1), Blocks.AIR.defaultBlockState(), 2);
+        VillageFolkEntity f = folk(level, new BlockPos(x, top, z - 10), ledge);
+        helper.assertTrue(f != null, "a folk");
+        helper.assertTrue(MineStairs.underground(level, ledge), "rock over the ledge");
+        final int[] under = { 0 };
+        helper.onEachTick(() -> {
+            keepAtWork(level, f);
+            long t = helper.getTick();
+            if (!MineStairs.underground(level, f.blockPosition())) { f.getNavigation().stop(); f.teleportTo(ledge.getX() + 0.5, ledge.getY(), ledge.getZ() + 0.5); }
+            else under[0]++;
+            Job j = f.peekJob();
+            if (j != null && j.type() == Job.Type.MINE && MineStairs.OUT.equals(j.arg())) helper.fail("sent up out of a mine at " + t + ": " + f.debugLine());
+            if (t < 800) return;
+            Kit.log("[VT] ms05 " + under[0] + " ticks under the ledge, never sent up; " + f.debugLine());
+            helper.assertTrue(under[0] > 400, "under the ledge: " + under[0] + " ticks");
+            helper.succeed();
+        });
+    }
 }

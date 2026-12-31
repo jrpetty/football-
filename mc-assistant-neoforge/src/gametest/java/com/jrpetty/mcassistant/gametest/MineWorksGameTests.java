@@ -656,6 +656,13 @@ public class MineWorksGameTests {
             List<BlockPos> cells = MineWorks.cellsForTests(level, r.v, MineWorks.COAL);
             int shut = 0;
             for (int i = 4; i < 10; i++) if (!clear(level, cells.get(i)) || !clear(level, cells.get(i).above())) shut++;
+            StringBuilder left = new StringBuilder();
+            for (int i = 3; i < 11; i++) for (int h = 0; h < 4; h++) {
+                net.minecraft.world.level.block.state.BlockState bs = level.getBlockState(cells.get(i).above(h));
+                if (!bs.isAir()) left.append(' ').append(i).append('+').append(h).append('=').append(bs.getBlock().getName().getString().replace(' ', '_'));
+            }
+            for (String hop : WorksGoal.hopsForTests()) Kit.log("[VT] mw11   hop: " + hop);
+            Kit.log("[VT] mw11 the cells " + cells.get(3).toShortString() + " to " + cells.get(10).toShortString() + ":" + left);
             Kit.log("[VT] mw11 " + (tick[0] - fell[0]) + " ticks after the fall: the drift " + fell[2] + " then " + (d == null ? "-" : d[3]) + " long, " + shut
                 + " of six cells still shut, " + WorksGoal.FALLS + " blocks of the fall dug, " + (WorksGoal.GAVE_UP - gaveUp) + " pieces given up, hops "
                 + WorksGoal.countsForTests()[3] + "; " + WorksGoal.stateForTests(m) + " " + m.debugLine());

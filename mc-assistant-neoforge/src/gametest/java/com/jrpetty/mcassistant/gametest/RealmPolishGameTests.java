@@ -354,7 +354,8 @@ public class RealmPolishGameTests {
             Kit.log("rp01 home: treasury " + at[0] + " -> " + coins + " (rent " + carried[0] + ", brought in " + brought[0] + ")");
             helper.assertTrue(told(a, "the army brought home"), "the rent paid in at home: " + history(a));
             // [fix78] As the army comes in: the town spends out of the treasury on its own business from the dawn on.
-            helper.assertTrue(brought[0] == carried[0], "the rent in the treasury: " + brought[0] + " of " + carried[0]);
+            // [mine420] By what the books say was paid in: in the very second it came home the town may have paid somebody (-13 of 9).
+            helper.assertTrue(told(a, "the army brought home " + carried[0] + " coin"), "the rent in the treasury: " + brought[0] + " of " + carried[0] + ": " + history(a));
             helper.succeed();
         });
     }

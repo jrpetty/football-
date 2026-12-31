@@ -671,6 +671,67 @@ public class GroundPlainGameTests {
         });
     }
 
+    // ============================================================ gp17: the ground for the first house
+
+    /**
+     * [home420] A town founded on a mountainside, its plain hardly begun: a look for the first house's lot finds none level, asks for the ground
+     * of the best of them next, and the hands at the plain are at that ground first. (Sixty founders with six
+     * hundred logs put by had no house begun on their second evening: the levelling went round the heart ring by ring.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp17_house_ground")
+    public static void gp17_house_ground(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        TownJobs.instantForTests(false);
+        level.setDayTime(1000);
+        int cx = 9906000, cz = Z, folk = 24, half = FoundingPlan.coreRadius(folk) + FoundingPlan.BAND_MAX + 30;
+        Kit.hold(level, cx, cz, half + 16);
+        Kit.prepare(level, cx, cz, half + 16);
+        lay(level, "mountainside", cx, cz, half);
+        Founding.Outcome o = Founding.foundNow(level, Kit.surface(level, cx, cz), folk, 0F, null);
+        helper.assertTrue(o.ok(), "founded: " + o.message());
+        int[] asked = { -1, 0 };
+        long[] at = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            Villages.Village v = Villages.nearest(level, new BlockPos(cx, level.getSeaLevel(), cz), 4096);
+            if (level.getDayTime() % 24000L > 6000L) level.setDayTime(1000);
+            if (v == null || !TownPlain.has(v.id())) return;
+            if (asked[0] < 0) {
+                if (t % 20 != 0) return;
+                int before = TownPlain.wantedForTests(v.id());
+                // Every lot a house would take as it lies, taken; then one that has to wait on its ground.
+                Villages.Site s = null;
+                String key = "house";
+                int had = 0;
+                for (int n = 1; n <= 60; n++) {
+                    key = n == 1 ? "house" : "house+" + n;
+                    s = Villages.siteFor(level, v.id(), key);
+                    if (s == null) break;
+                    had++;
+                }
+                String why = had + " lots good as they lay; then " + com.jrpetty.mcassistant.entity.SiteWhy.last(v.id(), key);
+                if (s != null || !com.jrpetty.mcassistant.entity.SiteWhy.homesWaitOnGround(v.id())) {     // (the land still arriving)
+                    if (t > 3000) helper.fail("no lot waits on its ground: " + why + "; " + TownPlain.status(v.id()));
+                    return;
+                }
+                asked[0] = TownPlain.wantedForTests(v.id());
+                at[0] = t;
+                Kit.log("[VT] gp17 the first look: " + before + " columns asked for before it, " + asked[0] + " after; " + why + "; " + TownPlain.status(v.id()));
+                return;
+            }
+            int left = TownPlain.wantedForTests(v.id());
+            if (left > asked[0] / 2 && t - at[0] < 2500) return;
+            Kit.log("[VT] gp17 " + (t - at[0]) + " ticks on: " + left + " of " + asked[0] + " still to be got to; " + TownPlain.status(v.id()));
+            Kit.Expect expect = new Kit.Expect();
+            expect.that(asked[0] >= 30, "the house's ground asked for: " + asked[0] + " columns");
+            expect.that(left <= asked[0] / 2, "its ground first: " + left + " of " + asked[0] + " columns still to be got to");
+            if (expect.clean()) helper.succeed();
+            else helper.fail(expect.summary());
+        });
+    }
+
     // ============================================================ gp15: a town by the sea, a corner of its square in the water
 
     /**

@@ -778,7 +778,7 @@ public final class PaBrain {
             if (owner != null && ie.getOwner() == owner) continue;          // thrown down on purpose
             if (!full && ie.getAge() < 200) continue;                       // its player's own drops, fresh: theirs to pick up
             if (PaSafety.offLimits(a, ie.blockPosition())) continue;
-            n++;
+            n += ie.getItem().getCount() >= 4 ? 2 : 1;                      // [mine420] things lying together run into one heap: worth the walk by itself
         }
         return n;
     }

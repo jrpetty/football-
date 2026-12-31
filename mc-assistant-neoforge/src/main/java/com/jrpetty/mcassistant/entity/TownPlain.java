@@ -522,11 +522,13 @@ public final class TownPlain extends SavedData {
                     // the timber (four hands of a founding party of sixty had a seventh of the ground done by dark, and all sixty slept
                     // on the bare hillside).
                     boolean camp = p.camp > 0 && p.campLeft > 0;
-                    int hands = Math.min(hands(v, camp), now < p.capUntil ? p.crewCap : MOST_HANDS);
+                    boolean homes = !camp && !p.mending && SiteWhy.homesWaitOnGround(v.id());      // [home420] no lot for a house till there is level ground for one
+                    int hands = Math.min(homes ? forHomes(v) : hands(v, camp), now < p.capUntil ? p.crewCap : MOST_HANDS);
                     // [middle85] A few columns put right are a few hands' work: a dozen were called off their trades to the one hollow,
                     // each waiting for the next to be done with its column.
                     // [gang112] Homes that have their ground and wait on logs: a few keep at the levelling, the rest are wanted elsewhere.
-                    if (!camp && Villages.timberForHomes(v.id())) hands = Math.min(hands, 4);
+                    // [home420] Not when it is the ground the homes wait on: the whole crew to it.
+                    if (!camp && !homes && Villages.timberForHomes(v.id())) hands = Math.min(hands, 4);
                     if (p.mending) hands = Math.min(hands, Math.max(1, Math.min(4, (p.workable - p.doneCount) / 30 + 1)));
                     // [camp419] Whoever is off the crew lets go of the columns they were at: a crew cut from twelve to four left fifteen
                     // of the camp's spoken for by nobody there, the founders' beds waited on them for good, and the square kept its pits.
@@ -557,6 +559,13 @@ public final class TownPlain extends SavedData {
     /** Hands at the plain: a third of the grown folk, a dozen at most (the town's other works and trades keep the rest); half of them for the camp's ground. */
     static int hands(Villages.Village v) {
         return hands(v, false);
+    }
+
+    /** [home420] While the homes wait on the ground: a full third of the grown folk, past the dozen a big town's plain has otherwise; the dozen only, short of food. */
+    private static int forHomes(Villages.Village v) {
+        int adults = 0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) if (!a.isBaby()) adults++;
+        return Math.max(1, Math.min(Market.hungry(v.id()) ? A_CREW : MOST_HANDS, adults / 3));
     }
 
     static int hands(Villages.Village v, boolean camp) {
@@ -800,6 +809,12 @@ public final class TownPlain extends SavedData {
         int n = 0;
         for (int h = 0; h < MOST_HANDS; h++) n += (p.at[h] >= 0 ? 1 : 0) + (p.cutFor[h] >= 0 ? 1 : 0);
         return n;
+    }
+
+    /** [home420] Tests: how many columns a lot has asked for that no hand has got to yet. */
+    public static int wantedForTests(UUID village) {
+        Plan p = plan(village);
+        return p == null ? 0 : p.wanted.size();
     }
 
     /** [square78] Tests: the square looked over now. */

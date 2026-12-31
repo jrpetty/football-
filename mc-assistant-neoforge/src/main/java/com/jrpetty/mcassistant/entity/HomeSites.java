@@ -37,7 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class HomeSites {
     private HomeSites() {}
 
-    private static final String HOUSE = "house";
+    static final String HOUSE = "house";
     /** Between a building and which of its kind going up it is: "house+2". */
     static final char MARK = '+';
     /** A begun house's lot, kept over a restart (Ledger note): x,y,z,facing. */

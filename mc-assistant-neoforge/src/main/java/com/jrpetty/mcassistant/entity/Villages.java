@@ -3372,6 +3372,9 @@ public final class Villages {
     static final long SHED_PATIENCE = 12000L;
 
     /** [ages7] How much earth the plain has still to move on a box: each other column's distance from the plain's level. */
+    /** [home420] How far before a house's door its street's ground is levelled with its lot's. */
+    private static final int HOME_FRONT = 5;
+
     private static int plainWork(net.minecraft.server.level.ServerLevel level, UUID villageId, int x0, int z0, int x1, int z1) {
         int work = 0;
         for (int x = x0; x <= x1; x += 2) for (int z = z0; z <= z1; z += 2) {
@@ -3967,6 +3970,9 @@ public final class Villages {
             com.jrpetty.mcassistant.village.TownPlan.Lot shedLot = null;  // (the one wanting least earth moved)
             net.minecraft.core.Direction shedBack = null;
             int shedWork = Integer.MAX_VALUE;
+            int[] homeWaits = null;                                     // [home420] a house's lot on the plain, its ground still to level
+            int homeWork = Integer.MAX_VALUE;
+            boolean home = HomeSites.isHouse(project);
             for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : places) {
                 if (valid >= enough) break;
                 SiteWhy.lot(half[0] <= lot.halfAcross() && half[1] <= lot.halfDeep());   // [econ32d] the big enough lots' reasons too
@@ -4017,6 +4023,26 @@ public final class Villages {
                         shedWaits = new int[]{ x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, x, z };
                         shedLot = lot;
                         shedBack = back;
+                    }
+                    continue;
+                }
+                // [home420] A house's lot on the plain likewise: the ground and the street before its door are the plain's to make, so it
+                // is waited on, not turned down for the hillside it lies on today, and if nothing else will do the one nearest the
+                // heart wanting least earth has its ground levelled next. (Sixty founders on a hillside had six hundred logs and
+                // a thousand stone put by on their second evening and not one house begun: the levelling went round the heart ring
+                // by ring, and no lot was anybody's to finish.)
+                if (home && !TownPlain.onSlope(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
+                        && TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
+                    waiting = true;
+                    SiteWhy.count("its ground still being levelled");
+                    int work = plainWork(level, villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
+                        + 4 * Math.max(Math.abs(lot.x()), Math.abs(lot.z()));
+                    if (work < homeWork) {
+                        homeWork = work;
+                        net.minecraft.core.Direction front = back.getOpposite();
+                        int fx = front.getStepX() * HOME_FRONT, fz = front.getStepZ() * HOME_FRONT;
+                        homeWaits = new int[]{ Math.min(x - hx - 1, x - hx - 1 + fx), Math.min(z - hz - 1, z - hz - 1 + fz),
+                            Math.max(x + hx + 1, x + hx + 1 + fx), Math.max(z + hz + 1, z + hz + 1 + fz) };
                     }
                     continue;
                 }
@@ -4079,6 +4105,7 @@ public final class Villages {
                     best = shedLot;
                 }
             }
+            if (homeWaits != null && site == null) TownPlain.waits(villageId, homeWaits[0], homeWaits[1], homeWaits[2], homeWaits[3], true);   // [home420] its ground next
             if (project.equals("storage") && site == null) SHED_LOOKING.putIfAbsent(villageId, level.getGameTime());
             SiteWhy.end(villageId, project, site != null, places.size());     // [econ32b]
             CityPlan.looked(villageId, site != null, offWalk && !waiting);     // [city9]

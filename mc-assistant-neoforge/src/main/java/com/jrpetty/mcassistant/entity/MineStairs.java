@@ -401,7 +401,9 @@ public final class MineStairs extends SavedData {
         }
         // [homes79] Home further off than one search goes (a woodcutter's plot a hundred and sixty out): under a ledge or in a gully
         // there it can walk out of, it is not lost, though no way home was found. The open ground a dozen blocks round it, then.
-        if (home == null || Math.max(Math.abs(home.getX() - feet.getX()), Math.abs(home.getZ() - feet.getZ())) > 72) {
+        // [bank420] Nor nearer home, out of the works: a fisher on the river's bank under the cliff the town stands on was sent for the
+        // mine's shaft a hundred and forty blocks away, four times in an afternoon.
+        if (home == null || !MineWorks.below(f) || Math.max(Math.abs(home.getX() - feet.getX()), Math.abs(home.getZ() - feet.getZ())) > 72) {
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                 BlockPos out = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.relative(d, 12));
                 if (Math.abs(out.getY() - feet.getY()) > 10) continue;

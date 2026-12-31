@@ -214,6 +214,9 @@ public class WorksGoal extends Goal {
             case CUT -> cut(level);
             case BREAK -> breather(level);                       // [econ32c] at the landing a while
             case OUT -> {
+                // [bank420] Sent up from under some bank far from the works, and out in the open already: that was the job, not the
+                // walk to a shaft it was never in (a fisher crossed the town's square on its way to it, all morning).
+                if (outJob && MineWorks.clearOf(level, a)) { CLIMBING.remove(a.getUUID()); finish(""); return; }
                 long began = CLIMBING.getOrDefault(a.getUUID(), level.getGameTime());
                 if (follow()) {
                     // At the end of its way up and still below (the way cut off, a step gone): after a while of trying, at the top.
@@ -546,8 +549,11 @@ public class WorksGoal extends Goal {
             if (digging == null) { FALLS++; stuck = LOOK_AHEAD - 8; blocks.remove(was.above()); }   // what lay on it comes down, and is looked at next
             return true;
         }
-        if (stuck < LOOK_AHEAD || stuck % 4 != 0) return false;
-        BlockPos p = fallen(level, dest);
+        // [mine420] A heap one block high is no hindrance to a pair of legs: it was hopped over, and lay in the drift for good, in the way of
+        // every load after it. What lies in the way just by it is dug out in passing, stuck or not.
+        boolean held = stuck >= LOOK_AHEAD && stuck % 4 == 0;
+        if (!held && a.tickCount % 5 != 0) return false;
+        BlockPos p = held ? fallen(level, dest) : underfoot(level, dest);
         if (p == null) return false;
         BlockState s = level.getBlockState(p);
         a.getNavigation().stop();
@@ -557,6 +563,70 @@ public class WorksGoal extends Goal {
         workNeeded = com.jrpetty.mcassistant.entity.WorkTools.propPace(a, a.workTicksFor(s));
         return true;
     }
+
+    /**
+     * [mine420] The cells of its way by it at its feet's height, from this far behind to this far ahead (blocks), the nearest ahead first. (The
+     * route itself is only the turns.)
+     */
+    private List<BlockPos> wayBy(BlockPos dest, double behind, double ahead) {
+        BlockPos was = ri > 0 && ri - 1 < route.size() ? route.get(ri - 1) : a.blockPosition();
+        Vec3 from = a.position(), dir = Vec3.atBottomCenterOf(dest).subtract(from).multiply(1, 0, 1);
+        if (dir.lengthSqr() < 0.25) dir = Vec3.atBottomCenterOf(dest).subtract(Vec3.atBottomCenterOf(was)).multiply(1, 0, 1);
+        if (dir.lengthSqr() < 0.25) return List.of();
+        double left = Math.sqrt(from.subtract(Vec3.atBottomCenterOf(dest)).multiply(1, 0, 1).lengthSqr());
+        dir = dir.normalize();
+        java.util.LinkedHashSet<BlockPos> out = new java.util.LinkedHashSet<>();
+        int y = a.blockPosition().getY();
+        for (double t = 0; t <= Math.min(ahead, left); t += 0.3) out.add(BlockPos.containing(from.x + dir.x * t, y, from.z + dir.z * t));
+        for (double t = 0.3; t <= behind; t += 0.3) out.add(BlockPos.containing(from.x - dir.x * t, y, from.z - dir.z * t));
+        return new ArrayList<>(out);
+    }
+
+    /** [mine420] A loose block lying in the cells of the way by it, its own to break; null if there is none. (Behind it too: what lay on the last piece comes down after it has passed.) */
+    @Nullable
+    private BlockPos underfoot(ServerLevel level, BlockPos dest) {
+        java.util.UUID v = null;
+        // Up on the heap itself, its tunnel's floor a block below: what it stands on too, or it goes over the lot along the top.
+        int low = dest.getY() == a.blockPosition().getY() - 1 ? -1 : 0;
+        for (BlockPos c : wayBy(dest, 4.0, 2.0)) {
+            for (int h = 1; h >= low; h--) {
+                BlockPos p = c.above(h);
+                BlockState s = level.getBlockState(p);
+                if (!(s.getBlock() instanceof FallingBlock)) continue;
+                if (v == null) v = village().id;
+                if (!MineWorks.mayCut(level, v, p, s) || waterBehind(level, p) && !hasSealer()) return null;
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * [mine420] No floor to the works where its way goes (a landing cut out over a cave, a vein taken out from under a drift) and a drop below:
+     * laid out of its own pack, a stone at a time, as it comes to it. The miners stood at the edge eight seconds and were put across, every
+     * shift, ten times in eleven. True when one was laid.
+     */
+    private boolean bridge(ServerLevel level, BlockPos dest) {
+        if (dest.getY() != a.blockPosition().getY() || !a.onGround()) return false;
+        java.util.UUID v = null;
+        for (BlockPos c : wayBy(dest, 0.0, 2.4)) {
+            BlockPos f = c.below();
+            // Never across the lift's well or its doorway: the cage runs there.
+            if (com.jrpetty.mcassistant.entity.MineLift.barred(c.getX(), c.getY(), c.getZ()) || com.jrpetty.mcassistant.entity.MineLift.barred(f.getX(), f.getY(), f.getZ())) return false;
+            if (!level.getBlockState(f).getCollisionShape(level, f).isEmpty()) continue;
+            if (!level.getBlockState(f.below()).getCollisionShape(level, f.below()).isEmpty()) continue;       // a step down, no more
+            if (!open(c) || !level.getBlockState(f).canBeReplaced()) return false;
+            if (v == null) v = village().id;
+            if (!MineWorks.mayCut(level, v, f, level.getBlockState(f)) || !seal(f, false)) return false;
+            a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            BRIDGED++;
+            return true;
+        }
+        return false;
+    }
+
+    /** [mine420] Stones laid for a floor where the works had none (the tests). */
+    public static volatile int BRIDGED;
 
     /** The first loose block lying in the way from where it stands to this spot, in reach and its own to break; null if there is none. */
     @Nullable
@@ -585,6 +655,7 @@ public class WorksGoal extends Goal {
     private boolean walk(BlockPos dest) {
         if (at(dest)) return true;
         if (fall(dest)) return false;                            // [works98]
+        if (a.tickCount % 4 == 0 && a instanceof VillageFolkEntity && a.level() instanceof ServerLevel bl && bridge(bl, dest)) stuck = Math.min(stuck, 20);   // [mine420]
         double d = a.distanceToSqr(Vec3.atBottomCenterOf(dest));
         boolean far = d > 256;
         // [fixes14] Along the tunnel in sight of the spot: stepped straight there. The pathfinder counts a spot a block
@@ -605,6 +676,7 @@ public class WorksGoal extends Goal {
             a.getLookControl().setLookAt(dest.getX() + 0.5, dest.getY() + 1.5, dest.getZ() + 0.5);
         }
         if (d < best - 0.2) { best = d; stuck = 0; } else stuck++;
+        if (!far && (stuck == 40 || stuck == 100) && a.level() instanceof ServerLevel sl1) com.jrpetty.mcassistant.entity.ShaftStair.seenTo(sl1, a);   // [mine420]
         // [fixes14] No headway for three seconds: a hop up (a lip of rock, a stair's edge), and the pathfinder's way.
         if (!far && stuck == 60) {
             if (a.onGround()) a.getJumpControl().jump();
@@ -729,7 +801,7 @@ public class WorksGoal extends Goal {
         out.add(prev);
         for (BlockPos c : cells) {
             int dx = c.getX() - prev.getX(), dz = c.getZ() - prev.getZ();
-            if (dx != 0 && dz != 0 && Math.abs(dx) + Math.abs(dz) <= 6) {
+            if (dx != 0 && dz != 0 && Math.abs(dx) + Math.abs(dz) <= 9) {
                 // Round the corner one way or the other (along x then z, or z then x), at either end's height: the first
                 // way whose every cell is open with a floor under it.
                 int hi = Math.max(prev.getY(), c.getY()), lo = Math.min(prev.getY(), c.getY());
@@ -1258,6 +1330,29 @@ public class WorksGoal extends Goal {
         return sb.toString();
     }
 
+    /** [mine420] The floor between here and there, a row a line of blocks along z: open (.), shut at the feet (f), at the head (h) or both (#), no floor (o). */
+    private String plan(BlockPos at, BlockPos dest) {
+        if (at.distManhattan(dest) > 14) return "";
+        StringBuilder b = new StringBuilder(" plan from " + (Math.min(at.getX(), dest.getX()) - 1) + "," + (Math.min(at.getZ(), dest.getZ()) - 1) + ":");
+        for (int z = Math.min(at.getZ(), dest.getZ()) - 1; z <= Math.max(at.getZ(), dest.getZ()) + 1; z++) {
+            b.append(' ');
+            for (int x = Math.min(at.getX(), dest.getX()) - 1; x <= Math.max(at.getX(), dest.getX()) + 1; x++) {
+                BlockPos p = new BlockPos(x, at.getY(), z);
+                boolean feet = !a.level().getBlockState(p).getCollisionShape(a.level(), p).isEmpty(), head = !a.level().getBlockState(p.above()).getCollisionShape(a.level(), p.above()).isEmpty();
+                boolean floor = !a.level().getBlockState(p.below()).getCollisionShape(a.level(), p.below()).isEmpty();
+                b.append(feet && head ? '#' : feet ? 'f' : head ? 'h' : floor ? '.' : 'o');
+            }
+        }
+        int said = 0;
+        for (BlockPos c : wayBy(dest, 0.0, 2.0)) for (int h = -2; h <= 2 && said < 14; h++) {
+            BlockState q = a.level().getBlockState(c.above(h));
+            if (q.isAir()) continue;
+            b.append(said++ == 0 ? " ahead" : "").append(' ').append(c.getX() - at.getX()).append(',').append(h).append(',').append(c.getZ() - at.getZ()).append('=')
+                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(q.getBlock()).getPath());
+        }
+        return b.toString();
+    }
+
     private void hopNote(BlockPos dest) {
         net.minecraft.world.level.pathfinder.Path path = a.getNavigation().getPath();
         BlockPos at = a.blockPosition();
@@ -1266,7 +1361,7 @@ public class WorksGoal extends Goal {
             + " to " + dest.toShortString() + " (" + (dest.getX() - at.getX()) + "," + (dest.getY() - at.getY()) + "," + (dest.getZ() - at.getZ()) + ")"
             + " path " + (path == null ? "none" : (path.isDone() ? "done " : "") + path.getNodeCount() + " nodes to " + path.getTarget().toShortString() + (path.canReach() ? "" : " cannot reach"))
             + " folk by " + folk + " under " + a.level().getBlockState(at.below()).getBlock().getName().getString()
-            + " feet " + a.level().getBlockState(at).getBlock().getName().getString() + " route " + ri + "/" + route.size() + round(at));
+            + " feet " + a.level().getBlockState(at).getBlock().getName().getString() + " route " + ri + "/" + route.size() + round(at) + plan(at, dest));
         while (HOPS.size() > 60) HOPS.pollFirst();
     }
 

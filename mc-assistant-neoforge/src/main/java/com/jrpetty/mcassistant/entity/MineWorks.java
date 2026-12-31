@@ -1313,6 +1313,15 @@ public final class MineWorks {
         return vv == null || !MineStairs.indoors(level, v, vv.centre(), p);
     }
 
+    /** [bank420] Out from under the rock, and well away from the shaft. */
+    public static boolean clearOf(ServerLevel level, AssistantEntity a) {
+        UUID v = villageOf(a);
+        Works w = v == null ? null : works(level, v);
+        if (w == null) return true;
+        BlockPos p = a.blockPosition();
+        return Math.max(Math.abs(p.getX() - w.sx), Math.abs(p.getZ() - w.sz)) > 24 && !below(a) && !MineStairs.underground(level, p);
+    }
+
     /** [mine8] Is this column in the ground of a town's mine whose works are laid out (no hand cuts stone or earth there)? */
     public static boolean keepsOff(ServerLevel level, BlockPos p) {
         if (!MineGround.anyMeets(p.getX(), p.getZ(), p.getX(), p.getZ())) return false;

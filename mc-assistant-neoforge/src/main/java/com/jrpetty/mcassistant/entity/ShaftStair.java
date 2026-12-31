@@ -360,6 +360,33 @@ public final class ShaftStair {
         w.dug += cx.spoil;
     }
 
+    /**
+     * [mine420] A miner held up on the stair (a flooded cave running in over the steps, a stopped spring's rubble across one, a step gone):
+     * the steps about it put right there and then, out of its own pack, as the upkeep would when it came round to them; that takes
+     * a morning on a deep shaft, and every miner on its way down was held at the same step till then. True if it stood on the stair.
+     */
+    public static boolean seenTo(ServerLevel level, AssistantEntity a) {
+        MineWorks.Works w = a instanceof VillageFolkEntity f && f.ownerId() != null ? MineWorks.works(level, f.ownerId()) : null;
+        if (w == null || w.sunk <= 0) return false;
+        BlockPos at = a.blockPosition();
+        if (Math.max(Math.abs(at.getX() - w.sx), Math.abs(at.getZ() - w.sz)) > MineWorks.RING) return false;
+        boolean on = false;
+        Ctx cx = new Ctx(level, w, a);
+        for (int i = 0; i < w.sunk; i++) {
+            int y = w.top - MineWorks.drop(i);
+            if (y > at.getY() + 2) continue;
+            if (y < at.getY() - 4) break;
+            keep(cx, i);
+            on = true;
+        }
+        w.dug += cx.spoil;
+        if (on) SEEN_TO++;
+        return on;
+    }
+
+    /** [mine420] Times a miner held up on the stair put it right itself (the tests). */
+    public static volatile int SEEN_TO;
+
     /** One step of the stair put right: its walls, what is in its way, its ceiling, its floor, its lights and its sign. */
     static void keep(Ctx cx, int i) {
         ServerLevel level = cx.level;
