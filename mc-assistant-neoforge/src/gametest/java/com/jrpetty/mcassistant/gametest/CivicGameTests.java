@@ -173,7 +173,9 @@ public class CivicGameTests {
         Kit.reset(level);
         level.setWeatherParameters(12000, 0, false, false);
         final int cx = 1080000;
-        long day = level.getDayTime() / 24000L + 3;
+        long soon = level.getDayTime() / 24000L + 3;
+        while (com.jrpetty.mcassistant.entity.Calendar.isWeekend(soon) || com.jrpetty.mcassistant.entity.Calendar.isWeekend(soon + 1)) soon++;   // [works432]
+        final long day = soon;
         level.setDayTime(day * 24000L + 3000L);
         level.updateSkyBrightness();
         List<VillageFolkEntity> folk = new ArrayList<>();
@@ -245,6 +247,12 @@ public class CivicGameTests {
             helper.assertTrue(count[2] == 1, "carried");
             String state = BigWorks.stateForTests(id);
             helper.assertTrue(state.startsWith("BRIDGE|building"), "the bridge to be built: " + state);
+            long friday = day;
+            while (!com.jrpetty.mcassistant.entity.Calendar.isWeekend(friday + 1)) friday++;
+            long on = BigWorks.worksDay(id, friday);
+            boolean kept = com.jrpetty.mcassistant.entity.WorkHours.kept(id, friday + 1);    // (a town of under a week keeps none yet)
+            helper.assertTrue(BigWorks.worksDay(id, day) == day + 1 && (kept ? !com.jrpetty.mcassistant.entity.Calendar.isWeekend(on) : on == friday + 1),
+                "the works day is no day off: voted on day " + friday + ", worked on day " + on);
             // The works day: the morning after.
             level.setDayTime((day + 1) * 24000L + 2500L);
             level.updateSkyBrightness();

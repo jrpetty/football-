@@ -1076,4 +1076,146 @@ public class EmeraldGameTests {
             done(helper, end);
         });
     }
+
+    /**
+     * [restart432] The world closed with the walls of the town's shop half up, and opened again: the shop goes on where it stood, nothing
+     * else is set out on top of it, and the hand that was raising it, its load still in its pack, has its post back. And in a world
+     * from before that, where nobody wrote down where it was: its walls are found on their lot and finished.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "ep12_a_shop_over_a_restart")
+    public static void ep12_a_shop_over_a_restart(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 6180000;
+        Kit.Expect ex = new Kit.Expect();
+        Town t = town(helper, x, 3, Villages.Age.STONE);
+        Villages.Site s = Villages.siteFor(level, t.id(), "shop");
+        ex.that(s != null, "a lot for the shop");
+        if (s == null) { done(helper, ex); return; }
+        int laid = 0;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("shop", s.anchor(), s.facing(), 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK || p.pos().getY() > s.anchor().getY() + 2) continue;
+            level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            laid++;
+        }
+        VillageFolkEntity f = t.folk().get(0);
+        long now = level.getGameTime();
+        f.drewForBuildForTests();
+        Villages.crewForTests(t.id(), f.getUUID(), "shop", now);
+        Kit.log("ep12 the shop at " + s.anchor().toShortString() + ", " + laid + " laid; raising: " + Villages.raisingNow(t.id(), now));
+        ex.that(Villages.raisingNow(t.id(), now).endsWith(" on the shop"), "the books say who is raising it: " + Villages.raisingNow(t.id(), now));
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        f.addAdditionalSaveData(tag);
+
+        Villages.closedForTests(t.id());
+        ex.that(!Villages.holdsTheLead(t.id(), f.getUUID(), now), "(the world closed: nobody's post)");
+        f.readAdditionalSaveData(tag);
+        f.upAgainForTests();
+        ex.that(Villages.holdsTheLead(t.id(), f.getUUID(), now) && Villages.raisingNow(t.id(), now).endsWith(" on the shop"),
+            "the hand that was raising it has its post back: " + Villages.raisingNow(t.id(), now));
+        Villages.Site inn = Villages.siteFor(level, t.id(), "tavern");
+        ex.that(inn == null || inn.anchor().distSqr(s.anchor()) > 8 * 8, "nothing else on top of it: " + (inn == null ? "none" : inn.anchor().toShortString()));
+        Villages.Site again = Villages.siteFor(level, t.id(), "shop");
+        ex.that(again != null && again.anchor().equals(s.anchor()) && again.facing() == s.facing(), "the shop where it stood: " + again);
+
+        Villages.closedForTests(t.id());
+        com.jrpetty.mcassistant.village.Ledger.forget(t.id(), "works.begun.shop");
+        Villages.Site found = Villages.siteFor(level, t.id(), "shop");
+        Kit.log("ep12 again at " + (again == null ? "none" : again.anchor().toShortString()) + "; from an older world, found at "
+            + (found == null ? "none" : found.anchor().toShortString()));
+        ex.that(found != null && found.anchor().equals(s.anchor()) && found.facing() == s.facing(), "an older world's walls found again: " + found);
+        // But not where one of the town's own stands, whatever height its floor is at.
+        Villages.closedForTests(t.id());
+        com.jrpetty.mcassistant.village.Ledger.forget(t.id(), "works.begun.shop");
+        com.jrpetty.mcassistant.village.Ledger.built(t.id(), "house", s.anchor().below(5), s.facing());
+        Villages.Site other = Villages.siteFor(level, t.id(), "shop");
+        ex.that(other == null || !other.anchor().equals(s.anchor()), "a house with an upper floor is no ruin: " + other);
+        done(helper, ex);
+    }
+
+    /** [hands432] A miner's pickaxe is seen in its hand at work, and not off work: put away. A fishing rod, out for the fun of it, is seen. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "ep13_tools_put_away")
+    public static void ep13_tools_put_away(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.Expect ex = new Kit.Expect();
+        Town t = town(helper, 6184000, 4, Villages.Age.STONE);
+        int[] seenAt = { 0, 0 };
+        long[] times = { 3000L, 13500L, 18000L };
+        for (int i = 0; i < times.length; i++) {
+            long at = times[i];
+            helper.runAfterDelay(1 + i * 60L, () -> level.setDayTime(level.getDayTime() / 24000L * 24000L + at));
+            helper.runAfterDelay(45 + i * 60L, () -> {
+                for (VillageFolkEntity f : t.folk()) {
+                    f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.MINE);
+                    f.clearQueue();
+                    f.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE));
+                    boolean seen = !f.shownInHandForTests().isEmpty(), off = !f.onShift();
+                    seenAt[off ? 1 : 0]++;
+                    if (!off) ex.that(seen, f.displayNameCap() + " at " + at + " at work: the pickaxe seen");
+                    else if (!com.jrpetty.mcassistant.entity.TownJobs.busy(f)) ex.that(!seen, f.displayNameCap() + " at " + at + " off work: the pickaxe put away");
+                    f.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FISHING_ROD));
+                    ex.that(!f.shownInHandForTests().isEmpty(), "a rod is always seen");
+                    ex.that(f.getMainHandItem().is(net.minecraft.world.item.Items.FISHING_ROD), "and what it holds is still its own");
+                }
+            });
+        }
+        helper.runAfterDelay(200, () -> {
+            Kit.log("ep13 looked at " + seenAt[0] + " at work, " + seenAt[1] + " off it");
+            ex.that(seenAt[0] > 0 && seenAt[1] > 0, "some at work and some off it: " + seenAt[0] + ", " + seenAt[1]);
+            done(helper, ex);
+        });
+    }
+
+    /**
+     * [theirs432] A village the world built is looked for where it is: its placement's one chunk in a region lies in that region,
+     * however far from the world's middle (every look used to read the regions at the middle, and none further off was found).
+     * A town that stands forty blocks from one: a lot set out for its chapel on one of the villagers' houses, and one for its hall
+     * by their door, are given up for lots that keep off their ground; the town still finds lots on that side of its heart; and
+     * a bed in one of the villagers' houses is theirs, one in a house of the town's, across their path, the town's.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ep11_next_door")
+    public static void ep11_next_door(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 6172000;
+        Kit.Expect ex = new Kit.Expect();
+        var rs = new net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement(34, 8,
+            net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType.LINEAR, 10387312);
+        for (int[] r : new int[][]{ { 5, 3 }, { -7, 11 }, { 0, 0 }, { 40, -1 } }) {
+            net.minecraft.world.level.ChunkPos c = VanillaVillages.candidate(rs, 409L, r[0], r[1]);
+            ex.that(Math.floorDiv(c.x, 34) == r[0] && Math.floorDiv(c.z, 34) == r[1], "region " + r[0] + ", " + r[1] + " is looked for in itself: " + c);
+        }
+        Town t = town(helper, x, 3, Villages.Age.WOOD);
+        BlockPos h = t.heart();
+        Villages.Site first = Villages.siteFor(level, t.id(), "house");
+        ex.that(first != null, "a lot for a house");
+        if (first == null) { done(helper, ex); return; }
+        // One of their houses just where the lot is, a path past the town's own house, and the rest of the village further off.
+        BlockPos a = first.anchor(), own = h.offset(-30, 0, 30);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", own, Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(t.id(), "house", own, Direction.NORTH);
+        VanillaVillages.Known k = VanillaVillages.builtForTests(level, h.offset(70, 0, 0),
+            new int[]{ a.getX() - 3, a.getZ() - 3, a.getX() + 3, a.getZ() + 3, 1 },
+            new int[]{ own.getX() - 8, own.getZ() - 1, own.getX() + 8, own.getZ() + 1, 0 },
+            new int[]{ h.getX() + 66, h.getZ() - 4, h.getX() + 74, h.getZ() + 4, 1 });
+        ex.that(VanillaVillages.margin(level, t.id()) < VanillaVillages.MARGIN, "a town next door to one keeps the lesser margin: " + VanillaVillages.margin(level, t.id()));
+        Villages.Site again = Villages.siteFor(level, t.id(), "house");
+        ex.that(again != null && !again.anchor().equals(a), "the lot on their house is given up for another: " + a.toShortString() + " -> "
+            + (again == null ? "none" : again.anchor().toShortString()));
+        int east = 0, n = 0;
+        for (int i = 0; i < 12; i++) {
+            Villages.Site s = Villages.siteFor(level, t.id(), "house");
+            if (s == null) break;
+            n++;
+            if (s.anchor().getX() > h.getX()) east++;
+            ex.that(!k.meets(s.anchor().getX() - 3, s.anchor().getZ() - 3, s.anchor().getX() + 3, s.anchor().getZ() + 3, 6), "the lot at "
+                + s.anchor().toShortString() + " keeps off their ground");
+            Villages.noteProject(t.id(), "house", level.getGameTime());
+        }
+        Kit.log("ep11 " + n + " more lots, " + east + " of them on their side of the heart");
+        ex.that(n >= 6 && east >= 1, "the town still finds lots, on that side too: " + n + ", " + east);
+        ex.that(VanillaVillages.theirs(level, h.offset(70, 1, 0)), "a bed in one of their houses is theirs");
+        ex.that(!VanillaVillages.theirs(level, own.above()), "one in the town's own house, across their path, is the town's");
+        ex.that(!VanillaVillages.theirs(level, h.offset(60, 1, 20)), "and the wild ground between their houses is nobody's");
+        done(helper, ex);
+    }
 }

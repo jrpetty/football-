@@ -162,7 +162,7 @@ public final class FolkEffects {
             case STOCK -> sound(f, SoundEvents.WOOD_PLACE, 0.3F, 1.0F);
             case TINKER -> burst(level, DustParticleOptions.REDSTONE, x, waist, z, 3, r, 0.05, 0.05);
             case EAT -> {
-                ItemStack food = f.getMainHandItem().isEmpty() ? FolkActionLayer.mainOf(Act.EAT) : f.getMainHandItem();
+                ItemStack food = f.shownInHand().isEmpty() ? FolkActionLayer.mainOf(Act.EAT) : f.shownInHand();
                 if (bread == null || bread.getItem() != food) bread = new ItemParticleOption(ParticleTypes.ITEM, food);
                 double mouth = f.getEyeY() - 0.2 * k;
                 burst(level, bread, fx(f, 0.35), mouth, fz(f, 0.35), 4, r, 0.06, 0.04);

@@ -332,7 +332,17 @@ public final class BigWorks {
         return w;
     }
 
-    /** The town voted for it: written down, the works day called for tomorrow, the ribbon ordered from the workshop. */
+    /**
+     * [works432] The works day for a work voted for on this one: the next that is nobody's day off. (The morning after a Friday's vote was
+     * a Saturday: half the town was called out on its day of rest, and stayed in bed.)
+     */
+    public static long worksDay(UUID village, long day) {
+        long on = day + 1;
+        for (int i = 0; i < 6 && (Calendar.isWeekend(on) && WorkHours.kept(village, on) || RestDay.today(village, on)); i++) on++;
+        return on;
+    }
+
+    /** The town voted for it: written down, the works day called (worksDay), the ribbon ordered from the workshop. */
     static void start(ServerLevel level, Villages.Village v, CompoundTag spec, long day) {
         UUID id = v.id();
         CompoundTag w = spec.copy();
@@ -343,13 +353,14 @@ public final class BigWorks {
         w.putString("stage", "building");
         w.putString("waiting", "");
         w.putLong("started", day);
-        w.putLong("muster", day + 1);
+        long on = worksDay(id, day);
+        w.putLong("muster", on);
         w.put("hands", new CompoundTag());
         CivicRecord.town(id).put("work", w);
         CivicRecord.changed();
         PIECES.remove(id);
-        Villages.tell(id, day, "work on " + w.getString("title") + " starts tomorrow, the whole town lending a hand");
-        Market.assemblyNews(id, "Today we start on " + w.getString("title") + ". Everybody who can, lend a hand till the noon bell!");
+        Villages.tell(id, day, "work on " + w.getString("title") + " starts " + (on == day + 1 ? "tomorrow" : "on " + Calendar.name(on)) + ", the whole town lending a hand");
+        if (on == day + 1) Market.assemblyNews(id, "Today we start on " + w.getString("title") + ". Everybody who can, lend a hand till the noon bell!");
         LOG.info("[MCA-CIVIC] {}: {} to be built ({} pieces, {})", Villages.name(id), w.getString("title"),
             WorksPlans.load(w.getCompound("plan")).size(), w.getString("costWords"));
     }

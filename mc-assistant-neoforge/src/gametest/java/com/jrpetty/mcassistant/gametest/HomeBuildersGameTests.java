@@ -460,6 +460,60 @@ public class HomeBuildersGameTests {
         });
     }
 
+    /**
+     * [round432] The same long bank, and the lot of a house on the far side of it: its builder goes round by the town's way and lays
+     * the first of it there on its own feet. (It walked up to the bank, stood, and gave the lot up: "I can't get to the ground for it".)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 5000, batch = "hbd31_a_lot_the_long_way_round")
+    public static void hbd31_a_lot_the_long_way_round(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        level.setDayTime(2000);
+        int x = 6176000, z = 60000;
+        Kit.hold(level, x, z, 110);
+        Kit.prepare(level, x, z, 110);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int dz = -100; dz <= 60; dz++) {
+            for (int w = 0; w < 3; w++) for (int y = 0; y < 5; y++) level.setBlock(heart.offset(-20 - w, y, dz), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        }
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        BlockPos lot = heart.offset(-48, 0, 0);
+        final boolean[] sent = { false }, jumped = { false };
+        final BlockPos[] was = { f.blockPosition() };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 40) return;
+            f.boundForTests(20L);
+            if (!sent[0]) {
+                if (t < 1000 && f.stepsLeft(lot) < 0) return;                 // (its town's walk map is a few seconds drawing)
+                Kit.log("hbd31 sent @" + t + ", " + f.stepsLeft(lot) + " steps");
+                sent[0] = true;
+                was[0] = f.blockPosition();
+                f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.STORE);
+                f.setAutonomous(false);
+                BuildWorldGameTests.stock(f, null);
+                f.clearQueue();
+                f.enqueue(com.jrpetty.mcassistant.entity.Job.buildAt("house", lot, net.minecraft.core.Direction.NORTH, 0));
+            }
+            if (f.blockPosition().distSqr(was[0]) > 36.0) {
+                jumped[0] = true;
+                Kit.log("hbd31 @" + t + " from " + (was[0].getX() - x) + "," + (was[0].getZ() - z) + " to " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + " | " + f.brainNoteForBooks());
+            }
+            was[0] = f.blockPosition();
+            if (t % 250 == 0) Kit.log("hbd31 @" + t + " at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + ", " + f.stepsLeft(lot) + " steps left, job "
+                + (f.peekJob() == null ? "-" : f.peekJob().type()) + " | " + f.brainNoteForBooks());
+            if (f.blockPosition().distSqr(lot) <= 100.0) {
+                Kit.log("hbd31 round the bank to its lot by " + t + (jumped[0] ? ", set down there" : ", on foot"));
+                helper.assertTrue(!jumped[0], "it walked there, all the way");
+                helper.succeed();
+            }
+            if (t > 60 && (f.peekJob() == null || f.peekJob().type() != com.jrpetty.mcassistant.entity.Job.Type.BUILD))
+                helper.fail("gave it up at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + " (" + f.brainNoteForBooks() + ")");
+            if (t == 4900) helper.fail("never got to its lot: at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + " (" + f.brainNoteForBooks() + ")");
+        });
+    }
+
     /** [0.381.0] A hand bound for a building stays by it; not bound any more, it goes back to its own ground. */
     @GameTest(template = EMPTY, timeoutTicks = 1500, batch = "hbd09_bound")
     public static void hbd09_bound(GameTestHelper helper) {

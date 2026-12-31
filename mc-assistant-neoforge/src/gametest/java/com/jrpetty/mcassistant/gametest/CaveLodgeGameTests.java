@@ -443,11 +443,16 @@ public class CaveLodgeGameTests {
         BlockPos vein = new BlockPos(x0 + 18, g - 6, z0), chest = new BlockPos(x0 + 10, g - 6, z0 - 4);
         int dark = level.getBrightness(LightLayer.BLOCK, vein);
         CaveDwellers.lightForTests(level, x0, z0, g);
-        helper.runAfterDelay(10, () -> {
+        // [light432] The light is worked out on a thread of its own, and on a busy server half a second was not always enough for it.
+        int[] was = { -1, -1 };
+        helper.succeedWhen(() -> {
             int v = level.getBrightness(LightLayer.BLOCK, vein), c = level.getBrightness(LightLayer.BLOCK, chest);
-            Kit.log("cl09 the stage's light: by the vein " + dark + " -> " + v + ", by the chest " + c);
+            if (v != was[0] || c != was[1]) {
+                was[0] = v;
+                was[1] = c;
+                Kit.log("cl09 the stage's light at tick " + helper.getTick() + ": by the vein " + dark + " -> " + v + ", by the chest " + c);
+            }
             helper.assertTrue(v >= 7 && c >= 7, "the cave lit by the vein and by the chest: " + v + ", " + c);
-            helper.succeed();
         });
     }
 

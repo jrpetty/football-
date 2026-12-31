@@ -186,6 +186,7 @@ public final class HomeSites {
         Map<String, Villages.Site> out = new java.util.HashMap<>();
         AgeSites.noted(village, out);
         TerraceRows.noted(village, out);
+        WorksBegun.noted(village, out);                                    // [restart432]
         for (int n = 1; n <= VillageMath.HOMES_AT_ONCE; n++) {
             Villages.Site s = noted(village, key(n));
             if (s != null) out.put(key(n), s);

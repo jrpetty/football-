@@ -1782,6 +1782,8 @@ public final class VillageCommands {
         }
         String next = Villages.nextProject(v.id());
         sb.append(". Next: ").append(Villages.whyBuild(v.id(), next));
+        String raising = Villages.raisingNow(v.id(), level.getGameTime());
+        if (!raising.isEmpty()) sb.append(". Raising: ").append(raising);           // [restart432]
         String aside = Villages.setAside(v.id());
         if (!aside.isEmpty()) sb.append(". Set aside: ").append(aside);
         sb.append(". Short of:");

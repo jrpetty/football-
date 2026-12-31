@@ -244,6 +244,21 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** Has this hand drawn materials out of the stores for a building it may not finish? */
     private boolean drewForBuild;
+    /** [restart432] The building it was raising when the world was closed, until its post is given back to it; "" for none. */
+    private String wasRaising = "";
+
+    /**
+     * [restart432] The world open again: the lead of a building goes on with it, the load it drew still in its pack. It forgot, and banked
+     * the timber and the stone as its own; the day's money for the works was spent on them, and the next hand's shop waited for tomorrow.
+     */
+    private void upAgain() {
+        String was = wasRaising;
+        wasRaising = "";
+        UUID village = ownerId();
+        if (village == null) return;
+        if (Villages.leadAgain(village, getUUID(), was, level().getGameTime())) bound(600L);
+        buildNote("build: the world open again, raising the " + was + " as before" + (holdsBuildLead() ? "" : ": another hand has it"));
+    }
 
     /**
      * [economy] A lead that has lapsed (five minutes without getting anywhere, or another hand leading now)
@@ -266,6 +281,9 @@ public class VillageFolkEntity extends AssistantEntity {
         if (put) brain("stuck fast half a day — put back on its plot");
         return put;
     }
+
+    /** [restart432] Tests: the building it was raising when the world closed, taken up again. */
+    public void upAgainForTests() { if (!wasRaising.isEmpty()) upAgain(); }
 
     /** [economy] Tests: as if this hand had drawn materials for a building. */
     public void drewForBuildForTests() { drewForBuild = true; }
@@ -550,6 +568,7 @@ public class VillageFolkEntity extends AssistantEntity {
 
     @Override
     public void aiStep() {
+        if (!level().isClientSide && (tickCount + getId()) % 20 == 0) toolsAway();     // [hands432]
         super.aiStep();
         if (level().isClientSide) return;
         if (tickCount % 1200 == 611) Enterprise.idleHandLog(this);   // [biz30d] the log: a firm's hand kept off its bench
@@ -2145,6 +2164,7 @@ public class VillageFolkEntity extends AssistantEntity {
         builder.define(DATA_MARKS, 0);
         builder.define(DATA_MANNER, 0);
         builder.define(DATA_POST, 0);                   // [roles-c]
+        builder.define(DATA_TOOLS_AWAY, false);         // [hands432]
         builder.define(DATA_ACTION, 0);                 // [anim]
         builder.define(DATA_REGALIA, 0);                // [regalia19]
         builder.define(DATA_KIT, 0);                    // [sports6]
@@ -2231,6 +2251,35 @@ public class VillageFolkEntity extends AssistantEntity {
     public int clientPostOutfit() { return this.entityData.get(DATA_POST); }
 
     /** [roles-c] Dressed for its post (an outfit's number, 0 for its trade's own). */
+    /**
+     * [hands432] Its tool put away: off work, in the evening and on its day of rest, a miner does not stand about the square with a
+     * pickaxe over the shoulder. The tool is still its own and in its hand as far as the game goes; it is only not drawn.
+     */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DATA_TOOLS_AWAY =
+        net.minecraft.network.syncher.SynchedEntityData.defineId(
+            VillageFolkEntity.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+
+    /** Looked at every second (aiStep). */
+    private void toolsAway() {
+        // Off its shift for a day at the quarry, a muster, a war or a journey is still at work, and has its tool or its sword out.
+        boolean away = (!onShift() || breakNow()) && !isBaby() && stationTask() != StationTask.GUARD && getTarget() == null && peekJob() == null
+            && !isHired() && trip == null && expedition == null && clientWar() == 0 && !Quarry.busy(this) && !Militia.mustering(this)
+            && !Drover.busy(this) && !Nether.away(this) && !TownJobs.busy(this) && !Sport.busy(this) && !Villages.holdsTheLeadOf(this);
+        if (this.entityData.get(DATA_TOOLS_AWAY) != away) this.entityData.set(DATA_TOOLS_AWAY, away);
+    }
+
+    /** What is seen in its hand: nothing where that is a tool of its trade and it is off work (a rod, a bow, a book or a meal is seen). */
+    public net.minecraft.world.item.ItemStack shownInHand() {
+        net.minecraft.world.item.ItemStack s = getMainHandItem();
+        if (s.isEmpty() || this.swinging || !this.entityData.get(DATA_TOOLS_AWAY)) return s;
+        return s.is(net.minecraft.tags.ItemTags.PICKAXES) || s.is(net.minecraft.tags.ItemTags.AXES) || s.is(net.minecraft.tags.ItemTags.SHOVELS)
+            || s.is(net.minecraft.tags.ItemTags.HOES) || s.is(net.minecraft.tags.ItemTags.SWORDS) || s.is(net.minecraft.world.item.Items.SHEARS)
+            ? net.minecraft.world.item.ItemStack.EMPTY : s;
+    }
+
+    /** Tests: looked at now. */
+    public net.minecraft.world.item.ItemStack shownInHandForTests() { toolsAway(); return shownInHand(); }
+
     public void showPost(int outfit) {
         if (this.entityData.get(DATA_POST) != outfit) this.entityData.set(DATA_POST, outfit);
     }
@@ -3352,7 +3401,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     protected boolean bedFit(BlockPos bed) {
         // [emerald] A bed in a village of the game's villagers is a villager's: no folk ever sleeps in one (TwoPeoples).
-        if (VanillaVillages.within(level(), bed.getX(), bed.getZ(), 0)) return false;
+        if (VanillaVillages.theirs(level(), bed)) return false;
         if (!Arrived.here(level(), bed)) return true;                   // out of sight: as it was
         UUID village = ownerId();
         if (village == null) {
@@ -6190,7 +6239,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 if (p == null || Math.abs(p.getY() - heart.getY()) > FIELD_CLIMB) continue;
                 if (Villages.builtOver(town, f[0], f[1], FIELD_MOST, FIELD_MOST)) { score -= 4; continue; }
                 // [emerald] Toward a village of the game's villagers the ground is theirs: the fields go another way.
-                if (VanillaVillages.within(level(), at.getX(), at.getZ(), FIELD_MOST + VanillaVillages.MARGIN)) { score -= 4; continue; }
+                if (VanillaVillages.within(level(), at.getX(), at.getZ(), FIELD_MOST + VanillaVillages.margin(level(), town))) { score -= 4; continue; }
                 if (!soilField(p) && !farmable(p)) continue;
                 // The nearest row counts twice: it is the one farmed first, and walked to every day.
                 int weight = i < 2 ? 2 : 1;
@@ -6293,7 +6342,7 @@ public class VillageFolkEntity extends AssistantEntity {
                    || !(near78 ? LandUse.inFieldRoom(town, heart, p, keep) : LandUse.inGrowthRoom(town, heart, p, keep)))
                && (trade == StationTask.FARM || trade == StationTask.FISH || !Villages.onFarmland(town, heart, p, radius))
                && !Bonds.overBorder(town, heart, p, keep)                  // never over the line toward a neighbour
-               && !VanillaVillages.within(level(), p.getX(), p.getZ(), keep + VanillaVillages.MARGIN)   // [emerald] nor the villagers' ground
+               && !VanillaVillages.within(level(), p.getX(), p.getZ(), keep + VanillaVillages.margin(level(), town))   // [emerald] nor the villagers' ground
                && (trade == StationTask.MINE || !MineGround.anyMeets(p.getX() - keep, p.getZ() - keep, p.getX() + keep, p.getZ() + keep));   // [mine7] nor a mine's ground
         BlockPos from = heart.offset(
             (int) Math.round(Math.cos(angle) * reach), 0,
@@ -6522,7 +6571,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (avoidHere != null && mine.overlaps(avoidHere)) return true;
         if (stationTask() == StationTask.FARM && onDeadField(mine)) return true;   // [biz30c] a field the town gave up as dead
         // [emerald] And a village of the game's villagers, and its margin, is theirs: no field, wood, pen or mine on it.
-        if (VanillaVillages.within(level(), pos.getX(), pos.getZ(), plotRadius + VanillaVillages.MARGIN)) return true;
+        if (VanillaVillages.within(level(), pos.getX(), pos.getZ(), plotRadius + VanillaVillages.margin(level(), ownerId()))) return true;
         java.util.List<AssistantEntity> crew =
             neighbours != null ? neighbours : Villages.folkOf(ownerId());
         for (AssistantEntity mate : crew) {
@@ -8443,7 +8492,7 @@ public class VillageFolkEntity extends AssistantEntity {
             s.append(" taken by");
             if (avoidHere != null && mine.overlaps(avoidHere)) s.append(" its own plot now ").append(avoidHere);
             if (stationTask() == StationTask.FARM && onDeadField(mine)) s.append(" a dead field");
-            if (VanillaVillages.within(level(), p.getX(), p.getZ(), r + VanillaVillages.MARGIN)) s.append(" the villagers");
+            if (VanillaVillages.within(level(), p.getX(), p.getZ(), r + VanillaVillages.margin(level(), ownerId()))) s.append(" the villagers");
             for (AssistantEntity mate : Villages.folkOf(town)) {
                 if (mate != this && mate.workZone() != null && mine.overlaps(mate.workZone())) s.append(' ').append(mate.stationTask()).append(' ').append(mate.workZone());
             }
@@ -8767,6 +8816,7 @@ public class VillageFolkEntity extends AssistantEntity {
     private void considerVillageWork() {
         UUID village = ownerId();
         if (village == null || villageCentre == null) return;
+        if (!wasRaising.isEmpty()) upAgain();                                // [restart432]
         if (peekJob() != null || !getNavigation().isDone()) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
         long now = level().getGameTime();
@@ -8853,7 +8903,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!loaded && stores != null && horizontalDistSqr(stores) > 6.0 * 6.0 && toTheStoresTries < 3) {
             toTheStoresTries++;
             bound(600L);                                                     // [0.381.0]
-            getNavigation().moveTo(stores.getX() + 0.5, stores.getY(), stores.getZ() + 0.5, 1.0D);
+            walkTo(stores, 1.0D);                                            // [round432]
             buildNote("build: going to the stores for the " + project);
             return;
         }
@@ -8901,7 +8951,7 @@ public class VillageFolkEntity extends AssistantEntity {
         Villages.noteAttempt(village, now);
         boundTill = 0;
         loadedFor = "";
-        buildNote("build: raising the " + project);
+        buildNote("build: raising the " + project + " at " + site.anchor().toShortString());
         enqueue(Job.buildAt(project, site.anchor(), site.facing(), site.radius()));
     }
 
@@ -9181,6 +9231,7 @@ public class VillageFolkEntity extends AssistantEntity {
         int carried = countCarried(BUILT_OF) + roofPiecesCarried();
         if (waits && carried < Math.max(1, least)) {
             buildNote("build: the town has spent what it can on its works today");
+            Villages.defer(village, project, now + 2400L, "the town has spent what it can on its works today");      // [due432] (the next on the list meanwhile)
             return false;
         }
         if (carried < least) {
@@ -10513,6 +10564,12 @@ public class VillageFolkEntity extends AssistantEntity {
             tag.put("Persona", inner);
         }
         if (showcase) tag.putBoolean("Showcase", true);
+        if (drewForBuild) {                                                  // [restart432]
+            tag.putBoolean("DrewForBuild", true);
+            tag.putString("BuildLoad", loadedFor);
+            String on = !wasRaising.isEmpty() ? wasRaising : ownerId() == null ? "" : Villages.leading(ownerId(), getUUID());
+            if (!on.isEmpty()) tag.putString("Raising", on);
+        }
         tag.put("Meals", meals.save());
         Health.save(this, tag);                         // [batchA]
         Fashion.save(this, tag);                        // [fashion] its colours, what it wears, what it wants
@@ -10589,6 +10646,9 @@ public class VillageFolkEntity extends AssistantEntity {
         if (tag.contains("Social")) life.load(tag.getCompound("Social"));
         if (tag.contains("Persona")) persona.load(tag.getCompound("Persona"));
         this.showcase = tag.getBoolean("Showcase");
+        this.drewForBuild = tag.getBoolean("DrewForBuild");                  // [restart432]
+        this.loadedFor = tag.getString("BuildLoad");
+        this.wasRaising = tag.getString("Raising");
         if (tag.contains("Meals")) meals.load(tag.getCompound("Meals"));
         Health.load(this, tag);                         // [batchA]
         Fashion.load(this, tag);                        // [fashion]

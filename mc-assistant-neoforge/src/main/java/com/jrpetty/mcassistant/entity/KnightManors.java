@@ -139,7 +139,7 @@ public final class KnightManors {
                 if (!clear) continue;
                 Villages.Village other = Villages.nearest(level, ground, Villages.VILLAGE_RANGE);
                 if (other != null && !other.id().equals(id)) continue;
-                if (VanillaVillages.meets(level, x - hx, z - hz, x + hx, z + hz, VanillaVillages.MARGIN)) continue;
+                if (VanillaVillages.meets(level, x - hx, z - hz, x + hx, z + hz, VanillaVillages.margin(level, id))) continue;
                 return new Villages.Site(ground, back, 0);
             }
         }

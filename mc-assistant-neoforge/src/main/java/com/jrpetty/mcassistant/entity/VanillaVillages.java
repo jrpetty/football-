@@ -60,6 +60,9 @@ public final class VanillaVillages {
     public static final int MARGIN = 32;
     /** No town's heart is founded nearer than this to a village of villagers' edge. */
     public static final int CLEAR = 128;
+    /** [theirs432] The margin of a town that stands nearer a village the world built than any would be founded now (founded
+     *  before its neighbours were known of): it keeps this far off their houses, fields and paths. */
+    static final int NEXT_DOOR = 8;
     /** A village known only by its people's bell is let go if nobody has seen them about it in this long (ticks). */
     static final long FORGET_BELL = 24000L * 10;
     /** How far round a bell its villagers' homes and work count as its ground, at most. */
@@ -68,17 +71,31 @@ public final class VanillaVillages {
     /** A village of villagers: its key, its world, its middle, its bounds, its kind ("plains", "desert"), whether the
      *  world built it (else it is known by its bell), and when it was last seen to be there. */
     public record Known(String key, ResourceKey<Level> dim, BlockPos centre, int x0, int z0, int x1, int z1, String kind,
-                        boolean built, long seen) {
+                        boolean built, long seen, List<int[]> parts) {
 
         /** Is this column inside it, or within so many blocks of its edge? */
         public boolean within(int x, int z, int margin) {
-            return x >= x0 - margin && x <= x1 + margin && z >= z0 - margin && z <= z1 + margin;
+            return meets(x, z, x, z, margin);
         }
 
-        /** Does this box (its corners) come within so many blocks of it? */
+        /** Does this box (its corners) come within so many blocks of it? [theirs432] Of its houses, fields and paths, where the
+         *  world built it: the square drawn round them all was a hundred and eighty blocks across, a good half of it wild. */
         public boolean meets(int ax0, int az0, int ax1, int az1, int margin) {
-            return Math.max(ax0, ax1) >= x0 - margin && Math.min(ax0, ax1) <= x1 + margin
-                && Math.max(az0, az1) >= z0 - margin && Math.min(az0, az1) <= z1 + margin;
+            if (!over(x0, z0, x1, z1, ax0, az0, ax1, az1, margin)) return false;
+            if (parts.isEmpty()) return true;
+            for (int[] p : parts) if (over(p[0], p[1], p[2], p[3], ax0, az0, ax1, az1, margin)) return true;
+            return false;
+        }
+
+        /** [theirs432] Does this box lie on one of the houses (or fields) the world built for it? */
+        boolean onAHouse(int ax0, int az0, int ax1, int az1) {
+            for (int[] p : parts) if (p[4] == 1 && over(p[0], p[1], p[2], p[3], ax0, az0, ax1, az1, 0)) return true;
+            return false;
+        }
+
+        private static boolean over(int bx0, int bz0, int bx1, int bz1, int ax0, int az0, int ax1, int az1, int margin) {
+            return Math.max(ax0, ax1) >= bx0 - margin && Math.min(ax0, ax1) <= bx1 + margin
+                && Math.max(az0, az1) >= bz0 - margin && Math.min(az0, az1) <= bz1 + margin;
         }
 
         /** How far this column is from its edge (nought inside it). */
@@ -155,6 +172,37 @@ public final class VanillaVillages {
         return false;
     }
 
+    /**
+     * [theirs432] How far this town keeps off the villagers' ground: {@link #MARGIN}, or {@link #NEXT_DOOR} for a town whose
+     * heart stands nearer one than a town may be founded. (The villages were looked for in the wrong place, and only those by
+     * the world's middle were ever found: a town forty blocks from one grew into it, and all of its north would have been
+     * theirs by the full margin.)
+     */
+    public static int margin(Level level, @Nullable java.util.UUID town) {
+        Villages.Village v = town == null || !apart() ? null : Villages.get(town);
+        if (v == null) return MARGIN;
+        for (Known k : KNOWN.values()) {
+            if (k.built() && k.dim().equals(level.dimension()) && k.edge(v.centre().getX(), v.centre().getZ()) < CLEAR - NEXT_DOOR) return NEXT_DOOR;
+        }
+        return MARGIN;
+    }
+
+    /** [theirs432] Is this the villagers' own (a bed, a bell): on their ground, and not in a building of one of the towns'? */
+    public static boolean theirs(Level level, BlockPos p) {
+        return within(level, p.getX(), p.getZ(), 0) && TownBlocks.buildingAt(level, TownBlocks.townAt(level, p), p) == null;
+    }
+
+    /**
+     * [theirs432] Is ground set out for one of the town's buildings (its middle, and how far it goes each way) the villagers'?
+     * On one of their houses or fields always; else within the town's margin of them, while nothing of it has been built.
+     */
+    static boolean crowded(ServerLevel level, java.util.UUID town, BlockPos at, int hx, int hz, java.util.function.BooleanSupplier begun) {
+        if (!apart()) return false;
+        int x0 = at.getX() - hx, z0 = at.getZ() - hz, x1 = at.getX() + hx, z1 = at.getZ() + hz;
+        for (Known k : KNOWN.values()) if (k.dim().equals(level.dimension()) && k.onAHouse(x0, z0, x1, z1)) return true;
+        return meets(level, x0, z0, x1, z1, margin(level, town)) && !begun.getAsBoolean();
+    }
+
     /** The village of villagers nearest this spot (by its edge), within so many blocks, or null. */
     @Nullable
     public static Known nearest(Level level, BlockPos from, int range) {
@@ -224,7 +272,7 @@ public final class VanillaVillages {
                     int sp = rs.spacing();
                     for (int rx = Math.floorDiv(cx0, sp) - 1; rx <= Math.floorDiv(cx1, sp) + 1; rx++) {
                         for (int rz = Math.floorDiv(cz0, sp) - 1; rz <= Math.floorDiv(cz1, sp) + 1; rz++) {
-                            ChunkPos c = rs.getPotentialStructureChunk(state.getLevelSeed(), rx, rz);
+                            ChunkPos c = candidate(rs, state.getLevelSeed(), rx, rz);
                             // Its start may lie a region off and its houses still reach here: up to eight chunks either way.
                             if (c.x < cx0 - 8 || c.x > cx1 + 8 || c.z < cz0 - 8 || c.z > cz1 + 8) continue;
                             String look = level.dimension().location() + "|" + registry.getKey(h.value()) + "|" + c.x + "|" + c.z;
@@ -271,6 +319,27 @@ public final class VanillaVillages {
 
     /** A start the world built, written down. */
     @Nullable
+    /**
+     * [theirs432] The one chunk of this region of a placement's where it may start. The game asks for it by a chunk of the region,
+     * not by the region's number (it divides by the spacing itself): by number, every look anywhere read the regions at the
+     * world's middle, and no village more than five hundred blocks from there was ever found.
+     */
+    public static ChunkPos candidate(RandomSpreadStructurePlacement rs, long seed, int rx, int rz) {
+        return rs.getPotentialStructureChunk(seed, rx * rs.spacing(), rz * rs.spacing());
+    }
+
+    /** [theirs432] The ground of each piece the world built it of: its corners, and 1 for a house, a field or its middle (a path,
+     *  a lamp or a tree: 0). */
+    private static List<int[]> parts(StructureStart start) {
+        List<int[]> out = new ArrayList<>();
+        for (net.minecraft.world.level.levelgen.structure.StructurePiece p : start.getPieces()) {
+            BoundingBox b = p.getBoundingBox();
+            String of = p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pool ? pool.getElement().toString() : "";
+            out.add(new int[]{ b.minX(), b.minZ(), b.maxX(), b.maxZ(), of.contains("/houses/") || of.contains("town_centers") ? 1 : 0 });
+        }
+        return List.copyOf(out);
+    }
+
     private static Known record(ServerLevel level, StructureStart start, @Nullable ResourceLocation id) {
         BoundingBox b = start.getBoundingBox();
         ChunkPos c = start.getChunkPos();
@@ -281,7 +350,7 @@ public final class VanillaVillages {
         String kind = path.startsWith("village_") ? path.substring("village_".length()).replace('_', ' ') : "";
         BlockPos centre = new BlockPos((b.minX() + b.maxX()) / 2, b.minY() + 1, (b.minZ() + b.maxZ()) / 2);
         if (Arrived.here(level, centre.getX() >> 4, centre.getZ() >> 4)) centre = Scouts.surface(level, centre);
-        Known k = new Known(key, level.dimension(), centre, b.minX(), b.minZ(), b.maxX(), b.maxZ(), kind, true, level.getGameTime());
+        Known k = new Known(key, level.dimension(), centre, b.minX(), b.minZ(), b.maxX(), b.maxZ(), kind, true, level.getGameTime(), parts(start));
         // A village of villagers known by its bell that turns out to be the world's own: the world's bounds win.
         KNOWN.values().removeIf(o -> !o.built() && o.dim().equals(k.dim()) && k.within(o.centre().getX(), o.centre().getZ(), 8));
         KNOWN.put(key, k);
@@ -318,7 +387,7 @@ public final class VanillaVillages {
             z0 = Math.min(z0, had.z0());
             z1 = Math.max(z1, had.z1());
         }
-        Known k = new Known(key, level.dimension(), bell.immutable(), x0, z0, x1, z1, "", false, level.getGameTime());
+        Known k = new Known(key, level.dimension(), bell.immutable(), x0, z0, x1, z1, "", false, level.getGameTime(), List.of());
         KNOWN.put(key, k);
         if (had == null) LOG.info("[MCA-PEOPLES] a village of villagers round the bell at {} ({}x{})", bell.toShortString(), k.across(), k.deep());
         return k;
@@ -338,7 +407,22 @@ public final class VanillaVillages {
     public static Known recordForTests(ServerLevel level, BlockPos bell, int halfAcross) {
         String key = level.dimension().location() + "#bell@" + bell.getX() + "," + bell.getY() + "," + bell.getZ();
         Known k = new Known(key, level.dimension(), bell.immutable(), bell.getX() - halfAcross, bell.getZ() - halfAcross,
-            bell.getX() + halfAcross, bell.getZ() + halfAcross, "", false, level.getGameTime());
+            bell.getX() + halfAcross, bell.getZ() + halfAcross, "", false, level.getGameTime(), List.of());
+        KNOWN.put(key, k);
+        return k;
+    }
+
+    /** A village the world built, for a test: its middle, and its pieces' corners (x0, z0, x1, z1, and 1 for a house). */
+    public static Known builtForTests(ServerLevel level, BlockPos centre, int[]... parts) {
+        int x0 = centre.getX(), z0 = centre.getZ(), x1 = x0, z1 = z0;
+        for (int[] p : parts) {
+            x0 = Math.min(x0, p[0]);
+            z0 = Math.min(z0, p[1]);
+            x1 = Math.max(x1, p[2]);
+            z1 = Math.max(z1, p[3]);
+        }
+        String key = level.dimension().location() + "@" + (centre.getX() >> 4) + "," + (centre.getZ() >> 4);
+        Known k = new Known(key, level.dimension(), centre.immutable(), x0, z0, x1, z1, "plains", true, level.getGameTime(), List.of(parts));
         KNOWN.put(key, k);
         return k;
     }

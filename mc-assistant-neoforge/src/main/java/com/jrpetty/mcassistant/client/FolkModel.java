@@ -593,7 +593,7 @@ public class FolkModel extends HierarchicalModel<VillageFolkEntity> implements A
 
         // A hand with something in it is carried a little forward.
         boolean rightMain = folk.getMainArm() == HumanoidArm.RIGHT;
-        if (!folk.getMainHandItem().isEmpty()) {
+        if (!folk.shownInHand().isEmpty()) {
             ModelPart arm = rightMain ? rightArm : leftArm;
             arm.xRot = arm.xRot * 0.5F - Mth.PI / 10.0F;
         }

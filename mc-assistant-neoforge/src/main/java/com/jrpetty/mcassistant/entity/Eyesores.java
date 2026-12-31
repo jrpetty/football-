@@ -353,24 +353,60 @@ public final class Eyesores {
     }
 
     /** Is this column's top an eyesore, and which? (The ground kept off is not asked.) */
-    /** [hang427] The top of a column a log with its own tree's leaves about it, no more than six of them, three blocks and more of air under
-     *  the last, and nothing beside them to hold them up but leaves and other logs hanging the same way. */
+    /** [hang427] The top of a column a log of a tree with its own leaves about it, and not one of that tree's logs resting on anything or
+     *  against anything but leaves: its trunk felled, or the bank it grew on dug away, from under it. [hang432] The whole tree looked at:
+     *  an acacia's trunk goes up at a slant, and one hung over a rock face for weeks because its second log stood beside its first. */
     static boolean danglingCrown(ServerLevel level, BlockPos at, BlockState st) {
         if (!st.is(BlockTags.LOGS) || PlayerBlocks.placed(level, at)) return false;
-        int x = at.getX(), z = at.getZ(), base = at.getY();
-        while (base > at.getY() - 6 && level.getBlockState(new BlockPos(x, base - 1, z)).is(BlockTags.LOGS)) base--;
-        for (int k = 1; k <= 3; k++) {
-            BlockState under = level.getBlockState(new BlockPos(x, base - k, z));
-            if (!under.isAir() && !(under.getBlock() instanceof LeavesBlock)) return false;
+        // A quick look first: most trees stand on their own trunk, and are not looked at whole.
+        BlockPos under = at.below();
+        while (under.getY() > at.getY() - 12 && level.getBlockState(under).is(BlockTags.LOGS)) under = under.below();
+        for (int k = 0; k < 3; k++) {
+            BlockState b = level.getBlockState(under.below(k));
+            if (!b.isAir() && !b.is(BlockTags.LOGS) && !(b.getBlock() instanceof LeavesBlock)) return false;
         }
+        if (hangingTree(level, at).isEmpty()) return false;
         int leaves = 0;
-        for (BlockPos p : BlockPos.betweenClosed(x - 1, base - 1, z - 1, x + 1, at.getY() + 1, z + 1)) {
-            if (p.getX() == x && p.getZ() == z && p.getY() <= at.getY()) continue;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
             BlockState by = level.getBlockState(p);
-            if (by.getBlock() instanceof LeavesBlock) { if (!by.getValue(LeavesBlock.PERSISTENT)) leaves++; }
-            else if (!by.isAir() && !by.canBeReplaced()) return false;       // a branch still on its tree, or part of something built
+            if (by.getBlock() instanceof LeavesBlock && !by.getValue(LeavesBlock.PERSISTENT)) leaves++;
         }
         return leaves >= 4;
+    }
+
+    /** The biggest tree looked at whole. */
+    private static final int HANGING_MOST = 40;
+
+    /** The logs of the tree this one is part of, if nothing holds that tree up; empty if it stands, if it is part of something built (or a
+     *  player's), or if there is more of it than one tree. */
+    static java.util.Set<BlockPos> hangingTree(ServerLevel level, BlockPos at) {
+        java.util.Set<BlockPos> logs = new java.util.LinkedHashSet<>();
+        java.util.ArrayDeque<BlockPos> open = new java.util.ArrayDeque<>();
+        logs.add(at.immutable());
+        open.add(at.immutable());
+        while (!open.isEmpty()) {
+            BlockPos p = open.poll();
+            if (PlayerBlocks.placed(level, p)) return java.util.Set.of();
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) {
+                if (q.equals(p)) continue;
+                BlockState by = level.getBlockState(q);
+                if (by.is(BlockTags.LOGS)) {
+                    BlockPos k = q.immutable();
+                    if (logs.add(k)) open.add(k);
+                    if (logs.size() > HANGING_MOST) return java.util.Set.of();
+                } else if (!by.isAir() && !by.canBeReplaced() && !(by.getBlock() instanceof LeavesBlock)) {
+                    return java.util.Set.of();                                 // it stands on this, or leans on it
+                }
+            }
+        }
+        // Two blocks of nothing more under the lowest of it: a crown a player or a storm left a block short of the ground is not asked about.
+        BlockPos low = at;
+        for (BlockPos p : logs) if (p.getY() < low.getY()) low = p;
+        for (int k = 1; k <= 3; k++) {
+            BlockState under = level.getBlockState(low.below(k));
+            if (!under.isAir() && !(under.getBlock() instanceof LeavesBlock)) return java.util.Set.of();
+        }
+        return logs;
     }
 
     @Nullable

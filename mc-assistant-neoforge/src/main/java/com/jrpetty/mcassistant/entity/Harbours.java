@@ -374,7 +374,7 @@ public final class Harbours {
         }
         BlockPos board = VillageBoards.boardOf(village);
         if (board != null && Math.abs(board.getX() - anchor.getX()) <= r && Math.abs(board.getZ() - anchor.getZ()) <= r) return null;
-        if (VanillaVillages.meets(level, anchor.getX() - r, anchor.getZ() - r, anchor.getX() + r, anchor.getZ() + r, VanillaVillages.MARGIN)) return null;
+        if (VanillaVillages.meets(level, anchor.getX() - r, anchor.getZ() - r, anchor.getX() + r, anchor.getZ() + r, VanillaVillages.margin(level, village))) return null;
         return anchor;
     }
 

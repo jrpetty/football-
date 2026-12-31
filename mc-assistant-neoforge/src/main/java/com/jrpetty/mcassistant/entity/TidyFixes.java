@@ -137,6 +137,12 @@ final class TidyFixes {
                 return takeUp(level, v, p);
             }
             case HALF_TREE -> {
+                // [hang432] A tree hanging in the air whole: every log of it down, and nothing planted under it (its bank is gone).
+                java.util.Set<BlockPos> hung = Eyesores.hangingTree(level, p);
+                if (hung.size() > 1) {
+                    for (BlockPos l : hung) takeUp(level, v, l);
+                    return true;
+                }
                 int base = p.getY();
                 while (base > p.getY() - TALLEST_TRUNK && level.getBlockState(new BlockPos(p.getX(), base - 1, p.getZ())).is(BlockTags.LOGS)) base--;
                 Block log = st.getBlock();

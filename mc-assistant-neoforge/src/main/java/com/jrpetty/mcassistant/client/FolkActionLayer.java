@@ -145,11 +145,11 @@ public final class FolkActionLayer extends RenderLayer<VillageFolkEntity, FolkMo
         HumanoidArm mainArm = right ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
         if (!m[2].isEmpty()) {
             if (act == Act.SACK) sack(pose, buffer, light, folk, m[2], right);
-            else if (folk.getMainHandItem().isEmpty() && folk.getOffhandItem().isEmpty()) load(pose, buffer, light, act == Act.STOCK, mainArm);
+            else if (folk.shownInHand().isEmpty() && folk.getOffhandItem().isEmpty()) load(pose, buffer, light, act == Act.STOCK, mainArm);
             return;
         }
         if (act == Act.DRUM) drum(pose, buffer, light);
-        if (!m[0].isEmpty() && folk.getMainHandItem().isEmpty()) hand(pose, buffer, light, folk, m[0], mainArm, k.size());
+        if (!m[0].isEmpty() && folk.shownInHand().isEmpty()) hand(pose, buffer, light, folk, m[0], mainArm, k.size());
         if (!m[1].isEmpty() && folk.getOffhandItem().isEmpty()) hand(pose, buffer, light, folk, m[1], mainArm.getOpposite(), 1.0F);
     }
 
@@ -205,6 +205,7 @@ public final class FolkActionLayer extends RenderLayer<VillageFolkEntity, FolkMo
         protected void renderArmWithItem(net.minecraft.world.entity.LivingEntity e, ItemStack s, ItemDisplayContext ctx, HumanoidArm arm,
                                          PoseStack pose, MultiBufferSource buffer, int light) {
             if (s.isEmpty()) return;
+            if (e instanceof VillageFolkEntity f && arm == f.getMainArm() && f.shownInHand().isEmpty()) return;    // [hands432] put away
             pose.pushPose();
             getParentModel().translateToHand(arm, pose);
             pose.mulPose(Axis.XP.rotationDegrees(-90.0F));

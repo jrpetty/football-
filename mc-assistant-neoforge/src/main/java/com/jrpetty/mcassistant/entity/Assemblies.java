@@ -595,8 +595,10 @@ public final class Assemblies {
         // [townlife] A seat taken by its place (Seats): the seat is its place now.
         boolean onASeat = !isHost && Seats.atGatheringNear(f, spot, AT_A_SEAT);
         double d = onASeat ? 0.0 : horizontal(f, spot);
-        if (d > 0.9) {
-            Integer last = a.pathAt.get(me);
+        // [near432] As near as its walk brings it (somebody a step in, a slab's edge): its place all the same. A step short of it,
+        // it was sent there again at every look for as long as the gathering lasted.
+        Integer last = a.pathAt.get(me);
+        if (d > 0.9 && !(d <= 2.0 && last != null && f.getNavigation().isDone())) {
             if (last == null || f.tickCount - last > 40 || f.getNavigation().isDone()) {
                 f.walkTo(spot, a.kind == Kind.MORNING ? 0.95D : 0.8D);
                 a.pathAt.put(me, f.tickCount);

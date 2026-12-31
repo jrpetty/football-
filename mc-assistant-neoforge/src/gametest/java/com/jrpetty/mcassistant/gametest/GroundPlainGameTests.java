@@ -706,7 +706,7 @@ public class GroundPlainGameTests {
                 Villages.Site s = null;
                 String key = "house";
                 int had = 0;
-                for (int n = 1; n <= 60; n++) {
+                for (int n = 1; n <= 240; n++) {
                     key = n == 1 ? "house" : "house+" + n;
                     s = Villages.siteFor(level, v.id(), key);
                     if (s == null) break;

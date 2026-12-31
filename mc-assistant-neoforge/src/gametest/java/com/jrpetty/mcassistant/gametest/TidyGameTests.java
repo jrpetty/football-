@@ -450,6 +450,13 @@ public class TidyGameTests {
             level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 2 | 16);
         }
         level.setBlock(crown, Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
+        // [hang432] And an acacia whole, its slanting trunk standing on nothing.
+        BlockPos slant = crown.offset(0, 3, -7);
+        for (BlockPos p : BlockPos.betweenClosed(slant.offset(-1, 0, -1), slant.offset(1, 1, 1))) {
+            level.setBlock(p, Blocks.ACACIA_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 2 | 16);
+        }
+        BlockPos[] trunk = { slant, slant.below(), slant.offset(-1, -2, 0), slant.offset(-1, -3, 0), slant.offset(-1, -4, 0) };
+        for (BlockPos p : trunk) level.setBlock(p, Blocks.ACACIA_LOG.defaultBlockState(), 2 | 16);
 
         TownLooks.measureNow(level, v);
         Eyesores.Walk w = Eyesores.last(village);
@@ -459,6 +466,7 @@ public class TidyGameTests {
             Eyesores.Kind.TORCH, Eyesores.Kind.SPILL, Eyesores.Kind.LEAVES, Eyesores.Kind.ROAD };
         for (Eyesores.Kind k : want) helper.assertTrue(w.count(k) >= 1, "found " + k + ": " + census(w));
         helper.assertTrue(w.spots.stream().anyMatch(sp -> sp.pos().equals(crown)), "the crown hanging over the lot found: " + census(w));
+        helper.assertTrue(w.spots.stream().anyMatch(sp -> sp.pos().equals(slant)), "the acacia hanging whole found: " + census(w));
         for (Eyesores.Spot sp : w.spots) {
             helper.assertTrue(!sp.pos().equals(players.above(3)) && !sp.pos().equals(lotPillar.above(3)), "not a player's or a lot's: " + sp);
         }

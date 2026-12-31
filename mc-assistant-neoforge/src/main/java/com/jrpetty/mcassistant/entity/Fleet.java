@@ -1230,6 +1230,9 @@ public final class Fleet {
             if (f.getNavigation().isDone() || (now - h.since) % 60L == 0L) f.walkTo(to, 1.0D);
             return true;
         }
+        // [pier432] Out of everybody's sight it is up at the landing all the same: a hand that stepped ashore on the wrong side of the pier
+        // went home with its catch, and the boat was never written in the harbour's book.
+        if (d > 12 * 12 && f.putBeside(to)) return true;
         if (d > 12 * 12) {
             // Never got up the quay (washed ashore somewhere else): the catch stays with it, banked the way any
             // fisher's is, and the net goes back with the rest of its things.

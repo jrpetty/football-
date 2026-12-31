@@ -138,7 +138,7 @@ public final class TwoPeoples {
         for (Villages.Village t : towns) {
             int reach = Villages.townReach(t.id()) + PAST_THE_STREETS;
             if (Math.abs(p.getX() - t.centre().getX()) > reach || Math.abs(p.getZ() - t.centre().getZ()) > reach) continue;
-            if (VanillaVillages.builtAt(level, p)) return null;
+            if (VanillaVillages.builtAt(level, p) && TownBlocks.buildingAt(level, t, p) == null) return null;   // [theirs432] (its own house beside them is its own)
             return t;
         }
         return null;

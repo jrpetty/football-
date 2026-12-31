@@ -151,6 +151,7 @@ public final class AgeSites {
 
     /** Looks with no lot of the plan that would do before an age's building goes up at the town's edge. */
     static final int EDGE_AFTER = 6;
+    private static final String LOOKED = "age.looked.";
     private static final Map<String, Integer> BARE = new ConcurrentHashMap<>();
 
     /**
@@ -163,12 +164,18 @@ public final class AgeSites {
     static Villages.Site edge(ServerLevel level, Villages.Village v, String project) {
         if (!ASKED.contains(project) || project.equals("house") || project.equals("well")) return null;
         String k = v.id() + "|" + project;
-        if (BARE.merge(k, 1, Integer::sum) < EDGE_AFTER) return null;
+        // [restart432] The count kept with the town: a world opened for half an hour an evening began it again every time, and a city of three
+        // hundred stood in its Iron Age for weeks for want of a lot for its chapel, always five looks short of the edge of the town.
+        if (!BARE.containsKey(k)) BARE.put(k, (int) WarBooks.num(com.jrpetty.mcassistant.village.Ledger.note(v.id(), LOOKED + project), 0));
+        int looks = BARE.merge(k, 1, Integer::sum);
+        if (looks <= EDGE_AFTER) com.jrpetty.mcassistant.village.Ledger.note(v.id(), LOOKED + project, Integer.toString(looks));
+        if (looks < EDGE_AFTER) return null;
         Villages.Site s = edgeGround(level, v, project);
         if (s == null && SiteWhy.LOG) com.mojang.logging.LogUtils.getLogger().info("[MCA-SITEWHY] {}: no ground at the town's edge for the {} either",
             Villages.name(v.id()), project);
         if (s != null) {
             BARE.remove(k);
+            com.jrpetty.mcassistant.village.Ledger.forget(v.id(), LOOKED + project);
             com.mojang.logging.LogUtils.getLogger().info("[MCA-BUILD] {}: the {} goes up at the town's edge, at {}, {} (no lot of the plan would take it)",
                 Villages.name(v.id()), project, s.anchor().getX(), s.anchor().getZ());
         }
@@ -247,7 +254,7 @@ public final class AgeSites {
                     || Floods.lowGround(id, ground) || PlayerGap.crowds(level, id, ground, hx, hz)) continue;
                 Villages.Village other = Villages.nearest(level, ground, Villages.VILLAGE_RANGE);
                 if (other != null && !other.id().equals(id)) continue;
-                if (VanillaVillages.meets(level, x - hx, z - hz, x + hx, z + hz, VanillaVillages.MARGIN)) continue;
+                if (VanillaVillages.meets(level, x - hx, z - hz, x + hx, z + hz, VanillaVillages.margin(level, id))) continue;
                 if (!sloping) return new Villages.Site(ground, back, 0);
                 least = slope[1] + 6 * ring;
                 best = new Villages.Site(ground, back, 0);

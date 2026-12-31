@@ -193,6 +193,8 @@ public class BuildGoal extends Goal {
     private final java.util.Map<Long, Integer> putOff = new java.util.HashMap<>();
     /** The nearest the builder has got to the cell it is walking to. */
     private double nearest = Double.MAX_VALUE;
+    /** [round432] The fewest steps left to the cell by its town's walk map, on the long way round to a lot. */
+    private int leastLeft = Integer.MAX_VALUE;
     /** Cells given up on since the last block went down. */
     private int skipped;
     /** Cells given up on the way through (out of reach, or stood in once too often): each gets one
@@ -568,6 +570,7 @@ public class BuildGoal extends Goal {
         this.missed.clear();
         this.lastLook = false;
         this.nearest = Double.MAX_VALUE;
+        this.leastLeft = Integer.MAX_VALUE;
         this.skipped = 0;
         this.perimeterRadius = 5;
         this.plan.clear();
@@ -1086,6 +1089,7 @@ public class BuildGoal extends Goal {
             stuckTicks = 0;
             standTicks = 0;
             nearest = Double.MAX_VALUE;
+            leastLeft = Integer.MAX_VALUE;
         }
         if (target == null && !lastLook && !missed.isEmpty()) {
             // A last look round: what was missed on the way through, now that the rest is
@@ -1096,6 +1100,7 @@ public class BuildGoal extends Goal {
             standTicks = 0;
             stuckTicks = 0;
             nearest = Double.MAX_VALUE;
+            leastLeft = Integer.MAX_VALUE;
             return;
         }
         if (target == null) {
@@ -1136,8 +1141,20 @@ public class BuildGoal extends Goal {
 
         if (!inReach) {
             if (gstat != null) gstat[1]++;                                            // [growth22] walking to a cell out of reach
+            // [round432] A lot some way off, or up or down a bank from here: by the town's own way there, as any other hand goes. By the
+            // pathfinder alone the builder of a lot at the foot of the bank behind the square walked to the edge above it, stood, and
+            // said it could not get there; and so did the next one, for every lot down there, and the town chose others further out.
+            boolean longWay = assistant.isSettler() && (distSq > 14.0 * 14.0 || Math.abs(pos.getY() - assistant.getY()) > 5.0);
             if (assistant.getNavigation().isDone()) {
-                assistant.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.1D);
+                if (longWay) assistant.walkTo(pos, 1.1D);
+                else assistant.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.1D);
+            }
+            if (longWay && assistant.tickCount % 20 == 0) {
+                int left = assistant.stepsLeft(pos);
+                if (left >= 0 && left < leastLeft) {                                  // (further off as the crow flies, and nearer by the way)
+                    leastLeft = left;
+                    stuckTicks = 0;
+                }
             }
             // Stuck is NOT GETTING NEARER, not "has been walking a while": a lot on
             // the far side of a hill is a long walk, and counting the walk as stuck
@@ -1157,6 +1174,7 @@ public class BuildGoal extends Goal {
                     if (gstat != null) gstat[5]++;                                    // [growth22] set down beside it
                     stuckTicks = 0;
                     nearest = Double.MAX_VALUE;
+                    leastLeft = Integer.MAX_VALUE;
                     return;
                 }
                 if (gstat != null) gstat[6]++;                                        // [growth22] given up for now
@@ -1164,6 +1182,7 @@ public class BuildGoal extends Goal {
                 cursor++; // can't get there — skip that cell
                 stuckTicks = 0;
                 nearest = Double.MAX_VALUE;
+                leastLeft = Integer.MAX_VALUE;
                 if (++skipped >= 3 && placed == 0 && building != null && !standsAlready()) {   // [house34b] (standsAlready)
                     // Three cells in a row out of reach and nothing standing: the
                     // ground is at fault, not the cells. Let the village choose another.
@@ -1329,6 +1348,7 @@ public class BuildGoal extends Goal {
         assistant.note(AssistantEntity.Deed.BLOCKS_BUILT, 1);
         skipped = 0;
         nearest = Double.MAX_VALUE;
+        leastLeft = Integer.MAX_VALUE;
         assistant.noteBuildProgress();
         cursor++;
     }

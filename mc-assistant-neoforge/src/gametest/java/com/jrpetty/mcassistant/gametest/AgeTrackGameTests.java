@@ -500,25 +500,32 @@ public class AgeTrackGameTests {
         Kit.prepare(level, x, z, 8);
         BlockPos heart = Kit.surface(level, x, z);
         long now = level.getGameTime();
-        for (int homes : new int[]{ 3, 4, 5 }) {
+        for (int homes : new int[]{ 3, 4, 5, 6 }) {
             List<String> built = new java.util.ArrayList<>(List.of("storage", "storehouse", "shelter", "house", "well", "fortify", "smeltery", "hall",
                 "workshop", "watchtower", "market", "lighthouse", "chapel"));
             for (int i = 0; i < homes; i++) built.add("house");
-            if (homes == 5) built.add("shop");
+            if (homes >= 5) built.add("shop");
             UUID id = UUID.randomUUID();
             Villages.restore(level, id, heart, Villages.Age.DIAMOND, built, 60);
             Villages.storehouseFirstDoneForTests(id);
             Villages.bedsForTests(id, now, 80);
             Villages.tentedForTests(id, 0);
+            // [due432] The last one went up yesterday; and, the last time round, three days ago, with everybody housed since.
+            Villages.dueUpForTests(id, now, homes == 6 ? 72000L : 24000L);
             com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, 2);
             com.jrpetty.mcassistant.entity.TownBudget.putOffForTests(id);
             List<String> wanted = Villages.projectsWanted(id);
             String next = Villages.nextProject(id);
             int crews = Villages.crewsAllowed(id);
             boolean waits = com.jrpetty.mcassistant.entity.TownBudget.worksWait(id, "shop"), tavern = Villages.setAsideNow(id, "tavern");
-            Kit.log("at09b " + homes + " homes" + (homes == 5 ? " and the shop" : "") + " since: next " + next + ", crews " + crews + ", the shop waits on money " + waits
+            Kit.log("at09b " + homes + " homes" + (homes >= 5 ? " and the shop" : "") + " since: next " + next + ", crews " + crews + ", the shop waits on money " + waits
                 + ", the tavern put off " + tavern + "; wanted " + wanted);
             com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, null);
+            if (homes == 6) {
+                helper.assertTrue(!"shop".equals(next) && !tavern && "tavern".equals(next) && wanted.indexOf("tavern") == 0 && crews == 2,
+                    "everybody housed, and three days since the last: the next one, ahead of any home: " + next + ", " + crews + " crews; " + wanted);
+                continue;
+            }
             helper.assertTrue(tavern, homes + ": the tavern waits on what the town owes");
             if (homes == 4) helper.assertTrue("shop".equals(next) && crews == 2 && !waits, "its shop comes round: " + next + ", " + crews + " crews, waits " + waits);
             else helper.assertTrue(!"shop".equals(next) && crews == 1, homes + ": nothing but homes: " + next + ", " + crews + " crews");
