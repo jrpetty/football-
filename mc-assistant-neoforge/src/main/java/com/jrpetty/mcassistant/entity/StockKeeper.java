@@ -531,6 +531,9 @@ public final class StockKeeper {
         return placed;
     }
 
+    /** [shop438] Stacks of one food ordered at a time, at the most. */
+    private static final int LOADS_OF_FOOD = 16;
+
     /**
      * An order placed for a ware (the class comment): from the storehouse if the stores can spare it, else (the
      * stock keeper's, not the keeper's) from the crafters or the smelter, else a notice that the store wants it.
@@ -545,8 +548,9 @@ public final class StockKeeper {
         int spare = w.food() ? inStores / 2 : Math.min(inStores, Budget.spare(level, id, w.sample()));
         int lot = Math.max(1, w.lot());
         if (spare >= 1) {
-            // As much as it wants, as the stores can spare, a packful (a delivery) at a time, four at the most.
-            int n = Math.min(StoreDeliveries.MOST * 4, Math.min(spare, Math.max(need, Math.min(lot, spare))));
+            // As much as it wants, as the stores can spare, a stack (a delivery) at a time; [shop438] of food as many as will do it
+            // (a city eats more than four stacks of potatoes a day), of anything else four at the most.
+            int n = Math.min(StoreDeliveries.MOST * (w.food() ? LOADS_OF_FOOD : 4), Math.min(spare, Math.max(need, Math.min(lot, spare))));
             for (int left = n; left > 0; left -= StoreDeliveries.MOST) {
                 int k = Math.min(StoreDeliveries.MOST, left);
                 StoreDeliveries.Delivery d = StoreDeliveries.queue(level, id, w.key(), w.is().and(s -> !Weave.unsellable(s)), w.sample(), k, false);   // [weave] never a stolen thing

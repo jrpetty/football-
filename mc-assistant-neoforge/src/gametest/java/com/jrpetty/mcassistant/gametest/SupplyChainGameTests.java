@@ -1564,11 +1564,11 @@ public class SupplyChainGameTests {
 
     /**
      * [econ32c] The landings' cache: with the cage and a hauler, the chests of the coal and copper landings are topped up
-     * from the stores (twelve meals, sixteen torches each), and a miner at the copper landing takes its breather's share.
+     * from the stores (twelve meals, sixteen torches each at the least), and a miner at the copper landing takes its breather's share.
      */
     @GameTest(template = "empty", timeoutTicks = 600, batch = "sc21_landing_cache")
     public static void sc21_landing_cache(GameTestHelper helper) {
-        MineWorksGameTests.Rig r = liftRig(helper, 6676000, 2);
+        MineWorksGameTests.Rig r = liftRig(helper, 6676000, 5);
         ServerLevel level = r.level();
         UUID v = r.v();
         VillageFolkEntity m = r.miners().get(0), hauler = r.miners().get(1);
@@ -1598,8 +1598,22 @@ public class SupplyChainGameTests {
         Kit.log("[VT] sc21 the miner at the copper landing: cache " + (near == null ? "none" : near.name()) + "; took " + took + "; carries " + bread + " bread, " + torches + " torches");
         ok.that(near != null && near.index() == deep.index(), "the copper landing's cache by it");
         int fromChest = 12 - com.jrpetty.mcassistant.entity.MineCache.countForTests(level, v, deep, true);
-        ok.that(bread >= 4 && torches == 8, "a breather's share taken: meals " + mealsBefore + " -> " + bread + ", " + torches + " torches");
+        ok.that(bread >= 4 && torches == 16, "a breather's share taken: meals " + mealsBefore + " -> " + bread + ", " + torches + " torches");
         ok.that(fromChest == Math.max(0, 4 - mealsBefore), "the chest the less for it: " + fromChest + " meals out of it");
+        // [cache438] Four of them at work on that level: the chest is kept by the head, out of no more than half the stores at a time; and one going by
+        // the chest short of torches takes some without stopping for a breather.
+        Market.intoStoresForTests(level, v, new ItemStack(Items.TORCH, 64));
+        Market.intoStoresForTests(level, v, new ItemStack(Items.TORCH, 64));
+        Villages.forgetStock();
+        for (VillageFolkEntity f : r.miners()) if (f != hauler) com.jrpetty.mcassistant.entity.MineCache.at(v, f.getUUID(), com.jrpetty.mcassistant.entity.MineWorks.COPPER);
+        com.jrpetty.mcassistant.entity.MineCache.restockForTests(level, v);
+        int crewed = com.jrpetty.mcassistant.entity.MineCache.countForTests(level, v, deep, false);
+        m.removeMatching(st -> st.is(Items.TORCH), 999);
+        boolean by = com.jrpetty.mcassistant.entity.MineCache.passing(level, m), again = com.jrpetty.mcassistant.entity.MineCache.passing(level, m);
+        int picked = m.countCarried(st -> st.is(Items.TORCH));
+        Kit.log("[VT] sc21 with four at work there: " + crewed + " torches at the copper landing; one going by without any takes " + picked + (again ? ", and more a moment after" : ""));
+        ok.that(crewed == 48, "torches by the head: " + crewed + " for four");
+        ok.that(by && picked == 16 && !again, "and picked up on the way by: " + picked);
         helper.assertTrue(ok.clean(), ok.summary());
         MineWorksGameTests.done(helper);
     }

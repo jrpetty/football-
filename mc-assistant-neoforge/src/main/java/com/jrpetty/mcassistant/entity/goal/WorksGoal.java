@@ -203,6 +203,7 @@ public class WorksGoal extends Goal {
         switch (phase) {
             case NEXT -> next(level);
             case WALK -> {
+                if (shiftTicks % 10 == 0) com.jrpetty.mcassistant.entity.MineCache.passing(level, a);      // [cache438] torches and a bite off the landing it goes by
                 if (follow()) {
                     phase = Phase.CUT;
                     ci = resumeAt;
@@ -302,6 +303,7 @@ public class WorksGoal extends Goal {
         if (over != null) { beginOut(over); return; }
         if (!(a instanceof VillageFolkEntity f)) { finish(""); return; }
         task = MineWorks.next(level, f);
+        if (task != null && f.ownerId() != null) com.jrpetty.mcassistant.entity.MineCache.at(f.ownerId(), f.getUUID(), task.level);   // [cache438]
         if (task == null) {
             MineWorks.rest(a, level.getGameTime());
             if (MineWorks.below(a)) beginOut("Nothing more for me to cut down there just now.");
@@ -624,6 +626,9 @@ public class WorksGoal extends Goal {
         }
         return false;
     }
+
+    /** [cross438] Cells of drift taken over a cave with a wall by them (the tests). */
+    public static volatile int CROSSED;
 
     /** [mine420] Stones laid for a floor where the works had none (the tests). */
     public static volatile int BRIDGED;
@@ -1022,6 +1027,14 @@ public class WorksGoal extends Goal {
             }
         }
         t.cut = ci + 1;
+        if (t.kind == MineWorks.Kind.FACE) {                         // [cross438] over a cave: a low wall where the drop would hurt
+            Direction on = Direction.fromDelta(cell.getX() - stand.getX(), 0, cell.getZ() - stand.getZ());
+            if (on != null) {
+                List<BlockPos> walls = com.jrpetty.mcassistant.entity.CaveCrossing.sides(level, village().id, cell, on);
+                for (BlockPos q : walls) seal(q, false);
+                if (!walls.isEmpty()) CROSSED++;
+            }
+        }
         MineWorks.dress(level, a, t, ci);
         ci++;
         if (fluidAhead != null) { String why = fluidAhead; fluidAhead = null; report(why); return; }

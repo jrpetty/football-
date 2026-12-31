@@ -578,6 +578,7 @@ public class FolkLinesGameTests {
                 kids[i] = mother.raiseChildWith(father);
                 helper.assertTrue(kids[i] != null, "a child");
                 kids[i].bornDaysAgo(1);
+                kids[i].life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.CURIOUS);      // (an easygoing one plays truant some mornings: sc04)
             }
             helper.assertTrue(School.wanted(id, School.FOLK), "a town of ten with three children wants a school");
             // No school yet: taught at home.

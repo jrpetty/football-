@@ -80,6 +80,7 @@ public final class Store {
         StoreDeliveries.resetForTests();
         StoreFloor.resetForTests();
         StoreStaff.resetForTests();
+        ShopRoom.resetForTests();
     }
 
     /** A building's layout, worked out from its drawing (the same every time it is looked at). */
@@ -164,6 +165,7 @@ public final class Store {
             if (counters) for (BlockPos p : l.counters()) add(level, p, out);
             for (BlockPos p : l.stockroom()) add(level, p, out);
         }
+        for (BlockPos p : ShopRoom.extra(village)) add(level, p, out);                             // [room438] the chests put up in the back room since
         if (counters) for (BlockPos p : Fittings.townShelves(village)) add(level, p, out);   // [till] the shop floor's shelves and cases
         return out;
     }

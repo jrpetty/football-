@@ -3886,6 +3886,8 @@ public class VillageFolkEntity extends AssistantEntity {
                 com.jrpetty.mcassistant.entity.goal.WithdrawGoal.matcherFor(ask);
             if (ZoneChests.countIn(linkedChests(), what) >= 8) return false;   // its own chest has plenty
             if (storesHold(heart, radius, what) < 8) continue;                 // not worth the walk for a few
+            // [cache438] A miner of a mine with a cage, out of town by now: its torches are at the landing (MineCache).
+            if (stationTask() == StationTask.MINE && blockPosition().distSqr(heart) > 96 * 96 && MineCache.serves(ownerId())) return false;
             // Far out on its plot, with couriers at the storehouse: a request the storekeeper cannot
             // hand over at the counter, so a courier brings it out and the work goes on (Couriers).
             if (Couriers.sendOut(this, ask, 16)) {

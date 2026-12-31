@@ -285,6 +285,89 @@ public class StoreGameTests {
         helper.succeed();
     }
 
+    /**
+     * [shop438] A shop out of bread, baked potatoes and cooked beef, with plenty of each in the stores: one carrier brings all three over in the
+     * one trip, not a stack at a time with the shelves bare between.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sx07_one_trip")
+    public static void sx07_one_trip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 6228000, 1, false);
+        UUID village = t.village();
+        VillageFolkEntity sk = t.more().get(0);
+        StoreStaff.appointForTests(level, t.v(), sk, ShopRoles.Role.STOCK_KEEPER);
+        net.minecraft.world.item.Item[] foods = { Items.BREAD, Items.BAKED_POTATO, Items.COOKED_BEEF };
+        ItemStack[] all = new ItemStack[12];
+        for (int i = 0; i < 12; i++) all[i] = new ItemStack(foods[i % 3], 64);
+        fill(t, all);
+        for (net.minecraft.world.item.Item it : foods) {
+            StockKeeper.soldForTests(level, village, new ItemStack(it), 20, 18, 22);
+        }
+        int[] room0 = new int[3], stores0 = new int[3];
+        for (int i = 0; i < 3; i++) {
+            net.minecraft.world.item.Item it = foods[i];
+            room0[i] = roomOf(level, village, s -> s.is(it));
+            stores0[i] = stores(level, village, s -> s.is(it));
+        }
+        List<String> placed = StockKeeper.takeStock(level, t.v(), true);
+        List<String> before = StoreDeliveries.listForTests(village);
+        int first = StoreDeliveries.carryForTests(sk, level);
+        List<String> after = StoreDeliveries.listForTests(village);
+        for (int i = 0; i < 6; i++) if (StoreDeliveries.carryForTests(sk, level) < 0) break;
+        int brought = 0;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 3; i++) {
+            net.minecraft.world.item.Item it = foods[i];
+            int in = roomOf(level, village, s -> s.is(it)) - room0[i], out = stores0[i] - stores(level, village, s -> s.is(it));
+            sb.append(' ').append(it).append(" +").append(in).append(" (-").append(out).append(')');
+            if (in > 0 && in == out) brought++;
+        }
+        Kit.log("sx07 ordered " + placed + "; waiting " + before + "; the first put away " + first + ", then " + after + "; in the end" + sb);
+        helper.assertTrue(before.stream().filter(w -> w.contains(":WAITING")).count() >= 3, "three lots waiting: " + before);
+        helper.assertTrue(first > 0 && after.stream().filter(w -> w.contains(":OUT:")).count() >= 2 && after.stream().noneMatch(w -> w.contains(":WAITING")),
+            "the first of them put away, the others in the same pack: " + after);
+        helper.assertTrue(brought == 3, "all three in the stockroom, just what the stores are down by:" + sb);
+        helper.succeed();
+    }
+
+    /**
+     * [room438] A little shop whose one chest is full to the lid, and three loads of bread on their way to it. The carrier puts up another chest
+     * out of the stores, where it is in nobody's way, and the bread goes into that; and no more chests than a town that size has call for.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sx08_another_chest")
+    public static void sx08_another_chest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 6232000, 1, false);
+        UUID village = t.village();
+        VillageFolkEntity sk = t.more().get(0);
+        StoreStaff.appointForTests(level, t.v(), sk, ShopRoles.Role.STOCK_KEEPER);
+        ItemStack[] in = new ItemStack[8];
+        for (int i = 0; i < 6; i++) in[i] = new ItemStack(Items.BREAD, 64);
+        in[6] = new ItemStack(Items.CHEST, 2);
+        in[7] = new ItemStack(Items.BREAD, 64);
+        fill(t, in);
+        for (int i = 0; i < 80; i++) Store.putForTests(level, village, new ItemStack(Items.COBBLESTONE, 64));
+        int chests0 = chests(level, t.shopAt());
+        StockKeeper.soldForTests(level, village, new ItemStack(Items.BREAD), 60, 50, 60);
+        Predicate<ItemStack> bread = s -> s.is(Items.BREAD), chest = s -> s.is(Items.CHEST);
+        int room0 = roomOf(level, village, bread), stores0 = stores(level, village, bread);
+        List<String> placed = StockKeeper.takeStock(level, t.v(), true);
+        for (int i = 0; i < 8; i++) if (StoreDeliveries.carryForTests(sk, level) < 0) break;
+        int room1 = roomOf(level, village, bread), stores1 = stores(level, village, bread), chests1 = chests(level, t.shopAt());
+        Kit.log("sx08 ordered " + placed + "; the back room full: bread there " + room0 + " -> " + room1 + ", in the stores " + stores0 + " -> " + stores1
+            + "; chests in the shop " + chests0 + " -> " + chests1 + ", chests in the stores " + stores(level, village, chest));
+        helper.assertTrue(chests1 == chests0 + 1, "one more chest in it: " + chests0 + " -> " + chests1);
+        helper.assertTrue(stores(level, village, chest) == 1, "out of the stores' two");
+        helper.assertTrue(room1 - room0 >= 64 && room1 - room0 == stores0 - stores1, "and the bread in it, every loaf of it the stores': " + (room1 - room0));
+        helper.succeed();
+    }
+
+    private static int chests(ServerLevel level, BlockPos at) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-9, -1, -9), at.offset(9, 8, 9))) if (level.getBlockState(p).is(Blocks.CHEST)) n++;
+        return n;
+    }
+
     // ============================================================ the crafters' order
 
     /**

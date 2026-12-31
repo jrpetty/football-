@@ -828,7 +828,7 @@ public final class Golf {
                 case 2 -> "the golfers played the par-" + par + " " + ord + ": " + who;
                 case 3 -> "one hole of golf, the " + ord + " (par " + par + "): " + who;
                 case 4 -> "golf on the " + ord + " hole, a par " + par + ": " + who;
-                default -> "the par-" + par + " " + ord + " played: " + who;
+                default -> "the par-" + par + " " + ord + " hole of the golf course played: " + who;
             };
         }
         return switch (k) {

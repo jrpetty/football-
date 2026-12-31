@@ -2852,7 +2852,7 @@ public final class Villages {
     }
 
     /** [due431] What a town in debt puts up first when its turn comes: what gives folk work and pays the town its rents and taxes back. */
-    private static final List<String> DUE_FIRST = List.of("shop", "tavern", "smithy", "bakery", "school", "inn", "cafe", "library", "bank", "townhall", "infirmary");
+    private static final List<String> DUE_FIRST = List.of("shop", "tavern", Store.STRUCTURE, "smithy", "bakery", "school", "inn", "cafe", "library", "bank", "townhall", "infirmary");
 
     /** [due431] The one building each town in debt has coming to it now (townsDue). */
     private static final Map<UUID, String> DUE = new ConcurrentHashMap<>();

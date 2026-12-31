@@ -484,6 +484,9 @@ public final class Couriers {
     public static boolean sendOut(VillageFolkEntity worker, String ask, int count) {
         UUID v = worker.ownerId();
         if (v == null || !(worker.level() instanceof ServerLevel level) || worker.stationTask() == StationTask.HAUL) return false;
+        // [cache438] Light and a bite for a miner go down the cage to its landing (MineCache): nobody walks three hundred blocks and a
+        // hundred and seventy steps after each of them.
+        if (worker.stationTask() == StationTask.MINE && (ask.equals("torch") || ask.equals("ration")) && MineCache.serves(v)) return false;
         boolean staffed = false;
         for (AssistantEntity a : Villages.folkOf(v)) {
             if (a instanceof VillageFolkEntity c && c != worker && c.isAlive() && employed(c)) { staffed = true; break; }
@@ -491,6 +494,9 @@ public final class Couriers {
         if (!staffed) return false;
         BlockPos base = base(level, v);
         if (base == null || worker.workZone() == null || worker.workZone().center().distSqr(base) < 48 * 48) return false;
+        // [cache438] Still in the town, nearer the counter than its work: it picks its own up on its way.
+        double off = worker.blockPosition().distSqr(base);
+        if (off < 96 * 96 && off < worker.blockPosition().distSqr(worker.workZone().center())) return false;
         Office o = office(level, v);
         long key = worker.getUUID().getLeastSignificantBits() ^ ask.hashCode();
         for (Run r : o.queue) if (r.key == key) return true;

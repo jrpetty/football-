@@ -289,6 +289,7 @@ public final class MineLevels {
         MineDemand.reshare(w.village);
         MineWorks.Lvl next = MineWorks.lvl(MineWorks.plan(level, w), id(base(l.id()), nth(l.id()) + 1));
         long day = level.getDayTime() / 24000L;
+        if (next == null && DeepGround.reopen(level, w, base(l.id()), true) > 0) return;     // [deep438] walls of its levels' landings still whole
         if (next == null && !MineReach.widen(level, w.village).isEmpty()) {
             // [growth24] Every level of its ore worked out: the ground widened, and the drifts stopped at its old edge driven on.
             int reopened = reopenAtEdge(w, base(l.id()));

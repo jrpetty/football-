@@ -5,6 +5,7 @@
 # taken up and set again, a block's own state turned, a light relit), EARTH (the ground's own earth turned: turf on
 # earth, earth under a field), OPERATOR (a staging or test helper in a file of its own), CARRIED (what an outsider or the
 # founding party carries: an army's camp, the stores' first chest), GAP (known unpaid: listed in the audit, to be made
+PAID|com/jrpetty/mcassistant/entity/ShopRoom.java|level.setBlock(at, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facing(level, at)).setValue(ChestBlock.TYPE, ChestType.SINGLE), 3);
 # good). Format: reason|path|line text (whitespace collapsed).
 # [organic4] No GAP left: each was paid (its caller pays: the museum's errand, the library's bench, the banker's bars), made
 # good (a chest, a barrel, a portal out of the stores; a hollow filled with the stores' earth), taken out (a ruin's vines and
@@ -33,6 +34,7 @@ EARTH|com/jrpetty/mcassistant/entity/SquareDress.java|if ((s.isAir() || s.canBeR
 EARTH|com/jrpetty/mcassistant/entity/SquareMend.java|level.setBlock(at, Blocks.DIRT.defaultBlockState(), 2 | 16);
 EARTH|com/jrpetty/mcassistant/entity/StoneYard.java|if (!edge && (fs.is(Blocks.GRASS_BLOCK) || fs.is(Blocks.DIRT))) level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/StoneYard.java|level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/CaveCrossing.java|level.setBlock(cell, Blocks.TORCH.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/CavePools.java|level.setBlockAndUpdate(b, Blocks.COBBLESTONE.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/Tents.java|level.setBlock(at, Blocks.CAMPFIRE.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/TidyFixes.java|if (level.getBlockState(ground).is(Blocks.DIRT)) level.setBlockAndUpdate(ground, Blocks.GRASS_BLOCK.defaultBlockState());

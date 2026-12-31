@@ -52,9 +52,12 @@ final class MineCaves {
         List<CaveDwellers.Find> known = CaveDwellers.report(v.id());
         Set<Long> dug = null;
         int seen = 0, far = 0, added = 0;
+        List<BlockPos> ends = new ArrayList<>(CaveCrossing.met(v.id()));       // [cross438] the caves drifts have gone out over, and those they ended at
         for (MineWorks.Drift d : w.drifts) {
-            BlockPos end = end(plan, d);
-            if (end == null) continue;
+            BlockPos e = end(plan, d);
+            if (e != null) ends.add(e);
+        }
+        for (BlockPos end : ends) {
             if (!Arrived.here(level, end)) { far++; continue; }
             seen++;
             if (dug == null) dug = tunnels(plan, w, null);
@@ -126,21 +129,37 @@ final class MineCaves {
         return out;
     }
 
-    /** The way down to a cave off the mine, from the pithead to the cave's floor; null for a cave the mine does not lead to. */
+    /**
+     * The way down to a cave off the mine, from the pithead to the cave's floor; null for a cave the mine does not lead to. ([cross438] By
+     * whichever cell of a drift is nearest it: a drift that ended there may have gone on over it since.)
+     */
     @javax.annotation.Nullable
     static List<BlockPos> way(ServerLevel level, UUID village, BlockPos cave) {
         MineWorks.Works w = MineWorks.works(level, village);
         if (w == null) return null;
         List<MineWorks.Lvl> plan = MineWorks.plan(level, w);
+        MineWorks.Drift by = null;
+        MineWorks.Lvl on = null;
+        int at = 0;
+        double best = 20.5;
         for (MineWorks.Drift d : w.drifts) {
-            BlockPos end = end(plan, d);
-            if (end == null || end.distSqr(cave) > 20) continue;
-            List<BlockPos> out = new ArrayList<>(MineWorks.driftUp(w, MineWorks.lvl(plan, d.level), d, d.path.length() - 1));
-            Collections.reverse(out);
-            out.add(cave);
-            return out;
+            MineWorks.Lvl l = MineWorks.lvl(plan, d.level);
+            if (l == null || Math.abs(l.y() - cave.getY()) > 4) continue;
+            List<BlockPos> cells = d.cells(l.y());
+            for (int i = 0; i < cells.size(); i++) {
+                double far = cells.get(i).distSqr(cave);
+                if (far >= best) continue;
+                best = far;
+                by = d;
+                on = l;
+                at = i;
+            }
         }
-        return null;
+        if (by == null) return null;
+        List<BlockPos> out = new ArrayList<>(MineWorks.driftUp(w, on, by, at));
+        Collections.reverse(out);
+        out.add(cave);
+        return out;
     }
 
     /** The party's way to the cave it is making for, found out once for each cave: down the mine, or (null) over the land as before. */

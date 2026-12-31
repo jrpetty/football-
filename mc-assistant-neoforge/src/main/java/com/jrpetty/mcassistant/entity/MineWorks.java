@@ -631,13 +631,15 @@ public final class MineWorks {
     // ------------------------------------------------------------------ where it may cut
 
     /** Inside the mine's own ground (its reserved faces, two blocks in from their edge), clear of the town and other mines. */
-    static boolean inGround(ServerLevel level, Works w, int x, int z) {
+    static boolean inGround(ServerLevel level, Works w, int x, int y, int z) {
+        boolean deep = DeepGround.under(level, w, x, y, z);                    // [deep438] so far down, out under the town's plan too
         BlockPos site = new BlockPos(w.sx, 0, w.sz);
         for (int[] c : new int[][]{ { x, z }, { x - 2, z - 2 }, { x + 2, z - 2 }, { x - 2, z + 2 }, { x + 2, z + 2 } }) {
             int[] f = MineReach.face(site, c[0], c[1]);                    // [growth24] out to the widened ground's rings
-            if (f == null || !MineGround.faceReserved(w.village, f[0], f[1])) return false;
+            if (f == null || !MineGround.faceReserved(w.village, f[0], f[1]) && !(deep && DeepGround.may(level, w, f[0], f[1]))) return false;
         }
         if (MineGround.otherMeets(w.village, x - 2, z - 2, x + 2, z + 2)) return false;
+        if (deep) return true;
         Villages.Village v = Villages.get(w.village);
         // [econ32b] The mine's ground is set aside for good: only what the town has built over it keeps a drift off, not the
         // plan's reach. A town that laid out its fourth and fifth rings (CityGrowth) had its plan run out over its mine, every
@@ -646,9 +648,9 @@ public final class MineWorks {
     }
 
     /** May a drift or a branch be cut at this column: in the mine's ground and clear of the shaft. */
-    static boolean fits(ServerLevel level, Works w, int x, int z) {
+    static boolean fits(ServerLevel level, Works w, int x, int y, int z) {
         if (Math.max(Math.abs(x - w.sx), Math.abs(z - w.sz)) <= KEEP) return false;
-        return inGround(level, w, x, z);
+        return inGround(level, w, x, y, z);
     }
 
     /** [growth22] Rock a drift keeps between itself and the open air outside, every way and overhead. */
@@ -679,11 +681,12 @@ public final class MineWorks {
         boolean ramp = inRamp(w, pos);                       // [0.380.0] the way in, up through the bank
         if (pos.getY() >= w.top - 1 && !inShaftTop(w, pos) && !ramp) return false;
         if (s.getDestroySpeed(level, pos) < 0 || s.hasBlockEntity()) return false;
+        if (pos.getY() < w.top - DeepGround.COVER && PlayerBlocks.placed(level, pos)) return false;     // [deep438] somebody's own digging, down there
         if (ramp) return ShaftStair.natural(level, pos, s);
         // In the works' own ground anything the rock holds is cut through (a cave's tuff and calcite, an old mineshaft's
         // timbers, its own cobblestone seals); what holds something (a chest, a spawner) never.
         // The shaft and its landings (the works' own core, on the mine's first face) always; the drifts in the mine's ground.
-        return Math.max(Math.abs(pos.getX() - w.sx), Math.abs(pos.getZ() - w.sz)) <= ROOM_OFF + ROOM_HALF + 1 || inGround(level, w, pos.getX(), pos.getZ());
+        return Math.max(Math.abs(pos.getX() - w.sx), Math.abs(pos.getZ() - w.sz)) <= ROOM_OFF + ROOM_HALF + 1 || inGround(level, w, pos.getX(), pos.getY(), pos.getZ());
     }
 
     /** [tp47] Out on the ground's top under the sky (not down the shaft's open first steps, not in the works). */
@@ -918,7 +921,7 @@ public final class MineWorks {
             int ox = r.getX() + 2 * d.getStepX(), oz = r.getZ() + 2 * d.getStepZ();
             boolean taken = false;
             for (Drift o : here) if (o.ox == ox && o.oz == oz) { taken = true; break; }
-            if (taken || !fits(level, w, ox + d.getStepX(), oz + d.getStepZ())) continue;
+            if (taken || !fits(level, w, ox + d.getStepX(), l.y(), oz + d.getStepZ())) continue;
             Drift n = new Drift();
             n.id = w.nextId++;
             n.level = l.id();
@@ -1016,9 +1019,10 @@ public final class MineWorks {
                 int done = b == null ? 0 : b[2];
                 int len = d.branchLen(a);
                 Task t = new Task(Kind.BRANCH, l.id(), d.id, a, side, 2, key);
-                for (int j = done + 1; j <= len; j++) {
+                boolean bare = done == 0 && CaveCrossing.bare(level, w.village, root.relative(out));     // [cross438] out over a cave: no rock there, only the way's low wall
+                for (int j = done + 1; j <= len && !bare; j++) {
                     BlockPos c = root.relative(out, j);
-                    if (!fits(level, w, c.getX(), c.getZ()) || daylight(level, c, 2)) break;   // [growth22] never out to the open air
+                    if (!fits(level, w, c.getX(), c.getY(), c.getZ()) || daylight(level, c, 2)) break;   // [growth22] never out to the open air
                     t.cells.add(c);
                     t.stand.add(root.relative(out, j - 1));
                 }
@@ -1064,7 +1068,7 @@ public final class MineWorks {
         boolean blocked = d.blocked || edge;
         if (blocked) {
             way = turn(level, w, d, tip, dir, head, true);
-        } else if (d.path.length() > 2 && (onHeading ? straight >= d.segLen() : straight >= d.jogLen())) {
+        } else if (d.path.length() > 2 && !CaveCrossing.open(level, tip.relative(dir)) && (onHeading ? straight >= d.segLen() : straight >= d.jogLen())) {
             Direction t = turn(level, w, d, tip, dir, head, false);
             if (t != null) way = t;
         }
@@ -1098,12 +1102,12 @@ public final class MineWorks {
         boolean wayIsHead = way == Direction.from2DDataValue(d.heading);
         for (int k = 0; k < FACE_CELLS; k++) {
             BlockPos c = at.relative(way);
-            if (!fits(level, w, c.getX(), c.getZ()) || daylight(level, c, 2)) break;   // [growth22] never out to the open air
+            if (!fits(level, w, c.getX(), c.getY(), c.getZ()) || daylight(level, c, 2)) break;   // [growth22] never out to the open air
             t.cells.add(c);
             t.stand.add(at);
             at = c;
             run++;
-            if (d.path.length() + k + 1 > 2 && run >= (wayIsHead ? d.segLen() : d.jogLen())) break;   // a turn is due here
+            if (d.path.length() + k + 1 > 2 && run >= (wayIsHead ? d.segLen() : d.jogLen()) && !CaveCrossing.open(level, c.relative(way))) break;   // a turn is due here (never half way over a cave)
         }
         save(w);
         if (t.cells.isEmpty()) {
@@ -1115,10 +1119,10 @@ public final class MineWorks {
         return t;
     }
 
-    private static boolean fitsAhead(ServerLevel level, Works w, BlockPos from, Direction d, int n) {
+    static boolean fitsAhead(ServerLevel level, Works w, BlockPos from, Direction d, int n) {
         for (int i = 1; i <= n; i++) {
             BlockPos c = from.relative(d, i);
-            if (!fits(level, w, c.getX(), c.getZ())) return false;
+            if (!fits(level, w, c.getX(), c.getY(), c.getZ())) return false;
             if (daylight(level, c, 2)) return false;                     // [growth22] the hillside ahead: an edge, as the ground's is
         }
         return true;
@@ -1339,7 +1343,8 @@ public final class MineWorks {
     public static boolean aWay(ServerLevel level, @Nullable UUID village, BlockPos p) {
         Works w = village == null ? null : works(level, village);
         if (w == null || w.sunk <= 0 || p.getY() >= w.top - 1) return false;
-        if (MineGround.has(village) ? !MineGround.reserved(village, p.getX(), p.getZ()) : !TownMine.inMine(village, p)) return false;
+        if ((MineGround.has(village) ? !MineGround.reserved(village, p.getX(), p.getZ()) : !TownMine.inMine(village, p))
+            && !inGround(level, w, p.getX(), p.getY(), p.getZ())) return false;
         for (Lvl l : plan(level, w)) {
             if (p.getY() != l.y()) continue;
             int[] o = diag(l.side());
@@ -1522,7 +1527,10 @@ public final class MineWorks {
             // [tp52] Or opened by the works' own picks and on no drift's books: a vein followed out of the wall ahead of the face,
             // or the cell a miner was cutting when it was called off. Cut on through, as the works' own; taken for a cave, the
             // drift turned off round its own tip and turned again until it was closed six blocks out.
-            return dugByUs(t, cell) ? null : "cave";
+            if (dugByUs(t, cell)) return null;
+            // [cross438] A cave with rock on its far side is gone over (CaveCrossing); any other turns the drift.
+            Direction on = t.kind == Kind.FACE ? along(t, cell) : null;
+            if (on == null || !CaveCrossing.over(level, cell, on)) return "cave";
         }
         if (tunnel) {
             for (Direction d : Direction.values()) {
@@ -1532,6 +1540,15 @@ public final class MineWorks {
             }
         }
         return null;
+    }
+
+    /** The way a task's cell is come at; null for a cell that is none of its own. */
+    @Nullable
+    private static Direction along(Task t, BlockPos cell) {
+        int i = t.cells.indexOf(cell);
+        if (i < 0 || i >= t.stand.size()) return null;
+        BlockPos from = t.stand.get(i);
+        return Direction.fromDelta(cell.getX() - from.getX(), 0, cell.getZ() - from.getZ());
     }
 
     /** [lava436] The lava that stops a drift at this cell (ahead): in it, and beside and over it. */
@@ -1558,6 +1575,12 @@ public final class MineWorks {
         it.unimi.dsi.fastutil.longs.LongOpenHashSet s = DUG.computeIfAbsent(village, k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet());
         if (s.size() >= DUG_MOST) s.clear();
         s.add(p.asLong());
+    }
+
+    /** Did a miner of this town's works break this block lately? */
+    static boolean isDug(UUID village, BlockPos p) {
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet s = DUG.get(village);
+        return s != null && s.contains(p.asLong());
     }
 
     /** [tp52] Is every open block of this cell one the works' miners broke? */
@@ -1612,7 +1635,10 @@ public final class MineWorks {
                 Direction along = Direction.fromDelta(c.getX() - t.stand.get(i).getX(), 0, c.getZ() - t.stand.get(i).getZ());
                 if (along == null) return;
                 if (idx % FRAME_EVERY == 0) frame(level, w, c, along, 2);
-                else if (idx % TORCH_EVERY == 3) torch(level, a, c.above(), Math.floorMod(idx / TORCH_EVERY, 2) == 0 ? along.getClockWise() : along.getCounterClockWise());
+                else if (idx % TORCH_EVERY == 3) {
+                    torch(level, a, c.above(), Math.floorMod(idx / TORCH_EVERY, 2) == 0 ? along.getClockWise() : along.getCounterClockWise());
+                    if (t.kind == Kind.FACE) CaveCrossing.light(level, a, c);          // [cross438] no wall to hang it on
+                }
             }
             case BRANCH -> {
                 if (i == 3 || t.anchor % 8 == 0 && i == 1) {
@@ -1812,6 +1838,7 @@ public final class MineWorks {
         if (spoil > 0) { w.dug += spoil; changed = true; }
         ZoneChests.keeping(() -> { MineLift.upkeep(level, w); return null; });   // [lag434] [econ32c] the cage, once the works are deep enough
         fittings(level, w);                                  // [fix80] what a landing went without the day it was cut
+        CaveCrossing.look(level, w);                         // [cross438] the drifts a cave stopped that could go over it
         IronPace.tick(level, w);                             // [econ32d] poor iron levels left for the next, while the age waits on iron
         int want = Math.min(60, w.dug / 96);
         for (int n = 0; w.heap < want && n < 8; n++) {

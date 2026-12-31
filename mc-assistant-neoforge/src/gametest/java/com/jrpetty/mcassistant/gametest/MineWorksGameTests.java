@@ -349,6 +349,130 @@ public class MineWorksGameTests {
     }
 
     /**
+     * [cross438] A drift closed at a cave eight blocks across and nine deep, with rock on its far side; another at a cave with a pool of lava
+     * in the bottom of it. The day's look opens the first again and leaves the second. Its miner lays a floor over, a low wall each side of it,
+     * and digs on past the far wall; and no drop is left beside the way.
+     */
+    @GameTest(template = "empty", timeoutTicks = 9000, batch = "mw16_over_a_cave")
+    public static void mw16_over_a_cave(GameTestHelper helper) {
+        Rig r = rig(helper, 3850000, 1);
+        ServerLevel level = r.level;
+        VillageFolkEntity m = r.miners.get(0);
+        MineDemand.stockForTests(r.v, plenty());
+        kit(m, Items.IRON_PICKAXE);
+        zone(r, m, 88);
+        int y = level(r, MineWorks.COAL, Blocks.STONE, 0, m);
+        stone(level, r.sx - 36, y - 12, r.sz - 36, r.sx + 36, y - 3, r.sz - 8);
+        stone(level, r.sx - 36, y - 12, r.sz + 8, r.sx + 36, y - 3, r.sz + 36);
+        BlockPos hot = MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.SOUTH, 6);
+        BlockPos end = MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.NORTH, 6);
+        helper.assertTrue(end != null && hot != null, "the two drifts");
+        MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.EAST, 2);              // (the landing's other walls begun from, as in a mine long worked)
+        MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.WEST, 2);
+        for (int dx = -5; dx <= 5; dx++) for (int dz = 1; dz <= 8; dz++) for (int h = -9; h <= 2; h++) {
+            level.setBlock(end.offset(dx, h, -dz), Blocks.AIR.defaultBlockState(), 2);
+            if (h >= -5) level.setBlock(hot.offset(dx, h, dz), (h == -5 ? Blocks.LAVA : Blocks.AIR).defaultBlockState(), 2);
+        }
+        com.jrpetty.mcassistant.entity.CaveCrossing.resetForTests();
+        int opened = com.jrpetty.mcassistant.entity.CaveCrossing.lookForTests(level, r.v);
+        helper.assertTrue(opened == 1, "the one that can go over opened again, and not the one over the lava: " + opened);
+        m.teleportTo(end.getX() + 0.5, end.getY(), end.getZ() + 0.5);
+        fast(level);
+        WorksGoal.CROSSED = 0;
+        final int[] tick = { 0 }, low = { 999 };
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            keepAtIt(r, m);
+            if (m.countMatching(st -> st.is(Items.COBBLESTONE)) < 32) m.insertItem(new ItemStack(Items.COBBLESTONE, 32));
+            if (m.getZ() < end.getZ() - 0.5 && m.getZ() > end.getZ() - 8.5) low[0] = Math.min(low[0], m.getBlockY() - y);
+            int[] d = null;
+            for (int[] q : MineWorks.driftsForTests(level, r.v)) if (d == null || q[3] > d[3]) d = q;
+            if ((d == null || d[3] < 17) && tick[0] < 8500) return false;
+            int floor = 0, walls = 0, lit = 0;
+            StringBuilder gaps = new StringBuilder();
+            for (int dz = 1; dz <= 8; dz++) {
+                BlockPos c = end.offset(0, 0, -dz);
+                if (!level.getBlockState(c.below()).isAir()) floor++;
+                if (!level.getBlockState(c.east()).isAir()) walls++; else gaps.append(" east of ").append(dz);
+                if (!level.getBlockState(c.west()).isAir()) walls++; else gaps.append(" west of ").append(dz);
+                if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, c) >= 6) lit++;
+            }
+            Kit.log("[VT] mw16 after " + tick[0] + " ticks: the drift " + (d == null ? -1 : d[3]) + " long; over the cave " + floor + " of 8 floored, " + walls
+                + " of 16 walled" + (gaps.length() == 0 ? "" : " (none" + gaps + ")") + ", " + lit + " lit; the lowest its miner stood out there " + low[0] + "; " + WorksGoal.stateForTests(m)
+                + " | " + String.join(" | ", MineWorks.pathsForTests(level, r.v)));
+            helper.assertTrue(d != null && d[3] >= 17, "driven on past the far side");
+            helper.assertTrue(floor == 8 && walls == 16, "a floor over it, and a low wall each side");
+            helper.assertTrue(low[0] >= 0 && low[0] < 3, "and nobody down the hole: " + low[0]);
+            MineDemand.stockForTests(r.v, null);
+            done(helper);
+            return true;
+        });
+    }
+
+    /**
+     * [deep438] The land one way from the shaft is the town's, kept for its streets. A drift may not go out under it twelve blocks down; deep
+     * down, with thirty blocks of rock over it, it may. An iron level written off with that wall of its landing whole is opened again, and its
+     * miner drives a drift out there.
+     */
+    @GameTest(template = "empty", timeoutTicks = 9000, batch = "mw17_under_the_plan")
+    public static void mw17_under_the_plan(GameTestHelper helper) {
+        Rig r = rig(helper, 3854000, 1);
+        ServerLevel level = r.level;
+        VillageFolkEntity m = r.miners.get(0);
+        com.jrpetty.mcassistant.entity.DeepGround.resetForTests();
+        Map<MineDemand.Ore, Integer> stock = plenty();
+        stock.put(MineDemand.Ore.IRON, 0);
+        MineDemand.stockForTests(r.v, stock);
+        kit(m, Items.IRON_PICKAXE);
+        Villages.ageForTests(r.v, Villages.Age.IRON);
+        int y = level(r, MineWorks.IRON, Blocks.STONE, 0, m);
+        zone(r, m, y);
+        stone(level, r.sx - 40, TOP - 1, r.sz - 40, r.sx - 7, TOP - 1, r.sz + 40);                        // the land over it
+        stone(level, r.sx + 7, TOP - 1, r.sz - 40, r.sx + 40, TOP - 1, r.sz + 40);
+        stone(level, r.sx - 6, TOP - 1, r.sz - 40, r.sx + 6, TOP - 1, r.sz - 7);
+        stone(level, r.sx - 6, TOP - 1, r.sz + 7, r.sx + 6, TOP - 1, r.sz + 40);
+        final Direction town = Direction.WEST;                                                            // (where the town lies)
+        StringBuilder faces = new StringBuilder("0:0"), ground = new StringBuilder();
+        for (int i = 0; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+            if (i > 0) faces.append(';').append(i).append(':').append(j);
+            if (i > 0 || j == 0) ground.append(r.sx + 17 * i - 11).append(',').append(r.sz + 17 * j - 11).append(',').append(r.sx + 17 * i + 11).append(',').append(r.sz + 17 * j + 11).append(';');
+        }
+        Ledger.note(r.v, "mine.faces", faces.toString());
+        Ledger.note(r.v, "mine.ground", ground.toString());
+        MineGround.forgetCache();
+        BlockPos out = new BlockPos(r.sx, y, r.sz).relative(town, 16);
+        boolean deep = com.jrpetty.mcassistant.entity.DeepGround.fitsForTests(level, r.v, out),
+            shallow = com.jrpetty.mcassistant.entity.DeepGround.fitsForTests(level, r.v, out.atY(TOP - 12));
+        com.jrpetty.mcassistant.entity.MineLevels.spendForTests(level, r.v, MineWorks.IRON);
+        int back = com.jrpetty.mcassistant.entity.DeepGround.reopenForTests(level, r.v);
+        boolean spent = com.jrpetty.mcassistant.entity.MineLevels.spentForTests(level, r.v, MineWorks.IRON);
+        MineWorks.pinForTests(r.v, town);
+        m.teleportTo(r.sx - 6 + 0.5, y, r.sz - 6 + 0.5);
+        fast(level);
+        final Direction way = town;
+        final int[] tick = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            keepAtIt(r, m);
+            int under = 0;
+            for (BlockPos c : MineWorks.cellsForTests(level, r.v, MineWorks.IRON)) if (!MineGround.reserved(r.v, c.getX(), c.getZ()) && clear(level, c)) under++;
+            if (under < 12 && tick[0] < 8500) return false;
+            Kit.log("[VT] mw17 the town's side is " + way.getName() + "; at Y" + y + " a drift there " + deep + ", at Y" + (TOP - 12) + " " + shallow + "; levels opened again " + back
+                + ", still written off " + spent + "; after " + tick[0] + " ticks " + under + " cells cut under the town's land; " + WorksGoal.stateForTests(m)
+                + " | " + String.join(" | ", MineWorks.pathsForTests(level, r.v)));
+            helper.assertTrue(TOP - y >= 30 && deep && !shallow, "deep under the plan, and never near the top of it");
+            helper.assertTrue(back == 1 && !spent, "the level opened again");
+            helper.assertTrue(under >= 12, "and a drift driven out there");
+            MineWorks.pinForTests(r.v, null);
+            MineDemand.stockForTests(r.v, null);
+            done(helper);
+            return true;
+        });
+    }
+
+
+
+    /**
      * [caves437] A drift of the coal level that ended at a cave, ore in the cave's walls: the cave is put on the cave team's report
      * (a drift's end with no cave by it is not), and a team of two goes down the shaft's stair and along the drift to it, together, and
      * brings out the ore.

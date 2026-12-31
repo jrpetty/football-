@@ -312,6 +312,9 @@ public final class CaveDwellers {
         int crumb = -1, mouthCrumb = -1;
         /** The cave's cells the team has stood in (four blocks a side); cells it could not get to; blocks passed over. */
         final Set<Long> visited = new HashSet<>(), passedCells = new HashSet<>(), passed = new HashSet<>();
+        /** [floor438] What could not be got to along the floor, and the end of the stretch it is on now (alongTheFloor). */
+        final Set<Long> cutOff = new HashSet<>();
+        @Nullable BlockPos stretch;
         /** The vein in hand: its ore and spot, the blocks still to dig (the way in first), and who is digging which. */
         @Nullable String veinOf;
         @Nullable BlockPos veinAt;
@@ -2354,7 +2357,8 @@ public final class CaveDwellers {
                     p.targetTick = now;
                 } else if (now - p.targetTick > 160) {
                     p.passedCells.add(cell(p.target));
-                    p.target = null;
+                    p.cutOff.add(cell(p.stretch != null ? p.stretch : p.target));
+                    p.target = p.stretch = null;
                     return true;
                 }
                 if (f.getNavigation().isDone() || f.tickCount - e.walkTick > 80) {
@@ -2415,25 +2419,38 @@ public final class CaveDwellers {
             if (path != null && path.canReach()) {
                 f.getNavigation().moveTo(path, 1.0D);
                 e.walkTick = f.tickCount;
+                p.stretch = null;
                 return q;
             }
             p.passedCells.add(cell(q));
         }
         // [trail437] Nothing among the spots it happened to look at: its own way felt along the floor before it says there is no more of it.
-        BlockPos on = alongTheFloor(level, feet, mouth, p);
-        if (on == null) return null;
-        Path path = f.getNavigation().createPath(on, 1);
-        if (path == null || !path.canReach()) {
-            p.passedCells.add(cell(on));
-            return null;
+        // [floor438] As far as the path-finder will take it in one go: straight there, or the first stretch of the way, and on from there. (One
+        // spot it could not be taken to in one go was the end of the search: a team stood at the foot of a winding cave, the passage to the ore
+        // open beside it, and went home with nothing.)
+        for (int k = 0; k < 4; k++) {
+            List<BlockPos> way = alongTheFloor(level, feet, mouth, p);
+            if (way == null) return null;
+            BlockPos end = way.get(way.size() - 1);
+            for (int at : new int[]{ way.size() - 1, Math.min(way.size() - 1, STRETCH), Math.min(way.size() - 1, STRETCH / 2) }) {
+                BlockPos on = way.get(at);
+                if (on.distSqr(feet) <= 2.5 * 2.5) continue;
+                Path path = f.getNavigation().createPath(on, 1);
+                if (path == null || !path.canReach()) continue;
+                f.getNavigation().moveTo(path, 1.0D);
+                e.walkTick = f.tickCount;
+                p.stretch = end;
+                return on;
+            }
+            p.cutOff.add(cell(end));
         }
-        f.getNavigation().moveTo(path, 1.0D);
-        e.walkTick = f.tickCount;
-        return on;
+        return null;
     }
 
     /** How many steps of a cave's floor are felt along in one look, and how far off. */
-    private static final int FLOOR_STEPS = 900, FLOOR_FAR = 26;
+    private static final int FLOOR_STEPS = 2400, FLOOR_FAR = 26, FLOOR_MOST = 70;
+    /** [floor438] A stretch of it walked at a time, where the whole is too long a way round for the path-finder. */
+    private static final int STRETCH = 12;
 
     /** [trail437] Where one step that way comes down: level, one up or as much as three down; null for no step to take. */
     @Nullable
@@ -2515,14 +2532,15 @@ public final class CaveDwellers {
 
     /**
      * [trail437] The furthest spot the team has not been that can be walked to from here, a step at a time along the floor (one up, three
-     * down), no more than two dozen steps off. Two dozen spots taken at random in thirty blocks of rock hit a hall every time and a
+     * down), no more than two dozen steps off; or with nothing new that near, the nearest there is further on. Two dozen spots taken at random in thirty blocks of rock hit a hall every time and a
      * passage three wide hardly ever: a team came to the end of a drift, saw no way on out of a cave that wound down thirty blocks past
-     * the first bend, and went home with the ore at the bottom of it.
+     * the first bend, and went home with the ore at the bottom of it. The way to it, step by step; null for none.
      */
     @Nullable
-    private static BlockPos alongTheFloor(ServerLevel level, BlockPos from, BlockPos mouth, Party p) {
+    private static List<BlockPos> alongTheFloor(ServerLevel level, BlockPos from, BlockPos mouth, Party p) {
         java.util.ArrayDeque<BlockPos> next = new java.util.ArrayDeque<>();
         Map<Long, Integer> steps = new HashMap<>();
+        Map<Long, BlockPos> back = new HashMap<>();
         next.add(from);
         steps.put(from.asLong(), 0);
         BlockPos best = null;
@@ -2531,18 +2549,24 @@ public final class CaveDwellers {
             int n = steps.get(at.asLong());
             if (n >= 4) {
                 long c = cell(at);
-                if (!p.visited.contains(c) && !p.passedCells.contains(c) && MineStairs.underground(level, at) && !lavaNear(level, at, 2)) best = at;
+                if (!p.visited.contains(c) && !p.cutOff.contains(c) && MineStairs.underground(level, at) && !lavaNear(level, at, 2)) best = at;
+                if (best != null && n >= FLOOR_FAR) break;
             }
-            if (n >= FLOOR_FAR) continue;
+            if (n >= FLOOR_MOST) continue;
             for (Direction dir : Direction.Plane.HORIZONTAL) {
                 BlockPos to = stepTo(level, at, dir);
                 if (to == null || to.distSqr(mouth) > (double) DEEPEST * DEEPEST) continue;
                 if (steps.containsKey(to.asLong()) || p.tunnels != null && p.tunnels.contains(to.asLong())) continue;
                 steps.put(to.asLong(), n + 1);
+                back.put(to.asLong(), at);
                 next.add(to);
             }
         }
-        return best;
+        if (best == null) return null;
+        List<BlockPos> way = new ArrayList<>();
+        for (BlockPos at = best; at != null; at = back.get(at.asLong())) way.add(at);
+        java.util.Collections.reverse(way);
+        return way;
     }
 
     /**

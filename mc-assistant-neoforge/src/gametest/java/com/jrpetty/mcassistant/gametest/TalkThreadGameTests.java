@@ -114,6 +114,7 @@ public class TalkThreadGameTests {
             UUID id = a.ownerId();
             long day = saturday(id) + 2;                                       // a Monday
             level.setDayTime(day * 24000L + 5000L);
+            level.updateSkyBrightness();                                        // (the sky goes by the clock a tick late: still last test's night)
             a.setJob(StationTask.FARM);
             b.setJob(StationTask.WOOD);
             String n = b.displayNameCap();

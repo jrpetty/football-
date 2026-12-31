@@ -149,7 +149,11 @@ public final class StoreDeliveries {
      * in the same pack, and is dropped off a stop at a time, the nearest next.
      */
     private static void packRound(VillageFolkEntity c, ServerLevel level, Villages.Village vill, Delivery first) {
-        if (first.dest == null || first.back || !first.courier) return;
+        if (first.dest == null) {
+            packForTheShop(c, level, vill, first);
+            return;
+        }
+        if (first.back || !first.courier) return;
         Delivery last = first;
         for (int leg = 1; leg < PARCELS; leg++) {
             Delivery next = null;
@@ -169,6 +173,33 @@ public final class StoreDeliveries {
             next.best = Double.MAX_VALUE;
             next.stage = Stage.OUT;
             last = next;
+        }
+    }
+
+    /** [shop438] The shop's lots a carrier takes across at a time. */
+    static final int SHOP_PARCELS = 8;
+
+    /**
+     * [shop438] What else waits for the shop, in the same pack: it is all going to the one stockroom. A courier crossed the city with a
+     * single stack of potatoes and went back for the next, and the shelves were bare by the time they were filled: five hundred turned
+     * away in a week, with ninety thousand meals in the stores.
+     */
+    private static void packForTheShop(VillageFolkEntity c, ServerLevel level, Villages.Village vill, Delivery first) {
+        if (first.back) return;
+        int leg = 1;
+        for (Delivery d : of(vill.id())) {
+            if (leg >= SHOP_PARCELS) return;
+            if (d == first || d.stage != Stage.WAITING || d.carrier != null || d.dest != null || d.back) continue;
+            int packed = pack(c, level, vill, d);
+            if (packed <= 0) continue;                                       // none to spare of that one after all, or no room: left on the list
+            d.carrier = c.getUUID();
+            d.carrierName = c.displayNameCap();
+            d.courier = first.courier;
+            d.leg = leg++;
+            d.carried = packed;
+            d.taken = d.progress = level.getGameTime();
+            d.best = Double.MAX_VALUE;
+            d.stage = Stage.OUT;
         }
     }
 
@@ -351,6 +382,7 @@ public final class StoreDeliveries {
                         put = k - left.getCount();
                     } else {
                         ItemStack left = Store.put(level, v, lot);
+                        while (!left.isEmpty() && ShopRoom.another(level, vill, c)) left = Store.put(level, v, left);     // [room438] no room: another chest up
                         put = k - left.getCount();
                     }
                     s.shrink(put);
