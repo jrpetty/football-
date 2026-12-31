@@ -291,10 +291,16 @@ public final class Wardens {
                 int x = street.getX() + s[0], z = street.getZ() + s[1];
                 if (Layouts.way(village, x - heart.getX(), z - heart.getZ())) continue;
                 BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-                if (Math.abs(p.getY() - street.getY()) <= 1 && Petitions.clear(level, p) && level.getBlockState(p.above(2)).canBeReplaced()) return p;
+                if (Math.abs(p.getY() - street.getY()) <= 1 && Petitions.clear(level, p) && level.getBlockState(p.above(2)).canBeReplaced()
+                    && lampAllowed(level, p)) return p;
             }
         }
         return null;
+    }
+
+    /** [broke428] Would the town's own rules have a lamp here (off its roads, in nobody's doorway)? Asked before a hand is sent, and nothing said of it. */
+    private static boolean lampAllowed(ServerLevel level, BlockPos p) {
+        return TownBlocks.allows(level, p, TownBlocks.Why.LAMP) && TownBlocks.allows(level, p.above(), TownBlocks.Why.LAMP);
     }
 
     /** The lamps the wardens asked for, put up by a hand on the town's works: one a look. */
@@ -304,8 +310,8 @@ public final class Wardens {
         if (!(dark.get(0) instanceof LongTag l)) { dark.remove(0); return; }
         BlockPos at = BlockPos.of(l.getAsLong());
         if (!Arrived.at(level, at)) return;
-        if (!Petitions.clear(level, at) || level.getBrightness(LightLayer.BLOCK, at) >= DARK + 4) {
-            dark.remove(0);                                      // something stands there now, or it is lit already
+        if (!Petitions.clear(level, at) || level.getBrightness(LightLayer.BLOCK, at) >= DARK + 4 || !lampAllowed(level, at)) {
+            dark.remove(0);                                      // something stands there now, or it is lit already, or a street runs there
             Civics.changed();
             return;
         }

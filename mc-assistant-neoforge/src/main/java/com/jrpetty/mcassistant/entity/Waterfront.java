@@ -158,6 +158,7 @@ public final class Waterfront {
         if (!free && v == null) return 0;
         // The jetty is laid by the fishers (or whoever can be spared), there at the water.
         if (!free && Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.PLANKS) || s.is(net.minecraft.tags.ItemTags.LOGS)) == 0) return 0;
+        if (!free && !wants(level, d)) return 0;                      // [broke428] all there: nobody is called to it
         if (!free && !TownJobs.atWork(level, v, "waterfront", d.start(), "laying the jetty", AssistantEntity.StationTask.FISH)) return 0;
         int n = 0;
         Direction side = d.out().getClockWise();
@@ -205,6 +206,23 @@ public final class Waterfront {
             n += 2;
         }
         return n;
+    }
+
+    /** [broke428] Is any of the jetty still to be laid: a plank, a post or the light at its end? (A fisher was called out every half a minute to one that was whole.) */
+    static boolean wants(ServerLevel level, Dock d) {
+        Direction side = d.out().getClockWise();
+        for (int k = 0; k < d.length(); k++) {
+            BlockPos at = d.start().relative(d.out(), k);
+            BlockState here = level.getBlockState(at);
+            if (here.is(Blocks.WATER)) return true;
+            if (!here.is(BlockTags.PLANKS)) break;
+            if (k % 2 != 1 && k != d.length() - 1) continue;
+            for (Direction s : new Direction[]{ side, side.getOpposite() }) {
+                if (level.getBlockState(at.relative(s).below()).is(Blocks.WATER)) return true;
+            }
+        }
+        BlockPos lamp = d.end().above();
+        return level.getBlockState(d.end()).is(BlockTags.PLANKS) && level.getBlockState(lamp).isAir() && level.getBlockState(lamp.above()).isAir();
     }
 
     /** A boat tied up alongside the jetty for nothing (the showcase and the tests). */

@@ -195,19 +195,30 @@ public final class Grippe {
         double crowd = Math.max(1.0, Math.min(1.6, Villages.headcount(id) / (double) beds));
         double scale = ServicesMath.spreadFactor(health) * crowd * spreadForTests;
         String had = book(id).getString("had");
-        int caught = 0;
+        int caught = 0, year = Seasons.year(id, day);
+        // [grippe428] How many go to each place, and how many of them are sick and about: one meets a few of them, not all.
+        Map<Object, int[]> places = new HashMap<>();
+        for (VillageFolkEntity f : all) {
+            boolean about = has(f) && !Health.laidUp(f);
+            for (Object p : goes(f, well.get(f), school, tavern, day)) {
+                int[] n = places.computeIfAbsent(p, k -> new int[3]);
+                n[0]++;
+                if (about) n[1]++;
+                if (has(f)) n[2]++;
+            }
+        }
         for (VillageFolkEntity f : all) {
             if (has(f) || had.contains(f.getUUID().toString().substring(0, 8))) continue;
+            if (!ServicesMath.takes(f.getUUID().getLeastSignificantBits(), year, all.size())) continue;
             double x = 0;
-            for (VillageFolkEntity s : sick) {
-                boolean about = !Health.laidUp(s);
-                if (home.get(s).equals(home.get(f))) x += HOME;
-                if (school && s.isBaby() && f.isBaby() && School.schoolAge(s, day) && School.schoolAge(f, day)) x += SCHOOL;
-                if (tavern && about && !s.isBaby() && !f.isBaby()) x += TAVERN;
-                if (about && !f.isBaby() && s.stationTask() == f.stationTask() && f.stationTask() != StationTask.NONE) x += WORK;
-                BlockPos ws = well.get(s);
-                if (ws != null ? ws.equals(well.get(f)) : wells.isEmpty()) x += wells.isEmpty() ? WELL * 0.5 : wellW;
-                if (about) x += MARKET;
+            for (VillageFolkEntity s : sick) if (home.get(s).equals(home.get(f))) x += HOME;
+            for (Object p : goes(f, well.get(f), school, tavern, day)) {
+                int[] n = places.getOrDefault(p, new int[3]);
+                if (p.equals("school")) x += ServicesMath.contact(SCHOOL, n[2], n[0], 8);
+                else if (p.equals("tavern")) x += ServicesMath.contact(TAVERN, n[1], n[0], 8);
+                else if (p.equals("market")) x += ServicesMath.contact(MARKET, n[1], n[0], 30);
+                else if (p instanceof StationTask) x += ServicesMath.contact(WORK, n[1], n[0], 5);
+                else x += ServicesMath.contact(wells.isEmpty() ? WELL * 0.5 : wellW, n[2], n[0], 8);
             }
             if (r.nextDouble() >= ServicesMath.catchChance(x, scale)) continue;
             VillageFolkEntity from = sick.get(r.nextInt(sick.size()));
@@ -215,6 +226,20 @@ public final class Grippe {
             caught++;
         }
         return caught;
+    }
+
+    /** The places a folk goes among others of a day: its trade, the school or the tavern, its well, the market. */
+    private static List<Object> goes(VillageFolkEntity f, @Nullable BlockPos well, boolean school, boolean tavern, long day) {
+        List<Object> out = new ArrayList<>();
+        out.add("market");
+        out.add(well == null ? "no well" : well);
+        if (f.isBaby()) {
+            if (school && School.schoolAge(f, day)) out.add("school");
+            return out;
+        }
+        if (tavern) out.add("tavern");
+        if (f.stationTask() != StationTask.NONE) out.add(f.stationTask());
+        return out;
     }
 
     /** Down with it: the cold's course, longer, the first half-day in bed; the frail's risk weighed now. */

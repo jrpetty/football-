@@ -152,6 +152,9 @@ public final class TownJobs {
     private static final Map<String, Long> LACKING = new ConcurrentHashMap<>();
     /** [idle417] A hand stands this long at a job the stores have nothing for, and the job is then left this long. */
     static final long EMPTY_HANDED = 600L, LEFT_LACKING = 3600L;
+    /** [broke428] How many times running nothing came of these works, and the longest they are left for it. */
+    private static final Map<String, Integer> NOTHING = new ConcurrentHashMap<>();
+    static final long LEFT_MOST = 24000L;
 
     /** [idle417] The hand at the town's work now asked the stores for something, and had it or not (TownWork.take). */
     static void asked(ServerLevel level, UUID village, boolean got) {
@@ -186,7 +189,7 @@ public final class TownJobs {
         if (!empty && !did && c.known) {
             if (c.changed || c.quick > 3) did = true; else empty = true;
         }
-        if (did) c.emptySince = -1;
+        if (did) { c.emptySince = -1; NOTHING.remove(key); }
         else if (empty && c.emptySince < 0) c.emptySince = c.stoodAt != null ? c.stoodWhen : now;
         c.had = c.wanting = 0;
         c.putBack = c.changed = c.known = false;
@@ -195,7 +198,8 @@ public final class TownJobs {
         c.toLook = c.quick <= 3;
         if (c.toLook) c.stood = stands(level, at);
         if (c.emptySince < 0 || now - c.emptySince < EMPTY_HANDED) return false;
-        LACKING.put(key, now + LEFT_LACKING);
+        // [broke428] Longer each time running that nothing came of it, up to a day: a spot the works cannot do had a hand sent to it all day long.
+        LACKING.put(key, now + Math.min(LEFT_MOST, LEFT_LACKING * NOTHING.merge(key, 1, Integer::sum)));
         return true;
     }
 
@@ -236,7 +240,7 @@ public final class TownJobs {
     static boolean lacking(UUID village, String works, long now) {
         Long until = LACKING.get(village + "/" + works);
         if (until == null) return false;
-        if (now < until && until - now <= LEFT_LACKING) return true;
+        if (now < until && until - now <= LEFT_MOST) return true;
         LACKING.remove(village + "/" + works);
         return false;
     }
@@ -334,6 +338,7 @@ public final class TownJobs {
         CREW.clear();
         MISSED.clear();
         LACKING.clear();                                               // [idle417]
+        NOTHING.clear();
         AT_IT.clear();
         ON.clear();
         RESTING.clear();
@@ -380,6 +385,10 @@ public final class TownJobs {
         }
         if (f == null || !fit(f, works)) {
             if (c != null) ON.remove(c.folk);
+            if (outOfPocket(works) && TownBudget.smallWorksWait(level, id)) {        // [broke428]
+                if (c != null) CREW.remove(key);
+                return false;
+            }
             f = prefer == null ? handedOn(level, id, works, at, now) : null;           // [share103]
             if (f == null) f = choose(level, v, works, at, prefer, now);
             if (f == null) {
@@ -756,6 +765,19 @@ public final class TownJobs {
         "yards", "lanterns", "orchard", "greens", "gazette", "museum", "avenues", "gardens", "interiors", "paintings", "plaques", "bellframe",
         "shelves", "range", "pitch", "sportsground", "greatpark", "banners", "warroom", "fields/cooper", "dressing", "renovating", "dyeflowers", "interview table", "waterfront", "railway",
         BankFace.WORKS);
+
+    /**
+     * [broke428] The small works that are made of what the town buys: its lamps, benches, signs, rails, barrels, courts and jetties. On a
+     * day whose money for them is gone nobody is called to them. A town in debt called a hand to one street lamp twenty-two times: it
+     * walked out, the stores would not let the post go, and it was sent home with nothing done.
+     */
+    static boolean outOfPocket(String works) {
+        return NO_COST.contains(works) ? false : FOR_SHOW.contains(works) || works.equals("wardens") || works.equals("rails") || works.equals("fields");
+    }
+
+    /** Works for the look of the town that cost it nothing: its own saplings and flowers, a tale written up, the stone it has to spare. */
+    private static final java.util.Set<String> NO_COST = java.util.Set.of("greens", "avenues", "orchard", "gardens", "gazette", "dyeflowers", "festival",
+        "dressing", BankFace.WORKS);
 
     /** [city9] The streets' works: the paving, and the doors' ways and lamps (a works key, or a crew's "village/works"). */
     static boolean streetsWork(String works) {

@@ -15,6 +15,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -120,6 +121,39 @@ public class IdleFolkGameTests {
         });
     }
 
+    /** [broke428] A town with no money for its small works today: nobody is called out to a bench or a lamp, and the trees that cost it nothing
+     *  have their hand all the same. With money again the bench has one too. */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if07_no_money_no_errand")
+    public static void if07_no_money_no_errand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 6148000;
+        UUID id = town(helper, level, x, 20);
+        TownJobs.instantForTests(false);
+        com.jrpetty.mcassistant.entity.TownBudget.smallWorksForTests(id, true);
+        BlockPos bench = Kit.surface(level, x + 12, Z), tree = Kit.surface(level, x - 12, Z + 6);
+        long[] there = { -1, -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10 || t % 20 != 0) return;
+            Villages.Village v = Villages.get(id);
+            boolean broke = t < 600;
+            if (t == 600) com.jrpetty.mcassistant.entity.TownBudget.smallWorksForTests(id, false);
+            boolean at = TownJobs.atWork(level, v, "furniture", bench, "putting a bench out on the corner");
+            if (broke) helper.assertTrue(!at && TownJobs.handAt(level, id, "furniture") == null, "nobody called to a bench there is no money for");
+            else if (at && there[0] < 0) there[0] = t;
+            if (TownJobs.atWork(level, v, "greens", tree, "planting a tree on the green") && there[1] < 0) there[1] = t;
+            if (t > 2800) helper.fail("at the bench from " + there[0] + ", at the tree from " + there[1]);
+            if (there[0] < 0 || there[1] < 0) return;
+            Kit.log("[VT] if07 at the tree from " + there[1] + ", at the bench from " + there[0] + " (money from 600)");
+            helper.assertTrue(there[1] < 600, "the tree's hand called for all that: " + there[1]);
+            com.jrpetty.mcassistant.entity.TownBudget.smallWorksForTests(id, null);
+            TownJobs.instantForTests(true);
+            helper.succeed();
+        });
+    }
+
     /** [idle418] A job a round comes to every fifteen seconds and nothing ever comes of: let go; one that lays a block each time: kept on with. */
     @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "if03_nothing_comes_of_it")
     public static void if03_nothing_comes_of_it(GameTestHelper helper) {
@@ -167,17 +201,26 @@ public class IdleFolkGameTests {
         VillageFolkEntity k = (VillageFolkEntity) Villages.folkOf(id).get(3);
         k.setJob(StationTask.GOLEMS);
         ((VillageFolkEntity) Villages.folkOf(id).get(5)).setStation(Kit.surface(level, x + 30, Z), StationTask.WOOD);    // the woodcutter's ground
-        for (int i = 0; i < 6; i++) {                                           // a stand of trees a little way off
-            BlockPos foot = Kit.surface(level, x + 26 + (i % 3) * 4, Z - 6 + (i / 3) * 6);
-            for (int y = 0; y < 4; y++) level.setBlockAndUpdate(foot.above(y), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
-            for (BlockPos p : BlockPos.betweenClosed(foot.offset(-1, 3, -1), foot.offset(1, 5, 1))) {
-                if (level.getBlockState(p).isAir()) level.setBlockAndUpdate(p.immutable(), net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState());
+        List<BlockPos> wood = new java.util.ArrayList<>();                      // a stand of trees a little way off
+        VillageFolkEntity cutter = (VillageFolkEntity) Villages.folkOf(id).get(5);
+        Runnable grown = () -> {                                                // on the cutter's own plot, and never felled out: nobody is sent to a wood of stumps (0.425.0)
+            if (cutter.workZone() == null) return;
+            if (wood.isEmpty()) for (int i = 0; i < 6; i++) {
+                wood.add(Kit.surface(level, cutter.workZone().center().getX() - 8 + (i % 3) * 4, cutter.workZone().center().getZ() - 9 + (i / 3) * 5));
             }
-        }
+            for (BlockPos foot : wood) {
+                if (level.getBlockState(foot).is(net.minecraft.tags.BlockTags.LOGS)) continue;
+                for (int y = 0; y < 4; y++) level.setBlockAndUpdate(foot.above(y), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+                for (BlockPos p : BlockPos.betweenClosed(foot.offset(-1, 3, -1), foot.offset(1, 5, 1))) {
+                    if (level.getBlockState(p).isAir()) level.setBlockAndUpdate(p.immutable(), net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState());
+                }
+            }
+        };
         long[] free = { -1, -1 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
             level.setDayTime(24000L * 2 + 2000 + t % 3000);
+            if (t % 200 == 1) grown.run();
             if (k.stationTask() != StationTask.GOLEMS) k.setJob(StationTask.GOLEMS);
             if (free[0] < 0 && k.workedOut()) free[0] = t;
             if (free[1] < 0 && k.lendingForTests()) free[1] = t;

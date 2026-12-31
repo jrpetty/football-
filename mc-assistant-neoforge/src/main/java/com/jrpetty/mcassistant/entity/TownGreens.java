@@ -184,7 +184,7 @@ public final class TownGreens {
                     }
                     continue;
                 }
-                if (Villages.builtOver(id, s.x, s.z, 1, 1) || treeBy(level, p) || !Avenues.fit(level, v, c, p)) continue;
+                if (unfit(level, v, s, p) != null) continue;
                 if (!saplings) {
                     if (!wanted) TownTrees.want(id);
                     wanted = true;
@@ -223,6 +223,28 @@ public final class TownGreens {
         }
         CURSOR.put(id, cursor);
         return false;
+    }
+
+    /** [greens428] Why no tree can be planted at this spot of a green, in a word or two; null where one can. */
+    @javax.annotation.Nullable
+    private static String unfit(ServerLevel level, Villages.Village v, Spot s, BlockPos p) {
+        if (Villages.builtOver(v.id(), s.x, s.z, 1, 1)) return "built over";
+        if (treeBy(level, p)) return "a tree by it";
+        return Avenues.unfit(level, v, new int[]{ s.x, s.z }, p, true);
+    }
+
+    /** [greens428] The empty spots on the greens, and what keeps them so: for the town's report. */
+    static Map<String, Integer> why(ServerLevel level, Villages.Village v) {
+        Map<String, Integer> out = new java.util.TreeMap<>();
+        for (Spot s : spots(Layouts.of(v.id()), CityGrowth.rings(v.id()))) {
+            if (!s.tree) continue;
+            BlockPos p = Avenues.at(level, v, new int[]{ s.x, s.z });
+            if (!Arrived.at(level, p)) { out.merge("not loaded", 1, Integer::sum); continue; }
+            if (Avenues.planted(level, p) || level.getBlockState(Avenues.trunk(level, p)).is(BlockTags.LOGS)) continue;
+            String no = SiteClaims.meets(v.id(), p.getX(), p.getZ(), p.getX(), p.getZ(), 1) != null ? "a building's ground" : unfit(level, v, s, p);
+            out.merge(no == null ? "free" : no, 1, Integer::sum);
+        }
+        return out;
     }
 
     /** A tree within three blocks already (a wild one let stand): none is wanted here. */

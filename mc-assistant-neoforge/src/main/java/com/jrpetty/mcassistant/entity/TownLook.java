@@ -368,7 +368,7 @@ public final class TownLook {
         sb.append(" | avenues: ").append(Avenues.line(level, v));
         sb.append(" | furniture: ").append(StreetFurniture.line(level, v));
         int[] greens = TownGreens.count(level, v);                                                         // [layout409]
-        if (greens[1] > 0) sb.append(" | the greens: ").append(greens[0]).append(" of ").append(greens[1]).append(" trees planted");
+        if (greens[1] > 0) sb.append(" | the greens: ").append(greens[0]).append(" of ").append(greens[1]).append(" trees planted ").append(TownGreens.why(level, v));
         int[] camp = Tents.count(level, v.id());                               // [seen415]
         if (camp[0] > 0) sb.append(" | tents: ").append(camp[1]).append(" of ").append(camp[0]).append(" beds at the edge under one");
         int rock = BareGround.count(level, v);

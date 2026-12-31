@@ -179,9 +179,15 @@ public final class Avenues {
     /** [trees427] Why no tree can be planted here, in a word or two for the town's report; null where one can. */
     @javax.annotation.Nullable
     static String unfit(ServerLevel level, Villages.Village v, int[] c, BlockPos p) {
+        return unfit(level, v, c, p, false);
+    }
+
+    /** [greens428] The same, for a green: its ground is the town's to plant however far up or down the hill it lies. */
+    @javax.annotation.Nullable
+    static String unfit(ServerLevel level, Villages.Village v, int[] c, BlockPos p, boolean green) {
         if (Villages.onFarmland(v.id(), c[0], c[1], 1, 1)) return "a field";
         if (Layouts.street(v, c[0], c[1]) || TownPlan.isSquare(c[0], c[1])) return "on a street";
-        if (Math.abs(p.getY() - v.centre().getY()) > 10 && !byStreet(level, v, c, p)) return "up or down a bank";
+        if (!green && Math.abs(p.getY() - v.centre().getY()) > 10 && !byStreet(level, v, c, p)) return "up or down a bank";
         if (!level.getBlockState(p.below()).is(BlockTags.DIRT)) return "no earth: " + level.getBlockState(p.below()).getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT);
         for (int h = 0; h <= 5; h++) if (!TownLook.open(level.getBlockState(p.above(h)))) return "no room over it";
         // Not hard against anything built: a wall, a post, a stall beside the trunk.

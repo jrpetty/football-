@@ -62,6 +62,31 @@ public final class ServicesMath {
         return 1 - Math.exp(-exposure * scale);
     }
 
+    /**
+     * [grippe428] What the sick at one place (a trade, the tavern, a well) come to for one of the folk who goes there: each weighed as
+     * ever, but it meets only so many of them in a day. A bench of six meets everybody at it; a miner among sixty-seven works beside a
+     * few. (Every one of them was counted, so a town of three hundred had two hundred and sixty down with it on the second morning.)
+     */
+    public static double contact(double weight, int sick, int there, int meets) {
+        if (sick <= 0 || weight <= 0) return 0;
+        return weight * sick * Math.min(1.0, meets / (double) Math.max(1, there));
+    }
+
+    /**
+     * [grippe428] Does one take this winter's sickness at all? In a hamlet anybody may; the bigger the town, the more of it have had
+     * the like before and shake it off, down to half of them in a city. Told by the folk and the winter, so it is not thrown for twice.
+     */
+    public static boolean takes(long folk, int year, int count) {
+        double share = takesShare(count);
+        long h = (folk ^ year * 0x9E3779B97F4A7C15L) * 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 31;
+        return Math.floorMod(h, 1000) < share * 1000;
+    }
+
+    static double takesShare(int count) {
+        return Math.max(0.5, Math.min(1.0, 1.0 - (count - 20) / 120.0));
+    }
+
     /** How crime runs against the services (Misdeeds): a starved watch, dark streets, a poor relief; a full watch helps. */
     public static double crimeFactor(double watch, double streets, double relief) {
         double f = watch < 1 ? 1 + (1 - watch) * 0.8 : 1 - (watch - 1) * 0.4;

@@ -330,6 +330,30 @@ public final class TownBudget {
     }
 
     /**
+     * [broke428] Is there no money today for the small works (a lamp, a bench, a sign)? So the stores would not let a plank go for one
+     * (mayTake); asked before a hand is sent out to it. Looked at every five seconds a town.
+     */
+    static boolean smallWorksWait(net.minecraft.server.level.ServerLevel level, UUID village) {
+        Boolean forced = village == null ? null : SMALL_FOR_TESTS.get(village);
+        if (forced != null) return forced;
+        if (village == null || !MarketMaker.live(village)) return false;
+        long now = level.getGameTime();
+        long[] c = SMALL_WAIT.get(village);
+        if (c != null && now >= c[0] && now - c[0] < 100) return c[1] != 0;
+        boolean wait = mayTake(level, village, net.minecraft.world.item.Items.OAK_PLANKS.getDefaultInstance(), 1) < 1;
+        SMALL_WAIT.put(village, new long[]{ now, wait ? 1 : 0 });
+        return wait;
+    }
+
+    private static final java.util.Map<UUID, long[]> SMALL_WAIT = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Boolean> SMALL_FOR_TESTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Tests: this town with no money for its small works today, or with some; null, as it is. */
+    public static void smallWorksForTests(UUID village, @javax.annotation.Nullable Boolean wait) {
+        if (wait == null) SMALL_FOR_TESTS.remove(village); else SMALL_FOR_TESTS.put(village, wait);
+    }
+
+    /**
      * [econ-1d] How tight the town's money is: 0 at ease; 1, careful (it owes its market over half what it can carry, or has
      * spent today over its day's share of its week's revenue and what it may still borrow): the works that can wait are put
      * off and the buildings go up plain (no lanterns, carpets, flowers or bookshelves bought for them); 2, short (it owes
@@ -510,6 +534,7 @@ public final class TownBudget {
     public static void resetForTests() {
         LAST.clear();
         PRESSURE.clear();
+        SMALL_WAIT.clear();
         ALLOWANCE.clear();
     }
 
