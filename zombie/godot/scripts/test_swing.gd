@@ -10,7 +10,7 @@ class Body extends RefCounted:
 class Stat extends RefCounted:
 	var wetness := 0.0; var body_temp := 37.0; var parts := {"armL": {"wounds": []}, "armR": {"wounds": []}}
 const ALL := {"bat": 1.15, "bat_nails": 1.05, "crowbar": 1.2, "pipe": 1.15, "sledgehammer": 0.55, "knife": 2.0, "machete": 1.3, "axe": 0.85, "hammer": 1.5, "pickaxe": 0.8, "shovel": 0.85, "flashlight": 1.6, "spear": 1.2}
-var out := ""; var views: Array = ["bat:sweep"]; var g; var arms; var vm; var cam: Camera3D; var step := 1.0 / 30.0; var check := false; var met := ""; var sheet := "swing"; var dummy: Node3D; var from := 0.0; var upto := 1.0; var bad := 0; var ok := 0; var cols := 6
+var out := ""; var views: Array = ["bat:sweep"]; var g; var arms; var vm; var cam: Camera3D; var step := 1.0 / 30.0; var check := false; var met := ""; var gore: PackedFloat64Array = []; var _seen := 0; var sheet := "swing"; var dummy: Node3D; var from := 0.0; var upto := 1.0; var bad := 0; var ok := 0; var cols := 6
 
 func _initialize() -> void:
 	g = Stub.new(); g.player = Body.new(); g.player.stats = Stat.new()
@@ -24,6 +24,7 @@ func _initialize() -> void:
 		if a.begins_with("--to="): upto = float(a.substr(5))
 		if a.begins_with("--cols="): cols = int(a.substr(7))
 		if a == "--check": check = true
+		if a.begins_with("--gore="): gore = a.substr(7).split_floats("/")
 	_run.call_deferred()
 
 func _box(sz: Vector3, at: Vector3, col: Color, p: Node3D, ball := false) -> void:
@@ -63,6 +64,7 @@ func _run() -> void:
 	var pics: Array = []
 	for v in views:
 		var q := String(v).split(":"); var id := q[0]; var what := q[1] if q.size() > 1 else "rest"; _ready_with(id)
+		if not gore.is_empty(): vm.show_gore(gore[_seen % gore.size()]); _seen += 1
 		if what in ["rest", "ready", "run", "wall"]:
 			if what == "rest": arms._alert = 0.0; arms._guard = 0.0
 			if what == "run": vm.running = true; g.player.speed = 6.0; arms._alert = 0.0; arms._guard = 0.0
@@ -72,9 +74,11 @@ func _run() -> void:
 		var dur: float = 1.0 / float(ALL.get(id, 1.2)); var list: Array = [what]
 		if what == "*": list = [vm.next_move()]; vm.chain = true
 		if what.begins_with("shove"): dur = 0.35
-		var n := 3 if what == "*" else 1
+		var bare: bool = id == "" and what == "punch"
+		if bare: dur = 0.45; list = [""]; vm._since = 9.0
+		var n := 3 if what == "*" or bare else 1
 		for k in n:
-			var mv: String = vm.next_move() if what == "*" else what; vm.swing(dur, mv); var t := 0.0; var hit := false
+			var mv: String = "" if bare else (vm.next_move() if what == "*" else what); vm.swing(dur, mv); var t := 0.0; var hit := false
 			while vm.swing_t > 0.0:
 				for i in 4: _frame(step / 4.0)
 				t += step; var u := t / dur

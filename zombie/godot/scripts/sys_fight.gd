@@ -83,7 +83,7 @@ func _stabbed() -> void:
 	if String(w.kind) == "firearm": game._fire(st); return
 	var blade := String(w.kind) == "blade"; var skill := "blade" if blade else "blunt"
 	var dir := _to(z); var hard: float = float(w.damage) * (1.0 + p.level(skill) * 0.08) * (1.5 if blade else 0.8)
-	Sfx.play("hit_flesh", {"pos": z.pos + Vector3(0, 1.4, 0)}); game.fx.blood(z.pos + Vector3(0, 1.5, 0), dir); p.bloody = minf(1.0, p.bloody + 0.15); game._wear(st, 1.0)
+	Sfx.play("hit_flesh", {"pos": z.pos + Vector3(0, 1.4, 0)}); game.fx.blood(z.pos + Vector3(0, 1.5, 0), dir); p.bloody = minf(1.0, p.bloody + 0.15); game.stain_weapon(st, 0.3); game._wear(st, 1.0)
 	p.gain_xp(skill, 4.0, game.game_min); push += 0.28
 	game.hud.hitmark(game.zombies.damage(z, hard, dir, {"head": game.rng.randf() < (0.55 if blade else 0.25), "knock": 0.0, "by_player": true}))
 
@@ -139,7 +139,7 @@ func begin(z, what: String) -> void:
 func _blow() -> void:
 	var p = game.player; var z = _mark; var st = p.equipped_stack(); var w = game._weapon(st); var at: Vector3 = z.pos + Vector3(0, 0.25 if _do == "finish" else 1.55, 0); var dir := _to(z)
 	var skill := "blade" if w != null and String(w.kind) == "blade" else "blunt"
-	Sfx.play("hit_flesh", {"pos": at, "volume": 0.5 if _do == "take" else 0.9}); Sfx.play("bone_crack", {"pos": at, "volume": 0.35 if _do == "take" else 0.8}); game.fx.blood(at, dir if _do == "take" else Vector3.UP); p.bloody = minf(1.0, p.bloody + 0.12)
+	Sfx.play("hit_flesh", {"pos": at, "volume": 0.5 if _do == "take" else 0.9}); Sfx.play("bone_crack", {"pos": at, "volume": 0.35 if _do == "take" else 0.8}); game.fx.blood(at, dir if _do == "take" else Vector3.UP); p.bloody = minf(1.0, p.bloody + 0.12); game.stain_weapon(st, 0.3)
 	if _do == "finish": game.fx.blood_pool(at, 0.9)
 	if w != null and String(w.kind) != "firearm": game._wear(st, 1.0)
 	# a boot may need a second go; anything made for it does not

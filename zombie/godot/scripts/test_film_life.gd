@@ -77,8 +77,20 @@ func _brawl() -> void:
 ## a bat and four of them in the middle of the day
 func _bats() -> void:
 	var R = rig(); R.prepare(); game.zombies.clear(); hour(14.0); R.clear_hands(); R.equip("bat"); p.stats.stamina = 100.0; var at := Vector3(-100, 3.5, 0.6); R.stand(at, 3.5); R.face(at + Vector3(8, 1.4, 0)); await R.frames(20)
-	var them: Array = []; for q in [Vector3(4.0, 0, 0.3), Vector3(6.6, 0, -1.6), Vector3(8.6, 0, 1.4), Vector3(10.5, 0, -0.2)]: them.append(R.dead_at(at + q))
-	R.soft = 0.16; await R.roll("bats"); await R.sec(0.5); await R.brawl(them, 9.0); await R.sec(0.8); R.cut()
+	var them: Array = []; for q in [Vector3(3.2, 0, 0.3), Vector3(6.4, 0, -1.6), Vector3(9.2, 0, 1.4)]: them.append(R.dead_at(at + q))
+	R.soft = 0.16; await R.roll("bats"); await R.sec(0.5); await R.brawl(them, 9.0, true); await R.sec(0.8); R.cut()
+
+## one after another, each with something else in the hand: a sledgehammer, a machete, an axe, and nothing
+func _arsenal() -> void:
+	var R = rig(); R.prepare(); game.zombies.clear(); hour(16.2); R.clear_hands(); p.stats.stamina = 100.0; var at := Vector3(-100, 3.5, 0.6); R.stand(at, 3.5); R.face(at + Vector3(8, 1.4, 0)); await R.frames(20); R.soft = 0.16; var first := true
+	for id in ["sledgehammer", "machete", "axe", ""]:
+		if id == "": R.clear_hands()
+		else: R.equip(id)
+		p.stats.stamina = 100.0; p.bloody = 0.0; game.zombies.clear(); R.stand(at, 3.5); var them: Array = [R.dead_at(at + Vector3(2.7, 0, 0.1))]
+		if id != "sledgehammer": them.append(R.dead_at(at + Vector3(4.6, 0, -0.5)))
+		for z in them: z.hp = z.max_hp * (1.0 if id != "" else 0.6)
+		R.aim_at = null; R.face(them[0].pos + Vector3(0, 1.4, 0)); await R.frames(14 if first else 8)
+		await R.roll("arsenal_" + (id if id != "" else "fists")); await R.sec(0.25); await R.brawl(them, 3.4); await R.sec(0.3); R.cut(); first = false
 
 ## an axe in a tree, a crowbar on a wall
 func _tools() -> void:

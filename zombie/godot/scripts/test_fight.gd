@@ -80,6 +80,12 @@ func _run() -> void:
 		hold(id); await wait(40); z = put(1.2); z.hp = 900.0; z.max_hp = 900.0; p.stats.stamina = 100.0; game._start_swing(p.equipped_stack()); var hp1: float = z.hp; n = 0
 		while game.swing_timer > 0.0 and n < 240: await process_frame; n += 1; z.pos = p.pos + p.forward() * 1.2
 		check("%s lands" % id, z.hp < hp1, vm.move); clear()
+	print("- what it leaves on them"); hold("bat"); await wait(40); z = put(1.2); z.hp = 900.0; z.max_hp = 900.0; p.stats.stamina = 100.0; game._start_swing(p.equipped_stack()); await wait(70)
+	var bat: Dictionary = p.equipped_stack(); var red: float = float(bat.get("gore", 0.0)); check("a bat that hit somebody is bloody", red > 0.1 and vm.gore > 0.1, "%.2f" % red)
+	var again := Inventory.new(); again.load_rows(JSON.parse_string(JSON.stringify(p.inv.to_rows()))); check("and still is after a save", absf(float(again.find("bat").get("gore", 0.0)) - red) < 0.001); clear()
+	p.bloody = 0.0; await wait(3); check("until it is washed", float(bat.get("gore", 0.0)) < red); hold(""); await wait(40); var threw: Array = []
+	for i in 4: p.stats.stamina = 100.0; game._start_swing(null); threw.append(int(vm.punch)); await wait(32)
+	check("left, right, and round the side", threw == [0, 1, 2, 0], threw)
 	print("- what is dropped"); hold(""); var pile := Inventory.new(); pile.add("log", 4); pile.add("canned_beans", 2); pile.add("hammer", 1); var dr: Dictionary = game.world.drop_items(p.pos + Vector3(0, 0, 2), pile, "Bag"); await wait(2)
 	check("is seen as what it is", dr.node.get_child_count() == 6, "%d things" % dr.node.get_child_count()); dr.inv.remove("log", 4); game.world.lay_out(dr); await wait(2); check("and what is taken is gone", dr.node.get_child_count() == 3, "%d things" % dr.node.get_child_count())
 	game.world.remove_drop(dr)

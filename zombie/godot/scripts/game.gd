@@ -466,6 +466,11 @@ func _process(dt: float) -> void:
 	vm.visible = not _mod_any("mod_hides_arms")
 	var es = p.equipped_stack()
 	vm.set_item(String(es.id) if es != null else "")
+	if es != null and float(es.get("gore", 0.0)) > 0.0:
+		if p.bloody < _bloody_was - 0.02: es["gore"] = maxf(0.0, float(es.gore) - (_bloody_was - p.bloody) * 1.2)       # washed along with the hands
+		if not p.inside and modules.has("weather") and float(modules.weather.get("rain")) > 0.1: es["gore"] = maxf(0.0, float(es.gore) - dt * 0.006 * float(modules.weather.rain))
+	_bloody_was = p.bloody
+	vm.show_gore(float(es.get("gore", 0.0)) if es != null else 0.0)
 	vm.want_ads = not ui_open and Settings.key_down("aim")
 	vm.running = p.sprinting; vm.chain = not ui_open and Settings.key_down("attack"); vm.wall = float(WorldData.raycast(p.eye(), p.forward(), 1.8).t)
 	vm.update(dt, _mouse, p.speed, p.on_ground)
@@ -1088,6 +1093,7 @@ func _update_combat(dt: float, ui_open: bool) -> void:
 		_shove()
 	_lmb_was = lmb; _rmb_was = rmb
 var _whoosh := ""
+var _bloody_was := 0.0
 var _lmb_was := false
 var _rmb_was := false
 
@@ -1156,7 +1162,7 @@ func _melee_hit() -> void:
 			if i == 0: vm.struck("flesh")
 			if rng.randf() < 0.4: fx.blood_pool(z.pos + dir * 0.5, 0.8)
 			p.gain_xp(skill_id, 8.0 if killed else 3.0, game_min); p.gain_xp("strength", 1.0, game_min)
-			p.bloody = minf(1.0, p.bloody + 0.1)
+			p.bloody = minf(1.0, p.bloody + 0.1); stain_weapon(st, 0.20 if head else 0.13)
 		_noise(p.pos, float(w.noise) if w != null else 4.0)
 		if st != null and w != null: _wear(st, 1.0)
 		p.cam_shake = maxf(p.cam_shake, 0.15)
@@ -1186,6 +1192,10 @@ func _melee_hit() -> void:
 		var ref = hit.obj.ref
 		if ref is Dictionary and String(ref.get("kind", "")) == "window" and not ref.broken:
 			_break_window(ref)
+
+## what is hit with gets bloody, and stays so until it is washed
+func stain_weapon(st, k: float) -> void:
+	if st != null and Items.def(st.id).has("weapon") and String(Items.def(st.id).weapon.kind) != "firearm": st["gore"] = minf(1.0, float(st.get("gore", 0.0)) + k)
 
 ## a blow that went into somebody: a blade sounds of the cut, the heavy things of what is under it
 func _flesh(w, at: Vector3, head: bool) -> void:

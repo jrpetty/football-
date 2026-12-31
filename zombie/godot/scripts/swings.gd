@@ -158,6 +158,15 @@ static func pick(model: String, n: int, low := false, wood := false) -> String:
 			if m in s: return m
 	return s[n % s.size()]
 
+## bare hands: a jab with the left, the right straight after it, and the left again round the side. How far out the
+## fist is at u: drawn back a little, then out faster and faster until it lands, and home at once
+const PUNCH := [Vector3(-0.004, -0.016, 0.010), Vector3(-0.010, 0.030, -0.018), Vector3(-0.004, -0.044, 0.030)]
+const TURN := [-0.30, 0.48, -0.52]
+static func drive(u: float) -> float:
+	if u < 0.18: return -0.34 * smoothstep(0.0, 0.18, u)
+	if u < HIT: return lerpf(-0.34, 1.0, pow((u - 0.18) / (HIT - 0.18), 1.9))
+	return 1.0 - smoothstep(HIT + 0.05, 0.88, u)
+
 static func frame(shaft: Vector3, face: Vector3) -> Basis:
 	var y := shaft.normalized(); var z := -(face - y * face.dot(y))
 	z = z.normalized() if z.length() > 1e-3 else (Vector3.BACK - y * y.z).normalized()

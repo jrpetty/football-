@@ -2,6 +2,7 @@ class_name ItemModel
 ## Every item as a thing: its model (assets/models/items/<id>.glb, or the weapon of that name), its real size, how it
 ## comes to rest on a table, and how its state shows — a half-drunk bottle, an open tin, food that has turned.
 
+const Gore := preload("res://scripts/gore.gd")
 const ITEMS := "res://assets/models/items/"
 const HELD := "res://assets/models/held/"
 
@@ -95,6 +96,9 @@ static func show_state(n: Node3D, id: String, s: Dictionary) -> void:
 		else: lid.visible = false
 	var turned := 0.0
 	if d.has("spoilDays") and s.has("age"): turned = smoothstep(0.75, 1.5, float(s.age) / float(d.spoilDays))
+	if float(s.get("gore", 0.0)) > 0.01 and d.has("weapon"):
+		var body: Node3D = n.get_node_or_null("body"); var mid := "spear" if id == "spear" else String(d.weapon.model)
+		if body != null: Gore.show(body, float(s.gore), Gore.reach(mid) if mid != "spear" else Vector2(0.35, 0.73), Vector3.UP if mid != "spear" else Vector3.RIGHT)
 	if turned > 0.05: _tint(n, Color(0.36, 0.33, 0.20).lerp(Color.WHITE, 1.0 - turned * 0.85))
 	if float(s.get("dirt", 0.0)) > 0.2 or float(s.get("blood", 0.0)) > 0.2: _tint(n, Color.WHITE.lerp(Color(0.42, 0.27, 0.2), clampf(maxf(float(s.get("dirt", 0.0)), float(s.get("blood", 0.0))) * 0.7, 0.0, 0.7)))
 

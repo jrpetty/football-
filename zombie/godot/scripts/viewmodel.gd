@@ -4,6 +4,7 @@ extends Node3D
 ## The blows themselves are paths in swings.gd. game.gd picks one (next_move), starts it (swing) and says what it met
 ## (struck); arms.gd puts the hands on whatever this holds.
 
+const Gore := preload("res://scripts/gore.gd")
 const Swings := preload("res://scripts/swings.gd")
 
 var holder: Node3D
@@ -58,6 +59,8 @@ var _cut := ""                              # what stopped it, if anything did
 var _since := 9.0
 var _lent := false
 var _tuck := 0.0
+var gore := -1.0                        # how much blood is on it, as shown
+var punch := 2                          # which of the three is thrown, bare-handed
 var _air := false
 var _t := 0.0
 var _kp := Vector3.ZERO; var _kpv := Vector3.ZERO      # springs: the hand is knocked, turned, and the head with it
@@ -96,7 +99,7 @@ func set_item(id: String) -> void:
 	if move != "throw": swing_t = 0.0                           # (what was thrown has left the hand: the arm goes on)
 	if model != null:
 		model.queue_free(); model = null
-	raise = 0.0; _cut = ""; _pose = []; mid = ""; holds = ""; combo = 0; _keep = 0.0
+	raise = 0.0; _cut = ""; _pose = []; _all = []; mid = ""; holds = ""; combo = 0; _keep = 0.0
 	firearm = false; two_handed = false
 	if id == "":
 		return
@@ -125,7 +128,8 @@ func set_item(id: String) -> void:
 	var marks: Dictionary = _anchors.get(mid, {}).get("anchors", {})
 	_muzzle_local = _mark(marks, "muzzle", Vector3(0, 0.06, -0.3))
 	_aim = _mark(marks, "aim", Vector3(0, 0.085, 0)); _rest = _mark(marks, "rest", Vector3.ZERO)
-	_reach = Vector2(0.10, 0.24) if mid == "flashlight" else {"knife": Vector2(0.06, 0.23), "hammer": Vector2(0.12, 0.27), "machete": Vector2(0.10, 0.57), "crowbar": Vector2(0.14, 0.44), "pipe": Vector2(0.16, 0.52), "axe": Vector2(0.24, 0.67), "bat": Vector2(0.24, 0.74), "bat_nails": Vector2(0.24, 0.74), "sledgehammer": Vector2(0.34, 0.87), "pickaxe": Vector2(0.34, 0.86), "shovel": Vector2(0.36, 1.02), "spear": Vector2(0.3, 0.95)}.get(mid, Vector2(0.05, 0.1))
+	_reach = Vector2(0.10, 0.24) if mid == "flashlight" else Gore.reach(mid)
+	gore = -1.0
 	_smear_mat.albedo_color = {"bat": Color(0.30, 0.17, 0.09), "bat_nails": Color(0.30, 0.17, 0.09)}.get(mid, Color(0.30, 0.29, 0.28))
 
 static func _mark(marks: Dictionary, k: String, other: Vector3) -> Vector3:
@@ -152,6 +156,7 @@ func next_move(low := false, wood := false) -> String:
 	return Swings.pick(mid, 0) if m in ["back", "slash_back"] and not (_linked and _since < 0.08) else m
 
 func swing(dur: float, kind := "") -> void:
+	if kind == "" and punching(): punch = 0 if _since > 0.6 else (punch + 1) % 3; _vwv -= (Swings.PUNCH[punch] as Vector3) * 5.0; _all = []
 	swing_dur = dur; swing_t = dur; _cut = ""; _round = 0.0; _lent = false; _since = 0.0
 	if kind == "shove" and not (two_handed and not firearm): kind = "shove1"
 	move = kind
@@ -164,9 +169,19 @@ func swing(dur: float, kind := "") -> void:
 	_plan()
 	_vwv -= (Swings.MOVES[kind].lean as Vector3) * 5.0        # drawn back first
 
+## the blood of whoever it hit
+func show_gore(k: float) -> void:
+	if model == null or firearm or holds == "" or absf(k - gore) < 0.004: return
+	gore = k; Gore.show(model, k, _reach, Vector3(0, 0, -1) if mid == "flashlight" else Vector3.UP)
+
+## nothing in the hands to hit with but themselves
+func punching() -> bool: return holds == "" and not firearm and (mid == "" or model == null)
+
 ## what the blow met: "flesh" it goes through, "hard" it springs back, "stick" it bites and has to be pulled out
 func struck(how: String) -> void:
-	if _all.is_empty(): return
+	if _all.is_empty():
+		if punching() and swinging(): _vwv += Vector3(0.22, 0.0, 0.30 if punch == 1 else -0.30)
+		return
 	var way := _way(Swings.HIT); _vwv += Vector3(-way.y, way.x, way.x) * 0.5
 	_round = 0.0
 	match how:
@@ -297,6 +312,10 @@ func update(dt: float, mouse: Vector2, speed: float, on_ground: bool) -> void:
 			slide = float(mv.get("slide", 0.0)) * smoothstep(0.04, 0.24, u) * (1.0 - smoothstep(0.34, 0.45, u))
 			_draw_smear(u)
 		else:
+			if swinging() and move == "" and punching():
+				var u := 1.0 - swing_t / swing_dur
+				if not _lent and u >= 0.26: _lent = true; _vwv += (Swings.PUNCH[punch] as Vector3) * 24.0
+				twist = lerpf(twist, float(Swings.TURN[punch]) * Swings.drive(u), 1.0 - exp(-dt * 34.0))
 			if _keep > 0.0: _linked = _keep > 0.5
 			elif _since > 0.08: _linked = false
 			_keep = 0.0

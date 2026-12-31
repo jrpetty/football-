@@ -43,7 +43,6 @@ var _blend := 1.0
 var _r := Transform3D.IDENTITY; var _l := Transform3D.IDENTITY      # wrists as last drawn
 var _have := false
 var _punch_side := 1.0
-var _last_swing := 0.0
 var _worn := "?"
 var _wound_t := 0.0
 var _cough := 0.0
@@ -192,11 +191,11 @@ func _look_out(dt: float) -> void:
 
 func _empty(vm, speed: float) -> Array:
 	var sw := 0.0; var shove: bool = vm.swing_dur > 0.0 and String(vm.move).begins_with("shove")
-	if vm.swing_dur > 0.0 and vm.swing_t > 0.0:
-		if vm.swing_t > _last_swing: _punch_side = -_punch_side; _alert = 5.0
+	var hook := false; var live: bool = vm.swing_dur > 0.0 and vm.swing_t > 0.0
+	if live:
+		_alert = 5.0; _punch_side = 1.0 if int(vm.punch) == 1 else -1.0; hook = not shove and int(vm.punch) == 2
 		var u: float = 1.0 - vm.swing_t / vm.swing_dur
-		sw = sin(clampf(u / 0.4, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u))
-	_last_swing = vm.swing_t
+		sw = vm.Swings.drive(u) if not shove else sin(clampf(u / 0.4, 0.0, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.45, 1.0, u))
 	# hanging: low at the edges of the view, swinging with the step
 	var amp := clampf(speed / 5.0, 0.0, 1.0); var st := sin(_walk); var br := sin(_t * 1.6) * 0.004
 	var run := smoothstep(3.6, 5.2, speed)
@@ -207,6 +206,11 @@ func _empty(vm, speed: float) -> Array:
 	var bob := sin(_t * 2.3) * 0.006
 	var gr := Transform3D(_rot(0.35 - 0.3 * jr, 0.32 - 0.25 * jr, 0.35 + 0.95 * jr) * G, Vector3(0.155 - 0.09 * jr, -0.245 + 0.11 * jr + bob, -0.30 - 0.36 * jr))
 	var gl := _mirt(Transform3D(_rot(0.35 - 0.3 * jl, 0.32 - 0.25 * jl, 0.35 + 0.95 * jl) * G, Vector3(0.145 - 0.08 * jl, -0.215 + 0.09 * jl - bob, -0.36 - 0.32 * jl)))
+	if hook:
+		# out to the side and round, the elbow up behind it, the back of the hand outwards
+		var k := clampf(sw, 0.0, 1.0); var a: Vector3 = Vector3(0.145, -0.215, -0.36); var b := Vector3(0.40, -0.15, -0.46); var c := Vector3(-0.03, -0.10, -0.56)
+		var at := a * (1.0 - k) * (1.0 - k) + b * 2.0 * k * (1.0 - k) + c * k * k + Vector3(0.10, 0.0, 0.05) * maxf(0.0, -sw) * 2.0
+		gl = _mirt(_ease(_mirt(gl), Transform3D(_aimed(Vector3(-0.88, 0.10, -0.46), Vector3(-0.46, 0.0, 0.88), true), at), smoothstep(0.0, 0.55, k))); gl.origin = Vector3(-at.x, at.y, at.z)
 	if shove:
 		var s := Transform3D(_aimed(Vector3(-0.18, 0.93, -0.32), Vector3(-0.1, 0.1, -1.0), true), Vector3(0.13, -0.20 + 0.03 * sw, -0.26 - 0.32 * sw))
 		gr = s; gl = _mirt(s)
@@ -215,7 +219,7 @@ func _empty(vm, speed: float) -> Array:
 		var SW = vm.Swings; var u2: float = 1.0 - vm.swing_t / vm.swing_dur; var end := [1.0, hang.origin, Vector3(0.1, 0.9, -0.4), Vector3(0.0, -0.4, -0.9)]
 		var q: Array = SW.along([[0.0, Vector3(0.24, -0.06, -0.30), Vector3(0.2, 0.8, 0.5), Vector3(-0.1, 0.5, -0.8)]] + SW.MOVES["throw"].keys + [end], u2)
 		var thr := Transform3D(SW.frame(q[1], q[2]) * G, q[0]); R.goal = ArmRig.named("open"); L.goal = ArmRig.named("rest"); return [_ease(thr, hang, smoothstep(0.6, 1.0, u2)), hang_l, false]
-	var g := smoothstep(0.0, 1.0, maxf(_guard, 1.0 if sw > 0.0 else 0.0))
+	var g := smoothstep(0.0, 1.0, maxf(_guard, 1.0 if live else 0.0))
 	var po := ArmRig.named("flat" if shove else "fist")
 	R.goal = ArmRig.mix(ArmRig.named("rest"), po, g); L.goal = R.goal
 	return [_ease(hang, gr, g), _ease(hang_l, gl, g), false]
