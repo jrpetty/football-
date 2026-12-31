@@ -22,6 +22,8 @@ var _loops: Dictionary = {}
 var _tumble: Array = []                # bits of ore rolling down a chute: {at, vel, id, t, y, rot, spin}
 var _tumble_mm: MultiMeshInstance3D
 var _slam_t := 0.0
+var _boom_t := 0.0                    # until the next part may land with its whole weight
+var _bit := 0
 var _step := 0
 
 func _ready() -> void:
@@ -188,7 +190,7 @@ func _ghost(m) -> Node3D:
 
 func frame(dt: float) -> void:
 	_step += 1
-	_slam_t = maxf(0.0, _slam_t - dt)
+	_slam_t = maxf(0.0, _slam_t - dt); _boom_t = maxf(0.0, _boom_t - dt)
 	var cam: Vector3 = auto.game.player.pos if auto.game.player != null else Vector3.ZERO
 	for v in all: v.frame(dt, cam, _step)
 	for i in range(ghosts.size() - 1, -1, -1):
@@ -211,8 +213,10 @@ func slam(at: Vector3, big: float, heavy := true) -> void:
 		if heavy and randf() < 0.8: fx.sparks(at, Vector3(randf() - 0.5, 0.8, randf() - 0.5))
 		if big > 0.8 or not heavy: fx.dust(at)
 	if _slam_t <= 0.0:
-		_slam_t = 0.045
-		sound("slam" if heavy else "knock", at, 0.45 + big * 0.35, clampf(1.35 - big * 0.2, 0.65, 1.4))
+		# (one part comes down hard, those close behind it clank and bolt on: twenty slams in two seconds are an explosion)
+		_slam_t = 0.07; var tone := clampf(1.35 - big * 0.2, 0.65, 1.4)
+		if heavy and _boom_t <= 0.0: _boom_t = 0.7; sound("slam", at, 0.4 + big * 0.25, tone)
+		else: _bit += 1; sound(["clank", "rivet", "knock"][_bit % 3], at, 0.35 + big * 0.2, tone)
 	shake(at, clampf(0.06 + big * 0.07, 0.05, 0.3), 16.0)
 
 func landed(at: Vector3) -> void: slam(at, 0.5, randf() < 0.5)
