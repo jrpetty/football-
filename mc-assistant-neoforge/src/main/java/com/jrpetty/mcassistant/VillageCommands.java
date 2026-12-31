@@ -1689,6 +1689,7 @@ public final class VillageCommands {
           .append(" made up of ").append(Villages.bedsPlanned(v.id()))
           .append(", camp ").append(com.jrpetty.mcassistant.VillageSpawner.campBeds(level, v.centre()).size());
         if (!late.isEmpty()) sb.append("; up: ").append(String.join(", ", late));
+        sb.append(". Bed places: ").append(com.jrpetty.mcassistant.entity.Grow.bedPlaces(level, v));
         sb.append(". Growing: ").append(Villages.growthNote(level, v.id()));
         {
             long today = level.getDayTime() / 24000L;

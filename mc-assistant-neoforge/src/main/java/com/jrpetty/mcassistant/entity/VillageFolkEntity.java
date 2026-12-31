@@ -8383,6 +8383,9 @@ public class VillageFolkEntity extends AssistantEntity {
         return n;
     }
 
+    /** Tests: no twins (one test in a dozen that counts a family had one more in it than it reckoned with). */
+    public static volatile boolean ONE_AT_A_TIME;
+
     private VillageFolkEntity raise(VillageFolkEntity partner) {
         if (isBaby() || partner.isBaby()) return null;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return null;
@@ -8406,7 +8409,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (partner.life.partner() == null) partner.life.partnerWith(getUUID(), displayNameCap());
         VillageFolkEntity child = bear(server, partner, village, bornOn);
         if (child == null) return null;
-        int more = litter(getRandom()) - 1;
+        int more = ONE_AT_A_TIME ? 0 : litter(getRandom()) - 1;
         java.util.List<VillageFolkEntity> brood = new java.util.ArrayList<>();
         brood.add(child);
         for (int i = 0; i < more; i++) {
@@ -8928,6 +8931,14 @@ public class VillageFolkEntity extends AssistantEntity {
             // A part nobody can make (obsidian before anybody has found any), or a making
             // that has not come to anything four visits running: set this one aside a while.
             if (stuckOnAPart) Villages.defer(village, project, now + 2400L, "a part nobody can make yet");
+            // [heap433] Nothing the stores will let it have to lay: back to its own trade meanwhile, its load kept. (Bound to the stores'
+            // door for each look, a farmer leading a house stood seven hours of its day there beside a field nobody worked.)
+            else if (nothingToLay != null) {
+                Villages.defer(village, project, now + 2400L, "nothing to be had to lay its " + nothingToLay + " with");
+                Villages.retrySoon(village, now);
+                boundTill = 0;
+                return;
+            }
             // Setting about making a chest or a furnace takes a few seconds, so look again in
             // thirty; a wait for stone takes minutes.
             // (Not if the same making has been set in hand four times running: whatever is
@@ -9206,6 +9217,7 @@ public class VillageFolkEntity extends AssistantEntity {
      */
     private boolean stockedFor(String project, Villages.Site site) {
         stuckOnAPart = false;
+        nothingToLay = null;
         BlockPos heart = villageCentre;
         UUID village = ownerId();
         if (heart == null || village == null) return false;
@@ -9393,6 +9405,7 @@ public class VillageFolkEntity extends AssistantEntity {
             String none = BuildShort.nothingFor(server, village, project, site, getInventoryItems());
             if (none != null) {
                 buildNote("build: nothing to lay its " + none + " with");
+                nothingToLay = none;
                 return false;
             }
         }
@@ -10530,6 +10543,9 @@ public class VillageFolkEntity extends AssistantEntity {
     private boolean madeAFixture;
     /** This visit found a part that cannot be had, or a making that keeps coming to nothing. */
     private boolean stuckOnAPart;
+    /** [heap433] The kind of block the last look at a building's load had nothing for; null if none. */
+    @Nullable
+    private String nothingToLay;
     /** The last fixture set in hand, and how many visits running it has been the same one. */
     private String lastFixtureAsk = "";
     private int fixtureTries;

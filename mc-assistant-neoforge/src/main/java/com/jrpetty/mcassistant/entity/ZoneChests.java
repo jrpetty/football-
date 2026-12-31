@@ -149,6 +149,7 @@ public final class ZoneChests {
     public static void mark(Level level, BlockPos pos) {
         BlockEntity be = level.getBlockEntity(pos);
         if (be == null) return;
+        marked++;
         be.applyComponents(
             net.minecraft.core.component.DataComponentMap.builder()
                 .set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
@@ -190,11 +191,59 @@ public final class ZoneChests {
      */
     public static List<Found> around(Level level, BlockPos origin, int radius, int height) {
         java.util.Map<String, List<Found>> kept = KEPT.get();
-        if (kept == null) return look(level, origin, radius, height);
+        if (kept == null) return radius >= WHOLE_TOWN && settlerAsking() ? wholeTown(level, origin, radius, height) : look(level, origin, radius, height);
         String key = level.dimension().location() + "|" + origin.asLong() + "|" + radius + "|" + height + "|" + settlerAsking() + "|" + FOR.get();
         List<Found> out = new ArrayList<>(kept.computeIfAbsent(key, k -> look(level, origin, radius, height)));
         out.removeIf(f -> !f.stillThere());
         return out;
+    }
+
+    /** [lag433] A look this far round is a look over a town's whole stores. */
+    private static final int WHOLE_TOWN = 48;
+    /** [lag433] This tick's looks over whole towns, and what each stood on when it was made. */
+    private static final java.util.Map<String, Whole> WHOLE = new java.util.HashMap<>();
+    private static int wholeTick = -1;
+    /** [lag433] Counted up when a container is given the stores' name: one that was not a store a moment ago is one now. */
+    private static int marked;
+
+    private record Whole(long ground, List<Found> found) {}
+
+    /**
+     * [lag433] A look over a town's whole stores, made once a tick and kept for the rest of it while nothing has been set down or taken
+     * away on that ground. A city of three hundred keeps its goods over six hundred chunks, every bed, lamp and sign in them walked past
+     * for each thing taken from the stores; a tick with a hundred small works in it held the world up for a fifth of a second, and more
+     * than a third of all its slow ticks were this. (What is in the chests is read afresh every time.)
+     */
+    private static List<Found> wholeTown(Level level, BlockPos origin, int radius, int height) {
+        net.minecraft.server.MinecraftServer server = level.getServer();
+        if (server == null || !server.isSameThread()) return look(level, origin, radius, height);
+        int tick = server.getTickCount();
+        if (tick != wholeTick) {
+            WHOLE.clear();
+            wholeTick = tick;
+        }
+        String key = level.dimension().location() + "|" + origin.asLong() + "|" + radius + "|" + height + "|" + FOR.get();
+        long ground = ground(level, origin, radius);
+        Whole w = WHOLE.get(key);
+        if (w == null || w.ground() != ground) {
+            w = new Whole(ground, look(level, origin, radius, height));
+            WHOLE.put(key, w);
+        }
+        List<Found> out = new ArrayList<>(w.found());
+        out.removeIf(f -> !f.stillThere() || f.blockEntity() instanceof com.jrpetty.mcassistant.block.StorehouseBlockEntity unit && !unit.isStore());
+        return out;
+    }
+
+    /** What a look stands on: how many things with an inside there are in each chunk of it, the storehouses' doors known, and the names given. */
+    private static long ground(Level level, BlockPos origin, int radius) {
+        long g = marked * 31L + Storehouses.doorsNear(level, origin).size();
+        for (int cx = (origin.getX() - radius) >> 4; cx <= (origin.getX() + radius) >> 4; cx++) {
+            for (int cz = (origin.getZ() - radius) >> 4; cz <= (origin.getZ() + radius) >> 4; cz++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                g = g * 1_000_003L + (chunk == null ? -1 : chunk.getBlockEntities().size());
+            }
+        }
+        return g;
     }
 
     /** [lag87] What the looks round found, while one stretch of work keeps them (keeping). */

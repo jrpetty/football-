@@ -66,6 +66,8 @@ final class Kit {
         }
         for (Entity e : doomed) e.discard();
         Villages.resetForTests();
+        com.jrpetty.mcassistant.entity.VillageFolkEntity.ONE_AT_A_TIME = true;   // [ci433] no twins by chance
+        com.jrpetty.mcassistant.entity.Beliefs.RESTS = false;               // [ci433] no faith's day off, but for the tests of it (TownWays)
         com.jrpetty.mcassistant.entity.Accords.resetForTests();             // [diplomacy] no treaties remembered,
         com.jrpetty.mcassistant.entity.Accords.liveForTests(false);         // nor forays or folk leaders' talks under other features' tests
         AssistantEntity.resetRegistryForTests();

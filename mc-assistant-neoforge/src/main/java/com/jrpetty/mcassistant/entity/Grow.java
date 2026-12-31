@@ -225,6 +225,45 @@ public final class Grow {
         return false;
     }
 
+    /**
+     * [beds433] The town's bed places in words, for its status and its log: how many of its houses' are made up (and how many of those
+     * somebody sleeps in), how many are bare and could be made up now, and what keeps the rest from it.
+     */
+    public static String bedPlaces(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        Set<BlockPos> claimed = Villages.bedsClaimed(id);
+        int made = 0, slept = 0, ready = 0, own = 0, away = 0, floor = 0, blocked = 0;
+        Map<String, Integer> by = new java.util.TreeMap<>();
+        for (Ledger.Building b : Ledger.buildings(id)) {
+            String plan = switch (b.structure()) {
+                case "house" -> Ledger.grown(id, b.anchor()) ? "house2" : "house";
+                case "barracks" -> "barracks";
+                case "manor" -> "manor";
+                default -> null;
+            };
+            if (plan == null) continue;
+            boolean near = Land.areaLoaded(level, b.anchor(), 9), private_ = HousingMarket.isPrivate(id, b.anchor());
+            for (BuildGoal.Placement p : BuildGoal.plan(plan, b.anchor(), b.facing(), 13)) {
+                if (p.part() != BuildGoal.Part.BED) continue;
+                if (!near) { away++; continue; }
+                BlockPos foot = p.pos(), head = foot.relative(p.way() == com.jrpetty.mcassistant.entity.goal.Blueprints.Way.UP ? b.facing()
+                    : com.jrpetty.mcassistant.entity.goal.Blueprints.world(p.way(), b.facing()));
+                BlockState f = level.getBlockState(foot), h = level.getBlockState(head);
+                if (f.is(BlockTags.BEDS)) {
+                    made++;
+                    if (claimed.contains(foot) || claimed.contains(head)) slept++;
+                } else if (!f.canBeReplaced() || !h.canBeReplaced()) {
+                    blocked++;
+                    by.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey((f.canBeReplaced() ? h : f).getBlock()).getPath(), 1, Integer::sum);
+                } else if (!level.getBlockState(foot.below()).isSolid() || !level.getBlockState(head.below()).isSolid()) floor++;
+                else if (private_) own++;
+                else ready++;
+            }
+        }
+        return made + " made up (" + slept + " slept in), " + ready + " bare, " + own + " bare in folk's own houses, " + blocked + " with something in the way "
+            + by + ", " + floor + " with no floor, " + away + " out of sight; in its terraces and flats, " + (TerraceRows.bedsPlanned(id) + Flats.bedsPlanned(id));
+    }
+
     /** A bed out of the stores, or one made of their wool and planks (a log is four planks). */
     @javax.annotation.Nullable
     private static BlockState bedFromTheStores(ServerLevel level, Villages.Village v) {

@@ -1129,6 +1129,21 @@ public class EmeraldGameTests {
         com.jrpetty.mcassistant.village.Ledger.built(t.id(), "house", s.anchor().below(5), s.facing());
         Villages.Site other = Villages.siteFor(level, t.id(), "shop");
         ex.that(other == null || !other.anchor().equals(s.anchor()), "a house with an upper floor is no ruin: " + other);
+        // [deep433] Nor is the bedrock under a lot a tavern somebody left half built; and a plot set out down there by 0.432.0 is given up.
+        if (inn != null) {
+            Villages.closedForTests(t.id());
+            com.jrpetty.mcassistant.village.Ledger.forget(t.id(), "works.begun.tavern");
+            BlockPos deep = new BlockPos(inn.anchor().getX(), level.getMinBuildHeight() + 1, inn.anchor().getZ());
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("tavern", deep, inn.facing(), 13)) {
+                if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && p.pos().getY() == deep.getY() + 1)
+                    level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 2);
+            }
+            Villages.Site up = Villages.siteFor(level, t.id(), "tavern");
+            ex.that(up == null || up.anchor().getY() > deep.getY() + 1, "no tavern on the bedrock: " + up);
+        }
+        com.jrpetty.mcassistant.village.Ledger.note(t.id(), "age.site.watchtower", (x + 60) + "," + (level.getMinBuildHeight() + 1) + "," + s.anchor().getZ() + ",2,0");
+        Villages.Site tower = Villages.siteFor(level, t.id(), "watchtower");
+        ex.that(tower == null || tower.anchor().getY() > level.getMinBuildHeight() + 2, "a plot at the bottom of the world given up: " + tower);
         done(helper, ex);
     }
 
@@ -1216,6 +1231,29 @@ public class EmeraldGameTests {
         ex.that(VanillaVillages.theirs(level, h.offset(70, 1, 0)), "a bed in one of their houses is theirs");
         ex.that(!VanillaVillages.theirs(level, own.above()), "one in the town's own house, across their path, is the town's");
         ex.that(!VanillaVillages.theirs(level, h.offset(60, 1, 20)), "and the wild ground between their houses is nobody's");
+        done(helper, ex);
+    }
+
+    /**
+     * [apart433] ep14: a place the world would grow one of our villages at, with a village of the game's own villagers built beside it: it goes
+     * somewhere else in the same part of the country, well clear of theirs, and the same place every time; with none of theirs near, it is where it always was.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "ep14_somewhere_else")
+    public static void ep14_somewhere_else(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Kit.Expect ex = new Kit.Expect();
+        final int across = 768, cx = 8064, cz = 130;
+        BlockPos[] was = com.jrpetty.mcassistant.VillageSpawner.spotForTests(level, cx, cz, across);
+        ex.that(was[0].equals(was[1]), "with nobody near, the spot it always was: " + was[0].toShortString() + ", " + was[1].toShortString());
+        BlockPos theirs = was[0].offset(20, -60, 10);
+        VanillaVillages.Known k = VanillaVillages.builtForTests(level, theirs, new int[]{ theirs.getX() - 40, theirs.getZ() - 40, theirs.getX() + 40, theirs.getZ() + 40, 1 });
+        BlockPos[] now = com.jrpetty.mcassistant.VillageSpawner.spotForTests(level, cx, cz, across), again = com.jrpetty.mcassistant.VillageSpawner.spotForTests(level, cx, cz, across);
+        Kit.log("[VT] ep14 from " + was[0].toShortString() + " to " + now[1].toShortString() + ", " + k.edge(now[1].getX(), now[1].getZ()) + " from theirs");
+        ex.that(now[0].equals(was[0]) && !now[1].equals(was[0]), "beside theirs it goes elsewhere: " + now[1].toShortString());
+        ex.that(k.edge(now[1].getX(), now[1].getZ()) > VanillaVillages.CLEAR, "clear of them: " + k.edge(now[1].getX(), now[1].getZ()));
+        ex.that(Math.floorDiv(now[1].getX(), across) == cx && Math.floorDiv(now[1].getZ(), across) == cz, "in the same part of the country");
+        ex.that(now[1].equals(again[1]), "and the same place whenever it is asked");
         done(helper, ex);
     }
 }

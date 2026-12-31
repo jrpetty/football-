@@ -95,6 +95,9 @@ public final class VillageSpawner {
         CONSIDERED.clear();
         WAITING.clear();
         QUEUED.clear();
+        SPOTS.clear();
+        ASKS.clear();
+        ASKED.clear();
     }
 
     /**
@@ -123,7 +126,12 @@ public final class VillageSpawner {
         if (CONSIDERED.contains(cellKey) || QUEUED.contains(cellKey)) return;
         if (!inACluster(level, cellX, cellZ)) return;   // most of the map is empty on purpose
 
-        BlockPos anchor = anchorFor(level, cellX, cellZ, spacing);
+        // [apart433] Its spot is worked out once a cell, from the server tick (it asks the world where the villagers' villages are).
+        BlockPos anchor = SPOTS.get(cellKey);
+        if (anchor == null) {
+            if (ASKED.add(cellKey)) ASKS.add(new Ask(level, cellKey, cellX, cellZ, spacing));
+            return;
+        }
         // Only the chunk that actually contains the anchor does the work, so
         // this costs one comparison for every other chunk in the cell.
         if ((anchor.getX() >> 4) != chunk.x || (anchor.getZ() >> 4) != chunk.z) return;
@@ -137,7 +145,25 @@ public final class VillageSpawner {
         com.jrpetty.mcassistant.Guard.run("natural-village founding", () -> onServerTickGuarded(event));
     }
 
+    /**
+     * [apart433] The next cell asked after: its spot worked out, and looked at in a while if its ground is in the world already (its chunk may
+     * have loaded before anybody knew it was the one).
+     */
+    private static void place(net.minecraft.server.MinecraftServer server) {
+        Ask a = ASKS.poll();
+        if (a == null) return;
+        ASKED.remove(a.key());
+        boolean ours = false;
+        for (ServerLevel l : server.getAllLevels()) if (l == a.level()) { ours = true; break; }
+        if (!ours || CONSIDERED.contains(a.key()) || QUEUED.contains(a.key())) return;
+        BlockPos spot = spotFor(a.level(), a.cellX(), a.cellZ(), a.spacing());
+        if (com.jrpetty.mcassistant.entity.Arrived.here(a.level(), spot.getX() >> 4, spot.getZ() >> 4) && QUEUED.add(a.key())) {
+            WAITING.add(new Cell(a.level(), a.key(), spot, a.level().getGameTime() + SETTLE_TICKS));
+        }
+    }
+
     private static void onServerTickGuarded(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (event.getServer().getTickCount() % 5 == 0) place(event.getServer());
         if (event.getServer().getTickCount() % 20 != 0) return;
         Cell c = WAITING.peek();
         if (c == null || c.readyAt() > c.level().getGameTime()) return;
@@ -158,6 +184,25 @@ public final class VillageSpawner {
                 || com.jrpetty.mcassistant.entity.Founding.near(level, anchor, Villages.VILLAGE_RANGE * 2)) {
             CONSIDERED.add(c.key());               // somebody already lives here, or its ground is being made ready
             return;
+        }
+        // [apart433] A cell whose spot was moved off the villagers' ground may have its village already, founded where the spot was before.
+        int across = Math.max(256, AssistantConfig.villageSpacing());
+        int ownX = Math.floorDiv(anchor.getX(), across), ownZ = Math.floorDiv(anchor.getZ(), across);
+        if (!anchor.equals(anchorFor(level, ownX, ownZ, across))) {
+            for (Villages.Village v : Villages.every()) {
+                if (v.dim().equals(level.dimension()) && Math.floorDiv(v.centre().getX(), across) == ownX && Math.floorDiv(v.centre().getZ(), across) == ownZ) {
+                    CONSIDERED.add(c.key());
+                    return;
+                }
+            }
+            for (java.util.UUID id : com.jrpetty.mcassistant.village.Ledger.towns()) {                    // (or in the books, nobody of it about yet)
+                for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(id)) {
+                    if (Math.floorDiv(b.anchor().getX(), across) == ownX && Math.floorDiv(b.anchor().getZ(), across) == ownZ) {
+                        CONSIDERED.add(c.key());
+                        return;
+                    }
+                }
+            }
         }
         // [0.381.0] Nor the ground round it, read next (the flattest spot thirty-two blocks about, and twelve more round that): the
         // anchor's own chunk is often the last ring a walking player has loaded, and its neighbours were made there and then,
@@ -243,7 +288,7 @@ public final class VillageSpawner {
         java.util.List<BlockPos> out = new java.util.ArrayList<>();
         for (int dx = -cells; dx <= cells; dx++) {
             for (int dz = -cells; dz <= cells; dz++) {
-                if (inACluster(level, cx + dx, cz + dz)) out.add(anchorFor(level, cx + dx, cz + dz, spacing));
+                if (inACluster(level, cx + dx, cz + dz)) out.add(spotFor(level, cx + dx, cz + dz, spacing));
             }
         }
         out.sort(java.util.Comparator.comparingDouble(a ->
@@ -252,10 +297,51 @@ public final class VillageSpawner {
         return out;
     }
 
+    /** [apart433] Where each cell's village goes, once it has been worked out (spotFor), and the cells still to be. */
+    private static final java.util.Map<Long, BlockPos> SPOTS = new java.util.concurrent.ConcurrentHashMap<>();
+    private record Ask(ServerLevel level, long key, int cellX, int cellZ, int spacing) {}
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Ask> ASKS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static final Set<Long> ASKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** [apart433] How many spots of a cell are tried for one clear of the villagers' villages, and how much more than clear (the
+     *  founders take the flattest ground thirty-two blocks about it). */
+    private static final int SPOTS_TRIED = 12, OVER = 32;
+
+    /**
+     * [apart433] The spot in this cell its village is founded at: the cell's own (anchorFor), or if a village of the game's own villagers
+     * is near that one, the next of the cell's, by the world's seed, that is clear of them all. (Kept apart, a cell whose one spot lay by
+     * a villagers' village had no village at all, and there was one of theirs by one spot in three or four.) From the server tick only.
+     */
+    static BlockPos spotFor(ServerLevel level, int cellX, int cellZ, int spacing) {
+        long key = (long) cellX * 4294967311L + cellZ;
+        BlockPos had = SPOTS.get(key);
+        if (had != null) return had;
+        BlockPos spot = null;
+        for (int i = 0; i < SPOTS_TRIED && spot == null; i++) {
+            BlockPos at = anchorFor(level, cellX, cellZ, spacing, i);
+            if (!com.jrpetty.mcassistant.entity.VanillaVillages.near(level, at, com.jrpetty.mcassistant.entity.VanillaVillages.CLEAR + OVER)) spot = at;
+        }
+        if (spot == null) spot = anchorFor(level, cellX, cellZ, spacing);
+        SPOTS.put(key, spot);
+        return spot;
+    }
+
+    /** [apart433] Tests: this cell's own first spot, and the one its village would go to, worked out afresh. */
+    public static BlockPos[] spotForTests(ServerLevel level, int cellX, int cellZ, int spacing) {
+        SPOTS.remove((long) cellX * 4294967311L + cellZ);
+        BlockPos[] out = { anchorFor(level, cellX, cellZ, spacing), spotFor(level, cellX, cellZ, spacing) };
+        SPOTS.remove((long) cellX * 4294967311L + cellZ);
+        return out;
+    }
+
     /** The candidate spot for a grid cell, fixed by the world seed. */
     private static BlockPos anchorFor(ServerLevel level, int cellX, int cellZ, int spacing) {
+        return anchorFor(level, cellX, cellZ, spacing, 0);
+    }
+
+    /** [apart433] The cell's first spot, or its second, its third... */
+    private static BlockPos anchorFor(ServerLevel level, int cellX, int cellZ, int spacing, int which) {
         RandomSource r = RandomSource.create(
-            level.getSeed() ^ (cellX * 341873128712L + cellZ * 132897987541L));
+            level.getSeed() ^ (cellX * 341873128712L + cellZ * 132897987541L) ^ which * 0x5851F42D4C957F2DL);
         // Kept away from the cell edges so two neighbouring settlements can
         // never end up within shouting distance of each other.
         int inset = spacing / 4;

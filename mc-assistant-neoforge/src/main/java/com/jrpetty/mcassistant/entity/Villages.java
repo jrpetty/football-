@@ -2985,9 +2985,28 @@ public final class Villages {
         int reach = Math.min(6, Math.max(3, storesRadius(villageId) / 16));
         int cx = v.centre().getX() >> 4, cz = v.centre().getZ() >> 4;
         int n = 0, camp = 0;
+        java.util.Set<Long> ground = new java.util.LinkedHashSet<>();
         for (int x = cx - reach; x <= cx + reach; x++) {
-            for (int z = cz - reach; z <= cz + reach; z++) {
-                net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+            for (int z = cz - reach; z <= cz + reach; z++) ground.add(net.minecraft.world.level.ChunkPos.asLong(x, z));
+        }
+        // [beds433] And the ground of every home it has built, however far out: six chunks from the heart was all that was looked at, and a
+        // city of three hundred with three hundred and ninety-four beds made up counted two hundred, made beds all day that nobody wanted,
+        // and thought it had no room for a child. A home on ground not awake yet is counted by its drawing.
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(villageId)) {
+            boolean house = b.structure().equals("house");
+            if (!house && !b.structure().equals("barracks") && !b.structure().equals("manor") && !b.structure().equals("terrace")
+                && !b.structure().equals("flats")) continue;
+            int bx = b.anchor().getX() >> 4, bz = b.anchor().getZ() >> 4;
+            if (level.getChunkSource().getChunkNow(bx, bz) == null) {
+                if (house) n += com.jrpetty.mcassistant.village.VillageMath.BEDS_PER_HOUSE;
+                continue;
+            }
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) ground.add(net.minecraft.world.level.ChunkPos.asLong(bx + dx, bz + dz));
+        }
+        {
+            for (long c : ground) {
+                net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(
+                    net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c));
                 if (chunk == null) continue;
                 for (net.minecraft.world.level.block.entity.BlockEntity be : chunk.getBlockEntities().values()) {
                     if (!(be instanceof net.minecraft.world.level.block.entity.BedBlockEntity)) continue;
@@ -4512,6 +4531,14 @@ public final class Villages {
      */
     private static boolean onTheirs(net.minecraft.server.level.ServerLevel level, UUID villageId, String project, Site site) {
         if (site.radius() > 0 || !usesALot(project)) return false;
+        if (WorksBegun.tooDeep(level, site.anchor().getY())) {                       // [deep433] (set out so by 0.432.0: another lot, nothing to put back)
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-BUILD] {}: the ground for the {} at {} is the bottom of the world: another lot for it",
+                name(villageId), project, site.anchor().toShortString());
+            Map<String, Site> set = SITES.get(villageId);
+            if (set != null) set.remove(project);
+            giveUpSite(villageId, project, level.getGameTime());
+            return true;
+        }
         int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(HomeSites.drawing(project));
         boolean turned = site.facing().getAxis() == net.minecraft.core.Direction.Axis.X;
         if (!VanillaVillages.crowded(level, villageId, site.anchor(), turned ? half[1] : half[0], turned ? half[0] : half[1],

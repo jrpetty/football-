@@ -150,7 +150,7 @@ public final class AgeSites {
     // ------------------------------------------------------------------ [econ32d] the town's edge
 
     /** Looks with no lot of the plan that would do before an age's building goes up at the town's edge. */
-    static final int EDGE_AFTER = 6;
+    static final int EDGE_AFTER = 3;
     private static final String LOOKED = "age.looked.";
     private static final Map<String, Integer> BARE = new ConcurrentHashMap<>();
 

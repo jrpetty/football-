@@ -6,6 +6,7 @@ import com.jrpetty.mcassistant.block.CafeChairBlock;
 import com.jrpetty.mcassistant.block.FurnitureBlock;
 import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
 import com.jrpetty.mcassistant.entity.Assemblies;
+import com.jrpetty.mcassistant.entity.Bedside;
 import com.jrpetty.mcassistant.entity.Business;
 import com.jrpetty.mcassistant.entity.BusinessBooks;
 import com.jrpetty.mcassistant.entity.Businesses;
@@ -656,6 +657,21 @@ public class LifeFixGameTests {
         int grown = 0;
         for (VillageFolkEntity f : t.folk()) if (!f.isBaby()) grown++;
         Kit.log("[VT] lf10 a town of " + t.folk().size() + ": " + (p == null ? "no feast" : p[2] + " expected at the feast of " + grown + " grown"));
+        // [crowd433] A city sends no more than there is room for, and not all on one tick; a village sends whoever will come, at once.
+        int city = Assemblies.shareWithRoom(110, 300), hamlet = Assemblies.shareWithRoom(110, 20), first = Integer.MAX_VALUE, last = 0;
+        java.util.Set<Integer> starts = new java.util.HashSet<>();
+        for (int i = 0; i < 100; i++) {
+            int at = Assemblies.setsOffAfter(100, 300, UUID.nameUUIDFromBytes(("lf10-" + i).getBytes()));
+            first = Math.min(first, at);
+            last = Math.max(last, at);
+            starts.add(at);
+        }
+        Kit.log("[VT] lf10 room for " + city + "% of three hundred, " + hamlet + "% of twenty; a hundred set off over ticks " + first + " to " + last + ", on " + starts.size() + " different ones");
+        // [late433] And home afterwards: whoever would be in bed by midnight walks on; at midnight, or from the far end of a city, a floor.
+        helper.assertTrue(!Bedside.tooFar(17000, 120) && Bedside.tooFar(17000, 240) && Bedside.tooFar(17900, 120) && !Bedside.tooFar(20000, 39)
+            && Bedside.tooFar(20000, 41), "home by midnight");
+        helper.assertTrue(city == 33 && hamlet > 100, "as many as there is room for: " + city + ", " + hamlet);
+        helper.assertTrue(last < 200 && starts.size() > 50 && Assemblies.setsOffAfter(20, 300, UUID.randomUUID()) == 0, "a crowd sets off over a few seconds: " + starts.size());
         helper.assertTrue(p != null && p[2] > grown / 3 && p[2] < t.folk().size(), "most of the town, not all of it: " + (p == null ? -1 : p[2]) + " of " + t.folk().size());
         Assemblies.resetForTests();
         helper.succeed();

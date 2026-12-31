@@ -231,6 +231,9 @@ public final class Beliefs {
         return village != null && of(village) != null && Math.floorMod(day + village.hashCode() + 3, 7) == 3;
     }
 
+    /** Tests: does the faith's day keep anybody off work? A test's town has a faith by chance, and one in seven had its day off on the test's day. */
+    public static volatile boolean RESTS = true;
+
     /**
      * What the town's faith forbids this folk today, in words, or null (VillageFolkEntity.onBreak: its trade's work
      * waits): the fishers on the Sea's day, the miners on the Stone's, the woodcutters on the Stars', the farmers on the
@@ -241,7 +244,7 @@ public final class Beliefs {
     public static String taboo(VillageFolkEntity f) {
         UUID id = f.ownerId();
         Belief b = of(id);
-        if (b == null || f.isBaby() || !(f.level() instanceof ServerLevel sl) || !TownWays.settled(sl, id)) return null;
+        if (b == null || !RESTS || f.isBaby() || !(f.level() instanceof ServerLevel sl) || !TownWays.settled(sl, id)) return null;
         AssistantEntity.StationTask t = f.stationTask();
         if (t == AssistantEntity.StationTask.GUARD || t == AssistantEntity.StationTask.NONE) return null;
         long dt = f.level().getDayTime(), day = dt / 24000L;

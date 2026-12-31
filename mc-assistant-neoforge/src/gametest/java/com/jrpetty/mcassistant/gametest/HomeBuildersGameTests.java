@@ -190,6 +190,8 @@ public class HomeBuildersGameTests {
                 }
                 if (b.peekJob() != null && b.peekJob().type() == com.jrpetty.mcassistant.entity.Job.Type.BUILD) raising[0] = true;
             }
+            // [ci433] (or another hand of the town's, who came by the stores first: the house is begun, whoever leads it)
+            for (AssistantEntity a : Villages.folkOf(v)) if (a.peekJob() != null && a.peekJob().type() == com.jrpetty.mcassistant.entity.Job.Type.BUILD) raising[0] = true;
             if (!raising[0] && t < 6800) return;
             String notes = all.stream().map(b -> b.buildNoteForTests()).toList().toString();
             Kit.log("hbd06 at " + t + ": raising " + raising[0] + ", bound for it " + bound[0] + " ticks, sent home meanwhile " + home[0] + "; last notes " + notes);

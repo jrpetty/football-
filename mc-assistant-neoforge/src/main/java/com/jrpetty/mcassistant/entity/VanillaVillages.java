@@ -233,6 +233,13 @@ public final class VanillaVillages {
         return nearest(level, heart, CLEAR);
     }
 
+    /** [apart433] Is there a village of villagers within so many blocks of here (the world asked, whether or not anybody has been there)? */
+    public static boolean near(ServerLevel level, BlockPos at, int blocks) {
+        if (!apart()) return false;
+        lookAround(level, at, blocks + 192);
+        return nearest(level, at, blocks) != null;
+    }
+
     /** How far a founding's worked ground may reach from this heart before it comes within the margin of a village of
      *  villagers: the nearest one's edge, less the margin. Integer.MAX_VALUE if there is none near. */
     public static int roomFrom(Level level, BlockPos heart) {

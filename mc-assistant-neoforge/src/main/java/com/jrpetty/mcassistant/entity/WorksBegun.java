@@ -118,10 +118,15 @@ final class WorksBegun {
         return new int[]{ laid, all };
     }
 
+    /** [deep433] Is a floor at this height down at the bottom of the world, where no town has its ground? */
+    static boolean tooDeep(net.minecraft.world.level.Level level, int floor) {
+        return floor <= level.getMinBuildHeight() + 2;
+    }
+
     /** Something somebody laid, and not the world's own. */
     private static boolean wall(BlockState st) {
         return !st.isAir() && st.getFluidState().isEmpty() && !st.canBeReplaced() && !st.is(BlockTags.DIRT) && !st.is(BlockTags.BASE_STONE_OVERWORLD)
-            && !st.is(BlockTags.SAND) && !st.is(BlockTags.LEAVES) && !st.is(Blocks.GRAVEL) && !st.is(Blocks.SANDSTONE);
+            && !st.is(BlockTags.SAND) && !st.is(BlockTags.LEAVES) && !st.is(Blocks.GRAVEL) && !st.is(Blocks.SANDSTONE) && !st.is(Blocks.BEDROCK);
     }
 
     // ------------------------------------------------------------------ what an older world has already lost
@@ -153,7 +158,12 @@ final class WorksBegun {
             });
             if (course.size() < 12) continue;
             int out = Math.max(half[0], half[1]) + 1;
+            // [deep433] All of its ground in the world: a corner that is not reads as the bottom of it, and the bedrock there, square and solid,
+            // was taken for the walls of a tavern a restart had left standing: its crew was sent to clear the ground for it.
+            if (!Arrived.here(level, x + out >> 4, z + out >> 4) || !Arrived.here(level, x - out >> 4, z - out >> 4)
+                || !Arrived.here(level, x + out >> 4, z - out >> 4) || !Arrived.here(level, x - out >> 4, z + out >> 4)) continue;
             int ground = BuildGoal.groundTop(level, x + out, z + out);
+            if (tooDeep(level, ground)) continue;
             for (int y = ground + 3; y >= ground - 3; y--) {
                 int miss = 0;
                 for (int i = 0; i < course.size() && miss * 4 <= course.size(); i++) {

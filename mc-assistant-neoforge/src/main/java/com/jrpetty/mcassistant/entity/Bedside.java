@@ -56,6 +56,8 @@ public final class Bedside {
         boolean more;
         /** [folk80] The floor picked from too far off to know there is a way to it: looked into once, when it comes near. */
         boolean unproved;
+        /** [search433] A way was looked for at this look: enough for one tick. */
+        boolean searched;
         Spot(long night) { this.night = night; }
     }
 
@@ -85,6 +87,17 @@ public final class Bedside {
      *  half past (and a bed nearer that the walk gets no nearer to as well): the floor walked to and lain on before one. */
     public static final long TOO_LATE = 17000L;
     public static final int TOO_FAR = 40;
+    /** [late433] The hour a walk home may still take it to: midnight. */
+    private static final long MIDNIGHT = 18000L;
+
+    /**
+     * [late433] Is a bed so many blocks off too far to go home to at this hour? Not if it would be in it by midnight, at a walk (ten ticks a
+     * block, the way round and up the hill counted). At eleven sharp everybody forty blocks from home gave it up and lay down where it
+     * was: one in ten of a city of three hundred, most of them a minute from their own door.
+     */
+    public static boolean tooFar(long hour, double blocks) {
+        return blocks > TOO_FAR + Math.max(0L, MIDNIGHT - hour) / 10.0;
+    }
 
     /** [tp50] Has this folk set off for a floor tonight already (it keeps to it, whatever its bed's distance does meanwhile)? */
     public static boolean walkingToFloor(AssistantEntity f) {
@@ -358,18 +371,21 @@ public final class Bedside {
         if (base == null) base = f.villageCentre();
         if (base == null) base = f.blockPosition();
         s.more = false;
+        s.searched = false;
         BlockPos at = s.looked.contains(base) ? null : floorRound(level, f, s, base, 6);
         if (at != null) return at;
         s.looked.add(base);
+        if (s.searched) { s.more = true; return null; }                     // [search433] (one search a look)
         // [fix78] No roof about there: the town's heart is an open square (and a child's home is its family's, who may have no bed
         // either), and one with no house stood the night out on it with the storehouse and the shelter empty across the street.
         // Under the town's nearest roofs then, its public ones before its neighbours' houses.
         for (BlockPos roof : roofs(level, f, s)) {
-            at = floorRound(level, f, s, roof, 2);
+            at = floorRound(level, f, s, roof, 6);
             Homes.Home h = at == null ? null : Homes.homeAt(f.ownerId(), at);
             if (at != null && (h == null || h.tenure != Homes.Tenure.PLAYER)) return at;      // (never a player's own house)
             s.looked.add(roof);
             s.more = true;
+            if (s.searched) return null;                                    // [search433]
         }
         return null;
     }
@@ -396,7 +412,7 @@ public final class Bedside {
     /** [fix78] The most of the town's roofs looked under at a look, and those with no floor to lie on at all (the well, the wall), by night. */
     private static final int ROOFS = 4;
     /** [fix78] Ticks between one look under a few roofs and the next. */
-    private static final int NEXT_ROOFS = 100;
+    private static final int NEXT_ROOFS = 40;
     private static final Map<BlockPos, Long> BARE = new ConcurrentHashMap<>();
 
     /** The best floor round this spot it can walk to (so many of them tried), or null. */
@@ -439,13 +455,22 @@ public final class Bedside {
         if (!any) BARE.put(base.immutable(), nightOf(level.getDayTime()));
         // The best of them it can walk to (a floor in a room it has no way into is no bed for the night).
         boolean near = f.blockPosition().distSqr(base) < 48 * 48;
+        java.util.Set<BlockPos> some = new java.util.LinkedHashSet<>();
         for (BlockPos p : ranked.values()) {
             if (!near) { s.unproved = true; return p; }
             if (paths-- <= 0) break;
-            net.minecraft.world.level.pathfinder.Path path = f.getNavigation().createPath(p, 0);
-            if (path != null && path.canReach()) return p;
-            s.tried.add(p);
+            some.add(p);
         }
+        if (some.isEmpty()) return null;
+        // [search433] One search for them all: whichever it comes to first will do. (A search for each, six in one room there is no way
+        // into, and the same again under the next four roofs, all in one tick: a folk with no bed stopped the whole game for up to a second.)
+        s.searched = true;
+        net.minecraft.world.level.pathfinder.Path path = f.getNavigation().createPath(some, 0);
+        if (path != null && path.canReach()) {
+            if (some.contains(path.getTarget())) return path.getTarget();
+            return some.iterator().next();
+        }
+        s.tried.addAll(some);
         return null;
     }
 }

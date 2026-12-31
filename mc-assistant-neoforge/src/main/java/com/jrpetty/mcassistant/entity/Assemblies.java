@@ -535,12 +535,25 @@ public final class Assemblies {
             case OPENING, COMING_OF_AGE -> 50;
             default -> 100;
         };
-        if (share >= 100 || Villages.headcount(a.village) < TURNOUT_FROM) return true;
+        int folk = Villages.headcount(a.village);
+        // [crowd433] No more than there is room for: a city of three hundred sent two hundred to a feast the square holds a hundred at, and
+        // the rest stood in a press behind the last row. Whoever has been asked by name comes whatever the room.
+        if (a.invited == null && !a.seats.isEmpty() && folk >= TURNOUT_FROM) share = Math.min(share, shareWithRoom(a.seats.size(), folk));
+        if (share >= 100 || folk < TURNOUT_FROM) return true;
         for (UUID p : a.principals) if (p.equals(f.life().partner()) || f.life().affinity(p) >= 30) return true;
         if (a.host != null && f.life().affinity(a.host) >= 30) return true;
         if (f.life().has(Social.Trait.SOCIABLE)) share += 20;
         if (f.life().has(Social.Trait.SHY)) share -= 20;
         return Math.floorMod(java.util.Objects.hash(f.getUUID(), a.day, a.kind.ordinal()), 100) < share;
+    }
+
+    /** Of a town this big, how many in a hundred there is room for at a gathering of this many places. */
+    public static int shareWithRoom(int places, int folk) { return 100 * Math.max(24, places * 9 / 10) / Math.max(1, folk); }
+
+    /** How long after the bell this one sets off: at once in a village, spread over a good few seconds in a city (one a tick or so). */
+    public static int setsOffAfter(int expected, int longest, UUID who) {
+        int over = expected < 30 ? 0 : Math.min(longest, expected * 2);
+        return over == 0 ? 0 : Math.floorMod(who.hashCode() * 31, over);
     }
 
     /**
@@ -565,6 +578,10 @@ public final class Assemblies {
         // [econ32b] Down the works it climbs out first (the bell cleared its climb, and it walked for the hall through the
         // caves): called when it is up.
         if (!a.called.contains(me) && MineWorks.below(f)) return false;
+        // [crowd433] A big town sets off over a quarter of a minute, each when it has put down what it was at: every one of two hundred
+        // finding its way on the same tick held the whole world up for a third of a second.
+        if (a.phase == Phase.GATHER && !a.called.contains(me) && !me.equals(a.host) && !a.principals.contains(me)
+            && now - a.phaseAt < setsOffAfter(a.expected, a.kind == Kind.MORNING ? 100 : 300, me)) return false;
         if (a.called.add(me)) {
             // The bell: what it was doing waits.
             f.clearQueue();

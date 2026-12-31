@@ -320,6 +320,7 @@ public final class TownBudget {
         Accounts.Account a = r.account();
         if (a.kind() != Accounts.Kind.DEPT || a.deptOf() != Accounts.Dept.WORKS) return n;
         if (Capital.durable(st)) return n;
+        if (r.purpose() == Accounts.Purpose.BUILD && stoneInAHeap(level, village, st)) return n;             // [heap433]
         // [0.382.0] The second half of the day's money is its buildings' (worksWait: its homes and its food), and not for the street
         // lamps, the signs and the paintings: they had it all, some mornings, before a builder came to the stores.
         long day = allowanceToday(village);
@@ -327,6 +328,27 @@ public final class TownBudget {
         if (room <= 0) return 0;
         double each = Math.max(1.0, MarketMaker.ask(level, village, st.copyWithCount(1)) * 100.0);
         return com.jrpetty.mcassistant.village.DebtBrake.fits(room, each, n);
+    }
+
+    /** [heap433] Over this many of one kind of rough stone in its stores, a town lets its builders have it whatever it owes. */
+    static final int HEAP = 1024;
+    private static final java.util.Map<String, long[]> HEAPS = new java.util.concurrent.ConcurrentHashMap<>();   // when looked at, 1 if there is a heap
+
+    /**
+     * [heap433] Is this rough stone, and the stores choked with it? A mining town's stores fill with cobblestone nobody will buy; held to the
+     * day's allowance with the bricks and the glass, a city with thirty thousand of it had a house stand half built for want of a wall's
+     * stone. Booked and paid for like any other, at a glut's price. Looked at every five seconds a kind.
+     */
+    static boolean stoneInAHeap(net.minecraft.server.level.ServerLevel level, UUID village, net.minecraft.world.item.ItemStack st) {
+        if (!com.jrpetty.mcassistant.entity.goal.BuildGoal.isRoughStone(st)) return false;
+        String key = village + "|" + net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(st.getItem());
+        long now = level.getGameTime();
+        long[] c = HEAPS.get(key);
+        if (c != null && now >= c[0] && now - c[0] < 100) return c[1] != 0;
+        net.minecraft.world.item.Item kind = st.getItem();
+        boolean heap = Market.stock(level, village, i -> i.is(kind)) > HEAP;
+        HEAPS.put(key, new long[]{ now, heap ? 1 : 0 });
+        return heap;
     }
 
     /**

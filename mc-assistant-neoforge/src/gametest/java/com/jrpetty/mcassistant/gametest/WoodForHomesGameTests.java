@@ -87,6 +87,19 @@ public class WoodForHomesGameTests {
         ok.that(has(cutter, "_axe") == 0 && has(miner, "_pickaxe") == 0, "bare hands to begin with: " + cutter.debugLine() + " / " + miner.debugLine());
         TownBudget.roomForTests(t.id(), 0L);
         ok.that(cutter.asItselfForTests(() -> TownBudget.mayTake(level, t.id(), new ItemStack(Items.COBBLESTONE), 3)) == 0, "stone for anything else is held back");
+        // [heap433] But the builders' stone out of a heap of it nobody will buy: let go, whatever it owes; its timber held back still.
+        Villages.crewForTests(t.id(), cutter.getUUID(), "house", level.getGameTime());
+        ok.that(cutter.asItselfForTests(() -> TownBudget.mayTake(level, t.id(), new ItemStack(Items.STONE), 64)) == 0, "a builder's stone held back too, with no heap of it");
+        ItemStack[] heap = new ItemStack[27];
+        java.util.Arrays.setAll(heap, i -> new ItemStack(Items.ANDESITE, 64));
+        level.setBlockAndUpdate(t.heart().offset(5, 0, 8), Blocks.CHEST.defaultBlockState());
+        ZoneChests.mark(level, t.heart().offset(5, 0, 8));
+        Container pile = (Container) level.getBlockEntity(t.heart().offset(5, 0, 8));
+        for (int i = 0; i < heap.length; i++) pile.setItem(i, heap[i]);
+        ok.that(cutter.asItselfForTests(() -> TownBudget.mayTake(level, t.id(), new ItemStack(Items.ANDESITE), 64)) == 64, "out of a heap of 1,728 it may have it");
+        ok.that(cutter.asItselfForTests(() -> TownBudget.mayTake(level, t.id(), new ItemStack(Items.OAK_PLANKS), 64)) == 0, "and its planks wait for the day's money");
+        ok.that(miner.asItselfForTests(() -> TownBudget.mayTake(level, t.id(), new ItemStack(Items.ANDESITE), 64)) == 0, "nor is it anybody's but the builder's");
+        Villages.crewForTests(t.id(), cutter.getUUID(), null, level.getGameTime() - 100000);
         helper.onEachTick(() -> {
             TownBudget.roomForTests(t.id(), 0L);
             if (level.getDayTime() % 24000L > 9000) level.setDayTime(24000L * 8 + 2100);

@@ -145,6 +145,7 @@ public class TownWaysGameTests {
     /** A clean slate, clear skies, and the clock at this hour of a day two on. The day. */
     private static long start(ServerLevel level, long hour) {
         Kit.reset(level);
+        Beliefs.RESTS = true;
         level.setWeatherParameters(24000, 0, false, false);
         level.setRainLevel(0.0F);
         level.setThunderLevel(0.0F);
