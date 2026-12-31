@@ -2886,6 +2886,8 @@ public final class Villages {
     /** [due432] When the last building that was due went up (the world's clock), and how long till the next with nobody in tents. */
     private static final String DUE_UP = "due.up";
     private static final long DUE_EVERY = 2 * 24000L;
+    /** [builders439] A big town's is due the day after: a city of three hundred with ten of its own buildings still to come had three weeks of it before it. */
+    private static final int BIG_TOWN = 120;
 
     private static void dueUp(UUID villageId, long at) {
         com.jrpetty.mcassistant.village.Ledger.note(villageId, DUE_UP, Long.toString(at));
@@ -2901,7 +2903,7 @@ public final class Villages {
         String raw = com.jrpetty.mcassistant.village.Ledger.note(villageId, DUE_UP);
         if (raw == null || raw.isEmpty()) return true;
         try {
-            return CLOCK - Long.parseLong(raw) >= DUE_EVERY;
+            return CLOCK - Long.parseLong(raw) >= (headcount(villageId) >= BIG_TOWN ? DUE_EVERY / 2 : DUE_EVERY);
         } catch (NumberFormatException e) {
             return true;
         }

@@ -58,6 +58,7 @@ public final class AgeSites {
         MISSES.clear();
         HELD.clear();
         BARE.clear();
+        SINCE.clear();
         CUT_OFF.clear();
     }
 
@@ -155,7 +156,7 @@ public final class AgeSites {
      * enough for a block of flats, and every one of those under a field, the mine, the wall's ring or a villagers' house: no block
      * ever went up. Its jailhouse found no lot either.)
      */
-    private static final java.util.Set<String> CITYS_OWN = java.util.Set.of(Flats.BLOCK, "jailhouse", "courthouse", "townhall", "inn", "bank", "museum",
+    private static final java.util.Set<String> CITYS_OWN = java.util.Set.of(Flats.BLOCK, Store.STRUCTURE, "jailhouse", "courthouse", "townhall", "inn", "bank", "museum",
         "theatre", "townlibrary", "academy");
 
     /** May this building go up on ground off the plan's lots: an age's, or in a grown city its flats and its big buildings? */
@@ -170,6 +171,17 @@ public final class AgeSites {
     private static final int CITY = 40;
     private static final String LOOKED = "age.looked.";
     private static final Map<String, Integer> BARE = new ConcurrentHashMap<>();
+    /** [landed439] By town and building: when ground for it was first looked for since the world was opened; how long its land is waited for. */
+    private static final Map<String, Long> SINCE = new ConcurrentHashMap<>();
+    private static final long LAND_WAIT = 2400L;
+
+    /** [landed439] Is the ground for this one only waited for till its land is in (looked for again in a minute, not a quarter of a day on)? */
+    static boolean landComing(UUID village, String project, long now) {
+        Long first = SINCE.get(village + "|" + project);
+        return first != null && now >= first && now - first < LAND_WAIT;
+    }
+    /** [landed439] Places passed over in the last look (nearer in than the one found) because their land was not there yet. */
+    private static final int[] UNSEEN = { 0 };
 
     /**
      * An age's building that no lot of the plan will take, look after look, set out at the town's edge, its door to the town
@@ -187,11 +199,17 @@ public final class AgeSites {
         int looks = BARE.merge(k, 1, Integer::sum);
         if (looks <= EDGE_AFTER) com.jrpetty.mcassistant.village.Ledger.note(v.id(), LOOKED + project, Integer.toString(looks));
         if (looks < EDGE_AFTER) return null;
+        UNSEEN[0] = 0;
         Villages.Site s = edgeGround(level, v, project);
+        // [landed439] Not while the land nearer in is still loading: a city chose three seconds after its world was opened, out of the little
+        // that was there, and somewhere else again each time it was opened. A few minutes, then with what there is.
+        long now = level.getGameTime(), first = SINCE.computeIfAbsent(k, x -> now);
+        if (UNSEEN[0] > 0 && now >= first && now - first < LAND_WAIT) return null;
         if (s == null && SiteWhy.LOG) com.mojang.logging.LogUtils.getLogger().info("[MCA-SITEWHY] {}: no ground at the town's edge for the {} either",
             Villages.name(v.id()), project);
         if (s != null) {
             BARE.remove(k);
+            SINCE.remove(k);
             com.jrpetty.mcassistant.village.Ledger.forget(v.id(), LOOKED + project);
             com.mojang.logging.LogUtils.getLogger().info("[MCA-BUILD] {}: the {} goes up at the town's edge, at {}, {} (no lot of the plan would take it)",
                 Villages.name(v.id()), project, s.anchor().getX(), s.anchor().getZ());
@@ -205,7 +223,28 @@ public final class AgeSites {
     @javax.annotation.Nullable
     static Villages.Site edgeGround(ServerLevel level, Villages.Village v, String project) {
         Villages.Site flat = edgeGround(level, v, project, false);
-        return flat != null ? flat : edgeGround(level, v, project, true);
+        if (flat != null && (com.jrpetty.mcassistant.village.Ledger.buildings(v.id()).size() < CITY || out(v, flat) <= WALK)) return flat;
+        Villages.Site slope = edgeGround(level, v, project, true);
+        if (flat == null || slope == null) return flat != null ? flat : slope;
+        // [near439] A slope nearer in that a few hands can level, before level ground out past everybody: weighed by the earth to move and by
+        // everybody's walk to it ever after. (A city's hall was set out three hundred blocks from its square, half its houses inside a hundred
+        // and fifteen, for the first level place there was.)
+        return earth(level, project, slope) + EACH_BLOCK * out(v, slope) < EACH_BLOCK * out(v, flat) ? slope : flat;
+    }
+
+    /** [near439] As far as this from the square and level ground is near enough; and what a block of the way is worth in blocks of earth. */
+    private static final int WALK = 130, EACH_BLOCK = 6;
+
+    private static int out(Villages.Village v, Villages.Site s) {
+        return (int) Math.hypot(s.anchor().getX() - v.centre().getX(), s.anchor().getZ() - v.centre().getZ());
+    }
+
+    private static int earth(ServerLevel level, String project, Villages.Site s) {
+        int[] half = com.jrpetty.mcassistant.entity.goal.Blueprints.has(project)
+            ? com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(project) : com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(project);
+        boolean turned = s.facing().getAxis() == net.minecraft.core.Direction.Axis.X;
+        int[] w = sloping(level, s.anchor().getX(), s.anchor().getZ(), turned ? half[1] : half[0], turned ? half[0] : half[1]);
+        return w == null ? MOST_EARTH : w[1];
     }
 
     /** @param sloping no level ground anywhere: a slope the town's hands can level instead, the least earth to move there is. */
@@ -252,7 +291,7 @@ public final class AgeSites {
             for (int i = 0; i < ways; i++) {
                 double ang = Math.PI * 2 * i / ways;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * ring), z = c.getZ() + (int) Math.round(Math.sin(ang) * ring);
-                if (!Arrived.here(level, x >> 4, z >> 4)) continue;
+                if (!Arrived.here(level, x >> 4, z >> 4)) { UNSEEN[0]++; continue; }
                 if (walk != null && walk.covers(x, z) && !walk.reaches(x, z, mine + 2)) continue;
                 if (!past && onAStreet(v, x, z, mine)) continue;
                 net.minecraft.core.Direction back = Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))
@@ -262,7 +301,7 @@ public final class AgeSites {
                 int hx = turned ? half[1] : half[0], hz = turned ? half[0] : half[1];
                 int[] slope = sloping ? sloping(level, x, z, hx, hz) : null;
                 BlockPos ground = !sloping ? KnightManors.level(level, x, z, hx, hz) : slope == null ? null : new BlockPos(x, slope[0], z);
-                if (ground == null || sloping && slope[1] + 6 * ring >= least) continue;
+                if (ground == null || sloping && slope[1] + EACH_BLOCK * ring >= least) continue;
                 boolean clear = true;
                 for (com.jrpetty.mcassistant.village.Ledger.Building b : built) {
                     if (Footways.skip(b.structure())) continue;
@@ -283,7 +322,7 @@ public final class AgeSites {
                 if (other != null && !other.id().equals(id)) continue;
                 if (VanillaVillages.meets(level, x - hx, z - hz, x + hx, z + hz, VanillaVillages.margin(level, id))) continue;
                 if (!sloping) return new Villages.Site(ground, back, 0);
-                least = slope[1] + 6 * ring;
+                least = slope[1] + EACH_BLOCK * ring;
                 best = new Villages.Site(ground, back, 0);
             }
         }

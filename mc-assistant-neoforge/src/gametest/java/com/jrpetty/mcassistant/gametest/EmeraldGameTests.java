@@ -1116,6 +1116,14 @@ public class EmeraldGameTests {
         ex.that(inn == null || inn.anchor().distSqr(s.anchor()) > 8 * 8, "nothing else on top of it: " + (inn == null ? "none" : inn.anchor().toShortString()));
         Villages.Site again = Villages.siteFor(level, t.id(), "shop");
         ex.that(again != null && again.anchor().equals(s.anchor()) && again.facing() == s.facing(), "the shop where it stood: " + again);
+        // [levelled439] And a plot made level with nothing on it yet is the same plot when the world is opened again; one that is not is let go.
+        String note = com.jrpetty.mcassistant.village.Ledger.note(t.id(), "works.begun.tavern");
+        if (inn != null && note != null) {
+            Villages.closedForTests(t.id());
+            Villages.siteFor(level, t.id(), "tavern");
+            ex.that(note.equals(com.jrpetty.mcassistant.village.Ledger.note(t.id(), "works.begun.tavern")), "its level plot kept: " + note + "; "
+                + com.jrpetty.mcassistant.village.Ledger.note(t.id(), "works.begun.tavern"));
+        }
 
         Villages.closedForTests(t.id());
         com.jrpetty.mcassistant.village.Ledger.forget(t.id(), "works.begun.shop");

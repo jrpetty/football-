@@ -411,6 +411,35 @@ public class StoreGameTests {
         helper.succeed();
     }
 
+    /**
+     * [banner439] Folk ask the shop for banners and there is not one in town, with grey wool in the stores: the stock keeper orders them of the
+     * crafters, in grey, and the shop's hand weaves one. (The shop's book had a banner down as a thing nobody could make.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sx09_banners_to_order")
+    public static void sx09_banners_to_order(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 6236000, 2, false);
+        UUID village = t.village();
+        VillageFolkEntity hand = t.more().get(0), sk = t.more().get(1);
+        Workshop.appointForTests(hand);
+        hand.tradeXpForTests(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.SHOP, com.jrpetty.mcassistant.entity.AssistantEntity.xpForLevel(12));   // a banner wants a hand of ten years
+        StoreStaff.appointForTests(level, t.v(), sk, ShopRoles.Role.STOCK_KEEPER);
+        fill(t, new ItemStack(Items.LIGHT_GRAY_WOOL, 64), new ItemStack(Items.WHITE_WOOL, 12), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.STICK, 32),
+            new ItemStack(Items.CRAFTING_TABLE));
+        Predicate<ItemStack> banners = s -> s.is(net.minecraft.tags.ItemTags.BANNERS);
+        StockKeeper.soldForTests(level, village, new ItemStack(Items.WHITE_BANNER), 2, 3, 2);
+        List<String> placed = StockKeeper.takeStock(level, t.v(), true);
+        List<String> orders = StockKeeper.ordersForTests(level, village);
+        Workshop.lookForTests(level, t.v());
+        List<String> made = new ArrayList<>();
+        for (int i = 0; i < 6 && roomOf(level, village, banners) == 0; i++) if (Crafts.now(hand, level, t.v())) made.add(String.valueOf(Workshop.doing(hand)));
+        int room = roomOf(level, village, banners), grey = roomOf(level, village, s -> s.is(Items.LIGHT_GRAY_BANNER));
+        Kit.log("sx09 the count: " + placed + "; orders " + orders + "; the hand: " + made + "; banners in the stockroom " + room + ", " + grey + " of them grey");
+        helper.assertTrue(orders.stream().anyMatch(o -> o.startsWith("banner:CRAFTERS")), "ordered of the crafters: " + orders);
+        helper.assertTrue(room >= 1 && grey == room, "woven, of the wool there is most of: " + room + ", " + grey + " grey");
+        helper.succeed();
+    }
+
     // ============================================================ the staff
 
     /**

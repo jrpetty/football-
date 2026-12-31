@@ -90,9 +90,23 @@ public final class HomeBuilders {
         return m != null && !m.isEmpty();
     }
 
-    /** Does the town want builders of its own: homes first, and folk enough to spare them. */
+    /** [builders439] A town of so many keeps builders whether anybody is in a tent or not, one for every so many of its folk. */
+    static final int TOWN = 40, FOLK_A_BUILDER = 60;
+
+    /**
+     * Does the town want builders of its own: homes first, and folk enough to spare them. [builders439] Or a town of forty and more, all
+     * of it housed: a city of three hundred had nobody at its library, its bank or its shop but whoever stood idle by the square (a
+     * watchman off his shift, a farmer passing), who put it down again for a meal; one building in a week.
+     */
     static boolean wanted(UUID village) {
-        return Villages.headcount(village) >= LEAST_FOLK && Villages.homesFirst(village) && !Raids.underAlarm(village);
+        int folk = Villages.headcount(village);
+        return folk >= LEAST_FOLK && (folk >= TOWN || Villages.homesFirst(village)) && !Raids.underAlarm(village);
+    }
+
+    /** [builders439] How many: a hand for every crew it may have while folk are in tents, else one for every sixty folk, no more than its crews. */
+    static int wanting(UUID village) {
+        int crews = Villages.crewsAllowed(village);
+        return Villages.homesFirst(village) ? crews : Math.min(crews, Math.max(1, Villages.headcount(village) / FOLK_A_BUILDER));
     }
 
     /** The town's builders seen to: a hand for every crew it may have, let go when the homes are up. Asked by its folk as they work. */
@@ -130,7 +144,10 @@ public final class HomeBuilders {
             if (a.peekJob() == null || a.peekJob().type() != Job.Type.BUILD) Villages.leaveTheLead(village, a.getUUID());
         }
         HomeSites.count(level, village);                                     // [homes97] what its stores could put up
-        int want = Villages.crewsAllowed(village);
+        int want = wanting(village);
+        boolean tents = Villages.homesFirst(village);
+        // [builders439] Everybody housed: the hands over what the town's buildings want back to their own trades, whoever has none in hand.
+        for (UUID u : List.copyOf(mine.keySet())) if (mine.size() > want && !Villages.holdsTheLead(village, u, now)) mine.remove(u);
         boolean hungry = Market.hungry(village);
         while (mine.size() < want) {
             VillageFolkEntity best = null;
@@ -147,9 +164,9 @@ public final class HomeBuilders {
             }
             if (best == null) return;
             mine.put(best.getUUID(), now);
-            LOG.info("[MCA-BUILDERS] {}: {} ({}) set to building till the town is housed ({} of {})", Villages.name(village),
-                best.displayNameCap(), best.stationTask().label, mine.size(), want);
-            Villages.tellTogether(village, level.getDayTime() / 24000L, best.displayNameCap(), "was set to building until everyone is out of the tents",
+            LOG.info("[MCA-BUILDERS] {}: {} ({}) set to {} ({} of {})", Villages.name(village), best.displayNameCap(), best.stationTask().label,
+                tents ? "building till the town is housed" : "the town's buildings", mine.size(), want);
+            if (tents) Villages.tellTogether(village, level.getDayTime() / 24000L, best.displayNameCap(), "was set to building until everyone is out of the tents",
                 "were set to building until everyone is out of the tents");
         }
     }
@@ -181,7 +198,7 @@ public final class HomeBuilders {
     /** Who first: a hand already at a building, then the trade with the most hands over its share. */
     private static double score(UUID village, VillageFolkEntity f, long now) {
         double s = 0;
-        if (Villages.holdsTheLead(village, f.getUUID(), now)) s += 100;
+        if (Villages.holdsTheLead(village, f.getUUID(), now) || f.hasABuildingInHand()) s += 100;   // [builders439] (or was at one when the world was closed)
         s += 12 * Math.max(-3, Math.min(3, Villages.share(village, f.stationTask())));
         if (TownJobs.feeds(f.stationTask()) && Market.hungry(village)) s -= 40;
         if (f.workedOut()) s += 10;

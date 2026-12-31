@@ -186,6 +186,8 @@ public class BuildGoal extends Goal {
     public static final int FREE_BEDS = 2;
     /** Toward the next block, in hundredths of a tick (a hundred a tick; buildPaceHundredths a block). */
     private int workTicks;
+    /** [nowhere439] Ticks at this job, ticks since the last block went down, and how many had been laid then. */
+    private int at, idle, placedThen;
     private int stuckTicks;
     /** Ticks spent waiting for the builder's own feet to move off a cell. */
     private int standTicks;
@@ -566,6 +568,9 @@ public class BuildGoal extends Goal {
         this.cursor = 0;
         this.placed = 0;
         this.workTicks = 0;
+        this.at = 0;
+        this.idle = 0;
+        this.placedThen = 0;
         this.stuckTicks = 0;
         this.standTicks = 0;
         this.putOff.clear();
@@ -1002,13 +1007,22 @@ public class BuildGoal extends Goal {
             // [growth22] Taken off it before it was done (a monster, another job put before it, its trade changed): booked.
             if (statsForTests) STATS.computeIfAbsent(assistant.getUUID(), k -> new long[8])[7]++;
             String by = LAST_TAKEN_BY.remove(assistant.getUUID());
-            if (assistant.isSettler() && placed > 0) LOG.info("[MCA-BUILD] tick {}: the {} (builder at {}, {} placed): taken off it ({})",
+            if (assistant.isSettler() && (placed > 0 || at > 200)) LOG.info("[MCA-BUILD] tick {}: the {} (builder at {}, {} placed): taken off it ({})",
                 assistant.level().getGameTime(), building, assistant.blockPosition().toShortString(), placed,
                 assistant.getTarget() != null ? "a fight" : assistant.peekJob() == null ? "its jobs cleared" + (by == null ? "" : " by " + by)
                     : "another job: " + assistant.peekJob().type() + (by == null ? "" : ", by " + by));
         }
         this.job = null;
         assistant.getNavigation().stop();
+    }
+
+    /** [bare439] Is this one of the building's trimmings, and the builder with nothing in its pack for it? (Beds it may yet be sent: never.) */
+    private boolean nothingFor(Placement p) {
+        Part part = p.part();
+        if (part == Part.BED || part == Part.CLEAR || part == Part.WATER || !isDecorative(part)) return false;
+        if (part == Part.WINDOW && assistant.countCarried(p.style() == Blueprints.Style.GLASS ? Blueprints_GLASS : Blueprints_PANE) > 0) return false;
+        if (part == Part.LANTERN && assistant.countCarried(s -> s.is(Items.TORCH)) > 0) return false;
+        return assistant.countCarried(itemFor(part)) == 0;
     }
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
@@ -1029,6 +1043,16 @@ public class BuildGoal extends Goal {
     @Override
     public void tick() {
         if (job == null) return;
+        at++;
+        if (placed > placedThen) { placedThen = placed; idle = 0; }
+        else if (++idle % 1200 == 0 && assistant.isSettler()) {
+            // [nowhere439] A minute at it and nothing laid: said, with where it is and what it is after.
+            Placement p = cursor < plan.size() ? plan.get(cursor) : null;
+            LOG.info("[MCA-BUILD] tick {}: the {} (builder at {}, {} placed): nothing laid for {} ticks; after {} at {} ({} of {}), {} steps off, stuck {}, stood in it {}, put off {}, missed {}, path {}",
+                assistant.level().getGameTime(), building, assistant.blockPosition().toShortString(), placed, idle, p == null ? "nothing" : p.part() + "/" + p.style(),
+                p == null ? "-" : p.pos().toShortString(), cursor, plan.size(), p == null ? -1 : assistant.stepsLeft(p.pos()), stuckTicks, standTicks, putOff.size(), missed.size(),
+                assistant.getNavigation().isDone() ? "none" : String.valueOf(assistant.getNavigation().getTargetPos()));
+        }
         long[] gstat = statsForTests ? STATS.computeIfAbsent(assistant.getUUID(), k -> new long[8]) : null;   // [growth22]
         if (gstat != null) gstat[0]++;
 
@@ -1113,14 +1137,19 @@ public class BuildGoal extends Goal {
             // Only a building that actually has parts in the ground goes on the
             // village's list. A run that could not reach a single cell used to
             // walk off the end of its plan and report "Done" all the same.
-            if (building != null && placed > 0) assistant.noteBuilt(building);
+            // [bare439] Its walls and its roof all up and nothing left but a pane or a lamp there is none of: it is built. And with a good part
+            // of it up, and this hand not able to get at the rest, it is not the ground's fault: later, and not another lot.
+            boolean up = building != null && placed == 0 && share(97);
+            if (building != null && (placed > 0 || up)) assistant.noteBuilt(building);
+            else if (building != null && standsAlready() && assistant.isSettler() && assistant.ownerId() != null)
+                com.jrpetty.mcassistant.entity.Villages.defer(assistant.ownerId(), building, assistant.level().getGameTime() + 2400L, "could not get at the rest of it");
             else if (building != null) assistant.noteBuildAbandoned(building);   // not one block went down: not this ground
             // [biz30] A town's building just finished: looked over inside as the mend looks (grass, holes, lumps, a table in a wall).
             if (building != null && placed > 0 && ownAnchor != null && assistant.isSettler()
                     && assistant.level() instanceof net.minecraft.server.level.ServerLevel sl) {
                 com.jrpetty.mcassistant.entity.BuildingMend.afterBuild(sl, assistant.ownerId(), building, ownAnchor, facing);
             }
-            finish(placed > 0 ? "Done — placed " + placed + " parts."
+            finish(placed > 0 || up ? "Done — placed " + placed + " parts."
                 : "Could not get at any of it — I'll try again.");
             return;
         }
@@ -1141,6 +1170,15 @@ public class BuildGoal extends Goal {
             inReach = hx * hx + hz * hz <= reach2 && up <= 24 && up >= -6;
         }
 
+        if (!inReach && nothingFor(target)) {
+            // [bare439] A window, a lamp, a carpet it has nothing for: left bare, and no walk there to find that out. (A builder with the makings of
+            // half a roof on its back went round every empty window of a row of three houses first, all morning, for want of a pane.)
+            cursor++;
+            stuckTicks = 0;
+            nearest = Double.MAX_VALUE;
+            leastLeft = Integer.MAX_VALUE;
+            return;
+        }
         if (!inReach) {
             if (gstat != null) gstat[1]++;                                            // [growth22] walking to a cell out of reach
             // [round432] A lot some way off, or up or down a bank from here: by the town's own way there, as any other hand goes. By the
@@ -1601,15 +1639,19 @@ public class BuildGoal extends Goal {
      *  and come back, found its first three cells left (in the rooms upstairs) out of reach, "could not get to the ground",
      *  and gave the lot up: the town chose it again, and again, and the row stood unfinished for good. */
     private boolean standsAlready() {
-        if (standing != null) return standing;
+        if (standing == null) standing = share(25);
+        return standing;
+    }
+
+    /** Are so many in the hundred of its blocks up? */
+    private boolean share(int hundredth) {
         int all = 0, up = 0;
         for (Placement p : plan) {
             if (p.part() != Part.BLOCK) continue;
             all++;
             if (!soft(assistant.level().getBlockState(p.pos()))) up++;
         }
-        standing = all > 0 && up * 4 >= all;
-        return standing;
+        return all > 0 && up * 100 >= all * hundredth;
     }
 
     @Nullable private Boolean standing;

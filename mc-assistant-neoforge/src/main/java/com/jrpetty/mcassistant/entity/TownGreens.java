@@ -241,7 +241,8 @@ public final class TownGreens {
             BlockPos p = Avenues.at(level, v, new int[]{ s.x, s.z });
             if (!Arrived.at(level, p)) { out.merge("not loaded", 1, Integer::sum); continue; }
             if (Avenues.planted(level, p) || level.getBlockState(Avenues.trunk(level, p)).is(BlockTags.LOGS)) continue;
-            String no = SiteClaims.meets(v.id(), p.getX(), p.getZ(), p.getX(), p.getZ(), 1) != null ? "a building's ground" : unfit(level, v, s, p);
+            String whose = SiteClaims.meets(v.id(), p.getX(), p.getZ(), p.getX(), p.getZ(), 1);
+            String no = whose != null ? "kept for: " + whose : unfit(level, v, s, p);
             out.merge(no == null ? "free" : no, 1, Integer::sum);
         }
         return out;

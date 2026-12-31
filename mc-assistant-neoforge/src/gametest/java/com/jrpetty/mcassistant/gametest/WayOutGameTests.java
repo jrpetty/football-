@@ -271,6 +271,8 @@ public class WayOutGameTests {
         com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
         first.setNoAi(true);
         com.jrpetty.mcassistant.entity.BankStair.lookEveryForTests(20);
+        // [claims439] A box of ground claimed for a stair as they used to be, with no step in it.
+        com.jrpetty.mcassistant.entity.SiteClaims.claim(id, "bank stair " + x + "," + Z, x - 20, Z - 20, x + 20, Z + 20);
         for (VillageFolkEntity f : down) f.setNoAi(true);
         boolean[] was = { true };
         BlockPos[] top = { null };
@@ -315,6 +317,18 @@ public class WayOutGameTests {
             helper.assertTrue(stone >= 5 && shut == 0 && jumps == 0, "a stair a folk can walk: " + stone + " stone, " + shut + " shut, " + jumps + " too high");
             helper.assertTrue(way.size() <= 75, "and near where they are, not round the hill: " + way.size() + " steps");
             helper.assertTrue(home != null && home.canReach(), "one down there can walk home");
+            int claimed = 0, off = 0;
+            for (com.jrpetty.mcassistant.entity.SiteClaims.Claim c : com.jrpetty.mcassistant.entity.SiteClaims.own(id)) {
+                if (!c.kind().startsWith("bank stair")) continue;
+                for (int cx = c.x0(); cx <= c.x1(); cx++) for (int cz = c.z0(); cz <= c.z1(); cz++) {
+                    final int fx = cx, fz = cz;
+                    claimed++;
+                    if (way.stream().noneMatch(q -> q.getX() == fx && q.getZ() == fz)) off++;
+                }
+            }
+            Kit.log("[VT] wo04 ground claimed for the stair: " + claimed + " blocks, " + off + " of them off it");
+            // (Gone over a second time, it may come out a step or two to the side: the steps first cut are kept as well.)
+            helper.assertTrue(claimed >= stone && claimed <= 3 * stone + 10 && off <= stone, "the stair's own ground kept, and no more: " + claimed + " blocks, " + off + " off it");
             helper.succeed();
         });
     }

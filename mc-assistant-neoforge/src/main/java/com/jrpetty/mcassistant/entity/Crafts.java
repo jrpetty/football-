@@ -816,6 +816,11 @@ public final class Crafts {
         return best;
     }
 
+    /** [banner439] The banner a town would weave to sell: of the wool it has most of. */
+    static Item bannerToWeave(ServerLevel level, Villages.Village v) {
+        return byColour(woolColour(level, v), "_banner", Items.WHITE_BANNER);
+    }
+
     /** "red_wool" -> "red_bed": the same colour of another thing. */
     private static Item byColour(Item wool, String suffix, Item fallback) {
         String path = BuiltInRegistries.ITEM.getKey(wool).getPath().replace("_wool", suffix);

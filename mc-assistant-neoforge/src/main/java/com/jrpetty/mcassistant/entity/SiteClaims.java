@@ -83,6 +83,20 @@ public final class SiteClaims {
         write(village, l);
     }
 
+    /** [claims439] As many claims at once, written down once. */
+    static void claimAll(UUID village, List<Claim> claims) {
+        List<Claim> l = own(village);
+        boolean any = false;
+        for (Claim c : new java.util.LinkedHashSet<>(claims)) if (!l.contains(c)) any |= l.add(c);
+        if (any) write(village, l);
+    }
+
+    static void releaseAll(UUID village, java.util.Collection<Claim> claims) {
+        List<Claim> l = own(village);
+        java.util.Set<Claim> gone = new java.util.HashSet<>(claims);
+        if (l.removeIf(gone::contains)) write(village, l);
+    }
+
     /** Let go every claim of this kind (a site given up). */
     public static void release(UUID village, String kind) {
         List<Claim> l = own(village);

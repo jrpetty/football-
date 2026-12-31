@@ -103,7 +103,9 @@ final class WorksBegun {
         if (site == null) return null;
         if (onABuilding(village, project, site)) { letGo(village, project); return null; }
         if (!Arrived.at(level, site.anchor())) return null;                 // its ground not here yet: asked again
-        if (standing(level, project, site)[0] < 12) { letGo(village, project); return null; }
+        // [levelled439] Its ground made level for it is work done too: the town's hands dug a block of flats' plot out of a hillside, the world was
+        // closed before a wall stood on it, and they began on another somewhere else, three times over.
+        if (standing(level, project, site)[0] < 12 && !levelled(level, project, site)) { letGo(village, project); return null; }
         return site;
     }
 
@@ -121,6 +123,20 @@ final class WorksBegun {
     /** [deep433] Is a floor at this height down at the bottom of the world, where no town has its ground? */
     static boolean tooDeep(net.minecraft.world.level.Level level, int floor) {
         return floor <= level.getMinBuildHeight() + 2;
+    }
+
+    /** [levelled439] Is the ground under it level at its floor (all but a cell in twenty)? */
+    private static boolean levelled(ServerLevel level, String project, Villages.Site site) {
+        int[] b = box(HomeSites.drawing(project), site.anchor(), site.facing());
+        int all = 0, off = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int x = b[0]; x <= b[2]; x++) for (int z = b[1]; z <= b[3]; z++) {
+            at.set(x, site.anchor().getY(), z);
+            if (!Arrived.here(level, at)) return true;                      // not all of it here to be seen: kept
+            all++;
+            if (level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) != site.anchor().getY()) off++;
+        }
+        return off * 20 <= all;
     }
 
     /** Something somebody laid, and not the world's own. */

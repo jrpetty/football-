@@ -101,6 +101,89 @@ public class HomeBuildersGameTests {
     }
 
     /**
+     * [builders439] A town of forty and more with nobody in a tent keeps a builder all the same (its library and its bank want raising by
+     * somebody), one and not a crew for every building it may have; and let go to its trade once the town is smaller than that.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "hbd18_a_town_housed")
+    public static void hbd18_a_town_housed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3600);
+        int x = 3858000, z = 60000;
+        Kit.hold(level, x, z, 24);
+        Kit.prepare(level, x, z, 24);
+        BlockPos at = Kit.surface(level, x, z);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        for (int i = 0; i < 44; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, at, 0.0F);
+            helper.assertTrue(f != null, "a folk");
+            f.setJob(i < 30 ? AssistantEntity.StationTask.FARM : i < 40 ? AssistantEntity.StationTask.GUARD : AssistantEntity.StationTask.HAUL);
+            folk.add(f);
+        }
+        UUID v = folk.get(0).ownerId();
+        com.jrpetty.mcassistant.entity.Market.hungryForTests(v, false);
+        Villages.tentedForTests(v, 0);
+        HomeBuilders.lookForTests(level, v);
+        List<VillageFolkEntity> on = folk.stream().filter(HomeBuilders::is).toList();
+        Kit.log("hbd18 " + Villages.headcount(v) + " folk, nobody in tents: builders " + on.size() + ", crews " + Villages.crewsAllowed(v));
+        helper.assertTrue(on.size() == 1 && on.get(0).stationTask() == AssistantEntity.StationTask.FARM, "one builder, out of the fields: " + on.size());
+        Villages.tentedForTests(v, 20);
+        HomeBuilders.lookForTests(level, v);
+        long many = folk.stream().filter(HomeBuilders::is).count();
+        int crews = Villages.crewsAllowed(v);
+        helper.assertTrue(many == crews && HomeBuilders.is(on.get(0)), "folk in tents: a hand for every crew: " + many + " of " + crews);
+        Villages.tentedForTests(v, 0);
+        HomeBuilders.lookForTests(level, v);
+        long left = folk.stream().filter(HomeBuilders::is).count();
+        helper.assertTrue(left == 1, "housed again: one of them, the rest at their trades: " + left);
+        for (VillageFolkEntity f : folk) f.discard();
+        helper.succeed();
+    }
+
+    /**
+     * [bare439] A house with its walls and its roof up and not a pane in its windows, its builder without any glass: it is on the town's books as
+     * built, and the builder has not walked round the empty windows to find it has nothing for them. (It was given up, for another lot.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "hbd19_only_the_glass_to_come")
+    public static void hbd19_only_the_glass_to_come(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3000);
+        int x = 3862000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        VillageFolkEntity b = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x, z), 0.0F);
+        UUID id = b.ownerId();
+        net.minecraft.core.Direction north = net.minecraft.core.Direction.NORTH;
+        BlockPos at = BuildAuditGameTests.siteOn(level, "house", x + 30, z, north);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, north, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        int panes = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, 0, -12), at.offset(12, 16, 12))) {
+            if (!(level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.IronBarsBlock)) continue;
+            level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            panes++;
+        }
+        final int gone = panes;
+        b.setJob(AssistantEntity.StationTask.STORE);
+        b.setAutonomous(false);
+        b.clearQueue();
+        b.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 32));
+        b.enqueue(com.jrpetty.mcassistant.entity.Job.buildAt("house", at, north, 0));
+        BlockPos from = b.blockPosition();
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (now < 5 || now % 5 != 0) return;
+            boolean built = Villages.hasBuilt(id, "house");
+            if (!built && now < 680) return;
+            Kit.log("hbd19 at " + now + ": " + gone + " panes out; built " + built + "; walked " + (int) Math.sqrt(b.blockPosition().distSqr(from)) + "; " + b.debugLine());
+            helper.assertTrue(gone > 0 && built, "a house but for its glass is built: " + built + " (" + gone + " panes out)");
+            helper.assertTrue(b.blockPosition().distSqr(from) < 12 * 12, "no walk to the empty windows: " + b.blockPosition().distSqr(from));
+            helper.succeed();
+        });
+    }
+
+    /**
      * [0.381.0] A builder not at hand (its break, nothing to eat, an afternoon at home) does not keep everybody else off the
      * town's buildings, and gives its place to another; one that is at hand keeps it.
      */
@@ -543,6 +626,9 @@ public class HomeBuildersGameTests {
             Kit.log("hbd09 at " + now + ", " + (int) Math.sqrt(f.blockPosition().distSqr(Kit.surface(level, x + 60, z))) + " blocks off its plot: " + free + "; bound for a building: " + bound);
             helper.assertTrue(leashed, "back to its plot when nothing calls it: " + free);
             helper.assertTrue(bound.startsWith("false:"), "left to its walk while bound: " + bound);
+            // [bound439] And for as long as the walk is: a storehouse a hundred and seventy blocks off is more than half a minute away.
+            helper.assertTrue(VillageFolkEntity.boundFor(20) == 600 && VillageFolkEntity.boundFor(173) >= 1500 && VillageFolkEntity.boundFor(9000) <= 4800,
+                "the time a walk is given: " + VillageFolkEntity.boundFor(20) + ", " + VillageFolkEntity.boundFor(173));
             helper.succeed();
         });
     }

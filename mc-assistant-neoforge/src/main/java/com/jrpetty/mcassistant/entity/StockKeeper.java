@@ -310,7 +310,9 @@ public final class StockKeeper {
         for (String key : FAMILIES) {
             ItemStack one = Stockroom.sampleOf(key);
             if (one.isEmpty()) continue;
-            Item make = key.equals("wool") || key.equals("banner") ? null : one.getItem();
+            // [banner439] A banner too, of the wool there is most of. (The shop's book had it down as a thing nobody could make: ninety-three folk
+            // of a city asked for one in a week, with three thousand wool in its stores.)
+            Item make = key.equals("wool") ? null : key.equals("banner") ? Crafts.bannerToWeave(level, v) : one.getItem();
             out.putIfAbsent(key, new Ware(key, Stockroom.matcher(key), one, false, make, 1, key.equals("candle") ? 4 : 1));
         }
         for (Item it : COMFORTS) {

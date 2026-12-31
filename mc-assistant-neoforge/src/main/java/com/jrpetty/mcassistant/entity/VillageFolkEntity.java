@@ -244,6 +244,11 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** Has this hand drawn materials out of the stores for a building it may not finish? */
     private boolean drewForBuild;
+    /** [builders439] Is there a building it was raising, or a load for one, in its hands yet? */
+    boolean hasABuildingInHand() {
+        return drewForBuild || !wasRaising.isEmpty() || !loadedFor.isEmpty();
+    }
+
     /** [restart432] The building it was raising when the world was closed, until its post is given back to it; "" for none. */
     private String wasRaising = "";
 
@@ -5834,7 +5839,11 @@ public class VillageFolkEntity extends AssistantEntity {
      */
     @Override
     protected boolean boundForABuilding() {
-        return boundTill > 0 && level().getGameTime() < boundTill && onShift() && !onBreak();
+        if (!onShift() || onBreak()) return false;
+        long now = level().getGameTime();
+        // [bound439] And for as long as it leads one with the load for it in its pack: its lead called to a meal or a job of the town's, an inn's
+        // builder with three hundred blocks on its back was sent home to its field, a hundred and seventy off.
+        return boundTill > 0 && now < boundTill || !loadedFor.isEmpty() && ownerId() != null && Villages.holdsTheLead(ownerId(), getUUID(), now);
     }
 
     /** [0.381.0] The building (and its lot) whose load is in this hand's pack, its ground not ready yet; or "". */
@@ -5848,6 +5857,11 @@ public class VillageFolkEntity extends AssistantEntity {
     /** [0.381.0] Tests: bound for a building for so many ticks. */
     public void boundForTests(long ticks) {
         bound(ticks);
+    }
+
+    /** [bound439] How long a walk of so many blocks is given, ticks: twice what the straight way takes, half a minute at the least. */
+    public static long boundFor(double blocks) {
+        return Math.max(600L, Math.min(4800L, Math.round(blocks * 10.0)));
     }
 
     private void bound(long ticks) {
@@ -8934,7 +8948,7 @@ public class VillageFolkEntity extends AssistantEntity {
             // Set aside, so the next thing on the list goes up meanwhile (Villages.defer).
             // [0.380.0] A home wanted for folk in tents is looked for again in a minute, not a quarter of a day on.
             boolean tentsWait = Villages.tented(village) > 0 && (project.startsWith("house") || project.equals("flats") || TerraceRows.isRow(project));
-            Villages.defer(village, project, now + (tentsWait ? 1200L : 6000L), "no lot: " + Villages.lotReport(village));
+            Villages.defer(village, project, now + (tentsWait || AgeSites.landComing(village, project, now) ? 1200L : 6000L), "no lot: " + Villages.lotReport(village));
             Villages.retryShortly(village, now);
             return;
         }
@@ -8965,10 +8979,20 @@ public class VillageFolkEntity extends AssistantEntity {
         // [0.381.0] Its load in its pack and itself at the lot (it saw to the ground there): the building begun, not a walk back to
         // the stores and out again first.
         String load = project + "@" + site.anchor().asLong();
-        boolean loaded = load.equals(loadedFor) && horizontalDistSqr(site.anchor()) <= 40.0 * 40.0;
+        boolean loaded = load.equals(loadedFor) && (horizontalDistSqr(site.anchor()) <= 40.0 * 40.0 || carriesEnoughOf(project, site));   // [bound439] (or on its way back there)
+        // [purse439] The day's money for the works gone: known before it sets out. (It walked two hundred blocks to the storehouse to be told so,
+        // stood half a minute by the door, and was sent for the next thing on the list the same way.)
+        if (!loaded && spentForToday(project, site, village, now)) {
+            Villages.retrySoon(village, now);
+            boundTill = 0;
+            return;
+        }
         if (!loaded && stores != null && horizontalDistSqr(stores) > 6.0 * 6.0 && toTheStoresTries < 3) {
             toTheStoresTries++;
-            bound(600L);                                                     // [0.381.0]
+            // [bound439] For as long as the walk may take: half a minute was the way from anywhere in a village, and in a city a hundred and
+            // seventy blocks across a builder was called back to its plot at the storehouse's door, set down on it for getting no nearer,
+            // and sent off for its load again, from breakfast to dusk.
+            bound(boundFor(Math.sqrt(horizontalDistSqr(stores))));           // [0.381.0]
             walkTo(stores, 1.0D);                                            // [round432]
             buildNote("build: going to the stores for the " + project);
             return;
@@ -9106,7 +9130,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // heart" are what every idle hand thinks every couple of seconds.
         if (!(note.contains("afford") || note.contains("stores hold") || note.contains("making")
                 || note.contains("cannot make") || note.contains("carrying")
-                || note.contains("raising") || note.contains("no lot") || note.contains("handed"))) {
+                || note.contains("raising") || note.contains("no lot") || note.contains("handed")
+                || note.contains("spent what it can") || note.contains("banking"))) {
             return;
         }
         String key = note.replaceAll("[0-9]+", "#");
@@ -9272,6 +9297,24 @@ public class VillageFolkEntity extends AssistantEntity {
             what);
     }
 
+    /** Has it enough of this building in its pack to begin on it (affordsTimberFor's share of what is still to lay)? */
+    private boolean carriesEnoughOf(String project, Villages.Site site) {
+        int least = blocksToLay(project, site, stillToLay(project, site)) * beginShare(project) / 4;
+        return countCarried(BUILT_OF) + roofPiecesCarried() >= Math.max(1, least);
+    }
+
+    /**
+     * [purse439] Has the town spent what it may on its works today, and this hand not enough of the building in its pack to begin with? Then the
+     * building is set aside a while (the next on the list meanwhile: [due432]), and so said.
+     */
+    private boolean spentForToday(String project, Villages.Site site, UUID village, long now) {
+        if (!TownBudget.worksWait(village, project) || Villages.isHome(project) && Villages.homeOnCredit(village, getUUID(), now)) return false;
+        if (carriesEnoughOf(project, site)) return false;
+        buildNote("build: the town has spent what it can on its works today, and the " + project + " waits");
+        Villages.defer(village, project, now + 2400L, "the town has spent what it can on its works today");
+        return true;
+    }
+
     /**
      * Fill the pack from the village stores, and make up whatever the
      * blueprint is short of. Returns false when the settlement genuinely does
@@ -9291,7 +9334,6 @@ public class VillageFolkEntity extends AssistantEntity {
         // [econ-1d] The day's money for the works spent: tomorrow; [econ-1e] not a home's. [0.382.0] But only for what has yet to be bought:
         // the lead with ninety-nine planks and seventy-two stairs for a house in its pack, paid for that morning, stood all day beside
         // the stores with them. And one home at a time goes up on credit while a sixth of the town is in tents (Villages.homeOnCredit).
-        boolean waits = TownBudget.worksWait(village, project) && !(Villages.isHome(project) && Villages.homeOnCredit(village, getUUID(), now));
         java.util.Map<BuildGoal.Part, Integer> need =
             BuildGoal.partCounts(project, site.radius());
         // A building taken up again (the last run ran out of blocks) needs only the fixtures
@@ -9307,11 +9349,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // Timber and stone: only worth a trip if the village has enough. (The roof's stairs and
         // slabs in the pack count: they are laid in place of blocks.)
         int carried = countCarried(BUILT_OF) + roofPiecesCarried();
-        if (waits && carried < Math.max(1, least)) {
-            buildNote("build: the town has spent what it can on its works today");
-            Villages.defer(village, project, now + 2400L, "the town has spent what it can on its works today");      // [due432] (the next on the list meanwhile)
-            return false;
-        }
+        if (spentForToday(project, site, village, now)) return false;
         if (carried < least) {
             int inStores = storesHold(heart, buildStoresRadius(), BUILT_OF) + sawnExtra(project, heart);
             if (carried + inStores < least) { buildNote("build: stores hold " + inStores + ", need " + (least - carried)); return false; }      // not yet

@@ -121,6 +121,7 @@ public final class BankStair {
         long now = level.getGameTime();
         if (t.next > 0 && now < t.next && t.next - now <= lookEvery) return;
         t.next = now + lookEvery;
+        if (tidy(level, v.id())) return;                                     // [claims439]
         look(level, v, t, now);
     }
 
@@ -372,12 +373,49 @@ public final class BankStair {
         else Villages.tell(v.id(), level.getDayTime() / 24000L, "there's a stair up the bank now" + (t.foot == null ? "" : " at " + t.foot.getX() + ", " + t.foot.getZ()));
     }
 
-    /** The stair's ground kept from the town's builders, a few steps of it at a time (its whole length in one box would be half the bank). */
+    private static final String CLAIM = "bank stair";
+
+    /**
+     * [claims439] The stair's own ground kept from the town's builders, each step of it and the one it comes up from, and no more. It was a box round
+     * every four steps, and four steps of a stair that goes along a bank are twenty blocks of it each way; and another lot of boxes each time the
+     * stair was gone over. A city had two hundred and twelve of them, four thousand blocks of ground by its square where no tree was planted
+     * and no bare earth turfed.
+     */
     private static void claim(UUID id, Town t) {
-        for (int i = 0; i < t.steps0.size(); i += 4) {
-            BlockPos a = t.path.get(t.steps0.get(i)), b = t.path.get(t.steps0.get(Math.min(t.steps0.size() - 1, i + 4)));
-            SiteClaims.claim(id, "bank stair " + a.getX() + "," + a.getZ(), Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()), Math.max(a.getZ(), b.getZ()));
+        List<SiteClaims.Claim> own = new ArrayList<>();
+        for (int i : t.steps0) {
+            BlockPos a = t.path.get(i), b = t.path.get(Math.min(t.path.size() - 1, i + 1));
+            own.add(new SiteClaims.Claim(CLAIM, Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()), Math.max(a.getZ(), b.getZ())));
         }
+        SiteClaims.claimAll(id, own);
+    }
+
+    /** [claims439] The boxes claimed before, each cut down to the steps that stand in it; one with land not there yet waits. Once for each. */
+    static boolean tidy(ServerLevel level, UUID id) {
+        List<SiteClaims.Claim> old = new ArrayList<>(), steps = new ArrayList<>();
+        for (SiteClaims.Claim c : SiteClaims.own(id)) {
+            if (!c.kind().startsWith(CLAIM + " ")) continue;
+            boolean here = true;
+            for (int x = c.x0() >> 4; here && x <= c.x1() >> 4; x++) for (int z = c.z0() >> 4; here && z <= c.z1() >> 4; z++) here = Arrived.here(level, x, z);
+            if (!here) continue;
+            old.add(c);
+            for (int x = c.x0(); x <= c.x1(); x++) {
+                for (int z = c.z0(); z <= c.z1(); z++) {
+                    int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    for (int y = top; y >= top - 3; y--) {
+                        if (!(level.getBlockState(new BlockPos(x, y, z)).getBlock() instanceof net.minecraft.world.level.block.StairBlock)) continue;
+                        steps.add(new SiteClaims.Claim(CLAIM, x, z, x, z));
+                        break;
+                    }
+                }
+            }
+            if (old.size() >= 40) break;                                     // (the rest at the next look)
+        }
+        if (old.isEmpty()) return false;
+        SiteClaims.releaseAll(id, old);
+        SiteClaims.claimAll(id, steps);
+        LOG.info("[MCA-BANKSTAIR] {}: {} old claims let go for the {} steps that stand there", Villages.name(id), old.size(), steps.size());
+        return true;
     }
 
     private static String shutAt(ServerLevel level, Town t) {

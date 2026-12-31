@@ -306,7 +306,7 @@ public final class TownJobs {
         // [homes79] Nor while its homes wait on logs: a town of thirty with seventeen in tents and not a log in its stores had a hand
         // at the bench making rain barrels, and another at the signs.
         // [seen415] But a sapling in the ground takes no timber (and gives some): a town had one tree of its hundred and sixty planted.
-        return FOR_SHOW.contains(works) && !works.equals("greens") && !works.equals("avenues") && Villages.timberForHomes(id);
+        return FOR_SHOW.contains(works) && !works.equals("greens") && !works.startsWith("avenues") && Villages.timberForHomes(id);
     }
 
     /** [plain86] Was there nobody to call for these works, when last asked just now? */
@@ -777,7 +777,7 @@ public final class TownJobs {
 
     /** [homes79] The works that are for the look of the town or its leisure, and take its timber or its hands: after the homes. */
     private static final java.util.Set<String> FOR_SHOW = java.util.Set.of(LEAST, BENCH, "furniture", "street furniture", "festival", "park",
-        "yards", "lanterns", "orchard", "greens", "gazette", "museum", "avenues", "gardens", "interiors", "paintings", "plaques", "bellframe",
+        "yards", "lanterns", "orchard", "greens", "gazette", "museum", "avenues", "avenues2", "avenues3", "gardens", "interiors", "paintings", "plaques", "bellframe",
         "shelves", "range", "pitch", "sportsground", "greatpark", "banners", "warroom", "fields/cooper", "dressing", "renovating", "dyeflowers", "interview table", "waterfront", "railway",
         BankFace.WORKS);
 
@@ -791,7 +791,7 @@ public final class TownJobs {
     }
 
     /** Works for the look of the town that cost it nothing: its own saplings and flowers, a tale written up, the stone it has to spare. */
-    private static final java.util.Set<String> NO_COST = java.util.Set.of("greens", "avenues", "orchard", "gardens", "gazette", "dyeflowers", "festival",
+    private static final java.util.Set<String> NO_COST = java.util.Set.of("greens", "avenues", "avenues2", "avenues3", "orchard", "gardens", "gazette", "dyeflowers", "festival",
         "dressing", BankFace.WORKS);
 
     /** [city9] The streets' works: the paving, and the doors' ways and lamps (a works key, or a crew's "village/works"). */
