@@ -1502,6 +1502,7 @@ public class IdleFolkGameTests {
         Kit.reset(level);
         level.setDayTime(24000L * 2 + 3600);
         UUID id = town(helper, level, 6248000, 8);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = false;              // (nothing of its own to be off to between the asks; Kit.reset has it back)
         com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
         VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(3);
         int[] asked = { 0 }, went = { -1 };
@@ -1853,6 +1854,7 @@ public class IdleFolkGameTests {
         Kit.reset(level);
         level.setDayTime(24000L * 2 + 3600);
         UUID id = town(helper, level, 6328000, 8);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = false;              // (two askers, not a third: a stroll of its own, as no hand at work has)
         com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
         VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(3);
         BlockPos[] ends = { null, null };
