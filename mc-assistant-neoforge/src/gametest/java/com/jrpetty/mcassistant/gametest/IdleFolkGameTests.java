@@ -1149,4 +1149,59 @@ public class IdleFolkGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [gate455] A pig behind the back fence of the town's pen: the rancher brings it round to the gate and in by it, not in by the gate
+     * itself to stand nose to nose with it through the rails.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if38_in_by_the_gate")
+    public static void if38_in_by_the_gate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(40L * 24000L + 2000L);
+        int x = 13558000;
+        UUID id = town(helper, level, x, 2);
+        Villages.Village v = Villages.get(id);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 20, v.centre().getZ());
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "pen", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "pen", at, net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.Drover.Pen pen = com.jrpetty.mcassistant.entity.Drover.pen(id);
+        helper.assertTrue(pen != null, "the town's pen");
+        VillageFolkEntity f = null;
+        for (var a : Villages.folkOf(id)) if (a instanceof VillageFolkEntity o && !o.isBaby()) { f = o; break; }
+        final VillageFolkEntity rancher = f;
+        rancher.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(pen.centre(), 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "the pen");
+        rancher.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.RANCH);
+        rancher.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CARROT, 8));
+        BlockPos gate = pen.gate(), c = pen.centre();
+        int dx = Integer.signum(c.getX() - gate.getX()), dz = Integer.signum(c.getZ() - gate.getZ());
+        for (net.minecraft.world.entity.animal.Animal a : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(c).inflate(64, 32, 64))) a.discard();
+        BlockPos back = c.offset(dx * 5, 0, dz * 5), front = pen.mouth();
+        net.minecraft.world.entity.animal.Pig pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+        pig.moveTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0.0F, 0.0F);
+        level.addFreshEntity(pig);
+        BlockPos by = c.offset(dx * 8, 0, dz * 8);
+        rancher.moveTo(by.getX() + 0.5, by.getY(), by.getZ() + 0.5, 0.0F, 0.0F);
+        helper.assertTrue(!pen.atTheGate(back) && pen.atTheGate(front) && pen.atTheGate(gate) && !pen.inside(front) && !pen.inside(back),
+            "the gate at " + gate.toShortString() + ", its mouth " + front.toShortString() + ", the back of the pen " + back.toShortString());
+        final boolean[] set = { false };
+        final java.util.List<String> trail = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (!set[0] && t > 5 && t % 20 == 0) set[0] = com.jrpetty.mcassistant.entity.Drover.fetchHome(rancher, level, pig);
+            if (com.jrpetty.mcassistant.entity.Drover.busy(rancher) && t % 10 == 0) com.jrpetty.mcassistant.entity.Drover.drive(rancher, level);
+            if (t % 200 == 0) trail.add(t + ": pig " + pig.blockPosition().toShortString() + ", rancher " + rancher.blockPosition().toShortString());
+            if (set[0] && !com.jrpetty.mcassistant.entity.Drover.busy(rancher)) {
+                Kit.log("if38 the pig home at " + t + ": " + pig.blockPosition().toShortString() + "; " + String.join(" | ", trail));
+                helper.assertTrue(pen.inside(pig.blockPosition()), "the pig in the pen: " + pig.blockPosition().toShortString());
+                helper.succeed();
+            }
+        });
+        helper.runAtTickTime(2900, () -> {
+            Kit.log("if38 not home: " + String.join(" | ", trail));
+            helper.fail("the pig never came in by the gate");
+        });
+    }
 }

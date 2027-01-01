@@ -415,6 +415,15 @@ public final class QuarryCart {
         if (w.phase == TradeWagon.Phase.FETCH) w.setPhase(TradeWagon.Phase.ROAD);
     }
 
+    /** [lake455] Its driver is not coming: the cart left standing for the next free hand. */
+    static void leave(ServerLevel level, VillageFolkEntity f) {
+        TradeWagon w = cart(level, f.ownerId());
+        if (w == null || !f.getUUID().equals(w.driver)) return;
+        w.driver = null;
+        HITCHED.remove(w.getUUID());
+        words(w.town, "standing out by " + w.blockPosition().toShortString() + ", waiting for a hand to push it");
+    }
+
     /** Is this folk the quarry cart's driver just now? */
     public static boolean driving(ServerLevel level, VillageFolkEntity f) {
         if (f.ownerId() == null) return false;

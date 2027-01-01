@@ -728,6 +728,59 @@ public class TidyGameTests {
     }
 
     /**
+     * [far455] Lava open in the wild, a hundred blocks from the nearest house and inside the line the town may one day grow to, is nobody's
+     * to clear yet; the same by a house is. And a folk who has to stand on hot stone is not hurt by it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "tdy19_lava_in_the_wild")
+    public static void tdy19_lava_in_the_wild(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3878000;
+        Kit.hold(level, x, Z, 128);
+        Kit.prepare(level, x, Z, 128);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        UUID village = f.ownerId();
+        Villages.Village v = Villages.get(village);
+        int built = Villages.townReach(village), out = 110;
+        // A wall begun that far out to one side (a new town of thirty had its wall a hundred and ninety blocks off): all inside it was walked.
+        Ledger.note(village, "castle.sides", new com.jrpetty.mcassistant.village.WallPlan.Sides(out + 4, 60, 60, 60).encode());
+        Ledger.note(village, "castle.begun", "1");
+        com.jrpetty.mcassistant.entity.CastleWall.standDownForTests(false);
+        int line = com.jrpetty.mcassistant.entity.Quarry.growthReach(village);
+        helper.assertTrue(out > built + 32 && line > out, "room between the town as it stands and its wall: " + built + ", " + line);
+        Ledger.built(village, "house", Kit.surface(level, x, Z - out + 6), Direction.SOUTH);
+        BlockPos wild = ground(level, heart, 0, out), near = ground(level, heart, 16, -out + 6);
+        level.setBlock(wild, Blocks.LAVA.defaultBlockState(), 2 | 16);
+        level.setBlock(near, Blocks.LAVA.defaultBlockState(), 2 | 16);
+        Eyesores.Walk w = Eyesores.walkNow(level, v);
+        com.jrpetty.mcassistant.entity.CastleWall.standDownForTests(true);
+        boolean far = w.spots.stream().anyMatch(sp -> sp.pos().equals(wild)), by = w.spots.stream().anyMatch(sp -> sp.pos().equals(near));
+        Kit.log("tdy19 built to " + built + ", the line " + line + "; the wild lava listed " + far + ", the lava by the house " + by);
+        helper.assertTrue(by, "the lava by the house is the town's to clear");
+        helper.assertTrue(!far, "the lava in the wild is not, till there is a house by it");
+        for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) level.setBlockAndUpdate(heart.offset(6 + i, 0, k), Blocks.MAGMA_BLOCK.defaultBlockState());
+        float had = f.getMaxHealth();
+        f.setHealth(had);
+        int[] on = new int[1];
+        helper.onEachTick(() -> {
+            if (helper.getTick() < 160) {
+                f.getNavigation().stop();
+                if (!f.getBlockStateOn().is(Blocks.MAGMA_BLOCK)) f.moveTo(heart.getX() + 6.5, heart.getY() + 1, heart.getZ() + 0.5);
+                else on[0]++;
+            }
+        });
+        helper.runAfterDelay(170, () -> {
+            Kit.log("tdy19 on the hot stone " + on[0] + " ticks, " + f.getHealth() + "/" + had);
+            helper.assertTrue(on[0] > 100, "it stood on the hot stone: " + on[0]);
+            helper.assertTrue(f.isAlive() && f.getHealth() >= had - 0.01F, "and is none the worse: " + f.getHealth());
+            helper.succeed();
+        });
+    }
+
+    /**
      * [out441] A building past the town's growth line has the ground round it looked after as well: a pool of lava open by the inn's
      * door is found, and filled in, though nobody walks the open country between; one a long way from anything of the town's is left.
      */

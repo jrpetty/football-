@@ -688,6 +688,7 @@ public class LifeWeekGameTests {
         helper.assertTrue(!chased, "nobody trails after a pair");
         // And they are at each other's side a while on.
         level.setDayTime(sun * 24000L + RestDay_WALKING + (early ? 100L : 2600L));
+        com.jrpetty.mcassistant.entity.Crier.criedForTests(id, sun);              // (one of the two was the crier, and had the noon news to read first)
         b.moveTo(x + 14.5, a.getY(), Z + 14.5);
         int[] near = new int[2];
         helper.onEachTick(() -> {
@@ -697,6 +698,7 @@ public class LifeWeekGameTests {
             if (t < 500) return;
             near[1]++;
             if (a.distanceToSqr(b) <= 8.0 * 8.0) near[0]++;
+            if (t % 50 == 0 && a.distanceToSqr(b) > 8.0 * 8.0) Kit.log("su02 apart at " + t + ": " + a.debugLine() + " || " + b.debugLine());
             if (t < 900) return;
             Kit.log("[VT] su02 side by side " + near[0] + " of " + near[1] + " ticks, " + Math.round(Math.sqrt(a.distanceToSqr(b))) + " apart, at " + a.blockPosition().toShortString());
             helper.assertTrue(near[0] * 10 >= near[1] * 7, "side by side: " + near[0] + " of " + near[1]);

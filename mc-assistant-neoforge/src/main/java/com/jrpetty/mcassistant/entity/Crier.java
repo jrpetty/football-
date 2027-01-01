@@ -351,6 +351,12 @@ public final class Crier {
         return c == null ? null : c.stand;
     }
 
+    /** For the tests: today's news read out already (nobody called away to it). */
+    public static void criedForTests(UUID village, long day) {
+        CRIES.remove(village);
+        CRIED.put(village, day);
+    }
+
     /** For the tests: the news begun now, whatever the hour (a crier chosen and sent). True if one went. */
     public static boolean beginForTests(ServerLevel level, Villages.Village v) {
         CRIES.remove(v.id());

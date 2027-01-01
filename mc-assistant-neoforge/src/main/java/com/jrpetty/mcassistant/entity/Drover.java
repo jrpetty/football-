@@ -160,6 +160,18 @@ public final class Drover {
         public boolean settled(BlockPos p) {
             return inside(p) && Math.abs(p.getX() - gate.getX()) + Math.abs(p.getZ() - gate.getZ()) > 2;
         }
+        /** [gate455] Just outside the gate. */
+        public BlockPos mouth() {
+            return gate.offset(Integer.signum(gate.getX() - centre.getX()) * (Math.abs(gate.getX() - centre.getX()) >= 3 ? 2 : 0), 0,
+                Integer.signum(gate.getZ() - centre.getZ()) * (Math.abs(gate.getZ() - centre.getZ()) >= 3 ? 2 : 0));
+        }
+        /** [gate455] In the gateway or out in front of it, with no fence between it and the way in. */
+        public boolean atTheGate(BlockPos p) {
+            int dx = p.getX() - gate.getX(), dz = p.getZ() - gate.getZ();
+            if (Math.abs(dx) > 4 || Math.abs(dz) > 4 || Math.abs(p.getY() - gate.getY()) > 2) return false;
+            BlockPos m = mouth();
+            return dx * (m.getX() - gate.getX()) + dz * (m.getZ() - gate.getZ()) >= 0;
+        }
         /** The far side of the pen from the gate: where a folk leads an animal, so it ends up well in. */
         public BlockPos farSide() {
             int dx = Integer.signum(centre.getX() - gate.getX()), dz = Integer.signum(centre.getZ() - gate.getZ());
@@ -590,7 +602,7 @@ public final class Drover {
             stop(f, a, d, true);
             return;
         }
-        walk(f, level, d, goal(f, d), 0.6D, 60);
+        walk(f, level, d, goal(f, d, a), 0.6D, 60);
     }
 
     /**
@@ -650,7 +662,7 @@ public final class Drover {
             f.getNavigation().stop();                                    // let it catch up
             return;
         }
-        walk(f, (ServerLevel) f.level(), d, goal(f, d), 0.5D, 40);
+        walk(f, (ServerLevel) f.level(), d, goal(f, d, a), 0.5D, 40);
     }
 
     /**
@@ -701,9 +713,12 @@ public final class Drover {
 
     /** Where the fetch walks to: the far side of the built pen (the animal following ends up well
      *  in, not in the gate's mouth), or the pen's ground. */
-    private static BlockPos goal(VillageFolkEntity f, Drive d) {
+    private static BlockPos goal(VillageFolkEntity f, Drive d, Animal a) {
         Pen p = f.ownerId() == null ? null : pen(f.ownerId());
-        return p != null && p.centre().equals(d.pen) ? p.farSide() : d.pen;
+        if (p == null || !p.centre().equals(d.pen)) return d.pen;
+        // [gate455] The beast to the gate first, and then in. Straight for the far side, a rancher was in by the gate with the pig still coming
+        // up behind the back fence: nose to nose through the rails, two blocks apart, till it was let go; and then the same again.
+        return p.inside(a.blockPosition()) || p.atTheGate(a.blockPosition()) ? p.farSide() : p.mouth();
     }
 
     /**

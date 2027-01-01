@@ -365,6 +365,10 @@ public class PoliceGameTests {
         culprit.setJob(StationTask.FARM);
         victim.spend(victim.purse());
         victim.earn(10);
+        // [chase455] A town with some length to it: out past its last house by thirty blocks a culprit has got away, and with no house
+        // at all that was five seconds' run.
+        com.jrpetty.mcassistant.village.Ledger.built(village, "house", heart.offset(-44, 0, 0), Direction.EAST);
+        com.jrpetty.mcassistant.village.Ledger.built(village, "house", heart.offset(-30, 0, 20), Direction.NORTH);
         int[] id = { -1 };
         double[] ran = { 0.0 };
         BlockPos[] scene = { heart };

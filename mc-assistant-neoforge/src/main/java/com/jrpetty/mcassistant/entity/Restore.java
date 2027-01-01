@@ -568,7 +568,13 @@ public final class Restore {
                 save(v.id());
                 continue;
             }
-            left.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()));
+            // [bed455] What stands in somebody's rooms before the rest of it, and the top first.
+            java.util.Set<BlockPos> rooms = new java.util.HashSet<>();
+            if (inAHouse(level, v, b)) for (BlockPos p : left) {
+                Ledger.Building over = p.getY() < b.anchor().getY() ? null : TownBlocks.buildingAt(level, v, p);
+                if (over != null && stands(v.id(), over)) rooms.add(p);
+            }
+            left.sort(Comparator.comparingInt((BlockPos p) -> rooms.contains(p) ? 0 : 1).thenComparingInt(p -> -p.getY()));
             for (BlockPos p : left) {
                 if (done >= budget) break;
                 // The footing, in the ground: earth back in its place out of the stores (grass on top), or the

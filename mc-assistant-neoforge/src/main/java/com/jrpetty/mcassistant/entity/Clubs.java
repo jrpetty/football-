@@ -418,7 +418,7 @@ public final class Clubs {
      * blocks from the tavern, a third of the members were still walking to it when the winners were read out.)
      */
     private static boolean inTime(VillageFolkEntity f, Club c, BlockPos at, long day, long t) {
-        if (c == Club.SPORTS || forceForTests.contains(key(f.ownerId(), c))) return true;
+        if (forceForTests.contains(key(f.ownerId(), c))) return true;
         long which = day * 8 + c.ordinal();
         long[] had = GOES.get(f.getUUID());
         if (had != null && had[0] == which) return had[1] == 1L;
@@ -432,13 +432,18 @@ public final class Clubs {
         double dx = f.getX() - at.getX(), dz = f.getZ() - at.getZ();
         int steps = f.stepsLeft(at);
         double far = Math.max(steps, Math.sqrt(dx * dx + dz * dz) * 1.25) + Math.abs(f.getY() - at.getY()) * 2.0;
-        return t + far * A_BLOCK + WORTH_IT <= c.to;
+        return t + far * A_BLOCK + WORTH_IT <= ends(c, t);
     }
 
-    /** [quiz446] Is it there, for the register? (The team turns out for its match, and the ramblers for their walk, wherever they start from.) */
+    /** [team455] When the meeting that is on at this time of day breaks up: the team trains of a Wednesday evening as well as playing of a
+     *  Saturday. (Its training called miners up from the bottom of the mine, three hundred blocks off, and was over before they saw daylight.) */
+    private static long ends(Club c, long t) { return c == Club.SPORTS && t >= 12000L ? 13400L : c.to; }
+
+    /** [quiz446] Is it there, for the register? (The ramblers set off on their walk from wherever they are.) */
     private static boolean there(VillageFolkEntity f, Club c, BlockPos at) {
         return switch (c) {
-            case SPORTS, RAMBLERS -> true;
+            case SPORTS -> Math.abs(f.getX() - at.getX()) <= 40 && Math.abs(f.getZ() - at.getZ()) <= 40 && Math.abs(f.getY() - at.getY()) <= 12;   // [team455]
+            case RAMBLERS -> true;
             case FISHING, CHOIR, QUIZ -> PubQuiz.at(at, f.getX(), f.getY(), f.getZ());
         };
     }
@@ -632,12 +637,16 @@ public final class Clubs {
         Match have = MATCHES.get(v.id());
         if (have != null) return have.day == day ? have : null;
         List<VillageFolkEntity> squad = members(v.id(), Club.SPORTS);
-        squad.removeIf(f -> f.onShift() && !f.offWorkNow() || f.isSleeping());
+        long t = level.getDayTime() % 24000L;
+        BlockPos pitch = green(level, v).centre;
+        boolean forced = forceForTests.contains(key(v.id(), Club.SPORTS));
+        squad.removeIf(f -> f.onShift() && !f.offWorkNow() || f.isSleeping() || !forced && !reaches(f, Club.SPORTS, pitch, t));   // [team455]
         if (squad.size() < Club.SPORTS.least) {
             // Short: a couple from the town with the afternoon off make up the numbers, the keenest first.
             List<VillageFolkEntity> spare = new ArrayList<>();
             for (AssistantEntity a : Villages.folkOf(v.id())) {
-                if (a instanceof VillageFolkEntity f && !squad.contains(f) && !f.isBaby() && !Visitors.is(f) && WeekendLife.free(f) && f.ageYears() < 60) spare.add(f);
+                if (a instanceof VillageFolkEntity f && !squad.contains(f) && !f.isBaby() && !Visitors.is(f) && WeekendLife.free(f) && f.ageYears() < 60
+                    && (forced || reaches(f, Club.SPORTS, pitch, t))) spare.add(f);
             }
             spare.sort((x, y) -> Double.compare(Club.SPORTS.pull(y), Club.SPORTS.pull(x)));
             for (VillageFolkEntity f : spare) {

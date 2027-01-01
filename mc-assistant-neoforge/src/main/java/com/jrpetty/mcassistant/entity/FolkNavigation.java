@@ -396,7 +396,8 @@ public class FolkNavigation extends GroundPathNavigation {
         // Or stopped a moment ago on its way to the same place (a goal that stops and asks again each tick): the same.
         long now = this.level.getGameTime();
         boolean resumed = !onTheWay && this.stoppedTo != null && now - this.stoppedAt <= RESUME_TICKS
-            && this.stoppedTo.distSqr(to) <= 9 && this.travelFrom != null;
+            && this.stoppedTo.distSqr(to) <= 9 && this.travelFrom != null
+            && this.travelFrom.distanceToSqr(this.mob.position()) < 16.0;       // [lake455] put somewhere else since: another road
         if (!onTheWay && !resumed) {
             this.travelFrom = this.mob.position();
             this.travelStart = now;

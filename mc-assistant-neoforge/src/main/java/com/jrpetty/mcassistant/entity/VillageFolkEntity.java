@@ -7087,6 +7087,10 @@ public class VillageFolkEntity extends AssistantEntity {
         return Raids.guardDuty(this);
     }
 
+    /** [bell455] The muster has it on the square. */
+    @Override
+    protected boolean calledOut() { return Muster.has(this); }
+
     /** No bed of its own when the bell rings: into the nearest of the village's buildings. [watch-clears] And with
      *  its bed across the town, the same, children too: not a walk through the streets with the band in them. */
     @Override

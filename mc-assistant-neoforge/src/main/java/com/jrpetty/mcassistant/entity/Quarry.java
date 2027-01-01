@@ -120,6 +120,7 @@ public final class Quarry {
         TREAD.clear();                                                   // [sportfix]
         MEN_STATE.clear();
         LOOKED.clear();
+        SOUNDED.clear();
         CURSOR.clear();
         CORE_Y.clear();
         BOTTOMS.clear();
@@ -330,6 +331,46 @@ public final class Quarry {
     static int[] finalFootprint(BlockPos c, Direction away) {
         Site s = new Site(c, WIDEST, true, 5, 0, LONG_LOOK, away);
         return s.box();
+    }
+
+    /** [lake455] So many cells of water (or lava) in one course of the shaft's ground is a lake, not a spring to be stopped with a stone. */
+    private static final int LAKE = 6;
+    /** [lake455] A stage of the shaft shorter than this is not worth the cutting of. */
+    private static final int LEAST_STAGE = 4;
+
+    /** [lake455] The cells of water or lava in this course of the shaft and the ground close round it. */
+    private static int wetIn(ServerLevel level, Site s, int y, int half) {
+        int wet = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -half; dx <= half; dx++) for (int dz = -half; dz <= half; dz++) {
+            BlockState st = level.getBlockState(p.set(s.centre().getX() + dx, y, s.centre().getZ() + dz));
+            if (st.getFluidState().isSource() && !(st.getBlock() instanceof StairBlock)) wet++;
+        }
+        return wet;
+    }
+
+    /**
+     * [lake455] The ground under the shaft sounded before it is sunk from {@code from} deep to {@code deep}: how deep it may go and
+     * keep three courses of rock between its floor and a lake or a pool of lava down there. (Fernshaw's shaft went straight into an
+     * underground lake at thirty-odd blocks, the quarry's stone went course by course into plugging it, and a hand at the cutting swam
+     * in it, against the water running down the stair, night and day.)
+     */
+    static int dryTo(ServerLevel level, Site s, int from, int deep) {
+        int rim = s.centre().getY();
+        for (int d = from + 1; d <= deep + 3; d++) {
+            if (wetIn(level, s, rim - d + 1, CORE + 1) >= LAKE) return Math.max(from, d - 4);
+        }
+        return deep;
+    }
+
+    /** [lake455] Was this shaft sunk into a lake (one of before the sounding): the course its water begins at, or MIN_VALUE. */
+    static int lakeIn(ServerLevel level, Site s) {
+        if (s.deep() <= 0) return Integer.MIN_VALUE;
+        int rim = s.centre().getY();
+        for (int d = terraceDepth(s) + 1; d <= s.deep(); d++) {
+            if (wetIn(level, s, rim - d + 1, CORE + 1) >= LAKE) return rim - d + 1;
+        }
+        return Integer.MIN_VALUE;
     }
 
     static boolean atBedrock(ServerLevel level, Site s) {
@@ -1592,9 +1633,14 @@ public final class Quarry {
             }
         }
         if (next == null && SHAFTS && !atBedrock(level, s) && rim - bottom(level, s) + 1 > terraceDepth(s) + 1) {
-            int deep = Math.min(rim - bottom(level, s) + 1, (s.deep() == 0 ? terraceDepth(s) : s.deep()) + DEEP_STEP);
-            next = s.with(s.size(), s.stage() + 1, deep, s.ext());
-            news = s.deep() == 0 ? "the quarry's shaft was begun, a stair cut round its walls: " + next.words() + ", to " + deep + " deep"
+            int had = s.deep() == 0 ? terraceDepth(s) : s.deep();
+            int deep = dryTo(level, s, had, Math.min(rim - bottom(level, s) + 1, had + DEEP_STEP));   // [lake455]
+            if (deep < had + LEAST_STAGE && deep < rim - bottom(level, s) + 1) {
+                com.mojang.logging.LogUtils.getLogger().info("[MCA-QUARRY] {}: the shaft not sunk past {}: a lake under it", Villages.name(id), had);
+            } else {
+                next = s.with(s.size(), s.stage() + 1, deep, s.ext());
+            }
+            if (next != null) news = s.deep() == 0 ? "the quarry's shaft was begun, a stair cut round its walls: " + next.words() + ", to " + deep + " deep"
                 : "the quarry's shaft was sunk deeper: " + next.words() + ", to " + deep + " deep" + (atBedrock(level, next) ? " (the bedrock)" : "");
         }
         if (next == null) {
@@ -1724,6 +1770,34 @@ public final class Quarry {
         }
     }
 
+    /** [lake455] When each town's shaft was last looked over for a lake it was sunk into. */
+    private static final Map<UUID, Long> SOUNDED = new ConcurrentHashMap<>();
+
+    /** [lake455] A shaft sunk into a lake (before the ground was sounded): worked no deeper than the dry rock over it, or, with too
+     *  little of that, the quarry closed. True if it was changed. */
+    private static boolean notUnderWater(ServerLevel level, Villages.Village v, Site s, long now) {
+        UUID id = v.id();
+        Long last = SOUNDED.get(id);
+        if (s.deep() <= 0 || last != null && now - last < 2400L && now >= last) return false;
+        if (!Arrived.at(level, s.centre())) return false;
+        SOUNDED.put(id, now);
+        int lake = lakeIn(level, s);
+        if (lake == Integer.MIN_VALUE) return false;
+        int dry = s.centre().getY() - lake + 1 - 4;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-QUARRY] {}: the shaft is in a lake from y {} down (sunk {}, dry to {})", Villages.name(id), lake, s.deep(), dry);
+        if (dry < terraceDepth(s) + LEAST_STAGE) {
+            close(level, v, s, "its shaft broke into water under the ground");
+            return true;
+        }
+        Site next = s.with(s.size(), s.stage(), dry, s.ext());
+        save(id, next);
+        CURSOR.remove(id);
+        CORE_Y.remove(id);
+        KEPT_OFF.remove(id);
+        Villages.tell(id, level.getDayTime() / 24000L, "the quarry's shaft broke into water under the ground, and is worked no deeper than " + dry);
+        return true;
+    }
+
     private static void tickWork(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         if (standDown || !Arrived.at(level, v.centre())) return;
@@ -1748,6 +1822,7 @@ public final class Quarry {
             close(level, v, s, "the town has grown out to it");
             return;
         }
+        if (notUnderWater(level, v, s, now)) return;                                 // [lake455]
         UNREACHABLE.computeIfAbsent(id, k -> new ConcurrentHashMap<>()).values().removeIf(t -> now - t > 2400L || now < t);
         List<VillageFolkEntity> men = men(level, v);
         gate(level, v, s);
@@ -1887,7 +1962,14 @@ public final class Quarry {
         String doing = "";
         /** Climbing out of the pit before it lets the day go (the day's end, the bell, a rescue asked for). */
         boolean out;
+        /** [lake455] Since when it has been climbing out and is not out yet (0: it is not climbing). */
+        long climbing;
     }
+
+    /** [lake455] A climb out of the pit that has not got there in this long is not going to. */
+    private static final long CLIMB = 2400L;
+
+    private static boolean stuckDown(Man m, long now) { return m.climbing != 0 && now - m.climbing > CLIMB; }
 
     private static final Map<UUID, Man> MEN_STATE = new ConcurrentHashMap<>();
 
@@ -1928,12 +2010,19 @@ public final class Quarry {
         if (s == null) return false;
         if (!inPit(s, f.getX(), f.getY(), f.getZ())) {
             // At the quarry's work (or on its way out there): it walks; the work gives up a spot it cannot reach.
+            Man up = MEN_STATE.get(f.getUUID());
+            if (up != null) up.climbing = 0;
             if (!busy(f)) return false;
             f.brain("at the quarry: walks, never put anywhere");
             return true;
         }
         Man m = MEN_STATE.computeIfAbsent(f.getUUID(), k -> new Man());
-        if (!m.out) { m.out = true; m.sent = f.level().getGameTime(); m.bestDist = Double.MAX_VALUE; }
+        long now = f.level().getGameTime();
+        // [lake455] And one that cannot climb out (the stair under water) is put where it asked to be: a hand at Fernshaw's pit
+        // was "climbing out" of it for two days and nights.
+        if (stuckDown(m, now)) return false;
+        if (m.climbing == 0) m.climbing = now;
+        if (!m.out) { m.out = true; m.sent = now; m.bestDist = Double.MAX_VALUE; }
         f.brain("down in the quarry: climbing out");
         return true;
     }
@@ -1994,6 +2083,16 @@ public final class Quarry {
         Man m = MEN_STATE.computeIfAbsent(f.getUUID(), k -> new Man());
         long now = level.getGameTime();
         boolean down = inPit(s, f.getX(), f.getY(), f.getZ());
+        if (!down || !off && !m.out) m.climbing = 0;                               // [lake455]
+        else if (m.climbing == 0) m.climbing = now;
+        else if (stuckDown(m, now) && f.putBeside(outside(level, s), "out of the quarry's pit, no way up")) {
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-QUARRY] {}: {} could not climb out of the pit in {} ticks: brought up", Villages.name(id), f.displayNameCap(), now - m.climbing);
+            m.climbing = 0;
+            m.out = false;
+            return release(f);
+        }
+        // [lake455] Down the name of the cart's driver and not at its handles: left for another hand (it waited on one in the pit).
+        if (m.job != Job.DRIVE && QuarryCart.driving(level, f)) QuarryCart.leave(level, f);
         if (off || m.out) {
             // Never left down the pit: it climbs out first (an hour at most, then it is the town's again wherever it is).
             if (!down || now - m.sent > 2400L && m.out) { m.out = false; return release(f); }
@@ -2609,6 +2708,18 @@ public final class Quarry {
     public static boolean wetForTests(ServerLevel level, BlockPos centre, Direction away) {
         int[] f = finalFootprint(centre, away);
         return wetNear(level, f[0], f[1], f[2], f[3], centre.getY());
+    }
+
+    /** [lake455] Tests: the shaft looked over for a lake it was sunk into; true if it was changed. */
+    public static boolean soundForTests(ServerLevel level, Villages.Village v) {
+        SOUNDED.remove(v.id());
+        Site s = site(v.id());
+        return s != null && notUnderWater(level, v, s, level.getGameTime());
+    }
+
+    /** [lake455] Tests: this hand has been climbing out of the pit for so many ticks. */
+    public static void climbingForTests(VillageFolkEntity f, long ticks) {
+        MEN_STATE.computeIfAbsent(f.getUUID(), k -> new Man()).climbing = f.level().getGameTime() - ticks;
     }
 
     public static boolean atBedrockForTests(ServerLevel level, Site s) {

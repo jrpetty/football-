@@ -391,4 +391,55 @@ public class FolkCombatGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [arrow455] A guard's arrow goes by a neighbour who stepped into the line of it, and strikes the zombie behind; and a neighbour struck by
+     * one of its own does not turn on them, as it would on a zombie.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "fc09_arrow_goes_by")
+    public static void fc09_arrow_goes_by(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x = 1833200;
+        Villages.Village v = town(level, x, 4);
+        helper.assertTrue(v != null, "a town");
+        AtomicReference<VillageFolkEntity[]> pair = new AtomicReference<>();
+        AtomicReference<net.minecraft.world.entity.monster.Zombie> foe = new AtomicReference<>();
+        helper.runAtTickTime(20, () -> {
+            List<VillageFolkEntity> two = folk(v.id());
+            VillageFolkEntity g = guard(level, two.get(0), ground(level, x + 20, 0), new ItemStack(Items.BOW), false, 2);
+            VillageFolkEntity o = two.get(1);
+            o.setJob(AssistantEntity.StationTask.NONE);
+            BlockPos mid = ground(level, x + 20, 5);
+            o.moveTo(mid.getX() + 0.5, mid.getY(), mid.getZ() + 0.5, 0, 0);
+            o.setHealth(o.getMaxHealth());
+            g.setNoAi(true);
+            o.setNoAi(true);
+            net.minecraft.world.entity.monster.Zombie z = mob(level, EntityType.ZOMBIE, ground(level, x + 20, 9), false, 100);
+            Arrow arrow = new Arrow(level, g, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+            arrow.setPos(g.getX(), g.getEyeY() - 0.3, g.getZ());
+            arrow.shoot(0, 0.03, 1, 1.6F, 0.0F);
+            level.addFreshEntity(arrow);
+            pair.set(new VillageFolkEntity[]{ g, o });
+            foe.set(z);
+        });
+        helper.runAtTickTime(60, () -> {
+            VillageFolkEntity g = pair.get()[0], o = pair.get()[1];
+            Kit.log("fc09 the arrow: the neighbour " + o.getHealth() + "/" + o.getMaxHealth() + ", the zombie " + foe.get().getHealth() + "/100");
+            helper.assertTrue(o.getHealth() >= o.getMaxHealth(), "the arrow went by the neighbour: " + o.getHealth());
+            helper.assertTrue(foe.get().getHealth() < 100, "and struck the zombie behind: " + foe.get().getHealth());
+            foe.get().discard();
+            o.setNoAi(false);
+            o.hurt(level.damageSources().mobAttack(g), 2.0F);
+            helper.assertTrue(o.getHealth() < o.getMaxHealth(), "a blow from one of its own does hurt");
+        });
+        helper.runAtTickTime(120, () -> {
+            VillageFolkEntity g = pair.get()[0], o = pair.get()[1];
+            helper.assertTrue(o.getTarget() != g, "and it does not turn on the guard for it: " + o.debugLine());
+            net.minecraft.world.entity.monster.Zombie z = mob(level, EntityType.ZOMBIE, ground(level, x + 24, 5), false, 100);
+            foe.set(z);
+            helper.assertTrue(!FolkCombat.passesBy(g, z) && FolkCombat.passesBy(g, o) && FolkCombat.turnsOn(o, z) && !FolkCombat.turnsOn(o, g), "a zombie is another matter");
+            helper.succeed();
+        });
+    }
 }

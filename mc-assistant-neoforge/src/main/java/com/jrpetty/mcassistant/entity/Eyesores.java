@@ -325,6 +325,23 @@ public final class Eyesores {
         return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
     }
 
+    /** [far455] How near the town as it stands, or a building of its out past that, an eyesore is somebody's to look at. */
+    private static final int NEAR_TOWN = 32, NEAR_HOUSE = 40;
+
+    /**
+     * [far455] Is there anybody to see it? The line the town may grow to is a hundred blocks and more past its last house in its second week,
+     * and its hands walked half the day to holes and old torches out there; one was sent to a ruined gateway's lava, a hundred and ninety
+     * blocks off, and burned on the hot stone round it. It waits till there is a house by it.
+     */
+    private static boolean nearAnybody(Villages.Village v, Survey s, int x, int z) {
+        BlockPos c = v.centre();
+        if (Math.max(Math.abs(x - c.getX()), Math.abs(z - c.getZ())) <= s.built + NEAR_TOWN) return true;
+        for (Ledger.Building b : Ledger.buildings(v.id())) {
+            if (!b.structure().equals("colony") && Math.abs(b.anchor().getX() - x) <= NEAR_HOUSE && Math.abs(b.anchor().getZ() - z) <= NEAR_HOUSE) return true;
+        }
+        return false;
+    }
+
     private static void column(ServerLevel level, Villages.Village v, Survey s, int dx, int dz, Walk w) {
         BlockPos c = v.centre();
         int x = c.getX() + dx, z = c.getZ() + dz;
@@ -342,10 +359,10 @@ public final class Eyesores {
         boolean street = s.plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
         if (Math.max(Math.abs(dx), Math.abs(dz)) > s.built) {
             // Past the town as it stands: its eyesores only, never its looks (a field of turf, its streets not yet laid).
-            if (crown && !TownMine.inMine(v.id(), at)) { w.addFar(new Spot(Kind.HALF_TREE, at, "a crown hanging in the air")); return; }   // [crown449]
+            if (crown && !TownMine.inMine(v.id(), at) && nearAnybody(v, s, x, z)) { w.addFar(new Spot(Kind.HALF_TREE, at, "a crown hanging in the air")); return; }   // [crown449]
             if (kept || Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
             Spot far = classify(level, s.storehouse, at, st, above, false);   // a street not laid yet is nobody's road
-            if (far != null && far.kind() != Kind.SCAR) w.addFar(far);
+            if (far != null && far.kind() != Kind.SCAR && nearAnybody(v, s, x, z)) w.addFar(far);
             return;
         }
         // The looks: flowers anywhere; the open ground green or bare; the streets lit or dark.

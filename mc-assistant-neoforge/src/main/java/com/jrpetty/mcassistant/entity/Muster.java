@@ -284,6 +284,14 @@ public final class Muster {
         return gather(f) && (g == null || !g.sheltering.contains(f.getUUID()));
     }
 
+    /** [bell455] Is this one of the folk the muster keeps on the square just now (not one sheltering where it is, or laid up)? */
+    static boolean has(VillageFolkEntity f) {
+        UUID id = f.ownerId();
+        if (!called(id) || f.stationTask() == AssistantEntity.StationTask.GUARD || f.isHired() || Health.laidUp(f)) return false;
+        Gathering g = NOW.get(id);
+        return g != null && !g.sheltering.contains(f.getUUID());
+    }
+
     /** A folk's place in the crowd: the children and the frail nearest the middle (their places kept for them
      *  while they come), the rest round them. Kept for the bell. */
     static BlockPos spotFor(Gathering g, VillageFolkEntity f) {

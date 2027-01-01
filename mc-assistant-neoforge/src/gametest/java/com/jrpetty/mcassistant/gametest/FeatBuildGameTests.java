@@ -808,6 +808,76 @@ public class FeatBuildGameTests {
             + ", cut " + Ledger.note(id, "quarry.cut") + ", yard " + StoneYard.stock(id) + ", did " + did + ", jumps " + com.jrpetty.mcassistant.entity.Blink.byCause().keySet()));
     }
 
+    // ------------------------------------------------------------------ fb41: a quarry over an underground lake
+
+    /** [lake455] The shaft stops over a lake under it; one sunk into it before is worked no deeper than the dry rock; a hand that cannot
+     *  climb out of the pit is brought up. */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "fb41_quarry_over_a_lake")
+    public static void fb41_quarry_over_a_lake(GameTestHelper helper) {
+        com.jrpetty.mcassistant.entity.Quarry.SHAFTS = true;
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, level, 8_295_000, 40, Villages.Age.STONE);
+        UUID id = t.id();
+        Villages.setFieldsSide(id, TownPlan.WEST);
+        Quarry.standDownForTests(false);
+        Quarry.readyForTests(true);
+        Quarry.widestForTests(Quarry.START);
+        int cx = t.heart().getX() + 113, cz = t.heart().getZ() + 113;
+        Kit.hold(level, cx, cz, 56);
+        Kit.prepare(level, cx, cz, 56);
+        int floor = level.getMinBuildHeight() + 1, rim = floor + 44;
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int x = cx - 24; x <= cx + 40; x++) for (int z = cz - 21; z <= cz + 21; z++) {
+            for (int y = floor; y <= rim; y++) level.setBlock(mp.set(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (int y = rim + 1; y <= rim + 6; y++) level.setBlock(mp.set(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        // The lake: thirteen blocks across and seven deep, its water beginning twenty-four under the rim.
+        for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int y = rim - 30; y <= rim - 24; y++)
+            level.setBlock(mp.set(cx + dx, y, cz + dz), Blocks.WATER.defaultBlockState(), 2 | 16);
+        Quarry.openForTests(level, t.v(), new Quarry.Site(new BlockPos(cx, rim, cz), Quarry.START, true));
+        StoneYard.layOutForTests(level, t.v());
+        Set<String> stages = new java.util.LinkedHashSet<>();
+        int[] tick = { 0 };
+        helper.onEachTick(() -> {
+            if (++tick[0] > 120) return;
+            Quarry.Site s = Quarry.site(id);
+            if (s == null) { helper.fail("closed: " + Villages.news(id)); return; }
+            stages.add(s.stage() + ":" + s.size() + "/" + s.deep() + "/" + s.ext());
+            if (s.ext() < Quarry.LONGER && tick[0] < 120) { Quarry.cutForTests(level, t.v(), 400); return; }
+            tick[0] = 999;
+            Kit.log("[VT] fb41 stages " + stages + "; news " + Villages.news(id));
+            Kit.Expect ok = new Kit.Expect();
+            ok.that(s.deep() == 21, "sunk to the dry rock over the lake (21), and no deeper: " + stages);
+            ok.that(s.ext() >= Quarry.LONGER, "lengthened instead: " + stages);
+            int water = 0;
+            for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int y = rim - 30; y <= rim - 24; y++)
+                if (!level.getFluidState(mp.set(cx + dx, y, cz + dz)).isEmpty()) water++;
+            ok.that(water == 13 * 13 * 7, "the lake let be: " + water);
+            ok.that(!Quarry.soundForTests(level, t.v()), "nothing to change in a dry shaft");
+            // One sunk into the lake before: worked no deeper than the dry rock over it.
+            Quarry.saveForTests(id, Quarry.withForTests(s, s.size(), s.stage(), 40, s.ext()));
+            ok.that(Quarry.soundForTests(level, t.v()) && Quarry.site(id) != null && Quarry.site(id).deep() == 21, "a shaft in a lake drawn up out of it: " + Quarry.site(id));
+            // A hand down in the pit with no way up: it climbs, and after long enough at it is put where it asked to be.
+            VillageFolkEntity m = t.first();
+            m.keepTradeForTests();
+            m.setJob(StationTask.MINE);
+            Ledger.note(id, "quarry.men", m.getStringUUID());
+            m.teleportTo(cx + 0.5, rim - 20, cz + 0.5);
+            BlockPos home = t.heart().offset(3, 0, 3);
+            level.setBlock(home.below(), Blocks.STONE.defaultBlockState(), 3);
+            Quarry.climbingForTests(m, 100);
+            m.putBeside(home, "the test");
+            ok.that(m.blockPosition().distSqr(home) > 1000, "it climbs first: " + m.blockPosition().toShortString());
+            Quarry.climbingForTests(m, 2600);
+            m.putBeside(home, "the test");
+            ok.that(m.blockPosition().distSqr(home) <= 30, "and with no way up it is brought out: " + m.blockPosition().toShortString() + " (" + home.toShortString() + ")");
+            Quarry.standDownForTests(true);
+            Quarry.widestForTests(Quarry.WIDEST);
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
+        });
+    }
+
     // ------------------------------------------------------------------ fb08: a quarry grown down to the bedrock
 
     @GameTest(template = EMPTY, timeoutTicks = 8000, batch = "fb08_deep_quarry")

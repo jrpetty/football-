@@ -434,6 +434,37 @@ public final class FolkCombat {
         return other instanceof Player p && me instanceof VillageFolkEntity f2 && f2.ownerId() != null && Ledger.citizen(f2.ownerId(), p.getUUID());
     }
 
+    /**
+     * [arrow455] An arrow loosed by a folk goes by whoever it was not meant for: one of its own town's, its own army's, a player. The line
+     * is looked along before the string is let go (clearShot), and a neighbour who stepped into it while the arrow was in the air was shot;
+     * and, being shot, turned on the guard who did it, and the two of them fought to the death with the zombies looking on.
+     */
+    @SubscribeEvent
+    public static void onImpact(net.neoforged.neoforge.event.entity.ProjectileImpactEvent e) {
+        if (!(e.getProjectile() instanceof AbstractArrow arrow) || !(arrow.getOwner() instanceof AssistantEntity f)) return;
+        if (!(e.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult hit) || !(hit.getEntity() instanceof LivingEntity struck)) return;
+        if (struck != f.getTarget() && passesBy(f, struck)) e.setCanceled(true);
+    }
+
+    /** Is this somebody an arrow of this folk's goes by? */
+    public static boolean passesBy(AssistantEntity f, LivingEntity struck) {
+        if (ownTown(f, struck) || friend(f, struck)) return true;
+        return struck instanceof Player && Armies.fighter(f.getUUID()) == null;
+    }
+
+    /** Folk of the one town (or hands of the one player). */
+    static boolean ownTown(AssistantEntity f, LivingEntity other) {
+        return other instanceof AssistantEntity o && o != f && f.ownerId() != null && f.ownerId().equals(o.ownerId());
+    }
+
+    /**
+     * [arrow455] Does it turn on whoever last struck it? Not on one of its own town's: a blow in a quarrel, a beating in an alley, is the
+     * watch's and the court's to see to, and is over when it is struck (Misdeeds, FolkCrimes), not a fight to the death.
+     */
+    public static boolean turnsOn(AssistantEntity f, @Nullable LivingEntity by) {
+        return by == null || !ownTown(f, by);
+    }
+
     /** How long to draw: a full draw (twenty ticks, a recruit's a little longer) for range, a quick one close in. */
     public static int draw(LivingEntity shooter, double distSq) {
         if (distSq < 8 * 8) return 10;
