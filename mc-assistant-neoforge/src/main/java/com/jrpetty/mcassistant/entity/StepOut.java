@@ -26,6 +26,13 @@ public final class StepOut {
     /** [tp47] Step-outs told in the log so far (the first forty). */
     private static int told;
 
+    /** Tests: how often this folk was set out of a wall. */
+    private static final java.util.Map<java.util.UUID, Integer> TIMES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static int timesForTests(java.util.UUID folk) {
+        return TIMES.getOrDefault(folk, 0);
+    }
+
     /** How far it looks: up to three blocks up, two to the side. */
     static final int UP = 3, SIDE = 2;
 
@@ -35,6 +42,7 @@ public final class StepOut {
         BlockPos to = open(level, f);
         if (to == null) return digFree(level, f);
         if (f.isSleeping()) f.stopSleeping();
+        TIMES.merge(f.getUUID(), 1, Integer::sum);
         if (told < 40) {                                                    // [tp47] the log: what put it in the wall
             told++;
             net.minecraft.world.level.pathfinder.Path p = f.getNavigation().getPath();

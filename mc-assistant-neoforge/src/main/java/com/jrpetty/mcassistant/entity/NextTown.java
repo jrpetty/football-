@@ -169,6 +169,13 @@ public final class NextTown {
     private static final Map<UUID, Ledger.Building> WAITS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> ASKED = new ConcurrentHashMap<>();
 
+    /** [next468] Is this house to come down? Then nobody takes it, rents it or buys it: one was let again within the hour its household left it, twice over. */
+    static boolean comingDown(BlockPos anchor) {
+        if (WAITS.isEmpty()) return false;
+        for (Ledger.Building b : WAITS.values()) if (b.anchor().equals(anchor)) return true;
+        return false;
+    }
+
     /** Once a day: one of this town's buildings that stands in another town's gives way, its people housed first. */
     static void look(ServerLevel level, Villages.Village v) {
         long day = level.getDayTime() / 24000L, now = level.getGameTime();

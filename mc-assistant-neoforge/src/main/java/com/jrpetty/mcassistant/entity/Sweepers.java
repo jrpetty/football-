@@ -464,7 +464,7 @@ public final class Sweepers {
         Boolean t = snowyForTests;
         if (t != null) return t;
         BlockPos c = v.centre();
-        return level.getBiome(c).value().coldEnoughToSnow(c);
+        return Arrived.biome(level, c).value().coldEnoughToSnow(c);
     }
 
     /** A column of the town's streets, square or worn paths: the plan's, or ground worn to a path. */

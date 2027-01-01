@@ -475,6 +475,8 @@ public final class Restore {
         QUEUE.clear();
         SURVEYED.clear();
         RESTING.clear();
+        BETWEEN.clear();
+        TOLD.clear();
         EMPTY_WINDOWS.clear();
         REPAIRED.clear();
         TALLY.clear();
@@ -608,12 +610,20 @@ public final class Restore {
         return in;
     }
 
+    /**
+     * [down468] Taking down what was given up has a hand of its own, and what of it stands in somebody's rooms another, called before the town's
+     * small works. (It asked for the menders' hand, behind the menders' own call, every time: in a town with anything to mend it never got one, and
+     * an academy given up stood in a row of homes for days, with no way past it to the beds.)
+     */
+    static final String DOWN = "clearing", DOWN_ROOMS = "clearing/rooms";
+
     /** Take down up to so many blocks of what was given up, top first, into the stores. Returns how many. */
     static int clearScaffolds(ServerLevel level, Villages.Village v, int budget) {
         Map<Long, Scaffold> m = of(v.id());
         if (m.isEmpty()) return 0;
         int done = 0;
         boolean noEarth = false;
+        java.util.Set<String> waits = new java.util.HashSet<>();          // (whose hand is on its way)
         List<Scaffold> all = new ArrayList<>(m.values());
         // [rubble453] What stands in somebody's rooms first.
         all.sort(Comparator.comparingInt(s -> inAHouse(level, v, s.building()) ? 0 : 1));
@@ -621,6 +631,8 @@ public final class Restore {
             if (done >= budget) break;
             Ledger.Building b = s.building();
             if (!Land.areaLoaded(level, b.anchor(), 10)) continue;
+            String works = inAHouse(level, v, b) ? DOWN_ROOMS : DOWN;
+            if (waits.contains(works)) continue;
             // Built after all (the same building on the same ground, in the register): nothing to clear.
             boolean standing = false;
             for (Ledger.Building o : Ledger.buildings(v.id())) if (o.anchor().equals(b.anchor()) && o.structure().equals(b.structure())) standing = true;
@@ -648,14 +660,16 @@ public final class Restore {
                 // The footing, in the ground: earth back in its place out of the stores (grass on top), or the
                 // footing left as a pad of stone; never a pit where a house was begun.
                 boolean ground = p.getY() < b.anchor().getY();
-                if (TownJobs.outOfTheWay(v.id(), "repairs", p, level.getGameTime())) break;          // [0.381.0] nobody gets to it: the next
+                if (TownJobs.outOfTheWay(v.id(), works, p, level.getGameTime())) break;              // [0.381.0] nobody gets to it: the next
                 // [tick84] No earth to be had: the rest of the footing waits, and is not asked for block by block.
                 // [hang427] Nothing under it (the hill cut away from beneath since): down with the rest, no lawn on a slab in the air.
                 boolean hangs = ground && Overhangs.nothingUnder(level, p);
                 if (hangs) ground = false;
                 if (ground && noEarth) continue;
+                if (ground && Market.stock(level, v.id(), it -> it.is(Items.DIRT)) == 0) { noEarth = true; continue; }
+                if (!TownJobs.atWork(level, v, works, p, "taking down a building given up")) { waits.add(works); break; }
+                // [hands468] (Taken once there is a hand to lay it: a block of earth went out of the stores at every look with nobody there yet.)
                 if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) { noEarth = true; continue; }
-                if (!TownJobs.atWork(level, v, "repairs", p, "taking down a building given up")) return done;
                 BlockState st = level.getBlockState(p);
                 if (level.getBlockEntity(p) instanceof net.minecraft.world.Container c) {
                     for (int i = 0; i < c.getContainerSize(); i++) {
@@ -705,9 +719,63 @@ public final class Restore {
         survey(level, v);
         NextTown.look(level, v);                                          // [next467] nothing of the town's left standing in the next one's
         TerraceRows.leftStanding(level, v);                               // [rubble453]
-        int done = ZoneChests.keeping(() -> work(level, v, BUDGET));      // [lag87] one look round the stores for the whole visit
+        int budget = TownJobs.instantNow() ? BUDGET : A_LOOK;
+        ZoneChests.keeping(() -> work(level, v, budget));                 // [lag87] one look round the stores for the whole visit
         countWindows(v.id());
-        if (done < BUDGET) clearScaffolds(level, v, BUDGET - done);
+        clearScaffolds(level, v, budget);
+        told(level, v.id());
+    }
+
+    /**
+     * [hands468] Between two of the town's rounds, every three seconds as at the streets: wherever a hand stands at its mending, or at what it takes
+     * down, the next few blocks. (A dozen blocks in one go every quarter of a minute, and nothing between: a hand stood about, was let go for want of
+     * anything to do ten seconds on, and the round came by to nobody. Three hundred folk's town had one block put right in half a day.)
+     */
+    static void between(ServerLevel level, Villages.Village v) {
+        if (stoodDown || TownJobs.instantNow()) return;
+        UUID id = v.id();
+        long now = level.getGameTime(), was = BETWEEN.getOrDefault(id, -A_WHILE);
+        if (now >= was && now - was < A_WHILE) return;
+        BETWEEN.put(id, now);
+        List<Integer> there = new ArrayList<>();
+        int hands = queue(id).isEmpty() ? 0 : menders(Villages.headcount(id), queue(id).size());
+        for (int i = 0; i < hands; i++) if (TownJobs.there(level, id, menderWorks(i))) there.add(i);
+        if (!there.isEmpty()) ZoneChests.keeping(() -> {
+            List<Job> all = queue(id);
+            int done = 0;
+            for (int i : there) done += mender(level, v, i, hands, all, A_LOOK);
+            return done;
+        });
+        if (!of(id).isEmpty() && (TownJobs.there(level, id, DOWN) || TownJobs.there(level, id, DOWN_ROOMS))) clearScaffolds(level, v, A_LOOK);
+    }
+
+    public static void betweenForTests(ServerLevel level, Villages.Village v) {
+        between(level, v);
+    }
+
+    /** What a hand puts right at one look, and how long it is between two. */
+    private static final int A_LOOK = 3;
+    private static final long A_WHILE = 60L;
+    private static final Map<UUID, Long> BETWEEN = new ConcurrentHashMap<>();
+
+    private static String menderWorks(int which) {
+        return which == 0 ? "repairs" : "repairs/" + (which + 1);
+    }
+
+    /** [hands468] For the log, as each day turns: what was put right, and what is left on the list. */
+    private static final Map<UUID, long[]> TOLD = new ConcurrentHashMap<>();
+
+    private static void told(ServerLevel level, UUID id) {
+        long day = level.getDayTime() / 24000L;
+        int[] t = TALLY.getOrDefault(id, new int[2]);
+        long[] was = TOLD.get(id);
+        if (was != null && was[0] == day) return;
+        TOLD.put(id, new long[]{ day, t[0], t[1] });
+        if (was == null) return;
+        int blocks = 0;
+        for (Job j : queue(id)) blocks += j.fixes.size();
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-MENDED] {}: on day {} the menders put right {} blocks and finished {} buildings; {} blocks in {} buildings to do, {} given up and still standing",
+            Villages.name(id), was[0], t[0] - was[1], t[1] - was[2], blocks, queue(id).size(), of(id).size());
     }
 
     /** Look over the next few buildings that have not been looked at today, and list what is wrong with them. */
@@ -817,7 +885,7 @@ public final class Restore {
 
     private static int mender(ServerLevel level, Villages.Village v, int which, int hands, List<Job> all, int budget) {
         int done = 0;
-        String mine = v.id() + "/" + which, works = which == 0 ? "repairs" : "repairs/" + (which + 1);
+        String mine = v.id() + "/" + which, works = menderWorks(which);
         java.util.Set<Long> others = new java.util.HashSet<>();
         for (int o = 0; o < hands; o++) if (o != which) others.add(MENDING.getOrDefault(v.id() + "/" + o, Long.MIN_VALUE));
         long at = MENDING.getOrDefault(mine, Long.MIN_VALUE);
@@ -826,6 +894,14 @@ public final class Restore {
             long key = j.building.anchor().asLong();
             if (key == at) mend.add(0, j);
             else if (!others.contains(key)) mend.add(j);
+        }
+        // [hands468] When that one is done, the nearest to where the hand stands, not the worst of the town's whatever way off it is: two thirds
+        // of the menders' day went on walking from one end of the town to the other for a pane of glass at each.
+        VillageFolkEntity hand = TownJobs.handAt(level, v.id(), works);
+        if (hand != null && mend.size() > 1) {
+            BlockPos by = hand.blockPosition();
+            mend.sort(Comparator.comparingInt((Job j) -> j.building.anchor().asLong() == at ? 0 : j.reason == Reason.RENOVATE ? 2 : 1)
+                .thenComparingInt(j -> (int) (Math.sqrt(j.building.anchor().distSqr(by)) / 24.0)));
         }
         long day = level.getDayTime() / 24000L;
         int jobs = 0;

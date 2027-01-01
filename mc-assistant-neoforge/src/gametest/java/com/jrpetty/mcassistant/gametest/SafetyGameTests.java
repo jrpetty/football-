@@ -598,6 +598,67 @@ public class SafetyGameTests {
         });
     }
 
+    // ============================================================ sf31: out of the fire
+
+    /**
+     * [fire468] One stands in a lit campfire, one is in the middle of a pool of lava, one is a guard killed by lava under the rock. Before,
+     * the first stood there till it was dead (ten seconds), the second burned where it was, and a hand was sent to put the guard's plaque up
+     * in the cave beside the lava.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 500, batch = "sf31_out_of_the_fire")
+    public static void sf31_out_of_the_fire(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final long base = 24000L * 3 + 9300;
+        level.setDayTime(base);
+        final int x = 404800;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = false;
+        final BlockPos heart = Kit.surface(level, x, Z);
+        final VillageFolkEntity guard = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(guard != null && guard.ownerId() != null, "a village");
+        final UUID town = guard.ownerId();
+        final BlockPos camp = Kit.surface(level, x + 12, Z);
+        level.setBlock(camp, Blocks.CAMPFIRE.defaultBlockState(), 3);
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) level.setBlock(camp.relative(d), Blocks.DIRT.defaultBlockState(), 3);
+        final BlockPos pool = Kit.surface(level, x + 24, Z).below();
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) level.setBlock(pool.offset(dx, 0, dz), Blocks.LAVA.defaultBlockState(), 3);
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.OutOfTheFire.setDownForTests(level, camp.above()), "no journey ends on top of a campfire");
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.OutOfTheFire.setDownForTests(level, pool.offset(3, 1, 0).west()), "nor over the lava");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.OutOfTheFire.setDownForTests(level, camp.east(4)), "but on the grass, yes");
+        // A hollow in the rock.
+        final BlockPos cave = Kit.surface(level, x - 24, Z);
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int dy = 0; dy <= 8; dy++) {
+            boolean hollow = Math.abs(dx) <= 2 && Math.abs(dz) <= 2 && dy <= 2;
+            level.setBlock(cave.offset(dx, dy, dz), hollow ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2);
+        }
+        final VillageFolkEntity warm = VillageFolkSpawnerBlock.raise(level, heart.offset(2, 0, 2), 0.0F);
+        final VillageFolkEntity burnt = VillageFolkSpawnerBlock.raise(level, heart.offset(-2, 0, 2), 0.0F);
+        helper.assertTrue(warm != null && burnt != null, "two more");
+        helper.runAtTickTime(20, () -> {
+            warm.getNavigation().stop();
+            burnt.getNavigation().stop();
+            warm.moveTo(camp.getX() + 0.5, camp.getY() + 0.1, camp.getZ() + 0.5, 0.0F, 0.0F);
+            burnt.moveTo(pool.getX() + 0.5, pool.getY() + 0.1, pool.getZ() + 0.5, 0.0F, 0.0F);
+            guard.setStation(guard.blockPosition(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.GUARD);
+            guard.moveTo(cave.getX() + 0.5, cave.getY(), cave.getZ() + 0.5, 0.0F, 0.0F);
+        });
+        helper.runAtTickTime(24, () -> guard.hurt(level.damageSources().lava(), 1000.0F));
+        helper.onEachTick(() -> afternoon(level, warm, base));
+        helper.runAtTickTime(300, () -> {
+            String said = "the one in the campfire " + (warm.isAlive() ? "alive, " + warm.getHealth() + " of " + warm.getMaxHealth() + " at " + warm.blockPosition().toShortString() : "dead")
+                + "; the one in the lava " + (burnt.isAlive() ? "alive, " + burnt.getHealth() + " of " + burnt.getMaxHealth() + " at " + burnt.blockPosition().toShortString() : "dead");
+            BlockPos mark = com.jrpetty.mcassistant.entity.Plaques.fellForTests(town);
+            Kit.log("[VT] sf31: " + said + "; the guard's plaque wanted at " + (mark == null ? "nowhere" : mark.toShortString()) + ", it fell at " + cave.toShortString());
+            helper.assertTrue(warm.isAlive() && !warm.blockPosition().equals(camp), "stepped out of the campfire: " + said);
+            helper.assertTrue(burnt.isAlive() && !burnt.isInLava() && !burnt.isOnFire(), "got out of the lava, and the fire out: " + said);
+            helper.assertTrue(mark != null && mark.distSqr(cave) > 12 * 12, "the plaque is not put up in the cave: " + mark);
+            com.jrpetty.mcassistant.entity.Busywork.ENABLED = true;
+            helper.succeed();
+        });
+    }
+
     // ============================================================ sf06: the stores read
 
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "sf06_stores_read")

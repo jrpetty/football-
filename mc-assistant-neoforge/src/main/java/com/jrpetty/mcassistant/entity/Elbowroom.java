@@ -91,7 +91,7 @@ public final class Elbowroom {
         if (!level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()) return false;
         BlockPos below = feet.below();
         if (level.getBlockState(below).getCollisionShape(level, below).isEmpty()) return false;
-        if (!level.getFluidState(feet).isEmpty()) return false;
+        if (!level.getFluidState(feet).isEmpty() || OutOfTheFire.hot(level, feet)) return false;          // [fire468]
         AABB there = f.getDimensions(f.getPose()).makeBoundingBox(at.x, f.getY(), at.z).deflate(0.05);
         return level.getEntitiesOfClass(VillageFolkEntity.class, there, o -> o != f).isEmpty();
     }

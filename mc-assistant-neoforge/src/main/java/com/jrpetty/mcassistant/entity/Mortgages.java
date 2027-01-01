@@ -108,7 +108,8 @@ public final class Mortgages implements PlayerLife.Page {
         Homes.enrol(village);
         List<Homes.Home> out = new ArrayList<>();
         for (Homes.Home h : Homes.homes(village).values()) {
-            if (!h.members.isEmpty() || h.tenure == Homes.Tenure.PLAYER || Homes.seat(h) || Flats.isFlat(h) || Tenancy.held(h.anchor)) continue;
+            if (!h.members.isEmpty() || h.tenure == Homes.Tenure.PLAYER || Homes.seat(h) || Flats.isFlat(h) || Tenancy.held(h.anchor)
+                || NextTown.comingDown(h.anchor)) continue;
             out.add(h);
         }
         out.sort((a, b) -> Integer.compare(Homes.price(village, a), Homes.price(village, b)));

@@ -390,6 +390,12 @@ public final class Muster {
         double[] at = ringPoint(level, g, k, ring.size(), from);
         double tx = BlockPos.containing(at[0], spot.getY(), at[1]).equals(spot) ? at[0] : spot.getX() + 0.5;
         double tz = BlockPos.containing(at[0], spot.getY(), at[1]).equals(spot) ? at[1] : spot.getZ() + 0.5;
+        // [next468] Hard by a wall its exact place had it half in the wall: shoved out again (StepOut) and put back, every second of the alarm.
+        // The middle of the block there.
+        if (!level.noCollision(guard, guard.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(tx, spot.getY(), tz))) {
+            tx = spot.getX() + 0.5;
+            tz = spot.getZ() + 0.5;
+        }
         double dx = guard.getX() - tx, dz = guard.getZ() - tz, d2 = dx * dx + dz * dz;
         if (d2 > 2.25) {
             if (guard.getNavigation().isDone() || guard.tickCount % 20 == 0) {
@@ -608,6 +614,15 @@ public final class Muster {
         if (spot == null) return false;
         double dx = guard.getX() - (spot.getX() + 0.5), dz = guard.getZ() - (spot.getZ() + 0.5);
         return dx * dx + dz * dz <= 1.0;
+    }
+
+    /** Tests: the exact point of the ring this guard's place is (x, z), or null. */
+    @Nullable
+    public static double[] pointForTests(ServerLevel level, Villages.Village v, VillageFolkEntity guard) {
+        Gathering g = gathering(level, v);
+        List<VillageFolkEntity> ring = g == null ? List.of() : ringGuards(v.id(), g);
+        int k = ring.indexOf(guard);
+        return k < 0 ? null : ringPoint(level, g, k, ring.size(), Raids.alarmFrom(v.id()));
     }
 
     /** Tests: this guard's mark in the ring (null if it is not of the ring). */

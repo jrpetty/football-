@@ -135,6 +135,7 @@ public final class ServicePoints {
                 if (!b.structure().equals(structure) || !Arrived.at(level, b.anchor())) continue;
                 BlockPos door = TownLife.fittings(b).door();
                 for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
+                    if (!Arrived.at(level, p.pos())) continue;
                     BlockState s = level.getBlockState(p.pos());
                     if (!role.point.is(s)) continue;
                     Direction front = s.hasProperty(com.jrpetty.mcassistant.block.ServiceCounterBlock.FACING)

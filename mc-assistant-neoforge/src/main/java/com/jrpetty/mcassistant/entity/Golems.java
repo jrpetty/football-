@@ -843,7 +843,7 @@ public final class Golems {
 
     /** Is it too warm here for a snow golem: a biome the game melts them in? */
     public static boolean warm(ServerLevel level, BlockPos at) {
-        return level.getBiome(at).is(BiomeTags.SNOW_GOLEM_MELTS);
+        return Arrived.biome(level, at).is(BiomeTags.SNOW_GOLEM_MELTS);
     }
 
     /** Can a snow golem be built here: a sturdy floor under it, and its three blocks clear. */

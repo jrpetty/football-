@@ -113,9 +113,9 @@ public final class SmallWays {
             case DAWN -> (tod < 1800 || tod > 23300) && level.canSeeSky(at.above(2)) ? there(new Vec3(f.getX() + 40, f.getEyeY() + 6, f.getZ())) : null;
             case DUSK -> tod > 11000 && tod < 13600 ? there(new Vec3(f.getX() - 40, f.getEyeY() + 6, f.getZ())) : null;
             case NIGHT -> tod > 13200 && tod < 22800 && !level.isRaining() && level.canSeeSky(at.above(2)) ? there(up) : null;
-            case RAIN -> level.isRainingAt(at.above(2)) ? there(up) : null;
+            case RAIN -> Arrived.rainsAt(level, at.above(2)) ? there(up) : null;
             case SKY -> tod < 12500 && level.canSeeSky(at.above(2)) ? there(up) : null;
-            case COLD -> tod > 12500 || level.isRaining() || level.getBiome(at).value().coldEnoughToSnow(at) ? there(null) : null;
+            case COLD -> tod > 12500 || level.isRaining() || Arrived.biome(level, at).value().coldEnoughToSnow(at) ? there(null) : null;
             case PLAYER -> p.distanceToSqr(f) < 64.0 ? there(p.getEyePosition()) : null;
             case FOLK, GUARD -> {
                 VillageFolkEntity best = null;

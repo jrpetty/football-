@@ -117,7 +117,8 @@ public final class Homes {
         }
 
         boolean vacant() {
-            return members.isEmpty() && (tenure != Tenure.PLAYER || toLet) && !Tenancy.held(anchor);   // [wpc] not a house a player rents
+            return members.isEmpty() && (tenure != Tenure.PLAYER || toLet) && !Tenancy.held(anchor)    // [wpc] not a house a player rents
+                && !NextTown.comingDown(anchor);                                                       // [next468] nor one that is to be taken down
         }
     }
 
@@ -2391,7 +2392,7 @@ public final class Homes {
         List<String> sale = new ArrayList<>();
         Villages.Village v = Villages.get(village);
         for (Home h : homes(village).values()) {
-            if (!h.members.isEmpty() || h.tenure == Tenure.PLAYER || seat(h) || v == null || Flats.isFlat(h)) continue;   // [flats] never sold
+            if (!h.members.isEmpty() || h.tenure == Tenure.PLAYER || seat(h) || v == null || Flats.isFlat(h) || NextTown.comingDown(h.anchor)) continue;   // [flats] never sold
             sale.add(address(village, v, h) + " at " + price(village, h) + coins(price(village, h)));
             if (sale.size() == 3) break;
         }
@@ -2408,11 +2409,11 @@ public final class Homes {
         UUID id = v.id();
         enrol(id);
         Home h = homeAt(id, p.blockPosition());
-        if (h == null || !h.members.isEmpty() || h.tenure == Tenure.PLAYER || seat(h) || Flats.isFlat(h)) {   // [flats] never sold
+        if (h == null || !h.members.isEmpty() || h.tenure == Tenure.PLAYER || seat(h) || Flats.isFlat(h) || NextTown.comingDown(h.anchor)) {   // [flats] never sold
             h = null;
             double best = Double.MAX_VALUE;
             for (Home o : homes(id).values()) {
-                if (!o.members.isEmpty() || o.tenure == Tenure.PLAYER || seat(o) || Flats.isFlat(o)) continue;
+                if (!o.members.isEmpty() || o.tenure == Tenure.PLAYER || seat(o) || Flats.isFlat(o) || NextTown.comingDown(o.anchor)) continue;
                 double d = o.anchor.distSqr(p.blockPosition());
                 if (d < best && d < 24 * 24) { best = d; h = o; }
             }

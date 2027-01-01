@@ -89,7 +89,7 @@ public final class Inn {
         List<BlockPos> out = new ArrayList<>();
         if (!Arrived.at(level, b.anchor())) return out;
         for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
-            if (p.part() != BuildGoal.Part.BED) continue;
+            if (p.part() != BuildGoal.Part.BED || !Arrived.at(level, p.pos())) continue;
             BlockPos head = head(level, p.pos());
             if (head != null) out.add(head);
         }

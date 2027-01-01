@@ -545,7 +545,7 @@ public final class Divers {
      * does not say, by its shape: a river runs long one way and narrow the other, a lake is about as broad as long.
      */
     static String kindOf(ServerLevel level, BlockPos p) {
-        var biome = level.getBiome(p);
+        var biome = Arrived.biome(level, p);
         if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_DEEP_OCEAN) || biome.is(BiomeTags.IS_BEACH)) return "the sea";
         if (biome.is(BiomeTags.IS_RIVER)) return "the river";
         int across = run(level, p, Direction.EAST) + run(level, p, Direction.WEST) + 1;

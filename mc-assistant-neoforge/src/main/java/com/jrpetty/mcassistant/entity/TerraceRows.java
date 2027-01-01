@@ -387,6 +387,7 @@ public final class TerraceRows {
         int footing = 0, laid = 0;
         for (BuildGoal.Placement pl : BuildGoal.plan(project, site.anchor(), site.facing(), 13)) {
             if (pl.part() != BuildGoal.Part.BLOCK || pl.pos().getY() > site.anchor().getY()) continue;
+            if (!Arrived.at(level, pl.pos())) return null;                        // [open468] not all of its ground there: judged another time
             footing++;
             if (!level.getBlockState(pl.pos()).isAir() && !BuildGoal.soft(level.getBlockState(pl.pos()))) laid++;
         }

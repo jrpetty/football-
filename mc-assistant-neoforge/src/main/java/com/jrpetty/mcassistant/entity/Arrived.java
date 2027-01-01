@@ -26,6 +26,24 @@ public final class Arrived {
         return here(level, p.getX() >> 4, p.getZ() >> 4);
     }
 
+    /**
+     * [open468] The biome at a spot, never waited for. The game blurs the edges between biomes, so at the edge of a chunk it asks the next
+     * one along, and if that is still on its way the whole server stands till it is there: a town's first woodcutter to wonder whether
+     * it was raining stopped the game for five to eleven seconds, every time the world was opened. Until the ground is there, what the
+     * land was drawn from says as much.
+     */
+    public static net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome(Level level, BlockPos p) {
+        return round(level, p, 4) ? level.getBiome(p) : level.getUncachedNoiseBiome(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2);
+    }
+
+    /** [open468] Does rain fall on this spot (raining, under the open sky, and not snow or a desert's dry sky)? Never waited for. */
+    public static boolean rainsAt(Level level, BlockPos p) {
+        if (!level.isRaining() || !here(level, p)) return false;
+        if (round(level, p, 4)) return level.isRainingAt(p);
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) <= p.getY()
+            && biome(level, p).value().getPrecipitationAt(p) == net.minecraft.world.level.biome.Biome.Precipitation.RAIN;
+    }
+
     /** [smooth113] All the ground within so many blocks of a spot. */
     public static boolean round(Level level, BlockPos p, int r) {
         for (int cx = p.getX() - r >> 4; cx <= p.getX() + r >> 4; cx++)

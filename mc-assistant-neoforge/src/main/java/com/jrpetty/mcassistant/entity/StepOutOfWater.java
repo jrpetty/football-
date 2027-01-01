@@ -29,6 +29,7 @@ final class StepOutOfWater {
                     BlockPos head = q.above(), under = q.below();
                     if (!level.getBlockState(head).getCollisionShape(level, head).isEmpty() || !level.getFluidState(head).isEmpty()) continue;
                     if (!level.getFluidState(under).isEmpty() || !level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) continue;
+                    if (OutOfTheFire.hot(level, q)) continue;                                // [fire468]
                     double d = flat + dy * dy * 0.25;
                     if (d < bestD) { bestD = d; best = q.immutable(); }
                     break;

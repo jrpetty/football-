@@ -669,7 +669,7 @@ public final class ShipCalls {
         if (b == null || !Arrived.at(level, b.anchor())) return;
         for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p
                 : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(Harbours.OFFICE, b.anchor(), b.facing(), 13)) {
-            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BELL) continue;
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BELL || !Arrived.at(level, p.pos())) continue;
             if (level.getBlockState(p.pos()).getBlock() instanceof net.minecraft.world.level.block.BellBlock bell) {
                 bell.attemptToRing(level, p.pos(), b.facing().getOpposite());
                 return;

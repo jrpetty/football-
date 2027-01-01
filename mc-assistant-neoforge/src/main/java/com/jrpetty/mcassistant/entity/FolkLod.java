@@ -163,7 +163,8 @@ public final class FolkLod {
         var head = level.getBlockState(p.above());
         var under = level.getBlockState(p.below());
         return at.getCollisionShape(level, p).isEmpty() && head.getCollisionShape(level, p.above()).isEmpty()
-            && at.getFluidState().isEmpty() && !under.getCollisionShape(level, p.below()).isEmpty();
+            && at.getFluidState().isEmpty() && !under.getCollisionShape(level, p.below()).isEmpty()
+            && !OutOfTheFire.hot(level, p);      // [fire468] nor on top of a campfire: a journey's stage ended on the fisher's drying fire, and five were set down in it
     }
 
     /** Cells of open air round a spot that make it a place and not a pocket in the ground. */

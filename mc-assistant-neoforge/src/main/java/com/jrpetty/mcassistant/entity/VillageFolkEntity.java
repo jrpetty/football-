@@ -589,6 +589,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!level().isClientSide && (tickCount + getId()) % 20 == 0) toolsAway();     // [hands432]
         super.aiStep();
         if (level().isClientSide) return;
+        if (tickCount % 20 == 5) markTheWay();                 // [fire468]
         if (tickCount % 1200 == 611) Enterprise.idleHandLog(this);   // [biz30d] the log: a firm's hand kept off its bench
         FolkAction.tick(this);                                 // [anim] what its body is doing, for the client
         if (showcase) return;
@@ -1975,6 +1976,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!level().isClientSide && StepOut.fromTheWall(this, source)) return false;   // [soak40] out of the wall, not buried in it
         boolean took = super.hurt(source, amount);
         if (took) Individual.wounded(this, source, amount);   // [individual] a real wound leaves a scar
+        if (took && !level().isClientSide) OutOfTheFire.hurt(this, source);   // [fire468] out of what burns it
         if (took && !level().isClientSide && source.getEntity() instanceof net.minecraft.world.entity.player.Player p
                 && persona.rolled()) {
             long day = level().getDayTime() / 24000L;
@@ -2009,6 +2011,23 @@ public class VillageFolkEntity extends AssistantEntity {
             }
         }
         return took;
+    }
+
+    /** [fire468] Where it stood at each of the last eight seconds, for the log when it comes to harm. */
+    private final long[] camePast = new long[8];
+    private int camePastAt;
+
+    private void markTheWay() {
+        camePast[camePastAt++ & 7] = blockPosition().asLong();
+    }
+
+    String cameBy() {
+        StringBuilder b = new StringBuilder();
+        for (int i = Math.max(0, camePastAt - 8); i < camePastAt; i++) {
+            BlockPos p = BlockPos.of(camePast[i & 7]);
+            b.append(b.isEmpty() ? "" : " > ").append(p.getX()).append(',').append(p.getY()).append(',').append(p.getZ());
+        }
+        return b.toString();
     }
 
     /** The monster that set on it lately, while it is still in danger. */

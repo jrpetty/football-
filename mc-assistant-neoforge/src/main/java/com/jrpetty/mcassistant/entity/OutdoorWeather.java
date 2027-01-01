@@ -53,7 +53,7 @@ public final class OutdoorWeather {
         Boolean t = rainForTests;
         if (t != null) return t;
         if (!level.isRaining()) return false;
-        return level.getBiome(ground).value().getPrecipitationAt(ground) == Biome.Precipitation.RAIN;
+        return Arrived.biome(level, ground).value().getPrecipitationAt(ground) == Biome.Precipitation.RAIN;
     }
 
     /** Does the weather keep this folk off its work now (its trade one the rain sends home, and rain on its ground)? */

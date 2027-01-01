@@ -499,7 +499,7 @@ public final class FireSafety {
         Ledger.Building b = Villages.builtStructure(v.id(), STATION);
         if (b == null || !Arrived.at(level, b.anchor())) return null;
         for (BuildGoal.Placement p : BuildGoal.plan(STATION, b.anchor(), b.facing(), 13)) {
-            if (p.part() == BuildGoal.Part.BELL && level.getBlockState(p.pos()).is(Blocks.BELL)) return p.pos();
+            if (p.part() == BuildGoal.Part.BELL && Arrived.at(level, p.pos()) && level.getBlockState(p.pos()).is(Blocks.BELL)) return p.pos();
         }
         return null;
     }

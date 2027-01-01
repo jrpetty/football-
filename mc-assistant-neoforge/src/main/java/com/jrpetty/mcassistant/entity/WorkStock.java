@@ -105,7 +105,7 @@ public final class WorkStock {
         for (Ledger.Building b : Ledger.buildings(village)) {
             if (!b.structure().equals(building) || !Arrived.at(level, b.anchor())) continue;
             for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
-                if (p.part() == BuildGoal.Part.CHEST && level.getBlockState(p.pos()).getBlock() instanceof ChestBlock) return p.pos();
+                if (p.part() == BuildGoal.Part.CHEST && Arrived.at(level, p.pos()) && level.getBlockState(p.pos()).getBlock() instanceof ChestBlock) return p.pos();
             }
         }
         return null;

@@ -128,7 +128,7 @@ public final class FolkNeeds {
         v += Math.min(15, 5 * f.comforts());
         v += Math.min(10, 2 * Math.max(0, Decor.moodBonus(f)));
         if (Health.laidUp(f) || !Health.illWord(f).isEmpty()) v -= 30;
-        if (f.level().isRainingAt(f.blockPosition())) v -= 10;           // out in the rain
+        if (Arrived.rainsAt(f.level(), f.blockPosition())) v -= 10;           // out in the rain
         return clamp(v);
     }
 

@@ -865,7 +865,7 @@ public final class Crafts {
         String plan = Grow.tall(v.id(), b.anchor()) ? "library" + com.jrpetty.mcassistant.entity.goal.Blueprints.TALL : "library";
         for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p
                 : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(plan, b.anchor(), b.facing(), 13)) {
-            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BOOKSHELF && level.getBlockState(p.pos()).isAir()) {
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BOOKSHELF && Arrived.at(level, p.pos()) && level.getBlockState(p.pos()).isAir()) {
                 out.add(p.pos());
             }
         }

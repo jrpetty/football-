@@ -119,8 +119,27 @@ public final class Plaques {
         String[] lines = { "Here fell", name, raid ? "against raiders" : who, "day " + (day + 1) };
         BlockPos at = f.blockPosition();
         BlockPos ground = Watch.floorAt(level, at.getX(), at.getZ(), at.getY());
+        // [fire468] One lost below is remembered up in the town: the hand sent to put its plaque up where it fell, in a cave beside the
+        // lava that had killed it, was the next to die there.
+        BlockPos home = f.villageCentre();
+        if (home != null && MineStairs.underground(level, at)) {
+            ground = upInTheTown(level, home);
+            lines[0] = "Lost below";
+        }
         all.add(new Plaque(Site.FELL, ground != null ? ground : at, false, lines, false, day));
         save(village, all);
+    }
+
+    /** Tests: where this town's first plaque to one who fell is wanted (or stands). */
+    @Nullable
+    public static BlockPos fellForTests(UUID village) {
+        for (Plaque p : plaques(village)) if (p.site() == Site.FELL) return p.at();
+        return null;
+    }
+
+    /** Beside the square, in the open: where those who fell out of reach are remembered. */
+    private static BlockPos upInTheTown(ServerLevel level, BlockPos heart) {
+        return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, heart.offset(0, 0, 9));
     }
 
     /**
@@ -254,6 +273,11 @@ public final class Plaques {
         for (int i = 0; i < all.size(); i++) {
             Plaque p = all.get(i);
             if (p.up() || !Arrived.round(level, p.at(), 8)) continue;                 // [wait461] out where nobody is: when somebody is
+            if (p.site() == Site.FELL && MineStairs.underground(level, p.at())) {      // [fire468] (wanted below, from before)
+                p = new Plaque(p.site(), upInTheTown(level, v.centre()), p.wall(), p.lines(), false, p.day());
+                all.set(i, p);
+                save(id, all);
+            }
             Culture.Spot spot = p.wall() ? wallSpot(level, id, p) : groundSpot(level, v, p.at());
             if (spot == null) {
                 SHORT.put(id, "a place for the plaque at " + where(p));

@@ -574,6 +574,55 @@ public class IntegrityGameTests {
         });
     }
 
+    /** [down468] A town with a house to mend that keeps its menders busy, and a building given up on the other side of the square: both are worked at. */
+    @GameTest(template = "empty", timeoutTicks = 3400, batch = "ti04c_mended_and_cleared")
+    public static void ti04c_mended_and_cleared(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1642000);
+        for (int i = 0; i < 16; i++) {
+            helper.assertTrue(com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raise(level, t.heart().offset(-7 + i % 8 * 2, 0, 4 + i / 8 * 2), 0.0F) != null, "a folk");
+        }
+        net.minecraft.core.Direction north = net.minecraft.core.Direction.NORTH;
+        BlockPos mend = Kit.surface(level, t.heart().getX() + 30, t.heart().getZ() + 30), down = Kit.surface(level, t.heart().getX() - 30, t.heart().getZ() - 30);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stampOnly(level, "house", mend, north, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK), p -> p.pos().getY() <= mend.getY());
+        Ledger.built(t.id(), "house", mend, north);
+        int laid = com.jrpetty.mcassistant.entity.goal.BuildGoal.stampOnly(level, "house", down, north, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK), p -> p.pos().getY() <= down.getY() + 1);
+        for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[]{ net.minecraft.world.item.Items.OAK_PLANKS, net.minecraft.world.item.Items.COBBLESTONE,
+            net.minecraft.world.item.Items.OAK_LOG, net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.GLASS }) {
+            for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, t.v(), new net.minecraft.world.item.ItemStack(it, 64));
+        }
+        TownBlocks.invalidate(t.id());
+        Restore.abandoned(t.id(), new Ledger.Building("house", down, north), level.getGameTime());
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        Restore.standDownForTests(false);
+        int missing = houseCells(level, mend, north), stood = houseCells(level, down, north);
+        int[] mended = { 0 };
+        helper.onEachTick(() -> {
+            long tick = helper.getTick();
+            if (tick % 60 != 20) return;                                         // (as often as a town's round comes to it, and as the streets' does)
+            if (tick % 300 == 20) Restore.tick(level, t.v());
+            else Restore.betweenForTests(level, t.v());
+            int up = houseCells(level, mend, north) - missing, off = stood - houseCells(level, down, north);
+            mended[0] = Math.max(mended[0], up);
+            if (!(mended[0] >= 60 && off >= 40) && tick < 3200) return;
+            Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            Kit.log("[VT] ti04c at tick " + tick + ": " + mended[0] + " blocks mended, " + off + " of " + laid + " taken down");
+            if (mended[0] >= 60 && off >= 40) helper.succeed(); else helper.fail("mended " + mended[0] + ", taken down " + off);
+        });
+    }
+
+    /** The blocks that stand in the cells of a house's drawing, above its floor. */
+    private static int houseCells(ServerLevel level, BlockPos at, net.minecraft.core.Direction facing) {
+        int n = 0;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at, facing, 13)) {
+            if (p.pos().getY() >= at.getY() && p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR && !level.getBlockState(p.pos()).isAir()) n++;
+        }
+        return n;
+    }
+
     /** [hang427] A building given up over ground since cut away from under it: its footing comes down with the rest, no earth and turf
      *  put back where it hung. */
     @GameTest(template = "empty", timeoutTicks = 2400, batch = "ti04b_no_lawn_in_the_air")

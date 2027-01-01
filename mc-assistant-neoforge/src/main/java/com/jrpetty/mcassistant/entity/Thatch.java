@@ -214,7 +214,7 @@ public final class Thatch {
             List<BlockPos> cells = new ArrayList<>();
             for (BuildGoal.Placement p : BuildGoal.plan(plan, b.anchor(), b.facing(), 13)) {
                 if (p.part() != BuildGoal.Part.BLOCK || !BuildGoal.isRoof(p.style())) continue;
-                if (isThatch(level.getBlockState(p.pos()))) cells.add(p.pos());
+                if (Arrived.at(level, p.pos()) && isThatch(level.getBlockState(p.pos()))) cells.add(p.pos());   // [open468] a house over the edge of the ground that is there
             }
             if (!cells.isEmpty()) out.put(b.anchor(), cells);
         }
@@ -258,7 +258,7 @@ public final class Thatch {
         BlockPos at = null;
         for (int tries = 0; tries < 8 && at == null; tries++) {
             BlockPos c = cells.get(level.getRandom().nextInt(cells.size()));
-            if (isThatch(level.getBlockState(c)) && level.getBlockState(c.above()).isAir() && BaseFireBlock.canBePlacedAt(level, c.above(), net.minecraft.core.Direction.UP)) {
+            if (Arrived.at(level, c) && isThatch(level.getBlockState(c)) && level.getBlockState(c.above()).isAir() && BaseFireBlock.canBePlacedAt(level, c.above(), net.minecraft.core.Direction.UP)) {
                 at = c.above();
             }
         }

@@ -163,7 +163,7 @@ public final class Windmill {
         List<Container> out = new ArrayList<>();
         if (!Arrived.at(level, b.anchor())) return out;
         for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
-            if (p.part() != BuildGoal.Part.CHEST) continue;
+            if (p.part() != BuildGoal.Part.CHEST || !Arrived.at(level, p.pos())) continue;
             if (level.getBlockState(p.pos()).getBlock() instanceof ChestBlock && level.getBlockEntity(p.pos()) instanceof Container c) out.add(c);
         }
         return out;

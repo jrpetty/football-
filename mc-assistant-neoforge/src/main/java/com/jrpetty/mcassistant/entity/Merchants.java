@@ -106,7 +106,7 @@ public final class Merchants {
      * the heart) and none its stores already hold, a different choice from one market day to the next.
      */
     static List<Ware> choose(ServerLevel level, Villages.Village v, long day) {
-        Holder<Biome> here = level.getBiome(v.centre());
+        Holder<Biome> here = Arrived.biome(level, v.centre());
         List<Ware> fit = new ArrayList<>();
         for (Ware w : WARES) {
             if (w.growsIn().test(here)) continue;

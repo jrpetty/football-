@@ -456,7 +456,7 @@ public final class Disasters extends SavedData {
         if (t != null) return t;
         if (!level.isRaining()) return false;
         BlockPos c = v.centre();
-        return level.getBiome(c).value().getPrecipitationAt(c) == Biome.Precipitation.RAIN;
+        return Arrived.biome(level, c).value().getPrecipitationAt(c) == Biome.Precipitation.RAIN;
     }
 
     /** The town's look at the sky, every half a minute: the day's wet looks counted, and the day closed when it turns. */

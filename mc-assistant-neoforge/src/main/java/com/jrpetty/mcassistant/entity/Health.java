@@ -420,7 +420,7 @@ public final class Health {
         if (w != null) return w;
         if (!level.isRaining()) return false;
         BlockPos head = BlockPos.containing(f.getX(), f.getEyeY(), f.getZ());
-        return level.isRainingAt(head) || Weather.stormy(level) && !Weather.roofed(level, f.blockPosition()) && level.canSeeSky(head);
+        return Arrived.rainsAt(level, head) || Weather.stormy(level) && !Weather.roofed(level, f.blockPosition()) && level.canSeeSky(head);
     }
 
     /** Does this town catch colds yet: settled (three days founded, six folk), or as the tests have it? */
@@ -599,6 +599,7 @@ public final class Health {
     /** The head of the bed one half of which is here, or null if it is no bed. */
     @Nullable
     static BlockPos head(ServerLevel level, BlockPos pos) {
+        if (!Arrived.at(level, pos)) return null;                               // [open468] a bed whose ground is still on its way is not waited for
         BlockState st = level.getBlockState(pos);
         if (!(st.getBlock() instanceof BedBlock)) return null;
         return st.getValue(BedBlock.PART) == BedPart.HEAD ? pos : pos.relative(st.getValue(BedBlock.FACING));

@@ -474,7 +474,7 @@ public final class Kitchen {
     static boolean coldDay(ServerLevel level, UUID village, long day) {
         if (Seasons.season(village, day) == Seasons.Season.WINTER || level.isRaining()) return true;
         Villages.Village v = Villages.get(village);
-        return v != null && level.getBiome(v.centre()).value().coldEnoughToSnow(v.centre());
+        return v != null && Arrived.biome(level, v.centre()).value().coldEnoughToSnow(v.centre());
     }
 
     /** Is the town short of food: short rations, a drought's rationing, or a winter with little put by? */

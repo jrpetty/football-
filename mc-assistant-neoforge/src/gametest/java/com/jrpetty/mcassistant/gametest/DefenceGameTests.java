@@ -1250,6 +1250,8 @@ public class DefenceGameTests {
         com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, small);
         BlockPos moved = com.jrpetty.mcassistant.entity.Homes.homeOf(b);
         boolean still = Ledger.buildings(small).stream().anyMatch(h -> h.anchor().equals(over));
+        // [next468] Empty, with its beds in it, and to be taken down: no house for the next household on the list.
+        BlockPos letAgain = com.jrpetty.mcassistant.entity.Homes.vacancyForTests(level, small, java.util.List.of(b));
         com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, small);
         boolean gone = Ledger.buildings(small).stream().noneMatch(h -> h.anchor().equals(over));
         com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, big);
@@ -1292,6 +1294,7 @@ public class DefenceGameTests {
         helper.assertTrue(taken && free, "their house is no lot of ours: " + taken + ", and there are others: " + free);
         helper.assertTrue(over.equals(theirs) && ours == null, "the one on the roof gives way, not the other: " + theirs + ", " + ours);
         helper.assertTrue(other.equals(moved) && still, "its household in the empty house first: " + moved + ", " + still);
+        helper.assertTrue(letAgain == null, "and nobody else is let into it meanwhile: " + letAgain);
         helper.assertTrue(gone, "and then it is given up");
         helper.assertTrue(Ledger.buildings(big).stream().anyMatch(h -> h.anchor().equals(under)), "the house below is on its books");
         helper.assertTrue(down > 60 && left == 0, "taken down: " + down + ", left " + left);
@@ -1299,6 +1302,57 @@ public class DefenceGameTests {
         helper.assertTrue(bared > 0 && waits && beds > 0, "their bed made up in the new house: " + waits + ", " + beds);
         helper.assertTrue(desk.equals(school) && homes == null && had && wanted, "the school gives way to the homes: " + school + ", " + homes + ", " + had + ", " + wanted);
         helper.succeed();
+    }
+
+    /** The bell, with masonry hard by every guard's place on the ring: each stands clear of it, and is not shoved out of the wall and put back in, over and over. */
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "dw16_clear_of_the_wall")
+    public static void dw16_clear_of_the_wall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Kit.noLeftoverPlayers(level);
+        final int x = 1787000;
+        ground(level, x, Z, 40);
+        BlockPos heart = flat(level, x, Z, 36);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 3000L);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(first != null, "a town");
+        UUID village = first.ownerId();
+        Villages.Village v = Villages.get(village);
+        List<VillageFolkEntity> watch = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            VillageFolkEntity g = guard(level, v.centre().offset(-4 + i * 2, 0, 5));
+            helper.assertTrue(g != null, "a guard");
+            watch.add(g);
+        }
+        first.setJob(StationTask.FARM);
+        Muster.forTests(true);
+        Raids.warAlarm(level, v, "raiders sighted", Direction.EAST, 1400L);
+        int walled = 0;
+        for (VillageFolkEntity g : watch) {
+            BlockPos m = Muster.markForTests(level, v, g);
+            double[] at = Muster.pointForTests(level, v, g);
+            if (m == null || at == null || !BlockPos.containing(at[0], m.getY(), at[1]).equals(m)) continue;
+            double ox = at[0] - m.getX() - 0.5, oz = at[1] - m.getZ() - 0.5;
+            if (Math.max(Math.abs(ox), Math.abs(oz)) <= 0.22) continue;
+            BlockPos by = Math.abs(ox) >= Math.abs(oz) ? m.offset(ox > 0 ? 1 : -1, 0, 0) : m.offset(0, 0, oz > 0 ? 1 : -1);
+            for (int y = 0; y < 3; y++) level.setBlock(by.above(y), Blocks.COBBLESTONE.defaultBlockState(), 2);
+            walled++;
+        }
+        final int by = walled;
+        helper.assertTrue(by > 0, "a place by a wall");
+        helper.runAfterDelay(900, () -> {
+            int on = 0, out = 0, most = 0;
+            for (VillageFolkEntity g : watch) {
+                if (Muster.onMarkForTests(level, v, g)) on++;
+                int n = com.jrpetty.mcassistant.entity.StepOut.timesForTests(g.getUUID());
+                out += n;
+                most = Math.max(most, n);
+            }
+            Kit.log("[VT] dw16 " + by + " places by a wall; " + on + " of " + watch.size() + " guards at theirs; set out of a wall " + out + " times, one of them " + most);
+            helper.assertTrue(on == watch.size(), "every guard at its place: " + on);
+            helper.assertTrue(most <= 1, "and left there: " + most);
+            helper.succeed();
+        });
     }
 
     /** The blocks of a house's drawing that stand here, or stand in for one. */

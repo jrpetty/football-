@@ -120,8 +120,8 @@ public final class Dreams {
         Persona p = f.persona();
         if (!p.rolled() || !s.rolled) return;
         long day = level.getDayTime() / 24000L;
-        if (!s.seenSea && level.getBiome(f.blockPosition()).is(BiomeTags.IS_OCEAN)
-                || !s.seenSea && level.getBiome(f.blockPosition()).is(BiomeTags.IS_BEACH)) {
+        if (!s.seenSea && Arrived.biome(level, f.blockPosition()).is(BiomeTags.IS_OCEAN)
+                || !s.seenSea && Arrived.biome(level, f.blockPosition()).is(BiomeTags.IS_BEACH)) {
             s.seenSea = true;
             p.remember(day, "I stood by the sea", p.ambition() == Persona.Ambition.SEE_THE_SEA ? 8 : 3);
         }
