@@ -249,7 +249,7 @@ public final class Footways {
             if (skip(s.getKey()) || s.getKey().equals(project)) continue;
             if (gap(mine, footprint(s.getKey(), s.getValue().anchor(), s.getValue().facing(), true)) < GAP) return true;
         }
-        return false;
+        return NextTown.built(village, mine, GAP);                          // [next467] nor one of the next town's: a house was set out on its roof
     }
 
     /** Ground a building of the ledger does not hold to itself: the wall round the square, the storehouse in its shed. */

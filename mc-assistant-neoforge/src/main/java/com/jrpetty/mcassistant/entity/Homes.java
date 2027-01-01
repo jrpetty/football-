@@ -870,7 +870,14 @@ public final class Homes {
      */
     private static void bareToLet(ServerLevel level, UUID village, int households, long day) {
         Map<Long, Integer> bare = new java.util.LinkedHashMap<>();
-        if (households > 0) {
+        // [next467] First of all a house somebody lives in with not one bed in it (moved there in a hurry: NextTown).
+        for (Home h : homes(village).values()) {
+            if (!h.members.isEmpty() && HomeSites.isHouse(h.structure) && Arrived.at(level, h.anchor) && bedsIn(level, village, h).isEmpty()) {
+                bare.put(h.anchor.asLong(), Math.min(LET_WITH, h.members.size()));
+            }
+        }
+        households += bare.size();
+        if (households > bare.size()) {
             for (Home h : homes(village).values()) {
                 if (bare.size() >= households) break;
                 if (!h.vacant() || h.tenure == Tenure.PLAYER || seat(h) || Ledger.raising(village, h.anchor) || Flats.isFlat(h) || TerraceRows.isHouse(h)
@@ -884,6 +891,19 @@ public final class Homes {
             }
         }
         BARE_TO_LET.put(village, bare);
+    }
+
+    /** [next467] An empty house with no beds made up in it yet, for a household that has to leave its own and can bring its beds along. */
+    @Nullable
+    static Home bareFor(ServerLevel level, UUID village, BlockPos from) {
+        Home best = null;
+        for (Home h : homes(village).values()) {
+            if (!h.vacant() || h.tenure == Tenure.PLAYER || !HomeSites.isHouse(h.structure) || Ledger.raising(village, h.anchor) || Flats.isFlat(h)
+                || TerraceRows.isHouse(h) || OwnHomes.isOwn(h) || HousingMarket.isPrivate(village, h.anchor) || !Arrived.at(level, h.anchor)
+                || NoWayHome.shut(village, h, level.getDayTime() / 24000L)) continue;
+            if (best == null || h.anchor.distSqr(from) < best.anchor.distSqr(from)) best = h;
+        }
+        return best;
     }
 
     /** [let465] Does this house wait for a bed before it can be let to somebody on the list? */

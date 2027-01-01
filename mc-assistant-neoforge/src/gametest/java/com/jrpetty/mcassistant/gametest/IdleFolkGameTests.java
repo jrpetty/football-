@@ -1530,6 +1530,45 @@ public class IdleFolkGameTests {
     }
 
     /**
+     * [next467] The same evening, and a stroll of its own it finds a way to in the quiet ticks between: its place in the queue is kept for the walk it
+     * was told to ask for again. (Each stroll put it at the back, and it was told to wait as often as it asked.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "if57_keeps_its_place")
+    public static void if57_keeps_its_place(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6332000, 8);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = false;
+        com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(3);
+        int[] asked = { 0 }, strolls = { 0 }, went = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 60 || went[0] >= 0) return;
+            f.setAutonomous(false);
+            f.clearQueue();
+            if (!f.onGround()) return;
+            if (t % 20 == 10 && asked[0] > 0) {
+                if (f.getNavigation().createPath(f.blockPosition().offset(0, 0, -6), 1) != null) strolls[0]++;
+                return;
+            }
+            if (t % 20 != 0) return;
+            asked[0]++;
+            com.jrpetty.mcassistant.entity.FolkNavigation.spendForTests(level.getServer());
+            boolean way = f.getNavigation().createPath(f.blockPosition().offset(0, 0, 6), 1) != null;
+            if (way) went[0] = asked[0];
+            if (way || asked[0] >= 6) {
+                com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
+                Kit.log("[VT] if57 a way at ask " + went[0] + " of " + asked[0] + ", " + strolls[0] + " strolls between");
+                helper.assertTrue(strolls[0] > 0, "a stroll looked for between");
+                helper.assertTrue(went[0] == 2, "its place kept: a way at ask " + went[0] + " of " + asked[0]);
+                helper.succeed();
+            }
+        });
+    }
+
+    /**
      * [twice463] Two cafes of the town's: one stands full of its own beginnings (a second floor of planks over the first, earth in between), and is dug
      * clear by hand, its own furniture left where the drawing has it; the other is as it was drawn, and nobody touches it.
      */

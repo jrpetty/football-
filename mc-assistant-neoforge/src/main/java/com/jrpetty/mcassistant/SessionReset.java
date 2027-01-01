@@ -90,6 +90,7 @@ public final class SessionReset {
         Villages.resetForTests();
         com.jrpetty.mcassistant.entity.TownMine.resetForTests();
         com.jrpetty.mcassistant.entity.PitchIn.resetForTests();       // [pitch110] nobody out with anybody
+        com.jrpetty.mcassistant.entity.NextTown.resetForTests();      // [next467] what the towns round about have built, reckoned afresh
         VillagerTakeover.resetForTests();
         VillageSpawner.resetForTests();
         com.jrpetty.mcassistant.net.ProfileNetwork.reset();       // [folk-ui] when each player was last sent a profile

@@ -546,10 +546,13 @@ public final class Restore {
      *  own ground, nothing of a building of the register standing over the same ground). */
     static List<BlockPos> laid(Level level, Villages.Village v, Ledger.Building b) {
         List<BlockPos> out = new ArrayList<>();
+        List<Villages.Village> by = NextTown.by(v, b.anchor());                     // [next467]
         for (BuildGoal.Placement p : BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
             if (p.part() == BuildGoal.Part.CLEAR || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (empty(st) || natural(st) || TownBlocks.fitting(st)) continue;
+            // The roof it stood on is the neighbours'. (A bed made up where their drawing has a roof tile is not.)
+            if (!by.isEmpty() && p.part() != BuildGoal.Part.BED && NextTown.holds(level, by, p.pos())) continue;
             Ledger.Building over = TownBlocks.buildingAt(level, v, p.pos());
             if (over != null && (!over.anchor().equals(b.anchor()) || stands(v.id(), over)) && !inTheWay(level, v, over, p, st)) continue;
             if (over == null && holdsUp(level, v, b, p.pos())) continue;
@@ -660,7 +663,12 @@ public final class Restore {
                         if (!it.isEmpty()) Crafts.store(level, v, it);
                     }
                 }
-                for (ItemStack drop : Block.getDrops(st, level, p, level.getBlockEntity(p))) Crafts.store(level, v, drop);
+                // [next467] A bed is two blocks, and the drawing has its foot, which drops nothing (the head falls off it, wherever that lands): taken up whole.
+                if (st.getBlock() instanceof net.minecraft.world.level.block.BedBlock bed) {
+                    BlockPos half = p.relative(net.minecraft.world.level.block.BedBlock.getConnectedDirection(st));
+                    if (level.getBlockState(half).is(bed)) level.setBlock(half, Blocks.AIR.defaultBlockState(), 18);
+                    Crafts.giveBack(level, v, bed.asItem(), 1);
+                } else for (ItemStack drop : Block.getDrops(st, level, p, level.getBlockEntity(p))) Crafts.store(level, v, drop);
                 BlockState back = !ground ? Blocks.AIR.defaultBlockState()
                     : level.getBlockState(p.above()).isAir() ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState();
                 level.setBlock(p, back, 3);
@@ -695,6 +703,7 @@ public final class Restore {
     public static void tick(ServerLevel level, Villages.Village v) {
         if (stoodDown) return;
         survey(level, v);
+        NextTown.look(level, v);                                          // [next467] nothing of the town's left standing in the next one's
         TerraceRows.leftStanding(level, v);                               // [rubble453]
         int done = ZoneChests.keeping(() -> work(level, v, BUDGET));      // [lag87] one look round the stores for the whole visit
         countWindows(v.id());

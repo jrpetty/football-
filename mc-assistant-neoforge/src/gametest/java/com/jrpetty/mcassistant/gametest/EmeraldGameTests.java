@@ -1178,6 +1178,14 @@ public class EmeraldGameTests {
             Kit.log("ep15 the cafe at " + s.anchor().toShortString() + ", " + (up + 1) + " course(s) up: taken up at " + (found == null ? "none" : found.anchor().toShortString()));
             ex.that(found != null && found.anchor().equals(s.anchor()) && found.facing() == s.facing(), (up + 1) + " course(s) up, where it was begun: " + found);
         }
+        // [next467] The same walls where a tavern of the town's is going up, its middle six blocks off: the tavern's, and no cafe's.
+        Villages.closedForTests(t.id());
+        com.jrpetty.mcassistant.village.Ledger.forget(t.id(), "works.begun.cafe");
+        BlockPos six = s.anchor().relative(s.facing(), 6);
+        com.jrpetty.mcassistant.village.Ledger.note(t.id(), "works.begun.tavern", six.getX() + "," + six.getY() + "," + six.getZ() + "," + s.facing().get3DDataValue() + ",6");
+        Villages.Site other = Villages.siteFor(level, t.id(), "cafe");
+        Kit.log("ep15 with a tavern going up at " + six.toShortString() + ": the cafe at " + (other == null ? "none" : other.anchor().toShortString()));
+        ex.that(other == null || !other.anchor().equals(s.anchor()), "not taken up through the tavern going up there: " + other);
         done(helper, ex);
     }
 

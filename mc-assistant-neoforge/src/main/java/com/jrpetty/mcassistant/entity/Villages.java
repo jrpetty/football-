@@ -3713,6 +3713,17 @@ public final class Villages {
         BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).put(structure, at.immutable());
     }
 
+    /** [next467] One of its buildings given up, to be taken down ({@link NextTown}): off what it has built, and it may want another. */
+    static void unbuilt(UUID villageId, String structure, BlockPos at) {
+        List<String> built = BUILT.get(villageId);
+        int i = built == null ? -1 : built.lastIndexOf(structure);
+        if (i >= 0) built.remove(i);
+        Map<String, BlockPos> where = BUILT_AT.get(villageId);
+        if (where == null || !at.equals(where.get(structure))) return;
+        where.remove(structure);
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(villageId)) if (b.structure().equals(structure) && !b.anchor().equals(at)) { where.put(structure, b.anchor()); return; }
+    }
+
     /** Tests: say where a building stands. */
     public static void builtAtForTests(UUID villageId, String structure, BlockPos at) {
         BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).put(structure, at.immutable());

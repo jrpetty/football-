@@ -65,6 +65,10 @@ public class FolkNavigation extends GroundPathNavigation {
     private int deferredRun;
     /** [turn461] The tick it was first put off since it last had its turn (-1: it is waiting for none). */
     private long waitsSince = -1;
+    /** [next467] And the place it asked for the way to then. */
+    @Nullable private BlockPos waitsFor;
+    /** [next467] One that has not asked for it again in this many ticks has given it up. */
+    private static final int GIVEN_UP = 200;
     /** [turn461] The tick it was let plan whatever the budget. */
     private long turnAt = Long.MIN_VALUE;
 
@@ -98,7 +102,12 @@ public class FolkNavigation extends GroundPathNavigation {
         long budget = com.jrpetty.mcassistant.AssistantConfig.pathBudgetMs() * 1_000_000L;
         if (budget <= 0 || spentNanos < budget || !scaling()) {
             deferredRun = 0;
-            waitsSince = -1;
+            // [next467] Its turn kept for the walk it waits for: a stroll found a way to in a quiet tick between put it at the back of the queue
+            // again, and the walk it had been told to ask for again was never looked for while the town was busy.
+            if (waitsFor == null || tick - waitsSince > GIVEN_UP || targets.stream().anyMatch(t -> t.distSqr(waitsFor) <= 9.0)) {
+                waitsSince = -1;
+                waitsFor = null;
+            }
             return true;
         }
         if (this.path != null && !this.path.isDone() && getTargetPos() != null && targets.contains(getTargetPos())) return true;
@@ -109,13 +118,17 @@ public class FolkNavigation extends GroundPathNavigation {
         if (deferredAt == tick - 1 && deferredRun >= MOST_DEFERRED_TICKS || waitsSince >= 0 && tick - waitsSince >= ASKS_AGAIN) {
             deferredRun = 0;
             waitsSince = -1;
+            waitsFor = null;
             turnAt = tick;
             return true;
         }
         if (this.level.getNearestPlayer(this.mob, WATCHED) != null || Blink.seen(this.mob)) return true;   // [tp43] in sight: never put off
         deferredRun = deferredAt == tick - 1 ? deferredRun + 1 : 1;
         deferredAt = tick;
-        if (waitsSince < 0) waitsSince = tick;
+        if (waitsSince < 0 || tick < waitsSince) {
+            waitsSince = tick;
+            waitsFor = targets.isEmpty() ? null : targets.iterator().next().immutable();
+        }
         deferredInAll++;
         return false;
     }

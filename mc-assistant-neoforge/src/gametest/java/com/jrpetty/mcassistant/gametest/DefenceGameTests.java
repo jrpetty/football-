@@ -1207,6 +1207,113 @@ public class DefenceGameTests {
     }
 
     /**
+     * [next467] A house of the smaller town's put up on the roof of one of the bigger one's. No lot of the smaller one's is taken by the other's
+     * house any more; the one on the roof gives way, its household in another house of the town's first, and it comes down by hand with
+     * not a block of the house below.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw15_not_on_their_roof")
+    public static void dw15_not_on_their_roof(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1784000;
+        ground(level, x, Z, 60);
+        ground(level, x + 100, Z - 190, 60);
+        ground(level, x + 50, Z - 95, 40);
+        BlockPos heart = flat(level, x, Z, 50), there = flat(level, x + 100, Z - 190, 50), under = flat(level, x + 50, Z - 95, 24);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 4000L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F), b = VillageFolkSpawnerBlock.raise(level, there, 0.0F);
+        helper.assertTrue(a != null && b != null && !a.ownerId().equals(b.ownerId()), "two towns");
+        UUID big = a.ownerId(), small = b.ownerId();
+        net.minecraft.core.Direction north = net.minecraft.core.Direction.NORTH;
+        java.util.function.Function<BlockPos, Integer> raised = at -> com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, north, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        BlockPos over = under.offset(2, 7, 1), other = there.offset(-24, 0, 24);
+        raised.apply(under);
+        Ledger.built(big, "house", under, north);
+        raised.apply(over);
+        Ledger.built(small, "house", over, north);
+        raised.apply(other);
+        Ledger.built(small, "house", other, north);
+        int bared = 0;                                                          // the only empty house: waiting for its beds
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", other, north, 13)) {
+            if (!level.getBlockState(p.pos()).is(net.minecraft.tags.BlockTags.BEDS)) continue;
+            level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 2);
+            bared++;
+        }
+        com.jrpetty.mcassistant.entity.Homes.enrolForTests(small);
+        com.jrpetty.mcassistant.entity.Homes.liveForTests(small, over, java.util.List.of(b), com.jrpetty.mcassistant.entity.Homes.Tenure.RENTED, null, "");
+        int[] on = com.jrpetty.mcassistant.entity.Footways.footprint("house", under.offset(5, 0, 5), north, true);
+        int[] clear = com.jrpetty.mcassistant.entity.Footways.footprint("house", under.offset(-24, 0, 0), north, true);
+        boolean taken = com.jrpetty.mcassistant.entity.NextTown.builtForTests(small, on), free = !com.jrpetty.mcassistant.entity.NextTown.builtForTests(small, clear);
+        BlockPos theirs = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(small), ours = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(big);
+        int whole = ofHouse(level, under);
+        com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, small);
+        BlockPos moved = com.jrpetty.mcassistant.entity.Homes.homeOf(b);
+        boolean still = Ledger.buildings(small).stream().anyMatch(h -> h.anchor().equals(over));
+        com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, small);
+        boolean gone = Ledger.buildings(small).stream().noneMatch(h -> h.anchor().equals(over));
+        com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, big);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int down = 0;
+        for (int i = 0; i < 40 && !com.jrpetty.mcassistant.entity.Restore.scaffolds(small).isEmpty(); i++) {
+            down += com.jrpetty.mcassistant.entity.Restore.clearForTests(level, Villages.get(small), 64);
+        }
+        java.util.Set<BlockPos> below = new java.util.HashSet<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", under, north, 13)) below.add(p.pos());
+        int left = 0;
+        for (BlockPos p : BlockPos.betweenClosed(over.offset(-8, 0, -8), over.offset(8, 16, 8))) if (!level.getBlockState(p).isAir() && !below.contains(p)) {
+            left++;
+            Kit.log("[VT] dw15 left: " + level.getBlockState(p).getBlock() + " at " + p.subtract(over).toShortString() + " from its middle");
+        }
+        com.jrpetty.mcassistant.entity.Homes.tickForTests(level, Villages.get(small));
+        boolean waits = com.jrpetty.mcassistant.entity.Homes.waitsForABedForTests(small, other);
+        Villages.forgetStock();
+        int had0 = com.jrpetty.mcassistant.entity.Market.stock(level, small, i -> i.is(net.minecraft.tags.ItemTags.BEDS));
+        boolean made = com.jrpetty.mcassistant.entity.Grow.furnish(level, Villages.get(small));
+        Kit.log("[VT] dw15 beds in the stores " + had0 + ", one made up " + made);
+        int beds = 0;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", other, north, 13)) {
+            if (level.getBlockState(p.pos()).is(net.minecraft.tags.BlockTags.BEDS)) beds++;
+        }
+        // The only school the bigger one has, through a row of the smaller one's homes: the school, to be built again somewhere else.
+        BlockPos desk = under.offset(-4, 0, 24), row = desk.offset(5, 0, 2);
+        Ledger.built(big, "school", desk, north);
+        Villages.upForTests(big, "school");
+        Ledger.built(small, "terrace", row, north);
+        BlockPos school = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(big), homes = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(small);
+        boolean had = Villages.hasBuilt(big, "school");
+        com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, big);
+        boolean wanted = !Villages.hasBuilt(big, "school");
+        int after = ofHouse(level, under);
+        Kit.log("[VT] dw15 a lot on their house turned down " + taken + ", one beside it free " + free + "; gives way " + theirs + " (the bigger one's: " + ours + "); "
+            + b.getName().getString() + " moved to " + moved + " while it stood " + still + "; given up " + gone + ", " + down + " taken down, " + left
+            + " left above; the house below " + whole + " blocks, then " + after + "; " + bared + " halves of beds taken out of the empty house, it waits for one " + waits
+            + ", then " + beds + " in it; the school at " + school + " gives way (the row of homes: " + homes + "), had one " + had + ", wants one " + wanted);
+        helper.assertTrue(taken && free, "their house is no lot of ours: " + taken + ", and there are others: " + free);
+        helper.assertTrue(over.equals(theirs) && ours == null, "the one on the roof gives way, not the other: " + theirs + ", " + ours);
+        helper.assertTrue(other.equals(moved) && still, "its household in the empty house first: " + moved + ", " + still);
+        helper.assertTrue(gone, "and then it is given up");
+        helper.assertTrue(Ledger.buildings(big).stream().anyMatch(h -> h.anchor().equals(under)), "the house below is on its books");
+        helper.assertTrue(down > 60 && left == 0, "taken down: " + down + ", left " + left);
+        helper.assertTrue(after == whole, "and nothing of the house below: " + whole + ", then " + after);
+        helper.assertTrue(bared > 0 && waits && beds > 0, "their bed made up in the new house: " + waits + ", " + beds);
+        helper.assertTrue(desk.equals(school) && homes == null && had && wanted, "the school gives way to the homes: " + school + ", " + homes + ", " + had + ", " + wanted);
+        helper.succeed();
+    }
+
+    /** The blocks of a house's drawing that stand here, or stand in for one. */
+    private static int ofHouse(ServerLevel level, BlockPos at) {
+        int n = 0;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p
+                : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at, net.minecraft.core.Direction.NORTH, 13)) {
+            BlockState st = level.getBlockState(p.pos());
+            if (st.is(net.minecraft.tags.BlockTags.BEDS) && p.pos().getY() > at.getY() + 4) continue;       // (a bed of the house on top, in the cell of a roof tile)
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR && !st.isAir()) n++;
+        }
+        return n;
+    }
+
+    /**
      * [held458] A stretch of a line given up, its two ends standing higher than the rest: its hand takes it down one place at a time. (The highest
      * block anywhere on it was next, and the hand ran the length of it, end to end, for a dozen blocks at each.)
      */

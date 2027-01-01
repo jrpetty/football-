@@ -194,7 +194,7 @@ final class WorksBegun {
                 }
                 if (miss * 4 > course.size()) continue;
                 Villages.Site site = new Villages.Site(new BlockPos(x, higher(level, drawing, x, y, z, back) ? y + 1 : y, z), back, 0);
-                if (onABuilding(id, project, site) || !nobodys(level, id, site, course)) continue;
+                if (onABuilding(id, project, site) || !nobodys(level, id, project, site, course)) continue;
                 int[] s = standing(level, project, site);
                 if (s[0] < 12 && site.anchor().getY() == y || s[0] * 10 >= s[1] * 9) continue;          // (all but done: somebody's finished building, not this one)
                 if (roofed(level, site)) continue;
@@ -244,9 +244,13 @@ final class WorksBegun {
         for (Ledger.Building b : Ledger.buildings(village)) {
             if (b.structure().equals("fortify")) continue;                  // (the wall rings the whole of it)
             int[] its = box(b.structure(), b.anchor(), b.facing());
-            if (mine[0] <= its[2] && its[0] <= mine[2] && mine[1] <= its[3] && its[1] <= mine[3]) return true;
+            if (meet(mine, its)) return true;
         }
-        return false;
+        return NextTown.stands(village, new int[]{ mine[0], mine[2], mine[1], mine[3] });     // [next467] a school's walls, taken up again through the next town's terrace
+    }
+
+    private static boolean meet(int[] a, int[] b) {
+        return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
     }
 
     private static int[] box(String drawing, BlockPos a, Direction facing) {
@@ -257,10 +261,19 @@ final class WorksBegun {
     }
 
     /** Nobody's: no player's, none that some hand of the town is raising or has the lot of, and not on the villagers' ground. */
-    private static boolean nobodys(ServerLevel level, UUID village, Villages.Site site, List<BlockPos> course) {
+    private static boolean nobodys(ServerLevel level, UUID village, String project, Villages.Site site, List<BlockPos> course) {
         BlockPos a = site.anchor();
-        for (Villages.Site s : Villages.sitesOf(village).values()) if (near(s.anchor(), a)) return false;
-        for (Villages.Site s : HomeSites.begun(village).values()) if (near(s.anchor(), a)) return false;
+        // [next467] Nor on any of the ground of another going up, however far its middle: the walls of a terrace, a few courses high, were taken for an
+        // academy's, six blocks from the terrace's own middle, and an academy was built through its houses while they were being raised.
+        int[] mine = box(HomeSites.drawing(project), a, site.facing());
+        for (Map<String, Villages.Site> going : List.of(Villages.sitesOf(village), HomeSites.begun(village))) {
+            for (Map.Entry<String, Villages.Site> e : going.entrySet()) {
+                Villages.Site s = e.getValue();
+                if (near(s.anchor(), a)) return false;
+                if (e.getKey().equals(project) || Footways.skip(e.getKey())) continue;
+                if (meet(mine, box(HomeSites.drawing(e.getKey()), s.anchor(), s.facing()))) return false;
+            }
+        }
         for (BlockPos c : course) if (PlayerBlocks.placed(level, c.offset(a))) return false;
         return !VanillaVillages.theirs(level, a);
     }
