@@ -467,6 +467,7 @@ public final class Culture {
     }
 
     static long num(String s, long otherwise) {
+        if (s == null || s.isBlank()) return otherwise;             // [num462] most of these are empty: an exception made and caught for each was dear
         try {
             return Long.parseLong(s.trim());
         } catch (RuntimeException e) {

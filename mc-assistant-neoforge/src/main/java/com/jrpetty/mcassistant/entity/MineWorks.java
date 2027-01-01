@@ -1657,7 +1657,7 @@ public final class MineWorks {
                 int idx = t.anchor + i;
                 Direction along = Direction.fromDelta(c.getX() - t.stand.get(i).getX(), 0, c.getZ() - t.stand.get(i).getZ());
                 if (along == null) return;
-                if (idx % FRAME_EVERY == 0) frame(level, w, c, along, 2);
+                if (idx % FRAME_EVERY == 0 && setWanted(level, w, c, idx)) frame(level, w, c, along, 2);
                 else if (idx % TORCH_EVERY == 3) {
                     torch(level, a, c.above(), Math.floorMod(idx / TORCH_EVERY, 2) == 0 ? along.getClockWise() : along.getCounterClockWise());
                     if (t.kind == Kind.FACE) CaveCrossing.light(level, a, c);          // [cross438] no wall to hang it on
@@ -1686,6 +1686,22 @@ public final class MineWorks {
         if (a.removeMatching(s -> s.is(Items.TORCH), 1) != 1) return;
         level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, wallSide.getOpposite()), 3);
         a.placeSound(at);
+    }
+
+    /** [props462] In sound rock a set of timber every so many blocks of a drift; where the roof is earth, gravel or sand, one every FRAME_EVERY. */
+    static final int SOUND_EVERY = 24;
+
+    /**
+     * [props462] Is a set of timber wanted here? One went in every eight blocks of every drift, seven logs to a set: Fernshaw's seventy-seven miners
+     * drove twenty drifts at once, and the mine had more logs in a day than all the houses going up, with seventy-five households waiting on a roof
+     * and not a lump of charcoal for the furnaces. Sound rock stands by itself; and while the homes wait on logs it stands without any.
+     */
+    public static boolean setWantedForTests(ServerLevel level, UUID village, BlockPos c, int idx) { return setWanted(level, works(level, village), c, idx); }
+
+    private static boolean setWanted(ServerLevel level, Works w, BlockPos c, int idx) {
+        BlockState roof = level.getBlockState(c.above(2));
+        if (roof.is(net.minecraft.tags.BlockTags.DIRT) || roof.is(Blocks.GRAVEL) || roof.is(net.minecraft.tags.BlockTags.SAND)) return true;
+        return Math.floorMod(idx, SOUND_EVERY) == 0 && !Villages.timberShort(w.village);
     }
 
     /** A timber set across the way here: a post in each wall, a cap over them, of the town's wood; in the rock only. */

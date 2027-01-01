@@ -222,6 +222,7 @@ public final class HomeStores {
         for (UUID m : h.members) if (level.getEntity(m) instanceof VillageFolkEntity f && !f.isBaby()) { heir = f; break; }
         int back = 0;
         for (Box b : of(level, v.id(), h)) {
+            if (!Arrived.round(level, b.pos(), 2)) continue;                     // [open462] (a chest changed tells the blocks round it)
             if (!(level.getBlockEntity(b.pos()) instanceof Container c)) continue;
             boolean changed = false;
             for (int i = 0; i < c.getContainerSize(); i++) {

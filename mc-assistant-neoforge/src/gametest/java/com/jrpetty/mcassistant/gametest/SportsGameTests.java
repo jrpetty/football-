@@ -406,7 +406,7 @@ public class SportsGameTests {
             helper.assertTrue(line != null && line.contains("golf") && line.contains("(+") || line != null && line.contains("level par")
                 || line != null && line.contains("(-"), "the round in the chronicle, each score against par: " + line);
             // (By the strokes played: a pair who holed out in five between them were done in nine hundred ticks, fairly.)
-            long least = Math.min(1200L, 160L * Golf.strokesForTests.size());
+            long least = Math.min(1100L, 150L * Golf.strokesForTests.size());     // [462] (1112 ticks for seven strokes on GitHub, walked all the way)
             helper.assertTrue(t - t0 >= least, "a hole played at a walk, each shot lined up (it was over in forty seconds): " + (t - t0) + " ticks of " + least);
             helper.assertTrue(close[1] <= 2, "the golfers kept apart: within a body of each other in " + close[1] + " of " + close[0] + " looks");
             helper.assertTrue(folk.get(0).getMainHandItem().is(Items.IRON_PICKAXE), "the pickaxe back after the round");

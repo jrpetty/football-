@@ -65,7 +65,7 @@ public final class SmelterFuel {
     /** Does this smelter hold ore to run and nothing it may burn on its furnaces just now? */
     public static boolean cold(VillageFolkEntity f) {
         if (f.stationTask() != AssistantEntity.StationTask.SMELT) return false;
-        if (f.countCarried(AssistantEntity.SMELTABLE_ORE) <= 0) return false;
+        if (f.countCarried(OreTrade.toFire(f.level(), f.ownerId())) <= 0) return false;
         return f.countCarried(f.smeltFuel()) <= 0 && f.countCarried(FuelBook.KELP_BLOCK) <= 0;
     }
 

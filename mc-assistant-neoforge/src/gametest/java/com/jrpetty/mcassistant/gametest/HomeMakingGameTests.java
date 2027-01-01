@@ -703,6 +703,50 @@ public class HomeMakingGameTests {
         });
     }
 
+    /** [slit462] Home, and its bed walled in on every side: into it all the same inside half a minute or so, and the night put down against the house. */
+    @GameTest(template = EMPTY, timeoutTicks = 2200, batch = "hm44_walled_in_bed")
+    public static void hm44_walled_in_bed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2534000, true, 6000);
+        VillageFolkEntity f = folk(helper, level, t, 0, StationTask.FARM);
+        BlockPos[] bed = { null };
+        long[] from = { 0 };
+        helper.runAtTickTime(10, () -> {
+            house(level, t.id(), t.heart(), -16, 20);
+            house(level, t.id(), t.heart(), 16, 20);                             // (one for the shopkeeper too)
+            Homes.tickForTests(level, t.v());
+            level.setDayTime(level.getDayTime() / 24000L * 24000L + 15000L);
+            level.updateSkyBrightness();
+        });
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (now < 20) return;
+            if (bed[0] == null) {
+                if (f.bedPos() == null || f.isSleeping()) { helper.assertTrue(now < 900, "a bed of its own: " + f.nightNote()); return; }
+                bed[0] = f.bedPos();
+                from[0] = now;
+                for (BlockPos q : BlockPos.betweenClosed(bed[0].offset(-2, 0, -2), bed[0].offset(2, 1, 2))) {
+                    if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.BedBlock) continue;
+                    if (q.getY() > bed[0].getY() && level.getBlockState(q.below()).getBlock() instanceof net.minecraft.world.level.block.BedBlock) continue;
+                    level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+                }
+                BlockPos start = Kit.surface(level, bed[0].getX() + 5, bed[0].getZ());
+                f.moveTo(start.getX() + 0.5, bed[0].getY(), start.getZ() + 0.5);
+                f.getNavigation().stop();
+                Kit.log("hm44 its bed " + bed[0].toShortString() + " walled in; it stands at " + f.blockPosition().toShortString());
+                return;
+            }
+            if (now % 100 == 0) Kit.log("hm44 " + (now - from[0]) + ": at " + f.blockPosition().toShortString() + ", " + f.nightNote() + " [" + f.bedWalkNote() + "]");
+            if (f.isSleeping()) {
+                String noted = com.jrpetty.mcassistant.village.Ledger.note(t.id(), "noway/" + Homes.homeOf(f).asLong());
+                Kit.log("hm44 asleep after " + (now - from[0]) + " at " + f.blockPosition().toShortString() + ", the house's nights " + noted);
+                helper.assertTrue(f.blockPosition().distSqr(bed[0]) <= 2, "in its own bed: " + f.blockPosition().toShortString());
+                helper.assertTrue(noted != null && noted.startsWith("1,"), "the night put down against the house: " + noted);
+                helper.succeed();
+            } else helper.assertTrue(now - from[0] < 1100, "in bed by now: " + f.blockPosition().toShortString() + ", " + f.nightNote());
+        });
+    }
+
     // ============================================================ hm40: the town's own well
 
     /** [water435] A well has one block of water in it, and a home beside it draws from it (asked for a pond's three, none ever did); the well stays full. */

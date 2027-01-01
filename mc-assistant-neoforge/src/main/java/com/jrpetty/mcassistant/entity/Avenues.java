@@ -188,6 +188,7 @@ public final class Avenues {
     /** [greens428] The same, for a green: its ground is the town's to plant however far up or down the hill it lies. */
     @javax.annotation.Nullable
     static String unfit(ServerLevel level, Villages.Village v, int[] c, BlockPos p, boolean green) {
+        if (!Arrived.round(level, p, 1)) return "not come yet";                  // [open462]
         if (Villages.onFarmland(v.id(), c[0], c[1], 1, 1)) return "a field";
         if (Layouts.street(v, c[0], c[1]) || TownPlan.isSquare(c[0], c[1])) return "on a street";
         if (!green && Math.abs(p.getY() - v.centre().getY()) > 10 && !byStreet(level, v, c, p)) return "up or down a bank";

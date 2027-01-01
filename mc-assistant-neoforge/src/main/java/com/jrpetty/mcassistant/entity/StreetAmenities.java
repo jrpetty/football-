@@ -878,6 +878,7 @@ public final class StreetAmenities {
                 if (!level.getFluidState(w).is(FluidTags.WATER) || Math.abs(y - centre.getY()) > 8) continue;
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     BlockPos bank = w.relative(d).above();
+                    if (!Arrived.at(level, bank)) continue;                               // [open462] over the edge of what has come
                     if (!level.getFluidState(bank.below()).isEmpty() || !Seating.standable(level, bank)) continue;
                     if (!Shores.walkedTo(level, v, bank)) continue;                       // [shore429] and home again
                     double dist = bank.distSqr(centre);

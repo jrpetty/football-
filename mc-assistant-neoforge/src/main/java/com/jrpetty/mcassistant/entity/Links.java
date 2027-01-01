@@ -211,7 +211,7 @@ public final class Links {
     public static String ore(VillageFolkEntity f, ServerLevel level) {
         UUID village = f.ownerId();
         Villages.Village v = village == null ? null : Villages.get(village);
-        if (v == null || f.countCarried(AssistantEntity.SMELTABLE_ORE) >= 8) return null;
+        if (v == null || f.countCarried(OreTrade.toFire(level, village)) >= 8) return null;
         int took = 0;
         for (net.minecraft.world.item.Item raw : java.util.List.of(Items.RAW_IRON, Items.RAW_GOLD, Items.RAW_COPPER)) {
             if (!OreTrade.pays(level, village, new ItemStack(raw))) continue;            // [credit91] no copper for bars nobody buys

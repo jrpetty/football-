@@ -366,7 +366,7 @@ public final class Couriers {
             if (busy.contains(key) || o.avoid.containsKey(key)) continue;
             // [diver] A smelter with its ore but nothing it may burn, and the diver's kelp blocks in the stores: a run with
             // them alone. One with its ore and its fuel, or with its ore and no kelp in the stores, is left to it, as before.
-            boolean stocked = f.countCarried(AssistantEntity.SMELTABLE_ORE) >= 8;
+            boolean stocked = f.countCarried(OreTrade.toFire(level, village)) >= 8;
             boolean kelp = !FuelBook.fuelled(f) && FuelBook.kelpInStores(level, village);
             boolean cold = SmelterFuel.cold(f);                                   // [econ32] its ore, and nothing it may burn
             if (stocked && !kelp && !cold) continue;
@@ -762,7 +762,7 @@ public final class Couriers {
             if (r.kind == Kind.KIT) {
                 got = out(c, heart, r.ask, what, Math.max(1, r.count), radius);
             } else {
-                boolean stocked = to.countCarried(AssistantEntity.SMELTABLE_ORE) >= 8;     // [diver] out with kelp blocks alone
+                boolean stocked = to.countCarried(OreTrade.toFire(level, v)) >= 8;     // [diver] out with kelp blocks alone
                 got = stocked ? 0 : c.drawFrom(heart, OreTrade.worthFiring(level, v), 32, radius);   // [credit91]
                 Villages.Village vill = Villages.get(v);
                 if (!stocked && got <= 0 && vill != null) {

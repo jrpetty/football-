@@ -41,13 +41,42 @@ public final class TownScheduler {
     /** Forget every town's beat (a world closing, or a test). */
     public static void reset() {
         LAST.clear();
+        GROUND.clear();
         tick = Long.MIN_VALUE;
         spentNanos = 0;
+    }
+
+    /** [open462] How long after a world is opened a town may still be waiting for its ground (ticks). */
+    private static final int OPENING = 2400;
+    /** [open462] When each town's ground is looked at next, in the server's ticks (never again, once it is all there). */
+    private static final Map<UUID, Long> GROUND = new ConcurrentHashMap<>();
+
+    /**
+     * [open462] Is the town's ground all there? In the first minute or two of an opened world it is still coming in, and the town's works looked at
+     * the edge of what had come and the block past it: the whole server stood and waited for that, up to a second a time, once or twice for every
+     * sort of work there is. They wait till it is in, and the rest of the world goes on meanwhile.
+     */
+    static boolean groundIn(ServerLevel level, UUID town) {
+        long now = level.getServer().getTickCount();
+        if (now > OPENING || !FolkLod.scaling(level)) return true;
+        Long next = GROUND.get(town);
+        if (next != null && (next == Long.MAX_VALUE || now < next)) return next == Long.MAX_VALUE;
+        Villages.Village v = Villages.get(town);
+        if (v == null) return true;
+        int r = (Villages.townReach(town) + 24) >> 4, cx = v.centre().getX() >> 4, cz = v.centre().getZ() >> 4;
+        for (int x = cx - r; x <= cx + r; x++) for (int z = cz - r; z <= cz + r; z++) {
+            if (!level.hasChunk(x, z) || Arrived.here(level, x, z)) continue;             // (not asked for; or come)
+            GROUND.put(town, now + 20);
+            return false;
+        }
+        GROUND.put(town, Long.MAX_VALUE);
+        return true;
     }
 
     /** Are this town's rounds of this kind due now (and is there budget left in the tick)? If so, they are booked. */
     public static boolean due(ServerLevel level, UUID town, Job job) {
         if (!FolkLod.scaling(level)) return true;
+        if (!groundIn(level, town)) return false;
         long serverTick = level.getServer().getTickCount();
         if (serverTick != tick) {
             tick = serverTick;

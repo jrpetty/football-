@@ -954,6 +954,27 @@ public class MineWorksGameTests {
         });
     }
 
+    /** [props462] Sets of timber down a drift: one in twenty-four blocks of sound rock, none while the homes wait on logs, one in eight under earth and gravel. */
+    @GameTest(template = "empty", timeoutTicks = 300, batch = "mw20_sets_of_timber")
+    public static void mw20_sets_of_timber(GameTestHelper helper) {
+        Rig r = rig(helper, 5582000, 1);
+        BlockPos spot = new BlockPos(r.sx() + 20, TOP - 20, r.sz());
+        Kit.hold(r.level(), spot.getX(), spot.getZ(), 16);
+        helper.runAtTickTime(20, () -> {
+            stone(r.level(), spot.getX() - 3, spot.getY() - 1, spot.getZ() - 3, spot.getX() + 3, spot.getY() + 6, spot.getZ() + 3);
+            int[] got = new int[4];
+            for (int k = 0; k < 4; k++) {                                       // sound rock, gravel; and the same with the homes waiting on logs
+                r.level().setBlock(spot.above(2), (k % 2 == 0 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.GRAVEL).defaultBlockState(), 2);
+                com.jrpetty.mcassistant.entity.Villages.timberShortForTests(r.v(), k >= 2);
+                for (int i = 0; i < 96; i += 8) if (MineWorks.setWantedForTests(r.level(), r.v(), spot, i)) got[k]++;
+            }
+            com.jrpetty.mcassistant.entity.Villages.timberShortForTests(r.v(), false);
+            Kit.log("[VT] mw20 sets in ninety-six blocks: " + java.util.Arrays.toString(got));
+            helper.assertTrue(got[0] == 4 && got[1] == 12 && got[2] == 0 && got[3] == 12, "4, 12, 0, 12: " + java.util.Arrays.toString(got));
+            helper.succeed();
+        });
+    }
+
     /** [climb87] A folk shut in solid rock on every side digs its head free and lives. */
     @GameTest(template = "empty", timeoutTicks = 700, batch = "mw10_dug_free")
     public static void mw10_dug_free(GameTestHelper helper) {

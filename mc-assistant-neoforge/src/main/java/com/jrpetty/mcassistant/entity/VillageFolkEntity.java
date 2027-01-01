@@ -895,7 +895,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel home && Housekeeping.underWay(this) && Housekeeping.chores(this, home)) return;
         ownTick = tickCount;                                   // [0.381.0] nothing has it: its day is its own (heldByAnother)
         if (tickCount - agendaTick < 100) {         // folk think slowly, on purpose
-            if (ownerId() != null) bedAgain();      // [again461] (but for one on its way to bed, and standing)
+            if (ownerId() != null && trip == null && expedition == null) bedAgain();      // [again461] (but for one on its way to bed, and standing)
             return;
         }
         agendaTick = tickCount;
@@ -944,7 +944,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // The town's streets, worn and paved and lit a little at a time (TownWork).
         if (ownerId() != null && level() instanceof net.minecraft.server.level.ServerLevel townLevel) {
             Villages.Village home = Villages.get(ownerId());
-            if (home != null && !TownLod.away(home.id())) {
+            if (home != null && !TownLod.away(home.id()) && TownScheduler.groundIn(townLevel, home.id())) {
                 try (Accounts.Scope paving = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.WORK)) {
                     TownWork.paving(townLevel, home);   // [city9] the streets' own round, every three seconds
                 }
@@ -7859,7 +7859,7 @@ public class VillageFolkEntity extends AssistantEntity {
             if (!(a instanceof VillageFolkEntity f) || f.stationTask() != StationTask.SMELT || !f.isAlive()) continue;
             // [diver] A smelter with its ore but nothing it may burn now (the stores' kelp blocks, while there are any) is
             // brought kelp blocks on their own; one with ore and fuel is left to it, as before.
-            boolean stocked = f.countCarried(AssistantEntity.SMELTABLE_ORE) >= 8;
+            boolean stocked = f.countCarried(OreTrade.toFire(server, village)) >= 8;
             boolean kelpWanted = FuelBook.kelpInStores(server, village) && f.countCarried(FuelBook.KELP_BLOCK) < 2;
             boolean cold = SmelterFuel.cold(f);                                   // [econ32] its ore, and nothing it may burn
             if (stocked && (FuelBook.fuelled(f) || !kelpWanted) && !cold) continue;
@@ -10792,7 +10792,10 @@ public class VillageFolkEntity extends AssistantEntity {
     /** [wf] At a fire (FireBrigade), or in out of a thunderstorm (Weather): its own work waits. */
     @Override
     protected boolean calledAway() {
-        return FireBrigade.onIt(this) || Weather.sheltering(this) || Health.laidUp(this) || Neighbourly.busy(this)   // [batchA]
+        // [road462] On the road with a caravan, or out scouting: day and night, till it is home. (At dusk its idle brain sent it home to bed, and the
+        // caravan's own round on along the road, turn and turn about all night; one up on the trade wagon was "put beside its bed" six times over.)
+        return trip != null || expedition != null
+            || FireBrigade.onIt(this) || Weather.sheltering(this) || Health.laidUp(this) || Neighbourly.busy(this)   // [batchA]
             || AtYourSide.busy(this)                            // [side114] beside a player in a fight
             || WhatFell.busy(this)                              // [fell114] a player's things to be fetched, or taken back
             || Inn.lodged(this)                                  // [batchE] asleep in a room at an inn on the road

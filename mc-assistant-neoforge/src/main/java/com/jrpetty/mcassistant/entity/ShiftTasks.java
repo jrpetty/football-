@@ -571,7 +571,7 @@ public final class ShiftTasks {
     @Nullable
     private static Item oreToSmelt(ServerLevel level, UUID village) {
         for (Item ore : List.of(Items.RAW_IRON, Items.RAW_COPPER, Items.RAW_GOLD)) {
-            if (Market.stock(level, village, x -> x.is(ore)) >= SMELT_LOT) return ore;
+            if (!OreTrade.leaves(level, village, new ItemStack(ore)) && Market.stock(level, village, x -> x.is(ore)) >= SMELT_LOT) return ore;   // [fuel462]
         }
         return null;
     }

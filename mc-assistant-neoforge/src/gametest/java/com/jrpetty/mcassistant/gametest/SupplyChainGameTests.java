@@ -2197,4 +2197,44 @@ public class SupplyChainGameTests {
         helper.assertTrue(!one && many && !third, "a second smeltery for more hands than one has room for: " + one + ", " + many + ", " + third);
         helper.succeed();
     }
+
+    /**
+     * [fuel462] Short of coal and with bars of copper lying about, the smelters leave the copper be and take the iron; with coal in, or with next to no
+     * copper, they fire it as they always did.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "sc31_last_of_the_charcoal")
+    public static void sc31_last_of_the_charcoal(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, 6712000, 40, 4, StationTask.FARM);
+        helper.assertTrue(folk.size() == 4, "the town");
+        UUID v = folk.get(0).ownerId();
+        VillageFolkEntity smelter = folk.get(0);
+        smelter.setJob(StationTask.SMELT);
+        Villages.ageForTests(v, Villages.Age.IRON);
+        String got = "";
+        boolean[] left = new boolean[3];
+        int[] iron = new int[3], copper = new int[3];
+        for (int k = 0; k < 3; k++) {                                       // no coal and copper in plenty; coal in; no coal and next to no copper
+            clearStores(level, v);
+            for (int i = 0; i < (k == 2 ? 0 : 4); i++) Market.intoStoresForTests(level, v, new ItemStack(Items.COPPER_INGOT, 64));
+            for (int i = 0; i < (k == 1 ? 6 : 0); i++) Market.intoStoresForTests(level, v, new ItemStack(Items.COAL, 64));
+            Market.intoStoresForTests(level, v, new ItemStack(Items.RAW_COPPER, 64));
+            Market.intoStoresForTests(level, v, new ItemStack(Items.RAW_IRON, 12));
+            Villages.forgetStock();
+            com.jrpetty.mcassistant.entity.MineDemand.forgetForTests(v);
+            com.jrpetty.mcassistant.entity.OreTrade.forgetForTests();
+            left[k] = com.jrpetty.mcassistant.entity.OreTrade.leaves(level, v, new ItemStack(Items.RAW_COPPER));
+            smelter.removeMatching(s -> AssistantEntity.SMELT_FUEL.test(s) || AssistantEntity.SMELTABLE_ORE.test(s), 999);
+            com.jrpetty.mcassistant.entity.Links.ore(smelter, level);
+            iron[k] = smelter.countCarried(s -> s.is(Items.RAW_IRON));
+            copper[k] = smelter.countCarried(s -> s.is(Items.RAW_COPPER));
+            got += " " + left[k] + "/" + iron[k] + "/" + copper[k];
+            helper.assertTrue(!com.jrpetty.mcassistant.entity.OreTrade.leaves(level, v, new ItemStack(Items.RAW_IRON)), "iron is never left");
+        }
+        Kit.log("[VT] sc31 copper left, iron and copper taken to the furnace:" + got);
+        helper.assertTrue(left[0] && !left[1] && !left[2], "copper left only with no coal and bars in plenty:" + got);
+        helper.assertTrue(iron[0] == 12 && copper[0] == 0, "the iron taken and the copper not:" + got);
+        helper.assertTrue(copper[1] > 0 && copper[2] > 0, "and fired as ever otherwise:" + got);
+        helper.succeed();
+    }
 }

@@ -535,6 +535,7 @@ public final class Eyesores {
 
     @Nullable
     private static Spot classify(ServerLevel level, boolean storehouse, BlockPos at, BlockState st, BlockState above, boolean street) {
+        if (!Arrived.round(level, at, 1)) return null;                           // [open462] what is beside it not come yet: the next round
         int x = at.getX(), y = at.getY(), z = at.getZ();
         // Leaves hanging with no trunk: the top counting leaves is above the top that does not.
         int withLeaves = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;

@@ -163,6 +163,7 @@ public final class StreetFurniture {
     /** The next street corner with no bench, given one. True if a bench went down. */
     static boolean bench(ServerLevel level, Villages.Village v) {
         for (Seat s : seats(v.id(), Villages.townReach(v.id()))) {
+            if (!Arrived.here(level, v.centre().getX() + s.dx() >> 4, v.centre().getZ() + s.dz() >> 4)) continue;      // [open462]
             BlockPos p = TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz());
             if (!Arrived.at(level, p) || benchAt(level, p.below()) || benchAt(level, p) || !benchFits(level, v, s, p)) continue;
             if (!TownBlocks.mayPlace(level, v, p, TownBlocks.Why.DECOR)) continue;          // [integrity]
@@ -184,6 +185,7 @@ public final class StreetFurniture {
     static int benches(ServerLevel level, Villages.Village v) {
         int n = 0;
         for (Seat s : seats(v.id(), Villages.townReach(v.id()))) {
+            if (!Arrived.here(level, v.centre().getX() + s.dx() >> 4, v.centre().getZ() + s.dz() >> 4)) continue;      // [open462]
             BlockPos p = TownLook.ground(level, v.centre().getX() + s.dx(), v.centre().getZ() + s.dz());
             if (Arrived.at(level, p) && (benchAt(level, p) || benchAt(level, p.below()))) n++;
         }

@@ -892,6 +892,7 @@ public final class GreatParks {
         Design d = design(g);
         Set<BlockPos> cells = new HashSet<>(d.water());
         for (BlockPos w : d.water()) {
+            if (!Arrived.round(level, w, 1)) continue;                               // [open462]
             if (level.getFluidState(w).isEmpty()) continue;
             for (Direction dir : new Direction[]{ Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST }) {
                 BlockPos n = w.relative(dir);

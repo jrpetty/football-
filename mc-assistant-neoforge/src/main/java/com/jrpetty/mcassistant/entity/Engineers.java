@@ -1020,6 +1020,7 @@ public final class Engineers {
             int held = count(c, s -> s.is(Items.RAW_IRON) || s.is(Items.RAW_GOLD) || s.is(Items.RAW_COPPER));
             for (Item ore : List.of(Items.RAW_IRON, Items.RAW_COPPER, Items.RAW_GOLD)) {
                 if (held >= 16) break;
+                if (OreTrade.leaves(level, v.id(), new ItemStack(ore))) continue;             // [fuel462]
                 int spare = Market.stock(level, v.id(), s -> s.is(ore)) - 8;
                 int give = Math.min(16 - held, spare / (ores.size() - i));
                 if (give <= 0 || !TownWork.take(level, v, s -> s.is(ore), give)) continue;
