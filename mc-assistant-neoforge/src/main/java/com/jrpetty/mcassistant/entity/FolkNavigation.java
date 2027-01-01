@@ -51,11 +51,22 @@ public class FolkNavigation extends GroundPathNavigation {
     private static long deferredInAll;
     /** A folk put off this many ticks running searches whatever the budget: nobody waits long. */
     private static final int MOST_DEFERRED_TICKS = 2;
+    /** [turn461] And one that asks this many ticks after it was first put off is not put off again. */
+    private static final int ASKS_AGAIN = 5;
+    /** The tests' own: this tick's budget spent. */
+    public static void spendForTests(net.minecraft.server.MinecraftServer server) {
+        budgetTick = server.getTickCount();
+        spentNanos = Long.MAX_VALUE / 2;
+    }
     /** A folk this near a player is never put off: what a player watches is as it always was. */
     private static final double WATCHED = 32.0;
     /** The last tick this folk's search was put off, and how many ticks running it has been. */
     private long deferredAt = Long.MIN_VALUE;
     private int deferredRun;
+    /** [turn461] The tick it was first put off since it last had its turn (-1: it is waiting for none). */
+    private long waitsSince = -1;
+    /** [turn461] The tick it was let plan whatever the budget. */
+    private long turnAt = Long.MIN_VALUE;
 
     /**
      * Are the savings for scale in force (FolkLod.scaling)? Everywhere but the game tests' server, where only a test
@@ -85,13 +96,26 @@ public class FolkNavigation extends GroundPathNavigation {
             spentNanos = 0;
         }
         long budget = com.jrpetty.mcassistant.AssistantConfig.pathBudgetMs() * 1_000_000L;
-        if (budget <= 0 || spentNanos < budget) return true;
-        if (!scaling()) return true;
+        if (budget <= 0 || spentNanos < budget || !scaling()) {
+            deferredRun = 0;
+            waitsSince = -1;
+            return true;
+        }
         if (this.path != null && !this.path.isDone() && getTargetPos() != null && targets.contains(getTargetPos())) return true;
-        if (deferredAt == tick - 1 && deferredRun >= MOST_DEFERRED_TICKS) return true;
+        // [turn461] Put off two ticks running; or put off once, and back after a while: its turn has come. (One that asks every few seconds was
+        // never there two ticks running. Of an evening with three hundred on their way home a hundred and twenty were told to ask again until
+        // the watch on their walk set them down beside their beds.)
+        if (turnAt == tick) return true;                          // (the look whether there is a way, and the walk sent on it)
+        if (deferredAt == tick - 1 && deferredRun >= MOST_DEFERRED_TICKS || waitsSince >= 0 && tick - waitsSince >= ASKS_AGAIN) {
+            deferredRun = 0;
+            waitsSince = -1;
+            turnAt = tick;
+            return true;
+        }
         if (this.level.getNearestPlayer(this.mob, WATCHED) != null || Blink.seen(this.mob)) return true;   // [tp43] in sight: never put off
         deferredRun = deferredAt == tick - 1 ? deferredRun + 1 : 1;
         deferredAt = tick;
+        if (waitsSince < 0) waitsSince = tick;
         deferredInAll++;
         return false;
     }
@@ -183,6 +207,11 @@ public class FolkNavigation extends GroundPathNavigation {
     /** Is a walk being travelled out of sight just now (the folk stands where it set out till it is there)? */
     public boolean travelling() {
         return travelTo != null && this.path != null && this.path == travelPath && !this.path.isDone();
+    }
+
+    /** [stale461] Travelling to the edge of sight, to go on from there to this place? */
+    boolean goesOnTo(BlockPos to) {
+        return this.travelGoal != null && this.travelGoal.distanceToSqr(to.getX() + 0.5, to.getY(), to.getZ() + 0.5) <= 12.0;
     }
 
     /** [health] Travels that ended with the folk in a block or in the water (should be none), and the last of them. */

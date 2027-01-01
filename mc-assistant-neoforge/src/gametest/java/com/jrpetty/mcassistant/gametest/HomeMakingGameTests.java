@@ -620,6 +620,89 @@ public class HomeMakingGameTests {
         });
     }
 
+    // ============================================================ hm42: no way to its bed
+
+    /** [shut461] Three nights it could not get to the bed of its house: the other house is its now, and nobody is given the one it left. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm42_no_way_to_its_bed")
+    public static void hm42_no_way_to_its_bed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2484000, true, 6000);
+        VillageFolkEntity f = folk(helper, level, t, 0, StationTask.FARM);
+        helper.runAtTickTime(10, () -> {
+            UUID id = t.id();
+            house(level, id, t.heart(), -16, 20);
+            house(level, id, t.heart(), 16, 20);
+            Homes.tickForTests(level, t.v());
+            house(level, id, t.heart(), -16, -30);                                   // (and one more, empty)
+            Homes.tickForTests(level, t.v());
+            BlockPos first = Homes.homeOf(f);
+            Kit.log("hm42 an empty house for it: " + Homes.vacancyForTests(level, id, java.util.List.of(f)));
+            helper.assertTrue(first != null, "it has a house");
+            long day = level.getDayTime() / 24000L;
+            BlockPos soon = null;
+            for (int k = 0; k < 2; k++) {
+                level.setDayTime((day + k) * 24000L + 15000L);
+                com.jrpetty.mcassistant.entity.NoWayHome.nightForTests(level, f);
+                com.jrpetty.mcassistant.entity.NoWayHome.nightForTests(level, f);          // (set down beside it twice over in the one night)
+                soon = com.jrpetty.mcassistant.entity.NoWayHome.lookForTests(level, id, day + k + 1);
+                helper.assertTrue(soon == null && first.equals(Homes.homeOf(f)), "a bad night or two is a bad night or two");
+            }
+            level.setDayTime((day + 2) * 24000L + 15000L);
+            com.jrpetty.mcassistant.entity.NoWayHome.nightForTests(level, f);
+            level.setDayTime((day + 3) * 24000L + 2000L);
+            BlockPos left = com.jrpetty.mcassistant.entity.NoWayHome.lookForTests(level, id, day + 3);
+            BlockPos now = Homes.homeOf(f);
+            BlockPos next = Homes.vacancyForTests(level, id, java.util.List.of(f));
+            Kit.log("hm42 from " + first.toShortString() + " to " + (now == null ? "nowhere" : now.toShortString()) + "; the next to be let: " + next);
+            helper.assertTrue(first.equals(left) && now != null && !now.equals(first), "moved into the other: " + now);
+            helper.assertTrue(next == null, "and the one it left is let to nobody: " + next);
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hm43: home, and not on with its errand
+
+    /**
+     * [stale461] Bedtime, and it is on its way to the far side of the town on the day's last errand: it turns round and goes home to bed, and does not
+     * finish the walk first.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2200, batch = "hm43_home_not_on")
+    public static void hm43_home_not_on(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2490000, true, 6000);
+        VillageFolkEntity f = folk(helper, level, t, 0, StationTask.FARM);
+        BlockPos[] bed = { null };
+        double[] off = { 0 };
+        int cx = t.heart().getX(), cz = t.heart().getZ();
+        Kit.hold(level, cx + 40, cz, 90);
+        helper.runAtTickTime(10, () -> {
+            house(level, t.id(), t.heart(), -16, 20);
+            house(level, t.id(), t.heart(), 16, 20);                             // (one for the shopkeeper too)
+            Homes.tickForTests(level, t.v());
+            level.setDayTime(level.getDayTime() / 24000L * 24000L + 15000L);
+            level.updateSkyBrightness();
+        });
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (now < 20) return;
+            if (bed[0] == null) {
+                if (f.bedPos() == null || f.isSleeping()) { helper.assertTrue(now < 900, "a bed of its own: " + f.nightNote()); return; }
+                bed[0] = f.bedPos();
+                BlockPos start = Kit.surface(level, cx + 30, cz + 12);
+                f.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
+                f.getNavigation().moveTo(cx + 104.5, start.getY(), cz + 12.5, 1.0D);
+                off[0] = Math.sqrt(start.distSqr(bed[0]));
+                Kit.log("hm43 its bed " + bed[0].toShortString() + ", " + Math.round(off[0]) + " off; its errand " + f.bedWalkNote());
+                return;
+            }
+            double d = Math.sqrt(f.blockPosition().distSqr(bed[0]));
+            if (now % 100 == 0) Kit.log("hm43 " + now + ": " + Math.round(d) + " off its bed, " + f.nightNote() + " [" + f.bedWalkNote() + "]");
+            helper.assertTrue(d < off[0] + 44, "it went on with its errand: " + Math.round(d) + " off its bed, from " + Math.round(off[0]));
+            if (d <= 4.0) helper.succeed();
+            else helper.assertTrue(now < 2100, "home by now: " + Math.round(d) + " off, " + f.nightNote());
+        });
+    }
+
     // ============================================================ hm40: the town's own well
 
     /** [water435] A well has one block of water in it, and a home beside it draws from it (asked for a pond's three, none ever did); the well stays full. */

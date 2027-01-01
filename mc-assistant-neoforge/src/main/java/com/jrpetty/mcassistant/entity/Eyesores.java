@@ -61,6 +61,7 @@ public final class Eyesores {
     public enum Kind {
         SPILL("a spill", 100), HOLE("a hole", 90), PILLAR("a pillar", 80), CAMP_BED("a camp bed", 70),
         CHEST("a chest left out", 65), SCAFFOLD("scaffolding", 60), ROAD("a pothole in the street", 58), STRAY("a stray block", 55),
+        TREE("a tree in the street", 52),
         SAPLING("a sapling in the street", 50), HALF_TREE("a half-felled tree", 45), TORCH("a torch on the ground", 30), SCAR("a scar in the turf", 25),
         WORN("a path worn into the mud", 20), LEAVES("leaves hanging in the air", 15);
 
@@ -503,6 +504,35 @@ public final class Eyesores {
         return s != null && s.kind() == Kind.SPILL;
     }
 
+    /**
+     * [road461] The top log of a whole tree standing in the roadway, the street laid up to it on two sides or more. The pavers pass over a cell with
+     * anything on it and the tidiers looked for half-felled ones only, so a wild tree where an avenue was carried out to its gate stood in the middle
+     * of it for good: six of them along Fernshaw's, a jungle tree in front of the south gate. Never one the town planted, nor anybody's by title.
+     */
+    private static boolean inTheRoad(ServerLevel level, BlockPos at, BlockState st) {
+        if (!st.is(BlockTags.LOGS) || !GroundCrew.tree(level, at, st)) return false;
+        BlockPos foot = TownTrees.foot(level, at);
+        if (at.getY() - foot.getY() < 2) return false;
+        BlockState under = level.getBlockState(foot.below());
+        if (!bare(under) && !under.is(Blocks.GRASS_BLOCK) && !under.is(Blocks.PODZOL) || !GroundCrew.tree(level, foot, level.getBlockState(foot))) return false;
+        int laid = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int dy = -2; dy <= 0; dy++) {
+                if (CityStreets.grade(level.getBlockState(foot.relative(d).above(dy))) < 1) continue;
+                laid++;
+                break;
+            }
+        }
+        if (laid < 2 || !(Villages.nearest(level, foot, Villages.VILLAGE_RANGE + TownPlan.PERIOD) instanceof Villages.Village v)) return false;
+        if (!Layouts.street(v, foot.getX() - v.centre().getX(), foot.getZ() - v.centre().getZ()) || TownTrees.booked(v.id(), foot)
+                || LandPlots.at(v.id(), foot.getX(), foot.getZ()) != null) return false;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, 3, 2))) {
+            BlockState l = level.getBlockState(p);
+            if (l.getBlock() instanceof LeavesBlock && !l.getValue(LeavesBlock.PERSISTENT)) return true;      // a live one, its crown on it
+        }
+        return false;
+    }
+
     @Nullable
     private static Spot classify(ServerLevel level, boolean storehouse, BlockPos at, BlockState st, BlockState above, boolean street) {
         int x = at.getX(), y = at.getY(), z = at.getZ();
@@ -532,12 +562,14 @@ public final class Eyesores {
         }
         int[] n4 = new int[4];
         int i = 0, max4 = Integer.MIN_VALUE, min4 = Integer.MAX_VALUE;
+        if (!Arrived.round(level, at, 1)) return null;                   // [wait461]
         for (Direction d : Direction.Plane.HORIZONTAL) {
             n4[i] = top(level, x + d.getStepX(), z + d.getStepZ());
             max4 = Math.max(max4, n4[i]);
             min4 = Math.min(min4, n4[i]);
             i++;
         }
+        if (inTheRoad(level, at, st)) return new Spot(Kind.TREE, at, "the street laid round it");      // [road461]
         // A trunk or a stump on its own with no crown.
         if (st.is(BlockTags.LOGS) && st.hasProperty(RotatedPillarBlock.AXIS) && st.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y
                 && !st.is(BlockTags.CRIMSON_STEMS) && !st.is(BlockTags.WARPED_STEMS)) {
@@ -702,6 +734,7 @@ public final class Eyesores {
             case HOLE -> "dug and left open (a miner's pit, a cut of the ground, a block taken for a tower)";
             case ROAD -> "a block of the street taken up and not put back";
             case WORN -> "feet cutting across beside a street or a path, the ground churned";
+            case TREE -> "a wild tree that stood there before the street did, and the pavers went round it";
             case SAPLING -> "a woodcutter replanted a wild tree's stump where a street was to run (GatherGoal, Woods)";
             case SCAR -> "ground cut (the founding's terraforming, a builder's levelling) and never grassed over";
             case HALF_TREE -> "a woodcutter (or a builder clearing its lot) left the trunk standing";

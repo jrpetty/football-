@@ -894,7 +894,10 @@ public class VillageFolkEntity extends AssistantEntity {
         // [water435] A chore for its home likewise: a bucket was fetched and put down again halfway to the well, for the evening's company.
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel home && Housekeeping.underWay(this) && Housekeeping.chores(this, home)) return;
         ownTick = tickCount;                                   // [0.381.0] nothing has it: its day is its own (heldByAnother)
-        if (tickCount - agendaTick < 100) return;   // folk think slowly, on purpose
+        if (tickCount - agendaTick < 100) {         // folk think slowly, on purpose
+            if (ownerId() != null) bedAgain();      // [again461] (but for one on its way to bed, and standing)
+            return;
+        }
         agendaTick = tickCount;
         flyTheColours();
         if (tickCount - wealthTick >= 400 || wealthTick > tickCount) { wealthTick = tickCount; showTheWealth(); }   // [lag88] (its books made up every time it thought)
@@ -7321,13 +7324,39 @@ public class VillageFolkEntity extends AssistantEntity {
         Drover.Pen p = Drover.pen(ownerId());
         if (p == null) return;
         WorkZone z = workZone();
-        if (z != null && z.center().equals(p.centre())) return;
+        boolean there = z != null && z.center().equals(p.centre());
+        if (!Drover.keepsThePen(this, p)) {                             // [pen461] hands enough in there: a pasture of its own for this one
+            if (there) ownPasture(z);
+            return;
+        }
+        if (there) return;
         setStation(p.centre(), StationTask.RANCH);
         assignPlot(WorkZone.around(p.centre(), 3, WorkZone.DEFAULT_DEPTH), "The Pen");
         setAutonomous(true);
         brain("the herd's ground is the pen now");
         FolkTalk.speak(this, "The pen's built! I'll bring the herd in.");
     }
+
+    private int pastureLook = -100000;
+
+    /** [pen461] Out of the pen, where there are hands enough, to open ground of its own with room for a herd; asked again a few minutes on where there is none. */
+    private void ownPasture(WorkZone pen) {
+        if (Drover.busy(this) || tickCount - pastureLook < 3600) return;
+        pastureLook = tickCount;
+        avoidHere = pen;
+        BlockPos site = findSite(StationTask.RANCH, radiusFor(StationTask.RANCH));
+        avoidHere = null;
+        if (site == null) return;
+        setStation(site, StationTask.RANCH);
+        assignPlot(WorkZone.around(site, radiusFor(StationTask.RANCH), depthFor(StationTask.RANCH, site)), patchNameFor(StationTask.RANCH));
+        setAutonomous(true);
+        brain("hands enough at the pen: a pasture of its own at " + site.toShortString());
+        FolkTalk.speak(this, FolkTalk.pick(getRandom(), "The pen's got hands enough. I'll keep a herd of my own, out where there's grass.",
+            "Too many of us round one gate. I'm taking a pasture.", "That pen wants two of us, not a crowd. I've found some ground."));
+    }
+
+    /** Tests: the look at whose ground the pen is. */
+    public void penForTests() { moveIntoThePen(); }
 
     /** A rancher with a built pen looks over the herd every half-minute: one that got out (through a
      *  gate a player left open, or slipping past a folk) is fetched back while it is still near. */
@@ -10480,7 +10509,36 @@ public class VillageFolkEntity extends AssistantEntity {
         // [minersdry] A miner is not led to a stop on the water's edge from up off it (down onto a strip of beach under a bank,
         // with the lake the only way on): it finds its own dry way (FolkNavigation).
         if (via != null && stationTask() == StationTask.MINE && !MineWay.shore(sl, blockPosition()) && MineWay.shore(sl, via)) return null;
-        return via;
+        return via == null ? overland(sl, dest) : via;
+    }
+
+    /** [over461] Further than this, and no one look for a way gets there: over the open country a stage at a time. */
+    private static final double OVERLAND = 96.0;
+
+    /**
+     * [over461] A long way to go and its town's map no help (it is out past the edge of it, or going there): a stage of it as the crow flies, to firm
+     * open ground, and on from there. Ashacre's folk come over to Fernshaw for the day stood in the next town's street at dusk, a hundred and seventy
+     * blocks from their beds, asking for the whole of the way at once and told each time there was none.
+     */
+    @Nullable
+    private BlockPos overland(net.minecraft.server.level.ServerLevel sl, BlockPos dest) {
+        double dx = dest.getX() + 0.5 - getX(), dz = dest.getZ() + 0.5 - getZ(), off = Math.sqrt(dx * dx + dz * dz);
+        if (off < OVERLAND) return null;
+        double way = Math.atan2(dz, dx);
+        for (int step = 44; step >= 20; step -= 12) {
+            for (int turn : new int[]{ 0, 20, -20, 45, -45, 70, -70 }) {
+                double a = way + Math.toRadians(turn);
+                int x = net.minecraft.util.Mth.floor(getX() + Math.cos(a) * step), z = net.minecraft.util.Mth.floor(getZ() + Math.sin(a) * step);
+                if (!Arrived.round(sl, new BlockPos(x, 0, z), 2)) continue;
+                BlockPos p = new BlockPos(x, sl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+                net.minecraft.world.level.block.state.BlockState under = sl.getBlockState(p.below());
+                if (Math.abs(p.getY() - getBlockY()) > 14 || !under.getFluidState().isEmpty()
+                    || CityStreets.grade(under) < 0 && !(Terraform.natural(under) && !under.is(net.minecraft.tags.BlockTags.LOGS))) continue;
+                BlockPos at = FolkLod.standAt(sl, p, position());
+                if (at != null && sl.getFluidState(at).isEmpty()) return at;
+            }
+        }
+        return null;
     }
 
     @Override

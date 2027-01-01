@@ -134,11 +134,45 @@ public final class Drover {
      */
     public static int room(@Nullable UUID village) {
         if (village == null) return 2;
-        int kept = 0;
+        int kept = 0, penned = 0;
+        Pen p = pen(village);
         for (AssistantEntity a : Villages.folkOf(village)) {
-            if (a.stationTask() == StationTask.RANCH && KEPT.getOrDefault(a.getUUID(), true)) kept++;
+            if (a.stationTask() != StationTask.RANCH || !KEPT.getOrDefault(a.getUUID(), true)) continue;
+            // [pen461] (However many stand about the one pen, it is work for two.)
+            if (p != null && a.workZone() != null && a.workZone().center().equals(p.centre()) && ++penned > PEN_HANDS) continue;
+            kept++;
         }
         return kept + 2;
+    }
+
+    /**
+     * [pen461] The most hands the fenced pen has work for: five blocks by five of it. (Every rancher of the town moved into it the day it was built:
+     * sixteen of them, after the same hen.)
+     */
+    static final int PEN_HANDS = 2;
+
+    /** [pen461] Is this one of the pen's own hands? Those on it already first, and then whoever comes first: two of them, and the same two each day. */
+    static boolean keepsThePen(VillageFolkEntity f, Pen p) {
+        int before = 0;
+        boolean on = f.workZone() != null && f.workZone().center().equals(p.centre());
+        for (AssistantEntity a : Villages.folkOf(f.ownerId())) {
+            if (a == f || a.stationTask() != StationTask.RANCH) continue;
+            boolean theirs = a.workZone() != null && a.workZone().center().equals(p.centre());
+            if (theirs != on ? theirs : a.getUUID().compareTo(f.getUUID()) < 0) before++;
+        }
+        return before < PEN_HANDS;
+    }
+
+    /** [pen461] Tests: is it one of the pen's hands? */
+    public static boolean keepsThePenForTests(VillageFolkEntity f) {
+        Pen p = pen(f.ownerId());
+        return p != null && keepsThePen(f, p);
+    }
+
+    /** [pen461] Is somebody else after this animal already? */
+    private static boolean spokenFor(@Nullable VillageFolkEntity f, Animal a) {
+        for (Map.Entry<UUID, Drive> d : DRIVES.entrySet()) if (d.getValue().animal.equals(a.getUUID()) && (f == null || !d.getKey().equals(f.getUUID()))) return true;
+        return false;
     }
 
     /** Tests: whether this rancher's ground had a herd when it last looked. */
@@ -287,9 +321,10 @@ public final class Drover {
         Animal stray = null;
         double best = Double.MAX_VALUE;
         for (Animal a : level.getEntitiesOfClass(Animal.class, new AABB(p.centre()).inflate(32, 8, 32),
-                a -> a.isAlive() && a.getTags().contains(HERD) && !a.isLeashed() && !p.inside(a.blockPosition()))) {
+                a -> a.isAlive() && a.getTags().contains(HERD) && !a.isLeashed() && !p.inside(a.blockPosition())
+                    && GAVE_UP.getOrDefault(a.getUUID(), -1L) != level.getDayTime() / 24000L)) {
             double dd = a.distanceToSqr(f);
-            if (dd < best) { best = dd; stray = a; }
+            if (dd < best && !spokenFor(f, a)) { best = dd; stray = a; }
         }
         return stray != null && bringBack(f, level, stray, p.centre(), "one of the herd got out: bringing it back to the pen");
     }
@@ -304,7 +339,7 @@ public final class Drover {
                 a -> a.isAlive() && farmed(a) && a.getTags().contains(HERD) && !a.isLeashed() && !a.hasCustomName()
                     && GAVE_UP.getOrDefault(a.getUUID(), -1L) != today)) {
             double dd = a.distanceToSqr(pasture.getCenter());
-            if (dd < 16.0 * 16.0 || dd >= best || penned(level, a)) continue;
+            if (dd < 16.0 * 16.0 || dd >= best || penned(level, a) || spokenFor(f, a)) continue;
             best = dd;
             stray = a;
         }
@@ -410,11 +445,11 @@ public final class Drover {
         EntityType<?> only = !pair ? null : sheep ? EntityType.SHEEP : EntityType.CHICKEN;
         // [wool424] Sheep before anything else while the town has folk with no bed of their own.
         boolean woolFirst = sheep && (only == null || only == EntityType.SHEEP) && Settlers.unhoused(village) > 0;
-        Animal wild = woolFirst ? wild(level, pen, herd, today, EntityType.SHEEP, RANGE) : null;
+        Animal wild = woolFirst ? wild(f, level, pen, herd, today, EntityType.SHEEP, RANGE) : null;
         boolean longWay = Math.floorMod(level.getDayTime(), 24000L) < FAR_BY;
-        if (wild == null && woolFirst && longWay) wild = wild(level, pen, herd, today, EntityType.SHEEP, FAR);
-        if (wild == null) wild = wild(level, pen, herd, today, only, RANGE);
-        if (wild == null && longWay && !pair) wild = wild(level, pen, herd, today, null, FAR);
+        if (wild == null && woolFirst && longWay) wild = wild(f, level, pen, herd, today, EntityType.SHEEP, FAR);
+        if (wild == null) wild = wild(f, level, pen, herd, today, only, RANGE);
+        if (wild == null && longWay && !pair) wild = wild(f, level, pen, herd, today, null, FAR);
         // Feed held out is how anybody fetches a sheep home: a lead only when there is none to hand.
         if (wild != null) {
             java.util.function.Predicate<ItemStack> feed = feedFor(wild);
@@ -655,7 +690,15 @@ public final class Drover {
             return;
         }
         // Near enough: it follows the hand.
-        a.getNavigation().moveTo(f, 1.1D);
+        // [rails461] If it can: with the pen's back fence between them it stood with its beak to the rails and the folk stood waiting for it, till it was
+        // let go. Round to its side of the fence, then, and up to it; from there it follows, round to the gate and in.
+        net.minecraft.world.level.pathfinder.Path way = a.getNavigation().createPath(f, 0);
+        if ((way == null || !way.canReach()) && gap > 1.6 * 1.6) {
+            walk(f, (ServerLevel) f.level(), d, itsSide(f, a, d), 0.8D, 40);
+            f.getLookControl().setLookAt(a);
+            return;
+        }
+        a.getNavigation().moveTo(way, 1.1D);
         a.getLookControl().setLookAt(f, 30.0F, 30.0F);
         f.getLookControl().setLookAt(a);
         if (gap > 4.0 * 4.0) {
@@ -709,6 +752,16 @@ public final class Drover {
         if (p != null && p.centre().equals(d.pen)) return p.settled(a.blockPosition());
         double dx = a.getX() - (d.pen.getX() + 0.5), dz = a.getZ() - (d.pen.getZ() + 0.5);
         return dx * dx + dz * dz < (d.lure != null ? 5.0 * 5.0 : 6.0 * 6.0);
+    }
+
+    /** [rails461] The ground the animal stands on; pressed up to the pen's fence from outside, the cell it stands in is the fence's: the one beyond it. */
+    private static BlockPos itsSide(VillageFolkEntity f, Animal a, Drive d) {
+        BlockPos at = a.blockPosition();
+        Pen p = f.ownerId() == null ? null : pen(f.ownerId());
+        if (p == null || !p.centre().equals(d.pen)) return at;
+        int dx = at.getX() - p.centre().getX(), dz = at.getZ() - p.centre().getZ();
+        if (Math.max(Math.abs(dx), Math.abs(dz)) != 3) return at;
+        return at.offset(Math.abs(dx) == 3 ? Integer.signum(dx) : 0, 0, Math.abs(dz) == 3 ? Integer.signum(dz) : 0);
     }
 
     /** Where the fetch walks to: the far side of the built pen (the animal following ends up well
@@ -841,16 +894,16 @@ public final class Drover {
     @Nullable
     static Animal wild(ServerLevel level, BlockPos pen, Map<EntityType<?>, Integer> herd, long today,
                        @Nullable EntityType<?> only) {
-        return wild(level, pen, herd, today, only, RANGE);
+        return wild(null, level, pen, herd, today, only, RANGE);
     }
 
     @Nullable
-    private static Animal wild(ServerLevel level, BlockPos pen, Map<EntityType<?>, Integer> herd, long today, @Nullable EntityType<?> only,
+    private static Animal wild(@Nullable VillageFolkEntity f, ServerLevel level, BlockPos pen, Map<EntityType<?>, Integer> herd, long today, @Nullable EntityType<?> only,
                                int range) {
         List<Animal> about = level.getEntitiesOfClass(Animal.class, new AABB(pen).inflate(range, RISE, range),
             a -> a.isAlive() && !a.isBaby() && farmed(a) && !a.isLeashed() && (only == null || a.getType() == only)
                 && !a.hasCustomName() && !a.isPersistenceRequired()
-                && GAVE_UP.getOrDefault(a.getUUID(), -1L) != today
+                && GAVE_UP.getOrDefault(a.getUUID(), -1L) != today && !spokenFor(f, a)
                 && a.distanceToSqr(pen.getX() + 0.5, a.getY(), pen.getZ() + 0.5) > 12.0 * 12.0
                 && !penned(level, a));
         if (about.isEmpty()) return null;

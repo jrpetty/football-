@@ -332,6 +332,7 @@ public final class Homes {
     }
 
     static boolean isBedHead(ServerLevel level, BlockPos p) {
+        if (!Arrived.at(level, p)) return false;                        // [wait461]
         BlockState st = level.getBlockState(p);
         return st.getBlock() instanceof BedBlock && st.getValue(BedBlock.PART) == BedPart.HEAD;
     }
@@ -674,6 +675,7 @@ public final class Homes {
         Villages.HOUSE_WANTED.put(id, wantsAHouse(level, id));
         Flats.tick(level, v, folk, day);               // [flats] the rest into flats, families out to houses, the blocks' upkeep
         TerraceRows.tick(level, v, day);               // [house34] the terraces finished house by house; households moving up
+        NoWayHome.morning(level, v, day);              // [shut461] a home whose beds nobody can get to: another for its household
         HomeSwaps.tick(level, v, day);                 // [swap434] neighbours who'd each be nearer their work in the other's house
         // A bed for every child (and any fetched from the shop that never came: delivered).
         for (BedErrand e : List.copyOf(BED_ERRANDS.values())) {
@@ -863,6 +865,7 @@ public final class Homes {
         for (Home h : homes(village).values()) {
             if (!h.vacant() || seat(h) || Ledger.raising(village, h.anchor) || Flats.isFlat(h)) continue;   // [flats] let by Flats
             if (!TerraceRows.mayHave(village, h, household)) continue;                                       // [house34] a town house for the well-off
+            if (NoWayHome.shut(village, h, level.getDayTime() / 24000L)) continue;                          // [shut461] no way to its beds
             if (Landlords.shuns(village, h, household)) continue;                                           // [wpc-let] not the house they walked out of
             int beds = bedsIn(level, village, h).size();
             if (beds < Math.max(1, adults)) continue;
@@ -1136,7 +1139,7 @@ public final class Homes {
     /** One bed bought and set up for a child that has none; false if none was wanted, or none could be had. */
     static boolean childBed(ServerLevel level, Villages.Village v, Home h, long day) {
         UUID id = v.id();
-        if (h.members.isEmpty() || !Arrived.at(level, h.anchor) || Ledger.raising(id, h.anchor)) return why(h, "empty, unloaded or going up");
+        if (h.members.isEmpty() || !Arrived.round(level, h.anchor, 9) || Ledger.raising(id, h.anchor)) return why(h, "empty, unloaded or going up");
         List<VillageFolkEntity> members = loadedMembers(id, h);
         List<BlockPos> beds = bedsIn(level, id, h);
         int children = (int) members.stream().filter(VillageFolkEntity::isBaby).count();
@@ -1345,7 +1348,7 @@ public final class Homes {
         Ledger.Building b = building(village, h.anchor);
         if (b == null || !Arrived.at(level, h.anchor)) return null;
         for (BuildGoal.Placement p : BuildGoal.plan(drawing(village, h), b.anchor(), b.facing(), 13)) {
-            if (p.part() == BuildGoal.Part.CHEST && level.getBlockState(p.pos()).getBlock() instanceof net.minecraft.world.level.block.ChestBlock) return p.pos();
+            if (p.part() == BuildGoal.Part.CHEST && Arrived.at(level, p.pos()) && level.getBlockState(p.pos()).getBlock() instanceof net.minecraft.world.level.block.ChestBlock) return p.pos();
         }
         return null;
     }

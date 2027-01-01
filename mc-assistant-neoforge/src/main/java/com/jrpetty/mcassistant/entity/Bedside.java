@@ -341,6 +341,7 @@ public final class Bedside {
 
     /** A floor to stand on: solid under, two clear over, no water, not a doorway. */
     static boolean standable(net.minecraft.world.level.Level level, BlockPos p) {
+        if (!Arrived.at(level, p)) return false;                        // [wait461]
         BlockState feet = level.getBlockState(p), head = level.getBlockState(p.above());
         // [tp50] A carpet is floor to lie on (the upper rooms are carpeted between the beds: no floor up there at all, and a folk
         // wedged upstairs with its bed across the town found none to lie on).

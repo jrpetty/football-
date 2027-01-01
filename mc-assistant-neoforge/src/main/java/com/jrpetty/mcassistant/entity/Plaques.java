@@ -253,7 +253,7 @@ public final class Plaques {
         List<Plaque> all = plaques(id);
         for (int i = 0; i < all.size(); i++) {
             Plaque p = all.get(i);
-            if (p.up()) continue;
+            if (p.up() || !Arrived.round(level, p.at(), 8)) continue;                 // [wait461] out where nobody is: when somebody is
             Culture.Spot spot = p.wall() ? wallSpot(level, id, p) : groundSpot(level, v, p.at());
             if (spot == null) {
                 SHORT.put(id, "a place for the plaque at " + where(p));

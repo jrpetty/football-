@@ -262,7 +262,21 @@ public final class VanillaVillages {
      * starts. Nothing in a world with no structures (the test worlds).
      */
     public static int lookAround(ServerLevel level, BlockPos at, int blocks) {
+        return look(level, at, blocks, true);
+    }
+
+    /** [wait461] The same, with nothing waited for: ground that is not in the world is asked for. True once all of it has been looked at. */
+    public static boolean lookLater(ServerLevel level, BlockPos at, int blocks) {
+        return look(level, at, blocks, false) >= 0;
+    }
+
+    /** [wait461] Ground asked for to read what the world built on it: half a minute of it, and it goes again. */
+    private static final net.minecraft.server.level.TicketType<ChunkPos> LOOK = net.minecraft.server.level.TicketType.create(
+        "mc_assistant_villages", java.util.Comparator.comparingLong(ChunkPos::toLong), 600);
+
+    private static int look(ServerLevel level, BlockPos at, int blocks, boolean wait) {
         if (!apart()) return 0;
+        boolean all = true;
         int found = 0;
         try {
             if (!level.structureManager().shouldGenerateStructures()) return 0;
@@ -283,9 +297,15 @@ public final class VanillaVillages {
                             // Its start may lie a region off and its houses still reach here: up to eight chunks either way.
                             if (c.x < cx0 - 8 || c.x > cx1 + 8 || c.z < cz0 - 8 || c.z > cz1 + 8) continue;
                             String look = level.dimension().location() + "|" + registry.getKey(h.value()) + "|" + c.x + "|" + c.z;
-                            if (!LOOKED.add(look)) continue;
+                            if (LOOKED.contains(look)) continue;
                             StructureCheckResult r = level.structureManager().checkStructurePresence(c, h.value(), pl, false);
-                            if (r == StructureCheckResult.START_NOT_PRESENT) continue;
+                            if (r == StructureCheckResult.START_NOT_PRESENT) { LOOKED.add(look); continue; }
+                            if (!wait && !Arrived.here(level, c.x, c.z)) {
+                                level.getChunkSource().addRegionTicket(LOOK, c, 0, c);
+                                all = false;
+                                continue;
+                            }
+                            LOOKED.add(look);
                             ChunkAccess chunk = level.getChunk(c.x, c.z, ChunkStatus.STRUCTURE_STARTS);
                             StructureStart start = level.structureManager().getStartForStructure(SectionPos.bottomOf(chunk), h.value(), chunk);
                             if (start == null || !start.isValid()) continue;
@@ -299,7 +319,7 @@ public final class VanillaVillages {
             // known by their bells, as they are anyway.
             LOG.debug("[MCA-PEOPLES] looking for villages round {} failed: {}", at.toShortString(), ex.toString());
         }
-        return found;
+        return all ? found : -1;
     }
 
     /** The village the world built that this spot (in a chunk that is loaded) is part of, noted; null if none. Cheap:

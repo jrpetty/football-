@@ -44,6 +44,8 @@ public final class Caravans {
         @Nullable UUID llama;
         int walkTick = -1000, gainedTick;
         double best = Double.MAX_VALUE;
+        /** [ford461] The steps left to the next place by the way its town walks, the fewest yet. */
+        int left = Integer.MAX_VALUE;
         @Nullable BlockPos window;
         int spokeTick = -100000;
         /** An envoy's trip: what it has come about (Envoys); null for a caravan. */
@@ -382,15 +384,23 @@ public final class Caravans {
         BlockPos wp = t.way.get(t.at);
         BlockPos onGround = surface(level, wp);
         double d = flat(f.blockPosition(), onGround);
-        if (d <= 9.0) {
+        // [ford461] (A step of the way out on a lake is none: on to the next with ground or a deck under it. The hands swam out to each, were put
+        // back on the bank, and swam out again, a quarter of the day in the water.)
+        boolean wet = t.at < t.way.size() - 1 && Arrived.here(level, wp.getX() >> 4, wp.getZ() >> 4) && !level.getFluidState(onGround.below()).isEmpty();
+        if (d <= 9.0 || wet) {
             t.at++;
+            t.left = Integer.MAX_VALUE;
             t.best = Double.MAX_VALUE;
             t.gainedTick = f.tickCount;
             return true;
         }
         if (d < t.best - 1.0) { t.best = d; t.gainedTick = f.tickCount; }
         if (f.getNavigation().isDone() || f.tickCount - t.walkTick > 100) {
-            f.walkTo(onGround, 0.75D * RoadWorks.pace(f));                   // [trade-world] quicker on a made road
+            // [ford461] In its own town, round by the way the town walks; and getting on by that is getting on, whichever way it leads.
+            BlockPos via = d > 16.0 * 16.0 ? f.wayToward(onGround) : null;
+            int left = via == null ? -1 : f.wayLeft(onGround);
+            if (left >= 0 && left < t.left - 2) { t.left = left; t.gainedTick = f.tickCount; }
+            f.walkTo(via == null ? onGround : via, 0.75D * RoadWorks.pace(f));   // [trade-world] quicker on a made road
             t.walkTick = f.tickCount;
         }
         // No nearer for half a minute (a river with no bridge yet, a cliff): set down at the next step.
@@ -402,6 +412,7 @@ public final class Caravans {
             Riding.bringAlong(f, level, onGround.getX() + 0.5, onGround.getY(), onGround.getZ() + 0.5);
             t.gainedTick = f.tickCount;
             t.best = Double.MAX_VALUE;
+            t.left = Integer.MAX_VALUE;
         }
         if (f.tickCount - t.spokeTick > 2400) {
             t.spokeTick = f.tickCount;

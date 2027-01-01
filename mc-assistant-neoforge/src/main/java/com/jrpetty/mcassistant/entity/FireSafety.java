@@ -132,7 +132,7 @@ public final class FireSafety {
     static List<BlockPos> burnables(ServerLevel level, BlockPos forge) {
         List<BlockPos> out = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(forge.offset(-1, -1, -1), forge.offset(1, 1, 1))) {
-            if (q.equals(forge)) continue;
+            if (q.equals(forge) || !Arrived.here(level, q)) continue;   // [wait461]
             BlockState st = level.getBlockState(q);
             if (!st.isAir() && st.isFlammable(level, q, Direction.UP)) out.add(q.immutable());
         }

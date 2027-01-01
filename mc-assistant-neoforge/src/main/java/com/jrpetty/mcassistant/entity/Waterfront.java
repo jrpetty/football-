@@ -140,7 +140,7 @@ public final class Waterfront {
 
     /** Open water at the surface: water, with air above it. */
     static boolean water(ServerLevel level, BlockPos p) {
-        return level.getBlockState(p).is(Blocks.WATER) && level.getFluidState(p).isSource() && level.getBlockState(p.above()).isAir();
+        return Arrived.at(level, p) && level.getBlockState(p).is(Blocks.WATER) && level.getFluidState(p).isSource() && level.getBlockState(p.above()).isAir();
     }
 
     /** Lay the jetty for nothing (the showcase and the tests). Returns blocks placed. */

@@ -539,7 +539,7 @@ public final class Decor {
 
     private static boolean byADoor(Level level, BlockPos c) {
         for (Direction d : Direction.Plane.HORIZONTAL) {
-            if (level.getBlockState(c.relative(d)).getBlock() instanceof DoorBlock) return true;
+            if (Arrived.here(level, c.relative(d)) && level.getBlockState(c.relative(d)).getBlock() instanceof DoorBlock) return true;   // [wait461]
         }
         return false;
     }
@@ -586,6 +586,7 @@ public final class Decor {
             if (!level.getEntitiesOfClass(HangingEntity.class, new AABB(h).inflate(0.05)).isEmpty()) continue;
             for (Direction d : sides) {
                 BlockPos w = h.relative(d);
+                if (!Arrived.here(level, w)) continue;
                 BlockState ws = level.getBlockState(w);
                 if (!ws.isFaceSturdy(level, w, d.getOpposite()) || ws.getBlock() instanceof DoorBlock) continue;
                 out.add(new Spot(h.immutable(), d.getOpposite()));

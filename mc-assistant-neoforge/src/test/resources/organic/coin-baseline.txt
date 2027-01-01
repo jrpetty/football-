@@ -362,6 +362,7 @@ PLAYER|com/jrpetty/mcassistant/entity/MyBusinesses.java|f.earn((int) (paid / 100
 TRANSFER|com/jrpetty/mcassistant/entity/MyBusinesses.java|nb.till += capital;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 TRANSFER|com/jrpetty/mcassistant/entity/Neighbourly.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 PLAYER|com/jrpetty/mcassistant/entity/NetherGuests.java|f.earn(CHART_PRICE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/NoWayHome.java|to.saved += saved;|the household's own savings, out of the home it leaves (left with nothing there) and into the one it moves to
 PLAYER|com/jrpetty/mcassistant/entity/OutdoorTalk.java|Ledger.addCoins(village, price);|paid out of a player's coin items
 PLAYER|com/jrpetty/mcassistant/entity/OutdoorTalk.java|Ledger.addCoins(v.id(), price);|paid out of a player's coin items
 PLAYER|com/jrpetty/mcassistant/entity/OutdoorTalk.java|f.earn(GOLEM_FEE);|paid out of a player's coin items

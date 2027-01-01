@@ -286,8 +286,10 @@ public final class TownLife {
         Boolean known = LIT.get(key);
         if (known != null && known == on) return;
         Fittings f = fittings(b);
+        boolean here = true;
         for (int i = 0; i < f.windows().size(); i++) {
             BlockPos w = f.windows().get(i);
+            if (!Arrived.at(level, w)) { here = false; continue; }              // [wait461] (the rest of them another time)
             BlockState st = level.getBlockState(w);
             BlockState to = null;
             if (on) {
@@ -307,7 +309,7 @@ public final class TownLife {
                 level.setBlock(in, Blocks.AIR.defaultBlockState(), 3);
             }
         }
-        LIT.put(key, on);
+        if (here) LIT.put(key, on);
     }
 
     // ------------------------------------------------------------------ the hearth
@@ -485,7 +487,7 @@ public final class TownLife {
     static boolean scarecrow(ServerLevel level, @Nullable Villages.Village v, BlockPos centre, int r, boolean free) {
         if (!free && v == null) return false;
         long key = centre.asLong();
-        if (GUARDED.contains(key)) return false;
+        if (GUARDED.contains(key) || !Arrived.round(level, centre, r + 2)) return false;      // [wait461]
         for (BlockPos p : BlockPos.betweenClosed(centre.offset(-r - 1, -3, -r - 1), centre.offset(r + 1, 5, r + 1))) {
             if (level.getBlockState(p).is(Blocks.CARVED_PUMPKIN) || level.getBlockState(p).is(Blocks.JACK_O_LANTERN)) {
                 GUARDED.add(key);

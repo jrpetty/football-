@@ -2942,11 +2942,15 @@ public final class CastleWall {
             if (!Arrived.here(level, x >> 4, z >> 4)) { away = true; continue; }        // [line456] (the far side of it another time)
             int g = ground(level, x, z, v.centre().getY(), true);
             if (g == Integer.MIN_VALUE) continue;
+            int top = Integer.MIN_VALUE;
             for (int y = g + high + 6; y >= g - 1; y--) {
                 BlockPos p = new BlockPos(x, y, z);
                 BlockState bs = level.getBlockState(p);
-                if (mine(bs) && !wild(level, p, bs)) todo.add(p);
+                if (!mine(bs) || wild(level, p, bs)) continue;
+                todo.add(p);
+                if (top == Integer.MIN_VALUE) top = y;
             }
+            if (top != Integer.MIN_VALUE) leftOnTop(level, x, top, z, todo);
         }
         if (todo.isEmpty()) return away ? 0 : oldLineDown(level, v);
         todo.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()));
@@ -2981,6 +2985,19 @@ public final class CastleWall {
         }
         if (n == todo.size() && !away) oldLineDown(level, v);                     // the last of it: its line given back now
         return n;
+    }
+
+    /**
+     * [top461] What a mason stood on and left: a column of earth one block wide on top of the wall (four of it, grassed over by now, on a stump of the
+     * old south gatehouse). Earth was let be, as the ground's: with the wall gone from under it, it would have hung in the air over the street.
+     */
+    private static void leftOnTop(ServerLevel level, int x, int top, int z, List<BlockPos> todo) {
+        for (int y = top + 1; y <= top + 8; y++) {
+            BlockPos p = new BlockPos(x, y, z);
+            if (!level.getBlockState(p).is(BlockTags.DIRT) || PlayerBlocks.placed(level, p)) return;
+            for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).is(BlockTags.DIRT)) return;      // (a bank)
+            todo.add(p);
+        }
     }
 
     /** The old line is all down: forgotten, its ring off the lots, and the town told. */

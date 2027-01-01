@@ -162,7 +162,10 @@ public final class Avenues {
 
     /** The world's spot for a tree at this offset (the first free block over the ground there). */
     static BlockPos at(ServerLevel level, Villages.Village v, int[] c) {
-        return TownLook.ground(level, v.centre().getX() + c[0], v.centre().getZ() + c[1]);
+        int x = v.centre().getX() + c[0], z = v.centre().getZ() + c[1];
+        // [wait461] Not loaded: at the heart's height, and never waited for (everybody who asks looks next whether the ground is there).
+        if (!Arrived.here(level, x >> 4, z >> 4)) return new BlockPos(x, v.centre().getY(), z);
+        return TownLook.ground(level, x, z);
     }
 
     /** Is there a tree (a sapling, or a trunk grown from one) standing on this spot? */
@@ -213,7 +216,7 @@ public final class Avenues {
     /** [trees427] However far above or below the square, level with the street it stands beside (a hill town's streets climb past the ten). */
     private static boolean byStreet(ServerLevel level, Villages.Village v, int[] c, BlockPos p) {
         for (int k = 1; k <= 3; k++) for (int[] d : new int[][]{ { k, 0 }, { -k, 0 }, { 0, k }, { 0, -k } }) {
-            if (!Layouts.street(v, c[0] + d[0], c[1] + d[1])) continue;
+            if (!Layouts.street(v, c[0] + d[0], c[1] + d[1]) || !Arrived.here(level, p.offset(d[0], 0, d[1]))) continue;
             if (Math.abs(at(level, v, new int[]{ c[0] + d[0], c[1] + d[1] }).getY() - p.getY()) <= 2) return true;
         }
         return false;
@@ -371,6 +374,7 @@ public final class Avenues {
             for (int oz = -3; oz <= 3; oz++) {
                 int dx = c[0] + ox, dz = c[1] + oz;
                 if (!Layouts.street(v, dx, dz)) continue;
+                if (!Arrived.here(level, hx + dx >> 4, hz + dz >> 4)) continue;     // [wait461]
                 BlockPos road = TownLook.ground(level, hx + dx, hz + dz);
                 if (Math.abs(road.getY() - foot.getY()) > 3) continue;
                 for (int h = 0; h < HEADROOM; h++) {

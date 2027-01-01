@@ -280,6 +280,7 @@ public class ConvertGameTests {
                     if (now.getBlock() == e.getValue()) continue;
                     if (e.getValue() == Blocks.FARMLAND || now.is(Blocks.FARMLAND)) continue;   // trodden or tilled by the folk
                     if (e.getValue() instanceof net.minecraft.world.level.block.CropBlock) continue;   // harvested
+                    if (e.getValue() instanceof net.minecraft.world.level.block.StemBlock && (now.is(Blocks.WATER) || now.isAir())) continue;   // the farm's own water, over a seedling
                     if (isPathBlock(e.getValue()) && now.is(Blocks.DIRT)) continue;                // a worn path gone back to earth
                     if (lost++ < 8) problems.add("a block of the village's own (" + name(e.getValue()) + ") at "
                         + BlockPos.of(e.getKey()).toShortString() + " is now " + name(now.getBlock()));
@@ -327,7 +328,8 @@ public class ConvertGameTests {
                 for (Map.Entry<Long, Block> e : built.entrySet()) {
                     BlockState now = level.getBlockState(BlockPos.of(e.getKey()));
                     if (now.getBlock() == e.getValue() || e.getValue() == Blocks.FARMLAND || now.is(Blocks.FARMLAND)
-                        || e.getValue() instanceof net.minecraft.world.level.block.CropBlock || isPathBlock(e.getValue())) continue;
+                        || e.getValue() instanceof net.minecraft.world.level.block.CropBlock || isPathBlock(e.getValue())
+                        || e.getValue() instanceof net.minecraft.world.level.block.StemBlock && (now.is(Blocks.WATER) || now.isAir())) continue;
                     if (lostLater++ < 6) problems.add("later, a block of the village's own (" + name(e.getValue()) + ") at "
                         + BlockPos.of(e.getKey()).toShortString() + " is now " + name(now.getBlock()));
                 }

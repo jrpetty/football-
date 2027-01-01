@@ -33,6 +33,16 @@ public final class Arrived {
         return true;
     }
 
+    /**
+     * [wait461] A chest's goods changed: the game tells the blocks round it too, and where the next one along is ground asked for and not come
+     * yet (a chest on the edge of a chunk), it waits for it. There, the chest alone is marked to be saved.
+     */
+    public static void changed(net.minecraft.world.Container c) {
+        if (c instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity be && be.getLevel() instanceof ServerLevel s
+                && !round(s, be.getBlockPos(), 1)) s.blockEntityChanged(be.getBlockPos());
+        else c.setChanged();
+    }
+
     /** [0.381.0] As Level.isLoaded, of ground that has arrived: false over and under the world, too. */
     public static boolean at(Level level, BlockPos p) {
         return !level.isOutsideBuildHeight(p) && here(level, p);

@@ -49,9 +49,12 @@ public final class Reach {
     /** [map447] The chunks this survey, or one before it, was able to look at; and when it was last asked whether there are more of them now. */
     private final it.unimi.dsi.fastutil.longs.LongOpenHashSet known;
     private long asked;
+    /** [dry461] The columns under a block of water (or [low461] under leaves too low to walk beneath): gone through where there is no other way, and gone round where there is. */
+    private final java.util.BitSet wet;
 
-    private Reach(BlockPos heart, int out, long made, char[] dist, short[] feet, int count, it.unimi.dsi.fastutil.longs.LongOpenHashSet known) {
+    private Reach(BlockPos heart, int out, long made, char[] dist, short[] feet, int count, it.unimi.dsi.fastutil.longs.LongOpenHashSet known, java.util.BitSet wet) {
         this.known = known;
+        this.wet = wet;
         this.asked = made;
         this.heart = heart;
         this.out = out;
@@ -140,6 +143,17 @@ public final class Reach {
             }
         }
         return false;
+    }
+
+    /** [dry461] Was this column under a block of water? */
+    private boolean wetAt(int x, int z) {
+        int cx = x - heart.getX() + out, cz = z - heart.getZ() + out;
+        return cx >= 0 && cz >= 0 && cx < wide && cz < wide && wet.get(cx * wide + cz);
+    }
+
+    /** [dry461] Into the water from dry ground, on the way to somewhere dry? */
+    private boolean wades(int i, int a, int b) {
+        return wet.get(i) && !wet.get(a) && !wet.get(b);
     }
 
     /** The height the town walked this column at, or {@link #NOT_WALKED}. */
@@ -299,15 +313,17 @@ public final class Reach {
         int d = dist[i];
         if (d <= 1) return -1;
         int ix = i / wide, iz = i % wide;
-        if (ix + 1 < wide && nearer(i, i + wide)) return i + wide;
-        if (ix > 0 && nearer(i, i - wide)) return i - wide;
-        if (iz + 1 < wide && nearer(i, i + 1)) return i + 1;
-        if (iz > 0 && nearer(i, i - 1)) return i - 1;
+        for (int water = 0; water < 2; water++) {                        // [dry461] (by the dry one, of two as near)
+            if (ix + 1 < wide && nearer(i, i + wide, water)) return i + wide;
+            if (ix > 0 && nearer(i, i - wide, water)) return i - wide;
+            if (iz + 1 < wide && nearer(i, i + 1, water)) return i + 1;
+            if (iz > 0 && nearer(i, i - 1, water)) return i - 1;
+        }
         return -1;
     }
 
-    private boolean nearer(int i, int to) {
-        return dist[to] == dist[i] - 1 && Math.abs(feet[to] - feet[i]) <= 1;
+    private boolean nearer(int i, int to, int water) {
+        return dist[to] == dist[i] - 1 && Math.abs(feet[to] - feet[i]) <= 1 && wet.get(to) == (water == 1);
     }
 
     private BlockPos at(int i) {
@@ -405,7 +421,7 @@ public final class Reach {
         for (int k = 1, ix = 0, iz = 0; k <= dx + dz; k++) {
             if (iz >= dz || ix < dx && (1L + 2 * ix) * dz < (1L + 2 * iz) * dx) { x += sx; ix++; } else { z += sz; iz++; }
             int i = x * wide + z;
-            if (dist[i] == 0 || Math.abs(feet[i] - y) > 1) return false;
+            if (dist[i] == 0 || Math.abs(feet[i] - y) > 1 || wades(i, a, b)) return false;
             y = feet[i];
         }
         return true;
@@ -512,7 +528,7 @@ public final class Reach {
                 int nx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0), nz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
                 if (nx < 0 || nz < 0 || nx >= wide || nz >= wide) continue;
                 int n = nx * wide + nz;
-                if (dist[n] == 0 || came[n] != 0 || Math.abs(feet[n] - feet[i]) > 1) continue;
+                if (dist[n] == 0 || came[n] != 0 || Math.abs(feet[n] - feet[i]) > 1 || wades(n, i, t)) continue;
                 (apart(n, t) < left ? now : later).add((long) n << 32 | i);
             }
         }
@@ -541,7 +557,7 @@ public final class Reach {
             if (xFirst ? x != tx : z == tz) x += Integer.signum(tx - x);
             else z += Integer.signum(tz - z);
             int i = x * wide + z;
-            if (dist[i] == 0 || Math.abs(feet[i] - y) > 1) return false;
+            if (dist[i] == 0 || Math.abs(feet[i] - y) > 1 || wades(i, a, b)) return false;
             y = feet[i];
         }
         return true;
@@ -587,6 +603,11 @@ public final class Reach {
         return tail;
     }
 
+    /** [low461] Leaves here, in the way of somebody walking? */
+    private static boolean leaves(LevelChunk chunk, BlockPos.MutableBlockPos m, int lx, int y, int lz) {
+        return chunk.getBlockState(m.set(lx, y, lz)).getBlock() instanceof net.minecraft.world.level.block.LeavesBlock;
+    }
+
     /** Looked over from the heart out. [map447] Ground that is not in the world just now (the outer town unloads once its folk are home) is as it was
      *  when a survey last saw it: with a strip of it gone between the tavern and the town, half a hundred folk had no way home of a night. */
     private static Reach survey(ServerLevel level, BlockPos heart, int out, long now, @Nullable Reach before) {
@@ -594,6 +615,8 @@ public final class Reach {
         var known = before == null ? new it.unimi.dsi.fastutil.longs.LongOpenHashSet() : new it.unimi.dsi.fastutil.longs.LongOpenHashSet(before.known);
         int[] h = new int[wide * wide];
         java.util.Arrays.fill(h, AWAY);
+        java.util.BitSet wet = new java.util.BitSet(wide * wide);
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int x0 = heart.getX() - out, z0 = heart.getZ() - out;
         for (int cx = x0 >> 4; cx <= (heart.getX() + out) >> 4; cx++) {
             for (int cz = z0 >> 4; cz <= (heart.getZ() + out) >> 4; cz++) {
@@ -611,6 +634,12 @@ public final class Reach {
                         // Water deeper than a wade is not walked: the pathfinder swims a folk across a
                         // pond and it cannot climb out up the far bank (the mountain map's farmers).
                         h[ix * wide + iz] = top - floor >= 2 ? Integer.MIN_VALUE : top;
+                        if (top - floor == 1) wet.set(ix * wide + iz);
+                        // [low461] And under a tree whose leaves hang to the ground, or to a yard off it, as through water: last, where there is no
+                        // other way. (Nobody walks through leaves. The map was of the ground and saw none: two folk three hundred blocks from
+                        // home were sent in under the same low oak, and stood by it till they were fetched.)
+                        else if (chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz) > top && (leaves(chunk, m, lx, top + 1, lz) || leaves(chunk, m, lx, top + 2, lz)))
+                            wet.set(ix * wide + iz);
                     }
                 }
             }
@@ -633,11 +662,13 @@ public final class Reach {
             }
         }
         for (int k = 0; k < tail; k++) feet[queue[k]] = (short) (h[queue[k]] + 1);
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         // [way430] First over the open ground, then in and through what stands over it: a gate in the town's wall, a doorway, an arch, a way under a
         // deck. (After, and only where the open ground had not been: a column is known at one height, and a bridge is for walking over.)
-        for (int pass = 0; pass < 2; pass++) {
+        // [dry461] And last, where neither leads, through the shallows. (A lake a block deep over sand, forty across, was ground like any other: the way
+        // home went straight over it, and nobody asked to walk a lake does; they stood on its bank in the dark till they were fetched.)
+        for (int pass = 0; pass < 3; pass++) {
             head = 0;
+            int tried = pass == 2 ? tail : 0;                            // (these have been through their dry neighbours already)
             while (head < tail) {
                 int i = queue[head++];
                 int ix = i / wide, iz = i % wide, at = feet[i];
@@ -648,6 +679,8 @@ public final class Reach {
                     if (nx < 0 || nz < 0 || nx >= wide || nz >= wide) continue;
                     int n = nx * wide + nz;
                     if (dist[n] != 0 || h[n] == Integer.MIN_VALUE) continue;
+                    if (h[n] == AWAY && before != null && before.wetAt(x0 + nx, z0 + nz)) wet.set(n);
+                    if (pass < 2 ? wet.get(n) : head <= tried && !wet.get(n)) continue;
                     if (h[n] == AWAY) {
                         int was = before == null ? NOT_WALKED : before.walkedAt(x0 + nx, z0 + nz);
                         if (was == NOT_WALKED || Math.abs(was - at) > 1) continue;
@@ -673,6 +706,6 @@ public final class Reach {
                 }
             }
         }
-        return new Reach(heart.immutable(), out, now, dist, feet, tail, known);
+        return new Reach(heart.immutable(), out, now, dist, feet, tail, known, wet);
     }
 }

@@ -2113,13 +2113,19 @@ public final class MineWorks {
         REST.put(a.getUUID(), now + 1200L);
     }
 
+    /** [wait461] What country the site is in; told by the lie of the land where its ground is not in the world just now (reading it waited for it). */
+    private static net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> country(ServerLevel level, Works w) {
+        BlockPos at = new BlockPos(w.sx, w.top, w.sz);
+        return Arrived.at(level, at) ? level.getBiome(at) : level.getUncachedNoiseBiome(at.getX() >> 2, at.getY() >> 2, at.getZ() >> 2);
+    }
+
     /** Is the site's ground a mountain's, or the badlands' (where emeralds lie, and more gold)? */
     static boolean mountain(ServerLevel level, Works w) {
-        return level.getBiome(new BlockPos(w.sx, w.top, w.sz)).is(BiomeTags.IS_MOUNTAIN);
+        return country(level, w).is(BiomeTags.IS_MOUNTAIN);
     }
 
     static boolean badlands(ServerLevel level, Works w) {
-        return level.getBiome(new BlockPos(w.sx, w.top, w.sz)).is(BiomeTags.IS_BADLANDS);
+        return country(level, w).is(BiomeTags.IS_BADLANDS);
     }
 
     // ------------------------------------------------------------------ the books

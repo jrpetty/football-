@@ -84,7 +84,7 @@ public final class Quilts {
     /** The foot of the bed this is a part of, or null if it is no bed. */
     @Nullable
     static BlockPos footOf(ServerLevel level, @Nullable BlockPos part) {
-        if (part == null) return null;
+        if (part == null || !Arrived.round(level, part, 1)) return null;   // [wait461]
         BlockState s = level.getBlockState(part);
         if (!(s.getBlock() instanceof BedBlock)) return null;
         return s.getValue(BedBlock.PART) == BedPart.FOOT ? part : part.relative(s.getValue(BedBlock.FACING).getOpposite());

@@ -90,7 +90,7 @@ public final class TwoPeoples {
             Long last = LOOKED_ROUND.get(t.id());
             if (last != null && now - last < LOOK_ROUND && now >= last) continue;
             LOOKED_ROUND.put(t.id(), now);
-            VanillaVillages.lookAround(level, t.centre(), Villages.townReach(t.id()) + 160);
+            if (!VanillaVillages.lookLater(level, t.centre(), Villages.townReach(t.id()) + 160)) LOOKED_ROUND.remove(t.id());   // [wait461] (the rest when its ground is here)
         }
         Map<BlockPos, List<BlockPos>> bells = new HashMap<>();
         int undone = 0;

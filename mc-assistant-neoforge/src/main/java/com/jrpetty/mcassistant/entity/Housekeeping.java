@@ -1087,6 +1087,7 @@ public final class Housekeeping {
 
     /** Water that a bucket can be filled at without running it dry: a source with two more beside it, as the game has it. */
     static boolean lasting(ServerLevel level, BlockPos p) {
+        if (!Arrived.round(level, p, 1)) return false;                   // [wait461]
         if (!level.getFluidState(p).is(FluidTags.WATER) || !level.getFluidState(p).isSource()) return false;
         int n = 0;
         for (Direction d : Direction.Plane.HORIZONTAL) {

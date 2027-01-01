@@ -869,10 +869,12 @@ public class BuildGoal extends Goal {
      *  blocks — rather than somebody's wall? Only a tree's is ever taken down. */
     public static boolean isTreeLog(net.minecraft.world.level.Level level, BlockPos pos) {
         if (!level.getBlockState(pos).is(net.minecraft.tags.BlockTags.LOGS)) return false;
+        boolean all = com.jrpetty.mcassistant.entity.Arrived.round(level, pos, 3);              // [wait461]
         for (int dx = -3; dx <= 3; dx++) {
             for (int dy = -3; dy <= 3; dy++) {
                 for (int dz = -3; dz <= 3; dz++) {
-                    if (isNaturalLeaves(level.getBlockState(pos.offset(dx, dy, dz)))) return true;
+                    if ((all || com.jrpetty.mcassistant.entity.Arrived.here(level, pos.offset(dx, dy, dz)))
+                        && isNaturalLeaves(level.getBlockState(pos.offset(dx, dy, dz)))) return true;
                 }
             }
         }

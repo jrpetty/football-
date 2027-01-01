@@ -1273,4 +1273,256 @@ public class IdleFolkGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [dry461] A lake a block deep between a folk and its bed: the way home goes round it, and a place with water all round it is waded to. (Straight
+     * over it, and nobody who was told so went: seven stood on the bank of one in the dark till they were fetched.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if42_round_the_lake")
+    public static void if42_round_the_lake(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6252000, 8);
+        Villages.Village v = Villages.get(id);
+        int cx = v.centre().getX(), cz = v.centre().getZ();
+        Kit.hold(level, cx, cz, 110);
+        helper.runAfterDelay(60, () -> {
+            int g = Kit.surface(level, cx + 50, cz + 40).getY();
+            // The lake, forty by twenty-six, and an island in a lake of its own.
+            for (int dx = 20; dx <= 60; dx++) for (int dz = -13; dz <= 13; dz++) lake(level, new BlockPos(cx + dx, g - 1, cz + dz));
+            for (int dx = -70; dx <= -50; dx++) for (int dz = -10; dz <= 10; dz++)
+                if (Math.abs(dx + 60) > 3 || Math.abs(dz) > 3) lake(level, new BlockPos(cx + dx, g - 1, cz + dz));
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            com.jrpetty.mcassistant.entity.Reach walk = com.jrpetty.mcassistant.entity.Reach.of(level, id, v.centre());
+            helper.assertTrue(walk != null, "a walk map");
+            BlockPos from = new BlockPos(cx + 66, g, cz), home = new BlockPos(cx + 12, g, cz), isle = new BlockPos(cx - 60, g, cz), at = from;
+            StringBuilder way = new StringBuilder();
+            int asks = 0, wet = 0;
+            while (at.distManhattan(home) > 2 && asks++ < 14) {
+                BlockPos next = walk.waypoint(at, home, 28);
+                if (next == null) break;
+                way.append(next.getX() - cx).append(',').append(next.getZ() - cz).append("; ");
+                if (!level.getFluidState(next.below()).isEmpty()) wet++;
+                at = next;
+            }
+            BlockPos over = walk.waypoint(home, isle, 400);
+            Kit.log("[VT] if42 the way round: " + way + "left from the start " + walk.left(from, home) + "; to the island: " + over);
+            helper.assertTrue(at.distManhattan(home) <= 2 && wet == 0, "home, and dry: " + way);
+            helper.assertTrue(walk.left(from, home) <= 110, "round this end or that, and no further: " + walk.left(from, home));
+            helper.assertTrue(over != null && over.distManhattan(isle) <= 2, "the island is waded to: " + over);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [low461] A row of low trees across the way home, their leaves a yard off the ground, and a gap in the row: the way goes by the gap, and not in
+     * under the leaves, where nobody can walk.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if45_not_under_low_leaves")
+    public static void if45_not_under_low_leaves(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6256000, 8);
+        Villages.Village v = Villages.get(id);
+        int cx = v.centre().getX(), cz = v.centre().getZ();
+        Kit.hold(level, cx, cz, 90);
+        helper.runAfterDelay(60, () -> {
+            int g = Kit.surface(level, cx + 50, cz + 40).getY();
+            var leaves = net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+            for (int dx = 30; dx <= 36; dx++) for (int dz = -24; dz <= 24; dz++)
+                if (Math.abs(dz - 18) > 2) for (int up = 1; up <= 2; up++) level.setBlock(new BlockPos(cx + dx, g + up, cz + dz), leaves, 2 | 16);
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            com.jrpetty.mcassistant.entity.Reach walk = com.jrpetty.mcassistant.entity.Reach.of(level, id, v.centre());
+            helper.assertTrue(walk != null, "a walk map");
+            BlockPos from = new BlockPos(cx + 50, g, cz), home = new BlockPos(cx + 12, g, cz), at = from;
+            StringBuilder way = new StringBuilder();
+            int under = 0, asks = 0;
+            while (at.distManhattan(home) > 2 && asks++ < 40) {
+                BlockPos next = walk.waypoint(at, home, 4);
+                if (next == null) break;
+                way.append(next.getX() - cx).append(',').append(next.getZ() - cz).append("; ");
+                if (level.getBlockState(next.above()).is(leaves.getBlock())) under++;
+                at = next;
+            }
+            Kit.log("[VT] if45 the way home: " + way + "left from the start " + walk.left(from, home));
+            helper.assertTrue(at.distManhattan(home) <= 2 && under == 0, "home, and never under the leaves (" + under + "): " + way);
+            helper.assertTrue(walk.left(from, home) >= 60, "round by the gap: " + walk.left(from, home));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [over461] Two hundred blocks from its town, off the edge of the map: it is given a stage of the way at a time, each nearer than the last, on
+     * firm ground, till the town's own map takes over.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if44_off_the_map")
+    public static void if44_off_the_map(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6264000, 8);
+        Villages.Village v = Villages.get(id);
+        int cx = v.centre().getX(), cz = v.centre().getZ();
+        Kit.hold(level, cx, cz, 48);
+        Kit.hold(level, cx + 120, cz, 90);
+        Kit.hold(level, cx + 260, cz, 60);
+        helper.runAfterDelay(80, () -> {
+            VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(3);
+            f.setAutonomous(false);
+            f.clearQueue();
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            int out = com.jrpetty.mcassistant.entity.Reach.of(level, id, v.centre()).out();
+            BlockPos at = Kit.surface(level, cx + 290, cz);
+            // Water where the crow would set it down first.
+            for (int dx = -50; dx <= -40; dx++) for (int dz = -4; dz <= 4; dz++) lake(level, at.offset(dx, -1, dz));
+            StringBuilder way = new StringBuilder();
+            int legs = 0;
+            while (at.getX() - cx > out && legs++ < 12) {
+                f.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                BlockPos next = f.wayForTests(v.centre());
+                helper.assertTrue(next != null, "a stage from " + at.toShortString() + " after " + way);
+                way.append(next.getX() - cx).append(',').append(next.getZ() - cz).append("; ");
+                helper.assertTrue(next.distSqr(v.centre()) < at.distSqr(v.centre()) && level.getFluidState(next.below()).isEmpty(), "nearer, and dry: " + way);
+                at = next;
+            }
+            BlockPos last = f.wayForTests(v.centre());
+            Kit.log("[VT] if44 the map goes out " + out + "; stages: " + way + "then " + last);
+            helper.assertTrue(legs >= 2 && at.getX() - cx <= out, "on its town's map in the end: " + way);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [rails461] A hen with its beak to the back fence of the pen and the rancher in the pen on the other side of the rails: round to it, and round to
+     * the gate with it, and in. (It stood waiting for the hen to come through the fence till it was let go, and then again, all day.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if46_round_the_rails")
+    public static void if46_round_the_rails(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(40L * 24000L + 2000L);
+        UUID id = town(helper, level, 6268000, 2);
+        com.jrpetty.mcassistant.village.Ledger.note(id, "kit.drove", "1");            // (no drover at the gate with a pair of hens meanwhile)
+        com.jrpetty.mcassistant.entity.Drover.Pen pen = penOf(helper, level, id);
+        VillageFolkEntity rancher = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        rancher.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(pen.centre(), 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "the pen");
+        rancher.setJob(StationTask.RANCH);
+        rancher.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS, 8));
+        BlockPos gate = pen.gate(), c = pen.centre();
+        int dx = Integer.signum(c.getX() - gate.getX()), dz = Integer.signum(c.getZ() - gate.getZ());
+        BlockPos in = c.offset(dx * 2 + (dz != 0 ? 1 : 0), 0, dz * 2 + (dx != 0 ? 1 : 0));
+        net.minecraft.world.entity.animal.Chicken hen = net.minecraft.world.entity.EntityType.CHICKEN.create(level);
+        hen.moveTo(c.getX() + 0.5 + dx * 3.45, c.getY(), c.getZ() + 0.5 + dz * 3.45, 0.0F, 0.0F);
+        level.addFreshEntity(hen);
+        rancher.moveTo(in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 0.0F, 0.0F);
+        final boolean[] set = { false };
+        final java.util.List<String> trail = new java.util.ArrayList<>();
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (!set[0] && t > 5 && t % 20 == 0) set[0] = com.jrpetty.mcassistant.entity.Drover.fetchHome(rancher, level, hen);
+            if (com.jrpetty.mcassistant.entity.Drover.busy(rancher) && t % 10 == 0) com.jrpetty.mcassistant.entity.Drover.drive(rancher, level);
+            if (t % 100 == 0) trail.add(t + ": hen " + hen.blockPosition().toShortString() + ", rancher " + rancher.blockPosition().toShortString()
+                + (com.jrpetty.mcassistant.entity.Drover.busy(rancher) ? " at it, " : " not at it, ") + rancher.brainNoteForBooks());
+            if (set[0] && !com.jrpetty.mcassistant.entity.Drover.busy(rancher)) {
+                Kit.log("[VT] if46 the gate " + gate.toShortString() + "; done at " + t + ": hen " + hen.blockPosition().toShortString() + "; " + String.join(" | ", trail));
+                helper.assertTrue(pen.inside(hen.blockPosition()), "the hen in the pen: " + hen.blockPosition().toShortString());
+                helper.succeed();
+            }
+            helper.assertTrue(t < 2900, "the hen never came in: " + String.join(" | ", trail));
+        });
+    }
+
+    /** [pen461] A town with one pen and six ranchers: two of them keep it, and the others have pastures of their own, no two on the same ground. */
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "if47_two_to_a_pen")
+    public static void if47_two_to_a_pen(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(40L * 24000L + 2000L);
+        UUID id = town(helper, level, 6272000, 7);
+        Villages.Village v = Villages.get(id);
+        Kit.hold(level, v.centre().getX(), v.centre().getZ(), 90);
+        com.jrpetty.mcassistant.entity.Drover.Pen pen = penOf(helper, level, id);
+        java.util.List<VillageFolkEntity> hands = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(i);
+            f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(pen.centre(), 3, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "The Pen");
+            f.setJob(StationTask.RANCH);
+            f.keepTradeForTests();
+            com.jrpetty.mcassistant.entity.Drover.keptForTests(f.getUUID(), true);
+            hands.add(f);
+        }
+        int room = com.jrpetty.mcassistant.entity.Drover.room(id);                 // (now: in a moment they begin to move out)
+        helper.runAfterDelay(60, () -> {
+            for (int look = 0; look < 2; look++) for (VillageFolkEntity f : hands) f.penForTests();
+            int at = 0;
+            java.util.Set<BlockPos> own = new java.util.HashSet<>();
+            StringBuilder where = new StringBuilder();
+            for (VillageFolkEntity f : hands) {
+                BlockPos z = f.workZone().center();
+                where.append(z.getX() - v.centre().getX()).append(',').append(z.getZ() - v.centre().getZ()).append("; ");
+                if (z.equals(pen.centre())) at++; else own.add(z);
+            }
+            Kit.log("[VT] if47 six hands at " + where + "the town's room for ranchers " + room);
+            helper.assertTrue(room == 4, "two at the pen and two to start a herd, not every hand that stands about it: " + room);
+            helper.assertTrue(at == 2, "two at the pen: " + at + " (" + where + ")");
+            helper.assertTrue(own.size() == 4, "and four pastures for the other four: " + where);
+            helper.succeed();
+        });
+    }
+
+    /** The town's pen, stamped down twenty blocks from its heart, and no animal near it. */
+    private static com.jrpetty.mcassistant.entity.Drover.Pen penOf(GameTestHelper helper, ServerLevel level, UUID id) {
+        Villages.Village v = Villages.get(id);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 20, v.centre().getZ());
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "pen", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "pen", at, net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.Drover.Pen pen = com.jrpetty.mcassistant.entity.Drover.pen(id);
+        helper.assertTrue(pen != null, "the town's pen");
+        for (net.minecraft.world.entity.animal.Animal a : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(pen.centre()).inflate(64, 32, 64))) a.discard();
+        return pen;
+    }
+
+    private static void lake(ServerLevel level, BlockPos at) {
+        level.setBlock(at.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        level.setBlock(at, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        level.setBlock(at.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+    }
+
+    /**
+     * [turn461] An evening when the looks for a way have used up the time there is for them, tick after tick: one that asks every second or so is
+     * told to wait once, and the next time it asks it goes.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "if41_its_turn_comes")
+    public static void if41_its_turn_comes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6248000, 8);
+        com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(3);
+        int[] asked = { 0 }, went = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 60 || went[0] >= 0) return;
+            f.setAutonomous(false);
+            f.clearQueue();
+            if (t % 20 != 0 || !f.onGround()) return;
+            asked[0]++;
+            com.jrpetty.mcassistant.entity.FolkNavigation.spendForTests(level.getServer());
+            BlockPos to = f.blockPosition().offset(0, 0, 6);
+            boolean way = f.getNavigation().createPath(to, 1) != null;
+            boolean sent = way && f.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0D);
+            Kit.log("[VT] if41 ask " + asked[0] + ": a way " + way + ", sent " + sent);
+            if (sent) went[0] = asked[0];
+            if (sent || asked[0] >= 6) {
+                com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
+                helper.assertTrue(went[0] == 2, "put off once, and away the next time it asks: it went at the " + went[0] + " ask of " + asked[0]);
+                helper.succeed();
+            }
+        });
+    }
 }

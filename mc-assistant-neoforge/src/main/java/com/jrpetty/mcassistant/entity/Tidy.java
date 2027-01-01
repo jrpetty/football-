@@ -340,7 +340,7 @@ public final class Tidy {
      */
     static BlockPos stand(ServerLevel level, Villages.Village v, Eyesores.Spot s) {
         BlockPos p = s.pos();
-        if (s.kind() != Eyesores.Kind.HALF_TREE && s.kind() != Eyesores.Kind.LEAVES && s.kind() != Eyesores.Kind.STRAY) return p;
+        if (s.kind() != Eyesores.Kind.HALF_TREE && s.kind() != Eyesores.Kind.TREE && s.kind() != Eyesores.Kind.LEAVES && s.kind() != Eyesores.Kind.STRAY) return p;
         BlockPos first = null;
         for (int out = 0; out <= 4; out += 2) {
             for (int dx = -out; dx <= out; dx += 2) {
@@ -411,6 +411,7 @@ public final class Tidy {
             case SCAFFOLD -> "striking the scaffolding";
             case ROAD -> "mending the street";
             case STRAY -> "taking up a stray block";
+            case TREE -> "felling a tree that stands in the street";
             case SAPLING -> "taking up a sapling out of the street";
             case HALF_TREE -> "finishing a half-felled tree, and replanting";
             case TORCH -> "seeing to a torch left on the ground";

@@ -91,6 +91,10 @@ public final class Belongings {
         for (UUID m : h.members) if (level.getEntity(m) instanceof VillageFolkEntity f) names.put(m, f.displayNameCap());
         List<Thing> things = new ArrayList<>();
         for (HomeStores.Box b : HomeStores.of(level, village, h)) {
+            if (!Arrived.at(level, b.pos())) {                         // [wait461] (not in the world just now: what was seen last, never waited for)
+                if (s != null) return s.view();
+                continue;
+            }
             if (!(level.getBlockEntity(b.pos()) instanceof Container c)) continue;
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack st = c.getItem(i);

@@ -319,7 +319,7 @@ public final class Clubs {
     private static final Map<UUID, Long> DRY = new ConcurrentHashMap<>();
 
     static boolean waterBeside(ServerLevel level, BlockPos p) {
-        for (Direction d : Direction.Plane.HORIZONTAL) if (level.getFluidState(p.relative(d).below()).is(net.minecraft.tags.FluidTags.WATER)) return true;
+        for (Direction d : Direction.Plane.HORIZONTAL) if (Arrived.here(level, p.relative(d)) && level.getFluidState(p.relative(d).below()).is(net.minecraft.tags.FluidTags.WATER)) return true;
         return false;
     }
 
@@ -582,6 +582,7 @@ public final class Clubs {
         for (int u = -HALF_WIDE - 1; u <= HALF_WIDE + 1; u += 2) {
             for (int w = -HALF_LONG - 1; w <= HALF_LONG + 1; w += 2) {
                 BlockPos p = f.at(u, w);
+                if (!Arrived.here(level, p)) return false;              // [wait461]
                 if (Math.abs(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - c.getY()) > 1) return false;
                 if (!level.getFluidState(p.below()).isEmpty()) return false;
             }

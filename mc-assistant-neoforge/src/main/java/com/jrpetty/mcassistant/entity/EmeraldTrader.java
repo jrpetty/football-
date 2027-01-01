@@ -709,7 +709,7 @@ public final class EmeraldTrader {
         }
         // None in the book: is there one plainly on the land round the town for the trader to find? The world's villages
         // that far round looked up once a session (VanillaVillages caches what it has looked at, region by region).
-        if (near == 0 && FAR_LOOKED.add(id)) VanillaVillages.lookAround(level, v.centre(), EXPLORE);
+        if (near == 0 && !FAR_LOOKED.contains(id) && VanillaVillages.lookLater(level, v.centre(), EXPLORE)) FAR_LOOKED.add(id);
         boolean toFind = near == 0 && VanillaVillages.nearest(level, v.centre(), REACH) != null;
         if (near == 0 && !toFind) return 0;
         boolean goods = !spareGoods(level, id).isEmpty()
@@ -1276,7 +1276,7 @@ public final class EmeraldTrader {
     static Hamlet lookAbout(ServerLevel level, VillageFolkEntity f, Scouts.Expedition e, Venture t, Villages.Village v, long day) {
         BlockPos here = f.blockPosition();
         VanillaVillages.sawFrom(level, here);
-        if (f.tickCount % 400 < 40) VanillaVillages.lookAround(level, here, SIGHT + 64);
+        if (f.tickCount % 400 < 40) VanillaVillages.lookLater(level, here, SIGHT + 64);
         VanillaVillages.Known k = VanillaVillages.nearest(level, here, SIGHT);
         if (k == null) return null;
         List<Hamlet> book = book(v.id());

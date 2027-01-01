@@ -58,7 +58,7 @@ final class MineCaves {
             if (e != null) ends.add(e);
         }
         for (BlockPos end : ends) {
-            if (!Arrived.here(level, end)) { far++; continue; }
+            if (!Arrived.round(level, end, 4)) { far++; continue; }              // [wait461] (the cells beside it, and lava by those)
             seen++;
             if (dug == null) dug = tunnels(plan, w, null);
             BlockPos in = opening(level, end, dug);

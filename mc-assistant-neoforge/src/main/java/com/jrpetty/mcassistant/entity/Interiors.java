@@ -238,15 +238,21 @@ public final class Interiors {
         List<Piece> got = PLANS.get(key);
         if (got != null) return got;
         List<Piece> fixed = planFor(level, b, Ages.drawing(village, b), tier, Villages.get(village));
+        if (fixed == null) return List.of();                            // [wait461] half of it not loaded: when it is
         PLANS.put(key, fixed);
         return fixed;
     }
 
-    /** The furnishing of a building standing to this drawing, for an age (plan, not kept). */
+    /** The furnishing of a building standing to this drawing, for an age (plan, not kept). Null where its ground is not all loaded. */
+    @Nullable
     private static List<Piece> planFor(ServerLevel level, Ledger.Building b, String drawing, int tier, @Nullable Villages.Village v) {
         List<BuildGoal.Placement> placements = BuildGoal.plan(drawing, b.anchor(), b.facing(), 13);
         Map<BlockPos, BuildGoal.Placement> at = new HashMap<>();
-        for (BuildGoal.Placement p : placements) if (p.part() != BuildGoal.Part.CLEAR) at.put(p.pos(), p);
+        for (BuildGoal.Placement p : placements) {
+            if (p.part() == BuildGoal.Part.CLEAR) continue;
+            if (!Arrived.at(level, p.pos())) return null;                // [wait461]
+            at.put(p.pos(), p);
+        }
         Set<BlockPos> keepClear = new HashSet<>();
         Set<BlockPos> doorsteps = new HashSet<>();                      // [access-3] the cells round a door: bare boards
         Set<BlockPos> heads = new HashSet<>();

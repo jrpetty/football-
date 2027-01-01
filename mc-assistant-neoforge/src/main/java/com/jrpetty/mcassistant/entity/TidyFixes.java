@@ -136,6 +136,9 @@ final class TidyFixes {
                 Retiring.unmark(level, p);
                 return takeUp(level, v, p);
             }
+            case TREE -> {                                                     // [road461] whole, its wood to the stores; the pavers do the rest
+                return GroundCrew.fell(level, v, TownTrees.foot(level, p), true);
+            }
             case HALF_TREE -> {
                 // [hang432] A tree hanging in the air whole: every log of it down, and nothing planted under it (its bank is gone).
                 java.util.Set<BlockPos> hung = Eyesores.hangingTree(level, p);

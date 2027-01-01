@@ -387,7 +387,7 @@ public final class Quarry {
 
     /** A town's look for a site under way: the spots left to look at, nearest first, and the best found. */
     private static final class Search {
-        final List<int[]> todo = new ArrayList<>();          // {x, z, ring, tries}
+        final List<int[]> todo = new ArrayList<>();          // {x, z, ring, tries, first asked for}
         int at, ring = -1, further;
         @Nullable Site best, earth;
         double bestScore = -1e9, earthScore = -1e9;
@@ -396,6 +396,8 @@ public final class Quarry {
         long started;
     }
 
+    /** [wait461] How long a spot's ground is waited for, in ticks. */
+    private static final int GROUND_WAIT = 2400;
     private static final Map<UUID, Search> SEARCH = new ConcurrentHashMap<>();
     /** When a town last gave up looking (none anywhere): a day before it looks again. */
     private static final Map<UUID, Long> GAVE_UP = new ConcurrentHashMap<>();
@@ -411,7 +413,7 @@ public final class Quarry {
         for (int d = from; d <= to; d += step, n++) {
             for (int k = 0; k < 16; k++) {
                 double a = Math.PI * 2 * k / 16.0 + Math.PI / 16.0 + (n % 2) * Math.PI / 16.0;
-                s.todo.add(new int[]{ heart.getX() + (int) Math.round(Math.cos(a) * d), heart.getZ() + (int) Math.round(Math.sin(a) * d), d, 0 });
+                s.todo.add(new int[]{ heart.getX() + (int) Math.round(Math.cos(a) * d), heart.getZ() + (int) Math.round(Math.sin(a) * d), d, 0, 0 });
             }
         }
         return s;
@@ -455,14 +457,22 @@ public final class Quarry {
             for (int x = (fin[0] - DRY) >> 4; x <= (fin[2] + DRY) >> 4; x++) {
                 for (int z = (fin[1] - DRY) >> 4; z <= (fin[3] + DRY) >> 4; z++) {
                     if (Arrived.here(level, x, z)) continue;
-                    if (now || c[3] >= 3) { level.getChunk(x, z); continue; }  // (asked three times and never came: fetched now)
+                    if (now) { level.getChunk(x, z); continue; }
                     ready = false;
                     long key = net.minecraft.world.level.ChunkPos.asLong(x, z);
                     if (s.asked.add(key)) ChunkLoad.forceOne(level, who, x, z, true);
                 }
             }
             if (!ready) {
-                c[3]++;
+                // [wait461] (Fetched on the spot after the third time of asking, the world waited for it: twenty times in a town's first weeks,
+                // six tenths of a second and more at a go. A spot whose ground has not come in two minutes is passed over.)
+                int gone = (int) (level.getGameTime() - s.started);
+                if (c[3]++ == 0) c[4] = gone;
+                else if (gone - c[4] > GROUND_WAIT) {
+                    s.why.merge("its ground never came", 1, Integer::sum);
+                    s.at++;
+                    continue;
+                }
                 s.todo.add(c);                                              // back of the queue till its ground comes
                 s.todo.set(s.at, null);
                 s.at++;
@@ -1156,6 +1166,15 @@ public final class Quarry {
         return made;
     }
 
+    /** [wait461] Is all the pit's ground loaded, rim and all? (Its gate was looked to every so often from the town, a hundred blocks off: the whole
+     *  server waited, half a second and more, for the rim to be fetched.) */
+    static boolean allHere(ServerLevel level, Site s) {
+        int[] b = s.box();
+        for (int cx = b[0] - 2 >> 4; cx <= b[2] + 2 >> 4; cx++)
+            for (int cz = b[1] - 2 >> 4; cz <= b[3] + 2 >> 4; cz++) if (!Arrived.here(level, cx, cz)) return false;
+        return true;
+    }
+
     private static List<BlockPos[]> fenceNow(ServerLevel level, Site s) {
         List<BlockPos[]> out = new ArrayList<>();
         Shape sh = shape(s);
@@ -1248,6 +1267,7 @@ public final class Quarry {
         long gt = level.getGameTime();
         boolean noWood = SHORT.getOrDefault("wood " + v.id(), 0L) > gt, noLight = SHORT.getOrDefault("light " + v.id(), 0L) > gt;
         if (near != null && noWood && noLight) return null;
+        if (!allHere(level, s)) return null;                              // [wait461]
         List<BlockPos[]> ring = fence(level, s);
         for (int i = 0; i < ring.size(); i++) {
             BlockPos[] f = ring.get(i);
@@ -1431,6 +1451,7 @@ public final class Quarry {
     /** The old stages' fences, once the new one round the grown pit is all up: taken down (never before: no open edge); and
      *  then, once a stage, its ground tidied ({@link #tidy}). */
     static void oldFence(ServerLevel level, Villages.Village v, Site s) {
+        if (!allHere(level, s)) return;
         if (!fenceUp(level, s)) return;
         if (!oldFences(v.id()).isEmpty()) takeDownOld(level, v, s);
         if (!text(s).equals(Ledger.note(v.id(), TIDIED))) {
@@ -1859,6 +1880,7 @@ public final class Quarry {
     static void gate(ServerLevel level, Villages.Village v, Site s) {
         long t = Math.floorMod(level.getDayTime(), 24000L);
         boolean open = t >= 900L && t < 12000L && !Raids.underAlarm(v.id());
+        if (!allHere(level, s)) return;
         List<BlockPos> gates = new ArrayList<>();
         for (BlockPos[] f : fence(level, s)) if (f[1] != null) gates.add(f[0]);
         StoneYard.Site y = StoneYard.site(v.id());
@@ -2029,6 +2051,7 @@ public final class Quarry {
 
     /** Out of the pit by the gate: the spot outside it, toward the town. */
     static BlockPos outside(ServerLevel level, Site s) {
+        if (!allHere(level, s)) return s.centre().relative(s.away().getOpposite(), s.half() + 3).above();      // [wait461] near enough to set out for
         for (BlockPos[] f : fence(level, s)) {
             if (f[1] != null) {
                 BlockPos o = f[0].relative(s.away().getOpposite(), 2);

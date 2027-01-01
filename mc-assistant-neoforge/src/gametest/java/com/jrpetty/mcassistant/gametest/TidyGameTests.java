@@ -828,6 +828,61 @@ public class TidyGameTests {
     }
 
     /**
+     * [road461] A wild tree in the middle of the avenue, the street laid up to it on every side: seen to be in the way, felled whole and its wood put by.
+     * The same tree off the street is left standing, and so is one in the road that the town set there itself.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3600, batch = "tdy20_tree_in_the_street")
+    public static void tdy20_tree_in_the_street(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3898000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        UUID village = f.ownerId();
+        Villages.Village v = Villages.get(village);
+        stores(level, heart, 2, new ItemStack(Items.DIRT, 32), new ItemStack(Items.BREAD, 16));
+        for (int dz = 20; dz <= 44; dz++) for (int dx = -1; dx <= 1; dx++) {
+            level.setBlock(ground(level, heart, dx, dz), Blocks.DIRT_PATH.defaultBlockState(), 2 | 16);
+        }
+        BlockPos road = ground(level, heart, 0, 27), own = ground(level, heart, 0, 39), off = ground(level, heart, 16, 27);
+        for (BlockPos g : new BlockPos[]{ road, own, off }) {
+            level.setBlock(g, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            for (BlockPos p : BlockPos.betweenClosed(g.offset(-2, 4, -2), g.offset(2, 6, 2))) {
+                level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 2), 2 | 16);
+            }
+            for (int h = 1; h <= 5; h++) level.setBlock(g.above(h), Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
+        }
+        com.jrpetty.mcassistant.entity.TownTrees.set(village, own.above(), false);
+        int dx = road.getX() - v.centre().getX(), dz = road.getZ() - v.centre().getZ();
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Layouts.street(v, dx, dz), "the tree stands in the street");
+        Eyesores.Walk w = Eyesores.walkNow(level, v);
+        java.util.List<Eyesores.Spot> trees = w.spots.stream().filter(sp -> sp.kind() == Eyesores.Kind.TREE).toList();
+        Kit.log("tdy20 trees in the way: " + trees);
+        helper.assertTrue(trees.size() == 1 && trees.get(0).pos().equals(road.above(5)), "the one in the road, and no other: " + trees);
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t % 20 != 0) return;
+            Tidy.tickForTests(level, v);
+            if (t % 100 == 0) Eyesores.walkNow(level, v);
+            long left = java.util.stream.IntStream.rangeClosed(1, 5).filter(h -> level.getBlockState(road.above(h)).is(net.minecraft.tags.BlockTags.LOGS)).count();
+            if (left == 0) {
+                int wood = com.jrpetty.mcassistant.entity.Market.stock(level, village, it -> it.is(net.minecraft.tags.ItemTags.LOGS));
+                Kit.log("tdy20 felled by tick " + t + ", logs in the stores " + wood);
+                helper.assertTrue(level.getBlockState(off.above(3)).is(net.minecraft.tags.BlockTags.LOGS), "the one off the street still stands");
+                helper.assertTrue(level.getBlockState(own.above(3)).is(net.minecraft.tags.BlockTags.LOGS), "and the town's own");
+                helper.assertTrue(!level.getBlockState(road.above(5).east()).is(net.minecraft.tags.BlockTags.LEAVES), "its crown came down with it");
+                helper.assertTrue(wood >= 5, "its wood in the stores: " + wood);
+                helper.succeed();
+            } else if (t >= 3400) helper.fail("the tree still stands in the road, the hand at " + f.blockPosition().subtract(heart).toShortString());
+        });
+    }
+
+    /**
      * [foot92] A building's ground dug away from under its footing long after the town's one mend: three days on from the last
      * round the footing is propped again, down to the ground, out of the stores' stone; not a day before.
      */

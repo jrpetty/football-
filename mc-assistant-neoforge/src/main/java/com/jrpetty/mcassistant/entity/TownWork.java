@@ -558,7 +558,7 @@ public final class TownWork {
                     MarketMaker.taken(level, v.id(), one, k);                   // [econ-1a] bought of the market, by whoever's account it is
                     left -= k;
                 }
-                c.setChanged();
+                Arrived.changed(c);                                             // [wait461]
             }
             return true;
         } finally {
