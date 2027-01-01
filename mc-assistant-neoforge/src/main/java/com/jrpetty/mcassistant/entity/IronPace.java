@@ -132,6 +132,11 @@ public final class IronPace {
         return true;
     }
 
+    /** [again452] The iron levels' ground changed today by another way: they are not judged for a few days. */
+    static void movedOn(UUID village, long today) {
+        Ledger.note(village, LAST, Long.toString(today));
+    }
+
     /** For the mine's report: the week's iron from the iron levels, and why the works last moved on, or null. */
     @Nullable
     static String report(ServerLevel level, UUID village) {

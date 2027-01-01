@@ -8,6 +8,7 @@ import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
 import com.jrpetty.mcassistant.entity.CaveDwellers;
 import com.jrpetty.mcassistant.entity.CaveTrips;
 import com.jrpetty.mcassistant.entity.Market;
+import com.jrpetty.mcassistant.entity.MineStairs;
 import com.jrpetty.mcassistant.entity.SearchParties;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
@@ -1018,5 +1019,67 @@ public class CaveDwellerGameTests {
         }
         for (VillageFolkEntity m : t.folk()) if (m.expedition() != null) m.discard();
         helper.succeed();
+    }
+
+    // ============================================================ cd15: one late, and the world opened again in the middle of a trip
+
+    /**
+     * [trip452] Three cave dwellers and one trip: one late for the gathering goes after the other two while they are on their way, in the one party
+     * and on the town's one record of it. Inside the cave every one of them loses what it had in hand, as when the world is closed and opened: in
+     * a few seconds they are on the same trip again, together, in the cave.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3600, batch = "cd15_trip_kept")
+    public static void cd15_trip_kept(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 949600;
+        Town t = town(helper, x, Villages.Age.IRON, StationTask.FARM, StationTask.CAVE, StationTask.CAVE, StationTask.CAVE, StationTask.MINE);
+        UUID id = t.village();
+        VillageFolkEntity a = t.folk().get(1), b = t.folk().get(2), late = t.folk().get(3);
+        a.tradeXpForTests(StationTask.CAVE, AssistantEntity.xpForLevel(6));
+        Cave c = cave(level, x + OUT, Z, false);
+        fill(t, kit(3, true, 4));
+        CaveDwellers.quickForTests(true);
+        boolean sent = CaveDwellers.sendForTests(a, level, c.chamber());
+        CaveDwellers.Party p = CaveDwellers.partyOf(a);
+        helper.assertTrue(sent && p != null && p.members().size() == 3, "the three of them out: " + (p == null ? "no party" : p.members().size()));
+        CaveDwellers.lateForTests(late);
+        helper.assertTrue(CaveDwellers.partyOf(late) == null && p.members().size() == 2, "one left behind");
+        CaveDwellers.work(late, level);
+        Kit.log("cd15 late: " + (CaveDwellers.partyOf(late) == p) + ", " + late.brainNoteForBooks() + "; " + CaveTrips.trip(id).members().size() + " on the town's record");
+        helper.assertTrue(CaveDwellers.partyOf(late) == p && p.members().size() == 3, "it goes after them, no team of one: " + late.brainNoteForBooks());
+        helper.assertTrue(CaveTrips.trip(id).members().size() == 3, "all three on the town's record of the trip");
+        toTheMouth(t, c, a, b, late);
+        long[] shut = { -1 };
+        boolean[] done = { false };
+        helper.onEachTick(() -> {
+            if (done[0]) return;
+            if (shut[0] < 0) {
+                if (!p.phase().equals("in") || !MineStairs.underground(level, a.blockPosition()) || !MineStairs.underground(level, b.blockPosition())
+                    || !MineStairs.underground(level, late.blockPosition())) return;
+                shut[0] = helper.getTick();
+                for (VillageFolkEntity f : List.of(a, b, late)) {
+                    f.clearQueue();
+                    f.expedition(null);
+                }
+                Kit.log("cd15 shut and opened at tick " + shut[0]);
+                return;
+            }
+            CaveDwellers.Party q = CaveDwellers.partyOf(a);
+            if (q == null || CaveDwellers.partyOf(b) != q || CaveDwellers.partyOf(late) != q) {
+                if ((helper.getTick() - shut[0]) % 20 == 5) Kit.log("cd15 +" + (helper.getTick() - shut[0]) + ": " + a.displayNameCap() + " at " + a.blockPosition().toShortString()
+                    + (MineStairs.underground(level, a.blockPosition()) ? " (below)" : "") + ", " + a.brainNoteForBooks() + ", job " + a.peekJob() + ", a " + a.stationTask() + ", tick " + a.tickCount
+                    + ", asleep " + a.isSleeping() + ", riding " + a.isPassenger() + "; on the trip " + (q != null) + " " + (CaveDwellers.partyOf(b) != null));
+                helper.assertTrue(helper.getTick() - shut[0] < 200, "back on the trip within ten seconds: " + a.brainNoteForBooks() + "; " + b.brainNoteForBooks()
+                    + "; " + late.brainNoteForBooks());
+                return;
+            }
+            done[0] = true;
+            Kit.log("cd15 on the trip again " + (helper.getTick() - shut[0]) + " ticks after: " + q.phase() + ", " + q.members().size() + " in it, leading "
+                + q.leader().equals(a.getUUID()) + ", why " + q.why());
+            helper.assertTrue(q != p && q.members().size() == 3 && q.phase().equals("in"), "the same trip, in the cave: " + q.phase() + ", " + q.members().size());
+            helper.assertTrue(q.turnAt() == p.turnAt(), "to turn for home when it meant to");
+            for (VillageFolkEntity m : t.folk()) if (m.expedition() != null) m.discard();
+            helper.succeed();
+        });
     }
 }

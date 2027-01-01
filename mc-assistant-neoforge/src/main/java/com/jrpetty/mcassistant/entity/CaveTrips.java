@@ -427,7 +427,9 @@ public final class CaveTrips {
         if (t == null || !t.members().contains(f.getUUID())) return false;
         long now = level.getDayTime();
         if (now > t.turnAt() + 2 * 24000L) return false;                   // long over: it comes home on its own
-        CaveDwellers.Party p = RESUMED.get(v.id());
+        CaveDwellers.Party live = CaveDwellers.underWay(v.id(), t.start());
+        if (live != null && !live.members().contains(f.getUUID())) return false;              // [trip452] let go of by a team still out: its own way home
+        CaveDwellers.Party p = live != null ? live : RESUMED.get(v.id());
         if (p == null || p.startTime != t.start() || p.reported) {
             p = CaveDwellers.resumedParty(level, v, t);
             RESUMED.put(v.id(), p);

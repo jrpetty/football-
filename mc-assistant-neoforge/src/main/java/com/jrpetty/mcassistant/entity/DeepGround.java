@@ -36,7 +36,70 @@ public final class DeepGround {
     private record Face(boolean open, long at) {}
     private static final Map<UUID, Map<Long, Face>> FACES = new ConcurrentHashMap<>();
 
-    public static void resetForTests() { FACES.clear(); }
+    public static void resetForTests() { FACES.clear(); REACH.clear(); }
+
+    /** [again452] How many faces out from the shaft the deep works may go at the most, and how far this town's may go now. */
+    static final int FURTHEST = 8;
+    private static final String FAR = "mine.deep.rings";
+    private static final Map<UUID, Integer> REACH = new ConcurrentHashMap<>();
+
+    static int rings(UUID village) {
+        Integer n = REACH.get(village);
+        if (n == null) {
+            n = RINGS;
+            try { n = Math.max(RINGS, Math.min(FURTHEST, Integer.parseInt(java.util.Objects.requireNonNullElse(Ledger.note(village, FAR), "").trim()))); } catch (NumberFormatException ignored) { }
+            REACH.put(village, n);
+        }
+        return n;
+    }
+
+    static void forget(UUID village) {
+        REACH.remove(village);
+        FACES.remove(village);
+    }
+
+    /**
+     * [again452] The levels of an ore all worked out and no ground left to widen to: the deep works may go a face further out under the town's
+     * land, and the drifts that stopped at the edge are driven on there; another, if nothing stood at that one. How many drifts.
+     */
+    static int further(ServerLevel level, MineWorks.Works w, int base) {
+        for (int r = rings(w.village) + 1; r <= FURTHEST; r++) {
+            Ledger.note(w.village, FAR, Integer.toString(r));
+            forget(w.village);
+            int drifts = 0;
+            for (MineWorks.Lvl l : MineWorks.plan(level, w)) {
+                if (l.id() >= 32 || MineLevels.base(l.id()) != base || w.top - l.y() < COVER || (w.rooms & (1 << l.id())) == 0) continue;
+                int on = onward(level, w, l);
+                if (on > 0) w.spent &= ~(1 << l.id());
+                drifts += on;
+            }
+            if (drifts == 0) continue;
+            MineWorks.save(w);
+            MineDemand.reshare(w.village);
+            if (base == MineWorks.IRON) IronPace.movedOn(w.village, level.getDayTime() / 24000L);
+            Villages.tell(w.village, level.getDayTime() / 24000L, "the miners are to go further out under the town for " + MineLevels.ore(base).word + ": "
+                + drifts + (drifts == 1 ? " drift" : " drifts") + " that stopped at the edge of the mine's ground, driven on");
+            CaveDwellers.LOG.info("[MCA-WORKS] {}: the deep works out to {} faces from the shaft; {} drifts driven on", Villages.name(w.village), r, drifts);
+            return drifts;
+        }
+        return 0;
+    }
+
+    /** The drifts of a level stopped at the edge of the ground, opened again where they may go on now. How many. */
+    private static int onward(ServerLevel level, MineWorks.Works w, MineWorks.Lvl l) {
+        int on = 0;
+        for (MineWorks.Drift d : w.drifts) {
+            if (d.level != l.id() || d.closed != 'e') continue;
+            BlockPos tip = d.path.length() == 0 ? new BlockPos(d.ox, l.y(), d.oz) : d.cell(d.path.length() - 1, l.y());
+            if (!MineWorks.fitsAhead(level, w, tip, Direction.from2DDataValue(d.heading), 3)) continue;
+            d.closed = '-';
+            d.blocked = false;
+            d.turns = 0;
+            d.bends = 0;
+            on++;
+        }
+        return on;
+    }
 
     /** Is a cell here that far under the ground (under the shaft's top, and under the land over it)? */
     static boolean under(ServerLevel level, MineWorks.Works w, int x, int y, int z) {
@@ -46,7 +109,7 @@ public final class DeepGround {
 
     /** May the deep works go out under this face (its place round the shaft's own)? */
     static boolean may(ServerLevel level, MineWorks.Works w, int i, int j) {
-        if (Math.max(Math.abs(i), Math.abs(j)) > RINGS) return false;
+        if (Math.max(Math.abs(i), Math.abs(j)) > rings(w.village)) return false;
         Map<Long, Face> m = FACES.computeIfAbsent(w.village, x -> new ConcurrentHashMap<>());
         long key = ((long) i << 32) ^ (j & 0xffffffffL), now = level.getGameTime();
         Face f = m.get(key);
@@ -101,18 +164,7 @@ public final class DeepGround {
             BlockPos r = MineWorks.roomMiddle(w, l);
             if (!Arrived.here(level, r.getX() >> 4, r.getZ() >> 4)) continue;
             done |= 1L << l.id();
-            int on = 0;
-            if (first) for (MineWorks.Drift d : w.drifts) {
-                if (d.level != l.id() || d.closed != 'e') continue;
-                BlockPos tip = d.path.length() == 0 ? new BlockPos(d.ox, l.y(), d.oz) : d.cell(d.path.length() - 1, l.y());
-                Direction head = Direction.from2DDataValue(d.heading);
-                if (!MineWorks.fitsAhead(level, w, tip, head, 3)) continue;
-                d.closed = '-';
-                d.blocked = false;
-                d.turns = 0;
-                d.bends = 0;
-                on++;
-            }
+            int on = first ? onward(level, w, l) : 0;
             drifts += on;
             if (!MineLevels.spent(w, l.id()) || on == 0 && walls(level, w, l).isEmpty()) continue;
             w.spent &= ~(1 << l.id());

@@ -912,6 +912,44 @@ public class SupplyChainGameTests {
     }
 
     /**
+     * [again452] The iron levels not worked out in their order: the last of them found worked out is the second, with the third long done. No level
+     * that is worked out itself is given as the next. The first, left poor with a drift still open in it, is taken up again; left again, the deep
+     * works go further out from the shaft as long as there is anything to drive on; and when there is not, a new mine is asked for.
+     */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sc28_more_of_it")
+    public static void sc28_more_of_it(GameTestHelper helper) {
+        MineSites.resetForTests();
+        com.jrpetty.mcassistant.entity.DeepGround.resetForTests();
+        MineWorksGameTests.Rig r = MineWorksGameTests.rig(helper, 5482000, 2);
+        ServerLevel level = r.level();
+        UUID v = r.v();
+        Villages.ageForTests(v, Villages.Age.IRON);
+        BlockPos site = TownMine.siteOf(v);
+        List<int[]> add = new ArrayList<>();
+        for (int i = -8; i <= 8; i++) for (int j = -8; j <= 8; j++)
+            if (Math.max(Math.abs(i), Math.abs(j)) > 4 && !MineGround.faceReserved(v, i, j)) add.add(new int[]{ i, j });
+        MineGround.addFaces(v, site, add);
+        int iron = MineWorks.IRON, further = MineLevels.placesForTests(level, v, iron).size();
+        helper.assertTrue(further >= 2, "three iron levels at the least: " + further);
+        MineLevels.halfCutForTests(level, v, iron, 30);
+        for (int k = 0; k <= further; k++) if (k != 1) MineLevels.spendForTests(level, v, iron + 5 * k);
+        MineLevels.markSpentForTests(level, v, iron + 5);
+        boolean back = !MineLevels.spentForTests(level, v, iron);
+        Kit.log("[VT] sc28 the second iron level of " + (further + 1) + " worked out, the third long done: back on the first " + back + ", wanted "
+            + MineSites.pending(v) + "; news " + Villages.news(v).stream().map(Villages.News::text).filter(s -> s.contains("iron level")).toList());
+        helper.assertTrue(back && MineSites.pending(v) == null, "back on the level left half cut, and no new mine yet");
+        int looks = 0;
+        while (MineSites.pending(v) == null && looks < 8) {
+            looks++;
+            MineLevels.spendForTests(level, v, iron);
+            MineLevels.lookForTests(level, v);
+            Kit.log("[VT] sc28 look " + looks + ": the first level worked out " + MineLevels.spentForTests(level, v, iron) + ", wanted " + MineSites.pending(v));
+        }
+        helper.assertTrue("iron".equals(MineSites.pending(v)) && looks <= 6, "a new mine asked for when there is no more to be had: " + MineSites.pending(v) + " after " + looks);
+        helper.succeed();
+    }
+
+    /**
      * A mine worked out to the eighth ring: its ground widened as far as it may go, every iron level worked out; the last
      * found worked out by its miner, the town wants a new mine, and opens one clear of the old ground (kept set aside), the
      * miners moved out to the new pithead, the works begun afresh there.

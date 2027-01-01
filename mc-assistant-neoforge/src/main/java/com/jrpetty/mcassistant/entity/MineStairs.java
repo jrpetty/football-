@@ -375,6 +375,9 @@ public final class MineStairs extends SavedData {
             return;
         }
         if (CaveDwellers.caving(f)) { BELOW.remove(id); return; }       // [caves] down there on purpose: its own marks see it home
+        // [quarry452] At the quarry's work, or climbing out of it by its stair: not lost. (Forty and more blocks down the shaft of a city's quarry its
+        // haulers were called off their stone for "the surface", and cut stairs of their own up through the quarry's wall.)
+        if (Quarry.busy(f)) { BELOW.remove(id); return; }
         // [econ32b] Indoors in one of the town's buildings (a smelter at its furnaces under the smeltery's roof) is not lost
         // underground: the long run's smelters were sent "up" out of the smeltery every few minutes.
         if (f.ownerId() != null && f.villageCentre() != null && indoors(level, f.ownerId(), f.villageCentre(), f.blockPosition())

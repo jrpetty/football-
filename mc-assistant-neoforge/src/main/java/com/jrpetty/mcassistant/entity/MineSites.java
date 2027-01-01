@@ -77,6 +77,8 @@ public final class MineSites {
         if (what == null || pending(w.village) != null || oldMines(w.village) + 1 >= MOST) return;
         for (MineWorks.Lvl l : MineWorks.plan(level, w)) {
             if (MineLevels.base(l.id()) == base && !MineLevels.spent(w, l.id())) return;
+            // [again452] A mine is not left for its diamonds while there is iron to be had in it.
+            if (base == MineWorks.DEEP && MineLevels.base(l.id()) == MineWorks.IRON && !MineLevels.spent(w, l.id())) return;
         }
         Ledger.note(w.village, "mine.next", what);
         long day = level.getDayTime() / 24000L;
@@ -200,6 +202,8 @@ public final class MineSites {
         Ledger.note(village, "mine.spent", "");
         Ledger.note(village, "mine.faces", "");
         Ledger.note(village, "mine.ground", "");
+        for (String s : new String[]{ "mine.again", "mine.walls", "mine.deep.rings" }) Ledger.note(village, s, "");     // [again452] the old shaft's
+        DeepGround.forget(village);
         MineGround.forgetCache();
         MineWorks.forgetForTests(village);
         // The new site, and its ground set aside round it.

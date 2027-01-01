@@ -21,7 +21,27 @@ public final class SupplyTrace {
 
     private SupplyTrace() {}
 
-    private static volatile boolean on;
+    /** [iron452] On from the start with -Dmca.supply=iron_ingot,raw_iron (a live town run for a look): those wares' lines so far today logged every two minutes. */
+    private static final List<String> WARES = wares(System.getProperty("mca.supply", ""));
+    private static volatile boolean on = !WARES.isEmpty();
+    private static volatile long logged;
+
+    private static List<String> wares(String said) {
+        List<String> out = new ArrayList<>();
+        for (String w : said.split(",")) if (!w.isBlank()) out.add(w.indexOf(':') < 0 ? "minecraft:" + w.trim() : w.trim());
+        return out;
+    }
+
+    private static void logNow(UUID village) {
+        if (WARES.isEmpty()) return;
+        long ms = System.currentTimeMillis();
+        if (ms - logged < 120_000L) return;
+        logged = ms;
+        for (long day = Accounts.dayNow() - 1; day <= Accounts.dayNow(); day++) {
+            for (String line : dayLines(village, day, WARES)) com.mojang.logging.LogUtils.getLogger().info("[MCA-SUPPLY] day {}: {}", day, line);
+        }
+    }
+
     /** village|day|ware -> "in: who" / "out: who" -> count. */
     private static final Map<String, Map<String, Long>> BOOK = new ConcurrentHashMap<>();
 
@@ -36,6 +56,7 @@ public final class SupplyTrace {
 
     private static Map<String, Long> page(UUID village, String key) {
         if (BOOK.size() > 20000) BOOK.clear();
+        logNow(village);
         return BOOK.computeIfAbsent(village + "|" + Accounts.dayNow() + "|" + key, k -> new ConcurrentHashMap<>());
     }
 

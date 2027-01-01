@@ -1862,6 +1862,7 @@ public final class MineWorks {
         ZoneChests.keeping(() -> { MineLift.upkeep(level, w); return null; });   // [lag434] [econ32c] the cage, once the works are deep enough
         fittings(level, w);                                  // [fix80] what a landing went without the day it was cut
         CaveCrossing.look(level, w);                         // [cross438] the drifts a cave stopped that could go over it
+        MineLevels.look(level, w);                           // [again452] every iron level worked out: more of it found, or a new mine asked for
         IronPace.tick(level, w);                             // [econ32d] poor iron levels left for the next, while the age waits on iron
         int want = Math.min(60, w.dug / 96);
         for (int n = 0; w.heap < want && n < 8; n++) {

@@ -287,23 +287,122 @@ public final class MineLevels {
         w.spent |= 1 << l.id();
         MineWorks.save(w);
         MineDemand.reshare(w.village);
-        MineWorks.Lvl next = MineWorks.lvl(MineWorks.plan(level, w), id(base(l.id()), nth(l.id()) + 1));
-        long day = level.getDayTime() / 24000L;
-        if (next == null && DeepGround.reopen(level, w, base(l.id()), true) > 0) return;     // [deep438] walls of its levels' landings still whole
-        if (next == null && !MineReach.widen(level, w.village).isEmpty()) {
-            // [growth24] Every level of its ore worked out: the ground widened, and the drifts stopped at its old edge driven on.
-            int reopened = reopenAtEdge(w, base(l.id()));
-            Villages.tell(w.village, day, "the miners worked out " + l.name() + " of the mine (Y" + l.y() + "), the last of its "
-                + ore(base(l.id())).word + "; with the ground widened, " + reopened + " drifts stopped at its old edge are driven on");
-            MineDemand.reshare(w.village);
-            return;
+        // [again452] The next of its ore that is not worked out itself. (It was the next by number: a city's fourth iron level was worked out the day
+        // after its fifth, "next the fifth iron level" it said, and nobody looked any further. Forty-five of its forty-seven miners stood at the
+        // pithead with nothing to cut and no new ground asked for.)
+        MineWorks.Lvl next = null;
+        for (MineWorks.Lvl o : MineWorks.plan(level, w)) {
+            if (o.id() >= 32 || base(o.id()) != base(l.id()) || spent(w, o.id())) continue;
+            if (next == null || nth(o.id()) == nth(l.id()) + 1 || nth(next.id()) != nth(l.id()) + 1 && nth(o.id()) < nth(next.id())) next = o;
         }
+        long day = level.getDayTime() / 24000L;
+        if (next == null && moreOf(level, w, base(l.id()), "the miners worked out " + l.name() + " of the mine (Y" + l.y() + "), the last of its "
+            + ore(base(l.id())).word)) return;
         Villages.tell(w.village, day, "the miners worked out " + l.name() + " of the mine (Y" + l.y() + ")"
-            + (next != null ? "; " + next.name() + " is to be opened off the shaft at Y" + next.y()
-            : "; there is no more of its " + ore(base(l.id())).word + " within the shaft's reach"));
+            + (next == null ? "; there is no more of its " + ore(base(l.id())).word + " within the shaft's reach"
+            : (w.rooms & (1 << next.id())) != 0 ? "; they go on in " + next.name() + " at Y" + next.y()
+            : "; " + next.name() + " is to be opened off the shaft at Y" + next.y()));
         com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: {} worked out ({} drifts){}", Villages.name(w.village), l.name(),
             countOn(w, l.id()), next != null ? "; next " + next.name() + " at Y" + next.y() : "; no further level of its ore");
         if (next == null) MineSites.exhausted(level, w, base(l.id()));   // [econ32] the ground widened no more: a new mine for the iron or the diamonds
+    }
+
+    /**
+     * [again452] Every level of an ore worked out: more of it from the shaft the town has, before it goes to the trouble of another. The walls of
+     * its landings still whole (DeepGround); the levels left for a poor week or a barren stretch with drifts still open in them; the ground widened
+     * by a ring (MineReach); the deep works driven further out under the town's land. Whether there was any.
+     */
+    private static boolean moreOf(ServerLevel level, MineWorks.Works w, int base, String why) {
+        if (DeepGround.reopen(level, w, base, true) > 0) return true;                       // [deep438]
+        if (backTo(level, w, base, why)) return true;
+        // [growth24] The ground widened, and the drifts stopped at its old edge driven on; a ring with nothing at its edge to drive on, and the next.
+        for (int ring = 0; ring < MineReach.MOST && !MineReach.widen(level, w.village).isEmpty(); ring++) {
+            int reopened = reopenAtEdge(w, base);
+            MineDemand.reshare(w.village);
+            if (reopened == 0) continue;
+            Villages.tell(w.village, level.getDayTime() / 24000L, why + "; with the ground widened, " + reopened + " drifts stopped at its old edge are driven on");
+            return true;
+        }
+        return DeepGround.further(level, w, base) > 0;
+    }
+
+    private static final String AGAIN = "mine.again";
+
+    /** The levels of this ore left with drifts nobody had driven to their end, taken up again: each once. Whether there were any. */
+    private static boolean backTo(ServerLevel level, MineWorks.Works w, int base, String why) {
+        long done = 0;
+        try { done = Long.parseLong(java.util.Objects.requireNonNullElse(com.jrpetty.mcassistant.village.Ledger.note(w.village, AGAIN), "0")); } catch (NumberFormatException ignored) { }
+        List<String> names = new ArrayList<>();
+        int drifts = 0;
+        for (MineWorks.Lvl l : MineWorks.plan(level, w)) {
+            if (l.id() >= 32 || base(l.id()) != base || !spent(w, l.id()) || (w.rooms & (1 << l.id())) == 0 || (done & (1L << l.id())) != 0) continue;
+            int open = 0;
+            for (MineWorks.Drift d : w.drifts) if (d.level == l.id() && d.closed == '-') open++;
+            if (open == 0) continue;
+            done |= 1L << l.id();
+            w.spent &= ~(1 << l.id());
+            clearCut(w, l.id());
+            drifts += open;
+            names.add(l.name());
+        }
+        if (names.isEmpty()) return false;
+        com.jrpetty.mcassistant.village.Ledger.note(w.village, AGAIN, Long.toString(done));
+        MineWorks.save(w);
+        MineDemand.reshare(w.village);
+        if (base == MineWorks.IRON) IronPace.movedOn(w.village, level.getDayTime() / 24000L);
+        Villages.tell(w.village, level.getDayTime() / 24000L, why + "; they are back on " + JobMarket.join(names) + ", left with "
+            + drifts + (drifts == 1 ? " drift" : " drifts") + " not driven to the end");
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: {}; back on {}: {} drifts left open there", Villages.name(w.village), why, names, drifts);
+        return true;
+    }
+
+    private static final java.util.Map<java.util.UUID, Long> OVER = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [again452] Once a day (MineWorks.tick): every iron level of a mine worked out (or every deep one, in a town short of diamonds) and nothing
+     * come of it: more of it looked for now, and a new mine asked for if there is none.
+     */
+    static void look(ServerLevel level, MineWorks.Works w) {
+        long day = level.getDayTime() / 24000L;
+        Long was = OVER.put(w.village, day);
+        if (was != null && was == day || MineSites.pending(w.village) != null) return;
+        if (over(level, w, MineWorks.IRON)) nothingLeft(level, w, MineWorks.IRON);
+        MineDemand.Want gems = MineDemand.wants(level, w.village).get(MineDemand.Ore.DIAMOND);
+        if (gems != null && gems.short_() && over(level, w, MineWorks.DEEP)) nothingLeft(level, w, MineWorks.DEEP);
+    }
+
+    /** Has every level of this ore, ore cut on them once, been worked out? */
+    private static boolean over(ServerLevel level, MineWorks.Works w, int base) {
+        int ore = 0, n = 0;
+        for (MineWorks.Lvl l : MineWorks.plan(level, w)) {
+            if (l.id() >= 32 || base(l.id()) != base) continue;
+            if (!spent(w, l.id())) return false;
+            ore += w.oreAll[l.id()];
+            n++;
+        }
+        return n > 0 && ore > 0;
+    }
+
+    private static void nothingLeft(ServerLevel level, MineWorks.Works w, int base) {
+        if (!moreOf(level, w, base, "every " + ore(base).word + " level of the mine is worked out")) MineSites.exhausted(level, w, base);
+    }
+
+    /** Tests: the day's look at the levels worked out, now. */
+    public static void lookForTests(ServerLevel level, java.util.UUID village) {
+        MineWorks.Works w = MineWorks.works(level, village);
+        OVER.remove(village);
+        if (w != null) look(level, w);
+    }
+
+    /** Tests: this level with a drift half driven on it, and so much ore cut there. */
+    public static void halfCutForTests(ServerLevel level, java.util.UUID village, int id, int ore) {
+        cutOutForTests(level, village, id);
+        MineWorks.Works w = MineWorks.works(level, village);
+        if (w == null) return;
+        for (MineWorks.Drift d : w.drifts) if (d.level == id) { d.closed = '-'; break; }
+        w.rooms |= 1 << id;
+        w.oreAll[id] += ore;
+        MineWorks.save(w);
     }
 
     /** Tests: the depths (Y) the further levels of this first level would be opened at, in order. */

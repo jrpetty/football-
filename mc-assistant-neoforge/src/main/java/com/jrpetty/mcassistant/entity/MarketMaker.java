@@ -817,6 +817,7 @@ public final class MarketMaker {
         Resolved r = Accounts.resolve(village, st);
         if (r.account().kind() == Kind.FREE || r.account().market() || r.account().kind() == Kind.COMMONS) return;
         String key = Stockroom.key(st);
+        if (SupplyTrace.tracing()) SupplyTrace.note(village, key, "put into the stores", k);
         // The producer's output bought this tick, now going into the stores: not bought twice.
         String now = village + "|" + key;
         Long out = OUTPUT_NOW.get(now);

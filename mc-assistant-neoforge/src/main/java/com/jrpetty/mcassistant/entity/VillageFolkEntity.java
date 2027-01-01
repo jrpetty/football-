@@ -622,6 +622,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // [lifefix] On a bench, a café chair, a picnic table, or on its way to one: held there till a reason to get up comes
         // (Seating.hold), not walked off it by the rest of its brain a tick later.
         if (Seating.hold(this)) return;
+        if (tickCount % 20 == 1 && stationTask() == StationTask.CAVE && level() instanceof net.minecraft.server.level.ServerLevel below)
+            CaveDwellers.takeUp(this, below);                   // [trip452] the trip it was on when the world was last open
         if (tickCount % 100 == 37 && stationTask() == StationTask.BEEKEEP && level() instanceof net.minecraft.server.level.ServerLevel meadow)
             Apiary.setOut(this, meadow);                       // [bees451] no bees of its own yet: after some, first thing
         if (tickCount % 10 == 3 && onGround() && !getNavigation().isDone() && level() instanceof net.minecraft.server.level.ServerLevel underfoot)
@@ -4640,8 +4642,10 @@ public class VillageFolkEntity extends AssistantEntity {
             if (trade == StationTask.WOOD && kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE) continue;
             // Stone wants a pickaxe: one from the stores, or timber instead. A farmer sent to the
             // quarry with a hoe stood there saying it couldn't cut stone without one, day after day.
+            // [iron452] A stone one, if there is one: it cuts stone as well, and the iron ones are the miners'.
             if (kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE && countCarried(AssistantEntity::isPickaxe) == 0
-                && (villageCentre == null || drawFrom(villageCentre, AssistantEntity::isPickaxe, 1, buildStoresRadius()) <= 0)) continue;
+                && (villageCentre == null || drawFrom(villageCentre, st -> st.is(net.minecraft.world.item.Items.STONE_PICKAXE), 1, buildStoresRadius()) <= 0
+                    && drawFrom(villageCentre, AssistantEntity::isPickaxe, 1, buildStoresRadius()) <= 0)) continue;
             // [lone111] No wood near that has a log standing in it: the odd trees, for a town short of timber.
             if (kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS && trade != StationTask.WOOD && roundOfTheTrees(server, village)) return true;
             WorkZone ground = groundFor(server, village, kind);
@@ -10767,6 +10771,11 @@ public class VillageFolkEntity extends AssistantEntity {
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> fuel =
             st -> st.is(net.minecraft.world.item.Items.COAL) || st.is(net.minecraft.world.item.Items.CHARCOAL);
         int ingotsBefore = countCarried(ingot), rawBefore = countCarried(raw), fuelBefore = countCarried(fuel);
+        // [iron452] Not enough of it in the stores: none drawn. (One bar short of a pair of shears, two dozen of a city's ranchers drew the last bar
+        // between them and handed it back again, the day long, and whoever had a use for one bar never found it in the chest.)
+        int lacking = amount - ingotsBefore - rawBefore;
+        if (lacking > 0 && ownerId() != null && level() instanceof net.minecraft.server.level.ServerLevel stores
+            && Market.stock(stores, ownerId(), ingot.or(raw)) < lacking) return false;
         int ingots = Math.min(amount, ingotsBefore + drawFrom(villageCentre, ingot, Math.max(0, amount - ingotsBefore), r));
         int raws = 0;
         if (ingots < amount) {

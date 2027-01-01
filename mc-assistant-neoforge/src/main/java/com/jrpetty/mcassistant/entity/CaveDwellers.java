@@ -960,8 +960,13 @@ public final class CaveDwellers {
         if (morning && fit && WENT.getOrDefault(f.getUUID(), -1L) < day && !Assemblies.attending(f)) {
             // [caves] The team gathers at its lodge to set out, and waits there for a player going with it (CaveGuests).
             if (gathering(level, f, v, day, time)) return true;
-            Party p = setOut(level, v, day, null);
-            if (p != null && p.members.contains(f.getUUID())) return true;
+            Party ahead = teamAhead(id, day);
+            if (ahead != null) {
+                if (catchUp(level, v, f, ahead)) return true;
+            } else {
+                Party p = setOut(level, v, day, null);
+                if (p != null && p.members.contains(f.getUUID())) return true;
+            }
         }
         BlockPos spot = post(v);
         // [still92] Off a few steps at something of its own (Busywork): left to it. Fetched back to the board every time it
@@ -982,6 +987,79 @@ public final class CaveDwellers {
             f.hobbyNow = "going over what the caves gave up";
         }
         return true;
+    }
+
+    /** [trip452] The town's team on the trip that set out at this hour, if any of it is out on it; null if none is. */
+    @Nullable
+    static Party underWay(UUID village, long start) {
+        for (VillageFolkEntity m : dwellers(village)) {
+            Scouts.Expedition e = m.expedition();
+            if (e != null && e.delve != null && !e.delve.party.planWords.isEmpty() && !e.delve.party.reported && e.delve.party.startTime == start) return e.delve.party;
+        }
+        return null;
+    }
+
+    /** [trip452] The team that has set out today and is still out, or null. */
+    @Nullable
+    private static Party teamAhead(UUID village, long day) {
+        for (VillageFolkEntity m : dwellers(village)) {
+            Scouts.Expedition e = m.expedition();
+            if (e != null && e.delve != null && !e.delve.party.planWords.isEmpty() && !e.delve.party.reported && e.delve.party.startTime / 24000L == day) return e.delve.party;
+        }
+        return null;
+    }
+
+    /**
+     * [trip452] Late for the gathering, and the team gone: fitted out and after it, if it is still on its way to the cave; else at home for the day.
+     * (One a minute late set out as a team of one, for the same cave, and the town's record of the trip was its own from then on: when the world
+     * was opened again the four below ground had no trip to take up, and climbed out and went home.) True if it went after them.
+     */
+    private static boolean catchUp(ServerLevel level, Villages.Village v, VillageFolkEntity f, Party p) {
+        WENT.put(f.getUUID(), p.day);
+        if (p.phase != Party.Phase.OUT || p.homeward || p.gathered || p.plan == null) {
+            f.brain("late, and the cave team gone down without it");
+            return false;
+        }
+        int spare = spareTorches(level, v.id());
+        kitUp(level, v, f, Math.min(Math.max(0, p.plan.torches() - f.countMatching(s -> s.is(Items.TORCH))), spare / Math.max(1, p.members.size() + 1)),
+            p.plan.meals(), p.plan.cobble());
+        if (f.countMatching(CaveDwellers::food) == 0 || bestPick(f).isEmpty() && f.countCarried(CaveCraft::blade) == 0 && !CaveCraft.canMakePick(f)) {
+            f.brain("late for the cave team, and nothing to go down with");
+            return false;
+        }
+        p.members.add(f.getUUID());
+        if (f.bedPos() != null) AWAY_BEDS.computeIfAbsent(v.id(), k -> new ConcurrentHashMap<>()).put(f.getUUID(), f.bedPos().immutable());
+        rejoin(level, f, v, p);
+        f.brain("late, and off after the cave team");
+        CaveTrips.keep(p);
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Wait for me! No? Right. Running, then.", "They've gone without me. Again.",
+            "I overslept. Nobody tell Mother.", "I'm coming! Save me a dark corner.", "One minute late. One!", "They can't have got far. They walk like ducks."));
+        LOG.info("[MCA-CAVES] {} goes after the team of {}, a little late", f.displayNameCap(), Villages.name(v.id()));
+        return true;
+    }
+
+    /** [trip452] Is the team it is one of, by the town's record, out on the trip not far from it (it stood in the cave's mouth, and the rest inside)? */
+    private static boolean byItsTeam(ServerLevel level, VillageFolkEntity f) {
+        CaveTrips.Trip t = CaveTrips.trip(f.ownerId());
+        if (t == null || !t.members().contains(f.getUUID())) return false;
+        Party p = underWay(f.ownerId(), t.start());
+        if (p == null || p.homeward || !p.members.contains(f.getUUID())) return false;
+        for (VillageFolkEntity m : members(level, p)) if (m != f && m.distanceToSqr(f) <= 48 * 48) return true;
+        return false;
+    }
+
+    /**
+     * [trip452] Every second, a cave dweller with no day out in hand, out past the town or under the ground, and on the town's record of a trip
+     * under way (the world opened again): the trip taken up where it stands. The leash of its post and the way up for folk lost underground both
+     * came first, and not one trip of a city's was ever taken up again.
+     */
+    static void takeUp(VillageFolkEntity f, ServerLevel level) {
+        if (f.expedition() != null || f.ownerId() == null || !f.isAlive() || f.isPassenger() || f.isSleeping() || LOST.containsKey(f.getUUID())) return;
+        Villages.Village v = Villages.get(f.ownerId());
+        if (v == null || !v.dim().equals(level.dimension())) return;
+        int reach = Villages.townReach(v.id()) + 16;
+        if (Scouts.flat(f.blockPosition(), v.centre()) <= (double) reach * reach && !MineStairs.underground(level, f.blockPosition()) && !byItsTeam(level, f)) return;
+        CaveTrips.resume(level, f, v);
     }
 
     /** [caves] The morning's gathering lasts till this hour; the team that is all at its lodge sets out before. */
@@ -4749,6 +4827,10 @@ public final class CaveDwellers {
                 p.phase = Party.Phase.IN;
                 p.mouth = at.immutable();
                 p.mouthCrumb = 0;
+                if (p.cave != null && MineCaves.way(level, p.village, p.cave) != null) {          // [trip452] down by the mine, and up and home by it
+                    p.downFor = p.cave;
+                    p.byMine = p.gathered = true;
+                }
             }
         }
         BlockPos target = p.cave != null ? p.cave : at;
@@ -4771,6 +4853,15 @@ public final class CaveDwellers {
     /** Tests: a cave's list of veins, as if the team had looked it over. */
     public static void listForTests(UUID village, BlockPos cave, List<Vein> list) {
         saveVeins(village, cave, new ArrayList<>(list));
+    }
+
+    /** Tests: this one left behind by the team it set out with (it was late for the gathering). */
+    public static void lateForTests(VillageFolkEntity f) {
+        Party p = partyOf(f);
+        if (p != null) p.members.remove(f.getUUID());
+        if (p != null) CaveTrips.keep(p);
+        f.expedition(null);
+        WENT.remove(f.getUUID());
     }
 
     /** Tests: the trip a day overdue (its turn for home put back a day and a half). */

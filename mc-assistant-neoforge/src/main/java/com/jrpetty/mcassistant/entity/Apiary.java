@@ -254,7 +254,14 @@ public final class Apiary {
             BARE.add(f.getUUID());
         }
         Villages.Village v = Villages.get(id);
-        if (v == null || !BARE.contains(f.getUUID())) return;
+        if (v != null && !BARE.contains(f.getUUID())) {
+            // [far452] A meadow so far out that the land there is never in: it never came to it, so it never saw that it was bare. (Three hundred and
+            // fifty blocks out, one keeper of a city's walked that way each morning and back each night, and was stood still on the road in between.)
+            String was = Ledger.note(id, MEADOW + f.getUUID());
+            if ((was == null || was.isEmpty()) && !Arrived.at(level, plot) && !CraftScale.stands(id, STRUCTURE)) f.nearerMeadow(level);
+            return;
+        }
+        if (v == null) return;
         String kept = Ledger.note(id, MEADOW + f.getUUID());
         if (kept != null && !kept.isEmpty()) {
             BlockPos old = null;
