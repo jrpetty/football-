@@ -237,6 +237,21 @@ public final class TownBlocks {
         return h.owner == null ? null : h.owner.building;
     }
 
+    /**
+     * [walls463] Is this a cell, a room or a doorway of a building of some other town's? (A town's wall asked only after its own: it was laid three
+     * deep through a house of the next town's, over the beds and up to the roof.)
+     */
+    public static boolean anothers(Level level, @Nullable Villages.Village v, BlockPos pos) {
+        for (Villages.Village o : Villages.every()) {
+            if (v != null && o.id().equals(v.id()) || !o.dim().equals(level.dimension())) continue;
+            int reach = CityGrowth.reach(o.id()) + 8;
+            if (Math.abs(pos.getX() - o.centre().getX()) > reach || Math.abs(pos.getZ() - o.centre().getZ()) > reach) continue;
+            Here h = here(level, o, pos);
+            if (h.owner != null && !h.owner.building.structure().equals("fortify") && h.zone != Zone.OPEN && h.zone != Zone.ROAD && h.zone != Zone.SQUARE) return true;
+        }
+        return false;
+    }
+
     /** [rubble453] A cell inside this town's walls that the building's own drawing leaves empty: its rooms, its stairs, its doorway. */
     static boolean leftEmpty(Level level, Villages.Village v, BlockPos pos) {
         Here h = here(level, v, pos);
@@ -346,7 +361,7 @@ public final class TownBlocks {
         if (Tents.holds(v.id(), pos)) return false;                           // [seen415] somebody's roof, poor as it is
         Zone z = h.zone;
         switch (z) {
-            case OPEN -> { return !onWallRing(v, pos, why); }
+            case OPEN -> { return !onWallRing(v, pos, why) && !(why == Why.WALL && anothers(level, v, pos)); }
             case FITTING -> { return false; }
             case BUILDING -> {
                 if (!why.touches(Zone.BUILDING)) return false;

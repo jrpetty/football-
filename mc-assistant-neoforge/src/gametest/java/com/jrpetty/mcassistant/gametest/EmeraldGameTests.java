@@ -1155,6 +1155,32 @@ public class EmeraldGameTests {
         done(helper, ex);
     }
 
+    /**
+     * [twice463] An older world closed with the cafe's floor down and its first course round it, and nothing more: taken up again at the height it was
+     * begun, and not a block under it, where the same ring of wall stands for its second course. And with its second course up, the same.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "ep15_taken_up_at_its_own_height")
+    public static void ep15_taken_up_at_its_own_height(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.Expect ex = new Kit.Expect();
+        Town t = town(helper, 6220000, 3, Villages.Age.STONE);
+        Villages.Site s = Villages.siteFor(level, t.id(), "cafe");
+        ex.that(s != null, "a lot for the cafe");
+        if (s == null) { done(helper, ex); return; }
+        for (int up = 0; up <= 1; up++) {
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("cafe", s.anchor(), s.facing(), 13)) {
+                if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK || p.pos().getY() > s.anchor().getY() + up) continue;
+                level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            }
+            Villages.closedForTests(t.id());
+            com.jrpetty.mcassistant.village.Ledger.forget(t.id(), "works.begun.cafe");
+            Villages.Site found = Villages.siteFor(level, t.id(), "cafe");
+            Kit.log("ep15 the cafe at " + s.anchor().toShortString() + ", " + (up + 1) + " course(s) up: taken up at " + (found == null ? "none" : found.anchor().toShortString()));
+            ex.that(found != null && found.anchor().equals(s.anchor()) && found.facing() == s.facing(), (up + 1) + " course(s) up, where it was begun: " + found);
+        }
+        done(helper, ex);
+    }
+
     /** [hands432] A miner's pickaxe is seen in its hand at work, and not off work: put away. A fishing rod, out for the fun of it, is seen. */
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "ep13_tools_put_away")
     public static void ep13_tools_put_away(GameTestHelper helper) {

@@ -57,9 +57,9 @@ public final class MineSupplyGameTests {
         Container box = (Container) level.getBlockEntity(at);
         Kit.Expect ok = new Kit.Expect();
         int mark = Masonry.keepForTests(id, Items.TORCH), props = WorkTools.wantedForTests(level, id).getOrDefault(WorkItems.PIT_PROP_ITEM.get(), 0);
-        ok.that(mark >= 96 + 240, "torches kept for thirty miners and the town: " + mark);
+        ok.that(mark >= 96 + 96, "torches kept for thirty miners and the town: " + mark);
         ok.that(props == 240, "eight props to a miner: " + props);
-        // Coal in plenty: a stack at a sitting.
+        // Coal in plenty: half a stack at a sitting.
         box.setItem(0, new ItemStack(Items.COAL, 64));
         box.setItem(1, new ItemStack(Items.COAL, 64));
         box.setItem(2, new ItemStack(Items.COAL, 64));
@@ -68,7 +68,7 @@ public final class MineSupplyGameTests {
         Villages.forgetStock();
         String first = Links.torches(smelter, level);
         int made = stock(level, id, Items.TORCH), coal = stock(level, id, Items.COAL);
-        ok.that(made == 64 && coal == 192 - 16, "a stack at a sitting: " + first + ", " + made + " torches, coal " + coal);
+        ok.that(made == 32 && coal == 192 - 8, "half a stack at a sitting: " + first + ", " + made + " torches, coal " + coal);
         // Coal under the floor (36 for thirty-six folk) and no torches at all: made still, down to a third.
         for (BlockPos p : Villages.storeChests(level, id)) if (level.getBlockEntity(p) instanceof Container c) { c.clearContent(); c.setChanged(); }
         for (int i = 0; i < box.getContainerSize(); i++) box.setItem(i, ItemStack.EMPTY);
@@ -86,7 +86,7 @@ public final class MineSupplyGameTests {
         // Four miners: as it always was.
         for (int i = 4; i < 30; i++) folk.get(i).setJob(StationTask.FARM);
         int small = Masonry.keepForTests(id, Items.TORCH);
-        ok.that(small == mark - 240, "four miners ask no more than ever: " + small);
+        ok.that(small == mark - 96, "four miners ask no more than ever: " + small);
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }

@@ -634,6 +634,7 @@ public class FolkNavigation extends GroundPathNavigation {
             if (at >= 0 && p.canReach()) shortTo[at] = null;
             return p;
         }
+        refusedAt = now;
         if (at < 0) at = spare(shortTo, shortUntil);
         shortRun[at] = same ? Math.min(shortRun[at] + 1, 4) : 0;
         shortTo[at] = to.immutable();
@@ -641,6 +642,15 @@ public class FolkNavigation extends GroundPathNavigation {
         shortLeft[at] = left;
         shortUntil[at] = now + Math.min(LONGEST_WAIT, 10L << shortRun[at]);
         return p;
+    }
+
+    /** [over463] When it last looked for a way and found none that led any nearer. */
+    private long refusedAt = Long.MIN_VALUE / 2;
+
+    /** [over463] Has it looked for a way from where it stands in the last half minute, and found none? */
+    boolean refused() {
+        long ago = this.level.getGameTime() - refusedAt;
+        return ago >= 0 && ago < 600;
     }
 
     @Nullable

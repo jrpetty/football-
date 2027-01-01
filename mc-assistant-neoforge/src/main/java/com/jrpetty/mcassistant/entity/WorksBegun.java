@@ -193,17 +193,33 @@ final class WorksBegun {
                     if (!Arrived.here(level, w.getX() >> 4, w.getZ() >> 4) || !wall(level.getBlockState(w))) miss++;
                 }
                 if (miss * 4 > course.size()) continue;
-                Villages.Site site = new Villages.Site(new BlockPos(x, y, z), back, 0);
+                Villages.Site site = new Villages.Site(new BlockPos(x, higher(level, drawing, x, y, z, back) ? y + 1 : y, z), back, 0);
                 if (onABuilding(id, project, site) || !nobodys(level, id, site, course)) continue;
                 int[] s = standing(level, project, site);
-                if (s[0] < 12 || s[0] * 10 >= s[1] * 9) continue;          // (all but done: somebody's finished building, not this one)
+                if (s[0] < 12 && site.anchor().getY() == y || s[0] * 10 >= s[1] * 9) continue;          // (all but done: somebody's finished building, not this one)
                 if (roofed(level, site)) continue;
                 com.mojang.logging.LogUtils.getLogger().info("[MCA-BUILD] {}: the walls of a {} left standing at {}, {}, {} ({} of {} blocks): taken up again",
-                    Villages.name(id), project, x, y, z, s[0], s[1]);
+                    Villages.name(id), project, x, site.anchor().getY(), z, s[0], s[1]);
                 return site;
             }
         }
         return null;
+    }
+
+    /**
+     * [twice463] Were these walls begun a block higher than where they were first made out? The bottom course of a building is a ring like the next one
+     * up, and is the whole of what stands when it has just been begun: a cafe was taken up again a block under its own floor, and built through it,
+     * tables, benches and all. The floor tells: it is laid where the building was begun, and there is earth at the height below.
+     */
+    private static boolean higher(ServerLevel level, String drawing, int x, int y, int z, Direction back) {
+        int here = 0, over = 0;
+        for (BuildGoal.Placement p : BuildGoal.plan(drawing, BlockPos.ZERO, back, 13)) {
+            if (p.part() != BuildGoal.Part.BLOCK || p.pos().getY() != -1) continue;
+            BlockPos at = p.pos().offset(x, y, z);
+            if (wall(level.getBlockState(at))) here++;
+            if (wall(level.getBlockState(at.above()))) over++;
+        }
+        return over > here;
     }
 
     /** Is it under a roof already (something laid over the middle of it, three to ten blocks up)? Then it is no walls left standing. */

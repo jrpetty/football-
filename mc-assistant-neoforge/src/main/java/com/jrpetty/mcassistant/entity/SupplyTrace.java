@@ -78,14 +78,14 @@ public final class SupplyTrace {
     private static final StackWalker WALKER = StackWalker.getInstance();
     private static final java.util.Set<String> PLUMBING = java.util.Set.of(SupplyTrace.class.getName(), IouBook.class.getName(), Accounts.class.getName(),
         MarketMaker.class.getName(), TownWork.class.getName(), Crafts.class.getName(), Market.class.getName(), Workshop.class.getName(),
-        Storekeeping.class.getName(), Sellers.class.getName());
+        Storekeeping.class.getName(), Sellers.class.getName(), Masonry.class.getName(), TownWood.class.getName());
 
     /** The first places outside the money's plumbing that led here ("Cafe.cook:120<Crafts.now:88"). */
     static String site() {
         return WALKER.walk(st -> {
             List<String> out = new ArrayList<>();
             st.filter(f -> !PLUMBING.contains(f.getClassName()) && f.getClassName().startsWith("com.jrpetty"))
-                .limit(2).forEach(f -> out.add(f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber()));
+                .limit(3).forEach(f -> out.add(f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ":" + f.getLineNumber()));
             return out.isEmpty() ? "?" : String.join("<", out);
         });
     }

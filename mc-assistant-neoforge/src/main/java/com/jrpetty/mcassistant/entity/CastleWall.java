@@ -378,6 +378,33 @@ public final class CastleWall {
         return out;
     }
 
+    /** [walls463] The ground of the towns round about, as last reckoned for each town, and when. */
+    private static final Map<UUID, Object[]> NEXT_DOOR = new ConcurrentHashMap<>();
+
+    /**
+     * [walls463] Would a building here (a box on this town's plan, from its heart) stand on the line of another town's wall, or inside it? A daughter
+     * town set its houses out up to its mother's wall and under it. A town whose own heart is in there has nowhere else to go, and builds.
+     */
+    static boolean nextDoors(UUID id, int x, int z, int hx, int hz) {
+        long now = System.nanoTime();
+        Object[] had = NEXT_DOOR.get(id);
+        if (had == null || now - (Long) had[0] > 5_000_000_000L) {
+            List<int[]> theirs = live() ? new ArrayList<>(others(id, null)) : new ArrayList<>();
+            theirs.removeIf(o -> Math.abs(o[0]) <= o[2] && Math.abs(o[1]) <= o[3]);
+            had = new Object[]{ now, theirs };
+            NEXT_DOOR.put(id, had);
+        }
+        @SuppressWarnings("unchecked") List<int[]> theirs = (List<int[]>) had[1];
+        for (int[] o : theirs) if (Math.abs(x - o[0]) <= hx + o[2] && Math.abs(z - o[1]) <= hz + o[3]) return true;
+        return false;
+    }
+
+    /** [walls463] Tests: as above, reckoned afresh. */
+    public static boolean nextDoorsForTests(UUID id, int x, int z, int hx, int hz) {
+        NEXT_DOOR.remove(id);
+        return nextDoors(id, x, z, hx, hz);
+    }
+
     /** [line456] One building in so many left outside on a side; past a wall still going up, one in so many before it is drawn again further out. */
     private static final int LEAVE_OUT = 25, LEAVE_BEGUN = 10;
     /** [line456] Before an old line that was never closed: nothing to wait for, it comes down at once. */
@@ -2343,7 +2370,8 @@ public final class CastleWall {
      */
     static boolean theirs(ServerLevel level, Wall w, BlockPos p) {
         TownBlocks.Zone z = TownBlocks.zone(level, w.village, p);
-        if (z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.ROAD || z == TownBlocks.Zone.SQUARE) return false;
+        if (z == TownBlocks.Zone.OPEN || z == TownBlocks.Zone.ROAD || z == TownBlocks.Zone.SQUARE)
+            return TownBlocks.anothers(level, w.village, p);              // [walls463] the next town's house is somebody's too
         return !pen(level, w, p);
     }
 

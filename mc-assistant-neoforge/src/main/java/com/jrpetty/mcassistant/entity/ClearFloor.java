@@ -31,7 +31,7 @@ public final class ClearFloor {
     private ClearFloor() {}
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
-    static final String WORKS = "wayin", CRATES = "wayin/2";
+    static final String WORKS = "wayin", CRATES = "wayin/2", TWICE = "wayin/3";
     /** A building looked over and found in order, or not to be put right: not looked at again for this long. */
     private static final long AGAIN = 48000L;
 
@@ -90,7 +90,7 @@ public final class ClearFloor {
             Homes.Home h = Homes.homes(v.id()).get(k);
             if (h != null && h.tenure == Homes.Tenure.PLAYER || Tenancy.held(b.anchor())) continue;     // a player's own four walls
             long since = CRATES_SINCE.computeIfAbsent(k, q -> now);
-            if (crates(level, v, b) && now - since <= LONG) return;              // one here, and a hand on its way to it
+            if ((crates(level, v, b) || twice(level, v, b)) && now - since <= LONG) return;              // one here, and a hand on its way to it
             CRATES_SEEN.put(k, now);
             CRATES_SINCE.remove(k);
             if (++looked >= A_LOOK) return;
@@ -126,6 +126,90 @@ public final class ClearFloor {
         }
         return false;
     }
+
+    /** [twice463] Blocks a hand takes out at a visit. */
+    private static final int A_VISIT = 8;
+
+    /**
+     * [twice463] A building begun, left, and taken up again a block too low (WorksBegun, before this) stands full of its own beginnings: a second floor
+     * laid over the first, a worktop on every worktop, a chair on every chair, and the field it was dug out of in between. Whoever got into one was shut
+     * in there, and the town's own rescue set them in the street to walk back in again: eighteen times in a day, in a town of three hundred. Known by its
+     * ground floor, filled from wall to wall where its drawing leaves it open, and dug clear by hand, the blocks to the stores. True while there is more.
+     */
+    private static boolean twice(ServerLevel level, Villages.Village v, Ledger.Building b) {
+        int base = b.anchor().getY();
+        String key = "twice." + b.anchor().asLong();
+        boolean known = Ledger.note(v.id(), key) != null;
+        Set<Long> drawn = new HashSet<>();
+        List<BlockPos> floor = new ArrayList<>();
+        BlockPos door = null;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(Rebuilding.drawing(v.id(), b), b.anchor(), b.facing(), 13)) {
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR) continue;
+            drawn.add(p.pos().asLong());
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.DOOR && (door == null || p.pos().getY() < door.getY())) door = p.pos();
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && p.pos().getY() == base - 1) floor.add(p.pos().above());
+        }
+        if (door == null) return false;
+        int open = 0, full = 0;
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos c : floor) {
+            boolean under = false;                                               // indoors: something of the building over it
+            for (int dy = 2; dy <= 7 && !under; dy++) under = drawn.contains(c.above(dy).asLong());
+            if (!under) continue;
+            if (!drawn.contains(c.asLong())) {
+                open++;
+                if (rough(level, c, level.getBlockState(c))) full++;
+            }
+            for (int dy = 0; dy <= 2; dy++) {
+                BlockPos q = c.above(dy);
+                if (!drawn.contains(q.asLong()) && left(level, q)) out.add(q);
+            }
+        }
+        if (!known && (open < 6 || full * 5 < open * 3)) return false;
+        if (out.isEmpty()) {
+            if (known) Ledger.forget(v.id(), key);
+            return false;
+        }
+        if (!known) {
+            Ledger.note(v.id(), key, Integer.toString(out.size()));
+            LOG.info("[MCA-SHIFTED] {}: the {} at {} stands full of its own beginnings, {} blocks: to be dug clear", Villages.name(v.id()), b.structure(),
+                b.anchor().toShortString(), out.size());
+        }
+        BlockPos in = door;
+        out.sort(java.util.Comparator.<BlockPos>comparingDouble(q -> q.distSqr(in)).thenComparingInt(q -> -q.getY()));      // from the door in, the top first
+        if (!TownJobs.atWork(level, v, TWICE, out.get(0), "clearing the floor of the " + b.structure().replace('_', ' '))) return true;
+        for (int i = 0; i < out.size() && i < A_VISIT; i++) {
+            BlockPos q = out.get(i);
+            BlockState st = level.getBlockState(q);
+            level.removeBlock(q, false);
+            Crafts.giveBack(level, v, st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) ? net.minecraft.world.item.Items.DIRT
+                : st.getBlock().asItem(), 1);
+        }
+        if (out.size() <= A_VISIT) {
+            Ledger.forget(v.id(), key);
+            LOG.info("[MCA-SHIFTED] {}: the floor of the {} at {} is clear", Villages.name(v.id()), b.structure(), b.anchor().toShortString());
+            return false;
+        }
+        return true;
+    }
+
+    /** [twice463] Something laid or left here that is no furniture: a whole block, earth that was dug round, or a piece on top of another like it. Never a player's. */
+    private static boolean left(ServerLevel level, BlockPos q) {
+        BlockState st = level.getBlockState(q);
+        if (st.isAir() || st.hasBlockEntity() || !st.getFluidState().isEmpty() || st.getDestroySpeed(level, q) < 0.0F || PlayerBlocks.placed(level, q)) return false;
+        return rough(level, q, st) || st.is(Blocks.CRAFTING_TABLE) && level.getBlockState(q.below()).is(Blocks.CRAFTING_TABLE) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) 
+            || (st.is(net.minecraft.tags.BlockTags.STAIRS) || st.is(net.minecraft.tags.BlockTags.FENCES) || st.is(net.minecraft.tags.BlockTags.SLABS)
+                || st.is(net.minecraft.tags.BlockTags.WOOL_CARPETS)) && level.getBlockState(q.below()).is(st.getBlock());
+    }
+
+    /** [twice463] What walls and floors are laid of, and what was dug round them: no bookshelf, bale, loom or bench, which somebody put there to use. */
+    private static boolean rough(ServerLevel level, BlockPos q, BlockState st) {
+        return st.isCollisionShapeFullBlock(level, q) && !st.hasBlockEntity() && (st.is(net.minecraft.tags.BlockTags.PLANKS) || st.is(net.minecraft.tags.BlockTags.LOGS)
+            || st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE));
+    }
+
+    /** [twice463] Tests: this building looked over for its own beginnings. */
+    public static boolean twiceForTests(ServerLevel level, Villages.Village v, Ledger.Building b) { return twice(level, v, b); }
 
     /** True while there is something here still to shift (no hand there yet). */
     private static boolean look(ServerLevel level, Villages.Village v, Ledger.Building b) {

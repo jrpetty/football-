@@ -60,7 +60,7 @@ public final class Woods {
     /** Saplings it keeps in hand for the stumps of its next felling; it shakes a crown down when it has fewer. */
     public static final int KEEP = 4;
     /** One tree, or a sapling, to so many blocks of its ground: the wood is planted this thick and no thicker. */
-    public static final int GROUND_PER_TREE = 20;
+    public static final int GROUND_PER_TREE = 14;
     /** The most it plants, or feeds, at one go before it goes back to its felling. */
     static final int AT_A_GO = 8;
     /** How near the spot it must stand to work it. */
@@ -110,6 +110,7 @@ public final class Woods {
     private static final Map<UUID, long[]> WAITING = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
+        TENDED.clear();
         NONE_WILD.clear();
         BARE.clear();
         WAITING.clear();
@@ -448,6 +449,33 @@ public final class Woods {
         }
         return true;
     }
+
+    /** [grove463] The part of a look at its saplings each woodcutter is owed. */
+    private static final Map<UUID, double[]> TENDED = new ConcurrentHashMap<>();
+
+    /**
+     * [grove463] A second of a tended wood: the saplings a woodcutter keeps get what a farmer's field gets (Fields.grow), the game's own growth over
+     * again. A town of three hundred had forty-seven at its woods and not a log in its stores by the morning, for want of a tree grown enough to fell.
+     * Where the game grows nothing, nor does this; and never a player's.
+     */
+    static void grow(ServerLevel level, VillageFolkEntity f, WorkZone z) {
+        double m = com.jrpetty.mcassistant.AssistantConfig.villageCropGrowth();
+        int speed = level.getGameRules().getInt(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING);
+        if (m <= 1.0 || speed <= 0) return;
+        double[] owed = TENDED.computeIfAbsent(f.getUUID(), k -> new double[1]);
+        owed[0] = Math.min(32.0, owed[0] + z.sizeX() * z.sizeZ() * speed * 20.0 / 4096.0 * (m - 1.0));
+        var rnd = level.getRandom();
+        for (; owed[0] >= 1.0; owed[0] -= 1.0) {
+            int x = z.min().getX() + rnd.nextInt(z.sizeX()), zz = z.min().getZ() + rnd.nextInt(z.sizeZ());
+            if (!Arrived.here(level, x >> 4, zz >> 4) || !Fields.ticksNaturally(level, x >> 4, zz >> 4)) continue;
+            BlockPos p = topOf(level, x, zz);
+            BlockState st = level.getBlockState(p);
+            if (st.getBlock() instanceof net.minecraft.world.level.block.SaplingBlock && !PlayerBlocks.placed(level, p)) st.randomTick(level, p, rnd);
+        }
+    }
+
+    /** [grove463] Tests: a second of this woodcutter's tending. */
+    public static void growForTests(VillageFolkEntity f, ServerLevel level) { if (f.workZone() != null) grow(level, f, f.workZone()); }
 
     /** The free block on top of this column (the sapling's spot). */
     private static BlockPos topOf(ServerLevel level, int x, int z) {

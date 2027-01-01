@@ -342,8 +342,8 @@ public final class Masonry {
         return Math.min(96, 32 + 2 * Villages.headcount(village));
     }
 
-    /** [torch99] A miner's torches of a day down the works (a wall torch every six blocks of drift, and one at every step's landing). */
-    static final int TORCHES_A_MINER = 10, MINERS_TORCHES_MOST = 640;
+    /** [torch99] A miner's torches of a day down the works. ([lamps463] A wall torch every twelve blocks of drift: ten a day at every six.) */
+    static final int TORCHES_A_MINER = 4, MINERS_TORCHES_MOST = 256;
 
     /**
      * [torch99] The miners' torches of a day, over the town's own: a town kept ninety-six for its lamps and its mines whatever its

@@ -1525,4 +1525,138 @@ public class IdleFolkGameTests {
             }
         });
     }
+
+    /**
+     * [twice463] Two cafes of the town's: one stands full of its own beginnings (a second floor of planks over the first, earth in between), and is dug
+     * clear by hand, its own furniture left where the drawing has it; the other is as it was drawn, and nobody touches it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if48_full_of_its_beginnings")
+    public static void if48_full_of_its_beginnings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6276000, 4);
+        Villages.Village v = Villages.get(id);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        java.util.List<com.jrpetty.mcassistant.village.Ledger.Building> both = new java.util.ArrayList<>();
+        int spoilt = 0;
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> was = new java.util.HashMap<>();
+        for (int i = 0; i < 2; i++) {
+            BlockPos on = Kit.surface(level, v.centre().getX() - 24 + 48 * i, v.centre().getZ() + 30);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "cafe", on, net.minecraft.core.Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            com.jrpetty.mcassistant.village.Ledger.built(id, "cafe", on, net.minecraft.core.Direction.NORTH);
+            for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(id)) if (b.anchor().equals(on)) both.add(b);
+            for (BlockPos q : BlockPos.betweenClosed(on.offset(-4, 0, -4), on.offset(4, 8, 4))) was.put(q.immutable(), level.getBlockState(q));
+            if (i == 1) continue;
+            for (BlockPos q : BlockPos.betweenClosed(on.offset(-2, 0, -2), on.offset(2, 1, 2))) {
+                if (!level.getBlockState(q).isAir()) continue;
+                level.setBlock(q, q.getY() == on.getY() ? net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState()
+                    : net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+                spoilt++;
+            }
+        }
+        helper.assertTrue(both.size() == 2, "the two of them on the books: " + both.size());
+        int laid = spoilt;
+        helper.runAfterDelay(5, () -> {
+            int visits = 0;
+            while (visits < 30 && com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v, both.get(0))) visits++;
+            boolean other = com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v, both.get(1));
+            StringBuilder off = new StringBuilder();
+            int wrong = 0;
+            for (java.util.Map.Entry<BlockPos, net.minecraft.world.level.block.state.BlockState> e : was.entrySet()) {
+                if (level.getBlockState(e.getKey()).getBlock() == e.getValue().getBlock()) continue;
+                if (wrong++ < 6) off.append(e.getKey().toShortString()).append(' ').append(level.getBlockState(e.getKey()).getBlock()).append(" for ").append(e.getValue().getBlock()).append("; ");
+            }
+            Kit.log("[VT] if48 " + laid + " blocks too many, clear in " + visits + " visits; off " + wrong + ": " + off);
+            helper.assertTrue(laid >= 20 && visits >= 2 && visits < 30, "dug clear, a few blocks at a time: " + laid + " blocks, " + visits + " visits");
+            helper.assertTrue(wrong == 0, "as it was drawn, and no more taken out of it: " + off);
+            helper.assertTrue(!other, "the other is as it was drawn");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [over463] A fence put up round a folk, in full view: asked for somewhere and with no way there, it climbs over. One in a yard with a gate to it
+     * is not shut in, and nor is one with a paddock to walk about in: no climbing for them.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if49_over_the_fence")
+    public static void if49_over_the_fence(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6280000, 3);
+        BlockPos heart = Villages.get(id).centre();
+        VillageFolkEntity[] f = new VillageFolkEntity[3];
+        BlockPos[] yard = new BlockPos[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = (VillageFolkEntity) Villages.folkOf(id).get(i);
+            f[i].setAutonomous(false);
+            f[i].clearQueue();
+            BlockPos c = Kit.surface(level, heart.getX() - 20 + 16 * i, heart.getZ() + 24);
+            yard[i] = c;
+            int r = i == 2 ? 4 : 2;
+            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                level.setBlock(c.offset(dx, 0, dz), i == 1 && dx == 0 && dz == 2 ? net.minecraft.world.level.block.Blocks.OAK_FENCE_GATE.defaultBlockState()
+                    : net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState(), 3);
+            }
+            f[i].moveTo(c.getX() + 0.5, c.getY(), c.getZ() + 0.5);
+            f[i].getNavigation().stop();
+        }
+        helper.runAfterDelay(30, () -> {
+            for (int i = 0; i < 3; i++) f[i].getNavigation().createPath(yard[i].offset(0, 0, 20), 0);
+            boolean[] out = new boolean[3];
+            for (int i = 0; i < 3; i++) out[i] = com.jrpetty.mcassistant.entity.StuckSpots.overForTests(level, f[i]);
+            int[] far = new int[3];
+            for (int i = 0; i < 3; i++) far[i] = Math.max(Math.abs(f[i].getBlockX() - yard[i].getX()), Math.abs(f[i].getBlockZ() - yard[i].getZ()));
+            Kit.log("[VT] if49 over the fence: " + java.util.Arrays.toString(out) + ", now " + java.util.Arrays.toString(far) + " from the middle of their yards");
+            helper.assertTrue(out[0] && far[0] == 3, "over the fence, and just the other side of it: " + out[0] + ", " + far[0]);
+            helper.assertTrue(!out[1], "a yard with a gate is no trap (it may have walked out by it)");
+            helper.assertTrue(!out[2] && far[2] <= 3, "nor is a paddock");
+            helper.succeed();
+        });
+    }
+
+    /** [twice463] Every drawing the towns have, put up as it is drawn, one after another: not one of them is taken for a building full of its own beginnings. */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "if50_nothing_taken_for_rubble")
+    public static void if50_nothing_taken_for_rubble(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6284000, 3);
+        Villages.Village v = Villages.get(id);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        java.util.TreeSet<String> names = new java.util.TreeSet<>();
+        for (net.minecraft.resources.ResourceLocation r : level.getServer().getResourceManager().listResources("blueprints", p -> p.getNamespace().equals("mc_assistant")
+                && p.getPath().endsWith(".txt")).keySet()) names.add(r.getPath().substring("blueprints/".length(), r.getPath().length() - 4));
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(names);
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        int[] seen = { 0 };
+        BlockPos on = Kit.surface(level, v.centre().getX(), v.centre().getZ() + 24);
+        helper.onEachTick(() -> {
+            if (helper.getTick() < 10 || helper.getTick() % 2 != 0) return;
+            String name = todo.poll();
+            if (name == null) {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+                Kit.log("[VT] if50 " + seen[0] + " drawings looked at, taken for rubble: " + bad);
+                helper.assertTrue(seen[0] >= 100, "the drawings found: " + seen[0]);
+                helper.assertTrue(bad.isEmpty(), "taken for a building full of its own beginnings: " + bad);
+                helper.succeed();
+                return;
+            }
+            for (BlockPos q : BlockPos.betweenClosed(on.offset(-16, 0, -16), on.offset(16, 24, 16))) {
+                if (!level.getBlockState(q).isAir()) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+            try {
+                com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, name, on, net.minecraft.core.Direction.NORTH, 13,
+                    com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            } catch (RuntimeException e) {
+                return;                                                     // (a part of a building, and no building)
+            }
+            seen[0]++;
+            if (com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v,
+                new com.jrpetty.mcassistant.village.Ledger.Building(name, on, net.minecraft.core.Direction.NORTH))) bad.add(name);
+        });
+    }
 }

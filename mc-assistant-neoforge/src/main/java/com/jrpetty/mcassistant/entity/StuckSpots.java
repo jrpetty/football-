@@ -136,6 +136,8 @@ public final class StuckSpots {
         if (a.tickCount - g.since >= RESCUE && g.seconds % 3 == 0 && g.wanting * 2 >= g.seconds && a.ownerId() != null) {
             if (rescue((ServerLevel) a.level(), a, p)) return;      // moved: the count starts again from where it is
         }
+        // [over463] Shut in where it stands, and every way it asks for refused: over what shuts it in, seen or not.
+        if (a.tickCount - g.since >= HEMMED && g.seconds % 10 == 0 && over((ServerLevel) a.level(), a)) return;
         if (!g.counted && a.tickCount - g.since >= LONG && g.wanting * 2 >= g.seconds) {
             g.counted = true;
             UUID village = a.ownerId();
@@ -149,6 +151,125 @@ public final class StuckSpots {
             Ledger.note(village, "paths.longstuck", Integer.toString(count(village, "paths.longstuck") + 1));
             a.brain("stuck going nowhere for half a minute");
         }
+    }
+
+    /** [over463] How long a folk stands shut in before it climbs out: three quarters of a minute. */
+    static final int HEMMED = 900;
+    /** Fewer cells than this to walk about on, and no door, gate, ladder or water among them, is shut in. */
+    private static final int PEN = 24;
+    /** How far off the far side may be. */
+    private static final int ACROSS = 3;
+
+    /**
+     * [over463] A fence put up round where it stood, a post and a bench and a hedge on the sides of one square: a miner stood a whole day and night in
+     * one, within a few steps of the town's square, with a player looking on, and it was only ever lifted out of anything when nobody was. Anybody
+     * would climb over. So it does: to the nearest place within three steps with the town before it, over anything there is room to get over.
+     * True if it was got out.
+     */
+    static boolean over(ServerLevel level, AssistantEntity a) {
+        if (!(a instanceof VillageFolkEntity f) || !(a.getNavigation() instanceof FolkNavigation legs) || !legs.refused() || f.calledAway()
+            || f.isPassenger() || f.isSleeping() || !f.onGround()) return false;
+        BlockPos here = f.blockPosition();
+        double mine = floorAt(level, here);
+        if (Double.isNaN(mine)) return false;
+        java.util.Set<Long> inside = pen(level, here);
+        if (inside == null) return false;
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos q : BlockPos.betweenClosed(here.offset(-ACROSS, -3, -ACROSS), here.offset(ACROSS, 3, ACROSS))) {
+            double d = q.distSqr(here);
+            if (d >= bestD || inside.contains(q.asLong())) continue;
+            double at = floorAt(level, q);
+            if (Double.isNaN(at) || !roomOver(level, here, q) || pen(level, q) != null) continue;
+            best = q.immutable();
+            bestD = d;
+        }
+        if (best == null) return false;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-STUCK] {}: {} was shut in at {} ({} squares to stand on), over to {}", f.ownerId() == null ? "-" : Villages.name(f.ownerId()),
+            f.getAssistantName(), here.toShortString(), inside.size(), best.toShortString());
+        f.getNavigation().stop();
+        Blink.safety(f, "over what shut it in");
+        f.teleportTo(best.getX() + 0.5, floorAt(level, best), best.getZ() + 0.5);
+        f.resetFallDistance();
+        f.brain("shut in: climbed over and out");
+        return true;
+    }
+
+    /** Tests: climb out of where it stands, if it is shut in. */
+    public static boolean overForTests(ServerLevel level, AssistantEntity a) { return over(level, a); }
+
+    /** The height a folk's feet would be at in this cell (a rug, a slab, a path counted in); not a number where it could not stand. */
+    private static double floorAt(ServerLevel level, BlockPos p) {
+        if (!Arrived.here(level, p)) return Double.NaN;
+        net.minecraft.world.phys.shapes.VoxelShape in = level.getBlockState(p).getCollisionShape(level, p), head = level.getBlockState(p.above()).getCollisionShape(level, p.above());
+        if (!head.isEmpty()) return Double.NaN;
+        if (!in.isEmpty()) {
+            double top = in.max(net.minecraft.core.Direction.Axis.Y);
+            return top <= 0.6 ? p.getY() + top : Double.NaN;
+        }
+        net.minecraft.world.phys.shapes.VoxelShape under = level.getBlockState(p.below()).getCollisionShape(level, p.below());
+        double top = under.isEmpty() ? 9.0 : under.max(net.minecraft.core.Direction.Axis.Y);
+        return top > 1.0 ? Double.NaN : p.getY() - 1 + top;                   // (nobody stands on a fence, or stops on top of a wall)
+    }
+
+    /** A door, a gate, a hatch, a ladder or water: a way out, whether it can be walked just now or not. */
+    private static boolean wayOut(ServerLevel level, BlockPos p) {
+        BlockState st = level.getBlockState(p);
+        return st.is(net.minecraft.tags.BlockTags.DOORS) || st.is(net.minecraft.tags.BlockTags.FENCE_GATES) || st.is(net.minecraft.tags.BlockTags.TRAPDOORS)
+            || st.is(net.minecraft.tags.BlockTags.CLIMBABLE) || !st.getFluidState().isEmpty();
+    }
+
+    /** The squares a folk standing here could walk to, if they are few and there is no way out of them; null where it is not shut in. */
+    @Nullable
+    private static java.util.Set<Long> pen(ServerLevel level, BlockPos from) {
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>();
+        todo.add(from.immutable());
+        seen.add(from.asLong());
+        while (!todo.isEmpty()) {
+            BlockPos p = todo.poll();
+            double stands = floorAt(level, p);
+            if (wayOut(level, p) || wayOut(level, p.above())) return null;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos n = p.relative(d);
+                if (!Arrived.here(level, n)) return null;
+                if (wayOut(level, n) || wayOut(level, n.above())) return null;
+                for (int dy = 1; dy >= -3; dy--) {
+                    BlockPos q = n.above(dy);
+                    if (dy == 1 && !level.getBlockState(p.above(2)).getCollisionShape(level, p.above(2)).isEmpty()) continue;
+                    double at = floorAt(level, q);
+                    if (Double.isNaN(at)) {
+                        // (Nothing under a step that is itself shut: a wall, a fence.)
+                        if (dy <= 0 && !level.getBlockState(q).getCollisionShape(level, q).isEmpty()) break;
+                        continue;
+                    }
+                    if (at - stands > 1.1) break;
+                    if (seen.add(q.asLong())) {
+                        if (seen.size() >= PEN) return null;
+                        todo.add(q);
+                    }
+                    break;
+                }
+            }
+        }
+        return seen;
+    }
+
+    /** Is there room to get from the one to the other over what is between them: up, across at the height of a head, and down? */
+    private static boolean roomOver(ServerLevel level, BlockPos a, BlockPos b) {
+        int top = Math.max(a.getY(), b.getY()) + 1;
+        for (int y = a.getY() + 1; y <= top; y++) if (!clear(level, new BlockPos(a.getX(), y, a.getZ()))) return false;
+        for (int y = b.getY() + 1; y <= top; y++) if (!clear(level, new BlockPos(b.getX(), y, b.getZ()))) return false;
+        int steps = 4 * Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getZ() - b.getZ()));
+        for (int i = 1; i < steps; i++) {
+            double t = (double) i / steps;
+            if (!clear(level, BlockPos.containing(a.getX() + 0.5 + t * (b.getX() - a.getX()), top, a.getZ() + 0.5 + t * (b.getZ() - a.getZ())))) return false;
+        }
+        return true;
+    }
+
+    private static boolean clear(ServerLevel level, BlockPos p) {
+        return level.getBlockState(p).getCollisionShape(level, p).isEmpty();
     }
 
     /** [0.382.0] A pickaxe in its hand or its pack. */

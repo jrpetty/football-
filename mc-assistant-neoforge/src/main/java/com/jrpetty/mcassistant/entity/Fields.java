@@ -116,6 +116,7 @@ public final class Fields {
                         ZoneChests.keeping(() -> FieldEdge.keep(level, v, f, f.workZone()));               // [build5] fenced, a gate to the town
                     }
                 }
+                if (f.stationTask() == StationTask.WOOD && f.workZone() != null && !f.isBaby()) Woods.grow(level, f, f.workZone());      // [grove463]
                 if (turn % 60 == 30) unstick(level, v, f);
             }
         }

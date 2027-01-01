@@ -1664,9 +1664,9 @@ public final class MineWorks {
                 }
             }
             case BRANCH -> {
-                if (i == 3 || t.anchor % 8 == 0 && i == 1) {
+                if (i == 3) {
                     Direction along = Direction.fromDelta(c.getX() - t.stand.get(i).getX(), 0, c.getZ() - t.stand.get(i).getZ());
-                    if (along != null && i == 3) torch(level, a, c.above(), along.getClockWise());
+                    if (along != null) torch(level, a, c.above(), along.getClockWise(), t.cells.size() - 1 - i);     // [lamps463] dark at its end, if none
                 }
             }
             case ROOM -> { }
@@ -1678,11 +1678,23 @@ public final class MineWorks {
         ShaftStair.cut(level, w, a, step);
     }
 
+    /**
+     * [lamps463] As faint as this, and the next torch of a drift is wanted: one every twelve blocks, and nowhere between them under a light of eight.
+     * It was one at every six, and one in every branch whatever light reached it: five hundred a day in a town of fifty miners, a hundred and twenty
+     * lumps of coal, which was all it dug. Nothing comes out of the dark where there is any light at all.
+     */
+    static final int FAINT = 4;
+
     /** A wall torch here on the wall to that side, out of the miner's pack, where it is dark and the wall is rock. */
     static void torch(ServerLevel level, AssistantEntity a, BlockPos at, Direction wallSide) {
+        torch(level, a, at, wallSide, FAINT);
+    }
+
+    /** As above, where the light is no better than this. */
+    private static void torch(ServerLevel level, AssistantEntity a, BlockPos at, Direction wallSide, int faint) {
         BlockPos wall = at.relative(wallSide);
         if (!level.getBlockState(at).isAir() || !level.getBlockState(wall).isFaceSturdy(level, wall, wallSide.getOpposite())) return;
-        if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) > 9) return;
+        if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) > faint) return;
         if (a.removeMatching(s -> s.is(Items.TORCH), 1) != 1) return;
         level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, wallSide.getOpposite()), 3);
         a.placeSound(at);
@@ -1701,7 +1713,10 @@ public final class MineWorks {
     private static boolean setWanted(ServerLevel level, Works w, BlockPos c, int idx) {
         BlockState roof = level.getBlockState(c.above(2));
         if (roof.is(net.minecraft.tags.BlockTags.DIRT) || roof.is(Blocks.GRAVEL) || roof.is(net.minecraft.tags.BlockTags.SAND)) return true;
-        return Math.floorMod(idx, SOUND_EVERY) == 0 && !Villages.timberShort(w.village);
+        if (Math.floorMod(idx, SOUND_EVERY) != 0 || Villages.timberShort(w.village)) return false;
+        // [sets463] And only of what the town can spare: a hundred logs of a town's seven hundred were in the rock by noon, and four hundred by night.
+        int folk = Villages.headcount(w.village);
+        return folk < 60 || Market.stock(level, w.village, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= 2 * com.jrpetty.mcassistant.village.VillageMath.timberMark(folk);
     }
 
     /** A timber set across the way here: a post in each wall, a cap over them, of the town's wood; in the rock only. */

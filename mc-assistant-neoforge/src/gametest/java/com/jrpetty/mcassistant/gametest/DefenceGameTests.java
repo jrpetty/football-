@@ -1191,6 +1191,15 @@ public class DefenceGameTests {
             int[] theirs = { dx + (two.e() - two.w()) / 2, dz + (two.s() - two.n()) / 2, (two.e() + two.w()) / 2 + WallPlan.BAND, (two.s() + two.n()) / 2 + WallPlan.BAND };
             helper.assertTrue(!WallPlan.meets(one, theirs), "the two walls clear of each other: " + one + ", " + two);
             helper.assertTrue(two.s() == 42, "the smaller one's south side in: " + two);
+            // [walls463] A house of the smaller one's on the bigger one's line: the wall is laid round it, and no lot of the smaller one's is taken there.
+            BlockPos on = heart.offset(30, 0, -95);
+            Ledger.built(small, "house", on, net.minecraft.core.Direction.NORTH);
+            boolean in = com.jrpetty.mcassistant.entity.TownBlocks.allows(level, Villages.get(big), on.above(), com.jrpetty.mcassistant.entity.TownBlocks.Why.WALL);
+            boolean by = com.jrpetty.mcassistant.entity.TownBlocks.allows(level, Villages.get(big), on.offset(20, 1, 0), com.jrpetty.mcassistant.entity.TownBlocks.Why.WALL);
+            boolean taken = CastleWall.nextDoorsForTests(small, on.getX() - there.getX(), on.getZ() - there.getZ(), 5, 5), free = !CastleWall.nextDoorsForTests(small, 20, -24, 5, 5);
+            Kit.log("dw11 the bigger one's wall laid in the other's house " + in + ", twenty blocks along " + by + "; a lot on its line " + taken + ", one at home " + free);
+            helper.assertTrue(!in && by, "the wall goes round the next town's house: in it " + in + ", beside it " + by);
+            helper.assertTrue(taken && free, "the smaller town's lots keep off the wall: " + taken + ", and there are others: " + free);
         } finally {
             CastleWall.standDownForTests(true);
         }

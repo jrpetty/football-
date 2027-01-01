@@ -379,7 +379,8 @@ public final class AssistantConfig {
                 "How much faster crops grow on a village's tended fields (the farmland inside a",
                 "farmer's plot) than in the wild: 2.0 is twice as fast, 1.0 the game's own pace.",
                 "A farmer's care (its level, a watered and lit field, a composter) lifts it a",
-                "tenth more again at most. Wild crops and your own farms are never touched; the",
+                "tenth more again at most. So do the saplings in a woodcutter's own wood.",
+                "Wild crops and your own farms are never touched; the",
                 "crops still have to be planted, and the harvest still has to be brought in.")
             .defineInRange("villageCropGrowth", 2.0, 1.0, 8.0);
         // [disasters] Fire, flood and drought (entity/Disasters, FireSafety, Floods, Droughts).

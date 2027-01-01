@@ -1607,7 +1607,10 @@ public final class Villages {
         }
         if (stoneShort) STONE_SHORT.add(villageId); else STONE_SHORT.remove(villageId);
         GLUT.put(villageId, cut);
-        if (logs < timber && (waiting || homesFirst(villageId))) TIMBER_SHORT.add(villageId); else TIMBER_SHORT.remove(villageId);   // [timber78]
+        // [sets463] And a town of any size with a tenth of its folk in no house of their own, and not half its mark of logs, is short of them whatever is
+        // set aside today: one of three hundred with seventy-five households waiting, and no logs at all some mornings, was not.
+        boolean many = folk >= 60 && logs * 2 < timber && unbedded * 10 >= folk;
+        if (logs < timber && (waiting || many || homesFirst(villageId))) TIMBER_SHORT.add(villageId); else TIMBER_SHORT.remove(villageId);   // [timber78]
         boolean ironShort = false;
         for (Need n : wants) if (n.task() == Task.IRON) ironShort = true;
         SupplyLean.weigh(level, villageId, ironShort);                     // [econ32] fuel and timber lean the shares
@@ -4051,6 +4054,7 @@ public final class Villages {
         if (SportVenues.reserved(villageId, heart, lot)) return "kept for sport";  // [sports6] the big pitch, the court, the golf course
         // [mine7] The mine's ground, this town's or a neighbour's: set aside for the mine for good.
         if (MineGround.anyMeets(heart.getX() + lot.x() - hx, heart.getZ() + lot.z() - hz, heart.getX() + lot.x() + hx, heart.getZ() + lot.z() + hz)) return "the mine's ground";
+        if (CastleWall.nextDoors(villageId, lot.x(), lot.z(), hx, hz)) return "the next town's ground";     // [walls463]
         if (onFarmland(villageId, lot.x(), lot.z(), hx, hz)) return "the farmland";
         if (Railways.crosses(villageId, heart.getX() + lot.x() - hx, heart.getZ() + lot.z() - hz,
                 heart.getX() + lot.x() + hx, heart.getZ() + lot.z() + hz)) return "a railway";   // [transport] a railway runs there

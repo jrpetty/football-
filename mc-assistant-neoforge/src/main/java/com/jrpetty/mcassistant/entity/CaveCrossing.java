@@ -116,7 +116,7 @@ public final class CaveCrossing {
 
     /** A torch stood on the way over, out of the miner's pack, where there is no wall to hang one on and it is dark. */
     static void light(ServerLevel level, AssistantEntity a, BlockPos cell) {
-        if (!level.getBlockState(cell).isAir() || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, cell) > 7) return;
+        if (!level.getBlockState(cell).isAir() || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, cell) > MineWorks.FAINT) return;
         if (!Block.canSupportCenter(level, cell.below(), Direction.UP)) return;
         if (a.removeMatching(s -> s.is(net.minecraft.world.item.Items.TORCH), 1) != 1) return;
         level.setBlock(cell, Blocks.TORCH.defaultBlockState(), 3);
