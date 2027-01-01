@@ -178,13 +178,17 @@ public final class TownGreens {
             if (s.tree) {
                 BlockPos foot = Avenues.trunk(level, p);
                 if (Avenues.planted(level, p) || level.getBlockState(foot).is(BlockTags.LOGS)) {
-                    if (Avenues.trim(level, v, c, foot) > 0) {
-                        CURSOR.put(id, cursor);
-                        return true;
+                    // [trip459] By the greens' own hand, and no other tree while it is on its way to this one. (It was the avenues' hand that was
+                    // asked for, to every tree on the greens with a low leaf in turn, and then back to its avenue: it walked to and fro all day.)
+                    int off = TownJobs.outOfTheWay(id, "greens", foot, level.getGameTime()) ? 0 : Avenues.trim(level, v, c, foot, "greens");
+                    if (off != 0) {
+                        CURSOR.put(id, off > 0 ? cursor : cursor - 1);
+                        return off > 0;
                     }
                     continue;
                 }
                 if (unfit(level, v, s, p) != null) continue;
+                if (TownJobs.outOfTheWay(id, "greens", p, level.getGameTime())) continue;       // [trip459] nobody gets to it today: the next
                 if (!saplings) {
                     if (!wanted) TownTrees.want(id);
                     wanted = true;

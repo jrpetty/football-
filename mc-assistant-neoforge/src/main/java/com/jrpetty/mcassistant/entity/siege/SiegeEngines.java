@@ -90,6 +90,7 @@ public final class SiegeEngines {
 
     public static void resetForTests() {
         LIVE.clear();
+        BESETTING.clear();
         VIEWING.clear();
         IMPACT_HEARD.clear();
         GATE_HEARD.clear();
@@ -355,6 +356,19 @@ public final class SiegeEngines {
         return l;
     }
 
+    /** [siege459] The soldiers at an enemy's engine, or coming on at it, and until when its own day waits (a second and a half at a time). */
+    private static final Map<UUID, Long> BESETTING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** [siege459] Is this folk at an enemy's engine just now? (It struck it once and walked off home to its dinner.) */
+    public static boolean besetting(VillageFolkEntity f) {
+        if (BESETTING.isEmpty()) return false;
+        Long until = BESETTING.get(f.getUUID());
+        if (until == null) return false;
+        if (until >= f.level().getGameTime() && until - f.level().getGameTime() <= 30L) return true;
+        BESETTING.remove(f.getUUID());
+        return false;
+    }
+
     /**
      * An enemy's men about it, every second: soldiers (an army's, or anybody of a town at war with its side with a blade in
      * hand) who come up to it hack at it with what they hold, those near come on at it when they have nobody else to fight,
@@ -374,6 +388,7 @@ public final class SiegeEngines {
                 }
                 continue;
             }
+            if (reach < 12 && f.getTarget() == null) BESETTING.put(f.getUUID(), level.getGameTime() + 30L);
             if (reach <= 2.2) {
                 f.getNavigation().stop();
                 float face = (float) (Mth.atan2(-(e.getX() - f.getX()), e.getZ() - f.getZ()) * Mth.RAD_TO_DEG);

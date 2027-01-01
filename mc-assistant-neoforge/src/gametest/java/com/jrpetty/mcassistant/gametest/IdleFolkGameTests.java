@@ -207,6 +207,33 @@ public class IdleFolkGameTests {
             + level.getBlockState(at) + "; loaves in the stores " + bread + " -> " + after);
         helper.assertTrue(level.getBlockState(at).isAir(), "taken up");
         helper.assertTrue(after - bread == 5, "and the loaves in it put away: " + bread + " -> " + after);
+        // [crate459] And in a home, where one stood inside the front door and nobody could walk in: by the town's own round of them.
+        BlockPos home = Kit.surface(level, v.centre().getX() - 30, v.centre().getZ() + 30);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", home, net.minecraft.core.Direction.SOUTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", home, net.minecraft.core.Direction.SOUTH);
+        com.jrpetty.mcassistant.entity.Homes.tickForTests(level, v);
+        BlockPos front = null;
+        for (BlockPos q : BlockPos.betweenClosed(home.offset(-5, 0, -5), home.offset(5, 1, 5))) {
+            if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock && level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) front = q.immutable();
+        }
+        helper.assertTrue(front != null, "the house's door");
+        BlockPos inside = null;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (level.getBlockState(front.relative(d)).isAir() && front.relative(d).distSqr(home) < front.distSqr(home)) inside = front.relative(d);
+        }
+        helper.assertTrue(inside != null, "a floor inside the door");
+        level.setBlock(inside, com.jrpetty.mcassistant.item.WorkItems.SHIPPING_CRATE.get().defaultBlockState(), 3);
+        com.jrpetty.mcassistant.entity.ClearFloor.resetForTests();
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int rounds = 0;
+        try {
+            for (; rounds < 12 && !level.getBlockState(inside).isAir(); rounds++) com.jrpetty.mcassistant.entity.ClearFloor.tickForTests(level, v);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        Kit.log("[VT] if33 the crate inside the front door of a home: " + level.getBlockState(inside).getBlock().getName().getString() + " after " + rounds + " looks");
+        helper.assertTrue(level.getBlockState(inside).isAir(), "taken up out of a home too");
         helper.succeed();
     }
 

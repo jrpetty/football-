@@ -343,12 +343,9 @@ public final class Avenues {
 
     /**
      * The leaves of the tree at this spot that hang over the avenue lower than HEADROOM above the road,
-     * taken off by a hand at the works, their drops into the stores. Returns how many came off.
+     * taken off by a hand at these works, their drops into the stores. Returns how many came off, and -1 while its hand is on its way.
      */
-    static int trim(ServerLevel level, Villages.Village v, int[] c, BlockPos foot) { return Math.max(0, trim(level, v, c, foot, GANGS[0])); }
-
-    /** As the above, for a gang's round: -1 while its hand is on its way. */
-    private static int trim(ServerLevel level, Villages.Village v, int[] c, BlockPos foot, String works) {
+    static int trim(ServerLevel level, Villages.Village v, int[] c, BlockPos foot, String works) {
         List<BlockPos> low = lowLeaves(level, v, c, foot);
         if (low.isEmpty()) return 0;
         if (!TownJobs.atWork(level, v, works, low.get(0), "trimming the avenue trees", AssistantEntity.StationTask.WOOD)) return -1;

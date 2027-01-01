@@ -2809,6 +2809,7 @@ public final class Villages {
         if (Golems.yardWanted(villageId)) extras.add(Golems.STRUCTURE);
         // [redstone] The redstone workshop, once the stores hold redstone and quartz (Diamond Age on: Engineers).
         if (Engineers.wantsWorkshop(villageId)) extras.add(Engineers.WORKSHOP);
+        if (Smelteries.anotherWanted(villageId)) extras.add("smeltery");          // [second459]
         if (at == Age.IRON) { homesAndAmenities(villageId, folk, out, extras); return out; }
 
         if (built(villageId, "lighthouse") < 1) out.add("lighthouse");

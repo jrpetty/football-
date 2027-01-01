@@ -45,6 +45,10 @@ public final class ClearFloor {
         SINCE.clear();
     }
 
+    public static void tickForTests(ServerLevel level, Villages.Village v) {
+        tick(level, v);
+    }
+
     /** From the town's round, by day: one building. */
     static void tick(ServerLevel level, Villages.Village v) {
         long t = level.getDayTime() % 24000L, now = level.getGameTime();
@@ -56,7 +60,8 @@ public final class ClearFloor {
             if (h.tenure == Homes.Tenure.PLAYER || Tenancy.held(h.anchor)) continue;      // a player's own four walls are as the player has them
             if (b == null || Ledger.raising(v.id(), h.anchor) || !Land.areaLoaded(level, h.anchor, 12)) continue;
             long since = SINCE.computeIfAbsent(h.anchor.asLong(), k -> now);
-            if (!look(level, v, b) || now - since > LONG) {                               // in order, or no hand to be had for it: the next home's turn
+            // [crate459] A crate laid as a block in it first: one stood inside a couple's front door, and neither had walked in by it for weeks.
+            if (!crates(level, v, b) && !look(level, v, b) || now - since > LONG) {       // in order, or no hand to be had for it: the next home's turn
                 SEEN.put(h.anchor.asLong(), now);
                 SINCE.remove(h.anchor.asLong());
             }

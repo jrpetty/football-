@@ -43,6 +43,9 @@ public final class TownJobs {
      * get to none of them.
      */
     static final long STICKY = 100;
+    /** [trip459] So often is a hand turned to another spot on its way, and no more till it has got to one; and how long that one walk may take it. */
+    private static final int TURNS = 2;
+    private static final long ONE_WALK = 1600L, WAITS = 600L;
     /**
      * A hand's turn on the town's work, and then its rest from it: it goes back to its own trade
      * (and, between trades, gets the chance to look for ground) while another takes its place.
@@ -72,6 +75,10 @@ public final class TownJobs {
         long sentAt;
         /** [vision27] Its way to the spot itself found not to get there (a bank, a wall): make for the near side. */
         boolean unreach;
+        /** [trip459] How often it has been turned to another spot since it was last at one. */
+        int turned;
+        /** [trip459] Since when it has stood at its spot with its works asking for it elsewhere, or -1. */
+        long thereAt = -1;
 
         /** [0.381.0] When it last did a piece of the work. */
         long workedAt = -1;
@@ -454,7 +461,7 @@ public final class TownJobs {
                 && now - c.since > (works.startsWith("road/") || wall(works) ? ROAD_SHIFT : SHIFT) + (c.pieces == 0 ? c.walk : 0L)) {
             // Its turn is done: back to its own work, and the next call sends somebody else.
             if (c.pieces == 0) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} never got to its work ({}) at {} in {} ticks: it is at {}, {}", Villages.name(id),
-                f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))) + " off; its way: " + c.ways);
+                f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))) + " off, turned " + c.turned + " times; its way: " + c.ways);
             if (c.at != null) noteMissed(key, c.at, c.pieces == 0, now);                                                                   // [0.381.0]
             if (c.pieces == 0 && c.at != null && works.startsWith(GroundCrew.WORKS)) GroundCrew.neverGotThere(level, id, works, c.at);   // [0.381.0]
             CREW.remove(key);
@@ -467,6 +474,19 @@ public final class TownJobs {
         }
         boolean sameArea = c.at != null && c.at.distSqr(at) <= (double) (REACH * 2) * (REACH * 2);
         if (c.at != null && !sameArea && now - c.spotCalledAt < STICKY) return false;   // busy at another spot: this waits its turn
+        // [trip459] Turned to another spot twice on its way and not at any of them yet: it goes to the one it is walking to, whatever else its works
+        // would have it do meanwhile. (A list that is looked over afresh each time begins with another spot each time, and hands walked to and fro
+        // between two of them from breakfast till their turn ran out.)
+        if (c.at != null && !sameArea) {
+            boolean there = near(f, c.at, REACH);
+            if (there && c.thereAt < 0) c.thereAt = now;
+            if (c.turned >= TURNS && (there ? now - c.thereAt < WAITS : now - c.sentAt < ONE_WALK)) {
+                if (!there) onward(f, c, c.at, now);
+                return false;                                        // (and once there it gives its works a moment to come round to that spot again)
+            }
+            c.turned = there ? 0 : c.turned + 1;
+            c.thereAt = -1;
+        }
         if (c.at == null || !sameArea) { c.sentAt = now; c.unreach = false; }   // [vision27]
         c.at = at.immutable();
         c.spotCalledAt = now;
@@ -494,6 +514,8 @@ public final class TownJobs {
                 return false;
             }
             AT_IT.put(id, Map.entry(key, now));
+            c.turned = 0;
+            c.thereAt = -1;
             f.getLookControl().setLookAt(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             if (c.pieces == 0) c.since = now;                        // [0.381.0] there at last: its turn begins
@@ -505,13 +527,17 @@ public final class TownJobs {
             f.note(AssistantEntity.Deed.BLOCKS_BUILT, 1);
             return true;
         }
-        if (!atTheChest(f, c, now) && (f.getNavigation().isDone() || f.tickCount - c.walkTick > 60)) {
-            f.walkTo(approach(f, c, at, now), 1.0D);
-            noteWay(f, c, at);
-            c.way(f, now);
-            c.walkTick = f.tickCount;
-        }
+        onward(f, c, at, now);
         return false;
+    }
+
+    /** A step further on its way there. */
+    private static void onward(VillageFolkEntity f, Crew c, BlockPos at, long now) {
+        if (atTheChest(f, c, now) || !f.getNavigation().isDone() && f.tickCount - c.walkTick <= 60) return;
+        f.walkTo(approach(f, c, at, now), 1.0D);
+        noteWay(f, c, at);
+        c.way(f, now);
+        c.walkTick = f.tickCount;
     }
 
     /**

@@ -630,4 +630,90 @@ public class FlatsGameTests {
         helper.assertTrue(no.length() == 0, "a way to every bed from every other: " + no);
         helper.succeed();
     }
+
+    /**
+     * [stairs459] A block with a fourth storey going up on it, and wrong lower down: the landing of its first flight laid in a half slab (a step of a
+     * block and a half above it, which nobody climbs), a front door never hung, and a dozen panes out. No way up to the beds; the menders put the
+     * stairs right first, raising or no raising, and there is one. What is over the raising they leave alone.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "fl07_stairs_under_a_raising")
+    public static void fl07_stairs_under_a_raising(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = founder(helper, 306100, 50000, 24000L * 8 + 3000);
+        UUID id = f.ownerId();
+        BlockPos block = standFlats(helper, id);
+        Homes.tickForTests(level, Villages.get(id));
+        Ledger.Building b = null;
+        for (Ledger.Building o : Ledger.buildings(id)) if (o.anchor().equals(block)) b = o;
+        List<BlockPos> up = new java.util.ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(block.offset(-12, 3, -12), block.offset(12, 16, 12))) {
+            var st = level.getBlockState(p);
+            if (st.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                && st.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD) up.add(p.immutable());
+        }
+        java.util.Set<Long> flight = com.jrpetty.mcassistant.entity.Restore.flight(b, Flats.BLOCK);
+        // The landing: a full block of the first flight with a stair a step above it beside it and a stair at its own height on the other side.
+        BlockPos landing = null;
+        StringBuilder cells = new StringBuilder();
+        for (long c : flight) {
+            BlockPos p = BlockPos.of(c);
+            cells.append(p.subtract(block).toShortString()).append(level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.StairBlock ? "s; " : "; ");
+            if (p.getY() != block.getY() + 1 || level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.StairBlock) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                if (level.getBlockState(p.relative(d).above()).getBlock() instanceof net.minecraft.world.level.block.StairBlock && flight.contains(p.relative(d).above().asLong())) landing = p;
+            }
+        }
+        Kit.log("fl07 " + flight.size() + " cells of stair: " + cells + " landing " + (landing == null ? null : landing.subtract(block).toShortString()) + ", beds upstairs " + up.size());
+        helper.assertTrue(landing != null && !up.isEmpty(), "a landing and beds up the stairs");
+        BlockPos street = Kit.surface(level, block.getX() + 14, block.getZ() + 14);
+        int before = ways(f, street, up);
+        level.setBlock(landing, net.minecraft.world.level.block.Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
+        int panes = 0;
+        BlockPos high = null;
+        for (BuildGoal.Placement p : BuildGoal.plan(Flats.BLOCK, b.anchor(), b.facing(), 13)) {
+            if (p.part() != BuildGoal.Part.WINDOW && !(p.part() == BuildGoal.Part.BLOCK && p.style() == com.jrpetty.mcassistant.entity.goal.Blueprints.Style.PANE)) continue;
+            if (p.pos().getY() >= block.getY() + 8) { if (high == null) { high = p.pos(); level.setBlock(high, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3); } continue; }
+            if (panes++ < 12) level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
+        int shut = ways(f, street, up);
+        Ledger.raising(id, block, true);
+        com.jrpetty.mcassistant.entity.Market.intoStoresForTests(level, id, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 64));
+        com.jrpetty.mcassistant.entity.Market.intoStoresForTests(level, id, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_PANE, 64));
+        com.jrpetty.mcassistant.entity.Restore.standDownForTests(false);
+        int listed = 0, open = 0;
+        try {
+            com.jrpetty.mcassistant.entity.Restore.surveyAll(level, Villages.get(id));
+            var job = com.jrpetty.mcassistant.entity.Restore.jobFor(id, block);
+            listed = job == null ? 0 : job.fixes.size();
+            helper.assertTrue(job != null && job.noWayUp(), "on the list, for its stairs");
+            com.jrpetty.mcassistant.entity.Restore.work(level, Villages.get(id), 1, 1);
+            open = ways(f, street, up);
+            for (int k = 0; k < 6; k++) com.jrpetty.mcassistant.entity.Restore.work(level, Villages.get(id), 12, 1);
+        } finally {
+            com.jrpetty.mcassistant.entity.Restore.standDownForTests(true);
+        }
+        int left = 0;
+        for (BuildGoal.Placement p : BuildGoal.plan(Flats.BLOCK, b.anchor(), b.facing(), 13)) {
+            if ((p.part() == BuildGoal.Part.WINDOW || p.part() == BuildGoal.Part.BLOCK && p.style() == com.jrpetty.mcassistant.entity.goal.Blueprints.Style.PANE)
+                && p.pos().getY() < block.getY() + 8 && level.getBlockState(p.pos()).isAir()) left++;
+        }
+        Kit.log("fl07 ways up: " + before + " as built, " + shut + " over the half slab, " + open + " with one block mended; " + listed + " on the list; panes out below " + left
+            + "; the high one " + level.getBlockState(high).getBlock().getName().getString());
+        helper.assertTrue(before == up.size() && shut == 0 && open == up.size(), "ways up " + before + ", " + shut + ", " + open + " of " + up.size());
+        helper.assertTrue(left == 0 && level.getBlockState(high).isAir(), "the windows below the raising put in, those above it left: " + left);
+        helper.succeed();
+    }
+
+    /** To how many of these beds there is a way from here on foot. */
+    private static int ways(VillageFolkEntity f, BlockPos from, List<BlockPos> beds) {
+        int n = 0;
+        for (BlockPos to : beds) {
+            f.getNavigation().stop();
+            f.moveTo(from.getX() + 0.5, from.getY(), from.getZ() + 0.5, 0.0F, 0.0F);
+            f.setOnGround(true);
+            net.minecraft.world.level.pathfinder.Path p = f.getNavigation().createPath(to, 1);
+            if (p != null && p.canReach()) n++;
+        }
+        return n;
+    }
 }

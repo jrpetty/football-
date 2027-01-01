@@ -82,8 +82,11 @@ public final class Restore {
         public final List<Fix> fixes;
         public final long since;
         int done;
+        /** [stairs459] The cells of its inside stairs and their landings. */
+        final java.util.Set<Long> flight;
 
         Job(Ledger.Building building, String design, Reason reason, List<Fix> fixes, long since) {
+            this.flight = flight(building, design);
             this.building = building;
             this.design = design;
             this.reason = reason;
@@ -95,13 +98,61 @@ public final class Restore {
         public int worth() {
             int n = 0;
             for (Fix f : fixes) n += f.weight();
-            return n;
+            // [stairs459] A stair nobody can climb before any wall: everybody upstairs is shut out of their bed by it.
+            return n + (noWayUp() ? NO_WAY_UP : 0);
+        }
+
+        /** [stairs459] Is something of its inside stairs wrong? */
+        public boolean noWayUp() {
+            for (Fix f : fixes) if (flight.contains(f.pos().asLong())) return true;
+            return false;
         }
 
         /** Blocks put right so far. */
         public int done() {
             return done;
         }
+    }
+
+    private static final int NO_WAY_UP = 1000;
+
+    /**
+     * [stairs459] The cells a folk treads on its way up inside a building, by its drawing: every stair with a floor or a roof over it, and the
+     * landings beside them. (A block of flats had a half slab laid for the landing of its first flight: the next step was a block and a half up,
+     * and its eleven households on the floors above were fetched up to their beds night after night.)
+     */
+    public static java.util.Set<Long> flight(Ledger.Building b, String design) {
+        Map<Long, BuildGoal.Placement> plan = new HashMap<>();
+        for (BuildGoal.Placement p : BuildGoal.plan(design, b.anchor(), b.facing(), 13)) if (p.part() == BuildGoal.Part.BLOCK) plan.put(p.pos().asLong(), p);
+        java.util.Set<Long> stairs = new java.util.HashSet<>();
+        for (BuildGoal.Placement p : plan.values()) {
+            if (p.style() != Blueprints.Style.ROOF_STAIR && p.style() != Blueprints.Style.STONE_STAIR || !headroom(plan, p.pos())) continue;
+            boolean under = false;
+            for (int h = 3; h <= 9 && !under; h++) under = plan.containsKey(p.pos().above(h).asLong());
+            // An inside stair goes on up, or comes out on a floor: a cell to tread a block higher beside it, and one no higher than its foot on the other side.
+            if (under && (treads(plan, p.pos(), 1) || treads(plan, p.pos(), 0)) && treads(plan, p.pos(), -1)) stairs.add(p.pos().asLong());
+        }
+        java.util.Set<Long> out = new java.util.HashSet<>(stairs);
+        for (long at : stairs) {
+            BlockPos s = BlockPos.of(at);
+            for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 0; dy++) {
+                BlockPos n = s.relative(d).above(dy);
+                if (plan.containsKey(n.asLong()) && headroom(plan, n)) out.add(n.asLong());
+            }
+        }
+        return out;
+    }
+
+    private static boolean headroom(Map<Long, BuildGoal.Placement> plan, BlockPos p) {
+        return !plan.containsKey(p.above().asLong()) && !plan.containsKey(p.above(2).asLong());
+    }
+
+    private static boolean treads(Map<Long, BuildGoal.Placement> plan, BlockPos p, int dy) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos n = p.relative(d).above(dy);
+            if (plan.containsKey(n.asLong()) && headroom(plan, n)) return true;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ the diff
@@ -678,6 +729,14 @@ public final class Restore {
      */
     private static List<Fix> toMend(ServerLevel level, UUID id, Ledger.Building b, String design) {
         List<Fix> all = diff(level, b, design);
+        if (Grow.raisingNow(id, b.anchor())) {
+            // [stairs459] Going up a storey: its roof is off on purpose, but what is under the raising is mended as in any other building. (A fourth
+            // storey took a week and more, and the folk of the flats below had no front doors, and no landing to their stairs, all that while.)
+            int from = Grow.raisedFrom(id, b);
+            java.util.Set<Long> same = Grow.sameAfter(id, b, design);
+            all.removeIf(f -> f.want() == null || f.pos().getY() >= from || !same.contains(f.pos().asLong())
+                || !(f.want().part() == BuildGoal.Part.WINDOW || f.want().part() == BuildGoal.Part.DOOR || f.want().part() == BuildGoal.Part.BLOCK));
+        }
         if (HousingMarket.isPrivate(id, b.anchor())) {
             all.removeIf(f -> f.want() == null || f.kind() != Kind.MISSING && !(f.kind() == Kind.SHAPE && fullStyle(f.want().style()))
                 || !(f.want().part() == BuildGoal.Part.WINDOW || f.want().part() == BuildGoal.Part.DOOR
@@ -717,11 +776,9 @@ public final class Restore {
         return n;
     }
 
-    /** Buildings the survey leaves alone: one being raised a storey (its roof is off on purpose), the founders'
-     *  first house as they left it, a folk's own house, the wall. */
+    /** Buildings the survey leaves alone: the founders' first house as they left it, a folk's own house, the wall. */
     private static boolean skip(UUID village, Ledger.Building b) {
         if (b.structure().equals("fortify")) return true;
-        if (Grow.raisingNow(village, b.anchor())) return true;
         if (OneWood.playersOwn(village, b.anchor())) return true;      // [glass456] a player's house is the player's to do as they like with
         if (Renovation.renovating(village, b.anchor())) return true;   // [styles] being renovated: its furniture moved, not mended round
         return Beliefs.untouchable(village, b);
@@ -776,8 +833,11 @@ public final class Restore {
                 enqueue(v.id(), j.building, j.design, List.of(), j.reason, 0);
                 continue;
             }
-            j.fixes.sort(Comparator.comparingInt((Fix f) -> f.want() == null ? 0 : finishing(f.want()) ? 2 : 1)
+            j.fixes.sort(Comparator.comparingInt((Fix f) -> j.flight.contains(f.pos().asLong()) ? -1 : f.want() == null ? 0 : finishing(f.want()) ? 2 : 1)
                 .thenComparingInt(f -> f.pos().getY()));
+            // [stairs459] A storey begun on it since the survey: what is under it only.
+            int from = Grow.raisingNow(v.id(), j.building.anchor()) ? Grow.raisedFrom(v.id(), j.building) : Integer.MAX_VALUE;
+            if (from != Integer.MAX_VALUE) j.fixes.removeIf(f -> f.pos().getY() >= from);
             List<Fix> left = new ArrayList<>();
             boolean waited = false;
             Map<String, Block> look = new HashMap<>();        // the building's own look, worked out when first wanted

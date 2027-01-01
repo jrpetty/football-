@@ -1268,4 +1268,56 @@ public class DefenceGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [line459] Two saplings planted at the corner of the line, a cocoa pod on a wild trunk and the chest a hand keeps at its plot are nobody's build:
+     * the wall is planned straight on through them, and the hand brings its chest along. What somebody did build is still gone round.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw13_clear_line")
+    public static void dw13_clear_line(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1772000;
+        ground(level, x, Z, 80);
+        BlockPos heart = flat(level, x, Z, 76);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        for (int i = 1; i < 12; i++) VillageFolkSpawnerBlock.raise(level, heart.offset(-16 + 4 * (i % 9), 0, 6 + 3 * (i / 9)), 0.0F);
+        built(village, heart, firstBlock());
+        emptyStores(level, village);
+        stores(level, heart, 0, -6, stacks(Items.BREAD, 64));
+        Ledger.note(village, "castle.sides", "42,42,42,42");
+        Ledger.note(village, "castle.begun", "1");
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        for (int[] q : new int[][]{ { 45, -45 }, { 43, -43 } }) {
+            level.setBlock(heart.offset(q[0], -1, q[1]), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            level.setBlock(heart.offset(q[0], 0, q[1]), Blocks.OAK_SAPLING.defaultBlockState(), 2);
+        }
+        BlockPos trunk = heart.offset(-44, 0, 20);
+        level.setBlock(trunk.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        for (int h = 0; h < 6; h++) level.setBlock(trunk.above(h), Blocks.JUNGLE_LOG.defaultBlockState(), 2);
+        for (BlockPos p : BlockPos.betweenClosed(trunk.offset(-2, 5, -2), trunk.offset(2, 6, 2))) {
+            if (level.getBlockState(p).isAir()) level.setBlock(p, Blocks.JUNGLE_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 2), 2);
+        }
+        level.setBlock(trunk.offset(0, 2, 1), Blocks.COCOA.defaultBlockState().setValue(net.minecraft.world.level.block.CocoaBlock.FACING, net.minecraft.core.Direction.NORTH), 2);
+        BlockPos chest = heart.offset(20, 0, 43);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        com.jrpetty.mcassistant.entity.ZoneChests.mark(level, chest);
+        a.chestForTests(chest);
+        for (int h = 0; h < 3; h++) level.setBlock(heart.offset(-22, h, 43), Blocks.BRICKS.defaultBlockState(), 2);
+        CastleWall.plannedForTests(level, v);
+        List<String> round = new ArrayList<>();
+        for (String l : CastleWall.lines(level, v)) if (l.contains(" build (")) round.add(l);
+        for (int i = 0; i < 40; i++) CastleWall.workForTests(level, v);
+        String said = a.debugLine();
+        CastleWall.standDownForTests(true);
+        Kit.log("dw13 gone round: " + round + " | the chest's owner: " + said);
+        helper.assertTrue(round.size() == 1 && round.get(0).startsWith("The south wall"), "only the stranger's bricks gone round: " + round);
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.VillageFolkEntity.keepsForTests(a, chest), "its owner is bringing the chest along: " + said);
+        helper.succeed();
+    }
 }

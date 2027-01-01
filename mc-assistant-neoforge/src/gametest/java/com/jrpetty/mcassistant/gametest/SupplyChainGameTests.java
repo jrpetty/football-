@@ -2150,4 +2150,51 @@ public class SupplyChainGameTests {
             return true;
         });
     }
+
+    /**
+     * [fuel459] A town past the ages that wait on iron, with one bar in its stores and timber short of what its houses want: its smelter with raw iron
+     * in hand still gets a few logs to fire it with. Not with bars enough, nor out of the last of the timber. [second459] And with more smelters than
+     * one smeltery has furnaces for, a second one is wanted, and not a third.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "sc30_iron_out")
+    public static void sc30_iron_out(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        SmelterFuel.resetForTests();
+        SupplyLean.resetForTests();
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, 6704000, 40, 30, StationTask.FARM);
+        helper.assertTrue(folk.size() == 30, "the town");
+        UUID v = folk.get(0).ownerId();
+        VillageFolkEntity smelter = folk.get(0);
+        smelter.setJob(StationTask.SMELT);
+        Villages.ageForTests(v, Villages.Age.STONE);
+        boolean kept = com.jrpetty.mcassistant.entity.MineHands.kept(level, v);
+        String got = "";
+        int[] logs = new int[3];
+        for (int k = 0; k < 3; k++) {                                       // one bar and timber; bars enough; one bar and the last of the timber
+            SmelterFuel.resetForTests();
+            clearStores(level, v);
+            Market.intoStoresForTests(level, v, new ItemStack(Items.IRON_INGOT, k == 1 ? 40 : 1));
+            Market.intoStoresForTests(level, v, new ItemStack(Items.OAK_LOG, k == 2 ? 40 : 64));
+            if (k != 2) Market.intoStoresForTests(level, v, new ItemStack(Items.OAK_LOG, 64));
+            Villages.forgetStock();
+            smelter.removeMatching(s -> AssistantEntity.SMELT_FUEL.test(s) || AssistantEntity.SMELTABLE_ORE.test(s), 999);
+            smelter.insertItem(new ItemStack(Items.RAW_IRON, 16));
+            SmelterFuel.fetch(smelter);
+            logs[k] = smelter.countCarried(s -> s.is(net.minecraft.tags.ItemTags.LOGS));
+            got += " " + logs[k];
+        }
+        com.jrpetty.mcassistant.village.Ledger.built(v, "smeltery", folk.get(0).villageCentre().offset(20, 0, 20), net.minecraft.core.Direction.SOUTH);
+        boolean one = com.jrpetty.mcassistant.entity.Smelteries.anotherWantedForTests(v);
+        for (VillageFolkEntity f : folk.subList(0, 14)) f.setJob(StationTask.SMELT);
+        boolean many = com.jrpetty.mcassistant.entity.Smelteries.anotherWantedForTests(v);
+        com.jrpetty.mcassistant.village.Ledger.built(v, "smeltery", folk.get(0).villageCentre().offset(-20, 0, 20), net.minecraft.core.Direction.SOUTH);
+        boolean third = com.jrpetty.mcassistant.entity.Smelteries.anotherWantedForTests(v);
+        Kit.log("[VT] sc30 kept for the age: " + kept + "; logs to the smelter:" + got + "; another smeltery for one hand " + one + ", for fourteen " + many
+            + ", with two up " + third);
+        helper.assertTrue(logs[0] > 0, "a few logs for its iron with the stores out of bars:" + got);
+        helper.assertTrue(logs[2] == 0 || kept, "never the last of the timber:" + got);
+        helper.assertTrue(logs[1] == 0 || kept, "nor with bars enough:" + got);
+        helper.assertTrue(!one && many && !third, "a second smeltery for more hands than one has room for: " + one + ", " + many + ", " + third);
+        helper.succeed();
+    }
 }

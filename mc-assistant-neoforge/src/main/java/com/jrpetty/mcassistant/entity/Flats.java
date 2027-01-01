@@ -210,6 +210,11 @@ public final class Flats {
         return tall(village, b) ? 4 : 3;
     }
 
+    /** [stairs459] The drawing with a storey more. */
+    static String tallerOf(Ledger.Building b) {
+        return layout(b).taller();
+    }
+
     /** The drawing standing there now. */
     static String drawing(UUID village, Ledger.Building b) {
         Layout l = layout(b);
@@ -931,13 +936,14 @@ public final class Flats {
         List<Ledger.Building> all = blocks(id);
         for (Ledger.Building b : all) {
             if (!Land.areaLoaded(level, b.anchor(), 9)) continue;
+            // [flat457] On the homes' credit, as their beds are: a city in debt had two flats with no door on for three weeks.
+            // [stairs459] And before all else, a storey going up on it or not.
+            if (TownBudget.earning(() -> doors(level, v, b, false)) > 0) return;
             if (raising(id, b)) {
                 storey(level, v, b, 24, false);
                 return;
             }
             if (furnish(level, v, b)) return;
-            // [flat457] On the homes' credit, as their beds are: a city in debt had two flats with no door on for three weeks.
-            if (TownBudget.earning(() -> doors(level, v, b, false)) > 0) return;
             TownBudget.earning(() -> numbers(level, v, b, false));
             if (TownBudget.earning(() -> railings(level, v, b, false)) > 0) return;
         }

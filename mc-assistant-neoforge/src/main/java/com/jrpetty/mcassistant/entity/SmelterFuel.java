@@ -76,6 +76,13 @@ public final class SmelterFuel {
         return Math.max(0, stored - keep);
     }
 
+    /** [fuel459] Fewer bars in the stores than a smith has a day's use for, and timber enough that a few logs are not the last of it. */
+    private static final int BARS_LOW = 24, TIMBER_BY = 128;
+
+    static boolean outOfIron(ServerLevel level, UUID village) {
+        return Market.stock(level, village, s -> s.is(Items.IRON_INGOT)) < BARS_LOW && Market.stock(level, village, LOGS) >= TIMBER_BY;
+    }
+
     /**
      * Fuel for this smelter drawn out of the stores into {@code carrier}'s pack (the smelter's own, when it fetches it): what
      * the smelter will burn now, as the town stands. Returns how many were drawn.
@@ -94,7 +101,9 @@ public final class SmelterFuel {
             int spare = Math.min(LOG_RUN, logsToSpare(level, village));
             if (spare > 0) logs = carrier.drawFrom(heart, LOGS, spare, radius);
             // The age waits on iron and this smelter holds iron ore: a few logs out of the builders' stock all the same.
-            if (logs <= 0 && smelter.countCarried(IRON_ORE) > 0 && MineHands.kept(level, village)) {
+            // [fuel459] Or the stores are all but out of iron, whatever the age: a town of three hundred past its Diamond Age had one bar and two
+            // hundred and sixty raw iron in its smelters' packs, at cold furnaces, with seven hundred logs put by for houses that wait on iron too.
+            if (logs <= 0 && smelter.countCarried(IRON_ORE) > 0 && (MineHands.kept(level, village) || outOfIron(level, village))) {
                 logs = carrier.drawFrom(heart, LOGS, 6, radius);
                 // No wood in the stores at all: the coal under the floor, if the smelter would burn it (not while the age
                 // puts coal by: then the furnace waits for the woodcutters).

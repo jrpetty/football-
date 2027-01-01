@@ -627,6 +627,24 @@ public final class Grow {
         return (started != null && started.contains(anchor.asLong())) || Ledger.raising(village, anchor) || paidFor(village, anchor);
     }
 
+    /** [stairs459] The lowest height anything of a building going up a storey is touched at by its raising: under that it is a building like any other. */
+    static int raisedFrom(UUID village, Ledger.Building b) {
+        return b.anchor().getY() + (Flats.isBlock(b.structure()) ? Flats.STOREY * 2 : 3);
+    }
+
+    /** [stairs459] The cells a building has the same in its drawing of now and in the one it is being raised to. */
+    static Set<Long> sameAfter(UUID village, Ledger.Building b, String design) {
+        String to = Flats.isBlock(b.structure()) ? Flats.tallerOf(b) : b.structure().equals("house") ? "house2" : b.structure() + com.jrpetty.mcassistant.entity.goal.Blueprints.TALL;
+        Map<Long, BuildGoal.Placement> next = new HashMap<>();
+        for (BuildGoal.Placement p : BuildGoal.plan(to, b.anchor(), b.facing(), 13)) next.put(p.pos().asLong(), p);
+        Set<Long> same = new HashSet<>();
+        for (BuildGoal.Placement p : BuildGoal.plan(design, b.anchor(), b.facing(), 13)) {
+            BuildGoal.Placement q = next.get(p.pos().asLong());
+            if (q != null && q.part() == p.part() && q.style() == p.style() && q.way() == p.way()) same.add(p.pos().asLong());
+        }
+        return same;
+    }
+
     /** [fixes14] A storey paid for and not yet up (what it was paid in is kept with the world, so a restart goes on with it). */
     private static boolean paidFor(UUID village, BlockPos anchor) {
         String look = Ledger.note(village, LOOK + anchor.asLong());

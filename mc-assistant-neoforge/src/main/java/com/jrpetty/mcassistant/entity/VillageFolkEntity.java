@@ -867,6 +867,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // [library] The library (Library): a writer at its desk with its book and quill, a reader in one of its chairs.
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel library
                 && (tickCount % 4 == 2 ? Library.hold(this, library) : Library.busy(this))) return;
+        // [siege459] At an enemy's engine with a blade in its hand: nothing else till it is done for, or somebody comes at it (SiegeEngines.beset).
+        if (com.jrpetty.mcassistant.entity.siege.SiegeEngines.besetting(this)) return;
         // [camp419] Asked over to see to the camp fire (Tents): straight there, and nothing else till it is lit.
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel camp && Tents.errand(this, camp)) return;
         // The family's own (Families): its pet walked; a pet, a garden or a grave to see to; supper at home; a story
@@ -8109,6 +8111,8 @@ public class VillageFolkEntity extends AssistantEntity {
     /** Tests: this chest is its own. */
     public void chestForTests(BlockPos at) { productionChest = at.immutable(); }
 
+    public static boolean keepsForTests(VillageFolkEntity f, BlockPos chest) { return chest.equals(f.productionChest); }
+
     /** The village's production chests (never cleared out into the storehouse), as BlockPos longs. */
     public static java.util.Set<Long> productionChests(UUID village) {
         java.util.Set<Long> out = new java.util.HashSet<>();
@@ -8134,6 +8138,19 @@ public class VillageFolkEntity extends AssistantEntity {
             if (f.oldProductionChest != null) out.add(f.oldProductionChest.asLong());
         }
         return out;
+    }
+
+    /** [line459] Something of the town's is to go where this chest stands: whoever keeps it brings it along to another spot by its plot. */
+    static boolean chestAside(UUID village, BlockPos chest) {
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (!(a instanceof VillageFolkEntity f) || !chest.equals(f.productionChest) || f.oldProductionChest != null) continue;
+            f.oldProductionChest = f.productionChest;
+            f.oldChestTries = 0;
+            f.productionChest = null;
+            f.brain("its chest stands where the town wall goes: bringing it along");
+            return true;
+        }
+        return false;
     }
 
     /** Is this chest in use by a worker other than {@code who}? Only its own worker takes it up. */
@@ -8337,6 +8354,7 @@ public class VillageFolkEntity extends AssistantEntity {
                     if (!below.isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP) || !below.getFluidState().isEmpty()) continue;
                     if (!level.getBlockState(p).canBeReplaced() || !level.getBlockState(p).getFluidState().isEmpty()) continue;
                     if (below.is(Blocks.FARMLAND)) continue;
+                    if (village != null && villageCentre != null && CastleWall.onWall(village, villageCentre, p)) continue;    // [line459]
                     if (!TownBlocks.allows(level, p, TownBlocks.Why.FIELD)) continue;   // [integrity] the next spot over, never a road or a way in ([growth22] asked, not tried: no refusal booked)
                     boolean onAPlot = false;
                     if (village != null) {

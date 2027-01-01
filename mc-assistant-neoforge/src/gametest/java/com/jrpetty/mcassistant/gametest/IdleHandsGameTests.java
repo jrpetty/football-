@@ -180,4 +180,41 @@ public class IdleHandsGameTests {
             if (done) helper.succeed();
         });
     }
+
+    /**
+     * [trip459] Real ticks. A works whose list begins with another spot every six seconds, the one at one end of the town and the other at the other
+     * (trees with a low leaf, looked over afresh at every visit): its hand, turned twice on its way, goes to the one it is walking to and is there
+     * inside the minute and a half, and has both of them done. It walked to and fro between the two till its turn ran out.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "ua04_to_and_fro")
+    public static void ua04_to_and_fro(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 608000, z = 60000;
+        Kit.hold(level, x, z, 72);
+        Kit.prepare(level, x, z, 72);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int i = 0; i < 14; i++) raise(helper, level, Kit.surface(level, x - 6 + (i % 7) * 2, z - 2 + (i / 7) * 4), "folk " + i).setJob(StationTask.HAUL);
+        UUID id = Villages.nearest(level, heart, 64).id();
+        Villages.ageForTests(id, Villages.Age.STONE);
+        TownJobs.instantForTests(false);
+        BlockPos[] spots = { Kit.surface(level, x + 48, z), Kit.surface(level, x - 48, z) };
+        long[] did = { -1, -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10 || t % 20 != 0) return;
+            int first = did[0] >= 0 ? 1 : did[1] >= 0 ? 0 : (int) (t / 120 % 2);
+            if (TownJobs.atWork(level, Villages.get(id), "ua04 trees", spots[first], "trimming the trees")) did[first] = t;
+            if (t % 400 == 0) {
+                VillageFolkEntity who = TownJobs.handAt(level, id, "ua04 trees");
+                Kit.log("ua04 @" + t + " " + (who == null ? "no hand" : who.displayNameCap() + " " + who.blockPosition().getX() + " of " + x) + ", done at " + did[0] + " and " + did[1]);
+            }
+            if (did[0] < 0 || did[1] < 0) return;
+            Kit.log("ua04 the two done at " + did[0] + " and " + did[1]);
+            TownJobs.instantForTests(true);
+            helper.assertTrue(Math.min(did[0], did[1]) < 1800, "at one of them inside the minute and a half: " + did[0] + ", " + did[1]);
+            helper.succeed();
+        });
+    }
 }

@@ -121,6 +121,21 @@ public final class Smelteries {
     /** Tests: the room for smelters on this day. */
     public static int roomForTests(UUID village, long day) { return room(village, day); }
 
+    /**
+     * [second459] Is another smeltery wanted? One holds {@link #MOST} furnaces and no more, and {@link #room} lets a town have only the smelters it
+     * has smelting for: with more of them than that to each it has, eleven stood in a queue at one while the ore lay in their packs.
+     */
+    static boolean anotherWanted(UUID village) {
+        int has = 0;
+        for (Ledger.Building b : Ledger.buildings(village)) if (b.structure().equals("smeltery")) has++;       // (those its smelters are posted to)
+        if (has < 1 || has >= 4) return false;
+        int hands = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) if (a.stationTask() == StationTask.SMELT && !a.isBaby()) hands++;
+        return hands > has * MOST;
+    }
+
+    public static boolean anotherWantedForTests(UUID village) { return anotherWanted(village); }
+
     /** This hand is at this furnace. */
     public static void hold(AssistantEntity a, BlockPos furnace) {
         if (HELD.size() > 4096) HELD.clear();

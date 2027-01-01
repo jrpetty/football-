@@ -901,13 +901,19 @@ public final class CastleWall {
             if (natural(st) || st.is(Blocks.FARMLAND)) return false;                // down to the world's own ground
             if (road(st) && natural(level.getBlockState(p.below()))) return false;   // a road's paving on it
             if (level.getBlockEntity(p) != null) {
-                if (ours && fitting(st) || townBuilt(level, v, p) || Villages.storeChests(level, v.id()).contains(p)) continue;
+                if (ours && fitting(st) || townBuilt(level, v, p) || Villages.storeChests(level, v.id()).contains(p) || handsChest(level, v.id(), p)) continue;
                 return true;
             }
             if (wild(level, p, st) || ours && mine(st) || townBuilt(level, v, p)) continue;
             return true;
         }
         return false;
+    }
+
+    /** [line459] A chest one of the town's own hands keeps at its plot: no build, and its owner brings it along off the wall's line. */
+    static boolean handsChest(ServerLevel level, UUID id, BlockPos p) {
+        return level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity be && ZoneChests.isVillageStore(be)
+            && !PlayerBlocks.placed(level, p) && VillageFolkEntity.chestsInUse(id).contains(p.asLong());
     }
 
     /** One of the town's own registered buildings here (its walls, rooms, doorways; not a pen)? */
@@ -1140,7 +1146,11 @@ public final class CastleWall {
             || st.is(Blocks.COBWEB) || st.is(Blocks.BEE_NEST) || st.is(Blocks.MANGROVE_ROOTS) || st.is(Blocks.POINTED_DRIPSTONE)) return true;
         return st.is(BlockTags.FLOWERS) || st.is(Blocks.SNOW) || st.is(Blocks.BAMBOO) || st.is(Blocks.SWEET_BERRY_BUSH)
             || st.is(Blocks.CACTUS) || st.is(Blocks.SUGAR_CANE) || st.is(Blocks.VINE) || st.is(Blocks.BROWN_MUSHROOM)
-            || st.is(Blocks.RED_MUSHROOM) || st.is(Blocks.PUMPKIN) || st.is(Blocks.MELON);
+            || st.is(Blocks.RED_MUSHROOM) || st.is(Blocks.PUMPKIN) || st.is(Blocks.MELON)
+            // [line459] And what was left out of it: two oaks planted at the corner of a town's line, and a cocoa pod on a wild tree, were each
+            // taken for somebody's build, and the wall left open round them for good.
+            || st.is(BlockTags.SAPLINGS) || st.is(Blocks.COCOA) || st.is(Blocks.BAMBOO_SAPLING) || st.is(Blocks.HANGING_ROOTS)
+            || st.is(Blocks.MUSHROOM_STEM) || st.is(Blocks.BROWN_MUSHROOM_BLOCK) || st.is(Blocks.RED_MUSHROOM_BLOCK);
     }
 
     /** The wall's own: its stone in any age, and its fittings. */
@@ -2219,6 +2229,10 @@ public final class CastleWall {
      *  BLOCKED (somebody's work in the way). */
     static int doing(ServerLevel level, Wall w, Want want, int[] best) {
         BlockState st = level.getBlockState(want.pos());
+        if (st.is(Blocks.CHEST) && handsChest(level, w.village.id(), want.pos())) {      // [line459] its owner is asked to bring it along, and the wall waits for it
+            VillageFolkEntity.chestAside(w.village.id(), want.pos());
+            return WAIT;
+        }
         // A player's block, or a chest or the like not the town's: never touched. Met where the wall still wants to
         // lay, on its line, the line is fitted again round it.
         if (!st.isAir() && (PlayerBlocks.placed(level, want.pos()) || level.getBlockEntity(want.pos()) != null && !fitting(st)
