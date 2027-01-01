@@ -110,8 +110,13 @@ public final class Smelteries {
         for (int i = 3; i < c.length; i++) most = Math.max(most, c[i]);
         if (most == NONE) return Integer.MAX_VALUE;
         most = Math.max(most, c[1]);
-        return (int) ((most + HALF_A_SHIFT - 1) / HALF_A_SHIFT) + 2;
+        // [glass456] and the town's empty windows on top, a day's firing of sand a hand: a city with eighteen hundred to glaze had three smelters,
+        // for it had no more ore than for three.
+        return (int) ((most + HALF_A_SHIFT - 1) / HALF_A_SHIFT) + 2 + Math.min(4, Restore.emptyWindows(village) * 6 / 16 / A_DAYS_SAND);
     }
+
+    /** [glass456] The sand one hand has fired in a day. */
+    private static final int A_DAYS_SAND = 48;
 
     /** Tests: the room for smelters on this day. */
     public static int roomForTests(UUID village, long day) { return room(village, day); }

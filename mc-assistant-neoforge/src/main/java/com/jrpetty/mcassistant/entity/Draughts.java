@@ -67,7 +67,9 @@ public final class Draughts {
     /** A player's challenge: so many moves, then the dice. */
     static final int SHORT_GAME = 12;
     /** The tavern's evening games and the park's rest-day games. */
-    static final long EVENING_FROM = 12600L, EVENING_TO = 14200L, REST_FROM = 7000L, REST_TO = 11500L;
+    /** [late456] When a game still on is called for the night, and until when nobody is at a board. */
+    static final long BEDTIME = 14400L, MORNING = 23500L;
+    static final long EVENING_FROM = 12600L, EVENING_TO = 13600L, REST_FROM = 7000L, REST_TO = 11500L;
     /** A game started at a board at most this often (ticks). */
     static final long BETWEEN = 1800L;
     /** The purse for the fair's champion, out of the treasury. */
@@ -621,6 +623,14 @@ public final class Draughts {
             finish(level, g, -1, "one of them had to go");
             return;
         }
+        // [late456] Bedtime: what is on the board settles it. Two of Willowplain's sat down at dusk, and the board called them back from their
+        // bedside to the tavern all night, eight times over.
+        long t = Math.floorMod(level.getDayTime(), 24000L);
+        if (t >= BEDTIME && t < MORNING) {
+            if (g.plies < FEW_MOVES) finish(level, g, -1, "it was late");
+            else byThePieces(level, g);
+            return;
+        }
         boolean seated = sat(red, g.redSeat) && sat(black, g.blackSeat);
         if (seated) {
             g.seatedAt = now;
@@ -661,11 +671,17 @@ public final class Draughts {
                 0.2, 0.05, 0.2, 0.05);
         }
         g.toMove = other(g.toMove);
-        g.nextAt = now + (g.challenge ? 20L : 40L + r.nextInt(30));
-        if (!g.challenge && g.plies >= LONGEST) {
-            double red = material(g.cells, RED), black = material(g.cells, BLACK);
-            finish(level, g, red > black ? RED : black > red ? BLACK : 0, null);
-        }
+        g.nextAt = now + (g.challenge ? 20L : g.where.equals("tavern") ? 24L + r.nextInt(24) : 40L + r.nextInt(30));   // [late456] (an evening is short)
+        if (!g.challenge && g.plies >= LONGEST) byThePieces(level, g);
+    }
+
+    /** [late456] Fewer moves than this played and a game called off is nobody's. */
+    private static final int FEW_MOVES = 16;
+
+    /** A game called before its end: whoever has the more on the board has it. */
+    private static void byThePieces(ServerLevel level, Game g) {
+        double red = material(g.cells, RED), black = material(g.cells, BLACK);
+        finish(level, g, red > black ? RED : black > red ? BLACK : 0, null);
     }
 
     private static void say(VillageFolkEntity f, String text) {

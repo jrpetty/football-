@@ -834,7 +834,7 @@ public final class Crafts {
     }
 
     /** "red_wool" -> "red_bed": the same colour of another thing. */
-    private static Item byColour(Item wool, String suffix, Item fallback) {
+    static Item byColour(Item wool, String suffix, Item fallback) {
         String path = BuiltInRegistries.ITEM.getKey(wool).getPath().replace("_wool", suffix);
         Item it = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(path));
         return it == Items.AIR ? fallback : it;

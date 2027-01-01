@@ -75,7 +75,7 @@ public final class Links {
             case SMELT -> {
                 // Ore first (it is the village's tools); with none to take, the makings of its glass and
                 // of the masons' stone and brick. And the stores' torches, either way.
-                boolean busy = ore(f, level) != null
+                boolean busy = glazier(f) && sand(f, level) != null || ore(f, level) != null
                     || (sand(f, level) != null | stone(f, level) != null | clay(f, level) != null);
                 // And what the shop's workshop sent to be fired (Workshop): glass, an ingot, charcoal.
                 yield torches(f, level) != null | busy | Workshop.fire(f, level) != null;
@@ -259,6 +259,11 @@ public final class Links {
             return "took " + took + " sand from the stores";
         }
         return null;                                                              // [dig448] dug by the water, by a hand that goes there (ShoreDigs)
+    }
+
+    /** [glass456] One smelter in three sees to the sand before the ore while the town has a couple of houses' windows standing empty. */
+    static boolean glazier(VillageFolkEntity f) {
+        return f.ownerId() != null && Restore.emptyWindows(f.ownerId()) >= 24 && Math.floorMod(f.getUUID().hashCode(), 3) == 0;
     }
 
     // ------------------------------------------------------------------ stone, clay and torches

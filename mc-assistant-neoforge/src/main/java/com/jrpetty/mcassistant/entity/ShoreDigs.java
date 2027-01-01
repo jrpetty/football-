@@ -50,10 +50,20 @@ public final class ShoreDigs {
 
     private static final Map<Want, BlockPos> AT = new ConcurrentHashMap<>();
     private static final Map<Want, Long> AGAIN = new ConcurrentHashMap<>();
+    /** [glass456] What the hand at the bank has dug of its load so far. */
+    private static final Map<Want, Integer> DUG = new ConcurrentHashMap<>();
+    /** [glass456] The load when the town wants a deal of it: a pack's three stacks of sixteen, dug one after another, not sixteen for a day's walk. */
+    private static final int BIG_LOAD = 48, A_DEAL = 32;
+
+    /** How much more of it the town wants than it has, sand and glass both counted. */
+    private static int lack(ServerLevel level, UUID id, Kind k) {
+        return k == Kind.CLAY ? 0 : Masonry.glassWanted(level, id) - Market.stock(level, id, k::is);
+    }
 
     public static void resetForTests() {
         AT.clear();
         AGAIN.clear();
+        DUG.clear();
     }
 
     /** From the town's round, by day. */
@@ -74,16 +84,16 @@ public final class ShoreDigs {
             AGAIN.put(w, now + NEXT);
             if (!wanted(level, v, k)) return;
             at = bank(level, v, k);
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-SHORE] {}: {} wanted ({} short): {}", Villages.name(id), k.name().toLowerCase(java.util.Locale.ROOT),
+                lack(level, id, k), at == null ? "none to be got at" : "to be dug at " + at.toShortString());
             if (at == null) { AGAIN.put(w, now + NONE); return; }
             AT.put(w, at);
         }
         if (!Arrived.at(level, at)) return;
         if (!TownJobs.atWork(level, v, k.works(), at, k == Kind.CLAY ? "digging clay out of the bank" : "digging sand by the water")) {
-            if (TownJobs.outOfTheWay(id, k.works(), at, now)) AT.remove(w);
+            if (TownJobs.outOfTheWay(id, k.works(), at, now)) { AT.remove(w); DUG.remove(w); }
             return;
         }
-        AT.remove(w);
-        AGAIN.put(w, now + NEXT);
         int dug = 0;
         ItemStack got = ItemStack.EMPTY;
         for (BlockPos q : BlockPos.withinManhattan(at, ARM, DEEP + 2, ARM)) {
@@ -97,6 +107,14 @@ public final class ShoreDigs {
             else if (ItemStack.isSameItemSameComponents(got, one)) got.grow(Mint.make(Mint.Reason.HARVEST, one).getCount());
             else Crafts.store(level, v, Mint.make(Mint.Reason.HARVEST, one));
             dug++;
+        }
+        // [glass456] On with it till the load is made up, or the bank has no more; then the next, sooner while the town wants a deal of it.
+        int all = DUG.merge(w, dug, Integer::sum), lack = lack(level, id, k);
+        if (dug < k.load || all >= (lack > A_DEAL || all > k.load ? BIG_LOAD : k.load)) {
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-SHORE] {}: {} blocks of {} dug at {}", Villages.name(id), all, k.name().toLowerCase(java.util.Locale.ROOT), at.toShortString());
+            AT.remove(w);
+            DUG.remove(w);
+            AGAIN.put(w, now + (lack - dug > A_DEAL ? NEXT / 6 : NEXT));
         }
         if (dug == 0) return;
         int n = got.getCount();
@@ -120,6 +138,7 @@ public final class ShoreDigs {
         UUID id = v.id();
         int there = Market.stock(level, id, k::is);
         if (InputWants.wanted(id, k == Kind.CLAY ? Items.CLAY_BALL : Items.SAND) > there) return true;       // [supply] a glassworks' or a potter's
+        if (k == Kind.SAND && there < 2 * BIG_LOAD && lack(level, id, k) > A_DEAL) return true;                 // [glass456]
         return there < k.enough && (k == Kind.CLAY ? Masonry.shortOf(level, v, Items.BRICKS) > 0 : Masonry.glassShort(level, id));
     }
 

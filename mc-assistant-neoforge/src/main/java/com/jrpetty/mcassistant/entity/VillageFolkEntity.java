@@ -10707,6 +10707,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     protected boolean wantsGlass() {
         UUID village = ownerId();
+        if (Links.glazier(this)) return true;                       // [glass456]
         return village != null && level() instanceof net.minecraft.server.level.ServerLevel server
             && Market.stock(server, village, s -> s.is(net.minecraft.world.item.Items.GLASS)
                 || s.is(net.minecraft.world.item.Items.GLASS_BOTTLE)) < 16;

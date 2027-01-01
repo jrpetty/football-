@@ -134,7 +134,7 @@ public final class Restore {
             // A bed's head lies in the next cell, which the drawing may have as floor-level air or another part.
             if (bedHeads.contains(at.asLong()) && st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) continue;
             Kind k = judge(st, p);
-            if (k != null) out.add(new Fix(at.immutable(), p, k, st));
+            if (k != null && !leftAlone(level, at, st)) out.add(new Fix(at.immutable(), p, k, st));
         }
         // The doorways and the ways in, and the stairs' headroom: nothing in them that is not the building's.
         for (BuildGoal.Placement p : plan) {
@@ -182,9 +182,21 @@ public final class Restore {
     private static void foreign(Level level, BlockPos c, java.util.Set<Long> mine, List<Fix> out) {
         if (mine.contains(c.asLong()) || !Arrived.at(level, c)) return;
         BlockState st = level.getBlockState(c);
-        if (clearEnough(st) || natural(st)) return;                       // ground the world made is DoorWays' to cut
+        if (clearEnough(st) || natural(st) || leftAlone(level, c, st)) return;   // ground the world made is DoorWays' to cut
         for (Fix f : out) if (f.pos().equals(c)) return;
         out.add(new Fix(c.immutable(), null, Kind.FOREIGN, st));
+    }
+
+    /**
+     * [mend456] Not a fault, whatever the drawing says: what a player put there, and the town's own boards and counters (the village board stood
+     * where a drawing had a course of stone, and would have been taken down for it, and put up again, day after day).
+     */
+    private static boolean leftAlone(Level level, BlockPos at, BlockState st) {
+        if (empty(st)) return false;
+        net.minecraft.resources.ResourceLocation name = BuiltInRegistries.BLOCK.getKey(st.getBlock());
+        if (name.getNamespace().equals("mc_assistant") && !(st.getBlock() instanceof com.jrpetty.mcassistant.block.StorehouseBlock)
+            && !name.getPath().startsWith("thatch")) return true;
+        return level instanceof ServerLevel sl && PlayerBlocks.placed(sl, at);
     }
 
     /** Nothing a folk would walk into: air, light, grass, a flower, a rug, a pressure plate, an open door. */
@@ -411,6 +423,8 @@ public final class Restore {
         IN_A_HOUSE.clear();
         QUEUE.clear();
         SURVEYED.clear();
+        RESTING.clear();
+        EMPTY_WINDOWS.clear();
         REPAIRED.clear();
         TALLY.clear();
         LAST.clear();
@@ -632,6 +646,7 @@ public final class Restore {
         survey(level, v);
         TerraceRows.leftStanding(level, v);                               // [rubble453]
         int done = ZoneChests.keeping(() -> work(level, v, BUDGET));      // [lag87] one look round the stores for the whole visit
+        countWindows(v.id());
         if (done < BUDGET) clearScaffolds(level, v, BUDGET - done);
     }
 
@@ -639,8 +654,10 @@ public final class Restore {
     public static int survey(ServerLevel level, Villages.Village v) {
         long now = level.getGameTime();
         int looked = 0;
-        for (Ledger.Building b : Ledger.buildings(v.id())) {
-            if (looked >= LOOK) break;
+        List<Ledger.Building> all = Ledger.buildings(v.id());
+        int look = Math.max(LOOK, Math.min(10, all.size() / 20));          // [mend456] a city's two hundred gone round by mid-morning, not by night
+        for (Ledger.Building b : all) {
+            if (looked >= look) break;
             long key = b.anchor().asLong();
             if (now - SURVEYED.getOrDefault(key, -EVERY_BUILDING - 1) < EVERY_BUILDING && now >= SURVEYED.getOrDefault(key, 0L)) continue;
             if (!Land.areaLoaded(level, b.anchor(), 10)) continue;
@@ -650,10 +667,37 @@ public final class Restore {
             Job j = jobFor(v.id(), b.anchor());
             if (j != null && j.reason == Reason.RENOVATE) continue;
             String design = TownBlocks.designOf(v.id(), b);
-            List<Fix> fixes = diff(level, b, design);
-            enqueue(v.id(), b, design, fixes, Reason.REPAIR, now);
+            enqueue(v.id(), b, design, toMend(level, v.id(), b, design), Reason.REPAIR, now);
         }
         return looked;
+    }
+
+    /**
+     * [glass456] What the town's hands are to put right of a building: everything, or, of a house a household had built for itself, only what the
+     * builders left out of it (its windows for want of glass, a door, a wall's block): it had paid for a whole house, and nobody ever came back.
+     */
+    private static List<Fix> toMend(ServerLevel level, UUID id, Ledger.Building b, String design) {
+        List<Fix> all = diff(level, b, design);
+        if (HousingMarket.isPrivate(id, b.anchor())) {
+            all.removeIf(f -> f.want() == null || f.kind() != Kind.MISSING && !(f.kind() == Kind.SHAPE && fullStyle(f.want().style()))
+                || !(f.want().part() == BuildGoal.Part.WINDOW || f.want().part() == BuildGoal.Part.DOOR
+                    || f.want().part() == BuildGoal.Part.BLOCK && f.want().style() != Blueprints.Style.SOIL));
+        }
+        return all;
+    }
+
+    /** [glass456] The windows with nothing in them, at the last look over the town's buildings: what the town's glass is made for (Masonry.keep). */
+    private static final Map<UUID, Integer> EMPTY_WINDOWS = new ConcurrentHashMap<>();
+
+    public static int emptyWindows(UUID village) {
+        return EMPTY_WINDOWS.getOrDefault(village, 0);
+    }
+
+    private static void countWindows(UUID village) {
+        int n = 0;
+        Map<Long, Job> q = QUEUE.get(village);
+        if (q != null) for (Job j : q.values()) for (Fix f : j.fixes) if (f.want() != null && f.want().part() == BuildGoal.Part.WINDOW) n++;
+        EMPTY_WINDOWS.put(village, n);
     }
 
     /** Every building looked over now (the operator's command, the smoke): how many. */
@@ -665,10 +709,11 @@ public final class Restore {
             Job j = jobFor(v.id(), b.anchor());
             if (j != null && j.reason == Reason.RENOVATE) continue;
             String design = TownBlocks.designOf(v.id(), b);
-            enqueue(v.id(), b, design, diff(level, b, design), Reason.REPAIR, now);
+            enqueue(v.id(), b, design, toMend(level, v.id(), b, design), Reason.REPAIR, now);
             SURVEYED.put(b.anchor().asLong(), now);
             n++;
         }
+        countWindows(v.id());
         return n;
     }
 
@@ -677,7 +722,7 @@ public final class Restore {
     private static boolean skip(UUID village, Ledger.Building b) {
         if (b.structure().equals("fortify")) return true;
         if (Grow.raisingNow(village, b.anchor())) return true;
-        if (HousingMarket.isPrivate(village, b.anchor())) return true;
+        if (OneWood.playersOwn(village, b.anchor())) return true;      // [glass456] a player's house is the player's to do as they like with
         if (Renovation.renovating(village, b.anchor())) return true;   // [styles] being renovated: its furniture moved, not mended round
         return Beliefs.untouchable(village, b);
     }
@@ -687,9 +732,14 @@ public final class Restore {
         int done = 0;
         long day = level.getDayTime() / 24000L;
         int jobs = 0;
+        long gt = level.getGameTime();
         for (Job j : queue(v.id())) {
-            if (done >= budget || jobs++ >= JOBS_A_VISIT) break;
+            if (done >= budget || jobs >= JOBS_A_VISIT) break;
+            long rest = RESTING.getOrDefault(j.building.anchor().asLong(), 0L);
+            if (rest > gt && rest - gt <= REST) continue;                  // [mend456]
             if (!Land.areaLoaded(level, j.building.anchor(), 10)) continue;
+            jobs++;
+            int before = done;
             if (j.reason == Reason.REPAIR && skip(v.id(), j.building)) {
                 enqueue(v.id(), j.building, j.design, List.of(), j.reason, 0);
                 continue;
@@ -722,9 +772,17 @@ public final class Restore {
                 j.fixes.addAll(left);
             }
             if (waited) break;
+            if (done == before && !left.isEmpty()) RESTING.put(j.building.anchor().asLong(), gt + REST);
         }
         return done;
     }
+
+    /**
+     * [mend456] The buildings whose mending waits on something the stores have not got, by anchor, and until when they are passed over. The
+     * three worst on a city's list all waited on glass: nobody ever got to the thirty-five after them, whose blocks were lying in the stores.
+     */
+    private static final Map<Long, Long> RESTING = new ConcurrentHashMap<>();
+    private static final long REST = 2400L;
 
     private static boolean finishing(BuildGoal.Placement p) {
         return p.part() == BuildGoal.Part.LANTERN || p.part() == BuildGoal.Part.TORCH || p.part() == BuildGoal.Part.FLOWER
@@ -821,7 +879,7 @@ public final class Restore {
             if (st.hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING)) {
                 st = st.setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, d);
             }
-        } else {
+        } else if (want.part() != BuildGoal.Part.LANTERN || !(st.getBlock() instanceof net.minecraft.world.level.block.TorchBlock)) {   // (a torch: turned to its wall already)
             st = BuildGoal.orient(st, want, facing, level, at);
         }
         if (want.part() == BuildGoal.Part.DOOR) return BuildGoal.hangDoor(level, at, st);
@@ -878,12 +936,17 @@ public final class Restore {
             if (one.isEmpty() || !(one.getItem() instanceof BlockItem bi)) return null;
             return bi.getBlock().defaultBlockState();
         }
+        // [glass456] A pane where panes go, cut from the stores' glass if there are none (sixteen of six): a whole block of it did for a pane before.
+        if (want.part() == BuildGoal.Part.WINDOW) {
+            Block pane = want.style() == Blueprints.Style.GLASS ? Blocks.GLASS : Blocks.GLASS_PANE;
+            return Masonry.take(level, v, pane) ? pane.defaultBlockState() : null;
+        }
         if (want.part() == BuildGoal.Part.WATER) {
             return Crafts.take(level, v, s -> s.is(Items.WATER_BUCKET), 1) ? giveBucket(level, v) : null;
         }
         java.util.function.Predicate<ItemStack> part = BuildGoal.itemForPart(want.part());
         ItemStack one = Crafts.takeOne(level, v, s -> part.test(s) && s.getItem() instanceof BlockItem);
-        if (one.isEmpty() || !(one.getItem() instanceof BlockItem bi)) return made(level, v, want);
+        if (one.isEmpty() || !(one.getItem() instanceof BlockItem bi)) return made(level, v, want, at);
         return bi.getBlock().defaultBlockState();
     }
 
@@ -894,8 +957,14 @@ public final class Restore {
      * of a door was a house nobody could get into. Null if the planks are not there either.
      */
     @Nullable
-    private static BlockState made(ServerLevel level, Villages.Village v, BuildGoal.Placement want) {
+    private static BlockState made(ServerLevel level, Villages.Village v, BuildGoal.Placement want, BlockPos at) {
         return switch (want.part()) {
+            case CARPET -> rug(level, v);
+            // [glass456] A torch where a lantern goes, as a builder puts one up till there is a lantern to be had: a hundred and fifty homes had none.
+            case LANTERN -> {
+                BlockState torch = Masonry.torchFor(level, at);
+                yield torch != null && Crafts.take(level, v, s -> s.is(Items.TORCH), 1) ? torch : null;
+            }
             case DOOR -> make(level, v, 6, Blocks.OAK_DOOR, Items.OAK_DOOR, 2);
             case CHEST -> make(level, v, 8, Blocks.CHEST, Items.CHEST, 0);
             case CRAFTING_TABLE -> make(level, v, 4, Blocks.CRAFTING_TABLE, Items.CRAFTING_TABLE, 0);
@@ -906,6 +975,21 @@ public final class Restore {
             case CAULDRON -> Crafts.ironToSpare(level, v) && Crafts.take(level, v, s -> s.is(Items.IRON_INGOT), 7) ? Blocks.CAULDRON.defaultBlockState() : null;   // [growth22]
             default -> null;
         };
+    }
+
+    /** [glass456] A rug of the stores' wool: two of a colour make three, the other two back in. (Fifteen thousand wool lay there, and the floors bare.) */
+    @Nullable
+    private static BlockState rug(ServerLevel level, Villages.Village v) {
+        ItemStack one = Crafts.takeOne(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOOL));
+        if (one.isEmpty()) return null;
+        net.minecraft.world.item.Item wool = one.getItem();
+        if (!Crafts.take(level, v, s -> s.is(wool), 1)) {
+            Crafts.store(level, v, one);
+            return null;
+        }
+        net.minecraft.world.item.Item rug = Crafts.byColour(wool, "_carpet", Items.WHITE_CARPET);
+        Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(rug, 2)));
+        return Block.byItem(rug).defaultBlockState();
     }
 
     /** Planks made into a thing: so many planks out of the stores, one of it set, the rest of the batch back in. */

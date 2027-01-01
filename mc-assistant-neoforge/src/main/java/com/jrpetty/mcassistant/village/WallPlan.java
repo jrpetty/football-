@@ -94,6 +94,11 @@ public final class WallPlan {
             return new Sides(Math.max(n, o.n), Math.max(e, o.e), Math.max(s, o.s), Math.max(w, o.w));
         }
 
+        /** [line456] How long a wall it makes, more or less. */
+        public int round() {
+            return 2 * (n + e + s + w);
+        }
+
         public String encode() {
             return n + "," + e + "," + s + "," + w;
         }
@@ -132,6 +137,36 @@ public final class WallPlan {
             w = Math.max(w, -(b[0] - b[2]));
         }
         return new Sides(line(ringFor(n)), line(ringFor(e)), line(ringFor(s)), line(ringFor(w)));
+    }
+
+    /**
+     * [line456] As {@link #around(List)}, but with up to so many boxes a side left outside where that brings the line in a ring or more: a
+     * town's wall went a hundred blocks further out on one side for a chapel on its own. Never a line that runs over one of them.
+     */
+    public static Sides around(List<int[]> boxes, int out) {
+        Sides all = around(boxes), got = all;
+        if (out <= 0) return all;
+        for (int side = 0; side < 4; side++) {
+            for (int k = 0; line(k) < all.of(side); k++) {
+                int past = past(boxes, side, line(k));
+                if (past < 0 || past > out) continue;
+                got = got.with(side, line(k));
+                break;
+            }
+        }
+        return got;
+    }
+
+    /** [line456] How many boxes stand past a line on this side, or -1 if one of them stands on it. */
+    public static int past(List<int[]> boxes, int side, int line) {
+        int n = 0;
+        for (int[] b : boxes) {
+            int mid = out(side, b[0], b[1]), half = side == TownPlan.EAST || side == TownPlan.WEST ? b[2] : b[3];
+            if (mid + half <= line - TownPlan.STREET - 1) continue;
+            if (mid - half <= line + BAND) return -1;
+            n++;
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ sides and offsets

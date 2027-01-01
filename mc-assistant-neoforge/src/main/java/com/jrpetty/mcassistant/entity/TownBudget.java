@@ -321,6 +321,7 @@ public final class TownBudget {
         if (a.kind() != Accounts.Kind.DEPT || a.deptOf() != Accounts.Dept.WORKS) return n;
         if (Capital.durable(st)) return n;
         if (r.purpose() == Accounts.Purpose.BUILD && stoneInAHeap(level, village, st)) return n;             // [heap433]
+        if (TownJobs.wallNow() && CastleWall.outOfAHeap(level, village, st)) return n;                        // [wall456]
         // [0.382.0] The second half of the day's money is its buildings' (worksWait: its homes and its food), and not for the street
         // lamps, the signs and the paintings: they had it all, some mornings, before a builder came to the stores.
         long day = allowanceToday(village);

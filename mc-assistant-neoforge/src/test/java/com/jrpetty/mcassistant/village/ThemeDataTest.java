@@ -59,6 +59,15 @@ class ThemeDataTest {
         assertTrue(t.rough().contains("dirt"), "earth is rough fill");
         List<String> ages = List.of("WOOD", "STONE", "IRON", "DIAMOND", "NETHER");
         assertEquals("minecraft:stone_bricks", t.fallback("WALL", "DIAMOND", ages).get(0), "an Iron Age list serves the ages after it");
+        // [shape456] What stands in for a whole block is a whole block: no slab or step in a floor, a wall or a flat piece of roof.
+        for (String part : List.of("FLOOR", "WALL", "MASONRY", "FOUNDATION", "ROOF_BLOCK")) {
+            for (String age : ages) {
+                List<String> in = t.fallback(part, age, ages);
+                assertFalse(in.isEmpty(), "something stands in for the part " + part + " in the age " + age);
+                for (String w : in) assertFalse(w.contains("slab") || w.contains("stair"), part + " in the age " + age + " takes " + w);
+            }
+        }
+        assertTrue(t.fallback("STONE_STAIR", "IRON", ages).contains("#minecraft:stairs") || t.fallback("STONE_STAIR", "IRON", ages).contains("#stairs"), "a step is still a step");
         assertTrue(t.fallback("SOIL", "IRON", ages).isEmpty() && !t.governed("SOIL"), "a flower box's earth is held to no list");
     }
 

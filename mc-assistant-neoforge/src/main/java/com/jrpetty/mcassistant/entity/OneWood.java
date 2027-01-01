@@ -210,7 +210,7 @@ public final class OneWood {
     }
 
     /** A house that is a player's own: theirs to do as they like with. */
-    private static boolean playersOwn(UUID town, BlockPos anchor) {
+    static boolean playersOwn(UUID town, BlockPos anchor) {
         Homes.Home h = Homes.homeAt(town, anchor);
         if (h == null || h.landlord == null) return false;
         for (AssistantEntity a : Villages.folkOf(town)) if (a.getUUID().equals(h.landlord)) return false;

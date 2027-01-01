@@ -381,6 +381,17 @@ public class StylesGameTests {
             seen.add("footing " + name(foot) + ", roof of junk " + name(roof) + ", roof " + name(roof2));
             helper.assertTrue(foot == Items.ANDESITE, "a footing of andesite, not blackstone: " + name(foot));
             helper.assertTrue(roof == null && roof2 == Items.STONE_BRICK_STAIRS, "no roof of gravel or the Nether's: " + name(roof) + ", " + name(roof2));
+            // [shape456] Half a block never stands in for a whole one, in any age: a floor, a landing or a wall waits; a step does not.
+            for (UUID who : List.of(y, g)) for (Blueprints.Style whole : List.of(Blueprints.Style.FLOOR, Blueprints.Style.WALL,
+                    Blueprints.Style.ROOF_BLOCK, Blueprints.Style.FOUNDATION)) {
+                Item no = Materials.choiceForTests(who, whole, held(Items.COBBLESTONE_SLAB, Items.OAK_SLAB, Items.STONE_BRICK_STAIRS));
+                helper.assertTrue(no == null, "no half block in a " + whole + ": " + name(no));
+            }
+            Item floor = Materials.choiceForTests(g, Blueprints.Style.FLOOR, held(Items.COBBLESTONE_SLAB, Items.COBBLESTONE));
+            Item step = Materials.choiceForTests(g, Blueprints.Style.STONE_STAIR, held(Items.COBBLESTONE_SLAB));
+            seen.add("floor short of planks: " + name(floor) + "; step short of stairs: " + name(step));
+            helper.assertTrue(floor == Items.COBBLESTONE && step == Items.COBBLESTONE_SLAB, "a floor of cobblestone, a step of slab: "
+                + name(floor) + ", " + name(step));
             // The earth of a flower box is earth, in any age.
             Item soil = Materials.choiceForTests(g, Blueprints.Style.SOIL, held(Items.DIRT));
             helper.assertTrue(soil == Items.DIRT, "a flower box of earth: " + name(soil));

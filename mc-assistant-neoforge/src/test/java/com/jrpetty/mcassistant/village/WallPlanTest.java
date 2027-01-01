@@ -83,6 +83,28 @@ class WallPlanTest {
     }
 
     @Test
+    @DisplayName("a building on its own far out is left outside the wall, if there are enough in it, and never stood on")
+    void outliers() {
+        List<int[]> boxes = lotsWithin(38);
+        boxes.add(new int[]{ 0, -170, 6, 6 });                   // a chapel by itself, a hundred out past the last house
+        assertTrue(WallPlan.around(boxes).n() > 150, "taken in when none may be left out");
+        WallPlan.Sides s = WallPlan.around(boxes, 1);
+        assertEquals(WallPlan.first(), s);
+        boxes.add(new int[]{ 20, -120, 6, 6 });
+        assertTrue(WallPlan.around(boxes, 1).n() >= 120, "two of them, and one to be left out: " + WallPlan.around(boxes, 1));
+        assertTrue(WallPlan.around(boxes, 1).n() < 150, "the further of them left out");
+        assertEquals(WallPlan.first(), WallPlan.around(boxes, 2));
+        // One standing where the line would run: the line goes past it, or stays short of it, never over it.
+        boxes = lotsWithin(38);
+        boxes.add(new int[]{ 45, 0, 5, 5 });
+        s = WallPlan.around(boxes, 3);
+        assertEquals(67, s.e());
+        assertEquals(-1, WallPlan.past(boxes, TownPlan.EAST, 42));
+        assertEquals(0, WallPlan.past(boxes, TownPlan.EAST, 67));
+        assertEquals(0, WallPlan.past(boxes, TownPlan.NORTH, 42));
+    }
+
+    @Test
     @DisplayName("towers at the corners, two at each gate, none more than thirty-two apart and none on a street")
     void towers() {
         for (WallPlan.Sides s : new WallPlan.Sides[]{ WallPlan.first(), new WallPlan.Sides(42, 67, 92, 67), new WallPlan.Sides(92, 92, 92, 92) }) {

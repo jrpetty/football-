@@ -588,4 +588,46 @@ public class FlatsGameTests {
         helper.assertTrue(Flats.annalsForTests(id, block).getInt("storeys") == 4, "four storeys on the Buildings page");
         helper.succeed();
     }
+
+    /**
+     * [flats456] The way to every bed in a block of flats, from the street and from any other flat in it: a folk in its neighbour's on the ground
+     * floor, its own bed right over its head, stood there all night.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "fl06_up_to_bed")
+    public static void fl06_up_to_bed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = founder(helper, 305900, 50000, 24000L * 8 + 7000);
+        UUID id = f.ownerId();
+        BlockPos block = standFlats(helper, id);
+        Homes.tickForTests(level, Villages.get(id));
+        List<BlockPos> beds = new java.util.ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(block.offset(-12, -1, -12), block.offset(12, 16, 12))) {
+            var st = level.getBlockState(p);
+            if (st.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                && st.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD) beds.add(p.immutable());
+        }
+        helper.assertTrue(beds.size() >= 6, "its beds: " + beds.size());
+        Ledger.Building b = null;
+        for (Ledger.Building o : Ledger.buildings(id)) if (o.anchor().equals(block)) b = o;
+        List<BlockPos> from = new java.util.ArrayList<>(beds);
+        from.add(Kit.surface(level, block.getX() + 14, block.getZ() + 14));
+        StringBuilder no = new StringBuilder();
+        int ways = 0;
+        for (BlockPos a : from) {
+            for (BlockPos to : beds) {
+                if (a.equals(to)) continue;
+                f.getNavigation().stop();
+                boolean bed = beds.contains(a);
+                f.moveTo(a.getX() + 0.5, a.getY() + (bed ? 0.5625 : 0.0), a.getZ() + 0.5, 0.0F, 0.0F);
+                f.setOnGround(true);
+                net.minecraft.world.level.pathfinder.Path p = f.getNavigation().createPath(to, 1);
+                if (p != null && p.canReach()) { ways++; continue; }
+                no.append(a.subtract(block).toShortString()).append(" -> ").append(to.subtract(block).toShortString()).append(p == null ? ": none; " : ": " + p.getNodeCount() + " to "
+                    + p.getEndNode().asBlockPos().subtract(block).toShortString() + "; ");
+            }
+        }
+        Kit.log("fl06 " + beds.size() + " beds, " + ways + " ways, facing " + b.facing() + "; none: " + no);
+        helper.assertTrue(no.length() == 0, "a way to every bed from every other: " + no);
+        helper.succeed();
+    }
 }

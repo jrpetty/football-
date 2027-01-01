@@ -92,6 +92,8 @@ public final class Masonry {
         way(Items.DEEPSLATE_TILES, 4, Items.DEEPSLATE_BRICKS, 4);
         way(Items.DEEPSLATE_TILE_STAIRS, 4, Items.DEEPSLATE_TILES, 6);
         way(Items.DEEPSLATE_TILE_SLAB, 6, Items.DEEPSLATE_TILES, 3);
+        way(Items.COBBLED_DEEPSLATE_SLAB, 6, Items.COBBLED_DEEPSLATE, 3);        // [wall456] the wall's coping
+        way(Items.CHISELED_DEEPSLATE, 1, Items.COBBLED_DEEPSLATE_SLAB, 2);
         // Copper: blocks of nine ingots, cut four to four.
         way(Items.COPPER_BLOCK, 1, Items.COPPER_INGOT, 9);
         way(Items.CUT_COPPER, 4, Items.COPPER_BLOCK, 4);
@@ -300,6 +302,7 @@ public final class Masonry {
         // [court453] The small works have a purse of their own to keep to (TownBudget.smallRoom), whatever the town owes.
         if (p.taken.isEmpty() || TownBudget.pressure(v.id()) < 2 || TownJobs.smallNow()) return false;
         Item first = p.taken.keySet().iterator().next();
+        if (TownJobs.wallNow() && CastleWall.outOfAHeap(p.level, v.id(), first.getDefaultInstance())) return false;     // [wall456]
         Accounts.Resolved r = Accounts.resolve(v.id(), new net.minecraft.world.item.ItemStack(first));
         return r.account() != null && r.account().kind() == Accounts.Kind.DEPT;
     }
@@ -326,7 +329,8 @@ public final class Masonry {
         if (it == Items.SMOOTH_STONE) return (stoneAge ? 16 : 6) + SportVenues.floorWant(village, it);      // [court453] and a batch for the ball court
         if (it == Items.BRICKS) return (ironAge ? 96 : stoneAge ? 32 : 8) + TerraceRows.finishingWant(village, it);
         if (it == Items.TORCH) return townTorches(village) + minersTorches(village) + CaveDwellers.torchesKept(village);   // [caves] and the cave team's, on top
-        if (it == Items.GLASS) return 48;
+        // [glass456] and for every window with nothing in it (sixteen panes of six): a city kept forty-eight, with eighteen hundred to glaze.
+        if (it == Items.GLASS) return 48 + Math.min(384, (Restore.emptyWindows(village) * 6 + 15) / 16);
         return 0;
     }
 
@@ -376,9 +380,14 @@ public final class Masonry {
     /** Is the village short of glass (its windows, and the bottles of the brewer, the beekeeper, the café)? Panes
      *  count, at the six blocks of glass that make sixteen. */
     public static boolean glassShort(ServerLevel level, UUID village) {
+        return glassWanted(level, village) > 0;
+    }
+
+    /** [glass456] How many more blocks of glass the village wants (0: it has enough). */
+    static int glassWanted(ServerLevel level, UUID village) {
         int glass = Market.stock(level, village, s -> s.is(Items.GLASS));
         int panes = Market.stock(level, village, s -> s.is(Items.GLASS_PANE));
-        return glass + panes * 6 / 16 < keep(village, Items.GLASS);
+        return Math.max(0, keep(village, Items.GLASS) - glass - panes * 6 / 16);
     }
 
     /**

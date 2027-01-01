@@ -127,10 +127,24 @@ public final class Materials {
      * Never a forbidden block; and once the town is past rough fill, nothing rough in a wall, a floor or a roof.
      */
     public static boolean suitable(@Nullable UUID village, Blueprints.Style style, ItemStack s) {
+        if (halves(style, s)) return false;
         ThemeData t = Themes.of(village);
         if (forbidden(t, s)) return false;
         if (!governed(t, style)) return true;
         return !(proper(village) && rough(t, s));
+    }
+
+    /**
+     * [shape456] Half a block where the drawing has a whole one? A slab will do for a step or for the low edge of a roof, never for a floor, a
+     * wall or a landing: a block of flats had seventy slabs laid in its floors for want of planks, and the landing of its stair was one of
+     * them, half a block too low for anybody to take the next step up. Five folk with beds upstairs slept in the street.
+     */
+    static boolean halves(Blueprints.Style style, ItemStack s) {
+        return switch (style) {
+            case FOUNDATION, WALL_LOW, MASONRY, BRICK, FLOOR, WALL, ROOF_BLOCK, POST, BEAM_ACROSS, BEAM_ALONG ->
+                s.is(net.minecraft.tags.ItemTags.SLABS) || s.is(net.minecraft.tags.ItemTags.STAIRS);
+            default -> false;
+        };
     }
 
     /** May the builder still fall back on any proper block it has, past the stand-ins (a young town; an ungoverned part)? */

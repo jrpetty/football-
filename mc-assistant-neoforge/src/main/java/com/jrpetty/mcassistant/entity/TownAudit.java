@@ -360,6 +360,24 @@ public final class TownAudit {
         return net.minecraft.commands.Commands.literal("integrity").requires(src -> src.hasPermission(2))
             .executes(ctx -> tell(ctx, false))
             .then(net.minecraft.commands.Commands.literal("views").executes(ctx -> tell(ctx, true)))
+            .then(net.minecraft.commands.Commands.literal("tally").executes(ctx -> {
+                Villages.Village v = near(ctx);
+                if (v == null) return 0;
+                ServerLevel level = ctx.getSource().getLevel();
+                java.util.Map<String, Integer> by = new java.util.HashMap<>();
+                for (Ledger.Building b : Ledger.buildings(v.id())) {
+                    String whose = HousingMarket.isPrivate(v.id(), b.anchor()) ? "own " : Restore.jobFor(v.id(), b.anchor()) != null ? "listed " : "town ";
+                    for (Restore.Fix f : Restore.diff(level, v.id(), b)) {
+                        String want = f.want() == null ? "nothing" : f.want().part() + (f.want().part() == BuildGoal.Part.BLOCK ? "/" + f.want().style() : "");
+                        by.merge(whose + f.kind() + " " + want + " <- " + name(f.found()), 1, Integer::sum);
+                    }
+                }
+                StringBuilder sb = new StringBuilder("TALLY ").append(Villages.name(v.id()));
+                by.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(60)
+                    .forEach(e -> sb.append("\n").append(e.getValue()).append("  ").append(e.getKey()));
+                ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
+                return by.size();
+            }))
             .then(net.minecraft.commands.Commands.literal("survey").executes(ctx -> {
                 Villages.Village v = near(ctx);
                 if (v == null) return 0;

@@ -970,4 +970,134 @@ public class DefenceGameTests {
         CastleWall.standDownForTests(true);
         helper.succeed();
     }
+
+    // ------------------------------------------------------------------ dw08: the crews at it
+
+    /**
+     * [wall456] A city of fifty odd in the last age, its stores full of rough stone and not one cut block of the age's: two crews at the wall at
+     * once, each at a section of its own, the stone cut for them as they go, rough cobblestone in the middle of it, and every block paid for.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "dw08_crews")
+    public static void dw08_crews(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1752000;
+        ground(level, x, Z, 70);
+        BlockPos heart = flat(level, x, Z, 60);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        level.updateSkyBrightness();
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        folk.add(a);
+        for (int i = 1; i < 54; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(-16 + 4 * (i % 9), 0, 6 + 3 * (i / 9)), 0.0F);
+            if (f != null) folk.add(f);
+        }
+        for (VillageFolkEntity f : folk) f.insertItem(new ItemStack(Items.BREAD, 32));
+        Villages.Age[] ages = Villages.Age.values();
+        Villages.ageForTests(village, ages[ages.length - 1]);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);      // with its hands, as in the game
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        built(village, heart, firstBlock());
+        emptyStores(level, village);
+        for (int i = 0; i < 3; i++) stores(level, heart, -6 + 2 * i, -6, stacks(Items.COBBLED_DEEPSLATE, 27 * 64));
+        stores(level, heart, 0, -6, stacks(Items.COBBLESTONE, 27 * 64));
+        CastleWall.plannedForTests(level, v);
+        int deep0 = stock(level, village, Items.COBBLED_DEEPSLATE), cobble0 = stock(level, village, Items.COBBLESTONE);
+        boolean[] both = { false };
+        int[] hands = new int[2], byWall = new int[1];
+        helper.onEachTick(() -> {
+            int had = stock(level, village, Items.COBBLESTONE);
+            CastleWall.keep(level, v);
+            byWall[0] += had - stock(level, village, Items.COBBLESTONE);
+            VillageFolkEntity one = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, village, "the town wall");
+            VillageFolkEntity two = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, village, "the town wall/2");
+            if (one != null) hands[0]++;
+            if (two != null) hands[1]++;
+            if (one != null && two != null && one != two) both[0] = true;
+        });
+        helper.runAfterDelay(5000, () -> {
+            WallPlan.Sides s = CastleWall.sides(village);
+            int tiles = count(level, heart, s, st -> st.is(Blocks.DEEPSLATE_TILES) || st.is(Blocks.DEEPSLATE_BRICKS) || st.is(Blocks.POLISHED_DEEPSLATE)
+                || st.is(Blocks.CHISELED_DEEPSLATE) || st.is(Blocks.CRACKED_DEEPSLATE_TILES) || st.is(Blocks.DEEPSLATE_TILE_STAIRS) || st.is(Blocks.DEEPSLATE_TILE_SLAB));
+            int core = count(level, heart, s, st -> st.is(Blocks.COBBLESTONE));
+            int deep = deep0 - stock(level, village, Items.COBBLED_DEEPSLATE), cobble = cobble0 - stock(level, village, Items.COBBLESTONE);
+            Kit.log("dw08 the crews: " + folk.size() + " folk, hands seen " + java.util.Arrays.toString(hands) + "; deepslate laid " + tiles + " for " + deep
+                + " of the rough, cobblestone laid " + core + " for " + byWall[0] + " (the town took " + cobble + ") | " + String.join(" | ", CastleWall.lines(level, v)));
+            CastleWall.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            helper.assertTrue(both[0], "two crews out at the wall at once: " + java.util.Arrays.toString(hands));
+            helper.assertTrue(tiles >= 200, "the age's own stone cut and laid: " + tiles);
+            helper.assertTrue(core <= Math.max(0, byWall[0]), "no cobblestone in it that was not taken for it: " + core + " laid, " + byWall[0] + " taken");
+            helper.assertTrue(deep >= tiles, "not a block laid that was not paid for: " + tiles + " laid of " + deep + " taken");
+            // And with stone for all of it: the middle of the curtain of cobblestone, its faces of the age's own.
+            for (int i = 0; i < 10; i++) stores(level, heart, -10 + 2 * i, -10, stacks(Items.COBBLED_DEEPSLATE, 27 * 64));
+            int cobble1 = stock(level, village, Items.COBBLESTONE);
+            CastleWall.standDownForTests(false);
+            int set = CastleWall.buildNow(level, v, false);
+            CastleWall.standDownForTests(true);
+            int middle = count(level, heart, s, st -> st.is(Blocks.COBBLESTONE)) - core, paid = cobble1 - stock(level, village, Items.COBBLESTONE);
+            Kit.log("dw08 and the rest: " + set + " set, its middle " + middle + " of cobblestone for " + paid + " | " + String.join(" | ", CastleWall.lines(level, v)));
+            helper.assertTrue(middle > 100 && middle <= paid, "its middle of cobblestone, out of the stores: " + middle + " laid, " + paid + " taken");
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ dw09: drawn closer in
+
+    /**
+     * [line456] A wall begun on a line much wider than the town (a lot somebody once meant to build on) and next to nothing of it up: it is drawn
+     * in round the town as it stands, and what was up of the old one comes down, its stone into the stores.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "dw09_closer_in")
+    public static void dw09_closer_in(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1755000;
+        ground(level, x, Z, 110);
+        BlockPos heart = flat(level, x, Z, 105);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 6000L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        Villages.ageForTests(village, Villages.Age.IRON);
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        built(village, heart, firstBlock());
+        Ledger.note(village, "castle.sides", "42,92,42,42");
+        Ledger.note(village, "castle.begun", "1");
+        emptyStores(level, village);
+        stores(level, heart, -6, -6, stacks(Items.STONE_BRICKS, 27 * 64));
+        WallPlan.Sides wide = new WallPlan.Sides(42, 92, 42, 42);
+        int set = CastleWall.buildNow(level, v, false);
+        int out0 = count(level, heart, wide, st -> st.is(Blocks.STONE_BRICKS));
+        WallPlan.Sides s = CastleWall.sides(village);
+        Kit.log("dw09 begun: " + set + " set, " + out0 + " up of the wide one; its line now " + s + " | " + String.join(" | ", CastleWall.lines(level, v)));
+        helper.assertTrue(set > 400 && out0 > 400, "the wide wall begun: " + set + ", " + out0);
+        helper.assertTrue(WallPlan.first().equals(s), "drawn in round the town: " + s);
+        helper.assertTrue(CastleWall.onWall(village, heart, heart.offset(93, 0, 0)), "and the old line known, till it is down");
+        for (int i = 0; i < 6; i++) stores(level, heart, -4 + 2 * i, -6, stacks(Items.STONE_BRICKS, 27 * 64));
+        stores(level, heart, 8, -6);
+        stores(level, heart, -6, -10, stacks(Items.SMOOTH_STONE, 27 * 64));
+        stores(level, heart, -4, -10);
+        CastleWall.buildNow(level, v, false);
+        int left = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = 60; dx <= 104; dx++) {
+            for (int dz = -60; dz <= 60; dz++) {
+                for (int dy = 0; dy <= 16; dy++) if (level.getBlockState(p.set(heart.getX() + dx, heart.getY() + dy, heart.getZ() + dz)).is(Blocks.STONE_BRICKS)) left++;
+            }
+        }
+        Kit.log("dw09 and after: " + left + " left of the old east line | " + String.join(" | ", CastleWall.lines(level, v)));
+        helper.assertTrue(count(level, heart, s, st -> st.is(Blocks.STONE_BRICKS)) > 2000, "the closer wall up");
+        helper.assertTrue(left == 0, "the old line down: " + left);
+        helper.assertTrue(CastleWall.oldLine(village) == null, "and forgotten");
+        CastleWall.standDownForTests(true);
+        helper.succeed();
+    }
 }

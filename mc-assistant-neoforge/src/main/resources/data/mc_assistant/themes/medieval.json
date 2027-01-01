@@ -267,6 +267,22 @@
       "roofs":  ["ROOF_BLOCK", "ROOF_STAIR", "ROOF_STAIR_TOP", "ROOF_SLAB", "ROOF_SLAB_TOP"]
     },
     "fallback": {
+      "FLOOR": {
+        "WOOD":  ["#planks", "#logs", "cobblestone", "stone"],
+        "STONE": ["#planks", "cobblestone", "stone", "stone_bricks", "smooth_stone", "#logs"],
+        "IRON":  ["#planks", "stone_bricks", "smooth_stone", "polished_andesite", "bricks", "cobblestone", "stone", "deepslate_tiles", "#logs"]
+      },
+      "STONE_STAIR": {
+        "WOOD":  ["#stairs", "#slabs", "#planks", "#logs", "cobblestone", "stone"],
+        "STONE": ["#stairs", "#slabs", "cobblestone", "stone", "stone_bricks", "smooth_stone", "#planks", "#logs"],
+        "IRON":  ["#stairs", "#slabs", "stone_bricks", "smooth_stone", "polished_andesite", "bricks", "cobblestone", "stone", "deepslate_tiles",
+                  "#planks", "#logs"]
+      },
+      "ROOF_BLOCK": {
+        "WOOD":  ["#planks", "#logs"],
+        "STONE": ["#planks", "cobblestone", "stone_bricks", "#logs"],
+        "IRON":  ["#planks", "deepslate_tiles", "stone_bricks", "bricks", "cobblestone", "#logs"]
+      },
       "walls": {
         "WOOD":  ["#planks", "#logs", "cobblestone", "stone", "andesite", "diorite", "granite", "cobbled_deepslate", "mud_bricks"],
         "STONE": ["cobblestone", "stone", "stone_bricks", "andesite", "diorite", "granite", "cobbled_deepslate", "tuff", "mud_bricks",

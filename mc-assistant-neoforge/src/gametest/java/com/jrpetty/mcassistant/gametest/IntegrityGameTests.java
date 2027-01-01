@@ -397,6 +397,153 @@ public class IntegrityGameTests {
         });
     }
 
+    /**
+     * [mend456] Three houses with no glass in them, and none to be had: the shop after them on the list, half a block in its floor where a
+     * whole one is drawn, is mended all the same out of the planks in the stores.
+     */
+    @GameTest(template = "empty", timeoutTicks = 1200, batch = "ti06_past_what_waits")
+    public static void ti06_past_what_waits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1627000);
+        helper.assertTrue(t.shop() != null, "the shop is registered");
+        int panes = 0;
+        for (int k = 0; k < 3; k++) {
+            BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 24 * (k + 1), Z - 22);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, net.minecraft.core.Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            Ledger.built(t.id(), "house", at, net.minecraft.core.Direction.NORTH);
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at,
+                    net.minecraft.core.Direction.NORTH, 13)) {
+                if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WINDOW) continue;
+                level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+                panes++;
+            }
+        }
+        TownBlocks.invalidate(t.id());
+        helper.assertTrue(panes >= 6, "windows to miss: " + panes);
+        BlockPos half = null;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("shop",
+                t.shop().anchor(), t.shop().facing(), 13)) {
+            if (p.style() == com.jrpetty.mcassistant.entity.goal.Blueprints.Style.FLOOR) { half = p.pos(); break; }
+        }
+        helper.assertTrue(half != null, "the shop has a floor");
+        // [mend456] A window box of a player's own in the shop's wall, and the town's board where a wall's block goes: neither is a fault.
+        BlockPos theirs = null, board = null;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("shop",
+                t.shop().anchor(), t.shop().facing(), 13)) {
+            if (p.style() != com.jrpetty.mcassistant.entity.goal.Blueprints.Style.WALL) continue;
+            if (theirs == null) theirs = p.pos();
+            else if (!p.pos().closerThan(theirs, 3.0)) { board = p.pos(); break; }
+        }
+        helper.assertTrue(theirs != null && board != null, "walls in the shop");
+        int sound = Restore.diff(level, t.id(), t.shop()).size();
+        level.setBlock(theirs, net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState(), 2 | 16);
+        level.setBlock(board, com.jrpetty.mcassistant.McAssistantMod.JOB_BOARD.get().defaultBlockState(), 2 | 16);
+        int seen = Restore.diff(level, t.id(), t.shop()).size();
+        com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, theirs, true);
+        int left = Restore.diff(level, t.id(), t.shop()).size();
+        Kit.log("ti06 wrong in the shop: " + sound + " sound, " + seen + " with a fence and a board in its walls, " + left + " once the fence is a player's");
+        helper.assertTrue(seen == sound + 1, "a fence in a wall is a fault, the board is not: " + seen);
+        helper.assertTrue(left == sound, "a player's own block and the town's board are left as they are: " + Restore.diff(level, t.id(), t.shop()));
+        level.setBlock(half, net.minecraft.world.level.block.Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
+        give(level, t, net.minecraft.world.item.Items.OAK_PLANKS, 16);
+        give(level, t, net.minecraft.world.item.Items.COBBLESTONE_SLAB, 16);
+        Restore.standDownForTests(false);
+        Restore.surveyAll(level, t.v());
+        java.util.List<Restore.Job> jobs = Restore.queue(t.id());
+        helper.assertTrue(jobs.size() == 4 && jobs.get(3).building.anchor().equals(t.shop().anchor()), "the three houses first, the shop last: " + jobs.size());
+        final BlockPos at = half;
+        helper.onEachTick(() -> {
+            long tick = helper.getTick();
+            if (tick % 20 != 0) return;
+            Restore.work(level, t.v(), 8);
+            net.minecraft.world.level.block.state.BlockState now = level.getBlockState(at);
+            if (now.is(net.minecraft.tags.BlockTags.PLANKS)) {
+                Kit.log("ti06 mended at " + tick + " with " + panes(level, t) + " panes still out; on the list " + Restore.queue(t.id()).size());
+                Restore.standDownForTests(true);
+                helper.succeed();
+            } else if (tick > 1100) {
+                Restore.standDownForTests(true);
+                StringBuilder list = new StringBuilder();
+                for (Restore.Job j : Restore.queue(t.id())) list.append(j.building.structure()).append(' ').append(j.worth()).append("; ");
+                helper.fail("the shop's floor never mended: " + now + "; the list: " + list);
+            }
+        });
+    }
+
+    /**
+     * [glass456] Two houses with their windows empty, one of them built for the household that lives in it: the town knows how many it has to
+     * glaze and wants the glass for them, and its hands cut panes of what there is and put them in, in both; the household's own things are left
+     * as they are.
+     */
+    @GameTest(template = "empty", timeoutTicks = 1200, batch = "ti07_windows_glazed")
+    public static void ti07_windows_glazed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1630000);
+        BlockPos[] houses = new BlockPos[2];
+        int empty = 0;
+        BlockPos light = null;
+        for (int k = 0; k < 2; k++) {
+            BlockPos at = houses[k] = Kit.surface(level, t.shop().anchor().getX() - 24 * (k + 1), Z - 22);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, net.minecraft.core.Direction.NORTH, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            Ledger.built(t.id(), "house", at, net.minecraft.core.Direction.NORTH);
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at, net.minecraft.core.Direction.NORTH, 13)) {
+                boolean window = p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WINDOW;
+                boolean lamp = k == 1 && light == null && (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.TORCH || p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.LANTERN);
+                if (!window && !lamp) continue;
+                level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+                if (window) empty++;
+                else light = p.pos();
+            }
+        }
+        TownBlocks.invalidate(t.id());
+        Ledger.note(t.id(), "hm.own/" + houses[1].asLong(), "COTTAGE|" + t.id() + "|40|0");      // the second one a household's own
+        helper.assertTrue(com.jrpetty.mcassistant.entity.HousingMarket.isPrivate(t.id(), houses[1]), "the second house is a household's own");
+        helper.assertTrue(empty >= 4, "windows to glaze: " + empty);
+        int before = com.jrpetty.mcassistant.entity.Masonry.keepForTests(t.id(), net.minecraft.world.item.Items.GLASS);
+        Restore.standDownForTests(false);
+        Restore.surveyAll(level, t.v());
+        int seen = Restore.emptyWindows(t.id()), wants = com.jrpetty.mcassistant.entity.Masonry.keepForTests(t.id(), net.minecraft.world.item.Items.GLASS);
+        Kit.log("ti07 " + empty + " windows empty, " + seen + " counted; glass wanted " + before + " before, " + wants + " now; a lamp out at " + light);
+        helper.assertTrue(seen == empty, "the town counts its empty windows, both houses': " + seen + " of " + empty);
+        helper.assertTrue(wants >= before + empty * 6 / 16, "and wants the glass for them: " + wants);
+        give(level, t, net.minecraft.world.item.Items.GLASS, 6 * ((empty + 15) / 16));
+        give(level, t, net.minecraft.world.item.Items.TORCH, 8);
+        give(level, t, net.minecraft.world.item.Items.LANTERN, 8);
+        final int all = empty;
+        final BlockPos lamp = light;
+        helper.onEachTick(() -> {
+            long tick = helper.getTick();
+            if (tick % 20 != 0) return;
+            Restore.tick(level, t.v());
+            int left = panes(level, t);
+            if (left > 0 && tick <= 1100) return;
+            Restore.standDownForTests(true);
+            int whole = 0, glazed = 0;
+            for (BlockPos at : houses) for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at, net.minecraft.core.Direction.NORTH, 13)) {
+                if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WINDOW) continue;
+                if (level.getBlockState(p.pos()).is(net.minecraft.world.level.block.Blocks.GLASS)) whole++;
+                else if (!level.getBlockState(p.pos()).isAir()) glazed++;
+            }
+            Kit.log("ti07 at " + tick + ": " + glazed + " panes in, " + whole + " whole blocks of glass, " + left + " windows empty; the town counts "
+                + Restore.emptyWindows(t.id()));
+            Kit.Expect e = new Kit.Expect();
+            e.that(left == 0 && glazed == all && whole == 0, "every window has its pane, none a block of glass");
+            e.that(Restore.emptyWindows(t.id()) == 0, "and the town wants no more glass than it did");
+            e.that(lamp == null || level.getBlockState(lamp).isAir(), "the household's own lamp is the household's to see to");
+            if (!e.clean()) { helper.fail(e.summary()); return; }
+            helper.succeed();
+        });
+    }
+
+    private static int panes(ServerLevel level, Town t) {
+        int n = 0;
+        for (Ledger.Building b : Ledger.buildings(t.id())) for (Restore.Fix f : Restore.diff(level, t.id(), b)) {
+            if (f.want() != null && f.want().part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WINDOW) n++;
+        }
+        return n;
+    }
+
     /** A building given up half built (its lot given up) is taken down, its blocks into the stores. */
     @GameTest(template = "empty", timeoutTicks = 2000, batch = "ti04_scaffold_cleared")
     public static void ti04_scaffold_cleared(GameTestHelper helper) {

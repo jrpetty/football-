@@ -451,7 +451,7 @@ public final class TownJobs {
         // there in its turn is let go for another as ever.
         // [0.381.0] Its turn runs from when it gets there (c.since, below), its way there on top of it.
         if (!(MINEWAY.equals(works) && c.pieces > 0)
-                && now - c.since > (works.startsWith("road/") ? ROAD_SHIFT : SHIFT) + (c.pieces == 0 ? c.walk : 0L)) {
+                && now - c.since > (works.startsWith("road/") || wall(works) ? ROAD_SHIFT : SHIFT) + (c.pieces == 0 ? c.walk : 0L)) {
             // Its turn is done: back to its own work, and the next call sends somebody else.
             if (c.pieces == 0) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} never got to its work ({}) at {} in {} ticks: it is at {}, {}", Villages.name(id),
                 f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))) + " off; its way: " + c.ways);
@@ -602,9 +602,22 @@ public final class TownJobs {
     static final int HANDED_ON = 128;
 
     /** [share103] Works done a piece now and a piece then, that one hand can go round: not the ground, the streets, the roads, what is paid for or waited on. */
+    static final String WALL = "the town wall";
+
+    /**
+     * [wall456] The town wall's works (the first crew's, or "the town wall/2" and on): hands of its own who stay the day at it. As one of the
+     * small works it had one hand for a dozen blocks, a walk of two hundred each way, and the first spot nothing came of put the whole of it
+     * off till the day after: a city had two blocks in the hundred of its wall laid in ninety-seven days.
+     */
+    static boolean wall(String works) { return works != null && (works.startsWith(WALL) || works.contains("/" + WALL)); }
+
+    /** [wall456] Is it the wall a hand has just been found at? */
+    static boolean wallNow() { return doing != null && wall(doing); }
+
     static boolean small(String works) {
         return !essential(works) && !paid(works) && !streetsWork(works) && !MINEWAY.equals(works) && !TerraceRows.ROWS_WORK.equals(works)
-            && !works.startsWith("road/") && !works.startsWith(TownPlain.WORKS) && !works.startsWith(GroundCrew.WORKS) && !works.endsWith("watch");
+            && !works.startsWith("road/") && !works.startsWith(TownPlain.WORKS) && !works.startsWith(GroundCrew.WORKS) && !works.endsWith("watch")
+            && !wall(works);                                          // [wall456]
     }
 
     /** [share103] A hand off its trade for the town's trifles to so many grown folk (and whoever has nothing to do besides). */
@@ -1011,6 +1024,7 @@ public final class TownJobs {
             adults++;
             if (a instanceof VillageFolkEntity f && ON.containsKey(f.getUUID()) && busy(f) && (least(works) || !onLeast(f))) {
                 if (!streetsWork(works) && streetsWork(ON.get(f.getUUID()))) continue;   // [city9] the streets' hands are on top of the eighth
+                if (!wall(works) && wall(ON.get(f.getUUID()))) continue;                 // [wall456] and the wall's
                 busy++;
             }
         }
@@ -1173,6 +1187,8 @@ public final class TownJobs {
         // its one hand in eight always taken by the town's beds, signs and gardens first.
         if (paid(works) && busy < Math.max(cap + 2, adults / 2)) extra = true;
         // [tp43] Nor the bridge on the way to the mine: the mine waits on it, its miners kept off it meanwhile.
+        // [wall456] Nor the wall: its crews are on top of the eighth, up to a third of the town at all its works together.
+        if (wall(works) && busy < Math.max(cap + 1, adults / 3)) extra = true;
         if (MINEWAY.equals(works) && busy < Math.max(cap + 3, adults / 2)) extra = true;   // [way85] (a dozen miners at home for want of the one)
         // [ground3] Nor the town's plain: a party of settlers all set to levelling their ground before they build (a third
         // of the grown folk, TownPlain.hands).
