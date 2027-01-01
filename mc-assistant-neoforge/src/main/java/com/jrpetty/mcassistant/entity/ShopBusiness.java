@@ -64,8 +64,46 @@ public final class ShopBusiness {
     }
 
     private static Book book(UUID village) {
-        return BOOKS.computeIfAbsent(village, k -> new Book());
+        return BOOKS.computeIfAbsent(village, ShopBusiness::opened);
     }
+
+    /** [till447] Where the week's till is kept with the town: "day:took:makings", a day to a part. It was in memory alone, and after every opening of a
+     *  world the shop's book said nothing had been taken all week and its wages were all loss. */
+    private static final String NOTE = "shop.till";
+
+    private static Book opened(UUID village) {
+        Book b = new Book();
+        String kept = com.jrpetty.mcassistant.village.Ledger.note(village, NOTE);
+        if (kept == null || kept.isEmpty()) return b;
+        for (String part : kept.split("\\|")) {
+            String[] w = part.split(":");
+            if (w.length != 3) continue;
+            try {
+                Day d = new Day();
+                d.day = Long.parseLong(w[0]);
+                d.took = Integer.parseInt(w[1]);
+                d.makings = Integer.parseInt(w[2]);
+                b.days.put(d.day, d);
+            } catch (NumberFormatException e) {
+                // a part nobody can read is a day nobody knows about
+            }
+        }
+        return b;
+    }
+
+    private static void keep(UUID village) {
+        StringBuilder s = new StringBuilder();
+        for (Day d : book(village).days.values()) s.append(s.isEmpty() ? "" : "|").append(d.day).append(':').append(d.took).append(':').append(d.makings);
+        com.jrpetty.mcassistant.village.Ledger.note(village, NOTE, s.toString());
+    }
+
+    /** Tests: as if the world had been closed and opened. */
+    public static void forgetForTests(UUID village) {
+        BOOKS.remove(village);
+    }
+
+    /** Tests: a sale, and the week's takings by the book. */
+    public static void tookForTests(UUID village, long day, int coin) { took(village, day, coin); }
 
     private static Day day(UUID village, long day) {
         Book b = book(village);
@@ -78,12 +116,16 @@ public final class ShopBusiness {
 
     /** A sale over the counter, into the till (Stockroom.sold, for the shop). */
     static void took(UUID village, long day, int coin) {
-        if (coin > 0) day(village, day).took += coin;
+        if (coin <= 0) return;
+        day(village, day).took += coin;
+        keep(village);
     }
 
     /** Makings come in, at what they cost. */
     static void makings(UUID village, long day, int coin) {
-        if (coin > 0) day(village, day).makings += coin;
+        if (coin <= 0) return;
+        day(village, day).makings += coin;
+        keep(village);
     }
 
     /** The day's wages of the shop's staff (its keeper, hands, assistants and stock keeper). */
@@ -97,12 +139,14 @@ public final class ShopBusiness {
     public static int[] till(ServerLevel level, UUID village, int days) {
         long today = level.getDayTime() / 24000L;
         int took = 0, makings = 0;
+        long first = today;
         for (Day d : book(village).days.values()) {
             if (today - d.day >= days) continue;
+            first = Math.min(first, d.day);
             took += d.took;
             makings += d.makings;
         }
-        int wages = wagesToday(village) * days;
+        int wages = wagesToday(village) * (int) Math.max(1, Math.min(days, today - first + 1));      // [till447] of the days the book goes back
         return new int[]{ took, makings, wages, took - makings - wages };
     }
 

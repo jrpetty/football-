@@ -284,14 +284,18 @@ public final class TownWood {
     /** Planks sawn from so many logs out of the stores, each log into its own wood's planks (four a log). False (nothing
      *  taken) if the stores hold too few logs. */
     static boolean saw(ServerLevel level, Villages.Village v, int logs) {
-        if (logs <= 0) return true;
+        // [lag447] One count of the stores for all the woods, not one each: six tenths of a second over a length of fence in a city.
+        return logs <= 0 || Market.counting(() -> sawOnce(level, v, logs));
+    }
+
+    private static boolean sawOnce(ServerLevel level, Villages.Village v, int logs) {
         if (Crafts.stock(level, v, s -> s.is(ItemTags.LOGS)) < logs) return false;
         int left = logs;
         for (String w : WOODS) {
             if (left <= 0) break;
             Item pl = planks(w);
             if (pl == null) continue;
-            int have = Crafts.stock(level, v, s -> s.is(ItemTags.LOGS) && w.equals(of(s.getItem())));
+            int have = Market.stockOf(level, v.id(), it -> w.equals(of(it)) && it.builtInRegistryHolder().is(ItemTags.LOGS));
             int k = Math.min(have, left);
             if (k <= 0 || !sawnUp(level, v, s -> s.is(ItemTags.LOGS) && w.equals(of(s.getItem())), pl, k)) continue;
             left -= k;

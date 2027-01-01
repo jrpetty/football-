@@ -351,6 +351,8 @@ public final class MineStairs extends SavedData {
 
     /** Looks in a row each folk has been underground with no way up it could walk. */
     private static final Map<UUID, Integer> BELOW = new ConcurrentHashMap<>();
+    /** [lost447] Where each folk underground stood at its last look, and how many looks in a row it had got on since the one before. */
+    private static final Map<UUID, long[]> ON_ITS_WAY = new ConcurrentHashMap<>();
     /** Times each has been sent up since it was last out in the open. */
     private static final Map<UUID, Integer> SENT = new ConcurrentHashMap<>();
 
@@ -387,8 +389,15 @@ public final class MineStairs extends SavedData {
         if (!underground(level, feet) && !MineSafety.below(level, f.ownerId(), feet)) {
             BELOW.remove(id);
             SENT.remove(id);
+            ON_ITS_WAY.remove(id);
             return;
         }
+        // [lost447] On its way somewhere and getting there: under a ledge or through a cave on the walk home it was turned back in mid-stride
+        // for "the surface", a hundred and fifty times in a night of a city over a river's cliffs. Two minutes of it at the most.
+        long[] way = ON_ITS_WAY.get(id);
+        boolean going = way != null && !f.getNavigation().isDone() && feet.distSqr(BlockPos.of(way[0])) >= 9;
+        ON_ITS_WAY.put(id, new long[]{ feet.asLong(), going ? way[1] + 1 : way == null ? 0 : Math.max(0, way[1] - 1) });
+        if (going && way[1] < 24) return;
         int looks = BELOW.merge(id, 1, Integer::sum);
         if (looks < 3) return;                           // a few seconds through a cave mouth is not being lost
         BlockPos home = f.villageCentre();
@@ -503,6 +512,7 @@ public final class MineStairs extends SavedData {
         m.used.clear();   // [mines]
         m.owners.clear(); // [mine7]
         m.setDirty();
+        ON_ITS_WAY.clear();
         BELOW.clear();
         SENT.clear();
     }

@@ -86,6 +86,113 @@ public class IdleFolkGameTests {
         });
     }
 
+    /** [map447] The map of the town's ground goes out past the last thing the town has built, and no further than it must. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if22_the_map_grows")
+    public static void if22_the_map_grows(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 13486000;
+        UUID id = town(helper, level, x, 4);
+        BlockPos heart = Villages.get(id).centre();
+        helper.runAfterDelay(20, () -> {
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            int small = com.jrpetty.mcassistant.entity.Reach.of(level, id, heart).out();
+            com.jrpetty.mcassistant.village.Ledger.built(id, "tavern", heart.offset(204, 0, -60), net.minecraft.core.Direction.NORTH);
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            com.jrpetty.mcassistant.entity.Reach now = com.jrpetty.mcassistant.entity.Reach.of(level, id, heart);
+            Kit.log("[VT] if22 the map goes out " + small + " blocks, and with a tavern 204 off " + now.out());
+            helper.assertTrue(small <= 200, "a small town's map: " + small);
+            helper.assertTrue(now.out() >= 230 && now.covers(heart.getX() + 204, heart.getZ() - 60), "out past its tavern: " + now.out());
+            helper.succeed();
+        });
+    }
+
+    /** [till447] The shop's week is kept with the town: what it took is still in its book when the world is opened again. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "if23_the_shops_week")
+    public static void if23_the_shops_week(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 13490000, 3);
+        long today = level.getDayTime() / 24000L;
+        com.jrpetty.mcassistant.entity.ShopBusiness.tookForTests(id, today, 30);
+        com.jrpetty.mcassistant.entity.ShopBusiness.tookForTests(id, today, 12);
+        com.jrpetty.mcassistant.entity.ShopBusiness.forgetForTests(id);
+        int took = com.jrpetty.mcassistant.entity.ShopBusiness.till(level, id, 7)[0];
+        helper.assertTrue(took == 42, "the week's takings after the world was opened again: " + took);
+        helper.succeed();
+    }
+
+    /** [cane447] A town with no sugar cane sends for some from where it grows wild, leaves the roots of it, and its farmer plants from the stores. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if21_first_cane")
+    public static void if21_first_cane(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 13482000;
+        UUID id = town(helper, level, x, 4);
+        BlockPos heart = Villages.get(id).centre();
+        net.minecraft.world.level.block.state.BlockState water = net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(),
+            cane = net.minecraft.world.level.block.Blocks.SUGAR_CANE.defaultBlockState();
+        BlockPos pond = Kit.surface(level, heart.getX() + 26, heart.getZ()).below(), ditch = Kit.surface(level, heart.getX() - 26, heart.getZ()).below();
+        level.setBlockAndUpdate(pond, water);
+        level.setBlockAndUpdate(ditch, water);
+        for (BlockPos root : new BlockPos[]{ pond.east().above(), pond.south().above() }) for (int h = 0; h < 3; h++) level.setBlock(root.above(h), cane, 2);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, Villages.get(id), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 4));
+        helper.runAfterDelay(40, () -> {
+            Villages.Village v = Villages.get(id);
+            TownJobs.instantForTests(true);
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            com.jrpetty.mcassistant.entity.WildCane.tickForTests(level, v);
+            int got = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.SUGAR_CANE));
+            helper.assertTrue(got == 4, "the tops of it into the stores: " + got);
+            helper.assertTrue(level.getBlockState(pond.east().above()).is(net.minecraft.world.level.block.Blocks.SUGAR_CANE)
+                && level.getBlockState(pond.south().above()).is(net.minecraft.world.level.block.Blocks.SUGAR_CANE), "the roots left");
+            VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+            f.setJob(StationTask.FARM);
+            f.setWorkZone(new com.jrpetty.mcassistant.entity.WorkZone(ditch.offset(-6, 0, -6), ditch.offset(6, 0, 6), 4));
+            String did = com.jrpetty.mcassistant.entity.Links.cane(f, level);
+            int planted = 0;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL)
+                if (level.getBlockState(ditch.relative(d).above()).is(net.minecraft.world.level.block.Blocks.SUGAR_CANE)) planted++;
+            Kit.log("[VT] if21 " + got + " cane into the stores; the farmer " + did + ", " + planted + " by its water");
+            helper.assertTrue(planted == 1, "one planted by the field's water: " + did);
+            helper.succeed();
+        });
+    }
+
+    /** [map447] The town's map of its ground: drawn again soon when more of the world has come in, and what it has seen once it knows when that is gone from it. */
+    @GameTest(template = EMPTY, timeoutTicks = 1800, batch = "if20_the_map_remembers")
+    public static void if20_the_map_remembers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 13478000;
+        UUID id = town(helper, level, x, 4);
+        BlockPos heart = Villages.get(id).centre(), far = new BlockPos(heart.getX() + 44, heart.getY(), heart.getZ());
+        int strip = heart.getX() + 26 >> 4;
+        java.util.function.LongPredicate gone = c -> ChunkPos.getX(c) == strip;
+        int[] steps = new int[3];
+        helper.runAfterDelay(20, () -> {
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            com.jrpetty.mcassistant.entity.Reach.awayForTests(gone);
+            steps[0] = com.jrpetty.mcassistant.entity.Reach.of(level, id, heart).steps(far, 0);
+            com.jrpetty.mcassistant.entity.Reach.awayForTests(null);
+        });
+        helper.runAfterDelay(640, () -> steps[1] = com.jrpetty.mcassistant.entity.Reach.of(level, id, heart).steps(far, 0));
+        helper.runAfterDelay(1260, () -> {
+            com.jrpetty.mcassistant.entity.Reach.awayForTests(gone);
+            steps[2] = com.jrpetty.mcassistant.entity.Reach.of(level, id, heart).steps(far, 0);
+            Kit.log("[VT] if20 steps over there: with the ground between not in " + steps[0] + ", in " + steps[1] + ", gone again " + steps[2]);
+            com.jrpetty.mcassistant.entity.Reach again = com.jrpetty.mcassistant.entity.Reach.againForTests(level, id, heart);
+            int still = again.steps(far, 0);
+            com.jrpetty.mcassistant.entity.Reach.awayForTests(null);
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            helper.assertTrue(steps[0] < 0, "nobody knows the way over ground nobody has seen: " + steps[0]);
+            helper.assertTrue(steps[1] > 0, "known inside a minute of its coming in: " + steps[1]);
+            helper.assertTrue(still > 0 && still <= steps[1] + 8, "and known still, drawn again with it gone: " + still);
+            helper.succeed();
+        });
+    }
+
     /** [tidy446] The tidying is not shelved for the day because one spot of it had nothing in the stores for it: a hand is at the next soon after. */
     @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if19_tidy_goes_on")
     public static void if19_tidy_goes_on(GameTestHelper helper) {

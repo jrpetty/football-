@@ -205,7 +205,8 @@ public class SmoothGameTests {
             }
             if (now != 262) return;
             Kit.log("sm05 sent 200 times: " + got[0] + " looked for; asked about 20 times: " + got[1]);
-            helper.assertTrue(got[0] >= 20 && got[0] <= 34, "looked for a few times at once and then twice a second: " + got[0]);
+            // [again444] (and stood on the same spot all the while, as here, less and less often)
+            helper.assertTrue(got[0] >= 8 && got[0] <= 34, "looked for a few times at once, and then twice a second or less: " + got[0]);
             helper.assertTrue(got[1] == 20, "asked about, it is always answered: " + got[1]);
             helper.succeed();
         });

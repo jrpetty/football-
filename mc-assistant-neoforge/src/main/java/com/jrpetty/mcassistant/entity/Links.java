@@ -127,6 +127,8 @@ public final class Links {
                 if (ground && level.getBlockState(g.above()).isAir()) edge.add(g.immutable());
             }
         }
+        long now = level.getGameTime();
+        WildCane.seen(f.ownerId(), f.getUUID(), bases, now);                                      // [cane447]
         if (cut > 0) {
             ItemStack cane = new ItemStack(Items.SUGAR_CANE, cut);
             ItemStack left = f.insertItem(cane);
@@ -138,7 +140,17 @@ public final class Links {
         // [supply] A longer row while the town's trades are short of sugar (a bakery's cakes and pies) or paper.
         int row = CANE + Math.min(10, (InputWants.wanted(f.ownerId(), Items.SUGAR_CANE) + InputWants.wanted(f.ownerId(), Items.SUGAR)
             + InputWants.wanted(f.ownerId(), Items.PAPER)) / 2);
-        if (bases >= row || edge.isEmpty() || f.countCarried(s -> s.is(Items.SUGAR_CANE)) < 1) return null;
+        if (bases >= row || edge.isEmpty()) return null;
+        if (f.countCarried(s -> s.is(Items.SUGAR_CANE)) < 1) {
+            // [cane447] A cutting or two out of the stores, while the town has not rows enough for its size.
+            Villages.Village v = f.ownerId() == null ? null : Villages.get(f.ownerId());
+            if (v == null || WildCane.growing(v.id(), now) >= WildCane.enough(v.id())) return null;
+            int got = 0;
+            while (got < 2 && Crafts.take(level, v, s -> s.is(Items.SUGAR_CANE), 1)) got++;
+            if (got == 0) return null;
+            ItemStack over = f.insertItem(Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(Items.SUGAR_CANE, got)));
+            if (!over.isEmpty()) { Crafts.store(level, v, over); return null; }
+        }
         BlockPos g = edge.get(level.getRandom().nextInt(edge.size()));
         if (level.getBlockState(g).is(Blocks.FARMLAND)) level.setBlock(g, Blocks.DIRT.defaultBlockState(), 3);
         if (!Blocks.SUGAR_CANE.defaultBlockState().canSurvive(level, g.above())) return null;

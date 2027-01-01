@@ -241,6 +241,11 @@ public final class Ages {
      */
     public static int makeOver(ServerLevel level, Villages.Village v, Ledger.Building b, Villages.Age age, int budget,
                                boolean free) {
+        // [lag447] On one count of the stores: every block of an old roof had every chest in the town counted for it, four tenths of a second at a go.
+        return Market.counting(() -> madeOver(level, v, b, age, budget, free));
+    }
+
+    private static int madeOver(ServerLevel level, Villages.Village v, Ledger.Building b, Villages.Age age, int budget, boolean free) {
         String plan = v == null ? b.structure() : drawing(v.id(), b);
         if (!Blueprints.has(plan)) return 0;
         Homeland.Stone local = v == null ? null : Homeland.walls(v.id());

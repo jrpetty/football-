@@ -391,7 +391,7 @@ public final class Couriers {
                 if (busy.contains(key) || o.avoid.containsKey(key)) continue;
                 if (f.workZone().center().distSqr(depot) < 40 * 40) continue;      // near enough to bank its own
                 int load = f.stashable();
-                if (load <= 47) continue;
+                if (load <= 47 || downBelow(f, heart)) continue;                    // [below447] a miner on its shift brings its own up with it
                 Run r = new Run(o.nextId++, Kind.LOAD, key);
                 r.folk = f.getUUID();
                 r.folkName = f.displayNameCap();
@@ -476,6 +476,16 @@ public final class Couriers {
     // ------------------------------------------------------------------ a worker's request
 
     /**
+     * [below447] Is this one down the mine, or in a cave well under the town? A courier sent after a miner's load walked to the ground above it, stood
+     * about there, was put beside it a hundred blocks down, and was lost: twenty of them in a day, each half a day climbing out.
+     */
+    private static boolean downBelow(VillageFolkEntity f, @javax.annotation.Nullable BlockPos heart) {
+        if (MineWorks.below(f)) return true;
+        BlockPos p = f.blockPosition();
+        return (heart == null || p.getY() < heart.getY() - 12) && MineStairs.underground(f.level(), p);
+    }
+
+    /**
      * A worker far out on its plot is short of its kit: the storehouse sends it out with a courier
      * rather than have it walk in. True if a courier is (or will be) on the way with it; false if the
      * village has no courier, the worker is near enough to walk to the counter, or the last such run
@@ -494,6 +504,7 @@ public final class Couriers {
         if (!staffed) return false;
         BlockPos base = base(level, v);
         if (base == null || worker.workZone() == null || worker.workZone().center().distSqr(base) < 48 * 48) return false;
+        if (downBelow(worker, worker.villageCentre())) return false;       // [below447] nobody is sent down the mine after it with a pick
         // [cache438] Still in the town, nearer the counter than its work: it picks its own up on its way.
         double off = worker.blockPosition().distSqr(base);
         if (off < 96 * 96 && off < worker.blockPosition().distSqr(worker.workZone().center())) return false;
@@ -711,6 +722,7 @@ public final class Couriers {
         if (r.stage == Stage.OUT) {
             VillageFolkEntity w = r.folk == null ? null : level.getEntity(r.folk) instanceof VillageFolkEntity f && f.isAlive() ? f : null;
             if (w == null || w.productionChest() != null) { close(level, v, o, c, r, 0L); return true; }
+            if (downBelow(w, c.villageCentre())) { close(level, v, o, c, r, 2400L); return true; }          // [below447] gone down since
             if (c.distanceToSqr(w) > 3.0 * 3.0) return walk(c, level, v, o, r, w.blockPosition());
             int took = c.takeLoadFrom(w);
             r.moved += took;

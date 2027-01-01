@@ -149,6 +149,7 @@ public final class EconomyEra {
     }
 
     public static void resetForTests() {
+        GOLD_ASKED.clear();
         plain = !com.jrpetty.mcassistant.SessionReset.opening();
         liveForTests = false;
         STAGES.clear();
@@ -688,9 +689,20 @@ public final class EconomyEra {
 
     /** Is the town's economy asking for gold now (its mine sent for it, iron picks on the rack for it)? */
     public static boolean wantsGold(ServerLevel level, @Nullable UUID village) {
+        if (village == null) return false;
+        // [lag447] Asked for every stack of ore a smelter looks at, and each time every purse in the town was counted over (up to four tenths
+        // of a second in a city): answered from ten seconds ago in a town past the first few streets, and from the same tick in any.
+        long now = level.getGameTime(), keep = Villages.headcount(village) > 60 ? 200L : 1L;
+        long[] said = GOLD_ASKED.get(village);
+        if (said != null && now >= said[0] && now - said[0] < keep) return said[1] != 0;
         int want = goldWanted(village);
-        return want > 0 && gold(level, village) < want;
+        boolean wants = want > 0 && gold(level, village) < want;
+        GOLD_ASKED.put(village, new long[]{ now, wants ? 1 : 0 });
+        return wants;
     }
+
+    /** [lag447] When each town was last asked if it wants gold, and what it said. */
+    private static final Map<UUID, long[]> GOLD_ASKED = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * [econ7-mint] Is the town ready for Coin Day but for its reserve: barter a while, and the folk and the trades to need

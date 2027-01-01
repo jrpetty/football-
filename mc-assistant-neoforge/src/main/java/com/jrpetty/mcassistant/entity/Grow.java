@@ -66,6 +66,7 @@ public final class Grow {
     private static final Map<UUID, Long> BEDDED = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
+        PART.clear();
         LAST.clear();
         BEDDED.clear();
         FURNISHED.clear();
@@ -99,6 +100,15 @@ public final class Grow {
             furnish(level, v);                                       // [beds431] its hand in a house of bare bedsteads: on to the next bed
             laps.lap("the next bed");
         }
+        // [lag447] In a big town the round is gone in three parts, a visit to each: all of it in one tick was a third of a second.
+        int part = PART.getOrDefault(id, 0);
+        if (part > 0) {
+            PART.put(id, part == 1 ? 2 : 0);
+            if (part == 1) building(level, v, laps);
+            else orders(level, v, laps);
+            laps.end(id);
+            return;
+        }
         if (now - LAST.getOrDefault(id, -100000L) < Ethos.growEvery(id, 300L)) { laps.end(id); return; }   // [identity] sooner in a forward-looking town
         LAST.put(id, now);
         Luxuries.candles(level, v);                                  // the households' candles, lit at dusk (Luxuries)
@@ -107,15 +117,30 @@ public final class Grow {
         laps.lap("counters and stores");
         Dining.round(level, v);                                      // [dining] the staff, the crockery, the tables, the menu boards
         laps.lap("dining");
+        if (FolkLod.scaling(level) && Villages.headcount(id) > 60) {
+            PART.put(id, 1);
+        } else {
+            building(level, v, laps);
+            orders(level, v, laps);
+        }
+        laps.end(id);
+    }
+
+    /** [lag447] The part of its round a big town goes next (0 the whole of it from the start). */
+    private static final Map<UUID, Integer> PART = new ConcurrentHashMap<>();
+
+    private static void building(ServerLevel level, Villages.Village v, Laps laps) {
         if (!furnish(level, v)) shelve(level, v);
         laps.lap("beds and shelves");
-        work(level, v, Ethos.growBudget(id, 24));                    // [identity] and more at a time; less in a traditional one
+        work(level, v, Ethos.growBudget(v.id(), 24));                // [identity] and more at a time; less in a traditional one
         laps.lap("building");
+    }
+
+    private static void orders(ServerLevel level, Villages.Village v, Laps laps) {
         BuildOrders.tick(level, v);                                  // [orders17] the players' commissioned buildings going up
         laps.lap("players' orders");
         com.jrpetty.mcassistant.Guard.run("commissions", () -> Commissions.tick(level, v));   // [commissions] things made to order
         laps.lap("commissions");
-        laps.end(id);
     }
 
     /** [lag90] What each part of a town's houses' round took, into the log when the whole of it is long enough to be felt. */

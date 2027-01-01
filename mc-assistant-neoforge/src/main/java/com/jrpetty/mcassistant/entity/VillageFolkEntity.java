@@ -6478,7 +6478,7 @@ public class VillageFolkEntity extends AssistantEntity {
                     ? Reach.of(sl, town, heart) : null;
                 // [woods2] Out to where the town's ground is looked over (a grown town's further than a hamlet's), and not looked for
                 // again for a while by each of them when there was none.
-                int far = Math.max(SCAN, (town == null ? Reach.R : Reach.outFor(town)) - radius);
+                int far = Math.max(SCAN, (town == null ? Reach.R : Reach.fieldsOut(town)) - radius);
                 boolean none = town != null && Woods.noneWild(town, level().getGameTime());
                 BlockPos wood = none ? null : scan(heart, far, 6, radius,
                     p -> clear.test(p) && canopy(p) && (walk == null || walk.reaches(p, 4)) && woodland(p));
@@ -10284,6 +10284,13 @@ public class VillageFolkEntity extends AssistantEntity {
         // with the lake the only way on): it finds its own dry way (FolkNavigation).
         if (via != null && stationTask() == StationTask.MINE && !MineWay.shore(sl, blockPosition()) && MineWay.shore(sl, via)) return null;
         return via;
+    }
+
+    @Override
+    protected String offTheMap(BlockPos dest) {
+        Reach walk = ownerId() == null ? null : Reach.last(ownerId());
+        if (walk == null) return " (no map)";
+        return " (" + (walk.reaches(blockPosition(), 6) ? "" : "I am off it, ") + (walk.reaches(dest, 20) ? "" : "that is off it, ") + walk.count() + " walked)";
     }
 
     @Override

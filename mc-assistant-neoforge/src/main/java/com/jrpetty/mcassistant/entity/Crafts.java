@@ -348,11 +348,17 @@ public final class Crafts {
         if (!planks(level, v, n)) return false;
         // [organic3] Of one wood where the stores have enough of it (the town's most first), and that wood noted: what is
         // made of them is laid in it (TownWood.local), never in a wood the town has none of.
-        for (String w : TownWood.order(level, v.id())) {
-            if (take(level, v, s -> s.is(ItemTags.PLANKS) && w.equals(TownWood.of(s.getItem())), n)) {
-                TownWood.used(level, v, w);
-                return true;
+        String of = Market.counting(() -> {
+            for (String w : TownWood.order(level, v.id())) {
+                // [lag447] Only a wood there is enough of is gone to the chests for.
+                if (Market.stockOf(level, v.id(), it -> w.equals(TownWood.of(it)) && it.builtInRegistryHolder().is(ItemTags.PLANKS)) < n) continue;
+                if (take(level, v, s -> s.is(ItemTags.PLANKS) && w.equals(TownWood.of(s.getItem())), n)) return w;
             }
+            return null;
+        });
+        if (of != null) {
+            TownWood.used(level, v, of);
+            return true;
         }
         if (!take(level, v, s -> s.is(ItemTags.PLANKS), n)) return false;
         java.util.List<String> held = TownWood.held(level, v.id());
@@ -362,11 +368,17 @@ public final class Crafts {
 
     /** One wooden thing out of the stores, else the planks it is made of. [organic3] Its wood noted (TownWood.used). */
     static boolean wooden(ServerLevel level, Villages.Village v, Predicate<ItemStack> thing, int planks) {
-        for (String w : TownWood.order(level, v.id())) {
-            if (take(level, v, s -> thing.test(s) && w.equals(TownWood.of(s.getItem())), 1)) {
-                TownWood.used(level, v, w);
-                return true;
+        // [lag447] Looked for on one count of the stores, and only a wood there is one in gone to the chests for.
+        String of = Market.counting(() -> {
+            for (String w : TownWood.order(level, v.id())) {
+                if (Market.stockOf(level, v.id(), it -> w.equals(TownWood.of(it)) && thing.test(it.getDefaultInstance())) < 1) continue;
+                if (take(level, v, s -> thing.test(s) && w.equals(TownWood.of(s.getItem())), 1)) return w;
             }
+            return null;
+        });
+        if (of != null) {
+            TownWood.used(level, v, of);
+            return true;
         }
         return usePlanks(level, v, planks);
     }

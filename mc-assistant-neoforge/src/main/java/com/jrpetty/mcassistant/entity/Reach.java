@@ -44,8 +44,13 @@ public final class Reach {
     /** The standing height of each column. */
     private final short[] feet;
     private final int count;
+    /** [map447] The chunks this survey, or one before it, was able to look at; and when it was last asked whether there are more of them now. */
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet known;
+    private long asked;
 
-    private Reach(BlockPos heart, int out, long made, char[] dist, short[] feet, int count) {
+    private Reach(BlockPos heart, int out, long made, char[] dist, short[] feet, int count, it.unimi.dsi.fastutil.longs.LongOpenHashSet known) {
+        this.known = known;
+        this.asked = made;
         this.heart = heart;
         this.out = out;
         this.wide = 2 * out + 1;
@@ -60,9 +65,32 @@ public final class Reach {
      * hundred and twenty-eight blocks whatever its size, a town whose fields had to go further out than that had not a square
      * anybody could be shown to walk to, and thirty farmers stood about with no field.
      */
-    static int outFor(@Nullable UUID village) {
+    static int fieldsOut(@Nullable UUID village) {
         return Math.max(R, Math.min(MOST, LandUse.growthReach(village) + 2 * VillageFolkEntity.FIELD_MOST + 8));
     }
+
+    /** [map447] The furthest a survey goes for the sake of what the town has built out there, and how far past the last of it. */
+    private static final int BUILT_MOST = 272, PAST_IT = 32;
+
+    /**
+     * [map447] How far out this town's ground is looked over: as far as its fields go, and past the last thing it has built. Willowplain's tavern
+     * stood two hundred blocks from its square and its newer rows of houses a hundred and fifty to a hundred and ninety, on a map that stopped at
+     * a hundred and twenty-eight: eighty-four folk in one night had "no way" home that a folk could walk in two minutes, and were put by their beds.
+     */
+    static int outFor(@Nullable UUID village) {
+        int out = fieldsOut(village);
+        Villages.Village v = village == null ? null : Villages.get(village);
+        if (v == null) return out;
+        BlockPos c = v.centre();
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(village)) {
+            int far = Math.max(Math.abs(b.anchor().getX() - c.getX()), Math.abs(b.anchor().getZ() - c.getZ())) + PAST_IT;
+            if (far > out) out = Math.min(BUILT_MOST, far);
+        }
+        return out;
+    }
+
+    /** The furthest column this survey was asked about (the report line). */
+    public int out() { return out; }
 
     /** The village's walkable ground, surveyed afresh when the last survey is old; null when
      *  there is too little of it known to go by (its chunks still coming in). */
@@ -70,10 +98,10 @@ public final class Reach {
     public static Reach of(ServerLevel level, UUID village, BlockPos heart) {
         long now = level.getGameTime();
         Reach r = SURVEYS.get(village);
-        if (r == null || !r.heart.equals(heart) || now - r.made >= FRESH || now < r.made) {
+        if (r == null || !r.heart.equals(heart) || now - r.made >= FRESH || now < r.made || r.moreToSee(level, now)) {
             // Old surveys nobody has asked for in a while are let go (a world of many villages).
             SURVEYS.values().removeIf(o -> now - o.made > 4 * FRESH || now < o.made);
-            r = survey(level, heart, outFor(village), now);
+            r = survey(level, heart, outFor(village), now, r == null || !r.heart.equals(heart) || now < r.made ? null : r);
             SURVEYS.put(village, r);
         }
         return r.count < TOO_FEW ? null : r;
@@ -87,9 +115,51 @@ public final class Reach {
     @Nullable
     static Reach again(ServerLevel level, UUID village, BlockPos heart) {
         Reach r = SURVEYS.get(village);
-        if (r != null && level.getGameTime() - r.made >= 600) SURVEYS.remove(village);
+        if (r != null && level.getGameTime() - r.made >= 600) {
+            long now = level.getGameTime();
+            SURVEYS.put(village, survey(level, heart, outFor(village), now, r.heart.equals(heart) ? r : null));
+        }
         return of(level, village, heart);
     }
+
+    /** [map447] How long a survey stands at the least, and how many chunks nobody had seen before have it made again. */
+    private static final long SOON = 600L;
+    private static final int MORE = 6;
+
+    /** [map447] Is there ground in the world now that no survey of this town has seen yet? (For five minutes after a world was opened the map was
+     *  of the little there had been in its first second, and the town's folk were told there was no way home.) */
+    private boolean moreToSee(ServerLevel level, long now) {
+        if (now - asked < SOON) return false;
+        asked = now;
+        int more = 0;
+        for (int cx = heart.getX() - out >> 4; cx <= heart.getX() + out >> 4; cx++) {
+            for (int cz = heart.getZ() - out >> 4; cz <= heart.getZ() + out >> 4; cz++) {
+                if (!known.contains(net.minecraft.world.level.ChunkPos.asLong(cx, cz)) && chunk(level, cx, cz) != null && ++more >= MORE) return true;
+            }
+        }
+        return false;
+    }
+
+    /** The height the town walked this column at, or {@link #NOT_WALKED}. */
+    private int walkedAt(int x, int z) {
+        int ix = x - heart.getX() + out, iz = z - heart.getZ() + out;
+        if (ix < 0 || iz < 0 || ix >= wide || iz >= wide || dist[ix * wide + iz] == 0) return NOT_WALKED;
+        return feet[ix * wide + iz];
+    }
+
+    private static final int NOT_WALKED = Integer.MIN_VALUE, AWAY = Integer.MIN_VALUE + 1;
+
+    /** Tests: chunks to take for not being in the world at all. */
+    @Nullable
+    private static java.util.function.LongPredicate away;
+    public static void awayForTests(@Nullable java.util.function.LongPredicate which) { away = which; }
+
+    @Nullable
+    private static LevelChunk chunk(ServerLevel level, int cx, int cz) {
+        return away != null && away.test(net.minecraft.world.level.ChunkPos.asLong(cx, cz)) ? null : level.getChunkSource().getChunkNow(cx, cz);
+    }
+
+    public static Reach againForTests(ServerLevel level, UUID village, BlockPos heart) { return again(level, village, heart); }
 
     /** The village's last survey, if it has one, without making a new one (the report line). */
     @Nullable
@@ -366,15 +436,19 @@ public final class Reach {
         return tail;
     }
 
-    private static Reach survey(ServerLevel level, BlockPos heart, int out, long now) {
+    /** Looked over from the heart out. [map447] Ground that is not in the world just now (the outer town unloads once its folk are home) is as it was
+     *  when a survey last saw it: with a strip of it gone between the tavern and the town, half a hundred folk had no way home of a night. */
+    private static Reach survey(ServerLevel level, BlockPos heart, int out, long now, @Nullable Reach before) {
         int wide = 2 * out + 1;
+        var known = before == null ? new it.unimi.dsi.fastutil.longs.LongOpenHashSet() : new it.unimi.dsi.fastutil.longs.LongOpenHashSet(before.known);
         int[] h = new int[wide * wide];
-        java.util.Arrays.fill(h, Integer.MIN_VALUE);
+        java.util.Arrays.fill(h, AWAY);
         int x0 = heart.getX() - out, z0 = heart.getZ() - out;
         for (int cx = x0 >> 4; cx <= (heart.getX() + out) >> 4; cx++) {
             for (int cz = z0 >> 4; cz <= (heart.getZ() + out) >> 4; cz++) {
-                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                LevelChunk chunk = chunk(level, cx, cz);
                 if (chunk == null) continue;
+                known.add(net.minecraft.world.level.ChunkPos.asLong(cx, cz));
                 for (int lx = 0; lx < 16; lx++) {
                     int ix = (cx << 4) + lx - x0;
                     if (ix < 0 || ix >= wide) continue;
@@ -400,7 +474,7 @@ public final class Reach {
             for (int dx = -4; dx <= 4; dx++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     int i = (out + dx) * wide + (out + dz);
-                    if (h[i] == Integer.MIN_VALUE || dist[i] != 0) continue;
+                    if (h[i] == Integer.MIN_VALUE || h[i] == AWAY || dist[i] != 0) continue;
                     if (pass == 0 && Math.abs(h[i] + 1 - heart.getY()) > 2) continue;
                     dist[i] = 1;
                     queue[tail++] = i;
@@ -423,6 +497,14 @@ public final class Reach {
                     if (nx < 0 || nz < 0 || nx >= wide || nz >= wide) continue;
                     int n = nx * wide + nz;
                     if (dist[n] != 0 || h[n] == Integer.MIN_VALUE) continue;
+                    if (h[n] == AWAY) {
+                        int was = before == null ? NOT_WALKED : before.walkedAt(x0 + nx, z0 + nz);
+                        if (was == NOT_WALKED || Math.abs(was - at) > 1) continue;
+                        dist[n] = next;
+                        feet[n] = (short) was;
+                        queue[tail++] = n;
+                        continue;
+                    }
                     int to = h[n] + 1;
                     if (to == at + 1) {                                  // a step up, or a fence, which is a block and a half, or the gate in it
                         net.minecraft.world.level.block.state.BlockState top = level.getBlockState(m.set(x0 + nx, h[n], z0 + nz));
@@ -440,6 +522,6 @@ public final class Reach {
                 }
             }
         }
-        return new Reach(heart.immutable(), out, now, dist, feet, tail);
+        return new Reach(heart.immutable(), out, now, dist, feet, tail, known);
     }
 }
