@@ -85,6 +85,47 @@ public class VillageBoardRenderer implements BlockEntityRenderer<VillageBoardBlo
         draw(at.footRule, m, buffers, glow);
         draw(at.foot, turn, m, buffers, glow);
         pose.popPose();
+        back(at, board, facing, pose, buffers, light);
+    }
+
+    /** The name on the back: so many times the size of the writing, and the colour it is painted in. */
+    private static final float NAME = 5.0F;
+    private static final int PAINT = 0xFFE9D9AE, FAINT = 0xFFB59A68;
+
+    /**
+     * [back453] The back of the board: the town's name painted across it, its arms either side, and where to read the news. (It stands on the
+     * square, and whoever came to it from behind had ten blocks by five of bare brown plank to look at.) Paint, not a lit notice: as light as the
+     * day is.
+     */
+    private void back(Layout at, VillageBoardBlockEntity board, Direction facing, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (at.title.isEmpty()) return;
+        pose.pushPose();
+        pose.translate(0.5, 0.5, 0.5);
+        pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        // From behind, the board's far end is on the reader's left.
+        pose.translate(-0.5 + VillageBoardBlock.WIDE, VillageBoardBlock.HIGH - 0.5, -0.5 - 0.005);
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+        pose.scale(1.0F / PX, -1.0F / PX, 1.0F / PX);
+        float arm = 52.0F, room = WIDTH - 2.0F * (MARGIN + arm + 12.0F);
+        float size = Math.min(NAME, room / Math.max(1.0F, font.width(at.title)));
+        float y = HEIGHT / 2.0F - 9.0F * size / 2.0F;
+        pose.pushPose();
+        pose.scale(size, size, size);
+        font.drawInBatch(at.title, (WIDTH / size - font.width(at.title)) / 2.0F, y / size, PAINT, false, pose.last().pose(), buffers,
+            Font.DisplayMode.POLYGON_OFFSET, 0, light);
+        pose.popPose();
+        Matrix4f m = pose.last().pose();
+        List<Op> ops = new ArrayList<>();
+        rule(MARGIN, ops);
+        rule(HEIGHT - MARGIN - LINE, ops);
+        String where = net.minecraft.client.resources.language.I18n.get("board.mc_assistant.back");
+        ops.add(new Op(where, null, (WIDTH - font.width(where)) / 2.0F, (int) (y + 9.0F * size + 10.0F), FAINT));
+        draw(ops, m, buffers, light);
+        if (at.heraldry != null) {
+            arms.draw(at.heraldry, board.getLevel(), pose, buffers, MARGIN, HEIGHT / 2.0F - arm, arm, light);
+            arms.draw(at.heraldry, board.getLevel(), pose, buffers, WIDTH - MARGIN - arm, HEIGHT / 2.0F - arm, arm, light);
+        }
+        pose.popPose();
     }
 
     // ------------------------------------------------------------------ the layout, worked out once

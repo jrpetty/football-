@@ -677,6 +677,53 @@ public class SportsGameTests {
         helper.succeed();
     }
 
+    // ============================================================ [court453] ss11: a court the stores can't floor yet
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "ss11_court_short_of_stone")
+    public static void ss11_court_short_of_stone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 23_480_000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 40, 40);
+        morning(level);
+        UUID id = VillageFolkSpawnerBlock.raise(level, heart, 0.0F).ownerId();
+        Villages.Village v = Villages.get(id);
+        Villages.ageForTests(id, Villages.Age.STONE);
+        BlockPos anchor = heart.offset(16, 0, 20);
+        Ledger.built(id, SportVenues.COURT, anchor, Direction.NORTH);
+        chestAt(level, heart.offset(3, 0, -3), new ItemStack(Items.SMOOTH_STONE, 20), new ItemStack(Items.WHITE_WOOL, 64), new ItemStack(Items.WHITE_WOOL, 64),
+            new ItemStack(Items.WHITE_WOOL, 64), new ItemStack(Items.DIRT, 64), new ItemStack(Items.DIRT, 64), new ItemStack(Items.OAK_FENCE, 8),
+            new ItemStack(SportsItems.HOOP_ITEM.get(), 2));
+        int usual = com.jrpetty.mcassistant.entity.Masonry.keepForTests(id, Items.SMOOTH_STONE);
+        TownJobs.instantForTests(true);
+        List<String> did = new ArrayList<>();
+        String done;
+        SportVenues.Plan plan = SportVenues.court(anchor, Direction.NORTH);
+        while (did.size() < 200 && (done = SportVenues.lay(level, v, plan, "the basketball court", 32)) != null) did.add(done);
+        int[] half = SportVenues.progress(level, plan);
+        int ordered = com.jrpetty.mcassistant.entity.Masonry.keepForTests(id, Items.SMOOTH_STONE) - usual;
+        boolean up = Basketball.ready(level, new Ledger.Building(SportVenues.COURT, anchor, Direction.NORTH));
+        Kit.log("ss11 on twenty smooth stone: " + half[0] + " of " + half[1] + " in " + did.size() + " visits " + new java.util.TreeSet<>(did) + "; the hoops up: " + up
+            + "; smooth stone ordered over the usual " + usual + ": " + ordered);
+        boolean nothingLeftToDo = SportVenues.lay(level, v, plan, "the basketball court", 32) == null;
+        // The smelters' batches come in, and it is finished.
+        chestAt(level, heart.offset(5, 0, -3), new ItemStack(Items.SMOOTH_STONE, 64), new ItemStack(Items.SMOOTH_STONE, 64), new ItemStack(Items.SMOOTH_STONE, 64),
+            new ItemStack(Items.SMOOTH_STONE, 64), new ItemStack(Items.SMOOTH_STONE, 64));
+        did.clear();
+        while (did.size() < 200 && (done = SportVenues.lay(level, v, plan, "the basketball court", 32)) != null) did.add(done);
+        TownJobs.instantForTests(false);
+        int[] all = SportVenues.progress(level, plan);
+        int after = com.jrpetty.mcassistant.entity.Masonry.keepForTests(id, Items.SMOOTH_STONE) - usual;
+        Kit.log("ss11 the stone in: " + all[0] + " of " + all[1] + " in " + did.size() + " more; still ordered: " + after);
+        helper.assertTrue(half[0] < half[1], "not floored on twenty stone");
+        helper.assertTrue(up, "the hoops up all the same");
+        helper.assertTrue(ordered > 0, "the smelters asked for the rest: " + ordered);
+        helper.assertTrue(nothingLeftToDo, "and no hand called while there is none");
+        helper.assertTrue(all[0] == all[1], "every cell laid once the stone is in: " + all[0] + " of " + all[1]);
+        helper.assertTrue(after == 0, "and no more ordered: " + after);
+        helper.succeed();
+    }
+
     // ============================================================ [sportfix] ss08: a kit's ball is the match ball
 
     @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "ss08_kit_ball_one")

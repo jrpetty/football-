@@ -101,12 +101,18 @@ final class WorksBegun {
         if (!keeps(project)) return null;
         Villages.Site site = noted(village, project);
         if (site == null) return null;
-        if (onABuilding(village, project, site)) { letGo(village, project); return null; }
+        if (onABuilding(village, project, site)) { letGo(village, project); takenDown(level, village, project, site); return null; }
         if (!Arrived.at(level, site.anchor())) return null;                 // its ground not here yet: asked again
         // [levelled439] Its ground made level for it is work done too: the town's hands dug a block of flats' plot out of a hillside, the world was
         // closed before a wall stood on it, and they began on another somewhere else, three times over.
-        if (standing(level, project, site)[0] < 12 && !levelled(level, project, site)) { letGo(village, project); return null; }
+        if (standing(level, project, site)[0] < 12 && !levelled(level, project, site)) { letGo(village, project); takenDown(level, village, project, site); return null; }
         return site;
+    }
+
+    /** [rubble453] What was laid of it is not left there. */
+    private static void takenDown(ServerLevel level, UUID village, String project, Villages.Site site) {
+        for (Ledger.Building b : Ledger.buildings(village)) if (b.anchor().equals(site.anchor())) return;
+        Restore.abandoned(village, new Ledger.Building(HomeSites.drawing(project), site.anchor(), site.facing()), level.getGameTime());
     }
 
     /** How many of its walls' blocks stand where its drawing puts them, and how many it has. */

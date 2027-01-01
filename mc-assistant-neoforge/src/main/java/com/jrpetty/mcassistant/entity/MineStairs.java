@@ -399,9 +399,12 @@ public final class MineStairs extends SavedData {
         // [lost447] On its way somewhere and getting there: under a ledge or through a cave on the walk home it was turned back in mid-stride
         // for "the surface", a hundred and fifty times in a night of a city over a river's cliffs. Two minutes of it at the most.
         long[] way = ON_ITS_WAY.get(id);
-        boolean going = way != null && !f.getNavigation().isDone() && feet.distSqr(BlockPos.of(way[0])) >= 9;
-        ON_ITS_WAY.put(id, new long[]{ feet.asLong(), going ? way[1] + 1 : way == null ? 0 : Math.max(0, way[1] - 1) });
-        if (going && way[1] < 24) return;
+        // [lost453] Or travelling out of everybody's sight: it stands where it set out till it is there (FolkNavigation). Half a city's water was fetched
+        // from a river under a cliff, and whoever set out from under the ledge was "lost" before it had gone a step: twelve homes dry of an evening.
+        boolean going = way != null && !f.getNavigation().isDone() && feet.distSqr(BlockPos.of(way[0])) >= 9
+            || f.getNavigation() instanceof FolkNavigation n && n.travelling();
+        ON_ITS_WAY.put(id, new long[]{ feet.asLong(), way == null ? 0 : going ? way[1] + 1 : Math.max(0, way[1] - 1) });
+        if (going && (way == null || way[1] < 24)) return;
         int looks = BELOW.merge(id, 1, Integer::sum);
         if (looks < 3) return;                           // a few seconds through a cave mouth is not being lost
         BlockPos home = f.villageCentre();

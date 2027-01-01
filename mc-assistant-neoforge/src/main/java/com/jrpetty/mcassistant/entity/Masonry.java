@@ -297,7 +297,8 @@ public final class Masonry {
      * IOUs a day for bricks (ent15: 1,366c and 1,600c owed against 470c and 596c it could carry).
      */
     private static boolean onTheWorksAtItsEnd(Villages.Village v, Plan p) {
-        if (p.taken.isEmpty() || TownBudget.pressure(v.id()) < 2) return false;
+        // [court453] The small works have a purse of their own to keep to (TownBudget.smallRoom), whatever the town owes.
+        if (p.taken.isEmpty() || TownBudget.pressure(v.id()) < 2 || TownJobs.smallNow()) return false;
         Item first = p.taken.keySet().iterator().next();
         Accounts.Resolved r = Accounts.resolve(v.id(), new net.minecraft.world.item.ItemStack(first));
         return r.account() != null && r.account().kind() == Accounts.Kind.DEPT;
@@ -322,7 +323,7 @@ public final class Masonry {
         boolean stoneAge = age >= Villages.Age.STONE.ordinal(), ironAge = age >= Villages.Age.IRON.ordinal();
         // [house34c] and on top, what the town's rows still want for their finishing (the brick faced, the dressed stone)
         if (it == Items.STONE_BRICKS) return (ironAge ? 192 : stoneAge ? 128 : 32) + TerraceRows.finishingWant(village, it);
-        if (it == Items.SMOOTH_STONE) return stoneAge ? 16 : 6;
+        if (it == Items.SMOOTH_STONE) return (stoneAge ? 16 : 6) + SportVenues.floorWant(village, it);      // [court453] and a batch for the ball court
         if (it == Items.BRICKS) return (ironAge ? 96 : stoneAge ? 32 : 8) + TerraceRows.finishingWant(village, it);
         if (it == Items.TORCH) return townTorches(village) + minersTorches(village) + CaveDwellers.torchesKept(village);   // [caves] and the cave team's, on top
         if (it == Items.GLASS) return 48;

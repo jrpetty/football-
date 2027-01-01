@@ -1274,7 +1274,12 @@ public final class Engineers {
             int r = Math.max(h[0], h[1]) + 3;
             if (Math.abs(bl.anchor().getX() - p.getX()) <= Math.max(r, 6) && Math.abs(bl.anchor().getZ() - p.getZ()) <= Math.max(r, 6)) return true;
         }
-        Works w = WORKS.get(v.id());
+        return onAMachine(v.id(), p);
+    }
+
+    /** Is this spot within one of the town's machines (or right beside it)? */
+    static boolean onAMachine(UUID village, BlockPos p) {
+        Works w = WORKS.get(village);
         if (w != null) {
             for (Machine m : w.machines) {
                 int[] b = Machines.drawing(m.kind.drawing).bounds();

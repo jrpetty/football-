@@ -379,14 +379,18 @@ public final class TownJobs {
     @Nullable private static String doing;
 
     /** [purse431] Is it one of the small works (outOfPocket) that is being done now? */
-    static boolean smallNow() { return doing != null && outOfPocket(doing); }
+    static boolean smallNow() { return doing != null && (doing.equals(SMALL) || outOfPocket(doing)); }
+
+    /** [purse453] What {@link #asSmall} goes by. (It went by "dressing", which is on the list of works that cost nothing and so has no purse: no
+     *  house's roof was ever paid for out of it, and a city in debt had fifty-five of its houses waiting for one.) */
+    private static final String SMALL = "out of the small works' purse";
 
     static void nobodyAtWork() { doing = null; }
 
     /** [dress443] Asked, or taken, as one of the small works: a house's new roof is, though its hand is the gardens' own (who costs nothing). */
     static <T> T asSmall(java.util.function.Supplier<T> work) {
         String was = doing;
-        doing = "dressing";
+        doing = SMALL;
         try {
             return work.get();
         } finally {

@@ -888,7 +888,9 @@ public final class Basketball {
                     to = at(g, mq[0] * in, mq[1] - s.attack * 1.6);
                 }
                 q = uw(g, to);
-                if (q[1] * s.attack > 1.0) to = at(g, q[0], s.attack * 1.0);   // picked up at half court, not pressed the length of it
+                // Picked up at half court, not pressed the length of it; [room453] and each back down a lane of its own (they had all run the
+                // middle of the court behind their men, out of the crowd under the one hoop and into another at the half line).
+                if (q[1] * s.attack > 1.0) to = at(g, (i % 3 - 1) * 3.0, s.attack * (i % 3 == 1 ? -0.6 : 0.6));
                 q = uw(g, to);                                                // [sportfix] and never off the court after its man
                 to = at(g, Mth.clamp(q[0], -HALF_WIDE - 0.5, HALF_WIDE + 0.5), Mth.clamp(q[1], -HALF_LONG, HALF_LONG));
             }
@@ -945,7 +947,11 @@ public final class Basketball {
         }
         double[] sp = spots.get(Math.floorMod(k, spots.size()));
         int others = s.players.size() - 1;
-        if (others > 0 && Math.floorMod(now / 150, others) == k && now % 150 < 45) sp = new double[]{ sp[0] >= 0 ? 1.0 : -1.0, 6.6 };
+        // [room453] With the ball going to the rim the lane is his: whoever stands near it clears out to the corner, and nobody cuts into it.
+        boolean drive = holder.getUUID().equals(g.driver) && now < g.driveUntil;
+        if (drive) {
+            if (sp[1] > 4.0) sp = new double[]{ sp[0] >= 0 ? 4.0 : -4.0, 5.6 };
+        } else if (others > 0 && Math.floorMod(now / 150, others) == k && now % 150 < 45) sp = new double[]{ sp[0] >= 0 ? 1.0 : -1.0, 6.6 };
         return at(g, sp[0], s.attack * sp[1]);
     }
 

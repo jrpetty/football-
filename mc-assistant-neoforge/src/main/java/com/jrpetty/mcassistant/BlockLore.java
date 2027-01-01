@@ -218,6 +218,12 @@ public final class BlockLore {
         // A storehouse unit is a full wooden cube, and builders laid them as wall: the storage's
         // own cube came up six units short. It is the store, not the stone.
         if (b instanceof com.jrpetty.mcassistant.block.StorehouseBlock) return false;
+        // [crate453] Nor anything else that keeps something of its own, or that does not stack: a hauler's packing crate is a cube of boards
+        // too, and one was laid in a storehouse's only way in (nobody got to the shelves by day, and whoever went in to sleep was shut in).
+        if (b instanceof net.minecraft.world.level.block.EntityBlock || stack.getMaxStackSize() < 2) return false;
+        // And of the mod's own only thatch is for building with: a job board, a shop's counter and the folk's own summoning blocks are cubes too.
+        net.minecraft.resources.ResourceLocation name = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b);
+        if (name.getNamespace().equals("mc_assistant") && !name.getPath().equals("thatch")) return false;
         Use use = of(b);
         if (use == Use.STRUCTURE) return true;
         // Dirt is filed as soil, because that is what it is FOR — but a full

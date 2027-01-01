@@ -197,6 +197,9 @@ public final class CityCrossings {
             }
         }
         if (BridgeKit.gathering(level, v, id, going) != null) return;      // [fix78] its makings put by first: never half a deck
+        // [court453] And none called to it once the day's money for the works is gone: it came, laid nothing, and was let go.
+        if (going.purse == null && BridgeKit.blocks(going.pieces) > 0 && TownBudget.mayTake(level, id,
+                (going.family.wood() ? net.minecraft.world.item.Items.SPRUCE_PLANKS : going.family.item()).getDefaultInstance(), 1) < 1) return;
         BridgeKit.Shape sh = going.shape();
         BlockPos head = BridgeKit.stand(level, sh, v.centre());
         // Its own hand ("bridge/streets": the streets' allowance, but not the doors' ways' crew, whose every call moved the

@@ -157,7 +157,11 @@ public final class HomeSites {
             footing++;
             if (!level.getBlockState(pl.pos()).isAir() && !BuildGoal.soft(level.getBlockState(pl.pos()))) laid++;
         }
-        if (footing == 0 || laid * 2 < footing) { Ledger.forget(village, NOTE + key); return null; }
+        if (footing == 0 || laid * 2 < footing) {
+            Ledger.forget(village, NOTE + key);
+            if (laid > 0) Restore.abandoned(village, new Ledger.Building(HOUSE, at, facing), level.getGameTime());      // [rubble453] taken up again
+            return null;
+        }
         return site;
     }
 

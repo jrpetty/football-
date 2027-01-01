@@ -152,6 +152,7 @@ public final class SportVenues {
     private static final Map<String, Long> TENDED = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static void resetForTests() {
+        FLOORS.clear();
         TENDED.clear();
     }
 
@@ -401,6 +402,10 @@ public final class SportVenues {
             if (n > 0) return "filled in " + what;
         }
         // The floor's surface: turf on earth for nothing; anything else out of the stores.
+        // [court453] What there is none of, or no money for today, is ordered and waits its turn, and the lines and the hoops go on without it: a
+        // hand used to be sent for, found nothing to lay, and was let go, every day for ten days, beside a court half floored and no hoops up.
+        Map<net.minecraft.world.item.Item, Integer> short_ = new java.util.HashMap<>();
+        Map<Block, Boolean> payable = new java.util.HashMap<>();
         List<BlockPos> bare = new ArrayList<>();
         for (Map.Entry<Long, BlockState> e : plan.columns.entrySet()) {
             int x = Plan.kx(e.getKey()), z = Plan.kz(e.getKey());
@@ -408,10 +413,17 @@ public final class SportVenues {
             if (plan.isLine(p)) continue;
             BlockState s = level.getBlockState(p);
             if (plan.water.contains(e.getKey())) {
-                if (!s.is(Blocks.WATER)) bare.add(p);
-            } else if (!serves(level, p, e.getValue(), s) || mossAt(level, v, e.getValue(), s)) bare.add(p);
-            if (bare.size() >= budget) break;
+                if (!s.is(Blocks.WATER) && bare.size() < budget) bare.add(p);
+            } else if (!serves(level, p, e.getValue(), s) || mossAt(level, v, e.getValue(), s)) {
+                BlockState want = e.getValue();
+                if (!want.is(Blocks.GRASS_BLOCK)) {
+                    short_.merge(want.getBlock().asItem(), 1, Integer::sum);
+                    if (!payable.computeIfAbsent(want.getBlock(), k -> payable(level, v, want))) continue;
+                }
+                if (bare.size() < budget) bare.add(p);
+            }
         }
+        orderFloor(v.id(), what, short_);
         if (!bare.isEmpty()) {
             if (!TownJobs.atWork(level, v, WORKS, bare.get(0).above(), "laying " + what)) return null;
             int n = 0;
@@ -438,8 +450,8 @@ public final class SportVenues {
         // The lines: white wool (a town short of beds keeps its wool), else birch planks.
         List<Cell> lines = new ArrayList<>();
         for (Cell c : plan.cells) if (c.stage == LINES && painted(c) && !Pitch.lineLaid(level.getBlockState(c.pos))) lines.add(c);
-        if (!lines.isEmpty()) {
-            boolean wool = Market.bedsShort(v.id()) == 0 && Market.stock(level, v.id(), st -> st.is(Items.WHITE_WOOL)) > 0;
+        boolean wool = !lines.isEmpty() && Market.bedsShort(v.id()) == 0 && payable(level, v, Blocks.WHITE_WOOL.defaultBlockState());
+        if (!lines.isEmpty() && (wool || payable(level, v, Blocks.BIRCH_PLANKS.defaultBlockState()))) {       // [court453] neither to be had: the hoops, meanwhile
             if (!TownJobs.atWork(level, v, WORKS, lines.get(0).pos.above(), "marking out " + what)) return null;
             int n = 0;
             for (Cell c : lines) {
@@ -469,6 +481,7 @@ public final class SportVenues {
                 InputWants.want(v.id(), c.want.getBlock().asItem(), 1);
                 return null;
             }
+            if (!payable(level, v, c.want)) return null;                     // [court453]
             if (!TownJobs.atWork(level, v, WORKS, c.pos, "fitting out " + what)) return null;
             List<ItemStack> was = intoFloor ? Block.getDrops(now, level, c.pos, null) : List.of();   // what it takes the place of
             if (!TownWood.lay(level, v, c.pos, c.want, "sports ground fitting")) return null;
@@ -477,6 +490,30 @@ public final class SportVenues {
             return "put up a fitting of " + what;
         }
         return null;
+    }
+
+    /** [court453] Is there one of these for the town's sports ground, and the money for it out of the small works' purse? */
+    private static boolean payable(ServerLevel level, Villages.Village v, BlockState want) {
+        return TownWood.can(level, v, want)
+            && TownJobs.asSmall(() -> TownBudget.mayTake(level, v.id(), TownWood.local(level, v, want).getBlock().asItem().getDefaultInstance(), 1)) >= 1;
+    }
+
+    /** [court453] What each ground's floor still wants, by town and ground. */
+    private static final Map<UUID, Map<String, Map<net.minecraft.world.item.Item, Integer>>> FLOORS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void orderFloor(UUID village, String ground, Map<net.minecraft.world.item.Item, Integer> what) {
+        Map<String, Map<net.minecraft.world.item.Item, Integer>> by = FLOORS.computeIfAbsent(village, k -> new java.util.concurrent.ConcurrentHashMap<>());
+        if (what.isEmpty()) by.remove(ground);
+        else by.put(ground, what);
+    }
+
+    /** [court453] How many of this the floors of the town's sports grounds still want (Masonry.keep: the smelters fire them, a batch at a time). */
+    public static int floorWant(@Nullable UUID village, net.minecraft.world.item.Item it) {
+        Map<String, Map<net.minecraft.world.item.Item, Integer>> by = village == null ? null : FLOORS.get(village);
+        if (by == null) return 0;
+        int n = 0;
+        for (Map<net.minecraft.world.item.Item, Integer> m : by.values()) n += m.getOrDefault(it, 0);
+        return Math.min(64, n);
     }
 
     /** How much of a plan is done: {cells done, cells in all}. */

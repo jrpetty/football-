@@ -168,9 +168,6 @@ public final class MineWay {
         Way w = id == null ? null : WAYS.get(id);
         if (w == null || w.line == null || !w.walkable || w.line.size() < 2 || !w.plans.isEmpty() && !w.open) return null;
         List<int[]> line = w.line;
-        int[] heart = line.get(0), pit = line.get(line.size() - 1);
-        long toPit = sq(dest.getX() - pit[0], dest.getZ() - pit[1]), toHeart = sq(dest.getX() - heart[0], dest.getZ() - heart[1]);
-        boolean out = toPit <= toHeart;                                      // going out to the mine, or home
         int near = -1;
         long best = Long.MAX_VALUE;
         for (int i = 0; i < line.size(); i++) {
@@ -178,8 +175,10 @@ public final class MineWay {
             if (d < best) { best = d; near = i; }
         }
         if (near < 0 || best > 40L * 40L) return null;
-        // Nearly there: the last stretch is the pathfinder's own.
-        if (out ? near >= line.size() - 4 : near <= 3) return null;
+        Reach walk = Reach.last(id);
+        int end = endFor(line, near, dest.getX(), dest.getZ(), walk != null && walk.reaches(f.blockPosition(), 6) && walk.reaches(dest, 20));
+        if (end < 0) return null;
+        boolean out = end > near;                                            // going out to the mine, or home
         if (!(f.level() instanceof ServerLevel level)) return null;
         if (best > 6L * 6L) {
             // [tp47] Off the way: onto it where it can be walked to, not merely where it is nearest (beside an old bridge out over
@@ -187,9 +186,42 @@ public final class MineWay {
             int on = join(level, line, f);
             return on < 0 ? null : dryStop(level, line, on, out ? 1 : -1);
         }
-        int to = out ? Math.min(line.size() - 1, near + 16) : Math.max(0, near - 16);
+        int to = out ? Math.min(end, near + 16) : Math.max(end, near - 16);
         return dryStop(level, line, to, out ? 1 : -1);
     }
+
+    /** [home453] A place so near the heart or the pit (blocks) is at that end of the way to the mine. */
+    private static final int AT_END = 48;
+
+    /**
+     * [home453] The stop on the way to the mine a walk to here leaves it at, from the stop nearest the walker; -1 when the way is none of this
+     * walk's, or nearly done with (the last stretch is the pathfinder's own). The square is at the one end of it and the pithead at the other. A
+     * house off to the side is at neither: the town's own map leads there ({@code mapped}), and with no map the stop nearest the house. (Any house
+     * nearer the pithead than the square was "out at the mine". A miner on the way home to one was led back to the pithead, set out from it by the
+     * town's map, and was led back again: ten of a city's fifty went round like that till the small hours and slept on the pithead's floor.)
+     */
+    static int endFor(List<int[]> line, int near, int x, int z, boolean mapped) {
+        int last = line.size() - 1;
+        int[] heart = line.get(0), pit = line.get(last);
+        long toPit = sq(x - pit[0], z - pit[1]), toHeart = sq(x - heart[0], z - heart[1]);
+        int end;
+        if (Math.min(toPit, toHeart) <= (long) AT_END * AT_END) {
+            end = toPit <= toHeart ? last : 0;
+        } else if (mapped) {
+            return -1;
+        } else {
+            end = near;
+            long best = Long.MAX_VALUE;
+            for (int i = 0; i <= last; i++) {
+                long d = sq(x - line.get(i)[0], z - line.get(i)[1]);
+                if (d < best) { best = d; end = i; }
+            }
+        }
+        return Math.abs(end - near) <= 3 ? -1 : end;
+    }
+
+    /** Tests: {@link #endFor}. */
+    public static int endForTests(List<int[]> line, int near, int x, int z, boolean mapped) { return endFor(line, near, x, z, mapped); }
 
     /**
      * [tp47] Where a folk off the way gets onto it: the nearest stop on it (within forty blocks) it can walk straight to

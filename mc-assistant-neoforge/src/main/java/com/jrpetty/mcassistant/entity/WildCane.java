@@ -118,10 +118,16 @@ public final class WildCane {
         return n;
     }
 
-    /** The root of a wild cane: nobody's planting, in no building, and not the villagers'. */
+    /** [cane453] On a farmer's own ground: its own row by the water, and its to cut. */
+    private static boolean inAField(UUID village, BlockPos p) {
+        Villages.Village v = Villages.get(village);
+        return v != null && Villages.onFarmland(village, v.centre(), p, 1);
+    }
+
+    /** The root of a wild cane: nobody's planting, in no building, no engineer's machine ([cane453] the town's own cane farm had its roots cut out), and not the villagers'. */
     private static boolean wild(ServerLevel level, UUID village, BlockPos p) {
         return level.getBlockState(p).is(Blocks.SUGAR_CANE) && !level.getBlockState(p.below()).is(Blocks.SUGAR_CANE) && !PlayerBlocks.placed(level, p)
-            && !Land.inABuilding(village, p) && !VanillaVillages.theirs(level, p) && !Borders.theirs(village, level, p);
+            && !Land.inABuilding(village, p) && !Engineers.onAMachine(village, p) && !inAField(village, p) && !VanillaVillages.theirs(level, p) && !Borders.theirs(village, level, p);
     }
 
     /** The nearest stand of it the town can walk to, on the ground that is in the world now. */

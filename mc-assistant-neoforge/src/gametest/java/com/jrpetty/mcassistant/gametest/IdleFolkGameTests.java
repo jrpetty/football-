@@ -161,6 +161,106 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /** [crate453] A hauler's crate is no brick: nothing that keeps something of its own is built with; and one laid in the storehouse's way in is taken up, goods and all. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if33_crates_are_no_bricks")
+    public static void if33_crates_are_no_bricks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 13530000, 4);
+        Villages.Village v = Villages.get(id);
+        java.util.List<String> ours = new java.util.ArrayList<>(), bad = new java.util.ArrayList<>();
+        for (net.minecraft.world.item.Item it : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (!(it instanceof net.minecraft.world.item.BlockItem bi) || !com.jrpetty.mcassistant.entity.goal.BuildGoal.isBuildingBlock(it.getDefaultInstance())) continue;
+            String name = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it).toString();
+            if (bi.getBlock() instanceof net.minecraft.world.level.block.EntityBlock || it.getDefaultMaxStackSize() < 2) bad.add(name);
+            if (name.startsWith("mc_assistant:")) ours.add(name);
+        }
+        Kit.log("[VT] if33 of the mod's own, built with: " + ours + "; of what keeps something: " + bad);
+        helper.assertTrue(bad.isEmpty(), "nothing that keeps something of its own is built with: " + bad);
+        helper.assertTrue(ours.equals(List.of("mc_assistant:thatch")), "of the mod's own only thatch: " + ours);
+        BlockPos on = Kit.surface(level, v.centre().getX() + 30, v.centre().getZ() + 30);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "storage", on, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "storage", on, net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.village.Ledger.Building b = null;
+        for (com.jrpetty.mcassistant.village.Ledger.Building o : com.jrpetty.mcassistant.village.Ledger.buildings(id)) if (o.anchor().equals(on)) b = o;
+        helper.assertTrue(b != null, "a storehouse of the town's");
+        BlockPos door = null;
+        for (BlockPos q : BlockPos.betweenClosed(on.offset(-4, 0, -4), on.offset(4, 0, 4))) {
+            if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) door = q.immutable();
+        }
+        helper.assertTrue(door != null, "its door");
+        net.minecraft.core.Direction in = level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.FACING);
+        BlockPos at = level.getBlockState(door.relative(in)).isAir() && door.relative(in).distSqr(on) < door.distSqr(on) ? door.relative(in) : door.relative(in.getOpposite());
+        level.setBlock(at, com.jrpetty.mcassistant.item.WorkItems.SHIPPING_CRATE.get().defaultBlockState(), 3);
+        ((net.minecraft.world.Container) level.getBlockEntity(at)).setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 5));
+        int bread = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.BREAD);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try {
+            com.jrpetty.mcassistant.entity.ClearFloor.cratesForTests(level, v, b);
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        int after = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.BREAD);
+        Kit.log("[VT] if33 the crate at " + at.subtract(on).toShortString() + " behind the door at " + door.subtract(on).toShortString() + ": now "
+            + level.getBlockState(at) + "; loaves in the stores " + bread + " -> " + after);
+        helper.assertTrue(level.getBlockState(at).isAir(), "taken up");
+        helper.assertTrue(after - bread == 5, "and the loaves in it put away: " + bread + " -> " + after);
+        helper.succeed();
+    }
+
+    /** [rubble453] A grand terrace given up half way across a house that is lived in: its walls out of the rooms, the house as it was. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if34_given_up_walls")
+    public static void if34_given_up_walls_out_of_the_house(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 13534000, 6);
+        Villages.Village v = Villages.get(id);
+        BlockPos home = Kit.surface(level, v.centre().getX() + 28, v.centre().getZ() + 24), row = home.offset(0, 0, 5);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", home, net.minecraft.core.Direction.SOUTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", home, net.minecraft.core.Direction.SOUTH);
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> drawn = new java.util.HashMap<>();
+        for (var p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", home, net.minecraft.core.Direction.SOUTH, 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR) drawn.put(p.pos(), level.getBlockState(p.pos()));
+        }
+        com.jrpetty.mcassistant.entity.TerraceRows.recordSteps(id, row, new int[]{ 0, 2, 0 });
+        java.util.Set<BlockPos> walls = new java.util.HashSet<>();
+        for (var p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("terrace3", row, net.minecraft.core.Direction.SOUTH, 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK || p.pos().getY() < row.getY() || p.pos().getY() > row.getY() + 5) continue;
+            if (drawn.containsKey(p.pos())) continue;
+            level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 2);
+            walls.add(p.pos());
+        }
+        int inside = 0;
+        int[] box = com.jrpetty.mcassistant.entity.goal.BuildGoal.box("house", home, net.minecraft.core.Direction.SOUTH, false);
+        for (BlockPos p : walls) if (p.getX() > box[0] && p.getX() < box[1] && p.getZ() > box[2] && p.getZ() < box[3]) inside++;
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int before = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.COBBLESTONE), down = 0;
+        try {
+            for (int i = 0; i < 80; i++) {
+                int n = com.jrpetty.mcassistant.entity.Restore.clearForTests(level, v, 64);
+                down += n;
+                if (n == 0 && i > 2) break;
+            }
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        int left = 0, hurt = 0;
+        for (BlockPos p : walls) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.COBBLESTONE)) left++;
+        for (var e : drawn.entrySet()) if (!level.getBlockState(e.getKey()).is(e.getValue().getBlock())) hurt++;
+        int got = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.COBBLESTONE) - before;
+        Kit.log("[VT] if34 " + walls.size() + " laid of the row, " + inside + " of them in the house; " + down + " taken down, " + left + " left, " + got
+            + " cobblestone to the stores; " + hurt + " of the house's own blocks gone");
+        helper.assertTrue(inside >= 10, "the row's walls stood in the rooms: " + inside);
+        helper.assertTrue(left == 0, "all of it taken down: " + left + " left of " + walls.size());
+        helper.assertTrue(hurt == 0, "the house as it was: " + hurt + " of its own blocks gone");
+        helper.assertTrue(got > 0, "and the stone kept: " + got);
+        helper.succeed();
+    }
+
     /** [seed449] No seed is carried out to a farmer with a field's worth in its pack, only to one with none; and what its chest is full of goes in the composter. */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if25_seed_in_circles")
     public static void if25_seed_in_circles(GameTestHelper helper) {

@@ -60,8 +60,51 @@ public final class ClearFloor {
                 SEEN.put(h.anchor.asLong(), now);
                 SINCE.remove(h.anchor.asLong());
             }
+            break;
+        }
+        // [crate453] And its other buildings, for a hauler's crate somebody laid as a block: taken up, and what is in it put away.
+        for (Ledger.Building b : Ledger.buildings(v.id())) {
+            long k = b.anchor().asLong();
+            Long last = SEEN.get(k);
+            if (last != null && now >= last && now - last < AGAIN) continue;
+            if (Homes.isHome(b.structure()) || Ledger.raising(v.id(), b.anchor()) || !Land.areaLoaded(level, b.anchor(), 12)) continue;
+            long since = SINCE.computeIfAbsent(k, q -> now);
+            if (!crates(level, v, b) || now - since > LONG) {
+                SEEN.put(k, now);
+                SINCE.remove(k);
+            }
             return;
         }
+    }
+
+    /** [crate453] A crate laid as a block in this building, where its drawing has none and no player put one: taken up by a hand. True while one is left. */
+    private static boolean crates(ServerLevel level, Villages.Village v, Ledger.Building b) {
+        Set<Long> drawn = new HashSet<>();                                       // what its drawing has a block at: a crate in a wall holds the wall up
+        int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(Rebuilding.drawing(v.id(), b), b.anchor(), b.facing(), 13)) {
+            BlockPos q = p.pos();
+            drawn.add(q.asLong());
+            x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ());
+            x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ());
+        }
+        if (drawn.isEmpty() || (long) (x1 - x0) * (y1 - y0) * (z1 - z0) > 200_000L) return false;
+        for (BlockPos c : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
+            BlockState st = level.getBlockState(c);
+            if (!(st.getBlock() instanceof com.jrpetty.mcassistant.block.ShippingCrateBlock) || drawn.contains(c.asLong()) || PlayerBlocks.placed(level, c)) continue;
+            BlockPos at = c.immutable();
+            if (!TownJobs.atWork(level, v, WORKS, at, "moving a crate out of the way")) return true;
+            if (level.getBlockEntity(at) instanceof Container goods) {
+                for (int i = 0; i < goods.getContainerSize(); i++) {
+                    ItemStack s = goods.removeItemNoUpdate(i);
+                    if (!s.isEmpty()) Crafts.store(level, v, s);
+                }
+            }
+            level.removeBlock(at, false);
+            Crafts.store(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(st.getBlock())));
+            LOG.info("[MCA-SHIFTED] a {} at {} stood in the {}: taken up", st.getBlock().getName().getString(), at.toShortString(), b.structure());
+            return true;
+        }
+        return false;
     }
 
     /** True while there is something here still to shift (no hand there yet). */
@@ -127,6 +170,9 @@ public final class ClearFloor {
         Homes.Home h = Homes.homes(v.id()).get(b.anchor().asLong());
         if (h != null) HomeStores.resetFor(h);
     }
+
+    /** [crate453] Tests: this building looked over for crates laid as blocks. */
+    public static void cratesForTests(ServerLevel level, Villages.Village v, Ledger.Building b) { crates(level, v, b); }
 
     /** Tests: this building looked over now, a hand there or not. */
     public static void lookForTests(ServerLevel level, Villages.Village v, Ledger.Building b) { look(level, v, b); }

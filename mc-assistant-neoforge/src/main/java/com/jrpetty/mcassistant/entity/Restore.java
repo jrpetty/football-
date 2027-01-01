@@ -401,7 +401,14 @@ public final class Restore {
         return t == null ? new int[2] : t.clone();
     }
 
+    /** [rubble453] Tests: what was given up in this town taken down now, up to so many blocks. */
+    public static int clearForTests(ServerLevel level, Villages.Village v, int budget) {
+        TerraceRows.leftStanding(level, v);
+        return clearScaffolds(level, v, budget);
+    }
+
     public static void resetForTests() {
+        IN_A_HOUSE.clear();
         QUEUE.clear();
         SURVEYED.clear();
         REPAIRED.clear();
@@ -479,10 +486,58 @@ public final class Restore {
             BlockState st = level.getBlockState(p.pos());
             if (empty(st) || natural(st) || TownBlocks.fitting(st)) continue;
             Ledger.Building over = TownBlocks.buildingAt(level, v, p.pos());
-            if (over != null && !over.anchor().equals(b.anchor())) continue;
+            if (over != null && (!over.anchor().equals(b.anchor()) || stands(v.id(), over)) && !inTheWay(level, v, over, p, st)) continue;
+            if (over == null && holdsUp(level, v, b, p.pos())) continue;
             out.add(p.pos());
         }
         return out;
+    }
+
+    /** [rubble453] Is this part of the footing under a building that stands (its made ground down the side of a hill)? Never taken from under it. */
+    private static boolean holdsUp(Level level, Villages.Village v, Ledger.Building b, BlockPos at) {
+        BlockPos.MutableBlockPos up = at.mutable();
+        for (int i = 0; i < 12; i++) {
+            up.move(Direction.UP);
+            if (level.getBlockState(up).isAir()) return false;
+            Ledger.Building over = TownBlocks.buildingAt(level, v, up);
+            if (over != null && !over.anchor().equals(b.anchor())) return TownBlocks.ofADrawing(level, v, up) && stands(v.id(), over);
+        }
+        return false;
+    }
+
+    private static boolean stands(UUID village, Ledger.Building b) {
+        if (Ledger.raising(village, b.anchor())) return false;
+        for (Ledger.Building o : Ledger.buildings(village)) if (o.anchor().equals(b.anchor()) && o.structure().equals(b.structure())) return true;
+        return false;
+    }
+
+    /**
+     * [rubble453] A given-up building's wall through the rooms of one that stands. A grand terrace had been begun across a couple's house, and its
+     * footings and party walls were left there when it was given up: cobblestone from the front door to the bed, and the two of them
+     * walking to another house and back of a night. Only what fills a cell the house's own drawing leaves empty, only plain building
+     * blocks, and nothing a player put there.
+     */
+    private static boolean inTheWay(Level level, Villages.Village v, Ledger.Building over, BuildGoal.Placement p, BlockState st) {
+        if (p.part() != BuildGoal.Part.BLOCK || !stands(v.id(), over)) return false;
+        if (!st.isCollisionShapeFullBlock(level, p.pos()) && !st.is(BlockTags.STAIRS) && !st.is(BlockTags.SLABS)) return false;
+        return com.jrpetty.mcassistant.BlockLore.structural(new ItemStack(st.getBlock())) && !(level instanceof ServerLevel here && PlayerBlocks.placed(here, p.pos()))
+            && TownBlocks.leftEmpty(level, v, p.pos());
+    }
+
+    private static final Map<Long, Boolean> IN_A_HOUSE = new ConcurrentHashMap<>();
+
+    /** Does any of it stand within the walls of a building that is up? (Asked once a run of the server.) */
+    private static boolean inAHouse(ServerLevel level, Villages.Village v, Ledger.Building b) {
+        Boolean known = IN_A_HOUSE.get(b.anchor().asLong());
+        if (known != null) return known;
+        if (!Land.areaLoaded(level, b.anchor(), 10)) return false;
+        boolean in = false;
+        for (BlockPos p : laid(level, v, b)) {
+            Ledger.Building over = TownBlocks.buildingAt(level, v, p);
+            if (over != null && stands(v.id(), over)) { in = true; break; }
+        }
+        IN_A_HOUSE.put(b.anchor().asLong(), in);
+        return in;
     }
 
     /** Take down up to so many blocks of what was given up, top first, into the stores. Returns how many. */
@@ -491,7 +546,10 @@ public final class Restore {
         if (m.isEmpty()) return 0;
         int done = 0;
         boolean noEarth = false;
-        for (Scaffold s : new ArrayList<>(m.values())) {
+        List<Scaffold> all = new ArrayList<>(m.values());
+        // [rubble453] What stands in somebody's rooms first.
+        all.sort(Comparator.comparingInt(s -> inAHouse(level, v, s.building()) ? 0 : 1));
+        for (Scaffold s : all) {
             if (done >= budget) break;
             Ledger.Building b = s.building();
             if (!Land.areaLoaded(level, b.anchor(), 10)) continue;
@@ -566,6 +624,7 @@ public final class Restore {
     public static void tick(ServerLevel level, Villages.Village v) {
         if (stoodDown) return;
         survey(level, v);
+        TerraceRows.leftStanding(level, v);                               // [rubble453]
         int done = ZoneChests.keeping(() -> work(level, v, BUDGET));      // [lag87] one look round the stores for the whole visit
         if (done < BUDGET) clearScaffolds(level, v, BUDGET - done);
     }

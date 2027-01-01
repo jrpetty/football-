@@ -734,8 +734,19 @@ public final class Petitions {
 
     /** The road: a worn path out from the town's edge to the plot, a stretch at a time, as the hand walks it. */
     static int road(ServerLevel level, Villages.Village v, CompoundTag c, BlockPos plot, String what) {
-        List<BlockPos> todo = roadCells(level, v, plot, false);
+        // [court453] What can be laid of it: a cell with a fence over it, or that is somebody's, is gone round. (A road whole but for one such had
+        // a hand called out to it every day, who found nothing to lay there, and was never called done.)
+        List<BlockPos> todo = new ArrayList<>(roadCells(level, v, plot, false));
+        int left = todo.size();
+        todo.removeIf(p -> !pathable(level, v, p));
         if (todo.isEmpty()) {
+            if (left * 2 > roadCells(level, v, plot, true).size()) {
+                c.putString("state", LAPSED);
+                c.putLong("lapsed", Civics.day(level));
+                Civics.changed();
+                Villages.tell(v.id(), Civics.day(level), c.getString("byName") + "'s petition for " + c.getString("words") + " could not be done: the ground for it is taken");
+                return 0;
+            }
             done(level, v, c);
             return 1;
         }
@@ -744,15 +755,19 @@ public final class Petitions {
         int laid = 0;
         for (BlockPos p : todo) {
             if (p.distSqr(first) > 12 * 12 || laid >= 16) break;
-            BlockState over = level.getBlockState(p.above());
-            if (!over.isAir() && !(over.canBeReplaced() && over.getFluidState().isEmpty())) continue;
-            if (!TownBlocks.mayPlace(level, v, p, TownBlocks.Why.ROAD)) continue;                          // [integrity]
-            if (!over.isAir()) level.removeBlock(p.above(), false);
+            if (!level.getBlockState(p.above()).isAir()) level.removeBlock(p.above(), false);
             level.setBlockAndUpdate(p, Blocks.DIRT_PATH.defaultBlockState());
             laid++;
         }
         if (roadCells(level, v, plot, false).isEmpty()) done(level, v, c);
         return 1;
+    }
+
+    /** [court453] May a path be trodden here: nothing stands on it but grass, and it is nobody's (TownBlocks)? */
+    private static boolean pathable(ServerLevel level, Villages.Village v, BlockPos p) {
+        BlockState over = level.getBlockState(p.above());
+        if (!over.isAir() && !(over.canBeReplaced() && over.getFluidState().isEmpty())) return false;
+        return TownBlocks.mayPlace(level, v, p, TownBlocks.Why.ROAD);                                       // [integrity]
     }
 
     static void done(ServerLevel level, Villages.Village v, CompoundTag c) {

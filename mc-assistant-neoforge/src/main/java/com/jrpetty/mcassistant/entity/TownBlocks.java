@@ -237,6 +237,15 @@ public final class TownBlocks {
         return h.owner == null ? null : h.owner.building;
     }
 
+    /** [rubble453] A cell inside this town's walls that the building's own drawing leaves empty: its rooms, its stairs, its doorway. */
+    static boolean leftEmpty(Level level, Villages.Village v, BlockPos pos) {
+        Here h = here(level, v, pos);
+        return h.owner != null && !h.designCell;
+    }
+
+    /** [rubble453] Is this a cell of a building's own drawing (its walls, its floor, its roof)? */
+    static boolean ofADrawing(Level level, Villages.Village v, BlockPos pos) { return here(level, v, pos).designCell; }
+
     /** The town whose ground this is (its heart within the plan's reach), or null. */
     @Nullable
     public static Villages.Village townAt(Level level, BlockPos pos) {

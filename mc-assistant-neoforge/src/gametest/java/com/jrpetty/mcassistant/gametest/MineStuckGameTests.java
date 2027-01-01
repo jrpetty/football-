@@ -258,4 +258,25 @@ public class MineStuckGameTests {
             return true;
         });
     }
+
+    /**
+     * [home453] The way to the mine and a house off to the side of it: the miner is left to the town's map, not led back to the pithead it has just
+     * come from; the square and the pithead themselves are led to as ever, and with no map the stop nearest the house.
+     */
+    @GameTest(template = "empty", timeoutTicks = 40)
+    public static void ms06_home_from_the_mine(GameTestHelper helper) {
+        java.util.List<int[]> line = new java.util.ArrayList<>();
+        for (int i = 0; i <= 100; i++) line.add(new int[]{ -i * 3, -i * 2 });                                   // the heart at 0, 0; the pit at -300, -200
+        int pit = com.jrpetty.mcassistant.entity.MineWay.endForTests(line, 50, -298, -204, true);
+        int square = com.jrpetty.mcassistant.entity.MineWay.endForTests(line, 50, 20, 10, true);
+        int house = com.jrpetty.mcassistant.entity.MineWay.endForTests(line, 97, -190, -60, true);              // nearer the pit than the heart
+        int unmapped = com.jrpetty.mcassistant.entity.MineWay.endForTests(line, 97, -190, -60, false);
+        int there = com.jrpetty.mcassistant.entity.MineWay.endForTests(line, 98, -298, -204, true);
+        Kit.log("[VT] ms06 to the pit " + pit + ", the square " + square + ", a house off the way " + house + ", with no map " + unmapped + ", nearly there " + there);
+        helper.assertTrue(pit == 100 && square == 0, "the two ends led to: " + pit + ", " + square);
+        helper.assertTrue(house == -1, "home left to the town's map: " + house);
+        helper.assertTrue(unmapped > 30 && unmapped < 80, "with no map, to the stop nearest the house: " + unmapped);
+        helper.assertTrue(there == -1, "nearly there: " + there);
+        helper.succeed();
+    }
 }

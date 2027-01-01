@@ -273,6 +273,7 @@ public final class TerraceRows {
 
     public static void resetForTests() {
         STEP_CACHE.clear();
+        LOOKED_BACK.clear();
         PROPOSED.clear();
         STEPPED.clear();
         PLANS.clear();
@@ -378,6 +379,7 @@ public final class TerraceRows {
             int[] theirs = BuildGoal.box(b.structure(), b.anchor(), b.facing(), false), mine = BuildGoal.box(project, site.anchor(), site.facing(), false);
             if (theirs[0] <= mine[1] && mine[0] <= theirs[1] && theirs[2] <= mine[3] && mine[2] <= theirs[3]) {
                 Ledger.forget(village, SITE_NOTE + project);
+                Restore.abandoned(village, new Ledger.Building(project, site.anchor(), site.facing()), level.getGameTime());   // [rubble453] what stands of it taken down
                 return null;
             }
         }
@@ -388,8 +390,84 @@ public final class TerraceRows {
             footing++;
             if (!level.getBlockState(pl.pos()).isAir() && !BuildGoal.soft(level.getBlockState(pl.pos()))) laid++;
         }
-        if (footing == 0 || laid * 2 < footing) { Ledger.forget(village, SITE_NOTE + project); return null; }
+        if (footing == 0 || laid * 2 < footing) {
+            Ledger.forget(village, SITE_NOTE + project);
+            if (laid > 0) Restore.abandoned(village, new Ledger.Building(project, site.anchor(), site.facing()), level.getGameTime());   // [rubble453]
+            return null;
+        }
         return site;
+    }
+
+    /** A full block somebody laid there. */
+    private static boolean wall(ServerLevel level, BlockPos at) {
+        BlockState st = level.getBlockState(at);
+        return !st.isAir() && !Restore.natural(st) && st.isCollisionShapeFullBlock(level, at);
+    }
+
+    /** Towns whose old rows have been looked for since the world was opened. */
+    private static final java.util.Set<String> LOOKED_BACK = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * [rubble453] A row given up by an older world: its steps are still on the town's books, nothing stands at its anchor and nobody is raising it. Which
+     * row it was, and which way round, is read off the walls it left; it goes on the list of what is to be taken down. One a visit.
+     */
+    static void leftStanding(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        for (String k : List.copyOf(Ledger.notes(id).keySet())) {
+            if (!k.startsWith(STEPS) || LOOKED_BACK.contains(id + k)) continue;
+            BlockPos at;
+            try {
+                at = BlockPos.of(Long.parseLong(k.substring(STEPS.length())));
+            } catch (NumberFormatException e) {
+                LOOKED_BACK.add(id + k);
+                continue;
+            }
+            boolean known = false;
+            for (Ledger.Building b : Ledger.buildings(id)) if (b.anchor().equals(at)) { known = true; break; }
+            for (Villages.Site s : Villages.sitesOf(id).values()) known |= s.anchor().equals(at);
+            java.util.Map<String, Villages.Site> begun = new java.util.HashMap<>();
+            noted(id, begun);
+            for (Villages.Site s : begun.values()) known |= s.anchor().equals(at);
+            for (Restore.Scaffold s : Restore.scaffolds(id)) known |= s.building().anchor().equals(at);
+            if (known) { LOOKED_BACK.add(id + k); continue; }
+            if (!Land.areaLoaded(level, at, 14)) continue;                 // another visit, when its ground is here
+            LOOKED_BACK.add(id + k);
+            int n = steps(at).length, most = 0;
+            double best = 0;
+            Ledger.Building was = null;
+            for (Shape o : Shape.values()) {
+                if (n > 0 && o.count() != n) continue;
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    List<BuildGoal.Placement> drawing = BuildGoal.plan(o.structure, at, d, 13);
+                    int low = 0, lowLaid = 0;
+                    for (BuildGoal.Placement p : drawing) {
+                        if (p.part() != BuildGoal.Part.BLOCK || p.pos().getY() <= at.getY() || p.pos().getY() > at.getY() + 2 || TownBlocks.ofADrawing(level, v, p.pos())) continue;
+                        low++;
+                        if (wall(level, p.pos())) lowLaid++;
+                    }
+                    // Most of its own first courses stand, clear of every building there is: two houses built on the same lot since stood where
+                    // half of a row's walls would have, and were taken for it.
+                    if (low < 40 || lowLaid * 5 < low * 3) continue;
+                    int all = 0, laid = 0;
+                    for (BuildGoal.Placement p : drawing) {
+                        if (p.part() != BuildGoal.Part.BLOCK || p.pos().getY() < at.getY()) continue;
+                        all++;
+                        if (wall(level, p.pos()) && !TownBlocks.ofADrawing(level, v, p.pos())) laid++;
+                    }
+                    // (The most of it first: a taller row only begun has the same walls at its foot as a lower one, and some of its own.)
+                    if (laid + laid / (double) all > best) {
+                        best = laid + laid / (double) all;
+                        most = laid;
+                        was = new Ledger.Building(o.structure, at, d);
+                    }
+                }
+            }
+            if (was == null) return;                                        // (one looked over a visit)
+            LOG.info("[MCA-TERRACE] {}: {} given up at {} (its back {}) was left standing, {} blocks of it: to come down", Villages.name(id), was.structure(),
+                at.toShortString(), was.facing(), most);
+            Restore.abandoned(id, was, level.getGameTime());
+            return;
+        }
     }
 
     private static int step(int[] steps, int i) {

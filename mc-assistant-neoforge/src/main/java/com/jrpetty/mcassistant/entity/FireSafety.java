@@ -371,6 +371,13 @@ public final class FireSafety {
         return "a fire station: the town's fire buckets on a rack and its fire bell, after " + Annals.fires(village) + " fires";
     }
 
+    /** [court453] Is there a stone for a forge's floor, and the money for it (or one to spare that wants none)? */
+    private static boolean stoneToHand(ServerLevel level, Villages.Village v) {
+        if (TownBudget.stoneToSpare(level, v.id())) return true;
+        return Market.stock(level, v.id(), s -> s.is(Items.COBBLESTONE) || s.is(Items.STONE_BRICKS)) > 0
+            && TownBudget.mayTake(level, v.id(), Items.COBBLESTONE.getDefaultInstance(), 1) >= 1;
+    }
+
     /** Stone laid round the forges: every burnable block of a building's drawing beside a furnace, a few at a time. */
     static int stoneRound(ServerLevel level, Villages.Village v, Disasters.Town t, int most) {
         int n = 0;
@@ -390,8 +397,10 @@ public final class FireSafety {
                     if (n >= most) return n;
                     BlockState st = level.getBlockState(q);
                     if (!fabric.contains(q.asLong()) || !st.isCollisionShapeFullBlock(level, q) || !st.isFlammable(level, q, Direction.UP)) continue;
+                    if (!stoneToHand(level, v)) return n;                    // [court453] (no hand sent out to stand by a forge with none)
                     if (!TownJobs.atWork(level, v, "firesafety", q, "laying stone round the forge at " + FireBrigade.named(b.structure()))) return n;
                     Block stone = Crafts.masonry(level, v);
+                    if (stone == null && TownBudget.takeSpareStone(level, v)) stone = Blocks.STONE;       // [court453] of what lies there unwanted
                     if (stone == null) return n;
                     level.setBlock(q, stone.defaultBlockState(), 3);
                     Crafts.giveBack(level, v, st.getBlock().asItem(), 1);
