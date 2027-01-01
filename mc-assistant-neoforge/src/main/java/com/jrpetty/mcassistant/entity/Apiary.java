@@ -62,7 +62,7 @@ public final class Apiary {
     /** How far round the town a wild nest is looked for, in chunks; how many chunks a piece of work looks in. */
     // [bees450] Twelve chunks, twenty-four a look (were five and six). Willowplain's two keepers had no hive between them: the nests by the
     // square had long gone with the trees, seven more hung ninety to a hundred and ninety blocks out, and nobody looked past eighty.
-    static final int SEARCH_CHUNKS = 12, CHUNKS_A_LOOK = 24;
+    static final int SEARCH_CHUNKS = 12, CHUNKS_A_LOOK = 64;
     /** Ticks walking to a nest and getting no nearer before it is given up. */
     static final long GIVE_UP = 900L;
     /** How near the nest the keeper must be to take it. */
@@ -107,6 +107,8 @@ public final class Apiary {
     }
 
     public static void resetForTests() {
+        BARE.clear();
+        LACKED.clear();
         LOOKED.clear();
         EMPTY_ON.clear();
         SEEN_AT.clear();
@@ -166,6 +168,7 @@ public final class Apiary {
         String moved = bringHives(level, v, f, centre, r);
         if (moved != null) return moved;
         if (f.countCarried(s -> s.is(Items.BEEHIVE)) > 0) return null;
+        BARE.add(f.getUUID());
         return lookForWild(level, v, f);
     }
 
@@ -228,6 +231,42 @@ public final class Apiary {
 
     // ------------------------------------------------------------------ wild bees
 
+    /** [bees451] The keepers whose meadow was bare when they last stood in it. */
+    private static final java.util.Set<UUID> BARE = ConcurrentHashMap.newKeySet();
+    /** The hour a keeper is to be back from a nest by, and the ticks it is given for a block of the way there. */
+    private static final long HOME_BY = 12000L;
+    private static final int A_BLOCK = 7;
+    /** How long after looking all round the town for nests and finding none a keeper looks again. */
+    private static final long LOOK_AGAIN = 2000L, LACK_AGAIN = 600L;
+
+    /**
+     * [bees451] From a keeper's tick, every five seconds of its working day: with a bare meadow it sets out for a wild nest from wherever it is.
+     * (It walked out to the meadow first, two hundred and eighty blocks, looked about it, and set out back to the town for the nest there in the
+     * middle of the afternoon; it was dark before it got to it. Not one of a city's four keepers had a hive.)
+     */
+    static void setOut(VillageFolkEntity f, ServerLevel level) {
+        UUID id = f.ownerId();
+        if (id == null || f.workZone() == null || ERRANDS.containsKey(f.getUUID()) || !f.onShift() || f.onBreak() || !Clock.day(level)) return;
+        if (f.countCarried(s -> s.is(Items.BEEHIVE) || s.is(Items.BEE_NEST)) > 0) return;        // a swarm to set down first
+        BlockPos plot = f.workZone().center();
+        if (Arrived.at(level, plot)) {
+            if (!Crafts.hivesAt(level, plot, Math.min(6, f.workZone().radius())).isEmpty()) { BARE.remove(f.getUUID()); return; }
+            BARE.add(f.getUUID());
+        }
+        Villages.Village v = Villages.get(id);
+        if (v == null || !BARE.contains(f.getUUID())) return;
+        String kept = Ledger.note(id, MEADOW + f.getUUID());
+        if (kept != null && !kept.isEmpty()) {
+            BlockPos old = null;
+            try { old = BlockPos.of(Long.parseLong(kept)); } catch (NumberFormatException ignored) { }
+            if (old != null && old.distSqr(plot) >= 8 * 8) return;                                 // its old hives to bring over
+            forgetMeadow(v, f);                                                                    // the same ground, and bare: nothing to bring
+        }
+        if (!CraftScale.stands(id, STRUCTURE) && f.nearerMeadow(level)) return;                   // a meadow nearer home, before there are bees on it
+        String out = lookForWild(level, v, f);
+        if (out != null) f.brain(out);
+    }
+
     /** [bees450] Is it out after a wild nest (off its plot, and not to be walked back to it)? */
     static boolean out(VillageFolkEntity f) {
         return !ERRANDS.isEmpty() && ERRANDS.containsKey(f.getUUID()) && Clock.day(f.level());
@@ -278,9 +317,11 @@ public final class Apiary {
     @Nullable
     static String lookForWild(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         if (ERRANDS.containsKey(f.getUUID())) return null;
-        long day = level.getDayTime() / 24000L;
+        long day = level.getDayTime() / 24000L, now = level.getGameTime();
+        // [bees451] Looked all round: again in a couple of hours. (Till tomorrow, it was, and a look at first light, with the country round the
+        // town not in yet, was the whole day's.)
         Long empty = EMPTY_ON.get(v.id());
-        if (empty != null && empty == day) return null;                       // looked all round today: tomorrow
+        if (empty != null && now >= empty && now - empty < LOOK_AGAIN) return null;
         int from = LOOKED.getOrDefault(v.id(), 0);
         int cx = v.centre().getX() >> 4, cz = v.centre().getZ() >> 4;
         BlockPos best = null;
@@ -305,7 +346,7 @@ public final class Apiary {
         if (best == null) {
             if (i >= SPIRAL.size()) {
                 LOOKED.put(v.id(), 0);
-                EMPTY_ON.put(v.id(), day);
+                EMPTY_ON.put(v.id(), now);
                 f.brain("no wild bees anywhere about the town today");
             } else {
                 LOOKED.put(v.id(), i);
@@ -313,6 +354,20 @@ public final class Apiary {
             return null;
         }
         LOOKED.put(v.id(), 0);
+        if (!INSTANT && level.getDayTime() % 24000L + A_BLOCK * (long) Math.sqrt(best.distSqr(f.blockPosition())) > HOME_BY) return null;   // [bees451] not today
+        // [bees451] Fitted out for it before it sets foot out of doors: shears if there are any to be had, and
+        // its smoker, or a campfire. (All four of a city's keepers had smokers in their packs, and waited for days on coal to make a campfire of.)
+        if (!INSTANT) {
+            Long lacked = LACKED.get(f.getUUID());
+            long tick = level.getGameTime();
+            if (lacked != null && tick >= lacked && tick - lacked < LACK_AGAIN) return null;
+            toolToHand(level, v, f);
+            if (!FieldTools.hasSmoker(f) && !campfireToHand(level, v, f)) {
+                LACKED.put(f.getUUID(), tick);
+                f.brain("knows of a wild bees' nest, and waits on a smoker or a campfire to calm them with");
+                return null;
+            }
+        }
         BlockPos stand = reach == null ? null : reach.nearest(best, 0, WALK_SLACK + 1);
         ERRANDS.put(f.getUUID(), new Errand(best, stand == null ? best : stand, level.getGameTime()));
         return "set out for a wild bees' nest it found " + (int) Math.sqrt(best.distSqr(f.blockPosition())) + " blocks off";
@@ -326,12 +381,14 @@ public final class Apiary {
     static String takeNest(ServerLevel level, Villages.Village v, VillageFolkEntity f, BlockPos nest) {
         boolean shears = Crafts.shears(level, v, f);
         boolean bottle = !shears && Crafts.bottle(level, v) && Crafts.take(level, v, s -> s.is(Items.GLASS_BOTTLE), 1);
-        if (!shears && !bottle) return "found the wild nest, but had no shears and no bottle to take it with";
-        if (!campfireToHand(level, v, f)) {
+        // [bees451] With neither, the smoke is enough to take the nest down by; what honey is in it goes home with the bees. (Two of a city's keepers
+        // walked two hundred and fifty blocks to a nest each, and stood under it with nothing to cut the comb: they left the bees there too.)
+        boolean smoked = FieldTools.smokeNest(level, f, nest);
+        if (!smoked && !campfireToHand(level, v, f)) {
             if (bottle) Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE));
             return "found the wild nest, but had no campfire to calm the bees with (and nothing to make one of)";
         }
-        BlockPos fire = fireSpot(level, nest);
+        BlockPos fire = smoked ? null : fireSpot(level, nest);
         if (fire != null) {
             f.removeMatching(s -> s.is(Items.CAMPFIRE), 1);
             level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true), 3);
@@ -367,7 +424,22 @@ public final class Apiary {
         level.playSound(null, nest, SoundEvents.BEEHIVE_SHEAR, SoundSource.NEUTRAL, 0.8F, 1.0F);
         Villages.tell(v.id(), level.getDayTime() / 24000L, f.displayNameCap() + " brought a wild bees' nest home"
             + (bees > 0 ? ", " + bees + (bees == 1 ? " bee" : " bees") + " in it" : "") + ": the town keeps bees of its own");
-        return "took the wild nest down under a campfire's smoke" + harvest + "; the swarm is carried home";
+        return "took the wild nest down " + (smoked ? "under its smoker" : "under a campfire's smoke") + harvest + "; the swarm is carried home";
+    }
+
+    /** [bees451] When each keeper was last found short of what a nest is taken with. */
+    private static final Map<UUID, Long> LACKED = new ConcurrentHashMap<>();
+
+    /** [bees451] Shears in the keeper's pack, for the comb: its own, the stores', or made at the bench; asked of the smiths if there are none. */
+    private static void toolToHand(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        if (Crafts.shears(level, v, f)) return;
+        Bench.Plan plan = Bench.plan(level, v, Items.SHEARS, 1, Bench.handOf(level, v, f, CraftScale.houseOf(v.id(), AssistantEntity.StationTask.BEEKEEP)));
+        if (plan.ok() && Bench.take(level, v, plan, f)) {
+            ItemStack left = f.insertItem(new ItemStack(Items.SHEARS));
+            if (left.isEmpty()) return;
+            Crafts.store(level, v, left);
+        }
+        InputWants.want(v.id(), Items.SHEARS, 1);
     }
 
     /** A campfire in the keeper's pack: its own, the stores', or made at the bench of their sticks, logs and coal. */

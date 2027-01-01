@@ -622,6 +622,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // [lifefix] On a bench, a café chair, a picnic table, or on its way to one: held there till a reason to get up comes
         // (Seating.hold), not walked off it by the rest of its brain a tick later.
         if (Seating.hold(this)) return;
+        if (tickCount % 100 == 37 && stationTask() == StationTask.BEEKEEP && level() instanceof net.minecraft.server.level.ServerLevel meadow)
+            Apiary.setOut(this, meadow);                       // [bees451] no bees of its own yet: after some, first thing
         if (tickCount % 10 == 3 && onGround() && !getNavigation().isDone() && level() instanceof net.minecraft.server.level.ServerLevel underfoot)
             Trodden.step(this, underfoot);                     // [worn450] the grass worn under its feet on the way home
         if (MarketDay.hold(this)) return;                      // [lifefix] market day: behind its stall's counter, or round the stalls
@@ -3530,6 +3532,22 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public boolean heldByAnother() {
         return tickCount - ownTick > 8;
+    }
+
+    /** [shift451] Has it been on a shift in the town's works since it came into the world; and how often it has been put back on the one it was at? */
+    boolean beenDown;
+    int sentOn;
+
+    /** [shift451] From WorksGoal: on a shift (or on its way up from one). */
+    public void down() {
+        beenDown = true;
+    }
+
+    /** [shift451] Tests: as it is when a world has just been opened. */
+    public void freshForTests() {
+        beenDown = false;
+        sentOn = 0;
+        clearQueue();
     }
 
     /** [0.381.0] The last tick its own brain was left to run. */
@@ -7471,6 +7489,47 @@ public class VillageFolkEntity extends AssistantEntity {
     }
 
     private long groundsLooked = Long.MIN_VALUE;
+
+    /**
+     * [bees451] The same for a beekeeper with no hive on its meadow yet (Apiary.setOut): once a day, a meadow nearer the town if its own is a
+     * good way further out than it need be. (Three of a city's four keepers had theirs two hundred and seventy to three hundred and fifty blocks
+     * from the square, each pegged out on its own bearing before the nearest ground was asked for, and never a bee on one of them.)
+     */
+    boolean nearerMeadow(net.minecraft.server.level.ServerLevel server) {
+        WorkZone z = workZone();
+        long day = Math.floorDiv(server.getDayTime(), 24000L);
+        if (z == null || groundsLooked == day || villageCentre == null) return false;
+        groundsLooked = day;
+        Reach walk = Reach.of(server, ownerId(), villageCentre);
+        if (walk == null) return false;
+        BlockPos c = z.center();
+        double out = Math.sqrt(Visitors.flat(c, villageCentre));
+        boolean cut = walk.covers(c.getX(), c.getZ()) && !walk.reaches(c, z.radius());
+        if (!cut && out <= LandUse.growthReach(ownerId()) + z.radius() + PASTURE_BELT + 24) return false;
+        avoidHere = z;
+        BlockPos site;
+        try {
+            site = findSite(StationTask.BEEKEEP, radiusFor(StationTask.BEEKEEP));
+        } finally {
+            avoidHere = null;
+        }
+        if (site == null || !cut && Math.sqrt(Visitors.flat(site, villageCentre)) > out - 48) return false;
+        setStation(site, StationTask.BEEKEEP);
+        assignPlot(WorkZone.around(site, radiusFor(StationTask.BEEKEEP), WorkZone.DEFAULT_DEPTH), patchNameFor(StationTask.BEEKEEP));
+        setAutonomous(true);
+        FolkTalk.speak(this, FolkTalk.pick(getRandom(), "My meadow was a day's march off. I've found one the bees and I can both put up with.",
+            "New meadow, nearer home. Same flowers, half the blisters.", "I've moved my meadow in. Nobody was going to come out there for honey.",
+            "That old meadow was lovely. It was also in another country.", "Closer meadow from today. The bees don't mind. I've yet to have any.",
+            "I've pegged out a meadow you can actually see the town from."));
+        brain("a new meadow for its hives, nearer home");
+        return true;
+    }
+
+    /** Tests: a keeper's own look at the meadow it has. */
+    public boolean nearerMeadowForTests() {
+        groundsLooked = Long.MIN_VALUE;
+        return level() instanceof net.minecraft.server.level.ServerLevel sl && nearerMeadow(sl);
+    }
 
     /** Grounds for a hunter other than these; null if there are none. */
     @Nullable

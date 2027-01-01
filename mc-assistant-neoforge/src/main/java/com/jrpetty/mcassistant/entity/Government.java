@@ -153,9 +153,23 @@ public final class Government {
 
     // ------------------------------------------------------------------ the founding and the mornings
 
+    /**
+     * [seat451] A town that has already voted a player into the seat is one that votes. (Its form was settled on its first morning whoever
+     * sat there, and a player the folk had elected found a chaplain or a general in the office next day, with no vote taken.)
+     */
+    static Form withASeat(UUID village, Form suits) {
+        return PlayerLeader.leaderId(village) != null && !FormChoice.democratic(suits) ? Form.DEMOCRACY : suits;
+    }
+
+    /** Tests: does an elected player keep the seat, whatever form the town's character suits? */
+    public static boolean keepsSeatForTests(UUID village) {
+        for (Form f : Form.values()) if (!FormChoice.democratic(withASeat(village, f))) return false;
+        return true;
+    }
+
     /** At its founding: the form its character suits, and for a lordship or the chaplain's rule its first leader. */
     static void found(ServerLevel level, Villages.Village v, Identity.Rec r, long day) {
-        r.gov = FormChoice.choose(r.axes, v.id());                      // [featcivic] most towns elected democracies
+        r.gov = withASeat(v.id(), FormChoice.choose(r.axes, v.id()));   // [featcivic] most towns elected democracies
         r.govSince = day;
         if (r.gov == Form.LORD) {
             VillageFolkEntity first = Identity.leader(v.id());

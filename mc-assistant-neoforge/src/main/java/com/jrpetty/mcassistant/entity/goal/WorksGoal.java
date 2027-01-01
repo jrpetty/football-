@@ -103,6 +103,7 @@ public class WorksGoal extends Goal {
         job = a.peekJob();
         myGen = a.taskGen();
         outJob = job != null && MineStairs.OUT.equals(job.arg());
+        if (a instanceof VillageFolkEntity miner) miner.down();   // [shift451]
         task = null;
         digging = null;
         blocks.clear();

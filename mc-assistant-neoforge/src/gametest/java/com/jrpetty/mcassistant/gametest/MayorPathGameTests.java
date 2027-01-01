@@ -661,8 +661,10 @@ public class MayorPathGameTests {
                 String deb = FolkTalk.answer(folk.get(0), p, TalkTopic.SAY, "Let's hold a debate at the board");
                 helper.assertTrue(PlayerLife.ctx(p).page.equals("campaign"), "the debate from talk: " + deb);
                 press(p, "campaign", "vote", args("who", me.toString()));
+                warm(id, p, 100);                                     // (eight voters, each with views of its own: a lead that no luck of theirs undoes)
+                weakenFolkCandidates(id);
                 Elections.countForTests(level, v);
-                helper.assertTrue(PlayerLeader.leads(id, me), "won");
+                helper.assertTrue(PlayerLeader.leads(id, me), "won: " + com.jrpetty.mcassistant.village.Ledger.note(id, "election.last"));
                 press(p, "desk", "oath", new CompoundTag());
                 ItemStack seal = new ItemStack(MayorItems.SEAL_OF_OFFICE.get());
                 p.setItemInHand(InteractionHand.MAIN_HAND, seal);

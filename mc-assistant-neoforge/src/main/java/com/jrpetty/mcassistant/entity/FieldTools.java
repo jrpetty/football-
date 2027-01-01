@@ -1254,6 +1254,21 @@ public final class FieldTools {
             + (comb > 0 && honey > 0 ? " and " : "") + (honey > 0 ? (honey == 1 ? "a bottle" : honey + " bottles") + " of honey" : "");
     }
 
+    /** [bees451] Has this keeper a bee smoker of its own in its pack? */
+    static boolean hasSmoker(VillageFolkEntity f) {
+        return FieldItems.BEE_SMOKER.isBound() && !carried(f, FieldItems.BEE_SMOKER.get()).isEmpty();
+    }
+
+    /** [bees451] The bees in a wild nest calmed with the keeper's own smoker, in place of a campfire under it (Apiary.takeNest). False if it has none. */
+    static boolean smokeNest(ServerLevel level, VillageFolkEntity f, BlockPos nest) {
+        if (!hasSmoker(f)) return false;
+        show(f, FieldItems.BEE_SMOKER.get(), 80);
+        BeeSmokerItem.puff(level, nest, f.getEyePosition());
+        BeeSmokerItem.smokeHive(level, nest);
+        wear(f, carried(f, FieldItems.BEE_SMOKER.get()));
+        return true;
+    }
+
     private static boolean takeShears(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         ItemStack one = Crafts.takeOne(level, v, s -> s.is(Items.SHEARS));
         if (one.isEmpty()) return false;

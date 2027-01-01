@@ -396,12 +396,12 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
-    /** [bees450] The same by its own legs: off its plot and across the town to the nest, not walked back at the first step, and the nest brought home. */
-    @GameTest(template = EMPTY, timeoutTicks = 1400, batch = "if32_a_nest_fetched")
+    /** [bees451] The same by its own legs and of its own accord: from home to the nest first thing, not walked back at the first step, and its bees set down in its meadow. */
+    @GameTest(template = EMPTY, timeoutTicks = 5400, batch = "if32_a_nest_fetched")
     public static void if32_a_nest_fetched(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
-        level.setDayTime(24000L * 2 + 3600);
+        level.setDayTime(24000L * 2 + 2000);
         int x = 13526000;
         UUID id = town(helper, level, x, 3);
         Villages.Village v = Villages.get(id);
@@ -409,23 +409,25 @@ public class IdleFolkGameTests {
         Kit.prepare(level, x + 48, Z, 48);
         com.jrpetty.mcassistant.entity.Reach.reset();
         com.jrpetty.mcassistant.entity.Apiary.resetForTests();
-        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHEARS));
-        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CAMPFIRE));
         VillageFolkEntity k = (VillageFolkEntity) Villages.folkOf(id).get(0);
         k.setJob(StationTask.BEEKEEP);
+        // (No campfire, no coal to make one of, no shears and no bottle: its own smoker is enough.)
+        helper.assertTrue(k.insertItem(new net.minecraft.world.item.ItemStack(com.jrpetty.mcassistant.item.FieldItems.BEE_SMOKER.get())).isEmpty(), "a smoker in its pack");
         BlockPos plot = Kit.surface(level, x - 20, Z);
+        k.removeMatching(q -> q.is(net.minecraft.world.item.Items.BEEHIVE) || q.is(net.minecraft.world.item.Items.BEE_NEST), 64);   // (a new keeper's own swarm, lost)
         k.assignPlot(new com.jrpetty.mcassistant.entity.WorkZone(plot.offset(-5, -4, -5), plot.offset(5, 6, 5), 0), "the bees");
-        k.moveTo(plot.getX() + 0.5, plot.getY(), plot.getZ() + 0.5, 0.0F, 0.0F);
         BlockPos nest = nestOn(level, x + 20, Z + 6);
-        int[] t = { 0 };
+        int[] t = { 0 }, took = { 0 }, out = { 0 };
         helper.onEachTick(() -> {
             t[0]++;
-            if (t[0] == 20) nextNest(level, v, k);
-            if (t[0] < 20) return;
             boolean taken = !level.getBlockState(nest).is(net.minecraft.world.level.block.Blocks.BEE_NEST);
-            if (taken || t[0] == 1300) {
-                Kit.log("[VT] if32 over after " + t[0] + " ticks: nest taken " + taken + ", keeper " + (int) Math.sqrt(k.blockPosition().distSqr(nest)) + " from it, " + k.brainNoteForBooks());
-                helper.assertTrue(taken, "the nest fetched: " + k.brainNoteForBooks());
+            if (taken && took[0] == 0) took[0] = t[0];
+            if (out[0] == 0 && com.jrpetty.mcassistant.entity.Apiary.errandForTests(k) != null) out[0] = t[0];
+            if (took[0] == 0) k.removeMatching(q -> q.is(net.minecraft.world.item.Items.BEEHIVE), 64);          // (and the one its trade gives it on its first day)
+            int hives = com.jrpetty.mcassistant.entity.Apiary.hivesForTests(level, plot);
+            if (hives > 0 || t[0] == 5200) {
+                Kit.log("[VT] if32 over after " + t[0] + " ticks: set out at " + out[0] + ", nest taken at " + took[0] + ", hives in its meadow " + hives + ", keeper " + (int) Math.sqrt(k.blockPosition().distSqr(nest)) + " from it, " + k.brainNoteForBooks());
+                helper.assertTrue(taken && hives > 0, "the nest fetched and set down at home: " + taken + ", " + hives + ", " + k.brainNoteForBooks());
                 helper.succeed();
             }
         });

@@ -915,6 +915,45 @@ public class MineWorksGameTests {
         });
     }
 
+    /** [shift451] The world opened with a miner thirty blocks down, its shift half done: on with it there, not up to the top as one lost. */
+    @GameTest(template = "empty", timeoutTicks = 700, batch = "mw19_on_with_the_shift")
+    public static void mw19_on_with_the_shift(GameTestHelper helper) {
+        Rig r = rig(helper, 5474000, 1);
+        VillageFolkEntity m = r.miners().get(0);
+        kit(m, Items.IRON_PICKAXE);
+        zone(r, m, 16);
+        int deep = TOP - 30;
+        tower(r, deep - 3);
+        MineWorks.sinkForTests(r.level(), r.v(), 40, m);
+        m.clearQueue();
+        r.level().setDayTime(8 * 24000L + 3000);
+        final String[] did = { "", "" };
+        // A bit of gallery in the rock, sixty blocks out from the shaft: well off its plot at the pithead.
+        BlockPos spot = new BlockPos(r.sx() + 60, TOP - 30, r.sz());
+        Kit.hold(r.level(), spot.getX(), spot.getZ(), 16);
+        helper.runAtTickTime(20, () -> {
+            stone(r.level(), spot.getX() - 4, spot.getY() - 1, spot.getZ() - 4, spot.getX() + 4, spot.getY() + 14, spot.getZ() + 4);   // (rock enough over it that it is no pocket under the turf: StuckSpots)
+            for (int dx = -2; dx <= 2; dx++) for (int dy = 0; dy <= 1; dy++) r.level().setBlock(spot.offset(dx, dy, 0), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            m.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+        });
+        helper.runAtTickTime(100, () -> {                       // (the sky's light gone from it)
+            m.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+            m.freshForTests();
+        });
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 102) return;
+            com.jrpetty.mcassistant.entity.Job j = m.peekJob();
+            if (j != null && j.type() == com.jrpetty.mcassistant.entity.Job.Type.BUILD) { m.clearQueue(); return; }   // (a town of one: nobody else to call to its building)
+            if (j != null && j.type() == com.jrpetty.mcassistant.entity.Job.Type.MINE && did[0].isEmpty()) did[0] = j.arg() + " at tick " + t;
+            if (!did[0].isEmpty() || t >= 600) {
+                Kit.log("[VT] mw19 its first job: " + did[0] + "; " + m.debugLine());
+                helper.assertTrue(did[0].startsWith(MineWorks.ARG), "on with its shift: " + did[0]);
+                helper.succeed();
+            }
+        });
+    }
+
     /** [climb87] A folk shut in solid rock on every side digs its head free and lives. */
     @GameTest(template = "empty", timeoutTicks = 700, batch = "mw10_dug_free")
     public static void mw10_dug_free(GameTestHelper helper) {

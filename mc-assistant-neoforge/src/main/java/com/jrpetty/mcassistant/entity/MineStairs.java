@@ -383,6 +383,7 @@ public final class MineStairs extends SavedData {
             return;
         }
         if (!f.isAlive() || f.isPassenger() || f.isSleeping()) return;
+        if (MineWorks.carryOn(f)) { BELOW.remove(id); return; }
         BlockPos feet = f.blockPosition();
         // [mine-safety] Or deep in the town's mine with the sky over it (the open top of a pit, a gallery out
         // into a hillside): below ground all the same (MineSafety.below).

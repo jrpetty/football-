@@ -470,6 +470,14 @@ public class DaysWorkGameTests {
             Kit.log("[VT] dw19 staked over the water, moved " + moved + " to " + now.subtract(heart).toShortString());
             helper.assertTrue(moved && now.getX() < heart.getX() + 36, "found grounds on this side");
             helper.assertTrue(!h.nearerGroundsForTests(), "and it keeps those");
+            // [bees451] And a beekeeper whose meadow was pegged out a long way off: one nearer home.
+            VillageFolkEntity k = folk.get(3);
+            k.assignPlot(WorkZone.around(heart.offset(-340, 0, 0), 6, WorkZone.DEFAULT_DEPTH), "The Meadow");
+            boolean came = k.nearerMeadowForTests();
+            BlockPos meadow = k.workZone().center();
+            Kit.log("[VT] dw19 keeper's meadow, moved " + came + " to " + meadow.subtract(heart).toShortString() + ", " + k.patchName());
+            helper.assertTrue(came && Math.abs(meadow.getX() - heart.getX()) <= line + 60 && k.stationTask() == StationTask.BEEKEEP, "a meadow nearer home");
+            helper.assertTrue(!k.nearerMeadowForTests(), "and it keeps that");
             helper.succeed();
         });
     }

@@ -15,6 +15,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Allotments.java|Crafts.store(le
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Apiary.java|Crafts.store(level, v, new ItemStack(Items.CANDLE, n));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Apiary.java|Crafts.store(level, v, new ItemStack(Items.HONEYCOMB, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Apiary.java|ItemStack left = f.insertItem(new ItemStack(Items.CAMPFIRE));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Apiary.java|ItemStack left = f.insertItem(new ItemStack(Items.SHEARS));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Apiary.java|if (bottle) Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Archery.java|Crafts.store(level, v, new ItemStack(Items.HAY_BLOCK)); // the bale it stood in for
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Architecture.java|Crafts.store(level, v, new ItemStack(Items.COAL));

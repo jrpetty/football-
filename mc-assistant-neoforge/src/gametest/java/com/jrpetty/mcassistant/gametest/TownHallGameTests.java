@@ -497,7 +497,9 @@ public class TownHallGameTests {
             String wage = act(p, "minwage", form("wage", "8"));
             Kit.log("[VT] th09 wage: " + wage);
             helper.assertTrue(!wage.startsWith("!"), "the minimum wage set: " + wage);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Government.keepsSeatForTests(id), "no chaplain or general over the elected player");
             com.jrpetty.mcassistant.entity.Identity.seedForTests(level, v);       // the town's first morning: its law-book
+            helper.assertTrue(PlayerLeader.leads(id, p.getUUID()), "the player still leads after the town's first morning");
             com.jrpetty.mcassistant.entity.LawBook.resetLawsForTests(level, v);
             com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.CURFEW, 0);
             String asked = act(p, "law", LifePage.args("law", "CURFEW", "n", 1));

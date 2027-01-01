@@ -2086,6 +2086,25 @@ public final class MineWorks {
         return true;
     }
 
+    /**
+     * [shift451] A miner down in the works with nothing in its hands, its shift not over, that has not been at a face since it came into the
+     * world: the world was shut with it down there (or its ground went out from round it). On with the shift where it stands. True while that
+     * is in hand; two minutes of it at the most, and then it is lost like anybody else.
+     *
+     * <p>What a folk is at is not saved. Every time a world was opened its whole pit was "lost underground", and nineteen of Willowplain's
+     * climbed two hundred steps to the top, walked home, and had lost the day.
+     */
+    static boolean carryOn(VillageFolkEntity f) {
+        if (f.beenDown || f.stationTask() != AssistantEntity.StationTask.MINE || f.sentOn > 24 || !f.onShift() || !handles(f) || !below(f)) return false;
+        Long rest = REST.get(f.getUUID());
+        if (rest != null && f.level().getGameTime() < rest) return false;
+        f.sentOn++;
+        if (f.onBreak() || f.getTarget() != null || f.peekJob() != null) return true;              // its bite to eat first, or the thing at its throat
+        f.enqueue(Job.mine(f.workZone().depth(), ARG));
+        f.brain("back to the face, where it left off");
+        return true;
+    }
+
     private static final Map<UUID, Integer> WALKS = new ConcurrentHashMap<>();
 
     /** Nothing free for it: it waits a minute before it asks again. */

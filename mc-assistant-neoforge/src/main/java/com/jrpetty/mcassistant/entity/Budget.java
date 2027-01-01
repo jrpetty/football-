@@ -135,7 +135,7 @@ public final class Budget {
         b.keepKit.put(Kit.SHOVEL, hands + spares);
         b.keepKit.put(Kit.SWORD, guards + trades.getOrDefault(AssistantEntity.StationTask.HUNT, 0) + spares);
         b.keepKit.put(Kit.BOW, guards + spares);
-        b.keepKit.put(Kit.SHEARS, trades.getOrDefault(AssistantEntity.StationTask.RANCH, 0) + spares);
+        b.keepKit.put(Kit.SHEARS, trades.getOrDefault(AssistantEntity.StationTask.RANCH, 0) + trades.getOrDefault(AssistantEntity.StationTask.BEEKEEP, 0) + spares);   // [bees451] and the keepers'
         b.keepKit.put(Kit.ROD, trades.getOrDefault(AssistantEntity.StationTask.FISH, 0) + spares);
         for (Kit k : new Kit[]{ Kit.SHIELD, Kit.HELMET, Kit.CHEST, Kit.LEGS, Kit.BOOTS }) b.keepKit.put(k, guards + spares);
         // Of each kind, it keeps its best: the dearest first, up to the count.
