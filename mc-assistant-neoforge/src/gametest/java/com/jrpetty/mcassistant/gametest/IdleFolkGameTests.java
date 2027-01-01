@@ -247,6 +247,203 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /** [fuel450] Winter, timber to spare and no charcoal: a smelter with no ore burns some for the town's stoves; not in summer, nor of the builders' logs. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "if29_charcoal_for_the_stoves")
+    public static void if29_charcoal_for_the_stoves(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 13514000, 3);
+        Villages.Village v = Villages.get(id);
+        Villages.ageForTests(id, Villages.Age.STONE);
+        // Coal enough for everything else the town wants it for.
+        for (int i = 0; i < 4; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, 64));
+        try {
+            com.jrpetty.mcassistant.entity.Housekeeping.seasonForTests(com.jrpetty.mcassistant.entity.Seasons.Season.WINTER);
+            Villages.forgetStock();
+            boolean few = com.jrpetty.mcassistant.entity.Fuel.hearthsWant(level, id);
+            for (int i = 0; i < 10; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 64));
+            Villages.forgetStock();
+            boolean plenty = com.jrpetty.mcassistant.entity.Fuel.hearthsWant(level, id);
+            com.jrpetty.mcassistant.entity.Housekeeping.seasonForTests(com.jrpetty.mcassistant.entity.Seasons.Season.SUMMER);
+            boolean summer = com.jrpetty.mcassistant.entity.Fuel.hearthsWant(level, id);
+            com.jrpetty.mcassistant.entity.Housekeeping.seasonForTests(com.jrpetty.mcassistant.entity.Seasons.Season.WINTER);
+            VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+            f.setJob(StationTask.SMELT);
+            boolean burns = f.burnCharcoal();
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHARCOAL, 16));
+            Villages.forgetStock();
+            boolean enough = com.jrpetty.mcassistant.entity.Fuel.hearthsWant(level, id);
+            Kit.log("[VT] if29 no logs " + few + ", logs " + plenty + ", summer " + summer + ", the smelter burns some " + burns + ", with enough in " + enough + "; " + f.debugLine());
+            helper.assertTrue(!few && plenty && !summer && !enough, "when it is wanted: " + few + " " + plenty + " " + summer + " " + enough);
+            helper.assertTrue(burns, "and a smelter sees to it");
+        } finally {
+            com.jrpetty.mcassistant.entity.Housekeeping.seasonForTests(null);
+        }
+        helper.succeed();
+    }
+
+    /** [well450] A well its people asked for stands full to the brim, one dug before is topped up, and a folk sent across it walks round. */
+    @GameTest(template = EMPTY, timeoutTicks = 500, batch = "if31_a_well_to_the_brim")
+    public static void if31_a_well_to_the_brim(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 13522000;
+        UUID id = town(helper, level, x, 3);
+        Villages.Village v = Villages.get(id);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET));
+        BlockPos mid = Kit.surface(level, x + 20, Z + 20);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Petitions.wellAtForTests(level, v, mid), "the well is built");
+        helper.assertTrue(level.getFluidState(mid).isSource() && !level.getBlockState(mid.below()).isAir(), "its water to the brim, the ground under it whole");
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        f.moveTo(mid.getX() - 4.5, mid.getY(), mid.getZ() + 0.5, 0.0F, 0.0F);
+        f.walkTo(mid.east(5), 0.8);
+        int[] t = { 0 };
+        boolean[] in = { false };
+        helper.onEachTick(() -> {
+            t[0]++;
+            if (f.isInWater()) in[0] = true;
+            if (t[0] % 40 == 0 && f.blockPosition().distSqr(mid.east(5)) > 6) f.walkTo(mid.east(5), 0.8);
+            if (f.blockPosition().distSqr(mid.east(5)) <= 6 || t[0] == 400) {
+                Kit.log("[VT] if31 over after " + t[0] + " ticks, at " + f.blockPosition().subtract(mid).toShortString() + " from the well, in the water: " + in[0]);
+                helper.assertTrue(!in[0] && f.blockPosition().distSqr(mid.east(5)) <= 6, "round the well, and not into it: " + in[0] + " " + f.blockPosition().subtract(mid).toShortString());
+                helper.succeed();
+            }
+        });
+    }
+
+    /** [worn450] Two houses out past the streets: a path in from the first, the second's running into it, worn only where feet go. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if30_a_path_worn_home")
+    public static void if30_a_path_worn_home(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 13518000;
+        UUID id = town(helper, level, x, 3);
+        Villages.Village v = Villages.get(id);
+        Kit.hold(level, x + 50, Z + 20, 96);
+        Kit.prepare(level, x + 50, Z + 20, 96);
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.Trodden.resetForTests();
+        int reach = Villages.townReach(id);
+        BlockPos a = Kit.surface(level, x + reach + 30, Z + 50), b = Kit.surface(level, x + reach + 42, Z + 62);
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", a, net.minecraft.core.Direction.NORTH);
+        List<int[]> one = com.jrpetty.mcassistant.entity.Trodden.planForTests(level, v, 3);
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", b, net.minecraft.core.Direction.NORTH);
+        List<int[]> two = com.jrpetty.mcassistant.entity.Trodden.planForTests(level, v, 3);
+        helper.assertTrue(one.size() >= 15, "a way in from the first: " + one.size());
+        helper.assertTrue(two.size() > one.size() && two.size() - one.size() <= 45, "the second's joins it: " + one.size() + " then " + two.size());
+        int nearest = one.stream().mapToInt(c -> Math.max(Math.abs(c[0] - a.getX()), Math.abs(c[1] - a.getZ()))).min().orElse(99);
+        int in = one.stream().mapToInt(c -> c[0] - x).min().orElse(999);
+        // A flat stone somebody set down in the way, and a walk ten blocks off it.
+        int[] mid = one.get(one.size() / 2);
+        BlockPos stone = Kit.surface(level, mid[0], mid[1]).below();
+        com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, stone, true);
+        for (int k = 0; k < 20; k++) com.jrpetty.mcassistant.entity.Trodden.wearForTests(level, id, Kit.surface(level, x + reach + 60, Z - 30));
+        long before = two.stream().filter(c -> level.getBlockState(Kit.surface(level, c[0], c[1]).below()).is(net.minecraft.world.level.block.Blocks.DIRT_PATH)).count();
+        for (int[] c : two) com.jrpetty.mcassistant.entity.Trodden.wearForTests(level, id, Kit.surface(level, c[0], c[1]));
+        for (int[] c : two) com.jrpetty.mcassistant.entity.Trodden.wearForTests(level, id, Kit.surface(level, c[0], c[1]));
+        long after = two.stream().filter(c -> level.getBlockState(Kit.surface(level, c[0], c[1]).below()).is(net.minecraft.world.level.block.Blocks.DIRT_PATH)).count();
+        boolean kept = !level.getBlockState(stone).is(net.minecraft.world.level.block.Blocks.DIRT_PATH);
+        com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, stone, false);
+        // The same paths after a restart, out of the town's own book.
+        com.jrpetty.mcassistant.entity.Trodden.resetForTests();
+        int again = com.jrpetty.mcassistant.entity.Trodden.planForTests(level, v, 3).size();
+        Kit.log("[VT] if30 " + one.size() + " blocks, then " + two.size() + " with the second; starts " + nearest + " from the house, comes in to " + in + " (streets to " + reach
+            + "); worn " + before + " -> " + after + ", player's kept " + kept + "; after a restart " + again);
+        helper.assertTrue(nearest <= 12 && in <= reach + 1, "from the house to the streets: " + nearest + ", " + in);
+        helper.assertTrue(before == 0 && after >= two.size() * 3 / 4, "worn where they walk, and nowhere else: " + before + ", " + after + " of " + two.size());
+        helper.assertTrue(kept, "a player's own block is left alone");
+        helper.assertTrue(again == two.size(), "the same paths after a restart: " + again);
+        helper.succeed();
+    }
+
+    /** [bees450] A beekeeper with no hive finds a wild nest in a garden tree, and one a hundred and fifty blocks out; a nest a player hung is the
+     *  player's, and one it could not take is left alone while there is another to go to. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if28_wild_bees")
+    public static void if28_wild_bees(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 13510000;
+        UUID id = town(helper, level, x, 3);
+        Villages.Village v = Villages.get(id);
+        Kit.hold(level, x + 48, Z, 48);
+        Kit.prepare(level, x + 48, Z, 48);
+        Kit.hold(level, x + 150, Z, 16);
+        Kit.prepare(level, x + 150, Z, 16);
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.Apiary.resetForTests();
+        VillageFolkEntity k = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        k.setJob(StationTask.BEEKEEP);
+        BlockPos players = nestOn(level, x + 24, Z + 6), garden = nestOn(level, x + 58, Z + 4), far = nestOn(level, x + 150, Z);
+        com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, players, true);
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", Kit.surface(level, x + 60, Z), net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.Apiary.INSTANT = true;
+        try {
+            BlockPos first = nextNest(level, v, k);
+            for (int i = 0; i < 4 && com.jrpetty.mcassistant.entity.Apiary.errandForTests(k) != null; i++) com.jrpetty.mcassistant.entity.Apiary.errandStepForTests(k, level);
+            boolean stands = level.getBlockState(garden).is(net.minecraft.world.level.block.Blocks.BEE_NEST);   // no shears in this town, and no bottle
+            BlockPos second = nextNest(level, v, k);
+            Kit.log("[VT] if28 first " + first + " (garden " + garden + "), still there " + stands + ", then " + second + " (far " + far + ")");
+            helper.assertTrue(garden.equals(first), "the garden's nest first, never the player's: " + first);
+            helper.assertTrue(stands, "nothing to take it with, so it stands");
+            helper.assertTrue(far.equals(second), "then the far one, not the same again: " + second);
+        } finally {
+            com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, players, false);
+            com.jrpetty.mcassistant.entity.Apiary.resetForTests();
+        }
+        helper.succeed();
+    }
+
+    /** [bees450] The same by its own legs: off its plot and across the town to the nest, not walked back at the first step, and the nest brought home. */
+    @GameTest(template = EMPTY, timeoutTicks = 1400, batch = "if32_a_nest_fetched")
+    public static void if32_a_nest_fetched(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 13526000;
+        UUID id = town(helper, level, x, 3);
+        Villages.Village v = Villages.get(id);
+        Kit.hold(level, x + 48, Z, 48);
+        Kit.prepare(level, x + 48, Z, 48);
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.Apiary.resetForTests();
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHEARS));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CAMPFIRE));
+        VillageFolkEntity k = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        k.setJob(StationTask.BEEKEEP);
+        BlockPos plot = Kit.surface(level, x - 20, Z);
+        k.assignPlot(new com.jrpetty.mcassistant.entity.WorkZone(plot.offset(-5, -4, -5), plot.offset(5, 6, 5), 0), "the bees");
+        k.moveTo(plot.getX() + 0.5, plot.getY(), plot.getZ() + 0.5, 0.0F, 0.0F);
+        BlockPos nest = nestOn(level, x + 20, Z + 6);
+        int[] t = { 0 };
+        helper.onEachTick(() -> {
+            t[0]++;
+            if (t[0] == 20) nextNest(level, v, k);
+            if (t[0] < 20) return;
+            boolean taken = !level.getBlockState(nest).is(net.minecraft.world.level.block.Blocks.BEE_NEST);
+            if (taken || t[0] == 1300) {
+                Kit.log("[VT] if32 over after " + t[0] + " ticks: nest taken " + taken + ", keeper " + (int) Math.sqrt(k.blockPosition().distSqr(nest)) + " from it, " + k.brainNoteForBooks());
+                helper.assertTrue(taken, "the nest fetched: " + k.brainNoteForBooks());
+                helper.succeed();
+            }
+        });
+    }
+
+    private static BlockPos nestOn(ServerLevel level, int x, int z) {
+        BlockPos trunk = Kit.surface(level, x, z);
+        for (int dy = 0; dy < 4; dy++) level.setBlock(trunk.above(dy), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), 3);
+        BlockPos nest = trunk.above(2).east();
+        level.setBlock(nest, net.minecraft.world.level.block.Blocks.BEE_NEST.defaultBlockState(), 3);
+        return nest;
+    }
+
+    private static BlockPos nextNest(ServerLevel level, Villages.Village v, VillageFolkEntity k) {
+        for (int i = 0; i < 60 && com.jrpetty.mcassistant.entity.Apiary.errandForTests(k) == null; i++) com.jrpetty.mcassistant.entity.Apiary.noHivesForTests(level, v, k);
+        return com.jrpetty.mcassistant.entity.Apiary.errandForTests(k);
+    }
+
     /** [fuel449] A household asks for what there is to burn: charcoal while there is any, else logs the builders can spare, else coal. */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "if27_something_to_burn")
     public static void if27_something_to_burn(GameTestHelper helper) {

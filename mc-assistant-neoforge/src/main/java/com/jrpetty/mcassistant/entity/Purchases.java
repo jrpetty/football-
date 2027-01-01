@@ -65,6 +65,8 @@ public final class Purchases {
     public enum Need {
         FOOD("food", true),
         TOOL("the tool of their trade", true),
+        /** [fuel450] Wood or coal for the stove in the cold months. */
+        FUEL("fuel for their stove", true),
         CLOTHES("clothes", false),
         TREAT("a treat", false),
         LUXURY("something for their home", false),
@@ -339,7 +341,7 @@ public final class Purchases {
                     k = n + extra;
                 }
             }
-            case TOOL, WORK -> { }
+            case TOOL, FUEL, WORK -> { }
             default -> {
                 if (!ItemUses.mayBuy(f, one)) return 0;                         // [uses16] no use to it, or its home has as many as a house takes
                 if (each > willing(f, one, need)) {

@@ -137,8 +137,9 @@ public final class Petitions {
         }
         signers(level, v);
         for (CompoundTag c : in(id, APPROVED)) {
-            if (work(level, v, c) != 0) break;              // one piece of the works a look
+            if (work(level, v, c) != 0) return;             // one piece of the works a look
         }
+        brim(level, v);
     }
 
     /** A few folk look about them, and the first with a grievance nobody has petitioned for gets one up. */
@@ -295,8 +296,10 @@ public final class Petitions {
     static List<BlockPos> wells(ServerLevel level, UUID village) {
         List<BlockPos> out = new ArrayList<>();
         for (CompoundTag c : in(village, DONE)) {
-            BlockPos water = kind(c) == Kind.WELL ? BlockPos.of(c.getLong("at")).below() : null;
-            if (water != null && Arrived.at(level, water) && level.getFluidState(water).isSource()) out.add(water);
+            BlockPos mid = kind(c) == Kind.WELL ? BlockPos.of(c.getLong("at")) : null;
+            if (mid == null || !Arrived.at(level, mid)) continue;
+            if (level.getFluidState(mid).isSource()) out.add(mid);
+            else if (level.getFluidState(mid.below()).isSource()) out.add(mid.below());              // (one dug before 0.450.0, not topped up yet)
         }
         return out;
     }
@@ -384,7 +387,7 @@ public final class Petitions {
                 BlockState g = level.getBlockState(p.below());
                 if (!(g.is(Blocks.GRASS_BLOCK) || g.is(Blocks.DIRT) || g.is(Blocks.COARSE_DIRT) || g.is(Blocks.PODZOL))) return false;
                 if (!clear(level, p) || !level.getBlockState(p.above(2)).canBeReplaced()) return false;
-                if (!TownBlocks.allows(level, v, dx == 0 && dz == 0 ? p.below() : p, TownBlocks.Why.CIVIC)) return false;   // as well() asks
+                if (!TownBlocks.allows(level, v, p, TownBlocks.Why.CIVIC)) return false;   // as well() asks
             }
         }
         return true;
@@ -521,7 +524,7 @@ public final class Petitions {
         for (int i = all.size() - 1; i >= 0; i--) {
             CompoundTag c = all.getCompound(i);
             if (LAPSED.equals(c.getString("state")) && day - Math.max(c.getLong("raised"), c.getLong("lapsed")) > 7
-                    || DONE.equals(c.getString("state")) && day - c.getLong("done") > 28) all.remove(i);
+                    || DONE.equals(c.getString("state")) && day - c.getLong("done") > 28 && kind(c) != Kind.WELL) all.remove(i);   // [well450] a well is drawn from for good
         }
         Civics.changed();
     }
@@ -559,7 +562,7 @@ public final class Petitions {
         String what = switch (k) {
             case BENCH -> "putting up the bench the petition asked for";
             case LIGHT -> "putting up the street light the petition asked for";
-            case WELL -> "digging the well the petition asked for";
+            case WELL -> "building the well the petition asked for";
             case ROAD -> "laying the road the petition asked for";
         };
         if (k == Kind.ROAD) return road(level, v, c, at, what);
@@ -649,14 +652,17 @@ public final class Petitions {
     }
 
     /**
-     * The well: the middle dug out and filled from a bucket of water (the stores' full one, or their empty one
-     * filled at a pond near the town, the pond left as it was), the bucket put back empty, and a ring of eight
-     * of the stores' cobblestone round it for a parapet.
+     * The well: a ring of eight of the stores' cobblestone, filled to the brim from a bucket of water (the stores' full one, or their empty one
+     * filled at a pond near the town, the pond left as it was), the bucket put back empty.
+     *
+     * <p>[well450] To the brim: its water used to lie in the ground, a block and a half under the top of the ring, and whoever stepped in could
+     * not step out. Folk on a Sunday's ramble, a fisher on the way home and every other hen a herdsman drove by went into one of Willowplain's,
+     * and stood in it till they were lifted out.
      */
     static boolean well(ServerLevel level, Villages.Village v, BlockPos mid) {
         if (Market.stock(level, v.id(), s -> s.is(Items.COBBLESTONE)) < 8) return false;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {                              // [integrity]
-            if (!TownBlocks.mayPlace(level, v, mid.offset(dx, dz == 0 && dx == 0 ? -1 : 0, dz), TownBlocks.Why.CIVIC)) return false;
+            if (!TownBlocks.mayPlace(level, v, mid.offset(dx, 0, dz), TownBlocks.Why.CIVIC)) return false;
         }
         // [0.382.0] Its stone first: that waits for the day's money, and a bucket (a tool, never held back) does not.
         if (!TownWork.take(level, v, s -> s.is(Items.COBBLESTONE), 8)) return false;
@@ -665,19 +671,43 @@ public final class Petitions {
             TownWork.give(level, v, new ItemStack(Items.COBBLESTONE, 8));
             return false;
         }
-        BlockPos ground = mid.below();
-        for (net.minecraft.world.item.ItemStack drop : net.minecraft.world.level.block.Block.getDrops(level.getBlockState(ground), level, ground, null)) {
-            TownWork.give(level, v, drop);
-        }
-        level.setBlockAndUpdate(ground, Blocks.WATER.defaultBlockState());
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
                 level.setBlockAndUpdate(mid.offset(dx, 0, dz), Blocks.COBBLESTONE.defaultBlockState());
             }
         }
+        level.setBlockAndUpdate(mid, Blocks.WATER.defaultBlockState());
         TownWork.give(level, v, new ItemStack(Items.BUCKET));
         return true;
+    }
+
+    /** [well450] A well dug before, its water down in the ground: a bucket more, to the brim. 1 done, 0 nothing to do, -1 waiting for a hand. */
+    static int brim(ServerLevel level, Villages.Village v) {
+        for (CompoundTag c : in(v.id(), DONE)) {
+            BlockPos mid = kind(c) == Kind.WELL ? BlockPos.of(c.getLong("at")) : null;
+            if (mid == null || !Arrived.at(level, mid) || !level.getBlockState(mid).isAir() || !level.getFluidState(mid.below()).isSource()) continue;
+            boolean ringed = true;
+            for (Direction d : Direction.Plane.HORIZONTAL) ringed &= level.getBlockState(mid.relative(d)).isFaceSturdy(level, mid.relative(d), d.getOpposite());
+            if (!ringed) continue;
+            boolean full = Market.stock(level, v.id(), s -> s.is(Items.WATER_BUCKET)) > 0;
+            if (!full && (Market.stock(level, v.id(), s -> s.is(Items.BUCKET)) == 0 || pond(level, v.centre()) == null)) return 0;
+            if (!TownJobs.atWork(level, v, "petitions", mid.relative(facingAway(mid, v.centre())), "filling the well to the brim")) return -1;
+            if (!TownWork.take(level, v, s -> s.is(full ? Items.WATER_BUCKET : Items.BUCKET), 1)) return 0;
+            level.setBlockAndUpdate(mid, Blocks.WATER.defaultBlockState());
+            TownWork.give(level, v, new ItemStack(Items.BUCKET));
+            return 1;
+        }
+        return 0;
+    }
+
+    /** Tests: a well put up here as the town does it, and an old one filled to the brim. */
+    public static boolean wellAtForTests(ServerLevel level, Villages.Village v, BlockPos mid) {
+        return well(level, v, mid);
+    }
+
+    public static int brimForTests(ServerLevel level, Villages.Village v) {
+        return brim(level, v);
     }
 
     /** Water a bucket can be filled at and not run dry: a still block with still water on two sides, near the town. */

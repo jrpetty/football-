@@ -766,6 +766,56 @@ public class HomeMakingGameTests {
         });
     }
 
+    // ============================================================ hm41: nothing for the stove
+
+    /** [fuel450] Winter, no coin, and an empty wood basket: a load of the town's logs on the slate, carried home, and the house warm that night. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm41_logs_for_the_stove")
+    public static void hm41_logs_for_the_stove(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2482000, true, 6000);
+        helper.runAtTickTime(10, () -> {
+            UUID id = t.id();
+            VillageFolkEntity f = t.first();
+            f.setJob(StationTask.FARM);
+            f.getInventoryItems().clear();
+            f.spend(f.purse());
+            BlockPos home = house(level, id, t.heart(), -16, 20);
+            Homes.tickForTests(level, t.v());
+            helper.assertTrue(home.equals(Homes.homeOf(f)), "it has the house");
+            ItemStack water = new ItemStack(Items.WATER_BUCKET);
+            Homes.keepsake(water, f, Homes.Source.BOUGHT);
+            put(chestOf(level, home), water);
+            ItemStack more = water.copy();
+            put(chestOf(level, home), more);
+            Villages.forgetStock();
+            try {
+                Housekeeping.seasonForTests(Seasons.Season.WINTER);
+                Housekeeping.fuelForTests(id);
+                String none = Housekeeping.choreForTests(level, f);
+                for (int i = 0; i < 5; i++) Homes.storeForTests(level, t.v(), new ItemStack(Items.SPRUCE_LOG, 64));
+                Villages.forgetStock();
+                Housekeeping.fuelForTests(id);
+                String chore = Housekeeping.choreForTests(level, f);
+                Container chest = chestOf(level, home);
+                int logs = count(chest, s -> s.is(Items.SPRUCE_LOG));
+                long day = level.getDayTime() / 24000L;
+                level.setDayTime(day * 24000L + 13000L);
+                Housekeeping.eveningForTests(level, t.v(), home);
+                boolean cold = Housekeeping.hardshipForTests(id, home, day)[0];
+                String again = Housekeeping.choreForTests(level, f);
+                Kit.log("hm41 with no wood in town: " + none + "; with some: " + chore + ", " + logs + " logs at home; cold that night " + cold
+                    + "; slate " + com.jrpetty.mcassistant.entity.Purchases.slate(f) + "; again: " + again);
+                helper.assertTrue(!"fuel".equals(none), "nothing to fetch, so nobody goes: " + none);
+                helper.assertTrue("fuel".equals(chore) && logs == 24, "a load of logs fetched home: " + chore + ", " + logs);
+                helper.assertTrue(!cold, "and a warm house that night");
+                helper.assertTrue(!"fuel".equals(again), "no second load while there is a week's in: " + again);
+            } finally {
+                Housekeeping.seasonForTests(null);
+            }
+            helper.succeed();
+        });
+    }
+
     // ============================================================ hm34: the larder and the stove
 
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hm34_spoils_and_cooks")

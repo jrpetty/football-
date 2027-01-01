@@ -60,11 +60,15 @@ public final class Apiary {
     /** The most candles dipped in one piece of work. */
     static final int CANDLES_A_TURN = 4;
     /** How far round the town a wild nest is looked for, in chunks; how many chunks a piece of work looks in. */
-    static final int SEARCH_CHUNKS = 5, CHUNKS_A_LOOK = 6;
+    // [bees450] Twelve chunks, twenty-four a look (were five and six). Willowplain's two keepers had no hive between them: the nests by the
+    // square had long gone with the trees, seven more hung ninety to a hundred and ninety blocks out, and nobody looked past eighty.
+    static final int SEARCH_CHUNKS = 12, CHUNKS_A_LOOK = 24;
     /** Ticks walking to a nest and getting no nearer before it is given up. */
     static final long GIVE_UP = 900L;
     /** How near the nest the keeper must be to take it. */
     static final double REACH = 4.0;
+    /** And how far up a tree it will climb for one, standing under it. */
+    static final double HIGH = 8.0;
     /** How far below a nest a campfire still calms its bees (the game's own reach). */
     static final int SMOKE_REACH = 5;
     /** The ledger's note of a keeper's old meadow, its hives to be brought to the apiary ("apiary.meadow.<uuid>"). */
@@ -79,16 +83,25 @@ public final class Apiary {
     private static final Map<UUID, Long> SEEN_AT = new ConcurrentHashMap<>();
     /** A keeper out after a wild nest: where it is, and how near it has got. */
     private static final Map<UUID, Errand> ERRANDS = new ConcurrentHashMap<>();
+    /** [bees450] Nests a keeper could not get to or could not take, and the day it was: not gone after again for a few days. */
+    private static final Map<Long, Long> LEFT = new ConcurrentHashMap<>();
+    /** Days a nest given up is left be. */
+    static final int LEFT_DAYS = 4;
+    /** How near the town's walked ground a nest's tree must be to be gone after. */
+    static final int WALK_SLACK = 3;
     /** Tests: walking takes no time. */
     public static boolean INSTANT = false;
 
     private static final class Errand {
         final BlockPos nest;
+        /** [bees450] The ground it is taken from: the nearest to the nest the town can walk to (the nest's own block is no place to stand). */
+        final BlockPos stand;
         double best = Double.MAX_VALUE;
         long progress;
 
-        Errand(BlockPos nest, long now) {
+        Errand(BlockPos nest, BlockPos stand, long now) {
             this.nest = nest;
+            this.stand = stand;
             this.progress = now;
         }
     }
@@ -98,6 +111,7 @@ public final class Apiary {
         EMPTY_ON.clear();
         SEEN_AT.clear();
         ERRANDS.clear();
+        LEFT.clear();
         INSTANT = false;
     }
 
@@ -214,6 +228,11 @@ public final class Apiary {
 
     // ------------------------------------------------------------------ wild bees
 
+    /** [bees450] Is it out after a wild nest (off its plot, and not to be walked back to it)? */
+    static boolean out(VillageFolkEntity f) {
+        return !ERRANDS.isEmpty() && ERRANDS.containsKey(f.getUUID()) && Clock.day(f.level());
+    }
+
     /** Is this keeper out after a wild nest? A step of the errand (Crafts.work, every tick): true while it is busy. */
     static boolean errand(VillageFolkEntity f, ServerLevel level) {
         Errand e = ERRANDS.get(f.getUUID());
@@ -224,12 +243,14 @@ public final class Apiary {
             ERRANDS.remove(f.getUUID());                                       // gone, or not the hour for it: home
             return false;
         }
-        if (f.distanceToSqr(e.nest.getX() + 0.5, e.nest.getY(), e.nest.getZ() + 0.5) > REACH * REACH) {
+        if (f.distanceToSqr(e.nest.getX() + 0.5, e.nest.getY(), e.nest.getZ() + 0.5) > REACH * REACH
+            && (f.blockPosition().distSqr(e.stand) > 2.0 * 2.0 || e.stand.distSqr(e.nest) > HIGH * HIGH)) {
             walk(f, level, e);
             return true;
         }
         ERRANDS.remove(f.getUUID());
         String took = takeNest(level, v, f, e.nest);
+        if (level.getBlockState(e.nest).is(Blocks.BEE_NEST)) LEFT.put(e.nest.asLong(), level.getDayTime() / 24000L);
         f.brain(took);
         return true;
     }
@@ -240,16 +261,17 @@ public final class Apiary {
             return;
         }
         long now = level.getGameTime();
-        double d = f.distanceToSqr(e.nest.getX() + 0.5, e.nest.getY(), e.nest.getZ() + 0.5);
+        double d = f.distanceToSqr(e.stand.getX() + 0.5, e.stand.getY(), e.stand.getZ() + 0.5);
         if (d < e.best - 1.0) {
             e.best = d;
             e.progress = now;
         } else if (now - e.progress > GIVE_UP || now < e.progress) {
             ERRANDS.remove(f.getUUID());
+            LEFT.put(e.nest.asLong(), level.getDayTime() / 24000L);
             f.brain("could not get to the wild nest at " + e.nest.toShortString() + "; left it be");
             return;
         }
-        if (f.getNavigation().isDone()) f.walkTo(e.nest, 1.0D);
+        Incidents.walk(f, e.stand, 1.0D);
     }
 
     /** Look a few chunks further round the town for a wild nest; set out for the nearest found. */
@@ -262,6 +284,7 @@ public final class Apiary {
         int from = LOOKED.getOrDefault(v.id(), 0);
         int cx = v.centre().getX() >> 4, cz = v.centre().getZ() >> 4;
         BlockPos best = null;
+        Reach reach = Reach.of(level, v.id(), v.centre());
         int i = from;
         for (; i < SPIRAL.size() && i < from + CHUNKS_A_LOOK && best == null; i++) {
             int[] o = SPIRAL.get(i);
@@ -269,7 +292,13 @@ public final class Apiary {
             if (c == null) continue;
             for (BlockEntity be : c.getBlockEntities().values()) {
                 if (!(be instanceof BeehiveBlockEntity) || !be.getBlockState().is(Blocks.BEE_NEST)) continue;
-                if (Land.inABuilding(v.id(), be.getBlockPos())) continue;
+                BlockPos at = be.getBlockPos();
+                // [bees450] No house is built with a wild nest, so one on a house's lot hangs in a garden tree and is fair game. A player's is not.
+                if (PlayerBlocks.placed(level, at)) continue;
+                Long left = LEFT.get(at.asLong());
+                if (left != null && day >= left && day - left < LEFT_DAYS) continue;
+                if (reach != null && reach.covers(at.getX(), at.getZ()) && !reach.reaches(at, WALK_SLACK)) continue;
+                if (ERRANDS.values().stream().anyMatch(e -> e.nest.equals(at))) continue;   // the other keeper is on its way to it
                 if (best == null || be.getBlockPos().distSqr(f.blockPosition()) < best.distSqr(f.blockPosition())) best = be.getBlockPos().immutable();
             }
         }
@@ -284,7 +313,8 @@ public final class Apiary {
             return null;
         }
         LOOKED.put(v.id(), 0);
-        ERRANDS.put(f.getUUID(), new Errand(best, level.getGameTime()));
+        BlockPos stand = reach == null ? null : reach.nearest(best, 0, WALK_SLACK + 1);
+        ERRANDS.put(f.getUUID(), new Errand(best, stand == null ? best : stand, level.getGameTime()));
         return "set out for a wild bees' nest it found " + (int) Math.sqrt(best.distSqr(f.blockPosition())) + " blocks off";
     }
 

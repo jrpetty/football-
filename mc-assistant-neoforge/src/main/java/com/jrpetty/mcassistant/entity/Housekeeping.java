@@ -345,7 +345,7 @@ public final class Housekeeping {
         if (household.isEmpty()) { save(id, h, b); return; }
         // [water434] Somebody's out for the water, or has yet to go: the evening at home waits for them. (It was drunk at six o'clock, before
         // anybody was home from work to fetch any, and a house with a bucket in it went dry every night like the rest.)
-        if (level.getDayTime() % 24000L < WATER_BY && waterStillToCome(level, id, h, household)) { b.evening = day - 1; return; }
+        if (level.getDayTime() % 24000L < WATER_BY && (waterStillToCome(level, id, h, household) || fuelStillToCome(h))) { b.evening = day - 1; return; }
         spoil(level, id, h, day);
         // Water: a share a head, drawn from the butt first, then the buckets in the larder.
         int grown = 0, children = 0;
@@ -364,8 +364,9 @@ public final class Housekeeping {
         if (heat > 0 && stove != null) {
             int burnt = burn(level, id, h, heat);
             if (burnt < heat) {
+                boolean again = b.cold >= day - 1 && b.cold < day;             // [fuel450] one cold night is a cold night; two running is how a cold is caught
                 b.cold = day;
-                if (season == Seasons.Season.WINTER && Health.coldsHere(id, day)) {
+                if (again && season == Seasons.Season.WINTER && Health.coldsHere(id, day)) {
                     for (VillageFolkEntity f : household) {
                         if (f.isBaby() || f.health().ill() || f.getRandom().nextInt(4) != 0) continue;
                         Health.catchCold(level, f, "in a cold house, with no fuel for the stove", day);
@@ -399,6 +400,15 @@ public final class Housekeeping {
             if (d != null && (d.chore == Chore.WATER || d.chore == Chore.BUCKET)) return true;
         }
         return buckets(level, village, h, household) > 0 && waterFor(level, village, h) != null;
+    }
+
+    /** [fuel450] One of the house on its way home with something for the stove: the fire waits for it, as the kettle does for the water. */
+    private static boolean fuelStillToCome(Homes.Home h) {
+        for (UUID m : h.members) {
+            Doing d = CHORES.get(m);
+            if (d != null && d.chore == Chore.FUEL) return true;
+        }
+        return false;
     }
 
     /** Water drawn for the evening: so many shares. Returns how many there were. */
@@ -763,7 +773,7 @@ public final class Housekeeping {
     // ------------------------------------------------------------------ the chores
 
     /** A chore a folk does for its household, in its own time. */
-    enum Chore { BUCKET, WATER, FIREWOOD, PRODUCE, BORROW }
+    enum Chore { BUCKET, WATER, FIREWOOD, FUEL, PRODUCE, BORROW }
 
     private static final class Doing {
         final Chore chore;
@@ -816,7 +826,7 @@ public final class Housekeeping {
     /** [water435] Is it out for its household's water now (and may see it through before the evening's other business)? */
     static boolean underWay(VillageFolkEntity f) {
         Doing d = CHORES.get(f.getUUID());
-        return d != null && (d.chore == Chore.WATER || d.chore == Chore.BUCKET) && !f.isSleeping() && f.level().getDayTime() % 24000L < WATER_BY + 500L;
+        return d != null && (d.chore == Chore.WATER || d.chore == Chore.BUCKET || d.chore == Chore.FUEL) && !f.isSleeping() && f.level().getDayTime() % 24000L < WATER_BY + 500L;
     }
 
     /** The chore it is for, if any (and no other of its household at it). */
@@ -831,6 +841,8 @@ public final class Housekeeping {
         Seasons.Season s = season(id, level.getDayTime() / 24000L);
         if (f.stationTask() == AssistantEntity.StationTask.WOOD && l.stove() && (s == Seasons.Season.AUTUMN || s == Seasons.Season.WINTER)
             && l.shortOf(Stock.FUEL) && f.countCarried(x -> x.getItem() instanceof AxeItem) > 0) return new Doing(Chore.FIREWOOD, now);
+        Doing fuel = fuel(level, id, f, l);
+        if (fuel != null) return fuel;
         if (l.shortOf(Stock.FOOD) && produce(f) != null && Purchases.open(id) && f.purse() > ShoppingTrips.KEEP_BY) return new Doing(Chore.PRODUCE, now);
         if (l.have().get(Stock.FOOD) == 0 && f.countFood() == 0) {
             Homes.Home lh = lender(level, v, h, f);
@@ -855,6 +867,47 @@ public final class Housekeeping {
         return mayHaveABucket(level, id, f) ? new Doing(Chore.BUCKET, now) : null;
     }
 
+    /** Heat a house gets in at one go: twelve winter nights of it. And the least the stores must hold of a fuel for a house to be let have some. */
+    private static final int FUEL_RUN = 24, FUEL_KEPT = 32;
+
+    /**
+     * [fuel450] A stove with less than two nights' burning by it in the cold months: a load of wood (or coal) from the stores, paid for or put on
+     * the slate, as a bucket is. Null if there's enough in, or none to be had.
+     */
+    @Nullable
+    private static Doing fuel(ServerLevel level, UUID id, VillageFolkEntity f, Levels l) {
+        int night = burns(season(id, level.getDayTime() / 24000L));
+        if (night <= 0 || !l.stove() || l.have().get(Stock.FUEL) >= 2 * night || !mayHaveFuel(level, id, f)) return null;
+        return new Doing(Chore.FUEL, level.getGameTime());
+    }
+
+    static boolean mayHaveFuel(ServerLevel level, UUID village, VillageFolkEntity f) {
+        ItemStack one = stoveFuel(level, village);
+        return Purchases.slate(f) < BUCKET_SLATE && Market.stock(level, village, s -> s.is(one.getItem()) && !Homes.isKeepsake(s)) >= FUEL_KEPT;
+    }
+
+    /** At the stores: a load of fuel for the house, paid for like anything else there, and its own to carry home. */
+    private static boolean buyFuel(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        if (!mayHaveFuel(level, v.id(), f)) return false;
+        ItemStack one = stoveFuel(level, v.id());
+        int each = Math.max(1, heat(one));
+        Predicate<ItemStack> it = s -> s.is(one.getItem()) && !Homes.isKeepsake(s);
+        int got = Purchases.get(level, f, it, (FUEL_RUN + each - 1) / each, Purchases.Need.FUEL);
+        if (got <= 0) return false;
+        got = f.removeMatching(it, got);
+        ItemStack mine = one.copyWithCount(Math.max(1, got));
+        Homes.keepsake(mine, f, Homes.Source.BOUGHT);
+        if (got <= 0) return false;
+        ItemStack left = f.insertItem(mine);
+        if (!left.isEmpty()) TownWork.give(level, v, one.copyWithCount(left.getCount()));                  // no room for it all: back it goes
+        if (left.getCount() >= got) return false;
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "That's the stove seen to for the week.", "An armful of this and the house is fit to sit in.",
+            "I can see my breath in my own kitchen. Not tonight.", "Heavier than it looks. Warmer, too.", "Last night I slept in my coat. Never again.",
+            "If anybody asks, I chopped it myself.", "Right. Home, and somebody else can light it."));
+        f.brain("got " + (got - left.getCount()) + " " + Goods.name(one).toLowerCase(java.util.Locale.ROOT) + " for the stove at home");
+        return true;
+    }
+
     /** When each home was last looked over for its water, of an evening. */
     private static final Map<Long, Long> WATER_LOOK = new ConcurrentHashMap<>();
 
@@ -872,7 +925,14 @@ public final class Housekeeping {
         if (h == null || now < WATER_LOOK.getOrDefault(h.anchor.asLong(), 0L) || Homes.lodging(f) || !Arrived.at(level, h.anchor)) return false;
         WATER_LOOK.put(h.anchor.asLong(), now + 300L);
         for (UUID m : h.members) if (CHORES.containsKey(m)) return false;
-        Doing d = water(level, village, h, f, levels(level, village, h));
+        Levels l = levels(level, village, h);
+        // [fuel450] And something for the stove: first of all by whoever is by the stores as it is, putting the day's work away. (Home, out for the
+        // water and back to the stores for wood was three walks across town, and bedtime before the third.)
+        Villages.Village v = Villages.get(village);
+        boolean byTheStores = v != null && f.blockPosition().distSqr(Neighbourly.storesSpot(level, v)) <= 32 * 32;
+        Doing d = byTheStores ? fuel(level, village, f, l) : null;
+        if (d == null) d = water(level, village, h, f, l);
+        if (d == null) d = fuel(level, village, f, l);
         if (d == null) return false;
         CHORES.put(f.getUUID(), d);
         return chores(f, level);
@@ -912,6 +972,7 @@ public final class Housekeeping {
         UUID id = v.id();
         BlockPos dest = switch (d.chore) {
             case BUCKET -> Neighbourly.storesSpot(level, v);
+            case FUEL -> d.phase == 0 ? Neighbourly.storesSpot(level, v) : homeSpot(level, id, h);
             case WATER -> d.phase == 0 ? waterFor(level, id, h) : homeSpot(level, id, h);
             case FIREWOOD -> {
                 if (d.phase == 0 && d.to == null) d.to = tree(level, v, h);
@@ -934,6 +995,7 @@ public final class Housekeeping {
             }
             f.hobbyNow = switch (d.chore) {
                 case BUCKET -> "off to get a bucket for the house";
+                case FUEL -> d.phase == 0 ? "off to get something for the stove" : "carrying fuel home for the stove";
                 case WATER -> d.phase == 0 ? "off to fetch water" : "carrying water home";
                 case FIREWOOD -> d.phase == 0 ? "off to cut firewood" : "carrying firewood home";
                 case BORROW -> d.phase == 0 ? "going to borrow a bite to eat" : "taking borrowed food home";
@@ -945,6 +1007,7 @@ public final class Housekeeping {
         if (!INSTANT) f.getNavigation().stop();
         boolean ok = switch (d.chore) {
             case BUCKET -> buyBucket(level, h, f);
+            case FUEL -> d.phase == 0 ? buyFuel(level, v, f) : putAwayOwn(level, id, h, f, FUEL) > 0;
             case WATER -> d.phase == 0 ? fill(level, id, h, f, dest) : pour(level, id, h, f);
             case FIREWOOD -> d.phase == 0 ? fell(level, v, f, dest) : putAwayOwn(level, id, h, f, FUEL) > 0;
             case BORROW -> d.phase == 0 ? borrow(level, v, h, f, d.lender) : putAwayOwn(level, id, h, f, FOOD) > 0;
@@ -1349,14 +1412,15 @@ public final class Housekeeping {
         if (f != null && now >= f.at() && now - f.at() < 600L) return f.one().copy();
         ItemStack one = new ItemStack(Items.CHARCOAL);
         int people = Villages.headcount(village);
-        if (Market.stock(level, village, s -> s.is(Items.CHARCOAL)) < CHARCOAL_IN
+        int charcoal = CHARCOAL_IN + people / 3;                              // [fuel450] enough to go round: ten of it between ninety homes warmed three
+        if (Market.stock(level, village, s -> s.is(Items.CHARCOAL)) < charcoal
             && Market.stock(level, village, s -> s.is(ItemTags.LOGS_THAT_BURN)) > LOGS_OVER + 2 * people) {
             int most = 0;
             for (var h : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(ItemTags.LOGS_THAT_BURN)) {
                 int n = Market.stock(level, village, s -> s.is(h.value()));
                 if (n > most) { most = n; one = h.value().getDefaultInstance(); }
             }
-        } else if (Market.stock(level, village, s -> s.is(Items.CHARCOAL)) < CHARCOAL_IN
+        } else if (Market.stock(level, village, s -> s.is(Items.CHARCOAL)) < charcoal
             && Market.stock(level, village, s -> s.is(Items.COAL)) > COAL_OVER + 2 * people) {
             one = Items.COAL.getDefaultInstance();
         }

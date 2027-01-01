@@ -6,7 +6,9 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -353,6 +355,55 @@ public final class Reach {
             c = next;
             taken++;
         }
+    }
+
+    /** The furthest two places on a way in are joined straight, its corners between them cut (and the step down it looks for a nearer one by). */
+    private static final int CUT = 72, CUT_STEP = 6;
+
+    /**
+     * [worn450] The corners of the way in from this spot to the heart as feet make it: the way the town walks, cut straight across wherever the
+     * ground between is open and no step too high. Empty when the spot is off the walked ground.
+     */
+    public List<BlockPos> lane(BlockPos from, int slack) {
+        int i = nearestWalked(from, slack);
+        if (i < 0) return List.of();
+        int[] way = new int[dist[i]];
+        int n = 0;
+        for (int c = i; c >= 0 && n < way.length; c = down(c)) way[n++] = c;
+        List<BlockPos> out = new ArrayList<>();
+        int k = 0;
+        out.add(at(way[0]));
+        while (k < n - 1) {
+            int j = Math.min(n - 1, k + CUT);
+            while (j > k + 1 && !straight(way[k], way[j])) j = Math.max(k + 1, j - CUT_STEP);
+            k = j;
+            out.add(at(way[k]));
+        }
+        return out;
+    }
+
+    /** [worn450] Can a folk walk straight across from one of these places to the other? */
+    boolean across(BlockPos a, BlockPos b) {
+        int i = column(a), j = column(b);
+        return i >= 0 && j >= 0 && dist[i] != 0 && dist[j] != 0 && straight(i, j);
+    }
+
+    private int column(BlockPos p) {
+        int cx = p.getX() - heart.getX() + out, cz = p.getZ() - heart.getZ() + out;
+        return cx < 0 || cz < 0 || cx >= wide || cz >= wide ? -1 : cx * wide + cz;
+    }
+
+    /** Is every place on the straight line between two columns walked, a step up or down at a time (the same line as Trodden.line)? */
+    private boolean straight(int a, int b) {
+        int x = a / wide, z = a % wide, dx = Math.abs(b / wide - x), dz = Math.abs(b % wide - z);
+        int sx = Integer.signum(b / wide - x), sz = Integer.signum(b % wide - z), y = feet[a];
+        for (int k = 1, ix = 0, iz = 0; k <= dx + dz; k++) {
+            if (iz >= dz || ix < dx && (1L + 2 * ix) * dz < (1L + 2 * iz) * dx) { x += sx; ix++; } else { z += sz; iz++; }
+            int i = x * wide + z;
+            if (dist[i] == 0 || Math.abs(feet[i] - y) > 1) return false;
+            y = feet[i];
+        }
+        return true;
     }
 
     /** [way430] How many steps from one place to another by the way {@link #waypoint} goes; -1 when either is off the walked ground. */

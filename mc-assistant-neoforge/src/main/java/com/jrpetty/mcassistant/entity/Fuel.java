@@ -74,6 +74,22 @@ public final class Fuel {
         return Villages.ageOf(village) != Villages.Age.WOOD || !ageWants(level, village, Villages.Task.LOGS);
     }
 
+    /** [fuel450] Logs the town must have over and above for its homes' charcoal to be burnt of them; and the most charcoal laid in for them. */
+    static final int HEARTH_LOGS = 512, HEARTH_MOST = 256;
+
+    /**
+     * [fuel450] Charcoal for the homes' stoves: in the cold months, the town rich in timber and not a piece of charcoal a head in its stores.
+     * (Ten thousand logs in Willowplain's, its smelters with nothing on, and fifty-seven charcoal between a hundred and twenty-nine cold stoves.)
+     */
+    public static boolean hearthsWant(ServerLevel level, @Nullable UUID village) {
+        if (village == null || Villages.ageOf(village) == Villages.Age.WOOD) return false;
+        Seasons.Season s = Housekeeping.season(village, level.getDayTime() / 24000L);
+        if (s != Seasons.Season.WINTER && s != Seasons.Season.AUTUMN) return false;
+        int people = Villages.headcount(village);
+        return Market.stock(level, village, x -> x.is(net.minecraft.world.item.Items.CHARCOAL)) < Math.min(HEARTH_MOST, people)
+            && Market.stock(level, village, x -> x.is(net.minecraft.tags.ItemTags.LOGS)) > HEARTH_LOGS + 2 * people;
+    }
+
     // ------------------------------------------------------------------ [growth24] the smelters' coal
 
     /** Over the floor, this much more coal is kept back for the smelters (two of their draws) from every other use. */

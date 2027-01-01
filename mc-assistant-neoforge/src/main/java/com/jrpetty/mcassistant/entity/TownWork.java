@@ -108,6 +108,7 @@ public final class TownWork {
         if (Villages.headcount(v.id()) < TownJobs.SETTLED) return;          // a young town: its trades first, its streets on the full round
         streets(level, v, now);
         CityCrossings.work(level, v, now);                                     // [fixes14] its streets carried over the water
+        Trodden.plan(level, v, now);                                           // [worn450] the ways in to the houses past the streets, for feet to wear
         if (Founding.settling(level, v.centre(), 16)) return;
         BankFace.tick(level, v, now);                                          // [face90] the bank under the square faced with stone
         EdgeRails.tick(level, v, now);                                         // [edge96] a rail along a deep drop by its houses and paths

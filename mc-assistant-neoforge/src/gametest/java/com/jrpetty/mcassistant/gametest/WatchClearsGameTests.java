@@ -761,6 +761,8 @@ public class WatchClearsGameTests {
             int left = 0, dead = 0;
             for (int i = 0; i < 4; i++) {
                 Mob m = creepers.get(i);
+                // One nobody is after may not wander off the ground laid for the test (one did, sixty blocks out, and was "left").
+                if (m.isAlive() && t % 20 == 0 && m.blockPosition().distManhattan(heart) > 34) m.getNavigation().moveTo(heart.getX(), heart.getY(), heart.getZ(), 1.0);
                 if (m.isAlive()) left++;
                 else if (m.getHealth() > 0) blast[i] = true;                 // gone with its health left: it went off
                 if (!watch.get(i).isAlive()) dead++;

@@ -622,6 +622,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // [lifefix] On a bench, a café chair, a picnic table, or on its way to one: held there till a reason to get up comes
         // (Seating.hold), not walked off it by the rest of its brain a tick later.
         if (Seating.hold(this)) return;
+        if (tickCount % 10 == 3 && onGround() && !getNavigation().isDone() && level() instanceof net.minecraft.server.level.ServerLevel underfoot)
+            Trodden.step(this, underfoot);                     // [worn450] the grass worn under its feet on the way home
         if (MarketDay.hold(this)) return;                      // [lifefix] market day: behind its stall's counter, or round the stalls
         if (Park.hold(this)) return;                           // [lifefix] sat on a park bench on its visit
         if (Outings.hold(this)) return;                        // [seen415] round the camp fire by the tents
@@ -5825,6 +5827,7 @@ public class VillageFolkEntity extends AssistantEntity {
             || Dining.busy(this)                       // [dining] a plate to carry, a dish to cook, a runner out in town
             || OutdoorBases.abroad(this) || OutdoorTalk.partying(this)    // [roles-d] to the lodge or the barn; hunting with a player
             || Sport.busy(this)                        // [sportfix] at a game: never "put on its plot" from the court mid-match
+            || Apiary.out(this)                        // [bees450] after a wild nest: turned back to its plot at the first step off it
             || boundForABuilding();                    // [0.381.0] on its way to raise one of the town's
     }
 
@@ -10613,7 +10616,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // [economy] Wanted when the age asks for coal, as it always was, and now too when the stores are
         // under the floor in any age (save the Wood Age while it still wants timber): Fuel.charcoalWanted.
         boolean hearth = Tents.fireWantsCoal(server, village);              // [camp419] a lump for the founders' fire, whatever the timber is wanted for
-        if (!hearth && !Fuel.charcoalWanted(server, village)) return false;
+        if (!hearth && !Fuel.charcoalWanted(server, village) && !Fuel.hearthsWant(server, village)) return false;
         growTheForge();                                                     // [bank419] its smoker first: the forge is not idle again for a good while
         if (peekJob() != null) return true;
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs =

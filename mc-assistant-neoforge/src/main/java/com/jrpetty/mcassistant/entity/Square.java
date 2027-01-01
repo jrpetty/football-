@@ -99,6 +99,8 @@ public final class Square {
     /** Since when each folk has stood about the square with nothing on (its own tick count). */
     private static final Map<UUID, Integer> STANDING = new ConcurrentHashMap<>();
     /** Each folk's place to be instead, while it holds: {pos, until (game time)}. */
+    /** [square450] Where each was standing when it was last sent off. */
+    private static final Map<UUID, BlockPos> SENT_FROM = new ConcurrentHashMap<>();
     private static final Map<UUID, long[]> ELSEWHERE = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
@@ -106,6 +108,7 @@ public final class Square {
         LATE.clear();
         STANDING.clear();
         ELSEWHERE.clear();
+        SENT_FROM.clear();
     }
 
     /** Is this folk standing about here with nothing of its own to do here (its legs still, no job, no work at hand)? */
@@ -177,12 +180,23 @@ public final class Square {
             if (Seats.sitting(f)) Seats.stand(f, null);
             return true;
         }
+        // [square450] Sent off before and still standing where it was: there is no way to that place. Somewhere else this time. (The place was
+        // kept for a minute and a half, and it was sent to it over and over without moving a step.)
+        BlockPos from = SENT_FROM.get(f.getUUID());
+        if (from != null && from.distSqr(f.blockPosition()) <= 4 * 4) ELSEWHERE.remove(f.getUUID());
         BlockPos to = elsewhere(level, f);
         if (to == null) return false;
         STANDING.remove(f.getUUID());
         Busywork.end(f);
         if (Seats.sitting(f)) Seats.stand(f, null);
         f.walkTo(to, 0.7D);
+        for (int i = 0; i < 2 && f.getNavigation().isDone(); i++) {           // not a step of a way there: another place, now
+            ELSEWHERE.remove(f.getUUID());
+            to = elsewhere(level, f);
+            if (to == null) break;
+            f.walkTo(to, 0.7D);
+        }
+        SENT_FROM.put(f.getUUID(), f.blockPosition());
         f.brain("off out of the square: nothing on");
         return true;
     }
