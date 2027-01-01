@@ -52,8 +52,8 @@ public final class ShoreDigs {
     private static final Map<Want, Long> AGAIN = new ConcurrentHashMap<>();
     /** [glass456] What the hand at the bank has dug of its load so far. */
     private static final Map<Want, Integer> DUG = new ConcurrentHashMap<>();
-    /** [glass456] The load when the town wants a deal of it: a pack's three stacks of sixteen, dug one after another, not sixteen for a day's walk. */
-    private static final int BIG_LOAD = 48, A_DEAL = 32;
+    /** [glass456] The load when the town wants a deal of it: dug sixteen after sixteen, not sixteen for a day's walk. */
+    private static final int BIG_LOAD = 64, A_DEAL = 32;
 
     /** How much more of it the town wants than it has, sand and glass both counted. */
     private static int lack(ServerLevel level, UUID id, Kind k) {
@@ -83,7 +83,9 @@ public final class ShoreDigs {
             if (now < again && again - now <= NONE) return;
             AGAIN.put(w, now + NEXT);
             if (!wanted(level, v, k)) return;
-            at = bank(level, v, k);
+            Reach walk = Reach.of(level, id, v.centre());
+            if (walk == null) return;                                           // [sand457] its ground still coming in: soon again, not in half a day
+            at = bank(level, v, k, walk);
             com.mojang.logging.LogUtils.getLogger().info("[MCA-SHORE] {}: {} wanted ({} short): {}", Villages.name(id), k.name().toLowerCase(java.util.Locale.ROOT),
                 lack(level, id, k), at == null ? "none to be got at" : "to be dug at " + at.toShortString());
             if (at == null) { AGAIN.put(w, now + NONE); return; }
@@ -151,12 +153,10 @@ public final class ShoreDigs {
             // A bed with water over it and nothing open beside it: the water only fills the hole.
             for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).isAir()) return false;
         } else {
-            // Dry sand only, open to the sky, and only the top layer: a column already lower than its neighbours has been dug.
-            if (!over.isAir() || level.getBlockState(p).is(Blocks.CLAY)) return false;
-            for (Direction d : Direction.Plane.HORIZONTAL) {
-                BlockPos n = p.relative(d);
-                if (level.getHeight(Heightmap.Types.OCEAN_FLOOR, n.getX(), n.getZ()) - 1 < p.getY()) return false;
-            }
+            // Dry sand only, open to the sky, and only what is as high as the ground the hand stands on: one layer off the beach, all over.
+            // [sand457] (It went by the columns beside, the wrong way about: a cell next to one dug was left and the hole itself dug deeper, and a
+            // beach was done with after a dozen narrow pits.)
+            if (!over.isAir() || level.getBlockState(p).is(Blocks.CLAY) || p.getY() < stand - 1) return false;
         }
         return !PlayerBlocks.placed(level, p) && !Land.inABuilding(id, p) && !TownDigs.inTownGround(level, id, v.centre(), p, 0)
             && !VanillaVillages.theirs(level, p) && !Borders.theirs(id, level, p);
@@ -164,11 +164,10 @@ public final class ShoreDigs {
 
     /** The nearest bank the town can walk to with some of it in reach of a shovel, out past the ground the town will build on. */
     @Nullable
-    private static BlockPos bank(ServerLevel level, Villages.Village v, Kind k) {
+    private static BlockPos bank(ServerLevel level, Villages.Village v, Kind k, Reach walk) {
         BlockPos c = v.centre(), best = null;
-        Reach walk = Reach.of(level, v.id(), c);
-        if (walk == null) return null;
-        int from = TownDigs.PLAN_REACH + TownDigs.MARGIN + 1, to = Math.max(Villages.townReach(v.id()), from) + 48;
+        int from = TownDigs.PLAN_REACH + TownDigs.MARGIN + 1, to = Math.max(Villages.townReach(v.id()), from) + PAST;
+        int seen = 0, far = 0;                                                  // [sand457] for the log: what there is of it, and what nobody can walk to
         double near = Double.MAX_VALUE;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int cx = c.getX() - to >> 4; cx <= c.getX() + to >> 4; cx++) {
@@ -184,7 +183,9 @@ public final class ShoreDigs {
                     m.set(x, chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, lx, lz), z);
                     if (!k.is(chunk.getBlockState(m))) continue;
                     double d = Math.sqrt(Visitors.flat(m, c));
-                    if (d >= near || !walk.reaches(m, ARM - 1)) continue;
+                    seen++;
+                    if (d >= near) continue;
+                    if (!walk.reaches(m, ARM - 1)) { far++; continue; }
                     BlockPos stand = walk.nearest(m, 0, ARM - 1);
                     if (stand == null || !mayDig(level, v, m.immutable(), stand.getY())) continue;
                     near = d;
@@ -192,8 +193,13 @@ public final class ShoreDigs {
                 }
             }
         }
+        if (best == null) com.mojang.logging.LogUtils.getLogger().info("[MCA-SHORE] {}: {} columns of {} looked at from {} to {} out, {} past any walk",
+            Villages.name(v.id()), seen, k.name().toLowerCase(java.util.Locale.ROOT), from, to, far);
         return best;
     }
+
+    /** [sand457] Looked for this far past the town's own ground. */
+    private static final int PAST = 112;
 
     /** Tests: this town's round now, whatever the hour. */
     public static void tickForTests(ServerLevel level, Villages.Village v) { for (Kind k : Kind.values()) tick(level, v, k); }

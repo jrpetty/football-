@@ -70,6 +70,120 @@ public final class TownRoll {
         return n;
     }
 
+    // ------------------------------------------------------------------ [books457] how far a town has got, in its own books
+
+    /** The ledger's note: "v1;age;built,built,...;structure@where,...;heart". */
+    static final String BOOK = "town.far";
+    /** Between looks at whether it has got any further (ticks). */
+    private static final int EVERY = 100;
+    /** The towns whose books have been read (or that were founded) since the world opened: what its folk remember counts for nothing after. */
+    private static final java.util.Set<UUID> READ = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Map<UUID, Integer> TOLD = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static boolean read(UUID village) { return READ.contains(village); }
+
+    /** A town founded now: nothing in its books yet, and nothing to be read. */
+    static void opened(UUID village) { READ.add(village); }
+
+    static void closed(UUID village) {
+        READ.remove(village);
+        Ledger.forget(village, BOOK);
+    }
+
+    static void unread(UUID village) { READ.remove(village); }
+
+    static void resetForTests() {
+        READ.clear();
+        TOLD.clear();
+    }
+
+    /**
+     * A town put back on the map by its folk, put right by its books: its age as written down, and its buildings. One with nothing written yet (a
+     * world from before) has the register of its buildings to go by: every one standing there that its folk do not remember is its own all the
+     * same, and it is of the age its arms were last seen at.
+     */
+    static void settle(UUID village) {
+        if (!READ.add(village)) return;
+        Villages.Age had = Villages.ageOf(village), age = had;
+        List<String> knew = Villages.builtList(village), built = new ArrayList<>(knew);
+        java.util.Map<String, BlockPos> at = new java.util.HashMap<>();
+        BlockPos heart = null;
+        String s = Ledger.note(village, BOOK);
+        try {
+            if (s != null && s.startsWith("v1;")) {
+                String[] p = s.split(";", -1);
+                age = Villages.Age.valueOf(p[1]);
+                List<String> wrote = new ArrayList<>();
+                for (String b : p[2].split(",")) if (!b.isEmpty()) wrote.add(b);
+                if (wrote.size() >= built.size()) built = wrote;
+                for (String w : p[3].split(",")) {
+                    int k = w.indexOf('@');
+                    if (k > 0) at.put(w.substring(0, k), BlockPos.of(Long.parseLong(w.substring(k + 1))));
+                }
+                heart = BlockPos.of(Long.parseLong(p[4]));
+            } else {
+                java.util.Map<String, Integer> left = new java.util.HashMap<>();
+                for (String b : knew) left.merge(b, 1, Integer::sum);
+                for (Ledger.Building b : Ledger.buildings(village)) {
+                    if (Ledger.raising(village, b.anchor())) continue;
+                    if (left.merge(b.structure(), -1, Integer::sum) < 0) built.add(b.structure());
+                }
+                String seen = Ledger.note(village, "culture.arms.age");
+                if (built.size() > knew.size() && seen != null && !seen.isEmpty()) {
+                    int o = Integer.parseInt(seen.trim());
+                    if (o > age.ordinal() && o < Villages.Age.values().length) age = Villages.Age.values()[o];
+                }
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("[MCA-TOWNBOOK] {}: how far it had got could not be read ({})", village, e.toString());
+            return;
+        }
+        if (age == had && built.size() == knew.size() && heart == null) return;
+        Villages.asTheBooksHaveIt(village, age, built, at, heart);
+        if (age != had || built.size() != knew.size()) {
+            LOG.info("[MCA-TOWNBOOK] {}: its folk had it in {} with {} buildings; by its books, {} with {}", Villages.name(village), had.label, knew.size(), age.label, built.size());
+        }
+    }
+
+    /** One of its folk come in, remembering the town so (the log: the first few behind the times). */
+    static void remembered(UUID village, Villages.Age age, int built) {
+        if (age.ordinal() >= Villages.ageOf(village).ordinal()) return;
+        if (TOLD.merge(village, 1, Integer::sum) > 5) return;
+        LOG.info("[MCA-TOWNBOOK] {}: one of its folk remembers it in {} with {} buildings, and is behind the times", Villages.name(village), age.label, built);
+    }
+
+    /** How far it has got now, written down where it has changed. */
+    static void write(UUID village) {
+        if (!read(village)) return;
+        StringBuilder w = new StringBuilder("v1;").append(Villages.ageOf(village).name()).append(';').append(String.join(",", Villages.builtList(village))).append(';');
+        boolean first = true;
+        for (java.util.Map.Entry<String, BlockPos> e : Villages.builtAtAll(village).entrySet()) {
+            if (!first) w.append(',');
+            first = false;
+            w.append(e.getKey()).append('@').append(e.getValue().asLong());
+        }
+        Villages.Village v = Villages.get(village);
+        if (v == null) return;
+        String now = w.append(';').append(v.centre().asLong()).toString();
+        if (!now.equals(Ledger.note(village, BOOK))) Ledger.note(village, BOOK, now);
+    }
+
+    /** From the towns' tick. */
+    static void tick(long tick) {
+        for (Villages.Village v : Villages.every()) {
+            settle(v.id());
+            if (Math.floorMod(v.id().hashCode(), EVERY) == tick % EVERY) write(v.id());
+        }
+    }
+
+    /** The world closing: every town's, before it is saved. */
+    static void writeAll() {
+        for (Villages.Village v : Villages.every()) write(v.id());
+    }
+
+    /** Tests: written down now, as the towns' tick does; and its books read, as when a world opens. */
+    public static void writeForTests(UUID village) { write(village); }
+
     /** Tests: the restore run now, as the first tick after a world opens runs it. */
     public static int restoreForTests(MinecraftServer server) {
         return restore(server);

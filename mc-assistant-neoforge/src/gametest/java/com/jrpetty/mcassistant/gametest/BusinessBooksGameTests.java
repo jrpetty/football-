@@ -468,7 +468,7 @@ public class BusinessBooksGameTests {
         Business cafe = Businesses.of(id, "cafe");
         Businesses.spareAllForTests(true);
         Businesses.storesPriceForTests(new ItemStack(Items.WHEAT), 0.5);
-        Businesses.fundForTests(id, cafe, 3000);
+        Businesses.fundForTests(id, cafe, 9000);      // (whatever its owner opened it with: one put six coins in, and the wheat comes to forty-eight)
         Kit.log("bb07 " + Businesses.order(level, id, cafe, new ItemStack(Items.WHEAT), 100, false));
         long coin0 = CoinCensus.count(id), stock0 = cafe.stockCost();
         Businesses.fire(level, id, at.east(3), "a fire at the café was put out");

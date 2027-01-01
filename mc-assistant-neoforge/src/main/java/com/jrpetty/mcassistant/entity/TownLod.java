@@ -247,6 +247,12 @@ public final class TownLod {
         com.jrpetty.mcassistant.Guard.run("the towns' level of detail", () -> tick(event.getServer()));
     }
 
+    /** [books457] How far every town has got, written down before the world is saved. */
+    @SubscribeEvent
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        com.jrpetty.mcassistant.Guard.run("the towns' books", TownRoll::writeAll);
+    }
+
     private static void tick(MinecraftServer server) {
         if (!rollRestored) {                                             // [soak40] the towns asleep at the last stop, back on the map
             rollRestored = true;
@@ -260,6 +266,7 @@ public final class TownLod {
             dirtyParked.clear();
         }
         long tick = server.getTickCount();
+        TownRoll.tick(tick);                                                 // [books457]
         int slot = (int) (tick % LOOK_EVERY);
         for (Villages.Village v : Villages.every()) {
             if (Math.floorMod(v.id().hashCode(), LOOK_EVERY) == slot) look(server, v, false);

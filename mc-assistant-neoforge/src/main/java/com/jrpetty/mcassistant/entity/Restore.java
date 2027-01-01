@@ -727,18 +727,50 @@ public final class Restore {
         return Beliefs.untouchable(village, b);
     }
 
-    /** Put right up to so many blocks, the worst building first. Returns how many. */
+    /** [mend457] The building each of a city's menders is at ("village/which"), kept to till it is done or waits on the stores. */
+    private static final Map<String, Long> MENDING = new ConcurrentHashMap<>();
+
+    /** [mend457] How many a town has at its mending: one, and in a town of eighty and more another for every score of buildings on the list, four at
+     *  the most (a city had a hundred and fifty to put right, and one hand for them all). */
+    static int menders(int folk, int buildings) {
+        return folk < 80 ? 1 : Math.max(1, Math.min(4, 1 + buildings / 20));
+    }
+
+    /** Put right up to so many blocks a mender, the worst building first. Returns how many. */
     public static int work(ServerLevel level, Villages.Village v, int budget) {
+        return work(level, v, budget, menders(Villages.headcount(v.id()), queue(v.id()).size()));
+    }
+
+    /** The same with this many menders at it (the tests, whose towns are small ones). */
+    public static int work(ServerLevel level, Villages.Village v, int budget, int hands) {
+        List<Job> all = queue(v.id());
         int done = 0;
+        for (int which = 0; which < hands; which++) done += mender(level, v, which, hands, all, budget);
+        return done;
+    }
+
+    private static int mender(ServerLevel level, Villages.Village v, int which, int hands, List<Job> all, int budget) {
+        int done = 0;
+        String mine = v.id() + "/" + which, works = which == 0 ? "repairs" : "repairs/" + (which + 1);
+        java.util.Set<Long> others = new java.util.HashSet<>();
+        for (int o = 0; o < hands; o++) if (o != which) others.add(MENDING.getOrDefault(v.id() + "/" + o, Long.MIN_VALUE));
+        long at = MENDING.getOrDefault(mine, Long.MIN_VALUE);
+        List<Job> mend = new ArrayList<>(all.size());
+        for (Job j : all) {
+            long key = j.building.anchor().asLong();
+            if (key == at) mend.add(0, j);
+            else if (!others.contains(key)) mend.add(j);
+        }
         long day = level.getDayTime() / 24000L;
         int jobs = 0;
         long gt = level.getGameTime();
-        for (Job j : queue(v.id())) {
+        for (Job j : mend) {
             if (done >= budget || jobs >= JOBS_A_VISIT) break;
             long rest = RESTING.getOrDefault(j.building.anchor().asLong(), 0L);
             if (rest > gt && rest - gt <= REST) continue;                  // [mend456]
             if (!Land.areaLoaded(level, j.building.anchor(), 10)) continue;
             jobs++;
+            MENDING.put(mine, j.building.anchor().asLong());
             int before = done;
             if (j.reason == Reason.REPAIR && skip(v.id(), j.building)) {
                 enqueue(v.id(), j.building, j.design, List.of(), j.reason, 0);
@@ -754,7 +786,7 @@ public final class Restore {
                 // Still wrong? (Something else may have put it right, or a hand mended it meanwhile.)
                 BlockState now = level.getBlockState(f.pos());
                 if (f.want() != null ? serves(now, f.want()) : clearEnough(now) || natural(now)) continue;
-                int r = mend(level, v, j, f, now, look);
+                int r = mend(level, v, j, f, now, look, works);
                 if (r < 0) { waited = true; left.add(f); continue; }
                 if (r == 0) { left.add(f); continue; }
                 done++;
@@ -797,7 +829,8 @@ public final class Restore {
      * Put one cell right: 1 done, 0 not now (nothing in the stores to do it with: it waits for them), -1 waiting for
      * a hand to come to it.
      */
-    private static int mend(ServerLevel level, Villages.Village v, Job j, Fix f, BlockState now, Map<String, Block> look) {
+    private static int mend(ServerLevel level, Villages.Village v, Job j, Fix f, BlockState now, Map<String, Block> look,
+                            String works) {
         BlockPos at = f.pos();
         TownBlocks.Why why = j.reason == Reason.RENOVATE ? TownBlocks.Why.RENOVATE : TownBlocks.Why.REPAIR;
         if (!TownBlocks.mayBuild(level, v, at, j.building.anchor(), why)) return 0;
@@ -822,7 +855,7 @@ public final class Restore {
             none.remove(kind);
         }
         String what = want == null ? "clearing the way into " : j.reason == Reason.RENOVATE ? "making over " : "mending ";
-        if (!TownJobs.atWork(level, v, "repairs", at, what + Villages.spoken(j.building.structure()).replaceFirst("^(the|a) ", "the "))) {
+        if (!TownJobs.atWork(level, v, works, at, what + Villages.spoken(j.building.structure()).replaceFirst("^(the|a) ", "the "))) {
             if (put != null) giveBack(level, v, put);
             return -1;
         }

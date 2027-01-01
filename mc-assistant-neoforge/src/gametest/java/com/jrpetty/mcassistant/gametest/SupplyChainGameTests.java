@@ -1698,6 +1698,51 @@ public class SupplyChainGameTests {
     }
 
     /**
+     * [lift457] The pool at the foot of the cage's well, one of its sides gone: with no stone in the stores to close it, it is let out, and not a
+     * drop of it left in the works; with stone to be had, closed and filled again.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "sc29_lift_pool")
+    public static void sc29_lift_pool(GameTestHelper helper) {
+        MineWorksGameTests.Rig r = liftRig(helper, 6698000, 1);
+        ServerLevel level = r.level();
+        UUID v = r.v();
+        List<com.jrpetty.mcassistant.entity.MineLift.Stop> stops = com.jrpetty.mcassistant.entity.MineLift.stops(v);
+        helper.assertTrue(stops.size() == 3, "the cage");
+        BlockPos pool = new BlockPos(r.sx(), stops.get(2).y() - 1, r.sz());
+        boolean full = level.getBlockState(pool).is(Blocks.WATER);
+        for (BlockPos p : Villages.storeChests(level, v)) if (level.getBlockEntity(p) instanceof net.minecraft.world.Container c) c.clearContent();
+        r.miners().get(0).removeMatching(st -> true, 9999);
+        Villages.forgetStock();
+        level.setBlock(pool.east(), Blocks.AIR.defaultBlockState(), 3);               // a side of it dug away
+        helper.runAfterDelay(40, () -> {
+            int out = wet(level, pool);
+            MineWorks.tick(level, Villages.get(v));
+            helper.runAfterDelay(80, () -> {
+                int left = wet(level, pool);
+                Market.intoStoresForTests(level, v, new ItemStack(Items.STONE_BRICKS, 32));
+                Villages.forgetStock();
+                MineWorks.tick(level, Villages.get(v));
+                helper.runAfterDelay(40, () -> {
+                    int again = wet(level, pool);
+                    Kit.log("[VT] sc29 the pool full " + full + "; a side gone: " + out + " cells wet; looked at with no stone: " + left
+                        + "; with stone: " + again + ", its side " + level.getBlockState(pool.east()));
+                    helper.assertTrue(full, "the pool there");                 // (the works' own round may have let it out already)
+                    helper.assertTrue(left == 0, "let out with nothing to close it: " + left + " cells wet");
+                    helper.assertTrue(again == 1 && level.getBlockState(pool).is(Blocks.WATER), "closed and filled again: " + again);
+                    MineWorksGameTests.done(helper);
+                });
+            });
+        });
+    }
+
+    /** How many cells are wet within a dozen blocks of here. */
+    private static int wet(ServerLevel level, BlockPos at) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-12, -8, -12), at.offset(12, 4, 12))) if (!level.getFluidState(p).isEmpty()) n++;
+        return n;
+    }
+
+    /**
      * [econ32c] The landings' cache: with the cage and a hauler, the chests of the coal and copper landings are topped up
      * from the stores (twelve meals, sixteen torches each at the least), and a miner at the copper landing takes its breather's share.
      */

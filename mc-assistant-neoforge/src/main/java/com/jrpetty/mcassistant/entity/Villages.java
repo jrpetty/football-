@@ -502,6 +502,7 @@ public final class Villages {
         NEWS.clear();
         AGED_ON.clear();
         ALL.clear();
+        TownRoll.resetForTests();
         AGE.clear();
         BUILT.clear();
         BUILT_AT.clear();
@@ -687,6 +688,7 @@ public final class Villages {
     public static Village found(Level level, BlockPos centre) {
         Village v = new Village(UUID.randomUUID(), centre.immutable(), level.dimension());
         ALL.put(v.id(), v);
+        TownRoll.opened(v.id());                                     // [books457]
         FOUNDED.put(v.id(), level.getGameTime());
         // The land it stands in, looked over now, and a name that fits it (Homeland).
         if (level instanceof net.minecraft.server.level.ServerLevel land) {
@@ -732,6 +734,7 @@ public final class Villages {
         BUILT.remove(villageId);
         BUILT_AT.remove(villageId);
         com.jrpetty.mcassistant.village.Ledger.forget(villageId);
+        TownRoll.closed(villageId);                                                   // [books457]
         LAST_PROJECT.remove(villageId);
         CivicLand.townGone(villageId);      // [civic-land] its knighthoods lapse, its books shut
     }
@@ -745,6 +748,7 @@ public final class Villages {
         AGE.remove(id);
         BUILT.remove(id);
         POP.remove(id);
+        TownRoll.unread(id);
     }
 
     // ------------------------------ a world opening ----------------
@@ -772,6 +776,7 @@ public final class Villages {
         while ((r = PUT_BACK.poll()) != null) r.run();
         opening = false;
         while ((r = PUT_BACK.poll()) != null) r.run();       // any read while the last were being put back
+        for (Village v : every()) TownRoll.settle(v.id());   // [books457]
     }
 
     /** ServerStopped: nothing carried over. */
@@ -788,13 +793,38 @@ public final class Villages {
             PUT_BACK.add(() -> put(dim, id, centre, age, kept, population));
         }
         put(level.dimension(), id, centre, age, built, population);
+        if (!opening && level instanceof net.minecraft.server.level.ServerLevel server && server.getServer().isSameThread()) TownRoll.settle(id);   // [books457]
     }
 
     private static void put(ResourceKey<Level> dim, UUID id, BlockPos centre, Age age, List<String> built, int population) {
         ALL.putIfAbsent(id, new Village(id, centre, dim));
-        AGE.putIfAbsent(id, age);
-        BUILT.computeIfAbsent(id, k -> new ArrayList<>(built));
+        // [books457] The furthest any of them remembers it, and then what its own books say (TownRoll.settle): the first folk to load had the last
+        // word, and one not loaded since the town was young put a city of three hundred back in the Wood Age with nothing built. It set about
+        // its storehouse and its well again, and its works stood idle.
+        if (!TownRoll.read(id)) {
+            Age was = AGE.get(id);
+            if (was == null || was.ordinal() < age.ordinal()) AGE.put(id, age);
+            List<String> had = BUILT.get(id);
+            if (had == null || had.size() < built.size()) BUILT.put(id, new ArrayList<>(built));
+        } else {
+            TownRoll.remembered(id, age, built.size());
+        }
         if (population > 0) POP.merge(id, population, Math::max);
+    }
+
+    /** [books457] How far the town has got, as its books have it ({@link TownRoll}). */
+    static void asTheBooksHaveIt(UUID id, Age age, List<String> built, Map<String, BlockPos> at, @Nullable BlockPos heart) {
+        Village v = ALL.get(id);
+        if (v != null && heart != null && !heart.equals(v.centre())) ALL.put(id, new Village(id, heart, v.dim()));   // (heartAt: its heart as it was last set down)
+        AGE.put(id, age);
+        BUILT.put(id, new ArrayList<>(built));
+        Map<String, BlockPos> known = BUILT_AT.computeIfAbsent(id, k -> new ConcurrentHashMap<>());
+        known.putAll(at);
+    }
+
+    /** [books457] Where the first of each of its buildings stands, as far as it is remembered (a copy). */
+    static Map<String, BlockPos> builtAtAll(UUID id) {
+        return new java.util.TreeMap<>(BUILT_AT.getOrDefault(id, Map.of()));
     }
 
     // ------------------------------ how many people live here ----------------

@@ -936,9 +936,10 @@ public final class Flats {
                 return;
             }
             if (furnish(level, v, b)) return;
-            if (doors(level, v, b, false) > 0) return;
-            numbers(level, v, b, false);
-            if (railings(level, v, b, false) > 0) return;
+            // [flat457] On the homes' credit, as their beds are: a city in debt had two flats with no door on for three weeks.
+            if (TownBudget.earning(() -> doors(level, v, b, false)) > 0) return;
+            TownBudget.earning(() -> numbers(level, v, b, false));
+            if (TownBudget.earning(() -> railings(level, v, b, false)) > 0) return;
         }
         if (Villages.ageOf(id).ordinal() < Villages.Age.DIAMOND.ordinal()) return;
         if (!folkWait && !WANT.containsKey(id)) return;

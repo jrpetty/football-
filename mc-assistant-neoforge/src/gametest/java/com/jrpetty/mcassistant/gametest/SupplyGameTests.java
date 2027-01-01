@@ -309,6 +309,43 @@ public class SupplyGameTests {
         helper.succeed();
     }
 
+    // ============================================================ sand off a beach
+
+    /** [sand457] A beach dug for the town's glass: a layer off the top of it all over, and not a pit in it, however often a hand comes back. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "s19_beach_skimmed")
+    public static void s19_beach_skimmed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int out = com.jrpetty.mcassistant.entity.TownDigs.PLAN_REACH + com.jrpetty.mcassistant.entity.TownDigs.MARGIN + 8;
+        Kit.hold(level, 97000, 12000, out + 16);
+        Kit.prepare(level, 97000, 12000, 40);
+        Kit.prepare(level, 97000 + out, 12000, 12);
+        BlockPos heart = Kit.surface(level, 97000, 12000);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos mid = Kit.surface(level, heart.getX() + out, heart.getZ());
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) for (int dy = 1; dy <= 3; dy++)
+            level.setBlock(mid.offset(dx, -dy, dz), Blocks.SAND.defaultBlockState(), 2);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(Items.BREAD, 4));
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        TownJobs.instantForTests(true);
+        com.jrpetty.mcassistant.entity.ShoreDigs.resetForTests();
+        for (int i = 0; i < 12; i++) com.jrpetty.mcassistant.entity.ShoreDigs.tickForTests(level, v);
+        TownJobs.instantForTests(false);
+        int sand = Market.stock(level, v.id(), s -> s.is(Items.SAND)), once = 0, pits = 0;
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            int down = mid.getY() - Kit.surface(level, mid.getX() + dx, mid.getZ() + dz).getY();
+            if (down == 1) once++;
+            else if (down > 1) pits++;
+        }
+        Kit.log("s19 " + sand + " sand in the stores; " + once + " columns a layer lower, " + pits + " dug deeper");
+        helper.assertTrue(pits == 0, "no pits: " + pits);
+        helper.assertTrue(once >= 30 && sand >= 30, "a good load off one beach: " + sand + " out of " + once + " columns");
+        helper.succeed();
+    }
+
     // ============================================================ clay to brick
 
     /**

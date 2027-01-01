@@ -588,4 +588,55 @@ public class AgeTrackGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * [books457] A world opened again, and the first of a town's folk to load one that remembers it in its first week: the town is as far on as its
+     * own books have it. And a town from before they were kept, by the register of its buildings. (A city of three hundred, in the Nether Age, came
+     * back in the Wood Age with nothing built, began its storehouse again, and its works stood idle: twice, and it had built two of everything.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at10_as_its_books_have_it")
+    public static void at10_as_its_books_have_it(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 155200, z = 40000;
+        Kit.hold(level, x, z, 8);
+        Kit.prepare(level, x, z, 8);
+        BlockPos heart = Kit.surface(level, x, z);
+        List<String> far = List.of("storage", "shelter", "well", "house", "house", "smeltery", "hall", "gateway");
+        UUID id = UUID.randomUUID();
+        Villages.restore(level, id, heart, Villages.Age.NETHER, far, 40);
+        com.jrpetty.mcassistant.entity.TownRoll.writeForTests(id);
+        // Closed and opened: one that has not been loaded since it was founded comes in first, and then the rest.
+        Villages.offTheRegisterForTests(id);
+        Villages.restore(level, id, heart.above(3), Villages.Age.WOOD, List.of(), 40);
+        Villages.restore(level, id, heart, Villages.Age.NETHER, far, 40);
+        Kit.log("at10 by its books: " + Villages.ageOf(id) + " " + Villages.builtList(id) + " at " + Villages.get(id).centre().toShortString());
+        helper.assertTrue(Villages.ageOf(id) == Villages.Age.NETHER, "of the age its books have it: " + Villages.ageOf(id));
+        helper.assertTrue(Villages.builtList(id).equals(far), "and its buildings: " + Villages.builtList(id));
+        helper.assertTrue(Villages.get(id).centre().equals(heart), "and its heart: " + Villages.get(id).centre().toShortString());
+        // What went up since is written down with the rest.
+        Villages.upForTests(id, "library");
+        com.jrpetty.mcassistant.entity.TownRoll.writeForTests(id);
+        Villages.offTheRegisterForTests(id);
+        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage"), 40);
+        helper.assertTrue(Villages.hasBuilt(id, "library") && Villages.ageOf(id) == Villages.Age.NETHER, "and the library since: " + Villages.builtList(id));
+        // A world from before: nothing written but the register of its buildings, one of them still going up.
+        UUID old = UUID.randomUUID();
+        int k = 0;
+        for (String b : far) com.jrpetty.mcassistant.village.Ledger.built(old, b, heart.offset(20 * k++, 0, 60), net.minecraft.core.Direction.NORTH);
+        BlockPos going = heart.offset(-40, 0, 60);
+        com.jrpetty.mcassistant.village.Ledger.built(old, "storage", going, net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.village.Ledger.raising(old, going, true);
+        com.jrpetty.mcassistant.village.Ledger.note(old, "culture.arms.age", "4");
+        Villages.restore(level, old, heart.offset(600, 0, 0), Villages.Age.WOOD, List.of(), 300);
+        List<String> has = new ArrayList<>(Villages.builtList(old)), want = new ArrayList<>(far);
+        java.util.Collections.sort(has);
+        java.util.Collections.sort(want);
+        Kit.log("at10 by the register: " + Villages.ageOf(old) + " " + has);
+        helper.assertTrue(has.equals(want), "by the register, what stands and not what is going up: " + has);
+        helper.assertTrue(Villages.ageOf(old) == Villages.Age.NETHER, "and the age its arms were last seen at: " + Villages.ageOf(old));
+        Villages.forget(old);
+        Villages.forget(id);
+        helper.succeed();
+    }
 }

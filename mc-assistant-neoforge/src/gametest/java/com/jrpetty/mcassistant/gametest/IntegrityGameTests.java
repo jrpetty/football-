@@ -652,4 +652,45 @@ public class IntegrityGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [mend457] Two at a city's mending: each at a house of its own, neither leaving it for the other's while there is anything to do there.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti08_a_house_each")
+    public static void ti08_a_house_each(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1633000);
+        BlockPos[] at = new BlockPos[2];
+        java.util.List<java.util.List<BlockPos>> out = java.util.List.of(new java.util.ArrayList<>(), new java.util.ArrayList<>());
+        for (int k = 0; k < 2; k++) {
+            at[k] = Kit.surface(level, t.shop().anchor().getX() - 24 * (k + 1), Z - 22);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at[k], net.minecraft.core.Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            Ledger.built(t.id(), "house", at[k], net.minecraft.core.Direction.NORTH);
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at[k],
+                    net.minecraft.core.Direction.NORTH, 13)) {
+                if (p.style() != com.jrpetty.mcassistant.entity.goal.Blueprints.Style.FLOOR || out.get(k).size() >= 12) continue;
+                level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.COBBLESTONE_SLAB.defaultBlockState(), 2 | 16);
+                out.get(k).add(p.pos());
+            }
+        }
+        TownBlocks.invalidate(t.id());
+        give(level, t, net.minecraft.world.item.Items.OAK_PLANKS, 64);
+        Restore.standDownForTests(false);
+        try {
+            Restore.surveyAll(level, t.v());
+            int[][] done = new int[3][2];
+            for (int visit = 0; visit < 3; visit++) {
+                Restore.work(level, t.v(), 4, 2);
+                for (int k = 0; k < 2; k++) for (BlockPos p : out.get(k))
+                    if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.PLANKS)) done[visit][k]++;
+            }
+            Kit.log("ti08 floors mended after each visit: " + java.util.Arrays.deepToString(done));
+            helper.assertTrue(done[0][0] == 4 && done[0][1] == 4, "one at each house: " + java.util.Arrays.deepToString(done));
+            helper.assertTrue(done[2][0] == 12 && done[2][1] == 12, "and each kept to its own till it was done: " + java.util.Arrays.deepToString(done));
+        } finally {
+            Restore.standDownForTests(true);
+        }
+        helper.succeed();
+    }
 }

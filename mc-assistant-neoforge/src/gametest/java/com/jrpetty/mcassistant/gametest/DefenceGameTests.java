@@ -1047,6 +1047,51 @@ public class DefenceGameTests {
         });
     }
 
+    // ------------------------------------------------------------------ dw10: up in rough stone first
+
+    /** [wall457] The age's own stone in the stores and no more of the day's money for it: the wall goes up in the cobblestone they are choked with,
+     *  every block of it out of the stores, and what was laid of the better stone is left as it is. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw10_rough_first")
+    public static void dw10_rough_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1758000;
+        ground(level, x, Z, 70);
+        BlockPos heart = flat(level, x, Z, 60);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        Villages.Age[] ages = Villages.Age.values();
+        Villages.ageForTests(village, ages[ages.length - 1]);
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        built(village, heart, firstBlock());
+        emptyStores(level, village);
+        for (int i = 0; i < 2; i++) stores(level, heart, -6 + 2 * i, -6, stacks(Items.COBBLED_DEEPSLATE, 27 * 64));
+        for (int i = 0; i < 2; i++) stores(level, heart, 2 + 2 * i, -6, stacks(Items.COBBLESTONE, 27 * 64));
+        CastleWall.plannedForTests(level, v);
+        int cobble0 = stock(level, village, Items.COBBLESTONE), deep0 = stock(level, village, Items.COBBLED_DEEPSLATE);
+        int set;
+        try {
+            CastleWall.tooDearForTests(2);
+            set = CastleWall.buildNow(level, v, false);
+        } finally {
+            CastleWall.tooDearForTests(Integer.MAX_VALUE);
+            CastleWall.standDownForTests(true);
+        }
+        WallPlan.Sides s = CastleWall.sides(village);                       // (its line as it was laid: the building of it may fit it again)
+        int rough = count(level, heart, s, st -> st.is(Blocks.COBBLESTONE) || st.is(Blocks.COBBLESTONE_STAIRS) || st.is(Blocks.MOSSY_COBBLESTONE));
+        int better = count(level, heart, s, st -> st.is(Blocks.DEEPSLATE_TILES) || st.is(Blocks.CHISELED_DEEPSLATE) || st.is(Blocks.CRACKED_DEEPSLATE_TILES));
+        int cobble = cobble0 - stock(level, village, Items.COBBLESTONE), deep = deep0 - stock(level, village, Items.COBBLED_DEEPSLATE);
+        Kit.log("dw10 " + set + " set: " + rough + " of rough stone for " + cobble + " cobblestone, " + better + " of the better for " + deep + " | "
+            + String.join(" | ", CastleWall.lines(level, v)));
+        helper.assertTrue(rough >= 1000, "up in the rough stone: " + rough);
+        helper.assertTrue(cobble >= rough - 64, "and paid for: " + rough + " laid, " + cobble + " taken");
+        helper.assertTrue(better == 0 && deep == 0, "none of the better stone touched: " + better + ", " + deep);
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ dw09: drawn closer in
 
     /**

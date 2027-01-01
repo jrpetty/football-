@@ -1712,6 +1712,9 @@ public final class CastleWall {
         @Nullable Wall refit;
         String fits = "";
         long refitAfter = Long.MIN_VALUE;
+        /** [wall457] The stores gave no stone for the block last asked for; till when the crews are not called for it; the day it was last logged. */
+        boolean refused;
+        long standDown = Long.MIN_VALUE, refusedOn = -1;
         /** The sections found with no stone of an older fit over their caps since the wall was last worked out. */
         final Set<String> trimmed = new HashSet<>();
     }
@@ -2112,12 +2115,17 @@ public final class CastleWall {
         return rough != null && TownBudget.stoneInAHeap(level, village, rough.getDefaultInstance());
     }
 
+    /** Tests: the day's money for the wall spent, for the stone of this age and better ones. */
+    public static void tooDearForTests(int tier) { tooDear = tier; }
+    private static volatile int tooDear = Integer.MAX_VALUE;
+
     /**
      * [wall456] A stone for the wall, paid for: off the pile cut for it, out of the stores as it is, or a load of it cut there and then from
      * the stores' rough stone. Empty if there is none to be had.
      */
     private static ItemStack stone(ServerLevel level, Villages.Village v, int t, Role role) {
         if (t <= WOOD) return Crafts.takeOne(level, v, paid(t, role));
+        if (t >= tooDear) return ItemStack.EMPTY;
         net.minecraft.world.item.Item cut = (role == Role.CAP ? PALETTES.get(t).cap() : PALETTES.get(t).body()).asItem();
         State st = STATES.get(v.id());
         if (st != null && st.load.getOrDefault(cut, 0) > 0) {
@@ -2252,6 +2260,8 @@ public final class CastleWall {
 
     /** [wall456] As {@link #section}, by this crew; and a hand stood at it with nothing it could lay is {@link #NOTHING}. */
     static final int NOTHING = -2;
+    /** [wall457] With no stone to be had for it, this long before a hand is called to the wall again. */
+    private static final long STAND_DOWN = 1200L;
 
     private static int section(ServerLevel level, Villages.Village v, State st, String name, int mode, int batch, String works) {
         List<int[]> cols = st.sections.get(name);
@@ -2341,6 +2351,7 @@ public final class CastleWall {
         int k = st.turn;
         String works = k == 0 ? TownJobs.WALL : TownJobs.WALL + "/" + (k + 1);
         long now = level.getGameTime();
+        if (now < st.standDown && st.standDown - now <= STAND_DOWN) return 0;       // [wall457]
         for (int tries = 0; tries < 4; tries++) {
             String name = st.crews.get(k);
             if (name == null) {
@@ -2352,7 +2363,18 @@ public final class CastleWall {
                 if (name == null) return 0;
                 st.crews.put(k, name);
             }
+            st.refused = false;
             int r = section(level, v, st, name, HAND, batch, works);
+            if (r == NOTHING && st.refused) {                                  // [wall457] no stone to be had: none at the next stretch either
+                st.standDown = now + STAND_DOWN;
+                long day = level.getDayTime() / 24000L;
+                if (st.refusedOn != day) {
+                    st.refusedOn = day;
+                    com.mojang.logging.LogUtils.getLogger().info("[MCA-WALL] {}: day {}: the stores let it have no more stone ({} plain to spare): the crews stand down a while",
+                        Villages.name(v.id()), day, Masonry.plainToSpare(level, v));
+                }
+                return 0;
+            }
             if (r > 0) {
                 st.misses.remove(name);
                 st.worked.add(name);
@@ -2521,7 +2543,19 @@ public final class CastleWall {
                 }
                 else {
                     paid = stone(level, v, t, want.role());
-                    if (paid.isEmpty()) return false;
+                    // [wall457] No more of the age's own stone to be had today (the day's money for it spent): up with the rough stone the stores are
+                    // choked with, and faced once the ring is closed. A town with five thousand cobblestone had eight crews walk its line all day
+                    // for eighteen blocks. (What stands there already is not taken down for a worse.)
+                    for (int lower = t - 1; paid.isEmpty() && lower > WOOD && tierOf(old) < 0; lower--) {
+                        if (!outOfAHeap(level, v.id(), PALETTES.get(lower).body().asItem().getDefaultInstance())) continue;
+                        paid = stone(level, v, lower, want.role());
+                        if (!paid.isEmpty()) t = lower;
+                    }
+                    if (paid.isEmpty()) {
+                        State refused = STATES.get(v.id());
+                        if (refused != null) refused.refused = true;
+                        return false;
+                    }
                 }
                 put = made(t, want.role(), paid, want.facing(), want.role() == Role.ARCH);
             }

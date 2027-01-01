@@ -195,11 +195,14 @@ public final class MineLift {
         for (int y = sump; y <= w.top - 1; y++) {
             BlockPos p = new BlockPos(w.sx, y, w.sz);
             BlockState want = y == w.top - 1 ? Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.HALF, Half.BOTTOM)
-                : y == sump ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                : Blocks.AIR.defaultBlockState();                                // (the pool's water goes in below, once what is round it holds)
             BlockState now = level.getBlockState(p);
             if (now.is(Blocks.BEDROCK)) return false;
             boolean ok = y == w.top - 1 ? now.getBlock() instanceof TrapDoorBlock : y == sump ? now.is(Blocks.WATER) : now.isAir();
-            if (!ok && (!want.is(net.minecraft.tags.BlockTags.WOODEN_TRAPDOORS) || (want = paid(level, w, want)) != null)) { level.setBlock(p, want, 2); put++; }
+            if (!ok && (!want.is(net.minecraft.tags.BlockTags.WOODEN_TRAPDOORS) || (want = paid(level, w, want)) != null)) {
+                level.setBlock(p, want, now.getFluidState().isEmpty() ? 2 : 3);      // [lift457] (an old pool let out: what it fed told, so it drains)
+                put++;
+            }
             if (y >= w.top - 1) continue;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos side = p.relative(d);
@@ -218,7 +221,15 @@ public final class MineLift {
         // doorway over it kept open three high on a brick floor, whatever stopped it up (an older well's rock, rubble or bricks,
         // a timber set's post, a torch): a way out of the pool for anybody who comes down the well, and a way in from the stop.
         BlockPos pool = new BlockPos(w.sx, sump, w.sz);
+        put += solid(level, w, under);
         for (Direction d : Direction.Plane.HORIZONTAL) put += solid(level, w, pool.relative(d));
+        // [lift457] Filled only when it is closed in all round and under, and let out when it is not: with no stone in the stores to close it with,
+        // it ran out into the works, and the miners were washed down their own stair.
+        boolean tight = holds(level, under);
+        for (Direction d : Direction.Plane.HORIZONTAL) tight &= holds(level, pool.relative(d));
+        boolean full = level.getBlockState(pool).is(Blocks.WATER);
+        if (tight && !full) { level.setBlock(pool, Blocks.WATER.defaultBlockState(), 2); put++; }
+        else if (!tight && full) { level.setBlock(pool, Blocks.AIR.defaultBlockState(), 3); put++; }
         BlockPos door = doorway(stops, w.sx, w.sz);
         // An older pool's spill (it stood at the stop's floor and ran out whenever the window opened): what stands in the
         // window let out with its neighbours told, so the water it fed over the landing and down the stair drains away (the
@@ -410,10 +421,16 @@ public final class MineLift {
         return door != null && c.getX() == door.getX() && c.getZ() == door.getZ() && c.getY() >= door.getY() && c.getY() < door.getY() + DOOR_HIGH;
     }
 
+    /** [lift457] Does this block keep water in: whole and dry, or bedrock? */
+    private static boolean holds(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        return s.is(Blocks.BEDROCK) || s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, p);
+    }
+
     /** A block that keeps the pool in: left if it is whole and dry (or bedrock), else stone bricks (what was in it dropped). */
     private static int solid(ServerLevel level, MineWorks.Works w, BlockPos p) {
+        if (holds(level, p)) return 0;
         BlockState s = level.getBlockState(p);
-        if (s.is(Blocks.BEDROCK) || s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, p)) return 0;
         BlockState b = brick(level, w);
         if (b == null) return 0;
         if (s.hasBlockEntity()) level.destroyBlock(p, true);
