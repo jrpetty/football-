@@ -300,7 +300,8 @@ public final class Masonry {
      */
     private static boolean onTheWorksAtItsEnd(Villages.Village v, Plan p) {
         // [court453] The small works have a purse of their own to keep to (TownBudget.smallRoom), whatever the town owes.
-        if (p.taken.isEmpty() || TownBudget.pressure(v.id()) < 2 || TownJobs.smallNow()) return false;
+        // [glaze458] Nor is work that earns the town its keep held back: its tenants' windows.
+        if (p.taken.isEmpty() || TownBudget.pressure(v.id()) < 2 || TownJobs.smallNow() || TownBudget.earningNow()) return false;
         Item first = p.taken.keySet().iterator().next();
         if (TownJobs.wallNow() && CastleWall.outOfAHeap(p.level, v.id(), first.getDefaultInstance())) return false;     // [wall456]
         Accounts.Resolved r = Accounts.resolve(v.id(), new net.minecraft.world.item.ItemStack(first));

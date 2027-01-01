@@ -105,6 +105,27 @@ class WallPlanTest {
     }
 
     @Test
+    @DisplayName("the next town's ground is neither built on nor walled in")
+    void nextDoor() {
+        List<int[]> boxes = lotsWithin(150);
+        boxes.add(new int[]{ 0, -165, 6, 6 });                   // a chapel by itself, out to the north
+        WallPlan.Sides s = WallPlan.around(boxes);
+        assertTrue(s.n() >= 167 && s.e() == 142, "round all of it: " + s);
+        int[] them = { 110, -205, 52, 52 };                      // and another town up there, its first wall's ground with it
+        assertTrue(WallPlan.meets(s, them), "which the line would run into");
+        WallPlan.Sides c = WallPlan.clearOf(s, List.of(them), boxes, boxes.size() / 4);
+        assertFalse(WallPlan.meets(c, them), "clear of it: " + c);
+        assertEquals(s.e(), c.e());
+        assertEquals(s.s(), c.s());
+        assertEquals(s.w(), c.w());
+        assertTrue(c.n() >= 117 && c.n() < s.n(), "the north side in, and no further than it must: " + c);
+        // Nothing in the way, nothing moved.
+        assertEquals(s, WallPlan.clearOf(s, List.of(new int[]{ 600, 0, 52, 52 }), boxes, 4));
+        // Next door altogether: no side can be clear of it with the town inside, and the wall is left as it was.
+        assertEquals(s, WallPlan.clearOf(s, List.of(new int[]{ 30, 30, 20, 20 }), boxes, 4));
+    }
+
+    @Test
     @DisplayName("towers at the corners, two at each gate, none more than thirty-two apart and none on a street")
     void towers() {
         for (WallPlan.Sides s : new WallPlan.Sides[]{ WallPlan.first(), new WallPlan.Sides(42, 67, 92, 67), new WallPlan.Sides(92, 92, 92, 92) }) {

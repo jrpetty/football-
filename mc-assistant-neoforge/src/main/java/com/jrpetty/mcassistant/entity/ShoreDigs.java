@@ -157,9 +157,23 @@ public final class ShoreDigs {
             // [sand457] (It went by the columns beside, the wrong way about: a cell next to one dug was left and the hole itself dug deeper, and a
             // beach was done with after a dozen narrow pits.)
             if (!over.isAir() || level.getBlockState(p).is(Blocks.CLAY) || p.getY() < stand - 1) return false;
+            // [sand458] Nor below the line of the water, nor out of a hollow: the next load was dug standing in the last one's place, a layer
+            // lower each time, and one spot on the beach went down four deep while the sand beside it lay untouched.
+            if (p.getY() < level.getChunkSource().getGenerator().getSeaLevel() || hollow(level, p)) return false;
         }
         return !PlayerBlocks.placed(level, p) && !Land.inABuilding(id, p) && !TownDigs.inTownGround(level, id, v.centre(), p, 0)
             && !VanillaVillages.theirs(level, p) && !Borders.theirs(id, level, p);
+    }
+
+    /** [sand458] Does the ground stand higher than this on three sides of it or all four, a few steps off? */
+    private static boolean hollow(ServerLevel level, BlockPos p) {
+        int up = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos q = p.relative(d, ARM + 2);
+            LevelChunk chunk = level.getChunkSource().getChunkNow(q.getX() >> 4, q.getZ() >> 4);
+            if (chunk != null && chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, q.getX() & 15, q.getZ() & 15) > p.getY()) up++;
+        }
+        return up >= 3;
     }
 
     /** The nearest bank the town can walk to with some of it in reach of a shovel, out past the ground the town will build on. */

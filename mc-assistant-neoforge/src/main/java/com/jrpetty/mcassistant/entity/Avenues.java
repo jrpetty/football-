@@ -239,10 +239,42 @@ public final class Avenues {
     /** The works of each hand at the avenues (TownJobs keeps one hand to each). */
     static final String[] GANGS = { "avenues", "avenues2", "avenues3" };
 
-    private static boolean gang(ServerLevel level, Villages.Village v, String works, List<int[]> spots) {
-        if (spots.isEmpty()) return false;
+    /** [round458] So many spots, the nearest the square first, are seen to on one round of the town. */
+    private static final int A_ROUND = 48;
+    private static final Map<String, List<int[]>> ROUNDS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [round458] A gang's spots in the order it walks them: still from the square out, but each {@link #A_ROUND} of them one after another round the
+     * town, out along one side of an avenue and back along the other. (By their distance alone the next was as often as not at the far end of the
+     * town, and its hand spent its turn crossing it.) Public for the tests.
+     */
+    public static List<int[]> round(List<int[]> spots) {
+        List<int[]> out = new ArrayList<>(spots.size());
+        for (int i = 0; i < spots.size(); i += A_ROUND) {
+            List<int[]> some = new ArrayList<>(spots.subList(i, Math.min(spots.size(), i + A_ROUND)));
+            some.sort(Comparator.comparingDouble(c -> Math.atan2(c[1], c[0])));
+            out.addAll(some);
+        }
+        return out;
+    }
+
+    private static List<int[]> round(String key, List<int[]> spots) {
+        int sum = spots.size();
+        for (int[] c : spots) sum = sum * 31 + c[0] * 1009 + c[1];
+        String k = key + "/" + sum;
+        List<int[]> have = ROUNDS.get(k);
+        if (have != null) return have;
+        ROUNDS.keySet().removeIf(o -> o.startsWith(key + "/"));
+        have = List.copyOf(round(spots));
+        ROUNDS.put(k, have);
+        return have;
+    }
+
+    private static boolean gang(ServerLevel level, Villages.Village v, String works, List<int[]> byDistance) {
+        if (byDistance.isEmpty()) return false;
         UUID id = v.id();
         String key = id + "/" + works;
+        List<int[]> spots = round(key, byDistance);
         int cursor = CURSOR.getOrDefault(key, 0);
         boolean saplings = Market.stock(level, id, TownLook::plantable) > SAPLINGS_KEPT && TownTrees.mayShow(id);   // [trees3] gathered, not founders'
         boolean wanted = false;
@@ -250,11 +282,12 @@ public final class Avenues {
             int[] c = spots.get(Math.floorMod(cursor, spots.size()));
             cursor++;
             BlockPos p = at(level, v, c);
-            if (!Arrived.at(level, p)) continue;
+            if (!Arrived.at(level, p) || TownJobs.outOfTheWay(id, works, p, level.getGameTime())) continue;   // [round458] (nor where hand after hand never got to)
             if (planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS)) {
-                if (trim(level, v, c, trunk(level, p), works) > 0) {
-                    CURSOR.put(key, cursor);
-                    return true;
+                int off = trim(level, v, c, trunk(level, p), works);
+                if (off != 0) {
+                    CURSOR.put(key, off > 0 ? cursor : cursor - 1);          // [round458] its hand is on its way: this tree next, and no other meanwhile
+                    return off > 0;
                 }
                 continue;
             }
@@ -312,12 +345,13 @@ public final class Avenues {
      * The leaves of the tree at this spot that hang over the avenue lower than HEADROOM above the road,
      * taken off by a hand at the works, their drops into the stores. Returns how many came off.
      */
-    static int trim(ServerLevel level, Villages.Village v, int[] c, BlockPos foot) { return trim(level, v, c, foot, GANGS[0]); }
+    static int trim(ServerLevel level, Villages.Village v, int[] c, BlockPos foot) { return Math.max(0, trim(level, v, c, foot, GANGS[0])); }
 
+    /** As the above, for a gang's round: -1 while its hand is on its way. */
     private static int trim(ServerLevel level, Villages.Village v, int[] c, BlockPos foot, String works) {
         List<BlockPos> low = lowLeaves(level, v, c, foot);
         if (low.isEmpty()) return 0;
-        if (!TownJobs.atWork(level, v, works, low.get(0), "trimming the avenue trees", AssistantEntity.StationTask.WOOD)) return 0;
+        if (!TownJobs.atWork(level, v, works, low.get(0), "trimming the avenue trees", AssistantEntity.StationTask.WOOD)) return -1;
         int n = 0;
         for (BlockPos q : low) {
             BlockState st = level.getBlockState(q);

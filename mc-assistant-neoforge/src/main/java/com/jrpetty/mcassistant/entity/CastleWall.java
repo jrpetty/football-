@@ -332,8 +332,50 @@ public final class CastleWall {
 
     /** [line456] The wall round the town as it is now, the odd building on its own far out left outside (one in {@link #LEAVE_OUT} a side). */
     private static WallPlan.Sides first(UUID id) {
-        List<int[]> all = boxes(id);
-        return WallPlan.around(all, all.size() / LEAVE_OUT);
+        List<int[]> others = others(id, null), all = ours(id, others);
+        return WallPlan.clearOf(WallPlan.around(all, all.size() / LEAVE_OUT), others, all, left(all));
+    }
+
+    /** [next458] The town's buildings for its wall to go round: all but those standing on another town's ground, which are in that town's wall, or
+     *  beside its square (a daughter town's went out a hundred and forty blocks for a house by its mother's ball court). */
+    private static List<int[]> ours(UUID id, List<int[]> others) {
+        List<int[]> all = new ArrayList<>(boxes(id));
+        all.removeIf(b -> {
+            for (int[] o : others) if (Math.abs(b[0] - o[0]) <= o[2] && Math.abs(b[1] - o[1]) <= o[3]) return true;
+            return false;
+        });
+        return all;
+    }
+
+    private static int left(List<int[]> all) { return Math.max(3, all.size() / LEAVE_TO_OTHERS); }
+
+    /** [next458] One building in so many left outside on a side, at the most, to keep the wall off another town's ground. */
+    private static final int LEAVE_TO_OTHERS = 4;
+
+    /**
+     * [next458] The ground of the towns round about, as boxes on this one's plan: for each, room for its own first wall, and where it is the bigger
+     * town and its wall is begun, all that wall takes in. So the bigger keeps its line and the smaller draws its own clear of it, and neither
+     * walls in the other's square. {@code names}: theirs, to match, if wanted.
+     */
+    private static List<int[]> others(UUID id, @Nullable List<String> names) {
+        List<int[]> out = new ArrayList<>();
+        Villages.Village v = Villages.get(id);
+        if (v == null) return out;
+        int mine = Ledger.buildings(id).size(), room = WallPlan.line(0) + WallPlan.BAND + 3, far = 2 * WallPlan.line(WallPlan.maxRing());
+        for (Villages.Village o : Villages.every()) {
+            if (o.id().equals(id) || !o.dim().equals(v.dim())) continue;
+            int dx = o.centre().getX() - v.centre().getX(), dz = o.centre().getZ() - v.centre().getZ();
+            if (Math.max(Math.abs(dx), Math.abs(dz)) > far) continue;
+            out.add(new int[]{ dx, dz, room, room });
+            if (names != null) names.add(Villages.name(o.id()));
+            WallPlan.Sides s = WallPlan.Sides.decode(Ledger.note(o.id(), SIDES));
+            int theirs = Ledger.buildings(o.id()).size();
+            if (s == null || Ledger.note(o.id(), BEGUN) == null || theirs < mine || theirs == mine && o.id().compareTo(id) > 0) continue;
+            int x0 = -s.w() - WallPlan.BAND - 3, x1 = s.e() + WallPlan.BAND + 3, z0 = -s.n() - WallPlan.BAND - 3, z1 = s.s() + WallPlan.BAND + 3;
+            out.add(new int[]{ dx + (x0 + x1) / 2, dz + (z0 + z1) / 2, (x1 - x0 + 1) / 2, (z1 - z0 + 1) / 2 });
+            if (names != null) names.add(Villages.name(o.id()));
+        }
+        return out;
     }
 
     /** [line456] One building in so many left outside on a side; past a wall still going up, one in so many before it is drawn again further out. */
@@ -403,6 +445,17 @@ public final class CastleWall {
         }
         boolean closer = !stood && (!begun || counted && (st.laid + st.refaced) * 5L < st.total) && want.round() * 10 <= grown.round() * 9;
         if (closer) grown = want;
+        // [next458] One still going up that runs over another town's ground comes in clear of it (a wall that stands is left, whoever came after).
+        String beside = null;
+        if (!stood) {
+            List<String> names = new ArrayList<>();
+            List<int[]> others = others(id, names), all = ours(id, others);
+            WallPlan.Sides clear = WallPlan.clearOf(grown, others, all, left(all));
+            for (int k = 0; k < others.size() && beside == null; k++) {
+                if (WallPlan.meets(grown, others.get(k)) && !WallPlan.meets(clear, others.get(k))) beside = names.get(k);
+            }
+            if (beside != null) grown = clear;
+        }
         if (grown.equals(now)) return false;
         if (begun) {                                                          // the old line, to come down
             List<String> olds = olds(id);
@@ -417,8 +470,9 @@ public final class CastleWall {
         STATES.remove(id);
         if (st != null) st.load.forEach((item, n) -> Crafts.giveBack(level, Villages.get(id), item, n));
         com.mojang.logging.LogUtils.getLogger().info("[MCA-WALL] {}: its line {} is now {}", Villages.name(id), now.encode(), grown.encode());
-        if (closer) {
-            if (begun) Villages.tell(id, level.getDayTime() / 24000L, "the town wall is to stand closer in, where it can be finished");
+        if (beside != null || closer) {
+            if (begun) Villages.tell(id, level.getDayTime() / 24000L, beside != null ? "the town wall is to stand closer in, clear of " + beside
+                : "the town wall is to stand closer in, where it can be finished");
             return true;
         }
         List<String> ways = new ArrayList<>();
@@ -1684,6 +1738,9 @@ public final class CastleWall {
         final Map<Integer, String> crews = new HashMap<>();
         final Map<String, Long> rested = new HashMap<>();
         final Map<String, Integer> misses = new HashMap<>();
+        /** [held458] Blocks a hand stood at and could not lay, and until when they are passed over; and where the old line was last being taken down. */
+        final Map<BlockPos, Long> passed = new HashMap<>();
+        @Nullable BlockPos oldAt;
         final Set<String> worked = new HashSet<>();
         int turn;
         long countedAt = -100000L, day = -1L;
@@ -1978,6 +2035,7 @@ public final class CastleWall {
             st.at = 0;
             st.surveyed = now;
             st.rested.values().removeIf(until -> until <= now);                       // [wall456]
+            st.passed.values().removeIf(until -> until <= now);                       // [held458]
             st.crews.values().removeIf(n -> !st.sections.containsKey(n));
             if (mode != HAND) survey(level, v, st);
         }
@@ -2252,6 +2310,12 @@ public final class CastleWall {
         return pen(level, w, p) || TownBlocks.mayPlace(level, w.village, p, TownBlocks.Why.WALL);
     }
 
+    /** [held458] As {@link #may}, asked while choosing where to go: no refusal booked. */
+    private static boolean allows(ServerLevel level, Wall w, BlockPos p) {
+        if (PlayerBlocks.placed(level, p)) return false;
+        return pen(level, w, p) || TownBlocks.allows(level, w.village, p, TownBlocks.Why.WALL);
+    }
+
     /** Work one section: a batch of its blocks. Returns blocks set, 0 if it has nothing left that can be done, -1
      *  while a hand is on its way. */
     static int section(ServerLevel level, Villages.Village v, State st, String name, int mode, int batch) {
@@ -2289,9 +2353,20 @@ public final class CastleWall {
         for (int i = 0; i < idx.length; i++) idx[i] = i;
         java.util.Arrays.sort(idx, Comparator.comparingInt((Integer i) -> todo.get(i).pos().getY())
             .thenComparingInt(i -> todo.get(i).role() == Role.AIR ? 0 : 1));
-        BlockPos first = todo.get(idx[0]).pos();
+        // [held458] Past a block nobody can lay just now (a lamp with nothing to stand on yet, somebody's ground): the lowest was always gone to
+        // first, whatever came of it, and a stretch with one such had a hand walk two hundred blocks to it four times over and not a stone laid.
+        BlockPos first = null;
+        for (Integer i : idx) {
+            BlockPos p = todo.get(i).pos();
+            if (mode == HAND && (st.passed.getOrDefault(p, Long.MIN_VALUE) > level.getGameTime()
+                || TownJobs.outOfTheWay(v.id(), works, overTheWater(level, p), level.getGameTime()) || !allows(level, w, p))) continue;   // (nor where hand after hand never got to)
+            first = p;
+            break;
+        }
+        if (first == null) return 0;
         if (mode == HAND && !TownJobs.atWork(level, v, works, overTheWater(level, first), "building " + name + " of the town wall")) return -1;
         int set = 0;
+        List<BlockPos> no = new ArrayList<>();
         for (Integer i : idx) {
             if (set >= batch) break;
             Want want = todo.get(i);
@@ -2300,9 +2375,11 @@ public final class CastleWall {
             if (lay(level, v, w, want, how.get(i), best, mode == FREE)) {
                 set++;
                 if (Ledger.note(v.id(), BEGUN) == null) Ledger.note(v.id(), BEGUN, Long.toString(level.getDayTime() / 24000L));
-            }
+            } else if (mode == HAND) no.add(want.pos());
         }
-        return set == 0 && mode == HAND ? NOTHING : set;
+        if (set > 0 || mode != HAND) return set;
+        if (!st.refused) for (BlockPos p : no) st.passed.put(p, level.getGameTime() + LEFT);      // [held458] (no stone to be had is another matter)
+        return NOTHING;
     }
 
     /** [wall456] Where a hand is called to for a footing under water: the top of the water over it. */
@@ -2731,6 +2808,24 @@ public final class CastleWall {
         if (todo.isEmpty()) return away ? 0 : oldLineDown(level, v);
         todo.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()));
         BlockPos first = todo.get(0);
+        // [held458] One place at a time: the highest block anywhere on the line was next, and the one hand at it ran from end to end of it, three
+        // hundred blocks, for a dozen at each.
+        if (mode == HAND) {
+            String works = stub(id) ? TownJobs.WALL + "/old" : TownJobs.WALL;
+            away |= todo.removeIf(p -> TownJobs.outOfTheWay(id, works, p, level.getGameTime()));     // (hand after hand never got there: the rest of it meanwhile)
+            if (todo.isEmpty()) return 0;
+            first = todo.get(0);
+            BlockPos at = st.oldAt == null ? first : st.oldAt, near = first;
+            int least = Integer.MAX_VALUE;
+            for (BlockPos p : todo) {
+                int d = Math.abs(p.getX() - at.getX()) + Math.abs(p.getZ() - at.getZ());
+                if (d < least) { least = d; near = p; }
+            }
+            for (BlockPos p : todo) {                                             // (from the top of it there)
+                if (Math.abs(p.getX() - near.getX()) + Math.abs(p.getZ() - near.getZ()) <= 6) { first = p; break; }
+            }
+        }
+        st.oldAt = first;
         if (mode == HAND && !TownJobs.atWork(level, v, stub(id) ? TownJobs.WALL + "/old" : TownJobs.WALL, first, "taking down the old wall")) return 0;
         int n = 0;
         for (BlockPos p : todo) {

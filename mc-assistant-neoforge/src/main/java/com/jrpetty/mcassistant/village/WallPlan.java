@@ -157,6 +157,45 @@ public final class WallPlan {
         return got;
     }
 
+    /** [next458] Does a wall on these lines, its band and towers and all, run over this box or take it in? */
+    public static boolean meets(Sides s, int[] box) {
+        return box[0] + box[2] >= -s.w() - BAND && box[0] - box[2] <= s.e() + BAND && box[1] + box[3] >= -s.n() - BAND && box[1] - box[3] <= s.s() + BAND;
+    }
+
+    /**
+     * [next458] These lines drawn in clear of other people's ground ({@code others}, boxes as the town's own): the side that leaves the fewest of
+     * the town's buildings outside comes in, to the furthest ring that is clear of it and stands on nobody's house. Never inside the first ring,
+     * and never with more than {@code most} of its own left out past a side: ground that cannot be kept clear of so is let be. (A town's wall ran
+     * through the square of the next town, two hundred blocks off, for the sake of one chapel, and took half of it in.)
+     */
+    public static Sides clearOf(Sides s, List<int[]> others, List<int[]> own, int most) {
+        Sides got = s;
+        for (int[] o : others) {
+            if (!meets(got, o)) continue;
+            Sides best = null;
+            int least = Integer.MAX_VALUE;
+            for (int side = 0; side < 4; side++) {
+                int near = out(side, o[0], o[1]) - (side == TownPlan.EAST || side == TownPlan.WEST ? o[2] : o[3]), at = -1, left = -1, over = -1;
+                for (int k = maxRing(); k >= 0 && at < 0; k--) {
+                    if (line(k) >= got.of(side) || line(k) + BAND >= near) continue;
+                    left = past(own, side, line(k));
+                    if (left >= 0) at = line(k);
+                    else if (over < 0) over = line(k);
+                }
+                if (at < 0 && over >= 0) {                                      // every ring of them stands on a house: the furthest, and it goes round
+                    at = over;
+                    left = 0;
+                    for (int[] b : own) if (out(side, b[0], b[1]) > at) left++;
+                }
+                if (at < 0 || left > most) continue;
+                int cost = left * 1000 + got.of(side) - at;
+                if (cost < least) { least = cost; best = got.with(side, at); }
+            }
+            if (best != null) got = best;
+        }
+        return got;
+    }
+
     /** [line456] How many boxes stand past a line on this side, or -1 if one of them stands on it. */
     public static int past(List<int[]> boxes, int side, int line) {
         int n = 0;

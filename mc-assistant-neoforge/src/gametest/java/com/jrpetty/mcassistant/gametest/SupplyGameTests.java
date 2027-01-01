@@ -332,7 +332,10 @@ public class SupplyGameTests {
         com.jrpetty.mcassistant.entity.Reach.reset();
         TownJobs.instantForTests(true);
         com.jrpetty.mcassistant.entity.ShoreDigs.resetForTests();
-        for (int i = 0; i < 12; i++) com.jrpetty.mcassistant.entity.ShoreDigs.tickForTests(level, v);
+        for (int load = 0; load < 3; load++) {                               // [sand458] and back for more: beside the last, not under it
+            com.jrpetty.mcassistant.entity.ShoreDigs.resetForTests();
+            for (int i = 0; i < 12; i++) com.jrpetty.mcassistant.entity.ShoreDigs.tickForTests(level, v);
+        }
         TownJobs.instantForTests(false);
         int sand = Market.stock(level, v.id(), s -> s.is(Items.SAND)), once = 0, pits = 0;
         for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {

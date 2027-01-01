@@ -816,6 +816,16 @@ public final class Restore {
     private static final Map<Long, Long> RESTING = new ConcurrentHashMap<>();
     private static final long REST = 2400L;
 
+    /**
+     * [glaze458] Is this mended whatever the town owes: a window or a door anywhere, and anything missing of a home? Its tenants pay rent for a
+     * whole house, and the glass is the town's own sand, fired for nothing else. (A city in debt had its smelters at glass all day for eighteen
+     * hundred empty windows, and its menders were not allowed a pane of it.)
+     */
+    private static boolean owed(Job j, BuildGoal.Placement want) {
+        return j.reason == Reason.REPAIR && (want.part() == BuildGoal.Part.WINDOW || want.part() == BuildGoal.Part.DOOR
+            || want.part() == BuildGoal.Part.BLOCK && (Homes.isHome(j.building.structure()) || Villages.isHome(j.building.structure())));
+    }
+
     private static boolean finishing(BuildGoal.Placement p) {
         return p.part() == BuildGoal.Part.LANTERN || p.part() == BuildGoal.Part.TORCH || p.part() == BuildGoal.Part.FLOWER
             || p.part() == BuildGoal.Part.CARPET || p.part() == BuildGoal.Part.BELL || p.part() == BuildGoal.Part.WATER;
@@ -847,7 +857,8 @@ public final class Restore {
             Map<String, Long> none = NONE.computeIfAbsent(v.id(), k -> new HashMap<>());
             Long until = none.get(kind);
             if (until != null && gt < until && until - gt <= NONE_FOR) return 0;
-            put = fromStores(level, v, want, look, j.building.facing(), at);
+            put = owed(j, want) ? TownBudget.earning(() -> fromStores(level, v, want, look, j.building.facing(), at))
+                : fromStores(level, v, want, look, j.building.facing(), at);
             if (put == null) {
                 none.put(kind, gt + NONE_FOR);
                 return 0;

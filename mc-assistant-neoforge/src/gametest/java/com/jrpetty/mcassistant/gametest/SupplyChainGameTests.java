@@ -754,7 +754,11 @@ public class SupplyChainGameTests {
                 return false;
             }
             Kit.log("[VT] hot03 the second, short of coal, over in " + (t - at0[0]) + ": " + hot + " baked, " + raw + " raw, " + inside + " in the furnaces, " + f.countCarried(b -> b.is(Items.BREAD)) + " of its 8 bread left");
-            helper.assertTrue(hot >= 16 && hot + raw == 32 && inside == 0, "what there was coal for baked, the rest back in its pack: " + hot + " and " + raw + ", " + inside + " left behind");
+            // (A courier by may have relieved it of some already: in the stores or on the courier's back is not lost.)
+            int away = Market.stock(level, f.ownerId(), s -> s.is(Items.POTATO) || s.is(Items.BAKED_POTATO));
+            for (VillageFolkEntity o : folk) if (o != f) away += o.countCarried(s -> s.is(Items.POTATO) || s.is(Items.BAKED_POTATO));
+            helper.assertTrue(hot + away >= 16 && hot + raw <= 32 && hot + raw + away >= 32 && inside == 0, "what there was coal for baked, the rest back in its pack: " + hot + " and " + raw
+                + ", " + away + " gone to the stores, " + inside + " left behind; " + f.debugLine());
             helper.runAfterDelay(1, helper::succeed);
             return true;
         });

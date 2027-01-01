@@ -1109,7 +1109,7 @@ public final class TownJobs {
             score -= off / 4.0 + Math.max(0.0, off - 96.0) / 4.0;        // [share103] (and the far side of the parish, twice over)
             if (score > bestScore) { bestScore = score; best = f; }
         }
-        if (best == null && essential(works) && now - WHY_AT.getOrDefault(v.id(), -6000L) >= 1200L) {
+        if (best == null && (essential(works) || wall(works)) && now - WHY_AT.getOrDefault(v.id(), -6000L) >= 1200L) {
             // [plain86] Why nobody at all, for the works everything waits on (the log, once a minute a town).
             WHY_AT.put(v.id(), now);
             java.util.Map<String, Integer> why = new java.util.TreeMap<>();

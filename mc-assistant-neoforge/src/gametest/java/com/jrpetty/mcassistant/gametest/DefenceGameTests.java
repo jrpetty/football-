@@ -1145,4 +1145,127 @@ public class DefenceGameTests {
         CastleWall.standDownForTests(true);
         helper.succeed();
     }
+
+    // ------------------------------------------------------------------ dw11: the next town's ground
+
+    /**
+     * [next458] Two towns a couple of hundred blocks apart, the bigger one's wall begun on a line through the other's square: a wall that stands is
+     * left as it is, one still going up comes in clear of the other town, and the smaller draws its own clear of the bigger one's.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw11_next_town")
+    public static void dw11_next_town(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1761000;
+        ground(level, x, Z, 60);
+        ground(level, x + 100, Z - 190, 60);
+        BlockPos heart = flat(level, x, Z, 50), there = flat(level, x + 100, Z - 190, 50);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 6000L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F), b = VillageFolkSpawnerBlock.raise(level, there, 0.0F);
+        helper.assertTrue(a != null && b != null && !a.ownerId().equals(b.ownerId()), "two towns");
+        UUID big = a.ownerId(), small = b.ownerId();
+        Villages.ageForTests(big, Villages.Age.IRON);
+        Villages.ageForTests(small, Villages.Age.IRON);
+        try {
+            CastleWall.standDownForTests(false);
+            CastleWall.readyForTests(true);
+            built(big, heart, firstBlock());
+            for (int i = 0; i < 6; i++) Ledger.built(big, "house", heart.offset(-25 + 10 * i, 0, 20), net.minecraft.core.Direction.NORTH);
+            Ledger.note(big, "castle.sides", "167,92,42,42");
+            Ledger.note(big, "castle.begun", "1");
+            Ledger.note(small, "castle.sides", "42,42,192,42");
+            built(small, there, firstBlock());
+            for (int i = 0; i < 2; i++) Ledger.built(small, "house", heart.offset(20 + 15 * i, 0, -60), net.minecraft.core.Direction.NORTH);   // in the big one's lap
+            Ledger.note(small, "castle.begun", "1");
+            Ledger.note(big, "castle.closed", "1");
+            CastleWall.plannedForTests(level, Villages.get(big));
+            WallPlan.Sides stood = CastleWall.sides(big);
+            Ledger.forget(big, "castle.closed");
+            CastleWall.plannedForTests(level, Villages.get(big));
+            CastleWall.plannedForTests(level, Villages.get(small));
+            WallPlan.Sides one = CastleWall.sides(big), two = CastleWall.sides(small);
+            Kit.log("dw11 stood " + stood + "; going up " + one + "; the smaller town's " + two);
+            helper.assertTrue(stood.equals(new WallPlan.Sides(167, 92, 42, 42)), "a wall that stands is left: " + stood);
+            helper.assertTrue(one.equals(new WallPlan.Sides(117, 92, 42, 42)), "its north side in, clear of the other town: " + one);
+            int dx = there.getX() - heart.getX(), dz = there.getZ() - heart.getZ();
+            int[] theirs = { dx + (two.e() - two.w()) / 2, dz + (two.s() - two.n()) / 2, (two.e() + two.w()) / 2 + WallPlan.BAND, (two.s() + two.n()) / 2 + WallPlan.BAND };
+            helper.assertTrue(!WallPlan.meets(one, theirs), "the two walls clear of each other: " + one + ", " + two);
+            helper.assertTrue(two.s() == 42, "the smaller one's south side in: " + two);
+        } finally {
+            CastleWall.standDownForTests(true);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * [held458] A stretch of a line given up, its two ends standing higher than the rest: its hand takes it down one place at a time. (The highest
+     * block anywhere on it was next, and the hand ran the length of it, end to end, for a dozen blocks at each.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 5000, batch = "dw12_old_stretch")
+    public static void dw12_old_stretch(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1764000;
+        ground(level, x, Z, 80);
+        BlockPos heart = flat(level, x, Z, 76);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        level.updateSkyBrightness();
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        folk.add(a);
+        for (int i = 1; i < 30; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(-16 + 4 * (i % 9), 0, 6 + 3 * (i / 9)), 0.0F);
+            if (f != null) folk.add(f);
+        }
+        for (VillageFolkEntity f : folk) f.insertItem(new ItemStack(Items.BREAD, 32));
+        built(village, heart, firstBlock());
+        emptyStores(level, village);
+        stores(level, heart, 0, -6, stacks(Items.BREAD, 64));
+        Ledger.note(village, "castle.sides", "42,42,42,42");
+        Ledger.note(village, "castle.old", "~42,42,67,42");
+        Ledger.note(village, "castle.begun", "1");
+        List<BlockPos> up = new ArrayList<>();
+        for (int dx = -40; dx <= 40; dx++) {
+            if (Math.abs(dx) <= 8) continue;                                  // (no gatehouse in the middle of it)
+            for (int h = 0; h < (Math.abs(dx) >= 34 ? 5 : 3); h++) {
+                BlockPos p = new BlockPos(heart.getX() + dx, heart.getY() + h, heart.getZ() + 68);
+                level.setBlock(p, Blocks.DEEPSLATE_TILES.defaultBlockState(), 2 | 16);
+                up.add(p);
+            }
+        }
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);       // with its hands, as in the game
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        CastleWall.plannedForTests(level, v);
+        int[] seen = { up.size(), Integer.MIN_VALUE, 0 };                      // standing; where the last came down; how often it went on far off
+        helper.onEachTick(() -> {
+            CastleWall.keep(level, v);
+            if (level.getGameTime() % 10 != 0) return;
+            long sum = 0;
+            int n = 0;
+            for (java.util.Iterator<BlockPos> it = up.iterator(); it.hasNext(); ) {
+                BlockPos p = it.next();
+                if (!level.getBlockState(p).isAir()) continue;
+                it.remove();
+                sum += p.getX();
+                n++;
+            }
+            if (n == 0) return;
+            int at = (int) (sum / n);
+            if (seen[1] != Integer.MIN_VALUE && Math.abs(at - seen[1]) > 30) seen[2]++;
+            seen[1] = at;
+        });
+        helper.runAfterDelay(4500, () -> {
+            Kit.log("dw12 the old stretch: " + seen[0] + " stood, " + up.size() + " left, " + seen[2] + " times on to somewhere far off | "
+                + String.join(" | ", CastleWall.lines(level, v)));
+            CastleWall.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            helper.assertTrue(up.size() * 2 < seen[0], "half of it down in the morning: " + up.size() + " left of " + seen[0]);
+            helper.assertTrue(seen[2] <= 2, "one place at a time: " + seen[2] + " times on to the far end");
+            helper.succeed();
+        });
+    }
 }

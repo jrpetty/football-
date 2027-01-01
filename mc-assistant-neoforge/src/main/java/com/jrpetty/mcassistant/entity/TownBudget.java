@@ -259,6 +259,8 @@ public final class TownBudget {
     /** [earn86] Is the work paying just now one that earns the town its money back? */
     private static boolean earning;
 
+    static boolean earningNow() { return earning; }
+
     /**
      * [earn86] A work the town's money comes in by (the way to its mine), done whatever it owes: never held back to the day's
      * allowance, as its hands' own tools are not. A town deep in debt had its bridge to the mine waiting on planks beside a

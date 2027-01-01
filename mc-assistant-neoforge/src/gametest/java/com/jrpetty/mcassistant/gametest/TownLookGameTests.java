@@ -756,4 +756,23 @@ public class TownLookGameTests {
             helper.succeed();
         });
     }
+
+    /** [round458] The avenue trees of a big town, walked in the order their gang sees to them: every spot once, those nearest the square first as
+     *  ever, and a good deal less than half the walking of going by their distance alone. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "tl58_trees_on_a_round")
+    public static void tl58_trees_on_a_round(GameTestHelper helper) {
+        List<int[]> by = com.jrpetty.mcassistant.entity.Avenues.spots(com.jrpetty.mcassistant.village.TownLayout.of(7L, 0), 220);
+        List<int[]> round = com.jrpetty.mcassistant.entity.Avenues.round(by);
+        long before = walk(by), after = walk(round);
+        Kit.log("tl58 " + by.size() + " trees: " + before + " blocks' walk by distance, " + after + " on a round");
+        helper.assertTrue(by.size() > 60 && round.size() == by.size() && new java.util.HashSet<>(round).equals(new java.util.HashSet<>(by)), "every spot once: " + round.size() + " of " + by.size());
+        helper.assertTrue(after * 2 < before, "half the walking: " + after + " of " + before);
+        helper.succeed();
+    }
+
+    private static long walk(List<int[]> spots) {
+        double d = 0;
+        for (int i = 1; i < spots.size(); i++) d += Math.hypot(spots.get(i)[0] - spots.get(i - 1)[0], spots.get(i)[1] - spots.get(i - 1)[1]);
+        return Math.round(d);
+    }
 }

@@ -579,7 +579,7 @@ public class IntegrityGameTests {
     @GameTest(template = "empty", timeoutTicks = 2400, batch = "ti04b_no_lawn_in_the_air")
     public static void ti04b_no_lawn_in_the_air(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Town t = town(helper, 1627000);
+        Town t = town(helper, 1636000);
         BlockPos at = Kit.surface(level, t.heart().getX() - 30, t.heart().getZ() - 30).above(8);
         int laid = com.jrpetty.mcassistant.entity.goal.BuildGoal.stampOnly(level, "house", at, net.minecraft.core.Direction.NORTH, 13,
             com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK), p -> p.pos().getY() <= at.getY() + 1);
@@ -691,6 +691,47 @@ public class IntegrityGameTests {
         } finally {
             Restore.standDownForTests(true);
         }
+        helper.succeed();
+    }
+
+    /**
+     * [glaze458] A town owing more than it can carry, glass in its stores and a let house with nothing in its windows: the menders put them in.
+     * (They were held to what the town's debt let its works take, which was none: the glass lay there.)
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti09_glazed_in_debt")
+    public static void ti09_glazed_in_debt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1639000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 24, Z - 22);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "house", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> panes = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WINDOW) continue;
+            level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            panes.add(p.pos());
+        }
+        helper.assertTrue(panes.size() >= 3, "a house with windows: " + panes.size());
+        TownBlocks.invalidate(t.id());
+        give(level, t, net.minecraft.world.item.Items.GLASS, 12);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), 2);
+        Restore.standDownForTests(false);
+        int in = 0;
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope a = com.jrpetty.mcassistant.entity.Accounts.as(com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS,
+                com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 6; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : panes) if (!level.getBlockState(p).isAir()) in++;
+        } finally {
+            Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        Kit.log("ti09 " + in + " of " + panes.size() + " windows glazed by a town in debt");
+        helper.assertTrue(in == panes.size(), "every window glazed: " + in + " of " + panes.size());
         helper.succeed();
     }
 }
