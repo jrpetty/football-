@@ -425,6 +425,22 @@ public final class Elections {
      * when its work allows, it walks to the board and votes. True while it is about it.
      */
     public static boolean goVote(VillageFolkEntity f, ServerLevel level) {
+        return goes(f, level);
+    }
+
+    /** [poll446] Is it down the mine? Looked at every hundred ticks, not every step. */
+    static boolean below(VillageFolkEntity f, ServerLevel level) {
+        long now = level.getGameTime();
+        long[] had = BELOW.get(f.getUUID());
+        if (had == null || now >= had[0] || had[0] - now > 200L) {
+            BELOW.put(f.getUUID(), had = new long[]{ now + 100L, MineStairs.underground(level, f.blockPosition()) ? 1L : 0L });
+        }
+        return had[1] == 1L;
+    }
+
+    private static final Map<UUID, long[]> BELOW = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean goes(VillageFolkEntity f, ServerLevel level) {
         UUID id = f.ownerId();
         if (id == null || f.isBaby() || !f.persona().rolled()) return false;
         Campaign c = NOW.get(id);
@@ -445,6 +461,10 @@ public final class Elections {
             long turn = OPEN + Math.floorMod(f.getUUID().getLeastSignificantBits(), CLOSE - OPEN - 2500L);
             if (t < turn) return false;
             if (f.peekJob() != null && t < Math.min(CLOSE - 1500L, turn + 2500L)) return false;
+            if (below(f, level)) {                                 // [poll446] nobody comes up three hundred blocks from the middle of a shift: it sends its vote up
+                if (t >= CLOSE - 400L) cast(level, c, f, false);
+                return false;
+            }
             f.clearQueue();
             f.getNavigation().stop();
             WALKING.put(f.getUUID(), now);

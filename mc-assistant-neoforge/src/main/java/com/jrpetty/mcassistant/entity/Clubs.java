@@ -55,7 +55,7 @@ public final class Clubs {
     public enum Club {
         FISHING("the fishing club", "Fishing club", Calendar.Day.SATURDAY, 1200L, 5000L, 3, "at the water's edge"),
         CHOIR("the choir", "Choir", Calendar.Day.THURSDAY, 12200L, 13400L, 3, "at the chapel"),
-        QUIZ("the pub quiz", "Pub quiz", Calendar.Day.FRIDAY, 12400L, 13800L, 3, "at the tavern"),
+        QUIZ("the pub quiz", "Pub quiz", Calendar.Day.FRIDAY, 12400L, 14000L, 3, "at the tavern"),
         SPORTS("the village sports team", "Sports team", Calendar.Day.SATURDAY, 7000L, 9600L, 4, "on the green"),
         RAMBLERS("the ramblers", "Ramblers", Calendar.Day.SUNDAY, 8200L, 11000L, 3, "round the town");
 
@@ -141,7 +141,8 @@ public final class Clubs {
         PRESENT.clear();
         MEETING_TOLD.clear();
         MATCHES.clear();
-        QUIZZES.clear();
+        PubQuiz.resetForTests();
+        GOES.clear();
         GREENS.clear();
         Shores.resetForTests();
         WATER.clear();
@@ -329,7 +330,6 @@ public final class Clubs {
         for (Club c : Club.values()) {
             if (!meetingNow(v.id(), c, day, t)) {
                 if (c == Club.SPORTS) endMatch(level, v, day, "time");
-                if (c == Club.QUIZ) QUIZZES.remove(v.id());
                 continue;
             }
             String told = key(v.id(), c);
@@ -352,7 +352,7 @@ public final class Clubs {
                 for (VillageFolkEntity f : members(v.id(), c)) if (f.distanceToSqr(p) < 24 * 24) f.persona().feelFor(u, p.getGameProfile().getName(), Friends.CLUB * 2);
                 p.sendSystemMessage(Component.literal("You're at " + c.words + ". The members are glad of you; they'll think the better of you for coming."));
             }
-            if (c == Club.QUIZ) quizRound(level, v, day);
+            if (c == Club.QUIZ) PubQuiz.tick(level, v, at, day, c.to - t);
         }
     }
 
@@ -385,7 +385,8 @@ public final class Clubs {
             if (!in || f.onShift() && !f.offWorkNow() || !(c == Club.SPORTS && MATCHES.containsKey(village)) && whyNot(level, village, c) != null) continue;
             BlockPos at = place(level, v, c);
             if (at == null) continue;
-            if (present(village, c, day).add(f.getUUID())) {
+            if (!inTime(f, c, at, day, t)) continue;                                      // [quiz446] over before it could walk there: its evening is its own
+            if (there(f, c, at) && present(village, c, day).add(f.getUUID())) {
                 LifeLog.count(f, LifeLog.Stat.CLUB, 1);
                 LifeLog.note(f, day, "Went to " + c.words, c.because(f));
                 f.persona().remember(day, "a good meeting of " + c.words, 2);
@@ -404,6 +405,42 @@ public final class Clubs {
             return true;
         }
         return false;
+    }
+
+    /** [quiz446] A folk walks a block in about five ticks, and wants this long there before it breaks up. */
+    private static final double A_BLOCK = 5.0;
+    private static final long WORTH_IT = 200L;
+    /** Whether each has made up its mind to go: the day and the club, and yes or no. */
+    private static final Map<UUID, long[]> GOES = new ConcurrentHashMap<>();
+
+    /**
+     * [quiz446] Can it be there before it is over? Asked once, when the club begins or its shift ends. (Off shift at half past six and three hundred
+     * blocks from the tavern, a third of the members were still walking to it when the winners were read out.)
+     */
+    private static boolean inTime(VillageFolkEntity f, Club c, BlockPos at, long day, long t) {
+        if (c == Club.SPORTS || forceForTests.contains(key(f.ownerId(), c))) return true;
+        long which = day * 8 + c.ordinal();
+        long[] had = GOES.get(f.getUUID());
+        if (had != null && had[0] == which) return had[1] == 1L;
+        boolean goes = reaches(f, c, at, t);
+        GOES.put(f.getUUID(), new long[]{ which, goes ? 1L : 0L });
+        return goes;
+    }
+
+    /** Setting off at this time of day, would it have a while there? */
+    public static boolean reaches(VillageFolkEntity f, Club c, BlockPos at, long t) {
+        double dx = f.getX() - at.getX(), dz = f.getZ() - at.getZ();
+        int steps = f.stepsLeft(at);
+        double far = Math.max(steps, Math.sqrt(dx * dx + dz * dz) * 1.25) + Math.abs(f.getY() - at.getY()) * 2.0;
+        return t + far * A_BLOCK + WORTH_IT <= c.to;
+    }
+
+    /** [quiz446] Is it there, for the register? (The team turns out for its match, and the ramblers for their walk, wherever they start from.) */
+    private static boolean there(VillageFolkEntity f, Club c, BlockPos at) {
+        return switch (c) {
+            case SPORTS, RAMBLERS -> true;
+            case FISHING, CHOIR, QUIZ -> PubQuiz.at(at, f.getX(), f.getY(), f.getZ());
+        };
     }
 
     static BlockPos spot(BlockPos at, VillageFolkEntity f, int r) {
@@ -452,50 +489,11 @@ public final class Clubs {
 
     // ------------------------------------------------------------------ the quiz
 
-    static final String[][] QUESTIONS = {
-        { "How many days are there in a week?", "Seven." },
-        { "What do you get if you leave wheat in a furnace?", "Nothing useful." },
-        { "Which day is market day?", "Saturday." },
-        { "How many blocks of iron make a golem, give or take?", "Four, and a pumpkin." },
-        { "What does a creeper want?", "Nobody knows." },
-        { "What colour is the sky at noon?", "Blue. Usually." },
-        { "How many sides has a square?", "Four. Unless it's ours." },
-        { "What sits on the well's roof?", "Pigeons." },
-        { "Who rings the bell at dusk?", "The sexton. Or whoever's nearest." },
-        { "What's the fourth Saturday of the month?", "Fair day." }
-    };
-
-    private static final Map<UUID, int[]> QUIZZES = new ConcurrentHashMap<>();   // village: {question, teamA, teamB, lastAt(low)}
-
-    static void quizRound(ServerLevel level, Villages.Village v, long day) {
-        int[] q = QUIZZES.computeIfAbsent(v.id(), k -> new int[]{ 0, 0, 0, 0 });
-        List<VillageFolkEntity> there = new ArrayList<>();
-        for (UUID u : present(v.id(), Club.QUIZ, day)) if (level.getEntity(u) instanceof VillageFolkEntity f) there.add(f);
-        if (there.size() < 2) return;
-        if (++q[3] % 5 != 0) return;                                  // a question every five seconds or so
-        VillageFolkEntity master = there.get(0);
-        for (VillageFolkEntity f : there) if (LifeWeights.has(f, LifeWeights.Mark.BOOKISH)) { master = f; break; }
-        if (q[0] < QUESTIONS.length) {
-            String[] qa = QUESTIONS[q[0]];
-            FolkTalk.speak(master, "Question " + (q[0] + 1) + ": " + qa[0]);
-            VillageFolkEntity answers = there.get(1 + Math.floorMod(q[0], there.size() - 1));
-            if (answers == master) answers = there.get(0);
-            boolean right = level.getRandom().nextInt(3) != 0;
-            answers.sayLater(right ? qa[1] : FolkTalk.pick(answers.getRandom(), "Pass.", "Is it a trick?", "Twelve?", "We'll come back to that."), 40);
-            if (right) q[1 + Math.floorMod(answers.getUUID().hashCode(), 2)]++;
-            q[0]++;
-        } else if (q[0] == QUESTIONS.length) {
-            q[0]++;
-            String win = q[1] == q[2] ? "a draw, which pleases nobody" : (q[1] > q[2] ? "the Know-Alls" : "the Last Orders") + ", " + Math.max(q[1], q[2]) + " to " + Math.min(q[1], q[2]);
-            FolkTalk.speak(master, "And the winners are " + win + ". Same time next week.");
-            Villages.tell(v.id(), day, "the pub quiz: " + win);
-            for (VillageFolkEntity f : there) f.persona().remember(day, "the pub quiz, " + win, 2);
-        }
-    }
-
     static void quiz(ServerLevel level, Villages.Village v, VillageFolkEntity f, BlockPos at, long day) {
-        f.hobbyNow = "at the pub quiz";
-        if (!RestDay.arrive(f, spot(at, f, 2))) return;
+        f.hobbyNow = PubQuiz.at(at, f.getX(), f.getY(), f.getZ()) ? "at the pub quiz" : "off to the pub quiz";
+        boolean seated = RestDay.arrive(f, spot(at, f, 2));
+        PubQuiz.tick(level, v, at, day, Club.QUIZ.to - level.getDayTime() % 24000L);
+        if (!seated) return;
         if (f.getRandom().nextInt(200) == 0) Tavern.drink(f, level, v, day);
     }
 

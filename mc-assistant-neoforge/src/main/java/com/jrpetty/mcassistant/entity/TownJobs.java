@@ -155,6 +155,8 @@ public final class TownJobs {
     /** [broke428] How many times running nothing came of these works, and the longest they are left for it. */
     private static final Map<String, Integer> NOTHING = new ConcurrentHashMap<>();
     static final long LEFT_MOST = 24000L;
+    /** [tidy446] And the tidying: no longer than it takes to pick another spot. */
+    private static final long TIDY_BREAK = 200L;
 
     /** [idle417] The hand at the town's work now asked the stores for something, and had it or not (TownWork.take). */
     static void asked(ServerLevel level, UUID village, boolean got) {
@@ -199,7 +201,9 @@ public final class TownJobs {
         if (c.toLook) c.stood = stands(level, at);
         if (c.emptySince < 0 || now - c.emptySince < EMPTY_HANDED) return false;
         // [broke428] Longer each time running that nothing came of it, up to a day: a spot the works cannot do had a hand sent to it all day long.
-        LACKING.put(key, now + Math.min(LEFT_MOST, LEFT_LACKING * NOTHING.merge(key, 1, Integer::sum)));
+        // [tidy446] The tidying is a hundred little jobs, and keeps its own list of the ones to leave for now: three holes with no earth in the
+        // stores to fill them shelved the whole of it for a day, and every torch, trunk and stray block in the city waited on them.
+        LACKING.put(key, now + (key.contains("/tidy") ? TIDY_BREAK : Math.min(LEFT_MOST, LEFT_LACKING * NOTHING.merge(key, 1, Integer::sum))));
         return true;
     }
 

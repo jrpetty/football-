@@ -184,9 +184,23 @@ public final class Tidy {
         return Math.round(EVERY / Math.max(0.25, Math.min(1.25, l)));
     }
 
-    /** [tidy6] Crews out on an ordinary day: a second once the streets are paid over their need. */
+    /** [tidy6] Crews out on an ordinary day: a second once the streets are paid over their need. [tidy446] And one more to every 120 folk: a city of
+     *  three hundred had the one pair of hands a hamlet has. */
     static int crews(UUID village) {
-        return Appropriations.level(village, Appropriations.Dept.STREETS) >= 1.1 ? 2 : 1;
+        return 1 + Math.min(2, Villages.headcount(village) / 120) + (Appropriations.level(village, Appropriations.Dept.STREETS) >= 1.1 ? 1 : 0);
+    }
+
+    /** [tidy446] For the report: what has been put right today, what each crew is at and whose hand it has, and how many spots are left for now. */
+    private static String crewLine(ServerLevel level, UUID id) {
+        Crew c = crew(level, id);
+        StringBuilder sb = new StringBuilder(" Crews ").append(crews(id)).append(": put right today ").append(c.done).append(", left for now ").append(c.leave.size());
+        for (Map.Entry<String, Eyesores.Spot> e : c.going.entrySet()) {
+            VillageFolkEntity f = TownJobs.handAt(level, id, e.getKey());
+            sb.append("; ").append(e.getKey()).append(": ").append(e.getValue().kind().words).append(" at ").append(e.getValue().pos().toShortString())
+                .append(f == null ? ", no hand" : ", " + f.displayNameCap() + " at " + f.blockPosition().toShortString())
+                .append(TownJobs.lacking(id, e.getKey(), level.getGameTime()) ? " (left for now)" : "");
+        }
+        return sb.append('.').toString();
     }
 
     /** [tidy6] Within a town's growth line (the ground it stands on and will grow over)? */
@@ -284,6 +298,7 @@ public final class Tidy {
         if (s.kind() == Eyesores.Kind.SPILL && s.note().equals("lava")) return LAVA_FIRST;   // [out442] somebody's death, wherever it lies: before any of it
         int dx = s.pos().getX() - heart.getX(), dz = s.pos().getZ() - heart.getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
         int n = s.kind().worst - d / 4;
+        if (s.kind() == Eyesores.Kind.HALF_TREE && s.note().contains("hanging")) n += 25;      // [tidy446] seen from all over the town, a stump only from beside it
         if (TownPlan.isSquare(dx, dz)) n += 20;
         else if (Layouts.street(v, dx, dz)) n += 15;
         if (d <= TownPlan.RING + TownPlan.PERIOD) n += 10;
@@ -303,10 +318,61 @@ public final class Tidy {
             return false;
         }
         c.going.put(works, s);
-        if (!TownJobs.atWork(level, v, works, s.pos(), what(s), AssistantEntity.StationTask.HAUL)) return true;
+        BlockPos at = stand(level, v, s);
+        if (TownJobs.outOfTheWay(v.id(), works, at, level.getGameTime())) {       // [tidy446] nobody gets there: that one waits, not all the rest of them
+            c.leave.put(s.pos().asLong(), level.getGameTime() + LEAVE * NO_ROOM_LEAVE);
+            c.going.remove(works);
+            return true;
+        }
+        if (!TownJobs.atWork(level, v, works, at, what(s), AssistantEntity.StationTask.HAUL)) return true;
         putRight(level, v, c, s, null);
         c.going.remove(works);
         return true;
+    }
+
+    /** [hang446] Higher over the ground than this, what hangs is seen to from under it. */
+    private static final int OVERHEAD = 4;
+
+    /**
+     * [hang446] Where the hand stands to it: at the spot, or for what hangs up in the air (a tree whose bank was dug from under it, leaves, a stray block)
+     * on the ground beneath, or beside whatever is built there. It was sent to the thing itself, ten blocks up in front of a rock face, where nobody could
+     * stand; given up and left, and picked again next time round, a tree hung over Willowplain's square for seventy days.
+     */
+    static BlockPos stand(ServerLevel level, Villages.Village v, Eyesores.Spot s) {
+        BlockPos p = s.pos();
+        if (s.kind() != Eyesores.Kind.HALF_TREE && s.kind() != Eyesores.Kind.LEAVES && s.kind() != Eyesores.Kind.STRAY) return p;
+        BlockPos first = null;
+        for (int out = 0; out <= 4; out += 2) {
+            for (int dx = -out; dx <= out; dx += 2) {
+                for (int dz = -out; dz <= out; dz += 2) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != out) continue;
+                    BlockPos g = under(level, p.offset(dx, 0, dz));
+                    if (g == null) continue;
+                    if (p.getY() - g.getY() <= OVERHEAD) return out == 0 ? p : g;           // in reach from there, as it always was
+                    if (first == null) first = g;
+                    if (TownBlocks.buildingAt(level, v, g.below()) == null && level.getFluidState(g).isEmpty() && level.getFluidState(g.below()).isEmpty()) return g;
+                }
+            }
+        }
+        return first == null ? p : first;
+    }
+
+    /** Tests: where a hand would stand to a tree left hanging at this spot. */
+    public static BlockPos standForTests(ServerLevel level, Villages.Village v, BlockPos at) {
+        return stand(level, v, new Eyesores.Spot(Eyesores.Kind.HALF_TREE, at, "a crown hanging in the air"));
+    }
+
+    /** The first footing under this spot, past any trunk, leaves and air: where somebody stands. Null if there is none near. */
+    @Nullable
+    private static BlockPos under(ServerLevel level, BlockPos from) {
+        BlockPos.MutableBlockPos m = from.mutable();
+        for (int k = 0; k < 28; k++) {
+            m.move(net.minecraft.core.Direction.DOWN);
+            BlockState st = level.getBlockState(m);
+            if (st.is(net.minecraft.tags.BlockTags.LOGS) || st.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) continue;
+            if (!st.getCollisionShape(level, m).isEmpty() || !st.getFluidState().isEmpty()) return m.above().immutable();
+        }
+        return null;
     }
 
     /** At the spot: put it right, and whatever else spoils the ground within a few blocks of it. */
@@ -374,9 +440,10 @@ public final class Tidy {
             BROOM.put(f.getUUID(), s);
             BROOM_PROGRESS.put(f.getUUID(), new long[]{ Long.MAX_VALUE, now });
         }
-        double dx = s.pos().getX() + 0.5 - f.getX(), dz = s.pos().getZ() + 0.5 - f.getZ();
+        BlockPos stand = stand(level, v, s);                                       // [hang446]
+        double dx = stand.getX() + 0.5 - f.getX(), dz = stand.getZ() + 0.5 - f.getZ();
         double d = Math.sqrt(dx * dx + dz * dz);
-        if (d <= BROOM_REACH && Math.abs(s.pos().getY() - f.getY()) <= BROOM_UP) {
+        if (d <= BROOM_REACH && Math.abs(stand.getY() - f.getY()) <= BROOM_UP) {
             f.getNavigation().stop();
             f.getLookControl().setLookAt(s.pos().getX() + 0.5, s.pos().getY() + 0.5, s.pos().getZ() + 0.5);
             f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
@@ -396,7 +463,7 @@ public final class Tidy {
             f.brain("could not get to " + s.kind().words + "; left it a while");
             return true;
         }
-        if (f.getNavigation().isDone()) f.walkTo(s.pos().above(), 1.0D);
+        if (f.getNavigation().isDone()) f.walkTo(stand.equals(s.pos()) ? stand.above() : stand, 1.0D);
         o.doing.put(f.getUUID(), "tidying the town: going to " + what(s));
         f.brain("tidying: going to " + s.kind().words);
         return true;
@@ -554,11 +621,15 @@ public final class Tidy {
         sb.append(String.join(" ", r.lines()));
         String board = TownLooks.boardLine(level, v.id());
         if (board != null) sb.append(" Board: ").append(board.substring(board.indexOf('|') + 1));
+        sb.append(crewLine(level, v.id()));
         int shown = 0;
-        for (Eyesores.Spot s : r.spots()) {
-            if (shown++ >= 12) break;
+        List<Eyesores.Spot> worst = new ArrayList<>(r.spots());                    // [tidy446] as the crews take them: the worst and the most seen first
+        worst.sort(Comparator.comparingInt((Eyesores.Spot s) -> -seen(v, v.centre(), s)).thenComparingDouble(s -> s.pos().distSqr(v.centre())));
+        for (Eyesores.Spot s : worst) {
+            if (shown++ >= 40) break;
             sb.append("\nSPOT ").append(s.kind().name().toLowerCase(java.util.Locale.ROOT)).append(' ').append(s.pos().getX()).append(' ')
-                .append(s.pos().getY()).append(' ').append(s.pos().getZ()).append(" (").append(s.note()).append(")");
+                .append(s.pos().getY()).append(' ').append(s.pos().getZ()).append(" (").append(s.note()).append(")")
+                .append(crew(level, v.id()).leave.containsKey(s.pos().asLong()) ? " left for now" : "");
         }
         String text = sb.toString();
         ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(text), false);

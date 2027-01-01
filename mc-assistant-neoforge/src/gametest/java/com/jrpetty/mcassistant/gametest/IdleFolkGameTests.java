@@ -86,6 +86,37 @@ public class IdleFolkGameTests {
         });
     }
 
+    /** [tidy446] The tidying is not shelved for the day because one spot of it had nothing in the stores for it: a hand is at the next soon after. */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if19_tidy_goes_on")
+    public static void if19_tidy_goes_on(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 13470000;
+        UUID id = town(helper, level, x, 20);
+        TownJobs.instantForTests(false);
+        BlockPos hole = Kit.surface(level, x + 12, Z), torch = Kit.surface(level, x + 12, Z + 8);
+        long[] at = { -1, -1, -1 };                                                        // at the hole, let go from it, at the torch
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10 || t % 20 != 0 || at[2] >= 0) return;
+            Villages.Village v = Villages.get(id);
+            if (at[1] < 0) {
+                if (TownJobs.atWork(level, v, "tidy", hole, "filling in a hole")) {
+                    TownJobs.askedForTests(level, id, false);
+                    if (at[0] < 0) at[0] = t;
+                } else if (at[0] >= 0 && TownJobs.lackingForTests(level, id, "tidy")) at[1] = t;
+                return;
+            }
+            if (!TownJobs.atWork(level, v, "tidy", torch, "seeing to a torch left on the ground")) return;
+            at[2] = t;
+            Kit.log("[VT] if19 at the hole from " + at[0] + ", let go at " + at[1] + ", at the torch at " + at[2]);
+            TownJobs.instantForTests(true);
+            helper.assertTrue(at[2] - at[1] <= 900, "on to the next within a minute: " + (at[2] - at[1]));
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if02_nothing_for_it")
     public static void if02_nothing_for_it(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

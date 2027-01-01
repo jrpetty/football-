@@ -703,4 +703,59 @@ public class LifeWeekGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ lf18: the pub quiz
+
+    /** [quiz446] Friday's quiz is held at the tavern among those who have got there, and somebody who says the right answer in the chat has the point. */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "lf18_pub_quiz")
+    public static void lf18_pub_quiz(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 13466000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 6, 48);
+        UUID player = UUID.nameUUIDFromBytes("lf18".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        BlockPos[] tavern = new BlockPos[1];
+        long[] fri = new long[1];
+        int[] said = new int[3];
+        String[] last = new String[1];
+        helper.runAtTickTime(10, () -> {
+            UUID id = folk.get(0).ownerId();
+            BlockPos heart = Kit.surface(level, x, Z);
+            tavern[0] = heart.offset(0, 0, 20);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "tavern", tavern[0], Direction.NORTH, 13,
+                com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            com.jrpetty.mcassistant.village.Ledger.built(id, "tavern", tavern[0], Direction.NORTH);
+            for (VillageFolkEntity f : folk) {
+                f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.WOOD);
+                LifeWeights.setForTests(f, LifeWeights.Mark.BOOKISH, LifeWeights.Mark.CHATTY);
+            }
+            helper.assertTrue(Clubs.member(folk.get(0), Clubs.Club.QUIZ), "a member by character");
+            helper.assertTrue(Clubs.reaches(folk.get(0), Clubs.Club.QUIZ, tavern[0], 12500L) && !Clubs.reaches(folk.get(0), Clubs.Club.QUIZ, tavern[0], 13900L),
+                "off to it at half past six, and not at closing time");
+            fri[0] = next(founded(id) + 7, Calendar.Day.FRIDAY);
+            level.setDayTime(fri[0] * 24000L + 12450L);
+        });
+        helper.onEachTick(() -> {
+            if (tavern[0] == null || said[2] == 1) return;
+            UUID id = folk.get(0).ownerId();
+            String[] q = com.jrpetty.mcassistant.entity.PubQuiz.openForTests(id);
+            if (q != null && !q[0].equals(last[0])) {
+                last[0] = q[0];
+                int in = 0;
+                for (VillageFolkEntity f : folk) if (f.blockPosition().closerThan(tavern[0], 16)) in++;
+                Kit.log("[VT] lf18 asked: " + q[0] + " (" + q[2] + "), " + in + " of " + folk.size() + " at the tavern");
+                helper.assertTrue(in >= 2, "asked among those who are there: " + in);
+                helper.assertTrue(!com.jrpetty.mcassistant.entity.PubQuiz.saidForTests(level, player, "Tester", tavern[0].offset(60, 0, 0), q[2]), "not heard from down the street");
+                helper.assertTrue(!com.jrpetty.mcassistant.entity.PubQuiz.saidForTests(level, player, "Tester", tavern[0].above(), "a wet sock"), "wrong");
+                helper.assertTrue(com.jrpetty.mcassistant.entity.PubQuiz.saidForTests(level, player, "Tester", tavern[0].above(), "is it " + q[2] + "?"), "right: " + q[2]);
+                said[0]++;
+            }
+            int[] score = com.jrpetty.mcassistant.entity.PubQuiz.scoreForTests(id, player);
+            if (score[1] == 1) {
+                said[2] = 1;
+                Kit.log("[VT] lf18 over: " + score[0] + " asked, the player has " + score[2] + "; " + Clubs.attended(id, Clubs.Club.QUIZ, fri[0]) + " came");
+                helper.assertTrue(score[0] >= 4 && score[2] == said[0], "every one of them the player's: " + score[2] + " of " + score[0]);
+                helper.succeed();
+            }
+        });
+    }
 }

@@ -452,6 +452,26 @@ public final class Eyesores {
         return logs;
     }
 
+    /**
+     * [garden446] Is this the water of somebody's garden or field, tilled ground or cane within its reach and a terrace's step or two up or down? The
+     * crews filled in the water holes of Willowplain's gardens and hill fields as puddles, twenty-seven in a day, the beds dried out, and the farmers
+     * dug them again in the morning.
+     */
+    private static boolean watersGround(ServerLevel level, BlockPos at) {
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-4, -3, -4), at.offset(4, 3, 4))) {
+            if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) continue;
+            BlockState st = level.getBlockState(p);
+            if (st.is(Blocks.FARMLAND) || st.is(Blocks.SUGAR_CANE) || st.getBlock() instanceof net.minecraft.world.level.block.CropBlock) return true;
+        }
+        return false;
+    }
+
+    /** Tests: would a crew take the water here for a puddle and fill it in? */
+    public static boolean puddleForTests(ServerLevel level, BlockPos at) {
+        Spot s = classify(level, false, at, level.getBlockState(at), level.getBlockState(at.above()), false);
+        return s != null && s.kind() == Kind.SPILL;
+    }
+
     @Nullable
     private static Spot classify(ServerLevel level, boolean storehouse, BlockPos at, BlockState st, BlockState above, boolean street) {
         int x = at.getX(), y = at.getY(), z = at.getZ();
@@ -470,7 +490,7 @@ public final class Eyesores {
             if (st.getFluidState().isSource() && st.is(Blocks.WATER) && !level.getFluidState(at.below()).is(FluidTags.WATER)) {
                 int wet = 0;
                 for (Direction d : Direction.Plane.HORIZONTAL) if (level.getFluidState(at.relative(d)).is(FluidTags.WATER)) wet++;
-                if (wet <= 1) return new Spot(Kind.SPILL, at, "a puddle");
+                if (wet <= 1 && !watersGround(level, at)) return new Spot(Kind.SPILL, at, "a puddle");
             }
             return null;
         }

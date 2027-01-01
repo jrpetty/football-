@@ -410,6 +410,10 @@ public final class Referendums {
             long turn = OPEN + Math.floorMod(f.getUUID().getMostSignificantBits(), CLOSE - OPEN - 2500L);
             if (t < turn) return false;
             if (f.peekJob() != null && t < Math.min(CLOSE - 1500L, turn + 2500L)) return false;
+            if (Elections.below(f, level)) {                       // [poll446] nobody comes up three hundred blocks from the middle of a shift: it sends its vote up
+                if (t >= CLOSE - 400L) for (CompoundTag q : due) cast(level, q, f, false);
+                return false;
+            }
             f.clearQueue();
             f.getNavigation().stop();
             WALKING.put(f.getUUID(), now);

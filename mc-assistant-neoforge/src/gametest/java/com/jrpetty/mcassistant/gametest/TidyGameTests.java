@@ -388,6 +388,23 @@ public class TidyGameTests {
         return w.total() + " " + w.counts;
     }
 
+    /** [garden446] The water hole of a garden is not a puddle to be filled in, on the flat or on a terrace; water lying in the grass by itself is. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "tdy18_garden_water")
+    public static void tdy18_garden_water(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 13474000;
+        Kit.hold(level, x, Z, 32);
+        Kit.prepare(level, x, Z, 32);
+        BlockPos alone = Kit.surface(level, x, Z).below(), garden = Kit.surface(level, x + 16, Z).below(), terrace = Kit.surface(level, x - 16, Z).below();
+        for (BlockPos p : new BlockPos[]{ alone, garden, terrace }) level.setBlockAndUpdate(p, Blocks.WATER.defaultBlockState());
+        level.setBlockAndUpdate(garden.east(), Blocks.FARMLAND.defaultBlockState());
+        level.setBlockAndUpdate(terrace.offset(2, 2, 0), Blocks.FARMLAND.defaultBlockState());
+        helper.assertTrue(Eyesores.puddleForTests(level, alone), "a puddle in the grass is cleared up");
+        helper.assertTrue(!Eyesores.puddleForTests(level, garden), "a garden's water is left alone");
+        helper.assertTrue(!Eyesores.puddleForTests(level, terrace), "and a terraced field's");
+        helper.succeed();
+    }
+
     /**
      * The tidy crew puts every kind of eyesore right, out of the stores and into them: a cobble pillar a folk left,
      * a stray block, a three-deep hole, a scar of bare earth in the turf, a crownless trunk (finished, and a sapling
@@ -457,6 +474,10 @@ public class TidyGameTests {
         }
         BlockPos[] trunk = { slant, slant.below(), slant.offset(-1, -2, 0), slant.offset(-1, -3, 0), slant.offset(-1, -4, 0) };
         for (BlockPos p : trunk) level.setBlock(p, Blocks.ACACIA_LOG.defaultBlockState(), 2 | 16);
+        // [hang446] Seventeen blocks up over open ground, it is taken down from under it.
+        BlockPos foot = Tidy.standForTests(level, v, slant);
+        Kit.log("tdy03 the acacia at " + slant.toShortString() + " seen to from " + foot.toShortString());
+        helper.assertTrue(slant.getY() - foot.getY() > 6 && !level.getBlockState(foot.below()).isAir() && !level.getBlockState(foot).blocksMotion(), "seen to from the ground under it: " + foot);
 
         TownLooks.measureNow(level, v);
         Eyesores.Walk w = Eyesores.last(village);
