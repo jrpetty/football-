@@ -932,7 +932,11 @@ public final class Fleet {
             // shooed out first.
             for (Entity p : new ArrayList<>(b.getPassengers())) if (!(p instanceof VillageFolkEntity)) p.stopRiding();
         }
-        if (f.distanceToSqr(b) <= 2.6 * 2.6 && b.getPassengers().isEmpty()) {
+        BlockPos stand = standFor(t.quay, t.chart != null && h.berth < t.chart.berths.size() ? t.chart.berths.get(h.berth) : b.blockPosition());
+        // [berth454] Stood at the berth, with the boat swung out a little on its mooring: a long step, and in. (Sent to where it stood already, over
+        // and over, with the boat three blocks off.)
+        boolean atBerth = f.blockPosition().distSqr(stand) <= 2.0 && f.distanceToSqr(b) <= 5.0 * 5.0;
+        if ((atBerth || f.distanceToSqr(b) <= 2.6 * 2.6) && b.getPassengers().isEmpty()) {
             if (!rodInHand(f) && !(f.topUpKit() && rodInHand(f)) && !hasNet(f) && !takeNet(level, f, h)) {
                 letGo(t, h, "no rod");
                 FolkTalk.speak(f, "No rod and no net — I'll not catch much out there with my hands.");
@@ -944,7 +948,6 @@ public final class Fleet {
                 return true;
             }
         }
-        BlockPos stand = standFor(t.quay, t.chart != null && h.berth < t.chart.berths.size() ? t.chart.berths.get(h.berth) : b.blockPosition());
         if (f.getNavigation().isDone() || (now - h.since) % 60L == 0L) f.walkTo(stand, 1.0D);
         return true;
     }

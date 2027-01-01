@@ -686,7 +686,7 @@ public final class Patrols {
     static VillageFolkEntity chooseEscort(UUID village, long now) {
         Escort e = ESCORTS.get(village);
         if (e != null && now - e.at() < 200L && now >= e.at()) {
-            for (VillageFolkEntity g : watch(village)) if (g.getUUID().equals(e.guard()) && !Archery.busy(g) && !Police.engaged(g)) return g;
+            for (VillageFolkEntity g : watch(village)) if (g.getUUID().equals(e.guard()) && !Archery.busy(g) && !Police.engaged(g) && !building(g, village, now)) return g;
         }
         VillageFolkEntity elder = Orders.elderOf(village);
         List<VillageFolkEntity> watch = watch(village);
@@ -696,7 +696,7 @@ public final class Patrols {
         VillageFolkEntity best = null;
         if (enough && elder != null) {
             for (VillageFolkEntity g : watch) {
-                if (!g.isAlive() || away(g) || Archery.busy(g)) continue;
+                if (!g.isAlive() || away(g) || Archery.busy(g) || building(g, village, now)) continue;
                 if (Police.engaged(g)) continue;                      // [police] a prisoner on the lead, a chase: another walks with the leader
                 if (best == null || g.veteranLevel() > best.veteranLevel()
                         || (g.veteranLevel() == best.veteranLevel() && e != null && g.getUUID().equals(e.guard()))) best = g;
@@ -711,6 +711,17 @@ public final class Patrols {
         ESCORTS.put(village, new Escort(best.getUUID(), best.displayNameCap(), now));
         return best;
     }
+
+    /**
+     * [escort454] Is this guard raising one of the town's buildings? Left to it: a new town's two guards led its first house and its storehouse, and
+     * each was called off the wall again and again to walk behind the leader, its work cleared out of its hands each time.
+     */
+    private static boolean building(VillageFolkEntity g, UUID village, long now) {
+        return g.peekJob() != null && g.peekJob().type() == Job.Type.BUILD || Villages.holdsTheLead(village, g.getUUID(), now);
+    }
+
+    /** Tests: would the leader's walk take this one? */
+    public static boolean escortFreeForTests(VillageFolkEntity g) { return !building(g, g.ownerId(), g.level().getGameTime()); }
 
     /** The leader's escort, by id, as last chosen (null if it has none). */
     @Nullable

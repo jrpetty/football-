@@ -1176,7 +1176,7 @@ public final class CaveDwellers {
         VillageFolkEntity first = team.get(0);
         int range = range(id);
         MineCaves.look(level, v);                                                      // [caves437] what the miners broke into
-        BlockPos dest = cave != null ? cave : knownCave(level, first, v, range, day, null);
+        BlockPos dest = cave != null ? cave : whereTo(level, first, v, range, day);
         // The plan.
         CaveTrips.Plan plan = CaveTrips.plan(level, v, team, dest);
         // [work97] No torches to be had: they make their own, of the stores' coal and wood, sooner than sit at home.
@@ -1356,6 +1356,33 @@ public final class CaveDwellers {
             if (best == null || x.at().distSqr(v.centre()) < best.at().distSqr(v.centre())) best = x;
         }
         return best == null ? null : best.at();
+    }
+
+    /** [lead454] The cave the team makes for; null for none (out after whatever the cartographer has found, or to look about): a cave with nothing left on its list waits for a place on the map nobody has been to. */
+    @Nullable
+    private static BlockPos whereTo(ServerLevel level, VillageFolkEntity first, Villages.Village v, int range, long day) {
+        BlockPos dest = knownCave(level, first, v, range, day, null);
+        if (dest != null && CaveGuests.ask(v.id(), day) == null && nothingLeft(level, v.id(), dest, first) && Cartographers.caveLead(v.id(), v.centre()) != null) return null;
+        return dest;
+    }
+
+    /** Tests: where the team would make for now. */
+    @Nullable
+    public static BlockPos whereToForTests(ServerLevel level, Villages.Village v, VillageFolkEntity first) {
+        return whereTo(level, first, v, range(v.id()), level.getDayTime() / 24000L);
+    }
+
+    /**
+     * [lead454] A cave gone over, every vein on its list taken or left. (The city's team went down the deep caves to the west every other day,
+     * "0 veins" on the plan each time, and the dungeon forty blocks from the square stood on the map unvisited: any known cave
+     * came before anywhere the cartographer had found.)
+     */
+    static boolean nothingLeft(ServerLevel level, UUID village, BlockPos cave, VillageFolkEntity f) {
+        Find x = caveNear(village, cave);
+        List<Vein> list = veins(village, x != null ? x.at() : cave);
+        if (list.isEmpty()) return false;                                // never mapped: still worth the walk
+        for (Vein v : list) if ("todo".equals(v.state())) return false;
+        return !waitingFor(level, village, x != null ? x.at() : cave, f);
     }
 
     /** Has a worked-out cave a vein waiting on a pick this one (or the stores) has now? */
@@ -3911,6 +3938,7 @@ public final class CaveDwellers {
             } else {
                 Crafts.store(level, v, lot.copy());
             }
+            if (lot.is(com.jrpetty.mcassistant.item.WorkItems.SHIPPING_CRATE_ITEM.get())) continue;      // [lead454] the box it came home in is no find
             p.stored.merge(lot.getHoverName().getString().toLowerCase(Locale.ROOT), lot.getCount(), Integer::sum);
             // [caves] By item, for a share (CaveGuests.home); a rare thing noted for the lodge's trophy wall (Lodge).
             p.storedItems.merge(lot.getItem(), lot.getCount(), Integer::sum);

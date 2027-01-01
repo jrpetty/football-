@@ -615,6 +615,42 @@ public class FoundingGameTests {
         });
     }
 
+    /** [shore454] In the middle of a lake no town is founded, and the one asking is pointed to dry land; on a shore every one of the party comes. */
+    @GameTest(template = EMPTY, timeoutTicks = 3600, batch = "f08_on_the_shore")
+    public static void f08_on_the_shore(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        level.setDayTime(1000);
+        final int cx = 13_538_000, cz = 50_000, folk = 30;
+        final int outer = FoundingPlan.coreRadius(folk) + FoundingPlan.BAND_MAX;
+        Kit.hold(level, cx, cz, outer + 16);
+        Kit.prepare(level, cx, cz, outer + 16);
+        BlockPos heart = Kit.surface(level, cx, cz);
+        for (int dx = -26; dx <= 26; dx++) for (int dz = -26; dz <= 26; dz++) for (int y = 1; y <= 3; y++) {
+            level.setBlock(new BlockPos(cx + dx, heart.getY() - y, cz + dz), Blocks.WATER.defaultBlockState(), 2 | 16);
+        }
+        Founding.Outcome lake = Founding.foundNow(level, heart, folk, 0.0F, null);
+        Kit.log("f08 in the lake: " + lake.message());
+        helper.assertTrue(!lake.ok() && lake.message().contains("There is dry land"), "no town in the middle of a lake: " + lake.message());
+        for (int dx = -3; dx <= 26; dx++) for (int dz = -26; dz <= 26; dz++) for (int y = 1; y <= 3; y++) {
+            level.setBlock(new BlockPos(cx + dx, heart.getY() - y, cz + dz), (y == 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2 | 16);
+        }
+        Founding.Outcome shore = Founding.foundNow(level, heart, folk, 0.0F, null);
+        Kit.log("f08 on the shore: " + shore.message());
+        helper.assertTrue(shore.ok(), "a town on the shore: " + shore.message());
+        final boolean[] done = { false };
+        helper.onEachTick(() -> {
+            if (done[0] || Founding.near(level, heart, 8)) return;
+            done[0] = true;
+            Villages.Village v = Villages.nearest(level, heart, 64);
+            helper.assertTrue(v != null, "a village is founded");
+            Kit.log("f08 at " + helper.getTick() + ": " + Villages.headcount(v.id()) + " of " + folk + " came");
+            helper.assertTrue(Villages.headcount(v.id()) == folk, "all of its folk came: " + Villages.headcount(v.id()));
+            helper.succeed();
+        });
+    }
+
     /**
      * /village level: a town standing on rough ground (a knoll, trees, its storehouse and somebody's hut on
      * it) has its ground levelled round it. Nobody new comes, the hut is left as it is, and every one of its

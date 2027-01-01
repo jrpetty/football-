@@ -4115,6 +4115,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (onShift() && Strays.tend(this)) return;    // [economy] the builders' stock it carries, back to the stores
         if (PackedLunch.take(this)) return;            // [economy] a day's meals before it sets out for a far plot
         if (kitFromTheStores()) return;                // seed, saplings, torches, feed, arrows
+        if (stationTask() == StationTask.FARM && level() instanceof net.minecraft.server.level.ServerLevel sown) SeedRun.askRound(this, sown);   // [seed454]
         if (resting()) return;                         // off the clock for a bit
         if (movedOnFromSpentGround()) return;          // this patch is finished
         if (stationTask() == StationTask.WOOD && treesBeforeThePlot()) return;   // [gang112] (its work brain may be backed off from the last look)
@@ -4636,7 +4637,13 @@ public class VillageFolkEntity extends AssistantEntity {
             ? com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS : com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE;
         com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind second = first == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS
             ? com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE : com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS;
+        // [seed454] In a town short of food the hands that feed it are not sent for timber and stone it has plenty of: the town's
+        // other work may call them, and they go back to their own the moment there is some. (A new town's thirteen farmers and
+        // three hunters felled and hauled eighteen hundred logs in its first three days, with one loaf in the stores.)
+        boolean logsEnough = !Villages.timberShort(village) && Market.stock(server, village, st -> st.is(net.minecraft.tags.ItemTags.LOGS)) >= LOGS_ENOUGH;
+        if ((logsEnough || trade == StationTask.HUNT) && TownJobs.feeds(trade) && shortOfFood(village)) return false;
         for (var kind : java.util.List.of(first, second)) {
+            if (logsEnough && kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS && trade != StationTask.WOOD) continue;
             // [homes79] A woodcutter is never lent out for stone: it cut its way down into the hill under its own plot after the
             // nearest rock, wore its pick out, and two of a town's seven were a day at the bottom of a hole of their own digging.
             if (trade == StationTask.WOOD && kind == com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.STONE) continue;
@@ -4663,6 +4670,21 @@ public class VillageFolkEntity extends AssistantEntity {
             return true;
         }
         return false;
+    }
+
+    /** [seed454] Logs enough in the stores that nobody else need fetch any. */
+    private static final int LOGS_ENOUGH = 768;
+
+    /** [seed454] Is the town short of food, or in a famine, as its leader has it? */
+    static boolean shortOfFood(UUID village) {
+        Leader.Plan plan = Leader.plan(village);
+        return plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE;
+    }
+
+    /** [seed454] A hunter of a town short of food, with game about: left to it. (Its days went on the levelling.) */
+    boolean afterGame() {
+        return stationTask() == StationTask.HUNT && ownerId() != null && gameSeenTick > 0 && tickCount - gameSeenTick < 2400 && onShift()
+            && shortOfFood(ownerId());
     }
 
     /**
@@ -5849,6 +5871,7 @@ public class VillageFolkEntity extends AssistantEntity {
             || Dining.busy(this)                       // [dining] a plate to carry, a dish to cook, a runner out in town
             || OutdoorBases.abroad(this) || OutdoorTalk.partying(this)    // [roles-d] to the lodge or the barn; hunting with a player
             || Sport.busy(this)                        // [sportfix] at a game: never "put on its plot" from the court mid-match
+            || SeedRun.out(this)                       // [seed454] cutting the wild grass for seed
             || Apiary.out(this)                        // [bees450] after a wild nest: turned back to its plot at the first step off it
             || boundForABuilding();                    // [0.381.0] on its way to raise one of the town's
     }
@@ -6466,6 +6489,15 @@ public class VillageFolkEntity extends AssistantEntity {
                     ? Reach.of(sl, town, heart) : null;
                 java.util.function.Predicate<BlockPos> near = p -> clear.test(p)
                     && (walk == null || walk.fieldReaches(p, FIELD_MOST / 2));          // [fixes14] most of it walked to
+                // [left454] A field somebody has sown and left, before any bare ground.
+                if (town != null && level() instanceof net.minecraft.server.level.ServerLevel sown) {
+                    BlockPos stands = LeftFields.forNext(sown, town, heart, avoidHere, p -> !taken(p, FIELD_FIRST + 1)
+                        && !LandUse.inTheWay(town, heart, StationTask.FARM, p, FIELD_FIRST)
+                        && !Villages.builtOver(town, p.getX() - heart.getX(), p.getZ() - heart.getZ(), FIELD_FIRST, FIELD_FIRST)
+                        && SiteClaims.meets(town, p.getX() - FIELD_FIRST, p.getZ() - FIELD_FIRST, p.getX() + FIELD_FIRST, p.getZ() + FIELD_FIRST, 0, "plot", "plaza", "wall") == null
+                        && (walk == null || walk.fieldReaches(p, FIELD_FIRST)));
+                    if (stands != null) yield stands;
+                }
                 // The village's farmland first: its fields side by side, on the side of the town it chose.
                 BlockPos plot = farmlandPlot(heart, walk);
                 if (plot != null) yield plot;
@@ -7259,6 +7291,8 @@ public class VillageFolkEntity extends AssistantEntity {
             brain("hunting alongside a player");
             return true;
         }
+        // [seed454] Nothing here, and the town short of food: to wherever the game is.
+        if (toTheGame(server, z)) return true;
         // Nothing to take here: another part of the grounds.
         if (getNavigation().isDone() && tickCount - stalkTick > 240) {
             stalkTick = tickCount;
@@ -7384,6 +7418,24 @@ public class VillageFolkEntity extends AssistantEntity {
         dryCasts++;
     }
 
+    @Override
+    protected boolean seedWork(boolean bare) {
+        return level() instanceof net.minecraft.server.level.ServerLevel server && ownerId() != null && SeedRun.work(this, server, bare);
+    }
+
+    @Override
+    protected boolean seedErrand() {
+        return SeedRun.out(this) && seedWork(false);
+    }
+
+    /** [left454] A farmer's ground given up, for other ground or another trade: its crops on the town's books (LeftFields). */
+    @Override
+    public void setWorkZone(@Nullable WorkZone zone) {
+        WorkZone was = workZone();
+        super.setWorkZone(zone);
+        if (was != null && ownerId() != null && !level().isClientSide && (zone == null || !zone.overlaps(was))) LeftFields.left(this, was);
+    }
+
     /** True when it has moved: to other water, or (with none within reach of the town) to another trade. */
     @Override
     protected boolean fishWork() {
@@ -7493,6 +7545,53 @@ public class VillageFolkEntity extends AssistantEntity {
     }
 
     private long groundsLooked = Long.MIN_VALUE;
+    private int gameLookTick = -100000;
+    /** [seed454] How far round the town a hunter looks for game when the town is short of food. */
+    static final int GAME_ROUND = 160;
+
+    /**
+     * [seed454] Grounds with nothing on them, and a town that wants feeding: its grounds moved to the nearest game it can walk to, wherever
+     * that is round the town. (A new town's three hunters were given empty meadows on their first morning, and a whole working day
+     * of finding nothing had to go by before they would look anywhere else; the town's levelling had them for most of it, so none
+     * did. Eight pigs stood a hundred blocks the other way.)
+     */
+    private boolean toTheGame(net.minecraft.server.level.ServerLevel server, WorkZone z) {
+        if (villageCentre == null || ownerId() == null || tickCount - gameLookTick < 1200 || !shortOfFood(ownerId())) return false;
+        gameLookTick = tickCount;
+        Reach walk = Reach.last(ownerId());
+        net.minecraft.world.entity.animal.Animal best = null;
+        double nearest = Double.MAX_VALUE;
+        for (net.minecraft.world.entity.animal.Animal a : server.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(villageCentre).inflate(GAME_ROUND, 48, GAME_ROUND), this::fairGame)) {
+            BlockPos at = a.blockPosition();
+            if (z.containsColumn(at) || walk != null && walk.covers(at.getX(), at.getZ()) && !walk.reaches(at, 3)) continue;
+            double d = a.distanceToSqr(this);
+            if (d >= nearest) continue;
+            boolean theirs = false;                                    // another hunter's already
+            for (AssistantEntity o : Villages.folkOf(ownerId())) {
+                if (o != this && o.stationTask() == StationTask.HUNT && o.workZone() != null && o.workZone().containsColumn(at)) { theirs = true; break; }
+            }
+            if (theirs) continue;
+            nearest = d;
+            best = a;
+        }
+        if (best == null) return false;
+        huntAt(best.blockPosition());
+        gameSeenTick = tickCount;
+        FolkTalk.speak(this, FolkTalk.pick(getRandom(), "There's game over that way. The town's hungry and I'm standing in a field.",
+            "Nothing here but me. I saw tracks the other way.", "Right. If dinner won't come to me.",
+            "I've moved my grounds. The old ones had a lovely view and no meat on them.",
+            "Something's been rooting about over there. With any luck it's made of bacon.",
+            "New grounds. I'd like to go home with more than a sore back tonight."));
+        brain("no game here: to the " + gameWord(best) + " at " + best.blockPosition().toShortString());
+        return true;
+    }
+
+    /** Tests: a hunter's look for game further off. */
+    public boolean toTheGameForTests() {
+        gameLookTick = -100000;
+        return level() instanceof net.minecraft.server.level.ServerLevel sl && workZone() != null && toTheGame(sl, workZone());
+    }
 
     /**
      * [bees451] The same for a beekeeper with no hive on its meadow yet (Apiary.setOut): once a day, a meadow nearer the town if its own is a
@@ -8783,6 +8882,12 @@ public class VillageFolkEntity extends AssistantEntity {
         }
         vacancy = Quirks.instead(this, vacancy);        // [perks] a Squeamish folk will not hunt: the fields instead
         if (vacancy == mine) return false;
+        // [left454] A hungry town does not take a farmer off a sown field: one with little on its ground goes, if anybody does.
+        if (mine == StationTask.FARM && workZone() != null && shortOfFood(village) && level() instanceof net.minecraft.server.level.ServerLevel sown
+            && LeftFields.standing(sown, workZone()).crops() >= LeftFields.KEEPS) {
+            brain("my field's standing and the town's hungry: somebody else for the " + vacancy.label);
+            return false;
+        }
 
         // [individual] Not a trade it is frightened of (Fears): the fishing to one not afraid of deep water.
         if (Fears.shuns(this, vacancy)) {

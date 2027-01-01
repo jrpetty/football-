@@ -282,6 +282,21 @@ public class GroundPlainGameTests {
                 int wet = 0;
                 for (int dz = -20; dz <= 20; dz++) if (!level.getFluidState(new BlockPos(cx - 50, ground(level, cx - 50, cz + dz), cz + dz)).isEmpty()) wet++;
                 expect.that(wet >= 38, "coast: the sea is still the sea: " + wet + " of 41");
+                // [sand454] And the green town's ground is green, or earth: no beach laid about it, but for the strand itself.
+                int sandy = 0, was = 0;
+                String sandAt = "";
+                for (int dx = -outer; dx <= outer; dx++) for (int dz = -outer; dz <= outer; dz++) {
+                    int x = cx + dx, z = cz + dz;
+                    if (!TownPlain.coreAt(id, x, z) || built(level, x, z, ground(level, x, z))) continue;
+                    if (dx < -28) was++;
+                    BlockPos top = new BlockPos(x, ground(level, x, z), z);
+                    if (!level.getBlockState(top).is(Blocks.SAND)) continue;
+                    boolean strand = false;
+                    for (int[] n : nb) strand |= !level.getFluidState(top.offset(n[0], 0, n[1])).isEmpty();
+                    if (!strand) { sandy++; if (sandAt.isEmpty()) sandAt = top.toShortString(); }
+                }
+                Kit.log("[VT] gp coast sand on the town's own ground: " + sandy + " (" + sandAt + "), of " + was + " columns of beach in it");
+                expect.that(was > 20 && sandy == 0, "coast: no sand about the green: " + sandy + " (" + sandAt + "), " + was);
             }
             overlaps(expect, kind, id);
             if (expect.clean()) helper.succeed();

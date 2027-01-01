@@ -347,6 +347,8 @@ public final class Founding extends SavedData {
                 + " of here, and its ground is the villagers' own. Found the town at least " + VanillaVillages.CLEAR
                 + " blocks from its edge (" + Math.max(1, VanillaVillages.CLEAR - theirs.edge(at.getX(), at.getZ())) + " further off).");
         }
+        String wet = mostlyWater(level, at);                                // [shore454]
+        if (wet != null) return Outcome.no(wet);
         Direction side = Direction.fromYRot(yaw);
         BlockPos anchor = VillageBoards.raisePending(level, at, side);
         if (anchor == null || !(level.getBlockEntity(anchor) instanceof VillageBoardBlockEntity board)) {
@@ -367,6 +369,43 @@ public final class Founding extends SavedData {
         board.waitFor(at);
         LOG.info("[MCA-FOUND] a founding waits at {}, its board at {}", at.toShortString(), anchor.toShortString());
         return new Outcome(true, "Go to the village board to choose how many folk start the village.", anchor);
+    }
+
+    /** [shore454] How far round its heart a town's first ground is looked over for water, and how much of it may be wet. */
+    private static final int SHORE = 14;
+    private static final double WET = 0.45;
+
+    /** The share of the ground round here that is water (what is loaded of it), or -1 where none is. */
+    private static double wet(ServerLevel level, int x, int z) {
+        int all = 0, water = 0;
+        for (int dx = -SHORE; dx <= SHORE; dx += 2) for (int dz = -SHORE; dz <= SHORE; dz += 2) {
+            LevelChunk chunk = level.getChunkSource().getChunkNow(x + dx >> 4, z + dz >> 4);
+            if (chunk == null) continue;
+            all++;
+            int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + dx, z + dz);
+            if (!chunk.getBlockState(new BlockPos(x + dx, top, z + dz)).getFluidState().isEmpty()) water++;
+        }
+        return all == 0 ? -1 : water / (double) all;
+    }
+
+    /**
+     * [shore454] Why a town cannot be founded here for the water, and which way the dry land is; null where there is ground enough. Set down in the
+     * middle of a lake a founding of thirty said its folk were on their way, and one came: there was nowhere for the others to stand.
+     */
+    @Nullable
+    static String mostlyWater(ServerLevel level, BlockPos at) {
+        if (wet(level, at.getX(), at.getZ()) <= WET) return null;
+        BlockPos dry = null;
+        for (int r = 16; r <= 128 && dry == null; r += 8) {
+            double best = 0.15;
+            for (int k = 0; k < 16; k++) {
+                int x = at.getX() + (int) Math.round(Math.cos(k * Math.PI / 8) * r), z = at.getZ() + (int) Math.round(Math.sin(k * Math.PI / 8) * r);
+                double w = wet(level, x, z);
+                if (w >= 0 && w <= best && level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null) { best = w - 1e-6; dry = new BlockPos(x, at.getY(), z); }
+            }
+        }
+        return "That is mostly water, and folk need somewhere to stand. " + (dry == null ? "Found the town on dry land."
+            : "There is dry land " + (int) Math.sqrt(dry.distSqr(at)) + " blocks " + bearing(at, dry) + " of here: found it there.");
     }
 
     /** The way from one place to another, as a compass word. */
@@ -986,14 +1025,16 @@ public final class Founding extends SavedData {
         int stood = 0;
         while (s.spawned < s.count && stood < FOLK_PER_TICK && System.nanoTime() < deadline) {
             int i = s.nextSpot++;
-            if (i > s.count * 4 + 64) {
+            // [shore454] Water or a cliff in the camp's own round: the rest stand further out, on the nearest ground there is, sooner than not come.
+            boolean further = i > s.count * 4 + 64;
+            if (i > s.count * 12 + 2400) {
                 // No room left on the spiral: those who have come are the village.
                 LOG.info("[MCA-FOUND] {}: room for {} of {}", Villages.name(s.village), s.spawned, s.count);
                 s.count = s.spawned;
                 return;
             }
             int[] d = FoundingPlan.partySpot(i);
-            if (Math.max(Math.abs(d[0]), Math.abs(d[1])) > camp) continue;
+            if (!further && Math.max(Math.abs(d[0]), Math.abs(d[1])) > camp) continue;
             BlockPos spot = safeGround(level, v.centre().getX() + d[0], v.centre().getZ() + d[1]);
             if (spot == null) continue;
             VillageFolkEntity folk = VillageFolkSpawnerBlock.raise(level, spot, s.yaw, most());

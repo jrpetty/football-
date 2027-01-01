@@ -93,6 +93,8 @@ final class Incidents {
     private static final Map<UUID, BlockPos> PATHED_TO = new ConcurrentHashMap<>();
     /** Each town's emergency (a fire, a flood) as last looked at, and where the fire is. */
     private static final Map<UUID, Roster.Duty> EMERGENCY = new ConcurrentHashMap<>();
+    /** [dry454] When each of the watch last finished calling the folk out of the flooded houses. */
+    private static final Map<UUID, Long> CALLED = new ConcurrentHashMap<>();
     private static final Map<UUID, BlockPos> FIRE_AT = new ConcurrentHashMap<>();
     /** Cases the watch has in hand already (a chase on it): reported without a run to the watch. */
     private static final Set<Integer> QUIET = ConcurrentHashMap.newKeySet();
@@ -106,6 +108,7 @@ final class Incidents {
         PATHED.clear();
         PATHED_TO.clear();
         EMERGENCY.clear();
+        CALLED.clear();
         FIRE_AT.clear();
         QUIET.clear();
         SEEN_OFF.clear();
@@ -144,7 +147,9 @@ final class Incidents {
         if (FireBrigade.burningNow(id) != null) now = Roster.Duty.FIRE;
         else {
             Disasters.Flood fl = Disasters.town(id).flood;
-            if (fl != null && fl.risen && !fl.draining) now = Roster.Duty.FLOOD;
+            // [dry454] With a house under water, that is: a river over nothing but its own banks is nobody's emergency. (The watch of a new
+            // town stood on its square all one wet night waking thirty folk in the camp beds round it, and sending them to where they were.)
+            if (fl != null && fl.risen && !fl.draining && !fl.homes.isEmpty()) now = Roster.Duty.FLOOD;
         }
         if (now == null) {
             EMERGENCY.remove(id);
@@ -927,6 +932,8 @@ final class Incidents {
             return true;
         }
         if (d == Roster.Duty.FLOOD) {
+            Long called = CALLED.get(g.getUUID());
+            if (called != null && level.getGameTime() - called < 3000L && level.getGameTime() >= called) return false;
             Task t = new Task(Kind.EVAC, v.id(), level.getGameTime());
             put(g, t);
             return true;
@@ -986,8 +993,13 @@ final class Incidents {
             // The next flooded house, the guards each to a different one in turn.
             List<BlockPos> homes = new ArrayList<>();
             for (Long l : fl.homes) homes.add(BlockPos.of(l));
-            if (homes.isEmpty()) homes.add(v.centre());
-            int k = Math.floorMod(g.getUUID().hashCode() + t.stage, homes.size());
+            // [dry454] Each house called out once by this one; then it is done, and the folk are let sleep where they have gone.
+            if (homes.isEmpty() || t.stage >= homes.size() * 2) {
+                end(g);
+                CALLED.put(g.getUUID(), gt);
+                return null;
+            }
+            int k = Math.floorMod(g.getUUID().hashCode() + t.stage / 2, homes.size());
             t.to = homes.get(k);
             t.step = gt;
         }
@@ -1001,7 +1013,8 @@ final class Incidents {
                 "The water's rising! Out, now!", "Up the hill, all of you! Leave the things!",
                 "Don't stop for anything. Up!"));
             for (VillageFolkEntity o : level.getEntitiesOfClass(VillageFolkEntity.class, g.getBoundingBox().inflate(8.0),
-                    o -> o.isAlive() && o.stationTask() != AssistantEntity.StationTask.GUARD && v.id().equals(o.ownerId()))) {
+                    o -> o.isAlive() && o.stationTask() != AssistantEntity.StationTask.GUARD && v.id().equals(o.ownerId())
+                        && o.distanceToSqr(Vec3.atCenterOf(v.centre())) > 12.0 * 12.0)) {       // [dry454] (not one on the square already)
                 if (o.isSleeping()) o.stopSleeping();
                 o.getNavigation().moveTo(v.centre().getX() + 0.5, v.centre().getY(), v.centre().getZ() + 0.5, 1.0D);
             }

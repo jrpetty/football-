@@ -968,4 +968,185 @@ public class IdleFolkGameTests {
             helper.succeed();
         });
     }
+
+    /** [seed454] A farmer with a bare field and not a seed in town: out to the long grass by itself, and home to sow what it found. */
+    @GameTest(template = EMPTY, timeoutTicks = 7200, batch = "if35_seed_out_of_the_grass")
+    public static void if35_seed_out_of_the_grass(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 1500);
+        int x = 13546000;
+        UUID id = town(helper, level, x, 3);
+        Kit.hold(level, x + 48, Z, 48);
+        Kit.prepare(level, x + 48, Z, 48);
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.SeedRun.resetForTests();
+        for (var a : Villages.folkOf(id)) a.removeMatching(com.jrpetty.mcassistant.entity.AssistantEntity.FARM_SEEDS, 640);
+        VillageFolkEntity k = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        k.setJob(StationTask.FARM);
+        k.removeMatching(com.jrpetty.mcassistant.entity.AssistantEntity.FARM_SEEDS, 640);
+        k.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_HOE));        // (no tree here to cut one from)
+        BlockPos plot = Kit.surface(level, x + 20, Z);
+        level.setBlock(plot.below(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
+        k.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(plot, 4, 4), "the field");
+        int meadow = 0;
+        for (int dx = 0; dx < 20; dx++) {
+            for (int dz = 0; dz < 20; dz++) {
+                level.setBlock(Kit.surface(level, x + 56 + dx, Z - 10 + dz), net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState(), 2);
+                meadow++;
+            }
+        }
+        int grown = meadow;
+        int[] t = { 0 }, out = { 0 }, most = { 0 };
+        helper.onEachTick(() -> {
+            t[0]++;
+            if (out[0] == 0 && com.jrpetty.mcassistant.entity.SeedRun.outForTests(k)) out[0] = t[0];
+            if (out[0] == 0) k.removeMatching(com.jrpetty.mcassistant.entity.AssistantEntity.FARM_SEEDS, 640);            // (its trade's first handful)
+            most[0] = Math.max(most[0], com.jrpetty.mcassistant.entity.SeedRun.seedForTests(k));
+            if (t[0] % 20 != 0 && t[0] < 7000) return;
+            int sown = 0;
+            for (BlockPos p : BlockPos.betweenClosed(plot.offset(-5, -2, -5), plot.offset(5, 2, 5)))
+                if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.CropBlock) sown++;
+            if (sown >= 4 || t[0] >= 7000) {
+                int left = 0;
+                for (int dx = 0; dx < 20; dx++) for (int dz = 0; dz < 20; dz++)
+                    if (level.getBlockState(Kit.surface(level, x + 56 + dx, Z - 10 + dz)).is(net.minecraft.world.level.block.Blocks.SHORT_GRASS)) left++;
+                Kit.log("[VT] if35 over after " + t[0] + " ticks: set out at " + out[0] + ", most seed " + most[0] + ", grass " + grown + " -> " + left + ", sown " + sown
+                    + "; " + k.brainNoteForBooks() + "; " + k.debugLine());
+                helper.assertTrue(out[0] > 0 && left < grown, "out cutting the long grass: " + out[0] + ", " + left + " left");
+                helper.assertTrue(sown >= 4, "and home to sow it: " + sown + ", " + k.brainNoteForBooks());
+                com.jrpetty.mcassistant.entity.SeedRun.resetForTests();
+                helper.succeed();
+            }
+        });
+    }
+
+    /** [seed454] The potatoes in a hauler's pack go in the ground, all but its own bite; and a hunter of a hungry town moves its grounds to where the pigs are. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if36_food_first")
+    public static void if36_food_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 13550000;
+        UUID id = town(helper, level, x, 4);
+        Kit.hold(level, x + 48, Z, 48);
+        Kit.prepare(level, x + 48, Z, 48);
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.SeedRun.resetForTests();
+        for (var a : Villages.folkOf(id)) a.removeMatching(s -> s.get(net.minecraft.core.component.DataComponents.FOOD) != null, 640);
+        VillageFolkEntity farmer = (VillageFolkEntity) Villages.folkOf(id).get(0), hauler = (VillageFolkEntity) Villages.folkOf(id).get(1),
+            hunter = (VillageFolkEntity) Villages.folkOf(id).get(2);
+        farmer.setJob(StationTask.FARM);
+        farmer.removeMatching(com.jrpetty.mcassistant.entity.AssistantEntity.FARM_SEEDS, 640);
+        hauler.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.POTATO, 3));
+        com.jrpetty.mcassistant.entity.SeedRun.askForTests(farmer, level);
+        int got = com.jrpetty.mcassistant.entity.SeedRun.seedForTests(farmer), kept = hauler.countMatching(s -> s.is(net.minecraft.world.item.Items.POTATO));
+        hunter.setJob(StationTask.HUNT);
+        BlockPos empty = Kit.surface(level, x - 24, Z), pigs = Kit.surface(level, x + 70, Z + 8);
+        hunter.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(empty, 20, 4), "Hunting Grounds");
+        for (int i = 0; i < 4; i++) {
+            var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+            pig.moveTo(pigs.getX() + i, pigs.getY(), pigs.getZ(), 0, 0);
+            level.addFreshEntity(pig);
+        }
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(90, 3, 12, 3, 12, 7.5, com.jrpetty.mcassistant.entity.Leader.Plan.STEADY, 2));
+        boolean fed = hunter.toTheGameForTests();
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(3, 3, 12, 3, 12, 0.3, com.jrpetty.mcassistant.entity.Leader.Plan.FAMINE, 2));
+        boolean hungry = hunter.toTheGameForTests();
+        BlockPos now = hunter.workZone().center();
+        Kit.log("[VT] if36 farmer given " + got + ", the hauler kept " + kept + "; hunter moved in a fed town " + fed + ", in a hungry one " + hungry + ": " + empty + " -> " + now);
+        // [lure454] A rancher's wheat in its hand is feed to hold out as much as wheat in its pack.
+        hauler.removeMatching(s -> s.is(net.minecraft.world.item.Items.WHEAT), 640);
+        hauler.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT, 3));
+        var lure = com.jrpetty.mcassistant.entity.Drover.heldForTests(hauler, s -> s.is(net.minecraft.world.item.Items.WHEAT));
+        helper.assertTrue(lure != null && lure.getCount() == 1, "the wheat in its hand held out: " + lure);
+        // [escort454] A guard raising a house is left to it, not called off to walk behind the leader.
+        VillageFolkEntity guard = (VillageFolkEntity) Villages.folkOf(id).get(3);
+        guard.setJob(StationTask.GUARD);
+        guard.clearQueue();
+        boolean free = com.jrpetty.mcassistant.entity.Patrols.escortFreeForTests(guard);
+        guard.enqueue(com.jrpetty.mcassistant.entity.Job.build("house"));
+        boolean walls = com.jrpetty.mcassistant.entity.Patrols.escortFreeForTests(guard);
+        guard.clearQueue();
+        helper.assertTrue(free && !walls, "free to walk with the leader, and not with a house in hand: " + free + ", " + walls);
+        helper.assertTrue(got == 2 && kept == 1, "two for the ground and one for itself: " + got + ", " + kept);
+        helper.assertTrue(!fed && hungry, "its grounds moved when the town is hungry, not before: " + fed + ", " + hungry);
+        helper.assertTrue(now.distSqr(pigs) < 12 * 12, "to where the pigs are: " + now);
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, null);
+        com.jrpetty.mcassistant.entity.SeedRun.resetForTests();
+        helper.succeed();
+    }
+
+    /** [left454] A sown field its farmer leaves is kept on the town's books: a farmer with nothing ripe of its own brings it in and sows it back, and the next to want ground takes it over. */
+    @GameTest(template = EMPTY, timeoutTicks = 5200, batch = "if37_left_field")
+    public static void if37_left_field(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 1500);
+        int x = 13554000;
+        UUID id = town(helper, level, x, 4);
+        Kit.hold(level, x + 48, Z, 48);
+        Kit.prepare(level, x + 48, Z, 48);
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.SeedRun.resetForTests();
+        com.jrpetty.mcassistant.entity.LeftFields.resetForTests();
+        for (var a : Villages.folkOf(id)) a.removeMatching(com.jrpetty.mcassistant.entity.AssistantEntity.FARM_SEEDS, 640);
+        com.jrpetty.mcassistant.entity.Leader.booksForTests(id, new com.jrpetty.mcassistant.entity.Leader.Books(3, 3, 12, 3, 12, 0.3, com.jrpetty.mcassistant.entity.Leader.Plan.FAMINE, 2));
+        VillageFolkEntity old = (VillageFolkEntity) Villages.folkOf(id).get(0), hand = (VillageFolkEntity) Villages.folkOf(id).get(1);
+        hand.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_HOE));
+        BlockPos field = Kit.surface(level, x + 62, Z);
+        net.minecraft.world.level.block.CropBlock wheat = (net.minecraft.world.level.block.CropBlock) net.minecraft.world.level.block.Blocks.WHEAT;
+        int sown = 0;
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+            if (dx == 0 && dz == 0) { level.setBlock(field.below(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3); continue; }
+            level.setBlock(field.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 2);
+            level.setBlock(field.offset(dx, 0, dz), wheat.getStateForAge(dz < 0 ? 7 : 2), 2);
+            sown++;
+        }
+        old.setJob(StationTask.FARM);
+        old.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(field, 4, 4), "the field");
+        int before = com.jrpetty.mcassistant.entity.LeftFields.freeForTests(level, id).size();
+        old.setJob(StationTask.HAUL);
+        old.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, x, Z), 5, 4), "the yard");
+        java.util.List<BlockPos> left = com.jrpetty.mcassistant.entity.LeftFields.freeForTests(level, id);
+        helper.assertTrue(before == 0 && left.size() == 1, "on the books once it is left, and not before: " + before + ", " + left);
+        int ripe = com.jrpetty.mcassistant.entity.LeftFields.ripeForTests(level, id, field);
+        helper.assertTrue(ripe == 21, "what is ripe on it: " + ripe);
+        hand.setJob(StationTask.FARM);
+        BlockPos plot = Kit.surface(level, x + 20, Z);
+        level.setBlock(plot.below(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
+        hand.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(plot, 4, 4), "the near field");
+        int all = sown;
+        int[] t = { 0 };
+        helper.onEachTick(() -> {
+            t[0]++;
+            // The other three kept at the yard: one of them has the field the moment it is left, otherwise, as it should.
+            for (var o : Villages.folkOf(id)) {
+                if (o == hand || o.stationTask() == StationTask.HAUL) continue;
+                o.setJob(StationTask.HAUL);
+                o.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(Kit.surface(level, x, Z), 5, 4), "the yard");
+            }
+            if (t[0] % 20 != 0) return;
+            int still = com.jrpetty.mcassistant.entity.LeftFields.ripeForTests(level, id, field);
+            if (still > 2 && t[0] < 5000) return;
+            int crops = 0;
+            for (BlockPos p : BlockPos.betweenClosed(field.offset(-3, -1, -3), field.offset(3, 1, 3)))
+                if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++;
+            int grain = hand.countCarried(s -> s.is(net.minecraft.world.item.Items.WHEAT) || s.is(net.minecraft.world.item.Items.BREAD));
+            Kit.log("[VT] if37 over after " + t[0] + " ticks: ripe " + ripe + " -> " + still + ", crops " + all + " -> " + crops + ", carrying " + grain + "; "
+                + hand.brainNoteForBooks() + "; " + hand.debugLine());
+            helper.assertTrue(still <= 2, "the ripe wheat brought in: " + still + " left, " + hand.brainNoteForBooks());
+            helper.assertTrue(crops >= all - 6, "and sown back: " + crops + " of " + all);
+            // The next to want ground has this field, sown as it is, before any bare grass.
+            VillageFolkEntity next = (VillageFolkEntity) Villages.folkOf(id).get(2);
+            boolean took = next.takeUpTrade(StationTask.FARM);
+            BlockPos at = next.workZone() == null ? null : next.workZone().center();
+            helper.assertTrue(took && at != null && Math.abs(at.getX() - field.getX()) <= 1 && Math.abs(at.getZ() - field.getZ()) <= 1, "the next farmer took it over: " + took + ", " + at);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.LeftFields.freeForTests(level, id).isEmpty(), "and it is off the books");
+            com.jrpetty.mcassistant.entity.Leader.booksForTests(id, null);
+            com.jrpetty.mcassistant.entity.SeedRun.resetForTests();
+            helper.succeed();
+        });
+    }
 }

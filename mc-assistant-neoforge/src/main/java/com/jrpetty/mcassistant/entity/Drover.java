@@ -307,7 +307,7 @@ public final class Drover {
         }
         Drive d = new Drive(stray.getUUID(), to, level.getGameTime());
         if (feed != null && f.countCarried(feed) > 0) {
-            for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && feed.test(s)) { d.lure = s.copyWithCount(1); break; }
+            d.lure = held(f, feed);
         } else if (f.countCarried(s -> s.is(Items.LEAD)) < 1) {
             return false;
         }
@@ -411,7 +411,7 @@ public final class Drover {
             }
             if (feed != null && f.countCarried(feed) > 0) {
                 Drive d = new Drive(wild.getUUID(), pen, level.getGameTime());
-                for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && feed.test(s)) { d.lure = s.copyWithCount(1); break; }
+                d.lure = held(f, feed);
                 DRIVES.put(f.getUUID(), d);
                 f.clearQueue();
                 f.brain("off to coax a wild " + kind(wild) + " home with " + feed(d.lure));
@@ -664,7 +664,7 @@ public final class Drover {
         java.util.function.Predicate<ItemStack> feed = feedFor(a);
         Drive d = new Drive(a.getUUID(), pen, level.getGameTime());
         if (feed != null && f.countCarried(feed) > 0) {
-            for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && feed.test(s)) { d.lure = s.copyWithCount(1); break; }
+            d.lure = held(f, feed);
         } else if (f.countCarried(s -> s.is(Items.LEAD)) < 1) {
             return false;
         }
@@ -706,8 +706,24 @@ public final class Drover {
         return p != null && p.centre().equals(d.pen) ? p.farSide() : d.pen;
     }
 
+    /**
+     * [lure454] One of the feed it has on it, out of its pack or out of its hand. (Only the pack was looked through, for feed counted in
+     * both: a rancher with the wheat in its hand set out with nothing to show the sheep, and its whole turn failed there and then.)
+     */
+    @Nullable
+    private static ItemStack held(VillageFolkEntity f, java.util.function.Predicate<ItemStack> feed) {
+        for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && feed.test(s)) return s.copyWithCount(1);
+        for (ItemStack s : List.of(f.getMainHandItem(), f.getOffhandItem())) if (!s.isEmpty() && feed.test(s)) return s.copyWithCount(1);
+        return null;
+    }
+
+    /** Tests: the feed it would hold out. */
+    @Nullable
+    public static ItemStack heldForTests(VillageFolkEntity f, java.util.function.Predicate<ItemStack> feed) { return held(f, feed); }
+
     /** The feed it holds out, in words ("some wheat", "a handful of seeds", "a carrot"). */
-    private static String feed(ItemStack lure) {
+    private static String feed(@Nullable ItemStack lure) {
+        if (lure == null) return "a bit of feed";
         if (lure.is(Items.WHEAT)) return "some wheat";
         if (lure.is(Items.WHEAT_SEEDS) || lure.is(Items.BEETROOT_SEEDS) || lure.is(Items.MELON_SEEDS) || lure.is(Items.PUMPKIN_SEEDS)) return "a handful of seeds";
         return Crafts.named(lure);

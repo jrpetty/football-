@@ -402,6 +402,16 @@ public final class Divers {
             survey(level, v);
             return;
         }
+        if (Arrived.at(level, w.bank) && Arrived.at(level, w.middle) && waterBeside(level, w.bank) == null) {
+            BlockPos nearer = bank(level, w.middle);                        // [pond454] its bank built up or dug away: the next one along
+            if (nearer != null && waterBeside(level, nearer) != null) { w.bank = nearer; save(id, w); }
+        }
+        if (gone(level, w)) {                                              // [pond454]
+            LOG.info("[MCA-DIVER] {}: the diving water at {} is filled in: looked for again", Villages.name(id), w.middle.toShortString());
+            SURVEYED.put(id, now);
+            survey(level, v);
+            return;
+        }
         long day = level.getDayTime() / 24000L;
         // Every few days, the wild kelp counted again, the beach and the shed's place looked for if there were none.
         if (day - w.found >= 3 && Land.areaLoaded(level, w.middle, WORK_REACH)) {
@@ -454,10 +464,12 @@ public final class Divers {
             BlockPos top = new BlockPos(c[0], c[1], c[2]);
             int depth = depth(level, top);
             if (depth < DEEP) continue;
+            if (filledIn(id, top)) continue;                                 // [pond454]
             if (openWater(level, top, 6, 2) < 30) continue;                 // a pond, or the edge of something
             BlockPos bank = bank(level, top);
-            if (bank == null) continue;
+            if (bank == null || filledIn(id, bank)) continue;                // [pond454] nor a bank that is to be raised
             Waterside w = new Waterside();
+            readBooks(w, Ledger.note(id, "diver.books"));                    // [pond454] what it has done stays done
             w.middle = top;
             w.surface = top.getY();
             w.bank = bank;
@@ -476,12 +488,31 @@ public final class Divers {
             return w;
         }
         // Nothing: why, for the board. A town whose ground has not all come in yet looks again soon.
+        WATER.remove(id);                                                   // [pond454] (nor the water it had, if that is gone)
+        Ledger.forget(id, "diver.water");
         String why = loaded < samples / 2 ? "the land round the town is not all known yet"
             : wet.isEmpty() ? "no river, lake or sea within " + reach + " blocks of the square"
             : "the water near the town is too shallow, or only a pond: a kelp bed wants open water three deep";
         DRY.put(id, why);
         Ledger.note(id, "diver.dry", why);
         return null;
+    }
+
+    /**
+     * [pond454] Is this water to go under the town's own levelled ground? A new town's diver was given the pond on what was to be the square; its
+     * neighbours raised its bank three blocks on the first day, and it stood there with its back to the lake and went on diving at the sand.
+     */
+    private static boolean filledIn(UUID id, BlockPos top) {
+        int target = TownPlain.targetAt(id, top.getX(), top.getZ());
+        return target != Integer.MIN_VALUE && target >= top.getY();
+    }
+
+    /** [pond454] Is the town's diving water no more: dry ground at its middle, or no water left by its bank, both there to be seen? */
+    private static boolean gone(ServerLevel level, Waterside w) {
+        if (!Arrived.at(level, w.middle) || !Arrived.at(level, w.bank)) return false;
+        if (waterBeside(level, w.bank) == null && !level.getBlockState(w.middle).is(Blocks.ICE)) return true;
+        if (level.getFluidState(w.middle).is(FluidTags.WATER) || level.getFluidState(w.middle.below()).is(FluidTags.WATER)) return false;
+        return !level.getBlockState(w.middle).is(Blocks.ICE);
     }
 
     /** How deep the water is under this surface block (the surface counted). */

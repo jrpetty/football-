@@ -220,7 +220,14 @@ public final class CaveTrips {
                 int per = lead != null && CaveDwellers.isPickaxe(lead.getMainHandItem()) ? lead.workTicksFor(st) : 60;
                 work += (vn.size() * (per + 20.0) + vn.behind() * 40.0) / Math.max(1.0, heads * 0.75) + 200.0;
             }
+            if (veins == 0) work = Math.max(work, LOOK);                     // [long454] a look round it takes a while too
             days = Math.max(SHORTEST, Math.min(LONGEST_DAYS, roundHalf((walk + work) / DAYLIGHT)));
+            // [long454] Long enough to do something once it is there. A cave three hours and a half out was given half a day: the team
+            // turned for home at noon, as it got to it, trip after trip, with its torches unlit and nothing to show.
+            long start = level.getDayTime(), hour = start % 24000L;
+            if (hour > 4500) start += 2500 - hour;                            // (it sets out of a morning)
+            double there = Math.min(work, LOOK);
+            while (days < LONGEST_DAYS && turnAt(start, days) - start - walk / 2 < there) days += 0.5;
             reckoning.add("work: " + veins + (veins == 1 ? " vein" : " veins") + " (" + blocks + " blocks) the team's picks will take, about "
                 + hours(work));
             if (skipped > 0) reckoning.add("left out: " + skipped + (skipped == 1 ? " vein" : " veins") + " worth little, of what the stores have plenty");
@@ -323,6 +330,9 @@ public final class CaveTrips {
         String[] w = { "no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten" };
         return n >= 0 && n < w.length ? w[n] : Integer.toString(n);
     }
+
+    /** [long454] The time a team wants in a cave once it has got there, ticks: to look it over, or to do the work it came for if that is less. */
+    static final double LOOK = 2500.0;
 
     /** When a trip of so many days, set out at this day time, turns for home: half a day at noon, a day at its hour
      *  of the afternoon, the last day of a longer one the same (at noon, for the half). */

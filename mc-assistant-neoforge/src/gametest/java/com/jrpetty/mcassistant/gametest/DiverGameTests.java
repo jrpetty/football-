@@ -1138,4 +1138,34 @@ public class DiverGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ dv11: the water filled in
+
+    /** [pond454] The town's own levelling fills the water its diver dives in: other water is found, and what it has done is kept. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dv11_filled")
+    public static void dv11_filled(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Divers.resetForTests();
+        final int x = 13_542_000;
+        Town t = town(helper, x, 16, 90, StationTask.FARM, StationTask.NONE);
+        lake(level, x + 20, Z - 8, 16, 16);
+        Divers.Waterside w = Divers.surveyForTests(level, t.v());
+        helper.assertTrue(w != null, "the near lake found");
+        BlockPos first = w.middle();
+        lake(level, x + 56, Z - 8, 16, 16);
+        int top = Kit.surface(level, x, Z).getY() - 1;
+        for (int dx = 18; dx <= 38; dx++) for (int dz = -10; dz <= 10; dz++) for (int y = top - 2; y <= top; y++) {
+            BlockPos p = new BlockPos(x + dx, y, Z + dz);
+            if (!level.getFluidState(p).isEmpty()) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2 | 16);
+        }
+        helper.runAfterDelay(5, () -> {
+            Divers.resetForTests();                                          // as after a reopened world: read back from the books
+            Divers.tick(level, t.v());
+            Divers.Waterside now = Divers.water(t.village());
+            Kit.log("dv11 first " + first.toShortString() + ", now " + (now == null ? "none" : now.middle().toShortString()));
+            helper.assertTrue(now != null && !now.middle().equals(first) && now.middle().getX() >= x + 50,
+                "the other lake is the town's water now: " + (now == null ? "none" : now.middle().toShortString()));
+            helper.succeed();
+        });
+    }
 }

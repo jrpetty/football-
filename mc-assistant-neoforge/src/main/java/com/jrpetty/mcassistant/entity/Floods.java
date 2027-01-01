@@ -145,6 +145,9 @@ public final class Floods {
         if (s != Seasons.Season.SPRING && s != Seasons.Season.AUTUMN) return;
         int key = Seasons.year(v.id(), day) * 4 + s.ordinal();
         if (t.floodSeason == key) return;                        // one flood a season, at most
+        // [dry454] Nor in a town's first ten days: its ground is still being made level, its folk are in tents and its first field is all it has.
+        long founded = com.jrpetty.mcassistant.village.Chronicle.foundedOn(v.id());
+        if (founded >= 0 && day >= founded && day - founded < 10) return;
         int need = AssistantConfig.villageFloodRainDays();
         if (need > 7) return;
         int wet = t.wetDays(true);

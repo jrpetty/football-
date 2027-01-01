@@ -678,7 +678,12 @@ public class CaveDwellerGameTests {
         CaveDwellers.listForTests(id, near, List.of(new CaveDwellers.Vein("coal", near.offset(3, 1, 2), 3, 0, "todo"),
             new CaveDwellers.Vein("coal", near.offset(-4, 0, 1), 3, 0, "todo"), new CaveDwellers.Vein("iron", near.offset(0, 1, 5), 4, 0, "mined")));
         CaveTrips.Plan small = CaveTrips.plan(level, t.v(), team, near);
-        for (CaveTrips.Plan pl : List.of(unmapped, big, hungry, small)) {
+        // (e) [long454] Deep caves far out, nothing left on their list: time to get there and look round, not turned for home at noon at the door.
+        BlockPos far = t.heart().offset(200, -60, 80);
+        CaveDwellers.recordForTests(id, far, "a great cave", 150, 400);
+        CaveDwellers.listForTests(id, far, List.of(new CaveDwellers.Vein("coal", far.offset(3, 1, 2), 3, 0, "mined")));
+        CaveTrips.Plan look = CaveTrips.plan(level, t.v(), team, far);
+        for (CaveTrips.Plan pl : List.of(unmapped, big, hungry, small, look)) {
             Kit.log("cd06 plan: " + pl.days() + " days (" + pl.kind() + "): " + pl.words());
             for (String r : pl.reckoning()) Kit.log("cd06     " + r);
         }
@@ -687,6 +692,19 @@ public class CaveDwellerGameTests {
         helper.assertTrue(hungry.days() < big.days() && hungry.words().contains("food"), "with little food to spare, a shorter plan: " + hungry.words());
         helper.assertTrue(small.days() == 0.5 && small.kind().equals("short") && small.words().startsWith("Half a day") && small.words().contains("two coal veins"),
             "a small cave near the town with two coal veins left: half a day: " + small.words());
+        // (f) [lead454] Only caves with nothing left on their lists: back to the nearest, till the cartographer finds a dungeon; then there.
+        CaveDwellers.listForTests(id, near, List.of(new CaveDwellers.Vein("coal", near.offset(3, 1, 2), 3, 0, "mined")));
+        CaveDwellers.listForTests(id, great, List.of(new CaveDwellers.Vein("iron", great, 3, 0, "left")));
+        BlockPos before = CaveDwellers.whereToForTests(level, t.v(), team.get(0));
+        BlockPos dungeon = t.heart().offset(60, -30, 10);
+        com.jrpetty.mcassistant.village.Ledger.note(id, "carto.found",
+            "DUNGEON|" + dungeon.getX() + "|" + dungeon.getY() + "|" + dungeon.getZ() + "|1|CAVE_TEAM|1|a dungeon");
+        BlockPos after = CaveDwellers.whereToForTests(level, t.v(), team.get(0));
+        BlockPos lead = com.jrpetty.mcassistant.entity.Cartographers.caveLead(id, t.heart());
+        com.jrpetty.mcassistant.village.Ledger.note(id, "carto.found", "");
+        Kit.log("cd06 with nothing left in any cave: to " + before + "; with a dungeon on the map: " + after + " (the lead " + lead + ")");
+        helper.assertTrue(near.equals(before) && after == null && dungeon.equals(lead), "the dungeon on the map before a cave gone over: " + before + ", " + after + ", " + lead);
+        helper.assertTrue(look.days() >= 1.5 && look.veins() == 0, "a look round caves half a day's walk off is more than a day: " + look.days() + ", " + look.words());
         helper.succeed();
     }
 

@@ -269,6 +269,7 @@ public final class TownJobs {
         AssistantEntity.StationTask trade = f.stationTask();
         if (PostStints.busy(f)) return "post";                       // [roles-e] at its post's work: the wagon, the town's plans
         if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) return "their own time";   // [lifefix] sat out, out for the evening, at the market
+        if (SeedRun.sowing(f)) return "its own field first";                                         // [seed454]
         if (hungry && feeds(trade) && !(idleHand && f.workedOut())) return "the town's food first";   // [growth5] the fields first
         // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
         if (trade == AssistantEntity.StationTask.MINE && MineHands.kept(level, id) && !MINEWAY.equals(works)
@@ -975,6 +976,7 @@ public final class TownJobs {
         if (FireBrigade.onIt(f) || Weather.sheltering(f)) return false;          // [wf] at a fire, or in out of a storm
         if (Sport.busy(f)) return false;                                         // [batchC] at a match, a contest, the butts, away
         if (Fleet.out(f) || Auctions.busy(f) || FishMarket.busy(f)) return false;   // [fleet] at sea, at the auction, at the fish market
+        if (SeedRun.out(f) || f.afterGame()) return false;                       // [seed454] out for seed, or after game, in a town short of food
         if (Engineers.abroad(f)) return false;                                   // [redstone] at a machine, or sent to the gate's lever
         if (f.stationTask() == AssistantEntity.StationTask.GUARD && (Clock.night(f.level()) || f.onWatch()) && !works.endsWith("watch")) return false;
         // [minersdry] A miner whose way to the mine has just opened is back at the mine on its shift, not at the town's other works.

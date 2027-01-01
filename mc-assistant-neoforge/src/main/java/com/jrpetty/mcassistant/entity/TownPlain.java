@@ -107,6 +107,8 @@ public final class TownPlain extends SavedData {
         ResourceKey<Level> dim;
         int hx, hz, outer, radius, level;
         Block surface = Blocks.GRASS_BLOCK;
+        /** [sand454] Its sand looked over at the end (in memory: looked over again after a restart). */
+        boolean sanded;
         /** Each column's height to be, as an offset from the level ({@link #NONE}: not worked). */
         byte[] want;
         /** The columns met (or left for somebody's building); the columns of the graded edge the plan changes. */
@@ -629,7 +631,8 @@ public final class TownPlain extends SavedData {
                 int i = p.index(p.hx + dx, p.hz + dz);
                 if (i < 0 || p.want[i] == NONE || !p.done.get(i)) continue;
                 if (level.getChunkSource().getChunkNow(p.x(i) >> 4, p.z(i) >> 4) == null) continue;
-                if (top(level, p, i) == p.target(i)) continue;
+                boolean met = top(level, p, i) == p.target(i);
+                if (met && !(green(p) && sand(level.getBlockState(new BlockPos(p.x(i), p.target(i), p.z(i)))))) continue;     // [sand454]
                 Op op = opFor(level, p, i);
                 if (op == DONE || op == HELD || op == WAIT || op.kind() == 'F') continue;
                 p.done.clear(i);
@@ -871,6 +874,20 @@ public final class TownPlain extends SavedData {
                         p.cursor = 0;
                         continue;
                     }
+                    // [sand454] Last of all, the sand there was no earth to put in the place of: out with it, and a pit dug for the earth.
+                    if (idle && p.doneCount >= p.workable && !p.sanded && green(p)) {
+                        p.sanded = true;
+                        int again = 0;
+                        for (int q = 0; q < p.want.length; q++) {
+                            if (p.want[q] == NONE || !p.done.get(q) || !p.core(q) || p.slope.get(q) || p.heldSet.get(q)) continue;
+                            net.minecraft.world.level.chunk.LevelChunk c = level.getChunkSource().getChunkNow(p.x(q) >> 4, p.z(q) >> 4);
+                            if (c == null || !sand(c.getBlockState(new BlockPos(p.x(q), p.target(q), p.z(q)))) || opFor(level, p, q).kind() != 'D') continue;
+                            p.done.clear(q);
+                            p.doneCount--;
+                            again++;
+                        }
+                        if (again > 0) { p.cursor = 0; continue; }
+                    }
                     if (idle && p.doneCount >= p.workable) finish(level, v, p);
                     p.why = "no column to take (" + p.doneCount + "/" + p.workable + ", cursor " + p.cursor + ")";
                     return any;
@@ -887,7 +904,7 @@ public final class TownPlain extends SavedData {
                 any = true;
                 continue;
             }
-            if ((op.kind() == 'P' && !(op.pos().getY() == p.target(i) && p.turf > 0) || op.kind() == 'J') && (p.dug[k] > 0 || !payable(level, v, p))) {
+            if ((op.kind() == 'P' && !(op.pos().getY() == p.target(i) && turfFor(p, i)) || op.kind() == 'J') && (p.dug[k] > 0 || !payable(level, v, p))) {
                 // No earth to lay: cut high ground elsewhere on the plain first, or dig the borrow pit.
                 if (p.cutFor[k] < 0 && p.dug[k] == 0) {
                     int c = findCut(level, p, k);
@@ -1009,9 +1026,26 @@ public final class TownPlain extends SavedData {
     }
 
     /** Turf: the top a column is dressed in (the land's own), lifted and laid again. */
-    private static boolean turfy(Plan p, BlockState s) {
+    private static boolean turfy(Plan p, int i, BlockState s) {
+        if (sand(s) && noSand(p, i)) return false;                            // [sand454]
         return s.is(p.surface) || sod(s) || s.is(Blocks.SAND) || s.is(Blocks.RED_SAND) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.MUD)
             || s.is(Blocks.MOSS_BLOCK);
+    }
+
+    private static boolean sand(BlockState s) { return s.is(Blocks.SAND) || s.is(Blocks.RED_SAND); }
+
+    /**
+     * [sand454] A town on grassland. The beach at its edge is dug as earth is, not lifted as turf: laid back wherever the sods ran
+     * out, it had left a new town by a lake with two hundred and eighty-seven squares of sand scattered over its green.
+     */
+    private static boolean green(Plan p) { return sod(p.surface.defaultBlockState()); }
+
+    /** [sand454] The town's own ground, as against the graded edge, where a beach is a beach still. */
+    private static boolean noSand(Plan p, int i) { return green(p) && !p.slope.get(i); }
+
+    /** [sand454] Is there turf to lay on this column? */
+    private static boolean turfFor(Plan p, int i) {
+        return p.turf > (noSand(p, i) ? p.turfs.getOrDefault(Blocks.SAND, 0) + p.turfs.getOrDefault(Blocks.RED_SAND, 0) : 0);
     }
 
     /** Sod: a top that is earth with its turf on it (lifted, the earth under it shows). */
@@ -1030,9 +1064,11 @@ public final class TownPlain extends SavedData {
     @Nullable
     private static Block layTurf(Plan p, int i) {
         Block b = p.lifted.remove(i);
-        if (b == null || p.turfs.getOrDefault(b, 0) <= 0) {
+        boolean no = noSand(p, i);
+        if (b == null || p.turfs.getOrDefault(b, 0) <= 0 || no && sand(b.defaultBlockState())) {
             b = p.turfs.getOrDefault(p.surface, 0) > 0 ? p.surface : null;
-            for (Map.Entry<Block, Integer> e : p.turfs.entrySet()) if (b == null && e.getValue() > 0) b = e.getKey();
+            for (Map.Entry<Block, Integer> e : p.turfs.entrySet())
+                if (b == null && e.getValue() > 0 && !(no && sand(e.getKey().defaultBlockState()))) b = e.getKey();
         }
         if (b == null) return null;
         p.turfs.merge(b, -1, Integer::sum);
@@ -1105,17 +1141,23 @@ public final class TownPlain extends SavedData {
             for (Direction d : Direction.Plane.HORIZONTAL) {                  // never opened to water standing over its new top
                 for (int y = t + 1; y <= g; y++) if (!level.getFluidState(top.relative(d).atY(y)).isEmpty()) return HELD;
             }
-            return new Op(turfy(p, at) && !p.lifted.containsKey(i) ? 'L' : 'D', top);
+            return new Op(turfy(p, i, at) && !p.lifted.containsKey(i) ? 'L' : 'D', top);
         }
         if (g < t) {
             if (plant) return new Op('C', over);
             // Its top lifted first, to be laid back on it: sod in place (the earth under it shows), sand or snow taken up.
-            if (turfy(p, at) && !p.lifted.containsKey(i) && at.getFluidState().isEmpty()) return new Op(sod(at) ? 'S' : 'L', top);
+            if (turfy(p, i, at) && !p.lifted.containsKey(i) && at.getFluidState().isEmpty()) return new Op(sod(at) ? 'S' : 'L', top);
             return new Op('P', over);
         }
         // The turf laid back on a top left bare (earth anywhere; rock or gravel on the graded edge only, its own top not turf).
         boolean bared = at.is(Blocks.DIRT) || at.is(Blocks.ROOTED_DIRT) || p.slope.get(i) && bare(at);
-        if (p.turf > 0 && bared && !plant) return new Op('R', top);
+        if (bared && !plant && turfFor(p, i)) return new Op('R', top);
+        // [sand454] Sand on a green town's own ground: dug out, and earth put down in its place. Not by water, which would be in first.
+        Villages.Village v = p.core(i) && sand(at) && noSand(p, i) && on.isAir() ? Villages.get(p.village) : null;
+        if (v != null && (turfFor(p, i) || payable(level, v, p) || p.sanded && (p.pitY != Integer.MIN_VALUE || openPit(level, v, p)))) {
+            for (Direction d : Direction.Plane.HORIZONTAL) if (!level.getFluidState(top.relative(d)).isEmpty()) return DONE;
+            return new Op('D', top);
+        }
         return DONE;
     }
 
@@ -1164,7 +1206,7 @@ public final class TownPlain extends SavedData {
             }
             case 'P' -> {
                 BlockState put;
-                Block turf = pos.getY() == p.target(i) && p.turf > 0 ? layTurf(p, i) : null;
+                Block turf = pos.getY() == p.target(i) && turfFor(p, i) ? layTurf(p, i) : null;
                 if (turf != null) {
                     put = turf.defaultBlockState();
                 } else if (p.spoil > 0) {
@@ -1233,7 +1275,8 @@ public final class TownPlain extends SavedData {
     private static void spoil(ServerLevel level, Villages.Village v, Plan p, BlockState was) {
         Item it = dug(was);
         if (it == Items.AIR) return;
-        boolean earth = it == Items.DIRT || it == Items.SAND || it == Items.RED_SAND || it == Items.GRAVEL || it == Items.CLAY_BALL;
+        boolean sand = (it == Items.SAND || it == Items.RED_SAND) && green(p);   // [sand454] into the stores, for glass
+        boolean earth = !sand && (it == Items.DIRT || it == Items.SAND || it == Items.RED_SAND || it == Items.GRAVEL || it == Items.CLAY_BALL);
         if (earth && p.spoil < KEEP_SPOIL) { p.spoil++; return; }
         if (TownLod.away(v.id()) || p.camp > 0) { p.spoil++; return; }        // no stores set down yet: on the heap
         ItemStack left = Market.intoStores(level, v.id(), Mint.make(Mint.Reason.HARVEST, new ItemStack(it)));

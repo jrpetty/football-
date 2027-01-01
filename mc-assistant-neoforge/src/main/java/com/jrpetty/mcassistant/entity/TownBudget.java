@@ -598,7 +598,15 @@ public final class TownBudget {
     }
 
     /** How a project put off for what the town owes is said to be. */
-    static final String PUT_OFF = "put off: the town owes its market ";
+    static final String PUT_OFF = "put off: the town owes ";
+
+    /** [said454] What the town owes, said as it is: its notes at the market, its bonds, or both. (A town deep in its bonds and clear at its market
+     *  put its library off because it "owed its market 0.00c".) */
+    static String owedInWords(UUID village) {
+        long ious = Accounts.debts(village), bonds = TownBonds.outstanding(village);
+        if (bonds <= 0) return "its market " + Businesses.pence(ious);
+        return (ious > 0 ? "its market " + Businesses.pence(ious) + " and " : "") + Businesses.pence(bonds) + " on its bonds";
+    }
 
     /** The works that can wait put off for a day. Returns what was put off. */
     static List<String> putOff(UUID village) {
@@ -607,8 +615,7 @@ public final class TownBudget {
         long until = (server == null ? 0 : server.overworld().getGameTime()) + 24000L;
         for (String p : Villages.projectsWanted(village)) {
             if (essential(p) || Villages.due(village, p)) continue;
-            Villages.defer(village, p, until, PUT_OFF + Businesses.pence(Accounts.debts(village))
-                + " and keeps its money for its essentials");
+            Villages.defer(village, p, until, PUT_OFF + owedInWords(village) + " and keeps its money for its essentials");
             put.add(p);
         }
         return put;
