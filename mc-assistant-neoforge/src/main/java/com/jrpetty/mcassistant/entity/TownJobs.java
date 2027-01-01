@@ -410,7 +410,7 @@ public final class TownJobs {
                                   @Nullable AssistantEntity.StationTask prefer) {
         if (instant) return true;
         long t = level.getDayTime() % 24000L;
-        if (t >= 12500L && t < 23500L) return false;                 // by day
+        if (t >= CLOSE && t < 23500L) return false;                  // by day
         UUID id = v.id();
         if (Raids.underAlarm(id)) return false;
         if (Weather.stormy(level)) return false;                       // [wf] nobody up a ladder in a thunderstorm
@@ -790,6 +790,21 @@ public final class TownJobs {
         for (Map.Entry<String, long[]> e : l.subList(0, Math.min(most, l.size()))) out.add(e.getKey() + " " + e.getValue()[0] + "/" + e.getValue()[1] + "/" + e.getValue()[2]);
         return String.join(", ", out);
     }
+
+    /** [tally460] The hand of this work in words, for the operator: who, where it is, where it is called to and how it is getting on. */
+    static String crewLine(ServerLevel level, UUID village, String works) {
+        Crew c = CREW.get(village + "/" + works);
+        VillageFolkEntity f = c == null ? null : live(level, c.folk);
+        if (f == null) return "nobody at it" + (lacking(village, works, level.getGameTime()) ? " (lacking)" : "");
+        long now = level.getGameTime();
+        return f.displayNameCap() + " at " + f.blockPosition().toShortString() + (c.at == null ? " sent nowhere yet"
+            : " for " + c.at.toShortString() + ", " + Math.round(Math.sqrt(f.blockPosition().distSqr(c.at))) + " off") + "; called " + (now - c.out)
+            + " ago, sent " + (now - c.sentAt) + " ago, asked " + (now - c.spotCalledAt) + " ago, pieces " + c.pieces + ", turned " + c.turned
+            + (c.unreach ? ", no way" : "") + (f.getNavigation().isDone() ? ", standing" : ", walking");
+    }
+
+    /** When the town's works stop for the day. */
+    static final long CLOSE = 12500L;
 
     /** [tick84] Where the hand of this work is called to just now, or null: nobody at it. */
     @Nullable

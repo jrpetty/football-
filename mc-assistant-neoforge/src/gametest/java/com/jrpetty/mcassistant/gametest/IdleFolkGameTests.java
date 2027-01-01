@@ -1231,4 +1231,46 @@ public class IdleFolkGameTests {
             helper.fail("the pig never came in by the gate");
         });
     }
+
+    /**
+     * [near460] A long garden wall out from the town's square, and two places either side of it, near its far end: the way from the one to the other
+     * is round that end, forty steps, and not in to the square and out again.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if40_across_not_in_and_out")
+    public static void if40_across_not_in_and_out(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6244000, 8);
+        Villages.Village v = Villages.get(id);
+        int cx = v.centre().getX(), cz = v.centre().getZ();
+        Kit.hold(level, cx, cz, 110);
+        helper.runAfterDelay(60, () -> {
+            int g = Kit.surface(level, cx + 50, cz + 30).getY();
+            for (int dx = 8; dx <= 80; dx++) for (int y = 0; y < 3; y++)
+                level.setBlock(new BlockPos(cx + dx, g + y, cz), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState(), 2);
+            com.jrpetty.mcassistant.entity.Reach.reset();
+            com.jrpetty.mcassistant.entity.Reach walk = com.jrpetty.mcassistant.entity.Reach.of(level, id, v.centre());
+            helper.assertTrue(walk != null, "a walk map");
+            BlockPos from = new BlockPos(cx + 70, g, cz + 8), to = new BlockPos(cx + 70, g, cz - 8), at = from;
+            StringBuilder way = new StringBuilder();
+            int walked = 0, least = 70, asks = 0;
+            while (at.distManhattan(to) > 2 && asks++ < 12) {
+                BlockPos next = walk.waypoint(at, to, 28);
+                if (next == null) break;
+                walked += next.distManhattan(at);
+                least = Math.min(least, next.getX() - cx);
+                way.append(next.getX() - cx).append(',').append(next.getZ() - cz).append("; ");
+                at = next;
+            }
+            // (and somewhere with a way of its own straight out of the square goes as it always did)
+            BlockPos out = walk.waypoint(new BlockPos(cx + 20, g, cz + 8), from, 28);
+            Kit.log("[VT] if40 the way: " + way + "walked " + walked + ", left from the start " + walk.left(from, to) + "; out along it: " + out);
+            helper.assertTrue(at.distManhattan(to) <= 2, "it gets there: " + way);
+            helper.assertTrue(walked <= 60 && least >= 60, "round the near end: " + way + "walked " + walked);
+            helper.assertTrue(walk.left(from, to) <= 60, "and knows how far it is");
+            helper.assertTrue(out != null && out.getX() > cx + 30, "straight out: " + out);
+            helper.succeed();
+        });
+    }
 }

@@ -1320,4 +1320,43 @@ public class DefenceGameTests {
         helper.assertTrue(!com.jrpetty.mcassistant.entity.VillageFolkEntity.keepsForTests(a, chest), "its owner is bringing the chest along: " + said);
         helper.succeed();
     }
+
+    /**
+     * [ground460] A crew done with its stretch goes on to the one nearest to it, whichever side of the town that is; and ground nobody is near is
+     * asked for, and is there a little later without anybody having waited for it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw14_next_stretch")
+    public static void dw14_next_stretch(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1776000;
+        ground(level, x, Z, 80);
+        BlockPos heart = flat(level, x, Z, 76);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        built(village, heart, firstBlock());
+        Ledger.note(village, "castle.sides", "42,42,42,42");
+        Ledger.note(village, "castle.begun", "1");
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        CastleWall.plannedForTests(level, v);
+        StringBuilder said = new StringBuilder();
+        boolean near = true;
+        for (int[] q : new int[][]{ { 30, -43 }, { 43, 25 }, { -28, 43 }, { -43, -20 } }) {
+            BlockPos from = heart.offset(q[0], 0, q[1]), next = CastleWall.nextForTests(level, v, from);
+            double off = next == null ? 999 : Math.sqrt(next.distSqr(from));
+            said.append(q[0]).append(',').append(q[1]).append(" -> ").append(next == null ? "nowhere" : next.subtract(heart).toShortString()).append("; ");
+            if (off > 20) near = false;
+        }
+        CastleWall.standDownForTests(true);
+        BlockPos far = heart.offset(0, 0, 3000);
+        boolean before = CastleWall.arrivedForTests(level, far);
+        Kit.log("dw14 next: " + said + "far ground there at once: " + before);
+        helper.assertTrue(near, "the nearest stretch next: " + said);
+        helper.assertTrue(!before, "nobody waited for the far ground");
+        helper.succeedWhen(() -> helper.assertTrue(CastleWall.arrivedForTests(level, far), "the far ground came"));
+    }
 }

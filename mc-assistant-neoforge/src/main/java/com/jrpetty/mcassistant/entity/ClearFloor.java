@@ -31,7 +31,7 @@ public final class ClearFloor {
     private ClearFloor() {}
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
-    static final String WORKS = "wayin";
+    static final String WORKS = "wayin", CRATES = "wayin/2";
     /** A building looked over and found in order, or not to be put right: not looked at again for this long. */
     private static final long AGAIN = 48000L;
 
@@ -39,10 +39,13 @@ public final class ClearFloor {
     private static final long LONG = 2400L;
 
     private static final Map<Long, Long> SEEN = new ConcurrentHashMap<>(), SINCE = new ConcurrentHashMap<>();
+    private static final Map<Long, Long> CRATES_SEEN = new ConcurrentHashMap<>(), CRATES_SINCE = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
         SEEN.clear();
         SINCE.clear();
+        CRATES_SEEN.clear();
+        CRATES_SINCE.clear();
     }
 
     public static void tickForTests(ServerLevel level, Villages.Village v) {
@@ -60,25 +63,37 @@ public final class ClearFloor {
             if (h.tenure == Homes.Tenure.PLAYER || Tenancy.held(h.anchor)) continue;      // a player's own four walls are as the player has them
             if (b == null || Ledger.raising(v.id(), h.anchor) || !Land.areaLoaded(level, h.anchor, 12)) continue;
             long since = SINCE.computeIfAbsent(h.anchor.asLong(), k -> now);
-            // [crate459] A crate laid as a block in it first: one stood inside a couple's front door, and neither had walked in by it for weeks.
-            if (!crates(level, v, b) && !look(level, v, b) || now - since > LONG) {       // in order, or no hand to be had for it: the next home's turn
+            if (!look(level, v, b) || now - since > LONG) {                               // in order, or no hand to be had for it: the next home's turn
                 SEEN.put(h.anchor.asLong(), now);
                 SINCE.remove(h.anchor.asLong());
             }
             break;
         }
-        // [crate453] And its other buildings, for a hauler's crate somebody laid as a block: taken up, and what is in it put away.
-        for (Ledger.Building b : Ledger.buildings(v.id())) {
+        roundOfCrates(level, v, now);
+    }
+
+    /** [crate460] Buildings looked through for a crate at a time, until one has one. */
+    private static final int A_LOOK = 8;
+
+    /**
+     * [crate453] The town's buildings, its homes among them, for a hauler's crate somebody laid as a block: taken up, and what is in it put away.
+     * [crate460] On a round of its own, several at a time: a city of two hundred buildings had sixty-eight of them standing, one inside a couple's
+     * front door, and looked at one building in ten seconds, a home's whole floor with it.
+     */
+    private static void roundOfCrates(ServerLevel level, Villages.Village v, long now) {
+        int looked = 0;
+        for (Ledger.Building b : List.copyOf(Ledger.buildings(v.id()))) {
             long k = b.anchor().asLong();
-            Long last = SEEN.get(k);
+            Long last = CRATES_SEEN.get(k);
             if (last != null && now >= last && now - last < AGAIN) continue;
-            if (Homes.isHome(b.structure()) || Ledger.raising(v.id(), b.anchor()) || !Land.areaLoaded(level, b.anchor(), 12)) continue;
-            long since = SINCE.computeIfAbsent(k, q -> now);
-            if (!crates(level, v, b) || now - since > LONG) {
-                SEEN.put(k, now);
-                SINCE.remove(k);
-            }
-            return;
+            if (Ledger.raising(v.id(), b.anchor()) || !Land.areaLoaded(level, b.anchor(), 12)) continue;
+            Homes.Home h = Homes.homes(v.id()).get(k);
+            if (h != null && h.tenure == Homes.Tenure.PLAYER || Tenancy.held(b.anchor())) continue;     // a player's own four walls
+            long since = CRATES_SINCE.computeIfAbsent(k, q -> now);
+            if (crates(level, v, b) && now - since <= LONG) return;              // one here, and a hand on its way to it
+            CRATES_SEEN.put(k, now);
+            CRATES_SINCE.remove(k);
+            if (++looked >= A_LOOK) return;
         }
     }
 
@@ -97,7 +112,7 @@ public final class ClearFloor {
             BlockState st = level.getBlockState(c);
             if (!(st.getBlock() instanceof com.jrpetty.mcassistant.block.ShippingCrateBlock) || drawn.contains(c.asLong()) || PlayerBlocks.placed(level, c)) continue;
             BlockPos at = c.immutable();
-            if (!TownJobs.atWork(level, v, WORKS, at, "moving a crate out of the way")) return true;
+            if (!TownJobs.atWork(level, v, CRATES, at, "moving a crate out of the way")) return true;
             if (level.getBlockEntity(at) instanceof Container goods) {
                 for (int i = 0; i < goods.getContainerSize(); i++) {
                     ItemStack s = goods.removeItemNoUpdate(i);

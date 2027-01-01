@@ -113,6 +113,9 @@ public final class PutAway {
         if (JobSeekers.busy(f)) return "about the job market";
         if (f.stationTask() == StationTask.HAUL && Couriers.onARun(f)) return "on a run (it banks when the run is done)";
         if (Raids.underAlarm(f.ownerId())) return "the alarm bell";
+        // [wall460] The town's works go on till half past six: a hand at them banks when they are done. (The crews on the town wall left it at five,
+        // two hundred blocks out, to put sixteen wheat in a chest, and were called back to it from there.)
+        if (TownJobs.busy(f) && Math.floorMod(f.level().getDayTime(), 24000L) < TownJobs.CLOSE) return "at the town's work (it banks when that is done)";
         return null;
     }
 

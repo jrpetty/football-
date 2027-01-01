@@ -72,7 +72,7 @@ public class SeenGameTests {
         PropertyKit.T t = PropertyKit.town(helper, level, 6160000, Z, 8, 40);
         BlockPos h = t.heart();
         int r = TownPlan.PLAZA, stone = 0;
-        Villages.restore(level, t.id(), h, Villages.Age.STONE, List.of("fortify"), 8);
+        Villages.gotSoFarForTests(level, t.id(), h, Villages.Age.STONE, List.of("fortify"), 8);
         Villages.Village v = Villages.get(t.id());
         com.jrpetty.mcassistant.village.Ledger.built(t.id(), "fortify", h, Direction.NORTH);
         stores(level, t.id(), h, Items.STONE_BRICKS, Items.COBBLESTONE, Items.LANTERN);

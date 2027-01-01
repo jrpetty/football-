@@ -174,6 +174,12 @@ final class MineCaves {
         p.byMine = true;
         MineWorks.Works w = MineWorks.works(level, p.village);
         if (w != null) p.tunnels = tunnels(MineWorks.plan(level, w), w, p.cave);
+        // [landing460] And the landings of the shaft and the room either side of the way down: dug by hand, and no cave. (A leader went back to
+        // the stair's foot to see what there was of it.)
+        if (p.tunnels != null) for (BlockPos c : p.down) {
+            if (c.distSqr(p.cave) <= 6 * 6) continue;
+            for (BlockPos q : BlockPos.betweenClosed(c.offset(-2, -1, -2), c.offset(2, 1, 2))) p.tunnels.add(q.asLong());
+        }
         CaveDwellers.LOG.info("[MCA-CAVES] the team of {} makes for the cave at {} by the mine: {} marks down from {}", Villages.name(p.village),
             p.cave.toShortString(), p.down.size(), p.down.get(0).toShortString());
     }

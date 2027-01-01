@@ -796,6 +796,13 @@ public final class Villages {
         if (!opening && level instanceof net.minecraft.server.level.ServerLevel server && server.getServer().isSameThread()) TownRoll.settle(id);   // [books457]
     }
 
+    /** [ci460] Tests: a town raised on the spot made one that has got so far already, whatever its own (new) books say. */
+    public static void gotSoFarForTests(Level level, UUID id, BlockPos centre, Age age, List<String> built, int population) {
+        TownRoll.unread(id);
+        put(level.dimension(), id, centre, age, built, population);
+        TownRoll.opened(id);
+    }
+
     private static void put(ResourceKey<Level> dim, UUID id, BlockPos centre, Age age, List<String> built, int population) {
         ALL.putIfAbsent(id, new Village(id, centre, dim));
         // [books457] The furthest any of them remembers it, and then what its own books say (TownRoll.settle): the first folk to load had the last

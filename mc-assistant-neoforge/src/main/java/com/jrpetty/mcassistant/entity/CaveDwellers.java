@@ -314,6 +314,9 @@ public final class CaveDwellers {
         final Set<Long> visited = new HashSet<>(), passedCells = new HashSet<>(), passed = new HashSet<>();
         /** [floor438] What could not be got to along the floor, and the end of the stretch it is on now (alongTheFloor). */
         final Set<Long> cutOff = new HashSet<>();
+        /** [wind460] Where the leader stood when it was last seen to get on, and since when it has been on its way to where it is going. */
+        @Nullable BlockPos targetFrom;
+        long targetSince;
         @Nullable BlockPos stretch;
         /** The vein in hand: its ore and spot, the blocks still to dig (the way in first), and who is digging which. */
         @Nullable String veinOf;
@@ -437,6 +440,9 @@ public final class CaveDwellers {
         int mark = -1;
         /** [mines] Its look round for ore that shows (OreSight), and where it last began one. */
         final OreSight.Look look = new OreSight.Look(OreSight.CAVE_SIGHT, st -> oreOf(st) != null);
+        /** [near460] And a quick one of what is close by (a tick or three, where the long one is twenty), for what it walks past. */
+        final OreSight.Look near = new OreSight.Look(NEAR_BY, st -> oreOf(st) != null);
+        @Nullable BlockPos nearFrom;
         @Nullable BlockPos lookedFrom;
         boolean lookAgain = true;
         /** Its crafting table set down (CaveCraft), when, and what it is making; when it last looked at its tools. */
@@ -2087,7 +2093,18 @@ public final class CaveDwellers {
      */
     static boolean waiting(ServerLevel level, VillageFolkEntity lead, Party p) {
         // [caves] A player going with the team is waited for as one of the team (CaveGuests).
-        if (CaveGuests.waitForPlayer(level, lead, p)) return true;
+        boolean held = CaveGuests.waitForPlayer(level, lead, p) || waitingForOne(level, lead, p);
+        // [wait460] Time spent waiting, or gone back for somebody, is no time spent getting nowhere: the passage it was on its way down was
+        // struck off as one it could not get to, and with that the one way on to the ore at the bottom; the cave was "worked out".
+        if (held) {
+            p.targetTick = p.veinWalkTick = level.getGameTime();
+            p.targetBest = p.veinWalkBest = Double.MAX_VALUE;
+            if (lead.expedition() != null) lead.expedition().gainedTick = lead.tickCount;
+        }
+        return held;
+    }
+
+    private static boolean waitingForOne(ServerLevel level, VillageFolkEntity lead, Party p) {
         long now = level.getGameTime();
         VillageFolkEntity behind = null;
         double far = WAIT * WAIT;
@@ -2145,6 +2162,9 @@ public final class CaveDwellers {
 
     /** The leader's day: out to the caves, in, vein after vein, chest after chest, and on to the next cave. */
     static boolean leadOn(ServerLevel level, VillageFolkEntity f, Scouts.Expedition e, Delve d, Party p) {
+        // [look460] With a foot in the air the path-finder has no way to anywhere: a look about half way down a ledge struck off every passage it
+        // could see, and half the teams sent to a cave that wound down came home from it with nothing. It lands first.
+        if (!f.onGround() && !f.isInWater() && !f.onClimbable() && !f.isPassenger()) return true;
         long now = level.getGameTime();
         if (p.phase == Party.Phase.OUT) {
             if (waiting(level, f, p)) return true;
@@ -2457,8 +2477,12 @@ public final class CaveDwellers {
                 p.visited.add(cell(p.target));
                 p.target = null;
             } else {
-                if (dist < p.targetBest - 1.0) {
-                    p.targetBest = dist;
+                // [wind460] Walking on is getting on: down a passage that winds away from it before it comes back in under, the leader was no
+                // nearer to it for eight seconds, and the ore at the bottom was given up with the leader half way there.
+                boolean walking = p.targetFrom == null || p.targetFrom.distSqr(feet) >= 9 && now - p.targetSince < 1200;
+                if (walking) p.targetFrom = feet;
+                if (walking || dist < p.targetBest - 1.0) {
+                    p.targetBest = Math.min(p.targetBest, dist);
                     p.targetTick = now;
                 } else if (now - p.targetTick > 160) {
                     p.passedCells.add(cell(p.target));
@@ -2488,7 +2512,8 @@ public final class CaveDwellers {
         p.frontierFails = 0;
         p.target = next;
         p.targetBest = Double.MAX_VALUE;
-        p.targetTick = now;
+        p.targetTick = p.targetSince = now;
+        p.targetFrom = null;
         return true;
     }
 
@@ -2669,7 +2694,8 @@ public final class CaveDwellers {
                 if (steps.containsKey(to.asLong())) continue;
                 // [mouth442] The miners' tunnel is no part of the cave; but a leader still standing in it walks on out of it. (Every step from
                 // there was tunnel: "no more of it", and the team went home from the cave's mouth.)
-                if (inTunnel(p, to) && !inTunnel(p, at)) continue;
+                // [landing460] Nor is one that has strayed out of it kept from going back by it to the cave's mouth.
+                if (inTunnel(p, to) && !inTunnel(p, at) && to.distSqr(mouth) >= at.distSqr(mouth)) continue;
                 steps.put(to.asLong(), n + 1);
                 back.put(to.asLong(), at);
                 next.add(to);
@@ -2841,6 +2867,8 @@ public final class CaveDwellers {
 
     /** [mines] How far a member walks before it looks round afresh. */
     static final int LOOK_MOVED = 3;
+    /** [near460] As far as the quick look at what is close by goes. */
+    static final int NEAR_BY = 5;
 
     /**
      * [mines] Each member's own look round, a slice a tick while the team is in the cave: begun afresh where it has moved
@@ -2855,6 +2883,13 @@ public final class CaveDwellers {
             d.lookAgain = false;
         }
         d.look.step(f, ore -> sighted(level, f, p, ore));
+        // [near460] The long look is a slice of the rock at a time, from where it was begun: a leader walked up to six blocks of ore at the end of
+        // a passage and away again, a pace from them, while it was still on the one from round the corner.
+        if (d.near.idle() && (d.nearFrom == null || d.nearFrom.distSqr(feet) >= 4)) {
+            d.near.begin(f);
+            d.nearFrom = feet;
+        }
+        d.near.step(f, ore -> sighted(level, f, p, ore));
     }
 
     /**

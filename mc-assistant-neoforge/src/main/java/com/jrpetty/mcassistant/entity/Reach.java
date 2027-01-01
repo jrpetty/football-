@@ -328,6 +328,11 @@ public final class Reach {
         // to the walkable ground nearest it, and the last few blocks are the pathfinder's.
         int f = nearestWalked(from, 6), t = nearestWalked(to, 20);
         if (f < 0 || t < 0) return null;
+        int[] straight = nearWay(f, t, true);                                    // [near460]
+        if (straight != null) {
+            int join = beside(f, straight);
+            return at(straight[Math.max(0, join - Math.max(0, steps - apart(f, straight[join])))]);
+        }
         // The way from the destination in to the heart, a column at a time.
         int[] way = new int[dist[t]];
         int n = 0;
@@ -410,6 +415,16 @@ public final class Reach {
     public int left(BlockPos from, BlockPos to) {
         int f = nearestWalked(from, 6), t = nearestWalked(to, 20);
         if (f < 0 || t < 0) return -1;
+        int[] straight = nearWay(f, t, false);
+        if (straight != null) {
+            int join = beside(f, straight);
+            return join + apart(f, straight[join]);
+        }
+        return byTheHeart(f, t);
+    }
+
+    /** How many steps from one column to another, in toward the heart and out again. */
+    private int byTheHeart(int f, int t) {
         // Both ways in to the heart, and what they share at the end of them left off.
         Map<Integer, Integer> way = new HashMap<>();
         int n = 0;
@@ -421,6 +436,91 @@ public final class Reach {
             taken++;
         }
         return taken + n;
+    }
+
+    /**
+     * [near460] The short ways across, from one side street to the next: {destination: the ways to it found so far}, each as a list of columns from
+     * the destination back. Every long walk went in toward the heart and out again, and where two lanes met at the square alone a hand with fifty
+     * blocks to go went two hundred in and two hundred out. It is looked for where the way by the heart is a good deal longer than it need be and
+     * the place is not the other end of the parish; once found, whoever stands beside it goes on along it, so nobody is turned back half way.
+     */
+    private final java.util.LinkedHashMap<Integer, List<int[]>> across = new java.util.LinkedHashMap<>(64, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Integer, List<int[]>> e) { return size() > WAYS_KEPT; }
+    };
+    private static final int WAYS_KEPT = 240, NEAR = 170, LOOKED_AT = 30000;
+    /** Where no such way was found, and the tick till which it is not looked for again. */
+    private final Map<Integer, Long> noneTo = new HashMap<>();
+    private static int lookedOn = -1;
+    private static int[] came = new int[0];
+
+    /** The short way this column stands beside, or one found now (one search a tick at the most, over the whole world); null: by the heart. */
+    @Nullable
+    private int[] nearWay(int f, int t, boolean search) {
+        if (f == t) return null;
+        List<int[]> had = across.get(t);
+        if (had != null) for (int[] w : had) if (beside(f, w) >= 0) return w;
+        if (!search) return null;
+        int off = apart(f, t);
+        if (off > NEAR || byTheHeart(f, t) <= off * 4 / 3 + 24) return null;
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        int tick = server == null ? 0 : server.getTickCount();
+        if (tick == lookedOn || noneTo.getOrDefault(t, Long.MIN_VALUE) > tick) return null;
+        lookedOn = tick;
+        int[] w = shortest(f, t);
+        if (w == null) {
+            if (noneTo.size() > 400) noneTo.clear();
+            noneTo.put(t, tick + 600L);
+            return null;
+        }
+        List<int[]> all = across.computeIfAbsent(t, k -> new ArrayList<>());
+        if (all.size() >= 4) all.remove(0);
+        all.add(w);
+        return w;
+    }
+
+    /** How far along a way (from its far end) this column is beside it, over open ground; -1 if nowhere. */
+    private int beside(int c, int[] way) {
+        for (int k = 0; k < way.length; k++) if (apart(c, way[k]) <= LANES && open(c, way[k])) return k;
+        return -1;
+    }
+
+    /** The shortest way between two columns over the ground the town walks, a step up or down at a time, from the far one back; null if there is none near. */
+    @Nullable
+    private int[] shortest(int f, int t) {
+        if (came.length < dist.length) came = new int[dist.length];
+        else java.util.Arrays.fill(came, 0, dist.length, 0);
+        // Every step is toward it or away from it, so there are two heaps and no more: the ones as good as the best yet, and the ones two steps worse.
+        it.unimi.dsi.fastutil.longs.LongArrayList now = new it.unimi.dsi.fastutil.longs.LongArrayList(), later = new it.unimi.dsi.fastutil.longs.LongArrayList();
+        now.add((long) f << 32 | f);
+        int looked = 0;
+        while (true) {
+            if (now.isEmpty()) {
+                if (later.isEmpty()) return null;
+                it.unimi.dsi.fastutil.longs.LongArrayList swap = now;
+                now = later;
+                later = swap;
+            }
+            long e = now.removeLong(now.size() - 1);
+            int i = (int) (e >>> 32);
+            if (came[i] != 0) continue;
+            came[i] = (int) e + 1;
+            if (i == t) break;
+            if (++looked > LOOKED_AT) return null;
+            int ix = i / wide, iz = i % wide, left = apart(i, t);
+            for (int k = 0; k < 4; k++) {
+                int nx = ix + (k == 0 ? 1 : k == 1 ? -1 : 0), nz = iz + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                if (nx < 0 || nz < 0 || nx >= wide || nz >= wide) continue;
+                int n = nx * wide + nz;
+                if (dist[n] == 0 || came[n] != 0 || Math.abs(feet[n] - feet[i]) > 1) continue;
+                (apart(n, t) < left ? now : later).add((long) n << 32 | i);
+            }
+        }
+        it.unimi.dsi.fastutil.ints.IntArrayList way = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        for (int c = t; ; c = came[c] - 1) {
+            way.add(c);
+            if (c == f) return way.toIntArray();
+        }
     }
 
     /** This near one another, two lanes over open ground are one way. */

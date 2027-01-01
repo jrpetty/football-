@@ -1781,6 +1781,11 @@ public final class CastleWall {
         long refitAfter = Long.MIN_VALUE;
         /** [wall457] The stores gave no stone for the block last asked for; till when the crews are not called for it; the day it was last logged. */
         boolean refused;
+        /** [ground460] How often the next section to be counted was found with its ground not there yet, and where each crew was last at work. */
+        int waits;
+        final Map<Integer, BlockPos> wasAt = new HashMap<>();
+        /** [tally460] The day's turns at the works: blocks laid; waiting for a hand on its way; no stone let out; nothing it could lay; no stretch to do. */
+        final int[] turns = new int[5];
         long standDown = Long.MIN_VALUE, refusedOn = -1;
         /** The sections found with no stone of an older fit over their caps since the wall was last worked out. */
         final Set<String> trimmed = new HashSet<>();
@@ -2018,7 +2023,21 @@ public final class CastleWall {
         UUID id = v.id();
         long now = level.getGameTime();
         if (st.wall == null || now - st.surveyed >= SURVEY || now < st.surveyed) {
-            replan(level, id);
+            if (mode == HAND || batch == 0) {                                           // [ground460] its ground first, a side at a time
+                replan(level, id);
+                WallPlan.Sides known = sides(id);
+                if (!sidesFitted(level, v, known)) {
+                    Wall drawn = st.wall != null ? st.wall : st.refit;
+                    if (mode != HAND || drawn == null || !known.equals(st.sides)) return 0;
+                    // Being fitted again round somebody's work: the crews go on at it as it is drawn till that is done.
+                    st.refit = drawn;
+                    st.wall = drawn;
+                    st.surveyed = now - SURVEY + 60L;
+                }
+            }
+        }
+        if (st.wall == null || now - st.surveyed >= SURVEY || now < st.surveyed) {
+            if (mode != HAND && batch != 0) replan(level, id);
             WallPlan.Sides s = sides(id);
             if (Ledger.note(id, SIDES) == null) Ledger.note(id, SIDES, s.encode());
             if (SiteClaims.own(id).stream().noneMatch(c -> c.kind().equals("wall"))) claimRing(id, s);
@@ -2050,9 +2069,24 @@ public final class CastleWall {
             if (mode != HAND) survey(level, v, st);
         }
         // In the game a section is counted a look (never the whole wall in one tick); counted, it is all known.
-        if (mode == HAND && !st.names.isEmpty() && (now - st.countedAt >= EVERY / 2 || now < st.countedAt)) {
+        if (mode == HAND && !st.names.isEmpty() && (now - st.countedAt >= (st.counts.size() < st.names.size() ? EVERY / 5 : EVERY / 2) || now < st.countedAt)) {
             st.countedAt = now;
-            count(level, v, st, st.names.get(st.cursor++ % st.names.size()), spare(level, v, st));
+            // [ground460] Only with all its ground there: one counted with none of it was "up", and the crews passed it over for good. What has not
+            // been counted since the world was opened is asked for, two ahead.
+            String next = st.names.get(st.cursor % st.names.size());
+            boolean known = st.counts.containsKey(next);
+            if (!known) for (int i = 1; i <= 2; i++) {
+                String after = st.names.get((st.cursor + i) % st.names.size());
+                if (!st.counts.containsKey(after)) arrived(level, v, st, after, true);
+            }
+            if (arrived(level, v, st, next, !known)) {
+                count(level, v, st, next, spare(level, v, st));
+                st.cursor++;
+                st.waits = 0;
+            } else if (known || ++st.waits > 10) {
+                st.cursor++;
+                st.waits = 0;
+            }
         }
         int set = 0;
         if (mode == HAND) {                                                            // [wall456]
@@ -2076,7 +2110,7 @@ public final class CastleWall {
         // All of it up: the old line, if it was moved out, comes down.
         if ((mode == HAND ? set == 0 && st.turn == 0 && done(st) : st.at >= st.names.size()) && old(id) != null) set += takeDown(level, v, st, mode, batch - set);
         // A player built on the line since it was fitted: fitted again (round it), at most once a survey.
-        if (st.wall != null && st.wall.replan && (now - st.replanned >= SURVEY && now >= st.refitAfter || now < st.replanned || mode != HAND)) {
+        if (st.wall != null && st.wall.replan && st.refit == null && (now - st.replanned >= SURVEY && now >= st.refitAfter || now < st.replanned || mode != HAND)) {
             st.replanned = now;
             st.fits = fits(id, st.sides);
             for (int side = 0; side < 4; side++) Ledger.forget(id, fitKey(st.sides, side));
@@ -2437,27 +2471,118 @@ public final class CastleWall {
         return !st.names.isEmpty();
     }
 
+    /**
+     * [ground460] Where a crew goes next: the nearest stretch to its hand (or to where it was last) that is known to want something; then one not
+     * counted yet; then one only to be refaced. They were taken in the order of the list, out from the gates on all four sides at once: a
+     * crew done on the north wall had the next stretch of the south one, three hundred blocks off, and its turn was the walk.
+     */
+    @Nullable
+    private static String nextFor(ServerLevel level, Villages.Village v, State st, int k, String works, long now) {
+        VillageFolkEntity hand = TownJobs.handAt(level, v.id(), works);
+        BlockPos from = hand != null ? hand.blockPosition() : st.wasAt.get(k);
+        String best = null;
+        double least = Double.MAX_VALUE;
+        int i = 0;
+        for (String n : st.names) {
+            i++;
+            if (st.crews.containsValue(n) || st.rested.getOrDefault(n, Long.MIN_VALUE) > now) continue;
+            Count c = st.counts.get(n);
+            if (c != null && c.wanted().isEmpty() && c.reface() == 0) continue;              // all of it up
+            double d = from == null ? i : Math.sqrt(middle(v, st, n).distToLowCornerSqr(from.getX(), v.centre().getY(), from.getZ()));
+            if (c == null) d += 200.0;
+            else if (c.wanted().isEmpty()) d += 10000.0;
+            if (d < least) { least = d; best = n; }
+        }
+        if (best != null) st.wasAt.put(k, middle(v, st, best));
+        return best;
+    }
+
+    /** Tests: where a crew last at work here goes next; and ground asked for as the wall asks for its own, there yet or not. */
+    public static BlockPos nextForTests(ServerLevel level, Villages.Village v, BlockPos from) {
+        State st = STATES.get(v.id());
+        st.wasAt.put(99, from);
+        String n = nextFor(level, v, st, 99, "the town wall/100", level.getGameTime());
+        return n == null ? null : middle(v, st, n);
+    }
+
+    public static boolean arrivedForTests(ServerLevel level, BlockPos at) {
+        return arrived(level, Set.of(net.minecraft.world.level.ChunkPos.asLong(at.getX() >> 4, at.getZ() >> 4)), true);
+    }
+
+    private static BlockPos middle(Villages.Village v, State st, String name) {
+        List<int[]> cols = st.sections.get(name);
+        int[] col = cols == null || cols.isEmpty() ? new int[]{ 0, 0 } : cols.get(cols.size() / 2);
+        return v.centre().offset(col[0], 0, col[1]);
+    }
+
+    /**
+     * [ground460] The wall's ground, asked for the world's own way and let go by itself half a minute after nobody asks any more. The line runs
+     * out past the houses, and was only looked at where somebody happened to be: a town whose world had been closed and opened again, or
+     * that was fitting its wall round a build, waited for a whole side of the ring to be loaded at once, and nobody laid a stone meanwhile.
+     */
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> RING = net.minecraft.server.level.TicketType.create(
+        com.jrpetty.mcassistant.McAssistantMod.MODID + ":wall", Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 600);
+    private static final int ASKED_AT_ONCE = 8;
+
+    private static boolean arrived(ServerLevel level, Set<Long> chunks, boolean ask) {
+        boolean all = true;
+        int asked = 0;
+        for (long key : chunks) {
+            net.minecraft.world.level.ChunkPos p = new net.minecraft.world.level.ChunkPos(key);
+            boolean here = Arrived.here(level, p.x, p.z);
+            if (!here) {
+                all = false;
+                if (!ask) return false;
+            }
+            if (ask && (here || asked++ < ASKED_AT_ONCE)) level.getChunkSource().addRegionTicket(RING, p, 0, p);
+        }
+        return all;
+    }
+
+    /** Is all of a section's ground there? Asked for (and kept there a while), if so told. */
+    private static boolean arrived(ServerLevel level, Villages.Village v, State st, String name, boolean ask) {
+        List<int[]> cols = st.sections.get(name);
+        if (cols == null) return true;
+        Set<Long> chunks = new java.util.LinkedHashSet<>();
+        for (int[] col : cols) chunks.add(net.minecraft.world.level.ChunkPos.asLong(v.centre().getX() + col[0] >> 4, v.centre().getZ() + col[1] >> 4));
+        return arrived(level, chunks, ask);
+    }
+
+    /** Are all four sides fitted to their ground? The first that is not has its ground asked for, and is fitted once it is all there. */
+    private static boolean sidesFitted(ServerLevel level, Villages.Village v, WallPlan.Sides s) {
+        for (int side = 0; side < 4; side++) {
+            if (Ledger.note(v.id(), fitKey(s, side)) != null) continue;
+            Set<Long> chunks = new java.util.LinkedHashSet<>();
+            for (int a = WallPlan.lo(s, side) - WallPlan.TOWER - 2; a <= WallPlan.hi(s, side) + WallPlan.TOWER + 9; a += 8) {
+                for (int o = s.of(side) - 8; o <= s.of(side) + 16; o += 8) {
+                    int[] q = WallPlan.offset(side, o, a);
+                    chunks.add(net.minecraft.world.level.ChunkPos.asLong(v.centre().getX() + q[0] >> 4, v.centre().getZ() + q[1] >> 4));
+                }
+            }
+            if (!arrived(level, chunks, true) || fit(level, v, s, side) == null) return false;
+        }
+        return true;
+    }
+
     /** [wall456] One crew's turn: a batch at the section it is at, or the next one that wants something done. Returns blocks set. */
     private static int crew(ServerLevel level, Villages.Village v, State st, int batch) {
         int k = st.turn;
         String works = k == 0 ? TownJobs.WALL : TownJobs.WALL + "/" + (k + 1);
         long now = level.getGameTime();
-        if (now < st.standDown && st.standDown - now <= STAND_DOWN) return 0;       // [wall457]
+        if (now < st.standDown && st.standDown - now <= STAND_DOWN) { st.turns[2]++; return 0; }       // [wall457]
         for (int tries = 0; tries < 4; tries++) {
             String name = st.crews.get(k);
             if (name == null) {
-                for (String n : st.names) {
-                    if (st.crews.containsValue(n) || st.rested.getOrDefault(n, Long.MIN_VALUE) > now) continue;
-                    name = n;
-                    break;
-                }
-                if (name == null) return 0;
+                name = nextFor(level, v, st, k, works, now);
+                if (name == null) { st.turns[4]++; return 0; }
                 st.crews.put(k, name);
             }
+            if (!arrived(level, v, st, name, true)) { st.turns[1]++; return 0; }          // [ground460] (asked for: there by its next turn)
             st.refused = false;
             int r = section(level, v, st, name, HAND, batch, works);
             if (r == NOTHING && st.refused) {                                  // [wall457] no stone to be had: none at the next stretch either
                 st.standDown = now + STAND_DOWN;
+                st.turns[2]++;
                 long day = level.getDayTime() / 24000L;
                 if (st.refusedOn != day) {
                     st.refusedOn = day;
@@ -2469,9 +2594,11 @@ public final class CastleWall {
             if (r > 0) {
                 st.misses.remove(name);
                 st.worked.add(name);
+                st.turns[0]++;
                 return r;
             }
-            if (r == -1) return 0;                                          // a hand on its way
+            if (r == -1) { st.turns[1]++; return 0; }                                          // a hand on its way
+            if (r == NOTHING) st.turns[3]++;
             if (r == NOTHING && st.misses.merge(name, 1, Integer::sum) < 4) return 0;   // (it may be stood in its own way)
             st.misses.remove(name);
             st.crews.remove(k);
@@ -2491,11 +2618,13 @@ public final class CastleWall {
         long day = level.getDayTime() / 24000L;
         if (st.day != day) {
             if (st.day >= 0 && st.wall != null) {
-                com.mojang.logging.LogUtils.getLogger().info("[MCA-WALL] {}: day {}: {} blocks laid by {} crews; {} of {} up ({} of them to be refaced, {} blocked); stone {}; still wants {}",
-                    Villages.name(v.id()), st.day, st.dayLaid, crews(v.id(), st), st.laid + st.refaced, st.total, st.refaced, st.blocked, java.util.Arrays.toString(st.best), st.wanted);
+                com.mojang.logging.LogUtils.getLogger().info("[MCA-WALL] {}: day {}: {} blocks laid by {} crews; {} of {} up ({} of them to be refaced, {} blocked); stone {}; turns {} laying, {} with the hand on its way, {} let no stone, {} with nothing to lay, {} with no stretch; still wants {}",
+                    Villages.name(v.id()), st.day, st.dayLaid, crews(v.id(), st), st.laid + st.refaced, st.total, st.refaced, st.blocked, java.util.Arrays.toString(st.best),
+                    st.turns[0], st.turns[1], st.turns[2], st.turns[3], st.turns[4], st.wanted);
             }
             st.day = day;
             st.dayLaid = 0;
+            java.util.Arrays.fill(st.turns, 0);
         }
         st.dayLaid += set;
         if (set > 0 || st.total <= 0 || st.counts.size() < st.names.size() || !st.wanted.isEmpty() || Ledger.note(v.id(), CLOSED) != null) return;
@@ -3062,6 +3191,8 @@ public final class CastleWall {
             for (String n : st.names) if (up(st, n)) whole++;
             if (!st.crews.isEmpty()) out.add("Now at " + String.join(", ", new java.util.TreeMap<>(st.crews).values()) + " (" + whole + " of " + st.names.size() + " sections done)");
             else if (st.at < st.names.size()) out.add("Now at " + st.names.get(st.at) + " (" + (st.at + 1) + " of " + st.names.size() + " sections)");
+            for (Map.Entry<Integer, String> c : new java.util.TreeMap<>(st.crews).entrySet())                                  // [tally460]
+                out.add("Crew " + (c.getKey() + 1) + ", " + c.getValue() + ": " + TownJobs.crewLine(level, id, c.getKey() == 0 ? TownJobs.WALL : TownJobs.WALL + "/" + (c.getKey() + 1)));
             int gates = 0, posterns = 0, water = 0;
             for (Opening o : st.openings) { if (o.gate()) gates++; else posterns++; }
             for (Fit f : st.wall.fits) for (int k : f.kind()) if (k == WATER) water++;

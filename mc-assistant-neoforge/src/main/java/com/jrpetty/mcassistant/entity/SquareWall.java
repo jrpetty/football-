@@ -334,6 +334,9 @@ final class SquareWall {
         NEXT.remove(v.id());
         WORK.remove(v.id());
         int down = 0, laid = 0;
+        BlockPos at = Watch.wall(v.id());                                        // [ci460] (on a slow machine a test's ground had not all arrived yet)
+        int far = TownPlan.PLAZA + 1;
+        if (at != null) for (int cx = at.getX() - far >> 4; cx <= at.getX() + far >> 4; cx++) for (int cz = at.getZ() - far >> 4; cz <= at.getZ() + far >> 4; cz++) level.getChunk(cx, cz);
         for (int i = 0; i < visits; i++) {
             tick(level, v);
             Work w = WORK.get(v.id());

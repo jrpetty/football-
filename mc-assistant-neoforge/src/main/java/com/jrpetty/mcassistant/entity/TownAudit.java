@@ -272,6 +272,8 @@ public final class TownAudit {
                     BlockPos on = g.above();
                     BlockState st = level.getBlockState(on);
                     if (Restore.clearEnough(st)) continue;
+                    if (st.is(BlockTags.STAIRS) && st.getValue(net.minecraft.world.level.block.StairBlock.HALF) == net.minecraft.world.level.block.state.properties.Half.BOTTOM
+                        && level.getBlockState(on.above()).getCollisionShape(level, on.above()).isEmpty()) continue;      // [tally460] the street's own steps up a slope
                     if (TownBlocks.buildingAt(level, v, on) != null) continue;   // a building's own (a porch on the street is [paths]')
                     boolean edge = edge(plan, dx, dz);
                     if (edge && lampish(st)) continue;                            // a lamp post or a sign at the kerb
@@ -375,6 +377,23 @@ public final class TownAudit {
                 StringBuilder sb = new StringBuilder("TALLY ").append(Villages.name(v.id()));
                 by.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(60)
                     .forEach(e -> sb.append("\n").append(e.getValue()).append("  ").append(e.getKey()));
+                ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
+                return by.size();
+            }))
+            .then(net.minecraft.commands.Commands.literal("roads").executes(ctx -> {          // [tally460] what stands on the streets, by kind, and where the last of each is
+                Villages.Village v = near(ctx);
+                if (v == null) return 0;
+                Report r = new Report(v.id(), ctx.getSource().getLevel().getGameTime());
+                new Roads().run(ctx.getSource().getLevel(), v, r);
+                java.util.Map<String, Integer> by = new java.util.HashMap<>();
+                java.util.Map<String, BlockPos> at = new java.util.HashMap<>();
+                for (Finding f : r.findings()) {
+                    by.merge(f.what(), 1, Integer::sum);
+                    at.put(f.what(), f.pos());
+                }
+                StringBuilder sb = new StringBuilder("ROADS ").append(Villages.name(v.id()));
+                by.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(40)
+                    .forEach(e -> sb.append("\n").append(e.getValue()).append("  ").append(e.getKey()).append("  ").append(at.get(e.getKey()).toShortString()));
                 ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
                 return by.size();
             }))
