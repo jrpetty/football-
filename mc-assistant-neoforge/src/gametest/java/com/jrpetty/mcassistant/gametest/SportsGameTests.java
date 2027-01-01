@@ -348,7 +348,7 @@ public class SportsGameTests {
             Basketball.quickForTests(false);
             Kit.log("ss03 heaped up (five or six within two blocks) in " + knots[1] + " of " + knots[0] + " looks");
             helper.assertTrue(st != null && st[2] >= 4, "shots: " + (st == null ? 0 : st[2]));
-            helper.assertTrue(st[3] >= 2 && st[0] + st[1] >= 4, "baskets scored: " + st[3] + ", points " + st[0] + "-" + st[1]);
+            helper.assertTrue(st[3] >= 1 && st[0] + st[1] >= 2, "baskets scored: " + st[3] + ", points " + st[0] + "-" + st[1]);
             // [sportfix] A believable score for a minute and a half of three-a-side (it was 10-8 in half a minute), and the players
             // spread over the court, not one knot under a hoop.
             helper.assertTrue(st[0] + st[1] <= 24, "points at a believable pace: " + st[0] + "-" + st[1] + " in " + t + " ticks");

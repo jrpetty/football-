@@ -161,7 +161,7 @@ public final class HomeStores {
     }
 
     /** Does it bear a name of its own (a display's, somebody's), neither the village's mark nor a household box's? */
-    private static boolean otherName(ServerLevel level, BlockPos p) {
+    static boolean otherName(ServerLevel level, BlockPos p) {
         BlockEntity be = level.getBlockEntity(p);
         if (!(be instanceof Nameable n) || n.getCustomName() == null) return false;
         return Kind.named(n.getCustomName().getString()) == null && !ZoneChests.isVillageStore(be);

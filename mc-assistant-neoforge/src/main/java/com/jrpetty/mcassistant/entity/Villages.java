@@ -587,6 +587,8 @@ public final class Villages {
         Trades.resetForTests();
         Links.resetForTests();
         WildCane.resetForTests();
+        ClearFloor.resetForTests();
+        ShoreDigs.resetForTests();
         Asks.resetForTests();
         Nether.resetForTests();
         Drover.resetForTests();

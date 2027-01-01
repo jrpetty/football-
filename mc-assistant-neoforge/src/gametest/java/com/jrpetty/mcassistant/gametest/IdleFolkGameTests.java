@@ -107,6 +107,60 @@ public class IdleFolkGameTests {
         });
     }
 
+    /** [way448] No house of the town's is furnished with a thing in the one way through a room, and one that stands there already is shifted, with all in it. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if24_a_way_to_the_beds")
+    public static void if24_a_way_to_the_beds(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 13494000;
+        UUID id = town(helper, level, x, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = v.centre();
+        com.jrpetty.mcassistant.entity.ClearFloor.resetForTests();
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        int shifted = 0, looked = 0, i = 0;
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try {
+            for (String house : new String[]{ "house", "house2", "villa", "manor" }) {
+                for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{ net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.EAST }) {
+                    BlockPos on = Kit.surface(level, heart.getX() - 60 + 24 * (i % 4), heart.getZ() + 36 + 26 * (i / 4));
+                    i++;
+                    com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, house, on, d, 13,
+                        com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+                    com.jrpetty.mcassistant.village.Ledger.built(id, house, on, d);
+                    com.jrpetty.mcassistant.village.Ledger.Building b = null;
+                    for (com.jrpetty.mcassistant.village.Ledger.Building o : com.jrpetty.mcassistant.village.Ledger.buildings(id)) if (o.anchor().equals(on)) b = o;
+                    helper.assertTrue(b != null, "a " + house + " of the town's");
+                    for (int tier = 1; tier <= 3; tier++) {
+                        for (String s : com.jrpetty.mcassistant.entity.ClearFloor.shutForTests(level, id, b, tier)) bad.add(house + " " + d + " age " + tier + ": " + s);
+                    }
+                    java.util.List<BlockPos> gaps = com.jrpetty.mcassistant.entity.ClearFloor.gapsForTests(level, id, b);
+                    if (gaps.isEmpty()) continue;
+                    looked++;
+                    BlockPos gap = gaps.get(gaps.size() - 1);
+                    level.setBlock(gap, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState(), 3);
+                    ((net.minecraft.world.Container) level.getBlockEntity(gap)).setItem(4, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 7));
+                    com.jrpetty.mcassistant.entity.ClearFloor.lookForTests(level, v, b);
+                    BlockPos now = null;
+                    for (BlockPos q : BlockPos.betweenClosed(on.offset(-9, 0, -9), on.offset(9, 9, 9))) {
+                        if (level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity box
+                            && box.getItem(4).is(net.minecraft.world.item.Items.BREAD) && box.getItem(4).getCount() == 7) now = q.immutable();
+                    }
+                    helper.assertTrue(now != null, house + " " + d + ": the barrel and its seven loaves are still in the house");
+                    if (!now.equals(gap)) shifted++;
+                    Kit.log("[VT] if24 " + house + " " + d + ": " + gaps.size() + " gaps; the barrel at " + gap.subtract(on).toShortString() + " -> " + now.subtract(on).toShortString());
+                }
+            }
+        } finally {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        Kit.log("[VT] if24 planned in the way: " + bad + "; shifted " + shifted + " of " + looked);
+        helper.assertTrue(bad.isEmpty(), "nothing planned in the one way through a room: " + bad);
+        helper.assertTrue(looked > 0 && shifted * 2 >= looked, "things in the way shifted: " + shifted + " of " + looked);
+        helper.succeed();
+    }
+
     /** [till447] The shop's week is kept with the town: what it took is still in its book when the world is opened again. */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "if23_the_shops_week")
     public static void if23_the_shops_week(GameTestHelper helper) {

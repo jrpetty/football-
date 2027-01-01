@@ -372,6 +372,14 @@ public final class TerraceRows {
         }
         for (Ledger.Building b : Ledger.buildings(village)) {
             if (b.anchor().equals(site.anchor())) { Ledger.forget(village, SITE_NOTE + project); return null; }   // built
+            // [lot448] Something else has gone up on it since: a villa built there between two restarts was taken for the row's own footing, half laid,
+            // and a grand terrace of three houses was raised straight through its bedrooms.
+            if (Math.abs(b.anchor().getX() - site.anchor().getX()) > 48 || Math.abs(b.anchor().getZ() - site.anchor().getZ()) > 48) continue;
+            int[] theirs = BuildGoal.box(b.structure(), b.anchor(), b.facing(), false), mine = BuildGoal.box(project, site.anchor(), site.facing(), false);
+            if (theirs[0] <= mine[1] && mine[0] <= theirs[1] && theirs[2] <= mine[3] && mine[2] <= theirs[3]) {
+                Ledger.forget(village, SITE_NOTE + project);
+                return null;
+            }
         }
         if (!Arrived.at(level, site.anchor())) return null;
         int footing = 0, laid = 0;

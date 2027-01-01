@@ -43,8 +43,12 @@ public final class Grippe {
     static final int LEAST = 48000, MOST = 96000;
     /** Laid up for the first half-day of it. */
     static final long LAID_UP = 12000L;
-    /** Contact weights: each sick contact, by where. */
-    static final double HOME = 0.35, SCHOOL = 0.12, TAVERN = 0.05, WORK = 0.08, WELL = 0.04, MARKET = 0.008;
+    /**
+     * Contact weights: each sick contact, by where. [grippe448] Half what they were: each of the sick gave it to four others before it was over its own,
+     * and on the fourth day of an outbreak ninety-four of Willowplain's three hundred were in bed at once, the mine and the streets empty. Now it is
+     * one or two others: some sneezing neighbours for a fortnight, most of a family in bed, and the town at its work round them.
+     */
+    static final double HOME = 0.28, SCHOOL = 0.07, TAVERN = 0.022, WORK = 0.035, WELL = 0.017, MARKET = 0.0035;
     /** The odds a frail folk does not pull through, before the health level and the healer. */
     static final double FRAIL_RISK = 0.05;
 

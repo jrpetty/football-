@@ -523,6 +523,21 @@ public final class HousingMarket {
         return out;
     }
 
+    /** [lot448] Does this ground lie over a building of the town's, or over a lot held for another (this key's own aside)? By the whole of each. */
+    private static boolean onAnother(UUID id, String key, int[] box) {
+        for (Ledger.Building b : Ledger.buildings(id)) if (over(box, b.structure(), b.anchor(), b.facing())) return true;
+        for (java.util.Map.Entry<String, Villages.Site> e : Villages.sitesOf(id).entrySet()) {
+            if (!e.getKey().equals(key) && over(box, e.getKey(), e.getValue().anchor(), e.getValue().facing())) return true;
+        }
+        return false;
+    }
+
+    private static boolean over(int[] box, String structure, BlockPos anchor, Direction facing) {
+        if (Math.abs(anchor.getX() - box[0]) > 64 || Math.abs(anchor.getZ() - box[2]) > 64) return false;
+        int[] o = BuildGoal.box(structure, anchor, facing, false);
+        return box[0] <= o[1] && o[0] <= box[1] && box[2] <= o[3] && o[2] <= box[3];
+    }
+
     /**
      * A lot a household finds for itself where the council's builders found none (Villages.siteFor: dry under every corner,
      * no steeper than four or six): one of the plan's home lots, its own quarter's first, kept off the fields, nothing built
@@ -561,6 +576,7 @@ public final class HousingMarket {
             if (town != null && Arrived.here(level, x >> 4, z >> 4) && !CityPlan.reaches(level, town, lot)) continue;
             Direction back = Villages.direction(lot.back());
             int[] box = BuildGoal.box(d.drawing, new BlockPos(x, 0, z), back, false);   // [house34b] its own ground, not one past an even drawing's end
+            if (onAnother(id, d.siteKey(), box)) continue;                                // [lot448] a row is twenty-two long: its middle being a lot off is not enough
             int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, wet = 0, deep = 0;
             boolean ok = true;
             for (int cx = box[0]; cx <= box[1] && ok; cx++) {

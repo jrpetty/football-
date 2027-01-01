@@ -65,6 +65,7 @@ public final class Merchants {
         new Ware(Items.COCOA_BEANS, 8, 3, "cocoa beans", "the jungle", tag(BiomeTags.IS_JUNGLE)),
         new Ware(Items.GLOW_BERRIES, 6, 3, "glow berries", "the lush caves under the hills", key(Biomes.LUSH_CAVES)),
         new Ware(Items.SUGAR_CANE, 8, 2, "sugar cane", "the river lands", NOWHERE),
+        new Ware(Items.CLAY_BALL, 24, 2, "clay", "the river flats", NOWHERE),                 // [dig448] for a town with none in its banks
         new Ware(Items.CACTUS, 4, 2, "cactus", "the desert", key(Biomes.DESERT).or(tag(BiomeTags.IS_BADLANDS))),
         new Ware(Items.BAMBOO, 8, 2, "bamboo", "the bamboo forests", key(Biomes.BAMBOO_JUNGLE)),
         new Ware(Items.JUNGLE_SAPLING, 2, 2, "jungle saplings", "the jungle", tag(BiomeTags.IS_JUNGLE)),
@@ -241,6 +242,7 @@ public final class Merchants {
         if (i == Items.SUGAR_CANE) {
             return Market.stock(level, id, s -> s.is(Items.PAPER)) < 18 ? "paper for the gazette, the map room and the books" : null;
         }
+        if (i == Items.CLAY_BALL) return Masonry.shortOf(level, town, Items.BRICKS) > 0 ? "clay for bricks and flower pots" : null;
         if (i == Items.COCOA_BEANS) return Visitors.building(id, "cafe") != null ? "the café's hot cocoa" : null;
         if (w.words().endsWith("saplings")) {
             return Market.stock(level, id, s -> s.is(ItemTags.SAPLINGS)) < 8 ? "saplings for the woodcutters" : null;

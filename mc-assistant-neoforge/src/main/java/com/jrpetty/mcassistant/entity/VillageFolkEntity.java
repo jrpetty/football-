@@ -7632,7 +7632,7 @@ public class VillageFolkEntity extends AssistantEntity {
             if (t != StationTask.MINE && t != StationTask.WOOD && t != StationTask.FARM && t != StationTask.FISH && t != StationTask.RANCH) continue;
             if (f.workZone().center().distSqr(depot) < 40 * 40) continue;     // near enough to bank its own
             int load = f.stashable();
-            if (load > most) { most = load; far = f; }
+            if (load > most && !Couriers.bringsItsOwn(f, Villages.get(village))) { most = load; far = f; }   // [load448]
         }
         if (far != null) {
             if (distanceToSqr(far) > 3.0 * 3.0) {
@@ -9193,7 +9193,8 @@ public class VillageFolkEntity extends AssistantEntity {
      *  has a reason, and it is different every time. */
     private void buildNote(String note) {
         lastBuildNote = note;
-        brain(note);
+        // [idle448] What every idle hand thinks every couple of seconds is not what it is doing: its last real thought stands.
+        if (!note.equals("build: not due yet") && !note.equals("build: too far from the heart") && !note.equals("build: at its firm's work")) brain(note);
         UUID village = ownerId();
         if (village == null) return;
         // Only the answers that say something: "not due yet" and "too far from the

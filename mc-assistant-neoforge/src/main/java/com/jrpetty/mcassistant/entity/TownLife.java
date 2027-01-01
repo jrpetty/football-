@@ -139,6 +139,8 @@ public final class TownLife {
         // gifts kept on show, and its players' advancements (Visitors.tick).
         Visitors.tick(level, v);
         TradeWorld.tick(level, v);                  // [trade-world] the harbour and its ships, the roads and their inns, folk on the move
+        com.jrpetty.mcassistant.Guard.run("shore digs", () -> ShoreDigs.tick(level, v));   // [dig448] sand for glass and clay for bricks
+        com.jrpetty.mcassistant.Guard.run("way through", () -> ClearFloor.tick(level, v));     // [way448] a barrel in the one way to the beds is shifted
         com.jrpetty.mcassistant.Guard.run("wild cane", () -> WildCane.tick(level, v));     // [cane447] the first cuttings of it, from where it grows wild
         com.jrpetty.mcassistant.Guard.run("ramp walls", () -> RampWalls.tick(level, v));   // [minersdry] the open sides of an old bridge's ramps walled
         Fashion.tick(level, v);                     // [fashion] the season's look, its going round, the tailor's dyes

@@ -2885,10 +2885,17 @@ public class VillageGameTests {
         VillageFolkEntity smelter = VillageFolkSpawnerBlock.raise(level, heart.offset(2, 0, -2), 0.0F);
         smelter.joinVillage(village, heart);
         smelter.setJob(StationTask.SMELT);
+        // [dig448] A hand goes to the pond for it, and the smelter has it out of the stores.
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        com.jrpetty.mcassistant.entity.ShoreDigs.resetForTests();
+        com.jrpetty.mcassistant.entity.ShoreDigs.tickForTests(level, v);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        int brought = stock.applyAsInt(s -> s.is(Items.SAND));
         String dug = com.jrpetty.mcassistant.entity.Links.sand(smelter, level);
         int sand = smelter.countCarried(s -> s.is(Items.SAND));
-        Kit.log("t41 the smelter: " + dug + ", carrying " + sand);
-        helper.assertTrue(dug != null && sand >= 1, "the smelter digs sand off the pond's bed for glass");
+        Kit.log("t41 " + brought + " sand brought from the pond; the smelter: " + dug + ", carrying " + sand);
+        helper.assertTrue(dug != null && sand >= 1, "sand dug off the pond's bed for glass, and in the smelter's hands");
 
         // A guard, hurt, with the brewer's healing.
         VillageFolkEntity guard = VillageFolkSpawnerBlock.raise(level, heart.offset(-2, 0, 2), 0.0F);
@@ -3658,6 +3665,22 @@ public class VillageGameTests {
         BlockPos next = com.jrpetty.mcassistant.entity.Retiring.next(f, level, village);
         helper.assertTrue(next != null && (next.equals(old) || next.equals(heart)), "an old chest to clear: " + next);
         com.jrpetty.mcassistant.entity.Retiring.release(next);
+        // [far448] And one left on a plot far outside the old stores, in a town that has built out that way: found too.
+        BlockPos out = Kit.surface(level, heart.getX() + 120, heart.getZ());
+        Kit.hold(level, out.getX(), out.getZ(), 16);
+        BlockPos left = Kit.surface(level, out.getX(), out.getZ());
+        level.setBlock(left, Blocks.CHEST.defaultBlockState(), 3);
+        com.jrpetty.mcassistant.entity.ZoneChests.mark(level, left);
+        com.jrpetty.mcassistant.entity.Retiring.resetForTests();
+        java.util.Set<BlockPos> found = new java.util.HashSet<>();
+        for (int i = 0; i < 4; i++) {
+            BlockPos n = com.jrpetty.mcassistant.entity.Retiring.next(f, level, village);
+            if (n != null) found.add(n);
+        }
+        helper.assertTrue(found.contains(left), "the chest left a hundred and twenty blocks out is found: " + found);
+        for (BlockPos n : found) com.jrpetty.mcassistant.entity.Retiring.release(n);
+        level.removeBlock(left, false);
+        com.jrpetty.mcassistant.entity.Retiring.resetForTests();
         final boolean[] sent = { false };
         helper.onEachTick(() -> {
             long t = helper.getTick();

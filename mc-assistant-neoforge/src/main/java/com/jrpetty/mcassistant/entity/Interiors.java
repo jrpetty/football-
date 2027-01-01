@@ -375,7 +375,7 @@ public final class Interiors {
             cells.sort(Comparator.<BlockPos>comparingInt(c -> -corner(at, c)).thenComparingInt(ax).thenComparingInt(az));
             List<BlockPos> picked = new ArrayList<>();
             for (BlockPos c : cells) {
-                if (passage(at, c)) continue;                       // [build-world] never across a passage
+                if (passage(at, c, door != null && c.getY() > door.getY() + 1)) continue;                       // [build-world] never across a passage
                 boolean near = false;
                 for (BlockPos o : picked) if (o.distManhattan(c) < 2) { near = true; break; }
                 if (!near) picked.add(c);
@@ -436,12 +436,14 @@ public final class Interiors {
      * beyond could not be got into; a nook at the end of a row of desks is no way through (Decor.cutsTheWay, on the
      * drawing).
      */
-    private static boolean passage(Map<BlockPos, BuildGoal.Placement> at, BlockPos c) {
+    private static boolean passage(Map<BlockPos, BuildGoal.Placement> at, BlockPos c, boolean upstairs) {
         boolean[] w = new boolean[8];
         int shut = -1;
         for (int i = 0; i < 8; i++) {
             BuildGoal.Placement n = at.get(c.offset(RING[i][0], 0, RING[i][1]));
             w[i] = n == null || n.part() == BuildGoal.Part.CARPET || n.part() == BuildGoal.Part.DOOR;
+            // [way448] Nor is the open well of a stair a way round: nothing under it, where this cell has a floor of the drawing's, upstairs.
+            if (n == null && upstairs && !at.containsKey(c.offset(RING[i][0], -1, RING[i][1]))) w[i] = false;
             if (!w[i] && shut < 0) shut = i;
         }
         if (shut < 0) return false;

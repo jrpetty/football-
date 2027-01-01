@@ -258,65 +258,7 @@ public final class Links {
             f.brain("took " + took + " sand from the stores for glass");
             return "took " + took + " sand from the stores";
         }
-        if (!com.jrpetty.mcassistant.AssistantConfig.villageReshapeLand()) return null;   // the land is the player's
-        BlockPos heart = v.centre();
-        int reach = Villages.townReach(village);
-        int dug = 0;
-        // [mine7] Only beyond the town's ground (its whole plan as it will grow, its farmland, its roads): a bed dug in a
-        // town pond or a beach the town will build along is a hole in the town.
-        int out = TownDigs.PLAN_REACH + TownDigs.MARGIN + 1;
-        for (int ring = out; ring <= Math.max(reach, out) + 48 && dug < 8; ring += 2) {
-            if (!Land.areaLoaded(level, heart, ring)) break;
-            boolean beyond = ring > reach + 1;
-            for (int dx = -ring; dx <= ring && dug < 8; dx += 2) {
-                for (int dz = -ring; dz <= ring && dug < 8; dz += 2) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
-                    int x = heart.getX() + dx, z = heart.getZ() + dz;
-                    BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1, z);
-                    BlockState st = level.getBlockState(p);
-                    if (!st.is(Blocks.SAND) && !st.is(Blocks.RED_SAND)) continue;
-                    if (Land.inABuilding(village, p) || !level.getBlockState(p.below()).isSolid()) continue;
-                    if (TownDigs.inTownGround(level, village, heart, p, 0)) continue;                       // [mine7]
-                    boolean wet = level.getBlockState(p.above()).is(Blocks.WATER);
-                    if (wet) {
-                        // A bed with water over it and nothing open beside it: the water only fills the hole.
-                        boolean open = false;
-                        for (Direction d : Direction.Plane.HORIZONTAL) open |= level.getBlockState(p.relative(d)).isAir();
-                        if (open) continue;
-                    } else {
-                        // Dry sand only beyond the town, open to the sky, and only the top layer: a
-                        // column already lower than its neighbours has been dug.
-                        if (!beyond || !level.getBlockState(p.above()).isAir()) continue;
-                        boolean lower = false;
-                        for (Direction d : Direction.Plane.HORIZONTAL) {
-                            BlockPos n = p.relative(d);
-                            lower |= level.getHeight(Heightmap.Types.OCEAN_FLOOR, n.getX(), n.getZ()) - 1 < p.getY();
-                        }
-                        if (lower) continue;
-                    }
-                    level.setBlock(p, wet ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
-                    ItemStack got = new ItemStack(st.getBlock().asItem());
-                    ItemStack left = f.insertItem(got);
-                    if (!left.isEmpty()) Crafts.store(level, v, left);
-                    dug++;
-                }
-            }
-        }
-        if (dug == 0) return null;
-        if (forFirms) storeDug(level, v, f, sand);                                // [supply]
-        f.swing(InteractionHand.MAIN_HAND);
-        f.brain("dug " + dug + " sand for glass");
-        return "dug " + dug + " sand for glass";
-    }
-
-    /** [supply] What a smelter dug for the town's firms, out of its pack into the stores (the market buys it of the town's works). */
-    private static void storeDug(ServerLevel level, Villages.Village v, VillageFolkEntity f, java.util.function.Predicate<ItemStack> what) {
-        for (ItemStack s : f.getInventoryItems()) {
-            if (s.isEmpty() || !what.test(s)) continue;
-            ItemStack out = s.copy();
-            s.setCount(0);
-            Crafts.store(level, v, out);
-        }
+        return null;                                                              // [dig448] dug by the water, by a hand that goes there (ShoreDigs)
     }
 
     // ------------------------------------------------------------------ stone, clay and torches
@@ -370,41 +312,7 @@ public final class Links {
             f.brain("took " + n + " clay from the stores for bricks");
             return "took " + n + " clay from the stores";
         }
-        if (!com.jrpetty.mcassistant.AssistantConfig.villageReshapeLand()) return null;   // the land is the player's
-        BlockPos heart = v.centre();
-        int reach = Villages.townReach(village);
-        int dug = 0;
-        int out = TownDigs.PLAN_REACH + TownDigs.MARGIN + 1;                                      // [mine7] beyond the town's ground
-        for (int ring = out; ring <= Math.max(reach, out) + 48 && dug < 4; ring += 2) {
-            if (!Land.areaLoaded(level, heart, ring)) break;
-            for (int dx = -ring; dx <= ring && dug < 4; dx += 2) {
-                for (int dz = -ring; dz <= ring && dug < 4; dz += 2) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
-                    int x = heart.getX() + dx, z = heart.getZ() + dz;
-                    BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z) - 1, z);
-                    if (!level.getBlockState(p).is(Blocks.CLAY)) continue;
-                    if (!level.getBlockState(p.above()).is(Blocks.WATER)) continue;          // a bed under water
-                    if (Land.inABuilding(village, p) || !level.getBlockState(p.below()).isSolid()) continue;
-                    if (TownDigs.inTownGround(level, village, heart, p, 0)) continue;                       // [mine7]
-                    boolean open = false;
-                    for (Direction d : Direction.Plane.HORIZONTAL) open |= level.getBlockState(p.relative(d)).isAir();
-                    if (open) continue;                                                       // the water only fills the hole
-                    level.setBlock(p, Blocks.WATER.defaultBlockState(), 3);
-                    ItemStack left = f.insertItem(new ItemStack(Items.CLAY_BALL, 4));
-                    if (!left.isEmpty()) Crafts.store(level, v, left);
-                    dug++;
-                }
-            }
-        }
-        if (dug == 0) return null;
-        if (forFirms) storeDug(level, v, f, balls);                               // [supply]
-        f.swing(InteractionHand.MAIN_HAND);
-        f.brain("dug " + dug + " clay off the river bed for bricks");
-        if (f.getRandom().nextInt(3) == 0) {
-            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Good clay down there. That's bricks, that is.",
-                "Muddy work, but the builders want their bricks."));
-        }
-        return "dug " + dug + " clay";
+        return null;                                                              // [dig448] dug out of the bank by a hand that goes there (ShoreDigs)
     }
 
     /**

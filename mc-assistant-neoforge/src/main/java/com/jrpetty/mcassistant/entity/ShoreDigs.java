@@ -1,0 +1,181 @@
+package com.jrpetty.mcassistant.entity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+import javax.annotation.Nullable;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * [dig448] The town's sand for its glass and clay for its bricks, dug where they lie by a hand that walks there. The smelter used to have them out of the
+ * river's bed from where it stood at its furnace, a hundred blocks off and round two corners: a hole in the beach, and nobody there. Now somebody
+ * goes, digs a load at the water's edge (the water closes over the hole; dry sand is shaved a layer at a time, never a pit), and carries it home to
+ * the stores, where the smelter finds it (Links.sand, Links.clay).
+ */
+public final class ShoreDigs {
+
+    private ShoreDigs() {}
+
+    /** What is dug for: how many blocks of it to a load, and how much of it lying in the stores is enough to be going on with. */
+    enum Kind {
+        SAND(16, 16), CLAY(8, 16);
+
+        final int load, enough;
+
+        Kind(int load, int enough) { this.load = load; this.enough = enough; }
+
+        String works() { return "shore/" + name().toLowerCase(java.util.Locale.ROOT); }
+
+        boolean is(BlockState s) { return this == CLAY ? s.is(Blocks.CLAY) : s.is(Blocks.SAND) || s.is(Blocks.RED_SAND); }
+
+        boolean is(ItemStack s) { return this == CLAY ? s.is(Items.CLAY_BALL) : s.is(Items.SAND) || s.is(Items.RED_SAND); }
+    }
+
+    /** With a load brought, or none to be found: this long before the next is thought of. */
+    private static final long NEXT = 600L, NONE = 6000L;
+    /** From the bank: this far to a side, and so deep under the water, can a shovel get it. */
+    private static final int ARM = 5, DEEP = 3;
+
+    private record Want(UUID town, Kind kind) {}
+
+    private static final Map<Want, BlockPos> AT = new ConcurrentHashMap<>();
+    private static final Map<Want, Long> AGAIN = new ConcurrentHashMap<>();
+
+    public static void resetForTests() {
+        AT.clear();
+        AGAIN.clear();
+    }
+
+    /** From the town's round, by day. */
+    static void tick(ServerLevel level, Villages.Village v) {
+        long t = level.getDayTime() % 24000L;
+        if (t < 1000L || t > 10000L || !com.jrpetty.mcassistant.AssistantConfig.villageReshapeLand()) return;      // the land may be the player's
+        for (Kind k : Kind.values()) tick(level, v, k);
+    }
+
+    private static void tick(ServerLevel level, Villages.Village v, Kind k) {
+        UUID id = v.id();
+        long now = level.getGameTime();
+        Want w = new Want(id, k);
+        BlockPos at = AT.get(w);
+        if (at == null) {
+            long again = AGAIN.getOrDefault(w, 0L);
+            if (now < again && again - now <= NONE) return;
+            AGAIN.put(w, now + NEXT);
+            if (!wanted(level, v, k)) return;
+            at = bank(level, v, k);
+            if (at == null) { AGAIN.put(w, now + NONE); return; }
+            AT.put(w, at);
+        }
+        if (!Arrived.at(level, at)) return;
+        if (!TownJobs.atWork(level, v, k.works(), at, k == Kind.CLAY ? "digging clay out of the bank" : "digging sand by the water")) {
+            if (TownJobs.outOfTheWay(id, k.works(), at, now)) AT.remove(w);
+            return;
+        }
+        AT.remove(w);
+        AGAIN.put(w, now + NEXT);
+        int dug = 0;
+        ItemStack got = ItemStack.EMPTY;
+        for (BlockPos q : BlockPos.withinManhattan(at, ARM, DEEP + 2, ARM)) {
+            if (dug >= k.load) break;
+            BlockPos p = q.immutable();
+            BlockState st = level.getBlockState(p);
+            if (!k.is(st) || !mayDig(level, v, p, at.getY())) continue;
+            ItemStack one = k == Kind.CLAY ? new ItemStack(Items.CLAY_BALL, 4) : new ItemStack(st.getBlock().asItem());
+            level.setBlock(p, level.getBlockState(p.above()).is(Blocks.WATER) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+            if (got.isEmpty()) got = Mint.make(Mint.Reason.HARVEST, one);
+            else if (ItemStack.isSameItemSameComponents(got, one)) got.grow(Mint.make(Mint.Reason.HARVEST, one).getCount());
+            else Crafts.store(level, v, Mint.make(Mint.Reason.HARVEST, one));
+            dug++;
+        }
+        if (dug == 0) return;
+        int n = got.getCount();
+        Crafts.store(level, v, got);
+        VillageFolkEntity f = TownJobs.handAt(level, id, k.works());
+        if (f == null) return;
+        f.swing(InteractionHand.MAIN_HAND);
+        f.brain("dug " + n + (k == Kind.CLAY ? " clay out of the bank for bricks" : " sand by the water for glass"));
+        if (level.getRandom().nextInt(3) != 0) return;
+        FolkTalk.speak(f, k == Kind.CLAY
+            ? FolkTalk.pick(level.getRandom(), "Good clay down there. That's bricks, that is.", "Muddy work, but the builders want their bricks.",
+                "I'll be finding this under my nails till spring.", "It lets go in the end. You just have to want it more.",
+                "Grey, wet and heavy. And the clay's no better.", "One day this is a chimney.")
+            : FolkTalk.pick(level.getRandom(), "Somebody's window, this.", "Half of it's in my boots.", "You dig a beach once and it's in the bread for a week.",
+                "The smelter wants it. The smelter can come and help, next time.", "Sand. There's always more of it than you thought, till you need it.",
+                "That'll do for a pane or two."));
+    }
+
+    /** Is the town short of what this is fired into, or a firm of it short of the stuff itself, with little of it in the stores? */
+    private static boolean wanted(ServerLevel level, Villages.Village v, Kind k) {
+        UUID id = v.id();
+        int there = Market.stock(level, id, k::is);
+        if (InputWants.wanted(id, k == Kind.CLAY ? Items.CLAY_BALL : Items.SAND) > there) return true;       // [supply] a glassworks' or a potter's
+        return there < k.enough && (k == Kind.CLAY ? Masonry.shortOf(level, v, Items.BRICKS) > 0 : Masonry.glassShort(level, id));
+    }
+
+    /** May this block of it be dug: out past the town's own ground, nobody's building or placing, and no hole left where it was. */
+    private static boolean mayDig(ServerLevel level, Villages.Village v, BlockPos p, int stand) {
+        UUID id = v.id();
+        if (p.getY() < stand - DEEP - 1 || p.getY() > stand || !level.getBlockState(p.below()).isSolid()) return false;
+        BlockState over = level.getBlockState(p.above());
+        if (over.is(Blocks.WATER)) {
+            // A bed with water over it and nothing open beside it: the water only fills the hole.
+            for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).isAir()) return false;
+        } else {
+            // Dry sand only, open to the sky, and only the top layer: a column already lower than its neighbours has been dug.
+            if (!over.isAir() || level.getBlockState(p).is(Blocks.CLAY)) return false;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = p.relative(d);
+                if (level.getHeight(Heightmap.Types.OCEAN_FLOOR, n.getX(), n.getZ()) - 1 < p.getY()) return false;
+            }
+        }
+        return !PlayerBlocks.placed(level, p) && !Land.inABuilding(id, p) && !TownDigs.inTownGround(level, id, v.centre(), p, 0)
+            && !VanillaVillages.theirs(level, p) && !Borders.theirs(id, level, p);
+    }
+
+    /** The nearest bank the town can walk to with some of it in reach of a shovel, out past the ground the town will build on. */
+    @Nullable
+    private static BlockPos bank(ServerLevel level, Villages.Village v, Kind k) {
+        BlockPos c = v.centre(), best = null;
+        Reach walk = Reach.of(level, v.id(), c);
+        if (walk == null) return null;
+        int from = TownDigs.PLAN_REACH + TownDigs.MARGIN + 1, to = Math.max(Villages.townReach(v.id()), from) + 48;
+        double near = Double.MAX_VALUE;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int cx = c.getX() - to >> 4; cx <= c.getX() + to >> 4; cx++) {
+            for (int cz = c.getZ() - to >> 4; cz <= c.getZ() + to >> 4; cz++) {
+                double mx = (cx << 4) + 8 - c.getX(), mz = (cz << 4) + 8 - c.getZ();
+                if (Math.sqrt(mx * mx + mz * mz) - 12 > near) continue;
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) continue;
+                for (int i = 0; i < 128; i++) {                                 // every other column, as on a chessboard: a pond a block across is found
+                    int lx = i >> 3, lz = (i & 7) * 2 + (lx & 1), x = (cx << 4) + lx, z = (cz << 4) + lz;
+                    int out = Math.max(Math.abs(x - c.getX()), Math.abs(z - c.getZ()));
+                    if (out < from || out > to) continue;
+                    m.set(x, chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, lx, lz), z);
+                    if (!k.is(chunk.getBlockState(m))) continue;
+                    double d = Math.sqrt(Visitors.flat(m, c));
+                    if (d >= near || !walk.reaches(m, ARM - 1)) continue;
+                    BlockPos stand = walk.nearest(m, 0, ARM - 1);
+                    if (stand == null || !mayDig(level, v, m.immutable(), stand.getY())) continue;
+                    near = d;
+                    best = stand;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Tests: this town's round now, whatever the hour. */
+    public static void tickForTests(ServerLevel level, Villages.Village v) { for (Kind k : Kind.values()) tick(level, v, k); }
+}

@@ -339,6 +339,13 @@ public class SupplyGameTests {
                 level.setBlock(top.below(), Blocks.WATER.defaultBlockState(), 3);
             }
         }
+        // [dig448] A hand goes to the pond for it, and the smelter has it out of the stores.
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(Items.BREAD, 4));
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        com.jrpetty.mcassistant.entity.ShoreDigs.resetForTests();
+        com.jrpetty.mcassistant.entity.ShoreDigs.tickForTests(level, v);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
         String dug = Links.clay(f, level);
         int balls = f.countCarried(s -> s.is(Items.CLAY_BALL));
         Kit.log("s04 the smelter: " + dug + ", carrying " + balls + " clay");

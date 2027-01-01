@@ -489,6 +489,12 @@ public final class Masonry {
             if (!left.isEmpty()) Crafts.store(level, v, left);
             bricksOfStone += 4;
         }
+        // [dig448] A few by for the flower pots first, while a window waits on one.
+        int pots = Math.min(f.countCarried(s -> s.is(Items.BRICK)), StreetFurniture.bricksForPots(level, v.id()));
+        if (pots > 0) {
+            int by = f.removeMatching(s -> s.is(Items.BRICK), pots);
+            if (by > 0) Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(Items.BRICK, by)));
+        }
         int wantBlocks = shortOf(level, v, Items.BRICKS);
         while (blocksOfBrick < wantBlocks && f.countCarried(s -> s.is(Items.BRICK)) >= 4) {
             if (f.removeMatching(s -> s.is(Items.BRICK), 4) < 4) break;

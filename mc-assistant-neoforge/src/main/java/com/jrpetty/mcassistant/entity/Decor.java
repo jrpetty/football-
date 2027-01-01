@@ -477,6 +477,12 @@ public final class Decor {
         return f && h;
     }
 
+    /** [way448] Nothing to stand on here, nor a step down: a stair's well. */
+    private static boolean drop(Level level, BlockPos p) {
+        BlockPos u = p.below(), uu = u.below();
+        return level.getBlockState(u).getCollisionShape(level, u).isEmpty() && level.getBlockState(uu).getCollisionShape(level, uu).isEmpty();
+    }
+
     private static final int[][] RING = { { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 } };
 
     /**
@@ -489,7 +495,8 @@ public final class Decor {
         boolean[] w = new boolean[8];
         int any = -1;
         for (int i = 0; i < 8; i++) {
-            w[i] = passable(level, c.offset(RING[i][0], 0, RING[i][1]));
+            BlockPos n = c.offset(RING[i][0], 0, RING[i][1]);
+            w[i] = passable(level, n) && !drop(level, n);               // [way448] the open well of a stair is no way round
             if (!w[i] && any < 0) any = i;
         }
         if (any < 0) return false;                               // open all round

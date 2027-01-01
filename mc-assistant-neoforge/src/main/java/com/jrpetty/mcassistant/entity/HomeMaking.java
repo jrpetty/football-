@@ -312,6 +312,19 @@ public final class HomeMaking {
         return "homeplan/" + anchor;
     }
 
+    /** [way448] A thing of this home's has been shifted (ClearFloor), or taken up: the household's list has it where it stands now. */
+    static void moved(UUID village, long anchor, BlockPos from, @Nullable BlockPos to) {
+        Plan p = load(village, anchor);
+        if (p == null) return;
+        boolean any = false;
+        for (Piece q : p.pieces) {
+            if (q.pos != from.asLong()) continue;
+            if (to == null) { q.state = State.WANTED; q.pos = NONE; } else q.pos = to.asLong();
+            any = true;
+        }
+        if (any) save(p);
+    }
+
     /** A home's plan as the ledger has it (null: none yet). */
     @Nullable
     static Plan load(UUID village, long anchor) {

@@ -34,6 +34,12 @@ public final class Retiring {
     private static final Map<Long, long[]> CLAIMED = new ConcurrentHashMap<>();
     /** Chests nobody could get to, and until when they are left alone. */
     private static final Map<Long, Long> UNREACHABLE = new ConcurrentHashMap<>();
+    /**
+     * [far448] So far from the heart everything of the old stores is cleared. Past it, out to the last thing the town has built, the chests a
+     * worker left behind when its plot moved on: a big town's farms and pens lie two hundred blocks out, and fourteen chests stood about one hill of
+     * Willowplain's with nobody's name on them, half of them empty, the rest full of seed, carrots and potatoes that never came in.
+     */
+    private static final int NEAR = 112;
     /** Each village's old chests, looked for once a minute. */
     private static final Map<UUID, List<BlockPos>> FOUND = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LOOKED = new ConcurrentHashMap<>();
@@ -60,7 +66,8 @@ public final class Retiring {
         Long looked = LOOKED.get(village);
         if (chests == null || looked == null || now - looked > 1200L || now < looked) {
             chests = new ArrayList<>();
-            int radius = Math.min(112, Math.max(48, Villages.storesRadius(village)));
+            int near = Math.min(NEAR, Math.max(48, Villages.storesRadius(village)));
+            int radius = Math.max(near, Reach.outFor(village));
             boolean before = ZoneChests.askAs(true);
             java.util.Set<Long> production = VillageFolkEntity.chestsInUse(village);
             try {
@@ -70,6 +77,10 @@ public final class Retiring {
                     // A worker's production chest is where its output waits for the couriers, not an old chest
                     // (nor one a worker is bringing along to its new plot).
                     if (production.contains(found.pos().asLong())) continue;
+                    // [far448] Further out, only what stands loose on the ground: the tavern's and the far rows' own chests are their own.
+                    BlockPos at = found.pos(), heart = v.centre();
+                    boolean far = Math.max(Math.abs(at.getX() - heart.getX()), Math.abs(at.getZ() - heart.getZ())) > near;
+                    if (far && isFurniture(village, at)) continue;
                     chests.add(found.pos().immutable());
                 }
             } finally {
@@ -113,7 +124,10 @@ public final class Retiring {
 
     /** Part of a building the village raised (a house's chest, a stall's barrels): furniture. */
     public static boolean isFurniture(AssistantEntity a, BlockPos pos) {
-        UUID village = a.ownerId();
+        return isFurniture(a.ownerId(), pos);
+    }
+
+    static boolean isFurniture(@Nullable UUID village, BlockPos pos) {
         if (village == null) return false;
         for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(village)) {
             int[] box = com.jrpetty.mcassistant.entity.goal.BuildGoal.box(b.structure(), b.anchor(), b.facing(), true);   // [house34b] its own ground, not one past an even drawing's end

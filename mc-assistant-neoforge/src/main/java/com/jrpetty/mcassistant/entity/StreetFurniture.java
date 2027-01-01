@@ -71,6 +71,7 @@ public final class StreetFurniture {
     private static final Map<UUID, Long> PINNED = new ConcurrentHashMap<>();
 
     static void resetForTests() {
+        POTS.clear();
         POSIES.clear();
         TURN.clear();
         PINNED.clear();
@@ -262,6 +263,7 @@ public final class StreetFurniture {
                 if (WindowBoxes.hang(level, v, h, box.ledge(), box.out())) return true;
                 String shortOf = shortOf(level, v);
                 if (shortOf.equals("flowers")) POSIES.put(id, level.getGameTime()); else POSIES.remove(id);
+                if (shortOf.equals("pots")) POTS.put(id, level.getGameTime()); else POTS.remove(id);
                 if (!shortOf.isEmpty()) return false;
                 if (!TownJobs.atWork(level, v, "furniture", box.ledge(), "putting a window box up")) return false;
                 return putUp(level, v, box);
@@ -288,6 +290,16 @@ public final class StreetFurniture {
     static boolean wantsPosies(ServerLevel level, UUID village) {
         Long at = POSIES.get(village);
         return at != null && level.getGameTime() >= at && level.getGameTime() - at < 2400L;
+    }
+
+    /** [dig448] The same for a pot: the smelter puts a few of its fired bricks by for them, before the rest are cut for the walls (Masonry.dress). */
+    private static final Map<UUID, Long> POTS = new ConcurrentHashMap<>();
+
+    /** So many bricks put by in the stores for the window boxes' pots, over what is there now. */
+    static int bricksForPots(ServerLevel level, UUID village) {
+        Long at = POTS.get(village);
+        if (at == null || level.getGameTime() < at || level.getGameTime() - at >= 2400L) return 0;
+        return Math.max(0, BRICKS_KEPT + 12 - Market.stock(level, village, s -> s.is(Items.BRICK)));
     }
 
     /** The flowers that go in a pot. */

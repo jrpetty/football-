@@ -391,7 +391,7 @@ public final class Couriers {
                 if (busy.contains(key) || o.avoid.containsKey(key)) continue;
                 if (f.workZone().center().distSqr(depot) < 40 * 40) continue;      // near enough to bank its own
                 int load = f.stashable();
-                if (load <= 47 || downBelow(f, heart)) continue;                    // [below447] a miner on its shift brings its own up with it
+                if (load <= 47 || bringsItsOwn(f, v)) continue;
                 Run r = new Run(o.nextId++, Kind.LOAD, key);
                 r.folk = f.getUUID();
                 r.folkName = f.displayNameCap();
@@ -474,6 +474,16 @@ public final class Couriers {
     }
 
     // ------------------------------------------------------------------ a worker's request
+
+    /** Does this one come in with its own load, so that nobody need go out for it? */
+    static boolean bringsItsOwn(VillageFolkEntity f, @javax.annotation.Nullable Villages.Village v) {
+        if (downBelow(f, v == null ? null : v.centre())) return true;
+        Job j = f.peekJob();
+        if (j != null && j.type() == Job.Type.DEPOSIT) return true;                     // on its way in with it
+        // [load448] The town's miners walk in from the works at the end of the shift with what they have got: a courier sent out two hundred blocks after
+        // one going up and down the stair and along the levels was half its day at it.
+        return f.stationTask() == StationTask.MINE && v != null && MineCache.serves(v.id());
+    }
 
     /**
      * [below447] Is this one down the mine, or in a cave well under the town? A courier sent after a miner's load walked to the ground above it, stood
@@ -722,7 +732,7 @@ public final class Couriers {
         if (r.stage == Stage.OUT) {
             VillageFolkEntity w = r.folk == null ? null : level.getEntity(r.folk) instanceof VillageFolkEntity f && f.isAlive() ? f : null;
             if (w == null || w.productionChest() != null) { close(level, v, o, c, r, 0L); return true; }
-            if (downBelow(w, c.villageCentre())) { close(level, v, o, c, r, 2400L); return true; }          // [below447] gone down since
+            if (bringsItsOwn(w, Villages.get(v))) { close(level, v, o, c, r, 2400L); return true; }          // [below447] gone down, or set off home with it, since
             if (c.distanceToSqr(w) > 3.0 * 3.0) return walk(c, level, v, o, r, w.blockPosition());
             int took = c.takeLoadFrom(w);
             r.moved += took;
