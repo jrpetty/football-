@@ -143,6 +143,7 @@ public final class Homes {
         HOMES.clear();
         TICKED.clear();
         MOVES.clear();
+        BARE_TO_LET.clear();
         BED_ERRANDS.clear();
         Lodgers.resetForTests();
         HouseShares.forTests(0, 0);
@@ -671,6 +672,7 @@ public final class Homes {
             waiting.removeIf(w -> party.containsAll(w));
         }
         if (waiting.isEmpty()) HouseShares.movesOut(level, v, folk, day);
+        bareToLet(level, id, waiting.size(), day);
         // The builders' list: a house for whoever still waits, with none standing empty.
         Villages.HOUSE_WANTED.put(id, wantsAHouse(level, id));
         Flats.tick(level, v, folk, day);               // [flats] the rest into flats, families out to houses, the blocks' upkeep
@@ -853,6 +855,53 @@ public final class Homes {
             n += Math.hypot(w.getX() - h.anchor.getX(), w.getZ() - h.anchor.getZ());
         }
         return (int) Math.round(n);
+    }
+
+    /** [let465] By town: its empty houses that can be given to nobody for want of beds, and how many beds each is short of. */
+    private static final Map<UUID, Map<Long, Integer>> BARE_TO_LET = new ConcurrentHashMap<>();
+    /** [let465] The beds a house is let with: a couple's, or one each for two sharing. The rest of them go in once nobody waits for the key. */
+    private static final int LET_WITH = 2;
+
+    /**
+     * [let465] The empty houses that want only beds, while households wait for a house: as many of them as there are households. Fernshaw had
+     * fifteen houses standing empty and a hundred and nineteen households on its list, nearly all of them lodging in somebody's spare bed: a
+     * house without a bed in it is given to nobody, and what wool there was went to rugs and banners (everybody had a bed of some sort to sleep
+     * in), or into the third and fourth beds of houses lived in already. The bed round goes to these first (Grow.furnish), and the tailors' wool.
+     */
+    private static void bareToLet(ServerLevel level, UUID village, int households, long day) {
+        Map<Long, Integer> bare = new java.util.LinkedHashMap<>();
+        if (households > 0) {
+            for (Home h : homes(village).values()) {
+                if (bare.size() >= households) break;
+                if (!h.vacant() || h.tenure == Tenure.PLAYER || seat(h) || Ledger.raising(village, h.anchor) || Flats.isFlat(h) || TerraceRows.isHouse(h)
+                    || OwnHomes.isOwn(h) || HousingMarket.isPrivate(village, h.anchor) || NoWayHome.shut(village, h, day)) continue;
+                Ledger.Building b = building(village, h.anchor);
+                if (b == null || !Arrived.at(level, h.anchor)) continue;
+                int places = 0;
+                for (BuildGoal.Placement p : BuildGoal.plan(drawing(village, h), b.anchor(), b.facing(), 13)) if (p.part() == BuildGoal.Part.BED) places++;
+                int short_ = Math.min(LET_WITH, places) - bedsIn(level, village, h).size();
+                if (short_ > 0) bare.put(h.anchor.asLong(), short_);
+            }
+        }
+        BARE_TO_LET.put(village, bare);
+    }
+
+    /** [let465] Does this house wait for a bed before it can be let to somebody on the list? */
+    static boolean waitsForABed(UUID village, BlockPos anchor) {
+        return BARE_TO_LET.getOrDefault(village, Map.of()).getOrDefault(anchor.asLong(), 0) > 0;
+    }
+
+    /** [let465] A bed made up in it: one fewer. */
+    static void bedMadeUp(UUID village, BlockPos anchor) {
+        Map<Long, Integer> bare = BARE_TO_LET.get(village);
+        if (bare != null) bare.computeIfPresent(anchor.asLong(), (k, n) -> n <= 1 ? null : n - 1);
+    }
+
+    /** [let465] The beds wanted before the town's empty houses can be let (nought with nobody waiting for one). */
+    public static int bedsToLet(UUID village) {
+        int n = 0;
+        for (int k : BARE_TO_LET.getOrDefault(village, Map.of()).values()) n += k;
+        return n;
     }
 
     /** The empty house that suits this household best: room for its grown folk, the smallest that does, and of those the
@@ -2069,6 +2118,7 @@ public final class Homes {
             + (c[5] > 0 ? ", " + c[5] + " players'" : "") + ", " + c[1] + " waiting"
             + (c.length > 14 && c[14] > 0 ? " (" + c[14] + " folk lodging in spare beds meanwhile)" : "") + "; " + c[6] + " empty"
             + (let.length() > 0 ? " (to let: " + let + ")" : "")
+            + (bedsToLet(village) > 0 ? ", " + BARE_TO_LET.get(village).size() + " of them waiting for a bed" : "")   // [let465]
             + "; rent " + c[9] + coins(c[9]) + " yesterday" + (c[11] > 0 ? ", " + c[11] + " owed" : "")
             + Flats.line(village)                      // [flats] "; flats: 4 of 6 let"
             + TerraceRows.line(village)                // [house34] "; terraces: 7 of 10 houses lived in"
@@ -2591,6 +2641,9 @@ public final class Homes {
         TICKED.remove(v.id());
         tick(level, v);
     }
+
+    /** [let465] Tests: does this house wait for a bed before it can be let? */
+    public static boolean waitsForABedForTests(UUID village, BlockPos anchor) { return waitsForABed(village, anchor); }
 
     /** Tests: the town selling outright (manors) (true), not (false), or as the village's wealth has it (null). */
     public static void saleForTests(@Nullable Boolean on) {

@@ -7402,7 +7402,7 @@ public class VillageFolkEntity extends AssistantEntity {
         WorkZone z = workZone();
         if (z == null) return false;
         cullTick = tickCount;
-        net.minecraft.world.entity.animal.Animal one = Drover.surplus(server, z.center(), Math.max(8, Math.min(16, z.radius())), HERD_KEPT,
+        net.minecraft.world.entity.animal.Animal one = Drover.surplus(server, z.center(), Math.max(8, Math.min(16, z.radius())), HERD_KEPT, Drover.sheepKept(ownerId()),
             Fletchers.henFirst(server, ownerId()));               // [fletcher] an old hen first, while the fletcher wants feathers
         // [supply] The town's trades short of leather (a clothier, a bookbinder): a cow past a breeding pair, for its hide.
         if (one == null) one = InputWants.hideFor(server, ownerId(), z.center(), Math.max(8, Math.min(16, z.radius())));
@@ -7412,7 +7412,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // go home to the stores with the rest of the pen's work, booked "from the pen" (Larder).
         cullMark = one.getUUID();
         enqueue(Job.hunt(word, 1));
-        brain("culling a " + Drover.kind(one) + ": the pen has more than " + HERD_KEPT);
+        brain("culling a " + Drover.kind(one) + ": the pen has more than " + (one instanceof net.minecraft.world.entity.animal.Sheep ? Drover.sheepKept(ownerId()) : HERD_KEPT));
         return true;
     }
 

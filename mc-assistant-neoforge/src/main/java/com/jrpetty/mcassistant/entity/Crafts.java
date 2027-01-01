@@ -723,12 +723,15 @@ public final class Crafts {
             adults++;
             if (a.bedPos() != null) bedded++;
         }
-        boolean bedsFirst = bedded < adults && bedded < Villages.bedsPlanned(v.id());
+        // [let465] And while houses stand empty for want of a bed, with folk on the list for them (most of those have a spare bed to sleep in
+        // at somebody else's, and the town thought nobody was without).
+        int toLet = Homes.bedsToLet(v.id());
+        boolean bedsFirst = (bedded < adults || toLet > 0) && bedded < Villages.bedsPlanned(v.id());
         int beds = stock(level, v, s -> s.is(ItemTags.BEDS));
         // What it can make, and how well, is its years at the loom (Craftsmanship).
         int skill = f.veteranLevel();
         // [open98] As many put by as there are folk with none, up to eight: newcomers bring a bed each now, not the town's shortfall with them.
-        if ((beds < 2 || (bedsFirst && beds < net.minecraft.util.Mth.clamp(adults - bedded, 4, 8))) && have >= 3 && planks(level, v, 3)) {
+        if ((beds < 2 || (bedsFirst && beds < net.minecraft.util.Mth.clamp(Math.max(adults - bedded, toLet), 4, 8))) && have >= 3 && planks(level, v, 3)) {
             Item colour = woolColour(level, v);
             if (!take(level, v, s -> s.is(colour), 3) && !take(level, v, wool, 3)) return null;
             take(level, v, s -> s.is(ItemTags.PLANKS), 3);

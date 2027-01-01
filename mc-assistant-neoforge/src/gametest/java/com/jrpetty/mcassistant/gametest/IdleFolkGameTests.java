@@ -1768,4 +1768,38 @@ public class IdleFolkGameTests {
         helper.assertTrue(!ledge, "a ledge is not");
         helper.succeed();
     }
+
+    /**
+     * [fire465] A town short of bars, its smelters with iron to run: kept to their furnaces while there is anything to burn (timber to spare, or fuel in
+     * the smelter's own pack), and hands like any other with nothing to burn, or with bars enough in the stores.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if54_kept_at_the_furnace")
+    public static void if54_kept_at_the_furnace(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 3600);
+        UUID id = town(helper, level, 6304000, 6);
+        Villages.Village v = Villages.get(id);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        f.getInventoryItems().clear();
+        f.setJob(StationTask.SMELT);
+        f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32));
+        Villages.forgetStock();
+        boolean cold = com.jrpetty.mcassistant.entity.SmelterFuel.fireForTests(level, f);
+        f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 4));
+        boolean own = com.jrpetty.mcassistant.entity.SmelterFuel.fireForTests(level, f);
+        f.emptyOfForTests(s -> s.is(net.minecraft.tags.ItemTags.LOGS));
+        for (int i = 0; i < 4; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, 64));
+        Villages.forgetStock();
+        boolean coal = com.jrpetty.mcassistant.entity.SmelterFuel.fireForTests(level, f);
+        boolean kept = com.jrpetty.mcassistant.entity.SmelterFuel.kept(level, f);
+        for (int i = 0; i < 3; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64));
+        Villages.forgetStock();
+        boolean plenty = com.jrpetty.mcassistant.entity.SmelterFuel.fireForTests(level, f);
+        Kit.log("[VT] if54 a fire to be had: nothing to burn " + cold + ", fuel of its own " + own + ", coal in the stores " + coal + " (kept " + kept + "), and with bars enough " + plenty);
+        helper.assertTrue(!cold, "with nothing to burn it is a hand like any other");
+        helper.assertTrue(own && coal && kept, "something to burn, and it is kept at its furnace: " + own + ", " + coal + ", " + kept);
+        helper.assertTrue(!plenty, "and not with bars enough in the stores");
+        helper.succeed();
+    }
 }

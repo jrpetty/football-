@@ -992,4 +992,67 @@ public class HomeMakingGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ hm45: a bed, and the key
+
+    /**
+     * [let465] A house lived in with its spare beds still to make up, and one standing empty with no bed in it at all, and somebody waiting for a house:
+     * the first bed the stores can make goes into the empty one, and it is let that day.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm45_a_bed_and_the_key")
+    public static void hm45_a_bed_and_the_key(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2544000, false, 6000);
+        helper.runAtTickTime(10, () -> {
+            UUID id = t.id();
+            BlockPos lived = house(level, id, t.heart(), -16, 20);
+            Homes.tickForTests(level, t.v());
+            VillageFolkEntity first = (VillageFolkEntity) Villages.folkOf(id).get(0);
+            helper.assertTrue(lived.equals(Homes.homeOf(first)), "the first of them has the first house: " + Homes.homeOf(first));
+            int spare = bare(level, lived, first.bedPos());                        // all but its own bed gone
+            BlockPos empty = house(level, id, t.heart(), 16, 20);
+            int gone = bare(level, empty, null);
+            VillageFolkEntity f = folk(helper, level, t, 0, StationTask.FARM);
+            Homes.tickForTests(level, t.v());
+            int want = Homes.bedsToLet(id);
+            boolean waits = Homes.waitsForABedForTests(id, empty), other = Homes.waitsForABedForTests(id, lived);
+            BlockPos before = Homes.homeOf(f);
+            Homes.storeForTests(level, t.v(), new ItemStack(Items.WHITE_WOOL, 3));
+            Homes.storeForTests(level, t.v(), new ItemStack(Items.OAK_PLANKS, 3));
+            Villages.forgetStock();
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            boolean put = com.jrpetty.mcassistant.entity.Grow.furnish(level, t.v());
+            int there = beds(level, empty), here = beds(level, lived), left = Homes.bedsToLet(id);
+            Homes.tickForTests(level, t.v());
+            BlockPos after = Homes.homeOf(f);
+            Kit.log("hm45 bedsteads bared " + spare + " and " + gone + "; beds wanted to let it " + want + " (" + waits + ", the other " + other + "); a bed put in " + put
+                + ": " + there + " in the empty house, " + here + " in the other, " + left + " wanted still; its home " + before + ", then " + after);
+            helper.assertTrue(spare >= 1 && gone >= 2, "bare bedsteads in both: " + spare + ", " + gone);
+            helper.assertTrue(before == null && want == 2 && waits && !other, "it waits for a house with no bed in it: " + before + ", " + want + ", " + waits + ", " + other);
+            helper.assertTrue(put && there == 1 && here == 1 && left == 1, "the bed goes into the empty house: " + there + " there, " + here + " in the other, " + left);
+            helper.assertTrue(empty.equals(after), "and it has the key: " + after);
+            helper.assertTrue(Homes.bedsToLet(id) == 0, "nobody waits for a house now: " + Homes.bedsToLet(id));
+            helper.succeed();
+        });
+    }
+
+    /** The beds made up about this house. */
+    private static int beds(ServerLevel level, BlockPos at) {
+        int n = 0;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-9, -3, -9), at.offset(9, 8, 9))) if (level.getBlockState(q).is(net.minecraft.tags.BlockTags.BEDS)) n++;
+        return n / 2;
+    }
+
+    /** Every bed but this one taken out of this house: how many. */
+    private static int bare(ServerLevel level, BlockPos at, BlockPos keep) {
+        int n = beds(level, at);
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-9, -3, -9), at.offset(9, 8, 9))) {
+            net.minecraft.world.level.block.state.BlockState s = level.getBlockState(q);
+            if (!s.is(net.minecraft.tags.BlockTags.BEDS)) continue;
+            BlockPos half = q.relative(net.minecraft.world.level.block.BedBlock.getConnectedDirection(s));
+            if (keep != null && (q.equals(keep) || half.equals(keep))) continue;
+            level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        return n - beds(level, at);
+    }
 }

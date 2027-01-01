@@ -1444,6 +1444,9 @@ public final class Market {
     /** Beds the village's houses want and nobody has made up yet, as of this morning. */
     private static final java.util.Map<UUID, Integer> BEDS_SHORT = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** [flock465] Tests: so many beds short. */
+    public static void bedsShortForTests(UUID village, int n) { BEDS_SHORT.put(village, n); }
+
     /** How many beds the village's houses are waiting on (this morning's count). */
     public static int bedsShort(UUID village) {
         return BEDS_SHORT.getOrDefault(village, 0);
@@ -1459,10 +1462,12 @@ public final class Market {
      * thirty-six beds planned, eight made, and never bought a strand.) Returns the coin spent.
      */
     public static int buyWool(ServerLevel level, Villages.Village v, long day) {
-        if (!EconomyEra.coin(v.id())) return 0;                               // [eras] no coin: wool comes by barter (Barter.traders)
         UUID id = v.id();
-        int missing = Math.max(0, Villages.bedsPlanned(id) - Villages.bedsMadeUp(level, id));
+        // [let465] Counted whether or not the town has coin yet: with none it came back before the count, and a young town never knew it was short of
+        // a bed, so its wool was not kept for them and the passing traders, who bring wool for the beds that wait, were told of none waiting.
+        int missing = Math.max(Homes.bedsToLet(id), Villages.bedsPlanned(id) - Villages.bedsMadeUp(level, id));
         BEDS_SHORT.put(id, missing);
+        if (!EconomyEra.coin(id)) return 0;                                   // [eras] no coin: wool comes by barter (Barter.traders)
         long now = level.getGameTime();
         int wool = stock(level, id, s -> s.is(ItemTags.WOOL));
         int beds = stock(level, id, s -> s.is(ItemTags.BEDS));

@@ -222,7 +222,8 @@ public final class Quests {
         if (!woolAsked && Villages.bedsPlanned(id) > 0) {
             int unbedded = 0;
             for (AssistantEntity a : Villages.folkOf(id)) if (!a.isBaby() && a.bedPos() == null) unbedded++;
-            if (unbedded >= 3 && Market.stock(level, id, x -> x.is(net.minecraft.tags.ItemTags.WOOL)) < 9) {
+            // [let465] Or with houses standing empty for want of them.
+            if ((unbedded >= 3 || Homes.bedsToLet(id) >= 2) && Market.stock(level, id, x -> x.is(net.minecraft.tags.ItemTags.WOOL)) < 9) {
                 options.add(bring("white_wool", 24, "beds for the houses", day));
             }
         }

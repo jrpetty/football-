@@ -203,7 +203,11 @@ public final class Grow {
      */
     public static boolean furnish(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        for (Ledger.Building b : Ledger.buildings(id)) {
+        // [let465] The empty houses somebody on the list could have the key to, but for a bed, before the third and fourth beds of the rest.
+        List<Ledger.Building> round = new java.util.ArrayList<>(), rest = new java.util.ArrayList<>();
+        for (Ledger.Building b : Ledger.buildings(id)) (Homes.waitsForABed(id, b.anchor()) ? round : rest).add(b);
+        round.addAll(rest);
+        for (Ledger.Building b : round) {
             String plan = switch (b.structure()) {
                 case "house" -> Ledger.grown(id, b.anchor()) ? "house2" : "house";
                 case "barracks" -> "barracks";
@@ -243,6 +247,7 @@ public final class Grow {
                 final BlockState laid = bed;
                 BuildGoal.stampOnly(level, plan, b.anchor(), b.facing(), 13, x -> laid, x -> x.pos().equals(foot));
                 BEDDED.put(id, level.getGameTime());
+                Homes.bedMadeUp(id, b.anchor());                                      // [let465]
                 return true;
             }
             FURNISHED.put(b.anchor().asLong(), level.getGameTime());                // every bed in: not looked at again for a while

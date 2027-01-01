@@ -50,6 +50,7 @@ public final class SmelterFuel {
         FETCHED.clear();
         TALLY.clear();
         ORE.clear();
+        FIRE.clear();
     }
 
     /** Tests and the books: {fuel draws by carriers, fetches by smelters, logs sent, coal sent}. */
@@ -149,10 +150,14 @@ public final class SmelterFuel {
      * mine's iron (MineHands) and there is iron ore to run, in its pack or in the stores? The smelters of a local run's
      * Iron Age town spent a tenth to a quarter of their day at their furnaces, and as much at the town's works (a
      * gatehouse, a fire put out, a scar grassed over), with the iron the age wanted raw in their packs.
+     *
+     * <p>[fire465] And whatever the age asks, while the stores hold under half the iron the town wants and there is a fire to be had:
+     * Fernshaw's smelters were digging the ground for a restaurant and a graveyard with thirty-two raw iron each in their packs, its
+     * lanterns and its builders waiting on sixty bars. With nothing to burn they are hands like any other.
      */
     public static boolean kept(ServerLevel level, VillageFolkEntity f) {
         if (f.stationTask() != AssistantEntity.StationTask.SMELT || f.ownerId() == null) return false;
-        if (!MineHands.kept(level, f.ownerId())) return false;
+        if (!MineHands.kept(level, f.ownerId()) && !fireFor(level, f)) return false;
         if (f.countCarried(IRON_ORE) > 0) return true;
         long now = level.getGameTime();
         long[] k = ORE.get(f.ownerId());
@@ -161,6 +166,34 @@ public final class SmelterFuel {
             ORE.put(f.ownerId(), k);
         }
         return k[1] >= 8;
+    }
+
+    /** {looked at, short of bars, something to burn} by town. */
+    private static final Map<UUID, long[]> FIRE = new ConcurrentHashMap<>();
+
+    /** [fire465] The stores short of bars, and something to burn, in them or in its pack. */
+    private static boolean fireFor(ServerLevel level, VillageFolkEntity f) {
+        return ironShort(level, f.ownerId()) && (FIRE.get(f.ownerId())[2] != 0 || f.countCarried(f.smeltFuel()) > 0);
+    }
+
+    /** Tests: is there a fire to be had for the iron the town is short of? */
+    public static boolean fireForTests(ServerLevel level, VillageFolkEntity f) {
+        FIRE.clear();
+        return fireFor(level, f);
+    }
+
+    /** [fire465] Under half the bars the town wants in its stores (looked at every half minute). */
+    private static boolean ironShort(ServerLevel level, UUID village) {
+        long now = level.getGameTime();
+        long[] k = FIRE.get(village);
+        if (k == null || now - k[0] >= 600 || now < k[0]) {
+            boolean short_ = Villages.ageOf(village) != Villages.Age.WOOD
+                && Market.stock(level, village, s -> s.is(Items.IRON_INGOT)) < com.jrpetty.mcassistant.village.VillageMath.ironWanted(Villages.headcount(village)) / 2;
+            boolean fire = short_ && (!Fuel.low(level, village) || logsToSpare(level, village) >= 4 || Fuel.burnersShare(level, village) > 0);
+            k = new long[]{ now, short_ ? 1 : 0, fire ? 1 : 0 };
+            FIRE.put(village, k);
+        }
+        return k[1] != 0;
     }
 
     /** A line for the books: the fuel runs today. */

@@ -399,6 +399,46 @@ public final class Drover {
         return DRIVES.containsKey(f.getUUID());
     }
 
+    /** [flock465] The sheep kept to a pasture while the town wants wool, and the fewest a pasture keeps back when one of them goes to start another flock. */
+    static final int WOOL_KEPT = 10, FLOCK = 4;
+
+    /**
+     * [flock465] How many sheep a pasture keeps before the rest are mutton: four, as of anything, and ten while the town has beds to make and is not
+     * going hungry. Fernshaw, with seventy thousand meals in its stores and sixty beds to make, killed every fifth sheep for the larder.
+     */
+    static int sheepKept(@Nullable UUID village) {
+        return village != null && Market.bedsShort(village) > 0 && !Market.hungry(village) ? WOOL_KEPT : VillageFolkEntity.HERD_KEPT;
+    }
+
+    /**
+     * [flock465] A sheep a neighbour's pasture can spare, for a rancher with none: one of the town's own, off the nearest pasture with half a dozen of
+     * them or more. Sixteen ranchers kept one flock of fifteen sheep between four of them, and the other dozen went out every morning after wild ones
+     * there were none of.
+     */
+    @Nullable
+    private static Animal spareSheep(VillageFolkEntity f, ServerLevel level, BlockPos pen, int within) {
+        long today = level.getDayTime() / 24000L;
+        Animal best = null;
+        double nearest = Double.MAX_VALUE;
+        java.util.Set<BlockPos> looked = new java.util.HashSet<>();
+        for (AssistantEntity x : Villages.folkOf(f.ownerId())) {
+            if (x == f || x.stationTask() != StationTask.RANCH || x.workZone() == null) continue;
+            BlockPos c = x.workZone().center();
+            double way = Math.sqrt(c.distSqr(pen));
+            if (way < 12.0 || way > within || way >= nearest || !looked.add(c) || !Land.areaLoaded(level, c, 8)) continue;
+            List<Sheep> flock = level.getEntitiesOfClass(Sheep.class, new AABB(c).inflate(8, 6, 8), a -> a.isAlive() && !a.isBaby());
+            if (flock.size() < FLOCK + 2) continue;
+            Sheep one = null;
+            for (Sheep a : flock) {
+                if (!a.getTags().contains(HERD) || a.hasCustomName() || a.isLeashed() || a.isInLove() || spokenFor(f, a)
+                    || GAVE_UP.getOrDefault(a.getUUID(), -1L) == today) continue;
+                if (one == null || a.distanceToSqr(pen.getCenter()) < one.distanceToSqr(pen.getCenter())) one = a;
+            }
+            if (one != null) { best = one; nearest = way; }
+        }
+        return best;
+    }
+
     /** How far the rancher looks for wild animals. */
     static final int RANGE = 48;
     /**
@@ -444,9 +484,12 @@ public final class Drover {
         boolean sheep = herd.getOrDefault(EntityType.SHEEP, 0) < 2;
         EntityType<?> only = !pair ? null : sheep ? EntityType.SHEEP : EntityType.CHICKEN;
         // [wool424] Sheep before anything else while the town has folk with no bed of their own.
-        boolean woolFirst = sheep && (only == null || only == EntityType.SHEEP) && Settlers.unhoused(village) > 0;
+        boolean woolFirst = sheep && (only == null || only == EntityType.SHEEP) && (Settlers.unhoused(village) > 0 || Market.bedsShort(village) > 0);
         Animal wild = woolFirst ? wild(f, level, pen, herd, today, EntityType.SHEEP, RANGE) : null;
         boolean longWay = Math.floorMod(level.getDayTime(), 24000L) < FAR_BY;
+        // [flock465] Then one a neighbour can spare, before the far side of the country.
+        Animal spare = wild == null && woolFirst ? spareSheep(f, level, pen, longWay ? FAR : RANGE) : null;
+        if (spare != null && bringBack(f, level, spare, pen, "bringing a sheep over from a neighbour's pasture to start a flock")) return true;
         if (wild == null && woolFirst && longWay) wild = wild(f, level, pen, herd, today, EntityType.SHEEP, FAR);
         if (wild == null) wild = wild(f, level, pen, herd, today, only, RANGE);
         if (wild == null && longWay && !pair) wild = wild(f, level, pen, herd, today, null, FAR);
@@ -859,12 +902,18 @@ public final class Drover {
     /** [fletcher] The same, a kind first if it has any past the herd kept (the hens, while the fletcher is short of feathers). */
     @Nullable
     static Animal surplus(ServerLevel level, BlockPos pen, int r, int keep, @Nullable EntityType<?> first) {
+        return surplus(level, pen, r, keep, keep, first);
+    }
+
+    /** [flock465] The same, with so many sheep kept. */
+    @Nullable
+    static Animal surplus(ServerLevel level, BlockPos pen, int r, int keep, int sheep, @Nullable EntityType<?> first) {
         int kept = Math.max(2, keep);
         Map<EntityType<?>, Integer> herd = herd(level, pen, r);
         EntityType<?> most = null;
         int over = 0;
         for (Map.Entry<EntityType<?>, Integer> e : herd.entrySet()) {
-            int past = e.getValue() - kept;
+            int past = e.getValue() - (e.getKey() == EntityType.SHEEP ? Math.max(kept, sheep) : kept);
             if (past > over) { over = past; most = e.getKey(); }
         }
         if (first != null && herd.getOrDefault(first, 0) > kept) most = first;

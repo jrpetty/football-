@@ -717,4 +717,51 @@ public class DaysWorkGameTests {
         helper.assertTrue(f.getNavigation().createPath(at.south(6), 0) != null, "and it finds its own way too");   // it threw here
         helper.succeed();
     }
+
+    /**
+     * dw20: [flock465] a flock of seven on one pasture, two pigs and no sheep on the next, nothing wild for miles and the town short of beds: the
+     * second rancher walks a pair over from the first's, and no more than the pair; and with wool wanted none of the flock is mutton.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 9200, batch = "dw20_a_flock_shared")
+    public static void dw20_a_flock_shared(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 114000;
+        List<VillageFolkEntity> folk = town(helper, level, x, 2, StationTask.RANCH);
+        VillageFolkEntity a = folk.get(0), b = folk.get(1);
+        java.util.UUID id = a.ownerId();
+        BlockPos flock = Kit.surface(level, x + 26, Z + 8), bare = Kit.surface(level, x - 22, Z + 8);
+        for (net.minecraft.world.entity.animal.Animal w : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+            new net.minecraft.world.phys.AABB(flock).inflate(130, 60, 130))) w.discard();
+        a.assignPlot(WorkZone.around(flock, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        b.assignPlot(WorkZone.around(bare, 6, WorkZone.DEFAULT_DEPTH), "the other pasture");
+        b.insertItem(new ItemStack(Items.WHEAT, 8));
+        com.jrpetty.mcassistant.entity.Market.bedsShortForTests(id, 12);
+        for (int i = 0; i < 7; i++) sheep(level, flock.offset(i % 3 - 1, 0, i / 3 - 1), true).setPersistenceRequired();
+        for (int i = 0; i < 2; i++) {
+            net.minecraft.world.entity.animal.Pig pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+            pig.moveTo(bare.getX() + 0.5 + 2 * i, bare.getY(), bare.getZ() + 1.5, 0.0F, 0.0F);
+            pig.addTag("mca_herd");
+            pig.setPersistenceRequired();
+            level.addFreshEntity(pig);
+        }
+        long[] since = { -1 };
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            if (t < 5) return false;
+            com.jrpetty.mcassistant.entity.Market.bedsShortForTests(id, 12);       // (its own count of a morning says none)
+            com.jrpetty.mcassistant.entity.Market.hungryForTests(id, false);        // (a hungry town eats its mutton)
+            if (t == 5) helper.assertTrue(!a.cullForTests(), "no mutton while the town has beds to make");
+            int there = flockAt(level, flock), here = flockAt(level, bare);
+            if (here >= 2 && since[0] < 0) since[0] = t;
+            if (t < 9000 && (since[0] < 0 || t < since[0] + 300)) return false;
+            Kit.log("[VT] dw20 at " + t + " (a pair of its own at " + since[0] + "): " + there + " on the first pasture, " + here + " on the second; now " + b.debugLine());
+            helper.assertTrue(since[0] > 0 && here == 2 && there == 5, "a pair walked over, and no more: " + there + " and " + here);
+            helper.runAfterDelay(1, helper::succeed);
+            return true;
+        });
+    }
+
+    private static int flockAt(ServerLevel level, BlockPos at) {
+        return level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(at).inflate(9, 6, 9), s -> s.isAlive() && !s.isBaby()).size();
+    }
 }
