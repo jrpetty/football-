@@ -813,8 +813,7 @@ public final class Raids {
         Villages.Village v = id == null ? null : Villages.get(id);
         if (a == null || a.band.isEmpty() || v == null) return null;
         double hx = f.getX() - v.centre().getX(), hz = f.getZ() - v.centre().getZ();
-        int reach = Villages.townReach(id);
-        if (hx * hx + hz * hz < (double) reach * reach) return null;          // in the town already: a door near by is better
+        if (TownSpread.in(v, f.blockPosition(), 0)) return null;          // in the town already: a door near by is better
         double wx = to.getX() + 0.5 - f.getX(), wz = to.getZ() + 0.5 - f.getZ(), way = Math.sqrt(wx * wx + wz * wz);
         if (way < 24.0) return null;
         Mob near = null;

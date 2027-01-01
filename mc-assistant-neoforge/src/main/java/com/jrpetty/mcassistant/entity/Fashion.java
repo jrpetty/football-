@@ -956,7 +956,7 @@ public final class Fashion {
      */
     static void watchGuests(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
-        int reach = Villages.townReach(id) + 8;
+        int reach = TownSpread.edge(id) + 8;
         Map<UUID, Guest> seen = guests(id);
         boolean changed = false;
         for (ServerPlayer p : level.players()) {

@@ -191,7 +191,10 @@ public final class WorkStock {
             BlockPos chest = f.productionChest();
             if (chest == null || !Arrived.at(level, chest) || !(level.getBlockEntity(chest) instanceof Container c)) continue;
             if (f.blockPosition().closerThan(chest, 4.0)) stowKit(f, c);
-            sendFor(level, v, KIT.get(f.stationTask()), f.displayNameCap() + "'s work chest", chest, c);
+            // [seed449] A farmer's seed is in its pack, out of its last harvest. Counted by the chest alone, sixteen were carried out from the far stores to
+            // each of thirty farms, and what the farmers then had too many of was carried back: eight couriers out and four in, of a morning.
+            sendFor(level, v, KIT.get(f.stationTask()), f.displayNameCap() + "'s work chest", chest, c,
+                k -> f.stationTask() == StationTask.FARM && k.keep() > 1 ? f.countCarried(k.is()) : 0);
         }
     }
 
@@ -203,8 +206,13 @@ public final class WorkStock {
     }
 
     static void sendFor(ServerLevel level, Villages.Village v, List<Making> makings, String destName, BlockPos chest, Container c) {   // [dining] the kitchens' pantries too
+        sendFor(level, v, makings, destName, chest, c, k -> 0);
+    }
+
+    private static void sendFor(ServerLevel level, Villages.Village v, List<Making> makings, String destName, BlockPos chest, Container c,
+                                java.util.function.ToIntFunction<Making> onHand) {
         for (Making k : makings) {
-            int have = count(c, k.is());
+            int have = count(c, k.is()) + onHand.applyAsInt(k);
             String key = deliveryKey(chest, k);
             int coming = StoreDeliveries.inFlight(v.id(), key, false);
             if (have + coming >= k.keep() * LOW) continue;
@@ -350,6 +358,13 @@ public final class WorkStock {
         LOOKED.remove(v.id());
         tick(level, v);
         return chestOf(level, v.id(), trade);
+    }
+
+    /** Tests: the round gone now; how many of what this folk's own chest keeps first (a farmer's seed) are on their way to it. */
+    public static int sentForTests(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        LOOKED.remove(v.id());
+        tick(level, v);
+        return StoreDeliveries.inFlight(v.id(), deliveryKey(f.productionChest(), KIT.get(f.stationTask()).get(0)), false);
     }
 
     /** Tests: what a trade's workshop keeps, as "item x keep". */

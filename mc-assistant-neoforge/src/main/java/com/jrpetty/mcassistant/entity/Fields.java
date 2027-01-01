@@ -211,6 +211,8 @@ public final class Fields {
     }
 
     /** Tests: growth picks given its field in the last second. */
+    public static void compostForTests(ServerLevel level, Villages.Village v, VillageFolkEntity f) { compost(level, v, f); }
+
     public static int picksForTests(VillageFolkEntity f) {
         return PICKS.getOrDefault(f.getUUID(), 0);
     }
@@ -345,11 +347,36 @@ public final class Fields {
             java.util.function.Predicate<ItemStack> spare = seeds > keep ? s -> s.is(Items.WHEAT_SEEDS)
                 : beet > keep ? s -> s.is(Items.BEETROOT_SEEDS)
                 : f.countCarried(s -> s.is(Items.POISONOUS_POTATO)) > 0 ? s -> s.is(Items.POISONOUS_POTATO) : null;
-            if (spare == null || f.removeMatching(spare, 1) != 1) break;
+            if (spare == null) {                                                        // [seed449] nothing in the pack to spare: what its chest is full of
+                ItemStack old = chestSeed(level, f);
+                if (old.isEmpty()) break;
+                st = ComposterBlock.insertItem(f, st, level, old, at);
+                continue;
+            }
+            if (f.removeMatching(spare, 1) != 1) break;
             ItemStack one = seeds > keep ? new ItemStack(Items.WHEAT_SEEDS) : beet > keep ? new ItemStack(Items.BEETROOT_SEEDS)
                 : new ItemStack(Items.POISONOUS_POTATO);
             st = ComposterBlock.insertItem(f, st, level, one, at);
         }
+    }
+
+    /** Seed enough in a farm's own chest: the rest of it is so much compost. */
+    static final int CHEST_SEED = 48;
+
+    /** [seed449] One seed out of the farm's own chest, of a kind it holds more of than it will ever sow (ten stacks, in some). Empty: none to spare. */
+    private static ItemStack chestSeed(ServerLevel level, VillageFolkEntity f) {
+        BlockPos p = f.productionChest();
+        if (p == null || !Arrived.at(level, p) || !(level.getBlockEntity(p) instanceof net.minecraft.world.Container c)) return ItemStack.EMPTY;
+        for (net.minecraft.world.item.Item kind : new net.minecraft.world.item.Item[]{ Items.WHEAT_SEEDS, Items.BEETROOT_SEEDS }) {
+            if (c.countItem(kind) <= CHEST_SEED) continue;
+            for (int i = c.getContainerSize() - 1; i >= 0; i--) {
+                if (!c.getItem(i).is(kind)) continue;
+                ItemStack one = c.removeItem(i, 1);
+                c.setChanged();
+                return one;
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     // ------------------------------------------------------------------ the field lit

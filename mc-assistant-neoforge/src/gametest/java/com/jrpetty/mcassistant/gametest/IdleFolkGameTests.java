@@ -161,6 +161,118 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /** [seed449] No seed is carried out to a farmer with a field's worth in its pack, only to one with none; and what its chest is full of goes in the composter. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if25_seed_in_circles")
+    public static void if25_seed_in_circles(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 13498000, 4);
+        Villages.Village v = Villages.get(id);
+        net.minecraft.world.item.Item seed = net.minecraft.world.item.Items.WHEAT_SEEDS;
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(seed, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(seed, 64));
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        f.setJob(StationTask.FARM);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 24, v.centre().getZ() + 24);
+        level.setBlock(at, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+        level.setBlock(at.east(), net.minecraft.world.level.block.Blocks.COMPOSTER.defaultBlockState(), 3);
+        net.minecraft.world.Container chest = (net.minecraft.world.Container) level.getBlockEntity(at);
+        f.chestForTests(at);
+        f.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 2.5, 0.0F, 0.0F);
+        f.removeMatching(s -> true, 9999);
+        f.insertItem(new net.minecraft.world.item.ItemStack(seed, 16));
+        Villages.forgetStock();
+        int none = com.jrpetty.mcassistant.entity.WorkStock.sentForTests(level, v, f);
+        f.removeMatching(s -> s.is(seed), 9999);
+        int some = com.jrpetty.mcassistant.entity.WorkStock.sentForTests(level, v, f);
+        Kit.log("[VT] if25 sent to a farmer with sixteen in its pack: " + none + "; with none: " + some);
+        helper.assertTrue(none == 0, "none sent to one that has its seed: " + none);
+        helper.assertTrue(some == 16, "sixteen sent to one that has none: " + some);
+        for (int i = 0; i < 3; i++) chest.setItem(i, new net.minecraft.world.item.ItemStack(seed, 64));
+        for (int i = 0; i < 60; i++) {
+            com.jrpetty.mcassistant.entity.Fields.compostForTests(level, v, f);
+            // (A full composter is a second turning to bone meal: all of this is in one tick, so it is turned here.)
+            net.minecraft.world.level.block.state.BlockState st = level.getBlockState(at.east());
+            if (st.getValue(net.minecraft.world.level.block.ComposterBlock.LEVEL) == 7) {
+                level.setBlock(at.east(), st.setValue(net.minecraft.world.level.block.ComposterBlock.LEVEL, 8), 3);
+            }
+        }
+        int left = chest.countItem(seed), meal = f.countCarried(s -> s.is(net.minecraft.world.item.Items.BONE_MEAL));
+        Kit.log("[VT] if25 a chest of 192 seeds composted: " + left + " left, " + meal + " bone meal");
+        helper.assertTrue(left == 48 && meal >= 4, "the seed past a field's worth composted: " + left + " left, " + meal + " bone meal");
+        helper.succeed();
+    }
+
+    /** [edge449] A house a hundred and thirty blocks from the heart is as much the town's as one on the square: on a guard's beat, a monster at its
+     *  door the watch's, a fire there the brigade's, what is dropped there swept up; and the open country between the two is nobody's. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if26_the_far_houses")
+    public static void if26_the_far_houses(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 13502000, far = x + 130;
+        UUID id = town(helper, level, x, 7);
+        Kit.hold(level, far, Z, 32);
+        Kit.prepare(level, far, Z, 32);
+        Villages.Village v = Villages.get(id);
+        for (int i = 0; i < 6; i++) ((VillageFolkEntity) Villages.folkOf(id).get(i)).setJob(StationTask.GUARD);
+        BlockPos home = Kit.surface(level, far, Z), out = Kit.surface(level, x + 92, Z);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.TownSpread.edge(id) == Villages.townReach(id), "nothing built out there yet: " + com.jrpetty.mcassistant.entity.TownSpread.edge(id));
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.TownSpread.in(v, home, 0), "nor is it the town's");
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", home, net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", Kit.surface(level, far, Z + 22), net.minecraft.core.Direction.NORTH);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.TownSpread.in(v, home, 0) && !com.jrpetty.mcassistant.entity.TownSpread.in(v, out, 0), "the house's ground the town's, the open country on the way not");
+        com.jrpetty.mcassistant.entity.Patrols.resetForTests();
+        List<List<BlockPos>> beats = com.jrpetty.mcassistant.entity.Patrols.beatsForTests(level, id);
+        long there = beats.stream().filter(b -> b.stream().anyMatch(p -> p.getX() > x + 110)).count(), mixed = beats.stream()
+            .filter(b -> b.stream().anyMatch(p -> p.getX() > x + 110) && b.stream().anyMatch(p -> p.getX() < x + 60)).count();
+        Kit.log("[VT] if26 " + beats.size() + " beats, " + there + " out at the far houses, " + mixed + " that go to both");
+        helper.assertTrue(there >= 1 && mixed == 0 && beats.size() > there, "a beat of its own for the far houses: " + there + " of " + beats.size());
+        net.minecraft.world.entity.monster.Zombie z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
+        z.moveTo(far + 9.5, home.getY(), Z + 0.5, 0.0F, 0.0F);
+        z.setNoAi(true);
+        level.addFreshEntity(z);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.WatchClears.aboutForTests(level, id).contains(z), "the monster at that door is the watch's");
+        BlockPos fire = home.offset(-9, 0, 0);
+        level.setBlock(fire.below(), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 3);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.FireBrigade.oursForTests(level, id, fire), "a fire by it is the brigade's");
+        net.minecraft.world.entity.item.ItemEntity e = new net.minecraft.world.entity.item.ItemEntity(level, far - 11.5, home.getY(), Z + 3.5,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE, 2));
+        level.addFreshEntity(e);
+        for (int i = 0; i < 2400; i++) e.tick();
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Sweepers.mayTakeForTests(level, id, e), "what is dropped there is swept up");
+        z.discard();
+        e.discard();
+        helper.succeed();
+    }
+
+    /** [fuel449] A household asks for what there is to burn: charcoal while there is any, else logs the builders can spare, else coal. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "if27_something_to_burn")
+    public static void if27_something_to_burn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 13506000, 3);
+        Villages.Village v = Villages.get(id);
+        java.util.function.Supplier<String> ask = () -> {
+            Villages.forgetStock();
+            com.jrpetty.mcassistant.entity.Housekeeping.fuelForTests(id);
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(com.jrpetty.mcassistant.entity.Housekeeping.stoveFuel(level, id).getItem()).getPath();
+        };
+        String bare = ask.get();
+        for (int i = 0; i < 3; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, 64));
+        String coal = ask.get();
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BIRCH_LOG, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 64));
+        String logs = ask.get();
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CHARCOAL, 16));
+        String charcoal = ask.get();
+        Kit.log("[VT] if27 bare: " + bare + "; with coal: " + coal + "; with logs: " + logs + "; with charcoal: " + charcoal);
+        helper.assertTrue(bare.equals("charcoal") && coal.equals("coal") && logs.equals("birch_log") && charcoal.equals("charcoal"),
+            "what it asks for: " + bare + ", " + coal + ", " + logs + ", " + charcoal);
+        helper.succeed();
+    }
+
     /** [till447] The shop's week is kept with the town: what it took is still in its book when the world is opened again. */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "if23_the_shops_week")
     public static void if23_the_shops_week(GameTestHelper helper) {

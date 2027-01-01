@@ -357,7 +357,7 @@ public final class Outlaws {
             if (Laws.exempt(p) && !creativeToo || !p.isAlive()) continue;
             double flat = Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()));
             // Back in the town while barred or banished, and seen: trespass, a minute at a time.
-            if (flat <= reach && !isOutlaw(id, p.getUUID()) && Laws.banished(id, p.getUUID(), day)) {
+            if (TownSpread.in(v, p.blockPosition(), 0) && !isOutlaw(id, p.getUUID()) && Laws.banished(id, p.getUUID(), day)) {
                 String key = id + "/" + p.getUUID();
                 Long last = TRESPASSED.get(key);
                 if ((last == null || gt - last >= 1200 || gt < last) && Laws.witness(level, id, p) != null) {

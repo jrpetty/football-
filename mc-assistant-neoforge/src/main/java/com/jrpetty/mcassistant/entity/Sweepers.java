@@ -410,8 +410,7 @@ public final class Sweepers {
         int age = e.getAge();
         if (age < SETTLE) return false;
         BlockPos p = e.blockPosition();
-        BlockPos c = v.centre();
-        if (Math.max(Math.abs(p.getX() - c.getX()), Math.abs(p.getZ() - c.getZ())) > Villages.townReach(v.id())) return false;
+        if (!TownSpread.in(v, p, 0)) return false;                                      // [edge449]
         // In the open: nothing built over it (inside a house), not down a hole or a shaft; not afloat.
         if (p.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - 1) return false;
         if (e.isInWater() || e.isInLava()) return false;
@@ -434,8 +433,8 @@ public final class Sweepers {
         t.avoid.values().removeIf(until -> until < now);
         BlockPos c = v.centre();
         if (!v.dim().equals(level.dimension()) || !Arrived.at(level, c)) return;
-        int reach = Villages.townReach(v.id());
-        AABB box = new AABB(c.getX() - reach, c.getY() - 24, c.getZ() - reach, c.getX() + reach + 1, c.getY() + 40, c.getZ() + reach + 1);
+        int reach = TownSpread.edge(v.id());
+        AABB box = new AABB(c.getX() - reach, c.getY() - 40, c.getZ() - reach, c.getX() + reach + 1, c.getY() + 40, c.getZ() + reach + 1);
         List<ItemEntity> all = level.getEntitiesOfClass(ItemEntity.class, box, e -> e.isAlive() && !e.getItem().isEmpty());
         if (!all.isEmpty()) {
             Ground g = new Ground(level, v);

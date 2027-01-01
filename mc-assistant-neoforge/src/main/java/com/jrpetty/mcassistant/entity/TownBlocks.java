@@ -470,6 +470,7 @@ public final class TownBlocks {
      */
     public static void ledgerChanged(UUID village) {
         INDEX.remove(village);
+        TownSpread.changed(village);                                                    // [edge449]
     }
 
     private static int signature(UUID id) {

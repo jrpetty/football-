@@ -1302,7 +1302,10 @@ public final class Housekeeping {
         int fuelPri = s == Seasons.Season.WINTER ? 85 : s == Seasons.Season.AUTUMN ? 70 : 30;
         if (provider && l.stove() && l.shortOf(Stock.FUEL) && fuelPri >= floor) {
             int heat = l.want().get(Stock.FUEL) - l.have().get(Stock.FUEL);
-            out.add(want(Items.CHARCOAL, (heat + 3) / 4, fuelPri, s == Seasons.Season.WINTER || s == Seasons.Season.AUTUMN ? "for the stove this winter" : "for the stove"));
+            ItemStack fuel = stoveFuel(c.level(), c.village());                          // [fuel449] what there is to burn
+            int each = heat(fuel), n = (heat + each - 1) / each;
+            out.add(new Needs.Want(fuel, Math.max(1, Math.min(each > 1 ? Needs.MOST : LOGS_A_TRIP, n)), fuelPri,
+                s == Seasons.Season.WINTER || s == Seasons.Season.AUTUMN ? "for the stove this winter" : "for the stove", Goods.of(fuel)));
         }
         // A worn tool replaced before it breaks in its hand.
         Predicate<ItemStack> tool = Cafe.toolFor(c.folk().stationTask());
@@ -1326,6 +1329,44 @@ public final class Housekeeping {
             out.add(want(Items.WHEAT_SEEDS, 4, 15, "for the garden"));
         }
         return out;
+    }
+
+    /** [fuel449] Logs for the stove bought at one go, the charcoal the town keeps a household's fuel out of, and its logs and coal it does. */
+    private static final int LOGS_A_TRIP = 12, CHARCOAL_IN = 8, LOGS_OVER = 256, COAL_OVER = 128;
+
+    private record Fuels(ItemStack one, long at) {}
+
+    private static final Map<UUID, Fuels> FUELS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [fuel449] What a household is to ask the shop for, for its stove: charcoal while the town has any; else the wood it has most
+     * of, past what its builders want; else coal past what its miners do. (Charcoal was all anybody ever asked for. Willowplain had
+     * none, and ten thousand logs: forty-four folk took to their beds with a cold caught in a house with no fire in it.)
+     */
+    public static ItemStack stoveFuel(ServerLevel level, UUID village) {
+        long now = level.getGameTime();
+        Fuels f = FUELS.get(village);
+        if (f != null && now >= f.at() && now - f.at() < 600L) return f.one().copy();
+        ItemStack one = new ItemStack(Items.CHARCOAL);
+        int people = Villages.headcount(village);
+        if (Market.stock(level, village, s -> s.is(Items.CHARCOAL)) < CHARCOAL_IN
+            && Market.stock(level, village, s -> s.is(ItemTags.LOGS_THAT_BURN)) > LOGS_OVER + 2 * people) {
+            int most = 0;
+            for (var h : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(ItemTags.LOGS_THAT_BURN)) {
+                int n = Market.stock(level, village, s -> s.is(h.value()));
+                if (n > most) { most = n; one = h.value().getDefaultInstance(); }
+            }
+        } else if (Market.stock(level, village, s -> s.is(Items.CHARCOAL)) < CHARCOAL_IN
+            && Market.stock(level, village, s -> s.is(Items.COAL)) > COAL_OVER + 2 * people) {
+            one = Items.COAL.getDefaultInstance();
+        }
+        FUELS.put(village, new Fuels(one.copy(), now));
+        return one;
+    }
+
+    /** Tests: what is to burn looked for afresh. */
+    public static void fuelForTests(UUID village) {
+        FUELS.remove(village);
     }
 
     private static Needs.Want want(net.minecraft.world.item.Item it, int n, int priority, String why) {

@@ -236,8 +236,8 @@ public final class FireBrigade {
     private static List<BlockPos> burning(ServerLevel level, Villages.Village v) {
         List<BlockPos> out = new ArrayList<>();
         BlockPos c = v.centre();
-        int reach = Villages.townReach(v.id()) + 8;
-        int minY = Math.max(level.getMinBuildHeight(), c.getY() - 24), maxY = Math.min(level.getMaxBuildHeight() - 1, c.getY() + 48);
+        int reach = TownSpread.edge(v.id()) + 8;                                       // [edge449] every house the town has
+        int minY = Math.max(level.getMinBuildHeight(), c.getY() - 48), maxY = Math.min(level.getMaxBuildHeight() - 1, c.getY() + 48);
         for (int cx = (c.getX() - reach) >> 4; cx <= (c.getX() + reach) >> 4; cx++) {
             for (int cz = (c.getZ() - reach) >> 4; cz <= (c.getZ() + reach) >> 4; cz++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
@@ -270,11 +270,8 @@ public final class FireBrigade {
      */
     static boolean ours(ServerLevel level, Villages.Village v, BlockPos p) {
         if (level.getBlockState(p.below()).is(level.dimensionType().infiniburn())) return false;
-        BlockPos c = v.centre();
-        int reach = Villages.townReach(v.id());
-        boolean inTown = Math.max(Math.abs(p.getX() - c.getX()), Math.abs(p.getZ() - c.getZ())) <= reach + 4;
         if (onABuilding(v.id(), p, 2)) return true;
-        if (!inTown) return false;
+        if (!TownSpread.in(v, p, 4)) return false;
         for (Direction d : Direction.values()) {
             BlockPos n = p.relative(d);
             if (level.getBlockState(n).isFlammable(level, n, d.getOpposite())) return true;
@@ -779,8 +776,7 @@ public final class FireBrigade {
         BlockPos at = bolt.blockPosition();
         Villages.Village v = Villages.nearest(level, at, 160);
         if (v == null) return;
-        int reach = Villages.townReach(v.id()) + 16;
-        if (Math.max(Math.abs(at.getX() - v.centre().getX()), Math.abs(at.getZ() - v.centre().getZ())) > reach) return;
+        if (!TownSpread.in(v, at, 16)) return;
         Town t = TOWNS.computeIfAbsent(v.id(), k -> new Town());
         t.strike = at.immutable();
         t.struckAt = level.getGameTime();

@@ -318,7 +318,7 @@ public final class PlayerServices {
 
     /** The scale a map of the town is drawn at: the smallest that holds every street of it. */
     static byte mapScale(UUID village) {
-        int reach = Villages.townReach(village);
+        int reach = TownSpread.edge(village);
         byte scale = 0;
         while (scale < 2 && (64 << scale) < reach + 8) scale++;
         return scale;
@@ -533,8 +533,7 @@ public final class PlayerServices {
         for (Villages.Village v : Villages.every()) {
             if (!v.dim().equals(level.dimension())) continue;
             BlockPos c = v.centre();
-            int reach = Villages.townReach(v.id());
-            if (Math.max(Math.abs(p.getX() - c.getX()), Math.abs(p.getZ() - c.getZ())) > reach || Math.abs(p.getY() - c.getY()) > 48) continue;
+            if (!TownSpread.in(v, p, 0) || Math.abs(p.getY() - c.getY()) > 48) continue;
             double d = c.distSqr(p);
             if (d < bestD) {
                 bestD = d;
@@ -582,7 +581,7 @@ public final class PlayerServices {
         if (n.posted || Ledger.coins(v.id()) <= 0) return;
         n.posted = true;
         String name = Villages.name(v.id());
-        Raids.tellNear(level, v.centre(), Villages.townReach(v.id()) + 48, Component.literal("A busy night in " + name + " (" + why
+        Raids.tellNear(level, v.centre(), TownSpread.edge(v.id()) + 48, Component.literal("A busy night in " + name + " (" + why
             + "): the board posts a bounty — a coin or two for every monster killed in the town before dawn.")
             .withStyle(ChatFormatting.GOLD), false);
         for (AssistantEntity a : Villages.folkOf(v.id())) {
@@ -672,8 +671,7 @@ public final class PlayerServices {
         for (Villages.Village v : Villages.every()) {
             if (!v.dim().equals(level.dimension())) continue;
             BlockPos c = v.centre();
-            int reach = Villages.townReach(v.id()) + margin;
-            if (Math.max(Math.abs(p.getX() - c.getX()), Math.abs(p.getZ() - c.getZ())) <= reach && Math.abs(p.getY() - c.getY()) <= 48) return v;
+            if (TownSpread.in(v, p, margin) && Math.abs(p.getY() - c.getY()) <= 48) return v;
         }
         return null;
     }

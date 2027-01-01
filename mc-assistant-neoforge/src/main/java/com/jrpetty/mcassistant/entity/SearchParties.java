@@ -111,9 +111,7 @@ public final class SearchParties {
             double dx = at.getX() - z.center().getX(), dz = at.getZ() - z.center().getZ();
             if (dx * dx + dz * dz <= r * r && (!below || f.stationTask() == AssistantEntity.StationTask.MINE)) return true;
         }
-        int reach = Villages.townReach(v.id()) + 12;
-        double dx = at.getX() - v.centre().getX(), dz = at.getZ() - v.centre().getZ();
-        return dx * dx + dz * dz <= (double) reach * reach && !below;
+        return !below && TownSpread.in(v, at, 12);
     }
 
     // ------------------------------------------------------------------ the round of the town
@@ -242,8 +240,7 @@ public final class SearchParties {
         }
         if (s.stage == Stage.NIGHT) {
             // Out past the town at nightfall: home, and its own evening; in the town, its evening is its own already.
-            int reach = Villages.townReach(v.id());
-            if (Civics.flat(f, v.centre()) <= (double) reach * reach) {
+            if (TownSpread.in(v, f.blockPosition(), 0)) {
                 letGo(level, f.getUUID());
                 return null;
             }

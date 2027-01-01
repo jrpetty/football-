@@ -331,7 +331,9 @@ public final class Eyesores {
         if (!Arrived.here(level, x >> 4, z >> 4)) return;       // [0.380.0] (asked for and not made yet: next time round)
         boolean kept = keptOff(s, dx, dz);
         int y = top(level, x, z);
-        if (!level16(v, s, x, y, z)) return;                      // up a mountain or down a ravine: not the town's ground
+        // [crown449] What hangs is the town's by the ground under it, not by its own height: on any slope it was "up a mountain", and nobody's.
+        boolean crown = danglingCrown(level, new BlockPos(x, y, z), level.getBlockState(new BlockPos(x, y, z)));
+        if (!level16(v, s, x, crown ? groundUnder(level, x, y, z) : y, z)) return;                      // up a mountain or down a ravine: not the town's ground
         BlockPos at = new BlockPos(x, y, z);
         if (LandPlots.at(v.id(), x, z) != null) return;           // [tidy6] a player's land title: nothing on it is the town's to tidy
         if (Math.max(Math.abs(dx), Math.abs(dz)) <= s.built) Overhangs.look(level, v, x, y, z);   // [hang427] made ground with nothing under it
@@ -340,6 +342,7 @@ public final class Eyesores {
         boolean street = s.plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
         if (Math.max(Math.abs(dx), Math.abs(dz)) > s.built) {
             // Past the town as it stands: its eyesores only, never its looks (a field of turf, its streets not yet laid).
+            if (crown && !TownMine.inMine(v.id(), at)) { w.addFar(new Spot(Kind.HALF_TREE, at, "a crown hanging in the air")); return; }   // [crown449]
             if (kept || Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
             Spot far = classify(level, s.storehouse, at, st, above, false);   // a street not laid yet is nobody's road
             if (far != null && far.kind() != Kind.SCAR) w.addFar(far);
@@ -379,7 +382,7 @@ public final class Eyesores {
         }
         // [hang427] A crown left up in the air on a log or two, its trunk felled from under it: over a field or a garden as over the street
         // (one hung for good over Willowplain's allotments: the log in it kept its leaves alive, and nobody looks for litter on a farm).
-        if (danglingCrown(level, at, st)) { w.add(new Spot(Kind.HALF_TREE, at, "a crown hanging in the air")); return; }
+        if (crown) { w.add(new Spot(Kind.HALF_TREE, at, "a crown hanging in the air")); return; }
         if (kept || Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
         Spot spot = classify(level, s.storehouse, at, st, above, street);
         if (spot != null) w.add(spot);
@@ -404,7 +407,7 @@ public final class Eyesores {
         // A quick look first: most trees stand on their own trunk, and are not looked at whole.
         BlockPos under = at.below();
         while (under.getY() > at.getY() - 12 && level.getBlockState(under).is(BlockTags.LOGS)) under = under.below();
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 2; k++) {
             BlockState b = level.getBlockState(under.below(k));
             if (!b.isAir() && !b.is(BlockTags.LOGS) && !(b.getBlock() instanceof LeavesBlock)) return false;
         }
@@ -415,6 +418,17 @@ public final class Eyesores {
             if (by.getBlock() instanceof LeavesBlock && !by.getValue(LeavesBlock.PERSISTENT)) leaves++;
         }
         return leaves >= 4;
+    }
+
+    /** [crown449] The top of the ground under what hangs at this height (as far down as any tree is tall). */
+    private static int groundUnder(ServerLevel level, int x, int y, int z) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, y, z);
+        for (int k = 0; k < 40; k++) {
+            BlockState b = level.getBlockState(p);
+            if (!b.isAir() && !b.is(BlockTags.LOGS) && !(b.getBlock() instanceof LeavesBlock) && !b.canBeReplaced()) return p.getY();
+            p.move(Direction.DOWN);
+        }
+        return y;
     }
 
     /** The biggest tree looked at whole. */
@@ -445,7 +459,7 @@ public final class Eyesores {
         // Two blocks of nothing more under the lowest of it: a crown a player or a storm left a block short of the ground is not asked about.
         BlockPos low = at;
         for (BlockPos p : logs) if (p.getY() < low.getY()) low = p;
-        for (int k = 1; k <= 3; k++) {
+        for (int k = 1; k <= 2; k++) {
             BlockState under = level.getBlockState(low.below(k));
             if (!under.isAir() && !(under.getBlock() instanceof LeavesBlock)) return java.util.Set.of();
         }

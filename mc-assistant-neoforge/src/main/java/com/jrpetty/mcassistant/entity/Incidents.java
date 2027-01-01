@@ -362,8 +362,7 @@ final class Incidents {
         }
         if (g.hasLineOfSight(f)) t.unseen = 0;
         else t.unseen += 4;
-        int edge = Villages.townReach(v.id()) + 32;
-        boolean fled = Math.max(Math.abs(f.getX() - v.centre().getX()), Math.abs(f.getZ() - v.centre().getZ())) > edge;
+        boolean fled = !TownSpread.in(v, f.blockPosition(), 32);
         if (gt - t.since > CHASE_MOST || d > LOSE || t.unseen > 120 && d > 12 || fled) {
             lost(level, v, g, f, t, fled);
             return null;

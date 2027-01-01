@@ -268,6 +268,12 @@ public final class Needs {
     /** What the town's folk want, by ware, for the shop's range (StockKeeper.range): what is on their lists today. */
     static Map<String, StockKeeper.Ware> wares(ServerLevel level, Villages.Village v) {
         Map<String, StockKeeper.Ware> out = new java.util.LinkedHashMap<>();
+        // [fuel449] The stove's fuel is got in by the households asking for it, not one of it to see if it sells.
+        int fuel = 0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            Made l = a instanceof VillageFolkEntity f && f.isAlive() ? LISTS.get(f.getUUID()) : null;
+            if (l != null) for (Want w : l.wants()) if (Housekeeping.FUEL.test(w.sample())) fuel += w.count();
+        }
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || !f.isAlive()) continue;
             Made l = LISTS.get(f.getUUID());
@@ -278,7 +284,8 @@ public final class Needs {
                 boolean food = w.sample().get(DataComponents.FOOD) != null;
                 Item make = food || RecipeBook.waysFor(level, w.sample().getItem()).isEmpty() ? null : w.sample().getItem();
                 Item item = w.sample().getItem();
-                out.put(key, new StockKeeper.Ware(key, s -> s.is(item), w.sample().copy(), food, make, 1, 1));
+                boolean burns = Housekeeping.FUEL.test(w.sample());
+                out.put(key, new StockKeeper.Ware(key, s -> s.is(item), w.sample().copy(), food, make, burns ? 8 : 1, burns ? Math.min(64, fuel) : 1));
             }
         }
         return out;

@@ -82,14 +82,11 @@ public final class AtYourSide {
     /** Out past the watch's own ground: the monsters on a player in the fields, on the road in, in the wood. */
     static List<Mob> onPlayers(ServerLevel level, Villages.Village v) {
         List<Mob> out = new ArrayList<>();
-        int own = Villages.townReach(v.id()) + WatchClears.EDGE, reach = Villages.townReach(v.id()) + OUT;
         for (ServerPlayer p : level.players()) {
-            double off = Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()));
-            if (off > reach || off < own - ON_THEM || !p.isAlive() || p.isSpectator() || p.getAbilities().invulnerable) continue;
+            if (!TownSpread.in(v, p.blockPosition(), OUT) || TownSpread.in(v, p.blockPosition(), WatchClears.EDGE - (int) ON_THEM) || !p.isAlive() || p.isSpectator() || p.getAbilities().invulnerable) continue;
             for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(ON_THEM, 8.0, ON_THEM),
                     m -> m.getTarget() == p && WatchClears.monster(m) && WatchClears.upAbout(level, v.centre(), m))) {
-                double far = Math.max(Math.abs(m.getX() - v.centre().getX()), Math.abs(m.getZ() - v.centre().getZ()));
-                if (far > own && after(m, v.id()) != null) out.add(m);
+                if (!TownSpread.in(v, m.blockPosition(), WatchClears.EDGE) && after(m, v.id()) != null) out.add(m);
             }
         }
         return out;

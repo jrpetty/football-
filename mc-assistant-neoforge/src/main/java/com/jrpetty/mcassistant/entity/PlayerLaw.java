@@ -371,8 +371,7 @@ public final class PlayerLaw {
             if (!(a instanceof net.minecraft.world.entity.animal.Cow || a instanceof net.minecraft.world.entity.animal.Sheep
                 || a instanceof net.minecraft.world.entity.animal.Pig || a instanceof net.minecraft.world.entity.animal.Chicken
                 || a instanceof net.minecraft.world.entity.animal.Rabbit || a instanceof net.minecraft.world.entity.animal.goat.Goat)) return;
-            int reach = Villages.townReach(v.id());
-            if (Math.max(Math.abs(a.getX() - v.centre().getX()), Math.abs(a.getZ() - v.centre().getZ())) > reach) return;
+            if (!TownSpread.in(v, a.blockPosition(), 0)) return;
             if (Laws.witness(level, v.id(), p) == null) return;
             POACHED.add(a.getUUID());
             // [identity] Where its law-book reserves the hunting, the law-book has it as poaching (LawBook.onDeath): once.
@@ -420,10 +419,9 @@ public final class PlayerLaw {
         }
         // Driving it out: weapons drawn, at its back, a shove now and then, till it is out past the town's edge.
         CompoundTag r = record(v.id(), p.getUUID());
-        int reach = Villages.townReach(v.id());
-        double out = Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()));
-        if (out > reach + 8 || r.getLong("outUntil") <= gt) {
-            if (out > reach + 8) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "And stay out!", "Don't come back till you've paid your fine!",
+        boolean out = !TownSpread.in(v, p.blockPosition(), 8);
+        if (out || r.getLong("outUntil") <= gt) {
+            if (out) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "And stay out!", "Don't come back till you've paid your fine!",
                 "That's the edge of town. It's where you stop.", "The town's open to you again once the fine's paid.",
                 "Out it is. The watch house takes coin, when you're ready.", "We'll see you when the fine's settled."));
             Incidents.endTask(g);

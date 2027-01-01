@@ -479,9 +479,17 @@ public class TidyGameTests {
         Kit.log("tdy03 the acacia at " + slant.toShortString() + " seen to from " + foot.toShortString());
         helper.assertTrue(slant.getY() - foot.getY() > 6 && !level.getBlockState(foot.below()).isAir() && !level.getBlockState(foot).blocksMotion(), "seen to from the ground under it: " + foot);
 
+        // [crown449] And one past the town's first streets, twenty blocks up (on a hillside it was "up a mountain", and out there nobody's at all).
+        BlockPos high = ground(level, heart, 44, 10).above(20);
+        for (BlockPos p : BlockPos.betweenClosed(high.offset(-1, 0, -1), high.offset(1, 1, 1))) {
+            level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 2 | 16);
+        }
+        level.setBlock(high, Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
         TownLooks.measureNow(level, v);
         Eyesores.Walk w = Eyesores.last(village);
         Kit.log("tdy03 found: " + census(w));
+        helper.assertTrue(w.spots.stream().anyMatch(sp -> sp.pos().equals(high)), "the crown high up past the first streets found: " + census(w));
+        for (BlockPos p : BlockPos.betweenClosed(high.offset(-1, 0, -1), high.offset(1, 1, 1))) level.setBlock(p.immutable(), Blocks.AIR.defaultBlockState(), 2 | 16);
         for (Eyesores.Spot sp : w.spots) Kit.log("tdy03   " + sp.kind() + " at " + sp.pos().toShortString() + " (" + sp.note() + ")");
         Eyesores.Kind[] want = { Eyesores.Kind.PILLAR, Eyesores.Kind.STRAY, Eyesores.Kind.HOLE, Eyesores.Kind.SCAR, Eyesores.Kind.HALF_TREE,
             Eyesores.Kind.TORCH, Eyesores.Kind.SPILL, Eyesores.Kind.LEAVES, Eyesores.Kind.ROAD };

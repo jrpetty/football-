@@ -320,7 +320,7 @@ public final class WindowBoxes {
     static void rounds(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L, tod = level.getDayTime() % 24000L;
-        int reach = Villages.townReach(id) + 8;
+        int reach = TownSpread.edge(id) + 8;
         List<BlockPos> boxes = WorkSites.boxesNear(level, v.centre(), reach);
         if (tod >= 1000L && tod < 9000L && TENDED.getOrDefault(id, -1L) != day) {
             TENDED.put(id, day);
@@ -502,7 +502,7 @@ public final class WindowBoxes {
     /** The boxes' lines for /village items work. */
     static List<String> report(ServerLevel level, Villages.Village v) {
         List<String> out = new ArrayList<>();
-        List<BlockPos> boxes = WorkSites.boxesNear(level, v.centre(), Villages.townReach(v.id()) + 8);
+        List<BlockPos> boxes = WorkSites.boxesNear(level, v.centre(), TownSpread.edge(v.id()) + 8);
         int hung = WorkTools.count(v.id(), "work.boxes");
         if (boxes.isEmpty() && hung == 0) return out;
         int bloom = 0;

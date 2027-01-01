@@ -198,8 +198,7 @@ public final class StuckSpots {
         Villages.Village v = Villages.get(a.ownerId());
         if (v == null || !v.dim().equals(level.dimension())) return false;
         BlockPos here = a.blockPosition();
-        int reach = Villages.townReach(v.id());
-        if (Math.max(Math.abs(here.getX() - v.centre().getX()), Math.abs(here.getZ() - v.centre().getZ())) > reach) return false;
+        if (!TownSpread.in(v, here, 0)) return false;
         BlockPos goal = p == null ? null : p.getTarget();
         // [fix78] Beside its goal where there is room to stand by it, else (a goal up on a roof, inside a wall) out on the street.
         boolean moved = goal != null && goal.distManhattan(here) <= NEAR_GOAL && a.putBeside(goal);
@@ -249,8 +248,7 @@ public final class StuckSpots {
         UUID id = a.ownerId();
         Villages.Village v = id == null ? null : Villages.get(id);
         if (v == null || !v.dim().equals(level.dimension())) return;
-        int reach = Villages.townReach(id) + 8;
-        if (Math.max(Math.abs(here.getX() - v.centre().getX()), Math.abs(here.getZ() - v.centre().getZ())) > reach) return;
+        if (!TownSpread.in(v, here, 8)) return;
         Path p = a.getNavigation().getPath();
         String cause = why(level, here, p);
         Spot s = spot(id, here, cause);

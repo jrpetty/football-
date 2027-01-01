@@ -266,7 +266,7 @@ public final class Post {
      */
     static void carriers(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        int reach = Villages.townReach(id) + 8;
+        int reach = TownSpread.edge(id) + 8;
         AABB box = new AABB(v.centre()).inflate(reach, 48, reach);
         long day = Civics.day(level);
         for (VillageFolkEntity x : level.getEntitiesOfClass(VillageFolkEntity.class, box, VillageFolkEntity::isAlive)) {
@@ -489,8 +489,7 @@ public final class Post {
 
     private static boolean inTown(ServerLevel level, Villages.Village v, UUID player) {
         Player p = level.getPlayerByUUID(player);
-        int reach = Villages.townReach(v.id()) + 8;
-        return p != null && p.blockPosition().distSqr(v.centre()) <= (double) reach * reach;
+        return p != null && p.level() == level && TownSpread.in(v, p.blockPosition(), 8);
     }
 
     /** Walk the round: to each letter's reader in turn, and into their hands. */

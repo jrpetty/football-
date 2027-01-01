@@ -803,7 +803,7 @@ public final class Golems {
     static int adopt(ServerLevel level, Villages.Village v, @Nullable VillageFolkEntity by) {
         UUID id = v.id();
         Town t = town(id);
-        int reach = Math.max(48, Villages.townReach(id));
+        int reach = Math.max(48, TownSpread.edge(id));
         BlockPos c = v.centre();
         AABB box = new AABB(c).inflate(reach, 24, reach);
         int n = 0;

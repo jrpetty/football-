@@ -790,7 +790,7 @@ final class Beats {
         long gt = level.getGameTime();
         for (Player p : level.players()) {
             if (!PlayerLaw.onPatrol(v.id(), p.getUUID())) continue;
-            if (p.blockPosition().distSqr(v.centre()) > (double) (Villages.townReach(v.id()) + 16) * (Villages.townReach(v.id()) + 16)) continue;
+            if (!TownSpread.in(v, p.blockPosition(), 16)) continue;
             felt(v.id(), p.blockPosition(), gt);
         }
     }

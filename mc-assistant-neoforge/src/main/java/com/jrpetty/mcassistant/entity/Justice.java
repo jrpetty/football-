@@ -778,7 +778,7 @@ public final class Justice extends SavedData {
         if (v == null) return;
         if (dead instanceof VillageFolkEntity f && (f.isShowcase() || f.isHired() || !v.id().equals(f.ownerId()))) return;
         int reach = Villages.townReach(v.id());
-        if (dead instanceof ServerPlayer && Math.max(Math.abs(dead.getX() - v.centre().getX()), Math.abs(dead.getZ() - v.centre().getZ())) > reach + 16) return;
+        if (dead instanceof ServerPlayer && !TownSpread.in(v, dead.blockPosition(), 16)) return;
         HURTS.remove(p.getUUID());
         String victimName = dead instanceof ServerPlayer vp ? Belonging.called(vp) : ((VillageFolkEntity) dead).displayNameCap();
         long now = level.getGameTime();

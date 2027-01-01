@@ -390,12 +390,11 @@ public final class WatchDogs {
         if (now != null) w.setTarget(null);
         Villages.Village v = Villages.get(village);
         if (v == null) return false;
-        int reach = Villages.townReach(village) + Patrols.ABROAD;
         Mob near = null;
         double bd = SCENT * SCENT;
         for (Mob m : level.getEntitiesOfClass(Mob.class, w.getBoundingBox().inflate(SCENT, 6, SCENT),
                 m -> Patrols.hostile(m) && !(m instanceof Creeper))) {
-            if (Math.max(Math.abs(m.getX() - v.centre().getX()), Math.abs(m.getZ() - v.centre().getZ())) > reach) continue;
+            if (!TownSpread.in(v, m.blockPosition(), Patrols.ABROAD)) continue;
             double d = m.distanceToSqr(w);
             if (d < bd) { bd = d; near = m; }
         }

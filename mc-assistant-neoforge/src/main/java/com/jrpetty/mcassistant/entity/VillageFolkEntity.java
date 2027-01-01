@@ -2776,8 +2776,8 @@ public class VillageFolkEntity extends AssistantEntity {
     private static boolean placeForAChild(VillageFolkEntity grown) {
         BlockPos at = grown.blockPosition(), heart = grown.villageCentre();
         if (!(grown.level() instanceof net.minecraft.server.level.ServerLevel sl) || heart == null) return false;
-        int reach = Math.max(64, Villages.townReach(grown.ownerId())) + 32;
-        if (Math.abs(at.getX() - heart.getX()) > reach || Math.abs(at.getZ() - heart.getZ()) > reach) return false;
+        if (Math.max(Math.abs(at.getX() - heart.getX()), Math.abs(at.getZ() - heart.getZ())) > 96
+            && !TownSpread.in(Villages.get(grown.ownerId()), at, 32)) return false;
         return !MineStairs.underground(sl, at) && !MineSafety.below(sl, grown.ownerId(), at);
     }
 
@@ -3736,8 +3736,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // Only those who are home: anywhere in the town. (Forty-eight blocks round the heart was the
         // town of a young village; the hundred's houses ran out to sixty and more, and those who
         // lived in them never took on a ration of an evening.)
-        int home = Math.max(48, Villages.townReach(village) + 8);
-        if (Math.max(Math.abs(heart.getX() - getBlockX()), Math.abs(heart.getZ() - getBlockZ())) > home) return false;
+        if (Math.max(Math.abs(heart.getX() - getBlockX()), Math.abs(heart.getZ() - getBlockZ())) > 48
+            && !TownSpread.in(Villages.get(village), blockPosition(), 8)) return false;
         // Rations, not seed: a farmer's carrots and potatoes are for the ground.
         int have = countMatching(st -> st.get(net.minecraft.core.component.DataComponents.FOOD) != null
             && !(stationTask() == StationTask.FARM
@@ -7936,6 +7936,9 @@ public class VillageFolkEntity extends AssistantEntity {
     public BlockPos productionChest() {
         return productionChest;
     }
+
+    /** Tests: this chest is its own. */
+    public void chestForTests(BlockPos at) { productionChest = at.immutable(); }
 
     /** The village's production chests (never cleared out into the storehouse), as BlockPos longs. */
     public static java.util.Set<Long> productionChests(UUID village) {

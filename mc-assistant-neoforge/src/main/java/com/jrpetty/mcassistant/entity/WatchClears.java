@@ -211,14 +211,14 @@ public final class WatchClears {
     /** The town's ground for the watch: its reach and a little past it. */
     static AABB townBox(Villages.Village v, int past) {
         BlockPos c = v.centre();
-        int r = Villages.townReach(v.id()) + past;
+        int r = TownSpread.edge(v.id()) + past;                                        // [edge449]
         return new AABB(c.getX() - r, c.getY() - 48, c.getZ() - r, c.getX() + r + 1, c.getY() + 48, c.getZ() + r + 1);
     }
 
     /** Every monster up about the town now. */
     static List<Mob> about(ServerLevel level, Villages.Village v) {
         BlockPos c = v.centre();
-        return level.getEntitiesOfClass(Mob.class, townBox(v, EDGE), m -> monster(m) && upAbout(level, c, m));
+        return level.getEntitiesOfClass(Mob.class, townBox(v, EDGE), m -> monster(m) && TownSpread.in(v, m.blockPosition(), EDGE) && upAbout(level, c, m));
     }
 
     /** "2 zombies, 1 creeper", most first. */
@@ -285,7 +285,8 @@ public final class WatchClears {
         if (g.talkPartner() != null || g.companionPlayer() != null || g.guidePlayer() != null) return "with a player";
         if (g.getHealth() < g.getMaxHealth() * 0.5F) return "hurt (" + (int) g.getHealth() + " of " + (int) g.getMaxHealth() + ")";
         if (g.shouldDisengage()) return "outmatched";
-        if (Math.max(Math.abs(g.getX() - c.getX()), Math.abs(g.getZ() - c.getZ())) > reach + Patrols.ABROAD) return "out of the town";
+        if (Math.max(Math.abs(g.getX() - c.getX()), Math.abs(g.getZ() - c.getZ())) > reach + Patrols.ABROAD
+            && !TownSpread.in(Villages.get(g.ownerId()), g.blockPosition(), Patrols.ABROAD)) return "out of the town";
         return "";
     }
 
@@ -870,7 +871,7 @@ public final class WatchClears {
         int out = Math.max(Math.abs(dx), Math.abs(dz));
         if (out < TownPlan.PLAZA) return "on the square";
         String dir = compass(dx, dz);
-        if (out <= Villages.townReach(v.id())) return "in the street, " + out + " blocks " + dir + " of the square";
+        if (TownSpread.in(v, p, 0)) return "in the street, " + out + " blocks " + dir + " of the square";
         return "out past the town, " + out + " blocks " + dir;
     }
 
@@ -929,8 +930,7 @@ public final class WatchClears {
         for (Villages.Village v : Villages.every()) {
             if (!v.dim().equals(level.dimension())) continue;
             BlockPos c = v.centre();
-            int reach = Villages.townReach(v.id()) + EDGE;
-            if (Math.max(Math.abs(p.getX() - c.getX()), Math.abs(p.getZ() - c.getZ())) > reach || Math.abs(p.getY() - c.getY()) > 48) continue;
+            if (!TownSpread.in(v, p, EDGE) || Math.abs(p.getY() - c.getY()) > 48) continue;
             double d = c.distSqr(p);
             if (d < bestD) { bestD = d; best = v; }
         }

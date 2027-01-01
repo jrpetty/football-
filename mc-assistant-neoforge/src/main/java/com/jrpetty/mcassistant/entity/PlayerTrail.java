@@ -94,8 +94,7 @@ public final class PlayerTrail {
     static UUID townAt(ServerLevel level, BlockPos at) {
         Villages.Village v = Villages.nearest(level, at, Villages.VILLAGE_RANGE);
         if (v == null || !v.dim().equals(level.dimension())) return null;
-        int reach = Villages.townReach(v.id()) + 16;
-        return Math.max(Math.abs(at.getX() - v.centre().getX()), Math.abs(at.getZ() - v.centre().getZ())) <= reach ? v.id() : null;
+        return TownSpread.in(v, at, 16) ? v.id() : null;
     }
 
     /** The players in this town at any time since then (game time), now included. */

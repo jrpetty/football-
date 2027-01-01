@@ -62,8 +62,7 @@ public final class Phantoms {
     public static Villages.Village townUnder(Level level, double x, double z) {
         for (Villages.Village v : Villages.every()) {
             if (!v.dim().equals(level.dimension())) continue;
-            int r = Villages.townReach(v.id()) + MARGIN;
-            if (Math.abs(x - (v.centre().getX() + 0.5)) <= r && Math.abs(z - (v.centre().getZ() + 0.5)) <= r) return v;
+            if (com.jrpetty.mcassistant.entity.TownSpread.in(v, x, z, MARGIN)) return v;
         }
         return null;
     }
@@ -121,7 +120,7 @@ public final class Phantoms {
         boolean allowed = AssistantConfig.villagePhantoms();
         for (Villages.Village v : Villages.every()) {
             if (!v.dim().equals(level.dimension()) || !com.jrpetty.mcassistant.entity.Arrived.at(level, v.centre())) continue;
-            int r = Villages.townReach(v.id()) + MARGIN;
+            int r = com.jrpetty.mcassistant.entity.TownSpread.edge(v.id()) + MARGIN;
             BlockPos c = v.centre();
             AABB sky = new AABB(c.getX() - r, c.getY() - 48, c.getZ() - r, c.getX() + r + 1, c.getY() + 128, c.getZ() + r + 1);
             for (Phantom p : level.getEntitiesOfClass(Phantom.class, sky, Entity::isAlive)) {

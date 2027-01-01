@@ -66,6 +66,8 @@ public final class Patrols {
     static final int LOOK = 40;
     /** The longest a leg of the beat is given before the guard gives it up for the next. */
     static final int LEG_MOST = 300;
+    /** [edge449] A stop further off than this is walked to a stretch at a time. */
+    static final int FAR_LEG = 40;
     /** The most beats a town's streets are cut into. */
     static final int MOST_BEATS = 8;
     /** How near the leader a monster has to be for its escort to go for it. */
@@ -80,7 +82,7 @@ public final class Patrols {
     private static final class Round {
         int beat = -1, size = -1, stop;
         boolean walking;
-        long legStart, until, greeted = -100000L, pathAt = -100000L;
+        long legStart, most = LEG_MOST, until, greeted = -100000L, pathAt = -100000L;
         @Nullable BlockPos heading;
     }
 
@@ -169,7 +171,7 @@ public final class Patrols {
     /** Is this guard about the town's streets (not off past its edge), so that its beat is its plot? */
     public static boolean onTheStreets(VillageFolkEntity g) {
         if (g.stationTask() != StationTask.GUARD || g.villageCentre() == null || g.ownerId() == null || away(g)) return false;
-        return out(g.villageCentre(), g.getX(), g.getZ()) <= Villages.townReach(g.ownerId()) + ABROAD;
+        return TownSpread.in(Villages.get(g.ownerId()), g.blockPosition(), ABROAD);
     }
 
     // ------------------------------------------------------------------ the beats
@@ -260,6 +262,66 @@ public final class Patrols {
         return out;
     }
 
+    /** With fewer guards than this nobody has a beat of the outskirts to itself. */
+    static final int FEW = 4;
+
+    /**
+     * [edge449] The doors out past the town's first streets, one stop before each that can be walked to. The rounds stopped where
+     * the streets first laid out did: three in four of Willowplain's homes had never had a guard go by.
+     */
+    static List<BlockPos> outskirts(ServerLevel level, Villages.Village v) {
+        List<BlockPos> out = new ArrayList<>();
+        List<Ledger.Building> far = TownSpread.far(v);
+        if (far.isEmpty()) return out;
+        Reach walk = Reach.of(level, v.id(), v.centre());
+        for (Ledger.Building b : far) {
+            BlockPos at = FireSafety.front(b, 2);
+            if (level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) == null) continue;
+            BlockPos p = new BlockPos(at.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ()), at.getZ());
+            if (walk != null && walk.covers(p.getX(), p.getZ()) && !walk.reaches(p, 1)) {
+                p = walk.nearest(at, 0, 10);
+                if (p == null) continue;
+            }
+            if (!level.getFluidState(p.below()).isEmpty() || !level.getFluidState(p).isEmpty()) continue;
+            boolean near = false;
+            for (BlockPos q : out) if (Math.abs(q.getX() - p.getX()) + Math.abs(q.getZ() - p.getZ()) < 10) { near = true; break; }
+            if (!near) out.add(p.immutable());
+        }
+        return out;
+    }
+
+    /** These stops cut into so many runs of as many each, going round the heart from the widest gap between them; each in walking order. */
+    static List<List<BlockPos>> arcs(BlockPos c, List<BlockPos> stops, int n) {
+        List<BlockPos> round = new ArrayList<>(stops);
+        java.util.function.ToDoubleFunction<BlockPos> turn = p -> Math.atan2(p.getZ() - c.getZ(), p.getX() - c.getX());
+        round.sort(java.util.Comparator.comparingDouble(turn));
+        int from = 0;
+        double widest = -1;
+        for (int i = 0; i < round.size(); i++) {
+            double gap = turn.applyAsDouble(round.get(i)) - turn.applyAsDouble(round.get(Math.floorMod(i - 1, round.size())));
+            if (gap < 0) gap += Math.PI * 2;
+            if (gap > widest) { widest = gap; from = i; }
+        }
+        java.util.Collections.rotate(round, -from);
+        List<List<BlockPos>> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            List<BlockPos> run = new ArrayList<>(round.subList(round.size() * i / n, round.size() * (i + 1) / n));
+            if (run.isEmpty()) continue;
+            // The nearest to the heart first, and on each time to the nearest not yet walked to.
+            List<BlockPos> way = new ArrayList<>();
+            BlockPos at = c;
+            while (!run.isEmpty()) {
+                BlockPos next = run.get(0);
+                for (BlockPos p : run) if (p.distSqr(at) < next.distSqr(at)) next = p;
+                run.remove(next);
+                way.add(next);
+                at = next;
+            }
+            out.add(way);
+        }
+        return out;
+    }
+
     /** Which street out a stop is on: the square and the ring street nought, the next one, and so on. */
     private static int band(BlockPos c, BlockPos p) {
         int d = out(c, p.getX(), p.getZ());
@@ -270,12 +332,17 @@ public final class Patrols {
     static List<List<BlockPos>> beats(ServerLevel level, Villages.Village v, int guards) {
         UUID id = v.id();
         int buildings = Ledger.buildings(id).size();
-        int n = Math.max(1, Math.min(MOST_BEATS, guards));
+        int n = Math.max(1, Math.min(2 * MOST_BEATS, guards));
         long now = level.getGameTime();
         Beats b = BEATS.get(id);
         if (b != null && b.guards() == n && b.buildings() == buildings && now - b.at() < 6000L && now >= b.at()) return b.beats();
-        List<BlockPos> stops = stops(level, v);
-        List<List<BlockPos>> cut = stops.isEmpty() ? List.of() : cut(v.centre(), stops, n);
+        List<BlockPos> stops = stops(level, v), past = outskirts(level, v);
+        // [edge449] Half the watch to the first streets, and the rest each its own run of the doors further out; a handful of guards, all of it between them.
+        int outer = guards < FEW || past.isEmpty() ? 0 : Math.min(MOST_BEATS, Math.min(guards / 2, 1 + past.size() / 4));
+        if (outer == 0) for (BlockPos p : past) stops.add(p);
+        int inner = Math.min(MOST_BEATS, n - outer);
+        List<List<BlockPos>> cut = new ArrayList<>(stops.isEmpty() ? List.of() : cut(v.centre(), stops, inner));
+        if (outer > 0) cut.addAll(arcs(v.centre(), past, outer));
         BEATS.put(id, new Beats(cut, n, buildings, now));
         return cut;
     }
@@ -327,7 +394,11 @@ public final class Patrols {
         }
         PathNavigation nav = g.getNavigation();
         if (r.walking) {
-            if (!nav.isDone() && now - r.legStart < LEG_MOST) return true;    // on its way
+            if (!nav.isDone() && now - r.legStart < r.most) return true;      // on its way
+            if (r.most > LEG_MOST && r.heading != null && now - r.legStart < r.most && r.heading.distSqr(g.blockPosition()) > 16.0) {
+                Incidents.walk(g, r.heading, 0.8D);                           // [edge449] a long way off: a stretch of it at a time
+                return true;
+            }
             if (!nav.isDone()) nav.stop();                                    // a leg it can't finish: on to the next
             r.walking = false;
             r.until = now + LOOK + g.getRandom().nextInt(60);                // a stand, and a look about
@@ -341,7 +412,10 @@ public final class Patrols {
             int k = Math.floorMod(r.stop + i, beat.size());
             BlockPos to = beat.get(k);
             if (to.distSqr(g.blockPosition()) < 9.0) continue;               // standing on it already
-            if (nav.moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.8D)) {
+            int far = out(to, g.getX(), g.getZ());
+            if (far > FAR_LEG) Incidents.walk(g, to, 0.8D);
+            if (far > FAR_LEG || nav.moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0.8D)) {
+                r.most = far > FAR_LEG ? LEG_MOST + 12 * far : LEG_MOST;
                 r.stop = Math.floorMod(k + 1, beat.size());
                 r.walking = true;
                 r.legStart = now;
@@ -431,7 +505,7 @@ public final class Patrols {
         LivingEntity t = g.getTarget();
         if (t != null && t.isAlive()) return false;
         if (g.shouldDisengage()) return false;
-        return out(centre, g.getX(), g.getZ()) <= reach + ABROAD;
+        return out(centre, g.getX(), g.getZ()) <= reach + ABROAD || TownSpread.in(Villages.get(g.ownerId()), g.blockPosition(), ABROAD);
     }
 
     /** Can this guard take that on? A creeper from range, or with a blade (AssistantEntity.facesCreepers). */
@@ -465,9 +539,9 @@ public final class Patrols {
         List<VillageFolkEntity> free = new ArrayList<>();
         for (VillageFolkEntity g : watch(id)) if (free(g, c, reach)) free.add(g);
         if (free.isEmpty()) return;
-        int edge = reach + DANGER;
-        AABB box = new AABB(c.getX() - edge - DANGER, c.getY() - 24, c.getZ() - edge - DANGER,
-            c.getX() + edge + DANGER + 1, c.getY() + 24, c.getZ() + edge + DANGER + 1);
+        int edge = TownSpread.edge(id) + DANGER;                                        // [edge449] every door of the town, not its first streets
+        AABB box = new AABB(c.getX() - edge - DANGER, c.getY() - 48, c.getZ() - edge - DANGER,
+            c.getX() + edge + DANGER + 1, c.getY() + 48, c.getZ() + edge + DANGER + 1);
         // Up where the folk are: one in a cave under the town is no danger to anybody.
         List<Mob> monsters = level.getEntitiesOfClass(Mob.class, box,
             m -> hostile(m) && (m.getY() >= c.getY() - 8 || level.canSeeSky(m.blockPosition())));
@@ -475,10 +549,10 @@ public final class Patrols {
         List<LivingEntity> people = new ArrayList<>();
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (a instanceof VillageFolkEntity f && f.isAlive() && f.stationTask() != StationTask.GUARD
-                    && out(c, f.getX(), f.getZ()) <= edge) people.add(f);
+                    && TownSpread.in(v, f.blockPosition(), DANGER)) people.add(f);
         }
         for (Player p : level.players()) {
-            if (out(c, p.getX(), p.getZ()) <= edge && Math.abs(p.getY() - c.getY()) < 24 && belongs(id, p, now)) people.add(p);
+            if (TownSpread.in(v, p.blockPosition(), DANGER) && Math.abs(p.getY() - c.getY()) < 48 && belongs(id, p, now)) people.add(p);
         }
         if (people.isEmpty()) return;
         for (Mob m : monsters) {
@@ -585,11 +659,9 @@ public final class Patrols {
         if (t == null || g.onWatch() || away(g) || ESCORTING.contains(g.getUUID())) return;
         Villages.Village v = Villages.get(village);
         if (v == null) return;
-        int edge = Villages.townReach(village) + CHASE;
-        BlockPos c = v.centre();
-        if (out(c, t.getX(), t.getZ()) <= edge && out(c, g.getX(), g.getZ()) <= edge + 8) return;
+        if (TownSpread.in(v, t.blockPosition(), CHASE) && TownSpread.in(v, g.blockPosition(), CHASE + 8)) return;
         // [side114] One that is on a player in the fields, or that has turned on the guard at arm's length: the fight is seen through.
-        if (t instanceof Mob m && out(c, t.getX(), t.getZ()) <= Villages.townReach(village) + AtYourSide.OUT + 8
+        if (t instanceof Mob m && TownSpread.in(v, t.blockPosition(), AtYourSide.OUT + 8)
                 && (AtYourSide.after(m, village) != null || m.getTarget() == g && m.distanceToSqr(g) < 36.0)) return;
         g.setTarget(null);
         g.getNavigation().stop();
@@ -665,7 +737,7 @@ public final class Patrols {
     static boolean about(VillageFolkEntity elder, UUID village) {
         if (!elder.isAlive() || elder.isSleeping() || elder.isBaby() || away(elder)) return false;
         Villages.Village v = Villages.get(village);
-        if (v == null || out(v.centre(), elder.getX(), elder.getZ()) > Villages.townReach(village) + CHASE) return false;
+        if (v == null || !TownSpread.in(v, elder.blockPosition(), CHASE)) return false;
         if (Assemblies.attending(elder) || elder.talkPartner() != null) return true;      // speaking: stood by
         WorkZone z = elder.workZone();
         if (z != null && z.containsColumn(elder.blockPosition())) return false;          // at its work
