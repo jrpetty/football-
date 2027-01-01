@@ -420,6 +420,7 @@ public final class Newcomers {
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 BlockPos top = new BlockPos(x, y, z);
                 if (!level.getFluidState(top.below()).isEmpty() || !level.getBlockState(top.below()).isFaceSturdy(level, top.below(), Direction.UP)) continue;
+                if (!StuckSpots.openGround(level, top)) continue;           // [ledge464]
                 return top;
             }
         }

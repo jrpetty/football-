@@ -10876,10 +10876,15 @@ public class VillageFolkEntity extends AssistantEntity {
         // [bank419] Two furnaces' worth, with timber in plenty: eight logs in one was all a smelter had on at a time.
         int toSpare = logsToSpare(server, village), load = toSpare >= 96 ? 32 : 16;
         if (hearth && toSpare < 4) toSpare = Math.min(4, Market.stock(server, village, st -> st.is(net.minecraft.tags.ItemTags.LOGS)));
-        int spare = Math.min(load, toSpare);
+        int share = toSpare >= 4 ? 0 : Fuel.burnersShare(server, village);          // [burn464] the day's share of the builders' logs, with iron waiting on it
+        int spare = Math.min(load, Math.max(toSpare, share));
         int have = countCarried(logs);
         if (have < 4 && spare < 4) return false;
-        if (have < load && spare > 0) have += drawFrom(villageCentre, logs, Math.min(load - have, spare), buildStoresRadius());
+        if (have < load && spare > 0) {
+            int drew = drawFrom(villageCentre, logs, Math.min(load - have, spare), buildStoresRadius());
+            if (share > 0 && drew > 0) Fuel.burnt(server, village, drew);
+            have += drew;
+        }
         if (have < 4) return false;
         enqueue(Job.smelt("logs", have / 2));
         brain("burning " + have / 2 + " logs into charcoal for the village");

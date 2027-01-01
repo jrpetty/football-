@@ -313,6 +313,7 @@ public class WageEconomyGameTests {
                 noCoin(t);
                 Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
                 int want = EconomyEra.goldWanted(id);
+                MineDemand.forgetForTests(id);                              // (reckoned once a minute: a miner may have asked before the age was set)
                 int need = MineDemand.wants(level, id).get(MineDemand.Ore.GOLD).need();
                 Kit.log("we03 barter: gold wanted " + want + " (the reserve's mark " + TownMint.target(id) + "), the mine's want of gold " + need);
                 ok.that(want > 0 && need >= want, "a barter town sends its mine for its reserve's gold: " + want + ", " + need);
@@ -737,6 +738,7 @@ public class WageEconomyGameTests {
                     TownMint.morningForTests(level, t.v(), day + d);
                     TownMint.strikeForTests(level, t.v(), day + d);
                 }
+                MineDemand.forgetForTests(id);                              // (reckoned once a minute: a miner may have asked before the age was set)
                 int need = MineDemand.wants(level, id).get(MineDemand.Ore.GOLD).need();
                 Kit.log("we07 five mornings, no gold: " + EconomyEra.label(id) + "; reserve " + TownMint.reserve(id) + "; minter " + TownMint.minterName(id)
                     + "; gold wanted " + EconomyEra.goldWanted(id) + ", the mine's want " + need);

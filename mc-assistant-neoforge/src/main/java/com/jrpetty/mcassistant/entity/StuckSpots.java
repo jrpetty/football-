@@ -195,6 +195,18 @@ public final class StuckSpots {
         return true;
     }
 
+    /** So many squares to walk about on before a place is open country. */
+    private static final int OPEN = 160;
+
+    /**
+     * [ledge464] Is this a place somebody can walk away from? Settlers were set down for a town on a ledge ten squares long, half way up a cliff,
+     * because the top of the ground there was dry and solid, and five of them in two days never got a step nearer to it.
+     */
+    static boolean openGround(ServerLevel level, BlockPos p) { return pen(level, p, OPEN) == null; }
+
+    /** Tests: is there open ground round this place? */
+    public static boolean openGroundForTests(ServerLevel level, BlockPos p) { return openGround(level, p); }
+
     /** Tests: climb out of where it stands, if it is shut in. */
     public static boolean overForTests(ServerLevel level, AssistantEntity a) { return over(level, a); }
 
@@ -221,7 +233,10 @@ public final class StuckSpots {
 
     /** The squares a folk standing here could walk to, if they are few and there is no way out of them; null where it is not shut in. */
     @Nullable
-    private static java.util.Set<Long> pen(ServerLevel level, BlockPos from) {
+    private static java.util.Set<Long> pen(ServerLevel level, BlockPos from) { return pen(level, from, PEN); }
+
+    @Nullable
+    private static java.util.Set<Long> pen(ServerLevel level, BlockPos from, int most) {
         java.util.Set<Long> seen = new java.util.HashSet<>();
         java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>();
         todo.add(from.immutable());
@@ -245,7 +260,7 @@ public final class StuckSpots {
                     }
                     if (at - stands > 1.1) break;
                     if (seen.add(q.asLong())) {
-                        if (seen.size() >= PEN) return null;
+                        if (seen.size() >= most) return null;
                         todo.add(q);
                     }
                     break;

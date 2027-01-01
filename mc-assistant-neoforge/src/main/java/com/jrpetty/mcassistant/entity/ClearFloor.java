@@ -151,7 +151,7 @@ public final class ClearFloor {
         }
         if (door == null) return false;
         int open = 0, full = 0;
-        List<BlockPos> out = new ArrayList<>();
+        List<BlockPos> out = new ArrayList<>(), soil = new ArrayList<>();
         for (BlockPos c : floor) {
             boolean under = false;                                               // indoors: something of the building over it
             for (int dy = 2; dy <= 7 && !under; dy++) under = drawn.contains(c.above(dy).asLong());
@@ -162,28 +162,44 @@ public final class ClearFloor {
             }
             for (int dy = 0; dy <= 2; dy++) {
                 BlockPos q = c.above(dy);
-                if (!drawn.contains(q.asLong()) && left(level, q)) out.add(q);
+                if (drawn.contains(q.asLong())) continue;
+                if (left(level, q)) out.add(q);
+                if (soil(level, q)) soil.add(q);
             }
         }
-        if (!known && (open < 6 || full * 5 < open * 3)) return false;
+        // [soil464] Not full of its own beginnings, but the field it was built on still lies in it: a tavern with fifteen blocks of ploughland and the
+        // field's water running over its floor, where one folk after another was wedged. However little of it there is, no indoors has any use for it.
+        boolean field = !known && (open < 6 || full * 5 < open * 3);
+        if (field) out = soil;
+        if (out.isEmpty() && field) return false;
         if (out.isEmpty()) {
             if (known) Ledger.forget(v.id(), key);
             return false;
         }
-        if (!known) {
+        if (!known && !field) {
             Ledger.note(v.id(), key, Integer.toString(out.size()));
             LOG.info("[MCA-SHIFTED] {}: the {} at {} stands full of its own beginnings, {} blocks: to be dug clear", Villages.name(v.id()), b.structure(),
                 b.anchor().toShortString(), out.size());
         }
         BlockPos in = door;
-        out.sort(java.util.Comparator.<BlockPos>comparingDouble(q -> q.distSqr(in)).thenComparingInt(q -> -q.getY()));      // from the door in, the top first
+        out.sort(java.util.Comparator.<BlockPos>comparingInt(q -> level.getBlockState(q).is(Blocks.WATER) ? 0 : 1)           // the water first, [soil464]
+            .thenComparingDouble(q -> q.distSqr(in)).thenComparingInt(q -> -q.getY()));                                     // from the door in, the top first
         if (!TownJobs.atWork(level, v, TWICE, out.get(0), "clearing the floor of the " + b.structure().replace('_', ' '))) return true;
         for (int i = 0; i < out.size() && i < A_VISIT; i++) {
             BlockPos q = out.get(i);
             BlockState st = level.getBlockState(q);
+            if (st.is(Blocks.WATER)) {                                          // [soil464] the field's water, baled out
+                level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+                continue;
+            }
+            if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.BushBlock) level.destroyBlock(q.above(), true);
             level.removeBlock(q, false);
             Crafts.giveBack(level, v, st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) ? net.minecraft.world.item.Items.DIRT
                 : st.getBlock().asItem(), 1);
+        }
+        if (out.size() <= A_VISIT && field) {
+            LOG.info("[MCA-SHIFTED] {}: the last of the field dug out of the {} at {}", Villages.name(v.id()), b.structure(), b.anchor().toShortString());
+            return false;
         }
         if (out.size() <= A_VISIT) {
             Ledger.forget(v.id(), key);
@@ -200,6 +216,20 @@ public final class ClearFloor {
         return rough(level, q, st) || st.is(Blocks.CRAFTING_TABLE) && level.getBlockState(q.below()).is(Blocks.CRAFTING_TABLE) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) 
             || (st.is(net.minecraft.tags.BlockTags.STAIRS) || st.is(net.minecraft.tags.BlockTags.FENCES) || st.is(net.minecraft.tags.BlockTags.SLABS)
                 || st.is(net.minecraft.tags.BlockTags.WOOL_CARPETS)) && level.getBlockState(q.below()).is(st.getBlock());
+    }
+
+    /** [soil464] A field's water, one block of it on the floor. (A lift is water too, one on another, over soul sand or magma, and its pool beside it.) */
+    private static boolean ofTheField(ServerLevel level, BlockPos q) {
+        if (level.getBlockState(q.below()).is(Blocks.SOUL_SAND) || level.getBlockState(q.below()).is(Blocks.MAGMA_BLOCK)) return false;
+        for (BlockPos n : BlockPos.betweenClosed(q.offset(-1, 1, -1), q.offset(1, 1, 1))) if (!level.getFluidState(n).isEmpty()) return false;
+        return true;
+    }
+
+    /** [soil464] Earth, ploughland or standing water here, indoors, where the drawing has none. Never a player's. */
+    private static boolean soil(ServerLevel level, BlockPos q) {
+        BlockState st = level.getBlockState(q);
+        return (st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) || st.is(Blocks.WATER) && st.getFluidState().isSource() && ofTheField(level, q))
+            && !PlayerBlocks.placed(level, q);
     }
 
     /** [twice463] What walls and floors are laid of, and what was dug round them: no bookshelf, bale, loom or bench, which somebody put there to use. */

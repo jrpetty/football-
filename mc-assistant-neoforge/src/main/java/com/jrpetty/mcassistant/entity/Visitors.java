@@ -371,6 +371,7 @@ public final class Visitors {
         BlockPos c = v.centre();
         int reach = Math.min(120, Villages.townReach(v.id()) + 16);
         int start = r.nextInt(8);
+        BlockPos ledge = null;                                              // [ledge464] better than nowhere
         for (int k = 0; k < 8; k++) {
             double a = Math.toRadians((start + k) * 45.0);
             for (int out = reach; out >= 16; out -= 8) {
@@ -379,10 +380,11 @@ public final class Visitors {
                 BlockPos top = surface(level, new BlockPos(x, c.getY(), z));
                 if (!level.getFluidState(top.below()).isEmpty() || !level.getFluidState(top).isEmpty()) continue;
                 if (!level.getBlockState(top.below()).isFaceSturdy(level, top.below(), Direction.UP)) continue;
-                return top;
+                if (StuckSpots.openGround(level, top)) return top;
+                if (ledge == null) ledge = top;
             }
         }
-        return null;
+        return ledge;
     }
 
     static BlockPos surface(ServerLevel level, BlockPos p) {

@@ -1659,4 +1659,113 @@ public class IdleFolkGameTests {
                 new com.jrpetty.mcassistant.village.Ledger.Building(name, on, net.minecraft.core.Direction.NORTH))) bad.add(name);
         });
     }
+
+    /**
+     * [burn464] No coal, and not the timber its houses want: a town's smelters burn a small share of the logs for charcoal all the same, while there is
+     * iron waiting on a fire; the day's share and no more, and never the last of them.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if51_a_share_for_the_furnaces")
+    public static void if51_a_share_for_the_furnaces(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 3600);
+        UUID id = town(helper, level, 6288000, 30);
+        Villages.Village v = Villages.get(id);
+        Villages.ageForTests(id, Villages.Age.STONE);
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs = s -> s.is(net.minecraft.tags.ItemTags.LOGS);
+        int keep = Math.max(64, com.jrpetty.mcassistant.village.VillageMath.timberWanted(Villages.headcount(id)) / 2);
+        int had = com.jrpetty.mcassistant.entity.Market.stock(level, id, logs);
+        for (int i = had; i < 160; i += 16) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 16));
+        Villages.forgetStock();
+        int stored = com.jrpetty.mcassistant.entity.Market.stock(level, id, logs);
+        java.util.List<VillageFolkEntity> smelters = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(id)) {
+            if (!(a instanceof VillageFolkEntity f) || f.isBaby() || smelters.size() == 5) continue;
+            f.getInventoryItems().clear();
+            f.setJob(StationTask.SMELT);
+            smelters.add(f);
+        }
+        int before = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);
+        boolean idle = smelters.get(0).burnCharcoal();
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32));
+        Villages.forgetStock();
+        int share = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);
+        boolean first = smelters.get(1).burnCharcoal();
+        for (int i = 2; i < 5; i++) smelters.get(i).burnCharcoal();
+        Villages.forgetStock();
+        int left = com.jrpetty.mcassistant.entity.Market.stock(level, id, logs);
+        int over = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);
+        Kit.log("[VT] if51 " + Villages.headcount(id) + " folk, " + stored + " logs (the houses' half " + keep + "): share " + before + " with no iron, " + share
+            + " with it; burning " + idle + ", " + first + "; logs left " + left + ", share left " + over + "; " + smelters.get(1).debugLine());
+        helper.assertTrue(stored <= keep, "a town short of timber: " + stored + " of " + keep);
+        helper.assertTrue(before == 0 && !idle, "nothing burnt with no iron waiting: " + before);
+        helper.assertTrue(share >= 10 && first, "a share with iron waiting: " + share);
+        helper.assertTrue(stored - left == share && over == 0, "the day's share and no more: " + (stored - left) + " of " + share + ", " + over + " left");
+        helper.assertTrue(left >= 128, "never the last of them: " + left);
+        helper.succeed();
+    }
+
+    /** [soil464] A building put up on an old field: a few blocks of ploughland and the field's water on its floor are dug and baled out, and its furniture left. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if52_the_field_indoors")
+    public static void if52_the_field_indoors(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6292000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos on = Kit.surface(level, v.centre().getX(), v.centre().getZ() + 22);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "tavern", on, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "tavern", on, net.minecraft.core.Direction.NORTH);
+        var b = new com.jrpetty.mcassistant.village.Ledger.Building("tavern", on, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> free = new java.util.ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(on.offset(-4, 0, -4), on.offset(4, 0, 4))) {
+            if (level.getBlockState(q).isAir() && level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, q.getX(), q.getZ()) > q.getY() + 2
+                && level.getBlockState(q.below()).is(net.minecraft.tags.BlockTags.PLANKS)) free.add(q.immutable());
+        }
+        helper.assertTrue(free.size() >= 12, "open floor in it: " + free.size());
+        boolean clean = com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v, b);
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> was = new java.util.HashMap<>();
+        for (BlockPos q : BlockPos.betweenClosed(on.offset(-5, 0, -5), on.offset(5, 5, 5))) was.put(q.immutable(), level.getBlockState(q));
+        for (int i = 0; i < 5; i++) level.setBlock(free.get(i), net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+        level.setBlock(free.get(free.size() - 1), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2 | 16);
+        int rounds = 0;
+        while (rounds < 6 && com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v, b)) rounds++;
+        final int went = rounds;
+        helper.runAfterDelay(100, () -> {
+            java.util.List<String> off = new java.util.ArrayList<>();
+            for (var e : was.entrySet()) {
+                var now = level.getBlockState(e.getKey());
+                if (!now.is(e.getValue().getBlock())) off.add(e.getKey().toShortString() + " " + now.getBlock().getDescriptionId());
+            }
+            Kit.log("[VT] if52 as built, anything to dig: " + clean + "; then " + went + " more visits; not as it was: " + off);
+            helper.assertTrue(!clean, "nothing to dig in a sound one");
+            helper.assertTrue(off.isEmpty(), "the field out of it and nothing else touched: " + off);
+            helper.succeed();
+        });
+    }
+
+    /** [ledge464] Nobody is set down for a town on a ledge: the top of a pillar or a strip half way up a cliff is no open ground, a meadow is. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "if53_no_ledge_to_start_from")
+    public static void if53_no_ledge_to_start_from(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 6296000;
+        Kit.hold(level, x, Z, 32);
+        Kit.prepare(level, x, Z, 32);
+        BlockPos on = Kit.surface(level, x, Z);
+        boolean meadow = com.jrpetty.mcassistant.entity.StuckSpots.openGroundForTests(level, on.offset(-20, 0, 0));
+        // A strip ten long and two wide, five up, with a cliff behind it.
+        for (int dx = 0; dx < 10; dx++) {
+            for (int dy = 0; dy < 10; dy++) {
+                level.setBlock(on.offset(dx, dy, 2), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2 | 16);
+                if (dy < 5) for (int dz = 0; dz < 2; dz++) level.setBlock(on.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2 | 16);
+            }
+        }
+        boolean ledge = com.jrpetty.mcassistant.entity.StuckSpots.openGroundForTests(level, on.offset(4, 5, 0));
+        Kit.log("[VT] if53 a meadow is open ground " + meadow + ", a ledge " + ledge);
+        helper.assertTrue(meadow, "a meadow is open ground");
+        helper.assertTrue(!ledge, "a ledge is not");
+        helper.succeed();
+    }
 }

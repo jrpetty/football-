@@ -369,6 +369,9 @@ public final class MineLevels {
         if (over(level, w, MineWorks.IRON)) nothingLeft(level, w, MineWorks.IRON);
         MineDemand.Want gems = MineDemand.wants(level, w.village).get(MineDemand.Ore.DIAMOND);
         if (gems != null && gems.short_() && over(level, w, MineWorks.DEEP)) nothingLeft(level, w, MineWorks.DEEP);
+        // [burn464] The coal too, as far as this shaft's ground goes. No new mine for it, with iron in this one: the smelters burn charcoal (Fuel.burnersShare).
+        MineDemand.Want coal = MineDemand.wants(level, w.village).get(MineDemand.Ore.COAL);
+        if (coal != null && coal.short_() && over(level, w, MineWorks.COAL)) moreOf(level, w, MineWorks.COAL, "every coal level of the mine is worked out");
     }
 
     /** Has every level of this ore, ore cut on them once, been worked out? */

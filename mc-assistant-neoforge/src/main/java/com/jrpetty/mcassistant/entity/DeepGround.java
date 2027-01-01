@@ -63,7 +63,8 @@ public final class DeepGround {
      * land, and the drifts that stopped at the edge are driven on there; another, if nothing stood at that one. How many drifts.
      */
     static int further(ServerLevel level, MineWorks.Works w, int base) {
-        for (int r = rings(w.village) + 1; r <= FURTHEST; r++) {
+        // [burn464] From as far out as it goes already: that was gone out to for one ore, and another's drifts were never driven on over the same ground.
+        for (int r = rings(w.village); r <= FURTHEST; r++) {
             Ledger.note(w.village, FAR, Integer.toString(r));
             forget(w.village);
             int drifts = 0;

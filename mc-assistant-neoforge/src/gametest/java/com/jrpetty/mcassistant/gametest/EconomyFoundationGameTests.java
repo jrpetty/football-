@@ -879,6 +879,7 @@ public class EconomyFoundationGameTests {
         chest.setChanged();
         long peak = most;
         helper.runAfterDelay(210, () -> {                               // (the market counts a ware again every ten seconds)
+            OreTrade.forgetForTests();                                      // (what it leaves be is reckoned every half minute)
             ok.that(OreTrade.pays(level, id, new ItemStack(Items.RAW_COPPER)), "the bars gone, copper is worth firing again");
             Kit.log("acc19 ten loads out and back: at most " + peak + "p owed; four picks at " + price + "p: " + off + "p off the debt, " + coin + "p in coin, " + onAccount + "p to come");
             helper.assertTrue(ok.clean(), ok.summary());

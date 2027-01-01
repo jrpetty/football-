@@ -373,7 +373,8 @@ public class BuildGoal extends Goal {
     /** [build-world] The world's own ground standing where a building's room is to be (a bank, a hummock, a drift of
      *  snow packed hard): what its builder digs out, as a park's is dug (ParkGround.cuts). */
     private static boolean groundInside(BlockState st) {
-        return com.jrpetty.mcassistant.entity.Terraform.earth(st) && !st.is(Blocks.BEDROCK);
+        // [soil464] A field's ploughland and a trodden path too: neither counts as earth, and whatever was built on an old field kept the field in it.
+        return com.jrpetty.mcassistant.entity.Terraform.earth(st) && !st.is(Blocks.BEDROCK) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH);
     }
 
     /** [econ-store] Something growing wild that a building's floor is no place for: grass, ferns, a flower, a dead bush. */

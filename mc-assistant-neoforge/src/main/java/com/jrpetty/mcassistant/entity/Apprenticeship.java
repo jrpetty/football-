@@ -154,6 +154,7 @@ public final class Apprenticeship {
     }
 
     private static StationTask trade(FolkLines l) {
+        if (l.trade == null || l.trade.isEmpty()) return StationTask.NONE;          // (most folk: no exception made for nothing)
         try {
             return StationTask.valueOf(l.trade);
         } catch (IllegalArgumentException e) {

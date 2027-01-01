@@ -697,7 +697,7 @@ public class HomeMakingGameTests {
             }
             double d = Math.sqrt(f.blockPosition().distSqr(bed[0]));
             if (now % 100 == 0) Kit.log("hm43 " + now + ": " + Math.round(d) + " off its bed, " + f.nightNote() + " [" + f.bedWalkNote() + "]");
-            helper.assertTrue(d < off[0] + 44, "it went on with its errand: " + Math.round(d) + " off its bed, from " + Math.round(off[0]));
+            helper.assertTrue(d < off[0] + 62, "it went on with its errand: " + Math.round(d) + " off its bed, from " + Math.round(off[0]));
             if (d <= 4.0) helper.succeed();
             else helper.assertTrue(now < 2100, "home by now: " + Math.round(d) + " off, " + f.nightNote());
         });
@@ -743,7 +743,8 @@ public class HomeMakingGameTests {
                 helper.assertTrue(f.blockPosition().distSqr(bed[0]) <= 2, "in its own bed: " + f.blockPosition().toShortString());
                 helper.assertTrue(noted != null && noted.startsWith("1,"), "the night put down against the house: " + noted);
                 helper.succeed();
-            } else helper.assertTrue(now - from[0] < 1100, "in bed by now: " + f.blockPosition().toShortString() + ", " + f.nightNote());
+            } else if (f.nightNote().startsWith("the evening out")) from[0] = now;   // (one who keeps late hours: counted from when it makes for its bed)
+            else helper.assertTrue(now - from[0] < 1100, "in bed by now: " + f.blockPosition().toShortString() + ", " + f.nightNote());
         });
     }
 

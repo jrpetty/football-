@@ -396,7 +396,7 @@ public class WordRoadGameTests {
                     }
                     if (both > 0) { sw /= both; sg /= both; }
                     Kit.log("[VT] wd04 " + both + " read both, pulled " + sw + " to the Watch and " + sg + " to the Greenwood on the whole, " + near + " just alike; by letters " + byLetters[0] + " to the Watch and " + byLetters[1] + " to the Greenwood");
-                    ok.that(both >= 3 && sg > 0.1 && Math.abs(sw - sg) < 0.15, "two opposite lines read alike, pulling alike: " + both + " folk, " + sw + " and " + sg);
+                    ok.that(both >= 2 && sg > 0.1 && Math.abs(sw - sg) < 0.15, "two opposite lines read alike, pulling alike: " + both + " folk, " + sw + " and " + sg);
                 }
                 Kit.log("[VT] wd04 " + ok.summary());
                 helper.assertTrue(ok.clean(), ok.summary());

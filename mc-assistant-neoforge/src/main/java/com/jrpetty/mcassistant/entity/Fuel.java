@@ -74,6 +74,43 @@ public final class Fuel {
         return Villages.ageOf(village) != Villages.Age.WOOD || !ageWants(level, village, Villages.Task.LOGS);
     }
 
+    /** [burn464] The logs never touched for it, and the most of a day's share: a log for every three of the town, between these. */
+    static final int BURN_KEEP = 128, BURN_LEAST = 16, BURN_MOST = 128;
+    /** {day, logs burnt of the builders' that day} by town. */
+    private static final java.util.Map<UUID, long[]> BURNT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [burn464] The logs out of the builders' own stock the furnaces may still have today for charcoal. Nothing while the builders have timber to
+     * spare (then it comes out of that), or the stores have their floor of coal; else, with iron lying raw for want of a fire, a small share a day.
+     * (Fernshaw, three hundred and twenty-six folk: its coal levels dug to the edge of their ground, not a lump in the stores, two hundred iron a day
+     * out of the mine and thirty-nine of it smelted. Charcoal came only of logs past half the timber its houses wanted, and it never had as many.)
+     */
+    static int burnersShare(ServerLevel level, @Nullable UUID village) {
+        if (village == null || Villages.ageOf(village) == Villages.Age.WOOD || !low(level, village)) return 0;
+        int folk = Villages.headcount(village);
+        long day = level.getDayTime() / 24000L;
+        long[] b = BURNT.get(village);
+        int left = Math.max(BURN_LEAST, Math.min(BURN_MOST, folk / 3)) - (b == null || b[0] != day ? 0 : (int) b[1]);
+        if (left <= 0) return 0;
+        left = Math.min(left, Market.stock(level, village, SmelterFuel.LOGS) - BURN_KEEP);
+        if (left <= 0) return 0;
+        if (Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.IRON_INGOT)) >= com.jrpetty.mcassistant.village.VillageMath.ironWanted(folk)) return 0;
+        int raw = Market.stock(level, village, SmelterFuel.IRON_ORE);
+        if (raw < 8) for (AssistantEntity a : Villages.folkOf(village)) {
+            if (a instanceof VillageFolkEntity f && f.stationTask() == AssistantEntity.StationTask.SMELT) raw += f.countCarried(SmelterFuel.IRON_ORE);
+        }
+        return raw >= 8 ? left : 0;
+    }
+
+    /** [burn464] So many of the builders' logs gone to the charcoal burners today. */
+    static void burnt(ServerLevel level, UUID village, int logs) {
+        long day = level.getDayTime() / 24000L;
+        BURNT.merge(village, new long[]{ day, logs }, (a, b) -> a[0] == day ? new long[]{ day, a[1] + b[1] } : b);
+    }
+
+    /** [burn464] Tests: what is left of the day's share. */
+    public static int burnersShareForTests(ServerLevel level, UUID village) { return burnersShare(level, village); }
+
     /** [fuel450] Logs the town must have over and above for its homes' charcoal to be burnt of them; and the most charcoal laid in for them. */
     static final int HEARTH_LOGS = 512, HEARTH_MOST = 256;
 

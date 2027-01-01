@@ -277,7 +277,7 @@ public final class Settlers {
                     continue;
                 }
                 BlockPos g = ground(level, x, z);
-                if (g != null && (wet == Integer.MAX_VALUE || wetWay(level, g, c) <= wet)) return g;
+                if (g != null && (wet == Integer.MAX_VALUE || wetWay(level, g, c) <= wet) && StuckSpots.openGround(level, g)) return g;      // [ledge464]
             }
         }
         return null;
