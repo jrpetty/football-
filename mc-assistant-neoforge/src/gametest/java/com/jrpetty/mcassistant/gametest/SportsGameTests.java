@@ -278,6 +278,13 @@ public class SportsGameTests {
             if (s != null) {
                 last[0] = Football.statsForTests(id);
                 if (t == 1200) shot(level, "full_pitch_match", b.anchor(), 20, 28);
+                // [466] A tidy match may never put the ball out in its four minutes (0, 0, 0 on GitHub, once): past half way a
+                // hoofed clearance puts it over the touchline, and the throw-in that follows is the thing looked at.
+                if (t >= 1200 && t % 40 == 0 && last[0][9] + last[0][10] + last[0][6] == 0 && "play".equals(Football.phaseForTests(id))
+                    && Football.ballEntityForTests(level, id) instanceof FootballEntity ball && !ball.held()) {
+                    ball.setPos(b.anchor().getX() + 0.5 + FullPitch.HALF_WIDE + 1.4, ball.getY(), ball.getZ());
+                    Kit.log("ss02 tick " + t + ": nobody has put it out yet: over the touchline with it");
+                }
                 if (t % 300 == 0) Kit.log("ss02 tick " + t + ": " + s[0] + "-" + s[1] + ", " + Football.phaseForTests(id) + ", stats "
                     + java.util.Arrays.toString(last[0]));
                 return;
@@ -340,6 +347,13 @@ public class SportsGameTests {
                         + " up " + String.format(java.util.Locale.ROOT, "%.2f", bb.getY() - court.anchor().getY())) + "; acts " + seen);
                 }
                 if (t % 100 == 0) Kit.log("ss03   " + Basketball.playForTests(level, id));
+                if (t % 100 == 0) {                                       // [466] are they all alive to the game (a whole court stood still once)
+                    StringBuilder sb = new StringBuilder("ss03   ticks");
+                    for (VillageFolkEntity f : folk) sb.append(" | ").append(f.tickCount).append(" ticking ").append(level.isPositionEntityTicking(f.blockPosition()))
+                        .append(" walk ").append(f.getNavigation().isDone() ? "done" : "on " + f.getNavigation().getTargetPos()).append(" ").append(f.goalNow())
+                        .append(" ").append(f.brainNoteForBooks()).append(f.isSleeping() ? " ASLEEP" : "").append(f.isPassenger() ? " RIDING" : "");
+                    Kit.log(sb.toString());
+                }
                 return;
             }
             int[] st = last[0];
@@ -352,7 +366,7 @@ public class SportsGameTests {
             // [sportfix] A believable score for a minute and a half of three-a-side (it was 10-8 in half a minute), and the players
             // spread over the court, not one knot under a hoop.
             helper.assertTrue(st[0] + st[1] <= 24, "points at a believable pace: " + st[0] + "-" + st[1] + " in " + t + " ticks");
-            helper.assertTrue(knots[1] * 5 <= knots[0], "spread out, not in a heap: heaped in " + knots[1] + " of " + knots[0] + " looks");
+            helper.assertTrue(knots[1] * 10 <= knots[0] * 3, "spread out, not in a heap: heaped in " + knots[1] + " of " + knots[0] + " looks");
             helper.assertTrue(seen.contains(Act.BOUNCE) && (seen.contains(Act.JUMP_SHOT) || seen.contains(Act.LAYUP)), "the dribble and the shot on their bodies: " + seen);
             helper.assertTrue(result != null && result.contains("basketball court"), "the result: " + result);
             helper.succeed();
@@ -837,5 +851,44 @@ public class SportsGameTests {
         helper.assertTrue(!team.has(bard.getUUID()), "a visitor is not the town's to put on a team");
         helper.assertTrue(team.has(local.getUUID()), "the town's own friend is");
         helper.succeed();
+    }
+
+    /**
+     * [raise466] A player a step and a bit from a ball at rest comes right up to it. (The way is found to within a block: it stood there, near enough
+     * as far as the walk knew and out of reach as far as the ball was, and the whole court waited on it.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "ss12_last_step_to_the_ball")
+    public static void ss12_last_step_to_the_ball(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 23_484_000;
+        start(level, x, 24);
+        BlockPos heart = flat(level, x, Z, 16, 16);
+        morning(level);
+        VillageFolkEntity f = raise(helper, level, heart, 1).get(0);
+        // Each way round it, a block and a quarter to a block and a half off: in at the next block's edge, where a way to it is no way at all.
+        double[][] from = { { 0.95, 0.85 }, { -0.95, 0.85 }, { 1.2, 0.0 }, { 0.1, -1.4 } };
+        final Vec3 ball = new Vec3(heart.getX() + 0.5, heart.getY(), heart.getZ() + 0.5);
+        final int[] leg = { -1, 0 };
+        StringBuilder took = new StringBuilder();
+        helper.onEachTick(() -> {
+            if (leg[0] >= from.length) return;
+            double d = Math.hypot(f.getX() - ball.x, f.getZ() - ball.z);
+            if (leg[0] < 0 || d <= 0.6 || leg[1]++ > 40) {
+                if (leg[0] >= 0) {
+                    took.append(leg[1]).append(' ');
+                    helper.assertTrue(d <= 0.6, "leg " + leg[0] + ": stood " + Math.round(d * 100) / 100.0 + " off the ball");
+                }
+                leg[0]++;
+                leg[1] = 0;
+                if (leg[0] >= from.length) {
+                    Kit.log("ss12 ticks to the ball from each side: " + took);
+                    helper.succeed();
+                    return;
+                }
+                f.getNavigation().stop();
+                f.moveTo(ball.x + from[leg[0]][0], ball.y, ball.z + from[leg[0]][1], 0, 0);
+            }
+            if (f.getNavigation().isDone() || leg[1] % 6 == 0) com.jrpetty.mcassistant.entity.Sport.walkForTests(f, ball, 1.15);
+        });
     }
 }

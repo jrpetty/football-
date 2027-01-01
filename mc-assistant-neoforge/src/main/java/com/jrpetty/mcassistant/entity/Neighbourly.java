@@ -354,6 +354,9 @@ public final class Neighbourly {
         long now = level.getGameTime();
         VillageFolkEntity with = level.getEntity(c.with) instanceof VillageFolkEntity o && o.isAlive() ? o : null;
         boolean over = now > c.until || f.isSleeping() || Raids.underAlarm(f.ownerId()) || f.getTarget() != null || Health.laidUp(f);
+        // [raise466] Nor with a building half up under its hands: it says no, and lays the next block. (A new hand with a hundred and sixty of a
+        // house's two hundred and seventy parts laid was fetched off it to be shown round the town, and the house stood open till the morning.)
+        over |= f.peekJob() != null && f.peekJob().type() == Job.Type.BUILD;
         if (c.role.equals("follow")) {
             Errand e = with == null ? null : ERRANDS.get(with.getUUID());
             over |= e == null || !e.begun;

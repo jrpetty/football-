@@ -767,6 +767,16 @@ public class HomeBuildersGameTests {
         Villages.timberShortForTests(v, true);
         helper.assertTrue(Villages.vacancy(v) == AssistantEntity.StationTask.WOOD,
             "short of axes while homes wait on logs: the woods before any craft: " + Villages.vacancy(v));
+        // [raise466] And the pits as the woods: no stone put by and folk in tents, a miner is not called out for a scarecrow; but it is for the beds.
+        VillageFolkEntity miner = any;
+        miner.setJob(AssistantEntity.StationTask.MINE);
+        Villages.stoneShortForTests(v, true);
+        String scarecrow = com.jrpetty.mcassistant.entity.TownJobs.keptForTests(level, v, miner, "scarecrows"), beds = com.jrpetty.mcassistant.entity.TownJobs.keptForTests(level, v, miner, "beds");
+        Villages.stoneShortForTests(v, false);
+        String after2 = com.jrpetty.mcassistant.entity.TownJobs.keptForTests(level, v, miner, "scarecrows");
+        Kit.log("hbd03 a miner asked for: the scarecrow \"" + scarecrow + "\", the beds \"" + beds + "\", the scarecrow with stone put by \"" + after2 + "\"");
+        helper.assertTrue(scarecrow.contains("stone first"), "kept at the pits while the homes wait on stone: " + scarecrow);
+        helper.assertTrue(!beds.contains("stone first") && !after2.contains("stone first"), "but not from the beds, nor with stone put by: " + beds + " / " + after2);
         Villages.tentedForTests(v, 0);
         helper.assertTrue(Villages.vacancy(v) != AssistantEntity.StationTask.WOOD, "everybody housed: the trades nobody does first, as ever");
         helper.succeed();

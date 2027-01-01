@@ -679,7 +679,7 @@ public class HomeMakingGameTests {
             house(level, t.id(), t.heart(), -16, 20);
             house(level, t.id(), t.heart(), 16, 20);                             // (one for the shopkeeper too)
             Homes.tickForTests(level, t.v());
-            level.setDayTime(level.getDayTime() / 24000L * 24000L + 15000L);
+            level.setDayTime(level.getDayTime() / 24000L * 24000L + 17500L);     // (past the latest bedtime there is: a sociable one's)
             level.updateSkyBrightness();
         });
         helper.onEachTick(() -> {

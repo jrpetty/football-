@@ -864,6 +864,8 @@ public class TidyGameTests {
         java.util.List<Eyesores.Spot> trees = w.spots.stream().filter(sp -> sp.kind() == Eyesores.Kind.TREE).toList();
         Kit.log("tdy20 trees in the way: " + trees);
         helper.assertTrue(trees.size() == 1 && trees.get(0).pos().equals(road.above(5)), "the one in the road, and no other: " + trees);
+        // [raise466] And its own tree's crown, up on its trunk, is not leaves over the street to be trimmed: nobody can get up to it.
+        helper.assertTrue(w.overhang.stream().noneMatch(p -> p.getX() == own.getX() && p.getZ() == own.getZ()), "nobody is sent to trim a crown from the road: " + w.overhang);
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (t % 20 != 0) return;

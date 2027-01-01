@@ -200,6 +200,12 @@ public class FolkNavigation extends GroundPathNavigation {
     private long stoppedAt;
     /** Asked again for the same place this soon after stopping, the travel picks up where it was. */
     private static final long RESUME_TICKS = 20L;
+    /**
+     * [raise466] And for a place this near the last one: the same road, as far as the time on it goes. (Two askers at once, a works that sends it to
+     * its tree and the walk that takes it round by a stop ten blocks short, each stopped the other's walk and began its own: a hand called to plant
+     * a sapling thirty blocks off stood at the head of a bed for two thousand seven hundred ticks, setting out.)
+     */
+    private static final double SAME_ROAD = 16.0;
     private long arriveAt = -1;
     /** Walks travelled all told (the perf probes read it). */
     private static long travelledInAll;
@@ -425,7 +431,7 @@ public class FolkNavigation extends GroundPathNavigation {
         // Or stopped a moment ago on its way to the same place (a goal that stops and asks again each tick): the same.
         long now = this.level.getGameTime();
         boolean resumed = !onTheWay && this.stoppedTo != null && now - this.stoppedAt <= RESUME_TICKS
-            && this.stoppedTo.distSqr(to) <= 9 && this.travelFrom != null
+            && this.stoppedTo.distSqr(to) <= SAME_ROAD * SAME_ROAD && this.travelFrom != null
             && this.travelFrom.distanceToSqr(this.mob.position()) < 16.0;       // [lake455] put somewhere else since: another road
         if (!onTheWay && !resumed) {
             this.travelFrom = this.mob.position();

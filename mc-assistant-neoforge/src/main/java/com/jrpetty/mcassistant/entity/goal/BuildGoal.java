@@ -467,6 +467,20 @@ public class BuildGoal extends Goal {
             || part == Part.BELL || isFurniture(part);
     }
 
+    /**
+     * [raise466] What a home's builder carries on without, the town having none and nobody able to make one: its furnace, its chest or its bench.
+     * The menders put it in when there is the stone or the wood for it (Restore), as they do a pane of its glass. (A new town of thirty, eleven of
+     * them in tents and a hundred and twelve logs by, put its next house off two minutes at a time for the eight cobblestone of its furnace.)
+     */
+    public static boolean homeDoesWithout(@Nullable String structure, Part part) {
+        return (part == Part.FURNACE || part == Part.CHEST || part == Part.CRAFTING_TABLE) && structure != null
+            && com.jrpetty.mcassistant.entity.Villages.homeFor(structure);
+    }
+
+    private boolean mayLack(Part part) {
+        return isDecorative(part) || assistant.isSettler() && homeDoesWithout(building, part);
+    }
+
     /** Things that hang from, stand on or lie on something else go in last, when it is there. [build-world] A ladder
      *  too: laid before the wall it leans on, it came down the moment the earth in that wall's cell was dug out (the
      *  wall's turn came after it, row by row, at two of the four turns of a lot), and the loft had no way up. */
@@ -670,7 +684,7 @@ public class BuildGoal extends Goal {
         List<String> missing = new ArrayList<>();
         for (Map.Entry<Part, Integer> e : pending.entrySet()) {
             Part part = e.getKey();
-            if (isDecorative(part)) continue; // torches/windows: skipped if absent
+            if (mayLack(part)) continue; // torches/windows: skipped if absent
             int have = assistant.countMatching(itemFor(part));
             if (part == Part.BLOCK) {
                 if (have == 0) missing.add(e.getValue() + " building blocks (planks/cobble/dirt)");
@@ -1022,7 +1036,7 @@ public class BuildGoal extends Goal {
     /** [bare439] Is this one of the building's trimmings, and the builder with nothing in its pack for it? (Beds it may yet be sent: never.) */
     private boolean nothingFor(Placement p) {
         Part part = p.part();
-        if (part == Part.BED || part == Part.CLEAR || part == Part.WATER || !isDecorative(part)) return false;
+        if (part == Part.BED || part == Part.CLEAR || part == Part.WATER || !mayLack(part)) return false;
         if (part == Part.WINDOW && assistant.countCarried(p.style() == Blueprints.Style.GLASS ? Blueprints_GLASS : Blueprints_PANE) > 0) return false;
         if (part == Part.LANTERN && assistant.countCarried(s -> s.is(Items.TORCH)) > 0) return false;
         return assistant.countCarried(itemFor(part)) == 0;
@@ -1327,7 +1341,7 @@ public class BuildGoal extends Goal {
         } else if (isBlockPart(part)) {
             state = takeBlockMatching(itemFor(part));
             if (state == null) {
-                if (isDecorative(part)) { cursor++; return; } // no glass: skip the window
+                if (mayLack(part)) { cursor++; return; } // no glass: skip the window
                 finish("Ran out of " + craftHint(part) + " — placed " + placed + " parts so far.");
                 return;
             }
@@ -1358,7 +1372,7 @@ public class BuildGoal extends Goal {
                 ? bb.defaultBlockState() : Blocks.RED_BED.defaultBlockState();
         } else {
             if (assistant.removeMatching(itemFor(part), 1) < 1) {
-                if (isDecorative(part)) { cursor++; return; } // no torches: skip, keep building
+                if (mayLack(part)) { cursor++; return; } // no torches: skip, keep building
                 finish("Ran out of " + craftHint(part) + " — placed " + placed + " parts so far.");
                 return;
             }

@@ -781,7 +781,8 @@ public class DistrictGameTests {
             if (t % 200 == 0) {
                 StringBuilder sb = new StringBuilder("dt04 @" + t + ": " + there + " in the park, " + sat + " sitting");
                 for (VillageFolkEntity f : folk) sb.append(" | ").append(f.displayNameCap()).append(" ")
-                    .append(java.util.Arrays.toString(Park.visitForTests(f))).append(" ").append(f.blockPosition().toShortString());
+                    .append(java.util.Arrays.toString(Park.visitForTests(f))).append(" ").append(f.blockPosition().toShortString())
+                    .append(f.isSleeping() ? " asleep" : "").append(" (").append(f.goalNow()).append("; ").append(f.nightNote()).append("; ").append(f.bedWalkNote()).append(")");
                 Kit.log(sb.toString());
             }
             if (best[0] >= 1 && (best[1] >= 1 || t - start[0] > 2400)) {

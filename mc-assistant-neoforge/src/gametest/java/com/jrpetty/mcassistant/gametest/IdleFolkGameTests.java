@@ -1516,7 +1516,9 @@ public class IdleFolkGameTests {
             BlockPos to = f.blockPosition().offset(0, 0, 6);
             boolean way = f.getNavigation().createPath(to, 1) != null;
             boolean sent = way && f.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0D);
-            Kit.log("[VT] if41 ask " + asked[0] + ": a way " + way + ", sent " + sent);
+            Kit.log("[VT] if41 ask " + asked[0] + ": a way " + way + ", sent " + sent + "; put off in all " + com.jrpetty.mcassistant.entity.FolkNavigation.deferredInAll()
+                + ", at " + f.blockPosition().toShortString() + " for " + level.getBlockState(to).getBlock() + " on " + level.getBlockState(to.below()).getBlock()
+                + ", " + f.goalNow() + " / " + f.brainNoteForBooks() + (f.isPassenger() ? " riding" : "") + (f.isSleeping() ? " asleep" : ""));
             if (sent) went[0] = asked[0];
             if (sent || asked[0] >= 6) {
                 com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
@@ -1801,5 +1803,84 @@ public class IdleFolkGameTests {
         helper.assertTrue(own && coal && kept, "something to burn, and it is kept at its furnace: " + own + ", " + coal + ", " + kept);
         helper.assertTrue(!plenty, "and not with bars enough in the stores");
         helper.succeed();
+    }
+
+    /**
+     * if55: [raise466] a builder taken to its bed with a house in its hands: the blocks it drew are in the stores and the post is free for
+     * the next hand within a second (a new town's half-built house waited from ten in the morning till the next evening).
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if55_ill_builder_hands_on")
+    public static void if55_ill_builder_hands_on(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 3 + 3600);
+        UUID id = town(helper, level, 6308000, 6);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        BlockPos bed = f.blockPosition().east(6);
+        level.setBlock(bed, net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST), 2);
+        level.setBlock(bed.east(), net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST)
+            .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2);
+        helper.assertTrue(f.claimBedNear(bed.east()), "a bed of its own");
+        f.getInventoryItems().clear();
+        f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        Villages.crewForTests(id, f.getUUID(), "house", level.getGameTime());
+        Villages.forgetStock();
+        int before = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.COBBLESTONE));
+        com.jrpetty.mcassistant.entity.Health.catchForTests(f, "the damp");      // (a cold goes to its own bed; only the infirmary takes a wound)
+        com.jrpetty.mcassistant.entity.Health.layUpForTests(f, 6000, "cold");
+        helper.runAfterDelay(30, () -> {
+            Villages.forgetStock();
+            boolean lead = Villages.holdsTheLead(id, f.getUUID(), level.getGameTime());
+            int after = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.COBBLESTONE));
+            Kit.log("[VT] if55 the lead still its own " + lead + "; stone in the stores " + before + " then " + after + "; in its pack "
+                + f.countCarried(s -> s.is(net.minecraft.world.item.Items.COBBLESTONE)) + "; its bed " + com.jrpetty.mcassistant.entity.Health.bedForTests(f));
+            helper.assertTrue(!lead, "the post free for the next hand");
+            helper.assertTrue(after - before == 64, "and its load in the stores: " + before + " then " + after);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [raise466] Two askers pulling at one pair of legs out of everybody's sight: the works that called it sends it to its tree, and something else, a
+     * moment after, to a stop ten blocks short of it, each stopping the other's walk. It gets there all the same. (Its journey began again with every
+     * ask: it stood where it was the better part of an hour.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "if56_two_askers_one_road")
+    public static void if56_two_askers_one_road(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6328000, 8);
+        com.jrpetty.mcassistant.entity.FolkLod.liveForTests(true);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(3);
+        BlockPos[] ends = { null, null };
+        int[] out = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 40 || out[0] >= 0) return;
+            f.setAutonomous(false);
+            f.clearQueue();
+            if (ends[0] == null) {
+                if (!f.onGround()) return;
+                ends[0] = f.blockPosition().offset(0, 0, 30);
+                ends[1] = f.blockPosition().offset(3, 0, 20);
+            }
+            double left = Math.sqrt(f.blockPosition().distSqr(ends[0]));
+            if (left <= 12.0 || t > 840) {
+                out[0] = (int) t;
+                com.jrpetty.mcassistant.entity.FolkLod.liveForTests(false);
+                Kit.log("[VT] if56 " + Math.round(left) + " blocks short of it after " + (t - 40) + " ticks");
+                helper.assertTrue(left <= 12.0, "it never got there, asked for by two: " + Math.round(left) + " blocks off");
+                helper.succeed();
+                return;
+            }
+            if (t % 10 == 0) {
+                BlockPos to = ends[(int) (t / 10 % 2)];
+                f.getNavigation().stop();
+                f.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0D);
+            }
+        });
     }
 }

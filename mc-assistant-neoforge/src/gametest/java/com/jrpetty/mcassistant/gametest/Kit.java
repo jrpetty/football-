@@ -58,6 +58,10 @@ final class Kit {
     static void reset(ServerLevel level) {
         noLeftoverPlayers(level);                                          // [health380] (iv04's zombies went at their first tick, after wd09's player)
         level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(true, level.getServer());   // [0.381.0] no test's stopped clock left over
+        // [raise466] Dry: no rain left over from the test before (folk go home in it: nobody came to dt04's park of an evening, all at their beds).
+        level.setWeatherParameters(240000, 0, false, false);
+        level.setRainLevel(0.0F);
+        level.setThunderLevel(0.0F);
         VillagerTakeover.resetForTests();
         com.jrpetty.mcassistant.entity.Quarry.SHAFTS = true;               // [quarry2] the shaft and its stair, as the game ships
         List<Entity> doomed = new ArrayList<>();

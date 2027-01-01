@@ -318,6 +318,19 @@ public class VillageFolkEntity extends AssistantEntity {
     }
 
     /**
+     * [raise466] Taken to its bed, ill or hurt, with one of the town's buildings in its hands: what it drew for it goes back to the
+     * stores and the post to the next hand there and then. A new town's builder fell ill a quarter of the way up a house at ten in the
+     * morning; the post stood in its name till the term ran out, and the house till the next evening, with sixteen folk in tents.
+     */
+    void passTheBuildOn() {
+        UUID village = ownerId();
+        if (village == null || !Villages.holdsTheLead(village, getUUID(), level().getGameTime())) return;
+        handBackTheBuild();
+        Villages.leaveTheLead(village, getUUID());
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-BUILDERS] {}: {} is laid up, and its building goes to the next hand", Villages.name(village), displayNameCap());
+    }
+
+    /**
      * [minersdry] Its mine cut off by water, a miner was the town's to use meanwhile, and a building's lead it took up was its
      * own to finish: in a test of a mine over a river, a miner went on raising a house for two thousand ticks after the bridge
      * opened, then walked out to the pithead last of the six. The way open again (within the day), on its shift, it hands the
@@ -9413,6 +9426,9 @@ public class VillageFolkEntity extends AssistantEntity {
     private static final org.slf4j.Logger BUILD_LOG = com.mojang.logging.LogUtils.getLogger();
     private static final java.util.Map<UUID, String> LAST_BUILD_NOTE = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** Tests: what this folk last thought about the town's building work. */
+    public String lastBuildNoteForTests() { return lastBuildNote == null ? "" : lastBuildNote; }
+
     /** Why the village is not building (or that it is), in the server log: a line
      *  whenever the answer changes. A village that builds one house a game day
      *  has a reason, and it is different every time. */
@@ -9689,6 +9705,9 @@ public class VillageFolkEntity extends AssistantEntity {
             if (have < want) {
                 boolean making = fx.recipe() != null && craftNow(fx.recipe(), want - have);
                 String what = fx.recipe() != null ? fx.recipe() : fx.part().name().toLowerCase();
+                // [raise466] A home waits for none of these it cannot have: up without it, and the menders bring it after.
+                if (BuildGoal.homeDoesWithout(project, fx.part())
+                        && (!making || fixtureTries >= 4 && (what + " x" + (want - have)).equals(lastFixtureAsk))) continue;
                 buildNote("build: " + (making ? "making " : "cannot make ") + (want - have) + " " + what);
                 if (making) { Villages.leadProgress(village, getUUID(), now); madeAFixture = true; drewForBuild = true; }
                 String ask = what + " x" + (want - have);

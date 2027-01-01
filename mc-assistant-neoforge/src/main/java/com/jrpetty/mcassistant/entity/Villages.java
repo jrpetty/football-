@@ -1616,6 +1616,16 @@ public final class Villages {
         SupplyLean.weigh(level, villageId, ironShort);                     // [econ32] fuel and timber lean the shares
     }
 
+    /** [raise466] Do its homes wait on stone: next to none put by, a full larder, and folk with no house yet? */
+    static boolean stoneForHomes(UUID villageId) {
+        return STONE_SHORT.contains(villageId) && homesFirst(villageId);
+    }
+
+    /** [raise466] The tests: short of stone, or not. */
+    public static void stoneShortForTests(UUID villageId, boolean on) {
+        if (on) STONE_SHORT.add(villageId); else STONE_SHORT.remove(villageId);
+    }
+
     /** [stone91] Towns past the Wood Age with next to no stone put by and a full larder, at the same look. */
     private static final java.util.Set<UUID> STONE_SHORT = ConcurrentHashMap.newKeySet();
 
@@ -2205,7 +2215,9 @@ public final class Villages {
         // go up out of what it has cut and dug, and the hall its next age waits on is not kept behind them.
         // [homes97] And one for each house it has the timber and stone to put up beside the first (HomeSites.atOnce).
         // [due431] And one for the building it has coming to it (townsDue).
-        if (TownBudget.oneCrew(villageId)) return (folk >= 40 && homesFirst(villageId) ? 1 + HomeSites.atOnce(villageId) : 1)
+        // [raise466] And in a new town of two dozen and more, two: a house and its age's hall, or two houses when it has the timber for both.
+        if (TownBudget.oneCrew(villageId)) return (folk >= 40 && homesFirst(villageId) ? 1 + HomeSites.atOnce(villageId)
+                : folk >= com.jrpetty.mcassistant.village.VillageMath.HOMES_BESIDE_FOLK && homesFirst(villageId) ? 2 : 1)
             + (folk >= 40 && DUE.containsKey(villageId) ? 1 : 0);
         if (folk < 12 || !buildsFast(villageId)) return 1;
         // [growth5] And a crew more for every thirty past forty, six at most: a town of a hundred and twenty growing by
@@ -2560,6 +2572,8 @@ public final class Villages {
     }
 
     /** A home: a house, a manor, a block of flats or a row of terraces. */
+    public static boolean homeFor(String s) { return isHome(s); }
+
     static boolean isHome(String s) {
         return HomeSites.isHouse(s) || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s);
     }

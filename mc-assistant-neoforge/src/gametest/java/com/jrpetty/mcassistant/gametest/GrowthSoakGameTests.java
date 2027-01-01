@@ -100,6 +100,7 @@ public class GrowthSoakGameTests {
         final int[] curve = new int[DAYS + 1];
         final int[] worstHungry = { 0 }, worstNoBed = { 0 };
         final long[] midLogged = { -1 };
+        final long[] buildersAt = { 0 };
         helper.onEachTick(() -> {
             try {
                 if (id[0] == null) {
@@ -142,6 +143,10 @@ public class GrowthSoakGameTests {
                     }
                 }
                 long day = level.getDayTime() / 24000L, t = level.getDayTime() % 24000L;
+                if (level.getDayTime() - buildersAt[0] >= 1500 && t < 13000) {  // [466] what the builders are at, and what they wait on
+                    buildersAt[0] = level.getDayTime();
+                    Kit.log("[GS] day " + (day - day0[0]) + " builders at " + t + ": " + builders(level, town));
+                }
                 if (t >= 4000 && t < 9000 && day != midLogged[0]) {             // mid-morning: who is at what
                     midLogged[0] = day;
                     Kit.log("[GS] day " + (day - day0[0]) + " morning: " + com.jrpetty.mcassistant.entity.IdleCensus.count(level, v).line());
@@ -227,6 +232,22 @@ public class GrowthSoakGameTests {
                 level.scheduleTick(p.immutable(), st.getBlock(), 1);
             }
         }
+    }
+
+    /** [466] The next building, the crews, what is set aside and why, the blocks in the stores, and what each builder is at. */
+    static String builders(ServerLevel level, Villages.Village town) {
+        UUID v = town.id();
+        StringBuilder sb = new StringBuilder("next ").append(Villages.nextProject(v)).append("; raising ").append(Villages.raisingNow(v, level.getGameTime()))
+            .append("; aside ").append(Villages.setAside(v)).append("; stores logs ")
+            .append(com.jrpetty.mcassistant.entity.Market.stock(level, v, st -> st.is(net.minecraft.tags.ItemTags.LOGS))).append(" planks ")
+            .append(com.jrpetty.mcassistant.entity.Market.stock(level, v, st -> st.is(net.minecraft.tags.ItemTags.PLANKS))).append(" stone ")
+            .append(com.jrpetty.mcassistant.entity.Market.stock(level, v, st -> st.is(net.minecraft.world.item.Items.COBBLESTONE) || st.is(net.minecraft.world.item.Items.STONE)))
+            .append("; wanted ").append(Villages.projectsWanted(v).stream().limit(7).toList()).append("; builders");
+        for (AssistantEntity a : Villages.folkOf(v))
+            if (a instanceof VillageFolkEntity f && com.jrpetty.mcassistant.entity.HomeBuilders.is(f))
+                sb.append(" | ").append(f.getAssistantName()).append(" at ").append(f.blockPosition().toShortString()).append(" ").append(f.goalNow())
+                    .append(" ").append(f.lastBuildNoteForTests()).append(" / ").append(f.brainNoteForBooks());
+        return sb.toString();
     }
 
     /** The town's fields as they stand: farmland (wet of it), and each crop planted and ripe. */

@@ -55,7 +55,10 @@ class VillageMathTest {
     @Test
     @DisplayName("[homes97] houses side by side: as many as the stores and the tents call for, never in a village")
     void housesSideBySide() {
-        assertEquals(1, VillageMath.homesAtOnce(39, 30, 100_000), "a village under forty: one at a time");
+        assertEquals(1, VillageMath.homesAtOnce(23, 20, 100_000), "a village under twenty-four: one at a time");
+        assertEquals(2, VillageMath.homesAtOnce(30, 16, 966), "[raise466] thirty folk, sixteen in tents, two hundred logs by: two");
+        assertEquals(1, VillageMath.homesAtOnce(30, 16, 700), "and one without the timber for another");
+        assertEquals(2, VillageMath.homesAtOnce(39, 30, 100_000), "never more than two under forty");
         assertEquals(1, VillageMath.homesAtOnce(226, 91, 0), "nothing in the stores: one, as the blocks come in");
         assertEquals(1, VillageMath.homesAtOnce(226, 0, 40_000), "nobody in a tent: one");
         assertEquals(1, VillageMath.homesAtOnce(226, 4, 40_000), "four in tents: one house does it");

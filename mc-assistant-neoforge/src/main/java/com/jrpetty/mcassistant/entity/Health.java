@@ -523,6 +523,7 @@ public final class Health {
         s.lying = false;
         if (f.climbingOut()) return true;                            // [climb87] up out of the mine first
         if (f.peekJob() != null) f.clearQueue();
+        f.passTheBuildOn();                                          // [raise466] its building to the next hand, its load to the stores
         BlockPos bed = s.bed;
         double d = f.distanceToSqr(bed.getX() + 0.5, bed.getY(), bed.getZ() + 0.5);
         if (d <= 2.6 * 2.6) {

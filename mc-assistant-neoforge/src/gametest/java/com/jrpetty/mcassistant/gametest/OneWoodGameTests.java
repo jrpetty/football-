@@ -124,4 +124,58 @@ public class OneWoodGameTests {
         helper.assertTrue(walls.size() <= 1, "one to the walls: " + walls);
         helper.succeed();
     }
+
+    /**
+     * [raise466] A house out of stores with timber enough and not a stone in them: up without its furnace, on the town's books, and the furnace put in
+     * by the menders once there is one. (It waited two minutes at a time for eight cobblestone, with folk in tents beside it.)
+     */
+    @GameTest(template = "empty", batch = "zOneWood3", timeoutTicks = 600)
+    public void ow03_up_without_its_furnace(GameTestHelper helper) {
+        WorkWorthGameTests.Town t = WorkWorthGameTests.town(helper, 164400, 3);
+        ServerLevel level = helper.getLevel();
+        WorkWorthGameTests.fill(t.id(), t.store(), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
+            new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64),
+            new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_DOOR, 4), new ItemStack(Items.TORCH, 16), new ItemStack(Items.WHITE_BED, 1), new ItemStack(Items.WHITE_BED, 1));
+        VillageFolkEntity f = t.folk().get(1);
+        f.setJob(StationTask.NONE);
+        Villages.Site site = Villages.siteFor(level, t.id(), "house");  // (the town's own pick: clear of its streets, every cell the house's)
+        helper.assertTrue(site != null, "a lot for it");
+        BlockPos a = site.anchor();
+        Direction way = site.facing();
+        boolean[] ready = {false};
+        int[] loads = {0};
+        String said = BuildGoal.buildNowForTests(f, "house", a, way, (who, p) -> {
+            if (who.countCarried(BuildGoal::isBuildingBlock) >= 24 && p != null) return;
+            if (loads[0]++ < 30) ready[0] |= f.stockedForTests("house", site);
+        });
+        BlockPos hearth = null;
+        int drawn = 0, there = 0;
+        Map<String, Integer> bare = new java.util.TreeMap<>();
+        for (BuildGoal.Placement p : BuildGoal.plan("house", a, way, 13)) {
+            if (p.part() == BuildGoal.Part.FURNACE) hearth = p.pos();
+            if (p.part() != BuildGoal.Part.BLOCK) continue;
+            drawn++;
+            if (!level.getBlockState(p.pos()).isAir()) there++;
+            else bare.merge(p.style() + "@" + (p.pos().getY() - a.getY()), 1, Integer::sum);
+        }
+        boolean without = hearth != null && level.getBlockState(hearth).isAir();
+        LOG.info("[wood100] ow03 ready {} in {} loads; {} of {} blocks up; no furnace {}; {}; bare {}", ready[0], loads[0], there, drawn, without, said, bare);
+        helper.assertTrue(ready[0], "its load made up with no furnace to be had: " + said);
+        helper.assertTrue(there >= drawn * 95 / 100, "the house up: " + there + " of " + drawn + " " + said);
+        helper.assertTrue(without, "and no furnace out of nothing");
+        Ledger.built(t.id(), "house", a, way);
+        com.jrpetty.mcassistant.entity.TownBlocks.invalidate(t.id());
+        WorkWorthGameTests.fill(t.id(), t.store(), new ItemStack(Items.FURNACE, 1));
+        TownJobs.instantForTests(true);
+        com.jrpetty.mcassistant.entity.Restore.standDownForTests(false);
+        try {
+            com.jrpetty.mcassistant.entity.Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 20 && level.getBlockState(hearth).isAir(); visit++) com.jrpetty.mcassistant.entity.Restore.work(level, t.v(), 16, 2);
+        } finally {
+            com.jrpetty.mcassistant.entity.Restore.standDownForTests(true);
+            TownJobs.instantForTests(false);
+        }
+        helper.assertTrue(level.getBlockState(hearth).is(Blocks.FURNACE), "the menders put its furnace in: " + level.getBlockState(hearth));
+        helper.succeed();
+    }
 }

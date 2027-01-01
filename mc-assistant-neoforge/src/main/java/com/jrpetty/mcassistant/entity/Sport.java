@@ -92,6 +92,14 @@ public final class Sport {
      */
     static void walk(VillageFolkEntity f, net.minecraft.world.phys.Vec3 to, double speed) {
         double dx = to.x - f.getX(), dz = to.z - f.getZ(), d = Math.hypot(dx, dz);
+        // [raise466] The last step of it on its own feet: the way is found to within a block of the place and no nearer, and a ball is picked up from
+        // nine tenths of one. (Two players stood a block and a quarter off a ball at rest on the court, each of them there as far as it knew, and
+        // the other four waited for one of them to have it till the game was called off.)
+        if (d <= 1.6 && Math.abs(to.y - f.getY()) <= 0.6) {
+            f.getNavigation().stop();
+            f.getMoveControl().setWantedPosition(to.x, f.getY(), to.z, speed);
+            return;
+        }
         if (d <= 40.0) {
             f.getNavigation().moveTo(to.x, to.y, to.z, speed);
             return;
@@ -100,6 +108,8 @@ public final class Sport {
         int y = f.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(sx), (int) Math.floor(sz));
         f.getNavigation().moveTo(sx, y, sz, speed);
     }
+
+    public static void walkForTests(VillageFolkEntity f, net.minecraft.world.phys.Vec3 to, double speed) { walk(f, to, speed); }
 
     /**
      * [sportfix] Has an errand of its own (its trade's walk, asked for by a goal each tick ahead of the game's hold) set it

@@ -376,7 +376,10 @@ public final class Eyesores {
             w.streets++;
             if (level.getBrightness(LightLayer.BLOCK, at.above()) >= 8 || Lamplighter.dousedNear(v.id(), at)) w.lit++;   // [roles-a] doused for the day
             else if (w.dark.size() < 64 && (dx * 7 + dz * 3) % 5 == 0) w.dark.add(at.above().immutable());
-            for (int up = 1; up <= 3 && w.overhang.size() < 64; up++) {
+            // [raise466] Over the street, not over a street tree's own trunk: the top of that is no road. (Its crown was taken for leaves at head height,
+            // eight and nine blocks up: three hands in a day stood under one tree for a quarter of a day each.)
+            boolean trunk = st.is(BlockTags.LOGS) || st.getBlock() instanceof LeavesBlock;
+            for (int up = 1; !trunk && up <= 3 && w.overhang.size() < 64; up++) {
                 if (level.getBlockState(at.above(up)).getBlock() instanceof LeavesBlock && !PlayerBlocks.placed(level, at.above(up))) {
                     w.overhang.add(at.above(up).immutable());
                 }

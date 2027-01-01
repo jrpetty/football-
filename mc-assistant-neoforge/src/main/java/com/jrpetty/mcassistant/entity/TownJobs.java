@@ -267,6 +267,11 @@ public final class TownJobs {
         return id != null && fit(f, "") && !busy(f) && kept(level, id, f, "", true, hungry(id, ""), 0).isEmpty();
     }
 
+    /** [raise466] The tests: why a folk stood idle is left at its own trade when these works ask for it, or "". */
+    public static String keptForTests(ServerLevel level, UUID id, VillageFolkEntity f, String works) {
+        return kept(level, id, f, works, true, false, Villages.headcount(id));
+    }
+
     /**
      * [folk80] Why a folk fit to be called is left at its own trade all the same, in a word, or "" when these works may have
      * it. One rule for the works that ask (choose), its log and the census: the census counted the farmers a hungry town
@@ -286,6 +291,9 @@ public final class TownJobs {
         if (trade == AssistantEntity.StationTask.WOOD && (adults >= 8 || !essential(works) && !paid(works)) && !MINEWAY.equals(works)
             && (Villages.timberShort(id) || !Villages.storesLookedAt(id))   // [wood416] (nor before the stores have been looked over: the first minute after a start)
             && !(idleHand && f.workedOut())) return "the homes' logs first";
+        // [raise466] And the pits as the woods are: a town with its folk in tents and not a stone in its stores had a miner out putting up a scarecrow.
+        if (trade == AssistantEntity.StationTask.MINE && !essential(works) && !MINEWAY.equals(works)
+            && Villages.stoneForHomes(id) && !(idleHand && f.workedOut())) return "the homes' stone first";
         if (SmelterFuel.kept(level, f)) return "furnaces kept";      // [econ32] the age's iron raw at the smelters
         // [biz30d] A firm's hand whose firm's shelf is short is at its bench (Enterprise.benchFirst), not the town's works:
         // a bakery's two hands were called out to washing lines, rain barrels and the green on the square eight times in a

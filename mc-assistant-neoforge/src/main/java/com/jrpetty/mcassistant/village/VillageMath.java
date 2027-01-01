@@ -301,8 +301,12 @@ public final class VillageMath {
         return blocks >= A_LONG_WALK && timeOfDay < 12_000 && LIGHT_GOES - timeOfDay < 2 * blocks * TICKS_A_BLOCK;
     }
 
-    /** [homes97] From this many folk a town may have more than one house going up at once. */
-    public static final int HOMES_BESIDE_FOLK = 40;
+    /**
+     * [homes97] From this many folk a town may have more than one house going up at once. [raise466] Twenty-four, two at the most till it is
+     * forty: a new town of thirty, ten to sixteen of them in tents, had a second crew allowed it and a hundred and fifty to two hundred
+     * logs lying in its stores, and put its houses up one after another all the same.
+     */
+    public static final int HOMES_BESIDE_FOLK = 24, HOMES_BESIDE_TOWN = 40;
     /** [homes97] The most houses a town has going up at once, [street425] a city: a town under a hundred and sixty, four. */
     public static final int HOMES_AT_ONCE = 8, HOMES_AT_ONCE_TOWN = 4;
     /** [street425] And one more past four for every so many folk. */
@@ -312,7 +316,7 @@ public final class VillageMath {
 
     /**
      * [homes97] How many houses a town puts up side by side: one, and another for every two houses' worth of blocks in its
-     * stores; never more than its size has crews for, nor than it takes to empty its tents (four beds a house). One in a town under forty.
+     * stores; never more than its size has crews for, nor than it takes to empty its tents (four beds a house). One in a town under twenty-four, two in one under forty.
      * [street425] Four was the most whether the town was forty or four hundred: one of two hundred and fifty-nine, a hundred and twenty-four of
      * them waiting for a home, had five builders and thirteen thousand blocks of wood and stone in its stores, and put up two houses a day.
      */
@@ -320,7 +324,7 @@ public final class VillageMath {
         if (folk < HOMES_BESIDE_FOLK) return 1;
         long byStores = 1 + Math.max(0, blocks) / ((long) HOUSE_BLOCKS * HOUSES_A_CREW);
         int byTents = (Math.max(0, tents) + BEDS_PER_HOUSE - 1) / BEDS_PER_HOUSE;
-        return (int) Math.max(1, Math.min(homesMost(folk), Math.min(byStores, byTents)));
+        return (int) Math.max(1, Math.min(folk < HOMES_BESIDE_TOWN ? 2 : homesMost(folk), Math.min(byStores, byTents)));
     }
 
     /** [street425] The most houses a town of so many has the hands to have going up at once. */
