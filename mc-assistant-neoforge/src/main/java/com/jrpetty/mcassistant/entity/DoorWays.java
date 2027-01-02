@@ -93,6 +93,8 @@ public final class DoorWays {
      */
     public static int mend(ServerLevel level, Villages.Village v, Door d, int budget) {
         int done = 0;
+        int baled = bale(level, v, d);                                    // [doors474] a field's water on the doorstep, before anything
+        if (baled != 0) return baled;
         for (int i = 0; i < budget; i++) {
             Fix fix = next(level, d);
             if (fix == null || fix.pos() == null) return done > 0 ? 1 : 0;
@@ -111,6 +113,37 @@ public final class DoorWays {
             done++;
         }
         return 1;
+    }
+
+    /**
+     * [doors474] A field's water hole on a doorstep, or the step before it, or beside either: filled with earth. One such hole flooded an inn's floor
+     * from wall to wall, and the way in counted as open, water being no wall. Only a hole by itself with ploughland by it: never a pond, a canal or
+     * the sea at somebody's door, nor water a player put there. 1 if one was filled, 0 if there is none, -1 if it waits for a hand.
+     */
+    static int bale(ServerLevel level, Villages.Village v, Door d) {
+        Direction side = d.out().getClockWise();
+        for (int k = 1; k <= 2; k++) {
+            for (int a = -1; a <= 1; a++) {
+                for (int dy = 2; dy >= -1; dy--) {
+                    BlockPos q = d.pos().relative(d.out(), k).relative(side, a).above(dy);
+                    if (!Arrived.at(level, q) || !hole(level, q)) continue;
+                    if (!TownJobs.atWork(level, v, "streets", q, "filling a water hole at a door")) return -1;
+                    BlockState lay = takeFill(level, v, false);
+                    if (lay == null) return 0;
+                    level.setBlockAndUpdate(q, lay);
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /** A field's hole: one source of still water, no other beside it, ploughland within two of it. */
+    private static boolean hole(ServerLevel level, BlockPos q) {
+        if (!level.getBlockState(q).is(Blocks.WATER) || !level.getFluidState(q).isSource() || PlayerBlocks.placed(level, q)) return false;
+        for (Direction n : Direction.values()) if (level.getFluidState(q.relative(n)).isSource()) return false;
+        for (BlockPos p : BlockPos.betweenClosed(q.offset(-2, -1, -2), q.offset(2, 1, 2))) if (level.getBlockState(p).is(Blocks.FARMLAND)) return true;
+        return false;
     }
 
     /** A block out of the stores to lay under a step: cobblestone for the doorstep, earth or stone below. */
@@ -161,11 +194,59 @@ public final class DoorWays {
     public static Fix next(Level level, Door d) {
         Direction turn = TurnedFlights.side(level, d);                   // [growth22] a long flight turned along the wall
         if (turn != null) return TurnedFlights.next(level, d, turn);
+        // [doors474] And out of a pit, where there is a bank to cut: what is walled in by something built is as it was meant to be.
+        Fix f = way(level, d, true);
+        return f == BLOCKED ? way(level, d, false) : f;
+    }
+
+    /** How far about a doorstep its ground must go for it to be out in the open. */
+    private static final int ABOUT = 7;
+    /** The longest way out of a pit: its floor crossed, and the steps up after. */
+    private static final int MOST_WAY = 12;
+
+    /**
+     * [doors474] Is this ground the floor of a pit: nowhere further than {@link #ABOUT} to be walked to from it, and no edge of it a drop? A villa set
+     * down inside a hill had its porch dug out in front of it, level and five wide with a bank three high all round, and its door counted as open.
+     */
+    static boolean pit(Level level, Door d, BlockPos from) {
+        java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        todo.add(from);
+        seen.add(BlockPos.asLong(from.getX(), 0, from.getZ()));
+        while (!todo.isEmpty()) {
+            BlockPos p = todo.poll();
+            for (Direction n : Direction.Plane.HORIZONTAL) {
+                BlockPos q = p.relative(n);
+                if (Math.max(Math.abs(q.getX() - from.getX()), Math.abs(q.getZ() - from.getZ())) > ABOUT || !Arrived.here(level, q.getX() >> 4, q.getZ() >> 4)) return false;
+                if (q.getX() == d.pos().getX() && q.getZ() == d.pos().getZ() || seen.contains(BlockPos.asLong(q.getX(), 0, q.getZ()))) continue;
+                BlockState in = level.getBlockState(q);
+                if (in.getBlock() instanceof DoorBlock || in.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock || !in.getFluidState().isEmpty()) return false;
+                int y = p.getY() + 1;
+                if (!passable(level, p.above(2))) y--;                   // no headroom to step up from here
+                while (y > p.getY() - 4 && !(solid(level, q.atY(y - 1)) && room(level, q.atY(y)))) {
+                    if (y <= p.getY() && !passable(level, q.atY(y))) { y = Integer.MIN_VALUE; break; }
+                    y--;
+                }
+                if (y == Integer.MIN_VALUE) continue;                    // a bank, or a wall
+                if (y <= p.getY() - 4) {
+                    if (passable(level, q) && passable(level, q.above())) return false;            // a drop: out in the open
+                    continue;
+                }
+                seen.add(BlockPos.asLong(q.getX(), 0, q.getZ()));
+                todo.add(q.atY(y));
+            }
+        }
+        return true;
+    }
+
+    @Nullable
+    private static Fix way(Level level, Door d, boolean pits) {
+        int most = MOST_STEPS;
         BlockPos door = d.pos();
         Direction out = d.out();
         int walk = door.getY();
         BlockPos prev = door;
-        for (int k = 1; k <= MOST_STEPS; k++) {
+        for (int k = 1; k <= most; k++) {
             BlockPos col = door.relative(out, k);
             if (!Arrived.here(level, col.getX() >> 4, col.getZ() >> 4)) return null;
             int want;
@@ -177,9 +258,13 @@ public final class DoorWays {
                 if (Math.abs(ground - walk) <= 1 && (ground <= walk || passable(level, prev.atY(walk + 2)))) {
                     // [bridges18] Not on a step the town laid itself with the way dropping on past it (a drop of two left
                     // halfway down a flight): that is no ground, and the way goes on from it.
-                    if (k == MOST_STEPS || !laidStep(level.getBlockState(col.atY(ground - 1)))) return null;
-                    int beyond = standNear(level, door.relative(out, k + 1), ground);
-                    if (Math.abs(beyond - ground) <= 1) return null;
+                    boolean pit = pits && most < MOST_WAY && pit(level, d, col.atY(ground));
+                    if (pit) most++;
+                    else {
+                        if (k == most || !laidStep(level.getBlockState(col.atY(ground - 1)))) return null;
+                        int beyond = standNear(level, door.relative(out, k + 1), ground);
+                        if (Math.abs(beyond - ground) <= 1) return null;
+                    }
                     want = ground;
                 } else {
                     want = ground > walk ? walk + 1 : walk - 1;
@@ -265,6 +350,8 @@ public final class DoorWays {
     static Fix clear(Level level, BlockPos cell, boolean roofed) {
         if (passable(level, cell)) return null;
         if (!roofed && diggable(level, cell, level.getBlockState(cell))) return new Fix(cell, true);
+        // [doors474] Ploughland across the way in to a door: the field gives way, one furrow of it. (Kept to everywhere else: "never a field".)
+        if (!roofed && level.getBlockState(cell).is(Blocks.FARMLAND) && level instanceof ServerLevel sl && !PlayerBlocks.placed(sl, cell)) return new Fix(cell, true);
         // [fix78] A crafting table a hand set down there to work at (the storehouse's door was shut by one): back to the
         // stores. A player's own stays where it is.
         if (!roofed && level.getBlockState(cell).is(Blocks.CRAFTING_TABLE)

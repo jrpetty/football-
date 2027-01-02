@@ -555,6 +555,8 @@ public final class Restore {
             if (p.part() == BuildGoal.Part.CLEAR || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (empty(st) || natural(st) || TownBlocks.fitting(st)) continue;
+            // [doors474] Somebody's field, and the town's wall, are none of it: ground taken for a building begun before (WorksBegun.wall).
+            if (st.is(Blocks.FARMLAND) || st.getBlock() instanceof net.minecraft.world.level.block.CropBlock || CastleWall.onWall(v.id(), v.centre(), p.pos())) continue;
             // The roof it stood on is the neighbours'. (A bed made up where their drawing has a roof tile is not.)
             if (!by.isEmpty() && p.part() != BuildGoal.Part.BED && NextTown.holds(level, by, p.pos())) continue;
             Ledger.Building over = TownBlocks.buildingAt(level, v, p.pos());

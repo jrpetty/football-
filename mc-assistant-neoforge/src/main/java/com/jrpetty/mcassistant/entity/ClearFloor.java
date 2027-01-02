@@ -35,6 +35,9 @@ public final class ClearFloor {
     /** A building looked over and found in order, or not to be put right: not looked at again for this long. */
     private static final long AGAIN = 48000L;
 
+    /** [doors474] One there is work at, and no hand came to, is looked at again after this. */
+    private static final long SOONER = 4800L;
+
     /** One home waits this long for a hand, and then the next has its turn. */
     private static final long LONG = 2400L;
 
@@ -63,8 +66,9 @@ public final class ClearFloor {
             if (h.tenure == Homes.Tenure.PLAYER || Tenancy.held(h.anchor)) continue;      // a player's own four walls are as the player has them
             if (b == null || Ledger.raising(v.id(), h.anchor) || !Land.areaLoaded(level, h.anchor, 12)) continue;
             long since = SINCE.computeIfAbsent(h.anchor.asLong(), k -> now);
-            if (!look(level, v, b) || now - since > LONG) {                               // in order, or no hand to be had for it: the next home's turn
-                SEEN.put(h.anchor.asLong(), now);
+            boolean more = bedByTheDoor(level, v, h, b) || look(level, v, b);             // [doors474] and no bed across its own front door
+            if (!more || now - since > LONG) {                                            // in order, or no hand to be had for it: the next home's turn
+                SEEN.put(h.anchor.asLong(), more ? now - AGAIN + SOONER : now);
                 SINCE.remove(h.anchor.asLong());
             }
             break;
@@ -90,8 +94,11 @@ public final class ClearFloor {
             Homes.Home h = Homes.homes(v.id()).get(k);
             if (h != null && h.tenure == Homes.Tenure.PLAYER || Tenancy.held(b.anchor())) continue;     // a player's own four walls
             long since = CRATES_SINCE.computeIfAbsent(k, q -> now);
-            if ((crates(level, v, b) || twice(level, v, b)) && now - since <= LONG) return;              // one here, and a hand on its way to it
-            CRATES_SEEN.put(k, now);
+            boolean more = crates(level, v, b) || twice(level, v, b);
+            if (more && now - since <= LONG) return;                                                     // one here, and a hand on its way to it
+            // [doors474] No hand came for it: the others have their turn, and it is asked for again the same day, not two days on. (A granary stood with
+            // carrots on its floor for a week: its one turn always fell when the town's hands were all out.)
+            CRATES_SEEN.put(k, more ? now - AGAIN + SOONER : now);
             CRATES_SINCE.remove(k);
             if (++looked >= A_LOOK) return;
         }
@@ -150,6 +157,7 @@ public final class ClearFloor {
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && p.pos().getY() == base - 1) floor.add(p.pos().above());
         }
         if (door == null) return false;
+        boolean home = HomeSites.isHouse(b.structure());
         int open = 0, full = 0;
         List<BlockPos> out = new ArrayList<>(), soil = new ArrayList<>();
         for (BlockPos c : floor) {
@@ -164,7 +172,7 @@ public final class ClearFloor {
                 BlockPos q = c.above(dy);
                 if (drawn.contains(q.asLong())) continue;
                 if (left(level, q)) out.add(q);
-                if (soil(level, q)) soil.add(q);
+                if (soil(level, q) || home && oldPost(level, q)) soil.add(q);
             }
         }
         // [soil464] Not full of its own beginnings, but the field it was built on still lies in it: a tavern with fifteen blocks of ploughland and the
@@ -193,6 +201,10 @@ public final class ClearFloor {
                 continue;
             }
             if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.BushBlock) level.destroyBlock(q.above(), true);
+            if (level.getBlockState(q.above()).is(Blocks.TORCH)) {               // [doors474] the field's light on its post
+                level.removeBlock(q.above(), false);
+                Crafts.giveBack(level, v, net.minecraft.world.item.Items.TORCH, 1);
+            }
             level.removeBlock(q, false);
             Crafts.giveBack(level, v, st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) ? net.minecraft.world.item.Items.DIRT
                 : st.getBlock().asItem(), 1);
@@ -228,8 +240,63 @@ public final class ClearFloor {
     /** [soil464] Earth, ploughland or standing water here, indoors, where the drawing has none. Never a player's. */
     private static boolean soil(ServerLevel level, BlockPos q) {
         BlockState st = level.getBlockState(q);
-        return (st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) || st.is(Blocks.WATER) && st.getFluidState().isSource() && ofTheField(level, q))
+        // [doors474] And what slides in from a dune or a drift: two houses in the red desert stood a foot deep in sand from wall to wall.
+        boolean slid = st.is(net.minecraft.tags.BlockTags.SAND) || st.is(Blocks.GRAVEL) || st.is(Blocks.CLAY) || st.is(Blocks.SNOW_BLOCK);
+        return (slid || st.is(net.minecraft.tags.BlockTags.DIRT) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) || st.is(Blocks.WATER) && st.getFluidState().isSource() && ofTheField(level, q))
             && !PlayerBlocks.placed(level, q);
+    }
+
+    /**
+     * [doors474] A post or a gate of the old field's fence, standing indoors where the drawing has none: bare, or with the field's torch on it (a
+     * table's leg has its top over it). Two houses in one street had a row of them across the front room, and nobody could get in. Never a player's.
+     */
+    private static boolean oldPost(ServerLevel level, BlockPos q) {
+        BlockState st = level.getBlockState(q), over = level.getBlockState(q.above());
+        return (st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock)
+            && (over.isAir() || over.is(Blocks.TORCH)) && !PlayerBlocks.placed(level, q);
+    }
+
+    private static final String BEDS = "wayin/4";
+
+    /**
+     * [doors474] A bed beyond the house's own drawing that stands right inside its door: set down elsewhere in the house if the household wants it and
+     * there is room, else back to the stores. Nobody in it. True while it waits for a hand.
+     */
+    static boolean bedByTheDoor(ServerLevel level, Villages.Village v, Homes.Home h, Ledger.Building b) {
+        if (!HomeSites.isHouse(b.structure())) return false;
+        String key = "homebeds/" + h.anchor.asLong(), extra = Ledger.note(v.id(), key);
+        if (extra == null || extra.isEmpty()) return false;
+        for (String s : extra.split(",")) {
+            BlockPos head;
+            try { head = BlockPos.of(Long.parseLong(s)); } catch (NumberFormatException e) { continue; }
+            if (!Homes.isBedHead(level, head) || PlayerBlocks.placed(level, head)) continue;
+            BlockState bed = level.getBlockState(head);
+            net.minecraft.core.Direction lie = bed.getValue(net.minecraft.world.level.block.BedBlock.FACING);
+            BlockPos foot = head.relative(lie.getOpposite());
+            if (!(level.getBlockState(foot).getBlock() instanceof net.minecraft.world.level.block.BedBlock) || bed.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
+            if (!besideDoor(level, head) && !besideDoor(level, foot)) continue;
+            if (!TownJobs.atWork(level, v, BEDS, foot, "shifting a bed from the door")) return true;
+            List<String> kept = new ArrayList<>(List.of(extra.split(",")));
+            kept.remove(s);
+            level.setBlock(head, Blocks.AIR.defaultBlockState(), 2 | 16 | 32);
+            level.setBlock(foot, Blocks.AIR.defaultBlockState(), 3);
+            if (kept.isEmpty()) Ledger.forget(v.id(), key); else Ledger.note(v.id(), key, String.join(",", kept));
+            List<BlockPos> beds = Homes.bedsIn(level, v.id(), h);
+            BlockPos to = beds.size() < h.members.size() ? Homes.bedSpot(level, v.id(), h, beds) : null;
+            if (to != null) Homes.layBed(level, v, h, to, Homes.spotLie(level, to), bed);
+            else Crafts.giveBack(level, v, bed.getBlock().asItem(), 1);
+            LOG.info("[MCA-SHIFTED] {}: a bed stood across the door of the house at {}: {}", Villages.name(v.id()), h.anchor.toShortString(),
+                to == null ? "to the stores" : "now at " + to.toShortString());
+            return false;
+        }
+        return false;
+    }
+
+    private static boolean besideDoor(ServerLevel level, BlockPos p) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (level.getBlockState(p.relative(d)).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) return true;
+        }
+        return false;
     }
 
     /** [twice463] What walls and floors are laid of, and what was dug round them: no bookshelf, bale, loom or bench, which somebody put there to use. */

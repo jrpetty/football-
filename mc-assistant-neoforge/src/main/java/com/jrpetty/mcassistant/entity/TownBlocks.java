@@ -330,6 +330,37 @@ public final class TownBlocks {
         }
     }
 
+    /**
+     * [doors474] May new ground be broken here for a field, or a field's water poured? Never indoors, in a doorway or on the way in to one, nor on
+     * a street or the square. The farmers never asked: one grew carrots on a granary's floor, and another's water hole stood on an inn's doorstep,
+     * with a foot of water over the floor inside. (What a drawing has for a field, an allotment's beds, is its own.)
+     */
+    public static boolean fieldGround(Level level, BlockPos ground) {
+        Villages.Village v = townAt(level, ground);
+        if (v == null) return true;
+        for (BlockPos p : new BlockPos[]{ ground, ground.above() }) {
+            Here h = here(level, v, p);
+            switch (h.zone) {
+                case BUILDING, EAVES -> { if (!h.designCell) return false; }
+                case DOORWAY, STAIRS, APPROACH, ROAD, SQUARE, FITTING -> { return false; }
+                default -> { }
+            }
+        }
+        return true;
+    }
+
+    /** [doors474] Ground a field's water may stand in: field ground, and a step at least from any door and the way in to it. */
+    public static boolean fieldWaterGround(Level level, BlockPos ground) {
+        if (!fieldGround(level, ground)) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int dy = -1; dy <= 1; dy++) {
+                BlockPos n = ground.relative(d).above(dy);
+                if (atADoor(level, n)) return false;
+            }
+        }
+        return true;
+    }
+
     /** [fix78] Is this a doorway of one of the town's buildings, or the way in before it (nothing to be set down there)? */
     public static boolean atADoor(Level level, BlockPos pos) {
         Zone z = zone(level, townAt(level, pos), pos);

@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>The lot is noted when it is chosen, and let go when the building is up or its lot given up. What an older world has already lost
  * is found again: walls standing on one of the plan's lots just where the drawing puts them, with no roof and nobody's name to them.
  */
-final class WorksBegun {
+public final class WorksBegun {
     private WorksBegun() {}
 
     private static final String NOTE = "works.begun.";
@@ -101,12 +101,21 @@ final class WorksBegun {
         if (!keeps(project)) return null;
         Villages.Site site = noted(village, project);
         if (site == null) return null;
+        if (onTheWall(village, project, site)) { letGo(village, project); return null; }       // (and nothing taken down: it is the wall's)
         if (onABuilding(village, project, site)) { letGo(village, project); takenDown(level, village, project, site); return null; }
         if (!Arrived.at(level, site.anchor())) return null;                 // its ground not here yet: asked again
         // [levelled439] Its ground made level for it is work done too: the town's hands dug a block of flats' plot out of a hillside, the world was
         // closed before a wall stood on it, and they began on another somewhere else, three times over.
         if (standing(level, project, site)[0] < 12 && !levelled(level, project, site)) { letGo(village, project); takenDown(level, village, project, site); return null; }
         return site;
+    }
+
+    /** [doors474] Is it across the ring of the town's wall, where no lot is ever given? */
+    private static boolean onTheWall(UUID village, String project, Villages.Site site) {
+        Villages.Village v = Villages.get(village);
+        if (v == null) return false;
+        int[] b = box(HomeSites.drawing(project), site.anchor(), site.facing());
+        return CastleWall.onRing(village, site.anchor().getX() - v.centre().getX(), site.anchor().getZ() - v.centre().getZ(), (b[2] - b[0]) / 2, (b[3] - b[1]) / 2);
     }
 
     /** [rubble453] What was laid of it is not left there. */
@@ -147,6 +156,12 @@ final class WorksBegun {
 
     /** Something somebody laid, and not the world's own. */
     private static boolean wall(BlockState st) {
+        // [doors474] The red desert's hills are terracotta, and that read as somebody's walls: a villa, a house and an infirmary were "taken up again"
+        // three blocks down inside a hill and on the bed of a lake, where not a block of theirs had ever been laid.
+        if (Terraform.earth(st)) return false;
+        // Nor is a field, its ploughland and what stands on it: an infirmary was taken up again in the middle of somebody's wheat.
+        if (st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH) || st.getBlock() instanceof net.minecraft.world.level.block.BushBlock
+            || !st.is(BlockTags.LOGS) && Terraform.growth(st)) return false;
         return !st.isAir() && st.getFluidState().isEmpty() && !st.canBeReplaced() && !st.is(BlockTags.DIRT) && !st.is(BlockTags.BASE_STONE_OVERWORLD)
             && !st.is(BlockTags.SAND) && !st.is(BlockTags.LEAVES) && !st.is(Blocks.GRAVEL) && !st.is(Blocks.SANDSTONE) && !st.is(Blocks.BEDROCK);
     }
@@ -168,6 +183,7 @@ final class WorksBegun {
         Map<Direction, List<BlockPos>> walls = new HashMap<>();
         for (TownPlan.Lot lot : places) {
             if (half[0] > lot.halfAcross() || half[1] > lot.halfDeep() || !CityGrowth.laidOut(id, lot)) continue;
+            if (CastleWall.keptOff(id, lot)) continue;                       // [doors474] the town's own wall, three thick, read as two sides of a windmill
             int x = v.centre().getX() + lot.x(), z = v.centre().getZ() + lot.z();
             if (!Arrived.here(level, x >> 4, z >> 4)) continue;
             Direction back = Villages.direction(lot.back());
@@ -204,6 +220,14 @@ final class WorksBegun {
             }
         }
         return null;
+    }
+
+    /** Tests: the walls of this building found standing on one of the plan's lots now, or null. */
+    @Nullable
+    public static Villages.Site lostForTests(ServerLevel level, UUID village, String project) {
+        LOOKED.clear();
+        Villages.Village v = Villages.get(village);
+        return v == null ? null : lost(level, v, project, new ArrayList<>(Quarters.candidates(village, HomeSites.drawing(project))));
     }
 
     /**

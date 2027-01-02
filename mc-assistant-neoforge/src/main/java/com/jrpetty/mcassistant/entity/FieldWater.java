@@ -75,6 +75,8 @@ public final class FieldWater {
             if (!n.isSolid() && !n.is(Blocks.WATER) && !(n.getBlock() instanceof FarmBlock)) return false;
         }
         BlockState over = level.getBlockState(at.above());
+        if (!over.isAir() && !over.canBeReplaced() && !(over.getBlock() instanceof net.minecraft.world.level.block.CropBlock)) return false;
+        if (!TownBlocks.fieldWaterGround(level, at)) return false;                    // [doors474] not on somebody's doorstep
         return over.isAir() || over.canBeReplaced() || over.getBlock() instanceof net.minecraft.world.level.block.CropBlock;
     }
 

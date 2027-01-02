@@ -367,6 +367,15 @@ public final class ShaftStair {
             BlockPos c = BlockPos.of(at);
             int high = cells.get(at);
             if (!Arrived.at(level, c)) continue;
+            // [doors474] Lava lying open in the floor never runs in, so nothing here was wet: a landing had five blocks of it under the way to the
+            // stair, with fire over it, and a guard went through that on the way out.
+            if (level.getFluidState(q.set(c.getX(), c.getY() - 1, c.getZ())).is(net.minecraft.tags.FluidTags.LAVA) && !inWorks(cells, q)
+                && !level.getBlockState(q).hasBlockEntity()) {
+                if (cx == null) cx = new Ctx(level, w, null);
+                seal(cx, q.immutable());
+                drained++;
+                any = true;
+            }
             boolean wet = false;
             for (int h = 0; h < high && !wet; h++) wet = !level.getFluidState(q.set(c.getX(), c.getY() + h, c.getZ())).isEmpty();
             if (!wet) continue;
@@ -930,6 +939,12 @@ public final class ShaftStair {
     public static void upkeepForTests(ServerLevel level, UUID village) {
         MineWorks.Works w = MineWorks.works(level, village);
         if (w != null) upkeep(level, w);
+    }
+
+    /** Tests: one look over the drifts and landings for water let in, and lava lying in a floor. */
+    public static void drainForTests(ServerLevel level, UUID village) {
+        MineWorks.Works w = MineWorks.works(level, village);
+        if (w != null) drain(level, w);
     }
 
     /** Tests: every step of the stair kept at once (the rounds of a while), the way in and the pithead's sign. */

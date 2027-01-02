@@ -1639,7 +1639,8 @@ public class IdleFolkGameTests {
         }
         helper.assertTrue(both.size() == 2, "the two of them on the books: " + both.size());
         int laid = spoilt;
-        helper.runAfterDelay(5, () -> {
+        // (At once: the town's own round would do some of the digging meanwhile, and open the cafe.)
+        {
             int visits = 0;
             while (visits < 30 && com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v, both.get(0))) visits++;
             boolean other = com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v, both.get(1));
@@ -1654,7 +1655,7 @@ public class IdleFolkGameTests {
             helper.assertTrue(wrong == 0, "as it was drawn, and no more taken out of it: " + off);
             helper.assertTrue(!other, "the other is as it was drawn");
             helper.succeed();
-        });
+        }
     }
 
     /**
@@ -1969,6 +1970,143 @@ public class IdleFolkGameTests {
                 f.getNavigation().stop();
                 f.getNavigation().moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.0D);
             }
+        });
+    }
+
+    /** [doors474] The lower half of a stamped house's own front door. */
+    private static BlockPos frontDoor(ServerLevel level, BlockPos home) {
+        for (BlockPos q : BlockPos.betweenClosed(home.offset(-5, 0, -5), home.offset(5, 1, 5))) {
+            if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+                && level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) return q.immutable();
+        }
+        return null;
+    }
+
+    /**
+     * [doors474] A house put up on an old field: a row of the field's posts across its front room, one with the field's torch on it, ploughland with
+     * carrots on it in a corner, and a bed of the household's right inside the door. All of it out, to the stores, and the house as it was built.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "if58_posts_out_of_the_house")
+    public static void if58_posts_out_of_the_house(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6340000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos home = Kit.surface(level, v.centre().getX() - 30, v.centre().getZ() + 30);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", home, net.minecraft.core.Direction.SOUTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", home, net.minecraft.core.Direction.SOUTH);
+        com.jrpetty.mcassistant.entity.Homes.tickForTests(level, v);
+        BlockPos door = frontDoor(level, home);
+        helper.assertTrue(door != null, "the house's door");
+        net.minecraft.core.Direction in = null;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (level.getBlockState(door.relative(d)).isAir() && door.relative(d).distSqr(home) < door.distSqr(home)) in = d;
+        }
+        helper.assertTrue(in != null, "a floor inside the door");
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> was = new java.util.HashMap<>();
+        for (BlockPos q : BlockPos.betweenClosed(home.offset(-4, 0, -4), home.offset(4, 3, 4))) was.put(q.immutable(), level.getBlockState(q));
+        // A bed right inside the door, then the posts down the middle of the room, and the ploughland wherever there is floor left.
+        BlockPos foot = door.relative(in), head = foot.relative(in);
+        helper.assertTrue(level.getBlockState(head).isAir(), "room for a bed there");
+        var bed = net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, in);
+        level.setBlock(foot, bed, 2 | 16);
+        level.setBlock(head, bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        com.jrpetty.mcassistant.village.Ledger.note(id, "homebeds/" + home.asLong(), Long.toString(head.asLong()));
+        int posts = 0, ploughed = 0;
+        for (BlockPos q : was.keySet()) {
+            if (q.getY() != home.getY() || !level.getBlockState(q).isAir() || Math.abs(q.getX() - home.getX()) > 2 || Math.abs(q.getZ() - home.getZ()) > 2) continue;
+            if (!level.getBlockState(q.above()).isAir()) continue;
+            if (posts < 4) {
+                level.setBlock(q, net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState(), 2 | 16);
+                if (posts++ == 0) level.setBlock(q.above(), net.minecraft.world.level.block.Blocks.TORCH.defaultBlockState(), 2 | 16);
+            } else if (ploughed++ < 2) {
+                level.setBlock(q, (ploughed == 1 ? net.minecraft.world.level.block.Blocks.FARMLAND : net.minecraft.world.level.block.Blocks.RED_SAND).defaultBlockState(), 2 | 16);
+                if (ploughed == 1) level.setBlock(q.above(), net.minecraft.world.level.block.Blocks.CARROTS.defaultBlockState(), 2 | 16);
+            }
+        }
+        helper.assertTrue(posts == 4 && ploughed >= 2, "room for the field in it: " + posts + " posts, " + ploughed);
+        int fences = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.OAK_FENCE);
+        int beds = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.RED_BED);
+        com.jrpetty.mcassistant.entity.ClearFloor.resetForTests();
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        for (int i = 0; i < 20; i++) com.jrpetty.mcassistant.entity.ClearFloor.tickForTests(level, v);
+        int got = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.OAK_FENCE) - fences;
+        int bedsIn = com.jrpetty.mcassistant.entity.Market.stockOfForTests(level, id, net.minecraft.world.item.Items.RED_BED) - beds;   // (at once: somebody in a tent has it by and by)
+        helper.runAfterDelay(40, () -> {
+            java.util.List<String> off = new java.util.ArrayList<>();
+            for (var e : was.entrySet()) {
+                var now = level.getBlockState(e.getKey());
+                if (!now.is(e.getValue().getBlock())) off.add(e.getKey().subtract(home).toShortString() + " " + now.getBlock().getDescriptionId());
+            }
+            Kit.log("[VT] if58 fences back " + got + ", beds back " + bedsIn + "; not as it was: " + off);
+            helper.assertTrue(off.isEmpty(), "the house as it was built: " + off);
+            helper.assertTrue(got == 4 && bedsIn == 1, "what was in the way put in the stores: " + got + " fences, " + bedsIn + " beds");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * [doors474] A field laid up to an inn's door: its furrows across the way in and its water hole on the doorstep, water over the floor inside. The
+     * hole is filled, the way dug, and folk walk in; and no farmer breaks ground or pours water there again, nor on the floor, nor on a street.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if59_a_field_at_the_door")
+    public static void if59_a_field_at_the_door(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6344000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos home = Kit.surface(level, v.centre().getX() - 30, v.centre().getZ() + 30);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", home, net.minecraft.core.Direction.SOUTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", home, net.minecraft.core.Direction.SOUTH);
+        var b = new com.jrpetty.mcassistant.village.Ledger.Building("house", home, net.minecraft.core.Direction.SOUTH);
+        com.jrpetty.mcassistant.entity.DoorWays.Door door = com.jrpetty.mcassistant.entity.DoorWays.doorsOf(level, b).get(0);
+        BlockPos step = door.pos().relative(door.out());
+        net.minecraft.core.Direction side = door.out().getClockWise();
+        // The field's ground a block over the doorstep's, as on a slope: ploughed right up to the wall, its hole before the door.
+        for (int k = 1; k <= 6; k++) {
+            for (int a = -3; a <= 3; a++) {
+                BlockPos q = door.pos().relative(door.out(), k).relative(side, a);
+                level.setBlock(q, net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+                level.setBlock(q.above(), net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState(), 2 | 16);
+            }
+        }
+        level.setBlock(step.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        level.setBlock(step, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 3);
+        for (int i = 0; i < 64; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT));
+        boolean before = com.jrpetty.mcassistant.entity.DoorWays.walkable(level, door) && level.getFluidState(step).isEmpty();
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int[] visits = { 0 };
+        for (int i = 0; i < 12 && com.jrpetty.mcassistant.entity.DoorWays.mend(level, v, door, 8) == 1; i++) visits[0]++;
+        helper.runAfterDelay(200, () -> {
+            boolean wet = false;
+            for (BlockPos q : BlockPos.betweenClosed(door.pos().offset(-6, -1, -6), door.pos().offset(6, 3, 6))) if (!level.getFluidState(q).isEmpty()) wet = true;
+            boolean walk = com.jrpetty.mcassistant.entity.DoorWays.walkable(level, door);
+            BlockPos street = null, open = null;
+            for (int o = -24; o <= 24 && street == null; o++) {
+                BlockPos q = Kit.surface(level, v.centre().getX() + 15, v.centre().getZ() + o).below();
+                if (com.jrpetty.mcassistant.entity.TownBlocks.zone(level, v, q.above()) == com.jrpetty.mcassistant.entity.TownBlocks.Zone.ROAD) street = q;
+            }
+            for (int o = 60; o <= 90 && open == null; o++) {
+                BlockPos q = Kit.surface(level, v.centre().getX() + o, v.centre().getZ() + 33).below();
+                if (com.jrpetty.mcassistant.entity.TownBlocks.zone(level, v, q.above()) == com.jrpetty.mcassistant.entity.TownBlocks.Zone.OPEN) open = q;
+            }
+            boolean floor = com.jrpetty.mcassistant.entity.TownBlocks.fieldGround(level, home.below());
+            boolean doorstep = com.jrpetty.mcassistant.entity.TownBlocks.fieldGround(level, step.below());
+            boolean pour = com.jrpetty.mcassistant.entity.TownBlocks.fieldWaterGround(level, step.relative(side).below());
+            boolean road = street != null && com.jrpetty.mcassistant.entity.TownBlocks.fieldGround(level, street);
+            boolean far = open != null && com.jrpetty.mcassistant.entity.TownBlocks.fieldWaterGround(level, open);
+            Kit.log("[VT] if59 walkable before " + before + ", after " + visits[0] + " visits " + walk + ", wet " + wet + "; ground for a field: floor " + floor
+                + ", doorstep " + doorstep + ", water beside it " + pour + ", street " + (street == null ? "none" : road) + ", open ground " + (open == null ? "none" : far));
+            helper.assertTrue(!before, "shut at first");
+            helper.assertTrue(walk && !wet, "the way in dug and dry: walkable " + walk + ", wet " + wet);
+            helper.assertTrue(!floor && !doorstep && !pour, "no field indoors or at the door");
+            helper.assertTrue(street != null && !road, "nor on a street");
+            helper.assertTrue(open != null && far, "but out on open ground");
+            helper.succeed();
         });
     }
 }

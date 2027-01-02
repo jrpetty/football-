@@ -1023,13 +1023,15 @@ public final class Renovation {
                 BlockPos f = leftFrom.get(i);
                 BuildGoal.Placement there = at.get(f.asLong()), thereHead = at.get(f.relative(lie).asLong());
                 boolean back = (there == null || there.part() == BuildGoal.Part.BED) && (thereHead == null || thereHead.part() == BuildGoal.Part.BED)
-                    && level.getBlockState(f).isAir() && level.getBlockState(f.relative(lie)).isAir();
+                    && level.getBlockState(f).isAir() && level.getBlockState(f.relative(lie)).isAir()
+                    && !byDoor(level, at, f) && !byDoor(level, at, f.relative(lie));     // [doors474] the door may not be where it was
                 if (back) { lay(level, s, f, lie); continue; }
                 BlockPos spot = null;
                 for (long q : inside) {
                     BlockPos c = BlockPos.of(q), h = c.relative(lie);
                     if (at.containsKey(q) || at.containsKey(h.asLong()) || !inside.contains(h.asLong())) continue;
                     if (!level.getBlockState(c).isAir() || !level.getBlockState(h).isAir()) continue;
+                    if (byDoor(level, at, c) || byDoor(level, at, h)) continue;          // [doors474]
                     if (!level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP)
                         || !level.getBlockState(h.below()).isFaceSturdy(level, h.below(), Direction.UP)) continue;
                     if (spot == null || c.distSqr(f) < spot.distSqr(f)) spot = c;
@@ -1049,6 +1051,17 @@ public final class Renovation {
             if (extra.isEmpty()) Ledger.forget(v.id(), key);
             else Ledger.note(v.id(), key, String.join(",", extra));
             return n;
+        }
+
+        /** [doors474] Right by a door, standing or drawn: a bed there shut the house's own front door, and its folk walked up to it and round it all night. */
+        private static boolean byDoor(ServerLevel level, java.util.Map<Long, BuildGoal.Placement> at, BlockPos cell) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = cell.relative(d);
+                if (level.getBlockState(n).getBlock() instanceof DoorBlock) return true;
+                BuildGoal.Placement p = at.get(n.asLong());
+                if (p != null && p.part() == BuildGoal.Part.DOOR) return true;
+            }
+            return false;
         }
 
         /** Clear a cell for a bed: air already, or what is there taken down into the stores (never furniture). */

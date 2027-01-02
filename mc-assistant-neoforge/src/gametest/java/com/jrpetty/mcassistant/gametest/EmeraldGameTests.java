@@ -1156,6 +1156,44 @@ public class EmeraldGameTests {
     }
 
     /**
+     * [doors474] A lot on the red desert's terracotta: the hill's own rock is nobody's half-built shop, and none is taken up again down inside it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "ep16_a_hill_is_no_wall")
+    public static void ep16_a_hill_is_no_wall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.Expect ex = new Kit.Expect();
+        Town t = town(helper, 6224000, 3, Villages.Age.STONE);
+        Villages.Site s = Villages.siteFor(level, t.id(), "shop");
+        ex.that(s != null, "a lot for the shop");
+        if (s == null) { done(helper, ex); return; }
+        int g = com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, s.anchor().getX() + 9, s.anchor().getZ() + 9);
+        for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = 0; dy < 3; dy++) {
+            level.setBlock(new BlockPos(s.anchor().getX() + dx, g - 1 - dy, s.anchor().getZ() + dz), net.minecraft.world.level.block.Blocks.TERRACOTTA.defaultBlockState(), 2);
+        }
+        Villages.closedForTests(t.id());
+        com.jrpetty.mcassistant.village.Ledger.forget(t.id(), "works.begun.shop");
+        Villages.Site rock = com.jrpetty.mcassistant.entity.WorksBegun.lostForTests(level, t.id(), "shop");
+        // And a field of wheat over it, a pace higher.
+        for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) {
+            BlockPos p = new BlockPos(s.anchor().getX() + dx, g, s.anchor().getZ() + dz);
+            level.setBlock(p, net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+            level.setBlock(p.above(), net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState(), 2 | 16);
+        }
+        Villages.Site field = com.jrpetty.mcassistant.entity.WorksBegun.lostForTests(level, t.id(), "shop");
+        // But walls are.
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("shop", s.anchor(), s.facing(), 13)) {
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && p.pos().getY() <= s.anchor().getY() + 2)
+                level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        }
+        Villages.Site walls = com.jrpetty.mcassistant.entity.WorksBegun.lostForTests(level, t.id(), "shop");
+        Kit.log("ep16 the shop first at " + s.anchor().toShortString() + "; on terracotta " + rock + ", in a field " + field + ", with its walls up " + walls);
+        ex.that(rock == null, "a hill's rock is no shop: " + rock);
+        ex.that(field == null, "nor is a field of wheat: " + field);
+        ex.that(walls != null && walls.anchor().equals(s.anchor()), "its own walls are: " + walls);
+        done(helper, ex);
+    }
+
+    /**
      * [twice463] An older world closed with the cafe's floor down and its first course round it, and nothing more: taken up again at the height it was
      * begun, and not a block under it, where the same ring of wall stands for its second course. And with its second course up, the same.
      */

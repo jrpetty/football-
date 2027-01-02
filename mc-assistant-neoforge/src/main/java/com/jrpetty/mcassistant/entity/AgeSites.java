@@ -139,7 +139,8 @@ public final class AgeSites {
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR || p.pos().getY() <= site.anchor().getY()
                 || !Arrived.here(level, p.pos())) continue;                // its walls, not the ground it stands on
             net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p.pos());
-            if (st.isAir() || !st.getFluidState().isEmpty() || st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.DIRT)
+            if (st.isAir() || !st.getFluidState().isEmpty() || st.canBeReplaced() || Terraform.earth(st) || st.is(net.minecraft.tags.BlockTags.DIRT)
+                || st.is(net.minecraft.world.level.block.Blocks.FARMLAND) || st.getBlock() instanceof net.minecraft.world.level.block.BushBlock   // [doors474] nor a field
                 || st.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || st.is(net.minecraft.tags.BlockTags.SAND)
                 || st.is(net.minecraft.tags.BlockTags.LOGS) || st.is(net.minecraft.tags.BlockTags.LEAVES)
                 || st.is(net.minecraft.world.level.block.Blocks.GRAVEL)) continue;   // the world's own, not a wall

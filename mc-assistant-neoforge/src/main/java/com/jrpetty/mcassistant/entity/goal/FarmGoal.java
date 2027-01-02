@@ -356,6 +356,7 @@ public class FarmGoal extends Goal {
                 assistant.damageHeldTool();
             }
             if (!growable(pos)) { skip.add(pos.immutable()); return; }
+            if (!fieldGround(pos)) { skip.add(pos.immutable()); return; }            // [doors474] a floor, a doorway, a street
             assistant.level().setBlockAndUpdate(pos, Blocks.FARMLAND.defaultBlockState());
             assistant.level().playSound(null, pos, net.minecraft.sounds.SoundEvents.HOE_TILL,
                 net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -419,6 +420,10 @@ public class FarmGoal extends Goal {
         // [city9] Never a water hole that would run off: firm under it and on every side (CityWater).
         if (assistant.level() instanceof net.minecraft.server.level.ServerLevel sl
                 && !com.jrpetty.mcassistant.entity.CityWater.holds(sl, pos, java.util.List.of())) return;
+        if (assistant.isSettler() && !com.jrpetty.mcassistant.entity.TownBlocks.fieldWaterGround(assistant.level(), pos)) {   // [doors474]
+            skip.add(pos.immutable());
+            return;
+        }
         boolean full = assistant.removeMatching(s -> s.is(Items.WATER_BUCKET), 1) == 1;
         boolean town = !full && com.jrpetty.mcassistant.entity.FieldWater.fromTheTown(assistant);   // [build5] the well's water
         if (!full && !town) return;
@@ -676,6 +681,11 @@ public class FarmGoal extends Goal {
      */
     private boolean growable(BlockPos farm) {
         return hydrated(farm) || assistant.isSettler();
+    }
+
+    /** [doors474] A town's farmer breaks no new ground indoors, before a door or on a street. */
+    private boolean fieldGround(BlockPos pos) {
+        return !assistant.isSettler() || com.jrpetty.mcassistant.entity.TownBlocks.fieldGround(assistant.level(), pos);
     }
 
     @Nullable

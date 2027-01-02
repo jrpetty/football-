@@ -377,6 +377,12 @@ public class BuildGoal extends Goal {
         return com.jrpetty.mcassistant.entity.Terraform.earth(st) && !st.is(Blocks.BEDROCK) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH);
     }
 
+    /** [doors474] A post or a gate of a field's or a garden's fence where a room is to be (never a player's). */
+    private static boolean fieldPost(net.minecraft.world.level.Level level, BlockPos pos, BlockState st) {
+        return (st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock)
+            && !(level instanceof net.minecraft.server.level.ServerLevel sl && com.jrpetty.mcassistant.entity.PlayerBlocks.placed(sl, pos));
+    }
+
     /** [econ-store] Something growing wild that a building's floor is no place for: grass, ferns, a flower, a dead bush. */
     public static boolean isWildPlant(BlockState st) {
         return st.is(Blocks.SHORT_GRASS) || st.is(Blocks.TALL_GRASS) || st.is(Blocks.FERN) || st.is(Blocks.LARGE_FERN)
@@ -740,6 +746,8 @@ public class BuildGoal extends Goal {
                     if (com.jrpetty.mcassistant.entity.SiteWork.litter(assistant.level(), c, there)) plan.add(new Placement(c, Part.CLEAR));   // [build5] saplings, torches, mushrooms too
                     // [build-world] And the ground itself where it rises above the floor inside the walls (a bank, a
                     // hummock, a drift of snow): dug out, or the room was built round it, earth on its floor.
+                    // [doors474] And the posts of the field that was there: a house stood with a row of them across its front room.
+                    else if (fieldPost(assistant.level(), c, there)) plan.add(new Placement(c, Part.CLEAR));
                     else if (groundInside(there)) plan.add(new Placement(c, Part.CLEAR, Blueprints.Style.SOIL, Blueprints.Way.UP));
                 }
             }

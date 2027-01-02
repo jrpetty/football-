@@ -328,6 +328,33 @@ public class MineStairWalkGameTests {
         });
     }
 
+    /** [doors474] Lava lying open in the floor of a drift, level with the rock about it: stone in its place at the next look over the works. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sw06_no_lava_in_the_floor")
+    public static void sw06_no_lava_in_the_floor(GameTestHelper helper) {
+        MineWorksGameTests.Rig r = MineWorksGameTests.rig(helper, 7222000, 1);
+        ServerLevel level = r.level();
+        ShaftStair.resetForTests(r.v());
+        MineWorksGameTests.tower(r, TOP - 50);
+        VillageFolkEntity m = dresser(r);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, Villages.get(r.v()), new ItemStack(Items.COBBLESTONE, 64));
+        MineWorks.sinkForTests(level, r.v(), 49, m);
+        MineWorks.roomForTests(level, r.v(), 0);
+        MineWorks.caveDriftForTests(level, r.v(), 0, net.minecraft.core.Direction.EAST, 6);
+        helper.runAfterDelay(20, () -> {
+            java.util.List<BlockPos> room = MineWorks.cellsForTests(level, r.v(), 0);
+            helper.assertTrue(!room.isEmpty(), "a drift from a landing");
+            BlockPos under = room.get(room.size() / 2).below();
+            BlockState was = level.getBlockState(under);
+            level.setBlock(under, Blocks.LAVA.defaultBlockState(), 2);
+            ShaftStair.drainForTests(level, r.v());
+            boolean gone = level.getFluidState(under).isEmpty() && !level.getBlockState(under).isAir();
+            Kit.log("[VT] sw06 the drift's floor at " + under.toShortString() + ": " + was.getBlock() + ", lava, then " + level.getBlockState(under).getBlock());
+            level.setBlock(under, Blocks.STONE.defaultBlockState(), 2);
+            helper.assertTrue(gone, "stone where the lava lay");
+            MineWorksGameTests.done(helper);
+        });
+    }
+
     /** The wood lava here could set alight: up to three over it, a block to the side at each, and one more across. */
     private static int lit(ServerLevel level, BlockPos lava) {
         int n = 0;

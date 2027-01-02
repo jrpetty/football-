@@ -112,4 +112,61 @@ public class DoorWaysGameTests {
             && level.getBlockState(bCentre.offset(-2, 0, 0).atY(g + 4)).is(Blocks.STONE_BRICKS), "the walls are untouched");
         helper.succeed();
     }
+
+    /**
+     * [doors474] A house set down inside a hill, a level porch dug out before its door with a bank three high all round it: steps are cut up out of
+     * it. One with a yard walled in by its builder is left as it is.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw01b_out_of_a_pit")
+    public static void dw01b_out_of_a_pit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 548000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos chest = heart.offset(3, 0, -3);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, chest);
+        Container stores = (Container) level.getBlockEntity(chest);
+        stores.setItem(0, new ItemStack(Items.COBBLESTONE, 32));
+        stores.setItem(1, new ItemStack(Items.DIRT, 32));
+        int g = heart.getY();
+
+        BlockPos a = heart.offset(-22, 0, 14), b = heart.offset(22, 0, 14);
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -6; dz <= 16; dz++) for (int h = 0; h < 3; h++) {
+            level.setBlock(a.offset(dx, h, dz), Blocks.TERRACOTTA.defaultBlockState(), 2);
+        }
+        BlockPos aDoor = house(level, a, g), bDoor = house(level, b, g);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = 1; dz <= 3; dz++) for (int h = 0; h < 3; h++) level.setBlock(aDoor.offset(dx, h, dz), Blocks.AIR.defaultBlockState(), 2);
+        for (int dx = -3; dx <= 3; dx++) for (int dz = 1; dz <= 4; dz++) for (int h = 0; h < 2; h++) {
+            if (Math.abs(dx) == 3 || dz == 4) level.setBlock(bDoor.offset(dx, h, dz), Blocks.STONE_BRICKS.defaultBlockState(), 2);
+        }
+        Ledger.built(v.id(), "house", a.atY(g), Direction.SOUTH);
+        Ledger.built(v.id(), "house", b.atY(g), Direction.SOUTH);
+        DoorWays.Door da = DoorWays.doorsOf(level, new Ledger.Building("house", a.atY(g), Direction.SOUTH)).get(0);
+        DoorWays.Door db = DoorWays.doorsOf(level, new Ledger.Building("house", b.atY(g), Direction.SOUTH)).get(0);
+        boolean pit = DoorWays.walkable(level, da), yard = DoorWays.walkable(level, db);
+        for (int i = 0; i < 16; i++) DoorWays.tick(level, v);
+        StringBuilder way = new StringBuilder();
+        int feet = g;
+        boolean steps = true;
+        for (int k = 1; k <= 7; k++) {
+            int y = feet + 1;
+            while (y > feet - 2 && !(level.getBlockState(aDoor.south(k).atY(y)).getCollisionShape(level, aDoor.south(k).atY(y)).isEmpty()
+                && level.getBlockState(aDoor.south(k).atY(y + 1)).isAir() && !level.getBlockState(aDoor.south(k).atY(y - 1)).isAir())) y--;
+            if (y <= feet - 2) { steps = false; break; }
+            feet = y;
+            way.append(' ').append(y - g);
+        }
+        Kit.log("dw01b in the pit: open before " + pit + ", after " + DoorWays.walkable(level, da) + ", the way up:" + way + "; the walled yard: " + yard
+            + ", after " + DoorWays.walkable(level, db));
+        helper.assertTrue(!pit, "a porch in a pit is no way in");
+        helper.assertTrue(DoorWays.walkable(level, da) && steps && feet == g + 3, "steps cut up out of the pit:" + way);
+        helper.assertTrue(yard && DoorWays.walkable(level, db) && level.getBlockState(bDoor.south(4)).is(Blocks.STONE_BRICKS), "a walled yard left as it was");
+        helper.succeed();
+    }
 }
