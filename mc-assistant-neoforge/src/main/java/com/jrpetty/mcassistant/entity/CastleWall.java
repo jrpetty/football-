@@ -1786,6 +1786,8 @@ public final class CastleWall {
         @Nullable List<BlockPos> down, downNext;
         /** Of those, what stands in the middle of a town, this one or the next: it goes first. */
         final Set<BlockPos> downTown = new HashSet<>();
+        /** [door480] And what stands before somebody's door, this town's or the next one's: before all the rest. */
+        final Set<BlockPos> downDoor = new HashSet<>(), downDoorNext = new HashSet<>();
         @Nullable List<int[]> downCols;
         int downAt, downBends;
         boolean downStubs, downAway, downAwayNext, bent;
@@ -3102,6 +3104,7 @@ public final class CastleWall {
         if (st.downCols == null || st.downStubs != stubs) {
             st.downCols = downColumns(v.id(), st, stubs);
             st.downNext = new ArrayList<>();
+            st.downDoorNext.clear();
             st.downAt = 0;
             st.downAwayNext = false;
             if (st.downStubs != stubs) st.down = null;
@@ -3114,7 +3117,7 @@ public final class CastleWall {
             if (!Arrived.here(level, x >> 4, z >> 4)) { st.downAwayNext = true; continue; }        // [line456] (the far side of it another time)
             int g = ground(level, x, z, v.centre().getY(), true);
             if (g == Integer.MIN_VALUE) continue;
-            int top = Integer.MIN_VALUE;
+            int top = Integer.MIN_VALUE, had = st.downNext.size();
             // [caps479] From whatever is the highest here: a tower's cap stood two over the wall's own height, was never seen, and hung in the air once the rest was down.
             int from = Math.max(g + high + 6, Math.min(g + 48, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)));
             for (int y = from; y >= g - 1; y--) {
@@ -3124,12 +3127,20 @@ public final class CastleWall {
                 st.downNext.add(p);
                 if (top == Integer.MIN_VALUE) top = y;
             }
-            if (top != Integer.MIN_VALUE) leftOnTop(level, x, top, z, st.downNext);
+            if (top == Integer.MIN_VALUE) continue;
+            leftOnTop(level, x, top, z, st.downNext);
+            for (int y = g - 1; y <= g + 2; y++) {
+                if (!TownBlocks.atADoor(level, new BlockPos(x, y, z))) continue;
+                st.downDoorNext.addAll(st.downNext.subList(had, st.downNext.size()));
+                break;
+            }
         }
         if (st.downAt < st.downCols.size()) return st.down != null;
         st.down = st.downNext;
         st.down.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()));
         st.downTown.clear();
+        st.downDoor.clear();
+        st.downDoor.addAll(st.downDoorNext);
         for (Villages.Village o : Villages.every()) {
             if (!o.dim().equals(v.dim())) continue;
             BlockPos c = o.centre();
@@ -3149,9 +3160,10 @@ public final class CastleWall {
     }
 
     /** [bend475] Somebody's now, whatever line once ran there: a player's block, or one of a building's of this town's or the next one's. (A player's was
-     *  never asked after: a castle of cobblestone across an old line would have gone into the stores with it.) */
+     *  never asked after: a castle of cobblestone across an old line would have gone into the stores with it.) [door480] Of the next town's, what is
+     *  drawn there, as of this one's: the way in before its doors was spared too, and a cafe stood shut behind two blocks of this town's old wall for good. */
     private static boolean somebodys(ServerLevel level, Villages.Village v, BlockPos p) {
-        return PlayerBlocks.placed(level, p) || TownBlocks.ofADrawing(level, v, p) || TownBlocks.anothers(level, v, p);
+        return PlayerBlocks.placed(level, p) || TownBlocks.ofADrawing(level, v, p) || TownBlocks.ofAnothersDrawing(level, v, p);
     }
 
     /** The old line taken down where the wall has moved out, a batch at a time: its stone into the stores, its
@@ -3178,18 +3190,20 @@ public final class CastleWall {
         if (hand == 0) todo.removeIf(p -> {                                      // [caps479] (once for all the hands: tens of thousands of blocks)
             if (!Arrived.at(level, p)) return false;
             BlockState bs = level.getBlockState(p);
-            return !mine(bs) && !bs.is(BlockTags.DIRT) && (st.downTown.remove(p) || true);
+            return !mine(bs) && !bs.is(BlockTags.DIRT) && gone(st, p);
         });
         BlockPos first = null;
         while (first == null && !todo.isEmpty()) {
             // [held458] One place at a time: the highest block anywhere on the line was next, and the one hand at it ran from end to end of it, three
             // hundred blocks, for a dozen at each. [bend475] The nearest the heart to begin with: what stands in the middle of the town goes first.
             BlockPos at = st.oldAt.getOrDefault(hand, v.centre()), near = null;
-            for (int k = st.downTown.isEmpty() ? 1 : 0; k < 2 && near == null; k++) {
+            for (int k = 0; k < 3 && near == null; k++) {
+                Set<BlockPos> of = k == 0 ? st.downDoor : k == 1 ? st.downTown : null;
+                if (of != null && of.isEmpty()) continue;
                 int least = Integer.MAX_VALUE;
                 for (BlockPos p : todo) {
                     int d = Math.abs(p.getX() - at.getX()) + Math.abs(p.getZ() - at.getZ());
-                    if (d >= least || k == 0 && !st.downTown.contains(p)) continue;
+                    if (d >= least || of != null && !of.contains(p)) continue;
                     if (mode == HAND && TownJobs.outOfTheWay(id, works, p, now) || byAnother(st, hand, p)) continue;     // (hand after hand never got there)
                     least = d;
                     near = p;
@@ -3199,7 +3213,7 @@ public final class CastleWall {
             for (BlockPos p : todo) {                                             // (from the top of it there)
                 if (Math.abs(p.getX() - near.getX()) + Math.abs(p.getZ() - near.getZ()) <= 6) { first = p; break; }
             }
-            if (somebodys(level, v, first)) { todo.remove(first); st.downTown.remove(first); first = null; }
+            if (somebodys(level, v, first)) { todo.remove(first); gone(st, first); first = null; }
         }
         if (first == null) return 0;
         st.oldAt.put(hand, first);
@@ -3209,7 +3223,7 @@ public final class CastleWall {
             BlockPos p = it.next();
             if (mode == HAND && p.distManhattan(first) > 12 || !Arrived.at(level, p)) continue;
             it.remove();
-            st.downTown.remove(p);
+            gone(st, p);
             if (somebodys(level, v, p)) continue;
             BlockState bs = level.getBlockState(p);
             give(level, v, p, bs, mode == FREE);
@@ -3217,6 +3231,12 @@ public final class CastleWall {
             n++;
         }
         return n;
+    }
+
+    private static boolean gone(State st, BlockPos p) {
+        st.downTown.remove(p);
+        st.downDoor.remove(p);
+        return true;
     }
 
     /** [caps479] How far over its feet a hand at the old lines takes a block from where it stands. */

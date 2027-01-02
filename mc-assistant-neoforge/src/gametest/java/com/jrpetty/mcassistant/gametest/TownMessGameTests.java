@@ -337,11 +337,13 @@ public class TownMessGameTests {
         final int[] stage = { 0 };
         final long[] from = { 0 };
         final int[] starvedLeft = { 0 };
+        final long[] all = { 0 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (stage[0] == 0) { from[0] = t; stage[0] = 1; }
             Tidy.tick(level, v);
             long ran = t - from[0];
+            if (stage[0] == 2 && all[0] == 0 && left.getAsInt() == 0) all[0] = ran;
             if (stage[0] == 1 && ran >= 700) {
                 starvedLeft[0] = left.getAsInt();
                 Kit.log("mess02 starved (0.25): " + (6 - starvedLeft[0]) + " of 6 taken up in 35 s; done " + Tidy.doneForTests(level, id));
@@ -349,14 +351,14 @@ public class TownMessGameTests {
                 lay.run();
                 stage[0] = 2;
                 from[0] = t;
-            } else if (stage[0] == 2 && ran >= 700) {
+            } else if (stage[0] == 2 && ran >= 900) {          // [furnish480] a visit in five seconds: six for the six, and a few spent on whatever else lies about
                 int paidLeft = left.getAsInt();
-                Kit.log("mess02 paid (1.0): " + (6 - paidLeft) + " of 6 taken up in 35 s; done " + Tidy.doneForTests(level, id));
+                Kit.log("mess02 paid (1.0): " + (6 - paidLeft) + " of 6 taken up in 45 s, the last after " + all[0] + " ticks; done " + Tidy.doneForTests(level, id));
                 com.jrpetty.mcassistant.entity.Appropriations.levelForTests(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS, 1.25);
                 int crewsRich = com.jrpetty.mcassistant.entity.Tidy.crewsForTests(id);
                 com.jrpetty.mcassistant.entity.Appropriations.levelForTests(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS, null);
                 com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
-                helper.assertTrue(paidLeft == 0, "paid in full, the mess all seen to in half a minute: " + paidLeft + " left");
+                helper.assertTrue(paidLeft == 0, "paid in full, the mess all seen to in three quarters of a minute: " + paidLeft + " left");
                 helper.assertTrue(starvedLeft[0] >= 3, "starved, most of it still lying after half a minute: " + starvedLeft[0] + " left");
                 helper.assertTrue(crewsRich == 2, "paid over its need, two crews: " + crewsRich);
                 helper.succeed();

@@ -837,4 +837,75 @@ public class IntegrityGameTests {
         helper.assertTrue(many == posts.size(), "every post set out of plenty: " + many + " of " + posts.size());
         helper.succeed();
     }
+
+    /**
+     * [furnish480] The same town with a tavern whose lamps, rugs and casks are gone. With a few torches and a little wool in the stores it waits; with plenty
+     * of both lying there the menders furnish it, whatever the town owes. A lamp with no wall near it for a torch does not hold up the rest.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti11_furnished_out_of_plenty")
+    public static void ti11_furnished_out_of_plenty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1649000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 30, Z - 26);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "tavern", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "tavern", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> lamps = new java.util.ArrayList<>(), rugs = new java.util.ArrayList<>(), casks = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("tavern", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (level.getBlockState(p.pos()).isAir()) continue;
+            switch (p.part()) {
+                case LANTERN, TORCH -> lamps.add(p.pos());
+                case CARPET -> rugs.add(p.pos());
+                case BARREL -> casks.add(p.pos());
+                default -> { }
+            }
+        }
+        java.util.List<BlockPos> all = new java.util.ArrayList<>(lamps);
+        all.addAll(rugs);
+        all.addAll(casks);
+        for (BlockPos p : all) level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        helper.assertTrue(!lamps.isEmpty() && !casks.isEmpty(), "a tavern with lamps and casks: " + lamps.size() + ", " + casks.size() + ", rugs " + rugs.size());
+        int hung = 0;
+        for (BlockPos p : lamps) if (com.jrpetty.mcassistant.entity.Masonry.torchFor(level, p) == null) hung++;
+        TownBlocks.invalidate(t.id());
+        give(level, t, net.minecraft.world.item.Items.TORCH, 20);
+        give(level, t, net.minecraft.world.item.Items.WHITE_WOOL, 10);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), 2);
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), 0L);
+        Restore.standDownForTests(false);
+        int few = 0, lit = 0, laid = 0, set = 0;
+        long owes = 0;
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope a = com.jrpetty.mcassistant.entity.Accounts.as(com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS,
+                com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 4; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : all) if (!level.getBlockState(p).isAir()) few++;
+            for (int k = 0; k < 2; k++) give(level, t, net.minecraft.world.item.Items.TORCH, 64);
+            for (int k = 0; k < 2; k++) give(level, t, net.minecraft.world.item.Items.WHITE_WOOL, 64);
+            for (int k = 0; k < 10; k++) give(level, t, net.minecraft.world.item.Items.OAK_LOG, 64);
+            Restore.resetForTests();
+            Restore.standDownForTests(false);
+            Restore.surveyAll(level, t.v());
+            long before = com.jrpetty.mcassistant.entity.Accounts.debts(t.id());
+            for (int visit = 0; visit < 8; visit++) Restore.work(level, t.v(), 12, 1);
+            owes = com.jrpetty.mcassistant.entity.Accounts.debts(t.id()) - before;
+            for (BlockPos p : lamps) if (!level.getBlockState(p).isAir()) lit++;
+            for (BlockPos p : rugs) if (!level.getBlockState(p).isAir()) laid++;
+            for (BlockPos p : casks) if (!level.getBlockState(p).isAir()) set++;
+        } finally {
+            Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        Kit.log("ti11 of " + lamps.size() + " lamps (" + hung + " with no wall for a torch), " + rugs.size() + " rugs and " + casks.size() + " casks: " + few + " out of a few; "
+            + lit + ", " + laid + " and " + set + " out of plenty, " + owes + "p owed for them");
+        helper.assertTrue(few == 0, "the last of its torches and wool kept: " + few);
+        helper.assertTrue(lit == lamps.size() - hung, "every lamp with a wall lit: " + lit + " of " + lamps.size() + ", " + hung + " hung");
+        helper.assertTrue(laid == rugs.size() && set == casks.size(), "the rugs laid and the casks set: " + laid + " of " + rugs.size() + ", " + set + " of " + casks.size());
+        helper.assertTrue(owes > 0, "and owed for: " + owes);
+        helper.succeed();
+    }
 }

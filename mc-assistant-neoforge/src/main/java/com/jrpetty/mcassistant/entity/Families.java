@@ -120,7 +120,7 @@ public final class Families {
     // ------------------------------------------------------------------ what each is doing
 
     /** A folk the family has in hand: what it is doing, and when it was last looked at. */
-    private record Held(String doing, int tick) {}
+    private record Held(String doing, int tick, boolean story) {}
 
     private static final Map<UUID, Held> HELD = new ConcurrentHashMap<>();
     /** Folk sat down on the floor for a story (Park would stand them up). */
@@ -169,11 +169,13 @@ public final class Families {
         String doing = supper(level, f, village, t, day);          // supper first: an errand waits till after it
         if (doing == null) doing = errand(level, f, t, day);
         if (doing == null) doing = Pets.hold(level, f, village, t, day);   // [pets] the bowl, a bed set out, a treat, a stray, a grave
+        boolean tale = doing == null;
         if (doing == null) doing = story(level, f, village, t, day);
+        tale &= doing != null;
         if (doing == null) doing = Pastimes.hold(level, f, village, t, day);     // [leisure] draughts, a kickabout, a kite, a quilt home
         if (doing == null && f.isBaby()) doing = play(level, f, village, t, day);
         if (doing == null) return release(f);
-        HELD.put(f.getUUID(), new Held(doing, f.tickCount));
+        HELD.put(f.getUUID(), new Held(doing, f.tickCount, tale));
         f.hobbyNow = doing;
         f.lastLeisureTick = f.tickCount;
         return true;
@@ -183,6 +185,12 @@ public final class Families {
     public static boolean busy(VillageFolkEntity f) {
         Held h = HELD.get(f.getUUID());
         return h != null && f.tickCount >= h.tick() && f.tickCount - h.tick() <= 8;
+    }
+
+    /** [furnish480] Telling the children their story, or hearing it: bed when it is told, and not before (an early riser was off to hers a line from the end). */
+    public static boolean atStory(VillageFolkEntity f) {
+        Held h = HELD.get(f.getUUID());
+        return h != null && h.story() && busy(f);
     }
 
     /** What the family has it doing now, for its card ("Playing hide-and-seek — hiding"), or null. */

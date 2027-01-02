@@ -369,6 +369,7 @@ public class FamilyGameTests {
             BlockPos home = (BlockPos) fam[0][0];
             VillageFolkEntity child = (VillageFolkEntity) fam[0][1];
             gran.setAgeForTests(64);
+            gran.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING);          // [furnish480] one who turns in early: not before it is told
             mother.parentIds().add(gran.getUUID());
             BlockPos door = Kit.surface(level, home.getX(), home.getZ() + 8);
             gran.moveTo(door.getX() + 0.5, door.getY(), door.getZ() + 0.5, 0.0F, 0.0F);

@@ -552,6 +552,13 @@ public final class Crafts {
     /** Lanterns the smith keeps in the stores, for the lamp posts and the buildings' lantern hooks. */
     static final int LANTERNS_KEPT = 8;
 
+    /** [furnish480] And up to four times as many while the buildings want lamps and there is a good heap of iron. */
+    private static int lanternsKept(Villages.Village v, int iron) {
+        return iron < IRON_PLENTY ? LANTERNS_KEPT : Math.min(4 * LANTERNS_KEPT, LANTERNS_KEPT + Restore.darkPlaces(v.id()) / 4);
+    }
+
+    private static final int IRON_PLENTY = 256;
+
     /**
      * The smith's lighter work, out of iron the village can spare once its tools and armour are seen to
      * (never while it is putting iron by for its age, and never the last sixteen bars): lanterns for the
@@ -563,7 +570,7 @@ public final class Crafts {
     static String ironwork(ServerLevel level, Villages.Village v) {
         if (savingIron(level, v)) return null;
         int iron = stock(level, v, s -> s.is(Items.IRON_INGOT));
-        if (stock(level, v, s -> s.is(Items.LANTERN)) < LANTERNS_KEPT && stock(level, v, s -> s.is(Items.TORCH)) >= 1) {
+        if (stock(level, v, s -> s.is(Items.LANTERN)) < lanternsKept(v, iron) && stock(level, v, s -> s.is(Items.TORCH)) >= 1) {
             if (stock(level, v, s -> s.is(Items.IRON_NUGGET)) < 8) {
                 if (iron < 1 + IRON_KEPT || !take(level, v, s -> s.is(Items.IRON_INGOT), 1)) return null;
                 store(level, v, new ItemStack(Items.IRON_NUGGET, 9));

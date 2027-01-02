@@ -3256,6 +3256,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (School.teaching(this)) return true;               // at the school's lectern (School)
         if (TownCalendar.busy(this)) return true;             // ringing the bell, home at the dusk bell, a birthday present (TownCalendar)
         if (Culture.busy(this)) return true;                  // [batchD] the silence, the play, the band, a toast, a picture (Culture)
+        if (!Raids.underAlarm(ownerId()) && Families.atStory(this)) return true;   // [furnish480] the children's story, to its end
         if (Raids.underAlarm(ownerId())) return false;       // the bell is ringing: no evening out
         // [water435] The water in for the house first, by whoever of it is off work first, whatever the hour; then the evening, or bed. (Those
         // who live a way off were sent home to bed at half past six, past the well, and the house dry when they got there.)

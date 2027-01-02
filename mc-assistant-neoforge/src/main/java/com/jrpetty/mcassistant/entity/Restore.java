@@ -1034,6 +1034,28 @@ public final class Restore {
             || want.part() == BuildGoal.Part.BLOCK && (Homes.isHome(j.building.structure()) || Villages.isHome(j.building.structure())));
     }
 
+    /** [furnish480] Torches the stores keep for the miners and the streets, and wool for what is not a bed, before any goes into a building's mending. */
+    static final int TORCHES_KEPT = 64, WOOL_KEPT = 48;
+
+    /**
+     * [furnish480] Is this piece of a building's furniture lying in the stores, or the makings of it, wanted by nobody: it goes in whatever the town owes,
+     * and is owed for like the rest. (Ashacre had six hundred torches, three hundred wool and five thousand timber in its storehouse, and two hundred
+     * lamps, a hundred rugs and thirty barrels wanting in its houses; its menders, held to the day's money, put five blocks right in a day.)
+     */
+    private static boolean toSpare(ServerLevel level, Villages.Village v, BuildGoal.Part part) {
+        return switch (part) {
+            case LANTERN, TORCH -> Market.stock(level, v.id(), s -> s.is(Items.LANTERN)) > 0 || Market.stock(level, v.id(), s -> s.is(Items.TORCH)) > TORCHES_KEPT;
+            case CARPET -> Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.WOOL_CARPETS)) > 0 || woolForRugs(level, v);
+            case BARREL, CHEST, CRAFTING_TABLE, LADDER, FENCE, GATE -> Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= PLENTY;
+            default -> false;
+        };
+    }
+
+    /** [furnish480] Wool over what the beds still to be made up want (three each). */
+    private static boolean woolForRugs(ServerLevel level, Villages.Village v) {
+        return Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.WOOL)) > WOOL_KEPT + 3 * Market.bedsShort(v.id());
+    }
+
     /** [plenty470] So much timber, or so much rough stone, in the stores is plenty. */
     static final int PLENTY = 512;
 
@@ -1094,6 +1116,11 @@ public final class Restore {
             if (put == null && j.reason == Reason.REPAIR && want.part() == BuildGoal.Part.BLOCK && !owed(j, want)) {
                 put = outOfPlenty(level, v, want, look, j.building.facing(), at);
             }
+            if (put == null && j.reason == Reason.REPAIR && toSpare(level, v, want.part())) {
+                put = TownBudget.earning(() -> fromStores(level, v, want, look, j.building.facing(), at));
+            }
+            // [furnish480] A lamp out in the middle of a room has no wall for a torch: that one waits for a lantern, and the next has its torch all the same.
+            if (put == null && want.part() == BuildGoal.Part.LANTERN && Masonry.torchFor(level, at) == null) return 0;
             if (put == null) {
                 none.put(kind, gt + NONE_FOR);
                 return 0;
@@ -1259,6 +1286,7 @@ public final class Restore {
     /** [glass456] A rug of the stores' wool: two of a colour make three, the other two back in. (Fifteen thousand wool lay there, and the floors bare.) */
     @Nullable
     private static BlockState rug(ServerLevel level, Villages.Village v) {
+        if (Market.bedsShort(v.id()) > 0 && !woolForRugs(level, v)) return null;             // [furnish480] the beds first
         ItemStack one = Crafts.takeOne(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOOL));
         if (one.isEmpty()) return null;
         net.minecraft.world.item.Item wool = one.getItem();

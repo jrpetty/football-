@@ -148,13 +148,14 @@ public final class ClearFloor {
         int base = b.anchor().getY();
         String key = "twice." + b.anchor().asLong();
         boolean known = Ledger.note(v.id(), key) != null;
-        Set<Long> drawn = new HashSet<>(), pool = new HashSet<>();
+        Set<Long> drawn = new HashSet<>(), pool = new HashSet<>(), furniture = new HashSet<>();
         List<BlockPos> floor = new ArrayList<>();
         BlockPos door = null;
         for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(Rebuilding.drawing(v.id(), b), b.anchor(), b.facing(), 13)) {
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR) continue;
             drawn.add(p.pos().asLong());
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WATER) pool.add(p.pos().asLong());
+            if (furniture(p.part())) furniture.add(p.pos().asLong());
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.DOOR && (door == null || p.pos().getY() < door.getY())) door = p.pos();
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && p.pos().getY() == base - 1) floor.add(p.pos().above());
         }
@@ -175,7 +176,8 @@ public final class ClearFloor {
                 if (drawn.contains(q.asLong())) {
                     // [wet478] The field's water where a cask or a table should stand: baled out too, and the cask has its place back. (An inn's whole
                     // floor was under water for weeks, from one such.)
-                    if (!pool.contains(q.asLong()) && level.getBlockState(q).is(Blocks.WATER) && soil(level, q)) soil.add(q);
+                    // [furnish480] And its earth where a bale, a cask or a bookshelf goes: the menders let ploughland be, and this let be what was drawn.
+                    if ((!pool.contains(q.asLong()) && level.getBlockState(q).is(Blocks.WATER) || furniture.contains(q.asLong())) && soil(level, q)) soil.add(q);
                     continue;
                 }
                 if (left(level, q)) out.add(q);
@@ -226,6 +228,14 @@ public final class ClearFloor {
             return false;
         }
         return true;
+    }
+
+    /** [furnish480] Parts that stand on a floor: no earth belongs where one of them goes. */
+    private static boolean furniture(com.jrpetty.mcassistant.entity.goal.BuildGoal.Part part) {
+        return switch (part) {
+            case HAY, BARREL, CHEST, BOOKSHELF, CRAFTING_TABLE, FURNACE, SMOKER, LOOM, GRINDSTONE, LECTERN, ANVIL, CAULDRON, CARPET, BED, LANTERN, TORCH, LADDER -> true;
+            default -> false;
+        };
     }
 
     /** [twice463] Something laid or left here that is no furniture: a whole block, earth that was dug round, or a piece on top of another like it. Never a player's. */

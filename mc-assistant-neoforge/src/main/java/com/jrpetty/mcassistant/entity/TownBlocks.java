@@ -252,6 +252,18 @@ public final class TownBlocks {
         return false;
     }
 
+    /** [door480] The same of a cell its drawing puts something at, and not the room round it nor the way in before its door. */
+    static boolean ofAnothersDrawing(Level level, Villages.Village v, BlockPos pos) {
+        for (Villages.Village o : Villages.every()) {
+            if (o.id().equals(v.id()) || !o.dim().equals(level.dimension())) continue;
+            int reach = CityGrowth.reach(o.id()) + 8;
+            if (Math.abs(pos.getX() - o.centre().getX()) > reach || Math.abs(pos.getZ() - o.centre().getZ()) > reach) continue;
+            Here h = here(level, o, pos);
+            if (h.designCell && h.owner != null && !h.owner.building.structure().equals("fortify")) return true;
+        }
+        return false;
+    }
+
     /** [rubble453] A cell inside this town's walls that the building's own drawing leaves empty: its rooms, its stairs, its doorway. */
     static boolean leftEmpty(Level level, Villages.Village v, BlockPos pos) {
         Here h = here(level, v, pos);

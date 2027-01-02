@@ -736,7 +736,7 @@ public class HomeMakingGameTests {
                 Kit.log("hm44 its bed " + bed[0].toShortString() + " walled in; it stands at " + f.blockPosition().toShortString());
                 return;
             }
-            if (now % 100 == 0) Kit.log("hm44 " + (now - from[0]) + ": at " + f.blockPosition().toShortString() + ", " + f.nightNote() + " [" + f.bedWalkNote() + "]");
+            if (now % 100 == 0) Kit.log("hm44 " + (now - from[0]) + ": at " + f.blockPosition().toShortString() + ", " + f.nightNote() + " [" + f.bedWalkNote() + "] " + f.brainNoteForBooks());
             if (f.isSleeping()) {
                 String noted = com.jrpetty.mcassistant.village.Ledger.note(t.id(), "noway/" + Homes.homeOf(f).asLong());
                 Kit.log("hm44 asleep after " + (now - from[0]) + " at " + f.blockPosition().toShortString() + ", the house's nights " + noted);
@@ -744,7 +744,7 @@ public class HomeMakingGameTests {
                 helper.assertTrue(noted != null && noted.startsWith("1,"), "the night put down against the house: " + noted);
                 helper.succeed();
             } else if (f.nightNote().startsWith("the evening out")) from[0] = now;   // (one who keeps late hours: counted from when it makes for its bed)
-            else helper.assertTrue(now - from[0] < 1100, "in bed by now: " + f.blockPosition().toShortString() + ", " + f.nightNote());
+            else helper.assertTrue(now - from[0] < 1100, "in bed by now: " + f.blockPosition().toShortString() + ", " + f.nightNote() + "; " + f.brainNoteForBooks());
         });
     }
 

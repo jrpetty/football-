@@ -1635,6 +1635,75 @@ public class DefenceGameTests {
     }
 
     /**
+     * [door480] The same bend across the front of a house of the next town's, before its door: that piece of it goes first, and the rest after, the
+     * house left as it was built. (The way in before the next town's doors counted as the next town's own, and the wall was left standing in it.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "dw20_before_their_door")
+    public static void dw20_before_their_door(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1815000;
+        ground(level, x, Z, 90);
+        ground(level, x + 100, Z + 165, 60);
+        BlockPos heart = flat(level, x, Z, 88), there = flat(level, x + 100, Z + 165, 50);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        level.updateSkyBrightness();
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F), b = VillageFolkSpawnerBlock.raise(level, there, 0.0F);
+        helper.assertTrue(a != null && b != null && !a.ownerId().equals(b.ownerId()), "two towns");
+        UUID village = a.ownerId(), next = b.ownerId();
+        Villages.Village v = Villages.get(village);
+        net.minecraft.core.Direction north = net.minecraft.core.Direction.NORTH;
+        // Where a house of this kind has its door, by one at home; then one with its door looking onto the old line.
+        java.util.function.Function<BlockPos, com.jrpetty.mcassistant.entity.DoorWays.Door> raised = at -> {
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, north, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            Ledger.built(next, "house", at, north);
+            for (Ledger.Building h : Ledger.buildings(next)) if (h.anchor().equals(at)) return com.jrpetty.mcassistant.entity.DoorWays.doorsOf(level, h).get(0);
+            return null;
+        };
+        BlockPos home = there.offset(-24, 0, 24);
+        com.jrpetty.mcassistant.entity.DoorWays.Door one = raised.apply(home);
+        BlockPos step = one.pos().relative(one.out(), 2);
+        BlockPos at = home.offset(heart.getX() + 27 - step.getX(), 0, heart.getZ() + 73 - step.getZ());
+        com.jrpetty.mcassistant.entity.DoorWays.Door door = raised.apply(at);
+        com.jrpetty.mcassistant.entity.TownBlocks.invalidate(next);
+        int whole = ofHouse(level, at);
+        Ledger.note(village, "castle.sides", "42,42,42,42");
+        Ledger.note(village, "castle.begun", "1");
+        Ledger.note(village, "castle.fit4/2/67/-41/41", "-41,64:0:64:64:-2147483648;20:34:5:64:1:24:30:0");
+        List<BlockPos> up = new ArrayList<>(), before = new ArrayList<>();
+        for (int dx = 20; dx <= 34; dx++) for (int dz = 72; dz <= 74; dz++) for (int h = 0; h < 2; h++) {
+            BlockPos p = heart.offset(dx, h, dz);
+            if (!level.getBlockState(p).isAir()) continue;                       // (the house's own front)
+            level.setBlock(p, Blocks.DEEPSLATE_TILES.defaultBlockState(), 2 | 16);
+            up.add(p);
+            if (p.getX() == door.pos().getX() && p.distManhattan(door.pos()) <= 3) before.add(p);
+        }
+        boolean shut = !com.jrpetty.mcassistant.entity.DoorWays.walkable(level, door);
+        helper.assertTrue(whole > 0 && !before.isEmpty() && shut, "a house of theirs shut in by it: " + whole + " blocks of it, " + before.size() + " before the door, shut " + shut);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        CastleWall.plannedForTests(level, v);
+        final long[] open = { -1, -1 };                                          // what was left of the rest when the door came free, and when
+        helper.onEachTick(() -> {
+            CastleWall.keep(level, v);
+            long t = helper.getTick(), left = up.stream().filter(p -> !level.getBlockState(p).isAir()).count();
+            if (open[0] < 0 && before.stream().allMatch(p -> level.getBlockState(p).isAir())) { open[0] = left; open[1] = t; }
+            if (left > 0) {
+                if (t >= 2900) helper.fail("the bend: " + left + " of " + up.size() + " left, free of it at the door at " + open[1]);
+                return;
+            }
+            int now = ofHouse(level, at);
+            Kit.log("dw20 free at the door by tick " + open[1] + " with " + open[0] + " of " + up.size() + " left, all down by " + t + "; the house " + now + " of " + whole);
+            CastleWall.standDownForTests(true);
+            helper.assertTrue(open[0] > 0, "the piece before the door first");
+            helper.assertTrue(now == whole, "the house left as it was: " + now + " of " + whole);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.DoorWays.walkable(level, door), "and its door free");
+            helper.succeed();
+        });
+    }
+
+    /**
      * [line459] Two saplings planted at the corner of the line, a cocoa pod on a wild trunk and the chest a hand keeps at its plot are nobody's build:
      * the wall is planned straight on through them, and the hand brings its chest along. What somebody did build is still gone round.
      */
