@@ -573,6 +573,41 @@ public class CommissionsGameTests {
         });
     }
 
+    // ------------------------------------------------------------------ [benches490] the stores gone through a little at a time
+
+    /** Orders for five things the stores have nothing for: one is looked for at a time when looking is slow, and the rest a couple of seconds on, not a round later each. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cm11_bit_by_bit")
+    public static void cm11_bit_by_bit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 8_450_000;
+        Town t = town(helper, level, x, 6);
+        UUID id = t.id();
+        Ledger.addCoins(id, 2000);
+        helper.runAtTickTime(5, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            int placed = 0;
+            for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[]{ Items.ARROW, Items.BOW, Items.CROSSBOW, Items.SHIELD, Items.IRON_SWORD, Items.LEATHER_BOOTS }) {
+                if (Commissions.orderForWar(level, id, it, 1, false).ok()) placed++;
+            }
+            ok.that(placed >= 4, "orders placed: " + placed);
+            Commissions.askForTests(0L);
+            int[] most = { 0 }, looked = { 0 };
+            for (int k = 0; k < 24; k++) helper.runAfterDelay(2 + k * 10, () -> {
+                Commissions.tick(level, t.v());
+                most[0] = Math.max(most[0], Commissions.asksForTests());
+                looked[0] = Math.max(looked[0], Commissions.noneHadForTests(id));
+            });
+            helper.runAfterDelay(245, () -> {
+                Commissions.askForTests(-1L);
+                Kit.log("[VT] cm11: " + looked[0] + " things looked for, " + most[0] + " at the most in a round");
+                ok.that(most[0] == 1, "one at a time: " + most[0]);
+                ok.that(looked[0] >= 3, "and the rest soon after, in less than one round: " + looked[0]);
+                if (!ok.clean()) helper.fail(ok.summary());
+                helper.succeed();
+            });
+        });
+    }
+
     // ------------------------------------------------------------------ a coffin for the dead, paid by the widow
 
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cm09_coffin")

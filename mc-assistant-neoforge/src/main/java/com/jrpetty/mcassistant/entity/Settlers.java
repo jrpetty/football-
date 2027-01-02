@@ -649,6 +649,8 @@ public final class Settlers {
         if (drawnOnTheRoad(id) >= DRAW_ROAD_MOST) return "newcomers are already on the road";
         String tents = tentGate(level, v);                                  // [tents] houses first
         if (tents != null) return tents;
+        // [rings490] Nor while it has folk in tents and not a lot to build them a house on: one more came every quarter of a day, to sleep in one more tent.
+        if (CityGrowth.noRoomForHomes(id) && unhoused(id) * 10 > heads) return unhoused(id) + " of its folk have no house, and it has no ground for another yet";
         int grown = 0, hungry = 0, idle = 0, noBed = 0;
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.isShowcase() || Newcomers.is(f)) continue;

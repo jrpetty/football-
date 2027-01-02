@@ -199,7 +199,7 @@ public class CityGrowGameTests {
 
     /**
      * [0.382.0] A young town, few buildings, with folk in tents and no lot left for the next row of homes: after three looks the
-     * next ring of streets is laid out, and one more a day later, and no more than that. Nobody in tents, it waits for its
+     * next ring of streets is laid out, and one more each day there is still no lot for them. Nobody in tents, it waits for its
      * forty-five buildings as it did; and so does a tavern, tents or no tents.
      */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cg06_streets_for_tents")
@@ -226,11 +226,17 @@ public class CityGrowGameTests {
         ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 1, "a fourth for homes: " + CityGrowth.rings(id));
         look(level, v, "house");
         ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 1, "one a day: " + CityGrowth.rings(id));
+        ok.that(CityGrowth.noRoomForHomes(id), "and no ground for a home meanwhile");
         for (int day = 0; day < 3; day++) {
             CityGrowth.sinceForTests(id);
             look(level, v, "house");
         }
-        ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 2, "two rings more and no further: " + CityGrowth.rings(id));
+        // [rings490] (It stopped two rings past the three, and a town on a bay never built another house.)
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 4, "a ring more each day its homes still have no lot: " + CityGrowth.rings(id));
+        ok.that(!CityGrowth.noRoomForHomes(id), "the new ring not looked over yet");
+        CityGrowth.sinceForTests(id);
+        look(level, v, "tavern");
+        ok.that(CityGrowth.rings(id) == TownPlan.RINGS + 4, "still none for a tavern: " + CityGrowth.rings(id));
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }
@@ -636,6 +642,38 @@ public class CityGrowGameTests {
         helper.assertTrue(!Villages.onFarmland(id, kept.get(2)[0], kept.get(2)[1], 0, 0), "the next one is the town's");
         helper.assertTrue(after[1] < before[1] && after[2] > before[2], "and there are more lots to build on");
         com.jrpetty.mcassistant.entity.LandUse.builtRingsForTests(id, null);
+        helper.succeed();
+    }
+
+    /** [homeland490] Folk in tents and not a lot for a house: the farmland nobody farms goes to the town though its barns are not full; with nobody in tents it stays farmland. */
+    @GameTest(template = EMPTY, batch = "cg15_homes_on_idle_fields", timeoutTicks = 600)
+    public static void cg15_homes_on_idle_fields(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        CityGrowth.resetForTests();
+        level.setDayTime(3000);
+        int x = 5920000;
+        int reach = TownPlan.reach(6) + 40;
+        Kit.hold(level, x, Z, reach);
+        Kit.prepare(level, x, Z, reach);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity f = null;
+        for (int k = 0; k < 8; k++) f = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x + k * 2, Z), 0.0F);
+        helper.assertTrue(f != null && f.ownerId() != null, "a village");
+        UUID id = f.ownerId();
+        Villages.Village v = Villages.get(id);
+        Villages.setFieldsSide(id, TownPlan.NORTH);
+        CityGrowth.setRings(id, TownPlan.MAX_RINGS);                     // every ring laid out: no more room to be had that way
+        Villages.tentedForTests(id, 0);
+        look(level, v, "house");
+        com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        String housed = Ledger.note(id, "land.spare");
+        Villages.tentedForTests(id, 5);
+        boolean room = CityGrowth.noRoomForHomes(id);
+        com.jrpetty.mcassistant.entity.LandUse.tick(level, v);
+        String waiting = Ledger.note(id, "land.spare");
+        Kit.log("[VT] cg15 nobody in tents: " + housed + "; five of eight in them, no room for homes " + room + ": " + waiting);
+        helper.assertTrue(housed == null || housed.isEmpty(), "nobody in tents, its farmland is left alone: " + housed);
+        helper.assertTrue(room && waiting != null && waiting.split(";").length == 4, "folk in tents, four squares to build on: " + waiting);
         helper.succeed();
     }
 

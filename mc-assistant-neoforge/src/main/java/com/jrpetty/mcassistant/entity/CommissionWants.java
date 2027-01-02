@@ -64,20 +64,23 @@ public final class CommissionWants {
         if (Commissions.hasBook(id)) Commissions.siegeDamage(level, v, day);
         com.jrpetty.mcassistant.Guard.run("commissions: war", () -> war(level, v, day));
         com.jrpetty.mcassistant.Guard.run("commissions: council", () -> council(level, v, day));
-        com.jrpetty.mcassistant.Guard.run("commissions: firms", () -> firms(level, v, day));
-        com.jrpetty.mcassistant.Guard.run("commissions: folk", () -> folk(level, v, day, new Look(), Integer.MAX_VALUE));
+        com.jrpetty.mcassistant.Guard.run("commissions: firms", () -> firms(level, v, day, new Look(), Long.MAX_VALUE));
+        com.jrpetty.mcassistant.Guard.run("commissions: folk", () -> folk(level, v, day, new Look(), Integer.MAX_VALUE, Long.MAX_VALUE));
         Accounts.dirty();
     }
 
     /** [work97] One town's look at what is wanted, part done: which part is next, the folk asked so far, the orders put in. */
     static final class Look {
-        int part, placed;
+        int part, placed, firmsAsked;
         final java.util.Set<UUID> asked = new java.util.HashSet<>();
     }
 
     private static final Map<UUID, Look> LOOKS = new java.util.concurrent.ConcurrentHashMap<>();
     /** [work97] Folk who ask the makers their prices in one go. */
     static final int ASKING = 4;
+    /** [benches490] ...and how long they may be about it: past this the next is asked for a round on (a price asked of every maker in a city of three
+     *  hundred was a fiftieth of a second, and four in one go a twelfth). */
+    static final long ASKING_FOR = 8_000_000L;
 
     /** [work97] The day's look to be taken, a part at a time ({@link #more}). */
     static void begin(UUID town) {
@@ -100,9 +103,11 @@ public final class CommissionWants {
                 com.jrpetty.mcassistant.Guard.run("commissions: war", () -> war(level, v, day));
             }
             case 1 -> com.jrpetty.mcassistant.Guard.run("commissions: council", () -> council(level, v, day));
-            case 2 -> com.jrpetty.mcassistant.Guard.run("commissions: firms", () -> firms(level, v, day));
+            case 2 -> com.jrpetty.mcassistant.Guard.run("commissions: firms", () -> {
+                if (!firms(level, v, day, k, System.nanoTime() + ASKING_FOR)) k.part--;      // [benches490] the rest of them next round
+            });
             default -> com.jrpetty.mcassistant.Guard.run("commissions: folk", () -> {
-                if (folk(level, v, day, k, ASKING)) LOOKS.remove(id);
+                if (folk(level, v, day, k, ASKING, System.nanoTime() + ASKING_FOR)) LOOKS.remove(id);
             });
         }
         if (k.part > 200) LOOKS.remove(id);
@@ -149,7 +154,7 @@ public final class CommissionWants {
     static final Item[] FURNITURE = { Items.CHEST, Items.BARREL, Items.BOOKSHELF, Items.LANTERN, Items.FLOWER_POT, Items.PAINTING };
 
     /** The folk's orders, {@code most} customers asking prices at the most; true when everybody has been asked, or two have ordered. */
-    static boolean folk(ServerLevel level, Villages.Village v, long day, Look look, int most) {
+    static boolean folk(ServerLevel level, Villages.Village v, long day, Look look, int most, long till) {
         UUID id = v.id();
         if (openFrom(id, Payer.FOLK) >= MOST_OPEN) return true;
         List<VillageFolkEntity> folk = new ArrayList<>();
@@ -159,7 +164,7 @@ public final class CommissionWants {
         for (VillageFolkEntity f : folk) {
             if (look.placed >= 2) return true;
             if (look.asked.contains(f.getUUID())) continue;
-            if (asking >= most) return false;
+            if (asking >= most || asking > 0 && System.nanoTime() > till) return false;
             look.asked.add(f.getUUID());
             String who = "folk/" + f.getUUID();
             if (!due(id, who, day, FOLK_EVERY)) continue;
@@ -292,12 +297,14 @@ public final class CommissionWants {
 
     // ------------------------------------------------------------------ firms
 
-    static void firms(ServerLevel level, Villages.Village v, long day) {
+    /** The firms' orders: one placed a day, four asking a price at the most; true when they are done with for the day. */
+    static boolean firms(ServerLevel level, Villages.Village v, long day, Look look, long till) {
         UUID id = v.id();
-        int placed = 0, asking = 0;
+        int asked = look.firmsAsked;
         for (Business b : Businesses.all(id)) {
-            if (asking >= ASKING) break;                                   // [work97] the rest tomorrow
-            if (placed >= 1 || !b.open || b.mirror() || b.town() || b.till < 3000) continue;
+            if (look.firmsAsked >= ASKING) return true;                    // [work97] the rest tomorrow
+            if (look.firmsAsked > asked && System.nanoTime() > till) return false;
+            if (!b.open || b.mirror() || b.town() || b.till < 3000) continue;
             String who = "firm/" + b.id;
             if (!due(id, who, day, FIRM_EVERY)) continue;
             Item it = switch (b.type) {
@@ -321,11 +328,12 @@ public final class CommissionWants {
             a.payerId = b.id;
             a.payerName = b.name;
             a.delivery = Delivery.STORES;
-            asking++;
+            look.firmsAsked++;
             Quote q = choose(level, id, a, "firm:" + b.id);
             if (q == null || b.till < q.total * 300L) continue;           // a till three times the price
-            if (Commissions.place(level, q, null).ok()) placed++;
+            if (Commissions.place(level, q, null).ok()) return true;
         }
+        return true;
     }
 
     // ------------------------------------------------------------------ the council

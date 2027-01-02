@@ -166,7 +166,11 @@ public final class LandUse {
 
     /** Is this field square (its middle, along its side) one the town has taken back from the farmland? */
     public static boolean released(@Nullable UUID town, int along) {
-        int from = farmFrom(town);
+        return released(farmFrom(town), along);
+    }
+
+    /** [patches490] The same, with the farmland's beginning in hand (farmFrom): reckoned once for all its squares. */
+    private static boolean released(int from, int along) {
         return from > 0 && along - VillageFolkEntity.FIELD_MOST <= from;
     }
 
@@ -213,7 +217,11 @@ public final class LandUse {
      *  ({@link #released}), or given over because nobody farmed it and the barns were full? */
     public static boolean given(@Nullable UUID town, int side, int[] f) {
         if (town == null) return false;
-        return released(town, Villages.along(side, f[0], f[1])) || spare(town).contains(square(f[0], f[1]));
+        return given(town, side, f, farmFrom(town));
+    }
+
+    static boolean given(UUID town, int side, int[] f, int from) {
+        return released(from, Villages.along(side, f[0], f[1])) || spare(town).contains(square(f[0], f[1]));
     }
 
     /**
@@ -223,7 +231,7 @@ public final class LandUse {
      * a field was nobody's to tidy either (a pool of lava lay open beside the inn). Not one with anything sown on it, anybody's plot
      * on it or a player's land; and all that has not been built on goes back to the farmers the day the town is short of food.
      */
-    static int giveOver(ServerLevel level, Villages.Village v, int most) {
+    static int giveOver(ServerLevel level, Villages.Village v, int most, String why) {
         UUID id = v.id();
         int side = Villages.fieldsSide(id);
         if (side < 0) return 0;
@@ -237,8 +245,8 @@ public final class LandUse {
         if (now.isEmpty()) return 0;
         String was = Ledger.note(id, "land.spare");
         Ledger.note(id, "land.spare", (was == null || was.isEmpty() ? "" : was + ";") + String.join(";", now));
-        com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {} gives {} of its farmland nobody farms over to the town ({}): the barns are full, and a building wants a lot",
-            Villages.name(id), now.size() == 1 ? "a square" : now.size() + " squares", String.join("; ", now));
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-LAND] {} gives {} of its farmland nobody farms over to the town ({}): {}",
+            Villages.name(id), now.size() == 1 ? "a square" : now.size() + " squares", String.join("; ", now), why);
         return now.size();
     }
 
@@ -273,9 +281,12 @@ public final class LandUse {
         }
         long hour = level.getDayTime() % 24000L;
         if (hour < 1500 || hour > 11000) return;                 // by day, when the ground out there is loaded
-        if (!wanted(id, day) || Villages.glut(id, StationTask.FARM) > SPARE_GLUT || Ledger.buildings(id).size() < SPARE_FROM) return;
+        // [homeland490] Or folk in tents, not a lot left to build them a house on, and nobody going short: a town on a headland, a hundred and thirty-three
+        // folk, had a hundred of its lots on flat dry ground under fields nobody had ever sown, and put no house up for weeks.
+        boolean homes = Villages.homesFirst(id) && CityGrowth.noRoomForHomes(id) && Leader.foodFactor(id, StationTask.FARM) <= 1.0;
+        if (!wanted(id, day) || !homes && (Villages.glut(id, StationTask.FARM) > SPARE_GLUT || Ledger.buildings(id).size() < SPARE_FROM)) return;
         SPARE_DAY.put(id, day);
-        giveOver(level, v, SPARE_A_DAY);
+        giveOver(level, v, SPARE_A_DAY, homes ? "folk are in tents, and there is no other ground for a house" : "the barns are full, and a building wants a lot");
     }
 
     /**
@@ -364,7 +375,7 @@ public final class LandUse {
 
     /** Tests: up to so many squares nobody farms given over now. */
     public static int giveOverForTests(ServerLevel level, Villages.Village v, int most) {
-        return giveOver(level, v, most);
+        return giveOver(level, v, most, "asked for");
     }
 
     /** The out-of-doors trades whose ground the town keeps its growth room clear of. [fix4] Not a woodlot: felling wild wood

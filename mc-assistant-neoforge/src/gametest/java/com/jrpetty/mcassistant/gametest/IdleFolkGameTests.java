@@ -2713,4 +2713,26 @@ public class IdleFolkGameTests {
         helper.assertTrue(said.contains(" " + bare + " bare,"), "the status says so too: " + said);
         helper.succeed();
     }
+
+    /** [treetop490] A caravan's next step lies on a tree: the ground beside it, not the top of its trunk in among the leaves (where traders were set down and shut in). */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if78_treetop")
+    public static void if78_no_trader_up_a_tree(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 6620000;
+        Kit.hold(level, x, Z, 32);
+        Kit.prepare(level, x, Z, 32);
+        BlockPos at = Kit.surface(level, x, Z), open = Kit.surface(level, x + 12, Z);
+        for (int dy = 2; dy <= 4; dy++) for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, dy, -2), at.offset(2, dy, 2)))
+            level.setBlock(p, net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 2);
+        for (int dy = 0; dy < 3; dy++) level.setBlock(at.above(dy), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), 2);
+        BlockPos step = com.jrpetty.mcassistant.entity.Caravans.surfaceForTests(level, at);
+        BlockPos plain = com.jrpetty.mcassistant.entity.Caravans.surfaceForTests(level, open);
+        Kit.log("[VT] if78 a step on the tree at " + at.toShortString() + ": " + step.toShortString() + "; one in the open at " + open.toShortString() + ": " + plain.toShortString());
+        helper.assertTrue(step.getY() == at.getY() && Math.max(Math.abs(step.getX() - at.getX()), Math.abs(step.getZ() - at.getZ())) <= 5 && !step.equals(at),
+            "on the ground beside the tree: " + step.toShortString());
+        helper.assertTrue(level.getBlockState(step).isAir() && level.getBlockState(step.above()).isAir(), "with room to stand");
+        helper.assertTrue(plain.equals(open), "the open ground as it was: " + plain.toShortString());
+        helper.succeed();
+    }
 }

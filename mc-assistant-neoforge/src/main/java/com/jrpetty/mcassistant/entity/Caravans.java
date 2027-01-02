@@ -429,9 +429,34 @@ public final class Caravans {
 
     private static BlockPos surface(ServerLevel level, BlockPos p) {
         if (!Arrived.here(level, p.getX() >> 4, p.getZ() >> 4)) return p;
-        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
-        return new BlockPos(p.getX(), y, p.getZ());
+        BlockPos top = top(level, p.getX(), p.getZ());
+        if (!upATree(level, top)) return top;
+        // [treetop490] The step lies on a tree (one grown by the storehouse of the next town, say): the open ground nearest it. The top of its trunk was
+        // the "ground", nobody could walk there, and after half a minute the trader was set down on it, shut in among the leaves.
+        for (int r = 1; r <= 5; r++) {
+            BlockPos best = null;
+            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != r || !Arrived.here(level, (p.getX() + dx) >> 4, (p.getZ() + dz) >> 4)) continue;
+                BlockPos q = top(level, p.getX() + dx, p.getZ() + dz);
+                if (upATree(level, q) || !Footways.standable(level, q) || !level.getFluidState(q.below()).isEmpty()) continue;
+                if (best == null || q.getY() < best.getY()) best = q;                 // (the ground beside it, not a roof)
+            }
+            if (best != null) return best;
+        }
+        return top;
     }
+
+    private static BlockPos top(ServerLevel level, int x, int z) {
+        return new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+    }
+
+    /** Is the top of this column a trunk, or a place among the leaves? */
+    private static boolean upATree(ServerLevel level, BlockPos feet) {
+        return level.getBlockState(feet.below()).is(net.minecraft.tags.BlockTags.LOGS) || level.getBlockState(feet).is(net.minecraft.tags.BlockTags.LEAVES);
+    }
+
+    /** Tests: the ground a caravan makes for at this step of its way. */
+    public static BlockPos surfaceForTests(ServerLevel level, BlockPos p) { return surface(level, p); }
 
     /** At the end of a leg: unload into the stores there; going out, load up for home; home, done. */
     static void arrive(ServerLevel level, VillageFolkEntity f, Trip t) {

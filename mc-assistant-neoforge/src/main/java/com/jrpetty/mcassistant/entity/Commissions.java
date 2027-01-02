@@ -1289,7 +1289,7 @@ public final class Commissions {
         UUID id = v.id();
         long now = level.getGameTime();
         Long last = TICKED.get(id);
-        if (last != null && now - last < 300L && now >= last) return;
+        if (last != null && now - last < ROUND_EVERY && now >= last) return;
         TICKED.put(id, now);
         long day = today(level);
         if (!DAYS.getOrDefault(id, -1L).equals(day)) {
@@ -1299,17 +1299,22 @@ public final class Commissions {
         long began = System.nanoTime();
         com.jrpetty.mcassistant.Guard.run("commissions' day", () -> CommissionWants.more(level, v, day));   // [work97] a part a round
         long wanted = System.nanoTime();
-        if (wanted - began > 40_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: what is wanted made, {} ms", Villages.name(id), (wanted - began) / 1_000_000L);
+        if (wanted - began > 25_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: what is wanted made, {} ms", Villages.name(id), (wanted - began) / 1_000_000L);
         if (!hasBook(id)) return;
         onTheClock = now;                                                   // [lag88]
         empties = 0;
+        asks = 0;
+        asked = 0L;
+        leftOver = false;
         try {
             ZoneChests.keeping(() -> { work(level, v, hourNow(level, id)); return null; });
         } finally {
             onTheClock = Long.MIN_VALUE;
         }
+        if (leftOver) TICKED.put(id, now - ROUND_EVERY + LEFT_OVER_IN);      // [benches490] the rest of them in a second or two
         long worked = System.nanoTime();
-        if (worked - wanted > 40_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: the makers' benches, {} ms", Villages.name(id), (worked - wanted) / 1_000_000L);
+        if (worked - wanted > 25_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: the makers' benches, {} ms ({} of it the stores gone through {} times)",
+            Villages.name(id), (worked - wanted) / 1_000_000L, asked / 1_000_000L, asks);
     }
 
     /** [lag88] The game time of the round being worked (tick), or none: a test winding the clock on asks afresh every time. */
@@ -1321,6 +1326,25 @@ public final class Commissions {
     private static final long NONE_FOR = 2400L;
     private static final int EMPTY_A_ROUND = 4;
     private static int empties;
+    /** Ticks between one round of the makers' benches and the next. */
+    private static final long ROUND_EVERY = 300L;
+    /** [benches490] So long a round goes through the stores for what its jobs want (four things not to be had were a twentieth of a second in a town
+     *  of three hundred), then the rest are asked for {@link #LEFT_OVER_IN} ticks on, not a whole round later. */
+    private static final long ASK_FOR = 8_000_000L;
+    private static final long LEFT_OVER_IN = 40L;
+    private static long askFor = ASK_FOR, asked;
+    private static int asks;
+    private static boolean leftOver;
+
+    /** Tests: how long a round may go through the stores (nanoseconds), or the usual (below nought); and how often the last round did. */
+    public static void askForTests(long nanos) { askFor = nanos < 0 ? ASK_FOR : nanos; }
+    public static int asksForTests() { return asks; }
+    /** Tests: how many kinds of thing this town's stores were last found to have none of, nor the makings. */
+    public static int noneHadForTests(UUID village) {
+        int n = 0;
+        for (String k : NONE_HAD.keySet()) if (k.startsWith(village + "|")) n++;
+        return n;
+    }
 
     /** Tests: the town's clock wound on so many hours, every open job worked through them. */
     public static void hoursForTests(ServerLevel level, Villages.Village v, double hours) {
@@ -1334,6 +1358,7 @@ public final class Commissions {
     public static void resetForTests() {
         FEES = BOOK_FEES;
         RANK_PAY = RANKS;
+        askFor = ASK_FOR;
         OFFSET.clear();
         NONE_HAD.clear();
         TICKED.clear();
@@ -1532,10 +1557,23 @@ public final class Commissions {
         if (want <= 0) return 0;
         // [lag88] Not to be had a moment ago: not planned over again every quarter minute for every job that waits on it (thirty jobs
         // short of the same few things were an eighth of a second at a go, up to nine tenths, in a town of two hundred and fifty).
-        String asked = v.id() + "|" + key(kinds.get(0)) + "|" + kinds.size();
-        Long none = onTheClock == Long.MIN_VALUE ? null : NONE_HAD.get(asked);
+        String askedFor = v.id() + "|" + key(kinds.get(0)) + "|" + kinds.size();
+        Long none = onTheClock == Long.MIN_VALUE ? null : NONE_HAD.get(askedFor);
         if (none != null && onTheClock >= none && onTheClock - none < NONE_FOR) return 0;
-        if (onTheClock != Long.MIN_VALUE && empties >= EMPTY_A_ROUND) return -1;
+        if (onTheClock != Long.MIN_VALUE && (empties >= EMPTY_A_ROUND || asks > 0 && asked > askFor)) {
+            leftOver = true;
+            return -1;
+        }
+        long from = System.nanoTime();
+        try {
+            return lookedFor(level, v, what, kinds, want, askedFor);
+        } finally {
+            asks++;
+            asked += System.nanoTime() - from;
+        }
+    }
+
+    private static int lookedFor(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, List<Item> kinds, int want, String asked) {
         Bench.Hand hand = new Bench.Hand(20, "", true, true, true, true, true);
         if (drawn(level, v, what, kinds, want, hand)) return want;
         if (want == 1) {

@@ -49,10 +49,18 @@ public final class CityGrowth {
     /** A new ring for a big building that is not a home waits this long after the last one (three days): it is one building's want, not the town's. */
     static final long GAP_BIG = 72000L;
     private static final Map<UUID, Long> LAST = new ConcurrentHashMap<>();
+    /** [rings490] By town: the looks for a home's lot in a row that found none, whatever was done about it. */
+    private static final Map<UUID, Integer> NO_HOME = new ConcurrentHashMap<>();
+
+    /** [rings490] Has the town no ground for another home just now: as many looks in a row as fill a ring, and not a lot? */
+    public static boolean noRoomForHomes(UUID village) {
+        return NO_HOME.getOrDefault(village, 0) >= FULL_AFTER;
+    }
 
     public static void resetForTests() {
         MISSES.clear();
         LAST.clear();
+        NO_HOME.clear();
     }
 
     /** How many rings of the plan this town has laid out (three till it has filled them). */
@@ -94,6 +102,9 @@ public final class CityGrowth {
     public static void looked(ServerLevel level, Villages.Village v, String project, boolean found, boolean waiting) {
         UUID id = v.id();
         String what = kind(project);
+        boolean home = project != null && (project.startsWith("house") || project.startsWith("terrace") || project.equals(Flats.BLOCK));
+        if (home && found) NO_HOME.remove(id);
+        else if (home && !waiting) NO_HOME.merge(id, 1, Integer::sum);
         Map<String, Integer> counts = MISSES.computeIfAbsent(id, k -> new ConcurrentHashMap<>());
         if (found) {
             counts.remove(what);
@@ -109,9 +120,10 @@ public final class CityGrowth {
         // that is not the room).
         // [0.382.0] Nor a home, for two rings past them, while a sixth of its folk sleep in tents: a town of a hundred and thirty-six,
         // forty-five of them in tents, had twenty-three buildings and not a lot left on its three rings for the next row of homes.
-        boolean home = project != null && (project.startsWith("house") || project.startsWith("terrace") || project.equals(Flats.BLOCK));
+        // [rings490] As many rings as it takes, for a home: held to those two, a town on a bay, a hundred and thirty-three folk in twelve houses, its five rings
+        // all water, cliff, fields and its neighbour's ground, had eight hundred lots past them it might not use and never built another.
         if (built < LEAST_BUILT && (have > TownPlan.RINGS || !forTheAge(level, id, project))
-            && !(home && have <= TownPlan.RINGS + 1 && Villages.homesFirst(id))) return;
+            && !(home && Villages.homesFirst(id))) return;
         if (counts.merge(what, 1, Integer::sum) < FULL_AFTER) return;
         long now = level.getGameTime();
         Long last = LAST.get(id);
@@ -147,6 +159,7 @@ public final class CityGrowth {
         UUID id = v.id();
         setRings(id, rings);
         MISSES.remove(id);
+        NO_HOME.remove(id);
         LAST.put(id, level.getGameTime());
         CityPlan.forget(id);                         // the walk runs out over the new ring's streets
         LOG.info("[MCA-PLAN] {} lays out ring {} of its plan ({} blocks out) for want of a lot ({})",

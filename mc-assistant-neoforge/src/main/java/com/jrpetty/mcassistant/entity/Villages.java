@@ -2242,10 +2242,15 @@ public final class Villages {
 
     /** [far435] Has this building's look for a lot found land still loading for minutes on end: land that isn't coming? */
     static boolean notComing(UUID village, String project, long now) {
-        long[] t = FAR_LAND.computeIfAbsent(village + "|" + project, k -> new long[]{ now, now });
+        long[] t = FAR_LAND.computeIfAbsent(farLand(village, project), k -> new long[]{ now, now });
         if (now - t[1] > LAND_AGAIN || now < t[1]) t[0] = now;
         t[1] = now;
         return now - t[0] >= LAND_WAIT;
+    }
+
+    /** [rings490] (Every house on the one clock: each of four wanted at once waited its own three minutes on the same far lot, and not one look of theirs counted.) */
+    private static String farLand(UUID village, String project) {
+        return village + "|" + (HomeSites.isHouse(project) ? "house" : project);
     }
 
     /** Somebody looked, and the stores were not yet up to it. That is not a
@@ -4042,9 +4047,11 @@ public final class Villages {
         int al = along(side, dx, dz), ac = Math.abs(across(side, dx, dz));
         int reachOut = Math.max(hx, hz);
         if (al + reachOut < FIRST_BLOCK || ac - reachOut > al + reachOut + most) return false;
+        int from = Integer.MIN_VALUE;
         for (int[] f : fieldSquares(side)) {
-            if (LandUse.given(villageId, side, f)) continue;   // [econ51] given over to the town as it grew
-            if (boxesMeet(dx, dz, hx, hz, f[0], f[1], most, most, 0)) return true;
+            if (!boxesMeet(dx, dz, hx, hz, f[0], f[1], most, most, 0)) continue;
+            if (from == Integer.MIN_VALUE) from = LandUse.farmFrom(villageId);
+            if (!LandUse.given(villageId, side, f, from)) return true;   // [econ51] (given over to the town as it grew)
         }
         return false;
     }
@@ -4067,6 +4074,32 @@ public final class Villages {
      *  said "fields or mine" for seven different things. */
     @Nullable
     static String keptOffBy(UUID villageId, BlockPos heart, com.jrpetty.mcassistant.village.TownPlan.Lot lot) {
+        return keptOffBy(villageId, heart, lot, fieldsOf(villageId, heart));
+    }
+
+    /**
+     * [patches490] The town's fields, pens and hives as boxes from its heart, four numbers each (x, z, radius, a field or not): gathered once for a whole
+     * look for a lot. Every one of twelve hundred lots went round all the folk of the town for them, half a second of a big town's look.
+     */
+    private static int[] fieldsOf(UUID villageId, BlockPos heart) {
+        List<AssistantEntity> folk = folkOf(villageId);
+        int[] out = new int[folk.size() * 4];
+        int n = 0;
+        for (AssistantEntity a : folk) {
+            AssistantEntity.StationTask t = a.stationTask();
+            if (t != AssistantEntity.StationTask.FARM && t != AssistantEntity.StationTask.RANCH && t != AssistantEntity.StationTask.BEEKEEP) continue;
+            WorkZone z = a.workZone();
+            if (z == null) continue;
+            out[n++] = z.center().getX() - heart.getX();
+            out[n++] = z.center().getZ() - heart.getZ();
+            out[n++] = z.radius();
+            out[n++] = t == AssistantEntity.StationTask.FARM ? 1 : 0;
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    @Nullable
+    private static String keptOffBy(UUID villageId, BlockPos heart, com.jrpetty.mcassistant.village.TownPlan.Lot lot, int[] fields) {
         boolean turned = lot.back() == com.jrpetty.mcassistant.village.TownPlan.EAST
             || lot.back() == com.jrpetty.mcassistant.village.TownPlan.WEST;
         int hx = turned ? lot.halfDeep() : lot.halfAcross();
@@ -4081,14 +4114,8 @@ public final class Villages {
         if (onFarmland(villageId, lot.x(), lot.z(), hx, hz)) return "the farmland";
         if (Railways.crosses(villageId, heart.getX() + lot.x() - hx, heart.getZ() + lot.z() - hz,
                 heart.getX() + lot.x() + hx, heart.getZ() + lot.z() + hz)) return "a railway";   // [transport] a railway runs there
-        for (AssistantEntity a : folkOf(villageId)) {
-            AssistantEntity.StationTask t = a.stationTask();
-            if (t != AssistantEntity.StationTask.FARM && t != AssistantEntity.StationTask.RANCH
-                && t != AssistantEntity.StationTask.BEEKEEP) continue;
-            WorkZone z = a.workZone();
-            if (z == null) continue;
-            if (boxesMeet(lot.x(), lot.z(), hx, hz, z.center().getX() - heart.getX(), z.center().getZ() - heart.getZ(),
-                    z.radius(), z.radius(), 1)) return t == AssistantEntity.StationTask.FARM ? "a farmer's field" : "pens or hives";
+        for (int i = 0; i < fields.length; i += 4) {
+            if (boxesMeet(lot.x(), lot.z(), hx, hz, fields[i], fields[i + 1], fields[i + 2], fields[i + 2], 1)) return fields[i + 3] == 1 ? "a farmer's field" : "pens or hives";
         }
         return null;
     }
@@ -4288,9 +4315,10 @@ public final class Villages {
             int[] homeWaits = null;                                     // [home420] a house's lot on the plain, its ground still to level
             int homeWork = Integer.MAX_VALUE;
             boolean home = HomeSites.isHouse(project);
+            int[] fields = fieldsOf(villageId, v.centre());             // [patches490]
             for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : places) {
                 if (valid >= enough) break;
-                SiteWhy.lot(half[0] <= lot.halfAcross() && half[1] <= lot.halfDeep());   // [econ32d] the big enough lots' reasons too
+                SiteWhy.lot(half[0] <= lot.halfAcross() && half[1] <= lot.halfDeep(), lot.x(), lot.z());   // [econ32d] the big enough lots' reasons too
                 if (!CityGrowth.laidOut(villageId, lot)) { SiteWhy.count("ring not laid out"); continue; }     // [city26] only the rings of the plan laid out so far
                 index++;
                 boolean spoken = false;
@@ -4300,7 +4328,7 @@ public final class Villages {
                 if (court != null && lot.kind() == com.jrpetty.mcassistant.village.TownPlan.Kind.SQUARE
                         && overlaps(court, v.centre().getX() + lot.x(), v.centre().getZ() + lot.z(), lot.halfAcross(), lot.halfDeep())) { SiteWhy.count("courtyard"); continue; }
                 // The farmland and the pastures are kept off: the town grows round them.
-                String keptOff = keptOffBy(villageId, v.centre(), lot);
+                String keptOff = keptOffBy(villageId, v.centre(), lot, fields);
                 if (keptOff != null) { SiteWhy.count(keptOff); continue; }
                 if (CastleWall.keptOff(villageId, lot)) { SiteWhy.count("the wall's ring"); continue; }      // [defence] the town wall's ring
                 int x = v.centre().getX() + lot.x();
@@ -4432,7 +4460,7 @@ public final class Villages {
             if (arriving && notComing(villageId, project, level.getGameTime())) {
                 arriving = false;
                 waiting = levelling;
-            } else if (!arriving) FAR_LAND.remove(villageId + "|" + project);
+            } else if (!arriving) FAR_LAND.remove(farLand(villageId, project));
             boolean uncounted = home ? arriving : waiting;
             CityPlan.looked(villageId, site != null, offWalk && !uncounted);   // [city9]
             // [econ32b] an age's building keeps its own count; [econ32d] a look with a lot still loading counts all the same (a

@@ -6301,7 +6301,7 @@ public class VillageFolkEntity extends AssistantEntity {
         int side = Villages.fieldsSide(town);
         if (side < 0) side = chooseFieldsSide(town, heart);
         if (side < 0) return null;
-        neighbours = Villages.folkOf(town);
+        lookAtNeighbours(town);
         try {
             for (int[] f : Villages.fieldSquares(side)) {
                 if (LandUse.given(town, side, f)) continue;   // [econ51] the town's now: further out
@@ -6341,7 +6341,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (side < 0) return "no fields side yet";
         Reach walk = level() instanceof net.minecraft.server.level.ServerLevel sl ? Reach.of(sl, town, heart) : null;
         StringBuilder sb = new StringBuilder("side " + side + ":");
-        neighbours = Villages.folkOf(town);
+        lookAtNeighbours(town);
         try {
             int k = 0;
             for (int[] f : Villages.fieldSquares(side)) {
@@ -6393,7 +6393,7 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /** [fixes14] For Fields14: is this ground a field could go on, and free of anybody's plot? */
     boolean fieldGroundFor14(BlockPos p, int radius) {
-        neighbours = Villages.folkOf(ownerId());
+        lookAtNeighbours(ownerId());
         try {
             return !taken(p, radius) && (soilField(p) || farmable(p));
         } finally {
@@ -6749,7 +6749,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // Fetched ONCE, not once per candidate. The overlap test runs for
         // every square of every ring, and in a town of a hundred that was
         // building a hundred-element list a few hundred times per search.
-        neighbours = Villages.folkOf(ownerId());
+        lookAtNeighbours(ownerId());
         try {
             return scanRings(from, inner, radius, stride, plotRadius, good);
         } finally {
@@ -6758,6 +6758,24 @@ public class VillageFolkEntity extends AssistantEntity {
     }
 
     @Nullable private java.util.List<AssistantEntity> neighbours;
+    /** [patches490] The ground its neighbours work, four numbers each, one after another: every square of a search was held against three hundred
+     *  folk, each of them gone to for its patch, and a guard of a big town taking up with the herds stopped the game for a second and a half. */
+    private int[] patches = {};
+
+    private void lookAtNeighbours(@Nullable UUID town) {
+        neighbours = Villages.folkOf(town);
+        int[] out = new int[neighbours.size() * 4];
+        int n = 0;
+        for (AssistantEntity mate : neighbours) {
+            WorkZone z = mate == this ? null : mate.workZone();
+            if (z == null) continue;
+            out[n++] = z.min().getX();
+            out[n++] = z.min().getZ();
+            out[n++] = z.max().getX();
+            out[n++] = z.max().getZ();
+        }
+        patches = java.util.Arrays.copyOf(out, n);
+    }
 
     @Nullable
     private BlockPos scanRings(BlockPos from, int inner, int radius, int stride, int plotRadius,
@@ -6812,9 +6830,13 @@ public class VillageFolkEntity extends AssistantEntity {
         if (stationTask() == StationTask.FARM && onDeadField(mine)) return true;   // [biz30c] a field the town gave up as dead
         // [emerald] And a village of the game's villagers, and its margin, is theirs: no field, wood, pen or mine on it.
         if (VanillaVillages.within(level(), pos.getX(), pos.getZ(), plotRadius + VanillaVillages.margin(level(), ownerId()))) return true;
-        java.util.List<AssistantEntity> crew =
-            neighbours != null ? neighbours : Villages.folkOf(ownerId());
-        for (AssistantEntity mate : crew) {
+        if (neighbours != null) {                                            // [patches490]
+            int x0 = mine.min().getX(), z0 = mine.min().getZ(), x1 = mine.max().getX(), z1 = mine.max().getZ();
+            int[] p = patches;
+            for (int i = 0; i < p.length; i += 4) if (x0 <= p[i + 2] && x1 >= p[i] && z0 <= p[i + 3] && z1 >= p[i + 1]) return true;
+            return false;
+        }
+        for (AssistantEntity mate : Villages.folkOf(ownerId())) {
             if (mate == this) continue;
             WorkZone theirs = mate.workZone();
             if (theirs != null && mine.overlaps(theirs)) return true;
@@ -6831,7 +6853,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Nullable
     private BlockPos nearestWaterField(BlockPos heart, int from, int plotRadius,
                                        java.util.function.Predicate<BlockPos> clear) {
-        neighbours = Villages.folkOf(ownerId());
+        lookAtNeighbours(ownerId());
         try {
             for (int r = Math.max(4, from); r <= from + SCAN; r += 3) {
                 for (int dx = -r; dx <= r; dx += 3) {
