@@ -635,7 +635,10 @@ final class StreetGrades {
             if (!(Terraform.natural(under) && under.isSolid()) || !TownBlocks.allows(level, v, top.below(), TownBlocks.Why.ROAD)) return 0;
             for (Direction d : Direction.Plane.HORIZONTAL) if (!level.getFluidState(top.relative(d)).isEmpty()) return 0;
         } else {
-            if (Market.stock(level, v.id(), it -> it.is(Items.DIRT)) < 2) return EARTH;
+            if (Market.stock(level, v.id(), it -> it.is(Items.DIRT)) < 2) {
+                InputWants.want(v.id(), Items.DIRT, Land.LOAD);                                  // [earth477]
+                return EARTH;
+            }
             if (!level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, new AABB(top.above()).inflate(0.2)).isEmpty()) return EARTH;   // a player stood there: at the next look
         }
         int here = hand(level, v, top.above(), cut ? "cutting the street down to a slope" : "banking the street up to a slope");

@@ -196,12 +196,16 @@ public class FarmGoal extends Goal {
         workTicks = 0;
         BlockPos pos = targetPos;
         targetPos = null;
+        BlockState was = assistant.level().getBlockState(pos), over = assistant.level().getBlockState(pos.above());
         switch (mode) {
             case HARVEST -> doHarvest(pos);
             case SEEDS -> doBreakGrass(pos);
             case TILL -> doTillAndPlant(pos);
             case WATER -> doPlaceWater(pos);
         }
+        // [stand477] Nothing came of it (ground that would not hold the water, nothing it may sow there): not picked again this run. The same spot was
+        // the next one chosen every time, and a farmer stood over it with a bucket till its shift was done.
+        if (assistant.level().getBlockState(pos) == was && assistant.level().getBlockState(pos.above()) == over) skip.add(pos.immutable());
     }
 
     /** Prefer tending ripe crops; else bootstrap a plot. When bootstrapping we
@@ -500,6 +504,7 @@ public class FarmGoal extends Goal {
                     BlockState st = assistant.level().getBlockState(p);
                     if (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) break;   // this square has its water
                     if (!isTillable(p)) continue;
+                    if (skip.contains(p)) break;                                            // [stand477] tried, and it would not hold water
                     if (hydrated(p)) break;                                                 // wet from a pond already
                     double d = p.distSqr(feet);
                     if (ring < bestRing || d < bestD) { best = p.immutable(); bestRing = ring; bestD = d; }

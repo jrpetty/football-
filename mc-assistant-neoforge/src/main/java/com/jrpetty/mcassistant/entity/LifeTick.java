@@ -25,6 +25,7 @@ public final class LifeTick {
 
     public static void resetForTests() {
         BUSY.clear();
+        GATHERED.clear();
         LifeLog.resetForTests();
         LifeWeights.resetForTests();
         WorkHours.resetForTests();
@@ -50,13 +51,32 @@ public final class LifeTick {
 
     /** Its part in the week's events now (VillageFolkEntity.aiStep, before sport): true while it is about one. */
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
-        boolean b = f.ownerId() != null && !Visitors.is(f) && !f.isSleeping()
-            && (Church.hold(level, f) || Friends.hold(level, f)
-            || Meetings.hold(level, f) || PassItOn.hold(level, f) || Advice.hold(level, f)                 // [talk104] a meeting with a player; a word to be passed on
-            || Clubs.hold(level, f));
+        boolean may = f.ownerId() != null && !Visitors.is(f) && !f.isSleeping(), church = may && Church.hold(level, f);
+        boolean b = church || may && (Friends.hold(level, f)
+            || Meetings.hold(level, f) || PassItOn.hold(level, f) || Advice.hold(level, f));               // [talk104] a meeting with a player; a word to be passed on
+        boolean club = may && !b && Clubs.hold(level, f);
+        b |= club;
+        if (church || club) GATHERED.add(f.getUUID());                                                      // [club477]
+        else GATHERED.remove(f.getUUID());
         if (b) BUSY.put(f.getUUID(), true);
         else BUSY.remove(f.getUUID());
         return b;
+    }
+
+    /** [club477] At a service or its club's meeting just now, for as long as that lasts. */
+    private static final java.util.Set<UUID> GATHERED = ConcurrentHashMap.newKeySet();
+
+    /**
+     * [club477] Is it at a service or its club, or on its way there? Then it is nobody's hand till that is over. (Four folk called to a town's wall, its
+     * avenue trees, its jetty and a ruin stood a whole Saturday morning by the water with the fishing club, and all four jobs waited on them.)
+     */
+    static boolean gathered(VillageFolkEntity f) {
+        return GATHERED.contains(f.getUUID());
+    }
+
+    /** Tests: this one at its club now, or back from it. */
+    public static void gatherForTests(VillageFolkEntity f, boolean there) {
+        if (there) GATHERED.add(f.getUUID()); else GATHERED.remove(f.getUUID());
     }
 
     /** Between its looks: still about it? */

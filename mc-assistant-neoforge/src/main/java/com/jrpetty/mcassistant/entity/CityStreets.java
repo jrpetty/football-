@@ -91,6 +91,9 @@ public final class CityStreets {
     static int pave(ServerLevel level, Villages.Village v, BlockPos top, BlockState ground, BlockState above,
                     boolean square, boolean avenue, Villages.Age age) {
         boolean rock = rock(ground) && !PlayerBlocks.placed(level, top);                       // [seen415]
+        // [pool477] A beach under the square is paved over like the rest of it (the sand to the stores), once there is stone to pave it with.
+        boolean sand = square && (ground.is(Blocks.SAND) || ground.is(Blocks.RED_SAND)) && !PlayerBlocks.placed(level, top);
+        rock |= sand;
         int have = rock ? 0 : grade(ground);
         if (have < 0) return 0;
         int want = square ? squareDue(top.getX() - v.centre().getX(), top.getZ() - v.centre().getZ(), age) : due(false, avenue, age);
@@ -105,7 +108,7 @@ public final class CityStreets {
         int lay = -1;
         for (int g = want; g > have; g--) {
             if (square && g == 2) continue;                                                     // [seen415] no gravel on a square: worn earth till there is stone
-            if (PAID[g] == null) { lay = g; break; }
+            if (PAID[g] == null) { if (sand) return 0; lay = g; break; }
             Item it = PAID[g];
             // [steps90] What the town may not have today is as good as none: the next grade down, or its hand is sent out with nothing to lay.
             if (STOCK.computeIfAbsent(it, k -> TownBudget.mayTake(level, v.id(), new ItemStack(k), 1) < 1 ? 0

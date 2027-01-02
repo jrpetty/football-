@@ -97,7 +97,7 @@ public final class CityGreen {
                 BlockPos g = new BlockPos(hx + m[0] + ox, floor, hz + m[1] + oz);
                 BlockState st = level.getBlockState(g);
                 if (st.is(Blocks.GRASS_BLOCK)) continue;
-                if (Market.stock(level, v.id(), s -> s.is(Items.DIRT)) < 1) return 0;
+                if (Market.stock(level, v.id(), s -> s.is(Items.DIRT)) < 1) { InputWants.want(v.id(), Items.DIRT, Land.LOAD); return 0; }          // [earth477]
                 if (!TownBlocks.mayPlace(level, v, g, TownBlocks.Why.CIVIC)) return 0;
                 if (!TownJobs.atWork(level, v, "greens", g.above(), "laying the green on the square")) return -1;
                 if (!Crafts.take(level, v, s -> s.is(Items.DIRT), 1)) return 0;

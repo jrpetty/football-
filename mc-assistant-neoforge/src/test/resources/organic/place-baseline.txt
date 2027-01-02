@@ -24,6 +24,9 @@ EARTH|com/jrpetty/mcassistant/entity/GreatParks.java|if (!(topNow.is(Blocks.GRAS
 EARTH|com/jrpetty/mcassistant/entity/Land.java|if (g.is(Blocks.GRASS_BLOCK)) level.setBlock(ground, Blocks.DIRT.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/Land.java|if (under.is(Blocks.DIRT)) level.setBlock(ground.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/Land.java|level.setBlock(top, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Land.java|level.setBlock(at, Blocks.COBBLESTONE.defaultBlockState(), 3);
+EARTH|com/jrpetty/mcassistant/entity/Land.java|if (under.is(Blocks.GRASS_BLOCK) || under.is(Blocks.DIRT_PATH)) level.setBlock(at.below(), Blocks.DIRT.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Land.java|level.setBlock(at, (top ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/Links.java|if (level.getBlockState(g).is(Blocks.FARMLAND)) level.setBlock(g, Blocks.DIRT.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/Pets.java|level.setBlock(under, Blocks.COARSE_DIRT.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/Pitch.java|if (!level.getBlockState(p).isSolid()) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2 | 16);

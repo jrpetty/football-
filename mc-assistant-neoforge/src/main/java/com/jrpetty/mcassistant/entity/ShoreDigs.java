@@ -28,7 +28,9 @@ public final class ShoreDigs {
 
     /** What is dug for: how many blocks of it to a load, and how much of it lying in the stores is enough to be going on with. */
     enum Kind {
-        SAND(16, 16), CLAY(8, 16);
+        SAND(16, 16), CLAY(8, 16),
+        /** [earth477] Earth for the town's holes and its square's floor: shaved off a rise outside the town, one layer, over more earth. */
+        EARTH(16, 24);
 
         final int load, enough;
 
@@ -36,9 +38,26 @@ public final class ShoreDigs {
 
         String works() { return "shore/" + name().toLowerCase(java.util.Locale.ROOT); }
 
-        boolean is(BlockState s) { return this == CLAY ? s.is(Blocks.CLAY) : s.is(Blocks.SAND) || s.is(Blocks.RED_SAND); }
+        boolean is(BlockState s) {
+            return switch (this) {
+                case CLAY -> s.is(Blocks.CLAY);
+                case EARTH -> s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT) || s.is(Blocks.COARSE_DIRT);
+                case SAND -> s.is(Blocks.SAND) || s.is(Blocks.RED_SAND);
+            };
+        }
 
-        boolean is(ItemStack s) { return this == CLAY ? s.is(Items.CLAY_BALL) : s.is(Items.SAND) || s.is(Items.RED_SAND); }
+        boolean is(ItemStack s) {
+            return switch (this) {
+                case CLAY -> s.is(Items.CLAY_BALL);
+                case EARTH -> s.is(Items.DIRT);
+                case SAND -> s.is(Items.SAND) || s.is(Items.RED_SAND);
+            };
+        }
+
+        /** What one block of it gives. */
+        ItemStack gives(BlockState s) {
+            return this == CLAY ? new ItemStack(Items.CLAY_BALL, 4) : new ItemStack(this == EARTH ? Items.DIRT : s.getBlock().asItem());
+        }
     }
 
     /** With a load brought, or none to be found: this long before the next is thought of. */
@@ -57,6 +76,7 @@ public final class ShoreDigs {
 
     /** How much more of it the town wants than it has, sand and glass both counted. */
     private static int lack(ServerLevel level, UUID id, Kind k) {
+        if (k == Kind.EARTH) return InputWants.wanted(id, Items.DIRT) - Market.stock(level, id, k::is);      // [earth477]
         return k == Kind.CLAY ? 0 : Masonry.glassWanted(level, id) - Market.stock(level, id, k::is);
     }
 
@@ -92,7 +112,11 @@ public final class ShoreDigs {
             AT.put(w, at);
         }
         if (!Arrived.at(level, at)) return;
-        if (!TownJobs.atWork(level, v, k.works(), at, k == Kind.CLAY ? "digging clay out of the bank" : "digging sand by the water")) {
+        if (!TownJobs.atWork(level, v, k.works(), at, switch (k) {
+                case CLAY -> "digging clay out of the bank";
+                case EARTH -> "digging earth for the town's holes";
+                case SAND -> "digging sand by the water";
+            })) {
             if (TownJobs.outOfTheWay(id, k.works(), at, now)) { AT.remove(w); DUG.remove(w); }
             return;
         }
@@ -103,7 +127,7 @@ public final class ShoreDigs {
             BlockPos p = q.immutable();
             BlockState st = level.getBlockState(p);
             if (!k.is(st) || !mayDig(level, v, p, at.getY())) continue;
-            ItemStack one = k == Kind.CLAY ? new ItemStack(Items.CLAY_BALL, 4) : new ItemStack(st.getBlock().asItem());
+            ItemStack one = k.gives(st);
             level.setBlock(p, level.getBlockState(p.above()).is(Blocks.WATER) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
             if (got.isEmpty()) got = Mint.make(Mint.Reason.HARVEST, one);
             else if (ItemStack.isSameItemSameComponents(got, one)) got.grow(Mint.make(Mint.Reason.HARVEST, one).getCount());
@@ -124,9 +148,13 @@ public final class ShoreDigs {
         VillageFolkEntity f = TownJobs.handAt(level, id, k.works());
         if (f == null) return;
         f.swing(InteractionHand.MAIN_HAND);
-        f.brain("dug " + n + (k == Kind.CLAY ? " clay out of the bank for bricks" : " sand by the water for glass"));
+        f.brain("dug " + n + (k == Kind.CLAY ? " clay out of the bank for bricks" : k == Kind.EARTH ? " earth for the town's holes" : " sand by the water for glass"));
         if (level.getRandom().nextInt(3) != 0) return;
-        FolkTalk.speak(f, k == Kind.CLAY
+        FolkTalk.speak(f, k == Kind.EARTH
+            ? FolkTalk.pick(level.getRandom(), "Digging one hole to fill another. Somebody thought of that.", "This goes under the square. Nobody'll ever thank me for it.",
+                "Good soil, this. Wasted on a pothole.", "The hill won't miss it.", "You'd think a town would have more earth in it.",
+                "A barrowload at a time. That's how you move a hill.")
+            : k == Kind.CLAY
             ? FolkTalk.pick(level.getRandom(), "Good clay down there. That's bricks, that is.", "Muddy work, but the builders want their bricks.",
                 "I'll be finding this under my nails till spring.", "It lets go in the end. You just have to want it more.",
                 "Grey, wet and heavy. And the clay's no better.", "One day this is a chimney.")
@@ -139,6 +167,7 @@ public final class ShoreDigs {
     private static boolean wanted(ServerLevel level, Villages.Village v, Kind k) {
         UUID id = v.id();
         int there = Market.stock(level, id, k::is);
+        if (k == Kind.EARTH) return there < k.enough && InputWants.wanted(id, Items.DIRT) > there;            // [earth477]
         if (InputWants.wanted(id, k == Kind.CLAY ? Items.CLAY_BALL : Items.SAND) > there) return true;       // [supply] a glassworks' or a potter's
         if (k == Kind.SAND && there < 2 * BIG_LOAD && lack(level, id, k) > A_DEAL) return true;                 // [glass456]
         return there < k.enough && (k == Kind.CLAY ? Masonry.shortOf(level, v, Items.BRICKS) > 0 : Masonry.glassShort(level, id));
@@ -149,7 +178,17 @@ public final class ShoreDigs {
         UUID id = v.id();
         if (p.getY() < stand - DEEP - 1 || p.getY() > stand || !level.getBlockState(p.below()).isSolid()) return false;
         BlockState over = level.getBlockState(p.above());
-        if (over.is(Blocks.WATER)) {
+        if (EARTHY.is(level.getBlockState(p))) {
+            // [earth477] Open to the sky (or under no more than grass), over more earth, so no rock is laid bare; off the top of the ground only,
+            // dry, out of no hollow, and by no water, road, tilled field or anything built.
+            if (!over.isAir() && !(over.canBeReplaced() && over.getFluidState().isEmpty()) || p.getY() < stand - 1
+                || !EARTHY.is(level.getBlockState(p.below())) || p.getY() < level.getChunkSource().getGenerator().getSeaLevel() || sunk(level, p)) return false;
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-2, -1, -2), p.offset(2, 1, 2))) {
+                BlockState s = level.getBlockState(q);
+                if (!s.getFluidState().isEmpty() || s.is(Blocks.DIRT_PATH) || s.is(Blocks.FARMLAND) || s.hasBlockEntity()
+                    || !s.isAir() && !s.canBeReplaced() && !Terraform.natural(s)) return false;
+            }
+        } else if (over.is(Blocks.WATER)) {
             // A bed with water over it and nothing open beside it: the water only fills the hole.
             for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).isAir()) return false;
         } else {
@@ -163,6 +202,37 @@ public final class ShoreDigs {
         }
         return !PlayerBlocks.placed(level, p) && !Land.inABuilding(id, p) && !TownDigs.inTownGround(level, id, v.centre(), p, 0)
             && !VanillaVillages.theirs(level, p) && !Borders.theirs(id, level, p);
+    }
+
+    private static final Kind EARTHY = Kind.EARTH;
+
+    /** [earth477] Would the ground be a pit without this: does it stand higher right beside it, or somewhere within a few steps on three sides or all four? */
+    private static boolean sunk(ServerLevel level, BlockPos p) {
+        int up = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int i = 1; i <= ARM + 2; i++) {
+                int x = p.getX() + d.getStepX() * i, z = p.getZ() + d.getStepZ() * i;
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                if (chunk == null || chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15) <= p.getY()) continue;
+                if (i == 1) return true;
+                up++;
+                break;
+            }
+        }
+        return up >= 3;
+    }
+
+    /** [earth477] Earth is fetched this much further for a rise to take it off, before a level meadow is dug. */
+    private static final int FOR_A_RISE = 48;
+
+    /** [earth477] Does the ground fall away from here on some side, a few steps off? */
+    private static boolean rise(ServerLevel level, BlockPos p) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos q = p.relative(d, ARM + 2);
+            LevelChunk chunk = level.getChunkSource().getChunkNow(q.getX() >> 4, q.getZ() >> 4);
+            if (chunk != null && chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, q.getX() & 15, q.getZ() & 15) < p.getY()) return true;
+        }
+        return false;
     }
 
     /** [sand458] Does the ground stand higher than this on three sides of it or all four, a few steps off? */
@@ -196,7 +266,7 @@ public final class ShoreDigs {
                     if (out < from || out > to) continue;
                     m.set(x, chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, lx, lz), z);
                     if (!k.is(chunk.getBlockState(m))) continue;
-                    double d = Math.sqrt(Visitors.flat(m, c));
+                    double d = Math.sqrt(Visitors.flat(m, c)) + (k == Kind.EARTH && !rise(level, m) ? FOR_A_RISE : 0);
                     seen++;
                     if (d >= near) continue;
                     if (!walk.reaches(m, ARM - 1)) { far++; continue; }

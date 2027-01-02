@@ -673,7 +673,7 @@ public final class Restore {
                 if (ground && Market.stock(level, v.id(), it -> it.is(Items.DIRT)) == 0) { noEarth = true; continue; }
                 if (!TownJobs.atWork(level, v, works, p, "taking down a building given up")) { waits.add(works); break; }
                 // [hands468] (Taken once there is a hand to lay it: a block of earth went out of the stores at every look with nobody there yet.)
-                if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) { noEarth = true; continue; }
+                if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) { noEarth = true; InputWants.want(v.id(), Items.DIRT, Land.LOAD); continue; }   // [earth477]
                 BlockState st = level.getBlockState(p);
                 if (level.getBlockEntity(p) instanceof net.minecraft.world.Container c) {
                     for (int i = 0; i < c.getContainerSize(); i++) {

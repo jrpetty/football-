@@ -322,6 +322,7 @@ final class TidyFixes {
         if (TownWork.take(level, v, s -> s.is(Items.DIRT), 1)) return top ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState();
         if (TownWork.take(level, v, s -> s.is(Items.COBBLESTONE), 1)) return Blocks.COBBLESTONE.defaultBlockState();
         if (TownWork.take(level, v, s -> s.is(Items.COBBLED_DEEPSLATE), 1)) return Blocks.COBBLED_DEEPSLATE.defaultBlockState();
+        InputWants.want(v.id(), Items.DIRT, Land.LOAD);                                         // [earth477] somebody sent to dig some (ShoreDigs)
         return null;
     }
 

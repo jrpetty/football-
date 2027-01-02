@@ -1052,6 +1052,69 @@ public class TidyGameTests {
         helper.succeed();
     }
 
+    /**
+     * tdy23: [pool477] A square by a lake: a pool level with its paving in one corner, one to three deep, right up to the wall; a beach beside it; a
+     * strip sunk a block or two along another side. Filled, rubble under and earth over, and paved with the rest. A pond the player dug stays a pond.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "tdy23_the_pool_in_the_square")
+    public static void tdy23_the_pool_in_the_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3922000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        Villages.ageForTests(v.id(), Villages.Age.STONE);
+        BlockPos c = v.centre().below();                                         // the floor's own block, under the heart
+        java.util.List<BlockPos> wet = new java.util.ArrayList<>(), sand = new java.util.ArrayList<>(), low = new java.util.ArrayList<>(), pond = new java.util.ArrayList<>();
+        for (int dx = -12; dx <= -4; dx++) for (int dz = -12; dz <= -10; dz++) {
+            int deep = dx <= -10 ? 3 : dx <= -7 ? 2 : 1;
+            for (int d = deep - 1; d >= 0; d--) level.setBlock(c.offset(dx, -d, dz), Blocks.WATER.defaultBlockState(), 2 | 16);
+            wet.add(c.offset(dx, 0, dz));
+        }
+        for (int dx = -3; dx <= -1; dx++) for (int dz = -12; dz <= -11; dz++) {
+            level.setBlock(c.offset(dx, 0, dz), Blocks.SAND.defaultBlockState(), 2 | 16);
+            sand.add(c.offset(dx, 0, dz));
+        }
+        for (int dz = 6; dz <= 12; dz++) {
+            level.setBlock(c.offset(12, 0, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            if (dz > 9) level.setBlock(c.offset(12, -1, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            low.add(c.offset(12, 0, dz));
+        }
+        for (int dx = 10; dx <= 11; dx++) for (int dz = -12; dz <= -11; dz++) {
+            BlockPos p = c.offset(dx, 0, dz);
+            level.setBlock(p, Blocks.WATER.defaultBlockState(), 2 | 16);
+            com.jrpetty.mcassistant.entity.PlayerBlocks.digForTests(level, p);
+            pond.add(p);
+        }
+        stores(level, heart, 2, new ItemStack(Items.DIRT, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64));
+        stores(level, heart, 5, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int laid = 0;
+        for (int i = 0; i < 4; i++) laid += com.jrpetty.mcassistant.entity.Land.level(level, v, 8000, 2000);
+        int still = 0, sunk = 0, kept = 0, paved = 0;
+        for (BlockPos p : wet) if (!level.getFluidState(p).isEmpty() || !level.getBlockState(p).isSolid()) still++;
+        for (BlockPos p : low) if (!level.getBlockState(p).isSolid()) sunk++;
+        for (BlockPos p : pond) if (!level.getFluidState(p).isEmpty()) kept++;
+        level.setDayTime(7000);                                                  // (of a morning the streets' slopes come first)
+        for (int i = 0; i < 60; i++) com.jrpetty.mcassistant.entity.TownWork.pavingForTests(level, v);
+        for (java.util.List<BlockPos> l : java.util.List.of(wet, sand, low)) for (BlockPos p : l) if (level.getBlockState(p).is(Blocks.COBBLESTONE)) paved++;
+        int all = wet.size() + sand.size() + low.size();
+        Kit.log("tdy23 " + laid + " blocks laid; " + still + " of " + wet.size() + " still wet, " + sunk + " of " + low.size() + " still sunk, " + kept
+            + " of the player's pond kept; " + paved + " of " + all + " paved; sand on the floor " + level.getBlockState(sand.get(0)));
+        helper.assertTrue(still == 0, "the pool filled: " + still + " of " + wet.size() + " still wet");
+        helper.assertTrue(sunk == 0, "the sunk strip brought up: " + sunk);
+        helper.assertTrue(kept == pond.size(), "the player's own pond left: " + kept);
+        helper.assertTrue(paved >= all - 2, "and paved with the rest: " + paved + " of " + all);
+        helper.succeed();
+    }
+
     /** Spots of the square kept clear in the tests (the well and monuments, the heart). */
     private static final class TownPlanSquare {
         static boolean near(int dx, int dz) {

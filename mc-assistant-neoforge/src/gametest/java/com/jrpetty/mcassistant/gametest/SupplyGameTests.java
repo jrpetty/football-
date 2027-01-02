@@ -349,6 +349,58 @@ public class SupplyGameTests {
         helper.succeed();
     }
 
+    // ============================================================ earth off a rise
+
+    /**
+     * [earth477] A town short of earth has some dug: outside its own ground, off the top of a rise, one layer, never down to the rock, nor by the road;
+     * and none while it is not asked for.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "s20_earth_off_a_rise")
+    public static void s20_earth_off_a_rise(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int out = com.jrpetty.mcassistant.entity.TownDigs.PLAN_REACH + com.jrpetty.mcassistant.entity.TownDigs.MARGIN + 12;
+        Kit.hold(level, 101000, 12000, out + 16);
+        Kit.prepare(level, 101000, 12000, 40);
+        Kit.prepare(level, 101000 + out, 12000, 14);
+        BlockPos heart = Kit.surface(level, 101000, 12000);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos mid = Kit.surface(level, heart.getX() + out, heart.getZ());
+        // A low hill, a step to a side, three blocks of earth in the middle of it; a path by its foot.
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {
+            int high = Math.min(3, 8 - Math.max(Math.abs(dx), Math.abs(dz)));
+            for (int dy = 0; dy < high; dy++) level.setBlock(mid.offset(dx, dy, dz), (dy == high - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+        }
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(Items.BREAD, 4));
+        com.jrpetty.mcassistant.entity.Reach.reset();
+        TownJobs.instantForTests(true);
+        com.jrpetty.mcassistant.entity.ShoreDigs.resetForTests();
+        com.jrpetty.mcassistant.entity.InputWants.resetForTests();
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.ShoreDigs.tickForTests(level, v);
+        int unasked = Market.stock(level, v.id(), s -> s.is(Items.DIRT));
+        com.jrpetty.mcassistant.entity.ShoreDigs.resetForTests();
+        com.jrpetty.mcassistant.entity.InputWants.wantForTests(v.id(), Items.DIRT, 64);
+        for (int i = 0; i < 12; i++) com.jrpetty.mcassistant.entity.ShoreDigs.tickForTests(level, v);
+        TownJobs.instantForTests(false);
+        int earth = Market.stock(level, v.id(), s -> s.is(Items.DIRT)), rock = 0, hill = 0, low = 0;
+        for (int dx = -20; dx <= 20; dx++) for (int dz = -20; dz <= 20; dz++) {
+            BlockPos top = Kit.surface(level, mid.getX() + dx, mid.getZ() + dz).below();
+            BlockState st = level.getBlockState(top);
+            if (st.is(Blocks.STONE) || st.is(Blocks.BEDROCK)) rock++;
+            int was = Math.max(0, Math.min(3, 8 - Math.max(Math.abs(dx), Math.abs(dz)))) + mid.getY() - 1, down = was - top.getY();
+            if (down == 1) hill++;
+            else if (down > 1) low++;
+        }
+        Kit.log("s20 unasked " + unasked + "; " + earth + " earth in the stores; " + hill + " columns a layer lower, " + low + " dug deeper, " + rock + " down to the rock");
+        helper.assertTrue(unasked == 0, "none dug unasked: " + unasked);
+        helper.assertTrue(earth >= 32, "a good load of earth: " + earth);
+        helper.assertTrue(low == 0 && rock == 0, "a layer off the top, no pits and no bare rock: " + low + " deeper, " + rock + " bare");
+        helper.succeed();
+    }
+
     // ============================================================ clay to brick
 
     /**

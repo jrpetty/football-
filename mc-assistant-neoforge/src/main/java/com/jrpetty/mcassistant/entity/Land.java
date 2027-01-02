@@ -220,8 +220,14 @@ public final class Land {
             for (int[] zn : zones) if (Math.abs(x - zn[0]) <= zn[2] && Math.abs(z - zn[1]) <= zn[2]) { worked = true; break; }
             if (worked) continue;
             int got = cell(level, v, x, z, target, noEarth);
+            // [pool477] The square's floor is brought up a whole column at a time.
+            if (got > 0 && com.jrpetty.mcassistant.village.TownPlan.isSquare(x - v.centre().getX(), z - v.centre().getZ())) {
+                done += got;
+                while (done < changes && dip(level, v, x, z, target) != Integer.MIN_VALUE && (got = cell(level, v, x, z, target, noEarth)) > 0) done += got;
+                if (got > 0) continue;
+            }
             if (got == WAIT) break;                               // a digger is on the way there: the rest waits
-            if (got < 0) noEarth = true;
+            if (got < 0) { noEarth = true; InputWants.want(id, Items.DIRT, LOAD); }               // [earth477] somebody sent to dig some (ShoreDigs)
             else done += got;
         }
         int next = (cursor + i) % cells;
@@ -240,12 +246,69 @@ public final class Land {
         return done;
     }
 
+    /** [earth477] How much earth is asked for when the stores have none. */
+    static final int LOAD = 64;
+    /** [pool477] The deepest water in the square that is filled. */
+    private static final int POOL = 4;
+    /** [pool477] The cobblestone over which the bottom of a pool in the square is filled with rubble. */
+    private static final int RUBBLE = 128;
+
+    /**
+     * [pool477] Where the next block goes to bring this column of the town's square up to its floor; MIN_VALUE if it is up, or is not the town's to
+     * fill. A pool with its water standing level with the paving was read as level ground, and ground beside water or within a block of the square's
+     * wall was never touched: a town by a lake had a fifth of its square under water for thirty days, and sand and steps along two sides of the rest.
+     */
+    static int dip(ServerLevel level, Villages.Village v, int x, int z, int target) {
+        if (!com.jrpetty.mcassistant.village.TownPlan.isSquare(x - v.centre().getX(), z - v.centre().getZ())) return Integer.MIN_VALUE;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(x, target, z);
+        if (!open(level.getBlockState(m)) || !level.getFluidState(m.set(x, target + 1, z)).isEmpty()) return Integer.MIN_VALUE;
+        if (built(level, v, m)) return Integer.MIN_VALUE;                         // somebody's over it: a fountain's basin, a stall
+        int wet = 0, y = target;
+        for (; y >= target - MOST; y--) {
+            BlockState s = level.getBlockState(m.set(x, y, z));
+            if (!open(s)) break;
+            if (!s.getFluidState().isEmpty() && (++wet > POOL || !s.getFluidState().is(net.minecraft.tags.FluidTags.WATER))) return Integer.MIN_VALUE;
+            if (PlayerBlocks.dug(level, m) || PlayerBlocks.placed(level, m) || built(level, v, m)) return Integer.MIN_VALUE;   // a player's own pond or pit
+        }
+        return y < target - MOST ? Integer.MIN_VALUE : y + 1;
+    }
+
+    private static boolean open(BlockState s) {
+        return s.isAir() || s.canBeReplaced() || s.is(Blocks.SEAGRASS) || s.is(Blocks.TALL_SEAGRASS) || s.is(Blocks.KELP) || s.is(Blocks.KELP_PLANT);
+    }
+
+    private static boolean built(ServerLevel level, Villages.Village v, BlockPos at) {
+        Ledger.Building b = TownBlocks.buildingAt(level, v, at);
+        return b != null && !b.structure().equals("fortify");
+    }
+
+    /** [pool477] One block laid in a low column of the square: rubble at the bottom where there is some to spare, earth over it. */
+    private static int raise(ServerLevel level, Villages.Village v, BlockPos at, int target, boolean noEarth) {
+        boolean top = at.getY() == target;
+        boolean rubble = !top && Market.stock(level, v.id(), s -> s.is(Items.COBBLESTONE)) > RUBBLE;
+        if (!rubble && (noEarth || Market.stock(level, v.id(), s -> s.is(Items.DIRT)) == 0)) return noEarth ? 0 : -1;
+        if (!TownBlocks.mayAll(level, v, TownBlocks.Why.TERRAFORM, at)) return 0;
+        if (!TownJobs.atWork(level, v, "levelling", at.atY(target), "filling in the square", AssistantEntity.StationTask.MINE)) return WAIT;
+        if (rubble && TownWork.take(level, v, s -> s.is(Items.COBBLESTONE), 1)) {
+            level.setBlock(at, Blocks.COBBLESTONE.defaultBlockState(), 3);
+        } else {
+            if (!TownWork.take(level, v, s -> s.is(Items.DIRT), 1)) return noEarth ? 0 : -1;
+            BlockState under = level.getBlockState(at.below());
+            if (under.is(Blocks.GRASS_BLOCK) || under.is(Blocks.DIRT_PATH)) level.setBlock(at.below(), Blocks.DIRT.defaultBlockState(), 3);
+            level.setBlock(at, (top ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 3);
+        }
+        dust(level, at, Blocks.DIRT.defaultBlockState());
+        return 1;
+    }
+
     /** What cell returns while it waits for a hand to come and dig it (TownJobs). */
     static final int WAIT = -2;
 
     /** One column: a block cut off the top, or a block of earth laid on it. Returns blocks changed,
      *  -1 if it wanted filling and the stores had no earth to fill it with, or WAIT. */
     static int cell(ServerLevel level, Villages.Village v, int x, int z, int target, boolean noEarth) {
+        int low = dip(level, v, x, z, target);                    // [pool477]
+        if (low != Integer.MIN_VALUE) return raise(level, v, new BlockPos(x, low, z), target, noEarth);
         BlockPos top = surface(level, x, z);
         if (top == null) return 0;
         BlockPos ground = top.below();

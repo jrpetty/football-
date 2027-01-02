@@ -2109,4 +2109,69 @@ public class IdleFolkGameTests {
             helper.succeed();
         });
     }
+
+    /** [club477] A hand of the town's gone to its club: somebody else is called to the job, and nobody at a club is. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if60_gone_to_the_club")
+    public static void if60_gone_to_the_club(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6348000, 14);
+        Villages.Village v = Villages.get(id);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = false;
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 40, v.centre().getZ());
+        com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "stores", at, "setting a chest");
+        VillageFolkEntity first = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, id, "stores");
+        boolean wrong = false;
+        VillageFolkEntity next = null;
+        if (first != null) {
+            com.jrpetty.mcassistant.entity.LifeTick.gatherForTests(first, true);
+            for (int i = 0; i < 4; i++) {
+                com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "stores", at, "setting a chest");
+                next = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, id, "stores");
+                wrong |= next == first;
+            }
+            com.jrpetty.mcassistant.entity.LifeTick.gatherForTests(first, false);
+        }
+        Kit.log("[VT] if60 called " + (first == null ? "nobody" : first.displayNameCap()) + ", then " + (next == null ? "nobody" : next.displayNameCap()));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = true;
+        helper.assertTrue(first != null, "a hand called to the stores");
+        helper.assertTrue(!wrong && next != null, "the one at its club let go and another called");
+        helper.succeed();
+    }
+
+    /** [club477] A job behind a wall with no way round it, too far over to reach: the hand stood at the wall is let go within the minute or so, not kept there all day. */
+    @GameTest(template = EMPTY, timeoutTicks = 2600, batch = "if61_no_way_round")
+    public static void if61_no_way_round(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6352000, 14);
+        Villages.Village v = Villages.get(id);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = false;
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 42, v.centre().getZ());
+        for (int dx = -18; dx <= 18; dx++) for (int dz = -18; dz <= 18; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) != 18) continue;
+            BlockPos q = Kit.surface(level, at.getX() + dx, at.getZ() + dz);
+            for (int y = 0; y < 5; y++) level.setBlock(q.above(y), net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 2 | 16);
+        }
+        VillageFolkEntity[] first = { null };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t % 20 != 0) return;
+            com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "stores", at, "setting a chest");
+            VillageFolkEntity now = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, id, "stores");
+            if (first[0] == null) { first[0] = now; return; }
+            if (t % 200 == 0) Kit.log("[VT] if61 by tick " + t + ": " + (now == null ? "nobody" : now.displayNameCap() + " at " + now.blockPosition().toShortString()) + " for " + at.toShortString());
+            if (now == first[0] && t < 2200) return;
+            Kit.log("[VT] if61 " + first[0].displayNameCap() + (now == first[0] ? " still there" : " let go") + " at tick " + t);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            com.jrpetty.mcassistant.entity.Busywork.ENABLED = true;
+            helper.assertTrue(now != first[0], "a hand with no way to its work is let go");
+            helper.succeed();
+        });
+    }
 }

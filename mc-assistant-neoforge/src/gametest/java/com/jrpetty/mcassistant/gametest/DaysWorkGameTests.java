@@ -100,6 +100,36 @@ public class DaysWorkGameTests {
         });
     }
 
+    /** [stand477] A new field whose middle is hollow under the turf and would not hold water: the bucket is taken elsewhere or kept, and the field is sown. */
+    @GameTest(template = EMPTY, timeoutTicks = 2000, batch = "dw22_ground_that_wont_hold")
+    public static void dw22_ground_that_wont_hold(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 126000;
+        VillageFolkEntity f = town(helper, level, x, 1, StationTask.FARM).get(0);
+        BlockPos mid = Kit.surface(level, x, Z + 24);
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) level.setBlock(mid.offset(dx, -3, dz), Blocks.STONE.defaultBlockState(), 2 | 16);
+        level.setBlock(mid.below(2), Blocks.AIR.defaultBlockState(), 2 | 16);
+        f.assignPlot(WorkZone.around(mid, 4, WorkZone.DEFAULT_DEPTH), "The New Field");
+        f.moveTo(mid.getX() + 1.5, mid.getY(), mid.getZ() + 1.5, 90.0F, 0.0F);
+        f.removeMatching(s -> !s.is(Items.WOODEN_HOE) && !s.is(Items.BREAD), 999);
+        f.insertItem(new ItemStack(Items.WATER_BUCKET));
+        f.insertItem(new ItemStack(Items.WHEAT_SEEDS, 24));
+        f.clearQueue();
+        f.enqueue(Job.farm());
+        final int[] t = { 0 };
+        MineSiteGameTests.each(helper, () -> {
+            t[0]++;
+            int sown = 0;
+            for (BlockPos q : BlockPos.betweenClosed(mid.offset(-4, -1, -4), mid.offset(4, 1, 4))) if (level.getBlockState(q).getBlock() instanceof CropBlock) sown++;
+            if (t[0] % 200 == 0) Kit.log("[VT] dw22 " + t[0] + ": " + sown + " squares sown; " + f.debugLine());
+            if (sown < 6 && t[0] < 1700) return false;
+            Kit.log("[VT] dw22 done at " + t[0] + ": " + sown + " squares sown");
+            helper.assertTrue(sown >= 6, "the field is sown round ground that would not hold the water: " + sown);
+            MineWorksGameTests.done(helper);
+            return true;
+        });
+    }
+
     @GameTest(template = EMPTY, timeoutTicks = 2000, batch = "dw03_shut_in_furnace")
     public static void dw03_shut_in_furnace(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

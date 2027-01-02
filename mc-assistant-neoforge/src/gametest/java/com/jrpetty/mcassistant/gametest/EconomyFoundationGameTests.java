@@ -740,18 +740,22 @@ public class EconomyFoundationGameTests {
             + ", the market owing " + MarketMaker.storeCredit(id));
         // The day's money gone: nobody sent to dig a well there is no stone for.
         com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, 0L);
-        boolean broke, flush;
+        boolean broke, flush, noBench, bench;
         try (Accounts.Scope s = Accounts.as(works, Accounts.Purpose.WORK)) {
+            MarketMaker.giveForTests(level, v, null, works, Accounts.Purpose.WORK, new ItemStack(Items.OAK_PLANKS, 8));
+            noBench = com.jrpetty.mcassistant.entity.Petitions.benchForTests(level, v);                // [bench477]
             MarketMaker.giveForTests(level, v, null, works, Accounts.Purpose.WORK, new ItemStack(Items.BUCKET));
             broke = com.jrpetty.mcassistant.entity.Petitions.wellForTests(level, v);
             com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, null);
             com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, 0);
             flush = com.jrpetty.mcassistant.entity.Petitions.wellForTests(level, v);
+            bench = com.jrpetty.mcassistant.entity.Petitions.benchForTests(level, v);
         } finally {
             com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, null);
             com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, null);
         }
         ok.that(!broke && flush, "a well sent for with the money for its stone and not without: " + flush + ", " + broke);
+        ok.that(!noBench && bench, "and a bench with the money for its planks: " + bench + ", " + noBench);
         Kit.log("acc16 a bucket out and back twenty times: at most " + most + "p owed, " + Accounts.debts(id) + "p at the end");
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();

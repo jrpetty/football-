@@ -587,7 +587,7 @@ public final class Petitions {
         }
         if (!TownJobs.atWork(level, v, "petitions", at, what)) return -1;
         boolean ok = switch (k) {
-            case BENCH -> bench(level, v, at);
+            case BENCH -> { BlockPos here = at; yield TownJobs.asSmall(() -> bench(level, v, here)); }      // [bench477] out of the small works' purse, as the town's other benches are
             case LIGHT -> lamp(level, v, at);
             case WELL -> well(level, v, at);
             default -> false;
@@ -606,11 +606,14 @@ public final class Petitions {
     /** Tests: would a hand be sent to dig a well? */
     public static boolean wellForTests(ServerLevel level, Villages.Village v) { return afford(level, v, Kind.WELL); }
 
+    /** Tests: and to put up a bench? */
+    public static boolean benchForTests(ServerLevel level, Villages.Village v) { return afford(level, v, Kind.BENCH); }
+
     /** Can the stores run to it (before anybody is sent)? */
     static boolean afford(ServerLevel level, Villages.Village v, Kind k) {
         UUID id = v.id();
         return switch (k) {
-            case BENCH -> Market.stock(level, id, s -> s.is(ItemTags.WOODEN_STAIRS)) > 0 || Market.stock(level, id, s -> s.is(ItemTags.PLANKS)) >= 2;
+            case BENCH -> TownWork.would(level, v, s -> s.is(ItemTags.WOODEN_STAIRS), 1) || TownWork.would(level, v, s -> s.is(ItemTags.PLANKS), 2);   // [bench477]
             // [light470] (The smelters' coal is not a street light's: a hand was sent every day for one, and told so at the stores.)
             case LIGHT -> (Market.stock(level, id, s -> s.is(Items.TORCH)) > 0 && TownBudget.mayTake(level, id, new ItemStack(Items.TORCH), 1) >= 1
                     || !Fuel.keptForSmelting(level, id) && Market.stock(level, id, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL)) > 0)

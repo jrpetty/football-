@@ -547,9 +547,25 @@ public final class TownJobs {
             f.note(AssistantEntity.Deed.BLOCKS_BUILT, 1);
             return true;
         }
+        // [club477] No way there, and no nearer for a good while, stood still: another hand, from another side perhaps, or the spot left for the day.
+        if (c.unreach && f.getNavigation().isDone() && now - c.nearerAt > NO_WAY && now - c.sentAt > NO_WAY) {
+            LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} let go: no way to its work ({}) at {} from {}", Villages.name(id), f.displayNameCap(), what, at.toShortString(),
+                f.blockPosition().toShortString());
+            noteMissed(key, at, true, now);
+            CREW.remove(key);
+            ON.remove(f.getUUID());
+            OWN.remove(f.getUUID());
+            RESTING.put(f.getUUID(), now + REST);
+            sendHome(level, f, c);
+            f.brain("no way to the town's work: " + what);
+            return false;
+        }
         onward(f, c, at, now);
         return false;
     }
+
+    /** [club477] A hand stood with no way to its work, and come no nearer, is let go after this long. */
+    private static final long NO_WAY = 600L;
 
     /** [lake476] How far off a hand at the wall works at what stands in a lake; and how long it comes no nearer before it works from where it is. */
     private static final int LAKE_REACH = 24;
@@ -1094,6 +1110,7 @@ public final class TownJobs {
         if (f.talkPartner() != null || f.companionPlayer() != null || f.guidePlayer() != null) return false;
         if (!works.equals(OWN.get(f.getUUID())) && !essential(works) && Rising.leftAlone(f)) return false;   // [rise86] its day off
         if (Assemblies.attending(f) || Patrols.escorting(f)) return false;      // (or walking with the leader)
+        if (LifeTick.gathered(f)) return false;                                  // [club477]
         if (FireBrigade.onIt(f) || Weather.sheltering(f)) return false;          // [wf] at a fire, or in out of a storm
         if (Sport.busy(f)) return false;                                         // [batchC] at a match, a contest, the butts, away
         if (Fleet.out(f) || Auctions.busy(f) || FishMarket.busy(f)) return false;   // [fleet] at sea, at the auction, at the fish market

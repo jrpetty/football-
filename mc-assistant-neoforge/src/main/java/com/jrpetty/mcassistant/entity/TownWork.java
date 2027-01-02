@@ -510,6 +510,36 @@ public final class TownWork {
         return false;
     }
 
+    /**
+     * [bench477] Would the stores let the town's works have so many of it now, its small purse counted in? Asked before a hand is sent. (Greenveld had
+     * planks for the bench a petition asked for, and no money that day to buy two: a hand walked out to the spot four times in two days, and stood there.)
+     */
+    static boolean would(ServerLevel level, Villages.Village v, Predicate<ItemStack> asked, int n) {
+        if (TownLod.away(v.id())) return Market.stock(level, v.id(), asked) >= n;
+        Predicate<ItemStack> what = st -> asked.test(st) && !Homes.isKeepsake(st);
+        boolean before = ZoneChests.askAs(true);
+        try {
+            int have = 0;
+            ItemStack first = ItemStack.EMPTY;
+            for (ZoneChests.Found f : ZoneChests.around(level, v.centre(), Villages.storesRadius(v.id()), 32)) {
+                if (!f.stillThere() || !ZoneChests.isStashable(f)) continue;
+                net.minecraft.world.Container c = f.container();
+                for (int i = 0; i < c.getContainerSize(); i++) {
+                    ItemStack st = c.getItem(i);
+                    if (st.isEmpty() || !what.test(st)) continue;
+                    have += st.getCount();
+                    if (first.isEmpty()) first = st;
+                }
+                if (have >= n) break;
+            }
+            if (have < n) return false;
+            ItemStack one = first;
+            return TownJobs.asSmall(() -> TownBudget.mayTake(level, v.id(), one, n)) >= n;
+        } finally {
+            ZoneChests.askAs(before);
+        }
+    }
+
     /** Take so many of a thing out of the stores proper; all or nothing. */
     private static boolean takeFromStores(ServerLevel level, Villages.Village v, Predicate<ItemStack> asked, int n) {
         Predicate<ItemStack> what = st -> asked.test(st) && !Homes.isKeepsake(st);   // [stores434] never a household's own, wherever its chest stands
