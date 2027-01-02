@@ -4649,6 +4649,15 @@ public final class Villages {
             giveUpSite(villageId, project, level.getGameTime());
             return true;
         }
+        Village here = get(villageId);
+        if (here != null && NextTown.onTheirSquare(here, HomeSites.drawing(project), site.anchor(), site.facing())) {      // [square475] (set out so by 0.474.0)
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-BUILD] {}: the ground for the {} at {} is another town's square: another lot for it",
+                name(villageId), project, site.anchor().toShortString());
+            Map<String, Site> set = SITES.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>());
+            set.put(project, site);                                                   // (what was laid of it is taken up again with it)
+            giveUpSite(villageId, project, level.getGameTime());
+            return true;
+        }
         int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(HomeSites.drawing(project));
         boolean turned = site.facing().getAxis() == net.minecraft.core.Direction.Axis.X;
         if (!VanillaVillages.crowded(level, villageId, site.anchor(), turned ? half[1] : half[0], turned ? half[0] : half[1],

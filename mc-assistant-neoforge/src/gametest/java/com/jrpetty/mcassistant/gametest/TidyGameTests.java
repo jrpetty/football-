@@ -889,6 +889,59 @@ public class TidyGameTests {
     }
 
     /**
+     * tdy22: [strip475] A house on its own raised ground, its eaves a block over its walls, and a strip two wide left between that ground and the street's bank:
+     * inside the margin kept off round every building, and filled all the same; the house itself as it was drawn.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3600, batch = "tdy22_the_strip_by_the_house")
+    public static void tdy22_the_strip_by_the_house(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3910000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        Villages.Village v = Villages.get(f.ownerId());
+        stores(level, heart, 2, new ItemStack(Items.DIRT, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.DIRT, 64), new ItemStack(Items.BREAD, 16));
+        BlockPos lot = ground(level, heart, 26, 24);
+        int[] h = Eyesores.half("house", net.minecraft.core.Direction.NORTH);
+        // The lot's ground, three high, out to the house's own edge; the strip; and the bank beyond it.
+        for (int dz = -h[1] - 1; dz <= h[1] + 1; dz++) for (int dx = -h[0] - 1; dx <= h[0] + 6; dx++) {
+            if (dx == h[0] + 1 || dx == h[0] + 2) continue;
+            for (int up = 1; up <= 3; up++) level.setBlock(lot.offset(dx, up, dz), (up == 3 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2 | 16);
+        }
+        BlockPos on = lot.above(4);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", on, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(v.id(), "house", on, net.minecraft.core.Direction.NORTH);
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> was = new java.util.HashMap<>();
+        for (BlockPos q : BlockPos.betweenClosed(on.offset(-h[0], 0, -h[1]), on.offset(h[0], 9, h[1]))) was.put(q.immutable(), level.getBlockState(q));
+        Eyesores.Walk w = Eyesores.walkNow(level, v);
+        long seen = w.spots.stream().filter(s -> s.kind() == Eyesores.Kind.GAP || s.kind() == Eyesores.Kind.HOLE).count();
+        int all = 2 * (2 * h[1] - 3);                                            // (its ends run out on to low ground, and are no strip)
+        Kit.log("tdy22 house half " + h[0] + "x" + h[1] + "; " + seen + " of the strip's " + 2 * (2 * h[1] + 1) + " blocks seen");
+        helper.assertTrue(seen >= all, "the strip by the house seen: " + seen + " of " + all);
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t % 20 != 0) return;
+            Tidy.tickForTests(level, v);
+            if (t % 100 == 0) Eyesores.walkNow(level, v);
+            int full = 0;
+            for (int dz = -h[1] + 2; dz <= h[1] - 2; dz++) for (int dx = h[0] + 1; dx <= h[0] + 2; dx++) if (!level.getBlockState(lot.offset(dx, 3, dz)).isAir()) full++;
+            if (t % 400 == 0) Kit.log("tdy22 by tick " + t + ": " + full + " of " + all + " filled");
+            if (full < all) return;
+            int off = 0;
+            for (java.util.Map.Entry<BlockPos, net.minecraft.world.level.block.state.BlockState> e : was.entrySet()) if (level.getBlockState(e.getKey()).getBlock() != e.getValue().getBlock()) off++;
+            Kit.log("tdy22 filled by tick " + t + "; " + off + " of the house's blocks changed");
+            helper.assertTrue(off == 0, "the house as it was drawn: " + off);
+            helper.succeed();
+        });
+    }
+
+    /**
      * [road461] A wild tree in the middle of the avenue, the street laid up to it on every side: seen to be in the way, felled whole and its wood put by.
      * The same tree off the street is left standing, and so is one in the road that the town set there itself.
      */

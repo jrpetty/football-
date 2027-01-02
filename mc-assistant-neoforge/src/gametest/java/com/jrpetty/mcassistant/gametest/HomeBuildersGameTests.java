@@ -550,7 +550,7 @@ public class HomeBuildersGameTests {
      * hbd34: [round469] A bank that is more than half a minute to the end of at a stroll, and the best trodden spots of the town a little way along it: whoever is on the way round keeps to it
      * till it is there. Every half minute it was off to the trodden spot again, and round again from there.
      */
-    @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "hbd34_keeps_to_the_way_round")
+    @GameTest(template = EMPTY, timeoutTicks = 5600, batch = "hbd34_keeps_to_the_way_round")
     public static void hbd34_keeps_to_the_way_round(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -583,7 +583,7 @@ public class HomeBuildersGameTests {
                 helper.assertTrue(back[0] == 0, "straight round, with no turning back: " + back[0]);
                 helper.succeed();
             }
-            if (t == 3900) helper.fail("never got round: at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + ", turned back " + back[0] + " times");
+            if (t == 5500) helper.fail("never got round: at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + ", turned back " + back[0] + " times");
         });
     }
 

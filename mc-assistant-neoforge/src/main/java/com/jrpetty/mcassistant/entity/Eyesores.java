@@ -120,6 +120,8 @@ public final class Eyesores {
         /** [tidy6] Kept off only as the margin round a building's lot: a street or the square there is still the town's to
          *  mend (a pothole in the street before a house's door stood all game, two blocks inside its lot's margin). */
         boolean[] margin;
+        /** [strip475] Kept off for something other than a building that stands: ground claimed, worked, or being built on. */
+        boolean[] claimed;
         /** [out441] How far out the town itself is walked; past it only round the buildings that stand out there ({@link #out}). */
         int core;
         boolean[] out;
@@ -206,6 +208,7 @@ public final class Eyesores {
         s.side = 2 * reach + 1;
         s.keptOff = new boolean[s.side * s.side];
         s.margin = new boolean[s.side * s.side];
+        s.claimed = new boolean[s.side * s.side];
         s.out = s.outlying.isEmpty() ? null : new boolean[s.side * s.side];
         for (BlockPos b : s.outlying) {
             for (int x = b.getX() - c.getX() - OUT; x <= b.getX() - c.getX() + OUT; x++) {
@@ -220,7 +223,7 @@ public final class Eyesores {
                 continue;
             }
             int[] h = half(b.structure(), b.facing());
-            box(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0], h[1]);              // the building itself, always
+            lotBox(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0], h[1]);           // the building itself, always
             marginBox(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0] + 2, h[1] + 2);
         }
         for (Map.Entry<String, Villages.Site> e : Villages.sitesOf(id).entrySet()) {
@@ -287,6 +290,28 @@ public final class Eyesores {
         for (int x = cx - hx; x <= cx + hx; x++) for (int z = cz - hz; z <= cz + hz; z++) keep(s, x, z);
     }
 
+    /** [strip475] A standing building's own ground: kept off, but no claim of anybody else's. */
+    private static void lotBox(Survey s, int cx, int cz, int hx, int hz) {
+        for (int x = cx - hx; x <= cx + hx; x++) {
+            for (int z = cz - hz; z <= cz + hz; z++) {
+                if (Math.abs(x) <= s.reach && Math.abs(z) <= s.reach) s.keptOff[(z + s.reach) * s.side + x + s.reach] = true;
+            }
+        }
+    }
+
+    /**
+     * [strip475] A trench or a hole in the open ground hard by a building: nothing else there is the crew's (the ground round a house is its own), but that is.
+     * (A building's lot was kept off with two blocks round it, and the strip between its raised ground and the street's lies just there: along the whole of
+     * a row in Ashacre, two wide and two and three deep, never once looked at.)
+     */
+    @Nullable
+    private static Spot byALot(ServerLevel level, Villages.Village v, Survey s, int dx, int dz, BlockPos at, BlockState st, BlockState above) {
+        if (Math.abs(dx) > s.reach || Math.abs(dz) > s.reach || s.claimed[(dz + s.reach) * s.side + dx + s.reach]) return null;
+        if (!above.isAir() && !above.canBeReplaced() || TownBlocks.zone(level, v, at.above()) != TownBlocks.Zone.OPEN) return null;
+        Spot spot = classify(level, s.storehouse, at, st, above, false);
+        return spot != null && (spot.kind() == Kind.GAP || spot.kind() == Kind.HOLE) ? spot : null;
+    }
+
     private static void marginBox(Survey s, int cx, int cz, int hx, int hz) {
         for (int x = cx - hx; x <= cx + hx; x++) {
             for (int z = cz - hz; z <= cz + hz; z++) {
@@ -308,6 +333,7 @@ public final class Eyesores {
     private static void keep(Survey s, int dx, int dz) {
         if (Math.abs(dx) > s.reach || Math.abs(dz) > s.reach) return;
         s.keptOff[(dz + s.reach) * s.side + dx + s.reach] = true;
+        s.claimed[(dz + s.reach) * s.side + dx + s.reach] = true;
     }
 
     private static boolean keptOff(Survey s, int dx, int dz) {
@@ -404,8 +430,8 @@ public final class Eyesores {
         // [hang427] A crown left up in the air on a log or two, its trunk felled from under it: over a field or a garden as over the street
         // (one hung for good over Willowplain's allotments: the log in it kept its leaves alive, and nobody looks for litter on a farm).
         if (crown) { w.add(new Spot(Kind.HALF_TREE, at, "a crown hanging in the air")); return; }
-        if (kept || Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
-        Spot spot = classify(level, s.storehouse, at, st, above, street);
+        if (Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
+        Spot spot = kept ? byALot(level, v, s, dx, dz, at, st, above) : classify(level, s.storehouse, at, st, above, street);
         if (spot != null) w.add(spot);
     }
 
@@ -802,9 +828,12 @@ public final class Eyesores {
         BlockPos c = v.centre();
         int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ();
         if (spot.kind() == Kind.HALF_TREE && danglingCrown(level, p, level.getBlockState(p))) return true;   // [hang427]
-        if (keptOff(s, dx, dz)) return false;
         int y = top(level, p.getX(), p.getZ());
         BlockPos at = new BlockPos(p.getX(), y, p.getZ());
+        if (keptOff(s, dx, dz)) {
+            Spot strip = spot.kind() == Kind.GAP || spot.kind() == Kind.HOLE ? byALot(level, v, s, dx, dz, at, level.getBlockState(at), level.getBlockState(at.above())) : null;
+            return strip != null && strip.kind() == spot.kind();
+        }
         Spot now = classify(level, s.storehouse, at, level.getBlockState(at), level.getBlockState(at.above()),
             Math.max(Math.abs(dx), Math.abs(dz)) <= s.built && (s.plan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)));
         return now != null && now.kind() == spot.kind();

@@ -1440,6 +1440,145 @@ public class DefenceGameTests {
     }
 
     /**
+     * [square475] Another town's square is nobody else's ground: no lot there nor facing it, a building set out on it goes to another lot, and one that
+     * stands on it is given up and taken down. Its own town's buildings there stay.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw18_not_on_their_square")
+    public static void dw18_not_on_their_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1803000;
+        ground(level, x, Z, 60);
+        ground(level, x + 100, Z - 190, 60);
+        ground(level, x + 50, Z - 95, 40);
+        BlockPos heart = flat(level, x, Z, 50), there = flat(level, x + 100, Z - 190, 50);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 4000L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F), b = VillageFolkSpawnerBlock.raise(level, there, 0.0F);
+        helper.assertTrue(a != null && b != null && !a.ownerId().equals(b.ownerId()), "two towns");
+        UUID big = a.ownerId(), small = b.ownerId();
+        net.minecraft.core.Direction north = net.minecraft.core.Direction.NORTH;
+        BlockPos on = there.offset(-9, 0, 7), facing = there.offset(22, 0, 0), out = there.offset(-40, 0, 40), own = heart.offset(9, 0, 8);
+        boolean taken = com.jrpetty.mcassistant.entity.NextTown.builtForTests(big, com.jrpetty.mcassistant.entity.Footways.footprint("house", on, north, true));
+        boolean fronts = com.jrpetty.mcassistant.entity.NextTown.builtForTests(big, com.jrpetty.mcassistant.entity.Footways.footprint("house", facing, north, true));
+        boolean free = !com.jrpetty.mcassistant.entity.NextTown.builtForTests(big, com.jrpetty.mcassistant.entity.Footways.footprint("house", out, north, true));
+        // One set out there before this was asked: another lot for it.
+        Villages.holdPrivateSite(big, "library", new Villages.Site(there.offset(8, 0, -7), north, 0));
+        Villages.Site site = Villages.siteFor(level, big, "library");
+        boolean moved = site == null || !com.jrpetty.mcassistant.entity.NextTown.builtForTests(big, com.jrpetty.mcassistant.entity.Footways.footprint("library", site.anchor(), site.facing(), false));
+        // One that stands there.
+        java.util.Set<BlockPos> theirOwn = new java.util.HashSet<>();                 // (their notice board, their camp)
+        for (BlockPos p : BlockPos.betweenClosed(on.offset(-8, 0, -8), on.offset(8, 14, 8))) if (!level.getBlockState(p).isAir()) theirOwn.add(p.immutable());
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", on, north, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(big, "house", on, north);
+        Ledger.built(big, "school", own, north);
+        com.jrpetty.mcassistant.entity.Homes.enrolForTests(big);
+        BlockPos gives = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(big), others = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(small);
+        com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, big);
+        boolean gone = Ledger.buildings(big).stream().noneMatch(h -> h.anchor().equals(on));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int down = 0;
+        for (int i = 0; i < 40 && !com.jrpetty.mcassistant.entity.Restore.scaffolds(big).isEmpty(); i++) {
+            down += com.jrpetty.mcassistant.entity.Restore.clearForTests(level, Villages.get(big), 64);
+        }
+        int left = 0;
+        java.util.Map<String, Integer> what = new java.util.TreeMap<>();
+        for (BlockPos p : BlockPos.betweenClosed(on.offset(-8, 0, -8), on.offset(8, 14, 8))) if (!level.getBlockState(p).isAir() && !theirOwn.contains(p)) {
+            left++;
+            what.merge(level.getBlockState(p).getBlock().toString() + " " + (p.getY() - on.getY()), 1, Integer::sum);
+        }
+        Kit.log("[VT] dw18 over its floor still: " + what);
+        BlockPos still = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(big);
+        Kit.log("[VT] dw18 a lot on their square turned down " + taken + ", one facing it " + fronts + ", one further out free " + free + "; the library's ground "
+            + (site == null ? "none" : site.anchor().subtract(there).toShortString() + " from their heart") + "; gives way " + gives + " (theirs: " + others + "), given up " + gone
+            + ", " + down + " taken down, " + left + " left; then " + still);
+        helper.assertTrue(taken && fronts && free, "no lot on their square: " + taken + ", " + fronts + ", " + free);
+        helper.assertTrue(moved, "another lot for the library: " + site);
+        helper.assertTrue(on.equals(gives) && others == null && still == null, "the one on their square gives way, no other: " + gives + ", " + others + ", " + still);
+        helper.assertTrue(gone && down > 60 && left == 0, "taken down: " + gone + ", " + down + ", left " + left);
+        helper.assertTrue(Ledger.buildings(big).stream().anyMatch(h -> h.anchor().equals(own)), "the town's own by its own square stays");
+        // The town's own bank there goes too, and its books with it to the next one it builds.
+        BlockPos counter = there.offset(9, 0, -7), anew = heart.offset(-24, 0, 24);
+        Ledger.built(big, "bank", counter, north);
+        com.jrpetty.mcassistant.entity.Business bank = com.jrpetty.mcassistant.entity.Businesses.openForTests(level, big, com.jrpetty.mcassistant.entity.Business.Type.BANK, counter);
+        BlockPos goes = com.jrpetty.mcassistant.entity.NextTown.inTheirsForTests(big);
+        Ledger.unbuilt(big, counter, "bank");
+        com.jrpetty.mcassistant.entity.Businesses.ensure(level, big);
+        BlockPos before = bank.at;
+        Ledger.built(big, "bank", anew, north);
+        Villages.upForTests(big, "bank");
+        com.jrpetty.mcassistant.entity.Businesses.ensure(level, big);
+        Kit.log("[VT] dw18 the town's bank on their square gives way " + goes + "; its books at " + before + " while there is none, then at " + bank.at);
+        helper.assertTrue(counter.equals(goes), "the town's own bank gives way too: " + goes);
+        helper.assertTrue(anew.equals(bank.at), "its books go with it: " + bank.at);
+        helper.succeed();
+    }
+
+    /**
+     * [bend475] What is left of a line long since taken down: where it went round somebody's building, its bend, written nowhere but in how that line was
+     * fitted. Its hand finds it and takes it down; a player's own cobblestone on the same ground is left as it was.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "dw17_the_bend_left_standing")
+    public static void dw17_the_bend_left_standing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1795000;
+        ground(level, x, Z, 80);
+        BlockPos heart = flat(level, x, Z, 78);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        level.updateSkyBrightness();
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        folk.add(a);
+        for (int i = 1; i < 30; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(-16 + 4 * (i % 9), 0, 6 + 3 * (i / 9)), 0.0F);
+            if (f != null) folk.add(f);
+        }
+        for (VillageFolkEntity f : folk) f.insertItem(new ItemStack(Items.BREAD, 32));
+        built(village, heart, firstBlock());
+        emptyStores(level, village);
+        stores(level, heart, 0, -6, stacks(Items.BREAD, 64));
+        Ledger.note(village, "castle.sides", "42,42,42,42");
+        Ledger.note(village, "castle.begun", "1");
+        Ledger.note(village, "castle.fit4/2/67/-41/41", "-41,64:0:64:64:-2147483648;20:34:5:64:1:24:30:0");      // the south line, once, sixty-seven out
+        List<BlockPos> up = new ArrayList<>(), theirs = new ArrayList<>();
+        for (int dx = 20; dx <= 34; dx++) for (int dz = 70; dz <= 74; dz++) {
+            if (dz < 72 && dx > 22 && dx < 32) continue;                         // (the yard it went round)
+            for (int h = 0; h < 2; h++) {
+                BlockPos p = heart.offset(dx, h, dz);
+                boolean player = dz == 73 && dx >= 26 && dx <= 28;
+                level.setBlock(p, (player ? Blocks.COBBLESTONE : Blocks.DEEPSLATE_TILES).defaultBlockState(), 2 | 16);
+                if (player) com.jrpetty.mcassistant.entity.PlayerBlocks.markForTests(level, p, true);
+                (player ? theirs : up).add(p);
+            }
+        }
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);       // with its hands, as in the game
+        CastleWall.standDownForTests(false);
+        CastleWall.readyForTests(true);
+        CastleWall.plannedForTests(level, v);
+        helper.onEachTick(() -> {
+            CastleWall.keep(level, v);
+            long t = helper.getTick();
+            if (t % 20 != 0) return;
+            long left = up.stream().filter(p -> !level.getBlockState(p).isAir()).count();
+            boolean over = Ledger.note(village, "castle.unbent/2/67/-41/41") != null;
+            if (t % 1000 == 0) Kit.log("dw17 by tick " + t + ": " + left + " of " + up.size() + " left" + (over ? ", gone over" : ""));
+            if (left > 0 || !over) {
+                if (t >= 5900) helper.fail("the bend: " + left + " of " + up.size() + " left, gone over " + over);
+                return;
+            }
+            long kept = theirs.stream().filter(p -> level.getBlockState(p).is(Blocks.COBBLESTONE)).count();
+            Kit.log("dw17 down by tick " + t + "; the player's own " + kept + " of " + theirs.size());
+            CastleWall.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            helper.assertTrue(kept == theirs.size(), "the player's left alone: " + kept + " of " + theirs.size());
+            helper.succeed();
+        });
+    }
+
+    /**
      * [line459] Two saplings planted at the corner of the line, a cocoa pod on a wild trunk and the chest a hand keeps at its plot are nobody's build:
      * the wall is planned straight on through them, and the hand brings its chest along. What somebody did build is still gone round.
      */

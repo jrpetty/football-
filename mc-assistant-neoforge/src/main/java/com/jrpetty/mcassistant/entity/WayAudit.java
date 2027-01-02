@@ -94,7 +94,7 @@ public final class WayAudit {
         for (Ledger.Building b : Ledger.buildings(v.id())) if (!Footways.skip(b.structure())) all.add(b);
         // Doors.
         int reach = Villages.townReach(v.id()) + 16;
-        LongOpenHashSet walk = Footways.reach(level, v.centre(), reach, 32, 2_000_000);
+        LongOpenHashSet walk = Footways.reach(level, v.centre(), reach, 96, 4_000_000);
         int doors = 0, reached = 0, offStreet = 0, blockedDoors = 0;
         List<String> unreached = new ArrayList<>(), offStreets = new ArrayList<>(), blocked = new ArrayList<>();
         for (Ledger.Building b : all) {

@@ -76,11 +76,36 @@ public final class NextTown {
             for (Map.Entry<String, Villages.Site> s : Villages.sitesOf(o.id()).entrySet()) {
                 if (!Footways.skip(s.getKey())) all.add(Footways.footprint(s.getKey(), s.getValue().anchor(), s.getValue().facing(), true));
             }
+            // [square475] And its square: that is in no register but as the wall round it, which is passed over. A town set its bank down in the corner
+            // of her mother's, and began a grand terrace four deep in the paving of her daughter's. Nor are the lots that face it anybody else's.
+            standing.add(square(o, 0));
+            all.add(square(o, FACING));
         }
         all.addAll(standing);
         had = new Held(now, standing, all);
         HELD.put(village, had);
         return had;
+    }
+
+    /** [square475] The lots round a square, its ring street with them. */
+    private static final int FACING = 14;
+
+    /** [square475] The ground of a town's square (and so much round it): west, east, north, south. */
+    private static int[] square(Villages.Village o, int more) {
+        int r = com.jrpetty.mcassistant.village.TownPlan.PLAZA + more, x = o.centre().getX(), z = o.centre().getZ();
+        return new int[]{ x - r, x + r, z - r, z + r };
+    }
+
+    /** [square475] Does a building of this town's, set down so, lie on another town's square? */
+    static boolean onTheirSquare(Villages.Village v, String structure, BlockPos anchor, net.minecraft.core.Direction facing) {
+        if (Footways.skip(structure)) return false;
+        int[] ground = null;
+        for (Villages.Village o : others(v)) {
+            if (!within(o.centre(), anchor)) continue;
+            if (ground == null) ground = Footways.footprint(structure, anchor, facing, false);
+            if (Footways.gap(ground, square(o, 0)) < 0) return true;
+        }
+        return false;
     }
 
     /** Is a building of another town's, up or going up, nearer than this to this ground (west, east, north, south)? */
@@ -121,9 +146,14 @@ public final class NextTown {
      * another lot. 0: never: a player's, one a firm is in, a row of homes, one of the world's wonders.
      */
     private static int mayGo(UUID town, Ledger.Building b) {
+        return mayGo(town, b, false);
+    }
+
+    /** @param own the town's own businesses may go too: the bank it had put up on the next town's square ([square475]) */
+    private static int mayGo(UUID town, Ledger.Building b, boolean own) {
         String s = b.structure();
         if (KEPT.contains(s) || s.startsWith("terrace") || s.startsWith("flats") || Wonders.byStructure(s) != null || Ledger.raising(town, b.anchor())) return 0;
-        for (Business f : Businesses.all(town)) if (f.at != null && f.at.distSqr(b.anchor()) <= 4.0) return 0;
+        for (Business f : Businesses.all(town)) if (f.at != null && f.at.distSqr(b.anchor()) <= 4.0 && !(own && f.town())) return 0;
         if (Homes.isHome(b.structure())) {
             Homes.Home h = Homes.homes(town).get(b.anchor().asLong());
             return h == null || h.tenure != Homes.Tenure.PLAYER && h.landlord == null && !Tenancy.held(b.anchor()) ? 2 : 0;
@@ -154,6 +184,7 @@ public final class NextTown {
         if (others.isEmpty()) return null;
         for (Ledger.Building b : Ledger.buildings(v.id())) {
             if (Footways.skip(b.structure()) || NO_WALLS.contains(b.structure())) continue;
+            if (mayGo(v.id(), b, true) > 0 && onTheirSquare(v, b.structure(), b.anchor(), b.facing())) return b;       // [square475]
             int[] ground = Footways.footprint(b, false);
             for (Villages.Village o : others) {
                 for (Ledger.Building t : Ledger.buildings(o.id())) {
@@ -220,11 +251,13 @@ public final class NextTown {
             Homes.homes(id).remove(b.anchor().asLong());
             Ledger.note(id, "home/" + b.anchor().asLong(), "");
         }
+        boolean square = onTheirSquare(v, b.structure(), b.anchor(), b.facing());
         Ledger.unbuilt(id, b.anchor(), b.structure());
         Villages.unbuilt(id, b.structure(), b.anchor());
         Restore.abandoned(id, b, level.getGameTime());
-        LOG.info("[MCA-NEXTTOWN] {}: the {} at {} stands in another town's building: given up, and taken down", Villages.name(id), b.structure(), b.anchor().toShortString());
-        Villages.tell(id, day, (Homes.isHome(b.structure()) ? "a house" : Villages.spoken(b.structure())) + " built into one of the next town's was given up, to be taken down");
+        LOG.info("[MCA-NEXTTOWN] {}: the {} at {} stands {}: given up, and taken down", Villages.name(id), b.structure(), b.anchor().toShortString(),
+            square ? "on another town's square" : "in another town's building");
+        Villages.tell(id, day, (Homes.isHome(b.structure()) ? "a house" : Villages.spoken(b.structure())) + (square ? " put up on the next town's square" : " built into one of the next town's") + " was given up, to be taken down");
         return true;
     }
 

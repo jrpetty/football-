@@ -314,11 +314,23 @@ public final class Businesses {
             if (type == Type.STOREHOUSE || type == Type.STALL || type == Type.FISHMARKET) continue;
             // Not yet a trade of their own here (no hands stationed, nothing sold under their roof): kept for later rounds.
             if (type == Type.BUTCHER || type == Type.MILL || type == Type.STABLES) continue;
-            if (t.biz.containsKey(type.id())) continue;
+            if (t.biz.containsKey(type.id())) { follow(village, type, t.biz.get(type.id())); continue; }
             BlockPos at = type == Type.BANK ? (Bank.open(village) ? premises(village, type) : null) : premises(village, type);
             if (at == null) continue;
             open(level, village, type, type.id(), at, day);
         }
+    }
+
+    /** [square475] One of the town's own whose building was given up and has been put up again somewhere else: its books go with it. */
+    private static void follow(UUID village, Type type, Business b) {
+        if (b.at == null || !b.town()) return;
+        for (com.jrpetty.mcassistant.village.Ledger.Building o : com.jrpetty.mcassistant.village.Ledger.buildings(village)) {
+            if (Math.abs(o.anchor().getX() - b.at.getX()) <= 16 && Math.abs(o.anchor().getZ() - b.at.getZ()) <= 16 && java.util.List.of(type.structures).contains(o.structure())) return;
+        }
+        BlockPos at = premises(village, type);
+        if (at == null || at.equals(b.at)) return;
+        b.at = at;
+        dirty();
     }
 
     /** A new business: its name, its owners, its capital. */

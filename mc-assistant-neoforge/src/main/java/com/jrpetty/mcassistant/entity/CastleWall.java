@@ -1319,24 +1319,28 @@ public final class CastleWall {
                             cut.add(TownPlan.cellKey(q[0], q[1]));
                         }
                     }
-                    if (j[MODE] != JOGGED) continue;
-                    int d = j[D];
-                    boolean outward = d > 0;
-                    for (int a = j[R0]; a <= j[R1]; a++) {
-                        for (int u = 0; u < WallPlan.THICK; u++) {
-                            int[] q = WallPlan.offset(side, line + d + u, a);
-                            jogCells.put(TownPlan.cellKey(q[0], q[1]), new int[]{ side, u, j[GROUND], j[R0] });
-                        }
-                    }
-                    int o0 = outward ? line + WallPlan.THICK : line + d + WallPlan.THICK, o1 = outward ? line + d - 1 : line - 1;
-                    for (int o = o0; o <= o1; o++) {
-                        for (int k = 0; k < WallPlan.THICK; k++) {
-                            // The returns' outer faces: away from the pocket the jog makes (toward it, going inward).
-                            int[] lowQ = WallPlan.offset(side, o, j[R0] + k), highQ = WallPlan.offset(side, o, j[R1] - k);
-                            jogCells.put(TownPlan.cellKey(lowQ[0], lowQ[1]), new int[]{ side, outward ? 2 - k : k, j[GROUND], j[R0] });
-                            jogCells.put(TownPlan.cellKey(highQ[0], highQ[1]), new int[]{ side, outward ? 2 - k : k, j[GROUND], j[R0] });
-                        }
-                    }
+                    if (j[MODE] == JOGGED) bend(side, line, j, jogCells);
+                }
+            }
+        }
+
+        /** The cells of one jog of a side's line. */
+        static void bend(int side, int line, int[] j, Map<Long, int[]> into) {
+            int d = j[D];
+            boolean outward = d > 0;
+            for (int a = j[R0]; a <= j[R1]; a++) {
+                for (int u = 0; u < WallPlan.THICK; u++) {
+                    int[] q = WallPlan.offset(side, line + d + u, a);
+                    into.put(TownPlan.cellKey(q[0], q[1]), new int[]{ side, u, j[GROUND], j[R0] });
+                }
+            }
+            int o0 = outward ? line + WallPlan.THICK : line + d + WallPlan.THICK, o1 = outward ? line + d - 1 : line - 1;
+            for (int o = o0; o <= o1; o++) {
+                for (int k = 0; k < WallPlan.THICK; k++) {
+                    // The returns' outer faces: away from the pocket the jog makes (toward it, going inward).
+                    int[] lowQ = WallPlan.offset(side, o, j[R0] + k), highQ = WallPlan.offset(side, o, j[R1] - k);
+                    into.put(TownPlan.cellKey(lowQ[0], lowQ[1]), new int[]{ side, outward ? 2 - k : k, j[GROUND], j[R0] });
+                    into.put(TownPlan.cellKey(highQ[0], highQ[1]), new int[]{ side, outward ? 2 - k : k, j[GROUND], j[R0] });
                 }
             }
         }
@@ -1777,7 +1781,15 @@ public final class CastleWall {
         final Map<String, Integer> misses = new HashMap<>();
         /** [held458] Blocks a hand stood at and could not lay, and until when they are passed over; and where the old line was last being taken down. */
         final Map<BlockPos, Long> passed = new HashMap<>();
-        @Nullable BlockPos oldAt;
+        /** [bend475] Where each hand at the old lines was last; what of them still stands (top first), when that was last gone over; and the look being taken. */
+        final Map<Integer, BlockPos> oldAt = new HashMap<>();
+        @Nullable List<BlockPos> down, downNext;
+        /** Of those, what stands in the middle of a town, this one or the next: it goes first. */
+        final Set<BlockPos> downTown = new HashSet<>();
+        @Nullable List<int[]> downCols;
+        int downAt, downBends;
+        boolean downStubs, downAway, downAwayNext, bent;
+        long downSince = -100000L, bentAt = -100000L, downDay = -1L;
         final Set<String> worked = new HashSet<>();
         int turn;
         long countedAt = -100000L, day = -1L;
@@ -2117,7 +2129,7 @@ public final class CastleWall {
         }
         int set = 0;
         if (mode == HAND) {                                                            // [wall456]
-            if (st.turn == 0 && stub(id)) takeDown(level, v, st, mode, batch);           // [line456] what was put up of a line given up
+            if (st.turn == 0 && (stub(id) || bent(id, st, now))) takeDown(level, v, st, mode, batch);   // [line456] what was put up of a line given up
             if (STATES.get(id) != st) return 0;
             set = crew(level, v, st, batch);
             daysWork(level, v, st, set);
@@ -2140,7 +2152,11 @@ public final class CastleWall {
         if (st.wall != null && st.wall.replan && st.refit == null && (now - st.replanned >= SURVEY && now >= st.refitAfter || now < st.replanned || mode != HAND)) {
             st.replanned = now;
             st.fits = fits(id, st.sides);
-            for (int side = 0; side < 4; side++) Ledger.forget(id, fitKey(st.sides, side));
+            for (int side = 0; side < 4; side++) {
+                keepBends(id, fitKey(st.sides, side));                                       // [bend475]
+                Ledger.forget(id, fitKey(st.sides, side));
+            }
+            st.bentAt = -100000L;
             st.refit = st.wall;
             st.wall = null;
             if (mode != HAND) st.counts.clear();
@@ -2947,72 +2963,241 @@ public final class CastleWall {
 
     // ------------------------------------------------------------------ the old line
 
-    /** The old line taken down where the wall has moved out, a batch at a time: its stone into the stores, its
-     *  ground given back to the lots. Returns blocks taken. */
-    static int takeDown(ServerLevel level, Villages.Village v, State st, int mode, int batch) {
-        UUID id = v.id();
-        WallPlan.Sides o = old(id);
-        if (o == null) return 0;
-        WallPlan.Sides now = st.sides;
-        List<WallPlan.Tower> oldTowers = WallPlan.towers(o);
-        List<BlockPos> todo = new ArrayList<>();
-        int high = st.wall.height + 4;
-        boolean away = false;
-        List<int[]> cols = new ArrayList<>(WallPlan.columns(o, oldTowers));
-        // Its gates' dressing out in front of the arch (the sign, the lanterns and their brackets), where a side moved.
-        for (int side = 0; side < 4; side++) {
-            if (o.of(side) == now.of(side)) continue;
-            for (int a = -WallPlan.GATE; a <= WallPlan.GATE; a++) cols.add(WallPlan.offset(side, o.of(side) + WallPlan.THICK, a));
+    /** [bend475] The bends of a line whose fit was made again, by "castle.bent/" and its fit's own key; and the fits whose bends are down ("castle.unbent/"). */
+    private static final String BENT = "castle.bent/", UNBENT = "castle.unbent/";
+    /** [bend475] The most hands at the old lines, and how long before what stands of them is gone over again. */
+    private static final int OLD_HANDS = 3;
+    private static final long DOWN_AGAIN = 1200L;
+
+    /** [bend475] The jogs in a fit's note, without the rest of it. */
+    private static List<int[]> bendsIn(@Nullable String fit) {
+        List<int[]> out = new ArrayList<>();
+        int at = fit == null ? -1 : fit.indexOf(';');
+        if (at < 0) return out;
+        for (String one : fit.substring(at + 1).split(",")) {
+            String[] q = one.split(":");
+            if (q.length != JOG_LEN) continue;
+            try {
+                int[] g = new int[JOG_LEN];
+                for (int k = 0; k < JOG_LEN; k++) g[k] = Integer.parseInt(q[k]);
+                if (g[MODE] == JOGGED) out.add(g);
+            } catch (NumberFormatException ignored) { }
         }
-        for (int[] col : cols) {
-            if (WallPlan.cell(now, st.wall.towers, col[0], col[1]) != null) continue;   // still the wall's
+        return out;
+    }
+
+    /** [bend475] Before a fit is forgotten and made again: where its bends ran, so that what stands of one no longer wanted is taken down. */
+    private static void keepBends(UUID id, String fitKey) {
+        String fit = Ledger.note(id, fitKey);
+        if (bendsIn(fit).isEmpty()) return;
+        String key = BENT + fitKey.substring(FIT.length()), had = Ledger.note(id, key), now = fit.substring(fit.indexOf(';') + 1);
+        for (String one : had == null ? new String[0] : had.substring(had.indexOf(';') + 1).split(",")) if (!one.isEmpty() && !("," + now + ",").contains("," + one + ",")) now += "," + one;
+        Ledger.note(id, key, ";" + now);
+    }
+
+    /**
+     * [bend475] The notes of every line's bends that is the wall's no longer and has not been gone over. Where a line met somebody's building it went
+     * round it, and those bends were no part of its plan: when the line came down they were left. (Five high and fifteen long, one of Fernshaw's stood on
+     * Ashacre's square for good.)
+     */
+    private static List<String> bentKeys(UUID id, WallPlan.Sides now, boolean stubs) {
+        Set<String> not = new HashSet<>();
+        for (int side = 0; side < 4; side++) not.add(fitKey(now, side));
+        boolean first = !stubs;
+        for (String o : olds(id)) {
+            if (o.startsWith(STUB)) continue;
+            if (!first) for (int side = 0; side < 4; side++) not.add(fitKey(line(o), side));      // (an old line that stands till the new one does)
+            first = false;
+        }
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, String> e : Ledger.notes(id).entrySet()) {
+            String k = e.getKey();
+            boolean fit = k.startsWith(FIT);
+            if (!fit && !k.startsWith(BENT) || not.contains(k)) continue;
+            if (fit && Ledger.note(id, UNBENT + k.substring(FIT.length())) != null) continue;
+            if (!bendsIn(e.getValue()).isEmpty()) out.add(k);
+        }
+        return out;
+    }
+
+    /** [bend475] Is there a bend of an old line to go and look for? (Asked of the books now and then, not every visit.) */
+    private static boolean bent(UUID id, State st, long now) {
+        if (now - st.bentAt < DOWN_AGAIN && now >= st.bentAt) return st.bent;
+        st.bentAt = now;
+        return st.bent = st.wall != null && !bentKeys(id, st.sides, true).isEmpty();
+    }
+
+    /** [bend475] Every column that was an old line's and is not the wall's now: all the lines given up at once ({@code stubs}), or the one the wall moved out from. */
+    private static List<int[]> downColumns(UUID id, State st, boolean stubs) {
+        Map<Long, int[]> cols = new LinkedHashMap<>();
+        WallPlan.Sides now = st.sides;
+        List<WallPlan.Sides> stay = new ArrayList<>();
+        boolean first = true;
+        for (String o : olds(id)) {
+            WallPlan.Sides s = line(o);
+            if (stubs ? !o.startsWith(STUB) : !first) { if (!o.startsWith(STUB)) stay.add(s); continue; }
+            first = false;
+            for (int[] c : WallPlan.columns(s, WallPlan.towers(s))) cols.put(TownPlan.cellKey(c[0], c[1]), c);
+            // Its gates' dressing out in front of the arch (the sign, the lanterns and their brackets), where a side moved.
+            for (int side = 0; side < 4; side++) {
+                if (s.of(side) == now.of(side)) continue;
+                for (int a = -WallPlan.GATE; a <= WallPlan.GATE; a++) {
+                    int[] c = WallPlan.offset(side, s.of(side) + WallPlan.THICK, a);
+                    cols.put(TownPlan.cellKey(c[0], c[1]), c);
+                }
+            }
+        }
+        st.downBends = 0;
+        for (String k : bentKeys(id, now, stubs)) {
+            String[] q = k.substring((k.startsWith(FIT) ? FIT : BENT).length()).split("/");
+            Map<Long, int[]> cells = new HashMap<>();
+            try {
+                for (int[] j : bendsIn(Ledger.note(id, k))) Wall.bend(Integer.parseInt(q[0]), Integer.parseInt(q[1]), j, cells);
+            } catch (RuntimeException e) {
+                continue;
+            }
+            for (long c : cells.keySet()) if (cols.putIfAbsent(c, new int[]{ (int) (c >> 32), (int) c }) == null) st.downBends++;
+        }
+        List<List<WallPlan.Tower>> towers = new ArrayList<>();
+        for (WallPlan.Sides s : stay) towers.add(WallPlan.towers(s));
+        cols.entrySet().removeIf(e -> {
+            int[] c = e.getValue();
+            if (st.wall.jogCells.containsKey(e.getKey()) || WallPlan.cell(now, st.wall.towers, c[0], c[1]) != null) return true;     // still the wall's
+            for (int k = 0; k < stay.size(); k++) if (WallPlan.cell(stay.get(k), towers.get(k), c[0], c[1]) != null) return true;
+            return false;
+        });
+        return new ArrayList<>(cols.values());
+    }
+
+    /**
+     * [bend475] What stands of the old lines, gone over some hundreds of columns a visit and kept (every block of every one of them was looked at again each
+     * visit). True once it is known.
+     */
+    private static boolean lookedOver(ServerLevel level, Villages.Village v, State st, boolean stubs, boolean atOnce) {
+        long now = level.getGameTime();
+        if (!atOnce && st.down != null && st.downStubs == stubs && now - st.downSince < DOWN_AGAIN && now >= st.downSince) return true;
+        if (st.downCols == null || st.downStubs != stubs) {
+            st.downCols = downColumns(v.id(), st, stubs);
+            st.downNext = new ArrayList<>();
+            st.downAt = 0;
+            st.downAwayNext = false;
+            if (st.downStubs != stubs) st.down = null;
+            st.downStubs = stubs;
+        }
+        int high = st.wall.height + 4, to = atOnce ? st.downCols.size() : Math.min(st.downCols.size(), st.downAt + 400);
+        for (; st.downAt < to; st.downAt++) {
+            int[] col = st.downCols.get(st.downAt);
             int x = v.centre().getX() + col[0], z = v.centre().getZ() + col[1];
-            if (!Arrived.here(level, x >> 4, z >> 4)) { away = true; continue; }        // [line456] (the far side of it another time)
+            if (!Arrived.here(level, x >> 4, z >> 4)) { st.downAwayNext = true; continue; }        // [line456] (the far side of it another time)
             int g = ground(level, x, z, v.centre().getY(), true);
             if (g == Integer.MIN_VALUE) continue;
             int top = Integer.MIN_VALUE;
             for (int y = g + high + 6; y >= g - 1; y--) {
                 BlockPos p = new BlockPos(x, y, z);
                 BlockState bs = level.getBlockState(p);
-                if (!mine(bs) || wild(level, p, bs)) continue;
-                todo.add(p);
+                if (!mine(bs) || wild(level, p, bs) || PlayerBlocks.placed(level, p)) continue;
+                st.downNext.add(p);
                 if (top == Integer.MIN_VALUE) top = y;
             }
-            if (top != Integer.MIN_VALUE) leftOnTop(level, x, top, z, todo);
+            if (top != Integer.MIN_VALUE) leftOnTop(level, x, top, z, st.downNext);
         }
-        if (todo.isEmpty()) return away ? 0 : oldLineDown(level, v);
-        todo.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()));
-        BlockPos first = todo.get(0);
-        // [held458] One place at a time: the highest block anywhere on the line was next, and the one hand at it ran from end to end of it, three
-        // hundred blocks, for a dozen at each.
-        if (mode == HAND) {
-            String works = stub(id) ? TownJobs.WALL + "/old" : TownJobs.WALL;
-            away |= todo.removeIf(p -> TownJobs.outOfTheWay(id, works, p, level.getGameTime()));     // (hand after hand never got there: the rest of it meanwhile)
-            if (todo.isEmpty()) return 0;
-            first = todo.get(0);
-            BlockPos at = st.oldAt == null ? first : st.oldAt, near = first;
-            int least = Integer.MAX_VALUE;
-            for (BlockPos p : todo) {
-                int d = Math.abs(p.getX() - at.getX()) + Math.abs(p.getZ() - at.getZ());
-                if (d < least) { least = d; near = p; }
+        if (st.downAt < st.downCols.size()) return st.down != null;
+        st.down = st.downNext;
+        st.down.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()));
+        st.downTown.clear();
+        for (Villages.Village o : Villages.every()) {
+            if (!o.dim().equals(v.dim())) continue;
+            BlockPos c = o.centre();
+            for (BlockPos p : st.down) if (Math.abs(p.getX() - c.getX()) <= 48 && Math.abs(p.getZ() - c.getZ()) <= 48) st.downTown.add(p);
+        }
+        st.downAway = st.downAwayNext;
+        st.downNext = null;
+        st.downCols = null;
+        st.downSince = now;
+        long day = level.getDayTime() / 24000L;
+        if (st.downDay != day && !st.down.isEmpty()) {
+            st.downDay = day;
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-WALL] {}: {} blocks of its old lines still to come down ({} columns of their bends gone over{})",
+                Villages.name(v.id()), st.down.size(), st.downBends, st.downAway ? ", not all of it loaded" : "");
+        }
+        return true;
+    }
+
+    /** [bend475] Somebody's now, whatever line once ran there: a player's block, or one of a building's of this town's or the next one's. (A player's was
+     *  never asked after: a castle of cobblestone across an old line would have gone into the stores with it.) */
+    private static boolean somebodys(ServerLevel level, Villages.Village v, BlockPos p) {
+        return PlayerBlocks.placed(level, p) || TownBlocks.ofADrawing(level, v, p) || TownBlocks.anothers(level, v, p);
+    }
+
+    /** The old line taken down where the wall has moved out, a batch at a time: its stone into the stores, its
+     *  ground given back to the lots. Returns blocks taken. */
+    static int takeDown(ServerLevel level, Villages.Village v, State st, int mode, int batch) {
+        UUID id = v.id();
+        boolean stubs = mode == HAND && (stub(id) || old(id) == null);
+        if (!lookedOver(level, v, st, stubs, mode != HAND)) return 0;
+        // [hands475] A hand more at the lines given up to every hundred and fifty folk. (One took down twenty half-built lines of a city's, ten blocks a day.)
+        int hands = stubs ? Math.min(OLD_HANDS, 1 + Villages.headcount(id) / 150) : 1, n = 0;
+        for (int k = 0; k < hands && n < batch; k++) n += takeDown(level, v, st, mode, batch - n, k, !stubs ? TownJobs.WALL : TownJobs.WALL + "/old" + (k == 0 ? "" : "/" + (k + 1)));
+        if (!st.down.isEmpty()) return n;
+        if (n > 0 && mode == HAND) st.downSince = -100000L;                          // the last of what was seen: gone over once more, to be sure
+        else if (!st.downAway) oldLineDown(level, v, stubs);
+        return n;
+    }
+
+    private static int takeDown(ServerLevel level, Villages.Village v, State st, int mode, int batch, int hand, String works) {
+        UUID id = v.id();
+        long now = level.getGameTime();
+        List<BlockPos> todo = st.down;
+        todo.removeIf(p -> {
+            if (!Arrived.at(level, p)) return false;
+            BlockState bs = level.getBlockState(p);
+            return !mine(bs) && !bs.is(BlockTags.DIRT) && (st.downTown.remove(p) || true);
+        });
+        BlockPos first = null;
+        while (first == null && !todo.isEmpty()) {
+            // [held458] One place at a time: the highest block anywhere on the line was next, and the one hand at it ran from end to end of it, three
+            // hundred blocks, for a dozen at each. [bend475] The nearest the heart to begin with: what stands in the middle of the town goes first.
+            BlockPos at = st.oldAt.getOrDefault(hand, v.centre()), near = null;
+            for (int k = st.downTown.isEmpty() ? 1 : 0; k < 2 && near == null; k++) {
+                int least = Integer.MAX_VALUE;
+                for (BlockPos p : todo) {
+                    int d = Math.abs(p.getX() - at.getX()) + Math.abs(p.getZ() - at.getZ());
+                    if (d >= least || k == 0 && !st.downTown.contains(p)) continue;
+                    if (mode == HAND && TownJobs.outOfTheWay(id, works, p, now) || byAnother(st, hand, p)) continue;     // (hand after hand never got there)
+                    least = d;
+                    near = p;
+                }
             }
+            if (near == null) return 0;
             for (BlockPos p : todo) {                                             // (from the top of it there)
                 if (Math.abs(p.getX() - near.getX()) + Math.abs(p.getZ() - near.getZ()) <= 6) { first = p; break; }
             }
+            if (somebodys(level, v, first)) { todo.remove(first); st.downTown.remove(first); first = null; }
         }
-        st.oldAt = first;
-        if (mode == HAND && !TownJobs.atWork(level, v, stub(id) ? TownJobs.WALL + "/old" : TownJobs.WALL, first, "taking down the old wall")) return 0;
+        if (first == null) return 0;
+        st.oldAt.put(hand, first);
+        if (mode == HAND && !TownJobs.atWork(level, v, works, first, "taking down the old wall")) return 0;
         int n = 0;
-        for (BlockPos p : todo) {
-            if (n >= batch) break;
-            if (mode == HAND && p.distManhattan(first) > 12) continue;
+        for (java.util.Iterator<BlockPos> it = todo.iterator(); it.hasNext() && n < batch; ) {
+            BlockPos p = it.next();
+            if (mode == HAND && p.distManhattan(first) > 12 || !Arrived.at(level, p)) continue;
+            it.remove();
+            st.downTown.remove(p);
+            if (somebodys(level, v, p)) continue;
             BlockState bs = level.getBlockState(p);
             give(level, v, p, bs, mode == FREE);
             level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
             n++;
         }
-        if (n == todo.size() && !away) oldLineDown(level, v);                     // the last of it: its line given back now
         return n;
+    }
+
+    /** [bend475] Is another of the hands at the old lines at this place? */
+    private static boolean byAnother(State st, int hand, BlockPos p) {
+        for (Map.Entry<Integer, BlockPos> e : st.oldAt.entrySet()) {
+            if (e.getKey() < hand && Math.abs(p.getX() - e.getValue().getX()) + Math.abs(p.getZ() - e.getValue().getZ()) <= 16) return true;
+        }
+        return false;
     }
 
     /**
@@ -3028,16 +3213,32 @@ public final class CastleWall {
         }
     }
 
-    /** The old line is all down: forgotten, its ring off the lots, and the town told. */
-    private static int oldLineDown(ServerLevel level, Villages.Village v) {
-        List<String> olds = olds(v.id());
+    /** The old line is all down ({@code stubs}: every one given up before it was a wall): forgotten, its ring off the lots, and the town told. */
+    private static void oldLineDown(ServerLevel level, Villages.Village v, boolean stubs) {
+        UUID id = v.id();
+        State st = STATES.get(id);
+        if (st != null) {
+            for (String k : bentKeys(id, st.sides, stubs)) {                         // [bend475] gone over, and not again
+                if (k.startsWith(FIT)) Ledger.note(id, UNBENT + k.substring(FIT.length()), "1");
+                else Ledger.forget(id, k);
+            }
+            st.bent = false;
+            st.down = null;
+            st.oldAt.clear();
+        }
+        List<String> olds = olds(id);
+        if (stubs) {
+            olds.removeIf(o -> o.startsWith(STUB));
+            keepOlds(id, olds);
+            return;                                                       // [line456] (the wall goes on meanwhile)
+        }
+        if (olds.isEmpty()) return;
         boolean never = olds.remove(0).startsWith(STUB);
-        keepOlds(v.id(), olds);
-        if (never) return 0;                                              // [line456] (the wall goes on meanwhile)
-        State st = STATES.remove(v.id());
+        keepOlds(id, olds);
+        if (never) return;
+        STATES.remove(id);
         if (st != null) st.load.forEach((item, n) -> Crafts.giveBack(level, v, item, n));        // [wall456] what was cut and not laid
-        Villages.tell(v.id(), level.getDayTime() / 24000L, "the old wall was taken down where the town grew past it, and its line given back to the lots");
-        return 0;
+        Villages.tell(id, level.getDayTime() / 24000L, "the old wall was taken down where the town grew past it, and its line given back to the lots");
     }
 
     // ------------------------------------------------------------------ the watch on it

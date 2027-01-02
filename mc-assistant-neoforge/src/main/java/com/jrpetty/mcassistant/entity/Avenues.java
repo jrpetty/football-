@@ -54,6 +54,8 @@ public final class Avenues {
 
     static void resetForTests() {
         CURSOR.clear();
+        TODO.clear();
+        GOING.clear();
     }
 
     /** [trees3] Is this offset from the heart a tree's spot on an avenue's verge (or a block either side of it)? */
@@ -281,38 +283,77 @@ public final class Avenues {
         List<int[]> spots = round(key, byDistance);
         int cursor = CURSOR.getOrDefault(key, 0);
         boolean saplings = Market.stock(level, id, TownLook::plantable) > SAPLINGS_KEPT && TownTrees.mayShow(id);   // [trees3] gathered, not founders'
+        // [near475] A few dozen spots looked over a visit, and those with something to do there kept in mind; its hand goes to the nearest to it. (The
+        // next one round was as often as not two hundred blocks on, most of the spots between having their tree: one tree seen to in half a day.)
+        java.util.LinkedHashMap<Long, int[]> todo = TODO.computeIfAbsent(key, k -> new java.util.LinkedHashMap<>());
         boolean wanted = false;
-        for (int looked = 0; looked < 24; looked++) {
+        for (int looked = 0; looked < 24 && todo.size() < IN_MIND; looked++) {
             int[] c = spots.get(Math.floorMod(cursor, spots.size()));
             cursor++;
+            if (todo.containsKey(BlockPos.asLong(c[0], 0, c[1]))) continue;
             BlockPos p = at(level, v, c);
             if (!Arrived.at(level, p) || TownJobs.outOfTheWay(id, works, p, level.getGameTime())) continue;   // [round458] (nor where hand after hand never got to)
-            if (planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS)) {
+            Want w = want(level, v, c, p, saplings);
+            if (w == Want.SAPLING && !wanted) { TownTrees.want(id); wanted = true; }                            // [trees3] the spot waits; the want on the board
+            if (w == Want.TRIM || w == Want.PLANT) todo.put(BlockPos.asLong(c[0], 0, c[1]), c);
+        }
+        CURSOR.put(key, Math.floorMod(cursor, spots.size()));
+        for (int tries = 0; tries < 8 && !todo.isEmpty(); tries++) {
+            int[] c = nearest(level, v, id, works, key, todo);
+            long k = BlockPos.asLong(c[0], 0, c[1]);
+            BlockPos p = at(level, v, c);
+            Want w = !Arrived.at(level, p) || TownJobs.outOfTheWay(id, works, p, level.getGameTime()) ? Want.NOTHING : want(level, v, c, p, saplings);
+            if (w == Want.TRIM) {
                 int off = trim(level, v, c, trunk(level, p), works);
-                if (off != 0) {
-                    CURSOR.put(key, off > 0 ? cursor : cursor - 1);          // [round458] its hand is on its way: this tree next, and no other meanwhile
-                    return off > 0;
+                if (off < 0) return false;                                       // its hand is on its way: this tree next, and no other meanwhile
+                todo.remove(k);
+                GOING.remove(key);
+                if (off > 0) return true;
+                continue;
+            }
+            if (w == Want.PLANT) {
+                if (!TownJobs.atWork(level, v, works, p, "planting a tree along the avenue", AssistantEntity.StationTask.WOOD)) return false;
+                todo.remove(k);
+                GOING.remove(key);
+                if (plant(level, v, p)) {
+                    if (trees(level, id) == 1) Villages.tell(id, level.getDayTime() / 24000L, "the first tree was planted along the avenues");
+                    return true;
                 }
                 continue;
             }
-            if (!fit(level, v, c, p)) continue;
-            if (!saplings) {
-                if (!wanted) TownTrees.want(id);                             // [trees3] the spot waits; the want on the board
-                wanted = true;
-                continue;
-            }
-            if (!TownJobs.atWork(level, v, works, p, "planting a tree along the avenue", AssistantEntity.StationTask.WOOD)) {
-                CURSOR.put(key, cursor - 1);                                 // the hand is on its way: this spot next
-                return false;
-            }
-            if (plant(level, v, p)) {
-                CURSOR.put(key, cursor);
-                if (trees(level, id) == 1) Villages.tell(id, level.getDayTime() / 24000L, "the first tree was planted along the avenues");
-                return true;
-            }
+            todo.remove(k);
+            GOING.remove(key);
         }
-        CURSOR.put(key, cursor);
         return false;
+    }
+
+    /** [near475] What there is to do at a spot on the verge. */
+    private enum Want { NOTHING, TRIM, PLANT, SAPLING }
+
+    /** [near475] The most spots with something to do there a gang keeps in mind, and the spot each one's hand is on its way to. */
+    private static final int IN_MIND = 24;
+    private static final Map<String, java.util.LinkedHashMap<Long, int[]>> TODO = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Long> GOING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static Want want(ServerLevel level, Villages.Village v, int[] c, BlockPos p, boolean saplings) {
+        if (planted(level, p) || level.getBlockState(trunk(level, p)).is(BlockTags.LOGS)) return lowLeaves(level, v, c, trunk(level, p)).isEmpty() ? Want.NOTHING : Want.TRIM;
+        if (!fit(level, v, c, p)) return Want.NOTHING;
+        return saplings ? Want.PLANT : Want.SAPLING;
+    }
+
+    /** [near475] The spot its hand is on its way to already; else the nearest of them to it; else, with nobody called yet, the first thought of. */
+    private static int[] nearest(ServerLevel level, Villages.Village v, UUID id, String works, String key, java.util.LinkedHashMap<Long, int[]> todo) {
+        Long going = GOING.get(key);
+        if (going != null && todo.containsKey(going)) return todo.get(going);
+        VillageFolkEntity f = TownJobs.handAt(level, id, works);
+        int[] best = null;
+        double near = Double.MAX_VALUE;
+        for (int[] c : todo.values()) {
+            double dx = f == null ? 0 : f.getX() - v.centre().getX() - c[0], dz = f == null ? 0 : f.getZ() - v.centre().getZ() - c[1], far = dx * dx + dz * dz;
+            if (far < near) { near = far; best = c; }
+        }
+        GOING.put(key, BlockPos.asLong(best[0], 0, best[1]));
+        return best;
     }
 
     /** The foot of the trunk standing at or just under this spot (the heightmap counts a trunk as ground). */
