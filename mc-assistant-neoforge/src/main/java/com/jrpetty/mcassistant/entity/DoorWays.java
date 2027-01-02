@@ -104,6 +104,16 @@ public final class DoorWays {
             if (fix == null || fix.pos() == null) return done > 0 ? 1 : 0;
             if (!TownJobs.atWork(level, v, works, fix.pos(), "clearing the way to a door")) return done > 0 ? 1 : -1;
             if (fix.dig()) {
+                // [inn481] A field's water hole behind the earth to be dug: filled first. (Dug through, it ran down to the door; the next hand stopped the
+                // gap, the next cut the steps through it again, and an inn's folk had two hands at their door every day and a wet floor for it.)
+                BlockPos wet = holeBehind(level, fix.pos());
+                if (wet != null) {
+                    BlockState fill = takeFill(level, v, false);
+                    if (fill == null) return done > 0 ? 1 : 0;
+                    level.setBlockAndUpdate(wet, fill);
+                    done++;
+                    continue;
+                }
                 BlockState there = level.getBlockState(fix.pos());
                 for (ItemStack drop : Block.getDrops(there, level, fix.pos(), null)) TownWork.give(level, v, drop);
                 level.destroyBlock(fix.pos(), false);
@@ -153,6 +163,16 @@ public final class DoorWays {
         return null;
     }
 
+    /** [inn481] A field's water hole beside this cell or over it, that would run out through it; null with none. */
+    @Nullable
+    private static BlockPos holeBehind(ServerLevel level, BlockPos cell) {
+        for (Direction n : Direction.values()) {
+            BlockPos q = cell.relative(n);
+            if (n != Direction.DOWN && Arrived.at(level, q) && hole(level, q)) return q;
+        }
+        return null;
+    }
+
     /** [shut478] How many steps of a stream are followed up from a door. */
     private static final int UP_IT = 14;
 
@@ -191,6 +211,7 @@ public final class DoorWays {
     private static final Map<UUID, Integer> ROUND_AT = new ConcurrentHashMap<>();
     private static final Map<UUID, java.util.ArrayDeque<Door>> TO_OPEN = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> ASKED_SINCE = new ConcurrentHashMap<>();
+    private static final Map<UUID, BlockPos> LAST_DOOR = new ConcurrentHashMap<>();
 
     /**
      * [shut478] The doors nobody can get in at, or with a field's water at them, on a round of their own and with a hand of their own. (They were come
@@ -199,20 +220,29 @@ public final class DoorWays {
      */
     static void openUp(ServerLevel level, Villages.Village v, long now) {
         java.util.ArrayDeque<Door> todo = TO_OPEN.computeIfAbsent(v.id(), k -> new java.util.ArrayDeque<>());
-        if (todo.isEmpty()) {
-            List<Ledger.Building> all = Ledger.buildings(v.id());
-            if (all.isEmpty()) return;
-            int at = ROUND_AT.getOrDefault(v.id(), 0);
-            for (int i = 0; i < Math.min(A_ROUND, all.size()); i++) {
-                Ledger.Building b = all.get(Math.floorMod(at++, all.size()));
+        List<Ledger.Building> all = Ledger.buildings(v.id());
+        int at = ROUND_AT.getOrDefault(v.id(), 0);
+        if (todo.isEmpty() && at >= all.size()) at = 0;                          // round again
+        // [near481] The round goes on while the hand walks, and the next door is the nearest to it of all that want opening: they were taken in the
+        // order the buildings went up, and one hand crossed a city of a hundred and twelve of them from end to end for every door.
+        if (at < all.size()) {
+            for (int i = 0; i < A_ROUND && at < all.size(); i++) {
+                Ledger.Building b = all.get(at++);
                 if (!Arrived.at(level, b.anchor()) || Ledger.raising(v.id(), b.anchor())) continue;
                 for (Door d : doorsOf(level, b)) {
                     Fix fix = holeAt(level, d) != null ? BLOCKED : next(level, d);
-                    if (fix != null && (fix.pos() != null || holeAt(level, d) != null)) todo.add(d);
+                    if (fix != null && (fix.pos() != null || holeAt(level, d) != null) && !todo.contains(d)) todo.add(d);
                 }
             }
             ROUND_AT.put(v.id(), at);
-            ASKED_SINCE.remove(v.id());
+        }
+        if (todo.size() > 1 && !ASKED_SINCE.containsKey(v.id())) {
+            VillageFolkEntity hand = TownJobs.handAt(level, v.id(), SHUT);
+            BlockPos from = hand != null ? hand.blockPosition() : LAST_DOOR.getOrDefault(v.id(), v.centre());
+            Door near = null;
+            for (Door d : todo) if (near == null || d.pos().distSqr(from) < near.pos().distSqr(from)) near = d;
+            todo.remove(near);
+            todo.addFirst(near);
         }
         Door d = todo.peek();
         if (d == null) return;
@@ -220,7 +250,7 @@ public final class DoorWays {
         long since = ASKED_SINCE.computeIfAbsent(v.id(), k -> now);
         if (did > 0) ASKED_SINCE.put(v.id(), now);
         if (did == 0 || did < 0 && now - since > WAITED_FOR) {                    // open, or nobody gets to it: the next
-            todo.poll();
+            LAST_DOOR.put(v.id(), todo.poll().pos());
             ASKED_SINCE.remove(v.id());
         }
     }
@@ -649,5 +679,9 @@ public final class DoorWays {
 
     public static void resetForTests() {
         CURSOR.clear();
+        ROUND_AT.clear();
+        TO_OPEN.clear();
+        ASKED_SINCE.clear();
+        LAST_DOOR.clear();
     }
 }

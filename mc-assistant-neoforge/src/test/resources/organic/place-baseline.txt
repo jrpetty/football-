@@ -276,3 +276,4 @@ EARTH|com/jrpetty/mcassistant/entity/StreetGrades.java|if (CityStreets.grade(st)
 PAID|com/jrpetty/mcassistant/entity/StreetGrades.java|level.setBlock(top.above(), Blocks.DIRT.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/StreetGrades.java|level.setBlock(at, Blocks.DIRT.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/StreetGrades.java|level.setBlock(top, Blocks.DIRT.defaultBlockState(), 3);
+EARTH|com/jrpetty/mcassistant/entity/goal/FarmGoal.java|assistant.level().setBlockAndUpdate(ground, Blocks.DIRT.defaultBlockState());

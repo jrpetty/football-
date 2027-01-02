@@ -2179,6 +2179,42 @@ public class IdleFolkGameTests {
         });
     }
 
+    /** [street481] Ripe wheat on an old furrow across a street: reaped, and the ground given back, plain earth. Out on open ground: reaped and sown again. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if63_furrows_off_the_street")
+    public static void if63_furrows_off_the_street(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6372000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos street = null, open = null;
+        for (int o = -24; o <= 24 && street == null; o++) {
+            BlockPos q = Kit.surface(level, v.centre().getX() + 15, v.centre().getZ() + o).below();
+            if (com.jrpetty.mcassistant.entity.TownBlocks.zone(level, v, q.above()) == com.jrpetty.mcassistant.entity.TownBlocks.Zone.ROAD) street = q;
+        }
+        for (int o = 60; o <= 90 && open == null; o++) {
+            BlockPos q = Kit.surface(level, v.centre().getX() + o, v.centre().getZ() + 33).below();
+            if (com.jrpetty.mcassistant.entity.TownBlocks.zone(level, v, q.above()) == com.jrpetty.mcassistant.entity.TownBlocks.Zone.OPEN) open = q;
+        }
+        helper.assertTrue(street != null && open != null, "a street and open ground: " + street + ", " + open);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        var goal = new com.jrpetty.mcassistant.entity.goal.FarmGoal(f);
+        var ripe = ((net.minecraft.world.level.block.CropBlock) net.minecraft.world.level.block.Blocks.WHEAT).getStateForAge(7);
+        for (BlockPos q : new BlockPos[]{ street, open }) {
+            level.setBlock(q, net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+            level.setBlock(q.above(), ripe, 2 | 16);
+            f.insertGiven(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT_SEEDS, 4));
+            goal.reapForTests(q.above());
+        }
+        var road = level.getBlockState(street);
+        var field = level.getBlockState(open);
+        boolean sown = level.getBlockState(open.above()).is(net.minecraft.world.level.block.Blocks.WHEAT);
+        Kit.log("[VT] if63 the street's furrow " + road + " under " + level.getBlockState(street.above()) + "; the field's " + field + ", sown again " + sown);
+        helper.assertTrue(road.is(net.minecraft.world.level.block.Blocks.DIRT) && level.getBlockState(street.above()).isAir(), "the street given back");
+        helper.assertTrue(field.is(net.minecraft.world.level.block.Blocks.FARMLAND) && sown, "the field sown again");
+        helper.succeed();
+    }
+
     /** [club477] A hand of the town's gone to its club: somebody else is called to the job, and nobody at a club is. */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if60_gone_to_the_club")
     public static void if60_gone_to_the_club(GameTestHelper helper) {

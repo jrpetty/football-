@@ -1015,9 +1015,12 @@ public class MayorPathGameTests {
             FolkTalk.answer(cooled, p, TalkTopic.SAY, "Would you back me for mayor?");
             Elections.callForTests(level, v, day(level) + 1);
             weakenFolkCandidates(id);
-            Hustings.stand(level, id, p, null);
+            warm(id, p, 100);                                                  // (who wins is not what this test is about)
+            String stood = Hustings.stand(level, id, p, null);
+            List<String> ballot = Elections.standingForTests(id);
             Elections.countForTests(level, v);
-            helper.assertTrue(PlayerLeader.leads(id, me), "elected: " + PlayerLeader.leaderName(id));
+            helper.assertTrue(PlayerLeader.leads(id, me), "elected: " + PlayerLeader.leaderName(id) + "; stood: " + stood + "; on the ballot " + ballot + "; "
+                + Ledger.note(id, "election.last"));
             Ledger.note(id, "civic.nom", "");
             MayorPath.citizenSinceForTests(id, me, day(level));
             Influence.forget();

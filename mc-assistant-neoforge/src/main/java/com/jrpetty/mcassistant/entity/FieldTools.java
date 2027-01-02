@@ -718,7 +718,7 @@ public final class FieldTools {
         ItemStack sickle = carried(f, FieldItems.COPPER_SICKLE.get());
         if (sickle.isEmpty()) return 0;
         List<BlockPos> crops = new ArrayList<>();
-        for (BlockPos p : SickleItem.ripeAround(level, centre)) if (f.inZone(p)) crops.add(p);
+        for (BlockPos p : SickleItem.ripeAround(level, centre)) if (f.inZone(p) && TownBlocks.fieldGround(level, p.below())) crops.add(p);   // [street481] (one across a street: by itself, and not sown again)
         if (crops.isEmpty()) return 0;
         // The swing: the lot cut, sown again from its own seed, and what the swing's seed did not run to from the pack.
         SickleItem.Swing swing = SickleItem.reap(level, crops, f, sickle);

@@ -311,6 +311,7 @@ public class FarmGoal extends Goal {
             harvested++;
             assistant.note(AssistantEntity.Deed.CROPS_HARVESTED, 1);
             sweepDrops(pos);
+            if (notField(pos.below())) return;
             com.jrpetty.mcassistant.entity.CityTree.seedExchange(assistant, cropBlock);   // the town's Seed Exchange: one in ten, one more
             com.jrpetty.mcassistant.entity.Perks.luckyHarvest(assistant, cropBlock);      // [perks] a Lucky farmer: one in twelve, one more
             Item seed = REPLANT.get(cropBlock);
@@ -353,6 +354,7 @@ public class FarmGoal extends Goal {
         if (!isPlantableSpace(pos.above())) return;
 
         boolean alreadyTilled = assistant.level().getBlockState(pos).is(Blocks.FARMLAND);
+        if (alreadyTilled && notField(pos)) { skip.add(pos.immutable()); return; }
         if (!alreadyTilled) {
             // Only breaking new ground costs a hoe and a till. Re-setting existing
             // farmland would also wipe its moisture level, drying out the plot.
@@ -689,6 +691,21 @@ public class FarmGoal extends Goal {
     }
 
     /** [doors474] A town's farmer breaks no new ground indoors, before a door or on a street. */
+    /**
+     * [street481] A furrow ploughed where no field is to be (across a street, a doorway, a floor) before the farmers asked: reaped this once and given back,
+     * plain earth, for the street's own hands. (They asked only of new ground. The old rows over a city's ring street were sown again with every harvest,
+     * its paving never laid, and the cafe beside it had a field for a doorstep.) A player's own stays.
+     */
+    private boolean notField(BlockPos ground) {
+        if (fieldGround(ground) || !assistant.level().getBlockState(ground).is(Blocks.FARMLAND)
+            || assistant.level() instanceof net.minecraft.server.level.ServerLevel sl && com.jrpetty.mcassistant.entity.PlayerBlocks.placed(sl, ground)) return false;
+        assistant.level().setBlockAndUpdate(ground, Blocks.DIRT.defaultBlockState());
+        return true;
+    }
+
+    /** Tests: this crop reaped by this hand now, as it would at work. */
+    public void reapForTests(BlockPos crop) { doHarvest(crop); }
+
     private boolean fieldGround(BlockPos pos) {
         return !assistant.isSettler() || com.jrpetty.mcassistant.entity.TownBlocks.fieldGround(assistant.level(), pos);
     }

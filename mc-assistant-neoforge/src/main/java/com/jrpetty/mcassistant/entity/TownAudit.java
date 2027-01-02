@@ -368,6 +368,7 @@ public final class TownAudit {
                 ServerLevel level = ctx.getSource().getLevel();
                 java.util.Map<String, Integer> by = new java.util.HashMap<>();
                 for (Ledger.Building b : Ledger.buildings(v.id())) {
+                    if (b.structure().equals("fortify")) continue;
                     String whose = HousingMarket.isPrivate(v.id(), b.anchor()) ? "own " : Restore.jobFor(v.id(), b.anchor()) != null ? "listed " : "town ";
                     for (Restore.Fix f : Restore.diff(level, v.id(), b)) {
                         String want = f.want() == null ? "nothing" : f.want().part() + (f.want().part() == BuildGoal.Part.BLOCK ? "/" + f.want().style() : "");
@@ -379,6 +380,32 @@ public final class TownAudit {
                     .forEach(e -> sb.append("\n").append(e.getValue()).append("  ").append(e.getKey()));
                 ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
                 return by.size();
+            }))
+            .then(net.minecraft.commands.Commands.literal("faults").executes(ctx -> {         // [lamp481] building by building, the worst first: what is wrong, and whether it is on the list
+                Villages.Village v = near(ctx);
+                if (v == null) return 0;
+                ServerLevel level = ctx.getSource().getLevel();
+                java.util.Map<String, Integer> lines = new java.util.HashMap<>();
+                for (Ledger.Building b : Ledger.buildings(v.id())) {
+                    if (b.structure().equals("fortify")) continue;                   // (the wall has its own line and its own crews: CastleWall)
+                    java.util.Map<String, Integer> by = new java.util.HashMap<>();
+                    int n = 0;
+                    for (Restore.Fix f : Restore.diff(level, v.id(), b)) {
+                        String want = f.want() == null ? "nothing" : f.want().part() == BuildGoal.Part.BLOCK ? f.want().style().toString() : f.want().part().toString();
+                        by.merge(f.kind() + " " + want + " <- " + name(f.found()), 1, Integer::sum);
+                        n++;
+                    }
+                    if (n == 0) continue;
+                    StringBuilder sb = new StringBuilder();
+                    by.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(5)
+                        .forEach(e -> sb.append("; ").append(e.getValue()).append(" ").append(e.getKey()));
+                    lines.put(TownBlocks.designOf(v.id(), b) + " " + b.anchor().toShortString() + " [" + Restore.standing(level, v.id(), b) + "] " + n + sb, n);
+                }
+                StringBuilder sb = new StringBuilder("FAULTS ").append(Villages.name(v.id()));
+                lines.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(45)
+                    .forEach(e -> sb.append("\n").append(e.getKey()));
+                ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
+                return lines.size();
             }))
             .then(net.minecraft.commands.Commands.literal("roads").executes(ctx -> {          // [tally460] what stands on the streets, by kind, and where the last of each is
                 Villages.Village v = near(ctx);

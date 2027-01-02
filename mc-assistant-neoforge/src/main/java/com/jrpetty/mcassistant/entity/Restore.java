@@ -850,6 +850,10 @@ public final class Restore {
      */
     private static List<Fix> toMend(ServerLevel level, UUID id, Ledger.Building b, String design) {
         List<Fix> all = diff(level, b, design);
+        // [lamp481] A lamp place in the light of a torch near it waits till there are lanterns to go round.
+        if (all.stream().anyMatch(Restore::lampGone) && Market.stock(level, id, s -> s.is(Items.LANTERN)) <= Crafts.LANTERNS_KEPT) {
+            all.removeIf(f -> lampGone(f) && lit(level, f.pos()));
+        }
         if (Grow.raisingNow(id, b.anchor())) {
             // [stairs459] Going up a storey: its roof is off on purpose, but what is under the raising is mended as in any other building. (A fourth
             // storey took a week and more, and the folk of the flats below had no front doors, and no landing to their stairs, all that while.)
@@ -864,6 +868,59 @@ public final class Restore {
                     || f.want().part() == BuildGoal.Part.BLOCK && f.want().style() != Blueprints.Style.SOIL));
         }
         return all;
+    }
+
+    private static boolean lampGone(Fix f) {
+        return f.want() != null && f.want().part() == BuildGoal.Part.LANTERN && f.kind() == Kind.MISSING;
+    }
+
+    /** [lamp481] How far off a lamp's own place the torch that does for it may be (steps along, across and down), and the light it then has there. */
+    private static final int TORCH_NEAR = 5, TORCH_LIGHT = 8;
+
+    private static boolean lit(ServerLevel level, BlockPos p) {
+        return level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p) >= TORCH_LIGHT;
+    }
+
+    /**
+     * [lamp481] No lantern for a lamp that hangs from the ceiling in the middle of a room, and nothing by it to hold a torch: a torch on the nearest wall
+     * of the same room. (Ashacre, with no iron to speak of and twelve hundred torches, had a hundred and twenty such rooms in the dark.)
+     */
+    private static int torchNear(ServerLevel level, Villages.Village v, Job j, BlockPos at, String works, TownBlocks.Why why) {
+        if (lit(level, at)) return 0;
+        BlockPos on = null;
+        BlockState torch = null;
+        int least = Integer.MAX_VALUE;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-TORCH_NEAR, -3, -TORCH_NEAR), at.offset(TORCH_NEAR, 0, TORCH_NEAR))) {
+            int off = q.distManhattan(at);
+            if (off > TORCH_NEAR || off >= least || !level.getBlockState(q).isAir() || !level.getBlockState(q.below()).isAir()) continue;
+            Ledger.Building in = TownBlocks.buildingAt(level, v, q);
+            if (in == null || !in.anchor().equals(j.building.anchor()) || !TownBlocks.leftEmpty(level, v, q) || TownBlocks.atADoor(level, q)) continue;
+            BlockState held = null;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos wall = q.relative(d);
+                BlockState w = level.getBlockState(wall);
+                if (held == null && w.canOcclude() && w.isFaceSturdy(level, wall, d.getOpposite())) {
+                    held = Blocks.WALL_TORCH.defaultBlockState().setValue(net.minecraft.world.level.block.WallTorchBlock.FACING, d.getOpposite());
+                }
+            }
+            if (held == null) continue;
+            net.minecraft.world.phys.BlockHitResult seen = level.clip(new net.minecraft.world.level.ClipContext(at.getCenter(), q.getCenter(),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            if (seen.getType() != net.minecraft.world.phys.HitResult.Type.MISS) continue;          // (the next room's wall)
+            on = q.immutable();
+            torch = held;
+            least = off;
+        }
+        if (on == null || !TownBlocks.mayBuild(level, v, on, j.building.anchor(), why)) return 0;
+        boolean spare = toSpare(level, v, BuildGoal.Part.TORCH);
+        if (!(spare ? TownBudget.earning(() -> Crafts.take(level, v, s -> s.is(Items.TORCH), 1)) : Crafts.take(level, v, s -> s.is(Items.TORCH), 1))) return 0;
+        if (!TownJobs.atWork(level, v, works, on, "mending " + Villages.spoken(j.building.structure()).replaceFirst("^(the|a) ", "the "))) {
+            giveBack(level, v, torch);
+            return -1;
+        }
+        level.setBlock(on, torch, 3);
+        TownBlocks.traced(v, on, why);
+        return 1;
     }
 
     /** [glass456] The windows with nothing in them, at the last look over the town's buildings: what the town's glass is made for (Masonry.keep). */
@@ -914,6 +971,17 @@ public final class Restore {
         }
         countWindows(v.id());
         return n;
+    }
+
+    /** [lamp481] The operator's list of faults: how this building stands with the menders. */
+    static String standing(ServerLevel level, UUID village, Ledger.Building b) {
+        Job j = jobFor(village, b.anchor());
+        if (j != null) return j.reason == Reason.RENOVATE ? "being renovated" : "listed";
+        if (!Land.areaLoaded(level, b.anchor(), 10)) return "not loaded";
+        if (Renovation.holds(village, b)) return "held for renovation";
+        if (skip(village, b)) return "left alone";
+        if (Grow.raisingNow(village, b.anchor())) return "being raised";
+        return HousingMarket.isPrivate(village, b.anchor()) ? "own" : SURVEYED.containsKey(b.anchor().asLong()) ? "looked over" : "not looked over yet";
     }
 
     /** Buildings the survey leaves alone: the founders' first house as they left it, a folk's own house, the wall. */
@@ -1120,7 +1188,9 @@ public final class Restore {
                 put = TownBudget.earning(() -> fromStores(level, v, want, look, j.building.facing(), at));
             }
             // [furnish480] A lamp out in the middle of a room has no wall for a torch: that one waits for a lantern, and the next has its torch all the same.
-            if (put == null && want.part() == BuildGoal.Part.LANTERN && Masonry.torchFor(level, at) == null) return 0;
+            if (put == null && want.part() == BuildGoal.Part.LANTERN && Masonry.torchFor(level, at) == null) {
+                return j.reason == Reason.REPAIR ? torchNear(level, v, j, at, works, why) : 0;
+            }
             if (put == null) {
                 none.put(kind, gt + NONE_FOR);
                 return 0;

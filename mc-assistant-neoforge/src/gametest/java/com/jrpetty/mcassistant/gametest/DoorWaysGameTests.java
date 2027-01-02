@@ -248,4 +248,78 @@ public class DoorWaysGameTests {
         helper.assertTrue(yard && DoorWays.walkable(level, db) && level.getBlockState(bDoor.south(4)).is(Blocks.STONE_BRICKS), "a walled yard left as it was");
         helper.succeed();
     }
+
+    /** [near481] Three doors shut by earth, seen to from the heart outward: the nearest first, then the nearest to that one, whichever was built first. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw01e_the_nearest_door_next")
+    public static void dw01e_the_nearest_door_next(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 572000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        int g = heart.getY();
+        BlockPos[] doors = new BlockPos[3];
+        int[] east = { 22, -30, -10 };                                          // (in the order they were built)
+        for (int k = 0; k < 3; k++) {
+            BlockPos at = heart.offset(east[k], 0, 14);
+            doors[k] = house(level, at, g);
+            Ledger.built(v.id(), "house", at.atY(g), Direction.SOUTH);
+            level.setBlock(doors[k].south(1), Blocks.DIRT.defaultBlockState(), 3);
+            level.setBlock(doors[k].south(1).above(), Blocks.DIRT.defaultBlockState(), 3);
+        }
+        DoorWays.resetForTests();
+        DoorWays.openUpForTests(level, v, 3);
+        boolean[] open = new boolean[3];
+        for (int k = 0; k < 3; k++) open[k] = level.getBlockState(doors[k].south(1).above()).isAir();
+        Kit.log("dw01e open after three visits: the one 22 east " + open[0] + ", 30 west " + open[1] + ", 10 west " + open[2]);
+        helper.assertTrue(open[2] && open[1] && !open[0], "the near one, then the one beyond it: " + java.util.Arrays.toString(open));
+        DoorWays.openUpForTests(level, v, 4);
+        helper.assertTrue(level.getBlockState(doors[0].south(1).above()).isAir(), "and the last of them");
+        helper.succeed();
+    }
+
+    /** [inn481] A door under a hill ploughed in steps, a water hole in the way up to it: the hole filled and the steps cut through, and no water at the door, then or later. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw01f_a_hole_in_the_way_up")
+    public static void dw01f_a_hole_in_the_way_up(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 580000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos chest = heart.offset(3, 0, -3);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, chest);
+        ((Container) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIRT, 32));
+        int g = heart.getY();
+        BlockPos at = heart.offset(0, 0, 14), door = house(level, at, g);
+        Ledger.built(v.id(), "house", at.atY(g), Direction.SOUTH);
+        // The hill: three high from the third step out, then four; ploughed on top, its water in the face behind the first of it.
+        for (int dx = -4; dx <= 4; dx++) for (int k = 1; k <= 9; k++) {
+            if (k < 3 && dx == 0) continue;                                      // (the cut before the door)
+            int high = k < 5 ? 3 : 4;
+            for (int dy = 0; dy < high; dy++) level.setBlock(door.south(k).east(dx).above(dy), (dy == high - 1 ? Blocks.FARMLAND : Blocks.DIRT).defaultBlockState(), 2 | 16);
+        }
+        BlockPos well = door.south(4).above(2);
+        level.setBlock(well, Blocks.WATER.defaultBlockState(), 3);
+        DoorWays.Door d = DoorWays.doorsOf(level, new Ledger.Building("house", at.atY(g), Direction.SOUTH)).get(0);
+        boolean before = DoorWays.walkable(level, d);
+        DoorWays.resetForTests();
+        for (int k = 0; k < 3; k++) helper.runAtTickTime(20 + 60 * k, () -> DoorWays.openUpForTests(level, v, 8));
+        helper.runAtTickTime(320, () -> {
+            boolean wet = false;
+            for (int k = 0; k <= 3; k++) for (int dy = 0; dy < 3; dy++) wet |= !level.getFluidState(door.south(k).above(dy)).isEmpty();
+            Kit.log("dw01f the way in open before " + before + ", after " + DoorWays.walkable(level, d) + "; the hole now " + level.getBlockState(well) + "; wet at the door " + wet);
+            helper.assertTrue(!before && DoorWays.walkable(level, d), "steps up the hill from the door");
+            helper.assertTrue(!wet, "and no water on them");
+            helper.succeed();
+        });
+    }
 }

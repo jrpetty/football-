@@ -908,4 +908,52 @@ public class IntegrityGameTests {
         helper.assertTrue(owes > 0, "and owed for: " + owes);
         helper.succeed();
     }
+
+    /**
+     * [lamp481] A smeltery whose lamps hung from its ceiling, none of them near a wall, and not a lantern in the stores: a torch goes on a wall near each, the
+     * places are in the light, and they are off the list. With lanterns to go round they are wanted again.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti12_a_torch_for_a_hanging_lamp")
+    public static void ti12_a_torch_for_a_hanging_lamp(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1653000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 30, Z - 26);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "smeltery", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "smeltery", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> hung = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("smeltery", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.LANTERN && p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.TORCH) continue;
+            level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.LANTERN && com.jrpetty.mcassistant.entity.Masonry.torchFor(level, p.pos()) == null) hung.add(p.pos());
+        }
+        helper.assertTrue(!hung.isEmpty(), "a smeltery with lamps hung clear of its walls: " + hung.size());
+        TownBlocks.invalidate(t.id());
+        for (int k = 0; k < 3; k++) give(level, t, net.minecraft.world.item.Items.TORCH, 64);
+        Restore.standDownForTests(false);
+        Restore.surveyAll(level, t.v());
+        for (int visit = 0; visit < 6; visit++) Restore.work(level, t.v(), 12, 1);
+        helper.runAfterDelay(40, () -> {
+            int torches = 0;
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-12, -1, -12), at.offset(12, 12, 12))) if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.WALL_TORCH)) torches++;
+            java.util.List<Integer> light = new java.util.ArrayList<>();
+            for (BlockPos p : hung) light.add(level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p));
+            Restore.surveyAll(level, t.v());
+            int after = Restore.darkPlaces(t.id());
+            give(level, t, net.minecraft.world.item.Items.LANTERN, 40);
+            Restore.surveyAll(level, t.v());
+            int again = Restore.darkPlaces(t.id());
+            for (int visit = 0; visit < 6; visit++) Restore.work(level, t.v(), 12, 1);
+            int lanterns = 0;
+            for (BlockPos p : hung) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.LANTERN)) lanterns++;
+            Restore.standDownForTests(true);
+            Kit.log("ti12 " + hung.size() + " lamps hung clear of the walls: " + torches + " torches on the walls, the light at their places " + light + ", " + after
+                + " still wanted; with lanterns to go round " + again + " wanted and " + lanterns + " hung");
+            helper.assertTrue(light.stream().allMatch(l -> l >= 8), "every place in the light: " + light);
+            helper.assertTrue(after == 0, "and off the list: " + after);
+            helper.assertTrue(torches >= 1 && torches <= 2 * hung.size() + 4, "a torch or so for each: " + torches);
+            helper.assertTrue(again == hung.size() && lanterns == hung.size(), "lanterns hung once there are some: " + again + " wanted, " + lanterns + " hung of " + hung.size());
+            helper.succeed();
+        });
+    }
 }

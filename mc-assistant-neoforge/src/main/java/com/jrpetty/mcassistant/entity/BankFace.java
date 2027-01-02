@@ -56,7 +56,7 @@ final class BankFace {
     private static final class Survey {
         final long at;
         final ArrayDeque<Column> columns = new ArrayDeque<>();
-        int bare;
+        int bare, others;
 
         Survey(long at) {
             this.at = at;
@@ -79,7 +79,8 @@ final class BankFace {
         Survey s = MADE.get(town);
         if (s == null) return "not looked over yet";
         String waits = s.bare > 0 ? WAITS.get(town) : null;
-        return s.bare + " blocks of bare earth, " + LAID.getOrDefault(town, 0) + " faced with stone" + (waits == null ? "" : ", " + waits);
+        return s.bare + " blocks of bare earth, " + LAID.getOrDefault(town, 0) + " faced with stone" + (s.others > 0 ? ", " + s.others + " not the town's to face" : "")
+            + (waits == null ? "" : ", " + waits);
     }
 
     /** One visit (TownWork.paving). */
@@ -198,7 +199,11 @@ final class BankFace {
                 Column c = new Column(x, z, least + 1, g - 1, new BlockPos(x + out.getStepX(), least + 1, z + out.getStepZ()));
                 if (level.getBlockState(new BlockPos(x, Math.max(least + 1, level.getMinBuildHeight()), z)).isAir()) continue;   // [hang427] a slab in the air is no bank: it comes down (Overhangs)
                 int n = 0;
-                for (int y = c.low(); y <= c.high(); y++) if (bare(level, new BlockPos(x, y, z))) n++;
+                for (int y = c.low(); y <= c.high(); y++) {
+                    BlockPos p = new BlockPos(x, y, z);
+                    if (!bare(level, p)) continue;
+                    if (may(level, v, p)) n++; else s.others++;             // [bed481] (somebody's own, a building's or a site's: not counted as waiting for a mason)
+                }
                 if (n == 0) continue;
                 s.bare += n;
                 found.add(c);

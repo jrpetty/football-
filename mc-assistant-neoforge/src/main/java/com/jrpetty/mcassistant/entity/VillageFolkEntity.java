@@ -3350,15 +3350,32 @@ public class VillageFolkEntity extends AssistantEntity {
         super.clearQueue();
     }
 
+    /** [bed481] Where it stands with the day's work to put away, and since when. */
+    @Nullable private BlockPos putStood;
+    private int putStoodFrom;
+
     /**
      * Past its bedtime with work still in hand: put it down. The evening's errands
      * (rations, the baking) get until an hour after; then they wait too.
      */
     private void leaveWorkForTheMorning() {
         Job j = peekJob();
-        if (j == null || j.type() == Job.Type.DEPOSIT) return;
+        if (j == null) { putStood = null; return; }
         long t = level().getDayTime() % 24000L;
         if (t < 12000L) return;                             // before dusk: not tonight's business
+        if (j.type() == Job.Type.DEPOSIT) {
+            // [bed481] The day's work is put away whatever the hour; but one that stands ten seconds without a step toward the chest (no way there from
+            // where it is) keeps it in its pack and goes to bed. It stood there all night with it, its bed three steps off.
+            if (t < bedtimeTick() || !getNavigation().isDone() || putStood == null || !putStood.closerThan(blockPosition(), 2.0)) {
+                putStood = blockPosition();
+                putStoodFrom = tickCount;
+            } else if (tickCount - putStoodFrom > 200) {
+                putStood = null;
+                clearQueue();
+                brain("the day's work kept in its pack till the morning: no way to the chest");
+            }
+            return;
+        }
         boolean errand = j.type() == Job.Type.WITHDRAW || j.type() == Job.Type.CRAFT || j.type() == Job.Type.GO_HOME;
         long cutoff = bedtimeTick() + (errand ? 1000L : 0L);
         if (t < cutoff) return;
