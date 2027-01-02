@@ -802,10 +802,17 @@ public final class EmeraldTrader {
     static Map<Item, Integer> spareGoods(ServerLevel level, UUID id) {
         Map<Item, Integer> out = new LinkedHashMap<>();
         for (Item it : BOUGHT) {
-            int n = Budget.spare(level, id, new ItemStack(it));
+            // [panes487] Not the wool its own beds wait for, nor the glass of its own windows: Swanhurst's trader went off to sell eight panes with a
+            // hundred and eighty windows empty at home.
+            int n = Budget.spare(level, id, new ItemStack(it)) - TownImports.ownNeed(id, it);
             if (n >= 4) out.put(it, n);
         }
         return out;
+    }
+
+    /** Tests: how much of this the town's trader may take out. */
+    public static int spareForTests(ServerLevel level, UUID id, Item it) {
+        return spareGoods(level, id).getOrDefault(it, 0);
     }
 
     /** The villages of villagers in the scouts' atlas, into the trader's book (each once). */

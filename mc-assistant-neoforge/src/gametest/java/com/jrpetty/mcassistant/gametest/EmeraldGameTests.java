@@ -890,6 +890,31 @@ public class EmeraldGameTests {
         });
     }
 
+    /** [panes487] The panes and the wool a town's own houses wait for are not the trader's to sell; what is over is. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ep19_own_windows_first")
+    public static void ep19_own_windows_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 6268000;
+        Town t = town(helper, x, 13, Villages.Age.IRON, StationTask.NONE, StationTask.GUARD, StationTask.GUARD, StationTask.FARM);
+        surplus(t);
+        t.store().setItem(t.store().getContainerSize() - 1, new ItemStack(Items.GLASS_PANE, 64));
+        t.store().setItem(t.store().getContainerSize() - 2, new ItemStack(Items.WHITE_WOOL, 64));
+        fresh(t);
+        Kit.Expect ex = new Kit.Expect();
+        com.jrpetty.mcassistant.entity.Restore.emptyWindowsForTests(t.id(), 0);
+        com.jrpetty.mcassistant.entity.Market.bedsShortForTests(t.id(), 0);
+        int panes = EmeraldTrader.spareForTests(level, t.id(), Items.GLASS_PANE), wool = EmeraldTrader.spareForTests(level, t.id(), Items.WHITE_WOOL);
+        com.jrpetty.mcassistant.entity.Restore.emptyWindowsForTests(t.id(), 180);
+        com.jrpetty.mcassistant.entity.Market.bedsShortForTests(t.id(), 30);
+        int panesShort = EmeraldTrader.spareForTests(level, t.id(), Items.GLASS_PANE), woolShort = EmeraldTrader.spareForTests(level, t.id(), Items.WHITE_WOOL);
+        com.jrpetty.mcassistant.entity.Restore.emptyWindowsForTests(t.id(), 0);
+        com.jrpetty.mcassistant.entity.Market.bedsShortForTests(t.id(), 0);
+        Kit.log("[VT] ep19 to spare with every window glazed and bed made: panes " + panes + ", wool " + wool + "; with 180 windows empty and 30 beds to make: " + panesShort + ", " + woolShort);
+        ex.that(panes >= 4, "the panes over are the trader's to sell: " + panes);
+        ex.that(panesShort == 0 && woolShort == 0, "the town's own houses first: " + panesShort + ", " + woolShort);
+        done(helper, ex);
+    }
+
     /** [traders485] A town that wants one trader and has three keeps one. One whose folk are not all in yet (a world just opened) takes nobody on. */
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "ep18_traders_enough")
     public static void ep18_traders_enough(GameTestHelper helper) {

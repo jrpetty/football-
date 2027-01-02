@@ -1115,6 +1115,143 @@ public class TidyGameTests {
         helper.succeed();
     }
 
+    /**
+     * tdy26: [floor487] A square whose one end lies a step low, paved and all, in a town with cobbles in its stores and not a spit of earth: brought up
+     * level with the rest in cobbles there and then. It waited for earth, a spit for every cell, which was dug out again for the paving.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "tdy26_the_low_end_of_the_square")
+    public static void tdy26_the_low_end_of_the_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3942000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        Villages.ageForTests(v.id(), Villages.Age.STONE);
+        BlockPos c = v.centre().below();
+        java.util.List<BlockPos> low = new java.util.ArrayList<>();
+        for (int dx = -11; dx <= 11; dx++) for (int dz = 8; dz <= 11; dz++) {
+            BlockPos p = c.offset(dx, 0, dz);
+            if (!level.getBlockState(p.above()).isAir()) continue;
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(p.below(), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16);
+            low.add(p);
+        }
+        stores(level, heart, 2, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int earth = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.DIRT));
+        for (int i = 0; i < 4; i++) com.jrpetty.mcassistant.entity.Land.level(level, v, 8000, 2000);
+        int up = 0;
+        for (BlockPos p : low) if (level.getBlockState(p).is(Blocks.COBBLESTONE)) up++;
+        Kit.log("tdy26 " + up + " of " + low.size() + " cells of the low end brought up in cobbles, with " + earth + " earth in the stores");
+        helper.assertTrue(low.size() >= 60 && earth == 0, "a low end, and no earth: " + low.size() + ", " + earth);
+        helper.assertTrue(up >= low.size() - 12, "level with the rest (but for the green beds, which want earth): " + up + " of " + low.size());
+        helper.succeed();
+    }
+
+    /**
+     * tdy28: [square487] Three hundred humps to take down at the north edge of the town and nine holes in its square: the square first. (The levelling went
+     * over the town row by row from its far corner, and began there again each time the world was opened.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "tdy28_the_square_before_the_edge")
+    public static void tdy28_the_square_before_the_edge(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3950000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        Villages.ageForTests(v.id(), Villages.Age.STONE);
+        BlockPos c = v.centre().below();
+        java.util.List<BlockPos> humps = new java.util.ArrayList<>(), holes = new java.util.ArrayList<>();
+        for (int dx = -22; dx <= 22; dx++) for (int dz = -22; dz <= -15; dz++) {
+            BlockPos p = c.offset(dx, 1, dz);
+            if (!level.getBlockState(p).isAir() || !level.getBlockState(p.below()).is(Blocks.GRASS_BLOCK)) continue;
+            level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2 | 16);
+            humps.add(p);
+        }
+        for (int dx = 6; dx <= 8; dx++) for (int dz = 9; dz <= 11; dz++) {
+            BlockPos p = c.offset(dx, 0, dz);
+            if (!level.getBlockState(p.above()).isAir()) continue;
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            holes.add(p);
+        }
+        stores(level, heart, 2, new ItemStack(Items.DIRT, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        for (int i = 0; i < 4; i++) com.jrpetty.mcassistant.entity.Land.level(level, v, 220, 10);
+        int up = 0, cut = 0;
+        for (BlockPos p : holes) if (!level.getBlockState(p).isAir()) up++;
+        for (int i = 0; i < 40; i++) com.jrpetty.mcassistant.entity.Land.level(level, v, 220, 10);
+        for (BlockPos p : humps) if (level.getBlockState(p).isAir()) cut++;
+        Kit.log("tdy28 after four passes " + up + " of " + holes.size() + " holes in the square filled; after forty more " + cut + " of " + humps.size() + " humps at the edge down");
+        helper.assertTrue(holes.size() >= 6 && humps.size() >= 150, "holes and humps: " + holes.size() + ", " + humps.size());
+        helper.assertTrue(up == holes.size(), "the square first: " + up + " of " + holes.size());
+        helper.assertTrue(cut >= 60, "and then the edge: " + cut);
+        helper.succeed();
+    }
+
+    /**
+     * tdy27: [pen487] A field that has grown up to the town's pen: its farmer takes up the old post of the field's own that stands among the furrows, and
+     * leaves the pen's fence alone. (It was up and in the stores every minute, as fast as the menders put it back.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "tdy27_the_pens_own_fence")
+    public static void tdy27_the_pens_own_fence(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3946000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos pen = heart.offset(34, -1, 6);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "pen", pen, Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(v.id(), "pen", pen, Direction.NORTH);
+        java.util.List<BlockPos> rails = new java.util.ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(pen.offset(-5, -1, -5), pen.offset(5, 3, 5))) {
+            if (level.getBlockState(q).is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) rails.add(q.immutable());
+        }
+        helper.assertTrue(rails.size() >= 12, "a pen with a fence to it: " + rails.size());
+        // Furrows all round it, close up to the rails, and one old post of the field's own out among them.
+        for (int dx = -9; dx <= 9; dx++) for (int dz = -9; dz <= 9; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) < 5) continue;
+            BlockPos g = new BlockPos(pen.getX() + dx, heart.getY() - 1, pen.getZ() + dz);
+            level.setBlock(g, Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+            level.setBlock(g.above(), Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        for (BlockPos r : rails) for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos g = r.below().relative(d);
+            if (!rails.contains(g.above()) && com.jrpetty.mcassistant.entity.TownBlocks.buildingAt(level, v, g.above()) == null) {
+                level.setBlock(g, Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+            }
+        }
+        BlockPos old = new BlockPos(pen.getX() + 8, heart.getY(), pen.getZ() + 8);
+        level.setBlock(old.below(), Blocks.DIRT.defaultBlockState(), 2 | 16);
+        level.setBlock(old, Blocks.OAK_FENCE.defaultBlockState(), 2 | 16);
+        com.jrpetty.mcassistant.entity.WorkZone field = com.jrpetty.mcassistant.entity.WorkZone.of(
+            new BlockPos(pen.getX() - 9, heart.getY() - 1, pen.getZ() - 9), new BlockPos(pen.getX() + 9, heart.getY() - 1, pen.getZ() + 9), 1);
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.FieldEdge.keep(level, v, f, field);
+        int left = 0;
+        for (BlockPos r : rails) if (level.getBlockState(r).is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) left++;
+        boolean up = !level.getBlockState(old).is(Blocks.OAK_FENCE);
+        Kit.log("tdy27 " + left + " of the pen's " + rails.size() + " rails standing; the field's old post " + (up ? "taken up" : "still there"));
+        helper.assertTrue(left == rails.size(), "the pen's fence left alone: " + left + " of " + rails.size());
+        helper.assertTrue(up, "the field's own old post taken up");
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ tdy24
 
     /** [square479] The square is paved before the streets out past it, as soon as there is stone for it. */

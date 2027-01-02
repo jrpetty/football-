@@ -138,6 +138,7 @@ public final class Land {
 
     public static void resetForTests() {
         CURSOR.clear();
+        SQUARE_CURSOR.clear();
         MOVED.clear();
         LAST.clear();
     }
@@ -196,8 +197,11 @@ public final class Land {
         int r = reach(id);
         int side = 2 * r + 1, cells = side * side;
         int target = SquareMend.level(v);                         // the square's ground [life28] as levelled, if it was
-        int cursor = CURSOR.getOrDefault(id, 0);
-        int done = 0;
+        // [square487] Begun somewhere else each day a world is opened: always from the far corner, a town played an hour at a time never got past its
+        // first streets.
+        int cursor = CURSOR.getOrDefault(id, (int) Math.floorMod(level.getDayTime() / 24000L * 3137L, (long) cells));
+        int done = squareFirst(level, v, target, changes);        // [square487]
+        if (done != 0) return Math.max(0, done);
         // Fields, mines, pens and fishing grounds are worked as they lie: left alone.
         java.util.List<int[]> zones = new java.util.ArrayList<>();
         for (AssistantEntity a : Villages.folkOf(id)) {
@@ -219,6 +223,7 @@ public final class Land {
             boolean worked = false;
             for (int[] zn : zones) if (Math.abs(x - zn[0]) <= zn[2] && Math.abs(z - zn[1]) <= zn[2]) { worked = true; break; }
             if (worked) continue;
+            if (TownJobs.outOfTheWay(id, "levelling", new BlockPos(x, target, z), level.getGameTime())) continue;   // [square487] nobody gets to it: the rest is not kept waiting
             int got = cell(level, v, x, z, target, noEarth);
             // [pool477] The square's floor is brought up a whole column at a time.
             if (got > 0 && com.jrpetty.mcassistant.village.TownPlan.isSquare(x - v.centre().getX(), z - v.centre().getZ())) {
@@ -243,6 +248,39 @@ public final class Land {
             MOVED.put(id, 0);
         }
         CURSOR.put(id, next);
+        return done;
+    }
+
+    /** [square487] Where the look over each town's square for low places has got to, and how many of its cells are looked at in a pass. */
+    private static final Map<UUID, Integer> SQUARE_CURSOR = new ConcurrentHashMap<>();
+    private static final int SQUARE_LOOK = 250;
+
+    /**
+     * [square487] The square before the rest of the town: everybody crosses it. The low places of it brought up, a column at a time. Returns the
+     * blocks laid, WAIT while a hand is on the way, 0 when there is nothing low in this stretch that can be done.
+     */
+    private static int squareFirst(ServerLevel level, Villages.Village v, int target, int changes) {
+        UUID id = v.id();
+        int r = com.jrpetty.mcassistant.village.TownPlan.PLAZA, side = 2 * r + 1, cells = side * side;
+        int cursor = SQUARE_CURSOR.getOrDefault(id, 0) % cells, done = 0;
+        boolean noEarth = false;
+        for (int i = 0; i < SQUARE_LOOK; i++) {
+            int c = (cursor + i) % cells, x = v.centre().getX() - r + c % side, z = v.centre().getZ() - r + c / side;
+            BlockPos here = new BlockPos(x, target, z);
+            if (!areaLoaded(level, here, 1) || TownJobs.outOfTheWay(id, "levelling", here, level.getGameTime())) continue;
+            int low;
+            while (done < changes && (low = dip(level, v, x, z, target)) != Integer.MIN_VALUE) {
+                int got = raise(level, v, new BlockPos(x, low, z), target, noEarth);
+                if (got == WAIT || got > 0 && done + got >= changes) {
+                    SQUARE_CURSOR.put(id, c);
+                    return got == WAIT && done == 0 ? WAIT : done + Math.max(0, got);
+                }
+                if (got < 0) { noEarth = true; InputWants.want(id, Items.DIRT, LOAD); }
+                if (got <= 0) break;
+                done += got;
+            }
+        }
+        SQUARE_CURSOR.put(id, (cursor + SQUARE_LOOK) % cells);
         return done;
     }
 
@@ -285,7 +323,11 @@ public final class Land {
     /** [pool477] One block laid in a low column of the square: rubble at the bottom where there is some to spare, earth over it. */
     private static int raise(ServerLevel level, Villages.Village v, BlockPos at, int target, boolean noEarth) {
         boolean top = at.getY() == target;
-        boolean rubble = !top && Market.stock(level, v.id(), s -> s.is(Items.COBBLESTONE)) > RUBBLE;
+        // [floor487] And its floor in cobbles at once where it is to be paved in them anyway: a town with a thousand cobbles in its stores and no earth
+        // left a third of its square a step lower than the rest for weeks, waiting for somebody to dig a spit for each cell, to be dug out again for the paving.
+        int dx = at.getX() - v.centre().getX(), dz = at.getZ() - v.centre().getZ();
+        boolean paved = top && !CityGreen.bed(dx, dz) && CityStreets.squareDue(dx, dz, Villages.ageOf(v.id())) >= 3;
+        boolean rubble = (!top || paved) && Market.stock(level, v.id(), s -> s.is(Items.COBBLESTONE)) > RUBBLE;
         if (!rubble && (noEarth || Market.stock(level, v.id(), s -> s.is(Items.DIRT)) == 0)) return noEarth ? 0 : -1;
         if (!TownBlocks.mayAll(level, v, TownBlocks.Why.TERRAFORM, at)) return 0;
         if (!TownJobs.atWork(level, v, "levelling", at.atY(target), "filling in the square", AssistantEntity.StationTask.MINE)) return WAIT;

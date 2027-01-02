@@ -1185,4 +1185,49 @@ public class DiverGameTests {
             helper.succeed();
         });
     }
+
+    // ================================================================== dv12: the bank raised
+
+    /**
+     * dv12: [bank487] The ground at the diver's way in raised four blocks, the water still beside it: in by the next place along, and the sand brought up.
+     * (Hartsands' diver was set down in the earth there every tick of the day, and stepped out of it every tick.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2600, batch = "dv12_the_bank_raised")
+    public static void dv12_the_bank_raised(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Divers.resetForTests();
+        final int x = 13_546_000;
+        Town t = town(helper, x, 16, 90, StationTask.FARM, StationTask.NONE);
+        int top = lake(level, x + 30, Z - 9, 18, 18);
+        List<BlockPos> sand = new ArrayList<>();
+        for (int i = 0; i < 4; i++) sand.add(new BlockPos(x + 36 + i, top - 2, Z + 2));
+        for (BlockPos p : sand) level.setBlock(p, Blocks.SAND.defaultBlockState(), 2);
+        BlockPos bank = new BlockPos(x + 29, top + 1, Z);
+        Divers.Waterside w = Divers.setForTests(t.village(), new BlockPos(x + 39, top, Z), bank, null, "the lake");
+        fill(t, new ItemStack(Items.BREAD, 32));
+        Divers.ownWorkForTests(false);
+        VillageFolkEntity f = diver(level, t, t.folk().get(1));
+        put(f, new BlockPos(x + 20, top + 1, Z));
+        for (int dx = 25; dx <= 29; dx++) for (int dz = -2; dz <= 2; dz++) for (int up = 1; up <= 4; up++) {
+            level.setBlock(new BlockPos(x + dx, top + up, Z + dz), Blocks.DIRT.defaultBlockState(), 2 | 16);
+        }
+        Divers.spotsForTests(f, level, Divers.Job.SAND, new ArrayList<>(sand));
+        final int was = com.jrpetty.mcassistant.entity.StepOut.timesForTests(f.getUUID());
+        final boolean[] over = { false };
+        helper.onEachTick(() -> {
+            if (over[0]) return;
+            keepAtWork(level, f);
+            long tick = helper.getTick();
+            int out = com.jrpetty.mcassistant.entity.StepOut.timesForTests(f.getUUID()) - was;
+            if (tick % 200 == 0) Kit.log("dv12 @" + tick + ": " + Divers.stateForTests(f) + " at " + f.blockPosition().toShortString() + "; stepped out of the earth " + out);
+            if (Divers.jobOf(f) != null && tick < 2400 && out < 20) return;
+            over[0] = true;
+            int left = 0;
+            for (BlockPos p : sand) if (level.getBlockState(p).is(Blocks.SAND)) left++;
+            Kit.log("dv12 over at " + tick + ": " + left + " sand left; stepped out of the earth " + out + "; the bank now " + w.bank().toShortString() + " (was " + bank.toShortString() + ")");
+            helper.assertTrue(out == 0, "never set down in the earth: " + out);
+            helper.assertTrue(left == 0, "the sand brought up: " + left + " left");
+            helper.succeed();
+        });
+    }
 }

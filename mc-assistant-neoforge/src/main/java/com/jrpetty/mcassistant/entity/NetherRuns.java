@@ -322,6 +322,8 @@ public final class NetherRuns {
         MEMBER.clear();
         WINDOWS.clear();
         OUTPOST_WINDOWS.clear();
+        BEYOND.clear();
+        BLIND.clear();
         AWAY_BEDS.clear();
         LOST.clear();
         WENT.clear();
@@ -798,6 +800,7 @@ public final class NetherRuns {
             if (f == lead && NetherGuests.waitForPlayer(level, f, r)) return;
             if (f == lead) {
                 r.phase(Run.Phase.ARRIVE, now);
+                letGoBeyond(server, r.village);                             // [gate487] (the runners' own ground and the outpost's are kept awake now)
                 keep(r);
             }
             return;
@@ -844,6 +847,19 @@ public final class NetherRuns {
             f.hobbyNow = "at the gateway, waiting for " + lead.displayNameCap() + " to go through";
             return;
         }
+        // [gate487] Not before the ground on the other side is there: the first one through had the Nether made round the portal while everything else
+        // stood still, three seconds of it.
+        if (!farSide(home, r, portal)) {
+            leg.gateSince = now;
+            if (stand != null && f.blockPosition().distSqr(stand) > 9) {
+                if (f.getNavigation().isDone()) f.getNavigation().moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 1.0D);
+            } else {
+                f.getNavigation().stop();
+                f.getLookControl().setLookAt(portal.getX() + 0.5, portal.getY() + 1.0, portal.getZ() + 0.5);
+            }
+            f.hobbyNow = "at the gateway, making sure of the kit";
+            return;
+        }
         BlockPos in = portalNear(home, f.blockPosition(), 1);
         if (in != null) {
             cross(home, f, in, r);
@@ -859,6 +875,56 @@ public final class NetherRuns {
             leg.stillTick = now;
         }
         f.hobbyNow = r.homeward ? "home through the gateway" : "off through the gateway into the Nether";
+    }
+
+    /** [gate487] The ground beyond each town's gateway asked for ahead of the first one through: where, and since when. */
+    private record Beyond(BlockPos at, long since, long clock) {}
+
+    private static final Map<UUID, Beyond> BEYOND = new ConcurrentHashMap<>();
+    /** How far round the way out it is wanted (chunks: the portal's own look round is sixteen blocks), and the longest it is waited for (ticks, and as long by the clock: a world run
+     *  faster than it is played makes its ground no faster). */
+    private static final int BEYOND_WINDOW = 2;
+    private static final long BEYOND_WAIT = 900L;
+
+    /** [gate487] Is the ground round the way out on the other side there to step onto? Asked for if it is not, and let go once the run is through. */
+    static boolean farSide(ServerLevel home, Run r, BlockPos portal) {
+        ServerLevel nether = nether(home.getServer());
+        if (nether == null || !com.jrpetty.mcassistant.AssistantConfig.chunkLoading()) return true;
+        double scale = net.minecraft.world.level.dimension.DimensionType.getTeleportationScale(home.dimensionType(), nether.dimensionType());
+        BlockPos out = nether.getWorldBorder().clampToBounds(portal.getX() * scale, portal.getY(), portal.getZ() * scale);
+        boolean there = true;
+        for (int dx = -BEYOND_WINDOW; dx <= BEYOND_WINDOW && there; dx++) for (int dz = -BEYOND_WINDOW; dz <= BEYOND_WINDOW && there; dz++) {
+            there = Arrived.here(nether, (out.getX() >> 4) + dx, (out.getZ() >> 4) + dz);
+        }
+        if (there) return true;
+        long now = home.getGameTime();
+        Beyond b = BEYOND.get(r.village);
+        if (b == null || !b.at().equals(out) || now < b.since()) {
+            letGoBeyond(home.getServer(), r.village);
+            ChunkLoad.setLoaded(nether, beyondOwner(r.village), out, BEYOND_WINDOW, true);
+            BEYOND.put(r.village, b = new Beyond(out, now, System.nanoTime()));
+        }
+        if (now - b.since() <= BEYOND_WAIT || System.nanoTime() - b.clock() < BEYOND_WAIT * 50_000_000L) return false;
+        BLIND.merge(r.village, 1, Integer::sum);
+        return true;
+    }
+
+    /** Tests: how often a town's runners went through before the ground beyond was there (it never came). */
+    private static final Map<UUID, Integer> BLIND = new ConcurrentHashMap<>();
+
+    public static int blindForTests(UUID village) {
+        return BLIND.getOrDefault(village, 0);
+    }
+
+    private static UUID beyondOwner(UUID village) {
+        return UUID.nameUUIDFromBytes(("mca-nether-beyond-" + village).getBytes());
+    }
+
+    /** [gate487] And let go: the runners' own ground is kept awake round them from there. */
+    static void letGoBeyond(MinecraftServer server, UUID village) {
+        Beyond b = BEYOND.remove(village);
+        ServerLevel nether = nether(server);
+        if (b != null && nether != null) ChunkLoad.setLoaded(nether, beyondOwner(village), b.at(), BEYOND_WINDOW, false);
     }
 
     /** A portal block at or within so many blocks of this spot (the feet and the head), or null. */
@@ -984,6 +1050,7 @@ public final class NetherRuns {
 
     /** The outpost's window let go: nobody of the town is through any more. */
     static void letGoOutpost(MinecraftServer server, UUID village) {
+        letGoBeyond(server, village);                                      // [gate487]
         BlockPos was = OUTPOST_WINDOWS.remove(village);
         ServerLevel nether = nether(server);
         if (was != null && nether != null) ChunkLoad.setLoaded(nether, owner(village), was, OUTPOST_WINDOW, false);
@@ -1668,6 +1735,11 @@ public final class NetherRuns {
         }
         letGoOutpost(level.getServer(), r.village);
         Ledger.note(r.village, "nether.run", "");
+    }
+
+    /** Tests: a run ended outright. */
+    public static void endForTests(ServerLevel level, Run r) {
+        end(level, r, "the test was done");
     }
 
     /** Tests: the run turns for home now. */

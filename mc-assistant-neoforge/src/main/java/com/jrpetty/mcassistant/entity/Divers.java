@@ -402,7 +402,7 @@ public final class Divers {
             survey(level, v);
             return;
         }
-        if (Arrived.at(level, w.bank) && Arrived.at(level, w.middle) && waterBeside(level, w.bank) == null) {
+        if (Arrived.at(level, w.bank) && Arrived.at(level, w.middle) && (waterBeside(level, w.bank) == null || buried(level, w.bank))) {
             BlockPos nearer = bank(level, w.middle);                        // [pond454] its bank built up or dug away: the next one along
             if (nearer != null && waterBeside(level, nearer) != null) { w.bank = nearer; save(id, w); }
         }
@@ -510,7 +510,7 @@ public final class Divers {
     /** [pond454] Is the town's diving water no more: dry ground at its middle, or no water left by its bank, both there to be seen? */
     private static boolean gone(ServerLevel level, Waterside w) {
         if (!Arrived.at(level, w.middle) || !Arrived.at(level, w.bank)) return false;
-        if (waterBeside(level, w.bank) == null && !level.getBlockState(w.middle).is(Blocks.ICE)) return true;
+        if ((waterBeside(level, w.bank) == null || buried(level, w.bank)) && !level.getBlockState(w.middle).is(Blocks.ICE)) return true;
         if (level.getFluidState(w.middle).is(FluidTags.WATER) || level.getFluidState(w.middle.below()).is(FluidTags.WATER)) return false;
         return !level.getBlockState(w.middle).is(Blocks.ICE);
     }
@@ -565,6 +565,16 @@ public final class Divers {
             n++;
         }
         return n;
+    }
+
+    /**
+     * [bank487] Is this place on the bank under the ground now? A town raises its ground: Hartsands' way into the water had four blocks of earth put on it, the
+     * water still beside it, and its diver was set down in the earth there every tick of three days in five, and stepped out of it again.
+     */
+    static boolean buried(ServerLevel level, BlockPos feet) {
+        if (!Arrived.at(level, feet)) return false;
+        return !level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+            || !level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty();
     }
 
     /** The bank nearest a spot in the water (as from the surface over it), or the diving water's own. */
@@ -1055,6 +1065,13 @@ public final class Divers {
             d.spots.clear();
             d.stage(f.isInWater() ? Stage.UP : Stage.DONE, now);
         }
+        // [bank487] The place it goes in by built over: the next one along.
+        boolean under = buried(level, d.entry);
+        if (under && (now + f.getId()) % 20 == 0) {
+            BlockPos next = bank(level, w.middle);
+            if (next != null) d.entry = next;
+            under = buried(level, d.entry);
+        }
         switch (d.stage) {
             case WALK -> {
                 if (d.land == null && f.isInWater()) {
@@ -1068,6 +1085,7 @@ public final class Divers {
                     return true;
                 }
                 if (f.getNavigation().isDone() || now % 40 == 0) f.walkTo(to, 1.0D);
+                if (now - d.stageSince > 1600 && buried(level, to)) return false;   // [bank487] never into the earth
                 if (now - d.stageSince > 1600) {
                     // Cannot get there: up to the bank (the folk's own way), and the next thing.
                     if (d.land == null && Blink.mayJumpTo(f, to.getX() + 0.5, to.getZ() + 0.5, "diver: put at the bank")) f.moveTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, f.getYRot(), 0.0F);
@@ -1165,6 +1183,11 @@ public final class Divers {
                 // hauled out, for its breath's sake.
                 if (now - d.stageSince > 100 && now - d.stageSince <= 600 && !Blink.mayJumpTo(f, d.entry.getX() + 0.5, d.entry.getZ() + 0.5, "diver: hauled out where it went in")) {
                     if (f.getNavigation().isDone()) f.getNavigation().moveTo(d.entry.getX() + 0.5, d.entry.getY(), d.entry.getZ() + 0.5, 1.0D);
+                } else if (now - d.stageSince > 100 && under) {
+                    if (now - d.stageSince > 600) {                         // [bank487] nowhere to haul out at: its own way, from where it is
+                        finish(level, v, w, f, d);
+                        return false;
+                    }
                 } else if (now - d.stageSince > 100) {
                     // A bank too steep to climb: it hauls itself out where it went in.
                     if (now - d.stageSince > 600) Blink.safety(f, "diver: hauled out after half a minute's climbing");
@@ -1448,7 +1471,7 @@ public final class Divers {
         if (e == null) return;
         long day = level.getDayTime() / 24000L;
         if (d.job == Job.RESCUE && e instanceof VillageFolkEntity who) {
-            BlockPos dry = d.entry;
+            BlockPos dry = buried(level, d.entry) ? bankNear(level, f.blockPosition(), w) : d.entry;   // [bank487]
             Blink.safety(who, "diver: a rescued folk set on the bank");     // [tp43]
             who.moveTo(dry.getX() + 0.5, dry.getY(), dry.getZ() + 0.5, who.getYRot(), 0.0F);
             who.setDeltaMovement(Vec3.ZERO);

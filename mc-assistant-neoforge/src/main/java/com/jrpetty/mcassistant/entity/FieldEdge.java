@@ -147,6 +147,9 @@ public final class FieldEdge {
         if (st.is(Blocks.TORCH)) { at = at.below(); st = level.getBlockState(at); }
         if (!(st.is(BlockTags.WOODEN_FENCES) || st.getBlock() instanceof FenceGateBlock) || PlayerBlocks.placed(level, at)) return 0;
         if (!(level.getBlockState(at.below()).getBlock() instanceof FarmBlock) && !Terraform.earth(level.getBlockState(at.below()))) return 0;
+        // [pen487] Never a piece of a building. A field that had grown up to the town's pen had the pen's fence up every minute, as fast as the menders put
+        // it back: no pen, and its rancher after the same pig all day.
+        if (TownBlocks.buildingAt(level, v, at) != null) return 0;
         // Only the field's own fence: one with furrows beside it.
         boolean furrows = false;
         for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(at.below().relative(d)).getBlock() instanceof FarmBlock) furrows = true;

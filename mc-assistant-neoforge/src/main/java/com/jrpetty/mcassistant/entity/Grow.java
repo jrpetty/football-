@@ -349,6 +349,8 @@ public final class Grow {
         UUID id = v.id();
         Villages.Age age = Villages.ageOf(id);
         if (age.ordinal() < Villages.Age.STONE.ordinal()) return 0;
+        // [paid487] A storey already paid for goes up whatever the town owes since: it takes hands now, and nothing out of the stores.
+        if (TownBudget.frugal(id) && begun(level, v) != null) return paidFor(level, v, age, budget);
         if (TownBudget.frugal(id)) return FullTown.storeysOnly(level, v, age, budget);   // [capital] careful of its money: its gardens and makeovers wait ([growth22] not its homes)
         int done = 0;
         // [city9] The first house still without its garden has it seen to each round, before any storey goes up: in the
@@ -674,6 +676,31 @@ public final class Grow {
             if (q != null && q.part() == p.part() && q.style() == p.style() && q.way() == p.way()) same.add(p.pos().asLong());
         }
         return same;
+    }
+
+    /**
+     * [paid487] The first of the town's buildings with a storey paid for and begun on, and not yet up (null: none). A town that fell into debt with its
+     * smithy half raised let it stand so, holes in its upper walls, for good: careful of its money, it stopped all its building over, and that with it.
+     */
+    @javax.annotation.Nullable
+    private static Ledger.Building begun(ServerLevel level, Villages.Village v) {
+        for (Ledger.Building b : Ledger.buildings(v.id())) {
+            boolean home = b.structure().equals("house");
+            if (!home && !Ages.TALL.contains(b.structure()) || !raisingNow(v.id(), b.anchor()) || !Land.areaLoaded(level, b.anchor(), 9)) continue;
+            if (home ? Ledger.grown(v.id(), b.anchor()) || HousingMarket.isPrivate(v.id(), b.anchor()) || Beliefs.untouchable(v.id(), b)
+                : tall(v.id(), b.anchor()) || !com.jrpetty.mcassistant.entity.goal.Blueprints.has(b.structure() + com.jrpetty.mcassistant.entity.goal.Blueprints.TALL)) continue;
+            return b;
+        }
+        return null;
+    }
+
+    /** [paid487] And a visit's work on it. */
+    private static int paidFor(ServerLevel level, Villages.Village v, Villages.Age age, int budget) {
+        Ledger.Building b = begun(level, v);
+        if (b == null) return 0;
+        if (b.structure().equals("house")) return storey(level, v, b, budget, palette(v.id(), age), false);
+        return raise(level, v, b, b.structure(), b.structure() + com.jrpetty.mcassistant.entity.goal.Blueprints.TALL, budget,
+            Themes.palette(v.id(), "civic", Ages.CIVIC), false);
     }
 
     /** [fixes14] A storey paid for and not yet up (what it was paid in is kept with the world, so a restart goes on with it). */

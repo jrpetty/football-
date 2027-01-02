@@ -571,6 +571,39 @@ public class NetherRunnerGameTests {
         });
     }
 
+    // ============================================================ nr12: the ground beyond, asked for first
+
+    /**
+     * nr12: [gate487] A town's first run, into a part of the Nether nobody has set foot in: the leader waits at the gateway till the ground round the way
+     * out is there, and then goes through. (It was made while the one tick waited: everything stood still for three seconds.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 60000, batch = "nr12_the_ground_beyond")
+    public static void nr12_the_ground_beyond(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1352000, true, StationTask.NETHER, StationTask.NETHER, StationTask.FARM);
+        VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1);
+        runners(a, b);
+        fill(t, kit(2, true));
+        UUID ua = a.getUUID();
+        NetherRuns.Run r = NetherRuns.sendForTests(level, t.v());
+        helper.assertTrue(r != null, "a run");
+        final long[] last = { System.nanoTime() }, longest = { 0 };
+        final boolean[] done = { false };
+        helper.onEachTick(() -> {
+            if (done[0]) return;
+            long now = System.nanoTime();
+            longest[0] = Math.max(longest[0], (now - last[0]) / 1_000_000L);
+            last[0] = now;
+            if (!through(level, ua)) return;
+            done[0] = true;
+            int blind = NetherRuns.blindForTests(t.village());
+            Kit.log("nr12 through after " + helper.getTick() + " ticks; the longest tick on the way " + longest[0] + " ms; gone through blind " + blind);
+            NetherRuns.endForTests(level, r);
+            helper.assertTrue(blind == 0, "the ground beyond was there before it went");
+            helper.succeed();
+        });
+    }
+
     // ============================================================ nr04: a day's run, and the haul
 
     /**

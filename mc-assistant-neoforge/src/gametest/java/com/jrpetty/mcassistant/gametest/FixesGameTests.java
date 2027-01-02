@@ -344,6 +344,65 @@ public class FixesGameTests {
     }
 
     /**
+     * fx40: [paid487] A town that fell into debt with its smithy's second storey paid for and half up: it is finished all the same, out of what was paid,
+     * and nothing new is begun. (Rowanleigh's stood by its square with holes in its upper walls for days on end.)
+     */
+    @GameTest(template = "empty", timeoutTicks = 6000, batch = "fx40_a_paid_storey_finished")
+    public static void fx40_a_paid_storey_finished(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(2000);
+        int cx = 4462000, cz = 90000;
+        Kit.hold(level, cx, cz, 48);
+        Kit.prepare(level, cx, cz, 48);
+        BlockPos heart = Kit.surface(level, cx, cz);
+        VillageFolkEntity hand = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(hand != null, "a village");
+        UUID id = hand.ownerId();
+        Villages.Village v = Villages.get(id);
+        Villages.ageForTests(id, Villages.Age.IRON);
+        Kit.stockForGrowth(level, v);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        String tall = com.jrpetty.mcassistant.entity.goal.Blueprints.TALL;
+        String[] what = { "smithy", "workshop" };
+        List<Ledger.Building> two = new ArrayList<>();
+        for (int k = 0; k < what.length; k++) {
+            BlockPos anchor = BuildAuditGameTests.siteOn(level, what[k], cx - 14 + 28 * k, cz + 20, Direction.NORTH);
+            BuildGoal.stampOnly(level, what[k], anchor, Direction.NORTH, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK), p -> p.part() != BuildGoal.Part.CLEAR);
+            Ledger.built(id, what[k], anchor, Direction.NORTH);
+            two.add(new Ledger.Building(what[k], anchor, Direction.NORTH));
+        }
+        Ledger.Building b = two.get(0);
+        Grow.raise(level, v, b, "smithy", "smithy" + tall, 12, Grow.palette(id, Villages.Age.IRON), false);
+        helper.assertTrue(Grow.raisingNow(id, b.anchor()) && !Grow.tall(id, b.anchor()), "the smithy's storey paid for and begun");
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, 2);
+        final int[] visits = { 0 };
+        helper.onEachTick(() -> {
+            if (visits[0] < 0 || helper.getTick() % 20 != 0) return;
+            visits[0]++;
+            Grow.work(level, v, 12);
+            if (!Grow.tall(id, b.anchor()) && visits[0] < 250) return;
+            int n = visits[0];
+            visits[0] = -1;
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, null);
+            int missing = 0, cells = 0;
+            for (BuildGoal.Placement p : BuildGoal.plan("smithy" + tall, b.anchor(), b.facing(), 13)) {
+                if (p.part() != BuildGoal.Part.BLOCK || p.pos().getY() < b.anchor().getY() + 3) continue;
+                cells++;
+                if (level.getBlockState(p.pos()).isAir()) missing++;
+            }
+            Kit.log("[VT] fx40 the smithy tall " + Grow.tall(id, b.anchor()) + " after " + n + " visits, " + missing + " of " + cells
+                + " of its upper blocks missing; the workshop begun " + Grow.raisingNow(id, two.get(1).anchor()));
+            Kit.Expect expect = new Kit.Expect();
+            expect.that(Grow.tall(id, b.anchor()), "the storey paid for finished in a town in debt");
+            expect.that(missing <= cells / 20, "and whole: " + missing + " of " + cells + " missing");
+            expect.that(!Grow.raisingNow(id, two.get(1).anchor()), "and nothing new begun");
+            if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+        });
+    }
+
+    /**
      * The building's inside columns open to the sky: nothing standing in the column as high as the lower of its roofs
      * (the old drawing's or the new's) comes in it.
      */
