@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "PFP",
+  "PDP",
+  "PPP"
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:oak_planks"
+  },
+  "F": {
+   "tag": "minecraft:small_flowers"
+  },
+  "D": {
+   "item": "minecraft:dirt"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:planter_box",
+  "count": 2
+ }
+}

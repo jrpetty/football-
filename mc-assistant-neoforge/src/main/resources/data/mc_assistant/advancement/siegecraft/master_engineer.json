@@ -1,0 +1,67 @@
+{
+  "parent": "mc_assistant:siegecraft/bring_down_the_walls",
+  "display": {
+    "icon": {
+      "id": "mc_assistant:cannon"
+    },
+    "title": {
+      "text": "Master Engineer"
+    },
+    "description": {
+      "text": "Build all five siege engines: trebuchet, mangonel, ballista, cannon and battering ram"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trebuchet": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "mc_assistant:trebuchet"
+      }
+    },
+    "mangonel": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "mc_assistant:mangonel"
+      }
+    },
+    "ballista": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "mc_assistant:ballista"
+      }
+    },
+    "cannon": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "mc_assistant:cannon"
+      }
+    },
+    "battering_ram": {
+      "trigger": "minecraft:recipe_crafted",
+      "conditions": {
+        "recipe_id": "mc_assistant:battering_ram"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "trebuchet"
+    ],
+    [
+      "mangonel"
+    ],
+    [
+      "ballista"
+    ],
+    [
+      "cannon"
+    ],
+    [
+      "battering_ram"
+    ]
+  ]
+}

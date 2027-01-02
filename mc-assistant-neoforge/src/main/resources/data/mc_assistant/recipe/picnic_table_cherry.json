@@ -1,0 +1,29 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "SSS",
+  "TPT",
+  "S S"
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:cherry_planks"
+  },
+  "S": {
+   "item": "minecraft:cherry_slab"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:picnic_table",
+  "count": 1,
+  "components": {
+   "minecraft:block_state": {
+    "wood": "cherry"
+   }
+  }
+ }
+}

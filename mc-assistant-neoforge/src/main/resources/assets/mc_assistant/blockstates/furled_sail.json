@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "axis=x,set=false": {
+      "model": "mc_assistant:block/furled_sail"
+    },
+    "axis=x,set=true": {
+      "model": "mc_assistant:block/furled_sail_set"
+    },
+    "axis=z,set=false": {
+      "model": "mc_assistant:block/furled_sail",
+      "y": 90
+    },
+    "axis=z,set=true": {
+      "model": "mc_assistant:block/furled_sail_set",
+      "y": 90
+    }
+  }
+}

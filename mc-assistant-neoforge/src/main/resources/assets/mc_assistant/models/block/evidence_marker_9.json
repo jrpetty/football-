@@ -1,0 +1,7 @@
+{
+  "parent": "mc_assistant:block/evidence_marker",
+  "textures": {
+    "card": "mc_assistant:block/evidence_marker_9",
+    "particle": "mc_assistant:block/evidence_marker_9"
+  }
+}

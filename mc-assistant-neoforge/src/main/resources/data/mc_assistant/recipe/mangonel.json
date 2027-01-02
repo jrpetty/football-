@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " A ",
+    "KFN",
+    "W W"
+  ],
+  "key": {
+    "A": {
+      "item": "mc_assistant:throwing_arm"
+    },
+    "K": {
+      "item": "mc_assistant:torsion_skein"
+    },
+    "F": {
+      "item": "mc_assistant:timber_frame"
+    },
+    "N": {
+      "item": "mc_assistant:windlass"
+    },
+    "W": {
+      "item": "mc_assistant:wagon_wheel"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:mangonel"
+  }
+}

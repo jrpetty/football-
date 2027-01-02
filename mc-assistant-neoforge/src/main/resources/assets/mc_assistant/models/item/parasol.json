@@ -1,0 +1,199 @@
+{
+ "parent": "mc_assistant:block/parasol_white",
+ "display": {
+  "gui": {
+   "rotation": [
+    30,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    -3.5,
+    0
+   ],
+   "scale": [
+    0.28,
+    0.28,
+    0.28
+   ]
+  },
+  "ground": {
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "translation": [
+    0,
+    2,
+    0
+   ],
+   "scale": [
+    0.18,
+    0.18,
+    0.18
+   ]
+  },
+  "fixed": {
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "translation": [
+    0,
+    -3,
+    0
+   ],
+   "scale": [
+    0.3,
+    0.3,
+    0.3
+   ]
+  },
+  "thirdperson_righthand": {
+   "rotation": [
+    75,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.2,
+    0.2,
+    0.2
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    0.2,
+    0.2,
+    0.2
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    0.2,
+    0.2,
+    0.2
+   ]
+  }
+ },
+ "overrides": [
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.01
+   },
+   "model": "mc_assistant:item/parasol_1"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.02
+   },
+   "model": "mc_assistant:item/parasol_2"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.03
+   },
+   "model": "mc_assistant:item/parasol_3"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.04
+   },
+   "model": "mc_assistant:item/parasol_4"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.05
+   },
+   "model": "mc_assistant:item/parasol_5"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.06
+   },
+   "model": "mc_assistant:item/parasol_6"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.07
+   },
+   "model": "mc_assistant:item/parasol_7"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.08
+   },
+   "model": "mc_assistant:item/parasol_8"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.09
+   },
+   "model": "mc_assistant:item/parasol_9"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.1
+   },
+   "model": "mc_assistant:item/parasol_10"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.11
+   },
+   "model": "mc_assistant:item/parasol_11"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.12
+   },
+   "model": "mc_assistant:item/parasol_12"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.13
+   },
+   "model": "mc_assistant:item/parasol_13"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.14
+   },
+   "model": "mc_assistant:item/parasol_14"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.15
+   },
+   "model": "mc_assistant:item/parasol_15"
+  }
+ ]
+}

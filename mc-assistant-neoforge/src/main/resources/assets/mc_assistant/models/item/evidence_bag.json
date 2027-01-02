@@ -1,0 +1,56 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "mc_assistant:item/evidence_bag"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "mc_assistant:item/evidence_bag_weapon"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "mc_assistant:item/evidence_bag_blood"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "mc_assistant:item/evidence_bag_cast"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
+      "model": "mc_assistant:item/evidence_bag_note"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 5
+      },
+      "model": "mc_assistant:item/evidence_bag_cloth"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 6
+      },
+      "model": "mc_assistant:item/evidence_bag_goods"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 7
+      },
+      "model": "mc_assistant:item/evidence_bag_lock"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8
+      },
+      "model": "mc_assistant:item/evidence_bag_hair"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "SCS",
+  "SBS",
+  " B "
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:stone_brick_slab"
+  },
+  "C": {
+   "item": "minecraft:copper_ingot"
+  },
+  "B": {
+   "item": "minecraft:stone_bricks"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:drinking_fountain",
+  "count": 1
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "WWW",
+  " T ",
+  " T "
+ ],
+ "key": {
+  "W": {
+   "item": "minecraft:light_gray_wool"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:parasol",
+  "count": 1,
+  "components": {
+   "minecraft:block_state": {
+    "colour": "light_gray"
+   }
+  }
+ }
+}

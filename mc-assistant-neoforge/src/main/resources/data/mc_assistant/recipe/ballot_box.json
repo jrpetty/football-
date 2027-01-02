@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": { "tag": "minecraft:planks" },
+    "X": { "tag": "minecraft:wooden_slabs" }
+  },
+  "pattern": [
+    "PXP",
+    "P P",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:ballot_box"
+  }
+}

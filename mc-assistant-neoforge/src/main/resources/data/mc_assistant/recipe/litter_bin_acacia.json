@@ -1,0 +1,26 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "T T",
+  "T T",
+  "SSS"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:acacia_slab"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:litter_bin",
+  "count": 1,
+  "components": {
+   "minecraft:block_state": {
+    "wood": "acacia"
+   }
+  }
+ }
+}

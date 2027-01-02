@@ -1,0 +1,401 @@
+{
+ "parent": "minecraft:block/block",
+ "ambientocclusion": false,
+ "textures": {
+  "particle": "minecraft:block/birch_planks",
+  "planks": "minecraft:block/birch_planks",
+  "log": "minecraft:block/stripped_birch_log"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    6,
+    3
+   ],
+   "to": [
+    16,
+    7,
+    5.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#planks"
+    },
+    "south": {
+     "texture": "#planks"
+    },
+    "east": {
+     "texture": "#planks"
+    },
+    "west": {
+     "texture": "#planks"
+    },
+    "up": {
+     "texture": "#planks"
+    },
+    "down": {
+     "texture": "#planks"
+    }
+   },
+   "name": "slat"
+  },
+  {
+   "from": [
+    0,
+    6,
+    6.25
+   ],
+   "to": [
+    16,
+    7,
+    8.75
+   ],
+   "faces": {
+    "north": {
+     "texture": "#planks"
+    },
+    "south": {
+     "texture": "#planks"
+    },
+    "east": {
+     "texture": "#planks"
+    },
+    "west": {
+     "texture": "#planks"
+    },
+    "up": {
+     "texture": "#planks"
+    },
+    "down": {
+     "texture": "#planks"
+    }
+   },
+   "name": "slat"
+  },
+  {
+   "from": [
+    0,
+    6,
+    9.5
+   ],
+   "to": [
+    16,
+    7,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#planks"
+    },
+    "south": {
+     "texture": "#planks"
+    },
+    "east": {
+     "texture": "#planks"
+    },
+    "west": {
+     "texture": "#planks"
+    },
+    "up": {
+     "texture": "#planks"
+    },
+    "down": {
+     "texture": "#planks"
+    }
+   },
+   "name": "slat"
+  },
+  {
+   "from": [
+    0,
+    8.5,
+    12
+   ],
+   "to": [
+    16,
+    10.5,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#planks"
+    },
+    "south": {
+     "texture": "#planks"
+    },
+    "east": {
+     "texture": "#planks"
+    },
+    "west": {
+     "texture": "#planks"
+    },
+    "up": {
+     "texture": "#planks"
+    },
+    "down": {
+     "texture": "#planks"
+    }
+   },
+   "name": "back slat",
+   "rotation": {
+    "origin": [
+     8,
+     7,
+     12.5
+    ],
+    "axis": "x",
+    "angle": 22.5
+   }
+  },
+  {
+   "from": [
+    0,
+    11.5,
+    12
+   ],
+   "to": [
+    16,
+    13.5,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#planks"
+    },
+    "south": {
+     "texture": "#planks"
+    },
+    "east": {
+     "texture": "#planks"
+    },
+    "west": {
+     "texture": "#planks"
+    },
+    "up": {
+     "texture": "#planks"
+    },
+    "down": {
+     "texture": "#planks"
+    }
+   },
+   "name": "back slat",
+   "rotation": {
+    "origin": [
+     8,
+     7,
+     12.5
+    ],
+    "axis": "x",
+    "angle": 22.5
+   }
+  },
+  {
+   "from": [
+    14,
+    0,
+    3.5
+   ],
+   "to": [
+    15.5,
+    6,
+    5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#log"
+    },
+    "south": {
+     "texture": "#log"
+    },
+    "east": {
+     "texture": "#log"
+    },
+    "west": {
+     "texture": "#log"
+    },
+    "up": {
+     "texture": "#log"
+    },
+    "down": {
+     "texture": "#log"
+    }
+   },
+   "name": "front leg"
+  },
+  {
+   "from": [
+    14,
+    0,
+    11
+   ],
+   "to": [
+    15.5,
+    6,
+    12.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#log"
+    },
+    "south": {
+     "texture": "#log"
+    },
+    "east": {
+     "texture": "#log"
+    },
+    "west": {
+     "texture": "#log"
+    },
+    "up": {
+     "texture": "#log"
+    },
+    "down": {
+     "texture": "#log"
+    }
+   },
+   "name": "back leg"
+  },
+  {
+   "from": [
+    14,
+    5,
+    3
+   ],
+   "to": [
+    15.5,
+    6,
+    12.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#log"
+    },
+    "south": {
+     "texture": "#log"
+    },
+    "east": {
+     "texture": "#log"
+    },
+    "west": {
+     "texture": "#log"
+    },
+    "up": {
+     "texture": "#log"
+    },
+    "down": {
+     "texture": "#log"
+    }
+   },
+   "name": "seat rail"
+  },
+  {
+   "from": [
+    14,
+    6,
+    11.5
+   ],
+   "to": [
+    15.5,
+    14.5,
+    13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#log"
+    },
+    "south": {
+     "texture": "#log"
+    },
+    "east": {
+     "texture": "#log"
+    },
+    "west": {
+     "texture": "#log"
+    },
+    "up": {
+     "texture": "#log"
+    },
+    "down": {
+     "texture": "#log"
+    }
+   },
+   "name": "back upright",
+   "rotation": {
+    "origin": [
+     8,
+     7,
+     12.5
+    ],
+    "axis": "x",
+    "angle": 22.5
+   }
+  },
+  {
+   "from": [
+    14,
+    7,
+    3.5
+   ],
+   "to": [
+    15.5,
+    10,
+    5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#log"
+    },
+    "south": {
+     "texture": "#log"
+    },
+    "east": {
+     "texture": "#log"
+    },
+    "west": {
+     "texture": "#log"
+    },
+    "up": {
+     "texture": "#log"
+    },
+    "down": {
+     "texture": "#log"
+    }
+   },
+   "name": "arm post"
+  },
+  {
+   "from": [
+    13.75,
+    10,
+    3
+   ],
+   "to": [
+    15.75,
+    11,
+    12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#log"
+    },
+    "south": {
+     "texture": "#log"
+    },
+    "east": {
+     "texture": "#log"
+    },
+    "west": {
+     "texture": "#log"
+    },
+    "up": {
+     "texture": "#log"
+    },
+    "down": {
+     "texture": "#log"
+    }
+   },
+   "name": "arm"
+  }
+ ]
+}

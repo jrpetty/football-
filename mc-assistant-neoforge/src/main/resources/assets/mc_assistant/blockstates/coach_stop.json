@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mc_assistant:block/coach_stop"
+    },
+    "facing=east": {
+      "model": "mc_assistant:block/coach_stop",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mc_assistant:block/coach_stop",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mc_assistant:block/coach_stop",
+      "y": 270
+    }
+  }
+}

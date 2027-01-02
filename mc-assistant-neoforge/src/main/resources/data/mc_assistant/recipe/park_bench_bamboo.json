@@ -1,0 +1,29 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "PPP",
+  "SSS",
+  "T T"
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:bamboo_planks"
+  },
+  "S": {
+   "item": "minecraft:bamboo_slab"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:park_bench",
+  "count": 2,
+  "components": {
+   "minecraft:block_state": {
+    "wood": "bamboo"
+   }
+  }
+ }
+}

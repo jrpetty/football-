@@ -1,0 +1,28 @@
+{
+  "parent": "mc_assistant:village/elected",
+  "display": {
+    "icon": {
+      "id": "mc_assistant:seal_of_office"
+    },
+    "title": {
+      "text": "Hats Off"
+    },
+    "description": {
+      "text": "Take the oath of office at the board, and be handed the Seal of Office"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "granted": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "granted"
+    ]
+  ]
+}

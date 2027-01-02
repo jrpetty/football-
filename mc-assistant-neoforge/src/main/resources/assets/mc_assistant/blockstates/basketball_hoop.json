@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mc_assistant:block/basketball_hoop"
+    },
+    "facing=east": {
+      "model": "mc_assistant:block/basketball_hoop",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mc_assistant:block/basketball_hoop",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mc_assistant:block/basketball_hoop",
+      "y": 270
+    }
+  }
+}

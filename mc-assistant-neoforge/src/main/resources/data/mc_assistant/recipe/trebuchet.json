@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SAC",
+    "FXF",
+    "WNW"
+  ],
+  "key": {
+    "S": {
+      "item": "mc_assistant:sling"
+    },
+    "A": {
+      "item": "mc_assistant:throwing_arm"
+    },
+    "C": {
+      "item": "mc_assistant:counterweight"
+    },
+    "F": {
+      "item": "mc_assistant:timber_frame"
+    },
+    "X": {
+      "item": "mc_assistant:axle"
+    },
+    "W": {
+      "item": "mc_assistant:wagon_wheel"
+    },
+    "N": {
+      "item": "mc_assistant:windlass"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:trebuchet"
+  }
+}
