@@ -49,6 +49,7 @@ public final class Errands {
             case "flowers" -> s -> s.is(ItemTags.SMALL_FLOWERS);
             case "fish" -> s -> s.is(ItemTags.FISHES);
             case "bed" -> s -> s.is(ItemTags.BEDS);
+            case "white_wool" -> s -> s.is(ItemTags.WOOL);                  // [colours471] any sheep's: a loom and a bed take whatever colour comes
             default -> {
                 net.minecraft.world.item.Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM
                     .get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(item));
@@ -65,6 +66,7 @@ public final class Errands {
             case "logs" -> count + " logs";
             case "stone" -> count + " cobblestone";
             case "food" -> count + " food";
+            case "white_wool" -> count + " wool (any colour)";
             case "diamond" -> one ? "a diamond" : count + " diamonds";
             case "obsidian" -> count + " obsidian";
             case "flowers" -> count + " flowers";

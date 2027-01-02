@@ -970,8 +970,8 @@ public final class Troubles {
             }
             case FIRE -> {
                 if (key.equals("buy")) {
-                    TownImports.Bought pl = TownImports.buy(level, v, Items.OAK_PLANKS, 16, 4, 2, true);
-                    TownImports.Bought lg = TownImports.buy(level, v, Items.OAK_LOG, 8, 4, 1, true);
+                    TownImports.Bought pl = TownImports.buyAny(level, v, net.minecraft.tags.ItemTags.PLANKS, 16, 4, 2, true);
+                    TownImports.Bought lg = TownImports.buyAny(level, v, net.minecraft.tags.ItemTags.LOGS, 8, 4, 1, true);
                     done(t, "buy");
                     return "Bought " + pl.items() + " planks and " + lg.items() + " logs for " + (pl.coins() + lg.coins()) + " coins, into the stores.";
                 }
@@ -1010,8 +1010,8 @@ public final class Troubles {
                         return MayorDesk.capital(Villages.spoken(h)) + " goes to the head of the builders' list.";
                     }
                     case "beds" -> {
-                        TownImports.Bought b = TownImports.buy(level, v, Items.WHITE_BED, 1, 5, 2, true);
-                        if (b.lots() == 0) b = TownImports.buy(level, v, Items.WHITE_WOOL, 3, 2, 2, true);
+                        TownImports.Bought b = TownImports.buyAny(level, v, net.minecraft.tags.ItemTags.BEDS, 1, 5, 2, true);
+                        if (b.lots() == 0) b = TownImports.buyAny(level, v, net.minecraft.tags.ItemTags.WOOL, 3, 2, 2, true);
                         if (b.lots() == 0) return "!Nobody has beds or wool to sell.";
                         done(t, "beds");
                         return "Bought " + b.items() + " " + (b.items() > 0 ? "beds' worth" : "") + " for " + b.coins() + " coins, into the stores.";
@@ -1231,7 +1231,7 @@ public final class Troubles {
                 how = "the " + DutyBook.title(id) + " sat " + t.getString("an") + " and " + t.getString("bn") + " down together";
             }
             case FIRE -> {
-                TownImports.buy(level, v, Items.OAK_PLANKS, 16, 4, 2, true);
+                TownImports.buyAny(level, v, net.minecraft.tags.ItemTags.PLANKS, 16, 4, 2, true);
                 how = "the " + DutyBook.title(id) + " bought in planks for the rebuilding";
                 Disasters.Town d = Disasters.known(id);
                 if (d != null && !d.rebuilds.isEmpty() && day - t.getLong("start") < 3) { DutyBook.changed(); return; }

@@ -1469,13 +1469,16 @@ public final class Market {
         BEDS_SHORT.put(id, missing);
         if (!EconomyEra.coin(id)) return 0;                                   // [eras] no coin: wool comes by barter (Barter.traders)
         long now = level.getGameTime();
-        int wool = stock(level, id, s -> s.is(ItemTags.WOOL));
+        // [colours471] A bed is three of one colour: two of this and one of that is no bed.
+        int wool = 0;
+        if (missing > 0) for (java.util.Map.Entry<Item, Integer> e : Bench.held(level, id).entrySet()) if (new ItemStack(e.getKey()).is(ItemTags.WOOL)) wool += e.getValue() / 3 * 3;
         int beds = stock(level, id, s -> s.is(ItemTags.BEDS));
         int short_ = 3 * Math.max(0, missing - beds) - wool;
         if (short_ < 3) { bought(id, "wool"); return 0; }
         Good g = goodFor(new ItemStack(Items.WHITE_WOOL));
         if (g == null) return 0;
-        int lots = Math.min(2, (short_ + g.bundle() - 1) / g.bundle());
+        // [colours471] Six lots a morning in a town many beds short: two was five beds a day, for a town with sixty bare places and houses stood empty for want of one.
+        int lots = Math.min(missing - beds >= 8 ? 6 : 2, (short_ + g.bundle() - 1) / g.bundle());
         int price = sellPrice(level, id, g, marketDay(id, day));                  // [econ-prices] the town's price
         int other = saved(id, now) - savedFor(id, "wool", now);
         // Half of what the treasury has free at most: the beds came before the wages and took all
@@ -1487,7 +1490,7 @@ public final class Market {
         if (!goods) lots = Math.min(lots, can);
         if (lots <= 0) return 0;
         // [organic] Bought of a town that has the wool in its stores (TownImports), never minted: nobody has it, nobody sells.
-        TownImports.Bought b = TownImports.buy(level, v, Items.WHITE_WOOL, g.bundle(), price, lots, true);
+        TownImports.Bought b = TownImports.buyAny(level, v, ItemTags.WOOL, g.bundle(), price, lots, true);      // [colours471] of any colour
         if (b.lots() <= 0) return 0;
         int paid = b.coins();
         Businesses.storesIn(id, new ItemStack(Items.WHITE_WOOL), (long) b.items(), (paid > 0 ? paid : b.lots() * price) * 100L);   // [business-books] at what it cost

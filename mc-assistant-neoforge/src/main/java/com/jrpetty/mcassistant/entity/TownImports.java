@@ -34,6 +34,41 @@ public final class TownImports {
     }
 
     /**
+     * [colours471] As buy, of whatever kind of it the other towns have to spare: wool of any colour, planks and logs of any tree. The kind there is
+     * most of first. (A town with sixty beds to make asked its neighbour for white wool, and the neighbour's forty sheep were grey.)
+     */
+    public static Bought buyAny(ServerLevel level, Villages.Village buyer, net.minecraft.tags.TagKey<Item> kinds, int lot, int pricePerLot, int maxLots, boolean toStores) {
+        if (maxLots <= 0 || lot <= 0) return Bought.NONE;
+        java.util.Map<Item, Integer> about = new java.util.HashMap<>();
+        for (Villages.Village s : Villages.every()) {
+            ServerLevel sl = s.id().equals(buyer.id()) ? null : level.getServer().getLevel(s.dim());
+            if (sl == null || Market.stock(sl, s.id(), st -> st.is(kinds)) < lot) continue;
+            if (TownLod.away(s.id())) {
+                for (var h : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(kinds)) {
+                    int n = Market.stock(sl, s.id(), st -> st.is(h.value()));
+                    if (n > 0) about.merge(h.value(), n, Integer::sum);
+                }
+            } else {
+                Bench.held(sl, s.id()).forEach((it, n) -> { if (new ItemStack(it).is(kinds)) about.merge(it, n, Integer::sum); });
+            }
+        }
+        List<Item> order = new ArrayList<>(about.keySet());
+        order.sort((p, q) -> about.get(q) - about.get(p));
+        int lots = 0, items = 0, coins = 0;
+        java.util.Set<String> from = new java.util.LinkedHashSet<>();
+        for (Item it : order) {
+            if (lots >= maxLots) break;
+            Bought b = buy(level, buyer, it, lot, pricePerLot, maxLots - lots, toStores);
+            if (b.lots() <= 0) continue;
+            lots += b.lots();
+            items += b.items();
+            coins += b.coins();
+            from.addAll(List.of(b.from().split(" and ")));
+        }
+        return lots <= 0 ? Bought.NONE : new Bought(lots, items, coins, String.join(" and ", from));
+    }
+
+    /**
      * Up to {@code maxLots} lots of {@code lot} items of this thing for {@code buyer}, at {@code pricePerLot} coin each,
      * out of other towns' stores. The buyer pays out of its treasury (what it can afford of it); the goods go to
      * {@code buyer}'s stores if {@code toStores}, else they are only counted (the caller delivers them: a works' site).

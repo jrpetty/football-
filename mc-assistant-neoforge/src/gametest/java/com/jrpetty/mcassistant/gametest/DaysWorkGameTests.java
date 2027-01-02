@@ -799,6 +799,12 @@ public class DaysWorkGameTests {
         Kit.log("[VT] dw21 wool for goods: " + bought + "; the buyer's logs " + had + " -> " + com.jrpetty.mcassistant.entity.Market.stock(level, poor, logs) + ", the seller's " + logsPaid + " more");
         helper.assertTrue(bought.items() == 8 && bought.coins() == 0 && com.jrpetty.mcassistant.entity.Market.stock(level, poor, wool) - woolThen == 8 && logsPaid > 0,
             "eight wool for timber: " + bought + ", " + logsPaid + " logs");
+        // [colours471] Wool of any colour does for a bed: grey, when grey is what the next town has.
+        com.jrpetty.mcassistant.entity.Market.intoStores(level, rich, new ItemStack(Items.LIGHT_GRAY_WOOL, 64));
+        var grey = com.jrpetty.mcassistant.entity.TownImports.buyAny(level, com.jrpetty.mcassistant.entity.Villages.get(poor), net.minecraft.tags.ItemTags.WOOL, 8, 4, 2, true);
+        int greyHere = com.jrpetty.mcassistant.entity.Market.stock(level, poor, s -> s.is(Items.LIGHT_GRAY_WOOL));
+        Kit.log("[VT] dw21 wool of any colour: " + grey + ", grey in the buyer's stores " + greyHere);
+        helper.assertTrue(grey.items() == 16 && greyHere == 16, "sixteen of the grey: " + grey + ", " + greyHere);
         long[] since = { -1 };
         MineSiteGameTests.each(helper, () -> {
             long t = helper.getTick();
