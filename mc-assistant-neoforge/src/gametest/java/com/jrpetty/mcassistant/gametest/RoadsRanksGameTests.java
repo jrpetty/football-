@@ -578,6 +578,9 @@ public class RoadsRanksGameTests {
             helper.assertTrue(said.contains("Next is") || said.contains("Nothing new"), "it says what goes up next: " + said);
             helper.assertTrue(elsewhere.contains("Ask " + p.displayNameCap()), "others point to it: " + elsewhere);
             planner[0] = p;
+            // (Stone and timber enough that there is always something for it to draw up.)
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(net.minecraft.world.item.Items.OAK_LOG, 64));
             // The next morning, with the plan new to it: to the hall's table, and set out.
             Ledger.note(id, "planner.next", "");
             level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1100L);

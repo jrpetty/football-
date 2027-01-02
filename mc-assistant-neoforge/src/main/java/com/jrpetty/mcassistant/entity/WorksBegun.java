@@ -101,7 +101,12 @@ public final class WorksBegun {
         if (!keeps(project)) return null;
         Villages.Site site = noted(village, project);
         if (site == null) return null;
-        if (onTheWall(village, project, site)) { letGo(village, project); return null; }       // (and nothing taken down: it is the wall's)
+        // (And nothing taken down: it is the wall's.) [line483] Not one with walls of its own there, off the wall's columns: the wall goes round it, as
+        // round any other. Its line had been moved over a block of flats half up; they were struck off, and a granary set out in the shell of them.
+        if (onTheWall(village, project, site)) {
+            if (!Arrived.at(level, site.anchor())) return null;
+            if (ofItsOwn(level, village, project, site) < 12) { letGo(village, project); return null; }
+        }
         if (onABuilding(village, project, site)) { letGo(village, project); takenDown(level, village, project, site); return null; }
         if (!Arrived.at(level, site.anchor())) return null;                 // its ground not here yet: asked again
         // [levelled439] Its ground made level for it is work done too: the town's hands dug a block of flats' plot out of a hillside, the world was
@@ -116,6 +121,17 @@ public final class WorksBegun {
         if (v == null) return false;
         int[] b = box(HomeSites.drawing(project), site.anchor(), site.facing());
         return CastleWall.onRing(village, site.anchor().getX() - v.centre().getX(), site.anchor().getZ() - v.centre().getZ(), (b[2] - b[0]) / 2, (b[3] - b[1]) / 2);
+    }
+
+    /** [line483] How many of its blocks stand where its drawing puts them, clear of the columns the town's wall stands on. */
+    private static int ofItsOwn(ServerLevel level, UUID village, String project, Villages.Site site) {
+        Villages.Village v = Villages.get(village);
+        int n = 0;
+        if (v != null) for (BuildGoal.Placement p : BuildGoal.plan(HomeSites.drawing(project), site.anchor(), site.facing(), Math.max(site.radius(), 13))) {
+            if (p.part() == BuildGoal.Part.BLOCK && p.pos().getY() > site.anchor().getY() && wall(level.getBlockState(p.pos()))
+                && !CastleWall.onWall(village, v.centre(), p.pos())) n++;
+        }
+        return n;
     }
 
     /** [rubble453] What was laid of it is not left there. */
@@ -210,7 +226,7 @@ public final class WorksBegun {
                 }
                 if (miss * 4 > course.size()) continue;
                 Villages.Site site = new Villages.Site(new BlockPos(x, higher(level, drawing, x, y, z, back) ? y + 1 : y, z), back, 0);
-                if (onABuilding(id, project, site) || !nobodys(level, id, project, site, course)) continue;
+                if (onABuilding(id, project, site) || !nobodys(level, id, project, site, course) || goesOn(level, project, site, y)) continue;
                 int[] s = standing(level, project, site);
                 if (s[0] < 12 && site.anchor().getY() == y || s[0] * 10 >= s[1] * 9) continue;          // (all but done: somebody's finished building, not this one)
                 if (roofed(level, site)) continue;
@@ -221,6 +237,10 @@ public final class WorksBegun {
         }
         return null;
     }
+
+    /** Tests: the lot this building was begun on, as a town opened again finds it, or null. */
+    @Nullable
+    public static Villages.Site keptForTests(ServerLevel level, UUID village, String project) { return kept(level, village, project); }
 
     /** Tests: the walls of this building found standing on one of the plan's lots now, or null. */
     @Nullable
@@ -244,6 +264,22 @@ public final class WorksBegun {
             if (wall(level.getBlockState(at.above()))) over++;
         }
         return over > here;
+    }
+
+    /**
+     * [line483] Does what stands there go on past this drawing, just outside its ground at the height of its first course? Then it is a piece of something
+     * bigger: one corner of a block of flats, a course high, was taken for a granary's four walls.
+     */
+    private static boolean goesOn(ServerLevel level, String project, Villages.Site site, int y) {
+        int[] b = box(HomeSites.drawing(project), site.anchor(), site.facing());
+        int n = 0;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int x = b[0] - 1; x <= b[2] + 1; x++) for (int z = b[1] - 1; z <= b[3] + 1; z++) {
+            if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) continue;
+            at.set(x, y + 1, z);
+            if (Arrived.here(level, at) && wall(level.getBlockState(at))) n++;
+        }
+        return n > 3;
     }
 
     /** Is it under a roof already (something laid over the middle of it, three to ten blocks up)? Then it is no walls left standing. */

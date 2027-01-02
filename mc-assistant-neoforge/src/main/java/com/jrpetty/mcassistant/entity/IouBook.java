@@ -29,11 +29,12 @@ public final class IouBook {
 
     static final int DAYS = 14;
 
-    /** Tests: each IOU's place in the code written down too (where it was written from). */
-    private static boolean trace;
+    /** Tests, and a server opened with -Dmcassistant.ioutrace=true: each IOU's place in the code written down too (where it was written from). */
+    private static final boolean TRACED = Boolean.getBoolean("mcassistant.ioutrace");
+    private static boolean trace = TRACED;
 
     public static void traceForTests(boolean on) {
-        trace = on;
+        trace = on || TRACED;
     }
 
     static CompoundTag book(UUID village) {

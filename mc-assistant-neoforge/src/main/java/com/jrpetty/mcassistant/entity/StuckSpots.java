@@ -301,11 +301,17 @@ public final class StuckSpots {
         double bestD = Double.MAX_VALUE;
         for (BlockPos q : BlockPos.betweenClosed(here.offset(-5, 1, -5), here.offset(5, 8, 5))) {
             double d = q.distSqr(here);
-            if (d >= bestD || Double.isNaN(floorAt(level, q)) || !openGround(level, q)) continue;
+            if (d >= bestD || Double.isNaN(floorAt(level, q)) || onAPost(level, q) || !openGround(level, q)) continue;
             best = q.immutable();
             bestD = d;
         }
         return best;
+    }
+
+    /** [post483] Is what is stood on here the top of a fence, a wall or a gate? */
+    private static boolean onAPost(ServerLevel level, BlockPos feet) {
+        net.minecraft.world.level.block.state.BlockState b = level.getBlockState(feet.below());
+        return b.is(net.minecraft.tags.BlockTags.FENCES) || b.is(net.minecraft.tags.BlockTags.WALLS) || b.is(net.minecraft.tags.BlockTags.FENCE_GATES);
     }
 
     /** Tests: out of a pocket in the ground, if it is in one. */
@@ -332,9 +338,11 @@ public final class StuckSpots {
             if (!house && top - here.getY() > 8 && (a.stationTask() == AssistantEntity.StationTask.MINE || hasPick(a))) return false;
             up = v == null || !v.dim().equals(level.dimension()) ? null : nearestStreet(level, v, here);
             if (up == null) return false;
-        } else if (top <= here.getY()) {
+        } else if (top <= here.getY() || onAPost(level, up)) {
             // [rim482] A pit with nothing but leaves over it (the ground raised round a tree still standing, and a hand sent down to fell it): the top of
             // its column is the floor it stands on, and it was "brought up" to where it was, three times over. Up on to the rim.
+            // [post483] Nor up on a fence post: a fisher on the chest at the foot of the pier's steps was stood on the rail over its head, fell off it
+            // onto the chest again, and was stood on the rail again, thirty times in two minutes.
             up = rim(level, here);
             if (up == null) return false;
         }

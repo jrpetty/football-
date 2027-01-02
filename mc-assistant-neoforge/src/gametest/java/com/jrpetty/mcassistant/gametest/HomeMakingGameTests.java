@@ -709,6 +709,7 @@ public class HomeMakingGameTests {
         ServerLevel level = helper.getLevel();
         Town t = town(helper, 2534000, true, 6000);
         VillageFolkEntity f = folk(helper, level, t, 0, StationTask.FARM);
+        f.life().setTraitsForTests(com.jrpetty.mcassistant.entity.Social.Trait.HARDWORKING, com.jrpetty.mcassistant.entity.Social.Trait.EASYGOING);   // (not one who keeps late hours)
         BlockPos[] bed = { null };
         long[] from = { 0 };
         helper.runAtTickTime(10, () -> {

@@ -1704,6 +1704,53 @@ public class DefenceGameTests {
     }
 
     /**
+     * [line483] A block of flats going up on ground of its own, just past the town's third ring: a wall drawn round the town goes out round the whole of it,
+     * not through its front half. And where the line has been moved over it all the same, a town opened again finds it where it was begun, its walls
+     * being its own; one not begun there is let go.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw21_round_the_flats")
+    public static void dw21_round_the_flats(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1822000;
+        ground(level, x, Z, 110);
+        BlockPos heart = flat(level, x, Z, 106);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        for (int i = 1; i < 12; i++) VillageFolkSpawnerBlock.raise(level, heart.offset(-16 + 4 * (i % 9), 0, 6 + 3 * (i / 9)), 0.0F);
+        built(village, heart, firstBlock());
+        com.jrpetty.mcassistant.village.WallPlan.Sides plain = CastleWall.sides(village);
+        int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint("flats");
+        net.minecraft.core.Direction back = net.minecraft.core.Direction.SOUTH;
+        // Its front two blocks onto the band of the first line that goes round the rest, its middle well past it.
+        int line = plain.s(), dz = line + 7 + half[1] - 2;
+        BlockPos at = heart.offset(2, 0, dz);
+        Ledger.note(village, "works.begun.flats", at.getX() + "," + at.getY() + "," + at.getZ() + "," + back.get3DDataValue() + ",0");
+        com.jrpetty.mcassistant.village.WallPlan.Sides round = CastleWall.sides(village);
+        boolean through = com.jrpetty.mcassistant.village.WallPlan.onRing(round, 2, dz, half[0], half[1]);
+        Kit.log("dw21 the line " + plain.encode() + ", and with flats (" + half[0] + " by " + half[1] + ") begun " + dz + " to the south " + round.encode());
+        helper.assertTrue(com.jrpetty.mcassistant.village.WallPlan.onRing(plain, 2, dz, half[0], half[1]), "the test's flats lie on the line as it was");
+        helper.assertTrue(!through, "the wall's line clear of the flats: " + round.encode());
+        // The line over it all the same (a world closed on 0.482.0), nothing of it up: let go. Its first courses up: kept.
+        Ledger.note(village, "castle.sides", plain.encode());
+        CastleWall.standDownForTests(false);
+        Villages.Site none = com.jrpetty.mcassistant.entity.WorksBegun.keptForTests(level, village, "flats");
+        boolean forgotten = Ledger.note(village, "works.begun.flats") == null;
+        Ledger.note(village, "works.begun.flats", at.getX() + "," + at.getY() + "," + at.getZ() + "," + back.get3DDataValue() + ",0");
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement q : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("flats", at, back, 13)) {
+            if (q.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && q.pos().getY() <= at.getY() + 2) level.setBlock(q.pos(), Blocks.OAK_PLANKS.defaultBlockState(), 2 | 16);
+        }
+        Villages.Site kept = com.jrpetty.mcassistant.entity.WorksBegun.keptForTests(level, village, "flats");
+        CastleWall.standDownForTests(true);
+        Kit.log("dw21 on the line with nothing up: " + none + " (" + (forgotten ? "let go" : "still noted") + "), with its first courses up: " + kept);
+        helper.assertTrue(none == null && forgotten, "a plot on the wall's line with nothing on it let go: " + none);
+        helper.assertTrue(kept != null && kept.anchor().equals(at), "and one with its walls begun taken up again: " + kept);
+        helper.succeed();
+    }
+
+    /**
      * [line459] Two saplings planted at the corner of the line, a cocoa pod on a wild trunk and the chest a hand keeps at its plot are nobody's build:
      * the wall is planned straight on through them, and the hand brings its chest along. What somebody did build is still gone round.
      */

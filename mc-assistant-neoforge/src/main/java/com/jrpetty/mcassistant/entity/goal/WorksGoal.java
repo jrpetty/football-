@@ -667,6 +667,16 @@ public class WorksGoal extends Goal {
                 return p;
             }
         }
+        // [plug483] A plug laid across the way against water that is gone: taken out again. (One with water against it stays: MineWorks.shutOff.)
+        if (a.blockPosition().getY() == dest.getY()) for (BlockPos c : wayBy(dest, 0.0, 2.5)) {
+            for (int h = 1; h >= 0; h--) {
+                BlockPos p = c.above(h);
+                BlockState s = level.getBlockState(p);
+                if (!s.is(net.minecraft.world.level.block.Blocks.COBBLESTONE) && !s.is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE)) continue;
+                if (eye.distanceTo(Vec3.atCenterOf(p)) > REACH || waterBehind(level, p) || !MineWorks.mayCut(level, v, p, s)) return null;
+                return p;
+            }
+        }
         return null;
     }
 

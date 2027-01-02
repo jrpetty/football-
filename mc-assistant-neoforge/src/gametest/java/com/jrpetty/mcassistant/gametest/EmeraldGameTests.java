@@ -1186,7 +1186,13 @@ public class EmeraldGameTests {
                 level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
         }
         Villages.Site walls = com.jrpetty.mcassistant.entity.WorksBegun.lostForTests(level, t.id(), "shop");
-        Kit.log("ep16 the shop first at " + s.anchor().toShortString() + "; on terracotta " + rock + ", in a field " + field + ", with its walls up " + walls);
+        // [line483] Not with more of the same wall going on past it: then it is a corner of something bigger.
+        int[] g4 = com.jrpetty.mcassistant.entity.goal.BuildGoal.box("shop", s.anchor(), s.facing(), false);
+        for (int dx = g4[0]; dx <= g4[1]; dx++) for (int dy = -1; dy <= 2; dy++)
+            level.setBlock(new BlockPos(dx, s.anchor().getY() + dy, g4[3] + 1), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        Villages.Site corner = com.jrpetty.mcassistant.entity.WorksBegun.lostForTests(level, t.id(), "shop");
+        ex.that(corner == null, "a corner of something bigger is no shop: " + corner);
+        Kit.log("ep16 the shop first at " + s.anchor().toShortString() + "; on terracotta " + rock + ", in a field " + field + ", with its walls up " + walls + ", with more of it beside " + corner);
         ex.that(rock == null, "a hill's rock is no shop: " + rock);
         ex.that(field == null, "nor is a field of wheat: " + field);
         ex.that(walls != null && walls.anchor().equals(s.anchor()), "its own walls are: " + walls);

@@ -511,13 +511,16 @@ public final class TownLod {
         // what the town makes (anything not gathered out of the world) is made only as far as what it uses is there. A town
         // whose stores have run out of what it was using makes that much less till they fill again; what it gathers
         // (its crops, its logs, its catch, its stone) comes in all the same.
-        double can = 1.0;
+        // [bone483] As much less as it is short of, all it uses taken together. (The first thing to run out stopped everything: a town out of bones, of
+        // which it used one in a hundred days, sawed not a stair in ten days asleep.)
+        double wanted = 0, got = 0;
         for (Map.Entry<String, Double> e : step.entrySet()) {
             if (e.getValue() >= 0) continue;
-            double there = t.held.getOrDefault(e.getKey(), 0) + t.pending.getOrDefault(e.getKey(), 0.0);
-            can = Math.min(can, there <= 0 ? 0.0 : there / -e.getValue());
+            double there = Math.max(0.0, t.held.getOrDefault(e.getKey(), 0) + t.pending.getOrDefault(e.getKey(), 0.0));
+            wanted -= e.getValue();
+            got += Math.min(there, -e.getValue());
         }
-        can = Math.max(0.0, Math.min(1.0, can));
+        double can = wanted <= 0 ? 1.0 : Math.max(0.0, Math.min(1.0, got / wanted));
         for (Map.Entry<String, Double> e : step.entrySet()) {
             double d = e.getValue();
             if (d < 0) {

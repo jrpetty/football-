@@ -268,17 +268,37 @@ public final class CastleWall {
         List<int[]> out = new ArrayList<>();
         if (v == null) return out;
         List<BlockPos> at = new ArrayList<>();
-        for (Ledger.Building b : Ledger.buildings(id)) if (!NOT_IN_TOWN.contains(b.structure())) at.add(b.anchor());
-        if (sites) for (Map.Entry<String, Villages.Site> e : Villages.sitesOf(id).entrySet()) {
-            if (!NOT_IN_TOWN.contains(e.getKey())) at.add(e.getValue().anchor());
+        List<int[]> its = new ArrayList<>();                              // [line483] (the ground each really stands on: {minX, maxX, minZ, maxZ})
+        for (Ledger.Building b : Ledger.buildings(id)) if (!NOT_IN_TOWN.contains(b.structure())) {
+            at.add(b.anchor());
+            its.add(com.jrpetty.mcassistant.entity.goal.BuildGoal.box(b.structure(), b.anchor(), b.facing(), false));
         }
-        for (BlockPos p : at) {
+        if (sites) {
+            // [line483] And those a restart has left begun, not taken up again yet.
+            Map<String, Villages.Site> begun = new java.util.HashMap<>(HomeSites.begun(id));
+            begun.putAll(Villages.sitesOf(id));
+            for (Map.Entry<String, Villages.Site> e : begun.entrySet()) if (!NOT_IN_TOWN.contains(e.getKey())) {
+                Villages.Site s = e.getValue();
+                at.add(s.anchor());
+                its.add(com.jrpetty.mcassistant.entity.goal.BuildGoal.box(HomeSites.drawing(e.getKey()), s.anchor(), s.facing(), false));
+            }
+        }
+        for (int i = 0; i < at.size(); i++) {
+            BlockPos p = at.get(i);
             int dx = p.getX() - v.centre().getX(), dz = p.getZ() - v.centre().getZ();
             if (Math.max(Math.abs(dx), Math.abs(dz)) > WallPlan.furthest(CityGrowth.rings(id))) continue;     // far out past the plan: not the town proper ([city26] its rings laid out)
             int[] box = null;
             for (TownPlan.Lot l : Layouts.lots(id)) {
                 int[] b = box(l);
                 if (Math.abs(dx - b[0]) <= b[2] && Math.abs(dz - b[1]) <= b[3]) { box = b; break; }
+            }
+            // [line483] One on ground of its own, off the plan's lots, as big as it is, where a new line is drawn (not where one is asked
+            // whether it still does: a wall that stands stays). Seven blocks across was all such a one counted for, and a city moved its wall out
+            // straight through its own block of flats, half built; the world closed, and the flats were forgotten for standing on the wall's line.
+            if (box == null && sites) {
+                int[] g = its.get(i);
+                int x0 = g[0] - v.centre().getX(), x1 = g[1] - v.centre().getX(), z0 = g[2] - v.centre().getZ(), z1 = g[3] - v.centre().getZ();
+                box = new int[]{ dx, dz, Math.max(3, Math.max(dx - x0, x1 - dx)), Math.max(3, Math.max(dz - z0, z1 - dz)) };
             }
             out.add(box != null ? box : new int[]{ dx, dz, 3, 3 });
         }

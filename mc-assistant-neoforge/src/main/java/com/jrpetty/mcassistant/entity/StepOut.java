@@ -38,7 +38,13 @@ public final class StepOut {
 
     /** Hurt from the wall: stepped out instead (true: the hurt is not taken). */
     public static boolean fromTheWall(VillageFolkEntity f, DamageSource source) {
-        if (!source.is(DamageTypes.IN_WALL) || !(f.level() instanceof ServerLevel level) || f.isPassenger()) return false;
+        if (!source.is(DamageTypes.IN_WALL) || !(f.level() instanceof ServerLevel level)) return false;
+        // [bank483] Aboard something: a boat run into the bank is got out of first (a fisher sat in theirs in the earth by the boathouse till it killed
+        // them). Anything else it stays on, unless it is going badly.
+        if (f.isPassenger()) {
+            if (!(f.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat) && f.getHealth() > f.getMaxHealth() * 0.5F) return false;
+            f.stopRiding();
+        }
         BlockPos to = open(level, f);
         if (to == null) return digFree(level, f);
         if (f.isSleeping()) f.stopSleeping();

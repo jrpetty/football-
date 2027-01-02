@@ -494,6 +494,36 @@ public class MineWorksGameTests {
     @GameTest(template = "empty", timeoutTicks = 14000, batch = "mw15_down_and_round")
     public static void mw15_down_and_round(GameTestHelper helper) { caveOffTheMine(helper, "mw15", 3846000, 2); }
 
+    /**
+     * [near483] The next stretch to cut is the nearest free one: at the end of the south drift its branches are off that end, at the end of the north
+     * drift off that one. (The first in the books, before, wherever in the mine it was: a walk from corner to corner after every six blocks.)
+     */
+    @GameTest(template = "empty", timeoutTicks = 4000, batch = "mw21_the_nearest_stretch")
+    public static void mw21_the_nearest_stretch(GameTestHelper helper) {
+        Rig r = rig(helper, 5586000, 2);
+        ServerLevel level = r.level;
+        Villages.ageForTests(r.v, Villages.Age.IRON);
+        VillageFolkEntity miner = r.miners.get(0);
+        level(r, MineWorks.COAL, Blocks.STONE, 0, miner);
+        BlockPos[] ends = { MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.NORTH, 26),
+            MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.SOUTH, 26) };
+        MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.EAST, 2);
+        MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.WEST, 2);
+        MineWorks.holdShaftForTests(r.v);                                                            // (not sent to sink the shaft on)
+        helper.runAfterDelay(40, () -> {                                                             // (till the light down there is known: canSeeSky)
+            int[] off = new int[2];
+            for (int i = 0; i < 2; i++) {
+                miner.moveTo(ends[i].getX() + 0.5, ends[i].getY(), ends[i].getZ() + 0.5);
+                MineWorks.Task t = MineWorks.next(level, miner);
+                off[i] = t == null || t.cells.isEmpty() ? 999 : t.cells.get(0).distManhattan(ends[i]);
+                Kit.log("mw21 from " + ends[i].toShortString() + ": " + (t == null ? "nothing" : t.kind + " at " + t.cells.get(0).toShortString() + ", " + t.route.size() + " steps from the top"));
+                if (t != null) MineWorks.release(r.v, t, miner.getUUID());
+            }
+            helper.assertTrue(off[0] <= 14 && off[1] <= 14, "the stretch it is given is by it: " + off[0] + " and " + off[1] + " blocks off");
+            helper.succeed();
+        });
+    }
+
     private static void caveOffTheMine(GameTestHelper helper, String tag, int x, int kind) {
         final boolean pool = kind == 1, winding = kind == 2;
         Rig r = rig(helper, x, 3);
@@ -1065,6 +1095,108 @@ public class MineWorksGameTests {
                 + WorksGoal.countsForTests()[3] + "; " + WorksGoal.stateForTests(m) + " " + m.debugLine());
             helper.assertTrue(on, "the drift driven on past the fall");
             helper.assertTrue(shut == 0, "the fall dug out: " + shut + " cells still shut");
+            helper.assertTrue(WorksGoal.GAVE_UP == gaveUp, "nothing given up over it");
+            done(helper);
+            return true;
+        });
+    }
+
+    /**
+     * [plug483] A plug across a drift with water against it: nothing beyond it is given out, and its face is closed. (Every miner of a town's coal was sent
+     * down to one such face in turn, stood at the plug three minutes and came up again, for days.)
+     */
+    @GameTest(template = "empty", timeoutTicks = 4000, batch = "mw22_a_plug_against_water")
+    public static void mw22_a_plug_against_water(GameTestHelper helper) {
+        Rig r = rig(helper, 5590000, 2);
+        ServerLevel level = r.level;
+        Villages.ageForTests(r.v, Villages.Age.IRON);
+        VillageFolkEntity miner = r.miners.get(0);
+        level(r, MineWorks.COAL, Blocks.STONE, 0, miner);
+        BlockPos end = MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, Direction.NORTH, 26);
+        for (Direction d : new Direction[]{ Direction.SOUTH, Direction.EAST, Direction.WEST }) MineWorks.caveDriftForTests(level, r.v, MineWorks.COAL, d, 2);
+        MineWorks.openFacesForTests(level, r.v);
+        MineWorks.holdShaftForTests(r.v);
+        BlockPos plug = end.offset(0, 0, 7);                                                         // (its nineteenth cell)
+        helper.runAfterDelay(40, () -> {
+            int[] z = new int[2];
+            char[] face = new char[2];
+            for (int i = 0; i < 2; i++) {
+                if (i == 1) {
+                    for (int h = 0; h < 2; h++) level.setBlock(plug.above(h), Blocks.COBBLESTONE.defaultBlockState(), 2);
+                    level.setBlock(plug.above().east(), Blocks.WATER.defaultBlockState(), 2);
+                    MineWorks.openFacesForTests(level, r.v);
+                }
+                miner.moveTo(end.getX() + 0.5, end.getY(), end.getZ() + 4.5);
+                MineWorks.Task t = MineWorks.next(level, miner);
+                z[i] = t == null || t.cells.isEmpty() ? Integer.MIN_VALUE : t.cells.get(0).getZ() - plug.getZ();
+                face[i] = (char) MineWorks.driftsForTests(level, r.v).get(0)[7];
+                Kit.log("mw22 " + (i == 0 ? "open" : "plugged") + ": " + (t == null ? "nothing" : t.kind + " at " + t.cells.get(0).toShortString()) + ", its face " + face[i]);
+                if (t != null) MineWorks.release(r.v, t, miner.getUUID());
+            }
+            helper.assertTrue(z[0] < 0 && face[0] == '-', "beyond where the plug goes, before it is there: " + z[0]);
+            helper.assertTrue(z[1] > 0 && face[1] == 'w', "this side of the plug, and the face beyond it closed: " + z[1] + ", " + face[1]);
+            helper.succeed();
+        });
+    }
+
+    /** [plug483] A plug of cobblestone left across a drift with no water behind it any more: the miner takes it out and goes on with its face. */
+    @GameTest(template = "empty", timeoutTicks = 12000, batch = "mw23_a_dry_plug")
+    public static void mw23_a_dry_plug(GameTestHelper helper) {
+        Rig r = rig(helper, 5594000, 1);
+        ServerLevel level = r.level;
+        VillageFolkEntity m = r.miners.get(0);
+        MineDemand.stockForTests(r.v, plenty());
+        kit(m, Items.IRON_PICKAXE);
+        zone(r, m, 88);
+        MineWorks.pinForTests(r.v, Direction.NORTH);
+        int y = level(r, MineWorks.COAL, Blocks.IRON_ORE, 20, m);
+        m.teleportTo(r.sx - 6 + 0.5, y, r.sz - 6 + 0.5);
+        fast(level);
+        final int[] tick = { 0 }, fell = { 0, 0, 0 };
+        final int gaveUp = WorksGoal.GAVE_UP;
+        MineSiteGameTests.each(helper, () -> {
+            tick[0]++;
+            keepAtIt(r, m);
+            // Nor has it any stores to take a load up to from here: sent back to its face, not left walking for them.
+            if (m.peekJob() != null && m.peekJob().type() == Job.Type.DEPOSIT) m.interject(Job.mine(m.workZone() != null ? m.workZone().depth() : 16, MineWorks.ARG));
+            List<int[]> drifts = MineWorks.driftsForTests(level, r.v);
+            int[] d = drifts.isEmpty() ? null : drifts.get(0);
+            if (fell[0] == 0) {
+                if (d == null || d[3] < 14) {
+                    if (tick[0] > 6000) helper.fail("no drift to bring the gravel down in: " + m.debugLine());
+                    return false;
+                }
+                // Back at the landing, and a plug across its drift at cell eight.
+                m.teleportTo(r.sx - 6 + 0.5, y, r.sz - 6 + 0.5);
+                m.getNavigation().stop();
+                List<BlockPos> cells = MineWorks.cellsForTests(level, r.v, MineWorks.COAL);
+                for (int h = 0; h < 2; h++) level.setBlock(cells.get(7).above(h), Blocks.COBBLESTONE.defaultBlockState(), 2);
+                fell[0] = tick[0];
+                fell[1] = WorksGoal.countsForTests()[0];
+                fell[2] = d[3];
+                return false;
+            }
+            boolean on = d != null && d[3] > fell[2];
+            if (!on && tick[0] - fell[0] < 4000) return false;
+            List<BlockPos> cells = MineWorks.cellsForTests(level, r.v, MineWorks.COAL);
+            int shut = 0;
+            // (Shut: no way through on foot. One block of it left on the floor with the roof gone over it is stepped over, and was, one run in ten.)
+            for (int i = 4; i < 10; i++) {
+                BlockPos c = cells.get(i);
+                if (!clear(level, c.above()) || !clear(level, c) && !clear(level, c.above(2))) shut++;
+            }
+            StringBuilder left = new StringBuilder();
+            for (int i = 3; i < 11; i++) for (int h = 0; h < 4; h++) {
+                net.minecraft.world.level.block.state.BlockState bs = level.getBlockState(cells.get(i).above(h));
+                if (!bs.isAir()) left.append(' ').append(i).append('+').append(h).append('=').append(bs.getBlock().getName().getString().replace(' ', '_'));
+            }
+            for (String hop : WorksGoal.hopsForTests()) Kit.log("[VT] mw23   hop: " + hop);
+            Kit.log("[VT] mw23 the cells " + cells.get(3).toShortString() + " to " + cells.get(10).toShortString() + ":" + left);
+            Kit.log("[VT] mw23 " + (tick[0] - fell[0]) + " ticks after the fall: the drift " + fell[2] + " then " + (d == null ? "-" : d[3]) + " long, " + shut
+                + " of six cells still shut, " + WorksGoal.FALLS + " blocks of the fall dug, " + (WorksGoal.GAVE_UP - gaveUp) + " pieces given up, hops "
+                + WorksGoal.countsForTests()[3] + "; " + WorksGoal.stateForTests(m) + " " + m.debugLine());
+            helper.assertTrue(on, "the drift driven on past the plug");
+            helper.assertTrue(shut == 0, "the plug taken out: " + shut + " cells still shut");
             helper.assertTrue(WorksGoal.GAVE_UP == gaveUp, "nothing given up over it");
             done(helper);
             return true;

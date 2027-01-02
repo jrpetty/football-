@@ -371,15 +371,28 @@ public final class MineLevels {
         if (gems != null && gems.short_() && over(level, w, MineWorks.DEEP)) nothingLeft(level, w, MineWorks.DEEP);
         // [burn464] The coal too, as far as this shaft's ground goes. No new mine for it, with iron in this one: the smelters burn charcoal (Fuel.burnersShare).
         MineDemand.Want coal = MineDemand.wants(level, w.village).get(MineDemand.Ore.COAL);
-        if (coal != null && coal.short_() && over(level, w, MineWorks.COAL)) moreOf(level, w, MineWorks.COAL, "every coal level of the mine is worked out");
+        // [plug483] And with a stretch or two left to cut on them it is as good as over: ten miners were sent to the last face of a city's coal.
+        if (coal != null && coal.short_() && over(level, w, MineWorks.COAL, 2)) moreOf(level, w, MineWorks.COAL, "there is next to no coal left to cut on the levels the mine has");
     }
 
     /** Has every level of this ore, ore cut on them once, been worked out? */
-    private static boolean over(ServerLevel level, MineWorks.Works w, int base) {
+    private static boolean over(ServerLevel level, MineWorks.Works w, int base) { return over(level, w, base, 0); }
+
+    /** [plug483] The same, with no more than this many faces and branches left to cut on the ones not given up. */
+    private static boolean over(ServerLevel level, MineWorks.Works w, int base, int left) {
         int ore = 0, n = 0;
         for (MineWorks.Lvl l : MineWorks.plan(level, w)) {
             if (l.id() >= 32 || base(l.id()) != base) continue;
-            if (!spent(w, l.id())) return false;
+            if (!spent(w, l.id())) {
+                if (left <= 0 || (w.rooms & (1 << l.id())) == 0) return false;               // (not so much as opened yet)
+                int dug = 0;
+                for (MineWorks.Drift d : w.drifts) {
+                    if (d.level != l.id()) continue;
+                    dug += d.path.length();
+                    left -= (d.closed == '-' ? 1 : 0) + MineWorks.pendingBranches(level, w, d, l);
+                }
+                if (left < 0 || dug == 0) return false;
+            }
             ore += w.oreAll[l.id()];
             n++;
         }

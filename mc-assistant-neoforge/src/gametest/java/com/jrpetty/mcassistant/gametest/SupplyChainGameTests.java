@@ -954,6 +954,48 @@ public class SupplyChainGameTests {
     }
 
     /**
+     * [plug483] A town short of coal whose coal level has one drift left to cut: more coal is looked for while that one is cut, not after it
+     * (ten miners of a city were sent to the last face of its coal, and the furnaces went cold). Not while there is plenty left to cut.
+     */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sc28b_the_last_of_the_coal")
+    public static void sc28b_the_last_of_the_coal(GameTestHelper helper) {
+        MineSites.resetForTests();
+        com.jrpetty.mcassistant.entity.DeepGround.resetForTests();
+        MineWorksGameTests.Rig r = MineWorksGameTests.rig(helper, 5602000, 2);
+        ServerLevel level = r.level();
+        UUID v = r.v();
+        Villages.ageForTests(v, Villages.Age.IRON);
+        int coal = MineWorks.COAL;
+        MineWorks.roomForTests(level, v, coal);
+        MineWorks.caveDriftForTests(level, v, coal, net.minecraft.core.Direction.NORTH, 12);
+        MineLevels.halfCutForTests(level, v, coal, 30);
+        int was = openOn(level, v, coal);
+        // The stores full: nothing looked for. Then not a coal in them.
+        com.jrpetty.mcassistant.entity.MineDemand.stockForTests(v, MineWorksGameTests.plenty());
+        MineLevels.lookForTests(level, v);
+        int full = openOn(level, v, coal);
+        java.util.Map<com.jrpetty.mcassistant.entity.MineDemand.Ore, Integer> none = MineWorksGameTests.plenty();
+        none.put(com.jrpetty.mcassistant.entity.MineDemand.Ore.COAL, 0);
+        com.jrpetty.mcassistant.entity.MineDemand.stockForTests(v, none);
+        MineLevels.lookForTests(level, v);
+        int now = openOn(level, v, coal);
+        Kit.log("[VT] sc28b one coal drift left to cut: open " + was + ", with the stores full " + full + ", without a coal " + now + "; news "
+            + Villages.news(v).stream().map(Villages.News::text).filter(x -> x.contains("coal")).toList());
+        boolean spent = MineLevels.spentForTests(level, v, coal);
+        com.jrpetty.mcassistant.entity.MineDemand.stockForTests(v, null);
+        helper.assertTrue(was == 1 && full == 1, "one drift left, and no more looked for while the stores are full: " + was + ", " + full);
+        helper.assertTrue(now > was, "more coal looked for with one drift left: " + was + " then " + now);
+        helper.assertTrue(!spent, "the last drift still cut");
+        helper.succeed();
+    }
+
+    private static int openOn(ServerLevel level, UUID v, int id) {
+        int n = 0;
+        for (int[] d : MineWorks.driftsForTests(level, v)) if (d[1] == id && d[7] == '-') n++;
+        return n;
+    }
+
+    /**
      * A mine worked out to the eighth ring: its ground widened as far as it may go, every iron level worked out; the last
      * found worked out by its miner, the town wants a new mine, and opens one clear of the old ground (kept set aside), the
      * miners moved out to the new pithead, the works begun afresh there.
@@ -1975,6 +2017,28 @@ public class SupplyChainGameTests {
         Kit.log("[VT] sc24b its flats at " + (flats == null ? "none" : flats.anchor().toShortString()));
         helper.assertTrue(flats != null && Math.sqrt(flats.anchor().distSqr(c)) < 130, "ground for its flats among the houses too");
         com.jrpetty.mcassistant.entity.AgeSites.resetForTests();
+        helper.succeed();
+    }
+
+    /** [strait483] Ground past the edge of a town's walking map: joined to it over dry land it will do, and with a river between it will not. */
+    @GameTest(template = "empty", timeoutTicks = 300, batch = "sc24c_over_the_strait")
+    public static void sc24c_over_the_strait(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        com.jrpetty.mcassistant.entity.AgeSites.resetForTests();
+        List<VillageFolkEntity> folk = MineSiteGameTests.town(level, 6240000, 160, 8, StationTask.FARM);
+        helper.assertTrue(!folk.isEmpty(), "the town");
+        Villages.Village vil = Villages.get(folk.get(0).ownerId());
+        BlockPos c = vil.centre();
+        int x = c.getX() + 148, z = c.getZ() + 6;
+        boolean dry = com.jrpetty.mcassistant.entity.AgeSites.overlandForTests(level, vil, x, z);
+        for (int dx = 130; dx <= 140; dx++) for (int dz = -12; dz <= 24; dz++) {
+            BlockPos top = Kit.surface(level, c.getX() + dx, c.getZ() + dz).below();
+            level.setBlock(top, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        }
+        boolean across = com.jrpetty.mcassistant.entity.AgeSites.overlandForTests(level, vil, x, z);
+        Kit.log("[VT] sc24c " + (x - c.getX()) + " out over dry land: " + dry + "; with a river between: " + across);
+        com.jrpetty.mcassistant.entity.AgeSites.resetForTests();
+        helper.assertTrue(dry && !across, "dry land will do (" + dry + "), the far shore will not (" + across + ")");
         helper.succeed();
     }
 

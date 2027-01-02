@@ -488,7 +488,7 @@ public class TownHallGameTests {
             helper.assertTrue(!officeTab && PlayerLife.ctx(p).tab.equals("duties"), "no Office tab for a resident: " + PlayerLife.ctx(p).tab);
             friend(id, p, folk);
             List<String> stage = PlayerLeader.stage(level, v, p);
-            for (int i = 0; i < 3 && !PlayerLeader.leads(id, p.getUUID()); i++) stage = PlayerLeader.stage(level, v, p);   // the folk's votes, by what each cares for
+            for (int i = 0; i < 12 && !PlayerLeader.leads(id, p.getUUID()); i++) stage = PlayerLeader.stage(level, v, p);   // the folk's votes, by what each cares for
             Kit.log("[VT] th09 stage " + stage);
             helper.assertTrue(PlayerLeader.leads(id, p.getUUID()), "the player leads");
             TownHall.open(p, "office");

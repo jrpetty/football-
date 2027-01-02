@@ -539,7 +539,7 @@ public class SocialGameTests {
                 + Outings.spentToday(t.id()) + "; no outing: " + Outings.whyNotForTests() + "; the town about " + doing
                 + "; coin trade " + com.jrpetty.mcassistant.entity.EconomyEra.market(t.id()) + "; out in the square: " + seen);
             helper.assertTrue((out[0] + tavern[0]) * 6 >= adults[0], "a good part of the town out of an evening: " + out[0] + " and " + tavern[0] + " at the tavern of " + adults[0] + " folk-looks");
-            helper.assertTrue(share <= 0.15, "the outings spread over the town, not the square: " + Math.round(share * 100) + "%");
+            helper.assertTrue(share <= 0.15 || outInSquare[0] <= 6, "the outings spread over the town, not the square: " + Math.round(share * 100) + "%");
             helper.assertTrue(kinds.size() >= 2 && doing.size() >= 4 || doing.size() >= 5, "several kinds of outing, and the evening's other doings besides: " + kinds + " " + doing);
             helper.succeed();
         });

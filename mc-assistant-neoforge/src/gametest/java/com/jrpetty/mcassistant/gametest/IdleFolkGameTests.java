@@ -2243,6 +2243,59 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /** [post483] On the chest at the foot of some steps, a rail over its head: set on the ground beside, not up on the rail (to fall off it on to the chest again). */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if66_post")
+    public static void if66_not_up_on_a_post(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6396000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos top = Kit.surface(level, v.centre().getX() + 70, v.centre().getZ() + 33);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -4; dy <= 6; dy++)
+            level.setBlock(top.offset(dx, dy, dz), (dy >= 0 ? net.minecraft.world.level.block.Blocks.AIR : net.minecraft.world.level.block.Blocks.DIRT).defaultBlockState(), 2);
+        level.setBlock(top.below(2), net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 2);
+        level.setBlock(top.below(), net.minecraft.world.level.block.Blocks.OAK_FENCE.defaultBlockState(), 2);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        f.getNavigation().stop();
+        f.teleportTo(top.getX() + 0.5, top.getY() - 2 + 0.875, top.getZ() + 0.5);
+        f.setOnGround(true);
+        boolean out = com.jrpetty.mcassistant.entity.StuckSpots.outOfThePocketForTests(level, f);
+        Kit.log("[VT] if66 on the chest at " + top.below(2).toShortString() + ", set at " + f.blockPosition().toShortString() + ": " + out);
+        helper.assertTrue(out && f.blockPosition().getY() == top.getY() && !f.blockPosition().equals(top), "on the ground beside: " + f.blockPosition().toShortString()
+            + ", the rail's top " + top.toShortString());
+        helper.succeed();
+    }
+
+    /** [bank483] A fisher in a boat with the bank's earth all round it and over its head: out of the boat and onto the grass, not dead in it. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if67_bank")
+    public static void if67_a_boat_in_the_bank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6408000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos top = Kit.surface(level, v.centre().getX() + 70, v.centre().getZ() + 33);
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = -3; dy <= 6; dy++)
+            level.setBlock(top.offset(dx, dy, dz), (dy >= 0 ? net.minecraft.world.level.block.Blocks.AIR : net.minecraft.world.level.block.Blocks.DIRT).defaultBlockState(), 2);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        f.getNavigation().stop();
+        f.setHealth(f.getMaxHealth());
+        net.minecraft.world.entity.vehicle.Boat boat = new net.minecraft.world.entity.vehicle.Boat(level, top.getX() + 0.5, top.getY() - 2, top.getZ() + 0.5);
+        level.addFreshEntity(boat);
+        boolean aboard = f.startRiding(boat, true);
+        float was = f.getHealth();
+        helper.runAfterDelay(60, () -> {
+            boat.discard();
+            Kit.log("[VT] if67 aboard " + aboard + " in the earth at " + top.below(2).toShortString() + "; three seconds on alive " + f.isAlive() + ", health "
+                + was + " and " + f.getHealth() + ", at " + f.blockPosition().toShortString());
+            helper.assertTrue(aboard, "in the boat");
+            helper.assertTrue(f.isAlive() && f.getHealth() > was * 0.7F, "out of it alive and well: " + f.getHealth() + " of " + was);
+            helper.assertTrue(!f.isInWall(), "and not in the earth: " + f.blockPosition().toShortString());
+            helper.succeed();
+        });
+    }
+
     /** [dip482] A folk that steps off a bank over deep water goes in, and is not set back on the bank to step off it again; one over a deadly drop is caught. */
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if65_dip")
     public static void if65_into_the_lake_not_back_on_the_bank(GameTestHelper helper) {

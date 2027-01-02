@@ -104,6 +104,7 @@ public final class MineWorks {
         int parent, pAnchor, pSide;  // a cross-cut: the drift and the branch it was driven on from (0: from the landing)
         boolean blocked;            // its last face met something: it turns next
         char why = 'e';             // what it met
+        int shut = Integer.MAX_VALUE;   // [plug483] the first of its cells there is no walking to (looked at afresh, never saved)
 
         Direction dir() {
             return path.length() == 0 ? Direction.from2DDataValue(heading) : dirOf(path.charAt(path.length() - 1));
@@ -790,6 +791,17 @@ public final class MineWorks {
     /** Tests: nobody takes this town's shaft on past where it is (its levels in a test's few layers of rock are soon worked out). */
     public static void holdShaftForTests(UUID village) { SHAFT_HELD.add(village); }
 
+    /**
+     * [near483] Down on a level of the very ore it is wanted for, with work still on it: it stays there. (Sent from the iron level to the second iron level
+     * and back as the town's wants were shared out afresh each minute, a miner spent its shift on the stairs between them.)
+     */
+    private static Lvl stayOn(ServerLevel level, Works w, List<Lvl> plan, Lvl want, VillageFolkEntity f) {
+        Task last = LAST.get(f.getUUID());
+        if (last == null || last.level == want.id() || MineLevels.base(last.level) != MineLevels.base(want.id()) || !below(f)) return want;
+        Lvl on = lvl(plan, last.level);
+        return on == null || Math.abs(f.getBlockY() - on.y()) > 6 || MineLevels.spent(w, on.id()) || !MineDemand.mayWork(plan, on, f.pickTierCarried()) ? want : on;
+    }
+
     /** This miner's next piece of work in the works, claimed for it; null when nothing is free for it now. */
     @Nullable
     public static Task next(ServerLevel level, VillageFolkEntity f) {
@@ -799,7 +811,7 @@ public final class MineWorks {
         if (plan.isEmpty()) return null;
         long now = level.getGameTime();
         newWeek(level, w);
-        Lvl want = MineDemand.levelFor(level, w, plan, f);
+        Lvl want = stayOn(level, w, plan, MineDemand.levelFor(level, w, plan, f), f);
         Task t = MineLevels.spent(w, want.id()) ? null : workOn(level, w, plan, want, f, now);   // [growth24] a worked-out level never looked over again
         if (t != null) return t;
         // Nothing free on its own level: the nearest other it may work.
@@ -888,12 +900,14 @@ public final class MineWorks {
         }
         List<Drift> here = new ArrayList<>();
         for (Drift d : w.drifts) if (d.level == l.id()) here.add(d);
+        shutOff(level, w, l, here, now);
+        Map<Long, Integer> up = stepsUp(level, f);
         // Its own drift: the branches behind the face first while two or more wait, then the face.
         for (Drift d : here) {
             if (!me.equals(d.by)) continue;
-            Task t = pendingBranches(level, w, d, l) >= 2 ? branchTask(level, w, l, d, f, now) : null;
+            Task t = pendingBranches(level, w, d, l) >= 2 ? branchTask(level, w, l, d, f, now, up, Integer.MAX_VALUE) : null;
             if (t == null && d.closed == '-' && !claimed(w, "face:" + d.id, f, now)) t = faceTask(level, w, l, d, f, now);
-            if (t == null) t = branchTask(level, w, l, d, f, now);
+            if (t == null) t = branchTask(level, w, l, d, f, now, up, Integer.MAX_VALUE);
             if (t != null) return t;
         }
         // Company: a friend's drift (or, for a sociable one, anybody's) to cut the branches of, working the other side of it.
@@ -907,7 +921,7 @@ public final class MineWorks {
                 if (aff > bestAff) { bestAff = aff; best = d; }
             }
             if (best != null) {
-                Task t = branchTask(level, w, l, best, f, now);
+                Task t = branchTask(level, w, l, best, f, now, up, COMPANY_WALK);
                 if (t != null) return t;
             }
         }
@@ -937,45 +951,144 @@ public final class MineWorks {
                 return t;
             }
         }
-        // The landing's walls all taken: a cross-cut driven on from the end of a branch, every fourth branch along a drift,
-        // so the level is laid out in panels (parallel drifts sixteen apart, their branches meeting between them).
-        for (Drift p : here) {
-            for (int[] b : p.branches) {
-                if (b[3] == 0 || b[2] < p.branchLen(b[0]) || b[0] % (4 * BRANCH_EVERY) != 0 || b[0] >= p.path.length()) continue;
-                Direction along = dirOf(p.path.charAt(b[0]));
-                Direction o = b[1] > 0 ? along.getClockWise() : along.getCounterClockWise();
-                BlockPos end = p.cell(b[0], l.y()).relative(o, b[2]);
-                boolean taken = false;
-                for (Drift x : here) if (x.ox == end.getX() && x.oz == end.getZ()) { taken = true; break; }
-                if (taken || !fitsAhead(level, w, end, o, 3)) continue;
-                Drift n = new Drift();
-                n.id = w.nextId++;
-                n.level = l.id();
-                n.by = me;
-                n.ox = end.getX();
-                n.oz = end.getZ();
-                n.heading = o.get2DDataValue();
-                n.parent = p.id;
-                n.pAnchor = b[0];
-                n.pSide = b[1];
-                w.drifts.add(n);
-                save(w);
-                Task t = faceTask(level, w, l, n, f, now);
-                if (t != null) return t;
+        // The landing's walls all taken: a cross-cut driven on from the end of a branch, every fourth branch along a drift, so the level is laid out
+        // in panels (parallel drifts sixteen apart, their branches meeting between them); anybody's branches; a drift whose miner is not at its face.
+        // [near483] Whichever is the shortest walk from where it stands. (The first of them in the books, before: in a mine a hundred and sixty blocks
+        // across every stretch of six blocks cut was followed by a walk from one corner of it to the other, half a miner's shift.)
+        List<Open> open = new ArrayList<>();
+        for (Drift d : here) {
+            int[] far = null;
+            for (int a = BRANCH_EVERY; a < d.path.length() && a < d.shut; a += BRANCH_EVERY) {
+                for (int side : new int[]{ 1, -1 }) {
+                    int[] b = d.branch(a, side);
+                    boolean cut = b != null && b[3] != 0;
+                    if (cut ? b[2] < d.branchLen(a) || a % (4 * BRANCH_EVERY) != 0 : !anchor(d, a) || claimed(w, "branch:" + d.id + ":" + a + ":" + side, f, now)) continue;
+                    if (far == null) far = far(w, l, d, up);
+                    open.add(new Open(d, a, side, cut ? far[a] + b[2] : far[a] + BRANCH_TOLL));
+                }
             }
-        }
-        // Anybody's branches; then a drift whose miner is not at its face.
-        for (Drift d : here) {
-            Task t = branchTask(level, w, l, d, f, now);
-            if (t != null) return t;
-        }
-        for (Drift d : here) {
             if (d.closed != '-' || claimed(w, "face:" + d.id, f, now)) continue;
-            Task t = faceTask(level, w, l, d, f, now);
+            if (far == null) far = far(w, l, d, up);
+            open.add(new Open(d, -1, 0, far[d.path.length()] + FACE_TOLL));
+        }
+        open.sort(java.util.Comparator.comparingInt(Open::far));
+        for (Open o : open) {
+            if (o.a() < 0) {
+                Task t = faceTask(level, w, l, o.d(), f, now);
+                if (t != null) return t;
+                continue;
+            }
+            int[] b = o.d().branch(o.a(), o.side());
+            if (b == null || b[3] == 0) {
+                Task t = branchAt(level, w, l, o.d(), o.a(), o.side(), f, now);
+                if (t != null) return t;
+                continue;
+            }
+            Direction along = dirOf(o.d().path.charAt(o.a()));
+            Direction out = o.side() > 0 ? along.getClockWise() : along.getCounterClockWise();
+            BlockPos end = o.d().cell(o.a(), l.y()).relative(out, b[2]);
+            boolean taken = false;
+            for (Drift x : w.drifts) if (x.level == l.id() && x.ox == end.getX() && x.oz == end.getZ()) { taken = true; break; }
+            if (taken || !fitsAhead(level, w, end, out, 3)) continue;
+            Drift n = new Drift();
+            n.id = w.nextId++;
+            n.level = l.id();
+            n.by = me;
+            n.ox = end.getX();
+            n.oz = end.getZ();
+            n.heading = out.get2DDataValue();
+            n.parent = o.d().id;
+            n.pAnchor = o.a();
+            n.pSide = o.side();
+            w.drifts.add(n);
+            save(w);
+            Task t = faceTask(level, w, l, n, f, now);
             if (t != null) return t;
         }
         if (MineLevels.workedOut(level, w, l, here)) MineLevels.markSpent(level, w, l);   // [growth24] nothing left on it: the next level of its ore
         return null;
+    }
+
+    /** [plug483] When each level's drifts were last looked along, by town and level. */
+    private static final Map<String, Long> LOOKED_ALONG = new ConcurrentHashMap<>();
+    /** [plug483] Drifts closed for water kept back by a plug across them (the tests). */
+    public static volatile int SHUT_OFF;
+
+    /**
+     * [plug483] The drifts of a level looked along once a minute for a plug across them that keeps water or lava back (a lake come through the roof, stopped
+     * with cobblestone where it ran in): what lies beyond it is not to be had. Its face is closed, no branch is cut from beyond it, nor from a cross-cut off
+     * beyond it. (Two drifts under a lake were plugged so near their ends: their faces were booked as open, and every miner the town had for its coal walked
+     * down to one of them, stood at the plug three minutes, and was sent up for the next, for days. The level was never worked out, so no more was opened.)
+     */
+    private static void shutOff(ServerLevel level, Works w, Lvl l, List<Drift> here, long now) {
+        String key = w.village + "/" + l.id();
+        Long was = LOOKED_ALONG.get(key);
+        if (was != null && now >= was && now - was < 1200L) return;
+        LOOKED_ALONG.put(key, now);
+        boolean any = false;
+        for (Drift d : here) {
+            d.shut = Integer.MAX_VALUE;
+            BlockPos.MutableBlockPos c = new BlockPos.MutableBlockPos(d.ox, l.y(), d.oz);
+            for (int i = 0; i < d.path.length(); i++) {
+                c.move(dirOf(d.path.charAt(i)));
+                if (!Arrived.here(level, c)) break;                                          // (not in the world just now: taken for open)
+                if (plugged(level, c)) { d.shut = i; any = true; break; }
+            }
+        }
+        for (boolean more = any; more; ) {                                                   // and what was driven on from beyond a plug
+            more = false;
+            for (Drift d : here) {
+                if (d.parent == 0 || d.shut == 0) continue;
+                for (Drift p : here) if (p.id == d.parent && d.pAnchor >= p.shut) { d.shut = 0; more = true; }
+            }
+        }
+        if (!any) return;
+        int closed = 0;
+        for (Drift d : here) if (d.closed == '-' && d.shut <= d.path.length() && (d.shut < d.path.length() || d.shut == 0)) { d.closed = 'w'; d.blocked = false; closed++; }
+        if (closed == 0) return;
+        SHUT_OFF += closed;
+        save(w);
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: {} drifts of {} shut off by water kept back with a plug: closed", Villages.name(w.village), closed, l.name());
+    }
+
+    /** [plug483] Solid across a tunnel's way at the feet or the head, with water or lava against it? (A fall of sand or gravel is dug out; so is a dry plug.) */
+    private static boolean plugged(ServerLevel level, BlockPos c) {
+        boolean solid = false, wet = false;
+        for (int h = 0; h < 2; h++) {
+            BlockPos p = c.above(h);
+            BlockState s = level.getBlockState(p);
+            if (s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock || !s.isCollisionShapeFullBlock(level, p)) continue;
+            solid = true;
+            for (Direction d : Direction.values()) if (!level.getFluidState(p.relative(d)).isEmpty()) wet = true;
+        }
+        return solid && wet;
+    }
+
+    /** [near483] Something free to cut on a level: a branch off this drift at this cell, a cross-cut from that branch's end, or (a below 0) the drift's face. */
+    private record Open(Drift d, int a, int side, int far) {}
+    /** A branch is six blocks and then another walk, a face six and then on, a cross-cut a drift of its own: so much further is as good. */
+    private static final int BRANCH_TOLL = 10, FACE_TOLL = 4, COMPANY_WALK = 64;
+
+    /** The cells of this folk's way up from where it stands, by how many steps off each is; empty on the surface. */
+    private static Map<Long, Integer> stepsUp(ServerLevel level, AssistantEntity a) {
+        Map<Long, Integer> out = new HashMap<>();
+        List<BlockPos> up = wayUp(level, a);
+        if (up != null) for (int i = 0; i < up.size(); i++) out.putIfAbsent(up.get(i).asLong(), i);
+        return out;
+    }
+
+    /** How many steps it is through the works to each cell of a drift (and last, to where its next one will be), from the foot of that way up. */
+    private static int[] far(Works w, Lvl l, Drift d, Map<Long, Integer> up) {
+        int n = d.path.length(), at = 0;
+        List<BlockPos> way = driftUp(w, l, d, n - 1);
+        int[] out = new int[n + 1];
+        for (int i = way.size() - 1; i >= 0; i--) {
+            Integer u = up.get(way.get(i).asLong());
+            at = u != null ? u : at + 1;
+            if (n - 1 - i >= 0) out[n - 1 - i] = at;
+        }
+        out[n] = at + 1;
+        return out;
     }
 
     /** A sociable one always likes company; a shy one never; the rest one day in three. */
@@ -987,7 +1100,7 @@ public final class MineWorks {
 
     static int pendingBranches(ServerLevel level, Works w, Drift d, Lvl l) {
         int n = 0;
-        for (int a = BRANCH_EVERY; a < d.path.length() - 1; a += BRANCH_EVERY) {
+        for (int a = BRANCH_EVERY; a < d.path.length() - 1 && a < d.shut; a += BRANCH_EVERY) {
             if (!anchor(d, a)) continue;
             for (int side : new int[]{ 1, -1 }) {
                 int[] b = d.branch(a, side);
@@ -1004,41 +1117,57 @@ public final class MineWorks {
         return d.path.charAt(a - 1) == c && d.path.charAt(a + 1) == c;
     }
 
+    /** The nearest of a drift's branches still to cut, no further than this. */
     @Nullable
-    private static Task branchTask(ServerLevel level, Works w, Lvl l, Drift d, VillageFolkEntity f, long now) {
-        for (int a = BRANCH_EVERY; a < d.path.length() - 1; a += BRANCH_EVERY) {
+    private static Task branchTask(ServerLevel level, Works w, Lvl l, Drift d, VillageFolkEntity f, long now, Map<Long, Integer> up, int most) {
+        List<Open> open = new ArrayList<>();
+        int[] far = null;
+        for (int a = BRANCH_EVERY; a < d.path.length() - 1 && a < d.shut; a += BRANCH_EVERY) {
             if (!anchor(d, a)) continue;
             for (int side : new int[]{ 1, -1 }) {
                 int[] b = d.branch(a, side);
                 if (b != null && b[3] != 0) continue;
-                String key = "branch:" + d.id + ":" + a + ":" + side;
-                if (claimed(w, key, f, now)) continue;
-                Direction along = dirOf(d.path.charAt(a));
-                Direction out = side > 0 ? along.getClockWise() : along.getCounterClockWise();
-                BlockPos root = d.cell(a, l.y());
-                int done = b == null ? 0 : b[2];
-                int len = d.branchLen(a);
-                Task t = new Task(Kind.BRANCH, l.id(), d.id, a, side, 2, key);
-                boolean bare = done == 0 && CaveCrossing.bare(level, w.village, root.relative(out));     // [cross438] out over a cave: no rock there, only the way's low wall
-                for (int j = done + 1; j <= len && !bare; j++) {
-                    BlockPos c = root.relative(out, j);
-                    if (!fits(level, w, c.getX(), c.getY(), c.getZ()) || daylight(level, c, 2)) break;   // [growth22] never out to the open air
-                    t.cells.add(c);
-                    t.stand.add(root.relative(out, j - 1));
-                }
-                if (t.cells.isEmpty()) {                     // nothing to cut there: done with it
-                    if (b == null) d.branches.add(new int[]{ a, side, done, 1 }); else b[3] = 1;
-                    save(w);
-                    continue;
-                }
-                if (!claim(w, key, f, now, l.id(), "cutting a branch of " + who(w, d) + " drift on " + l.name())) continue;
-                t.route = new ArrayList<>(driftUp(w, l, d, a));
-                if (done > 0) for (int j = done; j >= 1; j--) t.route.add(0, root.relative(out, j));
-                java.util.Collections.reverse(t.route);
-                return t;
+                if (far == null) far = far(w, l, d, up);
+                if (far[a] <= most) open.add(new Open(d, a, side, far[a]));
             }
         }
+        open.sort(java.util.Comparator.comparingInt(Open::far));
+        for (Open o : open) {
+            Task t = branchAt(level, w, l, d, o.a(), o.side(), f, now);
+            if (t != null) return t;
+        }
         return null;
+    }
+
+    @Nullable
+    private static Task branchAt(ServerLevel level, Works w, Lvl l, Drift d, int a, int side, VillageFolkEntity f, long now) {
+        int[] b = d.branch(a, side);
+        if (b != null && b[3] != 0) return null;
+        String key = "branch:" + d.id + ":" + a + ":" + side;
+        if (claimed(w, key, f, now)) return null;
+        Direction along = dirOf(d.path.charAt(a));
+        Direction out = side > 0 ? along.getClockWise() : along.getCounterClockWise();
+        BlockPos root = d.cell(a, l.y());
+        int done = b == null ? 0 : b[2];
+        int len = d.branchLen(a);
+        Task t = new Task(Kind.BRANCH, l.id(), d.id, a, side, 2, key);
+        boolean bare = done == 0 && CaveCrossing.bare(level, w.village, root.relative(out));     // [cross438] out over a cave: no rock there, only the way's low wall
+        for (int j = done + 1; j <= len && !bare; j++) {
+            BlockPos c = root.relative(out, j);
+            if (!fits(level, w, c.getX(), c.getY(), c.getZ()) || daylight(level, c, 2)) break;   // [growth22] never out to the open air
+            t.cells.add(c);
+            t.stand.add(root.relative(out, j - 1));
+        }
+        if (t.cells.isEmpty()) {                     // nothing to cut there: done with it
+            if (b == null) d.branches.add(new int[]{ a, side, done, 1 }); else b[3] = 1;
+            save(w);
+            return null;
+        }
+        if (!claim(w, key, f, now, l.id(), "cutting a branch of " + who(w, d) + " drift on " + l.name())) return null;
+        t.route = new ArrayList<>(driftUp(w, l, d, a));
+        if (done > 0) for (int j = done; j >= 1; j--) t.route.add(0, root.relative(out, j));
+        java.util.Collections.reverse(t.route);
+        return t;
     }
 
     private static String who(Works w, Drift d) {
@@ -2394,6 +2523,15 @@ public final class MineWorks {
         for (BlockPos c : d.cells(l.y())) for (int h = 0; h < 2; h++) level.setBlock(c.above(h), Blocks.AIR.defaultBlockState(), 2);
         save(w);
         return d.cell(cells - 1, l.y());
+    }
+
+    /** [plug483] Tests: every drift of the works with its face open again, and nothing looked along yet. */
+    public static void openFacesForTests(ServerLevel level, UUID village) {
+        Works w = works(level, village);
+        if (w == null) return;
+        for (Drift d : w.drifts) d.closed = '-';
+        LOOKED_ALONG.clear();
+        save(w);
     }
 
     /** Tests: the levels planned, as "id:name:y". */

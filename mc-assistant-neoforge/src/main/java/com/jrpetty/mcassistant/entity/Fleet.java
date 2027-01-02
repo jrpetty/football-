@@ -1042,7 +1042,9 @@ public final class Fleet {
             if (h.stuck >= 9) {
                 // Long stuck on something: poled off it to the next point, an oar's length or two.
                 BlockPos next = h.path.get(Math.min(h.path.size() - 1, h.wp));
-                if (flat(b.position(), next) < 3.5) b.moveTo(next.getX() + 0.5, b.getY(), next.getZ() + 0.5, b.getYRot(), 0.0F);
+                // [bank483] Onto open water, and nowhere else: the bank may have been filled out over the way since it was charted.
+                if (flat(b.position(), next) < 3.5 && b.level().noCollision(b, b.getBoundingBox().move(next.getX() + 0.5 - b.getX(), 0.05, next.getZ() + 0.5 - b.getZ())))
+                    b.moveTo(next.getX() + 0.5, b.getY(), next.getZ() + 0.5, b.getYRot(), 0.0F);
                 h.stuck = 0;
             }
         }

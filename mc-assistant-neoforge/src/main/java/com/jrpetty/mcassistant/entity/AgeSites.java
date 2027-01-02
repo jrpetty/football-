@@ -248,6 +248,33 @@ public final class AgeSites {
         return w == null ? MOST_EARTH : w[1];
     }
 
+    /**
+     * [strait483] Is a place past the edge of the town's walking map joined to what it shows by dry land? Straight in from it: no more than a brook to
+     * cross, no cliff, and the first ground the map shows walked to. (Past that edge anything went: an island town, its island full, set its hall out two
+     * hundred and thirty blocks from its square, on the far shore.)
+     */
+    private static boolean overland(ServerLevel level, Reach walk, BlockPos c, int x, int z) {
+        double dx = c.getX() - x, dz = c.getZ() - z, far = Math.hypot(dx, dz);
+        int wet = 0, last = Integer.MIN_VALUE;
+        for (int d = 0; d < far; d += 2) {
+            int px = x + (int) Math.round(dx * d / far), pz = z + (int) Math.round(dz * d / far);
+            if (walk.covers(px, pz)) return walk.reaches(px, pz, 4);
+            if (!Arrived.here(level, px >> 4, pz >> 4)) return false;
+            int y = Terraform.groundY(level, px, pz);
+            if (y == Integer.MIN_VALUE || last != Integer.MIN_VALUE && Math.abs(y - last) > 4) return false;
+            last = y;
+            wet = level.getFluidState(new BlockPos(px, y, pz)).isEmpty() ? 0 : wet + 1;
+            if (wet > 2) return false;
+        }
+        return false;
+    }
+
+    /** Tests: is this place joined to the town dry (overland)? */
+    public static boolean overlandForTests(ServerLevel level, Villages.Village v, int x, int z) {
+        Reach walk = Reach.again(level, v.id(), v.centre());
+        return walk != null && !walk.covers(x, z) && overland(level, walk, v.centre(), x, z);
+    }
+
     /** @param sloping no level ground anywhere: a slope the town's hands can level instead, the least earth to move there is. */
     @javax.annotation.Nullable
     private static Villages.Site edgeGround(ServerLevel level, Villages.Village v, String project, boolean sloping) {
@@ -295,7 +322,7 @@ public final class AgeSites {
                 double ang = Math.PI * 2 * i / ways;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * ring), z = c.getZ() + (int) Math.round(Math.sin(ang) * ring);
                 if (!Arrived.here(level, x >> 4, z >> 4)) { UNSEEN[0]++; continue; }
-                if (walk != null && walk.covers(x, z) && !walk.reaches(x, z, mine + 2)) continue;
+                if (walk != null && !(walk.covers(x, z) ? walk.reaches(x, z, mine + 2) : overland(level, walk, c, x, z))) continue;
                 if (!past && onAStreet(v, x, z, mine)) continue;
                 net.minecraft.core.Direction back = Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))
                     ? (Math.cos(ang) > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST)
