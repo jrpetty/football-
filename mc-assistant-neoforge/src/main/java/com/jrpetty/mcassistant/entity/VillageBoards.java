@@ -269,25 +269,70 @@ public final class VillageBoards {
         return lowest > 4 ? "up on stilts " + lowest + " blocks over the ground" : null;
     }
 
+    /**
+     * [colony485] Is the board under the town's square: its lowest panels below where you stand on it? A daughter town's went up on the ground
+     * as the settlers found it, on a slope; the square was levelled three blocks over it afterwards, and the courtyard was then dug down
+     * to the board's foot, four blocks deep into the square. Null if it is not (or the square's level is not noted).
+     */
+    @Nullable
+    static String sunk(Villages.Village v, BlockPos anchor) {
+        String n = com.jrpetty.mcassistant.village.Ledger.note(v.id(), SquareMend.LEVEL);
+        if (n == null || n.isEmpty()) return null;
+        int reach = com.jrpetty.mcassistant.village.TownPlan.PLAZA + 4;
+        if (Math.abs(anchor.getX() - v.centre().getX()) > reach || Math.abs(anchor.getZ() - v.centre().getZ()) > reach) return null;
+        int under = SquareMend.level(v) + 1 - anchor.getY();
+        return under > 0 && under <= 12 ? "standing " + under + (under == 1 ? " block" : " blocks") + " under the square" : null;
+    }
+
+    /** [colony485] Is the board to be moved up onto the square, its new ground being made ready? (The courtyard waits for it.) */
+    static boolean comingUp(ServerLevel level, Villages.Village v) {
+        BlockPos at = BOARDS.get(v.id());
+        if (at == null || sunk(v, at) == null || !Arrived.at(level, at)) return false;
+        CHECKED.add(v.id());
+        return moveIfBroken(level, v, at) == null && !CHECKED.contains(v.id());
+    }
+
     /** A board standing badly (see {@link #broken}), taken down and put up again on a good plot, once in the town's life;
      *  the town told in its chronicle. What was done, or null. */
     @Nullable
     private static String moveIfBroken(ServerLevel level, Villages.Village v, BlockPos anchor) {
         // Only the town's own board (put up by it, not one a player set up where they wanted it).
         if (!(level.getBlockEntity(anchor) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity own) || !own.raised()) return null;
+        if (com.jrpetty.mcassistant.village.Ledger.note(v.id(), MOVED_NOTE) != null) return null;
         String why = broken(level, anchor);
-        if (why == null || com.jrpetty.mcassistant.village.Ledger.note(v.id(), MOVED_NOTE) != null) return null;
+        boolean low = false;
+        if (why == null) {
+            why = sunk(v, anchor);                                           // [colony485]
+            low = why != null;
+        }
+        if (why == null) return null;
         Direction facing = level.getBlockState(anchor).getValue(VillageBoardBlock.FACING);
-        CivicSites.Plot p = CivicSites.find(level, v.centre(), CivicSites.Piece.BOARD, 32, null, heartColumns(v.centre()));
-        if (p == null) return null;
-        if (!p.ready()) {
+        CivicSites.Plot p = null;
+        Spot onto = null;
+        if (low) {
+            // Up onto the square: where the founders would put it, now that the square is level (or any good plot no lower than it).
+            StringBuilder not = new StringBuilder();
+            onto = findSpot(level, v.centre(), facing.getOpposite(), 2.0, false, sp -> {
+                if (sp.base() <= SquareMend.level(v)) return false;
+                CivicSites.Plot on = CivicSites.checkOnSquare(level, v.centre(), CivicSites.Piece.BOARD, sp.anchor().atY(sp.base() - 1), sp.facing());
+                String no = on == null ? "off the ground read" : on.ready() ? null : on.verdict().why();
+                if (on != null && (no == null || on.verdict().fit() && !no.equals("wants levelling") && !no.equals("trees to clear"))) return true;
+                not.append("; ").append(sp.anchor().toShortString()).append(": ").append(no);
+                return false;
+            });
+            if (onto == null) LOG.info("[MCA-BOARD] {}: the board at {} is {}; nowhere on the square's lines for it{}", Villages.name(v.id()),
+                anchor.toShortString(), why, not);
+        }
+        if (onto == null) p = CivicSites.find(level, v.centre(), CivicSites.Piece.BOARD, 32, null, heartColumns(v.centre()));
+        if (onto == null && (p == null || low && p.origin().getY() <= SquareMend.level(v))) return null;
+        if (p != null && !p.ready()) {
             // Its new ground made ready first (by a hand, where anybody could see); moved at a later look once it is.
             GroundCrew.Job job = CivicSites.groundwork(level, v, groundKey(v.id()), p, null);
             if (!job.done) { CHECKED.remove(v.id()); return null; }
             GroundCrew.forget(groundKey(v.id()));
         }
         takeDownQuietly(level, anchor, facing);
-        Spot spot = spotOf(level, p);
+        Spot spot = onto != null ? onto : spotOf(level, p);
         put(level, spot, v);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
@@ -296,7 +341,20 @@ public final class VillageBoards {
         Villages.tell(v.id(), level.getDayTime() / 24000L, "the board was taken down and put up again on good ground (it was " + why + ")");
         LOG.info("[MCA-BOARD] {}: the board at {} was {}; moved to {} facing {}", Villages.name(v.id()), anchor.toShortString(), why,
             spot.anchor().toShortString(), spot.facing());
+        if (low) courtUp(level, v);
         return "moved the board off bad ground";
+    }
+
+    /** [colony485] The courtyard laid before the old board, down under the square: given up, to be laid again before the new one. */
+    private static void courtUp(ServerLevel level, Villages.Village v) {
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : new java.util.ArrayList<>(com.jrpetty.mcassistant.village.Ledger.buildings(v.id()))) {
+            if (!b.structure().equals("court") || b.anchor().getY() > SquareMend.level(v)) continue;
+            com.jrpetty.mcassistant.village.Ledger.unbuilt(v.id(), b.anchor(), b.structure());
+            Villages.unbuilt(v.id(), b.structure(), b.anchor());
+            Restore.abandoned(v.id(), b, level.getGameTime());
+            LOG.info("[MCA-BOARD] {}: the courtyard at {}, under the square, is given up, to be laid again before the board", Villages.name(v.id()),
+                b.anchor().toShortString());
+        }
     }
 
     /** The board's panels and its posts taken away, nothing dropped. */
@@ -490,12 +548,21 @@ public final class VillageBoards {
      */
     @Nullable
     private static Spot findSpot(ServerLevel level, BlockPos heart, @Nullable Direction prefer, double bonus, boolean rough) {
+        return findSpot(level, heart, prefer, bonus, rough, null);
+    }
+
+    /** The same, of the spots {@code fit} will have. */
+    @Nullable
+    private static Spot findSpot(ServerLevel level, BlockPos heart, @Nullable Direction prefer, double bonus, boolean rough,
+                                 @Nullable java.util.function.Predicate<Spot> fit) {
         int line = com.jrpetty.mcassistant.village.TownPlan.PLAZA;
         Spot best = null;
         double bestScore = Double.MAX_VALUE;
         Direction[] sides = { Direction.WEST, Direction.SOUTH, Direction.EAST, Direction.NORTH };
         int[] lines = { line, line - 2, line + 2, line - 4, line + 4 };
         for (int d : lines) {
+            // (A spot on a square already walled, picked over: a step clear of the wall's corner.)
+            final int from = fit != null && d < line ? -11 : -12;
             for (Direction side : sides) {
                 Direction facing = side.getOpposite();
                 Direction right = VillageBoardBlock.right(facing);
@@ -503,7 +570,7 @@ public final class VillageBoards {
                 int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
                 boolean wet = false;
                 for (int c = 0; c < VillageBoardBlock.WIDE; c++) {
-                    BlockPos col = mid.relative(right, -12 + c);
+                    BlockPos col = mid.relative(right, from + c);
                     int g = groundY(level, col.getX(), col.getZ());
                     lo = Math.min(lo, g);
                     hi = Math.max(hi, g);
@@ -516,7 +583,7 @@ public final class VillageBoards {
                 int clearing = 0;
                 for (int c = 0; c < VillageBoardBlock.WIDE && !blocked; c++) {
                     for (int r = -1; r < VillageBoardBlock.HIGH; r++) {
-                        BlockState st = level.getBlockState(mid.relative(right, -12 + c).atY(base + r));
+                        BlockState st = level.getBlockState(mid.relative(right, from + c).atY(base + r));
                         if (st.isAir()) continue;
                         if (!clearable(st)) { blocked = true; break; }
                         clearing++;
@@ -526,8 +593,10 @@ public final class VillageBoards {
                 double score = (hi - lo) * 4.0 + clearing * 0.5 + Math.abs(base - 1 - heart.getY()) * 2.0
                     + Math.abs(d - line) * 3.0 - (side == prefer ? bonus : 0.0) + (wet ? 40.0 : 0.0);
                 if (score < bestScore) {
+                    Spot here = new Spot(mid.relative(right, from).atY(base), facing, base);
+                    if (fit != null && !fit.test(here)) continue;
                     bestScore = score;
-                    best = new Spot(mid.relative(right, -12).atY(base), facing, base);
+                    best = here;
                 }
             }
             if (best != null) break;                       // the nearest line that has room

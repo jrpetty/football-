@@ -173,6 +173,9 @@ public final class Colonies {
         return found(level, mother, ground, now);
     }
 
+    /** [colony485] Whether a daughter town levels its ground (tests that time a bare founding turn it off). */
+    public static volatile boolean LEVELS = true;
+
     /** Send the party: the mother village pays the food, and a new village stands up. */
     public static boolean found(ServerLevel level, Villages.Village mother, BlockPos ground, long now) {
         UUID id = mother.id();
@@ -193,7 +196,16 @@ public final class Colonies {
             LAST.put(id, now - INTERVAL + 6000L);
             return false;
         }
-        int stood = VillageFolkSpawnerBlock.raiseParty(level, ground, 0.0F, party());
+        int stood;
+        // [colony485] The new town's board waits for its square to be level, as at any founding: put up on the ground as it lay, one
+        // ended three blocks under the square, and the courtyard before it was dug down to its foot.
+        boolean levels = founding && LEVELS;
+        if (levels) com.jrpetty.mcassistant.entity.TownPlain.holdBoard(true);
+        try {
+            stood = VillageFolkSpawnerBlock.raiseParty(level, ground, 0.0F, party());
+        } finally {
+            if (levels) com.jrpetty.mcassistant.entity.TownPlain.holdBoard(false);
+        }
         LAST.put(id, now);
         if (stood == 0) {
             for (ItemStack st : provisions) intoStores(level, mother, st);
@@ -214,6 +226,10 @@ public final class Colonies {
             com.jrpetty.mcassistant.entity.TownWays.colonised(id, colony.id(), day);   // [culture2] the mother's dish and faith go with them
             // Mother and daughter: a road between them, and caravans along it (Roads, Caravans).
             com.jrpetty.mcassistant.village.Ledger.link(id, colony.id());
+        }
+        // [colony485] And its ground is made level by its own folk, by hand, as every other founding's is.
+        if (levels && colony != null && !colony.id().equals(id)) {
+            com.jrpetty.mcassistant.entity.Founding.levelColony(level, colony);
         }
         // Like coming of age, a new village is a thing worth being told about.
         net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component.literal(

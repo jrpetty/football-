@@ -121,8 +121,19 @@ public final class Seating {
         BlockState st = level.getBlockState(pos);
         if (!(st.getBlock() instanceof FurnitureBlock fb)) return List.of();
         List<Spot> out = new ArrayList<>();
+        if (walledOver(level, pos)) return out;
         for (int i = 0; i < fb.seats(st).size(); i++) out.add(new Spot(pos.immutable(), i));
         return out;
+    }
+
+    /** [bench485] Is there a wall where a sitter's head would be? (A bench with a lighthouse's wall come down on the middle of it: a miner on their break sat
+     *  there with their head in the stone, was set out of it, and sat down in it again, forty times over.) */
+    static boolean walledOver(ServerLevel level, BlockPos pos) {
+        for (int up = 1; up <= 2; up++) {
+            BlockPos q = pos.above(up);
+            if (level.getBlockState(q).isSuffocating(level, q)) return true;
+        }
+        return false;
     }
 
     /** Is anybody on (or bound for) this seat: a folk that claimed it, a folk sat there, a player riding a seat on it? */

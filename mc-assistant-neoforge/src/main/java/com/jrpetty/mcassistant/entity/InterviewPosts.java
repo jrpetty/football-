@@ -691,8 +691,9 @@ final class InterviewPosts {
             }
             case TRADER -> {
                 // [emerald] The trade's own appointing, which takes the panel's choice first (EmeraldTrader.candidates).
-                VillageFolkEntity got = EmeraldTrader.appoint(level, v);
-                return got == winner ? "trades with the villagers for the town" : "is to trade with the villagers";
+                VillageFolkEntity got = EmeraldTrader.give(level, v, winner);   // [traders485]
+                return got == winner ? "trades with the villagers for the town" : got == null ? "is first in line when another trader is wanted"
+                    : "is first in line for the next place";
             }
             case DIVER -> {
                 // [diver] The town's own appointing, which takes the panel's choice first (Divers.shortlist).

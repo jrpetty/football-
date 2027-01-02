@@ -890,6 +890,38 @@ public class EmeraldGameTests {
         });
     }
 
+    /** [traders485] A town that wants one trader and has three keeps one. One whose folk are not all in yet (a world just opened) takes nobody on. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "ep18_traders_enough")
+    public static void ep18_traders_enough(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 6264000;
+        Town t = town(helper, x, 13, Villages.Age.IRON, StationTask.NONE, StationTask.GUARD, StationTask.GUARD, StationTask.FARM);
+        surplus(t);
+        fresh(t);
+        VanillaVillages.Known k = VanillaVillages.recordForTests(level, Kit.surface(level, x + OUT, Z), 24);
+        EmeraldTrader.knowForTests(t.v(), k, level.getDayTime() / 24000L);
+        Kit.Expect ex = new Kit.Expect();
+        ex.that(EmeraldTrader.reckonForTests(level, t.v()) == 1, "the town wants one trader");
+        for (int i = 0; i < 40; i++) Villages.recordBirth(t.id());
+        EmeraldTrader.tickForTests(level, t.v());
+        int early = EmeraldTrader.countForTests(t.id());
+        ex.that(early == 0, "nobody taken on while forty of the town's folk have still to come in: " + early);
+        for (int i = 0; i < 40; i++) Villages.recordDeath(t.id());
+        int n = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(t.id())) {
+            if (n < 3 && a instanceof VillageFolkEntity f && f.stationTask() == StationTask.NONE) {
+                EmeraldTrader.takeForTests(level, t.v(), f);
+                n++;
+            }
+        }
+        ex.that(EmeraldTrader.countForTests(t.id()) == 3, "test setup: three traders: " + n);
+        for (int i = 0; i < 4; i++) EmeraldTrader.tickForTests(level, t.v());
+        int left = EmeraldTrader.countForTests(t.id());
+        Kit.log("[VT] ep18 traders taken on before the folk were in: " + early + "; of three, kept: " + left);
+        ex.that(left == 1, "one trader kept of three: " + left);
+        done(helper, ex);
+    }
+
     /**
      * Buying by need. A Stone Age town of thirteen with forty emeralds, two books and a diamond pickaxe in its stores; a
      * player asks the trader for a Mending book. A librarian of a village of villagers sells Mending for twelve emeralds

@@ -705,4 +705,72 @@ public class FoundingGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [colony485] Settlers a town sends out make their ground level as any founders do: theirs was left as they found it, the board put up on the
+     * slope three blocks under the square and the courtyard dug down to its foot. Its board goes up once the square is level, on it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "f09_daughter")
+    public static void f09_a_daughter_town_on_a_slope(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        level.setDayTime(1000);
+        final int cx = 170000, cz = 12000, dx = 400;
+        final int radius = FoundingPlan.coreRadius(10), outer = radius + FoundingPlan.BAND_MAX;
+        Kit.hold(level, cx, cz, 48);
+        Kit.prepare(level, cx, cz, 48);
+        Kit.hold(level, cx + dx, cz, outer + 16);
+        Kit.prepare(level, cx + dx, cz, outer + 16);
+        BlockPos heart = Kit.surface(level, cx, cz);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(first != null, "the mother town");
+        Villages.Village mother = Villages.nearest(level, heart, 100);
+        net.minecraft.world.Container chest = (net.minecraft.world.Container) level.getBlockEntity(heart);
+        helper.assertTrue(chest != null, "the mother's stores");
+        for (net.minecraft.world.item.ItemStack st : List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 64),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 64),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 64),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 64),
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 64))) {
+            for (int i = 0; i < chest.getContainerSize(); i++) {
+                if (chest.getItem(i).isEmpty()) { chest.setItem(i, st); break; }
+            }
+        }
+        // The new town's ground: three blocks lower all along its east side, where the square's edge and the board would be.
+        for (int x = cx + dx + 9; x <= cx + dx + 40; x++) for (int z = cz - 40; z <= cz + 40; z++) {
+            BlockPos top = Kit.surface(level, x, z);
+            for (int k = 1; k <= 3; k++) level.setBlock(top.below(k), Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(top.below(4), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        }
+        BlockPos far = Kit.surface(level, cx + dx, cz);
+        boolean sent = com.jrpetty.mcassistant.Colonies.found(level, mother, far, level.getGameTime());
+        Villages.Village colony = Villages.nearest(level, far, 60);
+        helper.assertTrue(sent && colony != null && !colony.id().equals(mother.id()), "a daughter town is founded");
+        final java.util.UUID id = colony.id();
+        helper.assertTrue(com.jrpetty.mcassistant.entity.VillageBoards.boardOf(id) == null, "its board waits for the square");
+        final boolean[] done = { false };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (done[0] || t < 10 || t % 10 != 0) return;
+            BlockPos board = com.jrpetty.mcassistant.entity.VillageBoards.boardOf(id);
+            if (!com.jrpetty.mcassistant.entity.TownPlain.has(id) || !com.jrpetty.mcassistant.entity.TownPlain.finished(id) || board == null) {
+                if (t % 200 == 0) Kit.log("f09 @" + t + " " + Founding.status(level.getServer()) + "; plain " + com.jrpetty.mcassistant.entity.TownPlain.percent(id)
+                    + "%, board " + board);
+                return;
+            }
+            done[0] = true;
+            Villages.Village v = Villages.get(id);
+            int lv = com.jrpetty.mcassistant.entity.TownPlain.level(id);
+            int[] f = flat(level, v.centre().getX(), v.centre().getZ(), 12);
+            Kit.log("f09 done at " + t + ": the plain at y=" + lv + ", the square " + f[0] + " of " + f[1] + " within a block of y=" + f[2]
+                + "; the board at " + board.toShortString() + ", the heart " + v.centre().toShortString());
+            helper.assertTrue(f[0] * 100 >= f[1] * 95, "the daughter town's square is level: " + f[0] + " of " + f[1]);
+            helper.assertTrue(board.getY() > lv, "the board stands on the square, not under it: y=" + board.getY() + " against " + lv);
+            helper.succeed();
+        });
+    }
 }

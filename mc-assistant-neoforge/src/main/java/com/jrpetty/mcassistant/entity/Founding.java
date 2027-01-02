@@ -105,6 +105,8 @@ public final class Founding extends SavedData {
         @Nullable UUID village;
         /** A town already standing whose ground is levelled round it (/village level): nobody comes. */
         boolean existing;
+        /** [colony485] (A town already standing:) its board goes up once its square is level. */
+        boolean boardWaits;
         String soil = "";
         /** [found23] The name and look chosen on the founding screen (empty: the town's own). */
         String name = "", theme = "";
@@ -153,6 +155,7 @@ public final class Founding extends SavedData {
             t.putInt("Next", nextSpot);
             if (village != null) t.putUUID("Village", village);
             if (existing) t.putBoolean("Existing", true);
+            if (boardWaits) t.putBoolean("BoardWaits", true);
             t.putString("Soil", soil);
             if (!name.isEmpty()) t.putString("Name", name);                // [found23]
             if (!theme.isEmpty()) t.putString("Theme", theme);
@@ -180,6 +183,7 @@ public final class Founding extends SavedData {
             s.nextSpot = t.getInt("Next");
             s.village = t.hasUUID("Village") ? t.getUUID("Village") : null;
             s.existing = t.getBoolean("Existing");
+            s.boardWaits = t.getBoolean("BoardWaits");
             s.soil = t.getString("Soil");
             s.name = t.getString("Name");                                   // [found23]
             s.theme = t.getString("Theme");
@@ -489,6 +493,17 @@ public final class Founding extends SavedData {
      * it is. Nobody new comes, and the folk already there are kept from harm while the ground moves.
      */
     public static Outcome levelExisting(ServerLevel level, Villages.Village v, @Nullable ServerPlayer player) {
+        return levelExisting(level, v, player, false);
+    }
+
+    /** [colony485] A daughter town just founded (Colonies): the same, its board put up once the square is level. */
+    public static Outcome levelColony(ServerLevel level, Villages.Village v) {
+        Outcome o = levelExisting(level, v, null, true);
+        if (!o.ok()) VillageBoards.raiseAtFounding(level, v);              // no levelling there: its board at once, as it was
+        return o;
+    }
+
+    private static Outcome levelExisting(ServerLevel level, Villages.Village v, @Nullable ServerPlayer player, boolean board) {
         Founding f = of(level.getServer());
         if (f == null) return Outcome.no("The world is not ready.");
         if (level.dimensionType().hasCeiling()) return Outcome.no("There is no levelling ground under a roof of rock.");
@@ -503,6 +518,7 @@ public final class Founding extends SavedData {
         s.yaw = 0.0F;
         s.founder = player == null ? null : player.getUUID();
         s.existing = true;
+        s.boardWaits = board;
         s.village = v.id();
         s.count = 0;
         s.state = UNDER_WAY;
@@ -927,7 +943,7 @@ public final class Founding extends SavedData {
         }
         if (s.existing) {
             if (s.village != null && Villages.get(s.village) != null && !TownPlain.has(s.village)) {
-                TownPlain.bind(level, s.village, s.heart, g, s.radius, s.level, s.surface, 0, false, s.camp);
+                TownPlain.bind(level, s.village, s.heart, g, s.radius, s.level, s.surface, 0, s.boardWaits, s.camp);
                 s.camp = null;
             }
             finish(level, f, s);

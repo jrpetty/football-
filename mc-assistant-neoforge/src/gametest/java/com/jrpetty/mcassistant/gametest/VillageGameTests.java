@@ -611,7 +611,7 @@ public class VillageGameTests {
 
     /** A grown village sends out a founding party: a new village of its own a long way
      *  off, paid for out of the mother village's larder, and written down in its record. */
-    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "t16_colony")
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "t16_colony")
     public static void t16_colony(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -641,8 +641,13 @@ public class VillageGameTests {
         int foodBefore = storedAt(level, heart, Items.BREAD);
         BlockPos far = Kit.surface(level, 5200, 5000);
         boolean sent = com.jrpetty.mcassistant.Colonies.found(level, mother, far, level.getGameTime());
-        helper.runAtTickTime(20, () -> {
+        // ([colony485] Its stores are set down again once the ground under them is level: the plain is walked first.)
+        boolean[] looked = { false };
+        helper.onEachTick(() -> {
             Villages.Village colony = Villages.nearest(level, far, 40);
+            if (looked[0] || helper.getTick() < 20) return;
+            if (helper.getTick() < 1100 && (colony == null || !com.jrpetty.mcassistant.entity.TownPlain.has(colony.id()))) return;
+            looked[0] = true;
             int folk = colony == null ? 0 : Villages.headcount(colony.id());
             int foodAfter = storedAt(level, heart, Items.BREAD);
             int units = colony == null ? 0 : com.jrpetty.mcassistant.entity.Market.stock(level, colony.id(),

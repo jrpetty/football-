@@ -196,6 +196,15 @@ public final class CivicSites {
         return judge(g, heart, piece, origin.getX(), origin.getZ(), facing, Set.of());
     }
 
+    /** [colony485] The same, a spot on the town's own square: its ground is trodden bare from wall to wall, and that is no path of anybody's. */
+    @Nullable
+    public static Plot checkOnSquare(ServerLevel level, BlockPos heart, Piece piece, BlockPos origin, Direction facing) {
+        Ground g = new Ground(level, origin, Math.max(piece.w, piece.d) + 8, piece != Piece.HEART);
+        g.noGrowth = true;
+        g.square = true;
+        return judge(g, heart, piece, origin.getX(), origin.getZ(), facing, Set.of());
+    }
+
     @Nullable
     private static Plot judge(Ground g, BlockPos heart, Piece piece, int ox, int oz, Direction f, Set<Long> keepOff) {
         int w = piece.w, d = piece.d, n = w * d;
@@ -207,7 +216,7 @@ public final class CivicSites {
         r.kind = new byte[n];
         r.growth = new int[n];
         r.overhead = new boolean[n];
-        r.rowMayBePath = piece == Piece.HEART;
+        r.rowMayBePath = piece == Piece.HEART || g.square;
         int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, rowHi = Integer.MIN_VALUE;
         for (int j = 0; j < d; j++) {
@@ -300,6 +309,8 @@ public final class CivicSites {
         final boolean[] read, house;
         int paths = -1;
         boolean noGrowth;
+        /** [colony485] Its spots are on the town's own square. */
+        boolean square;
         private int[] pathDist;
 
         Ground(ServerLevel level, BlockPos centre, int reach, boolean houses) {

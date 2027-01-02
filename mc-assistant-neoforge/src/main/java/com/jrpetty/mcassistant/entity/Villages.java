@@ -4502,6 +4502,8 @@ public final class Villages {
     /** Where the courtyard goes: before the board, its back along the board's foot, its middle four blocks out. */
     @Nullable
     static Site courtSite(net.minecraft.server.level.ServerLevel level, UUID villageId) {
+        Village town = get(villageId);
+        if (town != null && VillageBoards.comingUp(level, town)) return null;     // [colony485] the board first, up onto the square
         BlockPos board = VillageBoards.boardOf(villageId);
         net.minecraft.core.Direction f = VillageBoards.facingOf(villageId);
         if (board == null || f == null) return null;
@@ -4509,6 +4511,12 @@ public final class Villages {
             .relative(f, 4);
         if (!Arrived.here(level, c.getX() >> 4, c.getZ() >> 4)) return null;
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ());
+        // [colony485] At the square's own level, not that of a pit dug there, nor of the lower ground a board on the square's edge looks over.
+        String noted = com.jrpetty.mcassistant.village.Ledger.note(villageId, SquareMend.LEVEL);
+        if (town != null && noted != null && !noted.isEmpty()) {
+            int floor = SquareMend.level(town) + 1;
+            if (Math.abs(y - floor) <= 6 && board.getY() >= floor) y = floor;
+        }
         return new Site(new BlockPos(c.getX(), Math.min(y, board.getY()), c.getZ()), f.getOpposite(), 0);
     }
 
@@ -4531,6 +4539,13 @@ public final class Villages {
     public static int[] seatLotForTests(UUID villageId) {
         com.jrpetty.mcassistant.village.TownPlan.Lot l = seatLot(villageId);
         return l == null ? null : new int[]{ l.x(), l.z() };
+    }
+
+    /** Tests: where the courtyard goes now, or null (none, or its board is being moved first). */
+    @Nullable
+    public static BlockPos courtSiteForTests(net.minecraft.server.level.ServerLevel level, UUID villageId) {
+        Site s = courtSite(level, villageId);
+        return s == null ? null : s.anchor();
     }
 
     /** Tests: the courtyard's ground {minX, maxX, minZ, maxZ}, or null. */

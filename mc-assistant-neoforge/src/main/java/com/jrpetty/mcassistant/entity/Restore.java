@@ -592,6 +592,11 @@ public final class Restore {
      * blocks, and nothing a player put there.
      */
     private static boolean inTheWay(Level level, Villages.Village v, Ledger.Building over, BuildGoal.Placement p, BlockState st) {
+        // [through485] Its windows, its doors and its ladders too, and its stairs whatever they were (a chapel's pews across a front room).
+        boolean fitted = p.part() == BuildGoal.Part.WINDOW && (st.getBlock() instanceof net.minecraft.world.level.block.IronBarsBlock || st.is(Blocks.GLASS))
+            || p.part() == BuildGoal.Part.DOOR && st.is(BlockTags.DOORS) || p.part() == BuildGoal.Part.LADDER && st.is(Blocks.LADDER)
+            || p.part() == BuildGoal.Part.BLOCK && (st.is(BlockTags.STAIRS) || st.is(BlockTags.SLABS));
+        if (fitted) return stands(v.id(), over) && TownBlocks.leftEmpty(level, v, p.pos()) && !(level instanceof ServerLevel own && PlayerBlocks.placed(own, p.pos()));
         if (p.part() != BuildGoal.Part.BLOCK || !stands(v.id(), over)) return false;
         if (!st.isCollisionShapeFullBlock(level, p.pos()) && !st.is(BlockTags.STAIRS) && !st.is(BlockTags.SLABS)) return false;
         return com.jrpetty.mcassistant.BlockLore.structural(new ItemStack(st.getBlock())) && !(level instanceof ServerLevel here && PlayerBlocks.placed(here, p.pos()))

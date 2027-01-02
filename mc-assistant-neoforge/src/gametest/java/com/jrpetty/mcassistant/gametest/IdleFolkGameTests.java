@@ -2390,6 +2390,51 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /** [colony485] A board put up three blocks under the square on its low side: moved up onto it, and the courtyard laid at the square's level. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if73_sunk")
+    public static void if73_a_board_under_the_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6528000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos c = v.centre();
+        int floor = Kit.surface(level, c.getX() + 5, c.getZ() + 9).getY();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        BlockPos old = com.jrpetty.mcassistant.entity.VillageBoards.boardOf(id);
+        if (old != null) {
+            for (int dx = -14; dx <= 14; dx++) for (int dz = -14; dz <= 14; dz++) for (int dy = 0; dy <= 7; dy++) {
+                BlockPos q = old.offset(dx, dy, dz);
+                if (level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.VillageBoardBlock) level.setBlock(q, air, 2);
+            }
+            com.jrpetty.mcassistant.entity.VillageBoards.gone(level, old);
+        }
+        // The low side: three down from ten blocks east of the heart.
+        for (int x = c.getX() + 15; x <= c.getX() + 30; x++) for (int z = c.getZ() - 20; z <= c.getZ() + 20; z++) {
+            for (int k = 1; k <= 3; k++) level.setBlock(new BlockPos(x, floor - k, z), air, 2);
+            level.setBlock(new BlockPos(x, floor - 4, z), net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+        }
+        BlockPos low = new BlockPos(c.getX() + 17, floor - 2, c.getZ() - 11);
+        com.jrpetty.mcassistant.block.VillageBoardBlock.raise(level, low, net.minecraft.core.Direction.WEST, id);
+        if (level.getBlockEntity(low) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
+        com.jrpetty.mcassistant.entity.VillageBoards.known(level, low, id);
+        com.jrpetty.mcassistant.village.Ledger.note(id, com.jrpetty.mcassistant.entity.SquareMend.LEVEL, Integer.toString(floor - 1));
+        BlockPos sunk = low.offset(-4, 0, 5);                              // the courtyard laid down there before it
+        com.jrpetty.mcassistant.village.Ledger.built(id, "court", sunk, net.minecraft.core.Direction.EAST);
+        BlockPos[] court = { null };
+        helper.succeedWhen(() -> {
+            court[0] = Villages.courtSiteForTests(level, id);
+            BlockPos board = com.jrpetty.mcassistant.entity.VillageBoards.boardOf(id);
+            Kit.log("[VT] if73 the square stands at y=" + floor + "; the board was at " + low.toShortString() + ", is at " + board + "; the courtyard goes at " + court[0]);
+            helper.assertTrue(court[0] != null, "the courtyard has its place once the board is up");
+            helper.assertTrue(board != null && board.getY() >= floor, "the board is up on the square: " + board);
+            helper.assertTrue(court[0].getY() == floor, "and the courtyard is level with it: " + court[0]);
+            helper.assertTrue(!(level.getBlockState(low).getBlock() instanceof com.jrpetty.mcassistant.block.VillageBoardBlock), "the old one is down");
+            helper.assertTrue(com.jrpetty.mcassistant.village.Ledger.buildings(id).stream().noneMatch(b -> b.anchor().equals(sunk)),
+                "and the courtyard down there is given up, to be laid again");
+        });
+    }
+
     /** [hill484] The high ground the stargazers keep their vigil on is levelled for houses: another is found, one that is there. */
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if69_hill")
     public static void if69_the_hill_dug_away(GameTestHelper helper) {

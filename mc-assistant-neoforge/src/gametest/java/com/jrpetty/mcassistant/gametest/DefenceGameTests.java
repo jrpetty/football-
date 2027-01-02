@@ -1840,4 +1840,64 @@ public class DefenceGameTests {
         helper.assertTrue(!before, "nobody waited for the far ground");
         helper.succeedWhen(() -> helper.assertTrue(CastleWall.arrivedForTests(level, far), "the far ground came"));
     }
+
+    /**
+     * [through485] A chapel set down through the end of a row of homes of the same town: it goes, and the row stands as it was. Two houses side by side on
+     * their own lots both stay.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw22_through")
+    public static void dw22_through_our_own(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1842000;
+        ground(level, x, Z, 60);
+        BlockPos heart = flat(level, x, Z, 50);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 4000L);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID town = a.ownerId();
+        net.minecraft.core.Direction north = net.minecraft.core.Direction.NORTH;
+        BlockPos homes = heart.offset(-28, 0, 28), chapel = homes.offset(7, 1, 1), one = heart.offset(22, 0, -22), two = one.offset(11, 0, 0);
+        java.util.Map<String, BlockPos> put = new java.util.LinkedHashMap<>();
+        put.put("house", one);
+        put.put("house2", two);
+        put.put("chapel", chapel);
+        put.put("terrace4", homes);
+        for (var e : put.entrySet()) com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, e.getKey(), e.getValue(), north, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(town, "house", one, north);
+        Ledger.built(town, "house2", two, north);
+        BlockPos fine = com.jrpetty.mcassistant.entity.NextTown.throughOursForTests(town);
+        Ledger.built(town, "terrace4", homes, north);
+        Ledger.built(town, "chapel", chapel, north);
+        BlockPos goes = com.jrpetty.mcassistant.entity.NextTown.throughOursForTests(town);
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> row = new java.util.HashMap<>();
+        java.util.Set<BlockPos> rows = new java.util.HashSet<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("terrace4", homes, north, 13)) {
+            rows.add(p.pos());
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK) row.put(p.pos(), level.getBlockState(p.pos()));
+        }
+        int before = 0;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("chapel", chapel, north, 13))
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && !rows.contains(p.pos()) && !level.getBlockState(p.pos()).isAir()) before++;
+        com.jrpetty.mcassistant.entity.NextTown.lookForTests(level, town);
+        boolean off = Ledger.buildings(town).stream().noneMatch(b -> b.structure().equals("chapel"));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int down = 0;
+        for (int i = 0; i < 80 && !com.jrpetty.mcassistant.entity.Restore.scaffolds(town).isEmpty(); i++) {
+            down += com.jrpetty.mcassistant.entity.Restore.clearForTests(level, Villages.get(town), 64);
+        }
+        int left = 0, lost = 0;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("chapel", chapel, north, 13))
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && p.pos().getY() > chapel.getY() && !rows.contains(p.pos())
+                && !level.getBlockState(p.pos()).isAir()) left++;
+        for (var e : row.entrySet()) if (!e.getValue().isAir() && level.getBlockState(e.getKey()).isAir()) lost++;
+        Kit.log("[VT] dw22 of the houses side by side goes " + fine + "; of the row and the chapel, the one at " + goes + " (chapel " + chapel + "); off the books " + off
+            + "; " + before + " blocks of it outside the row, " + down + " taken down, " + left + " left; the row lost " + lost + " of " + row.size());
+        helper.assertTrue(fine == null, "two houses on their own lots both stay: " + fine);
+        helper.assertTrue(chapel.equals(goes) && off, "the chapel gives way to the row of homes: " + goes);
+        helper.assertTrue(before > 100 && left < 12, "and comes down: " + left + " of " + before + " left");
+        helper.assertTrue(lost < 12, "and the row keeps its walls: " + lost + " lost");
+        helper.succeed();
+    }
 }

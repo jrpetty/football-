@@ -302,6 +302,11 @@ public final class TownPlain extends SavedData {
     /** [ground3] While the founding stands its first folk up: the board waits for its ground (VillageBoards.raiseAtFounding). */
     static volatile boolean HOLD_BOARD;
 
+    /** [colony485] A daughter town's party standing up (Colonies): its board waits for its level square too. */
+    public static void holdBoard(boolean on) {
+        HOLD_BOARD = on;
+    }
+
     public static boolean holdingBoard() {
         return HOLD_BOARD;
     }
@@ -1542,6 +1547,10 @@ public final class TownPlain extends SavedData {
         int folk = p.camp;
         p.camp = 0;
         Villages.Village v = Villages.get(p.village);
+        if (v != null && folk <= 0 && p.board) {                              // [colony485] a daughter town's: its stores came with it
+            p.board = false;
+            if (VillageBoards.boardOf(p.village) == null) VillageBoards.raiseAtFounding(level, v);
+        }
         if (v == null || folk <= 0) return;
         BlockPos centre = new BlockPos(p.hx, p.level + 1, p.hz);
         VillageSpawner.supplyChest(level, centre);

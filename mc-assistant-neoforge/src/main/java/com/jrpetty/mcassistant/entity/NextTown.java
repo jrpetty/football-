@@ -46,6 +46,7 @@ public final class NextTown {
     public static void resetForTests() {
         LOOKED.clear();
         HELD.clear();
+        TOLD.clear();
         WAITS.clear();
         ASKED.clear();
     }
@@ -196,6 +197,53 @@ public final class NextTown {
         return null;
     }
 
+    /** [through485] So much of one drawing in the cells of another's, and it stands through it. (Less is a step or a pillar against the other's wall.) */
+    private static final int THROUGH = 12;
+    private static final Set<Long> TOLD = ConcurrentHashMap.newKeySet();
+
+    /**
+     * [through485] One of this town's that stands through another of its own, and is the one to give way; or null. A chapel had been built through the end
+     * of a row of homes, whose lot the town had forgotten when the world was opened again: its doors in their walls and their stairs in its nave, and
+     * the menders of each put back what those of the other had taken out. The one that can best be built again goes, or of two alike the later.
+     */
+    @Nullable
+    static Ledger.Building throughOurs(Villages.Village v) {
+        List<Ledger.Building> all = Ledger.buildings(v.id());
+        int[][] ground = new int[all.size()][];
+        Ledger.Building goes = null;
+        for (int i = 0; i < ground.length; i++) {
+            Ledger.Building b = all.get(i);
+            if (Footways.skip(b.structure()) || NO_WALLS.contains(b.structure())) continue;
+            ground[i] = Footways.footprint(b, false);
+            for (int j = 0; j < i; j++) {
+                Ledger.Building t = all.get(j);
+                if (ground[j] == null || !within(t.anchor(), b.anchor()) || t.anchor().equals(b.anchor()) || Footways.gap(ground[i], ground[j]) >= 0) continue;
+                int shared = shared(b, t);
+                if (shared < THROUGH) continue;
+                int mine = mayGo(v.id(), b), theirs = mayGo(v.id(), t);
+                Ledger.Building one = mine == 0 && theirs == 0 ? null : mine >= theirs ? b : t;
+                if (TOLD.add(b.anchor().asLong() * 31 + t.anchor().asLong())) LOG.info("[MCA-NEXTTOWN] {}: the {} at {} and the {} at {} stand through each other, {} blocks of it: {}",
+                    Villages.name(v.id()), b.structure(), b.anchor().toShortString(), t.structure(), t.anchor().toShortString(), shared,
+                    one == null ? "neither can go" : "the " + one.structure() + " is the one to go");
+                if (goes == null) goes = one;
+            }
+        }
+        return goes;
+    }
+
+    /** How many of the first one's blocks, over its floor, are in cells the second has blocks or rooms in (over its own). */
+    private static int shared(Ledger.Building b, Ledger.Building t) {
+        Set<BlockPos> theirs = new java.util.HashSet<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(t.structure(), t.anchor(), t.facing(), 13)) {
+            if (p.pos().getY() >= t.anchor().getY()) theirs.add(p.pos());
+        }
+        int n = 0;
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(b.structure(), b.anchor(), b.facing(), 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR && p.pos().getY() >= b.anchor().getY() && theirs.contains(p.pos())) n++;
+        }
+        return n;
+    }
+
     /** What was found to give way and has not yet: its household waits for an empty house. */
     private static final Map<UUID, Ledger.Building> WAITS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> ASKED = new ConcurrentHashMap<>();
@@ -213,6 +261,7 @@ public final class NextTown {
         Long last = LOOKED.put(v.id(), day);
         if (last == null || last != day) {
             Ledger.Building b = inTheirs(v);
+            if (b == null) b = throughOurs(v);                                       // [through485]
             if (b == null) WAITS.remove(v.id());
             else WAITS.put(v.id(), b);
             ASKED.remove(v.id());
@@ -251,13 +300,13 @@ public final class NextTown {
             Homes.homes(id).remove(b.anchor().asLong());
             Ledger.note(id, "home/" + b.anchor().asLong(), "");
         }
-        boolean square = onTheirSquare(v, b.structure(), b.anchor(), b.facing());
+        boolean square = onTheirSquare(v, b.structure(), b.anchor(), b.facing()), ours = !square && !b.equals(inTheirs(v));
         Ledger.unbuilt(id, b.anchor(), b.structure());
         Villages.unbuilt(id, b.structure(), b.anchor());
         Restore.abandoned(id, b, level.getGameTime());
         LOG.info("[MCA-NEXTTOWN] {}: the {} at {} stands {}: given up, and taken down", Villages.name(id), b.structure(), b.anchor().toShortString(),
-            square ? "on another town's square" : "in another town's building");
-        Villages.tell(id, day, (Homes.isHome(b.structure()) ? "a house" : Villages.spoken(b.structure())) + (square ? " put up on the next town's square" : " built into one of the next town's") + " was given up, to be taken down");
+            square ? "on another town's square" : ours ? "through another of the town's own" : "in another town's building");
+        Villages.tell(id, day, (Homes.isHome(b.structure()) ? "a house" : Villages.spoken(b.structure())) + (square ? " put up on the next town's square" : ours ? " built through another of the town's" : " built into one of the next town's") + " was given up, to be taken down");
         return true;
     }
 
@@ -266,6 +315,14 @@ public final class NextTown {
     public static BlockPos inTheirsForTests(UUID village) {
         Villages.Village v = Villages.get(village);
         Ledger.Building b = v == null ? null : inTheirs(v);
+        return b == null ? null : b.anchor();
+    }
+
+    /** Tests: what gives way in this town for standing through another of its own, or null. */
+    @Nullable
+    public static BlockPos throughOursForTests(UUID village) {
+        Villages.Village v = Villages.get(village);
+        Ledger.Building b = v == null ? null : throughOurs(v);
         return b == null ? null : b.anchor();
     }
 

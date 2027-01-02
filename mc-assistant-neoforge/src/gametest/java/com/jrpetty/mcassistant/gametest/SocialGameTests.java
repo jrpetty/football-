@@ -247,6 +247,13 @@ public class SocialGameTests {
         }
         // Seats: one to a bench facing out, two facing each other over a picnic table.
         if (Seating.spots(level, row.get(0)).size() != 1) wanting.add("a bench's seats: " + Seating.spots(level, row.get(0)).size());
+        // [bench485] A wall come down on the middle of it: no seat there, nor with a block where a sitter's head goes.
+        level.setBlock(row.get(1).above(), Blocks.DIORITE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(row.get(2).above(2), Blocks.DIORITE.defaultBlockState(), Block.UPDATE_ALL);
+        int under = Seating.spots(level, row.get(1)).size() + Seating.spots(level, row.get(2)).size(), clear = Seating.spots(level, row.get(0)).size();
+        if (under != 0 || clear != 1) wanting.add("seats under a wall: " + under + ", and beside it " + clear);
+        level.removeBlock(row.get(1).above(), false);
+        level.removeBlock(row.get(2).above(2), false);
         BlockPos picnic = Kit.surface(level, t.heart().getX() + 20, t.heart().getZ() + 26);
         level.setBlock(picnic, StreetItems.PICNIC_TABLE.get().defaultBlockState(), Block.UPDATE_ALL);
         List<FurnitureBlock.Seat> ps = StreetItems.PICNIC_TABLE.get().seats(level.getBlockState(picnic));

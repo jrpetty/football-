@@ -695,12 +695,70 @@ public final class EmeraldTrader {
             WANTED.put(id, reckon(level, v));
         }
         int want = WANTED.getOrDefault(id, 0);
+        // [traders485] Not till the town's folk have come in with their ground: a world opened again counted its traders before they were there, found
+        // none and took on another, every time it was opened. Three of them walked to the same village on the same morning.
+        if (Villages.loadedCount(id) * 10 < Villages.headcount(id) * 9) return;
+        if (want > 0 && traders(id, true).size() > want) {
+            spareOne(level, v);
+            return;
+        }
         if (want > 0 && traders(id, true).size() < want) {
             // [interviews] Two or more who want the place: it is held open for its interview (Interviews), and given
             // after it to the panel's choice (candidates puts it first).
             List<VillageFolkEntity> few = candidates(v);
             if (few.isEmpty() || !Interviews.vacancy(level, id, POST_KEY, few.get(0))) appoint(level, v);
         }
+    }
+
+    /** [traders485] One trader more than the town wants: the one with the least trading behind them, at home, back to the town's other work. */
+    private static void spareOne(ServerLevel level, Villages.Village v) {
+        VillageFolkEntity least = null;
+        for (VillageFolkEntity f : traders(v.id(), false)) {
+            if (f.expedition() != null || f.trip() != null || f.isHired() || f.isSleeping()) continue;
+            if (least == null || tradedMore(least, f, v.id())) least = f;
+        }
+        if (least == null) return;
+        unload(level, least, v, null);
+        least.setStation(null, StationTask.NONE);
+        long day = level.getDayTime() / 24000L;
+        least.persona().remember(day, "the town had traders enough, and I went back to its other work", 2);
+        Villages.tell(v.id(), day, least.displayNameCap() + " gave up trading with the villagers: the town has traders enough");
+        LOG.info("[MCA-EMERALD] {} of {} let go from the trade: more traders than the town wants", least.displayNameCap(), Villages.name(v.id()));
+    }
+
+    /** Has the first of these more to keep them at the trade than the second: the panel's choice, then their years at it? */
+    private static boolean tradedMore(VillageFolkEntity a, VillageFolkEntity b, UUID id) {
+        int pa = Interviews.preferred(id, POST_KEY, a), pb = Interviews.preferred(id, POST_KEY, b);
+        if (pa != pb) return pa > pb;
+        return a.tradeLevel(StationTask.EMERALD) > b.tradeLevel(StationTask.EMERALD);
+    }
+
+    /** [traders485] The panel's choice given the place: them, if they are about and not the leader, or else the next of the town's own choosing. Null if
+     *  the town has all the traders it wants by now. */
+    @Nullable
+    static VillageFolkEntity give(ServerLevel level, Villages.Village v, VillageFolkEntity winner) {
+        if (!placeOpen(v.id())) return null;
+        if (!v.id().equals(winner.ownerId()) || winner.isBaby() || winner.isHired() || !winner.isAlive() || winner.trip() != null || winner.expedition() != null
+            || Villages.holdsTheLead(v.id(), winner.getUUID(), level.getGameTime())) return appoint(level, v);
+        take(level, v, winner);
+        return winner;
+    }
+
+    /** Tests: the town's round of its traders, now. */
+    public static void tickForTests(ServerLevel level, Villages.Village v) {
+        WANTED.put(v.id(), reckon(level, v));
+        RECKONED.put(v.id(), level.getGameTime());
+        tick(level, v);
+    }
+
+    /** Tests: take this one on as a trader. */
+    public static void takeForTests(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        take(level, v, f);
+    }
+
+    /** Tests: how many traders the town has. */
+    public static int countForTests(UUID village) {
+        return traders(village, true).size();
     }
 
     /** How many traders the town wants (0, 1 or 2), as last reckoned. Villages' share of the trades asks it. */
