@@ -136,6 +136,8 @@ public final class EmeraldTrader {
         Items.STICK, Items.FLINT, Items.PAPER, Items.ROTTEN_FLESH, Items.GOLD_INGOT, Items.IRON_INGOT, Items.CHICKEN,
         Items.PORKCHOP, Items.RABBIT, Items.MUTTON, Items.BEEF, Items.CLAY_BALL, Items.GLASS_PANE, Items.LEATHER };
     private static final Set<Item> BOUGHT_SET = new HashSet<>(List.of(BOUGHT));
+    /** [load484] The most a trip's goods are worth, in coins, and while the town's money is tight; what is dear, for a village whose stalls nobody knows. */
+    private static final double LOAD_MOST = 600, LOAD_SHORT = 200, DEAR = 6;
 
     /** Is this something the villagers buy (and so something the trader might carry out to sell)? */
     public static boolean sellable(ItemStack s) {
@@ -512,8 +514,28 @@ public final class EmeraldTrader {
 
     /** The villagers of a village of villagers, as far as they are about. */
     static List<Villager> villagersOf(ServerLevel level, Hamlet h) {
-        AABB box = new AABB(h.x0 - 12, h.centre.getY() - 24, h.z0 - 12, h.x1 + 13, h.centre.getY() + 24, h.z1 + 13);
+        // [stalls484] From the bottom of the world to the top of it: a village never seen is written down at the height the world plans it at, and one on
+        // ground at seventy-one was down as at thirty-five. Its trader walked five hundred and sixty blocks there four times and saw nobody.
+        AABB box = new AABB(h.x0 - 12, level.getMinBuildHeight(), h.z0 - 12, h.x1 + 13, level.getMaxBuildHeight(), h.z1 + 13);
         return level.getEntitiesOfClass(Villager.class, box, EmeraldTrader::trades);
+    }
+
+    /** [jobs484] Are there grown villagers about the village with no trade yet? */
+    static boolean lookingForWork(ServerLevel level, Hamlet h) {
+        AABB box = new AABB(h.x0 - 12, level.getMinBuildHeight(), h.z0 - 12, h.x1 + 13, level.getMaxBuildHeight(), h.z1 + 13);
+        return !level.getEntitiesOfClass(Villager.class, box, x -> x.isAlive() && !x.isBaby() && !x.isSleeping()
+            && x.getVillagerData().getProfession() == VillagerProfession.NONE).isEmpty();
+    }
+
+    /** [stalls484] Have the folk and beasts of the ground kept awake round the village's middle come in yet? */
+    private static boolean folkIn(ServerLevel level, Hamlet h) {
+        int cx = h.centre.getX() >> 4, cz = h.centre.getZ() >> 4;
+        for (int x = Math.max(cx - 3, (h.x0 >> 4)); x <= Math.min(cx + 3, (h.x1 >> 4)); x++) {
+            for (int z = Math.max(cz - 3, (h.z0 >> 4)); z <= Math.min(cz + 3, (h.z1 >> 4)); z++) {
+                if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(x, z))) return false;
+            }
+        }
+        return true;
     }
 
     // ================================================================== what the town wants
@@ -1130,14 +1152,23 @@ public final class EmeraldTrader {
                 }
             }
         }
-        if (room.isEmpty()) for (Item it : BOUGHT) room.put(it, 64);
+        boolean guess = room.isEmpty();
+        if (guess) for (Item it : BOUGHT) room.put(it, 64);
+        // [load484] What the load may be worth: the town's market is owed for every bit of it until it is home again, and a town that owed its market ten
+        // thousand had sixty-four bars of gold carried out at twenty-five coins each, for a village nobody had seen a stall of. Dear things only where
+        // somebody is known to buy them.
+        double purse = TownBudget.pressure(id) > 0 ? LOAD_SHORT : LOAD_MOST;
         int kinds = 0;
         for (Map.Entry<Item, Integer> e : room.entrySet()) {
             if (kinds >= 5) break;
             Item it = e.getKey();
             int spare = Budget.spare(level, id, new ItemStack(it));
             int n = Math.min(Math.min(spare, e.getValue()), 64);
+            double each = MarketMaker.ask(level, id, new ItemStack(it));
+            if (guess && each > DEAR) continue;
+            if (each > 0) n = Math.min(n, (int) (purse / each));
             if (n < 4) continue;
+            purse -= n * each;
             int took = 0;
             for (ItemStack s : Caravans.takeOut(level, v, x -> x.is(it) && sellable(x), n)) {
                 ItemStack left = f.insertGiven(s);
@@ -1405,6 +1436,13 @@ public final class EmeraldTrader {
             h.z1 = k.z1();
             if (f.ownerId() != null) save(f.ownerId(), book(f.ownerId()));
         }
+        if (Arrived.here(level, h.centre.getX() >> 4, h.centre.getZ() >> 4)) {                  // [stalls484] its middle, at the height its ground is
+            BlockPos top = Scouts.surface(level, h.centre);
+            if (Math.abs(top.getY() - h.centre.getY()) > 8) {
+                h.centre = top;
+                if (f.ownerId() != null) save(f.ownerId(), book(f.ownerId()));
+            }
+        }
         t.stage = Stage.LOOK;
         t.arrivedTick = f.tickCount;
         t.stall = h.centre;
@@ -1419,7 +1457,8 @@ public final class EmeraldTrader {
     static boolean raided(ServerLevel level, Hamlet h) {
         Raid raid = level.getRaidAt(h.centre);
         if (raid != null && raid.isActive()) return true;
-        AABB box = new AABB(h.x0 - 24, h.centre.getY() - 24, h.z0 - 24, h.x1 + 25, h.centre.getY() + 24, h.z1 + 25);
+        AABB box = new AABB(h.x0 - 24, level.getSeaLevel() - 24, h.z0 - 24, h.x1 + 25, level.getMaxBuildHeight(), h.z1 + 25);   // [stalls484]
+        if (h.centre.getY() - 24 < box.minY) box = box.setMinY(h.centre.getY() - 24);
         return !level.getEntitiesOfClass(Raider.class, box, r -> r.isAlive()
             && (r.getCurrentRaid() != null || !(r instanceof net.minecraft.world.entity.monster.Witch))).isEmpty();
     }
@@ -1466,7 +1505,12 @@ public final class EmeraldTrader {
         switch (t.stage) {
             case LOOK -> {
                 // Two looks round (the far side's villagers come into the world as their ground wakes), then to work.
-                if (f.tickCount - t.arrivedTick < 60 && !quickForTests) {
+                // [stalls484] And while nobody is to be seen, until the ground's folk have come in with it (a minute at most).
+                int here = f.tickCount - t.arrivedTick;
+                // [jobs484] Or while nobody buys what it brought and there are villagers still to take up a trade: one that nobody has been near since the world
+                // was made has hardly a stall open, and its people only go to their work once they are awake.
+                if (!quickForTests && (here < 60 || here < 1200 && (folk.isEmpty() && !folkIn(level, h)
+                        || !t.toSell.isEmpty() && lookingForWork(level, h) && sellRound(folk, f, t).isEmpty()))) {
                     if (f.getNavigation().isDone()) f.walkTo(h.centre, 0.9D);
                     f.hobbyNow = "looking round " + h.name;
                     return;

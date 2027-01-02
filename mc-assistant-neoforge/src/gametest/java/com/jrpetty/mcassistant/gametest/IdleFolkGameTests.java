@@ -2267,6 +2267,155 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /**
+     * [aside484] A park the town set out, and a building put down in the middle of it: the edge of the town is not looked for on ground set aside, the park
+     * that was built on is let go, and the match is on open ground, not in the cells under the roof.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if68_park")
+    public static void if68_a_jail_in_the_park(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6428000, 6);
+        Villages.Village v = Villages.get(id);
+        BlockPos c = v.centre();
+        int y = Kit.surface(level, c.getX() + 31, c.getZ()).getY();
+        var park = new com.jrpetty.mcassistant.entity.GreatParks.Green(com.jrpetty.mcassistant.entity.GreatParks.MID, c.getX() + 20, c.getZ() - 10, c.getX() + 41, c.getZ() + 11, y - 1,
+            net.minecraft.core.Direction.WEST);
+        com.jrpetty.mcassistant.entity.GreatParks.addForTests(id, park);
+        com.jrpetty.mcassistant.entity.SiteClaims.claim(id, "park", park.x0(), park.z0(), park.x1(), park.z1());
+        boolean aside = com.jrpetty.mcassistant.entity.AgeSites.setAside(id, c.getX() + 36, c.getZ() - 4, c.getX() + 46, c.getZ() + 6);
+        boolean clear = com.jrpetty.mcassistant.entity.AgeSites.setAside(id, c.getX() - 46, c.getZ() - 4, c.getX() - 36, c.getZ() + 6);
+        BlockPos jail = new BlockPos(c.getX() + 31, y, c.getZ() + 2);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "jailhouse", jail, net.minecraft.core.Direction.WEST, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "jailhouse", jail, net.minecraft.core.Direction.WEST);
+        com.jrpetty.mcassistant.entity.GreatParks.builtUponForTests(level, v);
+        int parks = com.jrpetty.mcassistant.entity.GreatParks.greens(id).size();
+        boolean after = com.jrpetty.mcassistant.entity.AgeSites.setAside(id, c.getX() + 36, c.getZ() - 4, c.getX() + 46, c.getZ() + 6);
+        BlockPos green = com.jrpetty.mcassistant.entity.Clubs.greenForTests(level, v);
+        var in = com.jrpetty.mcassistant.entity.TownBlocks.buildingAt(level, v, green);
+        Kit.log("[VT] if68 set aside " + aside + ", the other side " + clear + "; parks after the jail " + parks + ", still set aside " + after + "; the green at "
+            + green.toShortString() + " in " + (in == null ? "nothing" : in.structure()) + ", heart " + c.toShortString());
+        helper.assertTrue(aside, "a park's ground is set aside");
+        helper.assertTrue(!clear, "and the other side of the town is not");
+        helper.assertTrue(parks == 0 && !after, "a park built on is let go, and its ground with it: " + parks + " " + after);
+        helper.assertTrue(in == null, "the match not in a building: " + green.toShortString());
+        helper.succeed();
+    }
+
+    /** [refit484] A town with no money for its small works: a new look not begun waits for it, and one half on has a hand called to it all the same. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if70_refit")
+    public static void if70_half_a_renovation(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6468000, 16);
+        Villages.Village v = Villages.get(id);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 20, v.centre().getZ() + 4);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "house", at, net.minecraft.core.Direction.NORTH);
+        for (int dy = 1; dy <= 3; dy++) for (int d = -3; d <= 3; d++) level.setBlock(at.offset(d, dy, 0), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        for (int dy = 1; dy <= 3; dy++) for (int dx = -6; dx <= 6; dx++) level.setBlock(at.offset(dx, dy, 3), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        var house = new com.jrpetty.mcassistant.village.Ledger.Building("house", at, net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        com.jrpetty.mcassistant.entity.TownBudget.smallWorksForTests(id, true);
+        try {
+            int cold = com.jrpetty.mcassistant.entity.Renovation.renovate(level, v, house, 12, false);
+            BlockPos before = com.jrpetty.mcassistant.entity.Renovation.handForTests(level, id);
+            com.jrpetty.mcassistant.village.Ledger.note(id, "renobegun/" + at.asLong(), "1");
+            int warm = com.jrpetty.mcassistant.entity.Renovation.renovate(level, v, house, 12, false);
+            BlockPos after = com.jrpetty.mcassistant.entity.Renovation.handForTests(level, id);
+            Kit.log("[VT] if70 a wall out of the house at " + at.toShortString() + ": not begun " + cold + ", a hand to " + before + "; half on " + warm + ", a hand to " + after);
+            helper.assertTrue(before == null, "nobody called to a new look with no money for it: " + before);
+            helper.assertTrue(after != null && after.closerThan(at, 12), "a hand called to the one half on: " + after);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Renovation.surveyForTests(level, v).contains(at), "and it is on the town's list till it is done");
+        } finally {
+            com.jrpetty.mcassistant.entity.TownBudget.smallWorksForTests(id, null);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        }
+        helper.succeed();
+    }
+
+    /** [lamps484] The smith's turn for the lamps, with picks and armour still to make: one in four, while the houses want them and the iron runs to it. */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "if71_lamps")
+    public static void if71_a_turn_for_the_lamps(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6488000, 4);
+        Villages.Village v = Villages.get(id);
+        Villages.ageForTests(id, Villages.Age.IRON);
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        long now = level.getGameTime(), turn = now / 400;
+        long wait = (3 - turn % 4 + 4) % 4;
+        int delay = wait == 0 ? 1 : (int) ((turn + wait) * 400 - now + 1);
+        helper.runAfterDelay(delay, () -> {
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64));
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK, 16));
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 8));
+            Villages.forgetStock();
+            com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 0);
+            String none = com.jrpetty.mcassistant.entity.Crafts.smithForTests(level, v, f);
+            com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 20);
+            String some = com.jrpetty.mcassistant.entity.Crafts.smithForTests(level, v, f);
+            Kit.log("[VT] if71 on the fourth turn: no lamps wanted, " + none + "; twenty wanted, " + some);
+            helper.assertTrue(none == null || !none.contains("lantern"), "the forging first with no lamps wanted: " + none);
+            helper.assertTrue(some != null && some.startsWith("4 lanterns"), "four lanterns in their turn: " + some);
+            helper.succeed();
+        });
+    }
+
+    /** [footing484] A bell tower set two blocks down at the side of a level square: the levelling crew leaves its footings to it. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "if72_footing")
+    public static void if72_the_towers_own_footing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 6508000, 4);
+        Villages.Village v = Villages.get(id);
+        com.jrpetty.mcassistant.entity.TownPlain.madeForTests(level, v, 30);
+        BlockPos at = v.centre().offset(-8, -2, 0);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            for (int y = 0; y < 2; y++) level.setBlock(at.offset(dx, y, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(at.offset(dx, -1, dz), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 2);
+        }
+        int open = com.jrpetty.mcassistant.entity.TownPlain.recheckForTests(level, id);
+        com.jrpetty.mcassistant.entity.TownPlain.madeForTests(level, v, 30);
+        com.jrpetty.mcassistant.village.Ledger.built(id, "belltower", at, net.minecraft.core.Direction.EAST);
+        int built = com.jrpetty.mcassistant.entity.TownPlain.recheckForTests(level, id);
+        Kit.log("[VT] if72 a pit five across by the square, two deep: " + open + " columns to fill; with the bell tower's footing in it, " + built);
+        helper.assertTrue(open >= 20, "a pit in the square is the crew's to fill: " + open);
+        helper.assertTrue(built == 0, "and a building's footing is not: " + built);
+        helper.succeed();
+    }
+
+    /** [hill484] The high ground the stargazers keep their vigil on is levelled for houses: another is found, one that is there. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if69_hill")
+    public static void if69_the_hill_dug_away(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6448000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos c = v.centre();
+        var dirt = net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState();
+        BlockPos one = Kit.surface(level, c.getX() + 24, c.getZ() + 4), two = Kit.surface(level, c.getX() - 24, c.getZ() - 4);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            for (int dy = 0; dy < 6; dy++) level.setBlock(one.offset(dx, dy, dz), dirt, 2);
+            for (int dy = 0; dy < 3; dy++) level.setBlock(two.offset(dx, dy, dz), dirt, 2);
+        }
+        BlockPos first = com.jrpetty.mcassistant.entity.Beliefs.hillForTests(level, v), kept = com.jrpetty.mcassistant.entity.Beliefs.hillForTests(level, v);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy < 6; dy++)
+            level.setBlock(one.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        BlockPos then = com.jrpetty.mcassistant.entity.Beliefs.hillForTests(level, v);
+        Kit.log("[VT] if69 the hill at " + first + ", kept " + kept + "; dug away, " + then);
+        helper.assertTrue(first != null && first.getY() == one.getY() + 6, "the higher of the two: " + first);
+        helper.assertTrue(first.equals(kept), "kept while it stands");
+        helper.assertTrue(then != null && then.getY() == two.getY() + 3, "the other one when it is gone: " + then);
+        helper.succeed();
+    }
+
     /** [bank483] A fisher in a boat with the bank's earth all round it and over its head: out of the boat and onto the grass, not dead in it. */
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if67_bank")
     public static void if67_a_boat_in_the_bank(GameTestHelper helper) {

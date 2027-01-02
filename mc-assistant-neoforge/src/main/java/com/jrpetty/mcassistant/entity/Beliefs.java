@@ -104,6 +104,7 @@ public final class Beliefs {
         BLESSED.clear();
         KEPT.clear();
         LEADER.clear();
+        HILL_LOOKED.clear();
     }
 
     /** The town's faith, once chosen; null before. */
@@ -395,11 +396,41 @@ public final class Beliefs {
         return bank;
     }
 
-    /** The high ground: the highest open ground within forty blocks of the heart (looked over once and kept). */
+    private static final Map<UUID, Long> HILL_LOOKED = new ConcurrentHashMap<>();
+
+    /**
+     * [hill484] Is the town's high ground no more? It is looked for in the first days, and the town levels the ground for its houses after: a town's
+     * stargazers stood crowded at the foot of a hill dug away a week before, looking for the way up it, and not one kept the vigil.
+     */
+    static boolean hillGone(ServerLevel level, Villages.Village v, BlockPos had) {
+        if (!Arrived.here(level, had)) return false;
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, had.getX(), had.getZ());
+        if (burial(v.id()) == Burial.CAIRN) return Math.abs(top - had.getY()) > 3;    // (a cairn on it is two high)
+        return Math.abs(top - had.getY()) > 1 || TownBlocks.buildingAt(level, v, had) != null;
+    }
+
+    /** Tests: the town's high ground, looked for afresh whenever it may be. */
+    @Nullable
+    public static BlockPos hillForTests(ServerLevel level, Villages.Village v) {
+        HILL_LOOKED.remove(v.id());
+        return hill(level, v);
+    }
+
+    /** The high ground: the highest open ground within forty blocks of the heart (looked over and kept, till it is dug away or built on). */
     @Nullable
     static BlockPos hill(ServerLevel level, Villages.Village v) {
         BlockPos had = spot(v.id(), "rites.hill");
-        if (had != null) return had;
+        if (had != null && !hillGone(level, v, had)) return had;
+        long now = level.getGameTime();
+        Long looked = HILL_LOOKED.get(v.id());
+        if (looked != null && now - looked < 1200L && now >= looked) return null;
+        HILL_LOOKED.put(v.id(), now);
+        if (had != null && burial(v.id()) == Burial.CAIRN) {                          // its dead lie there: the same ground, at the height it is now
+            BlockPos top = had.atY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, had.getX(), had.getZ()));
+            TownWays.note(v.id(), "rites.hill", Long.toString(top.asLong()));
+            return top;
+        }
+        Reach walk = Reach.last(v.id());
         BlockPos c = v.centre(), best = null;
         for (int dx = -40; dx <= 40; dx += 4) {
             for (int dz = -40; dz <= 40; dz += 4) {
@@ -414,7 +445,9 @@ public final class Beliefs {
                     || ground.is(net.minecraft.tags.BlockTags.TERRACOTTA);
                 if (!natural || !level.getFluidState(top.below()).isEmpty() || !level.getBlockState(top).canBeReplaced()) continue;
                 if (Villages.onFarmland(v.id(), dx, dz, 1, 1)) continue;
-                if (best == null || top.getY() > best.getY()) best = top;
+                if (best != null && top.getY() <= best.getY()) continue;
+                if (walk != null && walk.covers(x, z) && !walk.reaches(x, z, 2) || TownBlocks.buildingAt(level, v, top) != null) continue;
+                best = top;
             }
         }
         if (best != null) TownWays.note(v.id(), "rites.hill", Long.toString(best.asLong()));

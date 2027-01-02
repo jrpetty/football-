@@ -1217,6 +1217,27 @@ public final class TownPlain extends SavedData {
     }
 
     private static Op opFor(ServerLevel level, Plan p, int i) {
+        Op op = groundwork(level, p, i);
+        return op != DONE && op != HELD && op != WAIT && built(level, p, i) ? DONE : op;
+    }
+
+    /**
+     * [footing484] A column of the square that a building of the town's stands on: its ground is the building's, whatever height that is at. A bell
+     * tower set two blocks down by the square had its stone footing dug out for earth by the levelling crew as often as its builders laid it.
+     */
+    private static boolean built(ServerLevel level, Plan p, int i) {
+        if (!TownPlan.isSquare(p.dx(i), p.dz(i))) return false;
+        Villages.Village v = Villages.get(p.village);
+        if (v == null) return false;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = p.target(i) - 3; y <= p.target(i) + 3; y++) {
+            com.jrpetty.mcassistant.village.Ledger.Building b = TownBlocks.buildingAt(level, v, m.set(p.x(i), y, p.z(i)));
+            if (b != null && !Footways.skip(b.structure()) && com.jrpetty.mcassistant.village.Ledger.buildings(v.id()).contains(b)) return true;
+        }
+        return false;
+    }
+
+    private static Op groundwork(ServerLevel level, Plan p, int i) {
         int x = p.x(i), z = p.z(i), t = p.target(i);
         net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
         if (chunk == null) return WAIT;

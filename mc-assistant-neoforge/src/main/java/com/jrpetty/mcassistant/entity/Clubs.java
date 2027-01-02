@@ -560,6 +560,12 @@ public final class Clubs {
 
     private static final Map<UUID, Object[]> GREENS = new ConcurrentHashMap<>();
 
+    /** Tests: the middle of the ground the town's match would be on, looked for now. */
+    public static BlockPos greenForTests(ServerLevel level, Villages.Village v) {
+        GREENS.remove(v.id());
+        return green(level, v).centre();
+    }
+
     static Field findGreen(ServerLevel level, Villages.Village v) {
         Ledger.Building p = Pitch.of(v.id());
         if (p != null) return new Field(p.anchor(), p.facing(), true);
@@ -571,18 +577,19 @@ public final class Clubs {
                 int x = base.getX() + (int) Math.round(Math.sin(a) * (r + 14)), z = base.getZ() + (int) Math.round(Math.cos(a) * (r + 14));
                 if (!Arrived.here(level, x >> 4, z >> 4)) continue;
                 BlockPos c = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-                if (flat(level, c, Direction.EAST)) return new Field(c, Direction.EAST, false);
+                if (flat(level, v, c, Direction.EAST)) return new Field(c, Direction.EAST, false);
             }
         }
         return new Field(base, Direction.EAST, false);
     }
 
-    static boolean flat(ServerLevel level, BlockPos c, Direction along) {
+    static boolean flat(ServerLevel level, Villages.Village v, BlockPos c, Direction along) {
         Field f = new Field(c, along, false);
         for (int u = -HALF_WIDE - 1; u <= HALF_WIDE + 1; u += 2) {
             for (int w = -HALF_LONG - 1; w <= HALF_LONG + 1; w += 2) {
                 BlockPos p = f.at(u, w);
                 if (!Arrived.here(level, p)) return false;              // [wait461]
+                if (TownBlocks.buildingAt(level, v, p) != null || TownBlocks.buildingAt(level, v, p.below()) != null) return false;   // [green484] nobody's floor, nobody's roof
                 if (Math.abs(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - c.getY()) > 1) return false;
                 if (!level.getFluidState(p.below()).isEmpty()) return false;
             }
@@ -869,7 +876,7 @@ public final class Clubs {
         if (keeper) {
             // In goal: across the mouth after the ball, and a clearance up the field when it comes near.
             Vec3 at = m.field.point(Math.max(-1.5, Math.min(1.5, uw[0])), -attack * (HALF_LONG - 0.5));
-            if (f.position().distanceToSqr(at) > 0.8 && (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 8)) {
+            if (f.distanceToSqr(at.x, f.getY(), at.z) > 0.8 && (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 8)) {
                 f.getNavigation().moveTo(at.x, at.y, at.z, 1.0D);
                 f.hobbyTick = f.tickCount;
             }
@@ -907,7 +914,7 @@ public final class Clubs {
             double u = -HALF_WIDE + 1 + (i * 3) % (2 * HALF_WIDE - 1);
             double w = dead ? -attack * (2 + i) : -attack * 2 + attack * (uw[1] * attack > 0 ? 2 : -1) + (i % 2 == 0 ? -attack * 3 : 0) + uw[1] * 0.4;
             Vec3 at = m.field.point(u, Math.max(-HALF_LONG + 1, Math.min(HALF_LONG - 1, w)));
-            if (f.position().distanceToSqr(at) > 4 && (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 30)) {
+            if (f.distanceToSqr(at.x, f.getY(), at.z) > 4 && (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 30)) {
                 f.getNavigation().moveTo(at.x, at.y, at.z, 0.9D);
                 f.hobbyTick = f.tickCount;
             }

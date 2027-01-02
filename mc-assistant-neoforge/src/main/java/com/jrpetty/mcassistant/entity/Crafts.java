@@ -492,6 +492,12 @@ public final class Crafts {
             new Smithing(Items.DIAMOND_CHESTPLATE, Items.DIAMOND, 8, 0, 0, 0),
             new Smithing(Items.DIAMOND_LEGGINGS, Items.DIAMOND, 7, 0, 0, 0),
             new Smithing(Items.DIAMOND_BOOTS, Items.DIAMOND, 4, 0, 0, 0));
+        // [lamps484] One turn in four to the lamps while the town's buildings want them: with a watch of thirty-six to arm there was never a turn left
+        // over, and a town with four hundred torches and two hundred bars had sixty lamps wanting in its houses and not a lantern made.
+        if ((level.getGameTime() / EVERY) % 4 == 3) {
+            String lamps = lampTurn(level, v);
+            if (lamps != null) return lamps;
+        }
         // The watch's bows and arrows, turn about with the iron work: a guard on the wall with
         // nothing to shoot is no guard, and a miner with a broken pick is no miner.
         boolean fletchFirst = (level.getGameTime() / EVERY) % 2 == 0;
@@ -558,6 +564,34 @@ public final class Crafts {
     }
 
     private static final int IRON_PLENTY = 256;
+    /** [lamps484] Bars kept back from the lamps its buildings are dark for: the next pick. And how many lamps the smith makes at a turn. */
+    private static final int LAMP_IRON = 3, LAMPS_A_TURN = 4;
+
+    /** [lamps484] Lanterns for the buildings that are dark without them, whatever else the iron is being put by for: it is less than a bar a lamp. */
+    @Nullable
+    private static String lampTurn(ServerLevel level, Villages.Village v) {
+        int dark = Restore.darkPlaces(v.id()), made = 0;
+        if (dark <= 4) return null;
+        int keep = Math.min(4 * LANTERNS_KEPT, dark);
+        while (made < LAMPS_A_TURN && stock(level, v, s -> s.is(Items.LANTERN)) < keep && lantern(level, v, LAMP_IRON)) made++;
+        return made == 0 ? null : made == 1 ? "a lantern, of eight nuggets and a torch" : made + " lanterns, of eight nuggets and a torch each";
+    }
+
+    /** A lantern into the stores, of eight nuggets and a torch out of them; the bar for the nuggets if so many are left after it. */
+    private static boolean lantern(ServerLevel level, Villages.Village v, int kept) {
+        if (stock(level, v, s -> s.is(Items.TORCH)) < 1) return false;
+        if (stock(level, v, s -> s.is(Items.IRON_NUGGET)) < 8) {
+            if (stock(level, v, s -> s.is(Items.IRON_INGOT)) < 1 + kept || !take(level, v, s -> s.is(Items.IRON_INGOT), 1)) return false;
+            store(level, v, new ItemStack(Items.IRON_NUGGET, 9));
+        }
+        if (!take(level, v, s -> s.is(Items.IRON_NUGGET), 8)) return false;
+        if (!take(level, v, s -> s.is(Items.TORCH), 1)) {
+            store(level, v, new ItemStack(Items.IRON_NUGGET, 8));
+            return false;
+        }
+        store(level, v, new ItemStack(Items.LANTERN));
+        return true;
+    }
 
     /**
      * The smith's lighter work, out of iron the village can spare once its tools and armour are seen to
@@ -571,19 +605,8 @@ public final class Crafts {
         if (savingIron(level, v)) return null;
         int iron = stock(level, v, s -> s.is(Items.IRON_INGOT));
         if (stock(level, v, s -> s.is(Items.LANTERN)) < lanternsKept(v, iron) && stock(level, v, s -> s.is(Items.TORCH)) >= 1) {
-            if (stock(level, v, s -> s.is(Items.IRON_NUGGET)) < 8) {
-                if (iron < 1 + IRON_KEPT || !take(level, v, s -> s.is(Items.IRON_INGOT), 1)) return null;
-                store(level, v, new ItemStack(Items.IRON_NUGGET, 9));
-                iron--;
-            }
-            if (take(level, v, s -> s.is(Items.IRON_NUGGET), 8)) {
-                if (!take(level, v, s -> s.is(Items.TORCH), 1)) {
-                    store(level, v, new ItemStack(Items.IRON_NUGGET, 8));
-                    return null;
-                }
-                store(level, v, new ItemStack(Items.LANTERN));
-                return "a lantern, of eight nuggets and a torch";
-            }
+            if (lantern(level, v, IRON_KEPT)) return "a lantern, of eight nuggets and a torch";
+            if (stock(level, v, s -> s.is(Items.IRON_NUGGET)) < 8) return null;
         }
         if (stock(level, v, s -> s.is(Items.CAULDRON)) < 1 && iron >= 7 + IRON_KEPT && wantsCauldron(v)
                 && take(level, v, s -> s.is(Items.IRON_INGOT), 7)) {

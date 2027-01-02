@@ -84,6 +84,9 @@ public final class Renovation {
     static final String PREFIX = "reno/";
     /** [steps90] And that one's renovation is begun, by its anchor. */
     static final String BEGUN = "renobegun/";
+
+    /** [refit484] The works a renovation half done goes by. */
+    public static final String REFIT = "refitting";
     /** Buildings renovated at once in a town: a few, so the town is never all scaffolding. */
     static final int AT_ONCE = 2;
     /** Blocks a turn: about what a hand lays in the half minute between turns. */
@@ -228,6 +231,7 @@ public final class Renovation {
         if (s == null || s.version() != now.version() || !s.drawing().equals(now.drawing())) score += 4;
         if (themeChanged(s, now)) score += 4;
         if (score == 0 && unfitIn(level, v, b, now.drawing()) > 0) score += 2;
+        if (begun(id, b.anchor().asLong())) score += 3;             // [refit484] half on, with its last unfit block out of it: still to be finished
         return score;
     }
 
@@ -390,7 +394,8 @@ public final class Renovation {
             moving |= waits(BlockPos.of(a)).isEmpty();
         }
         if (open.size() >= (moving ? AT_ONCE : 2 * AT_ONCE)) q = open;
-        BlockPos hand = TownJobs.calledTo(level, id, "renovating");
+        BlockPos hand = TownJobs.calledTo(level, id, REFIT);
+        if (hand == null) hand = TownJobs.calledTo(level, id, "renovating");
         long anchor = q.get(com.jrpetty.mcassistant.village.TurnAbout.pick(q, AT_ONCE, level.getGameTime() / TURN_TICKS, hand == null ? null : hand.asLong(),
             x -> waits(BlockPos.of(x)).isEmpty() || !Long.valueOf(x).equals(TRIED.get(id))));     // (what it waited for yesterday may be in by now: the hand gets there and looks)
         Ledger.Building b = building(id, BlockPos.of(anchor));
@@ -403,7 +408,7 @@ public final class Renovation {
         int n = renovate(level, v, b, STEP, false);
         // Waiting on the stores: to the back of the list, so the next building is not held up behind it.
         if (n == 0 && !waits(b.anchor()).isEmpty()) {
-            if (TownJobs.instantNow() || TownJobs.there(level, id, "renovating")) TRIED.put(id, anchor);
+            if (TownJobs.instantNow() || TownJobs.there(level, id, "renovating") || TownJobs.there(level, id, REFIT)) TRIED.put(id, anchor);
             toBack(id, anchor);
         }
         return Math.max(0, n);
@@ -468,12 +473,15 @@ public final class Renovation {
             WAITS.put(b.anchor().asLong(), "the town's money");
             return 0;
         }
-        if (!free && !TownJobs.atWork(level, v, "renovating", b.anchor(), "renovating " + Villages.spoken(Themes.structure(now.drawing()))
+        // [refit484] One half on is no finery: whatever the town owes, a hand is called to it and the stone it is short of is let go for it. (A town that
+        // owed its market had its bell tower on the square stood with one side of it open for five days, on the list with the lamps and the benches.)
+        boolean halfOn = begun(id, b.anchor().asLong());
+        if (!free && !TownJobs.atWork(level, v, halfOn ? REFIT : "renovating", b.anchor(), "renovating " + Villages.spoken(Themes.structure(now.drawing()))
                 + " to the town's new look")) {
             return -1;
         }
         String[] waits = { "" };
-        int n = engine.apply(level, v, b, work, budget, free, waits);
+        int n = halfOn && !free ? TownBudget.earning(() -> engine.apply(level, v, b, work, budget, false, waits)) : engine.apply(level, v, b, work, budget, free, waits);
         WAITS.put(b.anchor().asLong(), waits[0]);
         if (n > 0) {
             level.playSound(null, b.anchor(), SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6F, 1.0F);
@@ -509,6 +517,13 @@ public final class Renovation {
             all += n;
         }
         return all;
+    }
+
+    /** Tests: where a hand has been called for the town's renovation, if one has. */
+    @Nullable
+    public static BlockPos handForTests(ServerLevel level, UUID village) {
+        BlockPos p = TownJobs.calledTo(level, village, REFIT);
+        return p != null ? p : TownJobs.calledTo(level, village, "renovating");
     }
 
     /** How many buildings a town has renovated (since the server started). */

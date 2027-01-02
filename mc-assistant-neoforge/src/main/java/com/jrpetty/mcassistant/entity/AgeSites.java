@@ -296,7 +296,10 @@ public final class AgeSites {
             off.add((int) d);
             reach = Math.max(reach, (int) Math.ceil(d) + Math.max(h[0], h[1]));
         }
-        Map<String, Villages.Site> others = Villages.sitesOf(id);
+        // [begun484] And what a closed world left half up and nobody has gone back to yet: in the first minutes after one was opened a chapel was set out
+        // across a corner terrace with its walls standing, and the two of them went up through each other.
+        Map<String, Villages.Site> others = new java.util.HashMap<>(HomeSites.begun(id));
+        others.putAll(Villages.sitesOf(id));
         // [0.381.0] Only ground the town walks to. The nearest level ground past its last building was the far shore for a town on
         // a lake: its hall was set out there on its eighteenth day, its builders walked up and down their own bank with the load in
         // their packs, and a hundred and twenty folk sat in the Stone Age. Nothing out there to walk to: a gap inside the town, off
@@ -339,12 +342,15 @@ public final class AgeSites {
                 for (Map.Entry<String, Villages.Site> o : others.entrySet()) {
                     if (o.getKey().equals(project)) continue;
                     BlockPos a = o.getValue().anchor();
-                    if (Math.abs(a.getX() - x) <= 2 * mine + 6 && Math.abs(a.getZ() - z) <= 2 * mine + 6) { clear = false; break; }
+                    int[] h = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(HomeSites.drawing(o.getKey()));
+                    int off2 = Math.max(2 * mine + 6, mine + Math.max(h[0], h[1]) + 4);          // (it may be the bigger of the two)
+                    if (Math.abs(a.getX() - x) <= off2 && Math.abs(a.getZ() - z) <= off2) { clear = false; break; }
                 }
                 if (!clear) continue;
                 int dx = x - c.getX(), dz = z - c.getZ();
                 if (Villages.onFarmland(id, dx, dz, hx, hz) || MineGround.anyMeets(x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
                     || CastleWall.onRing(id, dx, dz, hx, hz) || Railways.crosses(id, x - hx, z - hz, x + hx, z + hz)) continue;
+                if (setAside(id, x - hx, z - hz, x + hx, z + hz)) continue;
                 int[] slope = sloping ? sloping(level, x, z, hx, hz) : null;
                 BlockPos ground = !sloping ? KnightManors.level(level, x, z, hx, hz) : slope == null ? null : new BlockPos(x, slope[0], z);
                 if (ground == null || sloping && slope[1] + EACH_BLOCK * ring >= least) continue;
@@ -358,6 +364,14 @@ public final class AgeSites {
             }
         }
         return best;
+    }
+
+    /**
+     * [aside484] Ground the town has set aside for something of its own: a park, the market place, a sports ground, the quarry, the harbour, a way down to
+     * the mine. The plan's lots have always asked; out here nobody did, and a town put its jailhouse down in the middle of its big park, half laid out.
+     */
+    public static boolean setAside(java.util.UUID id, int x0, int z0, int x1, int z1) {
+        return SiteClaims.meets(id, x0, z0, x1, z1, 1, "plot", "plaza", "mine", "wall", "field") != null;
     }
 
     /** The most earth moved for a building set on a slope, and the most its ground may rise across it. */

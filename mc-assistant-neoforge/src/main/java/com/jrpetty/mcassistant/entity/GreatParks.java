@@ -712,6 +712,7 @@ public final class GreatParks {
         if (last != null && now - last < 20L && now >= last) return;
         LAST.put(id, now);
         List<Green> gs = greens(id);
+        if (now % 600L < 20L) for (Green g : List.copyOf(gs)) if (builtUpon(id, g)) { giveUp(level, id, g); gs.remove(g); }
         int t = tier(id);
         long mids = gs.stream().filter(x -> MID.equals(x.kind())).count();
         boolean late = gs.stream().anyMatch(x -> LATE.equals(x.kind()));
@@ -743,6 +744,32 @@ public final class GreatParks {
         if (now % 100L < 20L) for (Green g : gs) contain(level, id, g);
     }
 
+    /** [aside484] Does a building of the town's stand across the middle of this park? */
+    static boolean builtUpon(UUID town, Green g) {
+        BlockPos c = g.anchor();
+        for (Ledger.Building b : Ledger.buildings(town)) {
+            if (b.structure().equals("fortify") || Park.isGreen(b.structure())) continue;
+            int[] x = com.jrpetty.mcassistant.entity.goal.BuildGoal.box(BigPremises.drawingOf(b), b.anchor(), b.facing(), false);
+            if (c.getX() >= x[0] && c.getX() <= x[1] && c.getZ() >= x[2] && c.getZ() <= x[3]) return true;
+        }
+        return false;
+    }
+
+    /**
+     * [aside484] A park with a building across its middle is no park: its ground is let go, and the town chooses another. (A jailhouse went up in one.
+     * The folk strolled, sat and played their Saturday match about the middle of it all the same, which was the floor of the cells.)
+     */
+    static void giveUp(ServerLevel level, UUID town, Green g) {
+        List<Green> gs = greens(town);
+        if (!gs.remove(g)) return;
+        save(town, gs);
+        SiteClaims.releaseAll(town, List.of(new SiteClaims.Claim("park", g.x0(), g.z0(), g.x1(), g.z1())));
+        Ledger.note(town, doneKey(g), "");
+        LOOKED.remove(town);
+        Villages.tell(town, level.getDayTime() / 24000L, "the council gave up the park it had half laid out: there is a building in the middle of it. Another will be found");
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-PARK] {}: the park at {}, {} given up, built upon", Villages.name(town), (g.x0() + g.x1()) / 2, (g.z0() + g.z1()) / 2);
+    }
+
     /**
      * So many more of a green's blocks laid; returns how many were. [organic3] By a hand of the town at its works
      * (TownJobs), every block out of the stores (TownWood.pay: in the town's own wood, its stone, its flowers, its lily pads,
@@ -757,6 +784,7 @@ public final class GreatParks {
         int at = done(town, g), n = 0;
         while (at < d.puts().size() && n < budget) {
             Put p = d.puts().get(at);
+            if (TownBlocks.buildingAt(level, v, p.pos()) != null) { at++; n++; continue; }   // [aside484] the corner of a building over its edge: the rest of it is laid
             if (!freeForTests && !TownJobs.atWork(level, v, WORKS, p.pos(), "laying out the park")) break;
             boolean ok = p.ground() ? levelColumn(level, v, g, p.pos()) : place(level, v, p.pos(), p.st());
             if (!ok) break;                                                  // the stores short of it: wanted, and the green waits
@@ -1002,6 +1030,11 @@ public final class GreatParks {
     @Nullable
     public static Green chooseForTests(ServerLevel level, Villages.Village v, String kind) {
         return choose(level, v, kind);
+    }
+
+    /** Tests: the parks with a building across the middle of them given up, as the town's round does. */
+    public static void builtUponForTests(ServerLevel level, Villages.Village v) {
+        for (Green g : greens(v.id())) if (builtUpon(v.id(), g)) giveUp(level, v.id(), g);
     }
 
     public static void addForTests(UUID town, Green g) {

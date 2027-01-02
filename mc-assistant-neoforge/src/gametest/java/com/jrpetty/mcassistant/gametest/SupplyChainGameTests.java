@@ -1976,6 +1976,17 @@ public class SupplyChainGameTests {
             ok.that(Math.sqrt(dx * dx + dz * dz) > far, "past the town's buildings");
             ok.that(at.facing() == out, "its back to the wilds, its door to the town: " + at.facing() + " vs " + out);
             ok.that(!Villages.onFarmland(v, dx, dz, 5, 11), "off the fields");
+            // [begun484] A corner terrace half up there when the world was closed, and nobody back at it yet: the chapel goes somewhere else.
+            BlockPos a = at.anchor();
+            com.jrpetty.mcassistant.village.Ledger.note(v, "terrace/site/terrace4", a.getX() + "," + a.getY() + "," + a.getZ() + "," + at.facing().get3DDataValue() + ",13,1");
+            com.jrpetty.mcassistant.entity.AgeSites.resetForTests();
+            com.jrpetty.mcassistant.entity.AgeSites.bareForTests(v, "chapel", 5);
+            Villages.Site then = com.jrpetty.mcassistant.entity.AgeSites.edgeForTests(level, vil, "chapel");
+            int[] t4 = com.jrpetty.mcassistant.entity.goal.BuildGoal.box("terrace4", a, at.facing(), false);
+            int[] ch = then == null ? null : com.jrpetty.mcassistant.entity.goal.BuildGoal.box("chapel", then.anchor(), then.facing(), false);
+            Kit.log("[VT] sc24 a terrace begun at " + a.toShortString() + " " + java.util.Arrays.toString(t4) + ": the chapel at "
+                + (then == null ? null : then.anchor().toShortString()) + " " + java.util.Arrays.toString(ch));
+            ok.that(ch != null && (ch[0] > t4[1] || ch[1] < t4[0] || ch[2] > t4[3] || ch[3] < t4[2]), "the chapel clear of the begun terrace");
         }
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();

@@ -849,6 +849,48 @@ public class EmeraldGameTests {
     }
 
     /**
+     * [stalls484] A village written down at the wrong height (the world's own plan of it, before anybody has been there), forty blocks over its
+     * ground: the trader gets there, finds its farmer and sells. Its stalls are not known yet, so no gold is carried out on the chance of them.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1400, batch = "ep17_at_the_wrong_height")
+    public static void ep17_at_the_wrong_height(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 6244000;
+        Town t = town(helper, x, 13, Villages.Age.IRON, StationTask.NONE, StationTask.GUARD, StationTask.GUARD, StationTask.FARM);
+        surplus(t);
+        for (int i = 0; i < 3; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, t.v(), new ItemStack(Items.GOLD_INGOT, 64));
+        fresh(t);
+        Kit.hold(level, x + OUT, Z, 40);
+        Kit.prepare(level, x + OUT, Z, 40);
+        BlockPos ground = Kit.surface(level, x + OUT, Z);
+        Villager farmer = atStall(level, Kit.surface(level, x + OUT + 5, Z), Blocks.COMPOSTER, VillagerProfession.FARMER, ground.above(), true,
+            buys(Items.WHEAT, 20, 16, 2), buys(Items.POTATO, 26, 16, 2));
+        helper.assertTrue(Kit.live(level, x + OUT, Z, 40), "test setup: the ground is live");
+        VanillaVillages.Known k = VanillaVillages.recordForTests(level, ground.above(40), 24);
+        EmeraldTrader.Hamlet h = EmeraldTrader.knowForTests(t.v(), k, level.getDayTime() / 24000L);
+        EmeraldTrader.reckonForTests(level, t.v());
+        VillageFolkEntity f = EmeraldTrader.appointForTests(level, t.v());
+        helper.assertTrue(f != null, "test setup: a trader");
+        int gold = Budget.spare(level, t.id(), new ItemStack(Items.GOLD_INGOT));
+        helper.assertTrue(EmeraldTrader.setOutForTests(f, level, h.key()), "it sets out for the village");
+        int took = has(f, Items.GOLD_INGOT), wheat = has(f, Items.WHEAT);
+        EmeraldTrader.arriveForTests(level, f);
+        final boolean[] over = { false };
+        helper.onEachTick(() -> {
+            EmeraldTrader.Venture now = EmeraldTrader.ventureForTests(f);
+            if (over[0] || now == null || now.stage() != EmeraldTrader.Stage.HOME) return;
+            over[0] = true;
+            Kit.log("[VT] ep17 a village down as at " + ground.above(40).toShortString() + ", its ground at " + ground.toShortString() + ": " + now.trades()
+                + " trades, " + now.earned() + " earned; took " + wheat + " wheat and " + took + " gold of " + gold + " to spare");
+            Kit.Expect end = new Kit.Expect();
+            end.that(now.trades() > 0 && now.earned() > 0, "it found the farmer and sold: " + now.trades() + " trades");
+            end.that(gold >= 4 && took == 0, "no gold out on the chance of a buyer: " + took + " of " + gold);
+            EmeraldTrader.homeForTests(level, f);
+            done(helper, end);
+        });
+    }
+
+    /**
      * Buying by need. A Stone Age town of thirteen with forty emeralds, two books and a diamond pickaxe in its stores; a
      * player asks the trader for a Mending book. A librarian of a village of villagers sells Mending for twelve emeralds
      * and a book. The trader buys it through the librarian's own offer (its use, the librarian's XP), brings it home to
