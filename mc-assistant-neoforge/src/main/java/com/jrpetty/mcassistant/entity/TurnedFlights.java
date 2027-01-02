@@ -182,6 +182,7 @@ public final class TurnedFlights {
                 while (bottom > feet.getY() - 1 - DoorWays.MOST_FILL && !DoorWays.solid(level, feet.atY(bottom - 1))) bottom--;
                 if (!DoorWays.solid(level, feet.atY(bottom - 1))) return DoorWays.BLOCKED;
                 BlockState there = level.getBlockState(feet.atY(bottom));
+                if (DoorWays.growing(level, feet.atY(bottom), there)) return new DoorWays.Fix(feet.atY(bottom), true);   // [doors492]
                 if (!there.canBeReplaced() || there.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return DoorWays.BLOCKED;
                 return new DoorWays.Fix(feet.atY(bottom), false, bottom == feet.getY() - 1);
             }

@@ -131,6 +131,10 @@ public final class TownJobs {
     /** Three hands running that never got there, and the spot is left for a day. */
     private static final int MISSES = 3;
     private static final long LEFT_FOR = 24000L;
+    /** [far492] And each time it is missed again after that, twice as long, up to eight days (a gatehouse drawn on a mountainside took a hand from its trade every morning). */
+    private static final int LEFT_LONGEST = 8;
+
+    private static long leftFor(int times) { return LEFT_FOR * Math.min(LEFT_LONGEST, 1L << Math.min(10, Math.max(0, times - MISSES))); }
 
     /**
      * [0.381.0] Is this ground nobody gets to, left for now? A ruin across a lake had a hand called to it from its trade every turn
@@ -139,7 +143,7 @@ public final class TownJobs {
     static boolean outOfTheWay(UUID village, String works, BlockPos at, long now) {
         List<Missed> l = MISSED.get(village + "/" + works);
         if (l == null) return false;
-        for (Missed m : l) if (m.at.distSqr(at) <= SAME_GROUND * SAME_GROUND) return now < m.until && m.until - now <= LEFT_FOR;
+        for (Missed m : l) if (m.at.distSqr(at) <= SAME_GROUND * SAME_GROUND) return now < m.until && m.until - now <= leftFor(m.times);
         return false;
     }
 
@@ -152,8 +156,8 @@ public final class TownJobs {
         if (!missed) return;
         int times = was == null ? 1 : was.times + 1;
         if (l == null) MISSED.put(key, l = new java.util.concurrent.CopyOnWriteArrayList<>());
-        l.add(new Missed(at.immutable(), times, times >= MISSES ? now + LEFT_FOR : 0L));
-        if (times == MISSES) LOG_LIFE.info("[MCA-TOWNJOBS] {}: nobody gets to {}: left for a day", key, at.toShortString());
+        l.add(new Missed(at.immutable(), times, times >= MISSES ? now + leftFor(times) : 0L));
+        if (times >= MISSES) LOG_LIFE.info("[MCA-TOWNJOBS] {}: nobody gets to {}: left for {} day(s)", key, at.toShortString(), leftFor(times) / 24000L);
     }
     private static final Map<String, Crew> CREW = new ConcurrentHashMap<>();
     /** [idle417] The works a hand is doing a piece of at this very moment, by town: {works' key, tick} (what is asked of the stores is for them). */

@@ -591,6 +591,7 @@ public final class BridgeKit {
     private static final Map<String, Plan> PLANS = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
+        PARAPETS.clear();
         PLANS.clear();
         BridgeBook.resetForTests();                                       // [bridgefix]
     }
@@ -732,7 +733,7 @@ public final class BridgeKit {
             if (level.isOutsideBuildHeight(p.pos())) { plan.cursor++; continue; }   // [bridgefix] nothing laid (or paid for) out of the world
             if (!Arrived.at(level, p.pos())) level.getChunk(p.pos());
             BlockState was = level.getBlockState(p.pos());
-            if (done(was, p) || theirs(was)) {
+            if (done(was, p) || theirs(was) || beforeADoor(level, p)) {
                 plan.cursor++;
                 continue;
             }
@@ -1156,10 +1157,58 @@ public final class BridgeKit {
         for (Piece p : plan.pieces) {
             if ("PAHDSLREQ".indexOf(p.kind()) < 0 || level.isOutsideBuildHeight(p.pos()) || !Arrived.at(level, p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
-            if (!done(st, p) && !theirs(st)) return true;
+            if (!done(st, p) && !theirs(st) && !beforeADoor(level, p)) return true;
         }
         return false;
     }
+
+    /** [doors492] A railing, an end post or a light that would stand across the way in at a building's door, or be its doorstep: left out. */
+    private static boolean beforeADoor(ServerLevel level, Piece p) {
+        return !p.state().isAir() && "REQ".indexOf(p.kind()) >= 0
+            && (TownBlocks.atABuildingsDoor(level, p.pos()) || TownBlocks.atABuildingsDoor(level, p.pos().above()));
+    }
+
+    /**
+     * [doors492] Is this the railing, the end post or a light of one of the town's own bridges? (A street's bridge went up along the front of a library,
+     * its railing across the door.)
+     */
+    static boolean parapet(ServerLevel level, BlockPos at) {
+        BlockState st = level.getBlockState(at);
+        Block b = st.getBlock();
+        if (!(b instanceof FenceBlock || b instanceof WallBlock || b instanceof LanternBlock || st.is(BlockTags.LOGS))) return false;
+        Villages.Village v = TownBlocks.townAt(level, at);
+        if (v == null) return false;
+        long now = level.getGameTime();
+        Parapets had = PARAPETS.get(v.id());
+        if (had == null || now - had.at > PARAPETS_KEPT || now < had.at) {
+            Map<Long, Block> cells = new java.util.HashMap<>();
+            for (Plan plan : BridgeBook.of(v.id(), "", true)) {
+                for (Piece p : plan.pieces) if (!p.state().isAir() && "REQ".indexOf(p.kind()) >= 0) cells.put(p.pos().asLong(), p.state().getBlock());
+            }
+            had = new Parapets(now, cells);
+            PARAPETS.put(v.id(), had);
+        }
+        return had.cells.get(at.asLong()) == b && !PlayerBlocks.placed(level, at);
+    }
+
+    /** [doors492] Tests: a timber bridge of this town's with its deck at these places and a railing over each, laid; is anything of it wanting after? */
+    public static boolean railedForTests(ServerLevel level, UUID owner, String key, List<BlockPos> deck) {
+        List<Piece> pieces = new ArrayList<>();
+        for (BlockPos d : deck) pieces.add(new Piece(d, TIMBER.deck().defaultBlockState(), 'D'));
+        for (BlockPos d : deck) pieces.add(new Piece(d.above(), TIMBER.rail().defaultBlockState(), 'R'));
+        BlockPos a = deck.get(0), b = deck.get(deck.size() - 1);
+        Plan plan = new Plan(key, new Shape(a.getZ() == b.getZ(), a.getZ() == b.getZ() ? a.getZ() : a.getX(), 0, deck.size(), a.getY() - 1, a.getY(), 1), TIMBER, pieces);
+        BridgeBook.put(owner, plan);
+        BridgeBook.done(owner, key, true);
+        PARAPETS.remove(owner);
+        lay(level, null, plan, 1000, true);
+        return wanting(level, plan);
+    }
+
+    /** [doors492] The railings of a town's bridges, read out of the book now and then (a door is looked at a good many times a day). */
+    private record Parapets(long at, Map<Long, Block> cells) {}
+    private static final Map<UUID, Parapets> PARAPETS = new ConcurrentHashMap<>();
+    private static final long PARAPETS_KEPT = 1200L;
 
     /**
      * [bridgefix] Where a hand stands to work on a bridge: on the bank at the end of it nearer {@code near} (the town), a few

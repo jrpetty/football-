@@ -1385,6 +1385,53 @@ public class TidyGameTests {
         helper.succeed();
     }
 
+    /** tdy30: [branch492] An acacia that forks, standing on its own trunk on the town's square: its branch, with nothing under it, is no trunk hanging in the air. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "tdy30_the_branch_of_a_tree")
+    public static void tdy30_the_branch_of_a_tree(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3958000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        java.util.List<BlockPos> tips = new java.util.ArrayList<>();
+        for (int side : new int[] { -1, 1 }) {
+            BlockPos foot = ground(level, heart, 11 * side, 10).above();
+            BlockPos[] logs = { foot, foot.above(), foot.above(2), foot.above(3), foot.offset(1, 4, 0), foot.offset(2, 5, 0), foot.offset(-1, 2, 0), foot.offset(-2, 3, 0) };
+            BlockPos[] crowns = { foot.offset(2, 5, 0), foot.offset(-2, 3, 0) };
+            for (BlockPos c : crowns) {
+                for (BlockPos p : BlockPos.betweenClosed(c.offset(-1, 0, -1), c.offset(1, 1, 1))) {
+                    level.setBlock(p, Blocks.ACACIA_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 2 | 16);
+                }
+                tips.add(c);
+            }
+            for (BlockPos p : logs) level.setBlock(p, Blocks.ACACIA_LOG.defaultBlockState(), 2 | 16);
+        }
+        // And one cut off its foot, out on the same square: still found.
+        BlockPos cut = ground(level, heart, 0, 11).above(4);
+        for (BlockPos p : BlockPos.betweenClosed(cut.offset(-1, 1, -1), cut.offset(1, 2, 1))) {
+            level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 2 | 16);
+        }
+        for (int h = 0; h < 2; h++) level.setBlock(cut.above(h), Blocks.OAK_LOG.defaultBlockState(), 2 | 16);
+        TownLooks.measureNow(level, v);
+        Eyesores.Walk w = Eyesores.last(v.id());
+        int held = 0, hung = 0;
+        for (Eyesores.Spot sp : w.spots) {
+            if (sp.kind() != Eyesores.Kind.HALF_TREE) continue;
+            Kit.log("tdy30 " + sp.kind() + " at " + sp.pos().toShortString() + " (" + sp.note() + ")");
+            for (BlockPos t : tips) if (t.getX() == sp.pos().getX() && t.getZ() == sp.pos().getZ()) held++;
+            if (sp.pos().getX() == cut.getX() && sp.pos().getZ() == cut.getZ()) hung++;
+        }
+        Kit.log("tdy30 of " + tips.size() + " branches " + held + " listed to come down; the cut tree " + hung + "; " + census(w));
+        helper.assertTrue(held == 0, "a standing tree's branches are left on it: " + held);
+        helper.assertTrue(hung == 1, "and a trunk with no foot is still found: " + hung);
+        helper.succeed();
+    }
+
     /** Spots of the square kept clear in the tests (the well and monuments, the heart). */
     private static final class TownPlanSquare {
         static boolean near(int dx, int dz) {

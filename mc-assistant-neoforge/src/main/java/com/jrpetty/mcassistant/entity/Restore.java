@@ -54,7 +54,9 @@ public final class Restore {
         SHAPE,
         /** Something that is no part of the building, in a cell its drawing leaves empty that must be clear (a
          *  doorway, the way in, a stair's headroom) or inside its walls where nothing was ever meant to go. */
-        FOREIGN
+        FOREIGN,
+        /** [odd492] Sound, but not the building's own: a stand-in laid when the stores were short (OddStones). */
+        ODD
     }
 
     /** One thing to put right: the cell, what the drawing wants there (null: clear it), what is wrong, and what is
@@ -67,6 +69,7 @@ public final class Restore {
                 case MISSING -> want != null && want.part() == BuildGoal.Part.DOOR ? 5 : 3;
                 case WRONG -> 3;
                 case SHAPE -> 1;
+                case ODD -> 0;
             };
         }
     }
@@ -104,7 +107,13 @@ public final class Restore {
 
         /** [stairs459] Is something of its inside stairs wrong? */
         public boolean noWayUp() {
-            for (Fix f : fixes) if (flight.contains(f.pos().asLong())) return true;
+            for (Fix f : fixes) if (f.kind() != Kind.ODD && flight.contains(f.pos().asLong())) return true;
+            return false;
+        }
+
+        /** [odd492] Is anything of it really wrong, and not only a stone that does not match? */
+        public boolean needed() {
+            for (Fix f : fixes) if (f.kind() != Kind.ODD) return true;
             return false;
         }
 
@@ -435,7 +444,7 @@ public final class Restore {
      *  right within the last day), or "" (sound). */
     public static String status(UUID village, BlockPos anchor, long day) {
         Job j = jobFor(village, anchor);
-        if (j != null) return j.reason == Reason.RENOVATE ? "being renovated" : "needs repair";
+        if (j != null && (j.reason == Reason.RENOVATE || j.needed())) return j.reason == Reason.RENOVATE ? "being renovated" : "needs repair";
         Long fixed = REPAIRED.get(anchor.asLong());
         return fixed != null && day - fixed <= 1 ? "repaired" : "";
     }
@@ -444,7 +453,7 @@ public final class Restore {
     @Nullable
     public static String boardLine(UUID village, long day) {
         int need = 0, renovating = 0;
-        for (Job j : queue(village)) if (j.reason == Reason.RENOVATE) renovating++; else need++;
+        for (Job j : queue(village)) if (j.reason == Reason.RENOVATE) renovating++; else if (j.needed()) need++;
         int mended = 0;
         for (Ledger.Building b : Ledger.buildings(village)) {
             Long fixed = REPAIRED.get(b.anchor().asLong());
@@ -871,6 +880,8 @@ public final class Restore {
             all.removeIf(f -> f.want() == null || f.kind() != Kind.MISSING && !(f.kind() == Kind.SHAPE && fullStyle(f.want().style()))
                 || !(f.want().part() == BuildGoal.Part.WINDOW || f.want().part() == BuildGoal.Part.DOOR
                     || f.want().part() == BuildGoal.Part.BLOCK && f.want().style() != Blueprints.Style.SOIL));
+        } else if (!Grow.raisingNow(id, b.anchor())) {
+            all.addAll(OddStones.in(level, id, b, design));          // [odd492]
         }
         return all;
     }
@@ -1011,7 +1022,7 @@ public final class Restore {
 
     /** Put right up to so many blocks a mender, the worst building first. Returns how many. */
     public static int work(ServerLevel level, Villages.Village v, int budget) {
-        return work(level, v, budget, menders(Villages.headcount(v.id()), queue(v.id()).size()));
+        return work(level, v, budget, menders(Villages.headcount(v.id()), (int) queue(v.id()).stream().filter(j -> j.reason == Reason.RENOVATE || j.needed()).count()));
     }
 
     /** The same with this many menders at it (the tests, whose towns are small ones). */
@@ -1042,6 +1053,7 @@ public final class Restore {
             mend.sort(Comparator.comparingInt((Job j) -> j.building.anchor().asLong() == at ? 0 : j.reason == Reason.RENOVATE ? 2 : 1)
                 .thenComparingInt(j -> (int) (Math.sqrt(j.building.anchor().distSqr(by)) / 24.0)));
         }
+        mend.sort(Comparator.comparingInt(j -> j.building.anchor().asLong() == at || j.reason == Reason.RENOVATE || j.needed() ? 0 : 1));   // [odd492] the look of a thing last
         long day = level.getDayTime() / 24000L;
         int jobs = 0;
         long gt = level.getGameTime();
@@ -1057,7 +1069,7 @@ public final class Restore {
                 enqueue(v.id(), j.building, j.design, List.of(), j.reason, 0);
                 continue;
             }
-            j.fixes.sort(Comparator.comparingInt((Fix f) -> j.flight.contains(f.pos().asLong()) ? -1 : f.want() == null ? 0 : finishing(f.want()) ? 2 : 1)
+            j.fixes.sort(Comparator.comparingInt((Fix f) -> f.kind() == Kind.ODD ? 3 : j.flight.contains(f.pos().asLong()) ? -1 : f.want() == null ? 0 : finishing(f.want()) ? 2 : 1)
                 .thenComparingInt(f -> f.pos().getY()));
             // [stairs459] A storey begun on it since the survey: what is under it only.
             int from = Grow.raisingNow(v.id(), j.building.anchor()) ? Grow.raisedFrom(v.id(), j.building) : Integer.MAX_VALUE;
@@ -1069,7 +1081,7 @@ public final class Restore {
                 if (done >= budget || waited) { left.add(f); continue; }
                 // Still wrong? (Something else may have put it right, or a hand mended it meanwhile.)
                 BlockState now = level.getBlockState(f.pos());
-                if (f.want() != null ? serves(now, f.want()) : clearEnough(now) || natural(now)) continue;
+                if (f.kind() == Kind.ODD ? !now.is(f.found().getBlock()) : f.want() != null ? serves(now, f.want()) : clearEnough(now) || natural(now)) continue;
                 int r = mend(level, v, j, f, now, look, works);
                 if (r < 0) { waited = true; left.add(f); continue; }
                 if (r == 0) { left.add(f); continue; }
@@ -1197,8 +1209,12 @@ public final class Restore {
         BuildGoal.Placement want = f.want();
         // What to put in, before anything comes out: a wall is not opened up for want of the block to close it.
         BlockState put = null;
-        if (want != null) {
-            if (look.isEmpty()) look.putAll(lookOf(level, j));
+        if (want != null && look.isEmpty()) look.putAll(lookOf(level, j));
+        if (want != null && f.kind() == Kind.ODD) {
+            Block own = look.get(want.part() + "/" + want.style());
+            put = own == null || now.is(own) ? null : OddStones.take(level, v, own);
+            if (put == null) return 0;
+        } else if (want != null) {
             // [lag87] What the stores had nothing for is not looked for again for the next cell that wants the same, nor for ten seconds.
             String kind = want.part() + "/" + want.style();
             Block seen = look.get(kind);
@@ -1225,7 +1241,7 @@ public final class Restore {
             }
             none.remove(kind);
         }
-        String what = want == null ? "clearing the way into " : j.reason == Reason.RENOVATE ? "making over " : "mending ";
+        String what = f.kind() == Kind.ODD ? OddStones.doing(put) : want == null ? "clearing the way into " : j.reason == Reason.RENOVATE ? "making over " : "mending ";
         if (!TownJobs.atWork(level, v, works, at, what + Villages.spoken(j.building.structure()).replaceFirst("^(the|a) ", "the "))) {
             if (put != null) giveBack(level, v, put);
             return -1;

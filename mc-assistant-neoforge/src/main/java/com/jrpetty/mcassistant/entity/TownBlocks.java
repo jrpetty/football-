@@ -375,6 +375,8 @@ public final class TownBlocks {
      * with a foot of water over the floor inside. (What a drawing has for a field, an allotment's beds, is its own.)
      */
     public static boolean fieldGround(Level level, BlockPos ground) {
+        // [doors492] A box of earth hung on a wall with nothing under it is somebody's window box. (A farmer had one in wheat.)
+        if (level.getBlockState(ground.below()).isAir()) return false;
         Villages.Village v = townAt(level, ground);
         if (v == null) return true;
         for (BlockPos p : new BlockPos[]{ ground, ground.above() }) {
@@ -404,6 +406,14 @@ public final class TownBlocks {
     public static boolean atADoor(Level level, BlockPos pos) {
         Zone z = zone(level, townAt(level, pos), pos);
         return z == Zone.DOORWAY || z == Zone.APPROACH || z == Zone.STAIRS;
+    }
+
+    /** [doors492] As {@link #atADoor}, of a building's own door or its steps: not the lane over a bridge, kept clear the same way. */
+    static boolean atABuildingsDoor(Level level, BlockPos pos) {
+        Villages.Village v = townAt(level, pos);
+        if (v == null) return false;
+        Here h = here(level, v, pos);
+        return h.owner != null && (h.zone == Zone.DOORWAY || h.zone == Zone.APPROACH || h.zone == Zone.STAIRS);
     }
 
     /** [fix78] Is this under the footing of the building being worked on: the fill it stands on, down to the ground? */
@@ -684,19 +694,42 @@ public final class TownBlocks {
         mark(ix, p, z, owner);
     }
 
-    /** Which way is out of a door: the side whose cell is no part of the building, the farther from its middle. */
+    /**
+     * Which way is out of a door: the side whose cell is no part of the building and that comes out from under it soonest; of two alike, the farther from
+     * its middle. ([doors492] It was the farther from the middle only. In a terrace built round a corner that was the kitchen: the cottages along its
+     * second street had their way in kept clear on the inside, and a barrel stood before the door.)
+     */
     @Nullable
     static Direction outOf(BlockPos door, BlockPos anchor, java.util.Set<Long> mine) {
         Direction best = null;
         double bestD = -1;
+        int bestOpen = Integer.MAX_VALUE;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos n = door.relative(d);
             if (mine.contains(n.asLong())) continue;
             double dx = n.getX() - anchor.getX(), dz = n.getZ() - anchor.getZ();
             double dist = dx * dx + dz * dz;
-            if (dist > bestD) { bestD = dist; best = d; }
+            int open = openAfter(door, d, mine);
+            if (open < bestOpen || open == bestOpen && dist > bestD) {
+                bestOpen = open;
+                bestD = dist;
+                best = d;
+            }
         }
         return best;
+    }
+
+    /** [doors492] How many steps this way from a door until nothing of the drawing is overhead (a great hall's roof is twenty over its floor). */
+    private static final int MOST_UNDER = 12, MOST_OVER = 40;
+
+    private static int openAfter(BlockPos door, Direction d, java.util.Set<Long> mine) {
+        for (int k = 1; k <= MOST_UNDER; k++) {
+            BlockPos at = door.relative(d, k);
+            boolean under = false;
+            for (int up = 2; up <= MOST_OVER && !under; up++) under = mine.contains(at.above(up).asLong());
+            if (!under) return k;
+        }
+        return MOST_UNDER + 1;
     }
 
     // ------------------------------------------------------------------ the trace (tests, the audit)

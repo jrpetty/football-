@@ -2781,4 +2781,78 @@ public class IdleFolkGameTests {
         for (int dz = 0; dz < 6; dz++) helper.assertTrue(level.getFluidState(hung.south(dz)).isEmpty(), "the water hanging over the paving is bailed out: " + dz);
         helper.succeed();
     }
+
+    /**
+     * [odd492] A tower of cobble patched with andesite and granite while the stores were short, and three spruce stairs in its oak roof: put right once the
+     * stores are full of cobble and oak, the odd ones back in the stores, and the town never called on to buy a thing. Not before.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if80_odd_stones")
+    public static void if80_the_odd_stones(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3000);
+        UUID id = town(helper, level, 6636000, 12);
+        com.jrpetty.mcassistant.entity.Villages.Village v = com.jrpetty.mcassistant.entity.Villages.get(id);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 32, v.centre().getZ() + 8).below();
+        net.minecraft.core.Direction way = net.minecraft.core.Direction.NORTH;
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "belltower", at, way, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(id, "belltower", at, way);
+        com.jrpetty.mcassistant.entity.TownBlocks.invalidate(id);
+        var cobble = net.minecraft.world.level.block.Blocks.COBBLESTONE;
+        List<BlockPos> stones = new java.util.ArrayList<>(), steps = new java.util.ArrayList<>();
+        for (var p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("belltower", at, way, 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK) continue;
+            switch (p.style()) {
+                case FOUNDATION, WALL_LOW, MASONRY -> { level.setBlock(p.pos(), cobble.defaultBlockState(), 2 | 16); stones.add(p.pos()); }
+                case ROOF_STAIR -> { if (level.getBlockState(p.pos()).getBlock() instanceof net.minecraft.world.level.block.StairBlock) steps.add(p.pos()); }
+                default -> {}
+            }
+        }
+        net.minecraft.world.level.block.Block roof = steps.isEmpty() ? null : level.getBlockState(steps.get(0)).getBlock();
+        List<BlockPos> odd = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            BlockPos p = stones.get(stones.size() / 2 + i * 5);
+            level.setBlock(p, (i % 3 == 0 ? net.minecraft.world.level.block.Blocks.GRANITE : net.minecraft.world.level.block.Blocks.ANDESITE).defaultBlockState(), 2 | 16);
+            odd.add(p);
+        }
+        java.util.function.ToIntFunction<net.minecraft.world.level.block.Block> stock = b -> {
+            com.jrpetty.mcassistant.entity.Villages.forgetStock();
+            return com.jrpetty.mcassistant.entity.Market.stock(level, id, t -> t.is(b.asItem()));
+        };
+        java.util.function.IntSupplier left = () -> { int n = 0; for (BlockPos p : odd) if (!level.getBlockState(p).is(cobble)) n++; return n; };
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        com.jrpetty.mcassistant.entity.Restore.resetForTests();
+        com.jrpetty.mcassistant.entity.Restore.standDownForTests(false);
+        int short0, short1, after, andesite0, andesite1;
+        boolean said;
+        try {
+            com.jrpetty.mcassistant.entity.Restore.surveyAll(level, v);
+            for (int i = 0; i < 20; i++) com.jrpetty.mcassistant.entity.Restore.work(level, v, 16, 1);
+            short0 = left.getAsInt();
+            short1 = stock.applyAsInt(cobble);
+            andesite0 = stock.applyAsInt(net.minecraft.world.level.block.Blocks.ANDESITE) + stock.applyAsInt(net.minecraft.world.level.block.Blocks.GRANITE);
+            BlockPos box = Kit.surface(level, v.centre().getX() + 2, v.centre().getZ() + 3);
+            level.setBlockAndUpdate(box, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+            com.jrpetty.mcassistant.entity.ZoneChests.mark(level, box);
+            for (int i = 0; i < 20; i++) ((net.minecraft.world.Container) level.getBlockEntity(box)).setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+            com.jrpetty.mcassistant.entity.Villages.forgetStock();
+            com.jrpetty.mcassistant.entity.Restore.resetForTests();
+            com.jrpetty.mcassistant.entity.Restore.standDownForTests(false);
+            com.jrpetty.mcassistant.entity.Restore.surveyAll(level, v);
+            var job = com.jrpetty.mcassistant.entity.Restore.jobFor(id, at);
+            said = job != null && job.fixes.stream().anyMatch(f -> f.kind() == com.jrpetty.mcassistant.entity.Restore.Kind.ODD);
+            for (int i = 0; i < 20; i++) com.jrpetty.mcassistant.entity.Restore.work(level, v, 16, 1);
+            after = left.getAsInt();
+            andesite1 = stock.applyAsInt(net.minecraft.world.level.block.Blocks.ANDESITE) + stock.applyAsInt(net.minecraft.world.level.block.Blocks.GRANITE);
+        } finally {
+            com.jrpetty.mcassistant.entity.Restore.standDownForTests(true);
+        }
+        Kit.log("[VT] if80 a tower of " + stones.size() + " stones and " + steps.size() + " " + roof + ", " + odd.size() + " odd ones: " + short0 + " left with " + short1
+            + " cobble in the stores; " + after + " left with plenty (listed " + said + "); andesite and granite in the stores " + andesite0 + " -> " + andesite1);
+        helper.assertTrue(stones.size() >= 60, "a tower of stone: " + stones.size());
+        helper.assertTrue(short1 >= 64 || short0 == odd.size(), "nothing changed while the stores are short: " + short0 + " of " + odd.size());
+        helper.assertTrue(said && after == 0, "every odd stone changed for cobble: " + after + " left");
+        helper.assertTrue(andesite1 - andesite0 == odd.size() || short0 < odd.size(), "and each of them back in the stores: " + andesite0 + " -> " + andesite1);
+        helper.succeed();
+    }
 }

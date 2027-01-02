@@ -322,4 +322,138 @@ public class DoorWaysGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * [doors492] Three doors nobody could get in at: a cottage's in a terrace round a corner, an empty barrel before it on the lot's own earth; one over a
+     * strip of wheat three down; and one with a bridge's railing across it, which the next bridge leaves out. And a box of earth on a wall is no field.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw01g_three_doors")
+    public static void dw01g_three_doors(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 588000, z = 60000;
+        Kit.hold(level, x, z, 56);
+        Kit.prepare(level, x, z, 56);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos chest = heart.offset(3, 0, -3);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, chest);
+        ((Container) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIRT, 64));
+        ((Container) level.getBlockEntity(chest)).setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        int g = heart.getY();
+        DoorWays.resetForTests();
+        for (String d : ("academy allotments amphitheatre apiary aqueduct arena armoury auction auction_grand auction_large auction_old bakery "
+            + "bakery_grand bakery_large bakery_old bank bank_grand bank_large bank_old barn barracks belfry belltower brewery "
+            + "brewery_grand brewery_large brewery_old cafe cafe_grand cafe_large cafe_old cathedral chapel clocktower clockworkgate colossus "
+            + "court courthouse divershed enchanter firestation flats flats4 flats4_old flats_old fletcher foundry fountain "
+            + "garden gateway golemyard granary grandbazaar grandlibrary graveyard greatforge greatlighthouse guesthouse hall harbour "
+            + "house house2 huntlodge infirmary inn inn_grand inn_large inn_old jailhouse knighthall knightmanor library "
+            + "lighthouse lodge manor maproom market market_grand market_large market_old minster monument museum observatory "
+            + "orchard park pitch playhouse postoffice postoffice_grand postoffice_large postoffice_old powderhut range redstoneworks restaurant "
+            + "restaurant_grand restaurant_large restaurant_old school seamark shelter shop shop_grand shop_large shop_old skygarden smeltery "
+            + "smithy smithy_grand smithy_large smithy_old stable station statue stockade storage store store_grand store_large "
+            + "store_old storehouse tavern tavern_grand tavern_large tavern_old terrace terrace2 terrace3 terrace4 terrace5 theatre "
+            + "townhall townlibrary tradingpost tradingpost_grand tradingpost_large tradingpost_old trainingyard villa watchhouse watchtower watermill well "
+            + "wheelwright windmill workshop workshop_grand workshop_large workshop_old").split(" ")) {
+            if (!com.jrpetty.mcassistant.entity.goal.Blueprints.has(d)) continue;
+            List<String> turned = DoorWays.sidesForTests(d).stream().filter(s -> s.contains("was")).toList();
+            if (!turned.isEmpty()) Kit.log("dw01g sides of " + d + ": " + turned);
+        }
+
+        // The terrace round a corner.
+        BlockPos at = heart.offset(28, 0, -28);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "terrace4", at, Direction.EAST, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(v.id(), "terrace4", at, Direction.EAST);
+        // A house with a strip of wheat three down between its door and the ground beyond.
+        BlockPos on = heart.offset(-22, 0, 20);
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -2; dz <= 12; dz++) for (int h = 0; h < 4; h++)
+            level.setBlock(on.offset(dx, h, dz), Blocks.DIRT.defaultBlockState(), 2);
+        BlockPos high = house(level, on, g + 4);
+        for (int k = 1; k <= 2; k++) for (int dx = -5; dx <= 5; dx++) {
+            for (int dy = -3; dy <= -1; dy++) level.setBlock(high.offset(dx, dy, k), Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(high.offset(dx, -4, k), Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+            level.setBlock(high.offset(dx, -3, k), Blocks.WHEAT.defaultBlockState(), 2 | 16);
+        }
+        Ledger.built(v.id(), "house", on.atY(g + 4), Direction.SOUTH);
+        // A library by the water, a bridge along its front.
+        BlockPos by = heart.offset(-28, 0, -28);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "library", by, Direction.WEST, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(v.id(), "library", by, Direction.WEST);
+        com.jrpetty.mcassistant.entity.TownBlocks.invalidate(v.id());
+
+        List<DoorWays.Door> rows = DoorWays.doorsOf(level, new Ledger.Building("terrace4", at, Direction.EAST));
+        DoorWays.Door cottage = null;
+        int wrong = 0;
+        for (DoorWays.Door d : rows) {
+            int open = under(level, d.pos(), d.out()), back = under(level, d.pos(), d.out().getOpposite());
+            if (open > back) wrong++;
+            if (d.out() == Direction.NORTH && d.pos().getX() > at.getX() && open <= 2) cottage = d;
+        }
+        Kit.log("dw01g the terrace's doors: " + rows);
+        helper.assertTrue(!rows.isEmpty() && wrong == 0, wrong + " of the terrace's doors with the kitchen for the street");
+        helper.assertTrue(cottage != null, "a cottage's door on the second street");
+        BlockPos step = cottage.pos().relative(cottage.out());
+        level.setBlock(step, Blocks.DIRT.defaultBlockState(), 2);
+        level.setBlock(step.above(), Blocks.BARREL.defaultBlockState(), 2);
+
+        DoorWays.Door wheat = DoorWays.doorsOf(level, new Ledger.Building("house", on.atY(g + 4), Direction.SOUTH)).get(0);
+
+        DoorWays.Door bank = null;
+        for (DoorWays.Door d : DoorWays.doorsOf(level, new Ledger.Building("library", by, Direction.WEST))) {
+            Kit.log("dw01g the library's door " + d);
+            if (d.pos().getY() == g && under(level, d.pos(), d.out()) <= 2 && bank == null) bank = d;
+        }
+        helper.assertTrue(bank != null, "the library's door");
+        Direction side = bank.out().getClockWise();
+        java.util.List<BlockPos> deck = new java.util.ArrayList<>();
+        for (int c = -4; c <= 4; c++) for (int k = 1; k <= 4; k++) {
+            BlockPos p = bank.pos().relative(bank.out(), k).relative(side, c).below();
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(p.below(), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+            if (k == 1) deck.add(p.below());
+        }
+        BlockPos rail = bank.pos().relative(bank.out()).below();
+        boolean wanting = com.jrpetty.mcassistant.entity.BridgeKit.railedForTests(level, v.id(), "street/test", deck);
+        boolean leftOut = !level.getBlockState(rail).is(Blocks.SPRUCE_FENCE), beside = level.getBlockState(rail.relative(side, 2)).is(Blocks.SPRUCE_FENCE);
+        level.setBlock(rail, Blocks.SPRUCE_FENCE.defaultBlockState(), 2);               // (as the old ones had it)
+
+        boolean[] before = new boolean[3], after = new boolean[3];
+        DoorWays.Door[] all = { cottage, wheat, bank };
+        for (int i = 0; i < 3; i++) {
+            before[i] = DoorWays.walkable(level, all[i]);
+            for (int n = 0; n < 8; n++) DoorWays.mend(level, v, all[i], 8);
+            after[i] = DoorWays.walkable(level, all[i]);
+            if (!after[i]) for (int k = 0; k <= 5; k++) {
+                StringBuilder col = new StringBuilder();
+                for (int dy = -5; dy <= 2; dy++) col.append(' ').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(all[i].pos().relative(all[i].out(), k).above(dy)).getBlock()).getPath());
+                Kit.log("dw01g door " + i + " out " + k + ":" + col + (k == 0 ? "; next " + DoorWays.next(level, all[i]) : ""));
+            }
+        }
+        Kit.log("dw01g open before " + java.util.Arrays.toString(before) + ", after " + java.util.Arrays.toString(after) + "; the railing left out " + leftOut + ", beside the door "
+            + beside + ", the bridge wanting " + wanting + "; now " + level.getBlockState(rail) + "; the barrel " + level.getBlockState(step.above()));
+        helper.assertTrue(leftOut && beside && !wanting, "a bridge laid with no railing across a door, and none wanted there");
+        for (int i = 0; i < 3; i++) helper.assertTrue(!before[i] && after[i], "door " + i + " shut, then open");
+        helper.assertTrue(!level.getBlockState(rail).is(Blocks.SPRUCE_FENCE) && level.getBlockState(rail.relative(side, 2)).is(Blocks.SPRUCE_FENCE), "only the railing at the door gone");
+
+        BlockPos box = heart.offset(22, 3, 22);
+        level.setBlock(box, Blocks.DIRT.defaultBlockState(), 2);
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.TownBlocks.fieldGround(level, box), "a box of earth in the air is no field");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.TownBlocks.fieldGround(level, heart.offset(22, -1, 22)), "the ground under it is");
+        helper.succeed();
+    }
+
+    /** How many steps this way from a door until the sky is overhead. */
+    private static int under(ServerLevel level, BlockPos door, Direction d) {
+        for (int k = 1; k <= 12; k++) {
+            boolean under = false;
+            for (int up = 2; up <= 14 && !under; up++) under = !level.getBlockState(door.relative(d, k).above(up)).isAir();
+            if (!under) return k;
+        }
+        return 13;
+    }
 }

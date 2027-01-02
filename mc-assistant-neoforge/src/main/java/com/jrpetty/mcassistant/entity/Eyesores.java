@@ -616,7 +616,9 @@ public final class Eyesores {
                         if (!side.isAir() && !side.canBeReplaced() && !(side.getBlock() instanceof LeavesBlock) && !side.is(BlockTags.LOGS)) { propped = true; break; }
                     }
                 }
-                if (!propped) return new Spot(Kind.HALF_TREE, at, "a trunk hanging in the air");
+                // [branch492] And not a branch of a tree that stands: an acacia's goes off to one side with nothing under it, and the crew took every
+                // one in town off its trunk, and half the crown with it.
+                if (!propped && !hangingTree(level, at).isEmpty()) return new Spot(Kind.HALF_TREE, at, "a trunk hanging in the air");
             }
             if (!bare(ground) && !ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.PODZOL)) return null;
             for (int h = base; h <= y; h++) {

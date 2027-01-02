@@ -284,8 +284,14 @@ public final class DoorWays {
     public static List<Door> doorsOf(Level level, Ledger.Building b) {
         List<Door> out = new ArrayList<>();
         int half;
+        Map<Long, Direction> drawn = Map.of();
+        int[] box = null;
         try {
             String d = BigPremises.drawingOf(b);                                   // [biggrow] a bigger building's doors too
+            if (Blueprints.has(d)) {
+                drawn = sides(d, b);
+                box = BuildGoal.box(b.structure(), b.anchor(), b.facing(), true);
+            }
             int[] h = Blueprints.has(d) ? Blueprints.fullHalf(d) : BuildGoal.footprint(d);
             half = Math.max(h[0], h[1]) + 1;
         } catch (RuntimeException e) {
@@ -296,10 +302,42 @@ public final class DoorWays {
         for (BlockPos p : BlockPos.betweenClosed(a.offset(-half, -2, -half), a.offset(half, 14, half))) {
             BlockState st = level.getBlockState(p);
             if (!(st.getBlock() instanceof DoorBlock) || st.getValue(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+            if (box != null && (p.getX() < box[0] || p.getX() > box[1] || p.getZ() < box[2] || p.getZ() > box[3])) continue;   // [doors492] the house next door's
             Direction f = st.getValue(DoorBlock.FACING);
-            Direction side = flat(p.relative(f), a) >= flat(p.relative(f.getOpposite()), a) ? f : f.getOpposite();
+            Direction to = drawn.get(p.asLong());
+            Direction side = to != null && to.getAxis() == f.getAxis() ? to : flat(p.relative(f), a) >= flat(p.relative(f.getOpposite()), a) ? f : f.getOpposite();
             out.add(new Door(p.immutable(), side));
         }
+        return out;
+    }
+
+    /** [doors492] Which way is out of each door of a building's drawing (TownBlocks.outOf), worked out once. */
+    private static final Map<String, Map<Long, Direction>> SIDES = new ConcurrentHashMap<>();
+
+    private static Map<Long, Direction> sides(String drawing, Ledger.Building b) {
+        return SIDES.computeIfAbsent(drawing + "@" + b.anchor().asLong() + "/" + b.facing().get2DDataValue(), k -> {
+            List<BuildGoal.Placement> plan = BuildGoal.plan(drawing, b.anchor(), b.facing(), 13);
+            java.util.Set<Long> mine = new java.util.HashSet<>();
+            for (BuildGoal.Placement p : plan) if (p.part() != BuildGoal.Part.CLEAR) mine.add(p.pos().asLong());
+            Map<Long, Direction> to = new java.util.HashMap<>();
+            for (BuildGoal.Placement p : plan) {
+                if (p.part() != BuildGoal.Part.DOOR) continue;
+                Direction d = TownBlocks.outOf(p.pos(), b.anchor(), mine);
+                if (d != null) to.put(p.pos().asLong(), d);
+            }
+            return Map.copyOf(to);
+        });
+    }
+
+    /** [doors492] Tests: each door of a drawing (from its anchor, facing north), the way out of it, and "was" the side farther from the middle where that differs. */
+    public static List<String> sidesForTests(String drawing) {
+        Ledger.Building b = new Ledger.Building(drawing, new BlockPos(0, 64, 0), Direction.NORTH);
+        List<String> out = new ArrayList<>();
+        sides(drawing, b).forEach((at, to) -> {
+            BlockPos p = BlockPos.of(at);
+            boolean far = flat(p.relative(to), b.anchor()) < flat(p.relative(to.getOpposite()), b.anchor());
+            out.add(p.getX() + "," + (p.getY() - 64) + "," + p.getZ() + " " + to + (far ? " (was " + to.getOpposite() + ")" : ""));
+        });
         return out;
     }
 
@@ -415,13 +453,23 @@ public final class DoorWays {
                 Fix f = clear(level, cell, roofed && k > 1);
                 if (f != null) return f;
             }
+            // [doors492] A bridge's railing for a doorstep: nobody steps up onto it.
+            if (k <= 2 && level instanceof ServerLevel sl && BridgeKit.parapet(sl, feet.below())) return new Fix(feet.below(), true);
             // Something under it to stand on: a hollow built up from its bottom.
             if (!solid(level, feet.below())) {
+                // [doors492] A step down from the door under the eaves, to something laid there: walked as it is.
+                if (roofed && k == 1 && passable(level, feet.below()) && solid(level, feet.below(2))) {
+                    walk = want - 1;
+                    prev = col;
+                    continue;
+                }
                 if (roofed) return BLOCKED;
                 int bottom = feet.getY() - 1;
                 while (bottom > feet.getY() - 1 - MOST_FILL && !solid(level, feet.atY(bottom - 1))) bottom--;
                 if (!solid(level, feet.atY(bottom - 1))) return BLOCKED;      // too deep a hole to build up
                 BlockState there = level.getBlockState(feet.atY(bottom));
+                // [doors492] A field's row at the foot of it gives way: a shop's door stood three over a strip of wheat, and nothing was laid on wheat.
+                if (growing(level, feet.atY(bottom), there)) return new Fix(feet.atY(bottom), true);
                 if (!there.canBeReplaced() || there.getFluidState().is(FluidTags.LAVA)) return BLOCKED;
                 return new Fix(feet.atY(bottom), false, bottom == feet.getY() - 1);   // [paths] the top of the fill: trodden on
             }
@@ -429,6 +477,12 @@ public final class DoorWays {
             prev = col;
         }
         return null;
+    }
+
+    /** [doors492] A crop, or another plant that is not simply built over, and no player's: taken up where a step is to be laid. */
+    static boolean growing(Level level, BlockPos pos, BlockState st) {
+        return st.getBlock() instanceof net.minecraft.world.level.block.BushBlock && !st.canBeReplaced()
+            && level instanceof ServerLevel sl && !PlayerBlocks.placed(sl, pos);
     }
 
     /** [bridges18] A step the town laid on a way in (its cobbles, its stairs, the earth it built up), not the world's own ground. */
@@ -480,6 +534,11 @@ public final class DoorWays {
         // stores. A player's own stays where it is.
         if (!roofed && level.getBlockState(cell).is(Blocks.CRAFTING_TABLE)
             && level instanceof ServerLevel sl && !PlayerBlocks.placed(sl, cell)) return new Fix(cell, true);
+        // [doors492] A bridge's railing, or its light, across a door; and an empty barrel the town stood before one.
+        if (level instanceof ServerLevel sl && BridgeKit.parapet(sl, cell)) return new Fix(cell, true);
+        if (!roofed && level.getBlockState(cell).is(Blocks.BARREL) && level instanceof ServerLevel sl && !PlayerBlocks.placed(sl, cell)
+            && (!(level.getBlockEntity(cell) instanceof net.minecraft.world.Container c) || c.isEmpty())
+            && TownBlocks.atADoor(level, cell)) return new Fix(cell, true);
         return BLOCKED;
     }
 
